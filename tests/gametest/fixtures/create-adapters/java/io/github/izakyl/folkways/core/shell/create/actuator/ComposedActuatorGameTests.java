@@ -173,7 +173,8 @@ public final class ComposedActuatorGameTests {
                     helper.assertTrue(reading.position() >= 1 && reading.position() <= zGoal + 0.25,
                         "resume continues from the remaining Z travel: " + reading.position());
                     if (staffed && reading.moving() && restarted.count > 0) {
-                        helper.assertTrue(resident.blockPosition().equals(desk),
+                        // A seated rider sits below its seat's cell; the seat itself is the post.
+                        helper.assertTrue(resident.getVehicle() != null && resident.getVehicle().blockPosition().equals(desk),
                             "the restored resident drives Z from the staffed post");
                     }
                 });
