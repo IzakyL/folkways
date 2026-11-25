@@ -163,14 +163,16 @@ public class WarfareVehicles implements Vehicles.Provider {
         return accepts(vehicle) && !vehicle.getLocked() && owner(vehicle).filter(id -> !id.equals(colony)).isEmpty();
     }
 
-    @Override
+    /**
+     * Seats one resident at a free seat; the step behind boarding a hull's crew and embarking a squad. The seat is
+     * refused when someone else sits there or is already on the way to it.
+     */
     public Vehicles.Result board(Entity entity, Body body, int seat) {
         VehicleEntity vehicle = (VehicleEntity) entity;
         if (!(vehicle.level() instanceof ServerLevel level) || !level.getServer().isSameThread()
             || seat < 0 || seat >= vehicle.getMaxPassengers() || !mayBoard(vehicle, body, seat) || body.colonyId().isEmpty() || !available(vehicle, body.colonyId().orElseThrow())
             || body.mob().level() != level || !body.mob().isAlive()
             || !WorldSpaces.at(body.mob()).sameRealm(WorldSpaces.at(vehicle))
-            || seat < 0 || seat >= vehicle.getMaxPassengers()
             || body.mob().isPassenger() && body.mob().getVehicle() != vehicle) {
             return Vehicles.Result.refused("unavailable");
         }
@@ -180,21 +182,9 @@ public class WarfareVehicles implements Vehicles.Provider {
         Optional<UUID> previous = Optional.ofNullable(vehicle.getNthEntity(seat)).map(Entity::getUUID)
             .or(() -> pending(vehicle, seat));
         if (previous.isPresent() && !previous.orElseThrow().equals(body.id())) {
-            Entity other = level.getEntity(previous.orElseThrow());
-            int from = vehicle.getSeatIndex(body.mob());
-            if (other == null || !maySwap(vehicle, body, other, from)) {
-                return Vehicles.Result.refused("occupied");
-            }
-            other.stopRiding();
-            if (!vehicle.changeSeat(body.mob(), seat)) {
-                other.startRiding(vehicle, true);
-                vehicle.changeSeat(other, seat);
-                return Vehicles.Result.refused("occupied");
-            }
-            other.startRiding(vehicle, true);
-            vehicle.changeSeat(other, from);
-            Bodies.of(other).ifPresent(otherBody -> picked(vehicle, otherBody, from));
-        } else if (body.mob().getVehicle() == vehicle && vehicle.getSeatIndex(body.mob()) != seat
+            return Vehicles.Result.refused("occupied");
+        }
+        if (body.mob().getVehicle() == vehicle && vehicle.getSeatIndex(body.mob()) != seat
             && !vehicle.changeSeat(body.mob(), seat)) {
             return Vehicles.Result.refused("occupied");
         }
@@ -203,10 +193,6 @@ public class WarfareVehicles implements Vehicles.Provider {
         picked(vehicle, body, seat);
         body.mob().setTarget(null);
         return Vehicles.Result.success();
-    }
-
-    protected boolean maySwap(VehicleEntity vehicle, Body body, Entity other, int from) {
-        return false;
     }
 
     protected boolean mayBoard(VehicleEntity vehicle, Body body, int seat) {

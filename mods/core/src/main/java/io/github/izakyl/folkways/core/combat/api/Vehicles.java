@@ -248,8 +248,6 @@ public final class Vehicles {
             return Result.refused("unsupported");
         }
 
-        Result board(Entity entity, Body body, int seat);
-
         default Result boardAvailable(Entity entity, Colony colony,
                                       List<Body> selected) {
             return Result.refused("unsupported");

@@ -64,10 +64,6 @@ public final class ClientUnits {
         return send(unit, UnitRequest.Operation.BOARD, residents, -1, -1, STOP, "", WeaponRules.DEFAULT);
     }
 
-    public static long assign(UUID unit, UUID resident, int seat) {
-        return send(unit, UnitRequest.Operation.ASSIGN, List.of(resident), seat, -1, STOP, "", WeaponRules.DEFAULT);
-    }
-
     /** Seat -1 means all seats. */
     public static long leave(UUID unit, int seat) {
         return send(unit, UnitRequest.Operation.LEAVE, List.of(), seat, -1, STOP, "", WeaponRules.DEFAULT);

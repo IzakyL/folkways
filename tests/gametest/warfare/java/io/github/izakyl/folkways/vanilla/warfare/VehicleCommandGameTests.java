@@ -676,22 +676,6 @@ public final class VehicleCommandGameTests {
             + " seats=" + WarfareVehicles.provider().seats(scene.vehicle);
     }
 
-    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands")
-    public static void manualAssignmentAndSeatSwap(GameTestHelper helper) {
-        Scene f = new Scene(helper, "lav_150", 96, 64);
-        f.bindDriver();
-        ResidentEntity second = f.person(f.start.add(0, 0, 6));
-        helper.assertTrue(WarfareVehicles.provider().board(f.vehicle, second, 1).accepted(), "assign second seat");
-        helper.assertTrue(second.startRiding(f.vehicle), "second resident mounts");
-        helper.assertTrue(f.vehicle.getSeatIndex(second) == 1 || f.vehicle.changeSeat(second, 1), "native seat one");
-        helper.assertTrue(WarfareVehicles.provider().board(f.vehicle, f.body, 1).accepted(), "swap occupied seats");
-        helper.assertValueEqual(f.vehicle.getSeatIndex(second), 0, "old occupant becomes driver");
-        helper.assertValueEqual(f.vehicle.getSeatIndex(f.body), 1, "driver moves to selected seat");
-        helper.assertTrue(VehicleSeats.holds(f.vehicle, second) && VehicleSeats.holds(f.vehicle, f.body),
-            "both leases follow the swapped native seats");
-        helper.succeed();
-    }
-
     @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
         timeoutTicks = 500)
     public static void leavingResumesOriginalWork(GameTestHelper helper) {

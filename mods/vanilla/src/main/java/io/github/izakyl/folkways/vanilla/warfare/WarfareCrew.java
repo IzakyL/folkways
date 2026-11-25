@@ -119,11 +119,6 @@ public final class WarfareCrew extends WarfareVehicles {
         return VehicleTactics.nextPoint(order, point, count);
     }
 
-    @Override
-    protected boolean maySwap(VehicleEntity vehicle, Body body, Entity other, int from) {
-        return from >= 0 && other.getVehicle() == vehicle && VehicleSeats.holds(vehicle, body.mob());
-    }
-
     /** The profile's seats are the crew; a hull no colony owns yet keeps the default driver and armed seats. */
     @Override
     public Set<Integer> crewSeats(VehicleEntity vehicle) {

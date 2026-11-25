@@ -102,8 +102,6 @@ public final class UnitOrders {
         }).toList();
         return switch (request.operation()) {
             case BOARD -> provider.boardAvailable(unit, colony, selected);
-            case ASSIGN -> selected.size() == 1 ? provider.board(unit, selected.getFirst(), request.seat())
-                : Vehicles.Result.refused("no_crew");
             case LEAVE -> provider.leave(unit, request.seat());
             case UNLOAD -> provider.unload(unit, colony);
             case RELEASE_OWNERSHIP -> provider.owner(unit).filter(colony.id()::equals).isPresent()
