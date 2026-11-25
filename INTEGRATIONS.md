@@ -474,7 +474,7 @@ and the observed movement is played back over the machine.
 
 A player-defined facility can offer rides between stops so residents can travel by a custom lift, platform, or ferry.
 
-A facility can declare duty posts at a footing or native seat. A post covers signals and ports in reach
+A facility can declare duty posts at a native seat block or seat entity tagged `folkways_core:seats`. A post covers signals and ports in reach
 and any additional named controls. Integrations can extend that coverage. Staffed posts perform signal
 writes and item transfers between covered ports and the resident's pack, including timed sequences.
 Ordinary hauling brings distant stock to the post before the resident loads it. A sequence whose controls

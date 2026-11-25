@@ -104,7 +104,7 @@ public final class ReleasedSaveGameTests {
         assertPassengers(helper, colony);
         server.saveEverything(true, true, true);
         CompoundTag saved = NbtIo.readCompressed(colonies, NbtAccounter.unlimitedHeap()).getCompound("data");
-        helper.assertValueEqual(saved.getInt("schemaVersion"), 5, "colony registry was upgraded and saved");
+        helper.assertValueEqual(saved.getInt("schemaVersion"), 6, "colony registry was upgraded and saved");
         assertCurrent(helper, saved);
 
         assertRenamed(helper, Path.of("config"), "folkways_create-server.toml", "folkways_core-create-server.toml");
@@ -150,7 +150,7 @@ public final class ReleasedSaveGameTests {
             for (Entity resident : List.of(golem, cook, crew, sentry, rider)) {
                 helper.assertValueEqual(Bodies.of(resident).orElseThrow().colonyId().orElseThrow(), colony.id(),
                     "resident attachment retains membership for " + resident.getName().getString());
-                helper.assertValueEqual(resident.getPersistentData().getInt(RawUpgrades.VERSION), 5,
+                helper.assertValueEqual(resident.getPersistentData().getInt(RawUpgrades.VERSION), 6,
                     "loaded resident has V5 data for " + resident.getName().getString());
             }
             helper.assertValueEqual(colony.claimOf(golem.getUUID()).orElseThrow().owner(),
@@ -181,7 +181,7 @@ public final class ReleasedSaveGameTests {
     }
 
     private static void assertVersion(GameTestHelper helper, CompoundTag saved) {
-        helper.assertValueEqual(saved.getCompound("NeoForgeData").getInt(RawUpgrades.VERSION), 5,
+        helper.assertValueEqual(saved.getCompound("NeoForgeData").getInt(RawUpgrades.VERSION), 6,
             "Folkways data version for " + saved.getString("id"));
         assertCurrent(helper, saved);
     }

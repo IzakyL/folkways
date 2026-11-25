@@ -1158,7 +1158,7 @@
   "folkways.settings.cart_line.cart": "車型",
   "folkways.settings.cart_line.round": "行駛方式",
   "folkways.facility.problem": "%1$s：%2$s",
-  "folkways.facility.problem.post_stance": "為崗位選擇可用的站位或座位",
+  "folkways.facility.problem.post_stance": "為崗位選擇可用的座位方塊或座位實體",
   "folkways.facility.problem.parameter": "設施參數無效（%s）",
   "folkways.rts.facility.error.parameter": "此值不符合設施參數要求。",
   "folkways.rts.facility.choice.tip": "選擇此項",

@@ -127,12 +127,11 @@ final class DefinitionValidation {
             }
             boolean inside = switch (post.stance()) {
                 case PostDefinition.SeatEntity seat -> facility.extent().contains(seat.entity());
-                case PostDefinition.Footing footing -> postWithin(facility, footing.offset());
                 case PostDefinition.SeatBlock seat -> postWithin(facility, seat.offset());
             };
             if (!inside) {
                 issues.add(new Problem(path + ".stance", "outside", ""));
-            } else if (post.resolve(level, facility, name, Set.of()).isEmpty()) {
+            } else if (!post.tagged(level, facility) || post.resolve(level, facility, name, Set.of()).isEmpty()) {
                 issues.add(new Problem(path + ".stance", "post_stance", ""));
             }
         });

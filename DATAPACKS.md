@@ -174,6 +174,7 @@ Item filters in patterns and colony settings also accept any `#tag`.
 |---|---|---|
 | `folkways_core:no_footing` | block | Residents never stand on top of these |
 | `folkways_core:climbable` | block | Residents climb these like ladders |
+| `folkways_core:seats` | block, entity type | Seats a player-defined facility post may use; sitting still needs a seat integration, as Create's seats have |
 
 **Food and mood**
 

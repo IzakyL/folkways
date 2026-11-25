@@ -413,8 +413,9 @@ A routine named `move` publishes `move.bounds` and `move.current`. A `keepout` m
 
 ### Facility scripts
 
-A facility can declare a `posts` map keyed by post name. Each `stance` gives a `footing` or `seat_block`
-offset from the anchor, or a `seat_entity` UUID with an optional `seat` index. In-reach signals and
+A facility can declare a `posts` map keyed by post name. Each `stance` gives a `seat_block` offset from the
+anchor, or a `seat_entity` UUID with an optional `seat` index; the block or entity must be tagged
+`folkways_core:seats`. In-reach signals and
 ports are covered automatically. Use the optional `controls` list to add named controls. Set
 `staffing: "standing"` for a standing post or `staffing: "on_demand"` for timed runs that need staffing.
 A card light can read `posts.<name>.staffed`. A staffed post executes `deliver` and `collect` from the

@@ -1158,7 +1158,7 @@
   "folkways.settings.cart_line.cart": "Cart",
   "folkways.settings.cart_line.round": "Route",
   "folkways.facility.problem": "%1$s: %2$s",
-  "folkways.facility.problem.post_stance": "Choose a usable footing or seat for the post",
+  "folkways.facility.problem.post_stance": "Choose a usable seat block or seat entity for the post",
   "folkways.facility.problem.parameter": "Invalid facility parameter (%s)",
   "folkways.rts.facility.error.parameter": "This value is invalid for the facility parameter.",
   "folkways.rts.facility.choice.tip": "Choose this option",

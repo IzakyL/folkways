@@ -20,8 +20,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -345,7 +347,9 @@ public final class PostGameTests {
         data.put("routines", Map.of("run", timed("lever")));
         data.put("triggers", Map.of("run", Map.of("kind", "manual", "routine", "run")));
         if (staffing != null) {
-            data.put("posts", Map.of("watch", Map.of("stance", Map.of("footing", List.of(-1, 0, 0)),
+            fixture.level.setBlockAndUpdate(lever.west(), BuiltInRegistries.BLOCK
+                .get(ResourceLocation.parse("create:white_seat")).defaultBlockState());
+            data.put("posts", Map.of("watch", Map.of("stance", Map.of("seat_block", List.of(-1, 0, 0)),
                 "staffing", staffing)));
         }
         return data;

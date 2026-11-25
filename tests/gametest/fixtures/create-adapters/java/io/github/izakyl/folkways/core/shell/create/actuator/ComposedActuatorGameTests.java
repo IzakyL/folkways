@@ -120,7 +120,8 @@ public final class ComposedActuatorGameTests {
             "routines", Map.of("move", Map.of("source", ScriptedFacilityFixture.POSITION_SOURCE, "with", settings)),
             "triggers", Map.of("move", Map.of("kind", "manual", "routine", "move"))));
         if (staffed) {
-            data.put("posts", Map.of("desk", Map.of("stance", Map.of("footing", cells(fixture.body.mob().blockPosition().subtract(origin))),
+            level.setBlockAndUpdate(resident.blockPosition(), create("white_seat"));
+            data.put("posts", Map.of("desk", Map.of("stance", Map.of("seat_block", cells(resident.blockPosition().subtract(origin))),
                 "controls", List.of("goX", "goZ", "goY"), "staffing", "standing")));
         }
         var service = DefinedFacilities.of(colony).orElseThrow();

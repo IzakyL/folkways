@@ -12,5 +12,6 @@ public final class CoreUpgrades {
         V5_Namespaces.register();
         Upgrades.part("core/seat_stance", new V5_SeatStance());
         Upgrades.part("core/facilities", new V5_Facilities());
+        Upgrades.part("core/seat_posts", new V6_SeatPosts());
     }
 }
