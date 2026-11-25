@@ -918,8 +918,8 @@ public final class Probe {
     }
 
     private Optional<Motion> motion(BlockPos pos) {
-        return Controls.resolve(sandbox, new ControlRef(WorldSpaces.at(sandbox, pos), "motion"))
-            .filter(Motion.class::isInstance).map(Motion.class::cast);
+        return Controls.motion(sandbox, WorldSpaces.at(sandbox, pos)).stream()
+            .filter(sensor -> sensor.part().equals("motion")).findFirst();
     }
 
     private void sampleActuators() {

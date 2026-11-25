@@ -10,7 +10,6 @@ import io.github.izakyl.folkways.core.facility.api.Controls;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import io.github.izakyl.folkways.core.facility.api.DefinitionCodec;
 import io.github.izakyl.folkways.core.facility.api.FacilityExtent;
-import io.github.izakyl.folkways.core.facility.api.control.ControlRef;
 import io.github.izakyl.folkways.core.facility.api.control.Motion;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
@@ -356,7 +355,8 @@ public final class ComposedActuatorGameTests {
     }
 
     public static Motion sensor(ServerLevel level, BlockPos at) {
-        return (Motion) Controls.resolve(level, new ControlRef(WorldPos.of(level, at), "motion")).orElseThrow();
+        return Controls.motion(level, WorldPos.of(level, at)).stream()
+            .filter(sensor -> sensor.part().equals("motion")).findFirst().orElseThrow();
     }
 
     private static Map<String, Object> rate(String channel) {

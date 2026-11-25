@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.core.facility.api;
 import io.github.izakyl.folkways.core.facility.api.control.Motion;
 import io.github.izakyl.folkways.core.facility.api.control.Control;
 import io.github.izakyl.folkways.core.facility.api.control.ControlRef;
+import io.github.izakyl.folkways.core.facility.api.control.Fitting;
 import io.github.izakyl.folkways.core.facility.api.control.Reading;
 import io.github.izakyl.folkways.core.facility.api.control.Readings;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
@@ -181,7 +182,7 @@ public record FacilityDefinition(UUID id, WorldPos anchor, Map<String, Placed> c
         List<Contribution> projected = new ArrayList<>(gateProjection.project(level, this, readings));
         FacilityRidePassage.project(this, readings, projected);
         if (!keepouts.isEmpty()) {
-            var resolved = resolve(level);
+            var resolved = fittings(level);
             for (int i = 0; i < keepouts.size(); i++) {
                 var keepout = keepouts.get(i);
                 var contribution = keepout.source().isPresent()
@@ -219,15 +220,27 @@ public record FacilityDefinition(UUID id, WorldPos anchor, Map<String, Placed> c
         return anchor.equals(cell) || controls.keySet().stream().map(this::ref).anyMatch(ref -> ref.at().equals(cell));
     }
 
+    /** The named controls found now: the fittings that residents operate, without motion sensors. */
     public Map<String, Control> resolve(ServerLevel level) {
         Map<String, Control> found = new LinkedHashMap<>();
+        fittings(level).forEach((name, fitting) -> {
+            if (fitting instanceof Control control) {
+                found.put(name, control);
+            }
+        });
+        return found;
+    }
+
+    /** Every named fitting found now: controls and motion sensors. */
+    public Map<String, Fitting> fittings(ServerLevel level) {
+        Map<String, Fitting> found = new LinkedHashMap<>();
         for (String name : controls.keySet()) {
             resolve(level, name, found, new LinkedHashSet<>());
         }
         return found;
     }
 
-    private void resolve(ServerLevel level, String name, Map<String, Control> found, Set<String> visiting) {
+    private void resolve(ServerLevel level, String name, Map<String, Fitting> found, Set<String> visiting) {
         if (found.containsKey(name) || !controls.containsKey(name) || !visiting.add(name)) {
             return;
         }
@@ -236,7 +249,7 @@ public record FacilityDefinition(UUID id, WorldPos anchor, Map<String, Placed> c
             UUID id = placed.entity().orElseThrow();
             Optional.ofNullable(level.getEntity(id)).filter(entity -> entity.isAlive())
                 .map(io.github.izakyl.folkways.core.world.api.WorldSpaces::at)
-                .flatMap(at -> Controls.at(level, at).stream().filter(control ->
+                .flatMap(at -> Controls.fittings(level, at).stream().filter(control ->
                     placed.part().equals(control.part()) && control.entityId().filter(id::equals).isPresent())
                     .findFirst()).ifPresent(control -> found.put(name, control));
             return;
@@ -257,14 +270,14 @@ public record FacilityDefinition(UUID id, WorldPos anchor, Map<String, Placed> c
                 .offset(placement.shift(real.value()));
             ref = new ControlRef(ref.at().at(ref.at().cell().offset(shift)), ref.part());
         }
-        Controls.resolve(level, ref).ifPresent(control -> found.put(name, control));
+        Controls.fitting(level, ref).ifPresent(control -> found.put(name, control));
     }
 
     /** The named probes, and each signal's feedback under the signal's name unless a probe takes that name. */
     @Override
     public Map<String, Reading> readings(ServerLevel level) {
         Map<String, Reading> all = new LinkedHashMap<>();
-        resolve(level).forEach((name, control) -> {
+        fittings(level).forEach((name, control) -> {
             if (control instanceof Signal signal) {
                 signal.feedback().ifPresent(reading -> all.put(name, reading));
             }
@@ -370,7 +383,7 @@ public record FacilityDefinition(UUID id, WorldPos anchor, Map<String, Placed> c
 
     @Override
     public Optional<Rig> rig(ServerLevel level) {
-        return Optional.of(new Rig(Rig.of(level, resolve(level)).parts(), controls.entrySet().stream()
+        return Optional.of(new Rig(Rig.of(level, fittings(level)).parts(), controls.entrySet().stream()
             .filter(entry -> entry.getValue().carrier().isPresent())
             .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey,
                 entry -> entry.getValue().carrier().orElseThrow()))));

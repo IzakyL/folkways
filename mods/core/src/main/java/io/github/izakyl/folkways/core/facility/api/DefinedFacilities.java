@@ -10,7 +10,7 @@ import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyContext;
 import io.github.izakyl.folkways.core.facility.api.FacilityConditions.ConditionState;
 import io.github.izakyl.folkways.core.facility.api.FacilityConditions.Evaluation;
-import io.github.izakyl.folkways.core.facility.api.control.Control;
+import io.github.izakyl.folkways.core.facility.api.control.Fitting;
 import io.github.izakyl.folkways.core.facility.api.control.ControlRef;
 import io.github.izakyl.folkways.core.facility.api.control.Motion;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
@@ -504,12 +504,12 @@ public final class DefinedFacilities {
             if (!permitted.test(pos) || !pos.in(level) || !level.isLoaded(pos.block(level))) {
                 continue;
             }
-            Map<String, Control> controls = new LinkedHashMap<>();
-            Controls.at(level, pos).forEach(control -> controls.putIfAbsent(control.part(), control));
+            Map<String, Fitting> controls = new LinkedHashMap<>();
+            Controls.fittings(level, pos).forEach(control -> controls.putIfAbsent(control.part(), control));
             if (!controls.isEmpty() || !level.getBlockState(pos.block(level)).isAir()) {
                 suggested.add(new FacilityExtent.Block(WorldPos.of(level, pos.block(level))));
             }
-            for (Control control : controls.values()) {
+            for (Fitting control : controls.values()) {
                 Candidate candidate = switch (control) {
                     case Signal signal -> new Candidate(signal.ref(), new Rig.Signalled(signal.type()),
                         signal.feedback().flatMap(reading -> reading.read(level)), signal.entityId());
