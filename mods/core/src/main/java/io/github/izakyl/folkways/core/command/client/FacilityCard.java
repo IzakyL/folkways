@@ -155,8 +155,16 @@ final class FacilityCard implements UnitWindow.Panel, CardView.Host {
 
     @Override
     public float preferredHeight() {
-        // Until the page is laid out with the crew group in it, make room for the group.
-        float crewHeight = crew != null && crew.getSizeHeight() <= 0 ? 5 + CrewGroup.ROW + CrewGroup.TOGGLE : 0;
+        // Until the page is laid out with the crew group in it, make room for the group; once laid, make room for
+        // whatever of the group still hangs below the page, so the card never scrolls to show it.
+        float crewHeight = 0;
+        if (crew != null && crew.getSizeHeight() <= 0) {
+            crewHeight = 5 + CrewGroup.ROW + CrewGroup.TOGGLE;
+        } else if (crew != null && view != null) {
+            UIElement page = view.card();
+            crewHeight = Math.max(0, crew.getPositionY() + crew.getSizeHeight() + 3
+                - page.getPositionY() - page.getSizeHeight());
+        }
         return (view == null ? WAITING : view.height()) + crewHeight + TITLE_AND_FRAME;
     }
 

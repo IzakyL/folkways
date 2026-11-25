@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { defineTask, input, javaTask, tick } from "@izakyl/blockwright-minecraft";
+import { defineTask, input, javaTask, media, tick } from "@izakyl/blockwright-minecraft";
 import { clickElement, panelElements, selectElement, waitForElement } from "../ldlib2";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { foundBookColony, layFloor, openRtsTool } from "../shared/combat/overhead";
@@ -149,6 +149,10 @@ test("RTS facility card opens and closes a gate with both camera layouts", async
     await clickElement(client, { id: CREW + ".board" });
     await expect.poll(async () => (await crew()).staffed, { timeout: 60_000 }).toBe(1);
     await expect.poll(async () => selectElement(await card(), { id: CREW + ".disembark" })?.active).toBe(true);
+    // Park the pointer off the window so no tooltip covers the crew group.
+    await input.move(client, { x: 4, y: 120 });
+    await frames(client, 5);
+    await media.screenshot(client, { path: testInfo.outputPath("shots", "facility-crew-group.png") });
     await clickElement(client, { id: CREW + ".disembark" });
     await expect.poll(async () => (await crew()).staffed, { timeout: 30_000 }).toBe(0);
     // The toggle's box is its first child; its words beside it do not switch it.
