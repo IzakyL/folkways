@@ -286,7 +286,7 @@ public final class SentryPosts implements HoldingKind, ColonyPanel {
                 || station.trigger(level).filter(control -> control.ref().equals(ref)).isPresent()
                 || station.magazine(level).filter(control -> control.ref().equals(ref)).isPresent()
                 || station.breech(level).filter(control -> control.ref().equals(ref)).isPresent()),
-            new Post.Demand(Post.Staffing.ON_DEMAND, Urge.Priority.ORDINARY, false), watch);
+            new Post.Demand(Post.Staffing.ON_DEMAND, Urge.Priority.ORDINARY, false), PatrolContent.trade(), watch);
         watch.post(place);
         return Optional.of(place);
     }

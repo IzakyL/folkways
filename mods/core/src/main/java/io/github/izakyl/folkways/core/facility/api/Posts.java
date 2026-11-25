@@ -219,7 +219,7 @@ public final class Posts {
             this.post = post;
             this.demanded = demanded;
             var builder = NodeSpec.of(UUID.randomUUID(), post.key().source(), post.site(), post.station().approach(post), this)
-                .effort(WorkEffort.NONE);
+                .effort(WorkEffort.NONE).vocation(post.requirement());
             post.station().describe(builder);
             if (post.key().source().equals(DefinedFacilities.ID)) {
                 builder.doing(Doings.OPERATING, Optional.of(post.key().name()));

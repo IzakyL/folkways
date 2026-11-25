@@ -56,12 +56,13 @@ final class VehiclePost implements Post.Station {
                 .filter(control -> control.entityId().filter(vehicle.getUUID()::equals).isPresent())
                 .filter(control -> control instanceof WarfareAmmo
                     || control.stance(level).filter(stance::equals).isPresent()).isPresent(),
-            new Post.Demand(Post.Staffing.STANDING, Urge.Priority.CONTROL, true), this);
+            new Post.Demand(Post.Staffing.STANDING, Urge.Priority.CONTROL, true),
+            Vocations.required(WarfareCrew.CREW), this);
     }
 
     @Override
     public void describe(NodeSpec.Builder spec) {
-        spec.vocation(Vocations.required(WarfareCrew.CREW)).effort(new WorkEffort.PerTick(1.0D / 20.0D));
+        spec.effort(new WorkEffort.PerTick(1.0D / 20.0D));
     }
 
     @Override

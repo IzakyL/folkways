@@ -70,7 +70,7 @@ final class SentryWatch implements Post.Station {
 
     @Override
     public void describe(NodeSpec.Builder spec) {
-        spec.vocation(PatrolContent.trade()).doing(PatrolContent.PATROLLING)
+        spec.doing(PatrolContent.PATROLLING)
             .effort(new WorkEffort.PerTick(1.0D / 20.0D));
     }
 
