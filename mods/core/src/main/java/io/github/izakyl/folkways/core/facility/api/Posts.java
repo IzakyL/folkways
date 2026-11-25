@@ -205,6 +205,11 @@ public final class Posts {
         return duty.id();
     }
 
+    /** The id of the duty currently offered for this post, if any. */
+    public Optional<UUID> offered(PostKey key) {
+        return Optional.ofNullable(duties.get(key)).map(Duty::id);
+    }
+
     public void withdraw(PostKey key) {
         Duty duty = duties.remove(key);
         if (duty != null) {

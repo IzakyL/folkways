@@ -8,7 +8,6 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public final class AirportTower extends BlockEntity {
     UUID dutyColony;
-    volatile UUID dutyWork;
 
     public AirportTower(BlockPos pos, BlockState state) {
         super(AirlineContent.AIRPORT_TOWER_ENTITY.get(), pos, state);
@@ -16,17 +15,13 @@ public final class AirportTower extends BlockEntity {
 
     @Override
     public void setRemoved() {
-        if (level instanceof ServerLevel server) {
-            TowerDuty.withdraw(this, server);
-        }
+        TowerDuty.detach(this);
         super.setRemoved();
     }
 
     @Override
     public void onChunkUnloaded() {
-        if (level instanceof ServerLevel server) {
-            TowerDuty.withdraw(this, server);
-        }
+        TowerDuty.detach(this);
         super.onChunkUnloaded();
     }
 
