@@ -130,7 +130,7 @@ public final class ControlHubGameTests {
         helper.startSequence().thenWaitUntil(site::assertReceiverReady).thenExecute(() -> {
             hub[0] = site.connect();
             site.install(service, Map.of("use", "folkways_core:write_all", "with", Map.of("channel", 15)));
-            release[0] = service.posts().request(site.signal().requiredPost(level).orElseThrow());
+            release[0] = service.posts().request(site.post(service));
         }).thenWaitUntil(() -> helper.assertTrue(site.staffed(), "resident takes the hub seat"))
             .thenExecute(() -> {
                 level.setBlockAndUpdate(outlet.below(), Blocks.STONE.defaultBlockState());
@@ -207,8 +207,7 @@ public final class ControlHubGameTests {
             site.install(service, Map.of("use", "folkways_core:write_sequence",
                 "with", Map.of("steps", List.of(step(0, 4), step(7, 12), step(20, 0)))));
             if (staffFirst) {
-                var key = site.signal().requiredPost(site.fixture.level).orElseThrow();
-                release[0] = service.posts().request(key);
+                release[0] = service.posts().request(site.post(service));
             }
         });
         if (staffFirst) {
@@ -308,6 +307,12 @@ public final class ControlHubGameTests {
         boolean staffed() {
             return fixture.level.getBlockEntity(channel) instanceof Terminal terminal
                 && terminal.staffedBy(fixture.body.mob());
+        }
+
+        // The typewriter's post, which covers the channel the facility names.
+        io.github.izakyl.folkways.core.facility.api.control.PostKey post(DefinedFacilities service) {
+            var facility = service.facilities().stream().filter(one -> one.name().equals(NAME)).findFirst().orElseThrow();
+            return service.posts().covering(fixture.level, facility, signal().ref()).getFirst().key();
         }
 
         Signal signal() {

@@ -50,7 +50,7 @@ public record Post(PostKey key, WorkSite site, Stances stance, Predicate<Control
             return true;
         }
         var control = Controls.resolve(level, ref);
-        if (control.isEmpty() || !ref.at().in(level) || !level.isLoaded(ref.at().block(level))) {
+        if (control.isEmpty() || !control.get().direct() || !ref.at().in(level) || !level.isLoaded(ref.at().block(level))) {
             return false;
         }
         if (control.get().stance(level).orElse(null) instanceof Stances.Seat seat) {

@@ -143,7 +143,7 @@ public record Rig(Map<String, Part> parts, Map<String, FacilityDefinition.Carrie
             ? signal.commandFeedback().flatMap(reading -> reading.read(level))
             : control instanceof Motion motion ? Optional.of(Value.of(motion.position())) : Optional.empty();
         Optional<Stances> stance = control instanceof Motion ? Optional.of(Stances.WHEREVER) : control.stance(level);
-        if (control.cost() instanceof Control.Cost.Remote && stance.isEmpty()) {
+        if ((control.cost() instanceof Control.Cost.Remote || !control.direct()) && stance.isEmpty()) {
             stance = Optional.of(Stances.WHEREVER);
         }
         return stance.map(stances -> new Part(name, control.ref(),

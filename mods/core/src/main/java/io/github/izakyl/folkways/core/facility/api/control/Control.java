@@ -80,6 +80,14 @@ public sealed interface Control permits Signal, Port, Motion {
         return reach(level, anchor());
     }
 
+    /**
+     * Whether a resident may operate this control directly, from its {@link #stance}. A control without a direct
+     * stance is operated only by the occupant of a duty post that covers it, and a post covers it only by naming it.
+     */
+    default boolean direct() {
+        return true;
+    }
+
     /** Whether this body may write the control at all; asked on arrival, before it sits in a seat stance. */
     default boolean admits(Mob writer) {
         return true;

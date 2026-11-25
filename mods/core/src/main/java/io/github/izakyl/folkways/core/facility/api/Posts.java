@@ -109,6 +109,11 @@ public final class Posts {
         return occupant(level, post).isPresent();
     }
 
+    /** The facility's posts that cover the control, staffed or not. */
+    public List<Post> covering(ServerLevel level, FacilityDefinition facility, ControlRef control) {
+        return resolve(level, facility).stream().filter(post -> post.covers(level, control)).toList();
+    }
+
     public Optional<Post> coveringPost(ServerLevel level, FacilityDefinition facility, ControlRef control) {
         return resolve(level, facility).stream().filter(post -> post.covers(level, control))
             .filter(post -> staffed(level, post)).findFirst();

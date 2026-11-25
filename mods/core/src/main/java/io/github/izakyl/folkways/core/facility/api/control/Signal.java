@@ -48,11 +48,6 @@ public non-sealed interface Signal extends Control {
         return Optional.empty();
     }
 
-    /** The native post a facility must staff to write this signal, when the signal has one. */
-    default Optional<PostKey> requiredPost(ServerLevel level) {
-        return Optional.empty();
-    }
-
     /** Starts native preparation for a scheduled pulse without firing it. */
     default void preparePulse(ServerLevel level, Mob writer) {
     }
