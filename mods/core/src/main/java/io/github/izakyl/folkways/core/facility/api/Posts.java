@@ -176,8 +176,11 @@ public final class Posts {
         }
         for (Duty duty : List.copyOf(duties.values())) {
             var next = desired.get(duty.post.key());
-            if (next == null || !next.stance().equals(duty.post.stance())
-                    || worlds.get(next.key()) != duty.level) {
+            // An occupant keeps its place while the footings around it change, as a seat's do when a block beside
+            // it changes; a vacant duty is offered again so it approaches the current footings.
+            if (next == null || worlds.get(next.key()) != duty.level
+                    || !next.station().leaseKey(next).equals(duty.post.station().leaseKey(duty.post))
+                    || duty.occupant == null && !next.stance().equals(duty.post.stance())) {
                 withdraw(duty.post.key());
             } else {
                 duty.post = next;
