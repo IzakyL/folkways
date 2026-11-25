@@ -25,7 +25,10 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
-/** One runner owns the post, its actual weapon and any manned fixed weapon. */
+/**
+ * One runner owns the watch, its actual weapon and any manned fixed weapon. At a weapon station the watch is the
+ * station of a seat post; in a drawn zone it runs as a {@link SentryStand}, ordinary duty work.
+ */
 final class SentryWatch implements Post.Station {
     private final SentryPosts posts;
     private final Colony colony;
@@ -38,6 +41,7 @@ final class SentryWatch implements Post.Station {
     private final Stances standing;
     private final UUID fireUnit = UUID.randomUUID();
     private Post post;
+    private SentryStand stand;
     private WeaponAttack weapon;
     private WeaponStations.Manning station;
     private String status = "returning";
@@ -66,6 +70,19 @@ final class SentryWatch implements Post.Station {
 
     Post post() {
         return post;
+    }
+
+    void stand(SentryStand stand) {
+        this.stand = stand;
+    }
+
+    /** Ends the watch, whether a post or a stand runs it. */
+    void release(Colony colony) {
+        if (stand != null) {
+            stand.stop();
+        } else if (post != null) {
+            io.github.izakyl.folkways.core.facility.api.Posts.of(colony).ifPresent(posts -> posts.release(post));
+        }
     }
 
     @Override
