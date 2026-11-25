@@ -37,7 +37,7 @@ public final class NamespaceUpgradeTest {
 
     @Test
     public void versionFourRewritesOnlyDeclaredIdsOnEverySurface() {
-        assertEquals(7, DataVersion.CURRENT);
+        assertEquals(6, DataVersion.CURRENT);
         for (Surface surface : Surface.values()) {
             CompoundTag raw = new CompoundTag();
             raw.putInt("folkways_carving:resolution", 8);
@@ -180,7 +180,7 @@ public final class NamespaceUpgradeTest {
             assertEquals(key, persistent.getString("folkways_core:" + key));
             assertFalse(persistent.contains("folkways_firearms:" + key));
         }
-        // Version 7 drops per-seat crew loans; crews are no longer pinned to seats.
+        // Version 6 drops per-seat crew loans; crews are no longer pinned to seats.
         assertFalse(persistent.contains("folkways_core:vehicle_seat"));
         assertFalse(persistent.contains("folkways_firearms:vehicle_seat"));
         assertEquals("warfare_pending", persistent.getString("folkways_vanilla:warfare_pending"));
@@ -192,7 +192,7 @@ public final class NamespaceUpgradeTest {
     }
 
     @Test
-    public void versionSevenDropsSeatAssignmentsButKeepsOwnershipAndHome() {
+    public void versionSixDropsSeatAssignmentsButKeepsOwnershipAndHome() {
         CompoundTag raw = new CompoundTag();
         CompoundTag persistent = new CompoundTag();
         raw.put("NeoForgeData", persistent);
@@ -208,7 +208,7 @@ public final class NamespaceUpgradeTest {
         loan.putInt("seat", 0);
         persistent.put("folkways_core:vehicle_seat", loan);
 
-        Upgrades.upgrade(Surface.ENTITY, raw, 6);
+        Upgrades.upgrade(Surface.ENTITY, raw, 5);
 
         CompoundTag kept = persistent.getCompound("folkways_core:vehicle_crew");
         assertEquals(owner, kept.getUUID("owner"));

@@ -13,6 +13,6 @@ public final class CoreUpgrades {
         Upgrades.part("core/seat_stance", new V5_SeatStance());
         Upgrades.part("core/facilities", new V5_Facilities());
         Upgrades.part("core/seat_posts", new V6_SeatPosts());
-        Upgrades.part("core/vehicle_seats", new V7_VehicleSeats());
+        Upgrades.part("core/vehicle_seats", new V6_VehicleSeats());
     }
 }

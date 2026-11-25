@@ -9,13 +9,13 @@ import net.minecraft.nbt.CompoundTag;
  * Vehicle crews are no longer pinned to seats. A hull's `folkways_core:vehicle_crew` keeps its `owner` and home airport
  * but drops each `seatN` assignment, and a resident's `folkways_core:vehicle_seat` loan is dropped.
  */
-public final class V7_VehicleSeats implements Step {
+public final class V6_VehicleSeats implements Step {
     private static final String CREW = "folkways_core:vehicle_crew";
     private static final String SEAT = "folkways_core:vehicle_seat";
 
     @Override
     public int target() {
-        return 7;
+        return 6;
     }
 
     @Override
