@@ -361,8 +361,9 @@ With Iris shaders enabled, Core uses per-vertex rendering for SimpleBedrockModel
 corrupt vehicle geometry in Iris 1.8's bulk conversion. Vehicle models and shadows remain enabled.
 
 Colony-owned Superb Warfare vehicles register as facilities while loaded. The assistant can call `move_to` for a
-crewed mobile hull. In Control mode their command card keeps the airframe's orders, crew controls and profile picker. Resident crew assignments and colony ownership
-survive reloads; leaving releases the residents back to their ordinary work. Flight orders and deck-local parking
+crewed mobile hull. In Control mode their command card keeps the airframe's orders, crew controls and profile picker. Colony ownership
+survives reloads, and seated residents stay in their seats; who staffs which seat is not saved but settled again
+from the seats themselves. Leaving releases the residents back to their ordinary work. Flight orders and deck-local parking
 anchors also survive reloads; interrupted catapult departures stop safely before a new departure order.
 Crew can leave a supported hull at rest on pavement or a moving deck. The unit command API exposes seats,
 weapons, firing rules, routes and receipts separately from the interface windows. Ground vehicles, helicopters and
@@ -402,10 +403,13 @@ Use **Release ownership** on its command card to disembark and give it up while 
 and can be claimed only while the player's client tracks them; colony-owned vehicles remain commandable at any
 distance while loaded. Locked vehicles cannot be claimed or commanded.
 
-Enable **Vehicle crew** for residents who may board. Automatic boarding recruits residents outside Control mode by
-path ETA and fills only the seats required by the bound **Vehicle profile**: the driver and armed seats by default.
-Each staffed firing seat selects targets and fires independently under its weapon rules. Selected squads board passenger seats and keep their
-original membership after **Disembark passengers**.
+A hull's crew seats are the seats required by its bound **Vehicle profile**: the driver and armed seats by default.
+Every other seat is a passenger seat. Enable **Vehicle crew** for residents who may take a crew seat; passengers need
+no vocation. **Board** recruits residents outside Control mode by path ETA for the empty crew seats. While a hull is
+manned, any **Vehicle crew** resident may fill a crew seat left empty. Each staffed firing seat selects targets and
+fires independently under its weapon rules. Selected squads board only passenger seats and stay one squad aboard,
+remembered across reloads. Unloading sets them down beside the hull and returns them to command in their formation;
+**Disembark** also unloads them.
 
 The Colony Book's **Vehicle profile** page edits named profiles for each vehicle type: required seats, optional crew
 equipment, inventory targets and refill thresholds, energy targets and seat weapon defaults. Stationary vehicles
