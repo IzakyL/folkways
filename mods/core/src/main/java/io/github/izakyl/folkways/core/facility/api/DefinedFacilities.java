@@ -161,6 +161,9 @@ public final class DefinedFacilities {
         final FacilitySamples samples = new FacilitySamples();
         Result recent;
         CompoundTag workshopRun;
+        FacilityCrews.Call call = FacilityCrews.Call.NONE;
+        boolean releaseIdle;
+        int idleTicks;
         private Runnable unregister = () -> { };
 
         private void unpublish() {
@@ -177,6 +180,7 @@ public final class DefinedFacilities {
 
     private final Posts posts;
     private final PostRuns postRuns;
+    private final FacilityCrews crews;
 
     public Posts posts() {
         return posts;
@@ -197,6 +201,7 @@ public final class DefinedFacilities {
         server = scope.server();
         posts = new Posts(colony);
         postRuns = new PostRuns(colony, posts);
+        crews = new FacilityCrews(this, posts);
         conditions = new FacilityConditions(this, colony, server);
         scripts = new FacilityScriptRuns(this, colony, server);
         DefinedFacilityStorage.load(colony, facilities);
@@ -337,6 +342,23 @@ public final class DefinedFacilities {
 
     public Optional<RuntimeFacilities.RuntimeFacility> runtime(UUID id) {
         return runtime.values().stream().filter(definition -> definition.facility().id().equals(id)).findFirst();
+    }
+
+    /** The crew of the facility with this internal id: its posts, called and let go as one. */
+    public Optional<Crew> crew(UUID id) {
+        return Stream.concat(facilities.values().stream(), runtimeEntries.values().stream())
+            .filter(entry -> entry.facility.id().equals(id)).findFirst().map(this::crewOf);
+    }
+
+    private Crew crewOf(Entry entry) {
+        return crews.of(entry, runtimeEntries.get(entry.facility.name()) == entry
+            ? Optional.ofNullable(runtime.get(entry.facility.name())) : Optional.empty());
+    }
+
+    void saveIfOwned(Entry entry) {
+        if (facilities.get(entry.facility.name()) == entry) {
+            save();
+        }
     }
 
     public boolean runtime(String name) {
@@ -652,6 +674,8 @@ public final class DefinedFacilities {
             } else {
                 if (previous != null) {
                     next.recent = previous.recent;
+                    next.call = previous.call;
+                    next.releaseIdle = previous.releaseIdle;
                     next.days.putAll(previous.days);
                     next.days.keySet().retainAll(next.facility.switches().keySet());
                     next.facility.switches().forEach((name, current) -> {
@@ -1014,9 +1038,14 @@ public final class DefinedFacilities {
         });
         List<ServerLevel> worlds = new ArrayList<>();
         server.getAllLevels().forEach(worlds::add);
-        posts.refresh(worlds, declared);
+        List<Entry> entries = Stream.concat(facilities.values().stream(), runtimeEntries.values().stream()).toList();
+        Set<io.github.izakyl.folkways.core.facility.api.control.PostKey> called = new HashSet<>();
+        Set<io.github.izakyl.folkways.core.facility.api.control.PostKey> dismissed = new HashSet<>();
+        crews.calls(entries, called, dismissed);
+        posts.refresh(worlds, declared, called, dismissed);
         postRuns.tick();
         tickFacilities();
+        crews.release(entries, this::crewOf);
         if (profile != null) {
             profile.tick(server.getTickCount(), System.nanoTime() - started);
         }

@@ -17,6 +17,7 @@ const CLOSE = { id: FACILITY + "button.close" };
 const TARGET = { id: FACILITY + "target.pick" };
 const NIGHT = { id: FACILITY + "toggle.night" };
 const READOUT = FACILITY + "readout.lever";
+const CREW = "folkways.rts.facility.crew";
 
 test("RTS facility card opens and closes a gate with both camera layouts", async ({}, testInfo) => {
   test.setTimeout(BUDGET.standard);
@@ -133,6 +134,26 @@ test("RTS facility card opens and closes a gate with both camera layouts", async
     await waitForTargetRun(true);
     await input.click(client, await worldPoint(-3), { button: "right" });
     await waitForTargetRun(false);
+
+    // Without posts the card has no crew group. A seat post gives it one: Board calls a resident to the post,
+    // Disembark sends it back to work, and the release setting is kept on the facility.
+    expect(selectElement(await card(), { id: CREW })).toBeUndefined();
+    await server.run(ADD_POST, gate);
+    await waitForElement(client, { id: CREW });
+    const crew = async () => {
+      await tick.sprint(server, 10);
+      await frames(client, 3);
+      return server.run(READ_CREW, gate);
+    };
+    expect(await crew()).toEqual({ posts: 1, staffed: 0, releaseIdle: false });
+    await clickElement(client, { id: CREW + ".board" });
+    await expect.poll(async () => (await crew()).staffed, { timeout: 60_000 }).toBe(1);
+    await expect.poll(async () => selectElement(await card(), { id: CREW + ".disembark" })?.active).toBe(true);
+    await clickElement(client, { id: CREW + ".disembark" });
+    await expect.poll(async () => (await crew()).staffed, { timeout: 30_000 }).toBe(0);
+    // The toggle's box is its first child; its words beside it do not switch it.
+    await clickElement(client, { within: CREW + ".release_idle", path: [0] });
+    await expect.poll(async () => (await crew()).releaseIdle).toBe(true);
   } catch (error) {
     pair?.failing(error);
     throw error;
@@ -150,5 +171,35 @@ return Map.of("shell", parameters.get("shell"), "charges", parameters.get("charg
   "lever", level.getBlockState(lever).getValue(LeverBlock.POWERED),
   "door", level.getBlockState(door).getValue(DoorBlock.OPEN),
   "night", view.triggers().get("night"));
+` }),
+});
+
+// A create seat west of the lever becomes an on-demand post of the gate.
+const ADD_POST = defineTask<Vec & { colony: string }, boolean>({
+  name: "folkways.rts-facility-card.add-post", side: "server",
+  source: javaTask({ imports: [...SERVER_IMPORTS, "net.minecraft.core.registries.BuiltInRegistries",
+    "net.minecraft.resources.ResourceLocation"], body: GATE_SCENE + `
+var seat = lever.west();
+level.setBlockAndUpdate(seat, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:white_seat")).defaultBlockState());
+var data = new LinkedHashMap<String, Object>(facilities.read(name).orElseThrow().data());
+data.put("extent", Map.of("elements", List.of(Map.of("space", Map.of("dimension", level.dimension().location().toString()),
+  "min", List.of(x - 2, y, z), "max", List.of(x, y + 1, z)))));
+data.put("anchor", List.of(x - 1, y, z));
+data.remove("anchor_space");
+data.put("posts", Map.of("watch", Map.of("stance", Map.of("seat_block", List.of(-1, 0, 0)), "staffing", "on_demand")));
+var problems = facilities.apply(facilities.preview(name, Optional.of(data)));
+if (!problems.isEmpty()) {
+  throw new IllegalStateException(problems.toString());
+}
+return true;
+` }),
+});
+
+const READ_CREW = defineTask<Vec & { colony: string }, { posts: number; staffed: number; releaseIdle: boolean }>({
+  name: "folkways.rts-facility-card.read-crew", side: "server",
+  source: javaTask({ imports: SERVER_IMPORTS, body: GATE_SCENE + `
+var facility = facilities.facilities().stream().filter(one -> one.name().equals(name)).findFirst().orElseThrow();
+var crew = facilities.crew(facility.id()).orElseThrow();
+return Map.of("posts", crew.posts(level), "staffed", crew.staffed(level), "releaseIdle", crew.releaseIdle());
 ` }),
 });

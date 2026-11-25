@@ -55,6 +55,7 @@ public final class VehicleController {
     private String action = "STOP";
     private boolean decoy;
     private boolean sprint;
+    private long orderedAt = Long.MIN_VALUE;
 
     private VehicleController(VehicleEntity vehicle) {
         this.vehicle = vehicle;
@@ -87,6 +88,15 @@ public final class VehicleController {
         return "folkways.rts.unit.state." + action.toLowerCase(Locale.ROOT);
     }
 
+    private void ordered() {
+        orderedAt = vehicle.level().getGameTime();
+    }
+
+    /** Whether an order was accepted this tick or the last; even a Stop starts the idle time over. */
+    public boolean justOrdered() {
+        return vehicle.level().getGameTime() - orderedAt <= 1;
+    }
+
     public boolean idle() {
         return order.action() == Vehicles.Action.STOP;
     }
@@ -103,6 +113,7 @@ public final class VehicleController {
 
     public void command(Vehicles.Order next, List<Vec3> route, LandingSites.Site arriving,
                         LandingSites.Site departing) {
+        ordered();
         boolean aircraft = vehicle.getEngineInfo() instanceof EngineInfo.Helicopter;
         boolean airborne = WarfareAirfields.get().airborne(vehicle);
         boolean parked = parked(airborne);
@@ -185,10 +196,12 @@ public final class VehicleController {
     }
 
     public void decoy() {
+        ordered();
         decoy = true;
     }
 
     public void toggleSprint() {
+        ordered();
         sprint = !sprint;
     }
 

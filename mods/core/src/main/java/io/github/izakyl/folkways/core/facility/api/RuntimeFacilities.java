@@ -27,11 +27,17 @@ public final class RuntimeFacilities {
         void run(ServerPlayer player, String routine);
     }
 
+    /** A runtime facility; {@code crew} is how its posts are called and let go, when it has posts of its own. */
     public record RuntimeFacility(FacilityDefinition facility, Component title, boolean listed, List<Stances.Seat> seats,
-                                Optional<Accepted> accepted) {
+                                Optional<Accepted> accepted, Optional<Crew> crew) {
 
         public RuntimeFacility {
             seats = List.copyOf(seats);
+        }
+
+        public RuntimeFacility(FacilityDefinition facility, Component title, boolean listed, List<Stances.Seat> seats,
+                Optional<Accepted> accepted) {
+            this(facility, title, listed, seats, accepted, Optional.empty());
         }
     }
 

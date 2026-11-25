@@ -22,7 +22,7 @@ const SECOND_HULL = process.env.FOLKWAYS_SECOND_HULL ?? "superbwarfare:bmp_2";
 
 type Units = {
   units: { id: string; kind: string; members: number; seats: number; reserved: number; aboard: number;
-    altitude: string; facilityMove: boolean; routePoints: number }[];
+    altitude: string; facilityMove: boolean; routePoints: number; passengers: boolean }[];
   focus: string; selected: string[]; vehicles: string[];
 };
 
@@ -167,6 +167,21 @@ test("RTS command card: select a vehicle, board it, pick its profile; squads, ai
     await expectCard(client, ["move", "attack", "stop", "crew", "board", "disembark"],
       ["op.land", "op.loiter", "altitude"]);
     await shoot("10-card-mixed-airframes");
+    await waitForElement(client, { id: UNIT + "unload" }, { state: "absent" });
+
+    // A selected squad embarks into the LAV's berths; its card offers Unload squads only while a squad is aboard.
+    await dragAround(client, origin, residents.slice(0, 2));
+    await clickElement(client, { id: UNIT + "board" });
+    await clickEntity(client, origin, lav);
+    await waitUnits(client, server, "squad aboard the LAV", value =>
+      value.units.some(unit => unit.id === lav && unit.passengers), 400);
+    await selectVehicles(client, [lav]);
+    await expectCard(client, ["crew", "board", "disembark", "unload", "release_idle"], []);
+    await shoot("11-card-squad-aboard");
+    await clickElement(client, { id: UNIT + "unload" });
+    await waitUnits(client, server, "squad unloaded", value =>
+      value.units.some(unit => unit.id === lav && !unit.passengers));
+    await waitForElement(client, { id: UNIT + "unload" }, { state: "absent" });
   } catch (error) {
     pair?.failing(error);
     throw error;
@@ -237,6 +252,7 @@ for(var unit:ClientUnits.units()){
     return false;}).orElse(false)).count();
   units.add(Map.of("id",unit.id().toString(),"kind",unit.kind().name(),"members",unit.members().size(),
     "seats",unit.seats().size(),"reserved",reserved,"aboard",aboard,"altitude",unit.altitude().name(),
+    "passengers",unit.passengers(),
     "routePoints",unit.status().route().points().size(),"facilityMove",unit.facility().stream()
       .flatMap(facility->facility.card().elements().stream())
       .anyMatch(element->element instanceof io.github.izakyl.folkways.core.card.api.Card.Element.Target target

@@ -69,6 +69,6 @@ public final class WarfareIntegration {
             RoutineCards.destinationAndDeposit(vehicle.getUUID(), "warfare_" + vehicle.getUUID(),
                 WorldSpaces.at(vehicle), controls, "destination", List.of(), List.of(vehicle.getUUID())), vehicle.getDisplayName(), false, seats,
             Optional.of((player, routine) -> WarfareVehicles.provider().routineStarted(colony, player, vehicle,
-                routine))));
+                routine)), Optional.of(new VehicleCrew(vehicle, colony))));
     }
 }

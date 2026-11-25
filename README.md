@@ -151,7 +151,8 @@ For a machine, such as a door raised by a valve handle, the assistant reads how 
 its controls without moving the machine, so it knows which control to turn and which way. A machine that turns
 goods into others can become a workshop: residents bring it what orders need and carry the products back.
 Open the facility card from **Facilities**, or select the facility in **Control**. Its card can run routines,
-show readings, change parameters or switch scheduled triggers on and off. A card command can also ask for an
+show readings, change parameters or switch scheduled triggers on and off. A facility with posts can **Board** its
+posts now, **Disembark** to send their residents back to work, and **Release posts when idle**. A card command can also ask for an
 area: click two corners in the world. A mobile facility can reposition itself while sweeping a picked box.
 The facility area is protected.
 Residents can walk through a projected gate while its opening conditions hold. Closed gates block their routes.

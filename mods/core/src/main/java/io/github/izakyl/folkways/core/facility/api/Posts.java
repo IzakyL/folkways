@@ -25,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
@@ -161,14 +162,20 @@ public final class Posts {
         }
     }
 
-    void refresh(Collection<ServerLevel> levels, Map<ServerLevel, List<Post>> definitions) {
+    /**
+     * Offers every post that is wanted: a standing post unless its crew was let go, any post its crew was called to,
+     * and any post a run asks for.
+     */
+    void refresh(Collection<ServerLevel> levels, Map<ServerLevel, List<Post>> definitions, Set<PostKey> called,
+            Set<PostKey> dismissed) {
         Map<PostKey, Post> desired = new LinkedHashMap<>();
         Map<PostKey, ServerLevel> worlds = new HashMap<>();
         for (ServerLevel level : levels) {
             List<Post> found = new ArrayList<>(definitions.getOrDefault(level, List.of()));
             SOURCES.forEach(source -> found.addAll(source.resolve(level, colony)));
             for (Post post : found) {
-                if (post.demand().staffing() == Post.Staffing.STANDING || requests.containsKey(post.key())) {
+                if (post.demand().staffing() == Post.Staffing.STANDING && !dismissed.contains(post.key())
+                        || called.contains(post.key()) || requests.containsKey(post.key())) {
                     desired.putIfAbsent(post.key(), post);
                     worlds.putIfAbsent(post.key(), level);
                 }

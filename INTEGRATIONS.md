@@ -408,8 +408,8 @@ Every other seat is a passenger seat. Enable **Vehicle crew** for residents who 
 no vocation. **Board** recruits residents outside Control mode by path ETA for the empty crew seats. While a hull is
 manned, any **Vehicle crew** resident may fill a crew seat left empty. Each staffed firing seat selects targets and
 fires independently under its weapon rules. Selected squads board only passenger seats and stay one squad aboard,
-remembered across reloads. Unloading sets them down beside the hull and returns them to command in their formation;
-**Disembark** also unloads them.
+remembered across reloads. **Unload squads**, shown while a squad is aboard, sets them down beside the hull and
+returns them to command in their formation; **Disembark** also unloads them.
 
 The Colony Book's **Vehicle profile** page edits named profiles for each vehicle type: required seats, optional crew
 equipment, inventory targets and refill thresholds, energy targets and seat weapon defaults. Stationary vehicles

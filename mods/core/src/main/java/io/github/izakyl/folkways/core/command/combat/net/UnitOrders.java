@@ -13,6 +13,7 @@ import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.command.combat.control.CombatSelectionOwnership;
 import io.github.izakyl.folkways.core.command.combat.group.UnitGroups;
+import io.github.izakyl.folkways.core.command.api.CrewSelection;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -69,6 +70,10 @@ public final class UnitOrders {
             || request.operation() == UnitRequest.Operation.FACILITY_PARAMETER
             || request.operation() == UnitRequest.Operation.FACILITY_CHOICE) {
             return FacilityOrders.apply(player, colony, request);
+        }
+        if (crewed(request) && player.serverLevel().getEntity(request.unit()) == null
+                && FacilityOrders.selectable(player, colony, request.unit())) {
+            return FacilityOrders.crew(player, colony, request);
         }
         var group = UnitGroups.of(colony).group(request.unit());
         if (request.operation() == UnitRequest.Operation.RULE && group.isPresent()) {
@@ -171,6 +176,15 @@ public final class UnitOrders {
         };
     }
 
+    /** Calling a crew, letting it go and its release when idle reach a facility's crew as they reach a hull's. */
+    private static boolean crewed(UnitRequest request) {
+        return switch (request.operation()) {
+            case BOARD -> request.residents().isEmpty();
+            case LEAVE, RELEASE_IDLE -> true;
+            default -> false;
+        };
+    }
+
     public static boolean available(ServerPlayer player, Colony colony, Entity entity) {
         return entity.isAlive() && CombatSelectionOwnership.of(colony).available(player, entity.getUUID())
             && entity.level() == player.level()
@@ -237,7 +251,7 @@ public final class UnitOrders {
                 entity.getPersistentData().getBoolean(Vehicles.RELEASE_IDLE), Vehicles.altitude(entity),
                 DefinedFacilities.of(colony).flatMap(facilities -> facilities.facility(entity.getUUID()).map(facility ->
                     new UnitSnapshot.FacilityUnit(facility.extent(), facility.card(), facilities.triggerStates(facility.name()),
-                        Map.of())))));
+                        Map.of(), 0, 0))), !CrewSelection.aboard(colony, entity.getUUID()).isEmpty()));
         }
         units.addAll(FacilityOrders.units(player, colony));
         return new UnitSnapshot(colony.id(), units.stream().limit(512).toList(),

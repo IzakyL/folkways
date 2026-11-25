@@ -7,7 +7,12 @@ import io.github.izakyl.folkways.core.card.client.CardView;
 import io.github.izakyl.folkways.core.card.net.CardStatus;
 import io.github.izakyl.folkways.core.command.combat.net.ClientUnits;
 import io.github.izakyl.folkways.core.command.combat.net.UnitSnapshot;
+import io.github.izakyl.folkways.core.card.client.CommandButton;
+import io.github.izakyl.folkways.core.front.api.ui.Rows;
+import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.front.client.Overhead;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Toggle;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -21,23 +26,32 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * The selected facility's card in the command view: the card as every window draws it, with the command view's
- * hotkeys on its commands and targets picked in the world.
+ * hotkeys on its commands and targets picked in the world. A facility served by posts has the vehicle card's framed
+ * crew group under it: call the crew, let it go, and let it go on its own when idle.
  */
 final class FacilityCard implements UnitWindow.Panel, CardView.Host {
     static final ItemStack ICON = new ItemStack(Items.LEVER);
     private static final float FRAME_WIDTH = 34;
     private static final float TITLE_AND_FRAME = 22 + 22;
     private static final float WAITING = 12 + 5 + 12;
+    static final String CREW = "folkways.rts.facility.crew";
+    // Wide enough for the release setting inside the framed crew group.
+    private static final float CREW_WIDTH = 130;
 
     private final UnitWindow owner;
     private UnitSnapshot.Unit unit;
     private CardView view;
+    private UIElement crew;
+    private Label staffed;
+    private CommandButton leave;
+    private Toggle release;
 
     FacilityCard(UnitWindow owner, List<UnitSnapshot.Unit> facilities) {
         this.owner = owner;
         this.unit = facilities.size() == 1 && facilities.getFirst().facility().isPresent() ? facilities.getFirst() : null;
         this.view = unit == null ? null : CardView.of(ClientUnits.facilityStatus(unit.id()).orElseGet(this::known),
             this);
+        attachCrew();
     }
 
     boolean refresh(List<UnitSnapshot.Unit> facilities) {
@@ -45,9 +59,20 @@ final class FacilityCard implements UnitWindow.Panel, CardView.Host {
             || !unit.id().equals(facilities.getFirst().id())) {
             return false;
         }
+        UnitSnapshot.Unit before = unit;
         unit = facilities.getFirst();
+        if (posts(before) != posts(unit)) {
+            return false;
+        }
         // The window also refreshes on camera mode changes, which change the keys with the same status.
         view = view.redraw(ClientUnits.facilityStatus(unit.id()).orElseGet(this::known));
+        attachCrew();
+        if (crew != null) {
+            UnitSnapshot.FacilityUnit facility = unit.facility().orElseThrow();
+            staffed.setText(staffedText(facility));
+            leave.setActive(facility.staffed() > 0);
+            release.setOn(unit.releaseWhenIdle(), false);
+        }
         return true;
     }
 
@@ -69,14 +94,76 @@ final class FacilityCard implements UnitWindow.Panel, CardView.Host {
         return view == null ? CardView.waiting(Component.translatable("folkways.rts.facility.waiting")) : view.body();
     }
 
+    /** The crew group closes the card's page, so it scrolls with the card; a redraw refills the page without it. */
+    private void attachCrew() {
+        if (view == null || posts(unit) == 0) {
+            return;
+        }
+        if (crew == null) {
+            crew();
+        }
+        if (crew.getParent() != null) {
+            crew.getParent().removeChild(crew);
+        }
+        view.card().addChildren(crew);
+    }
+
+    private UIElement crew() {
+        UnitSnapshot.FacilityUnit facility = unit.facility().orElseThrow();
+        UUID id = unit.id();
+        crew = CrewGroup.frame(CREW);
+        UIElement row = CrewGroup.row();
+        CommandButton board = button("board", net.minecraft.world.item.Items.MINECART, "board");
+        board.setOnClick(event -> {
+            if (event.button == 0) {
+                owner.track(ClientUnits.board(id, List.of()), id);
+            }
+        });
+        leave = button("disembark", net.minecraft.world.item.Items.OAK_DOOR, "disembark");
+        leave.setActive(facility.staffed() > 0);
+        leave.setOnClick(event -> {
+            if (event.button == 0 && leave.isActive()) {
+                owner.track(ClientUnits.leave(id, -1), id);
+            }
+        });
+        staffed = Rows.note(staffedText(facility));
+        Tokens.name(staffed, CREW + ".staffed");
+        row.addChildren(board, leave, staffed);
+        release = CrewGroup.releaseIdle(CREW + ".release_idle", Component.translatable(CREW + ".release_idle"),
+            Component.translatable(CREW + ".release_idle.tip"), unit.releaseWhenIdle(),
+            on -> owner.track(ClientUnits.releaseWhenIdle(id, on), id));
+        crew.addChildren(row, release);
+        return crew;
+    }
+
+    /** The vehicle card's crew command, with the facility's own words for what it does. */
+    private static CommandButton button(String name, net.minecraft.world.item.Item icon, String title) {
+        CommandButton press = new CommandButton(new ItemStack(icon));
+        Tokens.name(press, CREW + "." + name);
+        press.style(style -> style.tooltips(Component.translatable(UnitPanel.KEY + title),
+            Component.translatable(CREW + "." + name + ".tip")));
+        return press;
+    }
+
+    private static Component staffedText(UnitSnapshot.FacilityUnit facility) {
+        return Component.translatable(CREW + ".staffed", facility.staffed(), facility.posts());
+    }
+
+    private static int posts(UnitSnapshot.Unit unit) {
+        return unit == null ? 0 : unit.facility().map(UnitSnapshot.FacilityUnit::posts).orElse(0);
+    }
+
     @Override
     public float preferredHeight() {
-        return (view == null ? WAITING : view.height()) + TITLE_AND_FRAME;
+        // Until the page is laid out with the crew group in it, make room for the group.
+        float crewHeight = crew != null && crew.getSizeHeight() <= 0 ? 5 + CrewGroup.ROW + CrewGroup.TOGGLE : 0;
+        return (view == null ? WAITING : view.height()) + crewHeight + TITLE_AND_FRAME;
     }
 
     @Override
     public float preferredWidth() {
-        return (view == null ? 130 : view.width()) + FRAME_WIDTH;
+        float width = view == null ? 130 : view.width();
+        return (posts(unit) > 0 ? Math.max(width, CREW_WIDTH) : width) + FRAME_WIDTH;
     }
 
     @Override
