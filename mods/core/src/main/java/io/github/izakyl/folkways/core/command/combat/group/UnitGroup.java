@@ -108,6 +108,9 @@ public final class UnitGroup {
     private final Set<UUID> pointWaitingMembers = new LinkedHashSet<>();
     private int pointPathRetries;
     private long pointRetryAt;
+    // The vehicle the squad rides as passengers, and the formation it gets down in; both are persisted.
+    UUID aboard;
+    Deployment.Formation formation;
     boolean changed;
 
     UnitGroup(UnitGroups owner, UUID id) {
@@ -142,6 +145,24 @@ public final class UnitGroup {
 
     public Set<UUID> members() {
         return Set.copyOf(members);
+    }
+
+    public Optional<UUID> aboard() {
+        return Optional.ofNullable(aboard);
+    }
+
+    /** The squad's formation: its current deployment's, else the one it boarded in, else a loose line. */
+    public Deployment.Formation formation() {
+        return deployment != null ? deployment.formation() : formation != null ? formation : new Deployment.Formation(2);
+    }
+
+    /** Commands end; the squad rides the vehicle as one unit, remembering its formation. */
+    void embark(UUID vehicle) {
+        owner.requireGroup(this);
+        Deployment.Formation kept = formation();
+        release();
+        aboard = vehicle;
+        formation = kept;
     }
 
     public Phase phase() {

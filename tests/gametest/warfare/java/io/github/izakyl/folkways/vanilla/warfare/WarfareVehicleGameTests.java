@@ -223,11 +223,10 @@ public final class WarfareVehicleGameTests {
         if (f.vehicle.getSeatIndex(f.body) != controller) {
             helper.assertTrue(f.vehicle.changeSeat(f.body, controller), "native turret controller seat");
         }
-        VehicleSeats.assign(f.vehicle, f.body, f.vehicle.getSeatIndex(f.body));
-        helper.assertTrue(VehicleSeats.holds(f.vehicle, f.body), "native gunner owns a real mobile seat lease");
-        Cleanup.on(helper, () -> VehicleSeats.release(f.vehicle, f.vehicle.getSeatIndex(f.body)));
+        VehicleSeats.own(f.vehicle, f.body.colonyId().orElseThrow());
+        helper.assertTrue(VehicleSeats.holds(f.vehicle, f.body), "the seated colony gunner holds its native seat");
         int seat = f.vehicle.getSeatIndex(f.body);
-        var station = new VehiclePost(f.vehicle, seat, f.body);
+        var station = new VehiclePost(f.vehicle, seat, f.body, true, () -> true);
         var duty = Posts.of(colony).orElseThrow().duty(station.post(f.level), () -> station.demanded(f.level));
         helper.assertTrue(((Workload.Continuous) duty.spec().workload()).holds(f.level, TestWorker.of(f.body)),
             "native gunner takes the duty post");

@@ -138,6 +138,11 @@ public final class ClientUnits {
         return send(unit, UnitRequest.Operation.PROFILE_BIND, List.of(profile), -1, -1, STOP, "", WeaponRules.DEFAULT);
     }
 
+    /** Embarked squads get down beside the vehicle and return to command. */
+    public static long unload(UUID unit) {
+        return send(unit, UnitRequest.Operation.UNLOAD, List.of(), -1, -1, STOP, "", WeaponRules.DEFAULT);
+    }
+
     public static long releaseWhenIdle(UUID unit, boolean on) {
         return send(unit, UnitRequest.Operation.RELEASE_IDLE, List.of(), -1, on ? 1 : 0, STOP, "", WeaponRules.DEFAULT);
     }

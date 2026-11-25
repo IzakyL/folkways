@@ -67,9 +67,10 @@ public record WarfareDrive(VehicleEntity vehicle) implements Signal {
 
     @Override
     public boolean admits(Mob writer) {
-        return Bodies.of(writer).filter(body ->
-            VehicleSeats.assigned(vehicle, 0).filter(body.id()::equals).isPresent()
-                && VehicleSeats.owner(vehicle).equals(body.colonyId())).isPresent();
+        // Whoever drives is whoever sits in the driver's seat for the owning colony; no one is pinned to it.
+        return Bodies.of(writer).filter(body -> VehicleSeats.holds(vehicle, body, 0)
+            || writer.getVehicle() != vehicle && VehicleSeats.owner(vehicle).equals(body.colonyId())
+                && vehicle.getNthEntity(0) == null).isPresent();
     }
 
     @Override

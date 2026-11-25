@@ -494,7 +494,7 @@ public final class VehicleCommandGameTests {
             faster.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(.5);
             helper.assertTrue(WarfareVehicles.provider().boardAvailable(f.vehicle, f.colony, List.of()).accepted(),
                 "automatic boarding is accepted");
-            helper.assertTrue(VehicleSeats.assigned(f.vehicle, 0).filter(faster.getUUID()::equals).isPresent(),
+            helper.assertTrue(WarfareCrew.pickAt(f.vehicle, 0).filter(faster.getUUID()::equals).isPresent(),
                 "longer path with faster ETA wins the driver seat: " + WarfareVehicles.provider().seats(f.vehicle)
                     + " slow=" + f.body.getAttributeValue(Attributes.MOVEMENT_SPEED)
                     + " fast=" + faster.getAttributeValue(Attributes.MOVEMENT_SPEED));
@@ -553,7 +553,7 @@ public final class VehicleCommandGameTests {
                 helper.assertTrue(((Workload.Continuous) retry.spec().workload()).holds(f.level, TestWorker.of(probe)),
                     "a refused native mount keeps the boarding holding running");
                 helper.assertFalse(probe.isPassenger(), "the waiting holding respects native remount cooldown");
-                VehicleSeats.release(f.vehicle, 0);
+                WarfareCrew.unpick(probe.getUUID(), f.vehicle, 0);
             } finally {
                 probe.stopRiding();
                 probe.discard();
@@ -711,7 +711,7 @@ public final class VehicleCommandGameTests {
         });
         helper.succeedWhen(() -> {
             helper.assertTrue(f.tick() > 110, "wait for release");
-            helper.assertTrue(!f.body.isPassenger() && !f.body.getPersistentData().contains(VehicleSeats.SEAT),
+            helper.assertTrue(!f.body.isPassenger() && !WarfareCrew.picked(f.body.getUUID()),
                 "seat and control reservation are released");
             helper.assertTrue(f.body.getPersistentData().getInt(WORK + "/ticks") > before[0],
                 "the original labour source resumes without losing its job");
@@ -2244,14 +2244,27 @@ public final class VehicleCommandGameTests {
         f.bindDriver();
         ResidentEntity first = f.person(f.start.add(0, 0, 8));
         ResidentEntity second = f.person(f.start.add(0, 0, 10));
+        // Passengers need no crew vocation.
+        first.licences().allow(first.licences().trade(Vocations.required(WarfareCrew.CREW)).orElseThrow(), false);
         var group = UnitGroups.of(f.colony).stopSelection(List.of(first, second));
         UUID id = group.id();
+        var formation = group.formation();
         helper.assertTrue(WarfareVehicles.provider().boardAvailable(f.vehicle, f.colony, List.of(first, second)).accepted(),
-            "whole squad assigned passenger seats");
+            "whole squad embarks into berths");
+        helper.assertTrue(group.aboard().filter(f.vehicle.getUUID()::equals).isPresent(), "the squad is aboard as a squad");
+        var kept = f.colony.kept(ResourceLocation.fromNamespaceAndPath("folkways_core", "unit_groups"))
+            .getList("groups", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        helper.assertTrue(kept.stream().map(CompoundTag.class::cast).anyMatch(row -> row.getUUID("id").equals(id)
+            && row.hasUUID("aboard") && row.getUUID("aboard").equals(f.vehicle.getUUID())),
+            "the aboard relation is persisted with the squad");
         boolean[] left = {false};
         helper.onEachTick(() -> {
             if (!left[0] && first.getVehicle() == f.vehicle && second.getVehicle() == f.vehicle) {
-                helper.assertTrue(WarfareVehicles.provider().leave(f.vehicle, -2).accepted(), "passengers disembark");
+                var seats = WarfareVehicles.provider().seats(f.vehicle);
+                helper.assertTrue(seats.get(f.vehicle.getSeatIndex(first)).role() == Vehicles.Role.PASSENGER
+                    && seats.get(f.vehicle.getSeatIndex(second)).role() == Vehicles.Role.PASSENGER,
+                    "the squad sits in berths, never crew seats");
+                helper.assertTrue(WarfareVehicles.provider().unload(f.vehicle, f.colony).accepted(), "squad unloads");
                 left[0] = true;
             }
         });
@@ -2263,11 +2276,64 @@ public final class VehicleCommandGameTests {
                     + " route=" + f.labor.route(first).stream().map(node -> node.spec().toString()).toList());
             }
             helper.assertTrue(left[0] && first.getVehicle() == null && second.getVehicle() == null, "both disembarked");
-            helper.assertTrue(UnitGroups.of(f.colony).ofResident(first.id()).orElseThrow().id().equals(id)
+            var squad = UnitGroups.of(f.colony).ofResident(first.id()).orElseThrow();
+            helper.assertTrue(squad.id().equals(id)
                 && UnitGroups.of(f.colony).ofResident(second.id()).orElseThrow().id().equals(id),
                 "original squad identity and members survive transport");
+            helper.assertTrue(squad.aboard().isEmpty() && squad.formation().equals(formation),
+                "the squad is back under command in its formation");
+            helper.assertTrue(first.distanceTo(f.vehicle) < 8 && second.distanceTo(f.vehicle) < 8,
+                "the squad gets down beside the hull");
             helper.assertTrue(f.body.getVehicle() == f.vehicle, "driver remains aboard");
         });
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
+        timeoutTicks = 400)
+    public static void passengerWithoutCrewVocationRidesABerth(GameTestHelper helper) {
+        Scene f = new Scene(helper, "lav_150", 96, 64);
+        f.bindDriver();
+        ResidentEntity rider = f.person(f.start.add(0, 0, 8));
+        rider.licences().allow(rider.licences().trade(Vocations.required(WarfareCrew.CREW)).orElseThrow(), false);
+        helper.assertTrue(WarfareVehicles.provider().seats(f.vehicle).get(1).role() == Vehicles.Role.PASSENGER,
+            "seat one is a berth");
+        helper.assertFalse(WarfareCrew.crewAllowed(rider), "the rider is not crew");
+        helper.assertTrue(WarfareVehicles.provider().board(f.vehicle, rider, 1).accepted(),
+            "a berth admits a resident without the crew vocation");
+        helper.succeedWhen(() -> helper.assertTrue(rider.getVehicle() == f.vehicle
+            && f.vehicle.getSeatIndex(rider) == 1, "the rider walks to the hull and sits in its berth"));
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands")
+    public static void crewPostsComeOnlyFromProfileSeats(GameTestHelper helper) {
+        Scene f = new Scene(helper, "lav_150", 96, 64, false);
+        f.bindDriver();
+        helper.assertTrue(f.body.getVehicle() == f.vehicle || f.body.startRiding(f.vehicle, true), "driver rides");
+        helper.assertTrue(f.vehicle.getSeatIndex(f.body) == 0 || f.vehicle.changeSeat(f.body, 0), "driver seat");
+        // A reload forgets the order; the seated driver is found again by its post.
+        WarfareCrew.unpick(f.body.getUUID(), f.vehicle, 0);
+        VehicleProfile base = WarfareCrew.profile(f.vehicle, f.colony);
+        helper.assertTrue(postSeats(f).equals(Set.of(0)), "by default only the driver seat is a post: " + postSeats(f));
+        var profiles = new VehicleProfiles(f.colony, f.level.registryAccess());
+        VehicleProfile crewed = new VehicleProfile(UUID.randomUUID(), "Two crew", base.type(), Set.of(0, 2),
+            Optional.empty(), List.of(), 0, Map.of());
+        profiles.replace(crewed);
+        profiles.bind(f.vehicle, crewed.id(), crewed.type());
+        helper.assertTrue(postSeats(f).equals(Set.of(0, 2)), "the profile's seats are the posts: " + postSeats(f));
+        var seats = WarfareVehicles.provider().seats(f.vehicle);
+        helper.assertTrue(seats.get(1).role() == Vehicles.Role.PASSENGER && seats.get(2).role() != Vehicles.Role.PASSENGER,
+            "every other seat is a berth");
+        helper.assertTrue(WarfareCrew.posts(f.level, f.colony).stream().allMatch(post -> post.requirement().isPresent()),
+            "crew posts need the crew vocation");
+        WarfareVehicles.provider().leave(f.vehicle, -1);
+        helper.assertTrue(postSeats(f).isEmpty(), "an unmanned hull asks for no crew");
+        helper.succeed();
+    }
+
+    private static Set<Integer> postSeats(Scene f) {
+        return WarfareCrew.posts(f.level, f.colony).stream()
+            .filter(post -> post.key().owner().equals(f.vehicle.getUUID()))
+            .map(post -> Integer.parseInt(post.key().name())).collect(java.util.stream.Collectors.toSet());
     }
 
     @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
@@ -2306,7 +2372,7 @@ public final class VehicleCommandGameTests {
                 helper.assertTrue(f.labor.route(hauler).stream()
                     .filter(node -> node.spec().owner().equals(owner) && !node.spec().needs().isEmpty()).count() <= 1,
                     "one supply service publishes one receipt for the stock deficit");
-                helper.assertTrue(hauler.getPersistentData().getCompound(VehicleSeats.SEAT).isEmpty(),
+                helper.assertFalse(WarfareCrew.picked(hauler.getUUID()),
                     "the supply hauler has no boarding duty");
                 helper.assertFalse(hauler.isPassenger(), "the supply hauler works on foot");
                 helper.assertTrue(f.body.getVehicle() == f.vehicle, "the driver retains the mounted duty during supply");
@@ -2361,7 +2427,7 @@ public final class VehicleCommandGameTests {
             "accepted STOP resets idle delay"));
         helper.runAfterDelay(405, () -> {
             helper.assertTrue(enabled.vehicle.getPassengers().isEmpty(), "enabled vehicle releases crew");
-            helper.assertTrue(VehicleSeats.assigned(enabled.vehicle, 0).isEmpty(), "seat assignment released");
+            helper.assertTrue(WarfareCrew.pickAt(enabled.vehicle, 0).isEmpty(), "seat order released");
             helper.assertTrue(disabled.body.getVehicle() == disabled.vehicle, "disabled vehicle keeps crew");
             helper.assertTrue(VehicleSeats.owner(enabled.vehicle).filter(enabled.colony.id()::equals).isPresent(),
                 "idle release preserves colony ownership");
@@ -2529,22 +2595,20 @@ public final class VehicleCommandGameTests {
         wreck.bindDriver();
         wreck.vehicle.setWreck(true);
         WarfareVehicles.tick(new EntityTickEvent.Pre(wreck.vehicle));
-        helper.assertFalse(wreck.body.getPersistentData().contains(VehicleSeats.SEAT), "wreck releases crew work");
+        helper.assertFalse(WarfareCrew.picked(wreck.body.getUUID()), "wreck releases crew work");
         helper.assertTrue(VehicleSeats.owner(wreck.vehicle).isEmpty(), "wreck loses ownership");
         Scene removed = new Scene(helper, "lav_150", 96, 64, false);
         removed.bindDriver();
         removed.vehicle.discard();
-        helper.assertFalse(removed.body.getPersistentData().contains(VehicleSeats.SEAT), "discard releases crew");
-        var loan = new CompoundTag();
-        loan.putUUID("vehicle", UUID.randomUUID());
-        loan.putInt("seat", 0);
-        removed.body.getPersistentData().put(VehicleSeats.SEAT, loan);
+        helper.assertFalse(WarfareCrew.picked(removed.body.getUUID()), "discard releases crew");
+        // An order to a hull that is only unloaded keeps a bounded reservation.
+        WarfareCrew.pick(removed.vehicle, removed.body, 0);
         helper.assertFalse(WarfareCrew.urges(TestWorker.of(removed.body)).isEmpty(),
             "brief unload retains a bounded reservation");
-        loan.putLong("absentSince", removed.level.getGameTime() - 200);
+        WarfareCrew.absentSince(removed.body.getUUID(), removed.level.getGameTime() - 200);
         helper.assertTrue(WarfareCrew.urges(TestWorker.of(removed.body)).isEmpty(),
             "persistent absence releases ordinary work");
-        helper.assertFalse(removed.body.getPersistentData().contains(VehicleSeats.SEAT), "expired loan is removed");
+        helper.assertFalse(WarfareCrew.picked(removed.body.getUUID()), "expired order is removed");
         helper.succeed();
     }
 
@@ -2555,20 +2619,15 @@ public final class VehicleCommandGameTests {
         first.body.stopRiding();
         second.body.stopRiding();
         ResidentEntity resident = first.person(first.start.add(0, 0, 8));
-        VehicleSeats.assign(first.vehicle, resident, 0);
-        VehicleSeats.assign(second.vehicle, resident, 0);
-        helper.assertTrue(VehicleSeats.assigned(first.vehicle, 0).isEmpty(), "old walking reservation is released");
-        helper.assertTrue(VehicleSeats.matches(resident, second.vehicle, 0), "new boarding loan belongs to B");
+        WarfareCrew.pick(first.vehicle, resident, 0);
+        WarfareCrew.pick(second.vehicle, resident, 0);
+        helper.assertTrue(WarfareCrew.pickAt(first.vehicle, 0).isEmpty(), "old walking order is released");
+        helper.assertTrue(WarfareCrew.picks(resident.getUUID(), second.vehicle, 0), "new boarding order belongs to B");
         // A stale disembark request for A cannot erase B's boarding task.
-        VehicleSeats.release(first.vehicle, 0);
-        helper.assertTrue(VehicleSeats.matches(resident, second.vehicle, 0), "A cannot release B's loan");
-        // On reload, A also discards a stale reservation whose resident no longer points back to it.
-        var crew = VehicleSeats.crew(first.vehicle);
-        crew.putUUID("seat0", resident.id());
-        first.vehicle.getPersistentData().put(VehicleSeats.CREW, crew);
-        WarfareVehicles.tick(new EntityTickEvent.Pre(first.vehicle));
-        helper.assertTrue(VehicleSeats.assigned(first.vehicle, 0).isEmpty(), "loaded hull drops stale lease");
-        helper.assertTrue(VehicleSeats.matches(resident, second.vehicle, 0), "cleanup preserves replacement");
+        WarfareVehicles.provider().leave(first.vehicle, 0);
+        helper.assertTrue(WarfareCrew.picks(resident.getUUID(), second.vehicle, 0), "A cannot release B's order");
+        helper.assertFalse(first.vehicle.getPersistentData().getCompound(VehicleSeats.CREW).contains("seat0"),
+            "no seat assignment is saved on the hull");
         helper.succeed();
     }
 
@@ -2605,25 +2664,26 @@ public final class VehicleCommandGameTests {
         f.body.stopRiding();
         f.body.setNoAi(true);
         ResidentEntity arriving = f.person(f.start.add(20, 0, 0));
-        VehicleSeats.assign(f.vehicle, arriving, 0);
-        var station = new VehiclePost(f.vehicle, 0, arriving);
+        VehicleSeats.own(f.vehicle, f.colony.id());
+        WarfareCrew.pick(f.vehicle, arriving, 0);
+        var station = new VehiclePost(f.vehicle, 0, arriving, true, () -> true);
         helper.assertTrue(station.board(f.level, station.post(f.level), arriving) == Post.Boarding.SEATED,
             "the boarding callback trusts completed travel");
-        helper.assertTrue(VehicleSeats.matches(arriving, f.vehicle, 0) && arriving.getVehicle() == f.vehicle,
-            "the assigned resident occupies the native seat");
+        helper.assertTrue(WarfareCrew.picks(arriving.getUUID(), f.vehicle, 0) && arriving.getVehicle() == f.vehicle,
+            "the ordered resident occupies the native seat");
         arriving.stopRiding();
-        VehicleSeats.release(f.vehicle, 0);
+        WarfareCrew.unpick(arriving.getUUID(), f.vehicle, 0);
         BlockPos stance = VehicleBoarding.footings(f.vehicle).getFirst();
         f.body.moveTo(VehicleBoarding.world(f.vehicle, stance));
         f.body.setShiftKeyDown(true);
-        VehicleSeats.assign(f.vehicle, f.body, 0);
+        WarfareCrew.pick(f.vehicle, f.body, 0);
         var retry = f.duty(f.body, 0);
         helper.assertTrue(((Workload.Continuous) retry.spec().workload()).holds(f.level, TestWorker.of(f.body)),
             "native refusal briefly retries");
         helper.runAfterDelay(101, () -> {
             helper.assertFalse(((Workload.Continuous) retry.spec().workload()).holds(f.level, TestWorker.of(f.body)),
                 "repeated refusal expires");
-            helper.assertTrue(VehicleSeats.assigned(f.vehicle, 0).isEmpty(), "expired mount releases work");
+            helper.assertTrue(WarfareCrew.pickAt(f.vehicle, 0).isEmpty(), "expired mount releases work");
             helper.succeed();
         });
     }
@@ -2633,7 +2693,8 @@ public final class VehicleCommandGameTests {
         Scene f = new Scene(helper, "lav_150", 96, 64, false);
         f.body.stopRiding();
         ResidentEntity resident = f.person(f.start.add(0, 0, 8));
-        VehicleSeats.assign(f.vehicle, resident, 0);
+        VehicleSeats.own(f.vehicle, f.colony.id());
+        WarfareCrew.pick(f.vehicle, resident, 0);
         // FakePlayer deliberately refuses startRiding; use the native mock player like the driver fixture.
         var player = helper.makeMockPlayer(GameType.SURVIVAL);
         player.moveTo(f.start);
@@ -2644,7 +2705,7 @@ public final class VehicleCommandGameTests {
         var duty = f.duty(resident, 0);
         helper.assertFalse(((Workload.Continuous) duty.spec().workload()).holds(f.level, TestWorker.of(resident)),
             "taken seat gives up immediately");
-        helper.assertTrue(VehicleSeats.assigned(f.vehicle, 0).isEmpty(), "taken seat releases reservation");
+        helper.assertTrue(WarfareCrew.pickAt(f.vehicle, 0).isEmpty(), "taken seat releases reservation");
         helper.succeed();
     }
 
@@ -2864,7 +2925,8 @@ public final class VehicleCommandGameTests {
         }
 
         Node duty(ResidentEntity resident, int seat) {
-            var station = new VehiclePost(vehicle, seat, resident);
+            var station = new VehiclePost(vehicle, seat, resident,
+                WarfareVehicles.provider().crewSeat(vehicle, seat), () -> WarfareCrew.picks(resident.getUUID(), vehicle, seat));
             return Posts.of(colony).orElseThrow().duty(station.post(level), () -> station.demanded(level));
         }
 

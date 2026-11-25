@@ -257,6 +257,11 @@ public final class Vehicles {
 
         Result leave(Entity entity, int seat);
 
+        /** Squads embarked as passengers get down beside the hull and return to command as squads. */
+        default Result unload(Entity entity, Colony colony) {
+            return Result.refused("unsupported");
+        }
+
         Result order(Entity entity, Order order);
 
         default Result appendPoint(Entity entity, WorldPos point, boolean attackMove) {

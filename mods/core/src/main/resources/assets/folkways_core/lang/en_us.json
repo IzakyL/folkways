@@ -964,6 +964,7 @@
   "combat.vehicle.target": "This target cannot be attacked",
   "combat.unit.squad": "Squad",
   "combat.vehicle.no_passenger_seats": "Not enough available passenger seats",
+  "combat.vehicle.no_passengers": "No squad is aboard this vehicle",
   "combat.vehicle.profile": "Vehicle profile",
   "combat.vehicle.profile.stock": "Stock: %s / %s (missing %s)",
   "combat.vehicle.profile.crew": "Required crew missing: %s",
