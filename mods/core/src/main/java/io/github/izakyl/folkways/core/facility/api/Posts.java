@@ -59,9 +59,21 @@ public final class Posts {
         SOURCES.add(source);
     }
 
+    /**
+     * The facility's declared posts, then every source's post that covers at least one control the facility names.
+     * Posts of other facilities and integrations stay out of its routines.
+     */
     public List<Post> resolve(ServerLevel level, FacilityDefinition facility) {
         List<Post> posts = new ArrayList<>(declared(level, facility));
-        SOURCES.forEach(source -> posts.addAll(source.resolve(level, colony)));
+        if (SOURCES.isEmpty()) {
+            return List.copyOf(posts);
+        }
+        var refs = facility.resolve(level).values().stream().map(Control::ref).distinct().toList();
+        if (refs.isEmpty()) {
+            return List.copyOf(posts);
+        }
+        SOURCES.forEach(source -> source.resolve(level, colony).stream()
+            .filter(post -> refs.stream().anyMatch(ref -> post.covers(level, ref))).forEach(posts::add));
         return List.copyOf(posts);
     }
 
