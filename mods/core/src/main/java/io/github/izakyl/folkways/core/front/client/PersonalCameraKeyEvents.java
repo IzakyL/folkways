@@ -19,7 +19,7 @@ public final class PersonalCameraKeyEvents {
         new KeyMapping(
         "key.folkways.global_tactical_controls",
         InputConstants.UNKNOWN.getValue(),
-        "key.categories.folkways");
+        "key.categories.folkways_core.overhead");
     private static InputConstants.Key heldShortcut;
 
     private PersonalCameraKeyEvents() {

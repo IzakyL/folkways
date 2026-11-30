@@ -38,6 +38,9 @@ public final class Rows {
 
     private static final int HEADING_HEIGHT = 18;
 
+    /** Style class of a section heading's words, inked again where it stands on a plate rather than on paper. */
+    public static final String HEADING = "folkways_heading";
+
     public static final int INK = 0xFF3B2A1A;
     public static final int QUIET = 0xFF7D6748;
     private static final int SECTION = 0xFF9A3324;
@@ -184,7 +187,9 @@ public final class Rows {
 
     // A section inside a page.
     public static UIElement heading(Component text) {
-        return headed(text, SECTION, HEADING_HEIGHT);
+        UIElement line = headed(text, SECTION, HEADING_HEIGHT);
+        line.getChildren().getFirst().addClass(HEADING);
+        return line;
     }
 
     // The page's own name; whatever is added after it sits at the right end of the line.

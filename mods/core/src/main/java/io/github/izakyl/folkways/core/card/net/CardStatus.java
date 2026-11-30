@@ -4,8 +4,11 @@ import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.card.api.CardCodec;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.facility.api.CardPlaces;
 import io.github.izakyl.folkways.core.facility.api.Operating;
+import io.github.izakyl.folkways.core.facility.api.Operations;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
+import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -14,6 +17,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
@@ -22,17 +27,22 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * The live side of one facility's card, sent only to the players looking at it: its title and card, what its parameters and
  * switches are set to, the readings its card names, which presses cannot be made now and why, its runs, its status
- * lines and lists, and its overlays. A facility with nothing loaded sends empty readings, lines and lists.
+ * lines and lists, and its overlays. A facility with nothing loaded sends empty readings, lines and lists. Where the card
+ * stands in the world, {@code stands}, is in the level's storage coordinates, beside {@code site}, the block it is
+ * carried with when the facility moves.
  */
 public record CardStatus(UUID colony, UUID facility, Component title, Card card, Map<String, Value> parameters,
                          Map<String, Boolean> triggers, List<Reading> readings, Map<String, String> disabled,
                          List<String> running, Optional<Operating.Recent> recent, List<Line> lines,
-                         Map<String, List<Card.Row>> rows, List<Operating.Overlay> overlays)
+                         Map<String, List<Card.Row>> rows, List<Operating.Overlay> overlays, Optional<GlobalPos> site,
+                         Optional<Vec3> stands)
     implements CustomPacketPayload {
     public static final Type<CardStatus> TYPE =
         new Type<>(ResourceLocation.fromNamespaceAndPath("folkways_core", "card_status"));
@@ -74,7 +84,20 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
     /** What a player looking at this facility's card sees now. */
     public static CardStatus of(MinecraftServer server, Colony colony, Operating operating) {
         Card card = operating.card();
+        // Supplemental display elements follow the declared elements so order packets keep the same indices.
+        var children = Operations.hiddenChildren(colony, operating.id());
+        if (!children.isEmpty()) {
+            var elements = new ArrayList<>(card.elements());
+            elements.add(new Card.Element.Rows("facility_children", Optional.empty()));
+            card = card.withElements(elements);
+        }
         ServerLevel level = operating.loaded(server).orElse(null);
+        if (level != null && operating.facility().invalidReason(level).isPresent()
+                && card.elements().stream().noneMatch(Card.Element.Lines.class::isInstance)) {
+            var elements = new ArrayList<>(card.elements());
+            elements.add(new Card.Element.Lines());
+            card = card.withElements(elements);
+        }
         Set<String> named = new LinkedHashSet<>();
         Map<String, String> disabled = new LinkedHashMap<>();
         Map<String, List<Card.Row>> rows = new LinkedHashMap<>();
@@ -95,7 +118,12 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
                 case Card.Element.Choice choice -> operating.disabled(choice.run().orElse(""), choice.enabledWhen())
                     .ifPresent(why -> disabled.put(Card.Element.Choice.statusKey(index), why));
                 case Card.Element.Rows list -> {
-                    if (level != null) {
+                    if (list.source().equals("facility_children")) {
+                        rows.put(list.source(), children.stream().map(child -> Card.Row.of(
+                            ItemStack.EMPTY, Line.text(child.title()), List.of())
+                            .with(new Card.Act.Open(child.id(), new Card.Label("folkways.facility.child.open", true))))
+                            .toList());
+                    } else if (level != null) {
                         rows.put(list.source(), operating.facility().rows(level, list.source(), taken));
                     }
                 }
@@ -110,10 +138,14 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
         }
         List<Line> lines = level == null || card.elements().stream().noneMatch(Card.Element.Lines.class::isInstance)
             ? List.of() : operating.facility().lines(level, taken);
+        WorldPos at = operating.facility().site();
+        Optional<GlobalPos> site = level == null || at.equals(WorldPos.of(Level.OVERWORLD, BlockPos.ZERO))
+            ? Optional.empty() : Optional.of(GlobalPos.of(level.dimension(), at.block(level)));
         return new CardStatus(colony.id(), operating.id(), operating.title(), card, operating.parameters(),
             operating.switches(), readings, disabled, operating.running(), operating.recent(),
             lines.subList(0, Math.min(lines.size(), MOST_LINES)), rows,
-            level == null ? List.of() : operating.overlays(level));
+            level == null ? List.of() : operating.overlays(level), site,
+            site.isEmpty() ? Optional.empty() : CardPlaces.control(level, operating.facility()));
     }
 
     @Override
@@ -177,6 +209,8 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
                 }
             }
         }
+        b.writeOptional(site, GlobalPos.STREAM_CODEC);
+        b.writeOptional(stands, (out, at) -> out.writeVec3(at));
     }
 
     private static CardStatus decode(RegistryFriendlyByteBuf b) {
@@ -227,7 +261,7 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
             });
         }
         return new CardStatus(colony, facility, title, card, parameters, triggers, readings, disabled, running, recent,
-            lines, rows, overlays);
+            lines, rows, overlays, b.readOptional(GlobalPos.STREAM_CODEC), b.readOptional(in -> in.readVec3()));
     }
 
     private static int count(RegistryFriendlyByteBuf b) {

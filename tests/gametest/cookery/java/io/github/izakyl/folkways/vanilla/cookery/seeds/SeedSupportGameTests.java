@@ -25,7 +25,6 @@ import io.github.izakyl.folkways.vanilla.compost.SeedSupport;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryContent;
 import io.github.izakyl.folkways.vanilla.farming.FarmingContent;
 import io.github.izakyl.folkways.vanilla.orders.Orders;
-import io.github.izakyl.folkways.vanilla.orders.OrdersContent;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
@@ -233,10 +232,6 @@ public final class SeedSupportGameTests {
             for (int slot = 0; slot < 3; slot++) store.setItem(slot, new ItemStack(Items.WHEAT_SEEDS, 64));
             store.setItem(3, new ItemStack(Items.WHEAT_SEEDS, 8));
             rig.colony.stores(CookeryContent.ID, rig.level.dimension(), List.of(WorldPos.of(rig.level, first), WorldPos.of(rig.level, second)));
-            var front = ColonyFront.of(rig.colony);
-            helper.assertTrue(front.setSetting(OrdersContent.ID, "item", new ColonySettings.Value.Items(List.of(ItemFilter.item(BuiltInRegistries.ITEM.getKey(Items.WHEAT_SEEDS))))),
-                "the real player order item setting accepts the seed");
-            helper.assertTrue(front.setSetting(OrdersContent.ID, "count", new ColonySettings.Value.Count(80)), "the real order high-water setting accepts eighty");
             var player = FakePlayerFactory.getMinecraft(rig.level);
             var firstClaim = rig.colony.hold(WaresContent.STORE,
                 new Claimed.Block(WorldPos.of(rig.level, first))).orElseThrow();
@@ -244,6 +239,12 @@ public final class SeedSupportGameTests {
                 new Claimed.Block(WorldPos.of(rig.level, second))).orElseThrow();
             var firstBox = HeldFacilities.find(rig.colony, firstClaim.id()).orElseThrow();
             var secondBox = HeldFacilities.find(rig.colony, secondClaim.id()).orElseThrow();
+            for (var box : List.of(firstBox, secondBox)) {
+                helper.assertTrue(box.setParameter("item", new Value.Items(List.of(
+                    ItemFilter.item(BuiltInRegistries.ITEM.getKey(Items.WHEAT_SEEDS))))).isEmpty(), "select the seed");
+                helper.assertTrue(box.setParameter("low", Value.of(1)).isEmpty(), "set the minimum");
+                helper.assertTrue(box.setParameter("count", Value.of(80)).isEmpty(), "set the target");
+            }
             helper.assertTrue(firstBox.run(player, "maintain", Map.of()).isEmpty(), "file the first standing order");
             helper.assertTrue(secondBox.run(player, "maintain", Map.of()).isEmpty(), "file the second standing order");
             helper.assertValueEqual(Orders.targets(rig.colony).size(), 2, "the bridge reads both actual persisted player orders");

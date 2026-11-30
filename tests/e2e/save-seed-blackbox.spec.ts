@@ -124,7 +124,7 @@ test("the mod reads back every section of a colony save the test writes", async 
     expect(living, "bed claims should read back").toContain("BlockPos{x=6, y=64, z=6}");
     expect(living).toContain(RESIDENTS[0]);
 
-    const build = await serviceOf(server, registry, "folkways_vanilla:build");
+    const build = await serviceOf(server, registry, "folkways_core:build");
     expect(build, "the blueprint should read back").toContain(BLUEPRINT_ID);
     expect(build, "the build order anchor should read back").toContain("minecraft:overworld@30, 64, 30");
 

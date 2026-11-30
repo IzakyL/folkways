@@ -257,6 +257,7 @@ final class Quest {
         int previous = from;
         BlockPos last = BlockPos.of(net.cellOf(from));
         double run = 0.0D;
+        double costRun = 0.0D;
         long[] waiting = new long[swept.nodes().size()];
         int held = 0;
         for (int at = 0; at < swept.nodes().size(); at++) {
@@ -268,13 +269,14 @@ final class Quest {
             }
             BlockPos cell = mine.get();
             run += Math.sqrt(last.distSqr(cell));
+            costRun += Sweep.walkedCost(node);
             last = cell;
             boolean end = at == swept.nodes().size() - 1;
             if (run < Waypoints.SPACING && !end) {
                 waiting[held++] = cell.asLong();
                 continue;
             }
-            int cost = Math.max(1, (int) Math.round(run / Gait.BLOCKS_PER_TICK));
+            int cost = Math.max(1, (int) Math.round(costRun / Gait.BLOCKS_PER_TICK));
             int id = net.admit(cell.asLong(), now);
             if (id != previous) {
                 net.link(previous, id, cost, now);
@@ -290,6 +292,7 @@ final class Quest {
             held = 0;
             previous = id;
             run = 0.0D;
+            costRun = 0.0D;
         }
         return swept.reached();
     }

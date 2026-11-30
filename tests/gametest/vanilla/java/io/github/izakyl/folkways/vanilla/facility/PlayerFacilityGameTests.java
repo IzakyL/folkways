@@ -1,5 +1,8 @@
 package io.github.izakyl.folkways.vanilla.facility;
 
+import io.github.izakyl.folkways.core.card.api.Card;
+import io.github.izakyl.folkways.core.card.api.CardCodec;
+import io.github.izakyl.folkways.core.facility.api.CardPlaces;
 import io.github.izakyl.folkways.core.facility.api.Contribution;
 import io.github.izakyl.folkways.core.facility.api.FacilityDefinition;
 import io.github.izakyl.folkways.core.facility.api.FacilityExtent;
@@ -17,6 +20,7 @@ import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.vanilla.fixture.facility.FacilityGateFixture;
+import io.netty.buffer.Unpooled;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,7 +29,9 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
@@ -135,8 +141,8 @@ public final class PlayerFacilityGameTests {
         try (var fixture = new FacilityGateFixture(helper)) {
             DefinedFacilities service = DefinedFacilities.of(fixture.colony).orElseThrow();
             var data = definition(fixture);
-            data.put("ui", Map.of("card", List.of(Map.of("readout", "missing", "as", "text"))));
-            rejected(helper, service, NAME, data, "ui.card[0].readout");
+            data.put("ui", Map.of("card", Map.of("build", List.of(Map.of("readout", "missing", "as", "text")))));
+            rejected(helper, service, NAME, data, "ui.card.build[0].readout");
             data = definition(fixture);
             data.put("routines", Map.of("open",
                 Map.of("use", "folkways_core:write_all", "with", Map.of("lever", 4))));
@@ -153,6 +159,69 @@ public final class PlayerFacilityGameTests {
             helper.assertTrue(service.apply(service.preview(NAME, Optional.of(data))).isEmpty(), "first gate added");
             data.put("name", "Other gate");
             rejected(helper, service, "Other gate", data, "extent");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void cardSidesRoundTrip(GameTestHelper helper) {
+        try (var fixture = new FacilityGateFixture(helper)) {
+            var data = definition(fixture);
+            var lines = Map.of("lines", true);
+            var heading = Map.of("heading", "Settings");
+            var flag = Map.of("flag", "enabled", "default", false);
+            var choice = Map.of("choice", "crop", "options", List.of("wheat"));
+            var number = Map.of("number", "amount", "min", 0.0, "max", 4.0, "step", 1.0);
+            var items = Map.of("items", "filters");
+            var note = Map.of("note", "A note");
+            var rows = Map.of("rows", "entries");
+            var manual = Map.of("heading", "Operate");
+            var target = Map.of("target", "open", "pick", "pos");
+            var button = Map.of("button", "open");
+            var toggle = Map.of("toggle", "open");
+            var run = Map.of("choice", "action", "options", List.of("on"), "run", "open");
+            var readout = Map.of("readout", "lever", "as", "light");
+            var expected = Map.of("build", List.of(heading, flag, choice, number, items, note, rows),
+                "control", List.of(lines, manual, target, button, toggle, run, readout));
+            data.put("ui", Map.of("card", expected));
+            var facility = FacilityDefinition.fromData(UUID.randomUUID(), data);
+            var card = facility.card();
+            helper.assertTrue(card.build().size() == 7 && card.control().size() == 7,
+                "both sides retain their declared elements: " + card);
+            var saved = castMap(facility.data().get("ui"));
+            helper.assertTrue(expected.equals(saved.get("card")), "declared sides round-trip: " + saved);
+            var combined = new java.util.ArrayList<>(card.build());
+            combined.addAll(card.control());
+            helper.assertTrue(card.elements().equals(combined), "global indices follow build then control");
+            helper.assertTrue(card.elements(Card.Side.CONTROL, Card.Face.CONTROL).stream()
+                .map(Card.IndexedElement::index).toList().equals(List.of(8, 9, 10, 11, 12)),
+                "control heading and controls retain global indices");
+            helper.assertTrue(card.elements(Card.Side.BUILD, Card.Face.INFO).stream()
+                .map(Card.IndexedElement::index).toList().equals(List.of(5, 6)), "build info retains global indices");
+            helper.assertTrue(card.elements(Card.Side.BUILD, Card.Face.CONTROL).stream()
+                .map(Card.IndexedElement::index).toList().equals(List.of(0, 1, 2, 3, 4)), "build control indices");
+            helper.assertTrue(card.elements(Card.Side.CONTROL, Card.Face.INFO).stream()
+                .map(Card.IndexedElement::index).toList().equals(List.of(7, 13)), "control info indices");
+            helper.assertTrue(FacilityDefinition.load(facility.save()).orElseThrow().card().equals(card),
+                "object form round-trips through the saved definition");
+            var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), helper.getLevel().registryAccess());
+            try {
+                CardCodec.write(buffer, card);
+                helper.assertTrue(CardCodec.read(buffer).equals(card) && buffer.readableBytes() == 0,
+                    "both sides survive the card packet");
+            } finally {
+                buffer.release();
+            }
+            data.put("ui", Map.of("card", Map.of("build", List.of(button), "control", List.of(flag))));
+            var explicit = FacilityDefinition.fromData(UUID.randomUUID(), data);
+            helper.assertTrue(explicit.card().build().getFirst() instanceof Card.Element.Button
+                && explicit.card().control().getFirst() instanceof Card.Element.Flag,
+                "elements may be declared on either side");
+            helper.assertTrue(FacilityDefinition.fromData(explicit.id(), explicit.data()).card().equals(explicit.card()),
+                "explicit sides round-trip");
+            var service = DefinedFacilities.of(fixture.colony).orElseThrow();
+            data.put("ui", Map.of("card", Map.of("control", List.of(Map.of("readout", "missing", "as", "text")))));
+            rejected(helper, service, NAME, data, "ui.card.control[0].readout");
         }
         helper.succeed();
     }
@@ -175,6 +244,42 @@ public final class PlayerFacilityGameTests {
             "enabled", enabled);
     }
 
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 100)
+    public static void declaredCardPlacesSurviveSavingAndStandWhereDeclared(GameTestHelper helper) {
+        var fixture = new FacilityGateFixture(helper);
+        Cleanup.on(helper, fixture::close);
+        var data = definition(fixture);
+        FacilityDefinition guessed = FacilityDefinition.fromData(UUID.randomUUID(), data);
+        BlockPos lever = fixture.lever.at().cell();
+        BlockPos top = fixture.door.cell().above();
+        Vec3 onTop = new Vec3((Math.min(lever.getX(), top.getX()) + Math.max(lever.getX(), top.getX()) + 1) / 2.0D,
+            top.getY() + 1.6D, (Math.min(lever.getZ(), top.getZ()) + Math.max(lever.getZ(), top.getZ()) + 1) / 2.0D);
+        helper.assertTrue(guessed.card().places().equals(Card.Places.ON_TOP)
+            && guessed.save().equals(FacilityDefinition.load(guessed.save()).orElseThrow().save()),
+            "a card that says nothing of its places keeps saying nothing");
+        helper.assertTrue(CardPlaces.control(fixture.level, guessed).equals(Optional.of(onTop))
+            && CardPlaces.info(fixture.level, guessed).equals(Optional.of(onTop)),
+            "both cards stand just over the middle of the body: " + CardPlaces.control(fixture.level, guessed));
+
+        Map<String, Object> ui = new LinkedHashMap<>(castMap(data.get("ui")));
+        ui.put("places", Map.of("control", List.of(4.0, 2.5, 0.5)));
+        data.put("ui", ui);
+        FacilityDefinition declared = FacilityDefinition.fromData(UUID.randomUUID(), data);
+        FacilityDefinition loaded = FacilityDefinition.load(declared.save()).orElseThrow();
+        helper.assertTrue(loaded.card().places().equals(new Card.Places(Optional.empty(),
+            Optional.of(new Vec3(4.0, 2.5, 0.5)))), "declared places survive saving: " + loaded.card().places());
+        Vec3 corner = Vec3.atLowerCornerOf(declared.anchor().block(fixture.level));
+        helper.assertTrue(CardPlaces.control(fixture.level, loaded).equals(Optional.of(corner.add(4.0, 2.5, 0.5)))
+            && CardPlaces.info(fixture.level, loaded).equals(Optional.of(onTop)),
+            "the declared card stands where it said, the other on top");
+        helper.succeed();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> castMap(Object value) {
+        return (Map<String, Object>) value;
+    }
+
     private static Map<String, Object> definition(FacilityGateFixture fixture) {
         BlockPos door = fixture.door.cell();
         BlockPos lever = fixture.lever.at().cell();
@@ -186,8 +291,8 @@ public final class PlayerFacilityGameTests {
         data.put("routines", Map.of("open", Map.of("use", "folkways_core:write_all", "with", Map.of("lever", true)),
             "close", Map.of("use", "folkways_core:write_all", "with", Map.of("lever", false))));
         data.put("triggers", Map.of("open", Map.of("kind", "manual", "routine", "open")));
-        data.put("ui", Map.of("card", List.of(Map.of("button", "open"),
-            Map.of("readout", "lever", "as", "light"))));
+        data.put("ui", Map.of("card", Map.of("control", List.of(Map.of("button", "open"),
+            Map.of("readout", "lever", "as", "light")))));
         data.put("projections", List.of(Map.of("gate", Map.of("cells", List.of(pos(door), pos(door.above())),
             "open_when", Map.of("lever", true)))));
         return data;

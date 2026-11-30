@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.facility.api;
 
+import io.github.izakyl.folkways.core.colony.api.Visibility;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import java.util.ArrayList;
@@ -27,10 +28,11 @@ public final class RuntimeFacilities {
         void run(ServerPlayer player, String routine);
     }
 
-    public record RuntimeFacility(FacilityDefinition facility, Component title, boolean listed, List<Stances.Seat> seats,
+    public record RuntimeFacility(FacilityDefinition facility, Component title, Visibility visibility, List<Stances.Seat> seats,
                                 Optional<Accepted> accepted) {
 
         public RuntimeFacility {
+            facility = facility.withVisibility(visibility);
             seats = List.copyOf(seats);
         }
     }

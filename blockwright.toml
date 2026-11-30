@@ -459,6 +459,8 @@ terralith = { target = ["server", "client"] }
 tectonic = { target = ["server", "client"] }
 sodium = { target = ["client"] }
 iris = { target = ["client"] }
+# For the railway district; Create only changes ores underground, so the land above stays as it was.
+create = { target = ["server", "client"] }
 
 # The e2e pair with Touhou Little Maid on both sides, for the looks it lends.
 [profile.maids.mods]
@@ -781,6 +783,10 @@ options = { version = "3955", lang = "en_us", guiScale = "2", tutorialStep = "no
 device = "software"
 
 [profile.assistant-live.mods]
+folkways_assistant = { target = ["server", "client"] }
+
+# The view from above's cards; the assistant puts its hand-over icon in the inspector's title bar.
+[profile.visual-overhead.mods]
 folkways_assistant = { target = ["server", "client"] }
 
 # Local multimodal assistant check; its spec seeds a loopback provider without real credentials.

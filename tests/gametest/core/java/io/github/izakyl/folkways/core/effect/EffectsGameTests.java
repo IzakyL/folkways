@@ -8,7 +8,7 @@ import io.github.izakyl.folkways.core.resident.api.ResidentKinds;
 import io.github.izakyl.folkways.core.effect.perk.GlobalPerks;
 import io.github.izakyl.folkways.core.effect.perk.PerkPool;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
-import io.github.izakyl.folkways.vanilla.build.BuildContent;
+import io.github.izakyl.folkways.core.build.BuildContent;
 import io.github.izakyl.folkways.vanilla.farming.FarmingContent;
 import io.github.izakyl.folkways.vanilla.pasture.PastureContent;
 import java.util.List;

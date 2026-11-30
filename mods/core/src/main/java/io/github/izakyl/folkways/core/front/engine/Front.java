@@ -45,6 +45,10 @@ public final class Front {
         modBus.addListener(Declaring.class, event ->
             event.colony(Fronts.OWNER, scope -> {
                 ColonyFront.refresh(scope.colony());
+                var held = new java.util.LinkedHashMap<io.github.izakyl.folkways.core.front.engine.colony.HeldFacilities.Held, Runnable>();
+                scope.tick(server -> io.github.izakyl.folkways.core.front.engine.colony.HeldFacilities.refresh(
+                    scope.colony(), server, held));
+                scope.closed(why -> held.values().forEach(Runnable::run));
                 scope.closed(why -> ColonyFront.forget(scope.colony().id()));
             }));
         LaborDebug.install();

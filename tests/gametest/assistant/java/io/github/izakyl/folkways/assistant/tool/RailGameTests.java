@@ -2,8 +2,8 @@ package io.github.izakyl.folkways.assistant.tool;
 
 import com.google.gson.JsonObject;
 import io.github.izakyl.folkways.assistant.tool.api.ToolRegistry;
-import io.github.izakyl.folkways.assistant.tool.api.ToolReply;
-import io.github.izakyl.folkways.assistant.tool.internal.RailReads;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
+import io.github.izakyl.folkways.core.state.internal.RailReads;
 import io.github.izakyl.folkways.assistant.tool.internal.ScriptApi;
 import io.github.izakyl.folkways.assistant.tool.internal.ScriptHost;
 import io.github.izakyl.folkways.core.colony.charter.Charter;

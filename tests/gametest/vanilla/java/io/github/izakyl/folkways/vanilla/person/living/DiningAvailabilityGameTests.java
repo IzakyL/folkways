@@ -161,7 +161,8 @@ public final class DiningAvailabilityGameTests {
         void tagged(String chosen) {
             var changed = new LinkedHashMap<>(tags);
             for (String path : List.of("dining/tables", "housing/table")) {
-                var tag = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath("folkways_vanilla", path));
+                var tag = TagKey.create(Registries.BLOCK, ResourceLocation.fromNamespaceAndPath(path.equals("housing/table") ? "folkways_core" : "folkways_vanilla",
+                    path));
                 changed.put(tag, path.equals(chosen)
                     ? List.of(Blocks.EMERALD_BLOCK.builtInRegistryHolder()) : List.of());
             }

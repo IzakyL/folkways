@@ -4,12 +4,14 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import io.github.izakyl.folkways.assistant.tool.api.ActionRegistry;
-import io.github.izakyl.folkways.assistant.tool.api.StateRegistry;
-import io.github.izakyl.folkways.assistant.tool.api.ToolContext;
-import io.github.izakyl.folkways.assistant.tool.api.ToolReply;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
 import io.github.izakyl.folkways.core.front.api.Ghost;
+import io.github.izakyl.folkways.core.state.api.StateContext;
+import io.github.izakyl.folkways.core.state.api.StateRegistry;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
+import io.github.izakyl.folkways.core.state.internal.ActionSummaries;
+import io.github.izakyl.folkways.core.state.internal.FacilityTools;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -84,7 +86,8 @@ public final class ActionBatch {
                 if (!current.get(change.path()).equals(change.before())) {
                     return CompletableFuture.completedFuture(ToolReply.error("stale"));
                 }
-                var operation = states.operation(change.path(), change.after());
+                var operation = states.operation(StateContext.forPlayer(player,
+                        CurrentColony.of(player).orElseThrow()), change.path(), change.after());
                 var args = operation.arguments();
                 JsonElement after = change.after();
                 if (operation.name().equals("commission_build") && args.has("source")) {
@@ -160,7 +163,7 @@ public final class ActionBatch {
         List<Signed> signed = new ArrayList<>();
         List<Component> texts = new ArrayList<>(output.texts());
         JsonArray changes = new JsonArray();
-        var context = CurrentColony.of(player).map(colony -> new ToolContext(player, colony));
+        var context = CurrentColony.of(player).map(colony -> StateContext.forPlayer(player, colony));
         for (Intent intent : intents) {
             ToolReply preview = previews.get(signed.size());
             if (preview.data().has("error") || preview.data().has("truncated")) {
@@ -188,7 +191,7 @@ public final class ActionBatch {
             changes.add(change);
         }
         try {
-            FacilityTools.checkOverlaps(intents, previews);
+            FacilityTools.checkOverlaps(intents.stream().map(Intent::action).toList(), previews);
         } catch (ActionRegistry.Refused refusal) {
             return ActionRegistry.error(refusal);
         }
@@ -213,7 +216,8 @@ public final class ActionBatch {
                     .findFirst().orElseGet(() -> group.stream()
                             .filter(index -> intents.get(index).action().equals("set_facility"))
                             .findFirst().orElse(group.getFirst()));
-            var title = context.map(held -> ActionSummaries.subject(held, intents.get(primary), previews.get(primary)))
+            var title = context.map(held -> ActionSummaries.subject(held, intents.get(primary).action(), intents.get(primary).arguments(),
+                    intents.get(primary).path(), previews.get(primary)))
                     .orElseGet(() -> previews.get(primary).component("summary"));
             unit.add("subject", reference(texts, title));
             var summary = Component.empty();

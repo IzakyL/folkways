@@ -19,6 +19,8 @@ final class Chip extends AbstractButton {
     static final int HEIGHT = 18;
 
     private static final int PADDING = 4;
+    /** The padding of a slim chip, one of a panel's rows. */
+    private static final int SLIM_PADDING = 3;
     private static final int ICON = 16;
     private static final int BED = 0x80000000;
     private static final int BED_HOVERED = 0xB0000000;
@@ -37,6 +39,8 @@ final class Chip extends AbstractButton {
     private final boolean bare;
     /** The keys that press it too, worn small in its corner; none for most. */
     private Cue.Key[] keys = new Cue.Key[0];
+    /** The room either side of its words. */
+    private int padding = PADDING;
 
     Chip(Component label, ItemStack icon, BooleanSupplier lit, Runnable pressed) {
         this(label, icon, () -> lit.getAsBoolean() ? 2 : 0, pressed, false);
@@ -71,6 +75,15 @@ final class Chip extends AbstractButton {
         return this;
     }
 
+    /** Slims it for a panel's rows: less room either side of its words, and as narrow again. */
+    Chip slim() {
+        if (padding != SLIM_PADDING) {
+            setWidth(getWidth() - 2 * (padding - SLIM_PADDING));
+            padding = SLIM_PADDING;
+        }
+        return this;
+    }
+
     private static int widthOf(Component label, ItemStack icon) {
         return 2 * PADDING + Minecraft.getInstance().font.width(label) + (icon.isEmpty() ? 0 : ICON + 2);
     }
@@ -95,7 +108,7 @@ final class Chip extends AbstractButton {
                 graphics.pose().popPose();
             }
         } else {
-            int at = getX() + PADDING;
+            int at = getX() + padding;
             if (!icon.isEmpty()) {
                 graphics.renderItem(icon, at - 1, getY() + 1);
                 at += ICON + 2;

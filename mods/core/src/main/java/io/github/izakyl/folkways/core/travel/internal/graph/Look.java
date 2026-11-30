@@ -5,6 +5,7 @@ import io.github.izakyl.folkways.core.travel.internal.PathfindingLoad;
 import io.github.izakyl.folkways.core.world.api.Closures;
 import io.github.izakyl.folkways.core.world.api.Realm;
 import io.github.izakyl.folkways.core.world.api.Structures;
+import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -52,6 +53,32 @@ final class Look {
         return Optional.of(new TerrainReading(here, Sweep.from(region, roamer.body(),
             roamer.locomotion().newEvaluator(Search.from(at)), ends, local, shut(level, realm, here), here.toStorage(aim),
             wide, limit)));
+    }
+
+    /** Verify the native part of a journey through a changing work area, without adding public waypoints. */
+    static boolean nativeWalk(ServerLevel level, Roamer roamer, WorldPos from, WorldPos to) {
+        if (!from.sameRealm(to)) {
+            return false;
+        }
+        Ground ground = Ground.of(level, from.realm()).orElse(null);
+        if (ground == null) {
+            return false;
+        }
+        BlockPos start = ground.toStorage(from.cell());
+        BlockPos end = ground.toStorage(to.cell());
+        int reach = (int) Sweep.RANGE + Sweep.MARGIN;
+        if (start.distSqr(end) > Sweep.RANGE * Sweep.RANGE) {
+            return false;
+        }
+        PathNavigationRegion region = Structures.region(level, start.offset(-reach, -reach, -reach),
+            start.offset(reach, reach, reach));
+        var barriers = Closures.in(level).stream().filter(Closures.Closed::impassable)
+            .filter(one -> one.realm().equals(from.realm())).toList();
+        LongPredicate blocked = cell -> ground.toLocal(BlockPos.of(cell))
+            .filter(at -> barriers.stream().anyMatch(barrier -> barrier.box().isInside(at))).isPresent();
+        PathfindingLoad.searchStarting(level);
+        return Sweep.from(region, roamer.body(), roamer.locomotion().newEvaluator(Search.from(start)), Set.of(end),
+            cell -> false, blocked, end, false, Sweep.MOST_VISITED).reached();
     }
 
     private static LongPredicate shut(ServerLevel level, Realm realm, Ground here) {

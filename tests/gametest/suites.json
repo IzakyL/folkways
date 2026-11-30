@@ -3,6 +3,12 @@
     "vanilla": {"project": "vanilla", "owner": "vanilla", "sourceSet": "gametest", "directory": "vanilla"},
     "airline": {"project": "airline", "owner": "airline", "sourceSet": "gametest", "directory": "airline"},
     "assistant": {"project": "assistant", "owner": "assistant", "sourceSet": "gametest", "directory": "assistant"},
+    "vanilla-build": {
+      "project": "vanilla",
+      "owner": "core",
+      "sourceSet": "vanillaBuildTest",
+      "directory": "vanilla-build"
+    },
     "core": {"project": "vanilla", "owner": "core", "sourceSet": "coreGametest", "directory": "core"},
     "core-fixtures": {"project": "vanilla", "owner": "core", "sourceSet": "gameTestFixtures", "directory": "fixtures/core-fixtures"},
     "vanilla-fixtures": {"project": "vanilla", "owner": "vanilla", "sourceSet": "vanillaGameTestFixtures", "directory": "fixtures/vanilla-fixtures"},
@@ -28,7 +34,7 @@
     "network-labor": {"project": "vanilla", "owner": "core", "sourceSet": "networkLaborTest", "directory": "fixtures/network-labor"},
     "storage-labor": {"project": "vanilla", "owner": "core", "sourceSet": "storageLaborTest", "directory": "fixtures/storage-labor"},
     "create-adapters": {"project": "vanilla", "owner": "core", "sourceSet": "coreCreateTest", "directory": "fixtures/create-adapters"},
-    "carving": {"project": "vanilla", "owner": "vanilla", "sourceSet": "chiselsandbitsTest", "directory": "carving"},
+    "carving": {"project": "vanilla", "owner": "core", "sourceSet": "chiselsandbitsTest", "directory": "carving"},
     "cookery": {"project": "vanilla", "owner": "vanilla", "sourceSet": "cookeryIntegrationTest", "directory": "cookery"},
     "cookery-base": {"project": "vanilla", "owner": "vanilla", "sourceSet": "cookeryTest", "directory": "cookery-base"},
     "carts": {"project": "vanilla", "owner": "vanilla", "sourceSet": "cartsIntegrationTest", "directory": "carts"},
@@ -52,7 +58,7 @@
     "vanilla": {
       "modules": ["core", "vanilla", "assistant"],
       "libs": ["create", "geckolib"],
-      "sources": ["core-fixtures", "vanilla-fixtures", "vanilla"],
+      "sources": ["core-fixtures", "vanilla-fixtures", "vanilla", "vanilla-build"],
       "namespaces": ["folkways_core", "folkways_vanilla", "folkways_assistant"],
       "directory": "run/gametest/vanilla",
       "properties": {"folkways.core.integrationTests": "false"}

@@ -542,8 +542,12 @@ public final class PotGameTests {
                 "the entire native product stack and all its components reached real logistics: " + recipe);
             NativeCookingMatrix.count(expected, actualProduct);
             NativeCookingMatrix.inventory(helper, ready.pack, expected, recipe);
-            helper.assertTrue(ready.level.getEntitiesOfClass(ItemEntity.class, new AABB(ready.cell).inflate(3)).isEmpty(),
-                "native products and containers are not duplicated as loose drops: " + recipe);
+            // Neighboring fixtures may leave unrelated items in the shared GameTest world.
+            var drops = ready.level.getEntitiesOfClass(ItemEntity.class, new AABB(ready.cell).inflate(3),
+                drop -> expected.containsKey(drop.getItem().getItem()));
+            helper.assertTrue(drops.isEmpty(),
+                "native products and containers are not duplicated as loose drops: " + recipe + " "
+                    + drops.stream().map(drop -> drop.getItem() + " at " + drop.position()).toList());
         });
     }
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 350)

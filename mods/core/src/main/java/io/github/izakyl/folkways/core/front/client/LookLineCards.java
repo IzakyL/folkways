@@ -27,7 +27,18 @@ public final class LookLineCards {
         }
         List<LookLines> looks = ColonyLookState.residents();
         Minecraft minecraft = Minecraft.getInstance();
-        if (looks.isEmpty() || !Layer.RESIDENTS.cards() || minecraft.level == null || minecraft.player == null) {
+        if (minecraft.level == null || minecraft.player == null) {
+            return;
+        }
+        if (!Overhead.on()) {
+            var lines = ColonyLookState.building(minecraft);
+            if (!lines.isEmpty()) {
+                Aim.cell(minecraft.player).ifPresent(pos -> WorldCards.queue(
+                    Vec3.atCenterOf(pos).add(0, 0.75, 0), ColonyLookCard.rows(lines), SCALE,
+                    WorldCards.Look.PLATE, event.getCamera().getPosition()));
+            }
+        }
+        if (looks.isEmpty() || !Layer.RESIDENTS.cards()) {
             return;
         }
 

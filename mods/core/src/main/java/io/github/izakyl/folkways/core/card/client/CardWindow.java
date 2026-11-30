@@ -3,12 +3,15 @@ package io.github.izakyl.folkways.core.card.client;
 import com.lowdragmc.lowdraglib2.gui.holder.ModularUIScreen;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
+import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
+import io.github.izakyl.folkways.core.front.client.DockCards;
 import io.github.izakyl.folkways.core.front.client.Overhead;
 import io.github.izakyl.folkways.core.front.ui.screen.Desk;
+import io.github.izakyl.folkways.core.front.ui.screen.LonePanels;
 import io.github.izakyl.folkways.core.front.ui.screen.Window;
 import java.util.List;
 import java.util.UUID;
@@ -39,7 +42,12 @@ public final class CardWindow {
 
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> ClientCards.opener(open -> open(open.colony(), open.facility())));
+        // Over the view from above a card docks beside the world instead of covering it.
+        event.enqueueWork(() -> ClientCards.opener(open -> {
+            if (!DockCards.dock(open.colony(), open.facility())) {
+                open(open.colony(), open.facility());
+            }
+        }));
     }
 
     /** Opens the facility's card over whatever screen is showing. */
@@ -49,12 +57,15 @@ public final class CardWindow {
             return;
         }
         // The view from above restores its screen itself once nothing is open; another screen is put back here.
-        Screen parent = Overhead.activeScreen() ? null : minecraft.screen;
+        // An inspector in front gives way: the card of what it handed over opens in its place.
+        Screen parent = Overhead.activeScreen() ? null : LonePanels.under(minecraft.screen);
         Desk desk = new Desk();
         Window window = desk.panel(Window.of(ID, Component.translatable(CardView.ID + "window"), 0f, 0f, WIDTH,
             HEIGHT, 180f, 100f));
         Tokens.name(window.frame(), CardView.ID + "window");
-        CardPane shown = new CardPane(window, desk.root());
+        UIElement holder = CardFooter.holder();
+        CardPane shown = new CardPane(holder, window::title, desk.root());
+        window.body().addChildren(CardFooter.around(holder, shown));
         shown.show(colony, facility);
         window.setOnClose(() -> back(parent));
         window.onDismiss(() -> back(parent));

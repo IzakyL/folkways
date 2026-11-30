@@ -169,6 +169,15 @@ public final class ColonyFront implements FrontView {
         });
     }
 
+    public void putZone(ServerLevel level, UUID id, ResourceLocation delegation, Set<BlockPos> cells,
+            ColonySettings chosen) {
+        Set<WorldPos> covered = new LinkedHashSet<>(cells.size());
+        cells.forEach(cell -> covered.add(WorldPos.of(level, cell)));
+        colony.putArea(id, delegation, new Claimed.Area(covered));
+        drawn.put(id, ColonySchemas.conformDelegation(delegation, chosen));
+        write();
+    }
+
     public List<ColonyPath> paths() {
         MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
         if (server == null) {

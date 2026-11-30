@@ -311,24 +311,49 @@ public final class Panel {
                 refusals.add(holder.getKey() + " (." + holder.getValue() + "): " + message(refused));
             }
         }
-        // A vanilla screen can carry a ModularUI as one of its widgets, as the overhead view's RTS unit window does.
+        // A vanilla screen can carry ModularUIs as its widgets, as the overhead view's dock and tool windows do: the
+        // first that shows something is read, else the first there is.
         if (screen instanceof net.minecraft.client.gui.screens.Screen vanilla) {
+            Object first = null;
             for (Object child : vanilla.children()) {
                 if (!child.getClass().getName().endsWith("ModularUI$ModularUIWidget")) {
                     continue;
                 }
                 try {
                     Object ui = child.getClass().getMethod("getModularUI").invoke(child);
-                    if (ui != null) {
+                    if (ui == null) {
+                        continue;
+                    }
+                    if (showing(ui)) {
                         return new Located(screen.getClass().getName(), "widget", ui, refusals);
                     }
+                    first = first == null ? ui : first;
                 } catch (Exception | LinkageError refused) {
                     refusals.add("widget: " + message(refused));
                 }
             }
+            if (first != null) {
+                return new Located(screen.getClass().getName(), "widget", first, refusals);
+            }
             refusals.add("widget: no ModularUI widget among the screen's children");
         }
         return new Located(screen.getClass().getName(), null, null, refusals);
+    }
+
+    /** Whether a widget's ModularUI shows anything: an element under its root displayed. */
+    private static boolean showing(Object modularUi) {
+        try {
+            Object ui = modularUi.getClass().getField("ui").get(modularUi);
+            Object root = ui.getClass().getMethod("getRootElement").invoke(ui);
+            for (Object child : (List<?>) root.getClass().getMethod("getChildren").invoke(root)) {
+                if (Boolean.TRUE.equals(child.getClass().getMethod("isDisplayed").invoke(child))) {
+                    return true;
+                }
+            }
+        } catch (Exception | LinkageError unreadable) {
+            return false;
+        }
+        return false;
     }
 
     private static String message(Throwable failure) {

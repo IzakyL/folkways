@@ -179,7 +179,7 @@ public final class SleepRhythmGameTests {
             run.tick(11);
             helper.assertTrue(run.fixture.body.mob().isSleeping(), "the resident is lying in bed");
             run.runner.letGo(run.level, run.fixture.body);
-            helper.assertTrue(Math.abs(run.tiredness() - (Rest.SLEEPY - 11 * (6.0 / 30.0))) < 0.0001,
+            helper.assertTrue(Math.abs(run.tiredness() - (Rest.SLEEPY - 11 * (6.0 / 30.0) * 0.8)) < 0.0001,
                 "the interrupted sleep credits exactly eleven ticks");
             helper.assertValueEqual(mood.rested, rested, "a short partial sleep does not refresh rested mood");
             helper.assertValueEqual(mood.housed, housed, "a short partial sleep does not refresh housing mood");
@@ -202,7 +202,7 @@ public final class SleepRhythmGameTests {
             helper.assertValueEqual(run.tiredness(), (float) Rest.SLEEPY, "credit waits until completion");
             run.tick(1);
             helper.assertValueEqual(run.runner.lastDone(), run.sleep, "sleep finishes after fifty total ticks");
-            helper.assertValueEqual(run.tiredness(), Rest.SLEEPY - 10.0F, "completion credits fifty ticks once");
+            helper.assertValueEqual(run.tiredness(), Rest.SLEEPY - 8.0F, "completion credits fifty outdoor sleep ticks once");
             helper.assertValueEqual(run.fixture.living.mood(run.fixture.body.id()).rested,
                 run.level.getGameTime(), "full sleep refreshes rested mood");
         }
@@ -215,7 +215,7 @@ public final class SleepRhythmGameTests {
             run.tick(10);
             Urge eat = run.eat();
             run.runner.cancelMissingUrges(run.level, run.fixture.body, List.of(eat));
-            helper.assertValueEqual(run.tiredness(), Rest.SLEEPY - 2.0F, "revocation credits the suspended sleep");
+            helper.assertValueEqual(run.tiredness(), Rest.SLEEPY - 1.6F, "revocation credits the suspended outdoor sleep");
             helper.assertValueEqual(run.fixture.living.mood(run.fixture.body.id()).rested,
                 run.level.getGameTime(), "a quarter of the plan refreshes rested mood");
         }

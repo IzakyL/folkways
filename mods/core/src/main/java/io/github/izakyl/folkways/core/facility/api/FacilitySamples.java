@@ -87,15 +87,18 @@ final class FacilitySamples {
                 scripts.put("keepouts." + i, new FacilityScripts.Source(source.get(), "keepout"));
             }
         }
-        var elements = facility.card().elements();
-        for (int i = 0; i < elements.size(); i++) {
-            var when = switch (elements.get(i)) {
-                case Card.Element.Button button -> button.enabledWhen();
-                case Card.Element.Target target -> target.enabledWhen();
-                case Card.Element.Choice choice -> choice.enabledWhen();
-                default -> Map.<String, Value>of();
-            };
-            addPredicate(scripts, "ui.card[" + i + "].enabled_when", when);
+        for (Card.Side side : Card.Side.values()) {
+            var elements = facility.card().elements(side);
+            String path = "ui.card." + side.name().toLowerCase(java.util.Locale.ROOT);
+            for (int i = 0; i < elements.size(); i++) {
+                var when = switch (elements.get(i)) {
+                    case Card.Element.Button button -> button.enabledWhen();
+                    case Card.Element.Target target -> target.enabledWhen();
+                    case Card.Element.Choice choice -> choice.enabledWhen();
+                    default -> Map.<String, Value>of();
+                };
+                addPredicate(scripts, path + "[" + i + "].enabled_when", when);
+            }
         }
         return scripts;
     }

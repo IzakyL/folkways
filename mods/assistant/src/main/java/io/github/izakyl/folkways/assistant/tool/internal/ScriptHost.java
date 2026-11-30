@@ -7,15 +7,19 @@ import com.google.gson.JsonParseException;
 import com.mojang.logging.LogUtils;
 import io.github.izakyl.folkways.assistant.AssistantMod;
 import io.github.izakyl.folkways.assistant.tool.api.CaptureRequest;
-import io.github.izakyl.folkways.assistant.tool.api.StateRegistry;
 import io.github.izakyl.folkways.assistant.tool.api.ToolRegistry;
-import io.github.izakyl.folkways.assistant.tool.api.ToolReply;
 import io.github.izakyl.folkways.core.script.api.ColonyScripts;
 import io.github.izakyl.folkways.core.script.api.Profile;
 import io.github.izakyl.folkways.core.script.api.ScriptFault;
 import io.github.izakyl.folkways.core.script.api.ScriptRuntime;
-import io.github.izakyl.folkways.core.script.api.Workers;
 import io.github.izakyl.folkways.core.script.api.ScriptValues;
+import io.github.izakyl.folkways.core.script.api.Workers;
+import io.github.izakyl.folkways.core.state.api.StateRegistry;
+import io.github.izakyl.folkways.core.state.api.StateContext;
+import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
+import io.github.izakyl.folkways.core.state.internal.FacilityTools;
+import io.github.izakyl.folkways.core.state.internal.Surveys;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -69,7 +73,7 @@ public final class ScriptHost {
 
     private final StateRegistry states = StateRegistry.STATES;
 
-    private final ActionBatch batches = new ActionBatch(states.operations());
+    private final ActionBatch batches = new ActionBatch(io.github.izakyl.folkways.assistant.tool.api.ActionRegistry.ACTIONS);
 
     private final Profile profile;
     private final ScriptRuntime runtime;
@@ -168,6 +172,7 @@ public final class ScriptHost {
         if (!ScriptValues.fitsScratch(client.scratch())) {
             return CompletableFuture.completedFuture(new RunReply(ToolReply.error("scratch_size_cap")));
         }
+        var context = StateContext.forPlayer(player, CurrentColony.of(player).orElse(null));
         var snapshot = states.snapshot(player);
         var dimension = player.serverLevel().dimension();
         Running task = new Running();
@@ -181,7 +186,7 @@ public final class ScriptHost {
         boolean privileged = WorldReads.permitted(player);
         CompletableFuture<Output> execution;
         try {
-            execution = runtime.submit(() -> execute(player, source, client, privileged, snapshot, task));
+            execution = runtime.submit(() -> execute(player, source, client, privileged, context, snapshot, task));
         } catch (ScriptFault busy) {
             running.remove(player, task);
             task.fail("busy");
@@ -242,7 +247,7 @@ public final class ScriptHost {
     }
 
     private Output execute(ServerPlayer player, String source, Client client, boolean privileged,
-            StateRegistry.Snapshot snapshot, Running task) {
+            StateContext context, StateRegistry.Snapshot snapshot, Running task) {
         ScriptValues values = ScriptValues.output(ToolReply.MAX_BYTES);
         JsonArray prints = new JsonArray();
         int[] drafts = {0};
@@ -251,7 +256,7 @@ public final class ScriptHost {
         String[] code = {null};
         ToolReply[] bindingFailure = {null};
         ScriptRuntime.BindingBudget budget = runtime.newBudget();
-        ScriptState state = new ScriptState(states, snapshot, budget::charge, code, task.mount);
+        ScriptState state = new ScriptState(context, states, snapshot, budget::charge, code, task.mount);
         Map<String, Object> bindings = ScriptApi.bindings(privileged, (function, args, thread) -> {
             budget.charge();
             if (function.name().equals("help")) {
@@ -283,7 +288,14 @@ public final class ScriptHost {
             JsonObject query = args;
             ToolReply reply;
             if (function.name().equals("controls")) {
-                reply = server(player.getServer(), task, () -> FacilityTools.controls(player, query));
+                reply = server(player.getServer(), task, () -> {
+                    ToolReply controls = FacilityTools.controls(player, query);
+                    if (controls.data().has("controls")) {
+                        controls.data().add("parts", Guide.parts(Guide.rows(controls.data().getAsJsonArray("controls")),
+                                player.clientInformation().language()));
+                    }
+                    return controls;
+                });
             } else if (function.name().equals("draft") || function.name().equals("mechanics")
                     || function.name().equals("mechanism") || function.name().equals("probe")
                     || function.name().startsWith("world.")) {

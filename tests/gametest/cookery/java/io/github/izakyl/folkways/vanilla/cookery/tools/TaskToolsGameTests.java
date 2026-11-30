@@ -1145,24 +1145,18 @@ public final class TaskToolsGameTests {
             into.setItem(1, another);
         }
         void file(WorldPos at, int count, boolean standing) {
-            var front = ColonyFront.of(rig.colony.works());
-            front.setSetting(OrdersContent.ID, "item", new ColonySettings.Value.Items(List.of(
-                ItemFilter.item(BuiltInRegistries.ITEM.getKey(ModItems.IRON_KITCHEN_KNIFE.get())))));
-            // Set the player low-water threshold to the target so any genuine gap triggers a batch.
-            int low = standing ? count : 1;
-            front.setSetting(OrdersContent.ID, "low", new ColonySettings.Value.Count(low));
-            front.setSetting(OrdersContent.ID, "count", new ColonySettings.Value.Count(count));
-            // setSetting reports a change, so an already selected value legitimately returns false.
-            var settings = front.settings(OrdersContent.ID);
-            rig.helper.assertTrue(settings.items("item").filter(goods -> Goods.members(goods).equals(
-                java.util.Set.of(ModItems.IRON_KITCHEN_KNIFE.get()))).isPresent(), "the real player item setting selects only an iron knife");
-            rig.helper.assertValueEqual(settings.count("low"), low, "the real low-water setting preserves the player trigger");
-            rig.helper.assertValueEqual(settings.count("count"), count, "the real high-water target is filed");
             var colony = rig.colony.works();
             var facility = HeldFacilities.at(rig.level, colony, at.block(rig.level)).orElseGet(() -> {
                 var claim = colony.hold(WaresContent.STORE, new Claimed.Block(at)).orElseThrow();
                 return HeldFacilities.find(colony, claim.id()).orElseThrow();
             });
+            rig.helper.assertTrue(facility.setParameter("item", new Value.Items(List.of(
+                ItemFilter.item(BuiltInRegistries.ITEM.getKey(ModItems.IRON_KITCHEN_KNIFE.get()))))).isEmpty(),
+                "select only an iron knife");
+            rig.helper.assertTrue(facility.setParameter("low", Value.of(standing ? count : 1)).isEmpty(),
+                "set the low-water trigger");
+            rig.helper.assertTrue(facility.setParameter("count", Value.of(count)).isEmpty(),
+                "set the high-water target");
             rig.helper.assertTrue(facility.run(FakePlayerFactory.getMinecraft(rig.level),
                 standing ? "maintain" : "deliver", Map.of()).isEmpty(), "the facility card files the order");
         }

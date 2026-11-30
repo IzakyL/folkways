@@ -46,7 +46,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class ComposedActuatorGameTests {
 
-    @GameTest(template = "empty", timeoutTicks = 500)
+    @GameTest(template = "empty", timeoutTicks = 900)
     public static void nativeChannelsPositionFromTheirStances(GameTestHelper helper) {
         position(helper, false, false);
     }

@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.front.api;
 
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.base.persist.Writer;
+import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.work.api.NodeSpec;
 import io.github.izakyl.folkways.core.work.api.Outcome;
@@ -9,13 +10,16 @@ import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.card.api.notice.Notice;
 import io.github.izakyl.folkways.core.card.api.notice.Sentence;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -48,9 +52,36 @@ public final class PastDay {
     private record Key(WorldPos at, ResourceLocation item, long bucket) {
     }
 
+    // Each colony's tallies, so what was made over an area can be summed across plugins. Held weakly and never kept:
+    // a tally goes with the plugin that keeps it.
+    private static final Map<PastDay, WeakReference<Colony>> TALLIES =
+        Collections.synchronizedMap(new WeakHashMap<>());
+
     private final Map<Key, Long> counts = new LinkedHashMap<>();
 
     private boolean changed;
+
+    // Tells the colony's readers of this tally, such as a district's card, that it counts the colony's work.
+    public static PastDay tally(Colony colony, PastDay made) {
+        TALLIES.put(made, new WeakReference<>(colony));
+        return made;
+    }
+
+    // What the colony's work made over the cells that pass since then, across every plugin's tally, most first.
+    public static Map<ResourceLocation, Long> madeWithin(Colony colony, Predicate<WorldPos> where, long since) {
+        List<PastDay> tallies;
+        synchronized (TALLIES) {
+            tallies = TALLIES.entrySet().stream().filter(entry -> entry.getValue().get() == colony)
+                .map(Map.Entry::getKey).toList();
+        }
+        Map<ResourceLocation, Long> summed = new LinkedHashMap<>();
+        tallies.forEach(made -> made.within(where, since).forEach((item, count) -> summed.merge(item, count, Long::sum)));
+        List<Map.Entry<ResourceLocation, Long>> sorted = new ArrayList<>(summed.entrySet());
+        sorted.sort(Map.Entry.<ResourceLocation, Long>comparingByValue(Comparator.reverseOrder()));
+        Map<ResourceLocation, Long> ranked = new LinkedHashMap<>();
+        sorted.forEach(entry -> ranked.put(entry.getKey(), entry.getValue()));
+        return ranked;
+    }
 
     // What a node's work made, counted at the cell it works on.
     public void record(NodeSpec spec, Outcome outcome, long now) {
@@ -128,7 +159,7 @@ public final class PastDay {
         return within(pos -> pos.sameRealm(sample) && box.isInside(pos.cell()), view.level().getGameTime() - TICKS);
     }
 
-    // What was made on a zone over the past day, told after the zone's own glyph, and the glyph crossed out when
+    // What was made on a zone over the past day, told after the zone's own glyph, and a neutral dash when
     // nothing was; nothing at all for a zone of no cells.
     public Sentence told(ZoneView zone, ColonyView view) {
         if (zone.cells().isEmpty()) {
@@ -138,7 +169,8 @@ public final class PastDay {
         ResourceLocation glyph = ResourceLocation.fromNamespaceAndPath(zone.delegation().getNamespace(),
             "delegation/" + zone.delegation().getPath());
         if (made.isEmpty()) {
-            return Sentence.of(Sentence.glyph(glyph, new Notice(NOTHING, List.of())), Sentence.glyph("lacks"));
+            return Sentence.of(Sentence.glyph(glyph, new Notice(NOTHING, List.of())),
+                Sentence.word(new Notice("folkways.card.made.dash", List.of())));
         }
         return Sentence.wares(Sentence.glyph(glyph, new Notice(MADE, List.of())),
             made.entrySet().stream()

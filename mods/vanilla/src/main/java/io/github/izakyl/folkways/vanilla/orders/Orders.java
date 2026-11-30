@@ -49,6 +49,13 @@ public final class Orders {
             .orElseGet(() -> Attempt.refused(OrderRefusal.NOT_A_CONTAINER));
     }
 
+    /** Files a standing order that keeps count of the goods in the container, replacing a once order for them. */
+    public static Attempt keep(Colony colony, ServerLevel level, WorldPos into, ItemSpec goods, long count) {
+        return colony.service(OrdersContent.ID, OrdersPresence.class)
+            .map(orders -> orders.keep(level, into, goods, count))
+            .orElseGet(() -> Attempt.refused(OrderRefusal.NOT_A_CONTAINER));
+    }
+
     /** Withdraws the order for these goods into the container, as its card's delete does. */
     public static Attempt cancel(Colony colony, WorldPos into, ItemSpec goods) {
         return colony.service(OrdersContent.ID, OrdersPresence.class)

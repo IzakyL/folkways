@@ -3,7 +3,6 @@ import { defineTask, javaTask, tick, type MinecraftClient, type MinecraftServer 
 import { clickElement, panelElements } from "../ldlib2";
 import { commandPos, createColonyViaBook, tryCommand, waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { chooseBookTool, markBox, useBook } from "../shared/ui/zone-tools";
-import { drainActionBar, readActionBar } from "../shared/ui/zone-receipt";
 import { settlePanel } from "../shared/ui/site-panel";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { ensureOut, tracePath } from "../shared/harness/out-paths";
@@ -14,10 +13,9 @@ import { newRunId } from "../shared/harness/run-id";
 import { around, twins } from "../shared/harness/stage";
 
 const BOOK_ITEM = "folkways_core:colony_book";
-const OFFER = "offer:folkways_vanilla:draft";
+const OFFER = "offer:folkways_core:draft";
 const CHOOSE = "folkways.draft.choose";
 const PATTERN = "folkways.draft.pattern.folkways_vanilla.terraced_field";
-const PREVIEW = "folkways.draft.preview";
 const BUILD = "folkways.draft.confirm";
 
 // The blocks the preview stands in the world, read off the client.
@@ -44,7 +42,7 @@ const SITES = defineTask<{ player: string }, Record<string, any>>({
     imports: [
       "io.github.izakyl.folkways.core.front.api.Books",
       "io.github.izakyl.folkways.core.front.engine.colony.ColonyGround",
-      "io.github.izakyl.folkways.vanilla.build.BuildContent",
+      "io.github.izakyl.folkways.core.build.BuildContent",
     ],
     body: `
 var player = ctx.server().getPlayerList().getPlayerByName(Args.of(ctx).string("player"));
@@ -70,7 +68,7 @@ const MEMORY = defineTask<void, Record<string, boolean>>({
     imports: [
       "io.github.izakyl.folkways.core.FolkwaysClientConfig",
       "io.github.izakyl.folkways.core.front.api.Schema",
-      "io.github.izakyl.folkways.vanilla.build.draft.client.KnobValues",
+      "io.github.izakyl.folkways.core.build.draft.client.KnobValues",
       "net.minecraft.resources.ResourceLocation",
       "net.minecraft.nbt.CompoundTag",
       "net.neoforged.fml.loading.FMLPaths",
@@ -80,7 +78,7 @@ const MEMORY = defineTask<void, Record<string, boolean>>({
 var path = FMLPaths.CONFIGDIR.get().resolve("folkways-drawing-settings.properties");
 byte[] before = Files.exists(path) ? Files.readAllBytes(path) : null;
 boolean enabled = FolkwaysClientConfig.rememberDrawingSettings();
-var memory = Class.forName("io.github.izakyl.folkways.vanilla.build.draft.client.RememberedPatternSettings");
+var memory = Class.forName("io.github.izakyl.folkways.core.build.draft.client.RememberedPatternSettings");
 var load = memory.getDeclaredMethod("load", String.class);
 load.setAccessible(true);
 var save = memory.getDeclaredMethod("save", String.class, CompoundTag.class);
@@ -141,7 +139,7 @@ private static Optional<CompoundTag> readMemory(java.lang.reflect.Method load, S
   }),
 });
 
-for (const stage of twins()) test(stage.title("a pattern is previewed out in the world before it is built, and the window opens on it again"), async ({}, testInfo) => {
+for (const stage of twins()) test(stage.title("a pattern is automatically previewed out in the world before it is built"), async ({}, testInfo) => {
   test.setTimeout(BUDGET.quick);
   ensureOut("e2e");
 
@@ -188,47 +186,30 @@ for (const stage of twins()) test(stage.title("a pattern is previewed out in the
     evidence.mark = await markBox(server, client, playerName, standAt, min, max, stage);
     await tryCommand(server, `fill ${commandPos(stage.at(post))} ${commandPos(stage.at(max))} minecraft:air`);
     await tick.sprint(server, 3);
-    expect(evidence.mark.marked.text, "the two corners mark a box over the floor").toMatch(/marked$/);
+    expect(evidence.mark.box.corners, "the two corners mark a box over the floor").toHaveLength(2);
     evidence.sites_before = await sites(server, playerName);
 
-    // The first time, only a preview can be asked for.
+    // Choosing the pattern automatically draws a preview while keeping its inspector open.
     await useBook(client);
     await settlePanel(server, client);
     await waitForElement(client, { id: CHOOSE }, { timeoutMs: 8_000 });
+    expect(await tokensOf(client), "nothing is built before a pattern is chosen").not.toContain(BUILD);
     await clickElement(client, { id: CHOOSE });
     await settlePanel(server, client);
-    await waitForElement(client, { id: PATTERN }, { timeoutMs: 8_000 });
-    await clickElement(client, { id: PATTERN });
-    await settlePanel(server, client);
-    evidence.first = await tokensOf(client);
-    expect(evidence.first, "the pattern's page offers a preview").toContain(PREVIEW);
-    expect(evidence.first, "nothing is built before it has been previewed").not.toContain(BUILD);
-
-    await drainActionBar(client);
-    await clickUnverified(client, { id: PREVIEW });
-    // It is drawn off the client's thread, and the window closes on the preview once it has come back.
+    await clickElement(client, { id: PATTERN }, { scrollIntoView: true });
+    await waitForElement(client, { id: BUILD }, { timeoutMs: 8_000 });
     await expect.poll(async () => {
       await settlePanel(server, client);
-      evidence.after_preview = await safeScreen(client);
-      return screenOpen(evidence.after_preview);
-    }, { timeout: 8_000, message: "the preview closes the window" }).toBe(false).catch(async (error) => {
-      // A drawing that came back refused leaves the window open with the reason on the page.
-      const said = (await panelElements(client)).map((one) => one.text).filter(Boolean);
-      throw new Error(`the preview did not close the window; the page says ${JSON.stringify(said)}\n${error}`);
-    });
-    evidence.told = await readActionBar(client);
-    expect(evidence.told.text, "the player is told to come back to the window").toMatch(/back to the screen to confirm/);
-    evidence.shown = await client.run(PREVIEWED, undefined);
-    expect(evidence.shown.ghosts, "the pattern's blocks stand in the world").toBeGreaterThan(0);
+      evidence.shown = await client.run(PREVIEWED, undefined);
+      return evidence.shown.ghosts;
+    }, { timeout: 8_000, message: "the chosen pattern is previewed automatically" }).toBeGreaterThan(0);
+    expect(screenOpen(await safeScreen(client)), "the inspector remains open beside the preview").toBe(true);
     evidence.sites_previewed = await sites(server, playerName);
-    expect(evidence.sites_previewed.sites, "a preview files no build site")
-      .toBe(evidence.sites_before.sites);
+    expect(evidence.sites_previewed.sites, "a preview files no build site").toBe(evidence.sites_before.sites);
 
-    // Used again, the book opens the offer's window on the same pattern, which can now be built.
-    await useBook(client);
-    await waitForElement(client, { id: BUILD }, { timeoutMs: 8_000 });
+    // The same inspector can now confirm the pattern without reopening it.
     evidence.again = await tokensOf(client);
-    expect(evidence.again, "the window opens on the previewed pattern again").toEqual(expect.arrayContaining([PREVIEW, BUILD]));
+    expect(evidence.again).toContain(BUILD);
 
     await clickUnverified(client, { id: BUILD });
     await expect.poll(async () => {

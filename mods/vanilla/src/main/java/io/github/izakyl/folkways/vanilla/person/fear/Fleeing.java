@@ -4,6 +4,8 @@ import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
 import io.github.izakyl.folkways.core.world.api.Footing;
+import io.github.izakyl.folkways.core.world.api.Fields;
+import io.github.izakyl.folkways.core.world.api.HousingRooms;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
@@ -34,7 +36,7 @@ final class Fleeing {
     private static final int MIN_SEPARATION_SQUARED = 16;
     private static final double SUPPORT_RANGE = Math.sqrt(2 * RANGE * RANGE + RISE * RISE) + NEARBY + 1;
 
-    private record Candidate(BlockPos feet, int support, double separation) {
+    private record Candidate(BlockPos feet, double safety, int support, double separation) {
     }
 
     private Fleeing() {
@@ -62,6 +64,13 @@ final class Fleeing {
                 sampled.add(BlockPos.containing(sample));
             }
         }
+        for (var room : HousingRooms.cards(view.level())) {
+            if (room.center().distanceToSqr(start) <= RANGE * RANGE) {
+                room.cells().stream().filter(at -> Footing.withFeetAt(view.level(), at))
+                    .min(Comparator.comparingDouble(at -> Vec3.atBottomCenterOf(at).distanceToSqr(start)))
+                    .ifPresent(sampled::add);
+            }
+        }
         List<BlockPos> safe = sampled.stream()
             .filter(feet -> !feet.equals(body.blockPosition()) && body.level().hasChunkAt(feet)
                 && Footing.withFeetAt(body.level(), feet))
@@ -77,8 +86,10 @@ final class Fleeing {
             Vec3 point = Vec3.atBottomCenterOf(feet);
             // A nearby facility counts once and a nearby member counts twice. Distance breaks ties.
             int support = nearby(facilities, point, start) + 2 * nearby(members, point, start);
-            return new Candidate(feet, support, source == null ? 0 : point.distanceToSqr(source));
-        }).sorted(Comparator.comparingInt(Candidate::support).thenComparingDouble(Candidate::separation).reversed())
+            return new Candidate(feet, Fields.value(view.level(), Fields.SAFETY, feet), support,
+                source == null ? 0 : point.distanceToSqr(source));
+        }).sorted(Comparator.comparingDouble(Candidate::safety).thenComparingInt(Candidate::support)
+                .thenComparingDouble(Candidate::separation).reversed())
             .map(Candidate::feet)
             .filter(feet -> reachable(navigation, walker.blockPosition(), feet, source, initialSeparation))
             .findFirst();

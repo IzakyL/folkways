@@ -12,6 +12,7 @@ import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
@@ -54,7 +55,7 @@ public final class SchematicPrinter {
     public interface Adapter {
 
         /** Places the template into the printer's empty level, as the printer does when it loads a schematic. */
-        Printed print(ServerLevel level, StructureTemplate template, Vec3i size);
+        Printed print(Level level, StructureTemplate template, Vec3i size);
 
         /** The printer's {@code setZeroAge}: what every read state is turned into before anything else sees it. */
         BlockState zeroAge(BlockState state);
@@ -63,7 +64,7 @@ public final class SchematicPrinter {
 
         /** What the cannon carries of a block entity's data: only what it trusts, never contents. */
         @Nullable
-        CompoundTag prepare(ServerLevel level, BlockState state, @Nullable BlockEntity entity);
+        CompoundTag prepare(Level level, BlockState state, @Nullable BlockEntity entity);
 
         /** Cells the cannon never aims at: they are made by another shot, or not at all. */
         boolean ignored(BlockState state);

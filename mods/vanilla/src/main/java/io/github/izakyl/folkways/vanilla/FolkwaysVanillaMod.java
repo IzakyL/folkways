@@ -2,6 +2,8 @@ package io.github.izakyl.folkways.vanilla;
 
 
 import io.github.izakyl.folkways.core.effect.perk.PerkPool;
+import io.github.izakyl.folkways.core.resident.api.PathProbes;
+import io.github.izakyl.folkways.vanilla.person.walk.ResidentPathNavigation;
 import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import io.github.izakyl.folkways.vanilla.carts.CartsPlugin;
 import io.github.izakyl.folkways.vanilla.chiselsandbits.CandBPatterns;
@@ -34,6 +36,7 @@ public final class FolkwaysVanillaMod {
 
     public FolkwaysVanillaMod(IEventBus modBus, ModContainer container) {
         VanillaUpgrades.register();
+        PathProbes.install(ResidentPathNavigation::new);
         FacilityEngagements.install();
         if (OptionalIntegrations.MODULAR_GOLEMS.enabled()) {
             GolemWork.install(modBus);

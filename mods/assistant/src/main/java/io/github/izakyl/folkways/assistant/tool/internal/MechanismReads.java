@@ -9,13 +9,10 @@ import com.google.gson.ToNumberPolicy;
 import com.google.gson.reflect.TypeToken;
 import io.github.izakyl.folkways.assistant.sandbox.Probe;
 import io.github.izakyl.folkways.assistant.sandbox.Sandbox;
-import io.github.izakyl.folkways.assistant.tool.api.ToolContext;
 import io.github.izakyl.folkways.assistant.tool.api.ToolRegistry;
-import io.github.izakyl.folkways.assistant.tool.api.ToolReply;
-import io.github.izakyl.folkways.assistant.tool.api.ToolSpec;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
-import io.github.izakyl.folkways.core.facility.api.DefinitionCodec;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
+import io.github.izakyl.folkways.core.facility.api.DefinitionCodec;
 import io.github.izakyl.folkways.core.facility.api.FacilityDefinition;
 import io.github.izakyl.folkways.core.facility.api.FacilityExtent;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
@@ -23,6 +20,13 @@ import io.github.izakyl.folkways.core.facility.api.mechanism.MechanismGraph;
 import io.github.izakyl.folkways.core.facility.api.mechanism.MechanismScan;
 import io.github.izakyl.folkways.core.facility.api.mechanism.Mechanisms;
 import io.github.izakyl.folkways.core.script.api.ColonyScripts;
+import io.github.izakyl.folkways.core.state.api.StateContext;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
+import io.github.izakyl.folkways.core.state.api.ToolSpec;
+import io.github.izakyl.folkways.core.state.internal.ActionTools;
+import io.github.izakyl.folkways.core.state.internal.FacilityTools;
+import io.github.izakyl.folkways.core.state.internal.ReadScope;
+import io.github.izakyl.folkways.core.state.internal.ReadTools;
 import io.github.izakyl.folkways.core.world.api.Realm;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
@@ -126,7 +130,7 @@ final class MechanismReads {
 
     private static ReadScope scope(ServerPlayer player) {
         var colony = CurrentColony.of(player).orElseThrow(() -> new IllegalArgumentException("not_member"));
-        return WorldReads.permitted(player) ? null : new ReadScope(new ToolContext(player, colony));
+        return WorldReads.permitted(player) ? null : new ReadScope(StateContext.forPlayer(player, colony));
     }
 
     private static void require(boolean allowed) {
@@ -221,7 +225,7 @@ final class MechanismReads {
                 throw new IllegalArgumentException("invalid_facility: " + problem);
             }
         } else {
-            facility = FacilityTools.find(new ToolContext(player, colony), query.get("facility").getAsString())
+            facility = FacilityTools.find(StateContext.forPlayer(player, colony), query.get("facility").getAsString())
                 .map(operating -> operating.facility()).filter(FacilityDefinition.class::isInstance)
                 .map(FacilityDefinition.class::cast).orElseThrow(() -> new IllegalArgumentException("unknown_facility"));
             checkFacility(player, scope, facility);

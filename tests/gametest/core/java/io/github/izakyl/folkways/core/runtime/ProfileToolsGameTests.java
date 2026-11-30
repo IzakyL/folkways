@@ -49,7 +49,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class ProfileToolsGameTests {
 
     private static final ResourceLocation BUILDING = ResourceLocation.fromNamespaceAndPath(
-        "folkways_vanilla", "building");
+        "folkways_core", "building");
 
     @SubscribeEvent
     public static void register(RegisterGameTestsEvent event) {

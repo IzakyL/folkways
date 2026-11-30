@@ -4,15 +4,15 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
 import io.github.izakyl.folkways.assistant.tool.api.ActionRegistry;
-import io.github.izakyl.folkways.assistant.tool.api.ToolContext;
+import io.github.izakyl.folkways.core.state.api.StateContext;
 import io.github.izakyl.folkways.assistant.tool.api.ToolRegistry;
-import io.github.izakyl.folkways.assistant.tool.api.ToolReply;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
 import io.github.izakyl.folkways.assistant.tool.internal.ActionTools;
-import io.github.izakyl.folkways.assistant.tool.internal.ReadScope;
+import io.github.izakyl.folkways.core.state.internal.ReadScope;
 import io.github.izakyl.folkways.assistant.tool.internal.ActionBatch;
 import io.github.izakyl.folkways.assistant.tool.internal.ScriptHost;
-import io.github.izakyl.folkways.assistant.tool.internal.SurveyReads;
-import io.github.izakyl.folkways.assistant.tool.internal.Surveys;
+import io.github.izakyl.folkways.core.state.internal.SurveyReads;
+import io.github.izakyl.folkways.core.state.internal.Surveys;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.charter.Charter;
@@ -326,7 +326,7 @@ public final class SurveyGameTests {
                         }
                         return method.invoke(fixture.colony, values);
                     });
-            ToolContext context = new ToolContext(fixture.player, observed);
+            StateContext context = StateContext.forPlayer(fixture.player, observed);
             Runnable remove = WorldSpaces.install(new WorldSpaces.Source() {
                 @Override
                 public Optional<WorldSpaces.Frame> frame(Level ignored, UUID id) {
@@ -506,8 +506,8 @@ public final class SurveyGameTests {
         helper.succeed();
     }
 
-    private static ToolContext context(ReadFixture fixture) {
-        return new ToolContext(fixture.player, fixture.colony);
+    private static StateContext context(ReadFixture fixture) {
+        return StateContext.forPlayer(fixture.player, fixture.colony);
     }
 
     private static JsonObject xyz(ReadFixture fixture, BlockPos pos) {

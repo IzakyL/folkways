@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person.living;
 
+import io.github.izakyl.folkways.core.world.api.HousingRooms;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.base.persist.Writer;
 import io.github.izakyl.folkways.core.colony.api.Colony;
@@ -60,7 +61,7 @@ final class ColonyPets {
             List<BlockPos> beds = view.blocks(LivingContent.BED).stream()
                 .filter(level::isLoaded)
                 .filter(at -> Housing.isBed(level.getBlockState(at)))
-                .filter(at -> rooms.request(level, at).grade().ordinal() >= HousingRooms.Grade.DORMITORY.ordinal())
+                .filter(at -> rooms.request(level, at).grade().tier >= HousingRooms.Grade.MODEST.tier)
                 .toList();
             int local = Math.min(residents, beds.size());
             housed += local;

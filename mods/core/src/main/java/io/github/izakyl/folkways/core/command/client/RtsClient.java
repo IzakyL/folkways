@@ -1,9 +1,11 @@
 package io.github.izakyl.folkways.core.command.client;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.front.api.ui.Dock;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
 import io.github.izakyl.folkways.core.front.client.Overhead;
 import io.github.izakyl.folkways.core.command.combat.net.ClientUnits;
+import io.github.izakyl.folkways.core.command.combat.net.UnitSnapshot;
 import io.github.izakyl.folkways.core.command.combat.ui.CombatContent;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
@@ -30,7 +32,19 @@ public final class RtsClient {
 
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> OverheadTools.registerHandler(CombatContent.ID, CONTROLLER));
+        event.enqueueWork(() -> {
+            OverheadTools.registerHandler(CombatContent.ID, CONTROLLER);
+            // A facility shown from the book or a card is selected here, where its card stands beside it.
+            Dock.commander(facility -> {
+                if (!Overhead.activeScreen() || ClientUnits.unit(facility)
+                        .filter(unit -> unit.kind() == UnitSnapshot.Kind.FACILITY).isEmpty()
+                        || !OverheadTools.select(CombatContent.ID)) {
+                    return false;
+                }
+                CONTROLLER.selectFacility(facility);
+                return true;
+            });
+        });
     }
 
     @EventBusSubscriber(modid = FolkwaysCoreMod.CORE_ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)

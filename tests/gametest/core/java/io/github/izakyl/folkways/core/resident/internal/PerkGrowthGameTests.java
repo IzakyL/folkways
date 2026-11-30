@@ -7,7 +7,7 @@ import io.github.izakyl.folkways.core.effect.Stats;
 import io.github.izakyl.folkways.core.effect.perk.GlobalPerks;
 import io.github.izakyl.folkways.core.effect.perk.PerkPool;
 import io.github.izakyl.folkways.core.effect.perk.Perks;
-import io.github.izakyl.folkways.vanilla.build.BuildContent;
+import io.github.izakyl.folkways.core.build.BuildContent;
 import io.github.izakyl.folkways.vanilla.farming.FarmingContent;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.core.testing.Purity;

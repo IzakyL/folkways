@@ -266,6 +266,7 @@ final class Waypoints {
             strike(link, now);
             if (link.strikes > MOST_STRIKES) {
                 out.get(leaving).remove(link);
+                rebuildPieces();
             }
             unseal(leaving);
             return true;

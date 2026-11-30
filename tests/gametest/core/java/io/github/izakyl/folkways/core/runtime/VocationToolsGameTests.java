@@ -51,7 +51,7 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class VocationToolsGameTests {
 
-    private static final ResourceLocation BUILDING = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "building");
+    private static final ResourceLocation BUILDING = ResourceLocation.fromNamespaceAndPath("folkways_core", "building");
     private static final ResourceLocation FARMING = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "farming");
     private static final ToolNeed AXE = new ToolNeed.Ability(ItemAbilities.AXE_DIG);
 

@@ -161,7 +161,7 @@ for (const scene of MIXED_SWEEPS) test(scene.stage.title(`a mixed ${scene.name} 
     const open = async (corner: Vec, count: string, untick?: string) => {
       await chooseBookTool(server, client, OFFER);
       const marked = await markBox(server, client, playerName, standAt, first, corner, stage);
-      expect(marked.marked.text, "solid corner blocks define the mixed box").toMatch(/marked$/);
+      expect(marked.box.corners, "solid corner blocks define the mixed box").toHaveLength(2);
       await useBook(client);
       await settlePanel(server, client);
       await waitForElement(client, { id: pointToken }, { timeoutMs: 8_000 });

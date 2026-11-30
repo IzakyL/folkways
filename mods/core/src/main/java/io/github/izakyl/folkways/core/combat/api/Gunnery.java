@@ -1,6 +1,6 @@
 package io.github.izakyl.folkways.core.combat.api;
 
-import io.github.izakyl.folkways.solve.Ballistics;
+import io.github.izakyl.folkways.core.solve.api.Ballistics;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -98,14 +98,14 @@ public final class Gunnery {
      */
     public static Optional<double[]> aim(Weapon weapon, Ballistics.Model model, Vec3 target, boolean indirect) {
         Vec3 offset = target.subtract(weapon.pivot());
-        List<Ballistics.Shot> shots = Ballistics.solve(model, point(offset));
+        List<Ballistics.Shot> shots = Ballistics.solve(model, offset);
         for (Ballistics.Shot shot : indirect ? shots.reversed() : shots) {
             boolean low = shot == shots.getFirst();
             Ballistics.Aim angle = shot.aim();
             for (int i = 0; i < 5 && weapon.muzzle() != 0; i++) {
                 Vec3 fromMuzzle = offset.subtract(Vec3.directionFromRotation((float) -angle.pitch(),
                     (float) angle.yaw()).scale(weapon.muzzle()));
-                var adjusted = Ballistics.solve(model, point(fromMuzzle));
+                var adjusted = Ballistics.solve(model, fromMuzzle);
                 if (adjusted.isEmpty()) {
                     break;
                 }
@@ -160,10 +160,6 @@ public final class Gunnery {
     static Ballistics.Aim world(Vec3 direction) {
         return new Ballistics.Aim(Math.toDegrees(Math.atan2(-direction.x, direction.z)),
             Mth.clamp(Math.toDegrees(Math.atan2(direction.y, direction.horizontalDistance())), -90, 90));
-    }
-
-    private static Ballistics.Point point(Vec3 at) {
-        return new Ballistics.Point(at.x, at.y, at.z);
     }
 
     public static double number(Object value, String name) {

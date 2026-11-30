@@ -251,7 +251,9 @@ final class Leisure {
                 }
                 recovery *= social;
             }
-            living.assignMood(resident).enjoyed(session.kind, 1, session.duration, recovery, level.getGameTime());
+            int tier = living.roomTier(level, who.body().blockPosition(), "leisure");
+            living.assignMood(resident).enjoyed(session.kind, 1, session.duration,
+                recovery * new double[]{1, 1, 1.1, 1.2, 1.3}[tier], level.getGameTime());
             enjoyed++;
             living.changed();
             return true;

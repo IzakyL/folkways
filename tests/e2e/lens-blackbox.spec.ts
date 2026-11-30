@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { media, player, tick } from "@izakyl/blockwright-minecraft";
+import { defineTask, javaTask, media, player, tick } from "@izakyl/blockwright-minecraft";
 import {
   createColonyViaBook,
   optInViaBook,
@@ -25,6 +25,12 @@ import { commandPos, frames, tryCommand } from "../shared/harness/bw-helpers";
 import { newRunId } from "../shared/harness/run-id";
 import { twins, type Stage } from "../shared/harness/stage";
 
+const OUTLINES = defineTask<undefined, number>({
+  name: "folkways.lens.outlines", side: "client",
+  source: javaTask({ imports: ["io.github.izakyl.folkways.core.front.client.ColonyHighlightState"],
+    body: `return ColonyHighlightState.outlinesDrawn();` }),
+});
+
 const BOOK_ITEM = "folkways_core:colony_book";
 
 const OUTLINE_RANGE = 160.0;
@@ -46,10 +52,10 @@ const CONTAINER_RGB = [0.3, 0.6, 0.95] as const;
 const SHADE_FACTORS = [1.0, 0.72];
 
 const OUTLINE_INFLATE = 0.02;
-const FILL_ALPHA = 0.16;
+const FILL_ALPHA = 0.12;
 const MIN_OUTLINE_ALPHA = 0.35;
 
-for (const stage of twins()) test(stage.title("held-book lens: the outline reaches 160 blocks and the volume fill and card stop at 128"), async ({}, testInfo) => {
+for (const stage of twins()) test(stage.title("held-book lens: the footprint reaches 160 blocks, with ground fill on aim and cards up to 128"), async ({}, testInfo) => {
   test.setTimeout(BUDGET.standard);
   ensureOut("e2e");
 
@@ -117,7 +123,7 @@ for (const stage of twins()) test(stage.title("held-book lens: the outline reach
       max: [memberChest.x + 1, memberChest.y + 1, memberChest.z + 1] as const,
     };
     const chestCenter = { x: memberChest.x + 0.5, y: memberChest.y + 0.5, z: memberChest.z + 0.5 };
-    const cardAnchor = { x: zoneCenter.x, y: zoneBox.max[1] + CARD_HEAD_ROOM, z: zoneCenter.z };
+    const cardAnchor = { x: zoneMax.x + 0.5, y: zoneBox.max[1] + CARD_HEAD_ROOM, z: zoneMax.z + 0.5 };
     evidence.geometry = { zoneBox, zoneCenter, chestBox, chestCenter, groundY, cardAnchor };
 
     const near = { x: zoneCenter.x, y: origin.y, z: zoneCenter.z - 12 };
@@ -135,16 +141,21 @@ for (const stage of twins()) test(stage.title("held-book lens: the outline reach
     expect(nearZoneDistance, "phase 1 must sit inside the fill band").toBeLessThan(FILL_RANGE);
     expect(nearChestDistance, "phase 1 must sit inside the member highlight band").toBeLessThan(MEMBER_RANGE);
 
-    const nearOutline = findZoneOutline(nearCapture, zoneBox, OUTLINE_INFLATE);
+    expect(await client.run(OUTLINES, undefined), "an unselected zone has a ground footprint").toBe(1);
+    expect(findZoneFill(nearCapture, zoneBox)).toHaveLength(0);
+    await player.aim(server, stage.world(zoneMin), { from: near });
+    await tick.sprint(server, 5);
+    const aimedCapture = await captureWorld(server, client, { syncRounds: 2, renderFrames: 6 });
+    const nearOutline = findZoneOutline(aimedCapture, zoneBox, OUTLINE_INFLATE);
     expect(nearOutline.boxes.length, "up close, exactly one outline for this zone should be drawn").toBe(1);
     expect(SHADE_FACTORS, "the outline color should be the farm base color times one of the two shaded factors")
       .toContain(round2(nearOutline.scales[0]));
-    expect(nearOutline.boxes[0].color.a, "an unselected zone's outline alpha fades with distance from the camera")
+    expect(nearOutline.boxes[0].color.a, "the zone's outline alpha fades with distance from the camera")
       .toBeCloseTo(outlineAlpha(nearZoneDistance), 2);
 
-    const nearFill = findZoneFill(nearCapture, zoneBox);
-    expect(nearFill.length, "within 128 blocks the volume fill should be drawn").toBe(1);
-    expect(nearFill[0].color.a, "fill alpha is a fixed 0.16 and does not change with distance").toBeCloseTo(FILL_ALPHA, 4);
+    const nearFill = findZoneFill(aimedCapture, zoneBox);
+    expect(nearFill.length, "an aimed at zone has a ground fill").toBe(1);
+    expect(nearFill[0].color.a, "fill alpha is a fixed 0.12 and does not change with distance").toBeCloseTo(FILL_ALPHA, 4);
     expect(hueScale(nearFill[0].color, FARM_RGB), "fill has the same hue as the outline").not.toBeNull();
 
     const nearMember = memberBoxes(nearCapture, chestBox);
@@ -165,11 +176,8 @@ for (const stage of twins()) test(stage.title("held-book lens: the outline reach
     expect(beyondMemberZoneDistance, "phase 2 must still sit inside the fill band").toBeLessThan(FILL_RANGE);
     expect(distance(eyeOf(beyondMember), cardAnchor), "phase 2 must still sit inside the card band").toBeLessThan(CARD_RANGE);
 
-    const beyondMemberOutline = findZoneOutline(beyondMemberCapture, zoneBox, OUTLINE_INFLATE);
-    expect(beyondMemberOutline.boxes.length, "at 60 blocks the outline is still there").toBe(1);
-    expect(beyondMemberOutline.boxes[0].color.a, "at 60 blocks the outline alpha is still fading, not yet at its floor")
-      .toBeCloseTo(outlineAlpha(beyondMemberZoneDistance), 2);
-    expect(findZoneFill(beyondMemberCapture, zoneBox).length, "at 60 blocks the volume fill is still there").toBe(1);
+    expect(await client.run(OUTLINES, undefined), "at 60 blocks the footprint is still there").toBe(1);
+    expect(findZoneFill(beyondMemberCapture, zoneBox)).toHaveLength(0);
     expect(zoneCards(beyondMemberCapture, beyondMember, cardAnchor).length, "at 60 blocks the card is still there").toBe(1);
     expect(memberBoxes(beyondMemberCapture, chestBox).length, "beyond 48 blocks no member highlight should be drawn").toBe(0);
 
@@ -182,11 +190,8 @@ for (const stage of twins()) test(stage.title("held-book lens: the outline reach
     expect(beyondFillZoneDistance).toBeLessThan(OUTLINE_RANGE);
     expect(distance(eyeOf(beyondFill), cardAnchor), "phase 3 must sit outside the card band").toBeGreaterThan(CARD_RANGE);
 
-    const beyondFillOutline = findZoneOutline(beyondFillCapture, zoneBox, OUTLINE_INFLATE);
-    expect(beyondFillOutline.boxes.length, "at 140 blocks the outline is still there (OUTLINE_RANGE = 160)").toBe(1);
-    expect(beyondFillOutline.boxes[0].color.a, "at 140 blocks alpha has bottomed out at 0.35")
-      .toBeCloseTo(MIN_OUTLINE_ALPHA, 4);
-    expect(findZoneFill(beyondFillCapture, zoneBox).length, "beyond 128 blocks no volume fill should be drawn").toBe(0);
+    expect(await client.run(OUTLINES, undefined), "at 140 blocks the footprint is still drawn").toBe(1);
+    expect(findZoneFill(beyondFillCapture, zoneBox).length, "beyond 128 blocks no ground fill should be drawn").toBe(0);
     expect(zoneCards(beyondFillCapture, beyondFill, cardAnchor).length, "beyond 128 blocks no card should be drawn").toBe(0);
 
     const far = { x: zoneCenter.x, y: origin.y, z: zoneCenter.z - 170 };
@@ -198,7 +203,7 @@ for (const stage of twins()) test(stage.title("held-book lens: the outline reach
       lineBoxes(farCapture).length,
       "the crosshair is still on the block underfoot: this frame did draw boxes, just none for this zone",
     ).toBeGreaterThan(0);
-    expect(findZoneOutline(farCapture, zoneBox, OUTLINE_INFLATE).boxes.length, "beyond 160 blocks no outline should be drawn").toBe(0);
+    expect(await client.run(OUTLINES, undefined), "beyond 160 blocks no outline should be drawn").toBe(0);
   } catch (error) {
     pair?.failing(error);
     throw error;
@@ -211,7 +216,7 @@ for (const stage of twins()) test(stage.title("held-book lens: the outline reach
 async function standAndCapture(server: any, client: any, playerName: string, at: any, groundY: number) {
   await tryCommand(server, `tp ${playerName} ${at.x} ${at.y} ${at.z} 0 60`);
   await tick.sprint(server, 3);
-  await player.aim(server, { x: Math.floor(at.x), y: groundY, z: Math.floor(at.z) });
+  await player.aim(server, { x: Math.floor(at.x), y: groundY, z: Math.floor(at.z) }, { from: at });
   // player.aim runs no ticks after its teleport; let the world settle before capturing.
   await tick.sprint(server, 5 + 2);
   return captureWorld(server, client, { syncRounds: 2, renderFrames: 6 });
@@ -267,7 +272,8 @@ function findZoneFill(
 ) {
   return dedupe(
     filledBoxes(capture)
-      .filter((entry) => boxIsAt(entry, box.min, box.max))
+      .filter((entry) => boxIsAt(entry, [box.min[0] - 0.02, box.min[1] + 1.01, box.min[2] - 0.02],
+        [box.max[0] + 0.02, box.min[1] + 1.03, box.max[2] + 0.02]))
       .filter((entry) => hueScale(entry.color, FARM_RGB) !== null),
   );
 }

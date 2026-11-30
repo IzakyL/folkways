@@ -145,3 +145,126 @@
 }
 
 // Container forms group settings by purpose instead of giving every entry a ledger row.
+
+// A card standing in the world beside what it is of wears no paper: it is a dark see-through plate, as the world's
+// own cards are. Over the view from above the whole desk is such a plate: every window, picker and menu opened
+// there, wherever it is laid, is inked as the plate's; the root of each layer over the view wears folkways_overhead
+// beside the desk's class. On the plate words are light, buttons are glass edged in a hairline, and what is chosen
+// or switched on is gold, as a selected command is; inks set where a card was made are lightened by CardInk.
+.folkways_desk .folkways_plate {
+  padding-all: 4;
+  gap-all: 4;
+}
+.folkways_desk .folkways_plate .__dialog_title__, .folkways_desk.folkways_overhead .__dialog_title__ {
+  background: color(#18ffffff);
+}
+.folkways_desk .folkways_plate .__dialog_title__ label, .folkways_desk.folkways_overhead .__dialog_title__ label {
+  text-color: #ffffff;
+}
+.folkways_desk .folkways_plate text, .folkways_desk .folkways_plate label,
+.folkways_desk.folkways_overhead text, .folkways_desk.folkways_overhead label {
+  text-color: #e2e2e2;
+}
+.folkways_desk .folkways_plate button:host, .folkways_desk .folkways_plate .folkways_press:host,
+.folkways_desk.folkways_overhead button:host, .folkways_desk.folkways_overhead .folkways_press:host {
+  base-background: sdf(#2cffffff, 1, 1, #50ffffff);
+  hover-background: sdf(#4cffffff, 1, 1, #a0ffffff);
+  pressed-background: sdf(#1cffffff, 1, 1, #a0ffffff);
+}
+// A picker's lines are a list: bare until pointed at. Its own buttons along the foot are glass like any other.
+.folkways_desk.folkways_overhead dialog button {
+  base-background: empty;
+  hover-background: color(#30ffffff);
+  pressed-background: color(#20ffffff);
+}
+.folkways_desk.folkways_overhead .__dialog_button-container__ button {
+  base-background: sdf(#2cffffff, 1, 1, #50ffffff);
+  hover-background: sdf(#4cffffff, 1, 1, #a0ffffff);
+  pressed-background: sdf(#1cffffff, 1, 1, #a0ffffff);
+}
+.folkways_desk .folkways_plate button .__button_text__, .folkways_desk.folkways_overhead button .__button_text__ {
+  text-color: #f2f2f2;
+}
+.folkways_desk .folkways_plate button.__disabled__, .folkways_desk .folkways_plate .folkways_press.__disabled__,
+.folkways_desk.folkways_overhead button.__disabled__, .folkways_desk.folkways_overhead .folkways_press.__disabled__ {
+  base-background: sdf(#0effffff, 1, 1, #24ffffff);
+}
+.folkways_desk .folkways_plate button.__disabled__ .__button_text__,
+.folkways_desk.folkways_overhead button.__disabled__ .__button_text__ {
+  text-color: #808080;
+}
+// What is chosen or switched on, a picker's current line among it: gold glass with a gold edge.
+.folkways_desk .folkways_plate .folkways_press.folkways_chosen, .folkways_desk .folkways_plate button.folkways_chosen,
+.folkways_desk .folkways_plate button.folkways_selected,
+.folkways_desk.folkways_overhead .folkways_press.folkways_chosen, .folkways_desk.folkways_overhead button.folkways_chosen,
+.folkways_desk.folkways_overhead button.folkways_selected {
+  base-background: sdf(#70e8b44a, 1, 1, #fff0c060);
+  hover-background: sdf(#88e8b44a, 1, 1, #fff0c060);
+}
+.folkways_desk .folkways_plate button.folkways_chosen .__button_text__,
+.folkways_desk .folkways_plate button.folkways_selected .__button_text__,
+.folkways_desk.folkways_overhead button.folkways_chosen .__button_text__,
+.folkways_desk.folkways_overhead button.folkways_selected .__button_text__ {
+  text-color: #ffffff;
+}
+.folkways_desk .folkways_plate button.__disabled__.folkways_chosen,
+.folkways_desk.folkways_overhead button.__disabled__.folkways_chosen {
+  base-background: sdf(#20e8b44a, 1, 1, #60f0c060);
+}
+.folkways_desk .folkways_plate button.__disabled__.folkways_chosen .__button_text__,
+.folkways_desk.folkways_overhead button.__disabled__.folkways_chosen .__button_text__ {
+  text-color: #808080;
+}
+.folkways_desk .folkways_plate button.folkways_nav, .folkways_desk.folkways_overhead button.folkways_nav {
+  base-background: empty;
+  hover-background: color(#30ffffff);
+  pressed-background: color(#40ffffff);
+}
+.folkways_desk .folkways_plate .folkways_list, .folkways_desk.folkways_overhead .folkways_list {
+  background: color(#1cffffff);
+}
+.folkways_desk .folkways_plate .folkways_row, .folkways_desk .folkways_plate .folkways_card,
+.folkways_desk .folkways_plate .preview_bg,
+.folkways_desk.folkways_overhead .folkways_row, .folkways_desk.folkways_overhead .folkways_card,
+.folkways_desk.folkways_overhead .preview_bg {
+  background: color(#12ffffff);
+}
+.folkways_desk .folkways_plate .folkways_priority, .folkways_desk.folkways_overhead .folkways_priority {
+  background: color(#50000000);
+}
+.folkways_desk .folkways_plate .folkways_link, .folkways_desk.folkways_overhead .folkways_link {
+  text-color: #8cc8ff;
+}
+.folkways_desk .folkways_plate button.folkways_danger .__button_text__,
+.folkways_desk.folkways_overhead button.folkways_danger .__button_text__ {
+  text-color: #ff8f7a;
+}
+.folkways_desk .folkways_plate text-field:host, .folkways_desk .folkways_plate .__search-component_text-field__,
+.folkways_desk.folkways_overhead text-field:host, .folkways_desk.folkways_overhead .__search-component_text-field__ {
+  background: sdf(#80000000, 1, 1, #50ffffff);
+  focus-overlay: sdf(#00000000, 1, 1, #fff0c060);
+  text-color: #f2f2f2;
+  cursor-color: #ffffff;
+  error-color: #ff8f7a;
+}
+// A box to tick: a dark well with a light rim, ticked in white.
+.folkways_desk .folkways_plate .__toggle_button__, .folkways_desk.folkways_overhead .__toggle_button__ {
+  base-background: sdf(#80000000, 1, 1, #c0ffffff);
+  pressed-background: sdf(#80000000, 1, 1, #c0ffffff);
+  hover-background: sdf(#80000000, 1, 1, #fff0c060);
+}
+.folkways_desk .folkways_plate .__toggle_mark-icon__, .folkways_desk.folkways_overhead .__toggle_mark-icon__ {
+  background: sprite(folkways_core:textures/gui/desk/check_light.png);
+}
+.folkways_desk .folkways_plate .__scroller_scroll_container__,
+.folkways_desk.folkways_overhead .__scroller_scroll_container__ {
+  background: color(#30000000);
+}
+.folkways_desk .folkways_plate scroller-vertical .__scroller_scroll_bar__,
+.folkways_desk .folkways_plate scroller-horizontal .__scroller_scroll_bar__,
+.folkways_desk.folkways_overhead scroller-vertical .__scroller_scroll_bar__,
+.folkways_desk.folkways_overhead scroller-horizontal .__scroller_scroll_bar__ {
+  base-background: color(#60ffffff);
+  hover-background: color(#90ffffff);
+  pressed-background: color(#90ffffff);
+}

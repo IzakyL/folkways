@@ -5,7 +5,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import io.github.izakyl.folkways.assistant.tool.ConfirmedAction;
 import io.github.izakyl.folkways.assistant.tool.api.CaptureRequest;
-import io.github.izakyl.folkways.assistant.tool.api.ToolReply;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
 import io.github.izakyl.folkways.assistant.tool.internal.ScriptHost.RunReply;
 import io.github.izakyl.folkways.core.testing.AsyncWait;
 import io.github.izakyl.folkways.core.testing.Purity;

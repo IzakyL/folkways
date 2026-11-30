@@ -137,7 +137,6 @@ dependencies {
     }
     runtimeOnly("com.github.IzakyL.jpi-mini:jpi-mini-mc:0.1.0") { transitive = false }
     runtimeOnly ldlib2Coordinate
-    additionalRuntimeClasspath project(":solve")
     additionalRuntimeClasspath project(":starlarkRuntime")
 
     instanceMod(ldlib2Coordinate) {
@@ -240,7 +239,7 @@ tasks.named("check") {
     dependsOn "checkNamespaces", "checkV5Namespaces"
     dependsOn "lintScaffold", "checkCorePackages", "checkDataUpgrades"
     modProjects.each { dependsOn ":${it}:check" }
-    dependsOn ":solve:check", "compileGameTests"
+    dependsOn "compileGameTests"
 }
 
 if (mode == "save-upgrade") {
@@ -256,6 +255,21 @@ if (mode == "save-upgrade") {
         outputs.upToDateWhen { false }
         doLast {
             file("${gameTestDirectory}/eula.txt").text = "eula=true\n"
+            // Exercise config migration in the staged copy, not the immutable released save.
+            def config = file("${gameTestDirectory}/world/serverconfig")
+            config.mkdirs()
+            new File(config, "folkways_core-server.toml").text = """[blueprints]
+maxBuildCells = 327680
+"""
+            new File(config, "folkways_vanilla-server.toml").text = """[blueprints]
+simpleConstruction = true
+maxBuildCells = 131072
+maxBlueprintVolume = 16777216
+drawSeconds = 47
+
+[perks]
+buildingHaste = [0.85, 0.75, 0.65]
+"""
         }
     }
     tasks.named("runGameTestServer") {

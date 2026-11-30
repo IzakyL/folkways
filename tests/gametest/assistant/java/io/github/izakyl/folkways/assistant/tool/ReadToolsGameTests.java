@@ -4,11 +4,11 @@ import com.google.gson.JsonObject;
 import io.github.izakyl.folkways.assistant.AssistantMod;
 import io.github.izakyl.folkways.assistant.client.SessionGameTests;
 import io.github.izakyl.folkways.assistant.tool.api.ToolRegistry;
-import io.github.izakyl.folkways.assistant.tool.api.ToolReply;
-import io.github.izakyl.folkways.assistant.tool.api.ToolSpec;
-import io.github.izakyl.folkways.assistant.tool.internal.LaborReasons;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
+import io.github.izakyl.folkways.core.state.api.ToolSpec;
+import io.github.izakyl.folkways.core.state.internal.LaborReasons;
 import io.github.izakyl.folkways.assistant.tool.internal.ReadTools;
-import io.github.izakyl.folkways.assistant.tool.internal.ToolText;
+import io.github.izakyl.folkways.core.state.internal.ToolText;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.charter.Charter;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
@@ -38,10 +38,15 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.server.level.ChunkLevel;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
@@ -98,6 +103,44 @@ public final class ReadToolsGameTests {
                     != null, "stock never opens loot");
             helper.assertTrue(ReadTools.create().execute(fixture.player, "colony_problems", new JsonObject())
                     .data().getAsJsonArray("sites").size() > 0, "generic site descriptions include housing");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void environmentReadDoesNotTicketColdLoadedChunks(GameTestHelper helper) {
+        try (ReadFixture fixture = new ReadFixture(helper)) {
+            var level = helper.getLevel();
+            BlockPos torch = fixture.chest.east();
+            level.setBlockAndUpdate(torch.below(), Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(torch, Blocks.TORCH.defaultBlockState());
+            var chunks = level.getChunkSource();
+            var distance = chunks.chunkMap.getDistanceManager();
+            ChunkPos center = new ChunkPos(torch);
+            // The structure is force-loaded. Remove temporary read tickets and evict the
+            // target from Minecraft's four-entry chunk cache using other loaded chunks.
+            for (int x = -1; x <= 1; x++) {
+                for (int z = -1; z <= 1; z++) {
+                    ChunkPos pos = new ChunkPos(center.x + x, center.z + z);
+                    distance.removeTicket(TicketType.UNKNOWN, pos, ChunkLevel.byStatus(ChunkStatus.FULL), pos);
+                }
+            }
+            int warmed = 0;
+            for (int x = -2; x <= 2; x++) {
+                for (int z = -2; z <= 2; z++) {
+                    if ((Math.abs(x) == 2 || Math.abs(z) == 2)
+                            && chunks.getChunkNow(center.x + x, center.z + z) != null) {
+                        warmed++;
+                    }
+                }
+            }
+            helper.assertTrue(warmed >= 4, "unrelated loaded chunks evict the target from the read cache");
+            JsonObject args = new JsonObject();
+            args.add("at", fixture.at(torch));
+            Purity.assertPure(helper, "cold loaded environment", () -> {
+                ToolReply reply = ReadTools.create().execute(fixture.player, "environment_at", args);
+                helper.assertTrue(reply.data().get("safety").getAsDouble() >= 4, "loaded torch contributes safety");
+            });
         }
         helper.succeed();
     }
@@ -298,7 +341,7 @@ public final class ReadToolsGameTests {
         switch (tool) {
             case "reachable" -> args.addProperty("item", "minecraft:bread");
             case "plan_node" -> args.addProperty("id", UUID.randomUUID().toString());
-            case "colony_block" -> args.add("at", fixture.at(fixture.chest));
+            case "colony_block", "environment_at" -> args.add("at", fixture.at(fixture.chest));
             case "terrain", "rail_tracks" -> {
                 args.add("at", fixture.at(fixture.chest));
                 args.add("to", fixture.at(fixture.chest));

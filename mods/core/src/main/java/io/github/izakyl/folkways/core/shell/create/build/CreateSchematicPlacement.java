@@ -38,6 +38,7 @@ import net.minecraft.nbt.NbtUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
@@ -70,7 +71,7 @@ public final class CreateSchematicPlacement extends VanillaSchematics {
     }
 
     @Override
-    public SchematicPrinter.Printed print(ServerLevel level, StructureTemplate template, Vec3i size) {
+    public SchematicPrinter.Printed print(Level level, StructureTemplate template, Vec3i size) {
         SchematicLevel printer = new SchematicLevel(BlockPos.ZERO, level);
         StructurePlaceSettings settings = new StructurePlaceSettings();
         settings.addProcessor(SchematicProcessor.INSTANCE);
@@ -105,7 +106,7 @@ public final class CreateSchematicPlacement extends VanillaSchematics {
 
     @Nullable
     @Override
-    public CompoundTag prepare(ServerLevel level, BlockState state, @Nullable BlockEntity entity) {
+    public CompoundTag prepare(Level level, BlockState state, @Nullable BlockEntity entity) {
         return BlockHelper.prepareBlockEntityData(level, state, entity);
     }
 

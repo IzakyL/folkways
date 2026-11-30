@@ -28,7 +28,8 @@ const READ_ORDER_DRAFT = defineTask<{ player: string | null; chest: Vec; item: s
     imports: ["io.github.izakyl.folkways.core.front.api.Books", "io.github.izakyl.folkways.core.item.api.Goods",
       "io.github.izakyl.folkways.core.world.api.WorldPos", "io.github.izakyl.folkways.core.item.api.Containers",
       "io.github.izakyl.folkways.vanilla.orders.Orders", "net.minecraft.core.BlockPos",
-      "io.github.izakyl.folkways.core.front.api.Fronts", "net.minecraft.core.registries.BuiltInRegistries",
+      "io.github.izakyl.folkways.core.front.engine.colony.HeldFacilities",
+      "io.github.izakyl.folkways.core.front.engine.colony.ColonySettings", "net.minecraft.core.registries.BuiltInRegistries",
       "net.minecraft.resources.ResourceLocation"],
     body: `
 var args = Args.of(ctx);
@@ -38,14 +39,15 @@ var actors = ctx.server().getPlayerList().getPlayers().stream()
     .filter(player -> Books.acting(player).isPresent()).toList();
 var colonies = actors.stream().map(Books::acting).flatMap(Optional::stream).distinct().toList();
 if (colonies.size() != 1) throw new IllegalStateException("order draft needs exactly one acting colony");
-var settings = Fronts.of(colonies.getFirst()).settings(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "orders"));
-var items = settings.items("item").map(Goods::members).orElse(Set.of()).stream()
-    .map(item -> BuiltInRegistries.ITEM.getKey(item).toString()).sorted().toList();
 var chest = (Map<?,?>) args.value("chest");
 var cell = new BlockPos(((Number)chest.get("x")).intValue(), ((Number)chest.get("y")).intValue(),
     ((Number)chest.get("z")).intValue());
 var level = actors.getFirst().serverLevel();
 var into = WorldPos.of(level, Containers.anchor(level, cell));
+var held = HeldFacilities.at(level, colonies.getFirst(), cell).orElseThrow();
+var settings = ColonySettings.ofParameters(held.parameters());
+var items = settings.items("item").map(Goods::members).orElse(Set.of()).stream()
+    .map(item -> BuiltInRegistries.ITEM.getKey(item).toString()).sorted().toList();
 var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(args.string("item"))).getDefaultInstance();
 var filed = Orders.targets(colonies.getFirst()).stream()
     .filter(target -> target.into().equals(into) && Goods.matches(item, target.goods()))

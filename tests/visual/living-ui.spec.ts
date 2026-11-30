@@ -150,13 +150,13 @@ player.getAbilities().flying = true; player.onUpdateAbilities(); return true;
       const cards = await client.run(PLACARDS);
       run.note("surveyed_placards", cards);
       const text = cards.flat().join("\n");
-      return text.includes(catalog["folkways.housing.private"])
-        && text.includes(catalog["folkways.housing.exposed"])
+      return text.includes(catalog["folkways.housing.fine"])
+        && text.includes(catalog["folkways.housing.not_a_room"])
         && !text.includes(catalog["folkways.housing.pending"]);
     }, { timeout: 90_000, message: "both enrolled beds must finish their real room surveys" }).toBe(true);
     const placards = await client.run(PLACARDS);
     const bedText = placards.flat().join("\n");
-    expect(bedText).toContain(catalog["folkways.housing.exposed"]);
+    expect(bedText).toContain(catalog["folkways.housing.not_a_room"]);
     expect(bedText).toContain(catalog["folkways.page.living.unclaimed"]);
     expect(bedText).not.toContain(catalog["folkways.housing.pending"]);
     expect(bedText).not.toMatch(/folkways\.|Format error/);

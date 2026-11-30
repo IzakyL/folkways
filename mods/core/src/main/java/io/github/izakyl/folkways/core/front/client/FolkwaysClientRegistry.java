@@ -37,6 +37,7 @@ public final class FolkwaysClientRegistry {
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
         event.register(Overhead.KEY);
+        event.register(FolkwaysClientGameEvents.FIELD_KEY);
         event.register(PersonalCameraKeyEvents.KEY);
     }
 
@@ -61,6 +62,8 @@ public final class FolkwaysClientRegistry {
             DeskLaunchers.install(Desk::launchCurrent, LonePanels::openLauncher);
             Placing.install(HeldPlacement.HAND);
             SweepOffer.register();
+            DockCards.install();
+            Inspectors.install();
             Picker.install(Window::aboveWindows);
             ItemChoice.install((parent, chosen) ->
                 SelectorWindow.open(parent, stack -> chosen.accept(FilterStacks.parse(stack))));

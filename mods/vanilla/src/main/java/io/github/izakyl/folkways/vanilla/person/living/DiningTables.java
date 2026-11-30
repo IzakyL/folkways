@@ -40,7 +40,8 @@ public final class DiningTables {
     private static final Map<ResourceLocation, Table> TABLES = new LinkedHashMap<>();
     private static final Map<ResourceLocation, Seat> SEATS = new LinkedHashMap<>();
     private static final TagKey<Block> DINING_TABLES = tag("dining/tables");
-    private static final TagKey<Block> HOUSING_TABLES = tag("housing/table");
+    private static final TagKey<Block> HOUSING_TABLES = TagKey.create(Registries.BLOCK,
+        ResourceLocation.fromNamespaceAndPath("folkways_core", "housing/table"));
     private static final String SEAT_MARKER = "folkways_vanilla:dining_seat";
     private record ChunkKey(ServerLevel level, int x, int z) { }
     private record TableCell(BlockState state, boolean table) { }
@@ -90,8 +91,8 @@ public final class DiningTables {
     }
     /** Resolve afresh so previews follow the current world's table tags. */
     public static Optional<BlockState> sample() {
-        for (String path : List.of("dining/tables", "housing/table")) {
-            var tagged = BuiltInRegistries.BLOCK.getTag(tag(path))
+        for (TagKey<Block> tag : List.of(DINING_TABLES, HOUSING_TABLES)) {
+            var tagged = BuiltInRegistries.BLOCK.getTag(tag)
                 .flatMap(tables -> tables.stream().findFirst()).map(table -> table.value().defaultBlockState());
             if (tagged.isPresent()) { return tagged; }
         }

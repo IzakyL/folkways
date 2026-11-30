@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.facility.api;
 
+import io.github.izakyl.folkways.core.colony.api.Visibility;
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.control.Control;
@@ -32,13 +33,18 @@ record DefinedOperating(DefinedFacilities service, FacilityDefinition facility) 
 
     static List<DefinedOperating> all(Colony colony) {
         return DefinedFacilities.of(colony).map(service -> service.facilities().stream()
-            .filter(facility -> service.runtime(facility.id()).map(RuntimeFacilities.RuntimeFacility::listed).orElse(true))
             .map(facility -> new DefinedOperating(service, facility)).toList()).orElse(List.of());
     }
 
     @Override
     public UUID id() {
         return facility.id();
+    }
+
+    @Override
+    public Visibility effectiveVisibility() {
+        return service.runtime(facility.id()).map(RuntimeFacilities.RuntimeFacility::visibility)
+            .orElseGet(facility::visibility);
     }
 
     @Override

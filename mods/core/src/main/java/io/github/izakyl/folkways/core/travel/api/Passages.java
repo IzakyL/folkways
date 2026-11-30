@@ -1,11 +1,8 @@
 package io.github.izakyl.folkways.core.travel.api;
 
 import io.github.izakyl.folkways.core.base.Ledger;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import io.github.izakyl.folkways.core.base.Published;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.resources.ResourceLocation;
@@ -15,10 +12,7 @@ public final class Passages {
 
     private static final Ledger<Passage> WAYS = new Ledger<>("a way across", Passage::id);
 
-    private record Source(ServerLevel level, UUID colony, Object owner) {
-    }
-
-    private static final Map<Source, List<Hop>> PUBLISHED = new LinkedHashMap<>();
+    private static final Published<Hop> PUBLISHED = new Published<>();
 
     private Passages() {
     }
@@ -29,22 +23,15 @@ public final class Passages {
 
     /** Replaces the hops published by one source for this colony and level. Server thread only. */
     public static void publish(ServerLevel level, UUID colony, Object owner, List<Hop> hops) {
-        Source source = new Source(level, colony, Objects.requireNonNull(owner));
-        if (hops.isEmpty()) {
-            PUBLISHED.remove(source);
-        } else {
-            PUBLISHED.put(source, List.copyOf(hops));
-        }
+        PUBLISHED.publish(level, colony, owner, hops);
     }
 
     public static List<Hop> published(ServerLevel level, UUID colony) {
-        List<Hop> found = new ArrayList<>();
-        PUBLISHED.forEach((source, hops) -> {
-            if (source.level() == level && source.colony().equals(colony)) {
-                found.addAll(hops);
-            }
-        });
-        return List.copyOf(found);
+        return PUBLISHED.published(level, colony);
+    }
+
+    public static void forgetServer(net.minecraft.server.MinecraftServer server) {
+        PUBLISHED.forgetServer(server);
     }
 
     public static List<ResourceLocation> ids() {

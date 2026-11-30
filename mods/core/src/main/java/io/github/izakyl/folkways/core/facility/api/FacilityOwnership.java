@@ -185,7 +185,7 @@ final class FacilityOwnership {
             .forEach(facility -> candidates.putIfAbsent(facility.id(), facility));
 
         List<Body> next = new ArrayList<>();
-        candidates.values().forEach(facility -> {
+        candidates.values().stream().filter(Facility::exclusiveExtent).forEach(facility -> {
             var extent = facility.extent(level);
             if (!(facility instanceof HeldFacilities.Held) || !extent.elements().isEmpty()) {
                 next.add(new Body(facility, extent));

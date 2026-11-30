@@ -256,7 +256,7 @@ const GROUND_ORDERS = defineTask<{ colony_id: string }, Record<string, any>>({
     imports: [
       "io.github.izakyl.folkways.core.front.engine.colony.ColonyFront",
       "io.github.izakyl.folkways.core.front.engine.colony.ColonyGround",
-      "io.github.izakyl.folkways.vanilla.build.BuildContent",
+      "io.github.izakyl.folkways.core.build.BuildContent",
       "net.minecraft.nbt.Tag",
     ],
     body: `

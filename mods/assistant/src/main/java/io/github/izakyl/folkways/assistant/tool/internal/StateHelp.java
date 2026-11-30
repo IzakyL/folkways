@@ -1,5 +1,7 @@
 package io.github.izakyl.folkways.assistant.tool.internal;
 
+import io.github.izakyl.folkways.core.state.internal.GroundStatePaths;
+
 final class StateHelp {
 
     static final String RENAME = """
@@ -14,11 +16,14 @@ final class StateHelp {
                 ls(path) lists sorted child segments. ls("") lists the root. glob(pattern) lists sorted paths,
                 with * matching one segment. get(path) reads the starting snapshot plus staged changes.
                 set(path, value) stages a write. delete(path) stages removal. A batch previews the final changes.
-                Escape literal / in keys as %2F and % as %25. Use segments returned by ls directly in paths.
+                Escape literal / in keys as %%2F and %% as %%25. Use segments returned by ls directly in paths.
 
                 Read colony, colony/problems, residents/<id>, residents/<id>/trace,
                 surveys/<id>, and routines/<id>.
                 Write residents/<id>/name, residents/<id>/work/<vocation>, and work_defaults/<kind>/<vocation>.
+                List buildings with ls("buildings"); read buildings/<id> and write buildings/<id>/name.
+                Read, write {as: kind}, or delete blocks/<dimension>/<x>,<y>,<z> at the registration anchor.
+                Block kinds: %s.
                 Work writes merge allowed and keenness fields.
                 Write or delete scripts/<name> as Starlark source. Load a library with load("//scripts/<name>", ...).
 
@@ -50,6 +55,6 @@ final class StateHelp {
                 Read client/marks for the Colony Book tool, dimension, tick and corners or points
                 captured when the question was sent. It returns None when there are no marks.
                 A box over a moving structure adds structures: {structure, min, max} in its local cells.
-                """ + "\n" + RENAME;
+                """.formatted(String.join(", ", GroundStatePaths.blockKinds())) + "\n" + RENAME;
     }
 }

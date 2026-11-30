@@ -1,5 +1,7 @@
 package io.github.izakyl.folkways.vanilla.person.living;
 
+import io.github.izakyl.folkways.core.world.api.HousingRooms;
+import io.github.izakyl.folkways.core.world.api.Fields;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.base.persist.Writer;
 import io.github.izakyl.folkways.core.card.api.Card;
@@ -131,12 +133,24 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         if (pets.removed(id)) { unwritten = true; write(); }
     }
 
-    Effects effects(UUID resident) {
+    Effects effects(UUID resident, ServerLevel level, BlockPos at) {
         Mood mood = moods.get(resident);
-        return mood == null ? Effects.NONE
-            : Effects.of(List.of(
-                new Effects.Part("mood",
-                    Modifier.multiply(Stats.WORK_SPEED, Mood.speed(mood.value)))));
+        List<Effects.Part> parts = new ArrayList<>();
+        if (mood != null) {
+            parts.add(new Effects.Part("mood", Modifier.multiply(Stats.WORK_SPEED, Mood.speed(mood.value))));
+        }
+        rooms.requestNearby(level, at);
+        int tier = rooms.tierAt(level, at, "work");
+        if (tier >= 2) {
+            parts.add(new Effects.Part("workplace", Modifier.multiply(Stats.WORK_SPEED,
+                new double[]{1, 1, 1.03, 1.06, 1.1}[tier])));
+        }
+        return Effects.of(parts);
+    }
+
+    int roomTier(ServerLevel level, BlockPos at, String use) {
+        rooms.requestNearby(level, at);
+        return rooms.tierAt(level, at, use);
     }
 
     private boolean unwritten;
@@ -359,13 +373,15 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
                     if (living.getLastHurtByMob() != null
                             && living.tickCount - living.getLastHurtByMobTimestamp() < VITALS_INTERVAL) {
                         mood.attacked(level.getGameTime());
+                        Fields.attack(level, resident.id(), living.blockPosition());
                     }
-                    boolean safe = Wards.warded(level, living.blockPosition());
+                    double safety = Fields.value(level, Fields.SAFETY, living.blockPosition());
                     boolean rain = level.isRainingAt(living.blockPosition());
-                    mood.comfortable = rooms.comfortableAt(level, WorldSpaces.at(living).block(level));
+                    mood.environment = (int) Math.round(bed.map(at -> rooms.homeBeauty(level, at.block(level)))
+                        .orElseGet(() -> Fields.value(level, Fields.BEAUTY, living.blockPosition())));
                     Effects traits = view.effectsOf(resident);
                     int shift = mood.step(level.getGameTime(), his.foodLevel(), alertnessOf(resident.id()).orElse(Rest.SPENT),
-                        home, safe, rain, traits.value(Stats.DISCOMFORT), Wards.comfort(level, living.blockPosition()));
+                        home, safety, rain, traits.value(Stats.DISCOMFORT), Wards.comfort(level, living.blockPosition()));
                     if (shift != 0) {
                         MoodSparks.show(level, living, shift > 0);
                     }
@@ -639,7 +655,8 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         }
     }
 
-    void dined(UUID resident, long now) {
+    void dined(UUID resident, long now, int tier) {
+        assignMood(resident).dinedTier = tier;
         assignMood(resident).dined = now;
         sweep.nudge();
         unwritten = true;
@@ -674,7 +691,9 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         if (tired == null) {
             return false;
         }
-        tired.sleep(ticks);
+        int tier = bedFor(resident).filter(at -> at.in(level))
+            .map(at -> rooms.tierAt(level, at.block(level), "sleep")).orElse(0);
+        tired.sleep(ticks * new double[]{0.8, 1, 1.05, 1.1, 1.2}[tier]);
         if (restorative) {
             long now = level.getGameTime();
             Mood mood = assignMood(resident);
@@ -699,6 +718,11 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
 
     Optional<WorldPos> bedFor(UUID resident) {
         return beds.bedFor(resident);
+    }
+
+    // Every resident with a bed, and the bed.
+    Map<UUID, WorldPos> homes() {
+        return beds.claims();
     }
 
     public List<Grown> goals(ColonyView view) {
@@ -772,6 +796,7 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
     public void closed(Closing why) {
         awakeTime.clear();
         dining.clear();
+        rooms.clear();
         if (why == Closing.RAZED) {
             beds.clear();
             bellies.clear();

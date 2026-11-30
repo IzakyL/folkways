@@ -1,13 +1,12 @@
 import { errorSummary } from "@izakyl/blockwright-client";
 import { screen, tick, world, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { type Vec } from "./colony-founding";
-import { FIRST_CORNER, ZONE_MARKED } from "../ui/zone-receipt";
 import {
   aimAndLeftClick,
   colonyRegistry,
   configureZone,
   createMarkedZone,
-  markCorner,
+  boxSelection,
   setBookGesture,
   zoneChoiceSettingAt,
   zoneCount,
@@ -84,10 +83,18 @@ export async function createPastureZoneViaPanel(
   try {
     evidence.zone_mode = await setBookGesture(server, client, playerName, "box");
 
-    evidence.corner_1 = await markCorner(server, client, pen.min, FIRST_CORNER,
-      () => aimAndLeftClick(server, client, playerName, pen.standInside, pen.min, stage));
-    evidence.corner_2 = await markCorner(server, client, pen.max, ZONE_MARKED,
-      () => aimAndLeftClick(server, client, playerName, pen.standInside, pen.max, stage));
+    evidence.corner_1 = await aimAndLeftClick(server, client, playerName, pen.standInside, pen.min, stage);
+    await tick.sprint(server, 3);
+    const first = await boxSelection(client);
+    if (first.corners.length !== 1) {
+      throw new Error(`could not mark first corner: ${JSON.stringify(first)}`);
+    }
+    evidence.corner_2 = await aimAndLeftClick(server, client, playerName, pen.standInside, pen.max, stage);
+    await tick.sprint(server, 3);
+    const box = await boxSelection(client);
+    if (box.corners.length !== 2) {
+      throw new Error(`could not mark box: ${JSON.stringify(box)}`);
+    }
     await tick.sprint(server, 5);
 
     evidence.create = await createMarkedZone(server, client, playerName, standBlock, "pasture", stage);

@@ -32,6 +32,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 
 public final class WayGraph implements Ways {
 
@@ -201,6 +202,66 @@ public final class WayGraph implements Ways {
             }
         }
         return said;
+    }
+
+    /** Is a goal in a component containing an established colony position? */
+    public boolean connects(Set<WorldPos> sources, WorldPos goal) {
+        for (var kind : sorts.entrySet()) {
+            Asker asker = new Asker(kind.getKey(), Urgency.CHECKING, true);
+            for (WorldPos source : sources) {
+                if (fare(asker, kind.getValue(), source, Set.of(goal)) instanceof Faring.Yes) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Unlike labor's speculative native walks, a district start must have an observed route. */
+    public boolean reaches(ServerLevel level, List<Roamer> roamers, Set<WorldPos> sources, WorldPos goal) {
+        for (var kind : sorts.entrySet()) {
+            Roamer roamer = roamers.stream().filter(candidate -> candidate.kind().equals(kind.getKey()))
+                .findFirst().orElse(null);
+            Set<WorldPos> starts = new LinkedHashSet<>(feet.getOrDefault(kind.getValue(), List.of()));
+            starts.addAll(sources);
+            Asker asker = new Asker(kind.getKey(), Urgency.CHECKING, true);
+            for (WorldPos start : starts) {
+                Faring answer = fare(asker, kind.getValue(), start, Set.of(goal));
+                if (!(answer instanceof Faring.Yes yes)) {
+                    continue;
+                }
+                if (!closedAt(start) && !closedAt(goal)) {
+                    return true;
+                }
+                if (roamer != null && verifiedNativeLegs(level, roamer, start, yes.by())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean verifiedNativeLegs(ServerLevel level, Roamer roamer, WorldPos start, Journey journey) {
+        Set<WorldPos> previous = Set.of(start);
+        for (Leg leg : journey.legs()) {
+            if (leg.hop().isEmpty() && leg.from().isEmpty()) {
+                Set<WorldPos> reached = new LinkedHashSet<>();
+                for (WorldPos from : previous) {
+                    for (WorldPos to : leg.to()) {
+                        if (from.equals(to) || Look.nativeWalk(level, roamer, from, to)) {
+                            reached.add(to);
+                        }
+                    }
+                }
+                if (reached.isEmpty()) {
+                    return false;
+                }
+                previous = reached;
+            } else {
+                previous = leg.to();
+            }
+        }
+        return true;
     }
 
     private Faring fromAnyFoot(ResourceLocation kind, Sort sort, Set<WorldPos> goals) {

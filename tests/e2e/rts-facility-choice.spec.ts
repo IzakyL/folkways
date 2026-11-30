@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, media, tick } from "@izakyl/blockwright-minecraft";
 import { clickElement, panelElements, selectElement, waitForElement } from "../ldlib2";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
-import { foundBookColony, layFloor, openRtsTool } from "../shared/combat/overhead";
+import { foundBookColony, layFloor, openRtsTool, pickBuildMode, pickRtsTool } from "../shared/combat/overhead";
 import { PREPARE_RESIDENTS, PROJECT, type Vec } from "../shared/combat/rts-fixtures";
 import { BUDGET } from "../shared/harness/budgets";
 import { frames } from "../shared/harness/bw-helpers";
@@ -43,31 +43,55 @@ test("RTS facility card choices save a parameter and run a routine with the chos
     await tick.sprint(server, 20);
     await frames(client, 5);
 
-    const at = await client.run(PROJECT, { ...site, entity: "" });
-    await input.click(client, { x: at.x, y: at.y }, { button: "left" });
-    await waitForElement(client, { id: "folkways.window.folkways_rts_unit" });
-    await waitForElement(client, chip("shell", "he"));
+    const pickFacility = async () => {
+      const at = await client.run(PROJECT, { ...site, entity: "" });
+      await input.click(client, { x: at.x, y: at.y }, { button: "left" });
+      await waitForElement(client, { id: "folkways.window.folkways_dock" });
+    };
     const card = () => panelElements(client);
-    const chosen = async (choice: string, option: string) =>
-      selectElement(await card(), chip(choice, option))?.classes?.includes("folkways_chosen") ?? false;
+    const opener = (choice: string) => ({ id: `${FACILITY}choice.${choice}.open` });
+    const chosen = async (choice: string, option: string, label: string) => {
+      const elements = await card();
+      const segment = selectElement(elements, chip(choice, option));
+      return segment ? segment.classes?.includes("folkways_chosen") ?? false
+        : selectElement(elements, opener(choice)) !== undefined && elements.some(element => element.text === label);
+    };
+    const choose = async (choice: string, option: string, label: string) => {
+      if (selectElement(await card(), chip(choice, option))) {
+        await clickElement(client, chip(choice, option));
+      } else {
+        await clickElement(client, opener(choice));
+        await clickElement(client, { text: label });
+        await clickElement(client, { text: "Confirm" });
+      }
+    };
+    await pickFacility();
+    await expect.poll(() => chosen("gear", "low", "Low")).toBe(true);
+    expect(selectElement(await card(), { id: FACILITY + "choice.shell" }), "the shell is a build setting").toBeUndefined();
 
-    // The default fills the unset parameter, and the card presses it in.
+    // The build side shows the saved shell setting; the dock may present it as a picker instead of segments.
+    await pickBuildMode(client);
+    await frames(client, 5);
+    await pickFacility();
     expect((await server.run(READ_GEARBOX, site)).shell).toBe("he");
-    expect(await chosen("shell", "he")).toBe(true);
-    expect(await chosen("gear", "low")).toBe(true);
+    await expect.poll(() => chosen("shell", "he", "Explosive")).toBe(true);
     await shoot(client, testInfo, "choice-scale-2", 2);
     await shoot(client, testInfo, "choice-scale-3", 3);
     await setGuiScale(client, 2);
 
-    await clickElement(client, chip("shell", "shrapnel"));
+    await choose("shell", "shrapnel", "Shrapnel");
     await expect.poll(async () => {
       await tick.sprint(server, 10);
       await frames(client, 3);
-      return { shell: (await server.run(READ_GEARBOX, site)).shell, chosen: await chosen("shell", "shrapnel") };
+      return { shell: (await server.run(READ_GEARBOX, site)).shell, chosen: await chosen("shell", "shrapnel", "Shrapnel") };
     }).toEqual({ shell: "shrapnel", chosen: true });
 
-    // A choice with `run` saves the value, then runs its routine with it; the lever follows the gear.
-    await clickElement(client, chip("gear", "high"));
+    // The control side has the choice with `run`: it saves the value, then runs its routine.
+    await pickRtsTool(client);
+    await frames(client, 5);
+    await pickFacility();
+    await expect.poll(() => chosen("gear", "low", "Low")).toBe(true);
+    await choose("gear", "high", "High");
     await expect.poll(async () => {
       await tick.sprint(server, 15);
       await frames(client, 3);
@@ -75,11 +99,15 @@ test("RTS facility card choices save a parameter and run a routine with the chos
       return { gear, lever, done: (await card()).some(element => element.text === "Last: shift · done") };
     }, { timeout: 45_000 }).toEqual({ gear: "high", lever: true, done: true });
 
-    // The shell choice is enabled only while the lever is off.
+    // Returning to the build side, the shell choice is disabled while the lever is on.
+    await pickBuildMode(client);
+    await frames(client, 5);
+    await pickFacility();
     await expect.poll(async () => {
       await tick.sprint(server, 10);
       await frames(client, 3);
-      return selectElement(await card(), chip("shell", "solid"))?.active;
+      const elements = await card();
+      return (selectElement(elements, chip("shell", "solid")) ?? selectElement(elements, opener("shell")))?.active;
     }).toBe(false);
     await shoot(client, testInfo, "choice-disabled-scale-2", 2);
   } catch (error) {
@@ -164,14 +192,13 @@ var data = Map.of(
   "parameters", Map.of("gear", "low"),
   "routines", Map.of("shift", Map.of("use", shift.toString())),
   "triggers", Map.of("shift", Map.of("kind", "manual", "routine", "shift")),
-  "ui", Map.of("card", List.of(
-    Map.of("choice", "shell", "label", "Shell", "options", List.of("solid", "he", "shrapnel"),
+  "ui", Map.of("card", Map.of("build", List.of(Map.of("choice", "shell", "label", "Shell", "options", List.of("solid", "he", "shrapnel"),
       "labels", List.of("Solid", "Explosive", "Shrapnel"),
       "icons", List.of("minecraft:iron_ingot", "minecraft:tnt", "minecraft:flint"),
-      "default", "he", "enabled_when", Map.of("lever", false)),
-    Map.of("choice", "gear", "label", "Gear", "icon", "minecraft:repeater", "options", List.of("low", "high"),
+      "default", "he", "enabled_when", Map.of("lever", false))),
+    "control", List.of(Map.of("choice", "gear", "label", "Gear", "icon", "minecraft:repeater", "options", List.of("low", "high"),
       "labels", List.of("Low", "High"), "run", "shift"),
-    Map.of("readout", "lever", "as", "light", "label", "High gear"))));
+    Map.of("readout", "lever", "as", "light", "label", "High gear")))));
 var problems = facilities.apply(facilities.preview(name, Optional.of(data)));
 if (!problems.isEmpty()) {
   throw new IllegalStateException(problems.toString());

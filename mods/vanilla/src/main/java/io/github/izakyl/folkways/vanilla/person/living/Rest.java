@@ -41,7 +41,7 @@ final class Rest {
         tired = Math.min(SPENT, tired + blocks * PER_BLOCK_WALKED);
     }
 
-    void sleep(int ticks) {
+    void sleep(double ticks) {
         tired = Math.max(FLOOR, tired - ticks * PER_TICK_ASLEEP);
     }
 

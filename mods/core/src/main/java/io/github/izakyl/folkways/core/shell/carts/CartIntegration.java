@@ -5,9 +5,10 @@ import com.jusipat.astikorcartsredux.entity.AbstractDrawnEntity;
 import com.jusipat.astikorcartsredux.entity.PlowEntity;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.Controls;
+import io.github.izakyl.folkways.core.colony.api.Visibility;
+import io.github.izakyl.folkways.core.facility.api.Ports;
 import io.github.izakyl.folkways.core.facility.api.RoutineCards;
 import io.github.izakyl.folkways.core.facility.api.RuntimeFacilities;
-import io.github.izakyl.folkways.core.facility.api.Ports;
 import io.github.izakyl.folkways.core.facility.api.control.Control;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
 import io.github.izakyl.folkways.core.facility.api.control.ResourceKind;
@@ -78,7 +79,7 @@ public final class CartIntegration {
             : List.of(new Stances.Seat(cart.getUUID(), 0));
         return Optional.of(new RuntimeFacilities.RuntimeFacility(
             RoutineCards.destinationAndDeposit(cart.getUUID(), "cart_" + cart.getUUID(), drive.anchor(), controls,
-                "destination", cargoPorts, List.of(cart.getUUID())), cart.getDisplayName(), true, seats, Optional.empty()));
+                "destination", cargoPorts, List.of(cart.getUUID())), cart.getDisplayName(), Visibility.SHOWN, seats, Optional.empty()));
     }
 
     public static boolean belongsTo(Colony colony, AbstractDrawnEntity cart) {

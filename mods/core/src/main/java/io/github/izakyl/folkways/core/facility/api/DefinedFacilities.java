@@ -396,10 +396,13 @@ public final class DefinedFacilities {
         if (busy(entry, routine, Map.of(), null)) {
             return Optional.of("running");
         }
+        ServerLevel level = loaded(entry.facility);
+        if (level != null && entry.facility.invalidReason(level).isPresent()) {
+            return Optional.of("unknown");
+        }
         if (enabledWhen.isEmpty()) {
             return Optional.empty();
         }
-        ServerLevel level = loaded(entry.facility);
         return level == null ? Optional.of("unknown") : entry.facility.unmet(level, enabledWhen);
     }
 
@@ -710,6 +713,9 @@ public final class DefinedFacilities {
             List.copyOf(previous.runs.keySet()).forEach(this::withdraw);
         }
         save();
+        if (previous != null && next == null) {
+            Facilities.releaseChildren(colony, previous.facility.id());
+        }
         coverageChanged();
         return List.of();
     }
@@ -728,8 +734,12 @@ public final class DefinedFacilities {
         if (busy(entry, routine, arguments, null)) {
             return List.of(new Problem("routine", "script_running", routine));
         }
-        if (loaded(entry.facility) == null) {
+        ServerLevel level = loaded(entry.facility);
+        if (level == null) {
             return List.of(new Problem("extent", "unloaded", ""));
+        }
+        if (entry.facility.invalidReason(level).isPresent()) {
+            return List.of(new Problem("routine", "unknown", routine));
         }
         entry.requests.keySet().removeIf(key -> entry.facility.switches().get(key).trigger().routine().equals(routine));
         return begin(entry, trigger.get().getKey(), arguments);
@@ -1006,7 +1016,7 @@ public final class DefinedFacilities {
         Stream.concat(facilities.values().stream(), runtimeEntries.values().stream()).forEach(entry -> {
             if (!entry.facility.posts().isEmpty()) {
                 ServerLevel level = loaded(entry.facility);
-                if (level != null) {
+                if (level != null && entry.facility.invalidReason(level).isEmpty()) {
                     declared.computeIfAbsent(level, ignored -> new ArrayList<>())
                         .addAll(Posts.declared(level, entry.facility));
                 }
@@ -1028,11 +1038,18 @@ public final class DefinedFacilities {
         List<Evaluation> evaluations = new ArrayList<>();
         for (Entry entry : facilities.values()) {
             ServerLevel level = sync(entry);
-            boolean loaded = level != null && entry.facility.extent().loaded(level);
+            boolean loaded = level != null && entry.facility.extent().loaded(level)
+                && entry.facility.invalidReason(level).isEmpty();
             if (!entry.facility.rides().isEmpty()) {
                 entry.rides.tick(this, entry, level, loaded && ownsRide(entry.facility, level));
             }
             if (!loaded) {
+                if (level != null && entry.facility.extent().loaded(level)) {
+                    for (ScriptRun run : List.copyOf(entry.scripts.values())) {
+                        scripts.endScript(entry, run, FacilityRefusal.GONE.translationKey(), true);
+                    }
+                    List.copyOf(entry.runs.keySet()).forEach(this::withdraw);
+                }
                 entry.conditions.values().forEach(state -> state.matches = 0);
                 entry.scripts.values().forEach(run -> {
                     if (run.pending != null) {

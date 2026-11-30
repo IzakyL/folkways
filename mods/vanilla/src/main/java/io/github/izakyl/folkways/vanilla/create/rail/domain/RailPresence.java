@@ -20,7 +20,7 @@ import io.github.izakyl.folkways.core.shell.create.rail.domain.TransitSnapshot;
 import io.github.izakyl.folkways.core.world.api.Reach;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
-import io.github.izakyl.folkways.vanilla.ListedFacility;
+import io.github.izakyl.folkways.core.facility.api.ListedFacility;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;

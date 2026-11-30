@@ -3,9 +3,14 @@ package io.github.izakyl.folkways.assistant.tool;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import io.github.izakyl.folkways.assistant.tool.api.ActionRegistry;
-import io.github.izakyl.folkways.assistant.tool.api.ToolReply;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
 import io.github.izakyl.folkways.assistant.tool.internal.ActionTools;
 import io.github.izakyl.folkways.assistant.tool.internal.ScriptHost;
+import io.github.izakyl.folkways.core.build.BuildPresence;
+import io.github.izakyl.folkways.core.build.Buildings;
+import io.github.izakyl.folkways.core.build.district.DistrictKinds;
+import io.github.izakyl.folkways.core.build.district.DistrictPlan.Cell;
+import io.github.izakyl.folkways.core.build.district.Districts;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.WorkDefaults;
 import io.github.izakyl.folkways.core.colony.charter.Charter;
@@ -36,6 +41,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -183,12 +190,12 @@ public final class ActionGameTests {
             apply(helper, registry, fixture, "set_work_default", queries.get("set_work_default"));
             helper.assertTrue(defaultRule.equals(WorkDefaults.of(fixture.colony, PersonBody.ID).of(trade.id())),
                     "defaults match the defaults page operation");
-            var orders = ResourceLocation.parse("folkways_vanilla:orders");
-            SettingChanges.set(fixture.colony, orders, Optional.empty(), "count", new ColonySettings.Value.Count(7));
-            var settings = ColonyFront.of(fixture.colony).settings(orders);
-            SettingChanges.set(fixture.colony, orders, Optional.empty(), "count", new ColonySettings.Value.Count(1));
+            var compost = ResourceLocation.parse("folkways_vanilla:composting");
+            SettingChanges.set(fixture.colony, compost, Optional.empty(), "default_reserve", new ColonySettings.Value.Count(7));
+            var settings = ColonyFront.of(fixture.colony).settings(compost);
+            SettingChanges.set(fixture.colony, compost, Optional.empty(), "default_reserve", new ColonySettings.Value.Count(1));
             apply(helper, registry, fixture, "set_setting", queries.get("set_setting"));
-            helper.assertTrue(settings.equals(ColonyFront.of(fixture.colony).settings(orders)),
+            helper.assertTrue(settings.equals(ColonyFront.of(fixture.colony).settings(compost)),
                     "settings match the settings page operation");
             var zoneArgs = queries.get("create_zone");
             ResourceLocation zoneKind = ResourceLocation.parse(zoneArgs.get("kind").getAsString());
@@ -262,6 +269,61 @@ public final class ActionGameTests {
         }, fixture::close);
     }
 
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 5000)
+    public static void districtPreviewAndPrint(GameTestHelper helper) {
+        var fixture = new ReadFixture(helper);
+        var level = helper.getLevel();
+        var origin = helper.absolutePos(new BlockPos(8, 1, 8)).atY(32);
+        Set<Cell> brush = new java.util.HashSet<>();
+        for (int x = -2; x < 32; x++) {
+            for (int z = -2; z < 32; z++) {
+                BlockPos at = origin.offset(x, 0, z);
+                level.getChunkAt(at);
+                level.setBlockAndUpdate(at.below(), Blocks.GRASS_BLOCK.defaultBlockState());
+                level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
+                if (x >= 0 && x < 31 && z >= 0 && z < 31) {
+                    brush.add(new Cell(at.getX(), at.getZ()));
+                }
+            }
+        }
+        UUID id = UUID.randomUUID();
+        var kind = DistrictKinds.find(ResourceLocation.parse("folkways_vanilla:residential")).orElseThrow();
+        var preview = Districts.paint(level, fixture.colony, id, kind, new CompoundTag(), 1, brush,
+            false, false, true, "print");
+        helper.assertFalse(preview.applied(), "preview does not apply");
+        helper.assertTrue(Districts.all(fixture.colony).isEmpty(), "preview stores no district");
+        helper.assertTrue(!preview.districts().isEmpty(), "preview contains its plan");
+        helper.assertTrue(preview.districts().getFirst().plan().lots().stream()
+            .anyMatch(lot -> !lot.role().isEmpty()), "preview plans a residential lot");
+        var result = Districts.paint(level, fixture.colony, id, kind, new CompoundTag(), 1, brush,
+            false, false, false, "print");
+        helper.assertTrue(result.applied(), "print plan applies");
+        var action = new JsonObject();
+        action.addProperty("id", id.toString());
+        action.addProperty("do", "pause");
+        apply(helper, ActionTools.create(), fixture, "district_action", action);
+        helper.assertTrue(BuildPresence.districtPaused(fixture.colony, id), "district orders paused");
+        helper.startSequence().thenIdle(30).thenExecute(() -> {
+            helper.assertTrue(Buildings.all(fixture.colony).stream().noneMatch(building ->
+                building.settings().getString("district:id").equals(id.toString())), "paused district does not print");
+            action.addProperty("do", "resume");
+            apply(helper, ActionTools.create(), fixture, "district_action", action);
+            helper.assertFalse(BuildPresence.districtPaused(fixture.colony, id), "district orders resumed");
+        }).thenWaitUntil(AsyncWait.until(helper,
+            () -> !io.github.izakyl.folkways.core.build.DistrictGrowth.generating(fixture.colony, id), "print finished"))
+            .thenExecute(() -> {
+                var buildings = Buildings.all(fixture.colony);
+                helper.assertTrue(buildings.stream().allMatch(building ->
+                    building.settings().getString("district:id").equals(id.toString())), "district buildings registered");
+                Set<String> ways = Set.of("street", "strand", "surface_street");
+                helper.assertTrue(buildings.stream().anyMatch(building ->
+                    ways.contains(building.settings().getString("district:role"))), "street registered");
+                helper.assertTrue(buildings.stream().anyMatch(building ->
+                    !ways.contains(building.settings().getString("district:role"))), "lot registered");
+                fixture.close();
+            }).thenSucceed();
+    }
+
     static Map<String, JsonObject> queries(ReadFixture fixture) {
         var queries = new LinkedHashMap<String, JsonObject>();
         var zoneKind = Enrollments.delegations().stream().filter(entry -> entry.shape() instanceof Shape.Volume
@@ -273,8 +335,8 @@ public final class ActionGameTests {
         var vocation = Vocations.all().stream().filter(trade -> fixture.person.licences().trade(trade).isPresent())
                 .findFirst().orElseThrow().id();
         JsonObject setting = new JsonObject();
-        setting.addProperty("scope", "folkways_vanilla:orders");
-        setting.addProperty("key", "count");
+        setting.addProperty("scope", "folkways_vanilla:composting");
+        setting.addProperty("key", "default_reserve");
         setting.addProperty("value", 7);
         queries.put("set_setting", setting);
         JsonObject work = new JsonObject();
@@ -321,6 +383,21 @@ public final class ActionGameTests {
         build.addProperty("pattern", "folkways_assistant:assistant_test");
         build.add("at", fixture.at(corner));
         queries.put("commission_build", build);
+        JsonObject district = new JsonObject();
+        district.addProperty("id", UUID.randomUUID().toString());
+        district.addProperty("kind", "folkways_vanilla:residential");
+        district.addProperty("dimension", zone.get("dimension").getAsString());
+        district.addProperty("cells", corner.getX() + "," + corner.getZ());
+        queries.put("paint_district", district);
+        UUID existing = UUID.randomUUID();
+        var road = DistrictKinds.find(ResourceLocation.parse("folkways_vanilla:road")).orElseThrow();
+        var cell = new Cell(corner.getX() + 2, corner.getZ());
+        Districts.paint(fixture.player.serverLevel(), fixture.colony, existing, road, new CompoundTag(),
+            1, Set.of(cell), false, false);
+        JsonObject districtAction = new JsonObject();
+        districtAction.addProperty("id", existing.toString());
+        districtAction.addProperty("do", "pause");
+        queries.put("district_action", districtAction);
         return queries;
     }
 

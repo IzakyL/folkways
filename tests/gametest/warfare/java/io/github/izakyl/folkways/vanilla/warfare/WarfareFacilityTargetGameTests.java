@@ -53,7 +53,7 @@ public final class WarfareFacilityTargetGameTests {
         var services = DefinedFacilities.of(scene.colony).orElseThrow();
         var data = definition(scene, turret.getUUID(), false);
         var invalid = new LinkedHashMap<>(data);
-        invalid.put("ui", Map.of("card", List.of(Map.of("target", "aim", "pick", "area"))));
+        invalid.put("ui", Map.of("card", Map.of("control", List.of(Map.of("target", "aim", "pick", "area")))));
         helper.assertTrue(services.preview(NAME, Optional.of(invalid)).problems().stream()
             .anyMatch(problem -> problem.path().endsWith(".pick")), "unknown pick is refused in the definition");
         FacilityDefinition facility = install(helper, services, data);
@@ -177,8 +177,8 @@ public final class WarfareFacilityTargetGameTests {
         data.put("routines", Map.of("aim", ShootRoutine.with(
             Map.of("aim", "aim", "ammunition", List.of(List.of("superbwarfare:large_shell_he", 1))))));
         data.put("triggers", triggers);
-        data.put("ui", Map.of("card", List.of(Map.of("target", "aim", "pick", "entity"),
-            Map.of("target", "aim", "pick", "pos", "default", true))));
+        data.put("ui", Map.of("card", Map.of("control", List.of(Map.of("target", "aim", "pick", "entity"),
+            Map.of("target", "aim", "pick", "pos", "default", true)))));
         if (scan) {
             data.put("readings", Map.of("nearby", Map.of("probe", "folkways_vanilla:hostile_within", "range", 48)));
             triggers.put("auto", Map.of("kind", "condition", "routine", "aim", "source", "folkways_core:fire_control",

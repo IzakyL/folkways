@@ -2,6 +2,8 @@
   "values": [
     "minecraft:grass_block",
     "minecraft:dirt",
+    "minecraft:coarse_dirt",
+    "minecraft:rooted_dirt",
     "minecraft:dirt_path"
   ]
 }

@@ -7,7 +7,7 @@ this file does not repeat their content.
 
 `mods/<dir>` holds one mod each (Core, Vanilla and extensions). GameTests and their resources live in
 `tests/gametest/<suite>/`, with shared fixtures under `tests/gametest/fixtures/`. Playwright client suites also live under `tests/`. Locale catalogs live in
-`mods/*/src/main/resources/assets/*/lang/`.
+`mods/*/src/main/resources/assets/*/lang/`. Documentation pages other than the root `README.md` live in `docs/`, including its Chinese counterpart.
 
 ## Environment
 
@@ -31,27 +31,29 @@ Worktrees share the heavy dependencies of the main checkout. The reference setup
 
 - [README.md](README.md): what the mods do, the mods table, installation and in-game debugging.
   Consult for player-facing behavior and which mod owns a feature.
-- [INTEGRATIONS.md](INTEGRATIONS.md): each third-party integration from the player's side, with supported
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the core mechanisms (nodes, controls, facilities) and the systems built on
+  them. Consult before adding a mechanism or deciding which one owns a behavior.
+- [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md): each third-party integration from the player's side, with supported
   versions and limits. Consult when changing an integration's behavior or version range.
-- [CONTRIBUTING.md](CONTRIBUTING.md): setup, checks, pull requests and code conventions.
-  - Running checks or GameTests, choosing suites and selecting tests: [Validation](CONTRIBUTING.md#validation).
-  - Naming, test placement, translations and patterns: [Conventions](CONTRIBUTING.md#conventions).
-- [DATAPACKS.md](DATAPACKS.md): the `folkways/` library folder, data-pack registries, tags and config files.
+- [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md): setup, checks, pull requests, save compatibility and code conventions.
+  - Running checks or GameTests, choosing suites and selecting tests: [Validation](docs/CONTRIBUTING.md#validation).
+  - Naming, test placement, translations and patterns: [Conventions](docs/CONTRIBUTING.md#conventions).
+  - Versioning, the upgrade promise and the migration engine: [Save compatibility](docs/CONTRIBUTING.md#save-compatibility).
+    Consult before changing anything persisted (NBT, keeps bags, attachments, block entities, components).
+- [docs/DATAPACKS.md](docs/DATAPACKS.md): the `folkways/` library folder, data-pack registries, tags and config files.
   Consult when changing data-pack formats, shipped tags or config file names.
-- [SAVE_COMPATIBILITY.md](SAVE_COMPATIBILITY.md): versioning, the upgrade promise and the migration engine.
-  Consult before changing anything persisted (NBT, keeps bags, attachments, block entities, components).
-- [THIRD_PARTY.md](THIRD_PARTY.md): license inventory for bundled code and assets.
+- [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md): license inventory for bundled code and assets.
 
-Each page except this one and `THIRD_PARTY.md` has a `.zh-CN.md` counterpart.
+Each page except this one and `docs/THIRD_PARTY.md` has a `.zh-CN.md` counterpart.
 
 ## Rules
 
 - PRs are squash-merged, so judge migrations and compatibility only against `origin/master`; a format
   changed within a branch or not yet merged gets no migration or legacy code
-  ([details](SAVE_COMPATIBILITY.md#changing-persisted-formats)).
-- Update English and Chinese pages together, section by section ([Documentation](CONTRIBUTING.md#documentation)).
+  ([details](docs/CONTRIBUTING.md#changing-persisted-formats)).
+- Update English and Chinese pages together, section by section ([Documentation](docs/CONTRIBUTING.md#documentation)).
 - Docs stay at overview level: no detailed reference pages or per-module READMEs
-  ([Documentation](CONTRIBUTING.md#documentation)).
+  ([Documentation](docs/CONTRIBUTING.md#documentation)).
 - Take UI names from the locale catalogs; keep commands, paths and Java symbols literal
-  ([Documentation](CONTRIBUTING.md#documentation)).
-- Commit messages follow `type(scope): summary` ([Pull requests](CONTRIBUTING.md#pull-requests)).
+  ([Documentation](docs/CONTRIBUTING.md#documentation)).
+- Commit messages follow `type(scope): summary` ([Pull requests](docs/CONTRIBUTING.md#pull-requests)).

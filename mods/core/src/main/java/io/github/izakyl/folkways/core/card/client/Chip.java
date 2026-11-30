@@ -53,7 +53,7 @@ final class Chip extends Button {
         int h = Math.round(height(icons));
         int at = x + PAD;
         var font = Minecraft.getInstance().font;
-        int color = !isActive() ? PALE : chosen ? CHOSEN : INK;
+        int color = CardInk.ink(this, !isActive() ? PALE : chosen ? CHOSEN : INK);
         graphics.flush();
         if (chosen) {
             graphics.drawString(font, TICK, at, y + (h - 8) / 2, color, false);

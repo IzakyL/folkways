@@ -49,7 +49,7 @@ public final class DamageControlScene {
             .attachKeyFrame();
         scene.idle(100);
         scene.overlay().showText(90)
-            .text("Right-click the area to open its card. Click Reset baseline, then turn on repairs. Hover the colored markers to see fires, missing blocks, conflicts and workers.")
+            .text("Right-click the area to open its card. Click Reset baseline, then turn on repairs. Hover the colored markers to see fires, damaged blocks and workers.")
             .pointAt(util.vector().centerOf(3, 2, 3))
             .placeNearTarget()
             .attachKeyFrame();
@@ -58,7 +58,7 @@ public final class DamageControlScene {
         scene.idle(30);
         scene.world().setBlock(util.grid().at(3, 2, 3), Blocks.OAK_PLANKS.defaultBlockState(), false);
         scene.overlay().showText(90)
-            .text("Containers, crops, fluids and machines are not recorded. Changed blocks show as conflicts. After rebuilding, click Reset baseline again.")
+            .text("Containers, crops, fluids and machines are not recorded. Player changes become the new baseline; environmental damage is repaired.")
             .pointAt(util.vector().centerOf(3, 2, 3))
             .placeNearTarget()
             .attachKeyFrame();

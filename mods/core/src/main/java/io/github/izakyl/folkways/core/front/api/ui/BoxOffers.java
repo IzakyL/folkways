@@ -31,8 +31,18 @@ public final class BoxOffers {
         return OFFERS.of(id);
     }
 
-    /** Something a drawn shape can be handed to; the category groups it with the book's other drawing tools. */
-    public record Offer(ResourceLocation id, String nameKey, ResourceLocation icon, Body body, ResourceLocation category) {
+    /**
+     * Something a drawn shape can be handed to; the category groups it with the book's other drawing tools. An offer
+     * in {@link Category#INSPECTOR} stands in the title bar of a shape's inspector, beside its close button, as an
+     * icon button wearing its {@code mark} (a 16x16 texture; its item icon when it has none) with its name as the
+     * tooltip.
+     */
+    public record Offer(ResourceLocation id, String nameKey, ResourceLocation icon, Body body, ResourceLocation category,
+            Optional<ResourceLocation> mark) {
+
+        public Offer(ResourceLocation id, String nameKey, ResourceLocation icon, Body body, ResourceLocation category) {
+            this(id, nameKey, icon, body, category, Optional.empty());
+        }
 
         public Offer(ResourceLocation id, String nameKey, ResourceLocation icon, Body body) {
             this(id, nameKey, icon, body, Category.OTHER.id());
@@ -40,7 +50,12 @@ public final class BoxOffers {
 
         /** The same offer, grouped under that category. */
         public Offer in(Category category) {
-            return new Offer(id, nameKey, icon, body, category.id());
+            return new Offer(id, nameKey, icon, body, category.id(), mark);
+        }
+
+        /** The same offer, wearing this texture where it stands as an icon button. */
+        public Offer marked(ResourceLocation texture) {
+            return new Offer(id, nameKey, icon, body, category, Optional.of(texture));
         }
 
         /** What the offer does the moment it is picked, if it asks nothing first ({@link #acting}). */

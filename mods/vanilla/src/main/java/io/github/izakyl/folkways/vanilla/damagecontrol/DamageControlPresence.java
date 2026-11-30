@@ -1,11 +1,13 @@
 package io.github.izakyl.folkways.vanilla.damagecontrol;
 
 import io.github.izakyl.folkways.core.base.persist.Reader;
+import io.github.izakyl.folkways.core.build.api.BuildingCompletion.Result;
 import io.github.izakyl.folkways.core.base.persist.Writer;
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.card.api.notice.Attempt;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.card.api.notice.Notice;
+import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Closing;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
@@ -19,6 +21,8 @@ import io.github.izakyl.folkways.core.front.api.HoldingKind;
 import io.github.izakyl.folkways.core.front.api.Registering;
 import io.github.izakyl.folkways.core.front.api.ZoneView;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyStalls;
+import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
+import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
 import io.github.izakyl.folkways.core.plan.api.Grown;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
@@ -32,9 +36,11 @@ import io.github.izakyl.folkways.core.work.api.ToolNeed;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.world.api.StructureSnapshots;
+import io.github.izakyl.folkways.core.world.api.ChangeCauses;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
-import io.github.izakyl.folkways.vanilla.build.MaintenanceOrders;
+import io.github.izakyl.folkways.core.build.MaintenanceOrders;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Iterator;
@@ -46,6 +52,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -57,6 +65,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -73,8 +82,12 @@ final class DamageControlPresence implements HoldingKind, ColonyPanel {
     private final Map<UUID, StructureSnapshots.Snapshot> baselines = new LinkedHashMap<>();
     private final Map<UUID, Long> revisions = new LinkedHashMap<>();
     private final Map<UUID, ZoneView> zones = new LinkedHashMap<>();
+    private record ZoneIndex(long tick, Map<Long, List<ZoneView>> chunks) {
+    }
+
+    private final Map<ServerLevel, ZoneIndex> changeZones = new LinkedHashMap<>();
     private final Map<UUID, Map<WorldPos, BlockState>> missing = new LinkedHashMap<>();
-    private final Map<UUID, Set<WorldPos>> conflicts = new LinkedHashMap<>();
+    private final Map<UUID, Map<WorldPos, BlockState>> residentChanges = new LinkedHashMap<>();
     private final Map<WorldPos, Repair> repairs = new LinkedHashMap<>();
     private final Map<UUID, Iterator<BlockPos>> repairCursors = new LinkedHashMap<>();
     private final Map<ResourceKey<Level>, List<WorldPos>> knownFires = new LinkedHashMap<>();
@@ -89,9 +102,46 @@ final class DamageControlPresence implements HoldingKind, ColonyPanel {
     private int surveyTurn;
     private final Map<WorldPos, DamageControlRefusal> refusals = new LinkedHashMap<>();
     private boolean closed;
+    private final Runnable stopListening;
+    private boolean baselineDirty;
+
+    static Result built(Colony colony, ServerLevel level, BlockPos anchor, Vec3i size) {
+        if ((long) size.getX() * size.getY() * size.getZ() > FolkwaysVanillaConfig.maxDamageControlCells()) {
+            return Result.TOO_LARGE;
+        }
+        BlockPos end = anchor.offset(size.getX() - 1, size.getY() - 1, size.getZ() - 1);
+        for (int x = anchor.getX() >> 4; x <= end.getX() >> 4; x++) {
+            for (int z = anchor.getZ() >> 4; z <= end.getZ() >> 4; z++) {
+                if (!level.hasChunk(x, z)) {
+                    return Result.UNLOADED;
+                }
+            }
+        }
+        Set<BlockPos> cells = new LinkedHashSet<>();
+        BlockPos.betweenClosed(anchor, end).forEach(pos -> cells.add(pos.immutable()));
+        return colony.service(DamageControlContent.ID, DamageControlPresence.class).flatMap(presence -> {
+            var settings = ColonySettings.empty().with("repair", new ColonySettings.Value.Flag(true));
+            return ColonyFront.of(colony).addZone(level, DamageControlContent.ID, cells, settings).map(zone -> {
+                var snapshot = MaintenanceBaseline.capture(level, zone, WorldPos.of(level, anchor), colony, true);
+                presence.baselines.put(zone.id(), snapshot);
+                presence.revisions.put(zone.id(), 1L);
+                presence.changeZones.clear();
+                presence.remember();
+                presence.sweep.nudge();
+                return Result.CREATED;
+            });
+        }).orElse(Result.UNAVAILABLE);
+    }
 
     DamageControlPresence(Colony colony) {
         this.colony = colony;
+        var listener = new WeakReference<>(this);
+        stopListening = ChangeCauses.listen((level, pos, cause) -> {
+            DamageControlPresence presence = listener.get();
+            if (presence != null) {
+                presence.changed(level, pos, cause);
+            }
+        });
         sweep = new Sweep(colony, DamageControlContent.ID, 100);
         Reader saved = Reader.of(colony.kept(DamageControlContent.ID));
         if (saved.keys().isEmpty()) {
@@ -110,8 +160,10 @@ final class DamageControlPresence implements HoldingKind, ColonyPanel {
         List<ColonyView> views = new ArrayList<>();
         server.getAllLevels().forEach(level -> views.add(colony.view(level)));
         survey(views, FolkwaysVanillaConfig.damageControlScanBudget());
+        // Area deletion and setting changes need not write a block; revisit only the suspended claims.
+        colony.claimProtectionChanged();
         missing.keySet().retainAll(zones.keySet());
-        conflicts.keySet().retainAll(zones.keySet());
+        residentChanges.keySet().retainAll(zones.keySet());
         refusals.keySet().retainAll(fires());
         for (ExtinguishNode node : List.copyOf(responding.values())) {
             node.target().level(server).ifPresent(level -> {
@@ -131,7 +183,32 @@ final class DamageControlPresence implements HoldingKind, ColonyPanel {
                     plan(new Responder(body), view));
             }
         }
+        if (baselineDirty) {
+            remember();
+        }
         sweep.tick(server, this::refresh, this::goals);
+    }
+
+    boolean restores(WorldPos cell, ResourceLocation block) {
+        if (closed || baselines.isEmpty()) {
+            return false;
+        }
+        for (var claim : colony.claims(DamageControlContent.ID)) {
+            if (!(claim.what() instanceof Claimed.Area area)
+                || area.covered().size() > FolkwaysVanillaConfig.maxDamageControlCells()
+                || !area.covered().contains(cell)
+                || ColonyFront.of(colony).drawn(claim.id()).filter(settings -> settings.flag("repair")).isEmpty()) {
+                continue;
+            }
+            var baseline = baselines.get(claim.id());
+            if (baseline != null && baseline.origin().sameRealm(cell)) {
+                BlockState wanted = baseline.cells().get(cell.cell().subtract(baseline.origin().cell()));
+                if (wanted != null && BuiltInRegistries.BLOCK.getKey(wanted.getBlock()).equals(block)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     void survey(List<ColonyView> views, int allowance) {
@@ -172,32 +249,94 @@ final class DamageControlPresence implements HoldingKind, ColonyPanel {
 
     private void inspect(ServerLevel level, ZoneView zone, BlockPos pos, BlockState standing) {
         SuppressionMethods.all().forEach(method -> method.inspect(colony, zone, level, pos, standing));
+        observe(level, zone, pos, standing, ChangeCauses.cause(level, pos), ChangeCauses.observed(level, pos));
+    }
+
+    private void changed(ServerLevel level, BlockPos pos, ChangeCauses.Cause cause) {
+        if (closed || baselines.isEmpty() || colony.service(DamageControlContent.ID, DamageControlPresence.class)
+            .filter(presence -> presence == this).isEmpty()) {
+            return;
+        }
+        for (ZoneView zone : changedZones(level, pos)) {
+            if (baselines.containsKey(zone.id()) && zone.cells().contains(pos)) {
+                observe(level, zone, pos, level.getBlockState(pos), cause, true);
+            }
+        }
+    }
+
+    List<ZoneView> changedZones(ServerLevel level, BlockPos pos) {
+        ZoneIndex index = changeZones.get(level);
+        if (index == null || index.tick() != level.getGameTime()) {
+            Map<Long, List<ZoneView>> chunks = new LinkedHashMap<>();
+            for (ZoneView zone : Fronts.of(colony).zonesIn(level)) {
+                if (!baselines.containsKey(zone.id())) {
+                    continue;
+                }
+                Set<Long> occupied = new LinkedHashSet<>();
+                for (BlockPos cell : zone.cells()) {
+                    occupied.add(ChunkPos.asLong(cell.getX() >> 4, cell.getZ() >> 4));
+                }
+                for (long chunk : occupied) {
+                    chunks.computeIfAbsent(chunk, ignored -> new ArrayList<>()).add(zone);
+                }
+            }
+            index = new ZoneIndex(level.getGameTime(), chunks);
+            changeZones.put(level, index);
+        }
+        return index.chunks().getOrDefault(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4), List.of());
+    }
+
+    private void observe(ServerLevel level, ZoneView zone, BlockPos pos, BlockState standing,
+            ChangeCauses.Cause cause, boolean observed) {
         StructureSnapshots.Snapshot baseline = baselines.get(zone.id());
         if (baseline == null || !baseline.origin().in(level)) {
             return;
         }
         WorldPos at = zone.at(pos);
-        BlockState wanted = baseline.cells().get(pos.subtract(baseline.origin().block(level)));
+        BlockPos offset = pos.subtract(baseline.origin().block(level));
+        BlockState wanted = baseline.cells().get(offset);
         Map<WorldPos, BlockState> absent = missing.computeIfAbsent(zone.id(), id -> new LinkedHashMap<>());
-        Set<WorldPos> changed = conflicts.computeIfAbsent(zone.id(), id -> new LinkedHashSet<>());
-        changed.remove(at);
-        if (wanted == null || !MaintenanceBaseline.accepts(wanted)) {
+        Map<WorldPos, BlockState> resident = residentChanges.computeIfAbsent(zone.id(), id -> new LinkedHashMap<>());
+        if (wanted == standing || cause != ChangeCauses.Cause.PLAYER && wanted != null
+            && standing.is(wanted.getBlock())) {
             absent.remove(at);
+            resident.remove(at);
             return;
         }
-        if (standing.isAir()) {
-            absent.put(at, wanted);
-        } else {
-            absent.remove(at);
-            if (!standing.is(wanted.getBlock())) {
-                changed.add(at);
+        if (cause == ChangeCauses.Cause.RESIDENT || MaintenanceOrders.buildingAt(colony, level, at)) {
+            resident.put(at, standing);
+            return;
+        }
+        if (!observed && resident.get(at) == standing) {
+            return;
+        }
+        resident.remove(at);
+        if (cause != ChangeCauses.Cause.PLAYER) {
+            if (wanted != null) {
+                absent.put(at, wanted);
             }
+            return;
+        }
+        absent.remove(at);
+        BlockState accepted = MaintenanceBaseline.accepts(standing, colony, zone, pos)
+            || standing.isAir() && wanted != null && wanted.isAir() ? standing : null;
+        if (wanted != accepted) {
+            Map<BlockPos, BlockState> cells = new LinkedHashMap<>(baseline.cells());
+            if (accepted == null) {
+                cells.remove(offset);
+            } else {
+                cells.put(offset, accepted);
+            }
+            baselines.put(zone.id(), new StructureSnapshots.Snapshot(baseline.origin(), cells, baseline.unsupported()));
+            repairCursors.remove(zone.id());
+            baselineDirty = true;
         }
     }
 
     void refresh(MinecraftServer server) {
         if (baselines.keySet().removeIf(id -> colony.claim(id).isEmpty())) {
             revisions.keySet().retainAll(baselines.keySet());
+            changeZones.clear();
             remember();
         }
         repairCursors.keySet().retainAll(baselines.keySet());
@@ -234,6 +373,10 @@ final class DamageControlPresence implements HoldingKind, ColonyPanel {
                 if (!absent.containsKey(zone.at(pos))) {
                     continue;
                 }
+                if (recorded.get(pos).isAir()) {
+                    targets.put(zone.at(pos), recorded.get(pos));
+                    continue;
+                }
                 SchematicPrinter.adapter()
                     .launch(cell -> recorded.getOrDefault(cell, Blocks.AIR.defaultBlockState()), pos)
                     .filter(launch -> launch.produces().stream()
@@ -245,12 +388,13 @@ final class DamageControlPresence implements HoldingKind, ColonyPanel {
             for (Node node : MaintenanceOrders.missing(level, targets, DamageControlContent.ID,
                 DamageControlContent.trade(), DamageControlContent.REPAIRING,
                 () -> active(zone.id(), "repair") && revisions.getOrDefault(zone.id(), 0L) == revision
-                && fires().isEmpty(), at -> !MaintenanceOrders.buildingAt(colony, level, at),
+                && fires().isEmpty(), at -> absent.containsKey(at) && ChangeCauses.cause(level, at.block(level))
+                    != ChangeCauses.Cause.PLAYER && !MaintenanceOrders.buildingAt(colony, level, at),
                 DamageControlRefusal.CONFLICT,
                 (done, how) -> {
                     repairs.values().removeIf(old -> old.node().id().equals(done.id()));
                     sweep.nudge();
-                })) {
+                }, zone.id())) {
                 WorldPos at = ((WorkSite.AtBlock) node.spec().site()).pos();
                 repairs.putIfAbsent(at, new Repair(zone.id(), revision, node));
             }
@@ -379,14 +523,16 @@ final class DamageControlPresence implements HoldingKind, ColonyPanel {
 
     private void reconcile(ServerLevel level) {
         FireSurvey survey = surveys.get(level.dimension());
-        if (survey == null) {
-            return;
-        }
         // Only known incidents are revisited after a paid area pulse; discovery still uses the bounded survey.
-        survey.reconcile(level);
-        knownFires.put(level.dimension(), List.copyOf(survey.fires()));
+        if (survey != null) {
+            survey.reconcile(level);
+        }
+        knownFires.clear();
         Set<WorldPos> found = new LinkedHashSet<>();
-        surveys.values().forEach(known -> found.addAll(known.fires()));
+        surveys.forEach((dimension, known) -> {
+            knownFires.put(dimension, List.copyOf(known.fires()));
+            found.addAll(known.fires());
+        });
         fires = Set.copyOf(found);
         for (ExtinguishNode node : List.copyOf(responding.values())) {
             if (node.target().in(level) && level.isLoaded(node.target().block(level))
@@ -408,6 +554,7 @@ final class DamageControlPresence implements HoldingKind, ColonyPanel {
 
     void closed(Closing why) {
         closed = true;
+        stopListening.run();
         List.copyOf(responding.values()).forEach(ExtinguishNode::cancel);
         incidents.clear();
         responding.clear();
@@ -453,6 +600,7 @@ final class DamageControlPresence implements HoldingKind, ColonyPanel {
     }
 
     private void remember() {
+        baselineDirty = false;
         colony.keep(DamageControlContent.ID, Writer.of()
             .children("baselines", baselines.keySet(), id -> Writer.of().uuid("zone", id)
                 .longValue("revision", revisions.getOrDefault(id, 1L))
@@ -478,16 +626,18 @@ final class DamageControlPresence implements HoldingKind, ColonyPanel {
             return Attempt.refused(DamageControlRefusal.UNSUPPORTED);
         }
         try {
-            baselines.put(id, MaintenanceBaseline.record(view.level(), zone));
+            baselines.put(id, MaintenanceBaseline.record(view.level(), zone, colony));
         } catch (IllegalArgumentException unsupported) {
             return Attempt.refused(DamageControlRefusal.UNSUPPORTED);
         }
+        changeZones.clear();
         revisions.merge(id, 1L, Long::sum);
         repairCursors.remove(id);
         missing.remove(id);
-        conflicts.remove(id);
+        residentChanges.remove(id);
         repairs.clear();
         remember();
+        colony.claimProtectionChanged();
         sweep.nudge();
         return Attempt.went();
     }
@@ -594,12 +744,6 @@ final class DamageControlPresence implements HoldingKind, ColonyPanel {
                             Component.translatable(cell.getValue().getBlock().getDescriptionId())))));
                 }
             }
-            for (WorldPos cell : conflicts.getOrDefault(zone.id(), Set.of())) {
-                if (cell.in(view.level())) {
-                    mark(marks, zone.id(), cell.block(view.level()), 0xE878E8,
-                        List.of(Line.text(Component.translatable("folkways.damage_control.conflict"))));
-                }
-            }
         }
         // Repairing and refilling workers also show when they are away fetching materials or water.
         for (var resident : view.residents()) {
@@ -665,7 +809,6 @@ final class DamageControlPresence implements HoldingKind, ColonyPanel {
     private List<Line> zoneStatus(ZoneView zone) {
         return List.of(Line.text(Component.translatable("folkways.page.damage_control.status", fires(zone),
             missing.getOrDefault(zone.id(), Map.of()).size(),
-            conflicts.getOrDefault(zone.id(), Set.of()).size(),
             baselines.containsKey(zone.id()) ? baselines.get(zone.id()).cells().size() : 0)));
     }
 }

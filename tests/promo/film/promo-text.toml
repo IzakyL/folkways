@@ -2,7 +2,7 @@
 #
 # 注释用 # 开头（TOML 不认 //）。
 #
-# 片子的顺序：开头说明 → workforce → household → workshop → field → woodlot → tour → schematic → draft → logistics → rail → models → airship → 结尾。
+# 片子的顺序：workforce → household → workshop → field → woodlot → tour → schematic → draft → logistics → rail → models → airship。
 # 每段是一段连续的镜头（中间等待的部分会快进，不剪断）；workforce 和 household、schematic 和 draft 各是同一段镜头的前后两截。
 #
 # 镜头字幕：[scenes.<段落>]
@@ -15,25 +15,6 @@
 #   角标对应的注释写在文件末尾的 [notes] 里；生成时会把它们按出现顺序写进 tests/out/promo/film/description-notes.txt，
 #   直接贴进视频简介即可。
 #
-# 黑屏卡片：[cards.disclaimer]、[cards.ending]
-#   删掉某张卡 = 片子里不要这张卡。
-#   seconds  = 卡片时长（秒）
-#   left/top = 可选：文字块左上角的位置（按 1920x1080 计的像素），写了就左对齐；不写则整体居中
-#   lines    = 从上到下的每一行，style 可选：
-#              big   大标题        label 金色小标签
-#              body  正文          url   醒目的链接
-#              note  灰色小字      gap   空行（text 留空）
-
-# ── 开头说明 ───────────────────────────────────────────
-[cards.disclaimer]
-seconds = 11
-lines = [
-  { style = "body",  text = "本模组仍处于早期开发阶段，可能存在各种 bug 和未完成的功能。" },
-  { style = "gap",   text = "" },
-  { style = "body",  text = "本片由自动化测试脚本拍摄：部分游戏逻辑被手动更改；部分镜头经剪辑加速。" },
-  { style = "body",  text = "实际游玩的节奏和画面可能有所不同。" },
-]
-
 # ── 居民分工：先翻看殖民地之书（workforce），关掉后看居民工作、吃饭、睡觉（household）──
 # workforce 这一截画面中间是殖民地之书的界面，默认不出字；要出字可以加 [scenes.workforce]
 [scenes.household]
@@ -146,18 +127,6 @@ captions = ["已包含：码头"]
 
 [scenes.overhead-arch_bridge]
 captions = ["已包含：拱桥"]
-
-# ── 结尾 ───────────────────────────────────────────────
-[cards.ending]
-seconds = 9
-left = 180
-top = 230
-lines = [
-  { style = "url",   text = "nightly build 版本已经初步可供游玩" },
-  { style = "gap",   text = "" },
-  { style = "body",  text = "通过 https://github.com/IzakyL/folkways/releases/tag/nightly 获取" },
-  { style = "body",  text = "查看简介中的下载地址 以及有关的更多说明" },
-]
 
 # ── 角标注释（写进简介）──────────────────────────────────
 # 键是角标里写的编号，例如字幕里写了 [^1]，这里就写 1 = "……"

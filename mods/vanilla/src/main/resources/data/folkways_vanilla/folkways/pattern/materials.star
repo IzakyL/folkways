@@ -35,6 +35,9 @@ ROOFING = [
     "minecraft:spruce_planks",
     "minecraft:dark_oak_planks",
     "minecraft:oak_planks",
+    "minecraft:mud_bricks",
+    "minecraft:sandstone",
+    "minecraft:smooth_sandstone",
 ]
 
 EARTH = [
@@ -90,3 +93,32 @@ def offer(first, *pools):
             if block not in listed:
                 listed.append(block)
     return listed
+
+# Ordered full-block, stair and slab variants for stepped roofing.
+ROOF_FAMILIES = {
+    "minecraft:deepslate_tiles": "deepslate_tile",
+    "minecraft:polished_deepslate": "polished_deepslate",
+    "minecraft:deepslate_bricks": "deepslate_brick",
+    "minecraft:bricks": "brick",
+    "minecraft:stone_bricks": "stone_brick",
+    "minecraft:cobblestone": "cobblestone",
+    "minecraft:spruce_planks": "spruce",
+    "minecraft:dark_oak_planks": "dark_oak",
+    "minecraft:oak_planks": "oak",
+    "minecraft:mud_bricks": "mud_brick",
+    "minecraft:sandstone": "sandstone",
+    "minecraft:smooth_sandstone": "smooth_sandstone",
+    "minecraft:bamboo_mosaic": "bamboo_mosaic",
+    "minecraft:bamboo_planks": "bamboo",
+    "minecraft:jungle_planks": "jungle",
+    "minecraft:mangrove_planks": "mangrove",
+}
+
+def roof_palette(blocks):
+    out = []
+    for block in blocks:
+        out.append(block)
+        if block in ROOF_FAMILIES:
+            family = ROOF_FAMILIES[block]
+            out += ["minecraft:%s_stairs" % family, "minecraft:%s_slab" % family]
+    return out

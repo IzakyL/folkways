@@ -94,7 +94,7 @@ var extent = FacilityExtent.structure(server.overworld(), UUID.fromString(args.s
 String name = "Survey deck";
 var data = Map.of("name", name, "extent", DefinitionCodec.extent(extent),
   "parameters", Map.of("ready", "yes"),
-  "ui", Map.of("card", List.of(Map.of("choice", "ready", "options", List.of("yes", "no")))));
+  "ui", Map.of("card", Map.of("build", List.of(Map.of("choice", "ready", "options", List.of("yes", "no"))))));
 var problems = facilities.apply(facilities.preview(name, Optional.of(data)));
 if (!problems.isEmpty()) {
     throw new IllegalStateException(problems.toString());

@@ -78,6 +78,7 @@ final class Ramble {
     private int harvest(TerrainReading read, java.util.List<Node> swept, long now) {
         Map<Node, Integer> anchor = new HashMap<>();
         Map<Node, Double> since = new HashMap<>();
+        Map<Node, Double> elapsed = new HashMap<>();
         LongArrayList made = new LongArrayList();
         IntArrayList madeAt = new IntArrayList();
         int laid = 0;
@@ -93,6 +94,7 @@ final class Ramble {
                 int id = standing >= 0 ? standing : net.admit(cell.asLong(), now);
                 anchor.put(node, id);
                 since.put(node, Math.sqrt(cell.distSqr(BlockPos.of(net.cellOf(id)))));
+                elapsed.put(node, since.get(node));
                 continue;
             }
             Integer held = anchor.get(came);
@@ -100,11 +102,13 @@ final class Ramble {
                 continue;
             }
             double run = since.get(came) + node.distanceTo(came);
+            double costRun = elapsed.get(came) + Sweep.walkedCost(node);
             int beside = standing >= 0 ? -1 : crowding(made, madeAt, cell);
             if (standing < 0 && (run < Waypoints.SPACING || beside < 0 && made.size() >= MOST_MADE)) {
                 net.remember(cell.asLong(), held, now);
                 anchor.put(node, held);
                 since.put(node, run);
+                elapsed.put(node, costRun);
                 continue;
             }
             int id;
@@ -119,13 +123,14 @@ final class Ramble {
             }
             double drift = Math.sqrt(cell.distSqr(BlockPos.of(net.cellOf(id))));
             if (id != held) {
-                int cost = Math.max(1, (int) Math.round((run + drift) / Gait.BLOCKS_PER_TICK));
+                int cost = Math.max(1, (int) Math.round((costRun + drift) / Gait.BLOCKS_PER_TICK));
                 net.linkAtMost(held, id, cost, now);
                 net.linkAtMost(id, held, cost, now);
                 laid++;
             }
             anchor.put(node, id);
             since.put(node, drift);
+            elapsed.put(node, drift);
         }
         return laid;
     }

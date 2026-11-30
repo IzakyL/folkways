@@ -8,7 +8,7 @@ import io.github.izakyl.folkways.assistant.net.ClientReadReply;
 import io.github.izakyl.folkways.assistant.net.ToolRequest;
 import io.github.izakyl.folkways.assistant.net.ToolResponse;
 import io.github.izakyl.folkways.assistant.tool.ConfirmedAction;
-import io.github.izakyl.folkways.assistant.tool.api.ToolReply;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
 import io.github.izakyl.folkways.assistant.tool.internal.ScriptHost.RunReply;
 import io.github.izakyl.jpi.ai.CancellationToken;
 import java.io.IOException;

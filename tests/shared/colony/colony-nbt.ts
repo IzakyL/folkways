@@ -131,7 +131,7 @@ export const SCOPE = {
 export const KEEP = {
   front: "folkways_core:front",
   orders: "folkways_vanilla:orders",
-  build: "folkways_vanilla:build",
+  build: "folkways_core:build",
   living: "folkways_vanilla:living",
 } as const;
 

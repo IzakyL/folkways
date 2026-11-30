@@ -117,6 +117,8 @@ public final class ResidentsPage implements Draw {
 
     @Override
     public UIElement build(Player player) {
+        ColonyShell.requestedFocus(player).filter(id -> owned(player, id).isPresent())
+            .ifPresent(id -> state.selected = id);
         List<Row> rows = new ArrayList<>();
         PriorityTable columns = new PriorityTable("folkways.resident", player.level().isClientSide());
         UIElement table = new UIElement()

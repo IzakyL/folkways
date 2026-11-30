@@ -2,9 +2,9 @@ package io.github.izakyl.folkways.assistant.tool;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import io.github.izakyl.folkways.assistant.tool.api.ToolReply;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
 import io.github.izakyl.folkways.assistant.tool.internal.ActionTools;
-import io.github.izakyl.folkways.assistant.tool.internal.DraftTools;
+import io.github.izakyl.folkways.core.state.internal.DraftTools;
 import io.github.izakyl.folkways.assistant.tool.internal.ReadTools;
 import io.github.izakyl.folkways.assistant.tool.internal.ScriptApi;
 import io.github.izakyl.folkways.assistant.tool.internal.ActionBatch;
@@ -15,9 +15,9 @@ import io.github.izakyl.folkways.core.front.api.operation.Commissioning;
 import io.github.izakyl.folkways.core.script.api.Profile;
 import io.github.izakyl.folkways.core.testing.AsyncWait;
 import io.github.izakyl.folkways.core.testing.Purity;
-import io.github.izakyl.folkways.vanilla.build.BuildContent;
-import io.github.izakyl.folkways.vanilla.build.Commissions;
-import io.github.izakyl.folkways.vanilla.build.draft.Drawn;
+import io.github.izakyl.folkways.core.build.BuildContent;
+import io.github.izakyl.folkways.core.build.Commissions;
+import io.github.izakyl.folkways.core.build.draft.Drawn;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -464,8 +464,15 @@ public final class DraftGameTests {
     public static void patternsExposeKnobsDefaultsOptionsAndLocalizedConstraints(GameTestHelper helper) {
         try (ReadFixture fixture = new ReadFixture(helper)) {
             Purity.assertPure(helper, "patterns", () -> {
-                ToolReply reply = ReadTools.create().execute(fixture.player, "patterns", new JsonObject());
+                ToolReply catalog = ReadTools.create().execute(fixture.player, "patterns", new JsonObject());
+                ok(helper, catalog);
+                helper.assertValueEqual(catalog.data().getAsJsonArray("patterns").size(),
+                    Commissioning.source().orElseThrow().descriptions().size(), "all pattern ids are discoverable");
+                JsonObject filter = new JsonObject();
+                filter.addProperty("id", "folkways_vanilla:railway");
+                ToolReply reply = ReadTools.create().execute(fixture.player, "patterns", filter);
                 ok(helper, reply);
+                helper.assertValueEqual(reply.data().getAsJsonArray("patterns").size(), 1, "one requested pattern");
                 JsonObject railway = reply.data().getAsJsonArray("patterns").asList().stream()
                         .map(row -> row.getAsJsonObject()).filter(row -> row.get("id").getAsString()
                                 .equals("folkways_vanilla:railway")).findFirst().orElseThrow();
@@ -481,7 +488,7 @@ public final class DraftGameTests {
                 helper.assertTrue(railway.getAsJsonObject("errors").get("error.rail.straight").isJsonObject(),
                         "constraints use opaque localized text");
                 helper.assertTrue(ScriptApi.help("draft", false).contains("4 calls")
-                        && ScriptApi.run(false).description().contains("patterns()"), "help and run share APIs");
+                        && ScriptApi.run(false).description().contains("patterns(id=None)"), "help and run share APIs");
             });
         }
         helper.succeed();

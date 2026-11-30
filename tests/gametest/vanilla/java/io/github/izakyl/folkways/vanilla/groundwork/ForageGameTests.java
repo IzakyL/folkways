@@ -7,6 +7,8 @@ import io.github.izakyl.folkways.core.colony.api.Closing;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.plan.internal.PlanningFixture;
+import io.github.izakyl.folkways.core.testing.AsyncWait;
+import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.work.api.Ending;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.work.api.Outcome;
@@ -14,9 +16,9 @@ import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
-import io.github.izakyl.folkways.vanilla.build.BlueprintBuildOrder;
-import io.github.izakyl.folkways.vanilla.build.BuildContent;
-import io.github.izakyl.folkways.vanilla.build.FiledOrderRig;
+import io.github.izakyl.folkways.core.build.BlueprintBuildOrder;
+import io.github.izakyl.folkways.core.build.BuildContent;
+import io.github.izakyl.folkways.core.build.FiledOrderRig;
 import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
@@ -192,21 +194,24 @@ public final class ForageGameTests {
         helper.succeed();
     }
 
-    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = AsyncWait.TIMEOUT_TICKS)
     public static void clearOverridesForageAndRemovesTheBush(GameTestHelper helper) {
-        try (Fixture f = new Fixture(helper)) {
-            f.place(berry(3));
-            place(f.level, f.cell.east(3), Blocks.BARREL.defaultBlockState());
-            f.colony.hold(GroundworkContent.ID, new Claimed.Block(WorldPos.of(f.level, f.cell.east(3)))).orElseThrow();
-            f.zone(GroundworkContent.CLEAR, GroundworkContent.FORAGE);
-            helper.assertTrue(f.nodes().isEmpty(), "clear files an order instead of foraging");
-            var book = f.colony.kept(BuildContent.ID).getCompound("book");
-            var order = BlueprintBuildOrder.load(Reader.of(book.getList("buildOrders", 10).getCompound(0)),
-                f.level.registryAccess()).orElseThrow();
-            FiledOrderRig.work(helper, f.colony, order.id(), f.fixture.worker);
-            helper.assertTrue(f.level.getBlockState(f.cell).isAir(), "clear removes the bush");
-        }
-        helper.succeed();
+        Fixture f = new Fixture(helper);
+        Cleanup.on(helper, f::close);
+        f.place(berry(3));
+        place(f.level, f.cell.east(3), Blocks.BARREL.defaultBlockState());
+        f.colony.hold(GroundworkContent.ID, new Claimed.Block(WorldPos.of(f.level, f.cell.east(3)))).orElseThrow();
+        f.zone(GroundworkContent.CLEAR, GroundworkContent.FORAGE);
+        helper.assertTrue(f.nodes().isEmpty(), "clear files an order instead of foraging");
+        var book = f.colony.kept(BuildContent.ID).getCompound("book");
+        var order = BlueprintBuildOrder.load(Reader.of(book.getList("buildOrders", 10).getCompound(0)),
+            f.level.registryAccess()).orElseThrow();
+        helper.startSequence().thenWaitUntil(AsyncWait.until(helper,
+            () -> FiledOrderRig.ready(f.colony, f.level, order.id()), "clear order preparation"))
+            .thenExecute(() -> {
+                FiledOrderRig.work(helper, f.colony, order.id(), f.fixture.worker);
+                helper.assertTrue(f.level.getBlockState(f.cell).isAir(), "clear removes the bush");
+            }).thenSucceed();
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")

@@ -69,9 +69,11 @@ final class Attach {
         int previous = net.admit(last.asLong(), now);
         LongArrayList waiting = new LongArrayList();
         double run = 0.0D;
+        double costRun = 0.0D;
         for (int at = trail.size() - 2; at >= 0; at--) {
             BlockPos cell = trail.get(at);
             run += Math.sqrt(last.distSqr(cell));
+            costRun += Sweep.walkedCost(read.swept().nodes().get(at + 1));
             last = cell;
             if (run < Waypoints.SPACING || at == 0) {
                 waiting.add(cell.asLong());
@@ -79,7 +81,7 @@ final class Attach {
             }
             int id = net.admit(cell.asLong(), now);
             if (id != previous) {
-                int cost = ticks(run);
+                int cost = ticks(costRun);
                 net.link(previous, id, cost, now);
                 net.link(id, previous, cost, now);
             }
@@ -89,6 +91,7 @@ final class Attach {
             waiting.clear();
             previous = id;
             run = 0.0D;
+            costRun = 0.0D;
         }
         for (int held = 0; held < waiting.size(); held++) {
             net.remember(waiting.getLong(held), previous, now);
@@ -97,7 +100,7 @@ final class Attach {
         if (net.reaching(end) < 0) {
             int id = net.admit(end, now);
             if (id != previous) {
-                int cost = ticks(Math.max(run, 1.0D));
+                int cost = ticks(Math.max(costRun, 1.0D));
                 net.link(previous, id, cost, now);
                 net.link(id, previous, cost, now);
             }

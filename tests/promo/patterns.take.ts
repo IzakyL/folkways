@@ -175,7 +175,7 @@ test("a blueprint and a road are laid by hand, then the colony's other works com
           await sleepMs(1_000);
         }
 
-        await chooseBookTool(server, client, "offer:folkways_vanilla:draft_path");
+        await chooseBookTool(server, client, "offer:folkways_core:draft_path");
         await turnTo(at(1, 8, -1), 900);
         await sleepMs(400);
         await leftClick(client);
@@ -609,9 +609,9 @@ const COMMISSION = defineTask<Record<string, any>, Record<string, any>>({
   source: javaTask({
     imports: [
       "io.github.izakyl.folkways.core.front.engine.colony.ColonyGround",
-      "io.github.izakyl.folkways.vanilla.build.Commissions",
-      "io.github.izakyl.folkways.vanilla.build.draft.Hint",
-      "io.github.izakyl.folkways.vanilla.build.draft.Patterns",
+      "io.github.izakyl.folkways.core.build.Commissions",
+      "io.github.izakyl.folkways.core.build.draft.Hint",
+      "io.github.izakyl.folkways.core.build.draft.Patterns",
       "io.github.izakyl.folkways.core.front.api.Schema",
       "io.github.izakyl.folkways.core.item.api.ItemSpec",
       "net.minecraft.core.registries.Registries",
@@ -685,7 +685,7 @@ const PLACARDS = defineTask<Record<string, any>, Record<string, any>>({
   source: javaTask({
     imports: [
       "io.github.izakyl.folkways.core.front.engine.Enrollments",
-      "io.github.izakyl.folkways.vanilla.build.BuildContent",
+      "io.github.izakyl.folkways.core.build.BuildContent",
       "io.github.izakyl.folkways.core.front.api.Placard",
       "io.github.izakyl.folkways.core.card.api.notice.Line",
       "io.github.izakyl.folkways.core.card.api.notice.Sentence",
@@ -783,7 +783,7 @@ const STAGE = defineTask<Record<string, any>, Record<string, any>>({
   source: javaTask({
     imports: [
       "io.github.izakyl.folkways.core.front.engine.colony.ColonyGround",
-      "io.github.izakyl.folkways.vanilla.build.BlueprintBlock",
+      "io.github.izakyl.folkways.core.build.BlueprintBlock",
       "net.minecraft.core.BlockPos",
       "net.minecraft.resources.ResourceLocation",
       "net.minecraft.server.MinecraftServer",
@@ -792,7 +792,7 @@ const STAGE = defineTask<Record<string, any>, Record<string, any>>({
 var server=ctx.server();var level=server.overworld();var args=Args.of(ctx);
 var colony=ColonyGround.of(server,UUID.fromString(args.string("colony_id"))).orElseThrow();
 var shares=(Map<?,?>)args.value("shares");
-var presence=colony.service(ResourceLocation.parse("folkways_vanilla:build"),Object.class).orElseThrow();
+var presence=colony.service(ResourceLocation.parse("folkways_core:build"),Object.class).orElseThrow();
 var field=presence.getClass().getDeclaredField("book");field.setAccessible(true);var book=field.get(presence);
 var staged=new LinkedHashMap<String,Integer>();
 for(var order:(List<?>)call(book,"allBuildOrders")){
@@ -828,7 +828,7 @@ const CALL_OFF = defineTask<Record<string, any>, Record<string, any>>({
     imports: [
       "io.github.izakyl.folkways.core.facility.api.Operations",
       "io.github.izakyl.folkways.core.front.engine.colony.ColonyGround",
-      "io.github.izakyl.folkways.vanilla.build.BlueprintBuildOrder",
+      "io.github.izakyl.folkways.core.build.BlueprintBuildOrder",
       "net.minecraft.resources.ResourceLocation",
     ],
     body: `
@@ -839,7 +839,7 @@ var player = server.getPlayerList().getPlayerByName(args.string("player"));
 if (player == null) {
     throw new IllegalStateException("No online promo player");
 }
-var page=ResourceLocation.parse("folkways_vanilla:build");
+var page=ResourceLocation.parse("folkways_core:build");
 int stopped = 0;
 var presence=colony.service(page,Object.class).orElseThrow();
 var field=presence.getClass().getDeclaredField("book");field.setAccessible(true);var book=field.get(presence);
@@ -874,7 +874,7 @@ const RESTORE = defineTask<Record<string, any>, Record<string, any>>({
     body: `
 var level=ctx.server().overworld();var args=Args.of(ctx);
 var colony=ColonyGround.of(ctx.server(),UUID.fromString(args.string("colony_id"))).orElseThrow();
-var presence=colony.service(ResourceLocation.parse("folkways_vanilla:build"),Object.class).orElseThrow();
+var presence=colony.service(ResourceLocation.parse("folkways_core:build"),Object.class).orElseThrow();
 var field=presence.getClass().getDeclaredField("book");field.setAccessible(true);var book=field.get(presence);
 var place=book.getClass().getDeclaredMethod("place",ServerLevel.class,UUID.class,String.class,BlockPos.class,Optional.class,String.class,long.class);
 place.setAccessible(true);int restored=0;

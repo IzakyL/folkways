@@ -124,13 +124,15 @@ public final class ColonyWays {
         }
 
         private Faring answered(Function<Ways, Faring> asking) {
-            return graph(colony, level).answered(asking, roamers(colony, level), hopsIn(colony, level),
+            var graph = graph(colony, level);
+            return graph.answered(asking, roamers(colony, level), hopsIn(colony, level),
                 level.getGameTime());
         }
     }
 
     public static boolean advance(TravelSources colony, ServerLevel level) {
-        return graph(colony, level).advance(roamers(colony, level), hopsIn(colony, level),
+        var graph = graph(colony, level);
+        return graph.advance(roamers(colony, level), hopsIn(colony, level),
             level.getGameTime());
     }
 
@@ -168,6 +170,7 @@ public final class ColonyWays {
         GRAPHS.keySet().removeIf(track -> track.server() == server);
         Hops.forgetServer();
         Closures.forgetServer(server);
+        Passages.forgetServer(server);
     }
 
     private static Roaming graph(TravelSources colony, ServerLevel level) {

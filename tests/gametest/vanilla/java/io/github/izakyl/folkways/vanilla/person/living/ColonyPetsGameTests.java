@@ -1,7 +1,10 @@
 package io.github.izakyl.folkways.vanilla.person.living;
 
+import io.github.izakyl.folkways.core.world.api.HousingRooms;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.base.persist.Reader;
+import io.github.izakyl.folkways.core.testing.AsyncWait;
+import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
@@ -41,93 +44,93 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class ColonyPetsGameTests {
     @SubscribeEvent public static void register(RegisterGameTestsEvent event) { event.register(ColonyPetsGameTests.class); }
 
-    @GameTest(template = "empty", templateNamespace = "folkways_core", batch = "colony_pets", timeoutTicks = 400)
+    @GameTest(template = "empty", templateNamespace = "folkways_core", batch = "colony_pets", timeoutTicks = AsyncWait.TIMEOUT_TICKS)
     public static void arrivalsRespectDevelopmentCooldownAndUnloadedQuota(GameTestHelper helper) {
         Fixture fixture = new Fixture(helper);
+        Cleanup.on(helper, fixture::close);
         // Block-light propagation runs asynchronously; a fixed tick delay can cache a dark room
         // on a busy full-suite server even though its glowstone floor and ceiling are already placed.
-        helper.startSequence().thenWaitUntil(() -> {
+        helper.startSequence().thenWaitUntil(AsyncWait.until(helper, () -> {
             for (BlockPos at : BlockPos.betweenClosed(fixture.origin.offset(1, 0, 1), fixture.origin.offset(12, 0, 12))) {
-                if (fixture.level.getBlockState(at).isAir()) {
-                    helper.assertTrue(fixture.level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, at) >= 8,
-                        "waiting for the dormitory's glowstone lighting at " + at);
+                if (fixture.level.getBlockState(at).isAir()
+                    && fixture.level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, at) < 8) {
+                    return false;
                 }
             }
-        }).thenExecute(() -> {
-            try (fixture) {
-                fixture.survey();
-                helper.assertTrue(fixture.rooms.get(fixture.level, fixture.beds.getFirst()).grade()
-                    == HousingRooms.Grade.DORMITORY, "real enclosed dormitory qualifies: "
-                        + fixture.rooms.get(fixture.level, fixture.beds.getFirst()));
-                fixture.addResidents(2);
-                fixture.attempts(32);
-                helper.assertTrue(fixture.animals().isEmpty(), "two residents cannot attract a pet");
-                fixture.addResidents(1);
-                ColonyPets initial = new ColonyPets(fixture.colony, fixture.rooms);
-                initial.tick(fixture.level.getServer());
-                long next = initial.save().getLong("next_attempt");
-                helper.assertTrue(next > fixture.level.getServer().overworld().getGameTime(), "first tick schedules a future arrival");
-                fixture.pets.load(Reader.of(initial.save()));
-                fixture.pets.tick(fixture.level.getServer());
-                helper.assertTrue(fixture.animals().isEmpty(), "saved cooldown prevents an immediate arrival after reload");
-                fixture.attempts(32);
-                List<Entity> arrived = fixture.animals();
-                helper.assertValueEqual(arrived.size(), 1, "three housed residents support one pet");
-                Entity cat = arrived.getFirst();
-                helper.assertTrue(cat.getType() == EntityType.CAT, "early colony unlocks cats");
-                helper.assertTrue(ColonyPets.belongsTo(cat, fixture.colony), "arrival belongs to its colony");
-                helper.assertFalse(ColonyPets.belongsTo(fixture.residents.getFirst(), fixture.colony), "ordinary residents are not pets");
-                fixture.pets.tick(fixture.level.getServer());
-                helper.assertValueEqual(fixture.animals().size(), 1, "an ordinary tick cannot bypass cooldown");
-                CompoundTag saved = fixture.pets.save();
-                cat.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
-                fixture.pets = new ColonyPets(fixture.colony, fixture.rooms);
-                fixture.pets.load(Reader.of(saved));
-                fixture.attempts(32);
-                helper.assertTrue(fixture.animals().isEmpty(), "unloaded pet still occupies persisted quota");
-                helper.assertTrue(fixture.pets.removed(cat.getUUID()), "permanent removal releases tracked quota");
-                helper.assertFalse(fixture.pets.removed(cat.getUUID()), "quota is released only once");
-                fixture.attempts(32);
-                helper.assertValueEqual(fixture.animals().size(), 1, "released quota permits a replacement");
-                fixture.removePets();
-                fixture.addResidents(3);
-                Set<EntityType<?>> middle = fixture.sampleSpecies(40);
-                helper.assertTrue(middle.contains(EntityType.WOLF), "six housed residents unlock wolves");
-                helper.assertFalse(middle.contains(EntityType.PARROT), "parrots remain locked before ten residents");
-                fixture.addResidents(4);
-                helper.assertTrue(fixture.sampleSpecies(60).contains(EntityType.PARROT), "ten housed residents unlock parrots");
-                fixture.addResidents(17);
-                fixture.attempts(128);
-                helper.assertValueEqual(fixture.animals().size(), 9, "27 housed residents support nine pets, beyond the former fixed cap");
-                fixture.attempts(32);
-                helper.assertValueEqual(fixture.animals().size(), 9, "population-based quota still limits arrivals");
-                fixture.removePets();
-                fixture.level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, fixture.level.getServer());
-                fixture.attempts(32);
-                helper.assertTrue(fixture.animals().isEmpty(), "doMobSpawning disables arrivals");
-                fixture.level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(true, fixture.level.getServer());
-                for (BlockPos floor : BlockPos.betweenClosed(fixture.origin.offset(-17, -1, -17), fixture.origin.offset(26, -1, 26))) {
-                    fixture.level.setBlockAndUpdate(floor, Blocks.MAGMA_BLOCK.defaultBlockState());
-                }
-                for (BlockPos roof : BlockPos.betweenClosed(fixture.origin.above(3), fixture.origin.offset(13, 3, 13))) {
-                    fixture.level.setBlockAndUpdate(roof, Blocks.MAGMA_BLOCK.defaultBlockState());
-                }
-                fixture.attempts(32);
-                helper.assertTrue(fixture.animals().isEmpty(), "hazardous ground and roof leave no safe arrival space");
-                for (BlockPos floor : BlockPos.betweenClosed(fixture.origin.offset(-17, -1, -17), fixture.origin.offset(26, -1, 26))) {
-                    fixture.level.setBlockAndUpdate(floor, Blocks.GLOWSTONE.defaultBlockState());
-                }
-                for (BlockPos roof : BlockPos.betweenClosed(fixture.origin.above(3), fixture.origin.offset(13, 3, 13))) {
-                    fixture.level.setBlockAndUpdate(roof, Blocks.AIR.defaultBlockState());
-                }
-                fixture.rooms.changed(fixture.level, fixture.beds.getFirst());
-                fixture.survey();
-                helper.assertTrue(fixture.rooms.get(fixture.level, fixture.beds.getFirst()).grade()
-                    == HousingRooms.Grade.EXPOSED, "removed roof invalidates previously qualifying housing");
-                fixture.attempts(32);
-                helper.assertTrue(fixture.animals().isEmpty(), "exposed beds do not count as developed housing");
-                helper.succeed();
+            return true;
+        }, "dormitory glowstone lighting")).thenExecute(() -> {
+            fixture.survey();
+            helper.assertTrue(fixture.rooms.get(fixture.level, fixture.beds.getFirst()).grade()
+                == HousingRooms.Grade.MODEST, "real enclosed dormitory qualifies: "
+                    + fixture.rooms.get(fixture.level, fixture.beds.getFirst()));
+            fixture.addResidents(2);
+            fixture.attempts(32);
+            helper.assertTrue(fixture.animals().isEmpty(), "two residents cannot attract a pet");
+            fixture.addResidents(1);
+            ColonyPets initial = new ColonyPets(fixture.colony, fixture.rooms);
+            initial.tick(fixture.level.getServer());
+            long next = initial.save().getLong("next_attempt");
+            helper.assertTrue(next > fixture.level.getServer().overworld().getGameTime(), "first tick schedules a future arrival");
+            fixture.pets.load(Reader.of(initial.save()));
+            fixture.pets.tick(fixture.level.getServer());
+            helper.assertTrue(fixture.animals().isEmpty(), "saved cooldown prevents an immediate arrival after reload");
+            fixture.attempts(32);
+            List<Entity> arrived = fixture.animals();
+            helper.assertValueEqual(arrived.size(), 1, "three housed residents support one pet");
+            Entity cat = arrived.getFirst();
+            helper.assertTrue(cat.getType() == EntityType.CAT, "early colony unlocks cats");
+            helper.assertTrue(ColonyPets.belongsTo(cat, fixture.colony), "arrival belongs to its colony");
+            helper.assertFalse(ColonyPets.belongsTo(fixture.residents.getFirst(), fixture.colony), "ordinary residents are not pets");
+            fixture.pets.tick(fixture.level.getServer());
+            helper.assertValueEqual(fixture.animals().size(), 1, "an ordinary tick cannot bypass cooldown");
+            CompoundTag saved = fixture.pets.save();
+            cat.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+            fixture.pets = new ColonyPets(fixture.colony, fixture.rooms);
+            fixture.pets.load(Reader.of(saved));
+            fixture.attempts(32);
+            helper.assertTrue(fixture.animals().isEmpty(), "unloaded pet still occupies persisted quota");
+            helper.assertTrue(fixture.pets.removed(cat.getUUID()), "permanent removal releases tracked quota");
+            helper.assertFalse(fixture.pets.removed(cat.getUUID()), "quota is released only once");
+            fixture.attempts(32);
+            helper.assertValueEqual(fixture.animals().size(), 1, "released quota permits a replacement");
+            fixture.removePets();
+            fixture.addResidents(3);
+            Set<EntityType<?>> middle = fixture.sampleSpecies(40);
+            helper.assertTrue(middle.contains(EntityType.WOLF), "six housed residents unlock wolves");
+            helper.assertFalse(middle.contains(EntityType.PARROT), "parrots remain locked before ten residents");
+            fixture.addResidents(4);
+            helper.assertTrue(fixture.sampleSpecies(60).contains(EntityType.PARROT), "ten housed residents unlock parrots");
+            fixture.addResidents(17);
+            fixture.attempts(128);
+            helper.assertValueEqual(fixture.animals().size(), 9, "27 housed residents support nine pets, beyond the former fixed cap");
+            fixture.attempts(32);
+            helper.assertValueEqual(fixture.animals().size(), 9, "population-based quota still limits arrivals");
+            fixture.removePets();
+            fixture.level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, fixture.level.getServer());
+            fixture.attempts(32);
+            helper.assertTrue(fixture.animals().isEmpty(), "doMobSpawning disables arrivals");
+            fixture.level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(true, fixture.level.getServer());
+            for (BlockPos floor : BlockPos.betweenClosed(fixture.origin.offset(-17, -1, -17), fixture.origin.offset(26, -1, 26))) {
+                fixture.level.setBlockAndUpdate(floor, Blocks.MAGMA_BLOCK.defaultBlockState());
             }
+            for (BlockPos roof : BlockPos.betweenClosed(fixture.origin.above(3), fixture.origin.offset(13, 3, 13))) {
+                fixture.level.setBlockAndUpdate(roof, Blocks.MAGMA_BLOCK.defaultBlockState());
+            }
+            fixture.attempts(32);
+            helper.assertTrue(fixture.animals().isEmpty(), "hazardous ground and roof leave no safe arrival space");
+            for (BlockPos floor : BlockPos.betweenClosed(fixture.origin.offset(-17, -1, -17), fixture.origin.offset(26, -1, 26))) {
+                fixture.level.setBlockAndUpdate(floor, Blocks.GLOWSTONE.defaultBlockState());
+            }
+            for (BlockPos roof : BlockPos.betweenClosed(fixture.origin.above(3), fixture.origin.offset(13, 3, 13))) {
+                fixture.level.setBlockAndUpdate(roof, Blocks.AIR.defaultBlockState());
+            }
+            fixture.rooms.changed(fixture.level, fixture.beds.getFirst());
+            fixture.survey();
+            helper.assertTrue(fixture.rooms.get(fixture.level, fixture.beds.getFirst()).grade()
+                == HousingRooms.Grade.NOT_A_ROOM, "removed roof invalidates previously qualifying housing");
+            fixture.attempts(32);
+            helper.assertTrue(fixture.animals().isEmpty(), "exposed beds do not count as developed housing");
+            helper.succeed();
         });
     }
 

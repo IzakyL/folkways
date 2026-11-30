@@ -1,5 +1,5 @@
 import { launchPair, type E2EPair } from "../shared/harness/pair";
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { tick, world, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { cameraLookingAt } from "@izakyl/blockwright-minecraft/internal";
 import { TRADE_TOOLS, foundColonyFast, optInViaBook, toolChestItems, waitForGroundedPlayer, type Vec } from "../shared/colony/colony-founding";
@@ -93,8 +93,9 @@ test("construction on camera", async ({}, testInfo) => {
 
     const finalLaid = await laid();
     run.note("site_final", { laid: finalLaid, of: cells.length, blocks: await readIds(server, cells) });
+    expect(finalLaid).toBe(cells.length);
     await run.shot(client, "03-site-after", {
-      subject: "Build site: progress at this moment",
+      subject: "Completed construction: the blueprint built block by block by residents",
       worldState: { cells, laid: finalLaid, of: cells.length, materials: spec.materials },
       camera,
       hard: true,

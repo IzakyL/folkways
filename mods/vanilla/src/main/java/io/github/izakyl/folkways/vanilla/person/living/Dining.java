@@ -776,7 +776,8 @@ final class Dining {
                 }
                 if (outcome instanceof Outcome.Done) {
                     served = true;
-                    living.dined(eater.resident().id(), level.getGameTime());
+                    living.dined(eater.resident().id(), level.getGameTime(),
+                        living.roomTier(level, choice.table.at, "dining"));
                 }
                 return outcome;
             } finally { finish(); }

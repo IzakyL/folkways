@@ -2,10 +2,12 @@ package io.github.izakyl.folkways.assistant.tool.internal;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import io.github.izakyl.folkways.assistant.tool.api.ToolContext;
-import io.github.izakyl.folkways.assistant.tool.api.ToolReply;
-import io.github.izakyl.folkways.core.front.engine.colony.ColonyScopes;
 import io.github.izakyl.folkways.core.facility.api.FacilityExtent;
+import io.github.izakyl.folkways.core.front.engine.colony.ColonyScopes;
+import io.github.izakyl.folkways.core.state.api.StateContext;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
+import io.github.izakyl.folkways.core.state.internal.ActionTools;
+import io.github.izakyl.folkways.core.state.internal.FacilityTools;
 import io.github.izakyl.folkways.core.world.api.Realm;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.ArrayList;
@@ -23,7 +25,7 @@ final class ReviewSubjects {
     private ReviewSubjects() {
     }
 
-    static List<List<Integer>> group(Optional<ToolContext> context, List<ActionBatch.Intent> intents,
+    static List<List<Integer>> group(Optional<StateContext> context, List<ActionBatch.Intent> intents,
             List<ToolReply> previews) {
         int count = intents.size();
         var subjects = intents.stream().map(intent -> key(context, intent)).toList();
@@ -73,7 +75,7 @@ final class ReviewSubjects {
         groups.computeIfAbsent(root(parents, index), ignored -> new ArrayList<>()).add(index);
     }
 
-    private static String key(Optional<ToolContext> context, ActionBatch.Intent intent) {
+    private static String key(Optional<StateContext> context, ActionBatch.Intent intent) {
         var args = intent.arguments();
         return switch (intent.action()) {
             case "rename_resident", "set_work" -> "resident/" + args.get("resident_id").getAsString();
@@ -93,7 +95,7 @@ final class ReviewSubjects {
             case "cancel_build" -> "build/" + args.get("id").getAsString();
             case "create_zone", "create_path", "request_survey" -> intent.path() == null
                     ? intent.action() + "/" + args.get("dimension") + "/" + args.get("from")
-                            + "/" + args.get("to") + "/" + args.get("points")
+                            + "/" + args.get("to") + "/" + args.get("points") + "/" + args.get("cells")
                     : intent.path();
             default -> "action/" + intent.action();
         };
@@ -120,9 +122,15 @@ final class ReviewSubjects {
         // Facilities can use the cells of a new zone. Paths can connect to a new zone or station.
         if (creator.action().equals("create_zone")) {
             var area = creator.arguments();
-            BlockPos from = ActionTools.pos(area.getAsJsonObject("from"));
-            BlockPos to = ActionTools.pos(area.getAsJsonObject("to"));
-            var zone = new FacilityExtent(realm(area), BlockPos.min(from, to), BlockPos.max(from, to));
+            FacilityExtent zone;
+            if (area.has("cells")) {
+                zone = FacilityExtent.blocks(area.getAsJsonArray("cells").asList().stream()
+                    .map(point -> new WorldPos(realm(area), ActionTools.cell(point))).toList());
+            } else {
+                BlockPos from = ActionTools.pos(area.getAsJsonObject("from"));
+                BlockPos to = ActionTools.pos(area.getAsJsonObject("to"));
+                zone = new FacilityExtent(realm(area), BlockPos.min(from, to), BlockPos.max(from, to));
+            }
             return switch (intent.action()) {
                 case "set_facility" -> FacilityTools.previewExtent(preview).overlaps(zone);
                 case "create_path" -> connects(intent.arguments(), zone);

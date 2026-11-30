@@ -1,11 +1,12 @@
 package io.github.izakyl.folkways.core.script.api;
 
-import io.github.izakyl.folkways.solve.Chains;
-import io.github.izakyl.folkways.solve.Kinematics;
+import io.github.izakyl.folkways.core.solve.api.Chains;
+import io.github.izakyl.folkways.core.solve.api.Kinematics;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.world.phys.Vec3;
 import net.starlark.java.annot.Param;
 import net.starlark.java.annot.StarlarkBuiltin;
 import net.starlark.java.annot.StarlarkMethod;
@@ -70,7 +71,7 @@ public final class StdIk implements StarlarkValue {
             double close = tolerance == Starlark.NONE ? defaults.tolerance() : number(tolerance, thread);
             Chains.Options options = new Chains.Options(defaults.iterations(), close,
                 direction == Starlark.NONE ? null : vector(direction, thread), defaults.directionWeight());
-            Chains.Vec point = vector(target, thread);
+            Vec3 point = vector(target, thread);
             List<Double> values = start == Starlark.NONE ? null : calibrated.values(start, thread);
             int count = calibrated.controls.size();
             Chains.Solution solution = Chains.solve(calibrated.chain, point, values, options);
@@ -165,7 +166,7 @@ public final class StdIk implements StarlarkValue {
             }
             controls.add(new Control(perUnit, number(joint.get("zero"), thread)));
         }
-        Chains.Vec tip = vector(fields.get("tip"), thread);
+        Vec3 tip = vector(fields.get("tip"), thread);
         Object axis = fields.get("tip_axis");
         return new Calibrated(absent(axis) ? new Chains.Chain(geometry, tip)
             : new Chains.Chain(geometry, tip, vector(axis, thread)), controls);
@@ -213,15 +214,15 @@ public final class StdIk implements StarlarkValue {
         return sequence;
     }
 
-    private static Chains.Vec vector(Object value, StarlarkThread thread) throws EvalException {
+    private static Vec3 vector(Object value, StarlarkThread thread) throws EvalException {
         var point = sequence(value, "XYZ");
         if (point.size() != 3) {
             throw Starlark.errorf("expected three XYZ coordinates");
         }
-        return new Chains.Vec(number(point.get(0), thread), number(point.get(1), thread), number(point.get(2), thread));
+        return new Vec3(number(point.get(0), thread), number(point.get(1), thread), number(point.get(2), thread));
     }
 
-    private static StarlarkList<StarlarkFloat> vector(Chains.Vec point, StarlarkThread thread) {
+    private static StarlarkList<StarlarkFloat> vector(Vec3 point, StarlarkThread thread) {
         return StarlarkList.copyOf(thread.mutability(), List.of(real(point.x()), real(point.y()), real(point.z())));
     }
 

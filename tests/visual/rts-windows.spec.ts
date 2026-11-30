@@ -60,19 +60,19 @@ test("RTS facility, mode layers and vehicle window", async ({}, testInfo) => {
       await input.click(client, at, { button: "left" });
       await waitForPresent(server, client, token);
     };
-    await focus({ ...gate, y: gate.y + 1 }, card + "readout.lever");
+    await focus({ ...gate, y: gate.y + 1 }, card + "button.open");
     await expect.poll(async () => selectElement(await panelElements(client), { id: card + "button.close" })?.active)
       .toBe(false);
-    for (const token of ["button.open", "toggle.night", "choice.shell.he", "number.charges.increase",
-      "readout.status", "readout.replenishment", "readout.contents"]) {
+    // The control card holds the gate's commands; its settings are building's, and its readings the card it wears.
+    for (const token of ["button.open", "toggle.night", "target.pick"]) {
       expect(selectElement(await panelElements(client), { id: card + token })).toBeDefined();
     }
-    const readings = await panelElements(client);
-    expect(readings.some(element => element.text === "38%")).toBe(true);
-    expect(readings.some(element => element.text === "Stocked")).toBe(true);
+    for (const token of ["choice.shell.he", "readout.status"]) {
+      expect(selectElement(await panelElements(client), { id: card + token })).toBeUndefined();
+    }
     const hotkeys = await client.run(READ_HOTKEYS);
     expect(hotkeys).toContain("R");
-    await shot("facility-command-card", "Defined gate commands, controls, readouts and disabled close action", { hotkeys });
+    await shot("facility-command-card", "Defined gate commands beside the gate, its readings worn in the world, and a disabled close action", { hotkeys });
     await client.run(SET_EDGE_SCROLL, { enabled: true });
     await frames(client, 5);
     await shot("facility-edge-scroll-hotkeys", "Gate command hotkeys with edge scrolling",
@@ -94,8 +94,8 @@ test("RTS facility, mode layers and vehicle window", async ({}, testInfo) => {
       await tick.sprint(server, 10);
       await frames(client, 8);
       const state = await client.run(MODE_PROBE);
-      return state.zones > 0 && state.ghosts > 0 && state.marks > 0;
-    }).toBe(true);
+      return Math.min(state.zones, state.ghosts, state.marks);
+    }, { timeout: 10_000 }).toBeGreaterThan(0);
     for (const [label, mode] of [["Build", "build"], ["Control", "rts"]]) {
       await screen.clickWidget(client, { label });
       await expect.poll(async () => {

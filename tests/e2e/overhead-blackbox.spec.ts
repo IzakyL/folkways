@@ -1,12 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { camera, input, screen, tick } from "@izakyl/blockwright-minecraft";
-import { commandPos, createColonyViaBook, tryCommand, safeAction, waitForGroundedPlayer } from "../shared/colony/colony-founding";
+import { commandPos, createColonyViaBook, tryCommand, waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import {
-  createMarkedZone,
+  boxSelection,
+  chooseBookTool,
+  useBook,
   heldScroll,
   KEY_LEFT_CONTROL,
   markBox,
-  releaseHeldZone,
   setBookGesture,
 } from "../shared/ui/zone-tools";
 import { drainActionBar, readActionBar } from "../shared/ui/zone-receipt";
@@ -14,10 +15,10 @@ import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { ensureOut, tracePath } from "../shared/harness/out-paths";
 import { seededServer } from "../shared/harness/mod-settings";
 import { BUDGET } from "../shared/harness/budgets";
-import { frames, screenName, safeScreen } from "../shared/harness/bw-helpers";
+import { frames, screenName, safeScreen, waitForElement } from "../shared/harness/bw-helpers";
+import { clickElement, panelElements } from "../ldlib2";
 import { newRunId } from "../shared/harness/run-id";
 import { MODE_PROBE } from "../shared/ui/mode-layers";
-import { BOOK_TOOLBAR } from "../shared/colony/colony-founding";
 import { twins } from "../shared/harness/stage";
 
 const BOOK_ITEM = "folkways_core:colony_book";
@@ -27,7 +28,8 @@ const KEY_LEFT_SHIFT = 340;
 const KEY_TAB = 258;
 const KEY_BACKSPACE = 259;
 const PATH_KIND = "Patrol route";
-const MARKED_SIZE = /^(\d+)x(\d+)x(\d+) marked/;
+const INSPECTOR = "folkways.inspector.confirm";
+const DOCK = "folkways.window.folkways_dock";
 
 for (const stage of twins()) test(stage.title("view from above: the book's box gesture worked with the mouse from a camera off the player"), async ({}, testInfo) => {
   test.setTimeout(BUDGET.quick);
@@ -72,8 +74,11 @@ for (const stage of twins()) test(stage.title("view from above: the book's box g
     const ground = { x: origin.x + 3, y: origin.y - 1, z: origin.z + 3 };
     const standAt = { x: ground.x + 0.5, y: origin.y, z: ground.z + 0.5 };
     evidence.farm_mark = await markBox(server, client, playerName, standAt, ground, ground, stage);
-    evidence.farm = await createMarkedZone(server, client, playerName, origin, "farm", stage);
-    await releaseHeldZone(client);
+    await chooseBookTool(server, client, "kind:folkways_vanilla:farm");
+    evidence.farm = await useBook(client);
+    await tick.sprint(server, 10);
+    await waitForElement(client, { id: "folkways.card.window" });
+    await screen.dismiss(client);
     await tryCommand(server, `tp ${playerName} ${origin.x + 3.5} ${stage.stand(origin).y} ${origin.z + 3.5} 0 0`);
     await tick.sprint(server, 25);
 
@@ -84,43 +89,58 @@ for (const stage of twins()) test(stage.title("view from above: the book's box g
     evidence.screen = opened;
     expect(screenName(opened), "the key should open the view from above").toContain("OverheadScreen");
 
+    await screen.clickWidget(client, { label: "Food & farming" });
+    await frames(client, 4);
+    await screen.clickWidget(client, { label: "Farm" });
+    await frames(client, 4);
     const info: any = (opened as any).screen;
     const centre = { x: Math.round(info.width / 2), y: Math.round(info.height / 2) };
 
     await drainActionBar(client);
     await input.click(client, centre);
     await tick.sprint(server, 3);
-    evidence.corner = await readActionBar(client);
-    expect(evidence.corner.text, "a left click under the mouse sets the first corner").toMatch(/^First corner set down/);
+    evidence.corner = await boxSelection(client);
+    expect(evidence.corner.corners, "a left click under the mouse sets the first corner").toHaveLength(1);
 
     await input.click(client, { x: centre.x + 60, y: centre.y - 30 });
     await tick.sprint(server, 3);
-    evidence.marked = await readActionBar(client);
-    const marked = MARKED_SIZE.exec(evidence.marked.text ?? "");
-    expect(marked, `a click elsewhere marks the box: ${evidence.marked.text}`).not.toBeNull();
-    expect(Number(marked![1]) * Number(marked![3]), "the two clicks were on different cells of the floor").toBeGreaterThan(1);
+    evidence.marked = await boxSelection(client);
+    const marked = evidence.marked.size;
+    expect(marked).toHaveLength(3);
+    expect(marked[0] * marked[2], "the two clicks were on different cells of the floor").toBeGreaterThan(1);
 
     await input.move(client, { x: centre.x + 30, y: centre.y - 15 });
     evidence.push = await heldScroll(server, client, [KEY_LEFT_CONTROL], -2);
-    const pushed = MARKED_SIZE.exec(evidence.push.bar?.text ?? "");
-    expect(pushed, `Ctrl+scroll over the box pushes the face under the mouse: ${evidence.push.bar?.text}`).not.toBeNull();
-    expect(Number(pushed![2]), "the face under the mouse is the top, drawn two blocks up towards the camera by scrolling down").toBe(Number(marked![2]) + 2);
+    const pushed = evidence.push.box.size;
+    expect(pushed).toHaveLength(3);
+    expect(pushed[1], "the face under the mouse is the top, drawn two blocks up towards the camera by scrolling down").toBe(marked[1] + 2);
 
-    await input.click(client, centre, { button: "right" });
+    await waitForElement(client, { id: INSPECTOR });
+    await input.click(client, { x: 4, y: centre.y }, { button: "right" });
+    await frames(client, 4);
+    expect((await panelElements(client)).some(element => element.id === INSPECTOR && element.visible),
+      "right click puts the inspector away without handing over").toBe(false);
+    await input.key(client, { keyCode: 257 });
+    await waitForElement(client, { id: INSPECTOR });
+    await input.key(client, { keyCode: 257 });
     await tick.sprint(server, 10);
     await frames(client, 4);
     const panel = await safeScreen(client);
     evidence.panel = screenName(panel);
-    expect(evidence.panel, "a right click hands the box to the farm picked, and opens its card over the view")
-      .not.toContain("OverheadScreen");
-    expect(evidence.panel).not.toBe("");
+    expect(evidence.panel, "Enter hands the box over without leaving the view").toContain("OverheadScreen");
+    await waitForElement(client, { id: DOCK });
+    await waitForElement(client, { id: "folkways.card.body" });
 
-    await safeAction(() => screen.dismiss(client));
+    await input.key(client, { keyCode: 256 });
     await tick.sprint(server, 5);
     await frames(client, 4);
     evidence.back = screenName(await safeScreen(client));
     expect(evidence.back, "closing the card gives the view from above back").toContain("OverheadScreen");
 
+    const tap = async (keyCode: number) => {
+      await input.key(client, { keyCode, action: "press" });
+      await input.key(client, { keyCode, action: "release" });
+    };
     // The tools along the top pick what the book draws, a group and then a tool in it, and the buttons along the
     // bottom deal with what is being drawn.
     await screen.clickWidget(client, { label: "Defense" });
@@ -135,16 +155,19 @@ for (const stage of twins()) test(stage.title("view from above: the book's box g
     await frames(client, 4);
     evidence.second_point = await readActionBar(client);
     expect(evidence.second_point.text, "with a route picked from the toolbar, two clicks set two points").toMatch(/^Point 2 set down/);
+    await waitForElement(client, { id: INSPECTOR });
     evidence.drawing = (await screen.widgets(client)).map((widget: any) => widget.label);
-    expect(evidence.drawing, "a line of two points can be set up, taken back a point, or discarded")
-      .toEqual(expect.arrayContaining(["Set it up", "Take back a point", "Discard", "Zones", "Paths", "Works", "Residents"]));
+    expect(evidence.drawing, "the layers stay along the right").toEqual(expect.arrayContaining(["Zones", "Paths", "Works", "Residents"]));
+    expect(evidence.drawing, "the drawing bar gives way to the inspector").not.toContain("Discard");
 
-    await screen.clickWidget(client, { label: "Take back a point" });
+    // Backspace takes back a point: one point is not yet a line, so the inspector goes and the bar comes back.
+    await tap(KEY_BACKSPACE);
     await tick.sprint(server, 3);
     await frames(client, 4);
     evidence.undone = (await screen.widgets(client)).map((widget: any) => widget.label);
-    expect(evidence.undone, "one point is not yet a line to set up").not.toContain("Set it up");
-    expect(evidence.undone).toContain("Take back a point");
+    expect((await panelElements(client)).some(element => element.id === INSPECTOR && element.visible),
+      "one point is not yet a line to set up").toBe(false);
+    expect(evidence.undone).toEqual(expect.arrayContaining(["Take back a step", "Discard"]));
     await screen.clickWidget(client, { label: "Discard" });
     await tick.sprint(server, 3);
     await frames(client, 4);
@@ -160,10 +183,6 @@ for (const stage of twins()) test(stage.title("view from above: the book's box g
       } finally {
         await input.key(client, { keyCode, action: "release" });
       }
-    };
-    const tap = async (keyCode: number) => {
-      await input.key(client, { keyCode, action: "press" });
-      await input.key(client, { keyCode, action: "release" });
     };
     evidence.climb = { from: await height() };
     await holding(KEY_SPACE, () => frames(client, 20));
@@ -186,28 +205,25 @@ for (const stage of twins()) test(stage.title("view from above: the book's box g
     await tick.sprint(server, 3);
     await frames(client, 4);
     evidence.backspaced = { bar: await readActionBar(client), widgets: (await screen.widgets(client)).map((widget: any) => widget.label) };
-    expect(evidence.backspaced.bar.text, "Backspace lets go of the line").toMatch(/^Let go of it/);
+    expect(evidence.backspaced.bar.text, "Backspace takes back the only point, letting go of the line")
+      .toMatch(/^Let go of it/);
     expect(evidence.backspaced.widgets).not.toContain("Discard");
-    // Tab opens the next group of the book's tools and stays in the build mode; the mode switch is its own control.
+    // Tab walks the modes in order, rather than changing the open category.
     evidence.tabbed = [];
     for (let step = 0; step < 3; step++) {
       await tap(KEY_TAB);
       await frames(client, 3);
-      evidence.tabbed.push({ mode: (await client.run(MODE_PROBE)).mode, open: (await client.run(BOOK_TOOLBAR)).picked });
+      evidence.tabbed.push({ mode: (await client.run(MODE_PROBE)).mode });
     }
-    expect(evidence.tabbed.map((step: any) => step.mode), "Tab never leaves the build mode")
-      .toEqual(["folkways_core:build", "folkways_core:build", "folkways_core:build"]);
-    expect(new Set(evidence.tabbed.map((step: any) => step.open)).size, "each Tab opens another group").toBe(3);
-    await screen.clickWidget(client, { label: "Control" });
-    await frames(client, 4);
-    expect((await client.run(MODE_PROBE)).mode, "the mode switch turns the view to RTS").toBe("folkways_core:rts");
+    expect(evidence.tabbed.map((step: any) => step.mode), "Tab alternates between the modes")
+      .toEqual(["folkways_core:rts", "folkways_core:build", "folkways_core:rts"]);
     evidence.rts = (await screen.widgets(client)).map((widget: any) => widget.label);
     expect(evidence.rts, "RTS lays out neither the layers nor the book's tools").not.toContain("Zones");
     expect(evidence.rts).not.toContain("Take in");
     expect(evidence.rts).toEqual(expect.arrayContaining(["Build", "Control"]));
-    await tap(KEY_TAB);
+    await holding(KEY_LEFT_SHIFT, () => tap(KEY_TAB));
     await frames(client, 3);
-    expect((await client.run(MODE_PROBE)).mode, "Tab from RTS goes back to building").toBe("folkways_core:build");
+    expect((await client.run(MODE_PROBE)).mode, "Shift+Tab from RTS goes back to building").toBe("folkways_core:build");
 
     await input.key(client, { keyCode: KEY_V, action: "press" });
     await input.key(client, { keyCode: KEY_V, action: "release" });

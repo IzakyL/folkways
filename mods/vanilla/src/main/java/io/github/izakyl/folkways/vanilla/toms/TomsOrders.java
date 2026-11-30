@@ -33,8 +33,8 @@ import net.minecraft.world.item.Items;
 
 /**
  * A storage network's terminal as a place to order from the colony, the way an ME terminal orders autocrafting. A
- * request is an ordinary once order into one of the network's member containers; this class only picks the member,
- * lists what the colony can make or fetch, and reads the orders back as requests.
+ * request is an ordinary once or standing order into one of the network's member containers; this class only picks
+ * the member, lists what the colony can make or fetch, and reads the orders back as requests.
  */
 public final class TomsOrders {
 
@@ -50,12 +50,12 @@ public final class TomsOrders {
     }
 
     public enum Status {
-        WAITING, WORKING, STALLED, DELIVERED
+        WAITING, WORKING, STALLED, DELIVERED, STOCKED
     }
 
-    /** One request into the network, as its terminal tells it. */
-    public record Request(ResourceLocation item, long asked, long high, long held, long coming, Status status,
-                          Optional<Component> reason) {
+    /** One request into the network, as its terminal tells it; a standing one keeps high of the goods there. */
+    public record Request(ResourceLocation item, boolean standing, long asked, long high, long held, long coming,
+                          Status status, Optional<Component> reason) {
     }
 
     private static final long RECIPE_TICKS = 40L;
@@ -143,12 +143,9 @@ public final class TomsOrders {
 
     /** Orders count more of the item into the network: into the member already on order for it, else one holding it. */
     public static Attempt place(Network network, ResourceLocation item, long count) {
-        if (!BuiltInRegistries.ITEM.containsKey(item) || BuiltInRegistries.ITEM.get(item) == Items.AIR) {
-            return Attempt.refused(TomsOrderRefusal.UNKNOWN);
-        }
-        if (offers(network).stream().noneMatch(offer -> offer.item().equals(item))) {
-            return Attempt.refused(TomsOrderRefusal.NOT_ORDERABLE,
-                Notice.named(BuiltInRegistries.ITEM.get(item).getDescriptionId()));
+        Optional<Attempt> refused = unorderable(network, item);
+        if (refused.isPresent()) {
+            return refused.get();
         }
         ItemSpec goods = ItemSpec.of(item);
         Optional<WorldPos> into = destination(network, goods);
@@ -168,10 +165,40 @@ public final class TomsOrders {
         return attempt;
     }
 
+    /** Keeps count of the item in the network with a standing order, in the member already on order for it if any. */
+    public static Attempt keep(Network network, ResourceLocation item, long count) {
+        Optional<Attempt> refused = unorderable(network, item);
+        if (refused.isPresent()) {
+            return refused.get();
+        }
+        ItemSpec goods = ItemSpec.of(item);
+        Optional<WorldPos> into = destination(network, goods);
+        if (into.isEmpty()) {
+            return Attempt.refused(TomsOrderRefusal.NO_MEMBER);
+        }
+        Attempt attempt = Orders.keep(network.colony(), network.level(), into.get(), goods, count);
+        if (!attempt.refused()) {
+            Optional.ofNullable(PLACED.get(key(network))).ifPresent(placed -> placed.remove(item));
+            Optional.ofNullable(DELIVERED.get(key(network))).ifPresent(done -> done.removeIf(was -> was.item().equals(item)));
+        }
+        return attempt;
+    }
+
+    private static Optional<Attempt> unorderable(Network network, ResourceLocation item) {
+        if (!BuiltInRegistries.ITEM.containsKey(item) || BuiltInRegistries.ITEM.get(item) == Items.AIR) {
+            return Optional.of(Attempt.refused(TomsOrderRefusal.UNKNOWN));
+        }
+        if (offers(network).stream().noneMatch(offer -> offer.item().equals(item))) {
+            return Optional.of(Attempt.refused(TomsOrderRefusal.NOT_ORDERABLE,
+                Notice.named(BuiltInRegistries.ITEM.get(item).getDescriptionId())));
+        }
+        return Optional.empty();
+    }
+
     public static Attempt cancel(Network network, ResourceLocation item) {
         ItemSpec goods = ItemSpec.of(item);
         Optional<Orders.Request> order = Orders.requests(network.colony(), network.level(), network.members()).stream()
-            .filter(request -> request.goods().equals(goods) && !request.standing()).findFirst();
+            .filter(request -> request.goods().equals(goods)).findFirst();
         if (order.isEmpty()) {
             return Attempt.refused(TomsOrderRefusal.NO_REQUEST);
         }
@@ -182,7 +209,7 @@ public final class TomsOrders {
         return attempt;
     }
 
-    /** The once orders into the network's members, then the requests delivered lately. */
+    /** The orders into the network's members, then the once requests delivered lately. */
     public static List<Request> requests(Network network) {
         Key key = key(network);
         Map<ResourceLocation, Placed> placed = PLACED.computeIfAbsent(key, ignored -> new LinkedHashMap<>());
@@ -191,16 +218,23 @@ public final class TomsOrders {
         Set<ResourceLocation> open = new LinkedHashSet<>();
         for (Orders.Request order : Orders.requests(network.colony(), network.level(), network.members())) {
             Optional<ResourceLocation> item = order.goods().item();
-            if (order.standing() || item.isEmpty()) {
+            if (item.isEmpty()) {
                 continue;
             }
             open.add(item.get());
+            if (order.standing()) {
+                Status status = order.stalled().isPresent() ? Status.STALLED : order.begun() ? Status.WORKING
+                    : order.held() >= order.high() ? Status.STOCKED : Status.WAITING;
+                rows.add(new Request(item.get(), true, order.high(), order.high(), order.held(), order.coming(),
+                    status, order.stalled().map(Notice::component)));
+                continue;
+            }
             Placed filed = placed.get(item.get());
             long asked = filed != null && filed.into().equals(order.into()) ? filed.asked()
                 : Math.max(0, order.high() - order.held());
             Status status = order.stalled().isPresent() ? Status.STALLED
                 : order.begun() ? Status.WORKING : Status.WAITING;
-            rows.add(new Request(item.get(), asked, order.high(), order.held(), order.coming(), status,
+            rows.add(new Request(item.get(), false, asked, order.high(), order.held(), order.coming(), status,
                 order.stalled().map(Notice::component)));
         }
         long now = now(network);
@@ -224,17 +258,17 @@ public final class TomsOrders {
             delivered.removeLast();
         }
         for (Placed done : delivered) {
-            rows.add(new Request(done.item(), done.asked(), done.high(), done.high(), 0, Status.DELIVERED,
+            rows.add(new Request(done.item(), false, done.asked(), done.high(), done.high(), 0, Status.DELIVERED,
                 Optional.empty()));
         }
         return List.copyOf(rows);
     }
 
-    // Goods on order for this network keep going to the member they were ordered into; new goods go where some
-    // already lie, else to the member with the most free slots.
+    // Goods on order for this network, once or standing, keep going to the member they were ordered into; new goods
+    // go where some already lie, else to the member with the most free slots.
     private static Optional<WorldPos> destination(Network network, ItemSpec goods) {
         for (Orders.Request request : Orders.requests(network.colony(), network.level(), network.members())) {
-            if (request.goods().equals(goods) && !request.standing()) {
+            if (request.goods().equals(goods)) {
                 return Optional.of(request.into());
             }
         }

@@ -6,10 +6,11 @@ import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.izakyl.folkways.assistant.tool.api.ActionRegistry;
-import io.github.izakyl.folkways.assistant.tool.api.StateRegistry;
 import io.github.izakyl.folkways.core.script.api.ScriptFault;
 import io.github.izakyl.folkways.core.script.api.ScriptSteps;
 import io.github.izakyl.folkways.core.script.api.ScriptValues;
+import io.github.izakyl.folkways.core.state.api.StateDraft;
+import io.github.izakyl.folkways.core.state.api.StateRegistry;
 import java.util.List;
 import java.util.TreeSet;
 import net.starlark.java.eval.EvalException;
@@ -157,15 +158,15 @@ final class ScriptClientMount {
         if (pattern.length == 0 || !(pattern[0].equals("client") || pattern[0].equals("*"))) {
             return;
         }
-        ScriptState.addMatches("client", pattern, true, result);
+        StateDraft.addMatches("client", pattern, true, result);
         for (String mount : MOUNTS) {
             String path = "client/" + mount;
-            ScriptState.addMatches(path, pattern, true, result);
+            StateDraft.addMatches(path, pattern, true, result);
             if (pattern.length == 3 && (pattern[1].equals(mount) || pattern[1].equals("*"))) {
                 for (JsonElement child : list(path, thread).getAsJsonArray()) {
                     String segment = child.getAsString();
                     ScriptSteps.charge(thread, 1L + segment.length());
-                    ScriptState.addMatches(path + "/" + segment, pattern, true, result);
+                    StateDraft.addMatches(path + "/" + segment, pattern, true, result);
                 }
             }
         }

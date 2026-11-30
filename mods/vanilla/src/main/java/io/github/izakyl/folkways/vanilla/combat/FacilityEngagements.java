@@ -12,7 +12,7 @@ import io.github.izakyl.folkways.core.facility.api.FacilityObserver;
 import io.github.izakyl.folkways.core.facility.api.TriggerSources;
 import io.github.izakyl.folkways.core.facility.api.control.Reading;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
-import io.github.izakyl.folkways.solve.Ballistics;
+import io.github.izakyl.folkways.core.solve.api.Ballistics;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.server.level.ServerLevel;

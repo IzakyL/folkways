@@ -44,6 +44,7 @@ public record Profile(Lane lane, long steps, Duration time, int calls, int maxSo
         AGENT("agent", 8, 8),
         FACILITY_CONDITION("facility-condition", 2, 64),
         FACILITY_STEP("facility-step", 2, 32),
+        BUILDING_POST("building-post", 2, 32),
         DRAFT_PATTERN("draft", Math.max(1, Math.min(2, Runtime.getRuntime().availableProcessors() / 2)), 64);
 
         final Workers workers;
@@ -77,13 +78,17 @@ public record Profile(Lane lane, long steps, Duration time, int calls, int maxSo
         return facility(Lane.FACILITY_STEP, 100_000, actions);
     }
 
+    public static Profile buildingPost() {
+        return facility(Lane.BUILDING_POST, 100_000, Map.of());
+    }
+
     private static Profile facility(Lane lane, long steps, Map<String, Object> bindings) {
         return new Profile(lane, steps, Duration.ofMillis(250), 0, 16_384,
             StarlarkSemantics.DEFAULT, bindings, false, label -> standardOr(label, Profile::colonyLibrary), SILENT);
     }
 
     private static ResourceLocation standardOr(String label, Function<String, ResourceLocation> fallback) {
-        return label.startsWith("@std//") ? ScriptStd.resolve(label) : fallback.apply(label);
+        return (label.startsWith("@std//") || label.equals("@folkways//building")) ? ScriptStd.resolve(label) : fallback.apply(label);
     }
 
     private static ResourceLocation colonyLibrary(String label) {

@@ -25,18 +25,11 @@ import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.ModList;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-// Requests at a Tom's terminal are ordinary once orders into one of the network's member containers.
-@EventBusSubscriber(modid = "folkways_core", bus = EventBusSubscriber.Bus.MOD)
-@GameTestHolder("folkways_core")
+// Requests at a Tom's terminal are ordinary once or standing orders into one of the network's member containers.
 @PrefixGameTestTemplate(false)
 public final class TomsOrderGameTests {
 
@@ -44,14 +37,6 @@ public final class TomsOrderGameTests {
     private static final BlockPos FURNACE = new BlockPos(4, 1, 5);
     private static final ResourceLocation INGOT = BuiltInRegistries.ITEM.getKey(Items.IRON_INGOT);
     private static final ResourceLocation GLASS = BuiltInRegistries.ITEM.getKey(Items.GLASS);
-
-    @SubscribeEvent
-    public static void register(RegisterGameTestsEvent event) {
-        // The order book belongs to Vanilla; the native-only run has nothing to order with.
-        if (ModList.get().isLoaded("folkways_vanilla")) {
-            event.register(TomsOrderGameTests.class);
-        }
-    }
 
     private record Rig(Colony colony, FakePlayer player, WorldPos terminal) {
     }
@@ -146,10 +131,14 @@ public final class TomsOrderGameTests {
             var peek = TomsOrderNetwork.answer(rig.player(), new TomsOrderNetwork.Ask(TomsOrderNetwork.Action.PEEK,
                 "", 0));
             helper.assertTrue(peek.open() && peek.offers().isEmpty(), "a peek only says the button belongs here");
+            var catalog = TomsOrderNetwork.answer(rig.player(), new TomsOrderNetwork.Ask(
+                TomsOrderNetwork.Action.CATALOG, "", 0));
+            helper.assertTrue(catalog.open() && catalog.offers().stream().anyMatch(offer -> offer.item().equals(GLASS)
+                && offer.made()), "the catalog lists smelted goods for the terminal's grid: " + catalog.offers());
             var open = TomsOrderNetwork.answer(rig.player(), new TomsOrderNetwork.Ask(TomsOrderNetwork.Action.OPEN,
                 "", 0));
-            helper.assertTrue(open.open() && open.offers().stream().anyMatch(offer -> offer.item().equals(GLASS)),
-                "the board lists smelted goods: " + open.offers());
+            helper.assertTrue(open.open() && open.offers().isEmpty() && open.requests().isEmpty(),
+                "the requests window reads only the requests: " + open);
             var placed = TomsOrderNetwork.answer(rig.player(), new TomsOrderNetwork.Ask(TomsOrderNetwork.Action.PLACE,
                 GLASS.toString(), 64));
             helper.assertTrue(placed.went() && placed.requests().size() == 1
@@ -162,6 +151,39 @@ public final class TomsOrderGameTests {
                 TomsOrderNetwork.Action.CANCEL, GLASS.toString(), 0));
             helper.assertTrue(cancelled.went() && cancelled.requests().isEmpty()
                 && Orders.targets(rig.colony()).isEmpty(), "cancelling from the board withdraws the order");
+            var kept = TomsOrderNetwork.answer(rig.player(), new TomsOrderNetwork.Ask(TomsOrderNetwork.Action.KEEP,
+                GLASS.toString(), 32));
+            helper.assertTrue(kept.went() && kept.requests().size() == 1 && kept.requests().getFirst().standing()
+                    && kept.requests().getFirst().high() == 32,
+                "keeping answers with the standing request: " + kept.requests() + " " + kept.said());
+        }).thenSucceed();
+    }
+
+    @GameTest(template = "storage_empty_large", templateNamespace = "folkways_core", timeoutTicks = 400)
+    public static void keepingStockIsOneStandingOrderIntoTheNetwork(GameTestHelper helper) {
+        Rig rig = rig(helper);
+        helper.startSequence().thenIdle(45).thenExecute(() -> enroll(helper, rig)).thenIdle(60).thenExecute(() -> {
+            var network = network(helper, rig);
+            helper.assertTrue(!TomsOrders.place(network, GLASS, 5).refused(), "a once request is filed");
+            helper.assertTrue(!TomsOrders.keep(network, GLASS, 24).refused(), "keeping stock takes its place");
+            List<Orders.Target> targets = Orders.targets(rig.colony());
+            helper.assertTrue(targets.size() == 1 && targets.getFirst().standing() && targets.getFirst().high() == 24
+                    && network.members().contains(targets.getFirst().into()),
+                "one standing order for 24 into a member of the network: " + targets);
+            helper.assertTrue(TomsOrders.place(network, GLASS, 1).refused(),
+                "a once request does not stack onto goods kept in stock");
+            helper.assertTrue(!TomsOrders.keep(network, GLASS, 40).refused(), "keeping again changes the level");
+            targets = Orders.targets(rig.colony());
+            helper.assertTrue(targets.size() == 1 && targets.getFirst().high() == 40, "still one order: " + targets);
+            var requests = TomsOrders.requests(network);
+            helper.assertTrue(requests.size() == 1 && requests.getFirst().standing() && requests.getFirst().high() == 40
+                    && requests.getFirst().status() != TomsOrders.Status.DELIVERED,
+                "the terminal reads the standing order back as a request: " + requests);
+            helper.assertTrue(TomsOrders.keep(network, BuiltInRegistries.ITEM.getKey(Items.ELYTRA), 1).refused(),
+                "goods the colony neither makes nor holds cannot be kept either");
+            helper.assertTrue(!TomsOrders.cancel(network, GLASS).refused(), "the standing request is cancelled");
+            helper.assertTrue(Orders.targets(rig.colony()).isEmpty() && TomsOrders.requests(network).isEmpty(),
+                "cancelling withdraws the standing order");
         }).thenSucceed();
     }
 }

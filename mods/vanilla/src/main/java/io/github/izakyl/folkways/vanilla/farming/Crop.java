@@ -31,14 +31,19 @@ record Crop(ResourceLocation id, Block block, Set<Block> standing, Item seed, It
         NATURAL
     }
 
-    private static final Habit TREE = new Habit.Tree(2, 9);
+    private static final Habit TREE = new Habit.Tree(3, 9);
 
-    private static final Habit SQUARE_TREE = new Habit.Tree(2, 9, 2);
+    private static final Habit LARGE_TREE = new Habit.Tree(4, 9);
+
+    private static final Habit SQUARE_TREE = new Habit.Tree(4, 9, 2);
 
     // A sapling that grows alone or four to a square is two crops, the second named as a variant of the first.
     private static final String SQUARE = "/square";
 
     private static final Set<Block> EITHER_WAY = Set.of(Blocks.JUNGLE_SAPLING, Blocks.SPRUCE_SAPLING);
+
+    private static final Set<Block> LARGE_SAPLINGS = Set.of(Blocks.SPRUCE_SAPLING, Blocks.JUNGLE_SAPLING,
+        Blocks.CHERRY_SAPLING, Blocks.ACACIA_SAPLING, Blocks.MANGROVE_PROPAGULE);
 
     private record Shape(Substrate substrate, Habit habit, Set<Block> standing) {
     }
@@ -115,7 +120,8 @@ record Crop(ResourceLocation id, Block block, Set<Block> standing, Item seed, It
             return Optional.of(named);
         }
         if (block instanceof SaplingBlock) {
-            return Optional.of(new Shape(Substrate.NATURAL, TREE, Set.of(block)));
+            return Optional.of(new Shape(Substrate.NATURAL,
+                LARGE_SAPLINGS.contains(block) ? LARGE_TREE : TREE, Set.of(block)));
         }
         if (block instanceof CropBlock) {
             return Optional.of(new Shape(Substrate.FARMLAND, new Habit.Herb(), Set.of(block)));

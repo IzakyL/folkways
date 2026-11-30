@@ -11,9 +11,6 @@ apply from: rootProject.file("gradle/mod.gradle")
 neoForge { addModdingDependenciesTo sourceSets.test }
 
 dependencies {
-    implementation project(":solve")
-    jarJar project(":solve")
-
     compileOnly lib("curios"), lib("accessories")
     compileOnly lib("emi")
     compileOnly lib("jei")

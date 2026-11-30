@@ -2,8 +2,8 @@ package io.github.izakyl.folkways.vanilla.create.build;
 
 import io.github.izakyl.folkways.core.front.api.ponder.Scenes;
 import io.github.izakyl.folkways.core.shell.create.build.CreateHandoffTool;
-import io.github.izakyl.folkways.vanilla.build.BlueprintHandoffPanel;
-import io.github.izakyl.folkways.vanilla.build.BuildContent;
+import io.github.izakyl.folkways.core.build.BlueprintHandoffPanel;
+import io.github.izakyl.folkways.core.build.BuildContent;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;

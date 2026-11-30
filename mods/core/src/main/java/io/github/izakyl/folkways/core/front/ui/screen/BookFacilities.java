@@ -7,9 +7,10 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
+import io.github.izakyl.folkways.core.build.district.Districts;
+import io.github.izakyl.folkways.core.build.district.SurfaceCell;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.card.client.CardLines;
-import io.github.izakyl.folkways.core.card.client.CardWindow;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.Operating;
 import io.github.izakyl.folkways.core.facility.api.Operations;
@@ -17,7 +18,6 @@ import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
-import io.github.izakyl.folkways.core.front.client.ColonyHighlightState;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyScopes;
 import io.github.izakyl.folkways.core.front.engine.colony.HeldFacilities;
 import io.github.izakyl.folkways.core.front.engine.colony.PanelFacilities;
@@ -70,6 +70,7 @@ final class BookFacilities {
         ZONES("grass_block"),
         ROUTES("rail"),
         BLOCKS("bricks"),
+        DISTRICTS("grass_block"),
         KEPT("repeater"),
         DEFINED("writable_book");
 
@@ -144,11 +145,20 @@ final class BookFacilities {
     /** Every facility the colony lists, troubled ones first; a module's book sections and its settings are not. */
     static List<Entry> read(MinecraftServer server, Colony colony) {
         List<Entry> entries = new ArrayList<>();
-        for (Operating operating : Operations.all(colony)) {
+        for (Operating operating : Operations.shown(colony)) {
             if (operating instanceof ColonyScopes.Scope || operating instanceof PanelFacilities.Section) {
                 continue;
             }
             entries.add(entry(server, operating));
+        }
+        for (var district : Districts.all(colony)) {
+            ResourceLocation kind = district.kind();
+            Component title = Component.translatableWithFallback(
+                "folkways.district.kind." + kind.getNamespace() + "." + kind.getPath(), kind.getPath());
+            Line line = Line.text(Component.translatable("folkways.district.tool.status.lots",
+                district.plan().lots().size()));
+            entries.add(new Entry(district.id(), title, Group.DISTRICTS.icon(), kind, title, Group.DISTRICTS,
+                Optional.of(line), false, district.cells().stream().sorted().findFirst().map(SurfaceCell::block)));
         }
         entries.sort(Comparator.comparing((Entry entry) -> !entry.trouble())
             .thenComparing(entry -> entry.kind().toString()));
@@ -162,11 +172,13 @@ final class BookFacilities {
             : Component.translatableWithFallback(
                 "folkways.book.facilities.kind." + kind.getNamespace() + "." + kind.getPath(), kind.toString());
         List<Line> lines = List.of();
+        boolean invalid = false;
         Optional<BlockPos> at = Optional.empty();
         try {
             at = Optional.of(operating.facility().site().cell());
             ServerLevel level = operating.loaded(server).orElse(null);
             if (level != null) {
+                invalid = operating.facility().invalidReason(level).isPresent();
                 Map<String, Value> taken = new LinkedHashMap<>();
                 operating.facility().readings(level)
                     .forEach((name, reading) -> reading.read(level).ifPresent(value -> taken.put(name, value)));
@@ -179,7 +191,7 @@ final class BookFacilities {
         Optional<Line> blocked = told.stream().filter(Line.Blocked.class::isInstance).findFirst();
         Optional<Line> line = blocked.or(() -> told.stream().findFirst());
         return new Entry(operating.id(), operating.title(), operating.icon().orElse(FACILITY), kind, kindName,
-            Group.of(operating), line, blocked.isPresent(), at);
+            Group.of(operating), line, invalid || blocked.isPresent(), at);
     }
 
     static Tag tag(RegistryAccess access, UUID colony, List<Entry> entries) {
@@ -244,8 +256,8 @@ final class BookFacilities {
     }
 
     /**
-     * One facility on a page. A press opens its card beside the book; the compass at its end puts the book away to
-     * show the place, and the card comes along over the world.
+     * One facility on a page. A press opens its card beside the book; the map at its end puts the book away for the
+     * view from above, looking at the place with the card docked beside it.
      */
     static UIElement row(UUID colony, Entry entry) {
         UIElement mark = new UIElement()
@@ -271,9 +283,11 @@ final class BookFacilities {
         entry.line().map(CardLines::words).filter(words -> !words.getString().isEmpty())
             .ifPresent(words -> tip.add(words.copy().withStyle(entry.trouble() ? ChatFormatting.RED
                 : ChatFormatting.GRAY)));
-        tip.add(Component.translatable("folkways.book.facilities.open").withStyle(ChatFormatting.DARK_GRAY));
+        if (entry.group() != Group.DISTRICTS) {
+            tip.add(Component.translatable("folkways.book.facilities.open").withStyle(ChatFormatting.DARK_GRAY));
+            press.setOnClick(event -> BookCards.open(colony, entry.id()));
+        }
         press.style(style -> style.tooltips(tip.toArray(Component[]::new)));
-        press.setOnClick(event -> BookCards.open(colony, entry.id()));
         Tokens.name(press, "folkways.book.facility." + entry.id());
         UIElement row = new UIElement()
             .layout(layout -> layout.flexDirection(FlexDirection.ROW).widthPercent(100).height(Rows.ROW_HEIGHT)
@@ -282,13 +296,16 @@ final class BookFacilities {
         row.addChildren(press);
         entry.at().ifPresent(at -> {
             Button ping = Rows.act();
-            ping.addChildren(Rows.actIcon(new ItemStack(Items.COMPASS)));
-            ping.style(style -> style.tooltips(Component.translatable("folkways.book.facilities.show"),
+            ping.addChildren(Rows.actIcon(new ItemStack(Items.FILLED_MAP)));
+            ping.style(style -> style.tooltips(Component.translatable("folkways.card.on_map"),
                 Component.translatable("folkways.book.facilities.at", at.getX(), at.getY(), at.getZ())
                     .withStyle(ChatFormatting.GRAY)));
             ping.setOnClick(event -> {
-                ColonyHighlightState.pingBlock(at);
-                CardWindow.open(colony, entry.id());
+                if (entry.group() == Group.DISTRICTS) {
+                    BookCards.onMapOnly(at);
+                } else {
+                    BookCards.onMap(colony, entry.id(), at);
+                }
             });
             Tokens.name(ping, "folkways.book.facility.show." + entry.id());
             row.addChildren(ping);

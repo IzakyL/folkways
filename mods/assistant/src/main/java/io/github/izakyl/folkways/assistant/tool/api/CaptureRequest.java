@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.assistant.tool.api;
 
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;

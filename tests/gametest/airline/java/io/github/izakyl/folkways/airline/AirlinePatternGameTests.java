@@ -3,16 +3,16 @@ package io.github.izakyl.folkways.airline;
 import io.github.izakyl.folkways.core.front.api.Schema;
 import io.github.izakyl.folkways.core.front.api.Settings;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
-import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
-import io.github.izakyl.folkways.vanilla.build.Blueprint;
-import io.github.izakyl.folkways.vanilla.build.StructureNbt;
-import io.github.izakyl.folkways.vanilla.build.draft.Commission;
-import io.github.izakyl.folkways.vanilla.build.draft.DraftTemplate;
-import io.github.izakyl.folkways.vanilla.build.draft.Drafting;
-import io.github.izakyl.folkways.vanilla.build.draft.Drawn;
-import io.github.izakyl.folkways.vanilla.build.draft.Hint;
-import io.github.izakyl.folkways.vanilla.build.draft.Pattern;
-import io.github.izakyl.folkways.vanilla.build.draft.Patterns;
+import io.github.izakyl.folkways.core.FolkwaysConfig;
+import io.github.izakyl.folkways.core.build.Blueprint;
+import io.github.izakyl.folkways.core.build.StructureNbt;
+import io.github.izakyl.folkways.core.build.draft.Commission;
+import io.github.izakyl.folkways.core.build.draft.DraftTemplate;
+import io.github.izakyl.folkways.core.build.draft.Drafting;
+import io.github.izakyl.folkways.core.build.draft.Drawn;
+import io.github.izakyl.folkways.core.build.draft.Hint;
+import io.github.izakyl.folkways.core.build.draft.Pattern;
+import io.github.izakyl.folkways.core.build.draft.Patterns;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -342,8 +342,8 @@ public final class AirlinePatternGameTests {
             LOGGER.info("AIRLINE_SCALE length=512 width=31 approaches={} cells={} capture_draw_nbt_place_ms={} "
                     + "deadline_s={} capture_and_timed_draft_ms={}",
                 Airport.APPROACH_LENGTH, ready.draft().cells().size(), milliseconds,
-                FolkwaysVanillaConfig.drawSeconds(), f.lastDraftMilliseconds);
-            helper.assertTrue(milliseconds < FolkwaysVanillaConfig.drawSeconds() * 1000L,
+                FolkwaysConfig.drawSeconds(), f.lastDraftMilliseconds);
+            helper.assertTrue(milliseconds < FolkwaysConfig.drawSeconds() * 1000L,
                 "capture, timed draft, NBT and placement all finish within the default draft deadline");
             helper.assertValueEqual(Runways.at(f.level, f.at(256, 0)).orElseThrow().length(), 512,
                 "maximum runway remains recognizable");

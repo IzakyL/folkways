@@ -26,6 +26,7 @@ const LESSONS = [
   { lesson: "basics", tab: "folkways.tab.lessons" },
   { lesson: "colony_panel", tab: "folkways.tab.overview" },
   { lesson: "colony_panel", tab: "folkways.tab.facilities" },
+  { lesson: "colony_panel", tab: "folkways.tab.blueprints" },
   { lesson: "colony_panel", tab: "folkways.tab.settings" },
   { lesson: "colony_panel", tab: "folkways.tab.members" },
 ] as const;

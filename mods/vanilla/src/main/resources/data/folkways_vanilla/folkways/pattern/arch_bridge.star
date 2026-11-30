@@ -1,6 +1,7 @@
 load("folkways_vanilla:materials.star", "FENCES", "MASONRY", "WALLS", "offer")
 
 accepts = ["path"]
+way_limits = {"minimum": 6, "grade_run": 4, "landing": 12}
 knobs = [
     count("width", 3, 15, default = 5, icon = "minecraft:stone_brick_slab"),
     items("arch", offer(["minecraft:stone_bricks"], MASONRY),
@@ -73,27 +74,34 @@ lang = {
     },
 }
 
+def landing_ground(site, row, x, y, distance):
+    spot = row.at(x = x).sized(width = 1).center()
+    ground = site.ground(spot.x, spot.z)
+    water = site.highest(spot.x, spot.z, "fluid")
+    if ground == None or (water != None and water > ground):
+        return None
+    # The approach ramps at most one block in two.
+    if max(y - ground, ground - y) * 2 > distance:
+        return None
+    return ground
+
 def approach(site, band, z, y, direction):
-    for distance in range(2, 13):
+    for distance in range(2, way_limits["landing"] + 1):
         outer = z + direction * distance
         row = band.at(z = outer).sized(depth = 1)
         heights = []
-        for x in range(-1, band.width + 1):
-            spot = row.at(x = x).sized(width = 1).center()
-            ground = site.ground(spot.x, spot.z)
-            water = site.highest(spot.x, spot.z, "fluid")
-            if ground == None or (water != None and water > ground):
-                break
-            if ground > y or (y - ground) * 2 > distance:
+        for x in range(band.width):
+            ground = landing_ground(site, row, x, y, distance)
+            if ground == None:
                 break
             heights.append(ground)
-        if len(heights) != band.width + 2:
+        if len(heights) != band.width:
             continue
         deck = []
         trim = []
         rails = []
         for x in range(band.width):
-            ground = heights[x + 1]
+            ground = heights[x]
             base = ground if direction < 0 else y
             end = y - ground if direction < 0 else ground - y
             start = z - distance if direction < 0 else z
@@ -102,9 +110,15 @@ def approach(site, band, z, y, direction):
             if x == 0 or x == band.width - 1:
                 trim.append(arched(lane, lane, 0, end = end))
                 rails.append(arched(lane.at(y = 1), lane, 0, end = end))
-        apron = [row.at(x = x, y = heights[x + 1]).sized(width = 1) for x in [-1, band.width]]
+        # The apron is decorative: a narrow bank still has a landing if all the travel lanes reach dry ground.
+        apron = []
+        for x in [-1, band.width]:
+            ground = landing_ground(site, row, x, y, distance)
+            if ground != None:
+                heights.append(ground)
+                apron.append(row.at(x = x, y = ground).sized(width = 1))
         return {"deck": group(deck + apron), "trim": trim + apron, "rails": rails,
-                "floor": min(heights)}
+                "floor": min(heights + [y])}
     reject("error.bridge.landing")
 
 def height_at(z, span, rise, dy):
@@ -150,11 +164,11 @@ def draw(site):
     if len(site.path.points) != 2:
         reject("error.bridge.points")
     length = site.path.length
-    if length < 6:
+    if length < way_limits["minimum"]:
         reject("error.bridge.span")
     width = site.count("width")
     dy = site.path.points[1].y - site.path.points[0].y
-    if max(dy, -dy) > length / 4:
+    if max(dy, -dy) > length / way_limits["grade_run"]:
         reject("error.bridge.steep")
     for key in ["arch", "deck", "parapet", "abutment", "accent"]:
         if not site.items(key):
@@ -162,7 +176,7 @@ def draw(site):
     run = site.path.stretches[0]
     band = run.sized(width = width, anchor = "center", parity = "world_low")
     span = band.depth - 1
-    rise = max(1, int(length / 12))
+    rise = max(1, min(4, int(length / 4)))
     shoulder = max(2, min(4, int(length / 10) + 1))
     deck = arched(band, band, rise, end = dy)
     floor = min(0, dy) - shoulder

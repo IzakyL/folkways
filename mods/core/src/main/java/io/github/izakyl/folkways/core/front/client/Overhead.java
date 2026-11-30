@@ -35,7 +35,7 @@ import org.lwjgl.glfw.GLFW;
 @EventBusSubscriber(modid = FolkwaysCoreMod.CORE_ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public final class Overhead {
     public static final KeyMapping KEY = new KeyMapping("key.folkways.overhead", GLFW.GLFW_KEY_V,
-        "key.categories.folkways");
+        "key.categories.folkways_core.overhead");
 
     private static final double RISE = 12.0D;
     private static final float TILT = 45.0F;
@@ -172,6 +172,7 @@ public final class Overhead {
 
     static void forget() {
         OverheadTools.leave();
+        CardDock.DOCK.reset();
         eye = null;
         focus = null;
     }
@@ -254,7 +255,8 @@ public final class Overhead {
             .orElse(false)
             ? 1.0D
             : 0.0D);
-        if (ahead == 0.0D && aside == 0.0D && climb == 0.0D) {
+        // Keys typed into a field from above, a search or a name, do not fly the camera.
+        if (OverheadScreen.typing() || ahead == 0.0D && aside == 0.0D && climb == 0.0D) {
             return;
         }
         Vec3 moved = new Vec3(0.0D, climb * CLIMB_A_SECOND * seconds, 0.0D);
@@ -294,6 +296,33 @@ public final class Overhead {
         }
     }
 
+    /**
+     * Opens the view from above looking at the spot, putting away the screen in front of it (the book, a card's
+     * window); from the view already open it only looks there. False when the view cannot be opened now.
+     */
+    public static boolean show(Minecraft minecraft, Vec3 spot) {
+        LocalPlayer player = minecraft.player;
+        if (player == null || HeldBook.bound(player).isEmpty()) {
+            return false;
+        }
+        if (minecraft.screen != null && !(minecraft.screen instanceof OverheadScreen)) {
+            if (player.containerMenu != player.inventoryMenu) {
+                player.closeContainer();
+            }
+            minecraft.setScreen(null);
+        }
+        if (!on()) {
+            toggle(minecraft);
+        } else if (!(minecraft.screen instanceof OverheadScreen)) {
+            minecraft.setScreen(new OverheadScreen());
+        }
+        if (!activeScreen()) {
+            return false;
+        }
+        lookAt(spot);
+        return true;
+    }
+
     /** Brings the camera, turned as it is, to where the spot is in the middle of its view. */
     public static void lookAt(Vec3 spot) {
         if (on()) {
@@ -319,11 +348,25 @@ public final class Overhead {
     }
 
     private static void acquireFocus(Minecraft minecraft) {
+        focus = centre(minecraft);
+    }
+
+    /**
+     * What the middle of the view looks at: the tactical camera's own pivot, else the ground or block its centre ray
+     * meets. Empty while the view is closed.
+     */
+    static Optional<Vec3> looksAt(Minecraft minecraft) {
+        if (!on()) {
+            return Optional.empty();
+        }
+        return Optional.of(focus != null ? focus : centre(minecraft));
+    }
+
+    private static Vec3 centre(Minecraft minecraft) {
         Vec3 from = eye.position();
         Vec3 look = eye.getLookAngle();
         if (minecraft.level == null) {
-            focus = from.add(look.scale(STAND_OFF));
-            return;
+            return from.add(look.scale(STAND_OFF));
         }
         var hit =
             minecraft.level.clip(
@@ -334,8 +377,7 @@ public final class Overhead {
             ClipContext.Fluid.NONE,
             minecraft.player));
         if (hit.getType() == HitResult.Type.BLOCK && hit.getLocation().distanceToSqr(from) >= .25) {
-            focus = hit.getLocation();
-            return;
+            return hit.getLocation();
         }
         // Empty sky or unloaded terrain has no surface hit. Use the player's ground plane when it
         // lies in front of this view, otherwise a finite point along the current centre ray.
@@ -344,7 +386,7 @@ public final class Overhead {
         if (!Double.isFinite(distance) || distance < 2 || distance > 128) {
             distance = STAND_OFF;
         }
-        focus = from.add(look.scale(distance));
+        return from.add(look.scale(distance));
     }
 
     static void pan(Minecraft minecraft, double dragX, double dragY) {

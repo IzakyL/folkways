@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.golems;
 
+import io.github.izakyl.folkways.core.build.BuildContent;
 import io.github.izakyl.folkways.core.extension.api.Relating;
 import io.github.izakyl.folkways.core.resident.api.Participation;
 import io.github.izakyl.folkways.core.resident.api.Stake;
@@ -25,8 +26,9 @@ public final class GolemWork {
             relating.participation(kind, Stake.urge(id("patrol")), Participation.ALWAYS);
             relating.participation(kind, Stake.vocation(patrolling), Participation.OPTIONAL);
         }
-        allow(relating, GolemKindIds.METAL, "building");
-        allow(relating, GolemKindIds.HUMANOID, "building", "crafting", "conducting", "dispatching");
+        relating.participation(GolemKindIds.METAL, Stake.vocation(BuildContent.VOCATION), Participation.OPTIONAL);
+        relating.participation(GolemKindIds.HUMANOID, Stake.vocation(BuildContent.VOCATION), Participation.OPTIONAL);
+        allow(relating, GolemKindIds.HUMANOID, "crafting", "conducting", "dispatching");
         relating.barehanded(GolemKindIds.METAL, patrolling);
         relating.barehanded(GolemKindIds.DOG, patrolling);
     }

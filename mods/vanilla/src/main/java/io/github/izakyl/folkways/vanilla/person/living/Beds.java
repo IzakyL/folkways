@@ -41,6 +41,10 @@ final class Beds {
         return Optional.ofNullable(bedsByResident.get(resident));
     }
 
+    Map<UUID, WorldPos> claims() {
+        return Map.copyOf(bedsByResident);
+    }
+
     Optional<UUID> sleeperOf(WorldPos bed) {
         return Optional.ofNullable(residentsByBed.get(bed));
     }

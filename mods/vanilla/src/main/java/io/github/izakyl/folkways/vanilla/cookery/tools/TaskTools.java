@@ -424,7 +424,8 @@ public final class TaskTools {
         } else {
             colony.keep(ID, new CompoundTag());
         }
-        for (UUID supply : supplying.keySet()) {
+        // Withdrawal can synchronously invoke the completion callback, which removes the supply.
+        for (UUID supply : List.copyOf(supplying.keySet())) {
             colony.withdraw(ID, supply);
         }
         active.keySet().forEach(io.github.izakyl.folkways.core.resident.api.TaskTools::release);

@@ -16,9 +16,9 @@ neoForge.addModdingDependenciesTo(sourceSets.vanillaGameTestFixtures)
 
 dependencies {
     vanillaGameTestFixturesImplementation project(":core")
+    vanillaBuildTestImplementation sourceSets.vanillaGameTestFixtures.output
     vanillaGameTestFixturesImplementation sourceSets.main.output
     api project(":core")
-    implementation project(":solve")
 
     compileOnly lib("create"), lib("createfirefightingadd")
     compileOnly lib("toms_storage")

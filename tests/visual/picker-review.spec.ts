@@ -1,18 +1,17 @@
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, player as players, screen, tick, world } from "@izakyl/blockwright-minecraft";
 import { copyFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { ancestorsOf, clickElement, hoverElement, panelElements, typeIntoElement } from "../ldlib2";
 import {
-  chooseBookTool, foundColonyFast, foundingBox, openColonyPanelViaBook, waitForGroundedPlayer, type Vec,
+  BOOK_TOOLBAR, chooseBookTool, foundColonyFast, foundingBox, openColonyPanelViaBook, waitForGroundedPlayer, type Vec,
 } from "../shared/colony/colony-founding";
 import { CONFIG_PATH, VisualRun } from "../shared/capture/visual-kit";
 import { QUIET_TOASTS } from "../shared/capture/ponder";
 import { BOOK_PAGES, clickTab, openSettingsScope, ZONE_FIXTURES } from "./ui-catalog";
 import { openCardOf, waitForPresent } from "../shared/ui/book-cards";
 import { openResidentDetail } from "../shared/ui/colony-pages";
-import { markCorner, useBook } from "../shared/ui/zone-tools";
-import { FIRST_CORNER, ZONE_MARKED, drainActionBar } from "../shared/ui/zone-receipt";
+import { useBook } from "../shared/ui/zone-tools";
 import { aimAndWorldLeftClick } from "../shared/ui/world-ui";
 import { settlePanel } from "../shared/ui/site-panel";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
@@ -41,7 +40,7 @@ const OPEN_SELECTOR = defineTask<void, boolean>({
 const OPEN_HELD_BLUEPRINTS = defineTask<void, boolean>({
   name: "folkways.visual.picker-review.held-blueprints", side: "client",
   source: javaTask({ body: `
-var held = Class.forName("io.github.izakyl.folkways.vanilla.build.HeldBlueprints");
+var held = Class.forName("io.github.izakyl.folkways.core.build.HeldBlueprints");
 var pick = held.getDeclaredMethod("pick"); pick.setAccessible(true); pick.invoke(null); return true;
 ` }),
 });
@@ -241,7 +240,7 @@ test("every picker dialog on camera", async ({}, testInfo) => {
       await panel();
       await clickTab(client, "folkways.tab.settings");
       await settle();
-      await openSettingsScope(server, client, "folkways_vanilla:building", "folkways.card.items.tool");
+      await openSettingsScope(server, client, "folkways_core:building", "folkways.card.items.tool");
       await click("folkways.card.items.tool");
       await expectPicker("tools");
       await click("folkways.selector.folder.minecraft");
@@ -306,12 +305,14 @@ test("every picker dialog on camera", async ({}, testInfo) => {
       await tryCommand(server, `fill ${commandPos({ ...min, x: min.x - 2, z: min.z - 2 })} ${commandPos({ ...max, x: max.x + 2, y: min.y, z: max.z + 2 })} minecraft:smooth_stone`);
       await tryCommand(server, `item replace entity ${player} weapon.mainhand with ${BOOK_ITEM}`);
       await tick.sprint(server, 3);
-      await chooseBookTool(server, client, "offer:folkways_vanilla:draft");
+      await chooseBookTool(server, client, "offer:folkways_core:draft");
       const post = { ...max, y: origin.y };
       await tryCommand(server, `fill ${commandPos(post)} ${commandPos(max)} minecraft:glass`);
-      await drainActionBar(client);
-      await markCorner(server, client, min, FIRST_CORNER, () => aimAndWorldLeftClick(server, client, player, min));
-      await markCorner(server, client, max, ZONE_MARKED, () => aimAndWorldLeftClick(server, client, player, max));
+      await aimAndWorldLeftClick(server, client, player, min);
+      await tick.sprint(server, 3);
+      await aimAndWorldLeftClick(server, client, player, max);
+      await tick.sprint(server, 3);
+      expect((await client.run(BOOK_TOOLBAR, undefined)).ready).toBe(true);
       await tryCommand(server, `fill ${commandPos(post)} ${commandPos(max)} minecraft:air`);
       await useBook(client);
       await settlePanel(server, client);
@@ -320,7 +321,7 @@ test("every picker dialog on camera", async ({}, testInfo) => {
       await expectPicker("draft patterns");
       await shot("draft-panel-patterns", "DraftPanel: the patterns that can be drawn in the marked box");
       await click("folkways.draft.pattern.folkways_vanilla.terraced_field");
-      await waitForElement(client, { id: "folkways.draft.preview" }, { timeoutMs: 8_000 });
+      await waitForElement(client, { id: "folkways.draft.confirm" }, { timeoutMs: 8_000 });
       const knobs = (await shown()).filter(element => element.className.endsWith(".Button")
         && element.id!.startsWith("folkways.draft.knob."));
       run.note("draft_knobs", knobs.map(knob => knob.id));

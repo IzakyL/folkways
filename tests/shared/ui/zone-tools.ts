@@ -17,6 +17,29 @@ export type { BookGesture } from "../colony/colony-founding";
 export const KEY_LEFT_CONTROL = 341;
 export const KEY_LEFT_ALT = 342;
 
+type BoxSelection = { corners: number[][]; size: number[]; min: number[] };
+
+const BOX_SELECTION = defineTask<undefined, BoxSelection>({
+  name: "folkways.zone.box-selection", side: "client",
+  source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.front.client.ZoneSelection"],
+    body: `
+var method = ZoneSelection.class.getDeclaredMethod("corners");
+method.setAccessible(true);
+var corners = (List<net.minecraft.core.BlockPos>) method.invoke(null);
+var positions = corners.stream().map(p -> List.of(p.getX(), p.getY(), p.getZ())).toList();
+var marked = ZoneSelection.marked();
+return Map.of("corners", positions,
+    "size", marked.map(b -> List.of(b.sizeX(), b.sizeY(), b.sizeZ())).orElse(List.of()),
+    "min", marked.map(b -> List.of(b.min().getX(), b.min().getY(), b.min().getZ())).orElse(List.of()));
+`,
+  }),
+});
+
+export async function boxSelection(client: MinecraftClient) {
+  return client.run(BOX_SELECTION, undefined);
+}
+
 const CORNER_ATTEMPTS = 3;
 const CORNER_POLLS = 5;
 
@@ -103,7 +126,7 @@ export async function heldScroll(server: MinecraftServer, client: MinecraftClien
     await safeAction(() => input.key(client, { keyCode, action: "release" }));
   }
   await tick.sprint(server, 2);
-  return { notches, scroll, bar: await readActionBar(client) };
+  return { notches, scroll, bar: await readActionBar(client), box: await boxSelection(client) };
 }
 
 export async function markBox(
@@ -120,7 +143,7 @@ export async function markBox(
   await tick.sprint(server, 3);
   const corner2 = await aimAndLeftClick(server, client, playerName, standAt, max, stage);
   await tick.sprint(server, 5);
-  return { corner_1: corner1, corner_2: corner2, marked: await readActionBar(client) };
+  return { corner_1: corner1, corner_2: corner2, marked: await readActionBar(client), box: await boxSelection(client) };
 }
 
 export const ZONE_KIND_ID = {
@@ -173,7 +196,9 @@ export async function useBook(client: MinecraftClient) {
   const press = await safeAction(() => input.button(client, { button: "right", action: "press" }));
   const release = await safeAction(() => input.button(client, { button: "right", action: "release" }));
   const pick = pending && whole ? await pickShape(client, pending) : undefined;
-  return { press, release, pick };
+  const confirm = pending?.startsWith("kind:") && whole
+    ? await clickElement(client, { id: "folkways.inspector.confirm" }) : undefined;
+  return { press, release, pick, confirm };
 }
 
 export async function openBookPage(

@@ -1,130 +1,80 @@
 package io.github.izakyl.folkways.vanilla.toms;
 
+import com.tom.storagemod.inventory.TerminalItemStack;
 import com.tom.storagemod.menu.StorageTerminalMenu;
-import java.util.ArrayList;
-import java.util.List;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.world.item.ItemStack;
+import com.tom.storagemod.screen.AbstractStorageTerminalScreen;
 import io.github.izakyl.folkways.core.shell.toms.TomsIntegration;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import io.github.izakyl.folkways.core.shell.toms.TomsTerminalScreens;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
-// A button on a Tom's terminal that is a colony store; it opens the order panel over the terminal.
+/**
+ * Ordering from the colony on a Tom's terminal that is a colony store. Two buttons join the terminal's own column on
+ * its left: one mixes the goods the colony can make into the item grid, at count 0 where the network holds none, and
+ * one opens this network's requests. Left- or middle-clicking such a count-0 entry asks how many to order; every other
+ * click is the terminal's own.
+ */
 @OnlyIn(Dist.CLIENT)
 final class TomsOrdersClient {
 
     static final String KEY = "folkways.toms.orders";
 
-    private static final int WIDTH = 64;
-    private static final int HEIGHT = 16;
+    private static final int BUTTON = 18;
+
+    // The player's choice, kept while the game runs, as Tom's keeps its own buttons' state.
+    private static boolean showMade;
 
     @Nullable
-    private static Button button;
-
+    private static AbstractStorageTerminalScreen<?> terminal;
     @Nullable
-    private static Button catalog;
+    private static StorageTerminalMenu menu;
+    private static boolean open;
+    private static Set<Item> made = Set.of();
+    // The count-0 entries put into the terminal's client list, and the list they went into; Tom's replaces the list
+    // whenever the network changes, so they go in again then.
+    private static final Set<TerminalItemStack> added = Collections.newSetFromMap(new IdentityHashMap<>());
     @Nullable
-    private static AbstractContainerScreen<?> terminal;
+    private static List<TerminalItemStack> addedTo;
+    private static boolean stale;
     @Nullable
-    private static TomsOrderNetwork.Board craftables;
-    private static boolean showCraftables;
-    private static int first;
-    private static final List<CraftSlot> slots = new ArrayList<>();
+    private static TomsLook.IconButton toggle;
+    @Nullable
+    private static TomsLook.IconButton requests;
+    @Nullable
+    private static Item hovered;
+    private static boolean rendering;
 
     private TomsOrdersClient() {
     }
 
     static void install() {
-        NeoForge.EVENT_BUS.addListener(ScreenEvent.Render.Post.class, TomsOrdersClient::renderCatalog);
-        NeoForge.EVENT_BUS.addListener(ScreenEvent.MouseScrolled.Pre.class, TomsOrdersClient::scrollCatalog);
         NeoForge.EVENT_BUS.addListener(ScreenEvent.Init.Post.class, TomsOrdersClient::screenInit);
+        NeoForge.EVENT_BUS.addListener(ScreenEvent.Render.Pre.class, TomsOrdersClient::beforeRender);
+        NeoForge.EVENT_BUS.addListener(ScreenEvent.Render.Post.class, TomsOrdersClient::afterRender);
         NeoForge.EVENT_BUS.addListener(ScreenEvent.MouseButtonPressed.Pre.class, TomsOrdersClient::pressed);
-    }
-
-    // The terminal answers every click itself and never hands one outside its frame to its other widgets.
-    private static void pressed(ScreenEvent.MouseButtonPressed.Pre event) {
-        if (event.getScreen() != terminal) {
-            return;
-        }
-        double x = event.getMouseX(), y = event.getMouseY();
-        if (event.getButton() == 0 && (press(button, x, y) || press(catalog, x, y))) {
-            event.setCanceled(true);
-            return;
-        }
-        if (showCraftables) {
-            for (CraftSlot slot : slots) {
-                if (slot.contains(x, y)) {
-                    if (event.getButton() == 0 && slot.active) {
-                        press(slot, x, y);
-                    }
-                    event.setCanceled(true);
-                    return;
-                }
-            }
-        }
-    }
-
-    private static boolean press(@Nullable Button button, double x, double y) {
-        if (button == null || !button.isMouseOver(x, y)) {
-            return false;
-        }
-        button.playDownSound(Minecraft.getInstance().getSoundManager());
-        button.onPress();
-        return true;
-    }
-
-    private static void screenInit(ScreenEvent.Init.Post event) {
-        if (!(event.getScreen() instanceof AbstractContainerScreen<?> screen) || !TomsIntegration.terminal(screen.getMenu())) {
-            return;
-        }
-        int x = screen.getGuiLeft() + screen.getXSize() - WIDTH;
-        int y = screen.getGuiTop() - HEIGHT - 2;
-        if (y < 0) {
-            x = screen.getGuiLeft() + screen.getXSize() + 4;
-            y = screen.getGuiTop() + 4;
-        }
-        Button added = Button.builder(Component.translatable(KEY + ".open"), pressed -> ask(TomsOrderNetwork.Action.OPEN))
-            .bounds(x, y, WIDTH, HEIGHT)
-            .tooltip(Tooltip.create(Component.translatable(KEY + ".open.hint")))
-            .build();
-        added.visible = false;
-        event.addListener(added);
-        button = added;
-        terminal = screen;
-        craftables = null;
-        showCraftables = false;
-        first = 0;
-        slots.clear();
-        catalog = Button.builder(Component.translatable(KEY + ".craftables"), pressed -> {
-            showCraftables = !showCraftables;
-            first = 0;
-            pressed.setMessage(Component.translatable(KEY + (showCraftables ? ".stock" : ".craftables")));
-            if (showCraftables) {
-                ask(TomsOrderNetwork.Action.CATALOG);
-            } else {
-                slots.forEach(slot -> slot.visible = false);
-            }
-        }).bounds(x - WIDTH - 2, y, WIDTH, HEIGHT).build();
-        catalog.visible = false;
-        event.addListener(catalog);
-        if (screen.getMenu() instanceof StorageTerminalMenu menu) {
-            for (var slot : menu.storageSlotList) {
-                var widget = new CraftSlot(screen.getGuiLeft() + slot.xDisplayPosition,
-                    screen.getGuiTop() + slot.yDisplayPosition);
-                slots.add(widget);
-                event.addListener(widget);
-            }
-        }
-        ask(TomsOrderNetwork.Action.PEEK);
+        NeoForge.EVENT_BUS.addListener(ClientTickEvent.Pre.class, event -> mixIn());
+        NeoForge.EVENT_BUS.addListener(ItemTooltipEvent.class, TomsOrdersClient::tooltip);
     }
 
     static void ask(TomsOrderNetwork.Action action) {
@@ -135,95 +85,225 @@ final class TomsOrdersClient {
         PacketDistributor.sendToServer(new TomsOrderNetwork.Ask(action, item, count));
     }
 
-    private static void scrollCatalog(ScreenEvent.MouseScrolled.Pre event) {
-        if (event.getScreen() != terminal || !showCraftables || slots.stream()
-                .noneMatch(slot -> slot.contains(event.getMouseX(), event.getMouseY()))) {
+    private static void screenInit(ScreenEvent.Init.Post event) {
+        if (!(event.getScreen() instanceof AbstractStorageTerminalScreen<?> screen)
+                || !TomsIntegration.terminal(screen.getMenu())
+                || !(screen.getMenu() instanceof StorageTerminalMenu shown)) {
             return;
         }
-        first = Math.max(0, first - (int) Math.signum(event.getScrollDeltaY()) * slots.size());
-        event.setCanceled(true);
+        terminal = screen;
+        // Coming back from an order window initialises the same terminal again; a new menu is a new terminal.
+        if (shown != menu) {
+            menu = shown;
+            open = false;
+            made = Set.of();
+            added.clear();
+            addedTo = null;
+            stale = false;
+            ask(TomsOrderNetwork.Action.PEEK);
+        }
+        toggle = new TomsLook.IconButton(Component.translatable(KEY + ".show"),
+            () -> TomsLook.sprite(showMade ? "made_on" : "made_off"),
+            () -> Component.translatable(KEY + (showMade ? ".show.on" : ".show.off")), button -> {
+                showMade = !showMade;
+                stale = true;
+                if (showMade) {
+                    ask(TomsOrderNetwork.Action.CATALOG);
+                }
+            });
+        requests = new TomsLook.IconButton(Component.translatable(KEY + ".title"), () -> TomsLook.sprite("requests"),
+            () -> Component.translatable(KEY + ".here"),
+            button -> Minecraft.getInstance().setScreen(new TomsRequestsScreen(screen)));
+        attach(screen);
     }
 
-    private static void renderCatalog(ScreenEvent.Render.Post event) {
-        if (event.getScreen() != terminal || !showCraftables || slots.isEmpty()) {
-            return;
-        }
-        var search = terminal.children().stream().filter(EditBox.class::isInstance).map(EditBox.class::cast)
-            .findFirst().map(EditBox::getValue).orElse("");
-        var matches = io.github.izakyl.folkways.core.front.api.ui.TextSearch.query(search);
-        var entries = craftables == null ? List.<TomsOrders.Offer>of() : craftables.offers().stream()
-            .filter(TomsOrders.Offer::made)
-            .filter(offer -> matches.test(TomsOrders.icon(offer.item()).getHoverName().getString())
-                || matches.test(offer.item().toString()))
-            .toList();
-        first = Math.min(first, Math.max(0, (entries.size() - 1) / slots.size() * slots.size()));
-        for (int i = 0; i < slots.size(); i++) {
-            CraftSlot slot = slots.get(i);
-            slot.entry = first + i < entries.size() ? entries.get(first + i) : null;
-            slot.visible = true;
-            slot.active = slot.entry != null;
-            ItemStack stack = slot.active ? TomsOrders.icon(slot.entry.item()) : ItemStack.EMPTY;
-            slot.setMessage(stack.isEmpty() ? Component.empty() : stack.getHoverName());
-            var graphics = event.getGuiGraphics();
-            graphics.pose().pushPose();
-            graphics.pose().translate(0, 0, 400);
-            graphics.fill(slot.getX(), slot.getY(), slot.getX() + 16, slot.getY() + 16, 0xff716784);
-            if (!stack.isEmpty()) {
-                graphics.renderItem(stack, slot.getX(), slot.getY());
-                if (slot.contains(event.getMouseX(), event.getMouseY())) {
-                    graphics.renderTooltip(Minecraft.getInstance().font, stack.getHoverName(),
-                        event.getMouseX(), event.getMouseY());
+    // Tom's builds its widgets again on its own (tall mode, its first packet) without telling anyone, so the buttons
+    // are put back among the screen's listeners and placed under its column each frame.
+    @SuppressWarnings("unchecked")
+    private static void attach(AbstractStorageTerminalScreen<?> screen) {
+        var listeners = (List<GuiEventListener>) screen.children();
+        int column = Integer.MAX_VALUE;
+        int below = screen.getGuiTop() + 5 - BUTTON;
+        for (GuiEventListener listener : listeners) {
+            if (listener instanceof AbstractWidget widget && widget != toggle && widget != requests && widget.visible
+                    && widget.getWidth() == 16 && widget.getHeight() == 16 && widget.getX() < screen.getGuiLeft()) {
+                if (widget.getX() < column) {
+                    column = widget.getX();
+                    below = widget.getY();
+                } else if (widget.getX() == column) {
+                    below = Math.max(below, widget.getY());
                 }
             }
-            graphics.pose().popPose();
+        }
+        if (column == Integer.MAX_VALUE) {
+            column = screen.getGuiLeft() - BUTTON;
+        }
+        int y = below + BUTTON;
+        for (TomsLook.IconButton button : buttons()) {
+            if (y + BUTTON > screen.getGuiTop() + screen.getYSize()) {
+                column -= BUTTON;
+                y = screen.getGuiTop() + 5;
+            }
+            button.setPosition(column, y);
+            button.visible = open;
+            y += BUTTON;
+            if (!listeners.contains(button)) {
+                listeners.add(button);
+            }
         }
     }
 
-    private static final class CraftSlot extends Button {
-        @Nullable
-        private TomsOrders.Offer entry;
-
-        CraftSlot(int x, int y) {
-            super(x, y, 16, 16, Component.empty(), ignored -> { }, DEFAULT_NARRATION);
-            visible = false;
+    private static List<TomsLook.IconButton> buttons() {
+        List<TomsLook.IconButton> buttons = new ArrayList<>(2);
+        if (toggle != null) {
+            buttons.add(toggle);
         }
-
-        boolean contains(double x, double y) {
-            return x >= getX() && x < getX() + 16 && y >= getY() && y < getY() + 16;
+        if (requests != null) {
+            buttons.add(requests);
         }
+        return buttons;
+    }
 
-        @Override
-        protected void renderWidget(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float delta) {
-            // Drawn over the terminal's own items in Render.Post.
+    private static void beforeRender(ScreenEvent.Render.Pre event) {
+        if (terminal == null || event.getScreen() != terminal) {
+            return;
         }
-
-        @Override
-        public void onPress() {
-            if (entry != null && craftables != null) {
-                TomsOrderPanel.open(craftables, entry.item());
+        attach(terminal);
+        hovered = null;
+        if (open && showMade && menu != null && menu.getCarried().isEmpty()) {
+            var slot = slotAt(event.getMouseX(), event.getMouseY());
+            if (slot != null && slot.stack != null && slot.stack.getQuantity() == 0
+                    && made.contains(slot.stack.getStack().getItem())) {
+                hovered = slot.stack.getStack().getItem();
             }
+        }
+        rendering = true;
+    }
+
+    private static void afterRender(ScreenEvent.Render.Post event) {
+        rendering = false;
+        if (event.getScreen() != terminal) {
+            return;
+        }
+        var graphics = event.getGuiGraphics();
+        for (TomsLook.IconButton button : buttons()) {
+            if (button.visible) {
+                button.render(graphics, event.getMouseX(), event.getMouseY(), event.getPartialTick());
+            }
+        }
+        graphics.pose().pushPose();
+        graphics.pose().translate(0f, 0f, 400f);
+        for (TomsLook.IconButton button : buttons()) {
+            button.renderHint(graphics, event.getMouseX(), event.getMouseY());
+        }
+        graphics.pose().popPose();
+    }
+
+    // The terminal answers clicks on its grid itself, so ours are taken first: the buttons, and a left or middle click
+    // on a count-0 entry the colony can make while nothing is carried. Anything else goes on to the terminal.
+    private static void pressed(ScreenEvent.MouseButtonPressed.Pre event) {
+        if (terminal == null || event.getScreen() != terminal || !open) {
+            return;
+        }
+        double x = event.getMouseX();
+        double y = event.getMouseY();
+        for (TomsLook.IconButton button : buttons()) {
+            if (event.getButton() == 0 && button.visible && button.isMouseOver(x, y)) {
+                button.playDownSound(Minecraft.getInstance().getSoundManager());
+                button.onPress();
+                event.setCanceled(true);
+                return;
+            }
+        }
+        if (!showMade || event.getButton() != 0 && event.getButton() != 2 || menu == null
+                || !menu.getCarried().isEmpty()) {
+            return;
+        }
+        var slot = slotAt(x, y);
+        if (slot == null || slot.stack == null || slot.stack.getQuantity() != 0
+                || !made.contains(slot.stack.getStack().getItem())) {
+            return;
+        }
+        event.setCanceled(true);
+        TomsOrderScreen.open(terminal, slot.stack.getStack().getItem());
+    }
+
+    @Nullable
+    private static StorageTerminalMenu.SlotStorage slotAt(double x, double y) {
+        if (terminal == null || menu == null) {
+            return null;
+        }
+        for (StorageTerminalMenu.SlotStorage slot : menu.storageSlotList) {
+            int left = terminal.getGuiLeft() + slot.xDisplayPosition;
+            int top = terminal.getGuiTop() + slot.yDisplayPosition;
+            if (x >= left - 1 && y >= top - 1 && x < left + 17 && y < top + 17) {
+                return slot;
+            }
+        }
+        return null;
+    }
+
+    // Before the terminal's own tick filters and sorts its list, after the packets that may have replaced it.
+    private static void mixIn() {
+        if (terminal == null || menu == null || Minecraft.getInstance().screen != terminal) {
+            return;
+        }
+        List<TerminalItemStack> list = menu.itemListClient;
+        if (list == addedTo && !stale) {
+            return;
+        }
+        if (list == addedTo) {
+            list.removeIf(added::contains);
+        }
+        added.clear();
+        if (open && showMade) {
+            Set<Item> held = list.stream().map(entry -> entry.getStack().getItem()).collect(Collectors.toSet());
+            List<TerminalItemStack> entries = new ArrayList<>();
+            for (Item item : made) {
+                if (!held.contains(item)) {
+                    entries.add(new TerminalItemStack(new ItemStack(item), 0));
+                }
+            }
+            added.addAll(entries);
+            list.addAll(entries);
+        }
+        addedTo = list;
+        stale = false;
+        TomsTerminalScreens.relist(terminal);
+    }
+
+    private static void tooltip(ItemTooltipEvent event) {
+        if (rendering && hovered != null && event.getItemStack().is(hovered)) {
+            event.getToolTip().add(Component.translatable(KEY + ".can_make").withStyle(ChatFormatting.YELLOW));
         }
     }
 
     static void heard(TomsOrderNetwork.Board board) {
-        if (Minecraft.getInstance().screen == terminal && button != null && catalog != null) {
-            button.visible = board.open();
-            catalog.visible = board.open();
-            if (!board.open()) {
-                showCraftables = false;
-                slots.forEach(slot -> slot.visible = false);
+        var minecraft = Minecraft.getInstance();
+        if (minecraft.screen != null && minecraft.screen == terminal) {
+            switch (board.answering()) {
+                case PEEK -> {
+                    open = board.open();
+                    stale = true;
+                    if (open && showMade) {
+                        ask(TomsOrderNetwork.Action.CATALOG);
+                    }
+                }
+                case CATALOG -> {
+                    open = board.open();
+                    made = board.offers().stream().filter(TomsOrders.Offer::made)
+                        .map(offer -> BuiltInRegistries.ITEM.get(offer.item()))
+                        .collect(Collectors.toCollection(HashSet::new));
+                    stale = true;
+                }
+                default -> {
+                }
             }
         }
-        if (board.answering() == TomsOrderNetwork.Action.CATALOG) {
-            if (Minecraft.getInstance().screen == terminal && showCraftables) {
-                craftables = board.open() ? board : null;
-            }
-            return;
-        }
-        if (board.answering() == TomsOrderNetwork.Action.OPEN && board.open() && !TomsOrderPanel.showing()) {
-            TomsOrderPanel.open(board);
-        } else if (board.answering() != TomsOrderNetwork.Action.PEEK) {
-            TomsOrderPanel.heard(board);
+        if (minecraft.screen instanceof TomsOrderScreen order) {
+            order.heard(board);
+        } else if (minecraft.screen instanceof TomsRequestsScreen list) {
+            list.heard(board);
         }
     }
 }

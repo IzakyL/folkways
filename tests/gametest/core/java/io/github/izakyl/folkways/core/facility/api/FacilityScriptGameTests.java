@@ -87,7 +87,7 @@ public final class FacilityScriptGameTests {
         data.put("projections", List.of(Map.of("gate", Map.of("cells", List.of(pos(rig.left.east())),
             "axes", List.of("x"), "open_when", gate))));
         data.put("ui", Map.of("overlay", List.of(Map.of("path", ROUTINE)),
-            "card", List.of(Map.of("button", ROUTINE, "enabled_when", enabled))));
+            "card", Map.of("control", List.of(Map.of("button", ROUTINE, "enabled_when", enabled)))));
         rig.install(data);
         var facility = rig.service.facilities().getFirst();
         var operating = new DefinedOperating(rig.service, facility);
@@ -167,7 +167,7 @@ public final class FacilityScriptGameTests {
             "response", Map.of("axis", Map.of("channel", "right", "stop", false, "rates", List.of(
                 Map.of("value", true, "velocity", 0.25, "start_ticks", 0, "stop_ticks", 0)))), "tolerance", 0.51);
         data.put("routines", Map.of(ROUTINE, Map.of("source", ScriptedFacilityFixture.POSITION_SOURCE, "with", settings)));
-        data.put("ui", Map.of("card", List.of(Map.of("readout", ROUTINE + ".current", "as", "text"))));
+        data.put("ui", Map.of("card", Map.of("control", List.of(Map.of("readout", ROUTINE + ".current", "as", "text")))));
         rig.install(data);
         rig.run(Map.of("target", Value.of(2, 0, 0)));
         helper.startSequence().thenWaitUntil(() -> {
@@ -816,6 +816,7 @@ public final class FacilityScriptGameTests {
             """;
         for (int i = 0; i < 100; i++) {
             BlockPos at = helper.absolutePos(new BlockPos(i % 10, 2, i / 10));
+            level.setBlockAndUpdate(at, Blocks.STONE.defaultBlockState());
             String name = "Condition " + i;
             var data = definition(level, name, at, at, Map.of(), Map.of(
                 "source", "def step(s, r, a): return s, [done]", "with", Map.of()),

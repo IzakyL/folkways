@@ -20,6 +20,7 @@ import io.github.izakyl.folkways.core.item.api.ItemFilter;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
+import io.github.izakyl.folkways.core.colony.api.Homes;
 import io.github.izakyl.folkways.core.resident.api.Participation;
 import io.github.izakyl.folkways.core.resident.api.Participations;
 import io.github.izakyl.folkways.core.resident.api.Resident;
@@ -28,6 +29,7 @@ import io.github.izakyl.folkways.core.work.api.Amount;
 import io.github.izakyl.folkways.core.work.api.WorkExertion;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
@@ -104,7 +106,7 @@ public final class LivingContent {
         }
         return body.colonyId().flatMap(id -> Colonies.of(level.getServer(), id))
             .flatMap(colony -> colony.service(ID, LivingPresence.class))
-            .map(living -> living.effects(body.id())).orElse(Effects.NONE);
+            .map(living -> living.effects(body.id(), level, body.mob().blockPosition())).orElse(Effects.NONE);
     }
 
     public static CompoundTag reading(Body body) {
@@ -154,6 +156,8 @@ public final class LivingContent {
     // Draws onto the human residents' page rather than one of its own.
     public static void enroll(Registering registering) {
         registering.residentLines(ID, colony -> colony.service(ID, LivingPresence.class).map(value -> value));
+        Homes.register(ID, colony -> colony.service(ID, LivingPresence.class).map(LivingPresence::homes)
+            .orElseGet(Map::of));
         registering.ghostSource(ID, colony -> colony.service(ID, LivingPresence.class).map(value -> value));
         registering.panel(ID, colony -> colony.service(ID, LivingPresence.class).map(ColonyPanel.class::cast));
         for (ResourceLocation delegation : List.of(BED, DINING)) {

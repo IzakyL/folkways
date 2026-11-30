@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person.walk;
 
+import io.github.izakyl.folkways.core.resident.api.Breathable;
 import io.github.izakyl.folkways.core.resident.api.Searches;
 import io.github.izakyl.folkways.core.world.api.ClimbableBlocks;
 import io.github.izakyl.folkways.core.world.api.Footing;
@@ -232,12 +233,12 @@ public class ResidentNodeEvaluator extends WalkNodeEvaluator {
         }
         int eyeY = from.y + (int) mob.getEyeHeight();
         if (currentContext.getBlockState(probePos.set(from.x, eyeY, from.z)).getFluidState().isEmpty()
-                || Breathing.canStay(mob, currentContext.level(), new BlockPos(from.x, from.y, from.z))) {
+                || Breathable.canStay(mob, currentContext.level(), new BlockPos(from.x, from.y, from.z))) {
             return count;
         }
         int submerged = 0;
         for (Node at = from; at != null && submerged < MOST_SUBMERGED_STEPS; at = at.cameFrom) {
-            if (Breathing.canStay(mob, currentContext.level(), new BlockPos(at.x, at.y, at.z))) {
+            if (Breathable.canStay(mob, currentContext.level(), new BlockPos(at.x, at.y, at.z))) {
                 break;
             }
             submerged++;
@@ -248,7 +249,7 @@ public class ResidentNodeEvaluator extends WalkNodeEvaluator {
         int kept = 0;
         for (int i = 0; i < count; i++) {
             Node next = neighbors[i];
-            if (Breathing.canStay(mob, currentContext.level(), new BlockPos(next.x, next.y, next.z))) {
+            if (Breathable.canStay(mob, currentContext.level(), new BlockPos(next.x, next.y, next.z))) {
                 neighbors[kept++] = next;
             }
         }

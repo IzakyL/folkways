@@ -71,9 +71,10 @@ test("zone cards on camera", async ({}, testInfo) => {
     await input.key(client, { keyCode: 86, action: "release" });
     await screen.waitFor(client, "OverheadScreen");
     const catalog = ponderCatalog("en_us");
+    // Without a table provider nothing in Home & living can be picked: the group stays shut and says why.
     const dining = (await screen.widgets(client)).find(widget =>
-      widget.label === catalog["folkways.delegation.folkways_vanilla.dining"]);
-    expect(dining, "the toolbar lists dining with no table provider").toBeDefined();
+      widget.label === catalog["folkways.category.living"]);
+    expect(dining, "the toolbar lists Home & living with no table provider").toBeDefined();
     expect(dining!.enabled).toBe(false);
     expect(dining!.tooltip).toContain(catalog["folkways.dining.requires_tables"]);
     await input.move(client, { x: dining!.x + dining!.width / 2, y: dining!.y + dining!.height / 2 });

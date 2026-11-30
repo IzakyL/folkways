@@ -1,37 +1,36 @@
-import { defineTask, javaTask, player, screen, tick, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
-import { clickElement, panelElements, waitForElement } from "../../ldlib2";
+import { defineTask, input, javaTask, player, screen, tick, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { runColonyTask, type ColonyTaskValue } from "../colony/colony-tasks";
 import { frames } from "../harness/bw-helpers";
 
 // Ordering from the colony at a Tom's Simple Storage terminal (Vanilla's `vanilla.toms`), shared by the client
-// spec and the promo takes. Craftable items open a quantity confirmation; "Order…" opens order management.
+// spec and the promo takes. A button in the terminal's left column mixes the goods the colony can make into the grid
+// at count 0; clicking one opens the order window. A second button opens this network's requests.
 
 type Vec = { x: number; y: number; z: number };
 
-/** The terminal button's label in en_us; the minecraft adapter finds vanilla widgets by label. */
-export const ORDER_BUTTON = "Order…";
+/** The labels the minecraft adapter finds the order widgets by, in en_us. */
+export type TomsLabels = {
+  /** The left-column toggle (`folkways.toms.orders.show`). */
+  show: string;
+  /** The left-column requests button, and the requests window's title (`folkways.toms.orders.title`). */
+  requests: string;
+  /** The order window's confirm button (`folkways.toms.orders.confirm`), matched exactly. */
+  confirm: string;
+  /** The order window's mode cycle (`folkways.toms.orders.mode`: `…mode.once` / `…mode.keep`). */
+  once: string;
+  keep: string;
+  /** The requests window's close button (`gui.done`). */
+  done: string;
+};
 
-export const TOMS_ORDERS = {
-  window: "folkways.window.toms_orders",
-  search: "folkways.toms.orders.search",
-  offers: "folkways.toms.orders.offers",
-  amount: "folkways.toms.orders.amount",
-  confirm: "folkways.toms.orders.confirm",
-  back: "folkways.toms.orders.back",
-  chosen: "folkways.toms.orders.chosen",
-  said: "folkways.toms.orders.said",
-  requests: "folkways.toms.orders.requests",
-  add: (step: 1 | 10 | 64) => `folkways.toms.orders.add.${step}`,
-  /** Rows and controls keyed by item id, written as Tokens.of writes it: `minecraft:iron_ingot` → `minecraft.iron_ingot`. */
-  offer: (item: string) => `folkways.toms.orders.offer.${token(item)}`,
-  request: (item: string) => `folkways.toms.orders.request.${token(item)}`,
-  status: (item: string) => `folkways.toms.orders.status.${token(item)}`,
-  cancel: (item: string) => `folkways.toms.orders.cancel.${token(item)}`,
-} as const;
-
-function token(item: string) {
-  return item.replace(":", ".").replaceAll("/", ".");
-}
+export const TOMS_LABELS: TomsLabels = {
+  show: "Colony goods",
+  requests: "Colony orders",
+  confirm: "Order",
+  once: "Order: Once",
+  keep: "Order: Keep in stock",
+  done: "Done",
+};
 
 /**
  * Builds a small Tom's network facing the player, with a stock chest and a furnace beside it: two barrels behind an
@@ -143,64 +142,123 @@ export async function stageTomsNetwork(server: MinecraftServer, playerName: stri
   return { ...staged, enrolled };
 }
 
-/**
- * Opens the terminal the player looks at and waits for its "Order…" button (shown only on colony stores). `label` is
- * the button's text in the client's language (`folkways.toms.orders.open`), en_us by default.
- */
-export async function openTomsTerminal(client: MinecraftClient, server: MinecraftServer, terminal: Vec,
-  label = ORDER_BUTTON) {
-  await player.useBlock(client, terminal, { face: "north" });
+/** Waits until a widget with this label shows on the open screen. */
+export async function waitForLabel(client: MinecraftClient, server: MinecraftServer, label: string, what: string) {
   for (let attempt = 0; attempt < 40; attempt++) {
     await tick.sprint(server, 1);
     await frames(client, 2);
     const widgets = await screen.widgets(client).catch(() => [] as screen.Widget[]);
-    if (widgets.some(widget => widget.label === label && widget.visible)) {
+    if (widgets.some(widget => widget.label?.includes(label) && widget.visible)) {
       return;
     }
   }
-  throw new Error(`the terminal at ${JSON.stringify(terminal)} never showed "${label}": is it a colony store?`);
+  throw new Error(`"${label}" never showed: ${what}`);
+}
+
+/**
+ * Opens the terminal the player looks at and waits for the colony buttons in its left column (shown only on colony
+ * stores).
+ */
+export async function openTomsTerminal(client: MinecraftClient, server: MinecraftServer, terminal: Vec,
+  labels: TomsLabels = TOMS_LABELS) {
+  await player.useBlock(client, terminal, { face: "north" });
+  await waitForLabel(client, server, labels.show, `is the terminal at ${JSON.stringify(terminal)} a colony store?`);
+}
+
+/** Where the terminal's frame starts, read off its search field (at the frame's 82, 6). */
+export async function terminalFrame(client: MinecraftClient) {
+  const search = (await screen.widgets(client)).find(widget => widget.className.includes("EditBox"));
+  if (!search) {
+    throw new Error("the terminal shows no search field");
+  }
+  return { left: search.x - 82, top: search.y - 6, search };
+}
+
+/** The centre of the terminal grid's slot `index` (nine to a row, from the frame's 8, 18). */
+export function gridSlot(frame: { left: number; top: number }, index = 0) {
+  return { x: frame.left + 8 + (index % 9) * 18 + 8, y: frame.top + 18 + Math.floor(index / 9) * 18 + 8 };
+}
+
+/** Narrows the terminal grid to one item by typing its name into the terminal's search. */
+export async function searchTerminal(client: MinecraftClient, server: MinecraftServer, text: string) {
+  const { search } = await terminalFrame(client);
+  // A right click on Tom's search clears it.
+  await input.click(client, { x: search.x + 4, y: search.y + 4 }, { button: "right" });
+  await input.click(client, { x: search.x + 4, y: search.y + 4 });
+  if (text) {
+    await input.key(client, { text });
+  }
+  await tick.sprint(server, 2);
+  await frames(client, 3);
+}
+
+/** Turns the colony goods on in the terminal grid and waits for them to be mixed in. */
+export async function showColonyGoods(client: MinecraftClient, server: MinecraftServer,
+  labels: TomsLabels = TOMS_LABELS) {
+  await screen.clickWidget(client, { label: labels.show });
+  for (let attempt = 0; attempt < 6; attempt++) {
+    await tick.sprint(server, 1);
+    await frames(client, 2);
+  }
 }
 
 export type TomsOrder = {
+  /** The item's name as the terminal search finds it, en_us by default. */
+  item: string;
   amount: number;
-  catalog: { toggle: string; item: string };
-  label?: string;
+  keep?: boolean;
+  button?: "left" | "middle";
+  labels?: TomsLabels;
   pause?: (ms: number) => Promise<void>;
   beforeConfirm?: () => Promise<void>;
 };
 
-/** Places an order from the terminal's craftable grid and waits for the confirmation to return to the terminal. */
+/**
+ * Orders one of the colony goods from the terminal: searches the grid for it, clicks its count-0 entry, sets the
+ * amount with the window's steps and the mode, then confirms and waits for the terminal to come back. Colony goods
+ * must be shown.
+ */
 export async function orderAtTomsTerminal(client: MinecraftClient, server: MinecraftServer, order: TomsOrder) {
+  const labels = order.labels ?? TOMS_LABELS;
+  await searchTerminal(client, server, order.item);
   await order.pause?.(1200);
-  await screen.clickWidget(client, { label: order.catalog.toggle });
-  for (let attempt = 0; attempt < 40; attempt++) {
-    await tick.sprint(server, 1);
-    await frames(client, 2);
-    if ((await screen.widgets(client)).some(widget => widget.label === order.catalog.item && widget.visible)) {
-      break;
-    }
-  }
-  await order.pause?.(1800);
-  await screen.clickWidget(client, { label: order.catalog.item });
-  await waitForElement(client, { id: TOMS_ORDERS.chosen, text: order.catalog.item });
+  await input.click(client, gridSlot(await terminalFrame(client)), { button: order.button ?? "left" });
+  await waitForLabel(client, server, labels.once, "the count-0 entry opens the order window");
   await order.pause?.(1200);
+  // The window starts at a stack; -64 brings it to 1 whatever the stack size, then the steps count up.
+  await screen.clickWidget(client, { labelPattern: "-64" });
   let left = Math.max(0, Math.floor(order.amount) - 1);
   for (const step of [64, 10, 1] as const) {
     for (; left >= step; left -= step) {
-      await clickElement(client, { id: TOMS_ORDERS.add(step) });
+      await screen.clickWidget(client, { labelPattern: `+${step}` });
       await order.pause?.(450);
     }
   }
+  if (order.keep) {
+    await screen.clickWidget(client, { label: labels.once });
+    await waitForLabel(client, server, labels.keep, "the mode turns to keeping stock");
+  }
   await frames(client, 2);
   await order.beforeConfirm?.();
-  await clickElement(client, { id: TOMS_ORDERS.confirm });
+  await screen.clickWidget(client, { labelPattern: labels.confirm });
   for (let attempt = 0; attempt < 40; attempt++) {
     await tick.sprint(server, 1);
     await frames(client, 2);
-    if ((await screen.widgets(client)).some(widget => widget.label === (order.label ?? ORDER_BUTTON) && widget.visible)) {
+    if ((await screen.widgets(client)).some(widget => widget.label === labels.show && widget.visible)) {
       return;
     }
   }
-  const said = (await panelElements(client)).find(element => element.id === TOMS_ORDERS.said);
-  throw new Error(`the terminal did not reopen after submitting the order: ${said?.text ?? ""}`);
+  const said = await screen.current(client);
+  throw new Error(`the terminal did not come back after the order: ${JSON.stringify(said)}`);
+}
+
+/** Opens this network's requests from the terminal's left column. */
+export async function openTomsRequests(client: MinecraftClient, server: MinecraftServer,
+  labels: TomsLabels = TOMS_LABELS) {
+  await screen.clickWidget(client, { label: labels.requests });
+  await waitForLabel(client, server, labels.done, "the requests window opens");
+  for (let attempt = 0; attempt < 6; attempt++) {
+    await tick.sprint(server, 1);
+    await frames(client, 2);
+  }
 }

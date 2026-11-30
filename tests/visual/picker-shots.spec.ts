@@ -76,7 +76,7 @@ test("item picker states", async ({}, testInfo) => {
     await openColonyPanelViaBook(server, client, player, founding.standBlock);
     await clickTab(client, "folkways.tab.settings");
     await settle();
-    await openSettingsScope(server, client, "folkways_vanilla:building", "folkways.card.items.tool");
+    await openSettingsScope(server, client, "folkways_core:building", "folkways.card.items.tool");
     await click("folkways.card.items.tool");
     await waitForElement(client, { id: "folkways.selector.close" }, { timeoutMs: 8_000 });
     await settle();

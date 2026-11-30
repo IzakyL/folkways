@@ -233,8 +233,11 @@ public final class HoseGameTests {
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void theConnectionAllowsThirtyTwoBlocksButNoMore(GameTestHelper helper) {
-        try (Rig rig = new Rig(helper)) {
+        // The native adapter searches neighboring cabinets, not just this colony.
+        try (Rig rig = new Rig(helper, 260)) {
             HoseSession session = rig.open();
+            helper.assertValueEqual(session.hydrantId(), rig.cabinet.getHydrantId(),
+                "the distance is measured against the actual connected cabinet");
             Vec3 cabinet = Vec3.atCenterOf(rig.cabinet.getBlockPos());
             rig.body.mob().setPos(cabinet.add(HandheldNozzleBindingApi.MAX_BINDING_DISTANCE, 0, 0));
             helper.assertTrue(session.valid(), "the native thirty-two block boundary is inclusive");

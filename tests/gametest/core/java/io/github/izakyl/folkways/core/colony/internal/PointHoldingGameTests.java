@@ -67,14 +67,19 @@ public final class PointHoldingGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void aLoadedNativePointReleasesWhenItsDeclaredBlockPredicateStopsMatching(GameTestHelper helper) {
+    public static void anUnprotectedNativePointIsReleasedWhenItsDeclaredBlockPredicateFails(GameTestHelper helper) {
         var level = helper.getLevel(); var cell = helper.absolutePos(new BlockPos(1, 1, 1));
         level.setBlockAndUpdate(cell, Blocks.COMPOSTER.defaultBlockState()); WorldPos at = WorldPos.of(level, cell);
         Claims claims = new Claims(UUID.randomUUID()); AtomicReference<ClaimRelease> why = new AtomicReference<>();
         claims.setReleasedListener((claim, release) -> why.set(release));
-        claims.hold(level.getServer(), OWNER, new Claimed.Point(at)).orElseThrow();
+        var held = claims.hold(level.getServer(), OWNER, new Claimed.Point(at)).orElseThrow();
         level.setBlockAndUpdate(cell, Blocks.STONE.defaultBlockState()); claims.reconcile(level.getServer());
-        helper.assertTrue(claims.at(at).isEmpty() && why.get() == ClaimRelease.GONE, "loaded invalid native contents release their position and notify the owner");
+        helper.assertTrue(claims.at(at).isEmpty() && why.get() == ClaimRelease.GONE,
+            "invalid unprotected native contents release the claim");
+        level.setBlockAndUpdate(cell, Blocks.COMPOSTER.defaultBlockState());
+        claims.reconcile(level.getServer());
+        helper.assertTrue(claims.get(held.id()).isEmpty(),
+            "restoring the native block does not revive the registration");
         helper.succeed();
     }
 

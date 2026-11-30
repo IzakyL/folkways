@@ -12,14 +12,14 @@ final class ScriptStd {
     private static final Map<String, String> SOURCES = Map.of(
         "math", read("math"), "text", read("text"), "ik", read("ik"), "sweep", read("sweep"),
         "_sweep_path", read("_sweep_path"), "position", read("position"), "ballistics", read("ballistics"),
-        "_ballistics", read("_ballistics"));
+        "_ballistics", read("_ballistics"), "building", read("building"));
 
     private ScriptStd() {
     }
 
     static ResourceLocation resolve(String label) {
-        String name = label.substring("@std//".length());
-        if (!SOURCES.containsKey(name)) {
+        String name = label.equals("@folkways//building") ? "building" : label.substring("@std//".length());
+        if (!SOURCES.containsKey(name) || (name.equals("building") && !label.equals("@folkways//building"))) {
             return null;
         }
         return ResourceLocation.fromNamespaceAndPath(NAMESPACE, name);

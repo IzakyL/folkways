@@ -3,7 +3,7 @@ package io.github.izakyl.folkways.assistant.net;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.izakyl.folkways.assistant.AssistantMod;
-import io.github.izakyl.folkways.assistant.tool.api.ToolReply;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
 import io.github.izakyl.folkways.assistant.tool.internal.ScriptHost.RunReply;
 import io.github.izakyl.folkways.assistant.tool.internal.ScriptHost;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;

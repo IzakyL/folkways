@@ -68,6 +68,9 @@ public final class CardView {
     static final String ERROR = KEY + "error.";
     private static final ItemStack BUTTON = new ItemStack(Items.REDSTONE_TORCH);
     private static final ItemStack TOGGLE = new ItemStack(Items.CLOCK);
+    /** The mark of a command that takes its facility out of the colony. */
+    private static final ResourceLocation REMOVES = ResourceLocation.fromNamespaceAndPath("folkways_core",
+        "textures/gui/card/release.png");
     private static final int GOOD = 0xFF557A46;
     private static final int BAD = 0xFF9A3324;
     private static final int BUSY = 0xFFB07A1E;
@@ -76,10 +79,14 @@ public final class CardView {
     private static final int GAP = 2;
     private static final float MIN_WIDTH = 164;
     private static final float MAX_ROW = 320;
+    /** A compact card's least and most width, frame included, as it stands small in the world. */
+    private static final float COMPACT_MIN_WIDTH = 40;
+    private static final float COMPACT_MAX_ROW = 160;
     // A section's frame: its padding on either side.
     private static final float FRAME = 8;
     private static final float ROWS_WIDTH = 220;
     private static final int FIGURE = 34;
+    private static final int COMPACT_FIGURE = 22;
     // A choice with more options than this offers them in a picker rather than side by side.
     private static final long REFUSAL_MS = 6000;
     private static final Map<UUID, Refusal> REFUSED = new ConcurrentHashMap<>();
@@ -131,6 +138,35 @@ public final class CardView {
         default boolean scrolls() {
             return true;
         }
+
+        /**
+         * The one quadrant of the card this window shows, a side's information or its controls; empty for the whole
+         * card. Elements keep their indices in the whole card, and the commands shown take the hotkeys from the first.
+         */
+        default Optional<Quadrant> quadrant() {
+            return Optional.empty();
+        }
+
+        /**
+         * Whether the card is drawn small, as it stands in the world beside what it works: commands as icons with
+         * their names in their tooltips, settings on tight lines, no wider than 160 pixels and a frame.
+         */
+        default boolean compact() {
+            return false;
+        }
+    }
+
+    /** One side of a card, its information or its controls. */
+    public record Quadrant(Card.Side side, Card.Face face) {
+        public Quadrant {
+            java.util.Objects.requireNonNull(side);
+            java.util.Objects.requireNonNull(face);
+        }
+
+        /** The elements this quadrant of the card holds, each with its index in the whole card. */
+        public List<Card.IndexedElement> of(Card card) {
+            return card.elements(side, face);
+        }
     }
 
     private record Refusal(Component text, long until) {
@@ -144,7 +180,10 @@ public final class CardView {
     private UIElement page = Rows.page();
     private ScrollerView body = Rows.fills(Rows.box());
     private float nameWidth;
-    private float widest = MIN_WIDTH;
+    private final boolean compact;
+    private final float maxRow;
+    private final int figure;
+    private float widest;
     private float estimate;
     private Runnable[] refusalTick = new Runnable[1];
     private UIElement strip;
@@ -162,6 +201,22 @@ public final class CardView {
         this.status = status;
         this.host = host;
         this.values = status.card().withFallbacks(status.parameters());
+        this.compact = host.compact();
+        this.maxRow = compact ? COMPACT_MAX_ROW : MAX_ROW;
+        this.figure = compact ? COMPACT_FIGURE : FIGURE;
+        this.widest = compact ? COMPACT_MIN_WIDTH : MIN_WIDTH;
+    }
+
+    /** The elements the host shows of a card, each with its index in the whole card. */
+    public static List<Card.IndexedElement> shown(Card card, Host host) {
+        return host.quadrant().map(quadrant -> quadrant.of(card)).orElseGet(() -> {
+            List<Card.IndexedElement> all = new ArrayList<>();
+            List<Card.Element> elements = card.elements();
+            for (int index = 0; index < elements.size(); index++) {
+                all.add(new Card.IndexedElement(index, elements.get(index)));
+            }
+            return all;
+        });
     }
 
     /** The card drawn for this status, in a scroll view named as the card's body. */
@@ -270,7 +325,7 @@ public final class CardView {
 
     /** How wide the card would like to be: its widest line, within reason. */
     public float width() {
-        return Math.min(MAX_ROW, widest);
+        return Math.min(maxRow, widest);
     }
 
     /** How tall the card is once laid out, or as near as it can tell before. */
@@ -289,21 +344,23 @@ public final class CardView {
         }
         page.addChildren(refusal());
         into = page;
-        List<Card.Element> elements = status.card().elements();
+        List<Card.IndexedElement> elements = shown(status.card(), host);
         // Settings a line each share a column for their names; those laid side by side wear theirs above.
         boolean sideBySide = false;
-        for (Card.Element element : elements) {
+        for (Card.IndexedElement each : elements) {
+            Card.Element element = each.element();
             if (element instanceof Card.Element.Heading heading) {
                 sideBySide = heading.layout() == Card.Layout.ROW;
             } else if (!sideBySide && (element instanceof Card.Element.Choice || element instanceof Card.Element.Number
                 || element instanceof Card.Element.Flag || element instanceof Card.Element.Items)) {
                 nameWidth = Math.max(nameWidth, Name.width(icon(((Card.Element.Parameter) element).icon(), ItemStack.EMPTY),
-                    nameOf(element), element instanceof Card.Element.Choice ? "WW" : ""));
+                    nameOf(element), element instanceof Card.Element.Choice ? "WW" : "", nameRoom()));
             }
         }
         int slot = 0;
-        for (int index = 0; index < elements.size(); index++) {
-            Card.Element element = elements.get(index);
+        for (Card.IndexedElement each : elements) {
+            int index = each.index();
+            Card.Element element = each.element();
             if (!(element instanceof Card.Element.Button || element instanceof Card.Element.Target
                 || element instanceof Card.Element.Toggle)) {
                 strip = null;
@@ -363,11 +420,11 @@ public final class CardView {
         }
         float line = strip.getChildren().stream().map(CommandButton.class::cast)
             .reduce(0f, (sum, each) -> sum + each.width() + GAP, Float::sum);
-        float within = line % MAX_ROW;
-        if (within > 0 && within + press.width() > MAX_ROW) {
+        float within = line % maxRow;
+        if (within > 0 && within + press.width() > maxRow) {
             grow(CommandButton.SIZE + GAP);
         }
-        widest = Math.max(widest, Math.min(MAX_ROW, line + press.width()));
+        widest = Math.max(widest, Math.min(maxRow, line + press.width()));
         strip.addChildren(press);
     }
 
@@ -426,10 +483,10 @@ public final class CardView {
     /** Ends the open section: one laid side by side asks for the width of its line, to stand beside the next. */
     private void close() {
         if (section != null && side) {
-            float wanted = Math.min(MAX_ROW, reach + FRAME);
+            float wanted = Math.min(maxRow, reach + FRAME);
             section.layout(layout -> layout.width(wanted));
             widest = Math.max(widest, wanted);
-            grow((float) Math.ceil(reach / (MAX_ROW - FRAME)) * (34 + GAP));
+            grow((float) Math.ceil(reach / (maxRow - FRAME)) * (34 + GAP));
         }
         section = null;
         strip = null;
@@ -459,11 +516,15 @@ public final class CardView {
             return;
         }
         UIElement row = setting(id, name);
-        row.addChildren(Rows.spacer());
+        // A compact card's controls stand in a column of their own right after the names, a table of one line each;
+        // a full card's at the far end.
+        if (!compact) {
+            row.addChildren(Rows.spacer());
+        }
         row.addChildren(controls);
         add(row);
-        widest = Math.max(widest, Math.min(MAX_ROW, nameWidth + width + 3 * GAP + 4 + FRAME));
-        grow(Math.max(height, 12) + 4 + 5);
+        widest = Math.max(widest, Math.min(maxRow, nameWidth + width + 3 * GAP + 4 + FRAME));
+        grow(Math.max(height, 12) + (compact ? 2 + 3 : 4 + 5));
     }
 
     // ---------------------------------------------------------------- state
@@ -588,7 +649,14 @@ public final class CardView {
         String routine = button.routine();
         KeyMapping key = host.key(slot);
         Component label = label(button.label(), routine);
-        CommandButton press = new CommandButton(icon(button.icon(), BUTTON)).key(key).label(label).paper();
+        CommandButton press = new CommandButton(button.removes() ? ItemStack.EMPTY : icon(button.icon(), BUTTON))
+            .key(key).paper();
+        if (!compact) {
+            press.label(label);
+        }
+        if (button.removes()) {
+            press.sprite(REMOVES).tint(BAD);
+        }
         Tokens.name(press, ID + "button." + routine);
         Optional<String> disabled = disabled(routine);
         press.setActive(disabled.isEmpty());
@@ -601,8 +669,11 @@ public final class CardView {
     private CommandButton target(Card.Element.Target target, int index, int slot) {
         KeyMapping key = host.key(slot);
         Component label = label(target.label(), target.routine());
-        CommandButton press = new CommandButton(icon(target.icon(), BUTTON)).key(key).label(label)
+        CommandButton press = new CommandButton(icon(target.icon(), BUTTON)).key(key)
             .byDefault(target.defaultCommand() && host.picks()).paper();
+        if (!compact) {
+            press.label(label);
+        }
         Tokens.name(press, ID + "target." + target.routine());
         Optional<String> disabled = disabled(Card.Element.Target.statusKey(index));
         press.setActive(disabled.isEmpty() && host.picks());
@@ -618,8 +689,10 @@ public final class CardView {
         String trigger = toggle.trigger();
         KeyMapping key = host.key(slot);
         boolean on = status.triggers().getOrDefault(trigger, false);
-        CommandButton press = new CommandButton(icon(toggle.icon(), TOGGLE)).key(key)
-            .label(Component.literal(trigger)).lamp(on).paper();
+        CommandButton press = new CommandButton(icon(toggle.icon(), TOGGLE)).key(key).lamp(on).paper();
+        if (!compact) {
+            press.label(Component.literal(trigger));
+        }
         Tokens.name(press, ID + "toggle." + trigger);
         if (on) {
             press.addClass("folkways_chosen");
@@ -638,8 +711,9 @@ public final class CardView {
     private UIElement setting(String id, Name name) {
         UIElement line = new UIElement();
         line.addClass("folkways_row");
-        line.layout(layout -> layout.flexDirection(FlexDirection.ROW).widthPercent(100).flexWrap(FlexWrap.WRAP)
-            .alignItems(AlignItems.CENTER).gapAll(GAP).paddingAll(2).flexShrink(0));
+        line.layout(layout -> layout.flexDirection(FlexDirection.ROW).widthPercent(100)
+            .flexWrap(compact ? FlexWrap.NO_WRAP : FlexWrap.WRAP)
+            .alignItems(AlignItems.CENTER).gapAll(GAP).paddingAll(compact ? 1 : 2).flexShrink(0));
         Tokens.name(line, id);
         float shared = nameWidth;
         name.layout(layout -> layout.width(shared));
@@ -657,7 +731,7 @@ public final class CardView {
         int chosen = value instanceof Value.Text text ? choice.options().indexOf(text.value()) : -1;
         Optional<String> disabled = disabled(Card.Element.Choice.statusKey(index));
         Component title = label(choice.label(), choice.param());
-        Name name = new Name(icon(choice.icon(), ItemStack.EMPTY), title, key);
+        Name name = new Name(icon(choice.icon(), ItemStack.EMPTY), title, key, nameRoom(), compact);
         boolean icons = IntStream.range(0, choice.options().size())
             .anyMatch(option -> !optionIcon(choice, option).isEmpty());
         UIElement set = new UIElement();
@@ -684,9 +758,10 @@ public final class CardView {
             width += chip.width();
         }
         // What does not fit beside the name, or above in a section laid side by side, is picked from a list.
-        float room = MAX_ROW - FRAME - (side ? 0 : nameWidth + 3 * GAP + 4 + FRAME);
+        float room = maxRow - FRAME - (side ? 0 : nameWidth + 3 * GAP + 4 + FRAME);
         if (choice.options().size() > Segments.MOST || width > room) {
-            lay(ID + "choice." + choice.param(), name, 120, 20, opener(choice, index, chosen, disabled, title));
+            lay(ID + "choice." + choice.param(), name, compact ? 64 : 120, 20,
+                opener(choice, index, chosen, disabled, title));
         } else {
             lay(ID + "choice." + choice.param(), name, Math.max(0, width), Chip.height(icons), set);
         }
@@ -700,12 +775,16 @@ public final class CardView {
     private Button opener(Card.Element.Choice choice, int index, int chosen, Optional<String> disabled,
                           Component title) {
         Button press = Rows.wearing();
-        press.layout(layout -> layout.widthAuto().minWidth(80).maxWidth(160).height(20).flexShrink(1));
-        if (chosen >= 0) {
-            press.addChildren(Rows.icon(optionIcon(choice, chosen)), Rows.worn(optionLabel(choice, chosen)));
-        } else {
-            press.addChildren(Rows.worn(Rows.placeholder(Component.translatable(ID + "choice.none"))));
+        press.layout(layout -> layout.widthAuto().minWidth(compact ? 40 : 80).maxWidth(compact ? 72 : 160)
+            .height(compact ? 18 : 20).flexShrink(1));
+        Label worn = Rows.worn(chosen >= 0 ? optionLabel(choice, chosen)
+            : Rows.placeholder(Component.translatable(ID + "choice.none")));
+        // Words too long for the button roll while it is pointed at, rather than spill past it.
+        worn.textStyle(style -> style.textWrap(TextWrap.HOVER_ROLL));
+        if (chosen >= 0 && !optionIcon(choice, chosen).isEmpty()) {
+            press.addChildren(Rows.icon(optionIcon(choice, chosen)));
         }
+        press.addChildren(worn);
         Tokens.name(press, ID + "choice." + choice.param() + ".open");
         press.setActive(disabled.isEmpty());
         press.style(style -> style.tooltips(title, disabled.map(CardView::why)
@@ -758,7 +837,7 @@ public final class CardView {
         String param = number.param();
         Value value = values.get(param);
         Component title = label(number.label(), param);
-        Name name = new Name(icon(number.icon(), ItemStack.EMPTY), title, null);
+        Name name = new Name(icon(number.icon(), ItemStack.EMPTY), title, null, nameRoom(), compact);
         CommandButton down = stepper(number, index, slot + 1, -1, value, title);
         CommandButton up = stepper(number, index, slot, 1, value, title);
         UIElement shown;
@@ -782,20 +861,20 @@ public final class CardView {
             field.setNumbersOnlyDouble(number.min(), number.max());
             field.textFieldStyle(style -> style.placeholder(Component.empty()));
             field.setText(amount.getString(), false);
-            field.layout(layout -> layout.width(FIGURE + 6).height(16).flexShrink(0));
+            field.layout(layout -> layout.width(figure + 6).height(16).flexShrink(0));
             field.style(style -> style.tooltips(title, Component.translatable(ID + "number.typed",
                 figure(number.min()), figure(number.max()))));
             shown = field;
             Tokens.name(field, ID + "number." + param + ".field");
         } else {
-            Label figure = Rows.value(amount);
-            figure.layout(layout -> layout.width(FIGURE).flexShrink(0));
-            figure.textStyle(style -> style.textAlignHorizontal(
+            Label figured = Rows.value(amount);
+            figured.layout(layout -> layout.width(figure).flexShrink(0));
+            figured.textStyle(style -> style.textAlignHorizontal(
                 com.lowdragmc.lowdraglib2.gui.ui.data.Horizontal.CENTER).adaptiveWidth(false));
-            Tokens.name(figure, ID + "number." + param + ".value");
-            shown = figure;
+            Tokens.name(figured, ID + "number." + param + ".value");
+            shown = figured;
         }
-        lay(ID + "number." + param, name, 2 * CommandButton.SIZE + FIGURE + 6 + 2 * GAP, CommandButton.SIZE,
+        lay(ID + "number." + param, name, 2 * CommandButton.SIZE + figure + 6 + 2 * GAP, CommandButton.SIZE,
             down, shown, up);
     }
 
@@ -850,7 +929,8 @@ public final class CardView {
         });
         box.style(style -> style.tooltips(title, tip));
         Tokens.name(box, ID + "flag." + param);
-        lay(ID + "flag." + param + ".line", new Name(icon(flag.icon(), ItemStack.EMPTY), title, null), 16, 16, box);
+        lay(ID + "flag." + param + ".line",
+            new Name(icon(flag.icon(), ItemStack.EMPTY), title, null, nameRoom(), compact), 16, 16, box);
     }
 
     /** A list of item rules: the first one's icon and what they come to; a click opens the item picker on them. */
@@ -858,9 +938,10 @@ public final class CardView {
         String param = items.param();
         List<ItemFilter> held = values.get(param) instanceof Value.Items list ? list.filters() : List.of();
         Component title = label(items.label(), param);
-        Name name = new Name(icon(items.icon(), ItemStack.EMPTY), title, null);
+        Name name = new Name(icon(items.icon(), ItemStack.EMPTY), title, null, nameRoom(), compact);
         Button press = Rows.wearing();
-        press.layout(layout -> layout.widthAuto().minWidth(80).maxWidth(160).height(20).flexShrink(1));
+        press.layout(layout -> layout.widthAuto().minWidth(compact ? 40 : 80).maxWidth(compact ? 72 : 160)
+            .height(compact ? 18 : 20).flexShrink(1));
         Component summary = held.isEmpty() ? Rows.placeholder(Component.translatable(ID + "items.none"))
             : held.size() == 1 ? ItemPicker.labelOf(held.getFirst())
             : Component.translatable(ID + "items.more", ItemPicker.labelOf(held.getFirst()), held.size() - 1);
@@ -926,7 +1007,7 @@ public final class CardView {
                     || BuiltInRegistries.ITEM.get(filter.id()) instanceof BlockItem);
             }
         });
-        lay(ID + "items." + param + ".line", name, 120, 20, press);
+        lay(ID + "items." + param + ".line", name, compact ? 64 : 120, 20, press);
     }
 
     // ---------------------------------------------------------------- what the facility tells
@@ -986,7 +1067,8 @@ public final class CardView {
     private UIElement lines() {
         UIElement told = new UIElement();
         told.addClass("folkways_card");
-        told.layout(layout -> layout.flexDirection(FlexDirection.COLUMN).widthPercent(100).paddingAll(4).gapAll(2)
+        told.layout(layout -> layout.flexDirection(FlexDirection.COLUMN).widthPercent(100).paddingAll(compact ? 2 : 4)
+            .gapAll(compact ? 1 : 2)
             .flexShrink(0));
         Tokens.name(told, ID + "lines");
         for (Line line : status.lines()) {
@@ -1166,6 +1248,11 @@ public final class CardView {
     private static Component named(@Nullable KeyMapping key, Component title) {
         return key == null || key.isUnbound() ? title : title.copy().append(Component.literal(" [")
             .append(key.getTranslatedKeyMessage()).append("]").withStyle(ChatFormatting.GRAY));
+    }
+
+    /** How wide a setting's name runs before it wraps: a compact card keeps its names short. */
+    private int nameRoom() {
+        return compact ? Name.COMPACT_NAME_ROOM : Name.NAME_ROOM;
     }
 
     private void grow(float by) {

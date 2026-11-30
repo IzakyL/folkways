@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person.walk;
 
+import io.github.izakyl.folkways.core.resident.api.Breathable;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.world.api.ClimbableBlocks;
 import io.github.izakyl.folkways.core.world.api.Footing;
@@ -124,13 +125,13 @@ public final class ResidentNodeEvaluatorGameTests {
         var region = Structures.region(level, feet.offset(-2, -2, -2), feet.offset(2, 3, 2));
         var flooded = new ObstructedPathRegion(level, feet, region,
             Map.of(feet.above(), Blocks.WATER.defaultBlockState()));
-        helper.assertTrue(Breathing.canStay(mob, level, feet), "the actual world has air at head height");
-        helper.assertFalse(Breathing.canStay(mob, flooded, feet), "the search sees its hypothetical water");
+        helper.assertTrue(Breathable.canStay(mob, level, feet), "the actual world has air at head height");
+        helper.assertFalse(Breathable.canStay(mob, flooded, feet), "the search sees its hypothetical water");
         level.setBlock(feet.above(), Blocks.WATER.defaultBlockState(), 2);
         var drained = new ObstructedPathRegion(level, feet, region,
             Map.of(feet.above(), Blocks.AIR.defaultBlockState()));
-        helper.assertFalse(Breathing.canStay(mob, level, feet), "the actual world now has water");
-        helper.assertTrue(Breathing.canStay(mob, drained, feet), "the search sees hypothetical air");
+        helper.assertFalse(Breathable.canStay(mob, level, feet), "the actual world now has water");
+        helper.assertTrue(Breathable.canStay(mob, drained, feet), "the search sees hypothetical air");
         helper.succeed();
     }
 

@@ -33,7 +33,14 @@ public final class DamageControlMarks implements OverheadTools.Marks {
     }
 
     public static void install(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> OverheadTools.registerMarks(MARKS));
+        event.enqueueWork(() -> {
+            OverheadTools.registerLens(new OverheadTools.Lens(DamageControlContent.ID,
+                "folkways.delegation.folkways_vanilla.damage_control", "folkways.overhead.lens.damage_control.tip",
+                OverheadTools.Lens.DAMAGE_CONTROL));
+            OverheadTools.zoneLens(DamageControlContent.ID, DamageControlContent.ID);
+            OverheadTools.registerMarks(MARKS);
+            OverheadTools.overheadOnlyZoneCard(DamageControlContent.ID);
+        });
     }
 
     public static void heard(DamageControlState packet) {
@@ -45,6 +52,11 @@ public final class DamageControlMarks implements OverheadTools.Marks {
         }
         MARKS.state = packet;
         MARKS.receivedAt = Util.getMillis();
+    }
+
+    @Override
+    public net.minecraft.resources.ResourceLocation lens() {
+        return DamageControlContent.ID;
     }
 
     @Override

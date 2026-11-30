@@ -146,11 +146,6 @@ def main():
         segments.append(path)
         timeline.append({**shot, "start": offset, "duration": actual})
         offset += actual
-    card = build.render_card("ending")
-    if card:
-        segments.append(card[0])
-        timeline.append({"name": "card:ending", "start": offset, "duration": card[1]})
-        offset += card[1]
     listing = Path(build.OUT) / "concat.txt"
     listing.write_text("".join(f"file '{Path(p).resolve()}'\n" for p in segments))
     native = Path(build.WORK) / "folkways-storage-native.mp4"

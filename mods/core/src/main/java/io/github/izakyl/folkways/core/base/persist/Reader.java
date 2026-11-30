@@ -63,6 +63,10 @@ public final class Reader {
         return tag.contains(key, Tag.TAG_INT_ARRAY) ? Optional.of(tag.getIntArray(key)) : Optional.empty();
     }
 
+    public Optional<long[]> longArray(String key) {
+        return tag.contains(key, Tag.TAG_LONG_ARRAY) ? Optional.of(tag.getLongArray(key)) : Optional.empty();
+    }
+
     public List<ResourceLocation> ids(String key) {
         ListTag list = tag.getList(key, Tag.TAG_STRING);
         List<ResourceLocation> ids = new ArrayList<>(list.size());

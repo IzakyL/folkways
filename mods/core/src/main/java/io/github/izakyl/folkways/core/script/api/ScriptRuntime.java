@@ -13,6 +13,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import net.minecraft.resources.ResourceLocation;
@@ -151,7 +152,8 @@ public final class ScriptRuntime {
     public Loaded load(ResourceLocation id, String source, Function<ResourceLocation, Optional<String>> libraries) {
         try (Mutability scope = Mutability.create("script", id)) {
             Map<ResourceLocation, Module> loaded = new LinkedHashMap<>();
-            Module root = withMemory(() -> execute(compile(id, source), libraries, scope, loaded,
+            Module root = withMemory(() -> execute(compile(id, source),
+                (wanted, standard) -> standard.or(() -> libraries.apply(wanted)), scope, loaded,
                 new LinkedHashSet<>(), (module, thread) -> module, newBudget()));
             return new Loaded(root, loaded);
         }
@@ -178,6 +180,12 @@ public final class ScriptRuntime {
 
     public <T> T evaluate(Compiled compiled, BindingBudget budget,
             Function<ResourceLocation, Optional<String>> libraries, Evaluation<T> work) {
+        return evaluate(compiled, budget, (wanted, standard) -> standard.or(() -> libraries.apply(wanted)), work);
+    }
+
+    // A recorded run supplies the exact source of every imported module, including standard modules.
+    public <T> T evaluate(Compiled compiled, BindingBudget budget,
+            BiFunction<ResourceLocation, Optional<String>, Optional<String>> libraries, Evaluation<T> work) {
         try (Mutability scope = Mutability.create("script", compiled.id)) {
             return withMemory(() -> execute(compiled, libraries, scope, new LinkedHashMap<>(),
                 new LinkedHashSet<>(), work, budget));
@@ -215,7 +223,8 @@ public final class ScriptRuntime {
         return thread;
     }
 
-    private <T> T execute(Compiled compiled, Function<ResourceLocation, Optional<String>> libraries,
+    private <T> T execute(Compiled compiled,
+            BiFunction<ResourceLocation, Optional<String>, Optional<String>> libraries,
             Mutability scope, Map<ResourceLocation, Module> loaded, Set<ResourceLocation> loading,
             Evaluation<T> work, BindingBudget budget) {
         ResourceLocation id = compiled.id;
@@ -241,7 +250,7 @@ public final class ScriptRuntime {
                 throw new ScriptFault(ScriptFault.Kind.LOAD, written + " works only inside a facility routine's "
                     + "source; trial the routine with probe(routine=...)", null);
             }
-            Optional<String> text = ScriptStd.source(wanted).or(() -> libraries.apply(wanted));
+            Optional<String> text = libraries.apply(wanted, ScriptStd.source(wanted));
             if (text.isEmpty()) {
                 return null;
             }

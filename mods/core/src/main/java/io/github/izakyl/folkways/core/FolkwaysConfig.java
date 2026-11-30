@@ -20,6 +20,7 @@ public final class FolkwaysConfig {
     private static final ModConfigSpec.IntValue PLAN_HORIZON_DEPTH;
 
     private static final ModConfigSpec.IntValue TRAVEL_CEILING_MICROS;
+    private static final ModConfigSpec.DoubleValue FAST_WALK_MULTIPLIER;
 
     private static final ModConfigSpec.IntValue SOLVE_THREADS;
 
@@ -28,6 +29,18 @@ public final class FolkwaysConfig {
 
     private static final ModConfigSpec.IntValue SCRIPT_ALLOCATION_MIB;
     private static final ModConfigSpec.IntValue SCRIPT_CUMULATIVE_MIB;
+
+    private static final ModConfigSpec.IntValue MAX_BUILD_CELLS;
+    private static final ModConfigSpec.BooleanValue SIMPLE_CONSTRUCTION;
+    private static final ModConfigSpec.LongValue MAX_BLUEPRINT_VOLUME;
+    private static final ModConfigSpec.IntValue DRAW_SECONDS;
+    private static final ModConfigSpec.ConfigValue<List<? extends Number>> BUILDING_HASTE;
+
+    private static final ModConfigSpec.IntValue SURFACE_SMOOTHING_RADIUS;
+    private static final ModConfigSpec.DoubleValue SURFACE_CURVATURE_DEGREES;
+
+
+    public static final ModConfigSpec.EnumValue<BuildingScripts> BUILDING_SCRIPTS;
 
     public static final ModConfigSpec SPEC;
 
@@ -52,6 +65,12 @@ public final class FolkwaysConfig {
         BUILDER.pop();
 
         BUILDER.push("perks");
+        BUILDING_HASTE = BUILDER
+            .comment("What one rank of the builder's quick hands does to the time a placement takes, read",
+                "as a multiplier on the base wind-up: the first entry is rank 1, the second rank 2, and so",
+                "on. Below 1 is faster, above 1 slower, and a rank past the end of the list counts as no",
+                "change at all. Shorten the list to cap how far the perk carries.")
+            .<Number>defineList("buildingHaste", List.of(1.0D / 1.1D, 1.0D / 1.2D, 1.0D / 1.35D), () -> 1.0D, HASTE_STEP);
         ASCETIC_APPETITE = BUILDER
             .comment("What one rank of ascetic does to how fast a resident tires, as a multiplier on the",
                 "vanilla exhaustion rate. Below 1 means a smaller appetite and fewer meals; above 1 means",
@@ -83,6 +102,9 @@ public final class FolkwaysConfig {
         BUILDER.pop();
 
         BUILDER.push("navigation");
+        FAST_WALK_MULTIPLIER = BUILDER
+            .comment("Walking speed multiplier on blocks tagged folkways_core:fast_walk.")
+            .defineInRange("fastWalkMultiplier", 1.3D, 1.0D, 4.0D);
         TRAVEL_CEILING_MICROS = BUILDER
             .comment("Microseconds per tick the whole server may spend working out where residents can",
                 "walk and observe, shared between colonies and dimensions. At most half of the time",
@@ -113,10 +135,47 @@ public final class FolkwaysConfig {
             .defineInRange("cumulativeAllocationMiB", 256, 1, 2048);
         BUILDER.pop();
 
+        BUILDER.push("blueprints");
+        SIMPLE_CONSTRUCTION = BUILDER
+            .comment("Builders stop upon entering their work area and build in place without access scaffolds.",
+                "Materials, tools and work time are unchanged. Read while the work runs; not stored in orders.")
+            .define("simpleConstruction", false);
+        MAX_BUILD_CELLS = BUILDER
+            .comment("Most cells one blueprint or drawn pattern may set, including cells it digs out.",
+                "Also caps draft scans and sampled voxel layers, including overlapping layers.")
+            .defineInRange("maxBuildCells", 262_144, 1, 4_194_304);
+        MAX_BLUEPRINT_VOLUME = BUILDER
+            .comment("Maximum bounding-box volume in cells for a blueprint or finished draft.",
+                "Bounds the volume walked before occupied cells are counted.")
+            .defineInRange("maxBlueprintVolume", 33_554_432L, 1L, 1_073_741_824L);
+        DRAW_SECONDS = BUILDER
+            .comment("Longest one pattern may take to draw, in seconds, before it is stopped and refused.",
+                "Includes both Starlark evaluation and native fitting.")
+            .defineInRange("drawSeconds", 30, 1, 3_600);
+        BUILDER.pop();
+
+        BUILDER.push("districts");
+        SURFACE_SMOOTHING_RADIUS = BUILDER.defineInRange("surfaceSmoothingRadius", 3, 1, 8);
+        SURFACE_CURVATURE_DEGREES = BUILDER.defineInRange("surfaceCurvatureDegrees", 30.0D, 0.0D, 180.0D);
+        BUILDER.pop();
+
+        BUILDER.push("buildings");
+        BUILDING_SCRIPTS = BUILDER.comment("Which building scripts may run: all, server data packs only, or off.")
+            .defineEnum("scripts", BuildingScripts.ALL);
+        BUILDER.pop();
+
         SPEC = BUILDER.build();
     }
 
     private FolkwaysConfig() {
+    }
+
+    public enum BuildingScripts {
+        ALL, SERVER, OFF
+    }
+
+    public static BuildingScripts buildingScripts() {
+        return read(BUILDING_SCRIPTS);
     }
 
     public enum Mode {
@@ -150,6 +209,10 @@ public final class FolkwaysConfig {
         return read(PLAN_HORIZON_TICKS);
     }
 
+    public static double fastWalkMultiplier() {
+        return read(FAST_WALK_MULTIPLIER);
+    }
+
     public static long travelCeilingMicros() {
         return read(TRAVEL_CEILING_MICROS);
     }
@@ -168,6 +231,34 @@ public final class FolkwaysConfig {
 
     public static long scriptCumulativeAllocationBytes() {
         return read(SCRIPT_CUMULATIVE_MIB) * 1_048_576L;
+    }
+
+    public static int maxBuildCells() {
+        return read(MAX_BUILD_CELLS);
+    }
+
+    public static boolean simpleConstruction() {
+        return read(SIMPLE_CONSTRUCTION);
+    }
+
+    public static long maxBlueprintVolume() {
+        return read(MAX_BLUEPRINT_VOLUME);
+    }
+
+    public static int drawSeconds() {
+        return read(DRAW_SECONDS);
+    }
+
+    public static List<? extends Number> buildingHaste() {
+        return read(BUILDING_HASTE);
+    }
+
+    public static int surfaceSmoothingRadius() {
+        return read(SURFACE_SMOOTHING_RADIUS);
+    }
+
+    public static double surfaceCurvatureDegrees() {
+        return read(SURFACE_CURVATURE_DEGREES);
     }
 
     private static <T> T read(ModConfigSpec.ConfigValue<T> value) {

@@ -10,7 +10,7 @@ import io.github.izakyl.folkways.assistant.tool.ConfirmedAction;
 import io.github.izakyl.folkways.assistant.tool.api.ActionRegistry;
 import io.github.izakyl.folkways.assistant.tool.api.CaptureRequest;
 import io.github.izakyl.folkways.assistant.tool.api.ConfirmationQueue;
-import io.github.izakyl.folkways.assistant.tool.api.ToolReply;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
 import io.github.izakyl.folkways.assistant.tool.internal.ActionBatch;
 import io.github.izakyl.folkways.core.front.api.Ghost;
 import io.github.izakyl.folkways.core.front.api.Shape;
@@ -592,6 +592,7 @@ final class AssistantSession {
         marks.addProperty("tool", marked.tool());
         marks.addProperty("dimension", marked.dimension().location().toString());
         marks.addProperty("tick", marked.tick());
+        marks.add("site", xyz(marked.site()));
         var points = new JsonArray();
         for (var point : marked.points()) {
             points.add(xyz(point));

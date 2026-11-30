@@ -354,7 +354,7 @@ public final class FacilityGameTests {
         triggers.forEach(trigger -> switches.put(trigger.routine(), new FacilityDefinition.Switch(trigger, true)));
         return new FacilityDefinition(UUID.randomUUID(), anchor, controls, routines, parameters, readings,
             "Gate", new FacilityExtent(anchor.realm(), anchor.cell().offset(-2, 0, 0), anchor.cell().offset(8, 4, 8)),
-            new Card(List.of()), List.of(), switches, Optional.empty(), List.of());
+            Card.EMPTY, List.of(), switches, Optional.empty(), List.of());
     }
 
     private static Rig.Part part(WorldPos at, String name, SignalType type, Value showing) {

@@ -1,6 +1,8 @@
 package io.github.izakyl.folkways.vanilla.damagecontrol;
 
 import io.github.izakyl.folkways.core.base.persist.Reader;
+import io.github.izakyl.folkways.core.build.api.BuildingCompletion;
+import io.github.izakyl.folkways.core.build.AutomaticMaintenance;
 import io.github.izakyl.folkways.core.base.persist.Writer;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
@@ -28,10 +30,11 @@ import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.core.work.internal.Commit;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.StructureSnapshots;
+import io.github.izakyl.folkways.core.world.api.ChangeCauses;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
-import io.github.izakyl.folkways.vanilla.build.MaintenanceOrders;
+import io.github.izakyl.folkways.core.build.MaintenanceOrders;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import io.netty.buffer.Unpooled;
@@ -75,6 +78,98 @@ public final class DamageControlGameTests {
     @SubscribeEvent
     public static void register(RegisterGameTestsEvent event) {
         event.register(DamageControlGameTests.class);
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void cancelledPlayerBreakDoesNotAcceptLaterDamage(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var at = helper.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlockAndUpdate(at, Blocks.STONE.defaultBlockState());
+        var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.CREATIVE);
+        var event = new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(
+            level, at, level.getBlockState(at), player);
+        event.setCanceled(true);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event);
+        ChangeCauses.environmental(level, at);
+        level.removeBlock(at, false);
+        helper.assertValueEqual(ChangeCauses.cause(level, at), ChangeCauses.Cause.ENVIRONMENT,
+            "cancelled player break must not override the actual environmental cause");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void automaticZoneWaitsForItsUnloadedChunk(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        try {
+            BlockPos distant = new BlockPos(1_000_000, helper.absolutePos(BlockPos.ZERO).getY(), 1_000_000);
+            helper.assertTrue(!level.isLoaded(distant), "the distant site starts unloaded");
+            var building = io.github.izakyl.folkways.core.build.Buildings.completed(colony,
+                new io.github.izakyl.folkways.core.build.Building(UUID.randomUUID(), "test", new CompoundTag(),
+                    "Remote drawing", WorldPos.of(level, distant), net.minecraft.core.Direction.NORTH,
+                    List.of(distant), io.github.izakyl.folkways.core.build.Marks.EMPTY, level.getGameTime()));
+            helper.assertValueEqual(AutomaticMaintenance.request(colony, level, building.id(), "Remote drawing", distant,
+                new net.minecraft.core.Vec3i(1, 1, 1), Optional.empty(), false),
+                BuildingCompletion.Result.UNLOADED, "an unloaded drawing is deferred, not rejected");
+            helper.assertTrue(colony.claims(DamageControlContent.ID).isEmpty(), "no zone before loading");
+            helper.assertValueEqual(AutomaticMaintenance.all(colony).size(),
+                1, "the deferred request is persisted");
+            level.getChunk(distant);
+            AutomaticMaintenance.retry(colony, level.getServer());
+            helper.assertValueEqual(colony.claims(DamageControlContent.ID).size(), 1, "loading creates the zone");
+            helper.assertTrue(AutomaticMaintenance.all(colony).isEmpty(),
+                "the completed request is removed");
+        } finally {
+            colony.raze();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void automaticBaselineRepairsExplosionButAcceptsPlayerDemolition(GameTestHelper helper) {
+        Rig rig = new Rig(helper);
+        Colony colony = Colonies.mint(rig.level.getServer());
+        try {
+            BlockPos corner = rig.target;
+            BlockPos wall = corner.east(4);
+            BlockPos air = corner.east(2);
+            rig.level.setBlockAndUpdate(corner, Blocks.WHITE_WOOL.defaultBlockState());
+            rig.level.setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState());
+            rig.level.setBlockAndUpdate(air, Blocks.AIR.defaultBlockState());
+            io.github.izakyl.folkways.core.build.api.BuildingCompletion.publish(colony, rig.level, corner,
+                new net.minecraft.core.Vec3i(5, 1, 1));
+            var zone = ColonyFront.of(colony).zonesIn(rig.level).getFirst();
+            helper.assertValueEqual(zone.cells().size(), 5, "the full drawing volume is protected");
+            helper.assertTrue(zone.settings().flag("repair"), "automatic damage control enables repair");
+            var presence = colony.service(DamageControlContent.ID, DamageControlPresence.class).orElseThrow();
+            rig.worker.body().setPos(wall.getX() + .5, wall.getY(), wall.getZ() + .5);
+            rig.level.explode(null, corner.getX() + .5, corner.getY() + .5, corner.getZ() + .5,
+                1.5f, Level.ExplosionInteraction.TNT);
+            helper.assertTrue(rig.level.getBlockState(corner).isAir(), "explosion destroyed the corner");
+            var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.CREATIVE);
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(
+                rig.level, wall, rig.level.getBlockState(wall), player));
+            rig.level.removeBlock(wall, false);
+            ChangeCauses.reconcile(rig.level.getServer());
+            presence.survey(List.of(colony.view(rig.level)), 512);
+            presence.refresh(rig.level.getServer());
+            var repairs = repairNodes(presence, colony, rig.level);
+            helper.assertValueEqual(repairs.size(), 1, "only the explosion damage produces a repair");
+            helper.assertValueEqual(((WorkSite.AtBlock) repairs.getFirst().spec().site()).pos(), rig.at(),
+                "the missing corner, not the player's wall, is repaired");
+            rig.worker.body().setPos(corner.getX() - .5, corner.getY(), corner.getZ() + .5);
+            rig.level.setBlockAndUpdate(corner.west().below(), Blocks.STONE.defaultBlockState());
+            rig.store.setItem(0, new ItemStack(Items.WHITE_WOOL));
+            helper.assertTrue(Commit.run(rig.level, repairs.getFirst(), rig.worker) instanceof Outcome.Done,
+                "a resident restores the explosion damage");
+            helper.assertTrue(rig.level.getBlockState(corner).is(Blocks.WHITE_WOOL), "corner restored");
+            helper.assertTrue(rig.level.getBlockState(wall).isAir(), "player's demolition stays");
+            helper.assertTrue(rig.level.getBlockState(air).isAir(), "interior air stays empty");
+        } finally {
+            colony.raze();
+            rig.close();
+        }
+        helper.succeed();
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
@@ -125,6 +220,7 @@ public final class DamageControlGameTests {
                 "protection is drawn as an ordinary zone of its kind");
             var front = ColonyFront.of(colony);
             var area = front.zonesIn(rig.level).getFirst();
+            helper.assertTrue(area.settings().flag("repair"), "new manual zones enable repairs by default");
             helper.assertTrue(io.github.izakyl.folkways.core.front.engine.colony.HeldFacilities.find(colony, area.id())
                 .orElseThrow().card().elements().stream()
                 .anyMatch(element -> element instanceof io.github.izakyl.folkways.core.card.api.Card.Element.Button button
@@ -146,16 +242,18 @@ public final class DamageControlGameTests {
                 front.setDrawn(area.id(), before);
             }
             var presence = colony.service(DamageControlContent.ID, DamageControlPresence.class).orElseThrow();
+            ChangeCauses.environmental(rig.level, rig.target);
             rig.level.setBlock(rig.target, Blocks.AIR.defaultBlockState(), 2);
             presence.survey(List.of(colony.view(rig.level)), 100);
             var state = presence.state(colony.view(rig.level));
             helper.assertTrue((state.areas().getFirst().flags() & 1) != 0, "every area is always enabled");
             helper.assertTrue(state.areas().getFirst().baseline(), "tool sees recorded baseline");
+            ChangeCauses.reconcile(rig.level.getServer());
             rig.level.setBlock(rig.target, Blocks.STONE.defaultBlockState(), 2);
             presence.survey(List.of(colony.view(rig.level)), 100);
-            helper.assertTrue(presence.state(colony.view(rig.level)).marks().stream()
+            helper.assertFalse(presence.state(colony.view(rig.level)).marks().stream()
                 .anyMatch(mark -> mark.at().equals(rig.target) && mark.color() == 0xE878E8),
-                "conflict is sent as a purple marker");
+                "an unobserved replacement is accepted, not a conflict");
             var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), rig.level.registryAccess());
             try {
                 DamageControlState.CODEC.encode(buffer, state);
@@ -397,6 +495,7 @@ public final class DamageControlGameTests {
                 .with("repair", new ColonySettings.Value.Flag(true))).orElseThrow();
         DamageControlPresence presence = new DamageControlPresence(colony);
         presence.record(zone.id(), colony.view(rig.level));
+        ChangeCauses.environmental(rig.level, missing);
         rig.level.removeBlock(missing, false);
         presence.tick(rig.level.getServer());
         Node response = response(presence, colony, rig);
@@ -596,7 +695,20 @@ public final class DamageControlGameTests {
             CompoundTag first = colony.kept(DamageControlContent.ID).copy();
             helper.assertValueEqual(first.getList("baselines", Tag.TAG_COMPOUND).size(), 1,
                 "baseline is kept with colony");
+            helper.assertValueEqual(presence.changedZones(rig.level, rig.target).size(), 1,
+                "the changed cell's chunk has a protected zone");
+            helper.assertTrue(presence.changedZones(rig.level, rig.target.offset(32, 0, 0)).isEmpty(),
+                "a change outside protected chunks has no candidate zones");
             presence = new DamageControlPresence(colony);
+            ChangeCauses.environmental(rig.level, rig.target);
+            rig.level.removeBlock(rig.target, false);
+            ChangeCauses.reconcile(rig.level.getServer());
+            presence.survey(List.of(colony.view(rig.level)), 100);
+            var line = (Line.Text) presence.lines(HeldFacilities.find(colony, zone.id()).orElseThrow().view(),
+                colony.view(rig.level)).getFirst();
+            var contents = (TranslatableContents) line.component().getContents();
+            helper.assertValueEqual(((Number) contents.getArgs()[1]).intValue(), 1,
+                "damage still needs repair after reloading the baseline");
             rig.level.setBlock(rig.target, Blocks.STONE.defaultBlockState(), 2);
             presence.record(zone.id(), colony.view(rig.level));
             CompoundTag saved = colony.kept(DamageControlContent.ID).getList("baselines", Tag.TAG_COMPOUND)
@@ -678,7 +790,7 @@ public final class DamageControlGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void aRecordedZonePublishesRepairWorkAndReportsPlayerRebuilding(GameTestHelper helper) {
+    public static void aRecordedZonePublishesRepairWorkAndRetainsUnknownDamage(GameTestHelper helper) {
         Rig rig = new Rig(helper);
         Colony colony = Colonies.mint(rig.level.getServer());
         try {
@@ -688,6 +800,7 @@ public final class DamageControlGameTests {
             rig.level.setBlock(rig.target, Blocks.STONE.defaultBlockState(), 2);
             DamageControlPresence presence = new DamageControlPresence(colony);
             presence.record(zone.id(), colony.view(rig.level));
+            ChangeCauses.environmental(rig.level, rig.target);
             rig.level.removeBlock(rig.target, false);
             presence.tick(rig.level.getServer());
             Node repair = presence.goals(colony.view(rig.level)).stream().flatMap(work -> work.nodes().stream())
@@ -701,12 +814,13 @@ public final class DamageControlGameTests {
             helper.assertTrue(rig.level.getBlockState(rig.target).is(Blocks.STONE), "the baseline is restored");
             helper.assertValueEqual(rig.store.countItem(Items.STONE), 0, "zone repair consumes real material");
             repair.ended(rig.level, Ending.DONE);
+            ChangeCauses.reconcile(rig.level.getServer());
             rig.level.setBlock(rig.target, Blocks.GOLD_BLOCK.defaultBlockState(), 2);
             presence.tick(rig.level.getServer());
             var line = (Line.Text) presence.lines(HeldFacilities.find(colony, zone.id()).orElseThrow().view(), colony.view(rig.level)).getFirst();
             var contents = (TranslatableContents) line.component().getContents();
-            helper.assertValueEqual(((Number) contents.getArgs()[2]).intValue(), 1,
-                "the zone card reports a conflicting player block");
+            helper.assertValueEqual(((Number) contents.getArgs()[1]).intValue(), 1,
+                "the zone retains an unobserved replacement as damage");
         } finally {
             colony.raze();
             rig.close();
@@ -797,6 +911,9 @@ public final class DamageControlGameTests {
                     .tag())
                 .tag());
             DamageControlPresence presence = new DamageControlPresence(colony);
+            rig.level.setBlock(stone, Blocks.STONE.defaultBlockState(), 2);
+            ChangeCauses.environmental(rig.level, stone);
+            rig.level.removeBlock(stone, false);
             for (int round = 0; round < 3; round++) {
                 presence.survey(List.of(colony.view(rig.level)), 512);
                 presence.refresh(rig.level.getServer());
@@ -832,6 +949,7 @@ public final class DamageControlGameTests {
             for (var zone : List.of(first, second)) {
                 presence.record(zone.id(), colony.view(rig.level));
             }
+            ChangeCauses.environmental(rig.level, rig.target);
             rig.level.removeBlock(rig.target, false);
             presence.survey(List.of(colony.view(rig.level)), 512);
             presence.refresh(rig.level.getServer());
@@ -907,6 +1025,7 @@ public final class DamageControlGameTests {
                 level.setBlock(at.east(), Blocks.AIR.defaultBlockState(), 2);
                 var zone = level == rig.level ? first : second;
                 presence.record(zone.id(), colony.view(level));
+                ChangeCauses.environmental(level, at);
                 level.removeBlock(at, false);
                 level.setBlock(at.east().below(), Blocks.NETHERRACK.defaultBlockState(), 2);
                 level.setBlock(at.east(), Blocks.FIRE.defaultBlockState(), 2);

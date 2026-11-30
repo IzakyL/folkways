@@ -18,11 +18,11 @@ const STATE = defineTask<Args, Record<string, any>>({
     "io.github.izakyl.folkways.core.item.api.Goods",
     "io.github.izakyl.folkways.core.item.api.ItemSpec",
     "io.github.izakyl.folkways.core.front.engine.colony.ColonyGround",
-    "io.github.izakyl.folkways.vanilla.build.Blueprint",
-    "io.github.izakyl.folkways.vanilla.build.BlueprintCapture",
-    "io.github.izakyl.folkways.vanilla.build.BuildContent",
-    "io.github.izakyl.folkways.vanilla.build.StructureNbt",
-    "io.github.izakyl.folkways.vanilla.build.draft.Templates",
+    "io.github.izakyl.folkways.core.build.Blueprint",
+    "io.github.izakyl.folkways.core.build.BlueprintCapture",
+    "io.github.izakyl.folkways.core.build.BuildContent",
+    "io.github.izakyl.folkways.core.build.StructureNbt",
+    "io.github.izakyl.folkways.core.build.draft.Templates",
     "mod.chiselsandbits.api.block.storage.StateEntryStorage",
     "mod.chiselsandbits.api.blockinformation.BlockInformation",
     "mod.chiselsandbits.block.entities.ChiseledBlockEntity",
@@ -94,7 +94,7 @@ return Map.of("stored", file != null, "snbt", file == null ? "" : file.toString(
 const CAPTURE = defineTask<{ source: number[] }, boolean>({
   name: "folkways.carving.capture", side: "client", timeoutMs: 20_000,
   source: javaTask({ imports: ["io.github.izakyl.folkways.core.front.api.Books",
-    "io.github.izakyl.folkways.vanilla.build.CaptureBlueprintPacket", "net.minecraft.client.Minecraft",
+    "io.github.izakyl.folkways.core.build.CaptureBlueprintPacket", "net.minecraft.client.Minecraft",
     "net.minecraft.core.BlockPos", "net.neoforged.neoforge.network.PacketDistributor"], body: `
 var mc = Minecraft.getInstance();
 var at = Args.of(ctx).blockPos("source");
@@ -105,14 +105,14 @@ return true;
 
 const PREVIEW = defineTask<{ snbt: string }, boolean>({
   name: "folkways.carving.preview", side: "client", timeoutMs: 20_000,
-  source: javaTask({ imports: ["io.github.izakyl.folkways.vanilla.build.BlueprintsPage",
-    "io.github.izakyl.folkways.vanilla.build.HeldBlueprints", "net.minecraft.nbt.TagParser",
+  source: javaTask({ imports: ["io.github.izakyl.folkways.core.build.BlueprintsPage",
+    "io.github.izakyl.folkways.core.build.HeldBlueprints", "net.minecraft.nbt.TagParser",
     "net.minecraft.network.chat.Component", "net.minecraft.resources.ResourceLocation"], body: `
 var file = TagParser.parseTag(Args.of(ctx).string("snbt"));
 var take = HeldBlueprints.class.getDeclaredMethod("take", BlueprintsPage.Entry.class, Runnable.class);
 take.setAccessible(true);
 take.invoke(null, new BlueprintsPage.Entry(ResourceLocation.parse("local:blueprint/e2e_chiseled"),
-    Component.literal("carving"), false, file), (Runnable) () -> {});
+    Component.literal("carving"), false, false, file), (Runnable) () -> {});
 return true;
 ` }),
 });

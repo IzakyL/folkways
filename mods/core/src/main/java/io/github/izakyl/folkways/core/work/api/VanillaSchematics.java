@@ -16,6 +16,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.Block;
@@ -53,7 +54,7 @@ public class VanillaSchematics implements SchematicPrinter.Adapter {
     private static final int NO_SHAPE_UPDATES = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
     @Override
-    public SchematicPrinter.Printed print(ServerLevel level, StructureTemplate template, Vec3i size) {
+    public SchematicPrinter.Printed print(Level level, StructureTemplate template, Vec3i size) {
         PrinterLevel printer = new PrinterLevel(level, size);
         StructurePlaceSettings settings = new StructurePlaceSettings().setIgnoreEntities(true);
         template.placeInWorld(printer, BlockPos.ZERO, BlockPos.ZERO, settings, level.getRandom(), Block.UPDATE_CLIENTS);
@@ -99,7 +100,7 @@ public class VanillaSchematics implements SchematicPrinter.Adapter {
 
     @Nullable
     @Override
-    public CompoundTag prepare(ServerLevel level, BlockState state, @Nullable BlockEntity entity) {
+    public CompoundTag prepare(Level level, BlockState state, @Nullable BlockEntity entity) {
         var handler = StructureCompat.of(state);
         if (handler.isPresent() && entity != null) {
             return handler.get().capture(entity);

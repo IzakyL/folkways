@@ -6,6 +6,7 @@
 Path points and area corners are the ground cells the building stands on, as clicked with the Colony Book.
 Building content starts at Y+1. Foundations and grading can also work at or below the marked Y.
 See the `anchors` field returned by `patterns()` for each pattern's marking instructions.
+Use `patterns(id="namespace:pattern")` for its knob defaults, options and constraints.
 `draft()` returns the resolved world coordinates in `anchors`.
 
 Use `print(help("pattern"))` for the draft vocabulary and examples. Pass a Starlark program defining
@@ -154,7 +155,8 @@ set("residents/" + id + "/name", "Ada")
 The assistant runs Starlark through `run`. Use `print(help("client"))` for the client paths.
 `client/view` records the player's viewpoint and crosshair target when they asked.
 `client/marks` records their Colony Book marks at the same moment. It gives the tool, dimension, last marking
-tick and the marked corners or path points.
+tick, the marked corners or path points, and the last marked cell (`site`). When creating a facility from
+these marks, pass that cell as its `site` even if it is not the first corner or path point.
 Use `ls("client/history")` to list earlier conversations and read their text by session path.
 
 Use `get` and `set` to read and write `client/scratch` for the current conversation.
@@ -242,11 +244,11 @@ set("facilities/north_gate/definition", {
     },
     "projections": [{"gate": {"cells": [[120, 64, -30], [120, 65, -30]],
                               "axes": ["x"], "open_when": {"lever": True}}}],
-    "ui": {"card": [{"button": "open", "icon": "minecraft:iron_door", "enabled_when": {"lever": False}},
+    "ui": {"card": {"control": [{"button": "open", "icon": "minecraft:iron_door", "enabled_when": {"lever": False}},
                     {"button": "close", "icon": "minecraft:iron_bars", "enabled_when": {"lever": True}},
                     {"toggle": "morning", "icon": "minecraft:clock"},
                     {"toggle": "night", "icon": "minecraft:clock"},
-                    {"readout": "lever", "as": "light", "label": "Gate open"}]},
+                    {"readout": "lever", "as": "light", "label": "Gate open"}]}},
 })
 ```
 
@@ -258,7 +260,7 @@ a row of cells crosses perpendicular to the row, and a single column allows both
 Use a routine to operate the gate controls.
 
 Any colony member can use the RTS command card. Its status line shows the running routines or the
-latest result. `ui.card` lists the elements: `{"button": routine}` runs a routine that has a manual trigger, without
+latest result. `ui.card` declares elements in its `build` and `control` lists: `{"button": routine}` runs a routine that has a manual trigger, without
 arguments (routine defaults still apply); `{"toggle": trigger}` switches a scheduled or conditional trigger; `{"readout": reading, "as": style}` shows
 a reading as `text`, `light`, `progress` or `slots`. A button or toggle may set `icon` to an item ID; pick an item
 that suggests what it does (a door to open, bars to close, a clock for a schedule). A button, target, or choice
@@ -312,7 +314,7 @@ set("facilities/north_gate/triggers/night/enabled", False)
 ```
 
 A card can let the player pick one of several values and adjust a number. Keep each in `parameters`, for example
-`{"mode":"a","range":96}`, and add these elements to `ui.card`.
+`{"mode":"a","range":96}`, and add these elements to `ui.card.build` (or `ui.card.control` for manual operations).
 
 ```json
 [
@@ -694,8 +696,8 @@ set("facilities/gun/definition", {
                  "source": "folkways_core:fire_control", "enabled": True, "cooldown": 120},
         "manual": {"kind": "manual", "routine": "shoot"},
     },
-    "ui": {"card": [{"target": "shoot", "pick": "entity|pos",
-                     "default": True, "icon": "minecraft:target"}],
+    "ui": {"card": {"control": [{"target": "shoot", "pick": "entity|pos",
+                     "default": True, "icon": "minecraft:target"}]},
            "overlay": [{"range": "nearby"}, {"path": "shoot"}]},
 })
 ```
@@ -718,7 +720,7 @@ set("facilities/turret/definition", {
         "aim": "aim", "fire": "fire", "ammo": "ammo",
         "ammunition": [["superbwarfare:large_shell_he", 1]]}}},
     "triggers": {"manual": {"kind": "manual", "routine": "shoot"}},
-    "ui": {"card": [{"target": "shoot", "pick": "entity|pos", "default": True, "icon": "minecraft:target"}],
+    "ui": {"card": {"control": [{"target": "shoot", "pick": "entity|pos", "default": True, "icon": "minecraft:target"}]},
            "overlay": [{"path": "shoot"}]},
 })
 ```
@@ -825,6 +827,11 @@ write their routines yourself.
 centred on the weapon. The name is a numeric parameter, a numeric reading, or a probe that declares its range.
 `{"path": "shoot"}` draws the path supplied by the facility's `shoot` routine.
 
+`ui.places` says where the facility's cards stand in the world, each an `[x, y, z]` from the lower corner of the
+anchor's block: `{"info": [1.5, 3, 0.5], "control": [4, 2, 0.5]}`. `info` is the card it wears while something is
+wrong with it, `control` the card that works it while it is selected in RTS mode; that card's bottom edge is centred
+on the point. A point left out stands just above the middle of the facility's extent.
+
 ### Moving facilities
 
 A facility can live on a moving structure. Use `controls(structure="<UUID>")` on it: coordinates are in the
@@ -844,7 +851,7 @@ set("facilities/vehicle/definition", {
     "controls": {"destination": {"part": "destination", "offset": [0, 0, 0]}},
     "routines": {"go": {"use": "folkways_core:move_to"}},
     "triggers": {"go": {"kind": "manual", "routine": "go"}},
-    "ui": {"card": [{"target": "go", "pick": "pos", "default": True, "icon": "minecraft:compass"}]},
+    "ui": {"card": {"control": [{"target": "go", "pick": "pos", "default": True, "icon": "minecraft:compass"}]}},
 })
 ```
 
@@ -952,8 +959,8 @@ set("facilities/machine/definition", {
     },
     "triggers": {"forward": {"kind": "manual", "routine": "forward"},
                  "backward": {"kind": "manual", "routine": "backward"}},
-    "ui": {"card": [{"button": "forward", "icon": "<item id>"},
-                    {"button": "backward", "icon": "<item id>"}]},
+    "ui": {"card": {"control": [{"button": "forward", "icon": "<item id>"},
+                    {"button": "backward", "icon": "<item id>"}]}},
 })
 ```
 

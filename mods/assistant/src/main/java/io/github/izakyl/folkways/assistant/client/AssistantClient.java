@@ -18,6 +18,10 @@ public final class AssistantClient {
 
     static final String LAUNCHER = "folkways.assistant.launcher";
 
+    /** The assistant's own icon: its launcher on the desk, and wherever something is handed to it. */
+    static final ResourceLocation ICON =
+            ResourceLocation.fromNamespaceAndPath("folkways_assistant", "textures/gui/assistant/launcher.png");
+
     static final KeyMapping OPEN = new KeyMapping("key.folkways.assistant", GLFW.GLFW_KEY_UNKNOWN,
             "key.categories.folkways");
 
@@ -37,9 +41,8 @@ public final class AssistantClient {
             }
             ToolNetwork.receivers(ToolProxy::receive, ToolProxy::receive);
             ToolNetwork.marks(CalibrationMarks::receive);
-            DeskLaunchers.register(new DeskLaunchers.Launcher(LAUNCHER,
-                    ResourceLocation.fromNamespaceAndPath("folkways_assistant", "textures/gui/assistant/launcher.png"),
-                    "folkways.assistant.title", AssistantPanel::open));
+            DeskLaunchers.register(new DeskLaunchers.Launcher(LAUNCHER, ICON, "folkways.assistant.title",
+                    AssistantPanel::open));
             AskOffer.register();
         });
     }

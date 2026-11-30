@@ -7,19 +7,15 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import net.p3pp3rf1y.sophisticatedbackpacks.Config;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.BackpackWrapper;
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModItems;
 
-@EventBusSubscriber(modid = "folkways_core", bus = EventBusSubscriber.Bus.MOD)
 @PrefixGameTestTemplate(false)
 public final class ResidentBackpacksGameTests {
 
-    @SubscribeEvent
     public static void register(RegisterGameTestsEvent event) {
         event.register(ResidentBackpacksGameTests.class);
     }

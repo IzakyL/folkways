@@ -2,7 +2,8 @@
 /mods/*/.gradle/
 /build/
 /mods/*/build/
-/libs/*/build/
+/mods/core/starlark-runtime/build/
+/mods/core/starlark-runtime/.gradle/
 /out/
 /classes/
 

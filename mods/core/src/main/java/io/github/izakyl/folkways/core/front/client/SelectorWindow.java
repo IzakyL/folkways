@@ -36,6 +36,17 @@ public final class SelectorWindow {
         UIElement root = new UIElement()
             .layout(layout -> layout.widthPercent(100).heightPercent(100)).addClass("folkways_desk");
         DeskTextures.installPopups(root);
+        // Over the view from above it stands on the plate everything there stands on; over the book, on paper.
+        if (Overhead.activeScreen() || parent instanceof OverheadScreen) {
+            DeskTextures.overhead(root);
+            // Names inked for paper where they were made are lightened for the plate, a few times a second.
+            int[] ticks = {0};
+            root.addEventListener(com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents.TICK, event -> {
+                if (ticks[0]++ % 5 == 0) {
+                    io.github.izakyl.folkways.core.card.client.CardInk.plate(root);
+                }
+            });
+        }
         ModularUI ui = new ModularUI(UI.of(root,
             List.of(StylesheetManager.INSTANCE.getStylesheetSafe(StylesheetManager.MC),
                 StylesheetManager.INSTANCE.getStylesheetSafe(

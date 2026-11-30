@@ -1,6 +1,6 @@
 package io.github.izakyl.folkways.core.world.api;
 
-import java.util.ArrayList;
+import io.github.izakyl.folkways.core.base.Published;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -29,20 +29,11 @@ public final class Closures {
         }
     }
 
-    private record Key(MinecraftServer server, ResourceKey<Level> dimension) {
+    private record Entry(Object source, Closed closed, Object identity) {
     }
 
-    private record Entry(Object source, Closed closed) {
-    }
-
-    private record Snapshot(List<Entry> entries, List<Closed> closed) {
-
-        private Snapshot(List<Entry> entries) {
-            this(List.copyOf(entries), entries.stream().map(Entry::closed).toList());
-        }
-    }
-
-    private static final Map<Key, Snapshot> CLOSED = new ConcurrentHashMap<>();
+    private static final Published<Closed> CLOSED = new Published<>();
+    private static final Map<ServerLevel, List<Closed>> SNAPSHOTS = new ConcurrentHashMap<>();
 
     private Closures() {
     }
@@ -57,38 +48,41 @@ public final class Closures {
     }
 
     public static Runnable close(ServerLevel level, Object source, Realm realm, BoundingBox box, boolean impassable) {
-        Key key = new Key(level.getServer(), level.dimension());
-        Entry entry = new Entry(Objects.requireNonNull(source), new Closed(realm, box, impassable));
-        CLOSED.compute(key, (at, had) -> {
-            List<Entry> now = new ArrayList<>(had == null ? List.of() : had.entries());
-            now.add(entry);
-            return new Snapshot(now);
-        });
-        return () -> remove(key, one -> one == entry);
+        Entry entry = new Entry(Objects.requireNonNull(source), new Closed(realm, box, impassable), new Object());
+        synchronized (CLOSED) {
+            CLOSED.publish(level, null, entry, List.of(entry.closed()));
+            refresh(level);
+        }
+        return () -> {
+            synchronized (CLOSED) {
+                CLOSED.withdraw(level, owner -> owner == entry);
+                refresh(level);
+            }
+        };
     }
 
     public static void forget(ServerLevel level, Object source) {
-        remove(new Key(level.getServer(), level.dimension()), entry -> entry.source().equals(source));
+        synchronized (CLOSED) {
+            CLOSED.withdraw(level, owner -> owner instanceof Entry entry && entry.source().equals(source));
+            refresh(level);
+        }
     }
 
-    private static void remove(Key key, java.util.function.Predicate<Entry> matches) {
-        CLOSED.computeIfPresent(key, (at, had) -> {
-            List<Entry> now = had.entries().stream().filter(matches.negate()).toList();
-            if (now.size() == had.entries().size()) {
-                return had;
-            }
-            return now.isEmpty() ? null : new Snapshot(now);
-        });
+    private static void refresh(ServerLevel level) {
+        var now = CLOSED.published(level, null);
+        var before = SNAPSHOTS.getOrDefault(level, List.of());
+        if (!before.equals(now)) {
+            SNAPSHOTS.put(level, now);
+        }
     }
 
     /** What is closed in the level now; the list stays as it is, and is a new one whenever anything closes or opens. */
     public static List<Closed> in(ServerLevel level) {
-        Snapshot closed = CLOSED.get(new Key(level.getServer(), level.dimension()));
-        return closed == null ? List.of() : closed.closed();
+        return SNAPSHOTS.getOrDefault(level, List.of());
     }
 
     public static void forgetServer(MinecraftServer server) {
-        CLOSED.keySet().removeIf(key -> key.server() == server);
+        CLOSED.forgetServer(server);
+        SNAPSHOTS.keySet().removeIf(level -> level.getServer() == server);
     }
-
 }

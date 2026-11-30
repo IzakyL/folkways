@@ -94,10 +94,10 @@ test("a real Create train, assembled on real track, between two named stations",
     expect(crew.length, `expected ${RESIDENT_COUNT} residents to split into driver and builder, saw ${crew.length}`)
       .toBeGreaterThanOrEqual(2);
     const driverRole = await setVocationPriorityViaPanel(
-      server, client, player.name, founding.standBlock, crew[0].uuid, "folkways_vanilla:building", 0);
+      server, client, player.name, founding.standBlock, crew[0].uuid, "folkways_core:building", 0);
     const builderRole = await setVocationPriorityViaPanel(
       server, client, player.name, founding.standBlock, crew[1].uuid, "folkways_vanilla:conducting", 0);
-    expect(driverRole.ok, `the driver's folkways_vanilla:building should be off, got ${driverRole.after}`).toBe(true);
+    expect(driverRole.ok, `the driver's folkways_core:building should be off, got ${driverRole.after}`).toBe(true);
     expect(builderRole.ok, `the builder's folkways_vanilla:conducting should be off, got ${builderRole.after}`).toBe(true);
 
     await tryCommand(server, `item replace entity ${player.name} inventory.0 from entity ${player.name} weapon.mainhand`);

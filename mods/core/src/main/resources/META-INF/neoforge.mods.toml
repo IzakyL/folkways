@@ -332,3 +332,6 @@ config = "folkways-core-create-dispatch.mixins.json"
 
 [[mixins]]
 config = "folkways-core-create-actuator.mixins.json"
+
+[[mixins]]
+config = "folkways-core-build.mixins.json"

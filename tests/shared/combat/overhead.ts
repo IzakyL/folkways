@@ -17,6 +17,13 @@ export async function pickRtsTool(client: MinecraftClient) {
   await screen.clickWidget(client, { label: chip!.label });
 }
 
+/** Clicks the Build chip on the open overhead toolbar, putting away whatever the control mode had selected. */
+export async function pickBuildMode(client: MinecraftClient) {
+  const chip = (await screen.widgets(client)).find(widget => /^(Build|建造)$/.test(widget.label?.trim() ?? ""));
+  expect(chip, "the overhead toolbar must expose the build mode").toBeTruthy();
+  await screen.clickWidget(client, { label: chip!.label });
+}
+
 /** Opens the overhead view with V and switches it to the RTS tool. */
 export async function openRtsTool(client: MinecraftClient) {
   await tapV(client);

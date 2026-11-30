@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person.walk;
 
+import io.github.izakyl.folkways.core.resident.api.Breathable;
 import io.github.izakyl.folkways.core.resident.api.Searches;
 import io.github.izakyl.folkways.core.world.api.Footing;
 import io.github.izakyl.folkways.core.world.api.Keepouts;
@@ -109,19 +110,6 @@ public final class Breathing {
         return true;
     }
 
-    /** A place to remain must let the body breathe, using the same fluid and effect rules as living entities. */
-    public static boolean canStay(Mob body, BlockPos feet) {
-        return canStay(body, body.level(), feet);
-    }
-
-    static boolean canStay(Mob body, BlockGetter blocks, BlockPos feet) {
-        BlockPos eyes = BlockPos.containing(feet.getX() + 0.5D,
-            feet.getY() + body.getEyeHeight(), feet.getZ() + 0.5D);
-        var fluid = blocks.getFluidState(eyes);
-        return fluid.isEmpty() || blocks.getBlockState(eyes).is(Blocks.BUBBLE_COLUMN)
-            || MobEffectUtil.hasWaterBreathing(body) || !body.canDrownInFluidType(fluid.getFluidType());
-    }
-
     private static boolean canBreatheHere(Mob body) {
         var fluid = body.getEyeInFluidType();
         return fluid.isAir() || MobEffectUtil.hasWaterBreathing(body) || !body.canDrownInFluidType(fluid)
@@ -210,6 +198,6 @@ public final class Breathing {
     }
 
     private static boolean breathable(Mob body, BlockPos feet) {
-        return canStay(body, feet);
+        return Breathable.canStay(body, feet);
     }
 }

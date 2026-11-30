@@ -118,8 +118,20 @@ public final class OrdersPlanningGameTests {
                         var facility = HeldFacilities.find(colony, claim.id()).orElseThrow();
                         var presence = colony.service(OrdersContent.ID, OrdersPresence.class).orElseThrow();
                         var view = colony.view(level);
+                        helper.assertTrue(facility.parameters().get(OrdersContent.ITEM.key()).equals(new Value.Items(List.of()))
+                            && facility.parameters().get(OrdersContent.LOW.key()).equals(Value.of(0))
+                            && facility.parameters().get(OrdersContent.COUNT.key()).equals(Value.of(0)),
+                            "a new order starts empty with unset counts");
+                        helper.assertTrue(!presence.act(facility.view(), level.getServer(), action, Map.of())
+                            .orElseThrow().isEmpty(), "an empty order cannot be filed");
                         helper.assertTrue(facility.setParameter(OrdersContent.ITEM.key(),
                             new Value.Items(List.of(breadFilter))).isEmpty(), "select bread for the draft");
+                        helper.assertTrue(!presence.act(facility.view(), level.getServer(), action, Map.of())
+                            .orElseThrow().isEmpty(), "an unset count cannot be filed");
+                        helper.assertTrue(facility.setParameter(OrdersContent.LOW.key(), Value.of(1)).isEmpty(),
+                            "set the minimum");
+                        helper.assertTrue(facility.setParameter(OrdersContent.COUNT.key(), Value.of(1)).isEmpty(),
+                            "set the target");
                         if (restriction == 0) {
                             helper.assertTrue(facility.setParameter(OrdersContent.FILTER.key(),
                                 new Value.Items(List.of(iron))).isEmpty(), "select iron");
@@ -134,6 +146,9 @@ public final class OrdersPlanningGameTests {
                         }
                         helper.assertTrue(presence.act(facility.view(), level.getServer(), action, Map.of())
                             .orElseThrow().isEmpty(), "both order modes can be filed despite incoming restrictions");
+                        helper.assertTrue(facility.parameters().get(OrdersContent.ITEM.key()).equals(new Value.Items(List.of()))
+                            && facility.parameters().get(OrdersContent.COUNT.key()).equals(Value.of(0)),
+                            "filing resets the draft for the next order");
                         presence.refresh(level.getServer());
                         Delivery delivery = (Delivery) presence.goals(view).getFirst().nodes().getFirst();
                         TransferNode put = (TransferNode) Haul.DELIVERIES.expand(delivery).orElseThrow()

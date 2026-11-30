@@ -10,6 +10,8 @@ public final class CoreUpgrades {
         Upgrades.part("core/claims", new V2_Claims());
         V3_Namespaces.register();
         V5_Namespaces.register();
+        V6_BuildNamespaces.register();
+        Upgrades.part("core/card_sides", new V6_CardSides());
         Upgrades.part("core/seat_stance", new V5_SeatStance());
         Upgrades.part("core/facilities", new V5_Facilities());
     }

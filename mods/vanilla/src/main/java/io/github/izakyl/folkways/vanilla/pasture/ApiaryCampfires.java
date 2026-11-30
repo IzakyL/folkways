@@ -3,7 +3,7 @@ package io.github.izakyl.folkways.vanilla.pasture;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
-import io.github.izakyl.folkways.vanilla.build.ConstructionNeeds;
+import io.github.izakyl.folkways.core.build.ConstructionNeeds;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;

@@ -260,13 +260,12 @@ const STOCK_COLONY = defineTask<Record<string, any>, Record<string, any>>({
       "io.github.izakyl.folkways.core.front.engine.colony.ColonyFront",
       "io.github.izakyl.folkways.core.front.engine.colony.ColonyGround",
       "io.github.izakyl.folkways.core.front.engine.colony.ColonySettings",
-      "io.github.izakyl.folkways.core.front.engine.colony.ColonySettings.Value",
+      "io.github.izakyl.folkways.core.facility.api.control.Value",
       "io.github.izakyl.folkways.core.front.engine.colony.MemberToggle",
-      "io.github.izakyl.folkways.vanilla.build.Blueprint",
-      "io.github.izakyl.folkways.vanilla.build.BlueprintBlock",
-      "io.github.izakyl.folkways.vanilla.build.BlueprintVolume",
-      "io.github.izakyl.folkways.vanilla.build.BuildContent",
-      "io.github.izakyl.folkways.vanilla.orders.OrdersContent",
+      "io.github.izakyl.folkways.core.build.Blueprint",
+      "io.github.izakyl.folkways.core.build.BlueprintBlock",
+      "io.github.izakyl.folkways.core.build.BlueprintVolume",
+      "io.github.izakyl.folkways.core.build.BuildContent",
       "java.lang.reflect.Method",
       "net.minecraft.commands.arguments.blocks.BlockStateParser",
       "net.minecraft.core.BlockPos",
@@ -303,10 +302,10 @@ for (Object raw : args.list("zones")) {
     var zone = (Map<?, ?>) raw;
     var settings = ColonySettings.empty();
     for (var e : mapOf(zone.get("choice")).entrySet()) {
-        settings = settings.with(String.valueOf(e.getKey()), new Value.Choice(ResourceLocation.parse(String.valueOf(e.getValue()))));
+        settings = settings.with(String.valueOf(e.getKey()), new ColonySettings.Value.Choice(ResourceLocation.parse(String.valueOf(e.getValue()))));
     }
     for (var e : mapOf(zone.get("count")).entrySet()) {
-        settings = settings.with(String.valueOf(e.getKey()), new Value.Count(((Number) e.getValue()).intValue()));
+        settings = settings.with(String.valueOf(e.getKey()), new ColonySettings.Value.Count(((Number) e.getValue()).intValue()));
     }
     var cells = new LinkedHashSet<BlockPos>();
     for (Object cell : (List<?>) zone.get("cells")) cells.add(pos(cell));
@@ -322,12 +321,17 @@ for (Object raw : args.list("demands")) {
     var demand = (Map<?, ?>) raw;
     BlockPos at = posOf((Map<?, ?>) demand.get("at"));
     var item = ResourceLocation.parse(String.valueOf(demand.get("item")));
-    front.setSetting(OrdersContent.ID, "item", new Value.Items(List.of(ItemFilter.item(item))));
-    front.setSetting(OrdersContent.ID, "low", new Value.Count(((Number) demand.get("low")).intValue()));
-    front.setSetting(OrdersContent.ID, "count", new Value.Count(((Number) demand.get("count")).intValue()));
-    front.setSetting(OrdersContent.ID, "rank", new Value.Count(0));
     var held = HeldFacilities.at(level, colony, at).orElseThrow(
         () -> new IllegalStateException("No held container at " + at));
+    var draft = Map.of("item", new Value.Items(List.of(ItemFilter.item(item))),
+        "low", Value.of(((Number) demand.get("low")).intValue()),
+        "count", Value.of(((Number) demand.get("count")).intValue()));
+    for (var entry : draft.entrySet()) {
+        var rejected = held.setParameter(entry.getKey(), entry.getValue());
+        if (!rejected.isEmpty()) {
+            throw new IllegalStateException("Order draft refused: " + rejected);
+        }
+    }
     var problems = held.run(player, "maintain", Map.of());
     if (!problems.isEmpty()) {
         throw new IllegalStateException("Order at " + at + " refused: " + problems);
@@ -337,7 +341,7 @@ for (Object raw : args.list("demands")) {
 out.put("orders", orders);
 
 Object build = colony.service(BuildContent.ID, Object.class)
-    .orElseThrow(() -> Fail.unavailable("the colony has no folkways_vanilla:build presence"));
+    .orElseThrow(() -> Fail.unavailable("the colony has no folkways_core:build presence"));
 Method file = build.getClass().getDeclaredMethod("file", ServerLevel.class, Blueprint.class, BlockPos.class,
     String.class, Optional.class, String.class);
 file.setAccessible(true);

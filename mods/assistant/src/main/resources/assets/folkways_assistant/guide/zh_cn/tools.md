@@ -6,6 +6,7 @@
 路径点和区域角取建筑所站的地面格，也就是用聚落之书点击的那一格。
 建筑内容从 Y+1 开始，地基和地形整平也可以在标记 Y 或其下方施工。
 各图样的取点说明见 `patterns()` 返回的 `anchors` 字段。
+使用 `patterns(id="namespace:pattern")` 查看该图样的参数默认值、选项和约束。
 `draft()` 的 `anchors` 返回解析后的世界坐标。
 
 用 `print(help("pattern"))` 查看绘图词汇和示例。将定义了 `draw(site)` 的 Starlark 程序传给
@@ -134,7 +135,7 @@ set("residents/" + id + "/name", "阿达")
 <!-- guide: assistant-scratch -->
 
 助手通过 `run` 执行 Starlark 脚本。使用 `print(help("client"))` 查看客户端路径。
-`client/view` 保存玩家提问时的视角和准星目标。`client/marks` 保存同一时刻的殖民地手册标记，包括工具、维度、最后标记的游戏刻，以及角点或路径点。
+`client/view` 保存玩家提问时的视角和准星目标。`client/marks` 保存同一时刻的殖民地手册标记，包括工具、维度、最后标记的游戏刻，角点或路径点，以及最后标记的格子（`site`）。根据这些标记创建设施时，把该格子传入设施的 `site`，即使它不是首个角点或路径点。
 用 `ls("client/history")` 列出旧会话，
 再通过对应的路径读取会话文本。
 
@@ -215,11 +216,11 @@ set("facilities/north_gate/definition", {
     },
     "projections": [{"gate": {"cells": [[120, 64, -30], [120, 65, -30]],
                               "axes": ["x"], "open_when": {"lever": True}}}],
-    "ui": {"card": [{"button": "open", "icon": "minecraft:iron_door", "enabled_when": {"lever": False}},
+    "ui": {"card": {"control": [{"button": "open", "icon": "minecraft:iron_door", "enabled_when": {"lever": False}},
                     {"button": "close", "icon": "minecraft:iron_bars", "enabled_when": {"lever": True}},
                     {"toggle": "morning", "icon": "minecraft:clock"},
                     {"toggle": "night", "icon": "minecraft:clock"},
-                    {"readout": "lever", "as": "light", "label": "门已打开"}]},
+                    {"readout": "lever", "as": "light", "label": "门已打开"}]}},
 })
 ```
 
@@ -228,7 +229,7 @@ set("facilities/north_gate/definition", {
 `"def when(readings): return readings.get('lever', False)"`。谓词返回 `True` 后才开放大门，寻路使用缓存的布尔值。
 通过规程操作大门的操作位。
 
-聚落成员都可以使用 RTS 命令卡。状态行显示正在运行的规程或最近一次运行结果。`ui.card` 列出元素：
+聚落成员都可以使用 RTS 命令卡。状态行显示正在运行的规程或最近一次运行结果。`ui.card` 通过 `build` 和 `control` 列表声明元素：
 `{"button": 规程}` 不带参数地运行一段有手动触发的规程（规程默认值仍然生效）；`{"toggle": 触发}` 开关一条定时或条件触发；
 `{"readout": 读数, "as": 样式}` 以 `text`、`light`、`progress` 或 `slots` 显示读数。
 按钮和开关可以用 `icon` 指定物品 ID，选能表达用途的物品（开门用门、关门用铁栏杆、定时用时钟）。
@@ -276,7 +277,7 @@ set("facilities/north_gate/triggers/night/enabled", False)
 ```
 
 命令卡可以让玩家从几个值中选一个，并调整一个数值。两者都保存在 `parameters` 中，例如
-`{"mode":"a","range":96}`，并在 `ui.card` 中加入以下元素。
+`{"mode":"a","range":96}`，并在 `ui.card.build` 中加入以下元素（手动操作则放入 `ui.card.control`）。
 
 ```json
 [
@@ -625,8 +626,8 @@ set("facilities/gun/definition", {
                  "source": "folkways_core:fire_control", "enabled": True, "cooldown": 120},
         "manual": {"kind": "manual", "routine": "shoot"},
     },
-    "ui": {"card": [{"target": "shoot", "pick": "entity|pos",
-                     "default": True, "icon": "minecraft:target"}],
+    "ui": {"card": {"control": [{"target": "shoot", "pick": "entity|pos",
+                     "default": True, "icon": "minecraft:target"}]},
            "overlay": [{"range": "nearby"}, {"path": "shoot"}]},
 })
 ```
@@ -648,7 +649,7 @@ set("facilities/turret/definition", {
         "aim": "aim", "fire": "fire", "ammo": "ammo",
         "ammunition": [["superbwarfare:large_shell_he", 1]]}}},
     "triggers": {"manual": {"kind": "manual", "routine": "shoot"}},
-    "ui": {"card": [{"target": "shoot", "pick": "entity|pos", "default": True, "icon": "minecraft:target"}],
+    "ui": {"card": {"control": [{"target": "shoot", "pick": "entity|pos", "default": True, "icon": "minecraft:target"}]},
            "overlay": [{"path": "shoot"}]},
 })
 ```
@@ -745,6 +746,10 @@ def step(state, readings, args):
 `ui.overlay` 在 RTS 模式下选中设施时画在世界里。`{"range": 名字}` 以武器为圆心画射程圈，
 名字可以是数值参数、数值读数，或声明了范围的探针读数。`{"path": "shoot"}` 绘制设施中 `shoot` 规程提供的路径。
 
+`ui.places` 指定设施的卡片立在世界里的位置，每个都是相对锚点方块下角的 `[x, y, z]`：
+`{"info": [1.5, 3, 0.5], "control": [4, 2, 0.5]}`。`info` 是设施出问题时挂着的信息卡，`control` 是在 RTS 模式下选中
+它时用来操作的控制卡，这张卡的下边居中对准该点。省略的点立在设施范围正中、顶部稍上方。
+
 ### 移动设施
 
 设施可以建在移动结构上。对结构使用 `controls(structure="<UUID>")`：坐标采用结构自己的空间，设施随结构移动。
@@ -762,7 +767,7 @@ set("facilities/vehicle/definition", {
     "controls": {"destination": {"part": "destination", "offset": [0, 0, 0]}},
     "routines": {"go": {"use": "folkways_core:move_to"}},
     "triggers": {"go": {"kind": "manual", "routine": "go"}},
-    "ui": {"card": [{"target": "go", "pick": "pos", "default": True, "icon": "minecraft:compass"}]},
+    "ui": {"card": {"control": [{"target": "go", "pick": "pos", "default": True, "icon": "minecraft:compass"}]}},
 })
 ```
 
@@ -852,8 +857,8 @@ set("facilities/machine/definition", {
     },
     "triggers": {"forward": {"kind": "manual", "routine": "forward"},
                  "backward": {"kind": "manual", "routine": "backward"}},
-    "ui": {"card": [{"button": "forward", "icon": "<item id>"},
-                    {"button": "backward", "icon": "<item id>"}]},
+    "ui": {"card": {"control": [{"button": "forward", "icon": "<item id>"},
+                    {"button": "backward", "icon": "<item id>"}]}},
 })
 ```
 

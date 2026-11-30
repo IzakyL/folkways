@@ -12,7 +12,8 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
-public record CreatePathPacket(UUID colonyId, List<BlockPos> points, ResourceLocation delegation, CompoundTag settings)
+public record CreatePathPacket(UUID colonyId, List<BlockPos> points, ResourceLocation delegation,
+        CompoundTag settings, BlockPos site)
     implements CustomPacketPayload {
 
     public static final int MAX_POINTS = 4096;
@@ -24,6 +25,7 @@ public record CreatePathPacket(UUID colonyId, List<BlockPos> points, ResourceLoc
         SyncCodecs.capped(BlockPos.STREAM_CODEC, MAX_POINTS), CreatePathPacket::points,
         ResourceLocation.STREAM_CODEC, CreatePathPacket::delegation,
         ByteBufCodecs.COMPOUND_TAG, CreatePathPacket::settings,
+        BlockPos.STREAM_CODEC, CreatePathPacket::site,
         CreatePathPacket::new);
 
     public CreatePathPacket {

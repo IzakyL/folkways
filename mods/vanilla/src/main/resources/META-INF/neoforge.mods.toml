@@ -49,8 +49,6 @@ versionRange = "[1.5,)"
 ordering = "AFTER"
 side = "BOTH"
 
-[[mixins]]
-config = "folkways-vanilla-build.mixins.json"
 
 [[mixins]]
 config = "folkways-vanilla-wares.mixins.json"

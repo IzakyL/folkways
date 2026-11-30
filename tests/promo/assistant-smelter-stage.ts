@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { defineTask, javaTask, screen, tick, world, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { tryCommand } from "../shared/harness/bw-helpers";
 import type { Vec } from "../shared/colony/colony-founding";
-import { openTomsTerminal, orderAtTomsTerminal } from "../shared/ui/toms-orders";
+import { openTomsTerminal, orderAtTomsTerminal, showColonyGoods, type TomsLabels } from "../shared/ui/toms-orders";
 import type { Stage } from "./assistant-kit";
 import { sleepMs } from "./promo-kit";
 
@@ -115,19 +115,27 @@ async function running(server: MinecraftServer, ms: number) {
 
 const ZH: Record<string, string> = JSON.parse(readFileSync(
   "mods/vanilla/src/main/resources/assets/folkways_vanilla/lang/zh_cn.json", "utf8"));
-/** The terminal's order button as the promo client (zh_cn) labels it. */
-export const ORDER_LABEL = ZH["folkways.toms.orders.open"];
+/** The terminal's order widgets as the promo client (zh_cn) labels them. */
+export const ORDER_LABELS: TomsLabels = {
+  show: ZH["folkways.toms.orders.show"],
+  requests: ZH["folkways.toms.orders.title"],
+  confirm: ZH["folkways.toms.orders.confirm"],
+  once: `${ZH["folkways.toms.orders.mode"]}: ${ZH["folkways.toms.orders.mode.once"]}`,
+  keep: `${ZH["folkways.toms.orders.mode"]}: ${ZH["folkways.toms.orders.mode.keep"]}`,
+  done: "完成",
+};
 
-/** Places the ingot order from the craftable grid, holding each step long enough to read in the take. */
+/** Places the ingot order from the colony goods in the terminal grid, holding each step long enough to read. */
 export async function placeSmeltingOrder(stage: Stage, order: { terminal: Vec; count: number; itemLabel: string;
   beforeConfirm: () => Promise<void> }) {
   const { server, client } = stage;
   await standAtTerminal(stage, order.terminal);
-  await openTomsTerminal(client, server, order.terminal, ORDER_LABEL);
+  await openTomsTerminal(client, server, order.terminal, ORDER_LABELS);
+  await showColonyGoods(client, server, ORDER_LABELS);
   await orderAtTomsTerminal(client, server, {
+    item: order.itemLabel,
     amount: order.count,
-    label: ORDER_LABEL,
-    catalog: { toggle: ZH["folkways.toms.orders.craftables"], item: order.itemLabel },
+    labels: ORDER_LABELS,
     pause: sleepMs,
     beforeConfirm: order.beforeConfirm,
   });

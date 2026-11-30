@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.colony.internal;
 
+import io.github.izakyl.folkways.core.world.api.ChangeCauses;
 import io.github.izakyl.folkways.core.inventory.api.Stash;
 import io.github.izakyl.folkways.core.world.api.BlockChanges;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -28,15 +29,17 @@ public final class ColonyMemberWrites {
         if (!(level instanceof ServerLevel serverLevel) || !serverLevel.getServer().isSameThread()) {
             return;
         }
+        ChangeCauses.changed(serverLevel, pos);
         LocalGrounds.blockChanged(serverLevel, pos);
         BlockChanges.changed(serverLevel, pos);
         io.github.izakyl.folkways.core.facility.api.Facilities.ownershipBlockChanged(serverLevel, pos);
         PENDING.computeIfAbsent(serverLevel.getServer(), ignored -> new Changed()).add(serverLevel, pos);
     }
 
-    // Block setters can still be updating their neighbours. Release sites and notify their owners after those
-    // writes finish, with new writes from a release left for the next tick.
+    // Block setters can still be updating their neighbours. Reconcile sites after those writes finish,
+    // with any new writes left for the next tick.
     public static void reconcile(MinecraftServer server) {
+        ChangeCauses.reconcile(server);
         Changed changed = PENDING.remove(server);
         if (changed == null) {
             return;

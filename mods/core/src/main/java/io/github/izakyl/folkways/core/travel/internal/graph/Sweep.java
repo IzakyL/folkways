@@ -1,5 +1,7 @@
 package io.github.izakyl.folkways.core.travel.internal.graph;
 
+import io.github.izakyl.folkways.core.FolkwaysConfig;
+import io.github.izakyl.folkways.core.resident.api.Gait;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -67,7 +69,7 @@ final class Sweep {
             List<Node> settled = wide ? new ArrayList<>() : List.of();
             start.g = 0.0F;
 
-            start.h = wide ? 0.0F : heuristic(start, aim) * WEIGHT;
+            start.h = wide ? 0.0F : heuristic(start, aim) * WEIGHT / (float) FolkwaysConfig.fastWalkMultiplier();
             start.f = start.h;
             open.insert(start);
             Node nearest = start;
@@ -109,14 +111,15 @@ final class Sweep {
                         limited = true;
                         continue;
                     }
-                    float cost = node.g + apart + next.costMalus;
+                    float cost = node.g + Gait.walkingCost(region, node.asBlockPos(), next.asBlockPos(), apart)
+                        + next.costMalus;
                     if (next.inOpenSet() && cost >= next.g) {
                         continue;
                     }
                     next.walkedDistance = walked;
                     next.cameFrom = node;
                     next.g = cost;
-                    next.h = wide ? 0.0F : heuristic(next, aim) * WEIGHT;
+                    next.h = wide ? 0.0F : heuristic(next, aim) * WEIGHT / (float) FolkwaysConfig.fastWalkMultiplier();
                     if (next.inOpenSet()) {
                         open.changeCost(next, next.g + next.h);
                     } else {
@@ -132,6 +135,10 @@ final class Sweep {
         } finally {
             evaluator.done();
         }
+    }
+
+    static double walkedCost(Node node) {
+        return node.cameFrom == null ? 0 : Math.max(0, node.g - node.cameFrom.g - node.costMalus);
     }
 
     private static float heuristic(Node node, BlockPos goal) {

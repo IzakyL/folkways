@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "#folkways_core:housing/table",
+    "#folkways_vanilla:dining/tables"
+  ]
+}

@@ -43,8 +43,8 @@ public final class RoutineCards {
         }
         return new FacilityDefinition(id, anchor, parts, routines, Map.of(), Map.of(), name,
             new FacilityExtent(bodies.stream().<FacilityExtent.Element>map(FacilityExtent.Entity::new)
-                .collect(java.util.stream.Collectors.toSet())), new Card(card), List.of(),
-            switches, Optional.empty(), List.of());
+                .collect(java.util.stream.Collectors.toSet())),
+            new Card(List.of(), card, List.of(), Card.Places.ON_TOP), List.of(), switches, Optional.empty(), List.of());
     }
 
     private static void target(Map<String, FacilityDefinition.Switch> switches, List<Card.Element> card, String name,

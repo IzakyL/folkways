@@ -14,7 +14,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
 
-// Offers the colony's work every container held as a store, again whenever one is taken up or let go.
+// Offers the colony's work every active store, again whenever one is taken up, suspended, restored or let go.
 final class StorePresence implements Claim.Watch {
 
     private final Colony colony;
@@ -38,11 +38,19 @@ final class StorePresence implements Claim.Watch {
         offer();
     }
 
+    @Override
+    public void validityChanged(Claim holding) {
+        offer();
+    }
+
     private void offer() {
         Map<ResourceKey<Level>, List<WorldPos>> byDimension = new LinkedHashMap<>();
         for (Claim holding : colony.claims(WaresContent.STORE)) {
-            holding.what().singleCell().ifPresent(cell -> cell.level(server).ifPresent(level ->
-                byDimension.computeIfAbsent(level.dimension(), key -> new ArrayList<>()).add(cell)));
+            holding.what().singleCell().ifPresent(cell -> cell.level(server).ifPresent(level -> {
+                if (!colony.view(level).suspended(holding.id())) {
+                    byDimension.computeIfAbsent(level.dimension(), key -> new ArrayList<>()).add(cell);
+                }
+            }));
         }
         for (ResourceKey<Level> gone : offeredIn) {
             if (!byDimension.containsKey(gone)) {

@@ -2,11 +2,13 @@ package io.github.izakyl.folkways.assistant.tool.internal;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import io.github.izakyl.folkways.assistant.tool.api.ToolContext;
-import io.github.izakyl.folkways.assistant.tool.api.ToolReply;
 import io.github.izakyl.folkways.core.facility.api.FacilityExtent;
 import io.github.izakyl.folkways.core.front.api.Ghost;
 import io.github.izakyl.folkways.core.front.engine.colony.Residents;
+import io.github.izakyl.folkways.core.state.api.StateContext;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
+import io.github.izakyl.folkways.core.state.internal.FacilityTools;
+import io.github.izakyl.folkways.core.state.internal.ActionTools;
 import io.github.izakyl.folkways.core.world.api.Realm;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
@@ -31,7 +33,7 @@ final class Places {
     private Places() {
     }
 
-    static Optional<JsonObject> of(ToolContext context, ActionBatch.Intent intent, ToolReply preview) {
+    static Optional<JsonObject> of(StateContext context, ActionBatch.Intent intent, ToolReply preview) {
         try {
             return find(context, intent.action(), intent.arguments(), preview);
         } catch (RuntimeException unplaced) {
@@ -40,10 +42,10 @@ final class Places {
         }
     }
 
-    private static Optional<JsonObject> find(ToolContext context, String action, JsonObject args, ToolReply preview) {
+    private static Optional<JsonObject> find(StateContext context, String action, JsonObject args, ToolReply preview) {
         String here = context.player().serverLevel().dimension().location().toString();
         return switch (action) {
-            case "rename_resident", "set_work" -> Residents.of(context.colony(), context.player().getServer(),
+            case "rename_resident", "set_work" -> Residents.of(context.colony(), context.server(),
                     UUID.fromString(args.get("resident_id").getAsString())).map(body -> {
                         JsonObject place = place(body.mob().level().dimension().location().toString());
                         place.addProperty("entity", body.mob().getUUID().toString());
@@ -56,8 +58,11 @@ final class Places {
                 place.add("points", points);
                 yield Optional.of(place);
             }
-            case "create_zone" -> Optional.of(box(args.get("dimension").getAsString(),
-                    at(args.getAsJsonObject("from")), at(args.getAsJsonObject("to"))));
+            case "create_zone" -> args.has("cells")
+                    ? bounds(args.getAsJsonArray("cells").asList().stream().map(ActionTools::cell).toList())
+                        .map(corners -> box(args.get("dimension").getAsString(), corners[0], corners[1]))
+                    : Optional.of(box(args.get("dimension").getAsString(),
+                        at(args.getAsJsonObject("from")), at(args.getAsJsonObject("to"))));
             case "commission_build" -> bounds(preview.ghosts().stream().map(Ghost::pos).toList())
                     .map(corners -> box(here, corners[0], corners[1]));
             case "erase_zone_or_path" -> claimed(context, UUID.fromString(args.get("id").getAsString()));
@@ -77,8 +82,8 @@ final class Places {
         };
     }
 
-    private static Optional<JsonObject> point(ToolContext context, WorldPos site) {
-        return WorldSpaces.resolve(context.player().getServer(), site).map(where -> {
+    private static Optional<JsonObject> point(StateContext context, WorldPos site) {
+        return WorldSpaces.resolve(context.server(), site).map(where -> {
             JsonObject place = place(where.level().dimension().location().toString());
             JsonArray points = new JsonArray();
             points.add(cell(where.cell()));
@@ -89,7 +94,7 @@ final class Places {
 
     // The extent as boxes in the player's own dimension, each [minX, minY, minZ, maxX, maxY, maxZ] round whole cells;
     // a structure's box is the world box round its turned corners.
-    private static Optional<JsonObject> extents(ToolContext context, FacilityExtent before, FacilityExtent after) {
+    private static Optional<JsonObject> extents(StateContext context, FacilityExtent before, FacilityExtent after) {
         ServerLevel level = context.player().serverLevel();
         JsonArray was = boxes(level, before);
         JsonArray will = boxes(level, after);
@@ -145,8 +150,8 @@ final class Places {
         });
     }
 
-    private static Optional<JsonObject> claimed(ToolContext context, UUID id) {
-        var server = context.player().getServer();
+    private static Optional<JsonObject> claimed(StateContext context, UUID id) {
+        var server = context.server();
         return context.colony().claim(id).flatMap(claim -> {
             List<WorldPos> cells = claim.what().cells();
             return cells.stream().findFirst().flatMap(first -> first.level(server)).flatMap(level ->

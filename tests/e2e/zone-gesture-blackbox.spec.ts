@@ -33,8 +33,6 @@ import { twins, type Stage } from "../shared/harness/stage";
 
 const BOOK_ITEM = "folkways_core:colony_book";
 
-const MARKED_SIZE = /^(\d+)x(\d+)x(\d+) marked/;
-
 for (const stage of twins()) test(stage.title("zone gesture: mark, push a face, create it, right-click it open, then give it back"), async ({}, testInfo) => {
   test.setTimeout(BUDGET.quick);
   ensureOut("e2e");
@@ -79,33 +77,28 @@ for (const stage of twins()) test(stage.title("zone gesture: mark, push a face, 
     evidence.zone_mode = await setBookGesture(server, client, playerName, "box");
     expect((await client.run(BOOK_TOOLBAR, undefined)).gesture, "the book now marks out ground").toBe("box");
     evidence.mark = await markBox(server, client, playerName, standAt, farmGround, farmGround, stage);
-    const markedBefore = sizeOf(evidence.mark.marked?.text);
-    expect(markedBefore, "after marking both corners the action bar must report the box size; if it does not, neither corner landed").not.toBeNull();
+    const markedBefore = evidence.mark.box.size;
     expect(markedBefore, "both corners on the same block = 1x1x1").toEqual([1, 1, 1]);
 
     evidence.push_face = await ctrlScroll(server, client, -1);
-    const markedAfter = sizeOf(evidence.push_face.bar?.text);
-    expect(
-      markedAfter,
-      "after pushing a face the action bar should report the size again; if not, this Ctrl+scroll was never consumed",
-    ).not.toBeNull();
+    const markedAfter = evidence.push_face.box.size;
     expect(markedAfter, "scrolling down draws the top face towards the player, one block out: 1x1x1 into 1x2x1").toEqual([1, 2, 1]);
 
     evidence.push_far = await heldScroll(server, client, [KEY_LEFT_ALT], 1);
     expect(
-      sizeOf(evidence.push_far.bar?.text),
+      evidence.push_far.box.size,
       "Alt+scroll up pushes the face behind the one aimed at away from the player: the bottom, one block down, 1x2x1 into 1x3x1",
     ).toEqual([1, 3, 1]);
     evidence.push_far_back = await heldScroll(server, client, [KEY_LEFT_ALT], -1);
-    expect(sizeOf(evidence.push_far_back.bar?.text), "and back towards the player again").toEqual([1, 2, 1]);
+    expect(evidence.push_far_back.box.size, "and back towards the player again").toEqual([1, 2, 1]);
 
     evidence.shift = await heldScroll(server, client, [KEY_LEFT_CONTROL, KEY_LEFT_ALT], -1);
     expect(
-      evidence.shift.bar?.text,
-      "with both keys a turn down moves the whole box towards the player, one block up, and says where it now starts",
-    ).toBe(`Moved to ${farmGround.x}, ${farmGround.y + 1}, ${farmGround.z}`);
+      evidence.shift.box.min,
+      "with both keys a turn down moves the whole box towards the player, one block up",
+    ).toEqual([farmGround.x, farmGround.y + 1, farmGround.z]);
     evidence.shift_back = await heldScroll(server, client, [KEY_LEFT_CONTROL, KEY_LEFT_ALT], 1);
-    expect(evidence.shift_back.bar?.text).toBe(`Moved to ${farmGround.x}, ${farmGround.y}, ${farmGround.z}`);
+    expect(evidence.shift_back.box.min).toEqual([farmGround.x, farmGround.y, farmGround.z]);
 
     evidence.configure = await createMarkedZone(server, client, playerName, standBlock, "farm", stage);
 
@@ -138,11 +131,6 @@ for (const stage of twins()) test(stage.title("zone gesture: mark, push a face, 
     await pair?.teardown(testInfo);
   }
 });
-
-function sizeOf(text: string | undefined): [number, number, number] | null {
-  const match = MARKED_SIZE.exec(text ?? "");
-  return match ? [Number(match[1]), Number(match[2]), Number(match[3])] : null;
-}
 
 async function flattenPlot(server: any, origin: any, stage: Stage) {
   const min = { x: origin.x - 4, y: origin.y, z: origin.z - 4 };

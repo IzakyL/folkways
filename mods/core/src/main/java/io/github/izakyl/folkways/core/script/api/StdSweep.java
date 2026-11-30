@@ -1,6 +1,6 @@
 package io.github.izakyl.folkways.core.script.api;
 
-import io.github.izakyl.folkways.solve.Chains;
+import io.github.izakyl.folkways.core.solve.api.Chains;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Comparator;
@@ -522,7 +522,7 @@ public final class StdSweep implements StarlarkValue {
     }
 
     private record Solver(StdIk.Calibrated calibrated, List<Double> seed, Frame frame, Vec3 offset, Vec3 bias,
-            List<Double> ring, Chains.Vec direction, Chains.Vec normal) {
+            List<Double> ring, Vec3 direction, Vec3 normal) {
 
         private static Solver create(StdIk.Calibrated calibrated, List<Double> seed, Frame frame, Vec3 offset,
                 Vec3 bias, List<Double> ring) {
@@ -531,7 +531,7 @@ public final class StdSweep implements StarlarkValue {
                 normal(calibrated.chain(), direction));
         }
 
-        private static Chains.Vec direction(Chains.Chain chain) {
+        private static Vec3 direction(Chains.Chain chain) {
             var joints = chain.joints();
             if (joints.isEmpty() || joints.size() > 2 || joints.stream().anyMatch(Chains.Revolute.class::isInstance)) {
                 return null;
@@ -539,7 +539,7 @@ public final class StdSweep implements StarlarkValue {
             return joints.getFirst().axis();
         }
 
-        private static Chains.Vec normal(Chains.Chain chain, Chains.Vec direction) {
+        private static Vec3 normal(Chains.Chain chain, Vec3 direction) {
             if (direction == null || chain.joints().size() < 2) {
                 return null;
             }
@@ -551,8 +551,7 @@ public final class StdSweep implements StarlarkValue {
         private Optional<Pose> pose(Vec3 at) {
             ScriptRuntime.checkTime();
             var end = at.subtract(bias).subtract(offset);
-            var goal = frame == null ? end : frame.local(end);
-            var target = new Chains.Vec(goal.x, goal.y, goal.z);
+            var target = frame == null ? end : frame.local(end);
             var chain = calibrated.chain();
             if (direction != null) {
                 var shift = target.subtract(chain.tip());
@@ -578,8 +577,7 @@ public final class StdSweep implements StarlarkValue {
                     return Optional.empty();
                 }
             }
-            var predicted = Chains.forward(chain, solution.values()).tip();
-            var point = new Vec3(predicted.x(), predicted.y(), predicted.z());
+            var point = Chains.forward(chain, solution.values()).tip();
             return Optional.of(new Pose((frame == null ? point : frame.world(point)).add(offset).add(bias), aim));
         }
     }

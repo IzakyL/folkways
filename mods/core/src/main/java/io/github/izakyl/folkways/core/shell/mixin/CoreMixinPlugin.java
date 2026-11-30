@@ -42,6 +42,7 @@ public final class CoreMixinPlugin extends FolkwaysMixinPlugin {
             Map.entry("DrawerSlotAccessor", "storagedrawers"),
             Map.entry("TomsInventoryAccessor", "toms_storage"),
             Map.entry("TomsTerminalMenuAccessor", "toms_storage"),
+            Map.entry("TomsTerminalScreenAccessor", "toms_storage"),
             Map.entry("Ae2CraftingInsertMixin", "ae2"),
             Map.entry("Rs2CraftingInsertMixin", "refinedstorage"),
             Map.entry("Ae2CommissionMixin", "ae2"),

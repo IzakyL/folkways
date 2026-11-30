@@ -73,17 +73,21 @@ return true;
 ` }),
 });
 
-const ORDER_SELECTION = defineTask<void, string[]>({
+const ORDER_SELECTION = defineTask<{ x: number; y: number; z: number }, string[]>({
   name: "folkways.picker-dialogs.order-selection", side: "server",
   source: javaTask({ imports: [
     "io.github.izakyl.folkways.core.colony.api.Colonies",
-    "io.github.izakyl.folkways.core.front.api.Fronts",
+    "io.github.izakyl.folkways.core.front.engine.colony.HeldFacilities",
+    "io.github.izakyl.folkways.core.front.engine.colony.ColonySettings",
+    "net.minecraft.core.BlockPos",
     "io.github.izakyl.folkways.core.item.api.Goods",
     "net.minecraft.core.registries.BuiltInRegistries",
-    "net.minecraft.resources.ResourceLocation",
   ], body: `
 var colony=Colonies.all(ctx.server()).getFirst();
-var settings=Fronts.of(colony).settings(ResourceLocation.parse("folkways_vanilla:orders"));
+var args=Args.of(ctx);
+var cell=new BlockPos(((Number)args.value("x")).intValue(),((Number)args.value("y")).intValue(),((Number)args.value("z")).intValue());
+var player=ctx.server().getPlayerList().getPlayers().getFirst();
+var settings=ColonySettings.ofParameters(HeldFacilities.at(player.serverLevel(),colony,cell).orElseThrow().parameters());
 return settings.items("item").map(Goods::members).orElse(Set.of()).stream()
  .map(item->BuiltInRegistries.ITEM.getKey(item).toString()).toList();
 ` }),
@@ -158,7 +162,7 @@ test("the single-item picker selects the concrete item from a dropped tag stack"
     expect((await optInViaBook(server, client, player.name, chest, "chest")).member).toBe(true);
     await openOrderDraft(server, client, player.name, chest);
     // With no item chosen yet, an order is refused, saying why.
-    expect(await server.run(ORDER_SELECTION, undefined)).toEqual([]);
+    expect(await server.run(ORDER_SELECTION, chest)).toEqual([]);
     await clickElement(client, { id: ORDER_MAINTAIN }, { scrollIntoView: true });
     await expect.poll(async () => {
       await tick.sprint(server, 2);
@@ -168,21 +172,21 @@ test("the single-item picker selects the concrete item from a dropped tag stack"
     }).toContain("Choose an item for the order first");
     await clickElement(client, { id: ORDER_ITEM });
     await waitForElement(client, { id: "folkways.selector.close" });
-    const before = await server.run(ORDER_SELECTION, undefined);
+    const before = await server.run(ORDER_SELECTION, chest);
     const droppedItem = await client.run(DROP, undefined);
     await frames(client, 3);
-    expect(await server.run(ORDER_SELECTION, undefined)).toEqual(before);
+    expect(await server.run(ORDER_SELECTION, chest)).toEqual(before);
     await clickElement(client, { id: "folkways.selector.confirm" });
     await expect.poll(async () => {
       await tick.sprint(server, 3);
-      return server.run(ORDER_SELECTION, undefined);
+      return server.run(ORDER_SELECTION, chest);
     }).toEqual([droppedItem]);
     // The card's item button takes a dragged item as it is, without opening the picker.
     await waitForElement(client, { id: "folkways.selector.close" }, { state: "absent" });
     expect(await client.run(DROP_ON_CARD, { item: "minecraft:oak_planks" })).toBe(true);
     await expect.poll(async () => {
       await tick.sprint(server, 3);
-      return server.run(ORDER_SELECTION, undefined);
+      return server.run(ORDER_SELECTION, chest);
     }).toEqual(["minecraft:oak_planks"]);
   } catch (error) {
     pair?.failing(error);

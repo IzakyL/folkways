@@ -20,6 +20,7 @@ import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.front.api.CoreSettings;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
+import io.github.izakyl.folkways.core.front.engine.colony.ColonyScopes;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
 import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
@@ -506,6 +507,14 @@ public final class LoadoutProfileGameTests {
             "patrolling has no weapon tool defaults");
         helper.assertTrue(
             Vocations.required(PatrolContent.VOCATION).kit().isEmpty(), "patrolling has no weapon kit deliveries");
+        helper.assertTrue(ColonyScopes.all(scene.colony).stream()
+            .filter(scope -> scope.scope().equals(PatrolContent.VOCATION))
+            .noneMatch(scope -> scope.card().parameter(CoreSettings.TOOL_KEY).isPresent()),
+            "patrolling has no Tools setting");
+        helper.assertTrue(ColonyScopes.all(scene.colony).stream()
+            .filter(scope -> scope.scope().equals(ResourceLocation.parse("folkways_core:building")))
+            .anyMatch(scope -> scope.card().parameter(CoreSettings.TOOL_KEY).isPresent()),
+            "building keeps its Tools setting");
         helper.assertTrue(
             !KitRules.allows(scene.colony, Vocations.required(PatrolContent.VOCATION), Items.BOW)
             && !KitRules.allows(scene.colony, Vocations.required(PatrolContent.VOCATION), Items.IRON_SWORD),

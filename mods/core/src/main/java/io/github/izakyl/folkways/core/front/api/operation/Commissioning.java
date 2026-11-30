@@ -78,13 +78,14 @@ public final class Commissioning {
 
         record Ready(BlockPos from, BlockPos to, int blocks, Map<ResourceLocation, Long> materials, int joints,
                 String fingerprint, List<Ghost> ghosts, List<BlockPos> anchors,
-                Optional<RailConnections> railConnections) implements Drawing {
+                Optional<RailConnections> railConnections, List<ResourceLocation> missing) implements Drawing {
 
             public Ready {
                 from = from.immutable();
                 to = to.immutable();
                 materials = Map.copyOf(materials);
                 ghosts = List.copyOf(ghosts);
+                missing = List.copyOf(missing);
                 anchors = anchors.stream().map(BlockPos::immutable).toList();
             }
         }
@@ -167,7 +168,7 @@ public final class Commissioning {
         }
     }
 
-    private static Source source;
+    private static final Source SOURCE = new io.github.izakyl.folkways.core.build.SurvivalCommissions();
 
     private Commissioning() {
     }
@@ -181,11 +182,7 @@ public final class Commissioning {
         };
     }
 
-    public static void install(Source installed) {
-        source = installed;
-    }
-
     public static Optional<Source> source() {
-        return Optional.ofNullable(source);
+        return Optional.of(SOURCE);
     }
 }

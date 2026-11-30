@@ -32,6 +32,7 @@ import io.github.izakyl.folkways.vanilla.combat.weapon.ResidentWeapons;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import io.github.izakyl.folkways.core.world.api.Fields;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -183,7 +184,18 @@ final class PatrolPresence implements HoldingKind {
                 .anyMatch(stop -> Wards.until(level, stop.at().block(level)) <= now + due);
             if (wanted) {
                 int number = lap == null ? 0 : lap.number() + 1;
-                Lap next = new Lap(number, round(route, number, stops));
+                int weakest = 0;
+                double safety = Double.MAX_VALUE;
+                for (int i = 0; i < stops.size(); i++) {
+                    double value = Fields.value(level, Fields.SAFETY, stops.get(i).at().block(level));
+                    if (value < safety) {
+                        weakest = i;
+                        safety = value;
+                    }
+                }
+                List<Stop> ordered = new ArrayList<>(stops.subList(weakest, stops.size()));
+                ordered.addAll(stops.subList(0, weakest));
+                Lap next = new Lap(number, round(route, number, ordered));
                 laps.put(route, next);
                 rounds.add(next.round());
             }
@@ -220,6 +232,12 @@ final class PatrolPresence implements HoldingKind {
 
     private static boolean route(Held held) {
         return held.delegation().equals(PatrolContent.BEAT) && held.path().isPresent();
+    }
+
+    @Override
+    public Optional<Component> invalidReason(Held held, ServerLevel level) {
+        return route(held) && !routes.containsKey(held.id())
+            ? Optional.of(Component.translatable("folkways.facility.invalid.path")) : Optional.empty();
     }
 
     @Override

@@ -16,6 +16,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -29,6 +30,10 @@ public final class TomsGameTests {
     @SubscribeEvent
     public static void register(RegisterGameTestsEvent event) {
         event.register(TomsGameTests.class);
+        // Vanilla owns the order book; do not load those test classes in the Core-only run.
+        if (ModList.get().isLoaded("folkways_vanilla")) {
+            event.register(TomsOrderGameTests.class);
+        }
     }
 
     @GameTest(template = "storage_empty_large", templateNamespace = "folkways_core", timeoutTicks = 250)

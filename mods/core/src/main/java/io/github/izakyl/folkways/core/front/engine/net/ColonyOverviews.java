@@ -1,20 +1,28 @@
 package io.github.izakyl.folkways.core.front.engine.net;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.front.api.Ghost;
 import io.github.izakyl.folkways.core.front.engine.Enrollments;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyLooks;
+import io.github.izakyl.folkways.core.resident.api.Body;
+import io.github.izakyl.folkways.core.world.api.Fields;
+import io.github.izakyl.folkways.core.world.api.HousingRooms;
+import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -33,6 +41,14 @@ public final class ColonyOverviews {
     private static final long LOOK_TICKS = 10;
     private static final int CLEANUP_INTERVAL_TICKS = 20;
     private static final long CACHE_RETENTION_TICKS = 100;
+    /** A field's samples: the least step between them, and how many steps out from the centre they reach at most. */
+    private static final int FIELD_STEP = 2;
+    private static final int FIELD_SIDE = 12;
+    /** How far out a field is sampled: about the player from their own eyes, and the most from above. */
+    private static final int FIELD_REACH_MIN = 8;
+    private static final int FIELD_REACH_MAX = 64;
+    /** How far from the player the view from above can look, as its camera's own ray reaches. */
+    private static final int FOCUS_RANGE = 160;
 
     private static final class Cached {
         long overviewAt = Long.MIN_VALUE;
@@ -118,7 +134,8 @@ public final class ColonyOverviews {
         }
     }
 
-    static LookAtSnapshotPacket looks(ServerPlayer player, Colony colony) {
+    static LookAtSnapshotPacket looks(ServerPlayer player, Colony colony, Optional<BlockPos> cell, int field,
+            Optional<BlockPos> focus, int reach) {
         ServerLevel level = player.serverLevel();
         Cached cached = cached(level, colony);
         refreshViews(cached, colony, level);
@@ -127,7 +144,59 @@ public final class ColonyOverviews {
             selected.add(cached.looks.computeIfAbsent(body.id(), ignored ->
                 new LookLines(body.mob().getId(), ColonyLooks.of(colony, body, cached.views))));
         }
-        return new LookAtSnapshotPacket(List.copyOf(selected));
+        List<Line> lines = List.of();
+        var room = cell.flatMap(pos -> HousingRooms.card(level, pos));
+        if (room.isPresent()) {
+            List<Line> details = new ArrayList<>(lines);
+            var card = room.get().room();
+            details.add(Line.text(card.title()));
+            details.add(Line.text(card.scores()));
+            details.add(Line.text(card.advice()));
+            lines = List.copyOf(details);
+        }
+        List<LookAtSnapshotPacket.Sample> samples = new ArrayList<>();
+        var kinds = Fields.all();
+        int step = FIELD_STEP;
+        if (field >= 0 && field < kinds.size()) {
+            // From above, the samples cover the ground the camera looks at, as far as it takes in; the focus is the
+            // client's word, so it is kept within the camera's own reach of the player.
+            BlockPos center = focus.map(at -> near(player.blockPosition(), at)).orElseGet(player::blockPosition);
+            int radius = focus.isPresent() ? Math.clamp(reach, FIELD_REACH_MIN, FIELD_REACH_MAX) : FIELD_REACH_MIN;
+            // At most 25 by 25 samples: the step grows with the ground covered.
+            step = Math.max(FIELD_STEP, -Math.floorDiv(-radius, FIELD_SIDE));
+            int across = radius / step;
+            for (int x = -across; x <= across; x++) {
+                for (int z = -across; z <= across; z++) {
+                    BlockPos at = center.offset(x * step, 0, z * step);
+                    if (focus.isPresent() && level.isLoaded(at)) {
+                        at = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, at);
+                    }
+                    if (level.isLoaded(at)) {
+                        samples.add(new LookAtSnapshotPacket.Sample(at,
+                            (float) Fields.value(level, kinds.get(field), at)));
+                    }
+                }
+            }
+        }
+        return new LookAtSnapshotPacket(List.copyOf(selected), cell, lines, samples, field, step);
+    }
+
+    // A focus farther off than the view from above can look is drawn back toward the player, level with them.
+    private static BlockPos near(BlockPos player, BlockPos focus) {
+        double dx = focus.getX() - player.getX();
+        double dz = focus.getZ() - player.getZ();
+        double off = Math.sqrt(dx * dx + dz * dz);
+        BlockPos at = off <= FOCUS_RANGE ? focus : BlockPos.containing(player.getX() + dx * FOCUS_RANGE / off,
+            focus.getY(), player.getZ() + dz * FOCUS_RANGE / off);
+        return new BlockPos(at.getX(), Math.clamp(at.getY(), player.getY() - FOCUS_RANGE, player.getY() + FOCUS_RANGE),
+            at.getZ());
+    }
+
+    static LookLines looks(ServerLevel level, Colony colony, Body body) {
+        Cached cached = cached(level, colony);
+        refreshViews(cached, colony, level);
+        return cached.looks.computeIfAbsent(body.id(), ignored ->
+            new LookLines(body.mob().getId(), ColonyLooks.of(colony, body, cached.views)));
     }
 
     private static void refreshViews(Cached cached, Colony colony, ServerLevel level) {

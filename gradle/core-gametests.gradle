@@ -1,7 +1,7 @@
 // Compile Core's integration fixtures from Vanilla, where both production modules are available.
 // The launcher still loads these outputs in Core's module for package-private engine access.
 def core = project(":core")
-def suites = ["gameTestFixtures", "coreGametest", "coreCookeryTest",
+def suites = ["gameTestFixtures", "coreGametest", "vanillaBuildTest", "coreCookeryTest",
     "curiosTest", "accessoriesTest", "storageTest", "sophisticatedStorageTest", "sophisticatedBackpacksTest",
     "drawersTest", "functionalTest", "storageLaborTest", "ae2Test", "ae2LaborTest", "rs2Test", "rs2LaborTest",
     "networkLaborTest",

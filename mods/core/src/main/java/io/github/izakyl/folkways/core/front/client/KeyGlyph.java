@@ -46,6 +46,7 @@ record KeyGlyph(Kind kind, String name) {
             case ESCAPE -> cap("Esc");
             case TAB -> cap("Tab");
             case BACKSPACE -> cap("Backspace");
+            case ENTER -> cap("Enter");
             case DIGITS -> cap("0-9");
             case PONDER -> bound(PonderHint.mapping());
         };

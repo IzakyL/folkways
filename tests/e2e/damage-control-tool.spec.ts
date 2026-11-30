@@ -18,8 +18,8 @@ const PROBE = defineTask<undefined, any>({
       "io.github.izakyl.folkways.core.front.client.BookTools"],
     body: `
 var layer = Class.forName("io.github.izakyl.folkways.core.front.client.Layer");
-var preference = layer.getDeclaredField("showing"); preference.setAccessible(true);
-var effective = layer.getDeclaredMethod("showing"); effective.setAccessible(true);
+var preference = layer.getDeclaredField("enabled"); preference.setAccessible(true);
+var effective = layer.getDeclaredMethod("shown"); effective.setAccessible(true);
 var saved = new ArrayList<String>(); var shown = new ArrayList<String>();
 for (var one : layer.getEnumConstants()) {
     saved.add(preference.get(one).toString()); shown.add(effective.invoke(one).toString());
@@ -58,8 +58,8 @@ var relative = net.minecraft.world.phys.Vec3.atCenterOf(min).add(
 double depth = relative.dot(camera.getLookVector());
 double half = Math.tan(Math.toRadians(mc.options.fov().get()) / 2.0);
 double wide = half * mc.getWindow().getScreenWidth() / mc.getWindow().getScreenHeight();
-return Map.of("x", (1 - relative.dot(camera.getLeftVector()) / (depth * wide)) * mc.getWindow().getScreenWidth() / 2,
-    "y", (1 - relative.dot(camera.getUpVector()) / (depth * half)) * mc.getWindow().getScreenHeight() / 2);
+return Map.of("x", (1 - relative.dot(camera.getLeftVector()) / (depth * wide)) * mc.getWindow().getGuiScaledWidth() / 2,
+    "y", (1 - relative.dot(camera.getUpVector()) / (depth * half)) * mc.getWindow().getGuiScaledHeight() / 2);
 `,
   }),
 });
@@ -81,7 +81,7 @@ if (areas.isEmpty()) return Map.of("areas", 0, "baselines", 0);
 var zone = areas.getFirst();
 var at = zone.cells().stream().reduce(net.minecraft.core.BlockPos::min).orElseThrow();
 var top = zone.cells().stream().reduce(net.minecraft.core.BlockPos::max).orElseThrow();
-return Map.of("areas", areas.size(), "baselines", colony.kept(net.minecraft.resources.ResourceLocation.parse("folkways_vanilla:damage_control"))
+return Map.of("areas", areas.size(), "id", zone.id().toString(), "baselines", colony.kept(net.minecraft.resources.ResourceLocation.parse("folkways_vanilla:damage_control"))
     .getList("baselines", 10).size(), "extinguish", zone.settings().flag("extinguish"),
     "repair", zone.settings().flag("repair"), "refill", zone.settings().flag("refill"),
     "at", at.getX()+" "+at.getY()+" "+at.getZ(),
@@ -91,8 +91,37 @@ return Map.of("areas", areas.size(), "baselines", colony.kept(net.minecraft.reso
   }),
 });
 
+const CARD_FLAGS = defineTask<{ id: string }, Record<string, boolean>>({
+  name: "folkways.damage-control.card-flags", side: "client",
+  source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.card.client.ClientCards",
+      "io.github.izakyl.folkways.core.facility.api.control.Value"],
+    body: `
+var status = ClientCards.status(UUID.fromString(Args.of(ctx).string("id")));
+var flags = new HashMap<String, Boolean>();
+status.ifPresent(card -> card.parameters().forEach((key, value) -> {
+    if (value instanceof Value.Bool flag) flags.put(key, flag.on());
+}));
+return flags;
+`,
+  }),
+});
+
+const ENVIRONMENTAL_LOSS = defineTask<Cell, boolean>({
+  name: "folkways.damage-control.environmental-loss", side: "server",
+  source: javaTask({
+    body: `
+var level = ctx.server().overworld();
+var args = Args.of(ctx);
+var pos = new net.minecraft.core.BlockPos((int) args.integer("x"), (int) args.integer("y"), (int) args.integer("z"));
+io.github.izakyl.folkways.core.world.api.ChangeCauses.environmental(level, pos);
+return level.removeBlock(pos, false);
+`,
+  }),
+});
+
 const DAMAGE_CONTROL = "kind:folkways_vanilla:damage_control";
-const CARD_WINDOW = "folkways.card.window";
+const CARD_WINDOW = "folkways.window.folkways_dock";
 const RECORD = "folkways.card.button.record";
 const RELEASE = "folkways.card.button.release";
 const flag = (key: string) => `folkways.card.flag.${key}`;
@@ -136,18 +165,20 @@ test("damage control is drawn from the defense tools from above, set up on its c
     await screen.clickWidget(client, { label: "Paths" });
     await screen.clickWidget(client, { label: "Residents" });
     const before = await client.run(PROBE, undefined);
-    expect(before.saved).toEqual(["MARKS", "NONE", "ALL", "NONE"]);
+    expect(before.saved).toEqual(["false", "true", "true", "false"]);
     const labels = (await screen.widgets(client)).map((widget: any) => widget.label);
     expect(labels, "the view has no damage control mode of its own").not.toContain("Damage Control");
     expect(labels).toEqual(expect.arrayContaining(["Take in", "Defense", "Build", "Control"]));
-    expect(labels, "a group's tools show only while it is open").not.toContain("Damage control");
+    expect(labels.filter(label => label === "Damage control"), "only the damage-control lens is shown yet").toHaveLength(1);
     await screen.clickWidget(client, { label: "Defense" });
     await frames(client, 4);
-    await screen.clickWidget(client, { label: "Damage control" });
+    const damageChoices = (await screen.widgets(client)).filter(widget => widget.label === "Damage control");
+    expect(damageChoices).toHaveLength(2);
+    await screen.clickWidget(client, { index: damageChoices.sort((a, b) => a.x - b.x)[0].index });
     await frames(client, 8);
     const picked = await client.run(PROBE, undefined);
     expect(picked.chosen).toBe(DAMAGE_CONTROL);
-    expect(picked.shown).toEqual(before.shown);
+    expect(picked.shown).toEqual(["false", "false", "false", "false"]);
     expect(picked.saved).toEqual(before.saved);
     const view = await screen.current(client);
     const centre = { x: Math.round(view!.width / 2), y: Math.round(view!.height / 2) };
@@ -167,7 +198,8 @@ test("damage control is drawn from the defense tools from above, set up on its c
     await tick.sprint(server, 3);
     await frames(client, 5);
     await media.screenshot(client, { path: path.join(shots, "tools-overhead.png") });
-    await screen.clickWidget(client, { label: "Set it up" });
+    await waitForElement(client, { id: "folkways.inspector.confirm" });
+    await tap(257);
     await expect.poll(async () => { await tick.sprint(server, 3); return (await server.run(SERVER, undefined)).areas; }).toBe(1);
     // The new area's card opens by itself, with the baseline button damage control adds to it.
     await waitForElement(client, { id: CARD_WINDOW });
@@ -175,31 +207,44 @@ test("damage control is drawn from the defense tools from above, set up on its c
     await frames(client, 5);
     await media.screenshot(client, { path: path.join(shots, "card-after-drawing.png") });
     expect((await panelElements(client)).some(element => element.id === flag("enabled"))).toBe(false);
+    expect((await server.run(SERVER, undefined)).repair).toBe(true);
     await clickElement(client, { id: RECORD });
     await expect.poll(async () => { await tick.sprint(server, 3); return (await server.run(SERVER, undefined)).baselines; }).toBe(1);
-    for (const [key, value] of [
-      ["extinguish", false],
-      ["repair", true],
-      ["refill", false],
-    ] as const) {
+    const cardId = (await server.run(SERVER, undefined)).id;
+    const switchFlag = async (key: string, value: boolean) => {
+      // A card receives fresh settings every ten server ticks. Do not click a stale toggle.
+      await expect.poll(async () => {
+        await tick.sprint(server, 10);
+        await frames(client, 4);
+        return (await client.run(CARD_FLAGS, { id: cardId }))[key];
+      }).toBe(!value);
       await waitForElement(client, { id: flag(key) });
       await clickElement(client, { id: flag(key) });
       await expect.poll(async () => { await tick.sprint(server, 3); return (await server.run(SERVER, undefined))[key]; }).toBe(value);
-    }
-    // Leave repair off while inspecting the missing cell, so workers cannot refill it first.
-    await clickElement(client, { id: flag("repair") });
-    await expect.poll(async () => { await tick.sprint(server, 3); return (await server.run(SERVER, undefined)).repair; }).toBe(false);
-    await screen.dismiss(client);
-    await screen.waitFor(client, "OverheadScreen");
-    // Right-clicking the area from above opens its card again.
+    };
+    await switchFlag("extinguish", false);
+    await switchFlag("repair", false);
+    await switchFlag("refill", false);
+    // Verify it can be switched back on, then leave it off before inspecting the missing cell.
+    await switchFlag("repair", true);
+    await switchFlag("repair", false);
+    await tap(256);
+    await input.click(client, { x: 4, y: centre.y }, { button: "right" });
+    // The ordinary view returns when unpicking; show the damage-control lens to inspect its marks and areas.
+    await frames(client, 4);
+    const lens = (await screen.widgets(client)).filter(widget => widget.label === "Damage control")
+      .sort((a, b) => b.x - a.x)[0];
+    await screen.clickWidget(client, { index: lens.index });
+    await frames(client, 6);
+    expect((await client.run(PROBE, undefined)).chosen).toBe("");
+    // Left-clicking the area with nothing picked opens its card again.
     const area = await server.run(SERVER, undefined);
-    await input.click(client, await client.run(PIXEL_TASK, PIXEL.of(area.min, area.max)), { button: "right" });
+    await input.click(client, await client.run(PIXEL_TASK, PIXEL.of(area.min, area.max)));
     await waitForElement(client, { id: flag("repair") });
     const reopened = await server.run(SERVER, undefined);
     expect([reopened.extinguish, reopened.repair, reopened.refill]).toEqual([false, false, false]);
-    await screen.dismiss(client);
-    await screen.waitFor(client, "OverheadScreen");
-    await tryCommand(server, `setblock ${area.at} air`);
+    await tap(256);
+    expect(await server.run(ENVIRONMENTAL_LOSS, area.min)).toBe(true);
     await expect.poll(async () => {
       await tick.sprint(server, 25);
       const probe = await client.run(PROBE, undefined);
@@ -218,12 +263,11 @@ test("damage control is drawn from the defense tools from above, set up on its c
     expect(after.saved).toEqual(before.saved);
     expect(after.shown).toEqual(before.shown);
     expect(after.marks.length, "the marks stay whatever the book has picked").toBeGreaterThan(0);
-    await input.click(client, await client.run(PIXEL_TASK, PIXEL.of(area.min, area.max)), { button: "right" });
+    await input.click(client, { x: 4, y: centre.y }, { button: "right" });
+    await input.click(client, await client.run(PIXEL_TASK, PIXEL.of(area.min, area.max)));
     await waitForElement(client, { id: RELEASE });
     await clickElement(client, { id: RELEASE });
     await expect.poll(async () => { await tick.sprint(server, 3); return (await server.run(SERVER, undefined)).areas; }).toBe(0);
-    await screen.dismiss(client);
-    await screen.waitFor(client, "OverheadScreen");
     await tap(86);
     expect((await client.run(PROBE, undefined)).saved).toEqual(before.saved);
   } catch (error) {

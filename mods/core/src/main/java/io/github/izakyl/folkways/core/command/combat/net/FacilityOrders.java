@@ -1,21 +1,22 @@
 package io.github.izakyl.folkways.core.command.combat.net;
 
-import io.github.izakyl.folkways.core.card.api.notice.Notice;
 import io.github.izakyl.folkways.core.card.api.Card;
+import io.github.izakyl.folkways.core.card.api.notice.Notice;
 import io.github.izakyl.folkways.core.card.net.CardOrders;
 import io.github.izakyl.folkways.core.card.net.CardStatus;
-import io.github.izakyl.folkways.core.facility.api.Operating;
-import io.github.izakyl.folkways.core.facility.api.Operations;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.command.combat.control.CombatSelectionOwnership;
-import io.github.izakyl.folkways.core.facility.api.FacilityDefinition;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
+import io.github.izakyl.folkways.core.colony.api.Visibility;
+import io.github.izakyl.folkways.core.facility.api.FacilityDefinition;
+import io.github.izakyl.folkways.core.facility.api.Operating;
+import io.github.izakyl.folkways.core.facility.api.Operations;
 import io.github.izakyl.folkways.core.facility.api.Routines;
 import io.github.izakyl.folkways.core.facility.api.control.Control;
+import io.github.izakyl.folkways.core.facility.api.control.Readings;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.SignalType;
-import io.github.izakyl.folkways.core.facility.api.control.Readings;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.world.api.Realm;
 import java.util.ArrayList;
@@ -157,7 +158,7 @@ public final class FacilityOrders {
                     continue;
                 }
                 var runtime = service.runtime(facility.id());
-                if (runtime.filter(definition -> !definition.listed()).isPresent()) {
+                if (runtime.filter(definition -> definition.visibility() == Visibility.HIDDEN).isPresent()) {
                     continue;
                 }
                 var triggers = service.triggerStates(facility.name());

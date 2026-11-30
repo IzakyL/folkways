@@ -85,8 +85,7 @@ public final class BlockSweep {
                 continue;
             }
             for (BlockPos anchor : kind.getValue()) {
-                if (ColonyGround.ofBlock(level, anchor).isEmpty()
-                    && ColonyGround.hold(level, colony, kind.getKey().id(), anchor).isPresent()) {
+                if (ColonyGround.hold(level, colony, kind.getKey().id(), anchor).isPresent()) {
                     taken++;
                 }
             }

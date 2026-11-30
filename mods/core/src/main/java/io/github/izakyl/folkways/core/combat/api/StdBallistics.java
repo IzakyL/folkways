@@ -7,7 +7,7 @@ import io.github.izakyl.folkways.core.facility.api.FacilityScriptContexts;
 import io.github.izakyl.folkways.core.script.api.ScriptSteps;
 import io.github.izakyl.folkways.core.script.api.StdBindings;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
-import io.github.izakyl.folkways.solve.Ballistics;
+import io.github.izakyl.folkways.core.solve.api.Ballistics;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -83,7 +83,7 @@ public final class StdBallistics implements StarlarkValue {
             ScriptSteps.charge(thread, 400);
             Vec3 at = Gunnery.vector(offset, "offset");
             List<Object> shots = new ArrayList<>();
-            for (var shot : Ballistics.solve(model(model), new Ballistics.Point(at.x, at.y, at.z))) {
+            for (var shot : Ballistics.solve(model(model), at)) {
                 shots.add(Dict.copyOf(thread.mutability(), Map.of("yaw", StarlarkFloat.of(shot.aim().yaw()),
                     "pitch", StarlarkFloat.of(shot.aim().pitch()), "ticks", StarlarkFloat.of(shot.ticks()))));
             }

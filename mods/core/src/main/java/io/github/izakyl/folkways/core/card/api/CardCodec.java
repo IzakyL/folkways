@@ -24,7 +24,8 @@ public final class CardCodec {
     }
 
     public static void write(RegistryFriendlyByteBuf b, Card card) {
-        elements(b, card.elements());
+        elements(b, card.build());
+        elements(b, card.control());
         b.writeVarInt(card.overlays().size());
         for (Card.Overlay overlay : card.overlays()) {
             switch (overlay) {
@@ -38,10 +39,13 @@ public final class CardCodec {
                 }
             }
         }
+        b.writeOptional(card.places().info(), (out, at) -> out.writeVec3(at));
+        b.writeOptional(card.places().control(), (out, at) -> out.writeVec3(at));
     }
 
     public static Card read(RegistryFriendlyByteBuf b) {
-        var elements = elements(b);
+        var build = elements(b);
+        var control = elements(b);
         List<Card.Overlay> overlays = new ArrayList<>();
         for (int n = count(b, 64); n > 0; n--) {
             overlays.add(switch (b.readByte()) {
@@ -50,7 +54,8 @@ public final class CardCodec {
                 default -> throw new IllegalArgumentException("invalid card overlay");
             });
         }
-        return new Card(elements, overlays);
+        return new Card(build, control, overlays, new Card.Places(b.readOptional(in -> in.readVec3()),
+            b.readOptional(in -> in.readVec3())));
     }
 
     private static void elements(RegistryFriendlyByteBuf b, List<Card.Element> elements) {
@@ -63,6 +68,7 @@ public final class CardCodec {
                     b.writeOptional(button.icon(), (out, icon) -> out.writeResourceLocation(icon));
                     values(b, button.enabledWhen());
                     label(b, button.label());
+                    b.writeBoolean(button.removes());
                 }
                 case Card.Element.Toggle toggle -> {
                     b.writeByte(1);
@@ -151,7 +157,9 @@ public final class CardCodec {
                 case 0 -> {
                     String routine = b.readUtf(TEXT);
                     var icon = b.readOptional(in -> in.readResourceLocation());
-                    yield new Card.Element.Button(routine, icon, values(b), label(b));
+                    var enabledWhen = values(b);
+                    var label = label(b);
+                    yield new Card.Element.Button(routine, icon, enabledWhen, label, b.readBoolean());
                 }
                 case 1 -> new Card.Element.Toggle(b.readUtf(TEXT), b.readOptional(in -> in.readResourceLocation()));
                 case 2 -> new Card.Element.Readout(b.readUtf(TEXT), b.readEnum(Card.Style.class), label(b));

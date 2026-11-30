@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
@@ -63,7 +63,7 @@ public record BlockData(CompoundTag tag, List<UnloadedBlock.Turn> turns) {
     }
 
     /** A detached entity holding this data, turned as the blueprint was; it never touches the world. */
-    public BlockEntity entity(ServerLevel level, BlockPos pos, BlockState state) {
+    public BlockEntity entity(Level level, BlockPos pos, BlockState state) {
         StructureCompat.validate(new StructurePayload(tag));
         var handler = StructureCompat.of(state);
         if (handler.isPresent()) {

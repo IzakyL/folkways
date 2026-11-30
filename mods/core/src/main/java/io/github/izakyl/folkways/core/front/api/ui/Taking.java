@@ -5,7 +5,7 @@ import java.util.List;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
-/** What an offer's page does with the shape it was opened over, once the player has decided. */
+/** What an offer's inspector does with the shape it was opened over, as it is set and once it is decided. */
 @OnlyIn(Dist.CLIENT)
 public interface Taking {
 
@@ -13,8 +13,8 @@ public interface Taking {
     void done();
 
     /**
-     * The window closes with the shape still drawn and these blocks shown standing in it, to be looked over and
-     * come back to; they stay until another preview, the offer taken, or the shape changed or let go.
+     * Shows these blocks standing in the shape, beside the inspector that stays open, so they follow what is set;
+     * they stay until another preview, the offer taken, or the shape changed or let go.
      */
     void preview(List<Ghost> ghosts);
 

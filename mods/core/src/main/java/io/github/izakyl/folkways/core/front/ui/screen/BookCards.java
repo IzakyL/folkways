@@ -4,17 +4,21 @@ import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.card.client.CardFooter;
 import io.github.izakyl.folkways.core.card.client.CardPane;
 import io.github.izakyl.folkways.core.card.client.CardView;
 import io.github.izakyl.folkways.core.card.client.CardWindow;
 import io.github.izakyl.folkways.core.card.client.ClientCards;
 import io.github.izakyl.folkways.core.front.client.ColonyHighlightState;
+import io.github.izakyl.folkways.core.front.client.DockCards;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -79,12 +83,15 @@ public final class BookCards {
                 unwatch();
                 root = desk;
                 window = cards;
-                pane = new CardPane(cards, desk) {
+                UIElement holder = CardFooter.holder();
+                pane = new CardPane(holder, cards::title, desk) {
                     @Override
                     public void open(UUID colony, UUID facility) {
                         BookCards.open(colony, facility);
                     }
                 };
+                cards.body().clearAllChildren();
+                cards.body().addChildren(CardFooter.around(holder, pane));
             }
             tick();
         });
@@ -103,6 +110,25 @@ public final class BookCards {
         }
         pane.show(colony, facility);
         window.open();
+    }
+
+    /**
+     * Shows a facility of a page on the map: the view from above opens looking at it, its card docked; where the view
+     * cannot open, the place is pinged and the card opens over the game.
+     */
+    static void onMap(UUID colony, UUID facility, BlockPos at) {
+        var level = Minecraft.getInstance().level;
+        if (level == null || !DockCards.onMap(colony, facility, GlobalPos.of(level.dimension(), at))) {
+            ColonyHighlightState.pingBlock(at);
+            CardWindow.open(colony, facility);
+        }
+    }
+
+    /** Shows a place from above without opening a facility card. */
+    static void onMapOnly(BlockPos at) {
+        if (!DockCards.lookAt(at)) {
+            ColonyHighlightState.pingBlock(at);
+        }
     }
 
     private static void tick() {

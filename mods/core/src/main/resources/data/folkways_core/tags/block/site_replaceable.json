@@ -1,0 +1,39 @@
+{
+  "replace": false,
+  "values": [
+    "#minecraft:dirt",
+    "minecraft:grass_block",
+    "minecraft:sand",
+    "minecraft:red_sand",
+    "minecraft:gravel",
+    "minecraft:stone",
+    "minecraft:deepslate",
+    "minecraft:andesite",
+    "minecraft:diorite",
+    "minecraft:granite",
+    "minecraft:tuff",
+    "minecraft:packed_mud",
+    "minecraft:mud",
+    "minecraft:clay",
+    "minecraft:calcite",
+    "minecraft:sandstone",
+    "minecraft:red_sandstone",
+    "#minecraft:terracotta",
+    "#minecraft:logs",
+    "#minecraft:leaves",
+    "#minecraft:flowers",
+    "#minecraft:saplings",
+    "#minecraft:replaceable",
+    "minecraft:snow_block",
+    "minecraft:moss_block",
+    "minecraft:brown_mushroom",
+    "minecraft:red_mushroom",
+    "minecraft:brown_mushroom_block",
+    "minecraft:red_mushroom_block",
+    "minecraft:mushroom_stem",
+    {
+      "id": "#c:ores",
+      "required": false
+    }
+  ]
+}

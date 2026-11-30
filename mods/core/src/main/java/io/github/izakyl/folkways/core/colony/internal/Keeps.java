@@ -5,6 +5,7 @@ import io.github.izakyl.folkways.core.base.persist.Writer;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -40,6 +41,22 @@ public final class Keeps implements ColonyChangeSource {
             return;
         }
         bags.put(owner, bag.copy());
+        revisions.put(owner, ++revision);
+        dirtyListener.run();
+    }
+
+    public synchronized void keepEntry(ResourceLocation owner, String key, Optional<CompoundTag> entry) {
+        CompoundTag bag = bags.computeIfAbsent(owner, ignored -> new CompoundTag());
+        if (entry.isPresent()) {
+            if (entry.get().equals(bag.get(key))) {
+                return;
+            }
+            bag.put(key, entry.get().copy());
+        } else if (bag.contains(key)) {
+            bag.remove(key);
+        } else {
+            return;
+        }
         revisions.put(owner, ++revision);
         dirtyListener.run();
     }

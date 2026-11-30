@@ -244,6 +244,7 @@ public final class WaypointDensityGameTests {
         for (int x = from; x <= to; x++) {
             Node node = new Node(x, 1, 0);
             node.cameFrom = previous;
+            node.g = previous == null ? 0 : previous.g + node.distanceTo(previous);
             nodes.add(node);
             previous = node;
         }

@@ -4,7 +4,9 @@ import io.github.izakyl.folkways.core.front.api.Shape;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
 import io.github.izakyl.folkways.core.card.net.CardOpen;
 import io.github.izakyl.folkways.core.colony.api.Colony;
-import io.github.izakyl.folkways.core.front.engine.colony.HeldFacilities;
+import io.github.izakyl.folkways.core.facility.api.Facilities;
+import io.github.izakyl.folkways.core.facility.api.Facility;
+import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.front.engine.registry.FolkwaysDataComponents;
 import io.github.izakyl.folkways.core.front.ui.screen.ColonyShell;
 import java.util.Optional;
@@ -37,7 +39,8 @@ public final class ColonyBookItem extends Item {
         // A block the colony holds opens on its card; anything else opens the colony's own panel.
         BlockPos at = context.getClickedPos();
         Optional<Colony> colony = CurrentColony.of(serverPlayer);
-        Optional<HeldFacilities.Held> held = colony.flatMap(kept -> HeldFacilities.at(serverLevel, kept, at));
+        Optional<Facility> held = colony.flatMap(kept -> Facilities.at(serverLevel, kept,
+            WorldPos.of(serverLevel, at)).stream().findFirst());
         if (held.isPresent()) {
             CardOpen.send(serverPlayer, colony.get().id(), held.get().id());
         } else {

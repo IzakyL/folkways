@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.colony.api;
 
+import io.github.izakyl.folkways.core.colony.api.Visibility;
 import io.github.izakyl.folkways.core.inventory.api.ColonyInventory;
 import io.github.izakyl.folkways.core.inventory.api.InventoryFeedback;
 import io.github.izakyl.folkways.core.inventory.api.InventorySnapshot;
@@ -113,6 +114,17 @@ public interface Colony {
 
     CompoundTag kept(ResourceLocation owner);
 
+    // Replaces a single entry in a kept bag without copying the other entries.
+    default void keepEntry(ResourceLocation owner, String key, Optional<CompoundTag> entry) {
+        CompoundTag bag = kept(owner);
+        if (entry.isPresent()) {
+            bag.put(key, entry.get());
+        } else {
+            bag.remove(key);
+        }
+        keep(owner, bag);
+    }
+
     default long keptRevision(ResourceLocation owner) {
         return kept(owner).hashCode();
     }
@@ -120,7 +132,22 @@ public interface Colony {
     // Takes it up for `owner`; empty when a block or entity is already held, by this colony or another.
     Optional<Claim> hold(ResourceLocation owner, Claimed what);
 
+    // Creates or reshapes an area with a caller-owned stable identity.
+    void putArea(UUID id, ResourceLocation owner, Claimed.Area area);
+
+    default void site(UUID claim, WorldPos site) {
+    }
+
+    default void relate(UUID claim, Visibility visibility,
+                        Optional<UUID> parent) {
+        throw new UnsupportedOperationException();
+    }
+
     void release(UUID claim, ClaimRelease why);
+
+    // A restoration source changed; recheck held sites that are waiting for repair.
+    default void claimProtectionChanged() {
+    }
 
     List<Claim> claims();
 

@@ -26,7 +26,7 @@ import net.minecraft.world.entity.player.Player;
  * folder for each kind with more than one inside it; blocks taken in stand at the top as folders of their own kind
  * (beds, storage) between the routes and what is kept, since a kind already says what a block is. Troubled ones come
  * first everywhere, and a filter keeps only those. A press on a row opens the facility's card beside the book, its
- * compass shows the place.
+ * map shows the place from above.
  */
 final class FacilitiesPage implements Draw {
 
@@ -107,7 +107,7 @@ final class FacilitiesPage implements Draw {
         List<List<BookFacilities.Entry>> ordered = ordered(kinds);
         UIElement children = Rows.table();
         for (List<BookFacilities.Entry> entries : ordered) {
-            if (entries.size() == 1 || ordered.size() == 1) {
+            if (group == BookFacilities.Group.DISTRICTS || entries.size() == 1 || ordered.size() == 1) {
                 entries.forEach(entry -> children.addChildren(row(entry, 1)));
             } else {
                 children.addChildren(kind(entries, 1));

@@ -19,9 +19,10 @@ import com.simibubi.create.content.trains.track.BezierConnection;
 import com.simibubi.create.content.trains.track.TrackMaterial;
 import io.github.izakyl.folkways.assistant.AssistantMod;
 import io.github.izakyl.folkways.assistant.tool.api.ToolRegistry;
-import io.github.izakyl.folkways.assistant.tool.api.ToolReply;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
 import io.github.izakyl.folkways.assistant.tool.internal.ScriptHost;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
+import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.charter.Charter;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
@@ -36,6 +37,7 @@ import io.github.izakyl.folkways.vanilla.create.rail.domain.RailPresence;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import net.createmod.catnip.data.Couple;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
@@ -84,6 +86,16 @@ public final class RailReadsGameTests {
         fixture.line(fixture.base.offset(0, 0, 24), 6);
         helper.runAfterDelay(10, () -> {
             var level = helper.getLevel();
+            // Establish the same read scope after native track placement and neighbor updates have run.
+            fixture.colony.claims().stream().filter(claim -> claim.owner().equals(OWNER)).toList()
+                .forEach(claim -> fixture.colony.release(claim.id(), ClaimRelease.LET_GO));
+            fixture.colony.hold(OWNER, new Claimed.Area(Set.of(WorldPos.of(level, fixture.base.above()))))
+                .orElseThrow();
+            // Station blocks can straddle a chunk boundary depending on the GameTest origin.
+            for (BlockPos at : List.of(fixture.base.offset(2, 0, 2), fixture.base.offset(2, 0, 26),
+                    fixture.base.offset(3, 0, 26))) {
+                level.getChunk(at);
+            }
             var manager = Create.RAILWAYS.sided(level);
             TrackGraph local = fixture.graph(fixture.base);
             TrackGraph remote = fixture.graph(fixture.base.offset(0, 0, 24));
@@ -375,7 +387,8 @@ public final class RailReadsGameTests {
             colony = Charters.found(player, "Rail reads");
             player.setData(FolkwaysPlayerAttachments.CURRENT_COLONY, Optional.of(colony.id()));
             level.getChunk(base);
-            colony.hold(OWNER, new Claimed.Point(WorldPos.of(level, base))).orElseThrow();
+            // Hold the air above the rails: a point is released once the block it was held on changes.
+            colony.hold(OWNER, new Claimed.Point(WorldPos.of(level, base.above()))).orElseThrow();
         }
 
         private void warm() {

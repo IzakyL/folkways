@@ -24,7 +24,7 @@ public final class ConfigRenames {
     private static final Map<String, String> RENAMES = new LinkedHashMap<>();
     private static final Map<String, Split> SPLITS = new LinkedHashMap<>();
 
-    private record Split(String released, List<String> keys) {
+    private record Split(String released, List<String> keys, boolean merge) {
     }
 
     private ConfigRenames() {
@@ -50,7 +50,14 @@ public final class ConfigRenames {
 
     /** Seed the new config with selected keys from a config that is still used for its remaining settings. */
     public static synchronized void registerSplit(String released, String current, List<String> keys) {
-        Split split = new Split(released, List.copyOf(keys));
+        Split split = new Split(released, List.copyOf(keys), false);
+        SPLITS.put(current, split);
+        instanceFolders().forEach(folder -> copy(folder, current, split));
+    }
+
+    /** Copy moved settings into an existing config without replacing explicitly set current values. */
+    public static synchronized void registerMerge(String released, String current, List<String> keys) {
+        Split split = new Split(released, List.copyOf(keys), true);
         SPLITS.put(current, split);
         instanceFolders().forEach(folder -> copy(folder, current, split));
     }
@@ -69,20 +76,23 @@ public final class ConfigRenames {
     private static void copy(Path folder, String current, Split split) {
         Path from = folder.resolve(split.released());
         Path to = folder.resolve(current);
-        if (!Files.isRegularFile(from) || Files.exists(to)) {
+        if (!Files.isRegularFile(from) || Files.exists(to) && !split.merge()) {
             return;
         }
         try {
             TomlFormat toml = TomlFormat.instance();
             CommentedConfig source = toml.createParser().parse(from, FileNotFoundAction.THROW_ERROR);
-            CommentedConfig target = TomlFormat.newConfig();
+            CommentedConfig target = Files.isRegularFile(to)
+                ? toml.createParser().parse(to, FileNotFoundAction.THROW_ERROR) : TomlFormat.newConfig();
+            boolean changed = false;
             for (String key : split.keys()) {
-                if (source.contains(key)) {
+                if (source.contains(key) && !target.contains(key)) {
+                    changed = true;
                     target.set(key, source.get(key));
                     target.setComment(key, source.getComment(key));
                 }
             }
-            if (!target.isEmpty()) {
+            if (changed) {
                 toml.createWriter().write(target, to, WritingMode.REPLACE_ATOMIC);
                 LOGGER.info("Copied config settings from {} to {} in {}", split.released(), current, folder);
             }

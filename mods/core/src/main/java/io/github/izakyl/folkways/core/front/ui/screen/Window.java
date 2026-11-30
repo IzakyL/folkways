@@ -1,6 +1,9 @@
 package io.github.izakyl.folkways.core.front.ui.screen;
 
 import com.lowdragmc.lowdraglib2.LDLib2;
+import com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture;
+import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
+import com.lowdragmc.lowdraglib2.gui.texture.GuiTextureGroup;
 import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap;
@@ -16,8 +19,11 @@ import io.github.izakyl.folkways.core.front.api.ui.Pane;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.front.client.IconTooltips;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import java.util.ArrayList;
+import java.util.List;
 import org.joml.Vector2f;
 
 public final class Window implements Pane {
@@ -42,6 +48,7 @@ public final class Window implements Pane {
     private final UIElement body = new UIElement();
     private final Label caption = new Label();
     private final Button closeButton = new Button();
+    private final List<UIElement> placed = new ArrayList<>();
 
     private Runnable onClose = () -> {
     };
@@ -127,6 +134,14 @@ public final class Window implements Pane {
         titleBar.addChildren(action, closeButton);
     }
 
+    /** Puts these in the title bar beside the close button in place of whatever was there, for a host that changes. */
+    public void titleActions(List<UIElement> actions) {
+        placed.forEach(titleBar::removeChild);
+        placed.clear();
+        actions.forEach(this::titleAction);
+        placed.addAll(actions);
+    }
+
     @Override
     public void offsetCloseTooltip() {
         if (LDLib2.isRemote()) {
@@ -141,6 +156,58 @@ public final class Window implements Pane {
         frame.style(style -> style.background(background));
         if (LDLib2.isRemote()) {
             frame.addLocalStylesheet(StylesheetManager.INSTANCE.getStylesheetSafe(stylesheet));
+        }
+    }
+
+    /** How tall a compact window's title bar is, and its close button. */
+    public static final float COMPACT_TITLE_HEIGHT = 12f;
+    private static final float COMPACT_CLOSE_SIZE = 11f;
+
+    /**
+     * Gives the window a slim title bar, as a card standing small in the world has, or the usual one back: its title
+     * in a line of its own and a small close button, the body close under it.
+     */
+    public void compactTitle(boolean compact) {
+        float height = compact ? COMPACT_TITLE_HEIGHT : TITLE_HEIGHT;
+        float close = compact ? COMPACT_CLOSE_SIZE : CLOSE_SIZE;
+        titleBar.layout(layout -> layout.height(height).paddingHorizontal(compact ? 1 : 4));
+        closeButton.layout(layout -> layout.width(close).height(close));
+        body.layout(layout -> layout.gapAll(compact ? 2 : 5));
+    }
+
+    /** Style class of a window standing on a plate; the desk's stylesheet inks what is on it light. */
+    public static final String PLATE = "folkways_plate";
+
+    /** A plate's opacity before the player's text background setting, and the least it hides of the world. */
+    private static final float PLATE_OPACITY = 0.8F;
+    private static final float PLATE_FLOOR = 0.72F;
+    /** The hairline about a plate, so its edge stays where the ground behind it is as dark as it is. */
+    private static final int PLATE_EDGE = 0x38FFFFFF;
+
+    /**
+     * How much of the world a plate hides: the player's text background opacity where they set one, never so little
+     * that busy ground shows through its words.
+     */
+    public static float plateOpacity() {
+        return Math.max(PLATE_FLOOR, Minecraft.getInstance().options
+            .getBackgroundOpacity(PLATE_OPACITY));
+    }
+
+    /**
+     * Stands the window on a dark see-through plate, as the world's own cards stand, rather than on paper in an oak
+     * frame; or puts it back. {@code opacity} is the plate's, the share of the world it hides.
+     */
+    public void plate(boolean plate, float opacity) {
+        if (plate == frame.hasClass(PLATE)) {
+            return;
+        }
+        if (plate) {
+            frame.addClass(PLATE);
+            frame.style(style -> style.background(new GuiTextureGroup(
+                new ColorRectTexture(Math.round(opacity * 255.0F) << 24), new ColorBorderTexture(1, PLATE_EDGE))));
+        } else {
+            frame.removeClass(PLATE);
+            frame.style(style -> style.background(DeskTextures.panel()));
         }
     }
 

@@ -92,11 +92,12 @@ public final class FacilityCommandGameTests {
             "the gate is installed");
         FacilityDefinition facility = facilities.facilities().getFirst();
         var badIcon = new LinkedHashMap<>(definition(fixture));
-        badIcon.put("ui", Map.of("card", List.of(Map.of("button", "open", "icon", "minecraft:no_such_item"))));
+        badIcon.put("ui", Map.of("card", Map.of("control",
+            List.of(Map.of("button", "open", "icon", "minecraft:no_such_item")))));
         helper.assertTrue(facilities.preview(NAME, Optional.of(badIcon)).problems().stream().anyMatch(problem ->
             problem.reason().equals("icon")), "an unknown icon item is refused");
         var badOverlay = new LinkedHashMap<>(definition(fixture));
-        badOverlay.put("ui", Map.of("card", List.of(), "overlay", List.of(Map.of("range", "nowhere"),
+        badOverlay.put("ui", Map.of("card", Map.of(), "overlay", List.of(Map.of("range", "nowhere"),
             Map.of("path", "nowhere"))));
         var overlayProblems = facilities.preview(NAME, Optional.of(badOverlay)).problems();
         helper.assertTrue(overlayProblems.stream().anyMatch(problem -> problem.path().equals("ui.overlay[0].range")
@@ -175,13 +176,14 @@ public final class FacilityCommandGameTests {
                 "labels", List.of("Yes", "No"), "icons", List.of("minecraft:iron_door", ""),
                 "icon", "minecraft:lever", "label", "Mode", "default", "no", "run", "open",
                 "enabled_when", Map.of("lever", false));
-            var ui = Map.of("card", List.of(choice));
+            var ui = Map.of("card", Map.of("build", List.of(), "control", List.of(choice)));
             data.put("ui", ui);
             FacilityDefinition facility = FacilityDefinition.fromData(UUID.randomUUID(), data);
             helper.assertTrue(facility.parameters().get("mode").equals(new Value.Text("no")),
                 "the unset mode takes its declared default");
             var saved = (Map<?, ?>) facility.data().get("ui");
-            helper.assertTrue(ui.get("card").equals(saved.get("card")), "every choice field round-trips: " + saved);
+            helper.assertTrue(ui.get("card").equals(saved.get("card")),
+                "every choice field round-trips: " + saved);
             helper.assertTrue(facilities.preview(NAME, Optional.of(data)).problems().isEmpty(), "the full choice validates");
 
             var invalid = new LinkedHashMap<>(choice);
@@ -190,12 +192,12 @@ public final class FacilityCommandGameTests {
             invalid.put("run", "close");
             data.put("triggers", Map.of("open", Map.of("kind", "manual", "routine", "open"),
                 "night", Map.of("kind", "schedule", "routine", "close", "dayTime", 12000, "enabled", false)));
-            data.put("ui", Map.of("card", List.of(invalid)));
+            data.put("ui", Map.of("card", Map.of("control", List.of(invalid))));
             var problems = facilities.preview(NAME, Optional.of(data)).problems();
             helper.assertTrue(problems.containsAll(List.of(
-                new DefinedFacilities.Problem("ui.card[0].default", "invalid", "other"),
-                new DefinedFacilities.Problem("ui.card[0].icons", "invalid", ""),
-                new DefinedFacilities.Problem("ui.card[0].run", "manual", "close"))),
+                new DefinedFacilities.Problem("ui.card.control[0].default", "invalid", "other"),
+                new DefinedFacilities.Problem("ui.card.control[0].icons", "invalid", ""),
+                new DefinedFacilities.Problem("ui.card.control[0].run", "manual", "close"))),
                 "the invalid elements report their specific problems: " + problems);
         }
         helper.succeed();
@@ -232,22 +234,24 @@ public final class FacilityCommandGameTests {
             var data = definition(fixture);
             data.put("routines", Map.of("choose", Map.of("use", routine.toString(), "with", Map.of("mode", "no"))));
             data.put("triggers", Map.of("choose", Map.of("kind", "manual", "routine", "choose")));
-            data.put("ui", Map.of("card", List.of(
-                Map.of("choice", "mode", "options", List.of("yes", "no"), "default", "no", "run", "choose"),
-                Map.of("choice", "locked", "options", List.of("no", "yes"), "enabled_when", Map.of("lever", true)))));
+            data.put("ui", Map.of("card", Map.of(
+                "build", List.of(Map.of("choice", "locked", "options", List.of("no", "yes"),
+                    "enabled_when", Map.of("lever", true))),
+                "control", List.of(Map.of("choice", "mode", "options", List.of("yes", "no"),
+                    "default", "no", "run", "choose")))));
             var preview = facilities.preview(NAME, Optional.of(data));
             helper.assertTrue(facilities.apply(preview).isEmpty(), "the choice card is installed: " + preview.problems());
             FacilityDefinition facility = facilities.facilities().getFirst();
 
-            var disabled = send(commander, fixture, facility, UnitRequest.Operation.FACILITY_CHOICE, "locked", 1, 1);
+            var disabled = send(commander, fixture, facility, UnitRequest.Operation.FACILITY_CHOICE, "locked", 0, 1);
             helper.assertTrue(disabled.result().key().equals("folkways.rts.facility.error.disabled.state")
                 && FacilityOrders.status(fixture.level.getServer(), fixture.colony, facility.id()).orElseThrow()
-                    .disabled().equals(Map.of(Card.Element.Choice.statusKey(1), "state"))
+                    .disabled().equals(Map.of(Card.Element.Choice.statusKey(0), "state"))
                 && facilities.facility(facility.id()).orElseThrow().parameters().get("locked").equals(new Value.Text("no")),
                 "enabled_when refuses the choice and leaves the parameter unchanged");
-            helper.assertTrue(send(commander, fixture, facility, UnitRequest.Operation.FACILITY_PARAMETER, "mode", 0, 1)
+            helper.assertTrue(send(commander, fixture, facility, UnitRequest.Operation.FACILITY_PARAMETER, "mode", 1, 1)
                 .result().key().equals("folkways.rts.facility.error.hidden"), "the number order does not accept a choice");
-            var chosen = send(commander, fixture, facility, UnitRequest.Operation.FACILITY_CHOICE, "mode", 0, 0);
+            var chosen = send(commander, fixture, facility, UnitRequest.Operation.FACILITY_CHOICE, "mode", 1, 0);
             helper.assertTrue(chosen.result().accepted() && facilities.running(NAME).equals(List.of("choose"))
                 && facilities.facility(facility.id()).orElseThrow().parameters().get("mode").equals(new Value.Text("yes")),
                 "the selected option is saved and passed to the routine: " + chosen.result());
@@ -270,11 +274,13 @@ public final class FacilityCommandGameTests {
             var settings = Map.of("frame", frame, "response", response, "hold", List.of("y"));
             data.put("routines", Map.of("move", Map.of("source", ScriptedFacilityFixture.POSITION_SOURCE, "with", settings)));
             data.put("triggers", Map.of("move", Map.of("kind", "manual", "routine", "move")));
-            var ui = Map.of("card", List.of(Map.of("target", "move", "pick", "pos", "default", true)));
+            var ui = Map.of("card", Map.of("build", List.of(), "control",
+                List.of(Map.of("target", "move", "pick", "pos", "default", true))));
             data.put("ui", ui);
             FacilityDefinition facility = FacilityDefinition.fromData(UUID.randomUUID(), data);
             var saved = (Map<?, ?>) facility.data().get("ui");
-            helper.assertTrue(ui.get("card").equals(saved.get("card")), "the move target round-trips: " + saved);
+            helper.assertTrue(ui.get("card").equals(saved.get("card")),
+                "the move target round-trips: " + saved);
             helper.assertTrue(facility.card().elements().getFirst() instanceof Card.Element.Target target
                 && target.routine().equals("move") && target.pick() == Card.Pick.POS && target.defaultCommand(),
                 "move is a position pick and the default command");
@@ -324,9 +330,9 @@ public final class FacilityCommandGameTests {
             "close", Map.of("kind", "manual", "routine", "close"),
             "night", Map.of("kind", "schedule", "routine", "close", "dayTime", night, "enabled", true)));
         data.put("parameters", Map.of("reach", 12));
-        data.put("ui", Map.of("card", List.of(Map.of("button", "open", "icon", "minecraft:iron_door",
+        data.put("ui", Map.of("card", Map.of("control", List.of(Map.of("button", "open", "icon", "minecraft:iron_door",
                 "enabled_when", Map.of("lever", false)), Map.of("toggle", "night", "icon", "minecraft:clock"),
-            Map.of("readout", "lever", "as", "light", "label", "Gate open")),
+            Map.of("readout", "lever", "as", "light", "label", "Gate open"))),
             "overlay", List.of(Map.of("range", "reach"))));
         data.put("projections", List.of(Map.of("gate", Map.of("cells", List.of(pos(door), pos(door.above())),
             "open_when", Map.of("lever", true)))));

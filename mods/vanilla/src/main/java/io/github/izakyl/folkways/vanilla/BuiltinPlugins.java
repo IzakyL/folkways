@@ -1,6 +1,5 @@
 package io.github.izakyl.folkways.vanilla;
 
-import io.github.izakyl.folkways.vanilla.build.BuildPlugin;
 import io.github.izakyl.folkways.vanilla.damagecontrol.DamageControlPlugin;
 import io.github.izakyl.folkways.vanilla.farming.FarmingPlugin;
 import io.github.izakyl.folkways.vanilla.fishing.FishingPlugin;
@@ -21,7 +20,6 @@ public final class BuiltinPlugins {
     public static void install(IEventBus modBus) {
         PersonPlugin.install(modBus);
         WaresPlugin.install(modBus);
-        BuildPlugin.install(modBus);
         FarmingPlugin.install(modBus);
         io.github.izakyl.folkways.vanilla.compost.CompostContent.install(modBus);
         PasturePlugin.install(modBus);

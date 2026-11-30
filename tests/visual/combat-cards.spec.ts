@@ -111,7 +111,7 @@ test("combat cards: status, failures, group slots and hover help at both window 
       await input.move(client, { x: 0, y: 0 });
       await frames(client, 5);
       const slots = (await client.run(READ_CLIENT)).buttons.filter(hit => hit.kind === "GROUP");
-      expect(slots.map(hit => hit.slot)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+      expect(slots.map(hit => hit.slot)).toEqual([1]);
       expect(slots[0].texture).toBe("pressed");
       await shot("03-group-dock", "Fourteen selected residents in a saved group, with a representative portrait");
       await input.move(client, center(slots[0]));

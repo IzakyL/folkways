@@ -57,14 +57,23 @@ final class Tillage {
     }
 
     static Optional<BlockState> tilled(Level level, BlockPos ground, BlockState state, ItemStack hoe) {
-        if (state.getBlock() instanceof FarmBlock || !level.getBlockState(ground.above()).isAir()) {
+        if (!hoe.canPerformAction(ItemAbilities.HOE_TILL) || state.getBlock() instanceof FarmBlock || !level.getBlockState(ground.above()).isAir()) {
             return Optional.empty();
         }
         Vec3 hit = Vec3.atCenterOf(ground);
         UseOnContext context = new UseOnContext(level, null, InteractionHand.MAIN_HAND, hoe,
             new BlockHitResult(hit, Direction.UP, ground, false));
-        BlockState turned = state.getToolModifiedState(context, ItemAbilities.HOE_TILL, true);
-        return turned != null && turned.is(Blocks.FARMLAND) ? Optional.of(turned) : Optional.empty();
+        for (int pass = 0; pass < 3; pass++) {
+            BlockState turned = state.getToolModifiedState(context, ItemAbilities.HOE_TILL, true);
+            if (turned == null || turned.equals(state)) {
+                break;
+            }
+            if (turned.is(Blocks.FARMLAND)) {
+                return Optional.of(turned);
+            }
+            state = turned;
+        }
+        return Optional.empty();
     }
 
     private static TagKey<Block> tag(String path) {

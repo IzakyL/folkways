@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.colony.internal;
 
 import io.github.izakyl.folkways.core.FolkwaysConfig;
 import io.github.izakyl.folkways.core.base.task.Cleanup;
+import io.github.izakyl.folkways.core.base.task.ColonyLog;
 import io.github.izakyl.folkways.core.colony.api.Claim;
 import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
@@ -12,6 +13,7 @@ import io.github.izakyl.folkways.core.colony.api.ColonyLifecycle;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.colony.api.WorkListener;
 import io.github.izakyl.folkways.core.facility.api.Facilities;
+import io.github.izakyl.folkways.core.colony.api.Visibility;
 import io.github.izakyl.folkways.core.inventory.api.ColonyInventory;
 import io.github.izakyl.folkways.core.inventory.api.InventoryFeedback;
 import io.github.izakyl.folkways.core.inventory.api.Stash;
@@ -34,7 +36,6 @@ import io.github.izakyl.folkways.core.work.api.Urge;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
-import io.github.izakyl.folkways.core.base.task.ColonyLog;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -509,6 +510,11 @@ public final class ColonyWorks extends Stretch implements Colony, InventorySourc
     }
 
     @Override
+    public void keepEntry(ResourceLocation owner, String key, Optional<CompoundTag> entry) {
+        colony.keeps().keepEntry(owner, key, entry);
+    }
+
+    @Override
     public long keptRevision(ResourceLocation owner) {
         return colony.keeps().revision(owner);
     }
@@ -530,9 +536,10 @@ public final class ColonyWorks extends Stretch implements Colony, InventorySourc
                     && PointSites.accepts(owner, where.level(), where.cell())).isEmpty()) {
             return Optional.empty();
         }
-        if (ColonyRegistry.get(running).taken(what)) {
+        if (ColonyRegistry.get(running).taken(running, what)) {
             return Optional.empty();
         }
+        ColonyRegistry.get(running).releaseReplaced(running, what);
         Optional<Claim> taken = colony.claims().hold(running, owner, what);
         taken.ifPresent(claim -> {
             what.singleCell().ifPresent(at ->
@@ -543,8 +550,33 @@ public final class ColonyWorks extends Stretch implements Colony, InventorySourc
     }
 
     @Override
+    public void putArea(UUID id, ResourceLocation owner, Claimed.Area area) {
+        boolean fresh = claim(id).isEmpty();
+        Claim next = colony.claims().putArea(id, owner, area);
+        if (fresh) {
+            held(next);
+        }
+    }
+
+    @Override
+    public void site(UUID claim, WorldPos site) {
+        colony.claims().site(claim, site);
+    }
+
+    @Override
+    public void relate(UUID claim, Visibility visibility,
+                       Optional<UUID> parent) {
+        colony.claims().relate(claim, visibility, parent);
+    }
+
+    @Override
     public void release(UUID claim, ClaimRelease why) {
         colony.claims().release(server, claim, why);
+    }
+
+    @Override
+    public void claimProtectionChanged() {
+        colony.claims().protectionChanged(required());
     }
 
     @Override
@@ -630,12 +662,21 @@ public final class ColonyWorks extends Stretch implements Colony, InventorySourc
     }
 
     void released(Claim claim, ClaimRelease why) {
+        Facilities.unregisterHeld(this, claim.id());
+        io.github.izakyl.folkways.core.facility.api.FacilityDeclarations.release(this, claim.id());
+        Facilities.releaseChildren(this, claim.id());
         proxies.released(server, claim, why);
         if (claim.what() instanceof Claimed.Entity entity) {
             colony.inventory().left(entity.entity());
         }
         for (Scope scope : List.copyOf(scopes)) {
             scope.heard(claim.owner(), watch -> watch.released(claim, why));
+        }
+    }
+
+    void validityChanged(Claim claim) {
+        for (Scope scope : List.copyOf(scopes)) {
+            scope.heard(claim.owner(), watch -> watch.validityChanged(claim));
         }
     }
 

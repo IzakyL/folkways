@@ -59,7 +59,7 @@ public final class PathSelection {
     private PathSelection() {
     }
 
-    public record Drawn(List<BlockPos> points) {
+    public record Drawn(List<BlockPos> points, BlockPos site) {
 
         public Drawn {
             points = List.copyOf(points);
@@ -71,7 +71,7 @@ public final class PathSelection {
     }
 
     public static Optional<Drawn> drawn() {
-        return POINTS.size() < 2 ? Optional.empty() : Optional.of(new Drawn(POINTS));
+        return POINTS.size() < 2 ? Optional.empty() : Optional.of(new Drawn(POINTS, POINTS.get(held)));
     }
 
     public static void clear() {
@@ -139,7 +139,14 @@ public final class PathSelection {
         if (!POINTS.isEmpty()) {
             POINTS.removeLast();
             held = POINTS.size() - 1;
+            Draft.say(POINTS.isEmpty() ? Component.translatable("folkways.path.dropped")
+                : Component.translatable("folkways.path.point", POINTS.size()));
         }
+    }
+
+    /** Whether a point already set down is under the aim, to be picked up with Ctrl and a click. */
+    static boolean aimsPoint(Player player) {
+        return aimedPoint(player).isPresent();
     }
 
     static Optional<Component> status() {

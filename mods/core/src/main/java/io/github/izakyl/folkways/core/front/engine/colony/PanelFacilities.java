@@ -85,7 +85,8 @@ public final class PanelFacilities {
 
         @Override
         public Card card() {
-            return new Card(List.of(new Card.Element.Rows(source(), Optional.empty())));
+            return new Card(List.of(new Card.Element.Rows(source(), Optional.empty())), List.of(), List.of(),
+                Card.Places.ON_TOP);
         }
 
         // A section is set nowhere and run nowhere; its rows are read wherever the colony is loaded.

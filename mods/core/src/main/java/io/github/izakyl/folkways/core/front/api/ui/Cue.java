@@ -23,6 +23,7 @@ public record Cue(List<Key> keys, Component does, float held, String binding) {
         ESCAPE,
         TAB,
         BACKSPACE,
+        ENTER,
         DIGITS,
         PONDER
     }

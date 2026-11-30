@@ -224,7 +224,8 @@ final class DefinitionValidation {
                 checkWithoutArguments(issues, path + ".routine", level, facility, entry.trigger().routine());
             }
         });
-        ui(issues, "ui.card", facility.card().elements(), facility, level, hasReading, resolved);
+        ui(issues, "ui.card.build", facility.card().build(), facility, level, hasReading, resolved);
+        ui(issues, "ui.card.control", facility.card().control(), facility, level, hasReading, resolved);
         overlays(issues, facility, hasReading);
         for (int i = 0; i < facility.gates().size(); i++) {
             FacilityDefinition.Gate gate = facility.gates().get(i);

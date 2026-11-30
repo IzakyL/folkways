@@ -28,7 +28,7 @@ if(Boolean.TRUE.equals(ctx.arg("reload")))ColonyFront.forget(id);
 var front=ColonyFront.of(ColonyRegistry.get((MinecraftServer)ctx.server()).find(id).orElseThrow().works());
 var result=new LinkedHashMap<String,Object>();
 for(var name:List.of("building","farming","crafting")) {
- var held=front.settings(ResourceLocation.fromNamespaceAndPath("folkways_vanilla",name));
+ var held=front.settings(ResourceLocation.fromNamespaceAndPath(name.equals("building") ? "folkways_core" : "folkways_vanilla",name));
  result.put(name,held.valueOf("tool").isPresent());
  if(!name.equals("crafting"))result.put(name+"Rules",held.entries("tool").size());
 }
@@ -54,11 +54,15 @@ test("vocation tool editors isolate lists and persist empty", async ({}, testInf
     const colony = String(founded.evidence.colonyId);
     await openColonyPanelViaBook(server, client, grounded.name, founded.standBlock);
     await clickTab(client, BOOK_TABS.settings);
-    const openTools = async (trade: string) => {
-      const hash = createHash("md5").update(`folkways_core:colony_settings/folkways_vanilla:${trade}`).digest();
+    const scopeId = (trade: string) => {
+      const namespace = trade === "building" ? "folkways_core" : "folkways_vanilla";
+      const hash = createHash("md5").update(`folkways_core:colony_settings/${namespace}:${trade}`).digest();
       hash[6] = (hash[6] & 0x0f) | 0x30;
       hash[8] = (hash[8] & 0x3f) | 0x80;
-      const id = hash.toString("hex").replace(/^(........)(....)(....)(....)/, "$1-$2-$3-$4-");
+      return hash.toString("hex").replace(/^(........)(....)(....)(....)/, "$1-$2-$3-$4-");
+    };
+    const openTools = async (trade: string) => {
+      const id = scopeId(trade);
       const head = `folkways.book.scope.${id}`;
       await waitForPresent(server, client, head);
       const scope = `folkways.book.scope.card.${id}`;
@@ -93,10 +97,9 @@ test("vocation tool editors isolate lists and persist empty", async ({}, testInf
     await clickElement(client, { id: "folkways.selector.result.minecraft.diamond_hoe" }, { scrollIntoView: true });
     await clickElement(client, { id: "folkways.selector.confirm" });
     await expect.poll(state).toMatchObject({ buildingRules: 0, farming: true, farmingRules: 2, crafting: false });
-    await openTools("crafting");
-    await waitForElement(client, { id: "folkways.selector.close" });
-    expect((await panelElements(client)).some(e => e.id === "folkways.selector.rule_drop.0" && e.displayed)).toBe(false);
-    await clickElement(client, { id: "folkways.selector.close" });
+    // Trades with no tools are no longer offered as empty settings scopes.
+    const craftId = scopeId("crafting");
+    expect((await panelElements(client)).some(e => e.id === `folkways.book.scope.${craftId}`)).toBe(false);
     await openTools("building");
     await waitForElement(client, { id: "folkways.selector.close" });
     expect((await panelElements(client)).some(e => e.id === "folkways.selector.rule_drop.0" && e.displayed)).toBe(false);

@@ -14,7 +14,7 @@ import io.github.izakyl.folkways.core.front.api.Shape;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareBallistics;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareMount;
-import io.github.izakyl.folkways.solve.Ballistics;
+import io.github.izakyl.folkways.core.solve.api.Ballistics;
 import io.github.izakyl.folkways.vanilla.combat.WeaponStations;
 import io.github.izakyl.folkways.vanilla.patrol.SentryPosts;
 import java.util.IdentityHashMap;

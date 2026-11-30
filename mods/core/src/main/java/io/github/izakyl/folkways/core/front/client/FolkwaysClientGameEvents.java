@@ -2,19 +2,22 @@ package io.github.izakyl.folkways.core.front.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
 import io.github.izakyl.folkways.core.front.api.ui.ModeOverlays;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
-import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
 import io.github.izakyl.folkways.core.front.engine.item.HeldBook;
 import io.github.izakyl.folkways.core.front.engine.net.ToggleColonyMemberPacket;
 import io.github.izakyl.folkways.core.front.engine.net.ToggleColonyResidentPacket;
 import io.github.izakyl.folkways.core.front.engine.net.UseBookPacket;
 import io.github.izakyl.folkways.core.front.engine.net.ZoneSnapshot;
-import net.minecraft.core.BlockPos;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -23,6 +26,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -30,6 +34,8 @@ import org.lwjgl.glfw.GLFW;
 
 @EventBusSubscriber(modid = FolkwaysCoreMod.CORE_ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public final class FolkwaysClientGameEvents {
+    public static final KeyMapping FIELD_KEY = new KeyMapping("key.folkways.field_overlay", GLFW.GLFW_KEY_F8,
+        "key.categories.folkways");
     private static boolean modifierDown;
     private static boolean alternateDown;
 
@@ -48,8 +54,32 @@ public final class FolkwaysClientGameEvents {
         if (event.getAction() == InputConstants.PRESS && Overhead.KEY.matches(event.getKey(), event.getScanCode())) {
             Overhead.toggle(Minecraft.getInstance());
         }
+        if (event.getAction() == InputConstants.PRESS && FIELD_KEY.matches(event.getKey(), event.getScanCode())
+                && Minecraft.getInstance().screen == null) {
+            ColonyLookState.cycleField();
+        }
         if (event.getKey() == InputConstants.KEY_LALT || event.getKey() == InputConstants.KEY_RALT) {
             alternateDown = event.getAction() != InputConstants.RELEASE;
+        }
+        // In the player's own eyes Backspace takes back the last point or corner of what the book is drawing.
+        Minecraft minecraft = Minecraft.getInstance();
+        if (event.getAction() != InputConstants.RELEASE && event.getKey() == InputConstants.KEY_BACKSPACE
+                && minecraft.screen == null && minecraft.player != null
+                && HeldBook.bound(minecraft.player).isPresent() && BookTools.drafting()) {
+            BookTools.undo();
+        }
+    }
+
+    /** Escape in the player's own eyes lets go of what the book is drawing before it pauses the game. */
+    @SubscribeEvent
+    public static void onOpening(ScreenEvent.Opening event) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (event.getNewScreen() instanceof PauseScreen && minecraft.screen == null && !Overhead.on()
+                && minecraft.player != null && HeldBook.bound(minecraft.player).isPresent()
+                && BookTools.drafting()) {
+            event.setCanceled(true);
+            BookTools.drop();
+            Draft.say(Component.translatable("folkways.zone.dropped"));
         }
     }
 
@@ -83,6 +113,7 @@ public final class FolkwaysClientGameEvents {
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Overhead.tick(Minecraft.getInstance());
+        CardDock.DOCK.tick();
         Minecraft minecraft = Minecraft.getInstance();
         Optional<UUID> colony = minecraft.player == null ? Optional.empty()
             : HeldBook.bound(minecraft.player).map(HeldBook::colonyId);
@@ -246,8 +277,12 @@ public final class FolkwaysClientGameEvents {
         ColonyDebugState.render(event);
         LookLineCards.render(event);
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+            // A standing card is laid first: the world's cards it covers give way to it.
+            CardDock.DOCK.stand(Minecraft.getInstance(), event.getCamera().getPosition(), event.getModelViewMatrix(),
+                event.getProjectionMatrix(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
             WorldCards.flush(Minecraft.getInstance(), event.getPoseStack(), event.getCamera().getPosition());
         }
+        ColonyLookState.renderField(event);
         ZoneSelection.render(event);
         PathSelection.render(event);
         ShapePreview.render(event);

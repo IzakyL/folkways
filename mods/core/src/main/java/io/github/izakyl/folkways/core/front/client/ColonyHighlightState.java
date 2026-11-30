@@ -9,7 +9,6 @@ import io.github.izakyl.folkways.core.front.api.Placard;
 import io.github.izakyl.folkways.core.front.api.ZoneRing;
 import io.github.izakyl.folkways.core.front.api.ui.ModeOverlays;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
-import io.github.izakyl.folkways.core.command.combat.ui.CombatContent;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyPath;
 import io.github.izakyl.folkways.core.front.engine.item.HeldBook;
@@ -47,8 +46,14 @@ public final class ColonyHighlightState {
     private static final int REQUEST_INTERVAL_TICKS = 40;
     private static final double OUTLINE_RANGE = 160.0D;
     private static final double FILL_RANGE = 128.0D;
+    private static final float ZONE_FILL = 0.12F;
     private static final double CARD_RANGE = 128.0D;
     private static final float CARD_SCALE = 0.025F;
+    /**
+     * From above, how much a card grows for each block it stands from the camera at the least, so its words stay as
+     * tall as a resident's card's near the camera, about eight pixels of the interface, however far it is pulled back.
+     */
+    private static final float SCALE_PER_BLOCK = 0.0029F;
     private static final double CARD_HEAD_ROOM = 0.6D;
     private static final double PATH_HEAD_ROOM = 1.8D;
     private static final double PLACARD_RANGE = 160.0D;
@@ -67,12 +72,22 @@ public final class ColonyHighlightState {
     private static final List<BlockPos> MEMBERS = new ArrayList<>();
     private static final List<ZoneSnapshot> ZONES = new ArrayList<>();
     private static final Map<UUID, List<Line>> NOTES = new HashMap<>();
+    /** What each thing's card says while it is worked, from above in control mode. */
+    private static final Map<UUID, List<Line>> CONTROL_NOTES = new HashMap<>();
+    /** The facilities whose cards say what is wrong with them, which are worn in the player's own eyes too. */
+    private static final java.util.Set<UUID> WARNS = new java.util.HashSet<>();
+    private static final Map<UUID, BlockPos> SITES = new HashMap<>();
+    /** Where a facility's card stands from its site's lower corner, when the facility says so. */
+    private static final Map<UUID, Vec3> STANDS = new HashMap<>();
     private static final List<Placard> PLACARDS = new ArrayList<>();
     // How many zone outlines the last world frame drew, read by what checks the overlays reach the screen.
     private static int outlinesDrawn;
     private static UUID activeColonyId;
     private static int requestCooldown;
     private static boolean recipesNeeded = true;
+    private static final long CONFLICTS_MS = 60_000L;
+    private static List<BlockPos> conflicts = List.of();
+    private static long conflictsUntilMs;
     private static BlockPos pinged;
     private static long pingUntilMs;
 
@@ -97,9 +112,34 @@ public final class ColonyHighlightState {
             OWED.show(level, GhostRecipes.show(level, owedGhosts));
         }
         NOTES.clear();
-        packet.notes().forEach(note -> NOTES.put(note.id(), note.lines()));
+        CONTROL_NOTES.clear();
+        WARNS.clear();
+        SITES.clear();
+        STANDS.clear();
+        packet.notes().forEach(note -> {
+            NOTES.put(note.id(), note.build());
+            CONTROL_NOTES.put(note.id(), note.control());
+            if (note.warns()) {
+                WARNS.add(note.id());
+            }
+            SITES.put(note.id(), note.site());
+            note.at().ifPresent(at -> STANDS.put(note.id(), at.subtract(Vec3.atLowerCornerOf(note.site()))));
+        });
         PLACARDS.clear();
         PLACARDS.addAll(packet.placards());
+    }
+
+    /**
+     * Marks in red what a shape being handed over would affect, while its inspector lists them; an empty list clears
+     * them. They fade on their own after a while, should the inspector go without saying so.
+     */
+    public static void conflicts(List<BlockPos> at) {
+        conflicts = List.copyOf(at);
+        conflictsUntilMs = Util.getMillis() + CONFLICTS_MS;
+    }
+
+    private static List<BlockPos> conflicts() {
+        return Util.getMillis() <= conflictsUntilMs ? conflicts : List.of();
     }
 
     public static void pingBlock(BlockPos pos) {
@@ -143,6 +183,8 @@ public final class ColonyHighlightState {
             owedGhosts = List.of();
             GhostRecipes.clear();
             NOTES.clear();
+            SITES.clear();
+            STANDS.clear();
             PLACARDS.clear();
             recipesNeeded = true;
             requestCooldown = 0;
@@ -200,7 +242,7 @@ public final class ColonyHighlightState {
         VertexConsumer lines = ModeOverlays.vertices(
             buffers.getBuffer(RenderType.lines()), OverheadTools.BUILD);
         // The blocks the colony holds are what the book's point toggles: they are marked only with it in hand.
-        if (heldColonyId(minecraft.player) != null) {
+        if (heldColonyId(minecraft.player) != null && (!Overhead.on() || Lens.general())) {
             drawMemberBoxes(level, poseStack, lines, camera, partialTick);
         }
         drawZoneOutlines(level, poseStack, lines, camera, partialTick);
@@ -208,8 +250,14 @@ public final class ColonyHighlightState {
         if (works) {
             OWED.drawOutlines(level, poseStack, lines, partialTick);
         }
+        for (BlockPos conflict : !Overhead.on() || Lens.general() ? conflicts() : List.<BlockPos>of()) {
+            Placed.at(level, conflict, partialTick).enter(poseStack);
+            LevelRenderer.renderLineBox(poseStack, lines, new AABB(BlockPos.ZERO).inflate(0.08D),
+                1.0F, 0.25F, 0.2F, 1.0F);
+            poseStack.popPose();
+        }
         BlockPos pointed = pingedBlock();
-        if (pointed != null) {
+        if (pointed != null && (!Overhead.on() || Lens.general())) {
             Placed.at(level, pointed, partialTick).enter(poseStack);
             LevelRenderer.renderLineBox(poseStack, lines, new AABB(BlockPos.ZERO).inflate(0.05D),
                 1.0F, 1.0F, 1.0F, 1.0F);
@@ -230,9 +278,11 @@ public final class ColonyHighlightState {
             // A frame that draws nothing of the colony draws no outlines either.
             outlinesDrawn = 0;
         }
+        // The districts lens draws only its own markings: the colony's zones, placards and cards stay hidden under it.
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS
+            || (Overhead.on() && Lens.shows(io.github.izakyl.folkways.core.build.district.DistrictContent.TOOL))
             || (MEMBERS.isEmpty() && ZONES.isEmpty() && OWED.isEmpty() && PLACARDS.isEmpty()
-                && NOTES.isEmpty() && pingedBlock() == null)) {
+                && NOTES.isEmpty() && pingedBlock() == null && conflicts().isEmpty())) {
             return null;
         }
         Minecraft minecraft = Minecraft.getInstance();
@@ -244,7 +294,10 @@ public final class ColonyHighlightState {
 
     private static void drawZoneFills(Level level, PoseStack poseStack, VertexConsumer fills, Vec3 viewer,
             float partialTick) {
-        for (ZoneSnapshot zone : Layer.ZONES.shown() ? ZONES : List.<ZoneSnapshot>of()) {
+        for (ZoneSnapshot zone : ZONES) {
+            if (!Layer.zone(zone.delegation()) || !ZoneSelection.highlighted(zone.id())) {
+                continue;
+            }
             Placed placed = Placed.at(level, zone.min(), partialTick);
             AABB box = localBoxOf(zone);
             if (Math.sqrt(placed.point(box.getCenter()).distanceToSqr(viewer)) > FILL_RANGE) {
@@ -252,8 +305,12 @@ public final class ColonyHighlightState {
             }
             float[] rgb = shaded(colorOf(zone), zone.id());
             placed.enter(poseStack);
-            LevelRenderer.addChainedFilledBoxVertices(poseStack, fills,
-                box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, rgb[0], rgb[1], rgb[2], 0.16F);
+            // Only the ground a zone stands on is tinted, and only the zone aimed at or picked: a box filled to
+            // its top hung a pane in front of every building the colony holds.
+            double floor = box.minY + groundLift(level, zone);
+            LevelRenderer.addChainedFilledBoxVertices(poseStack, fills, box.minX - 0.02D, floor + 0.01D,
+                box.minZ - 0.02D, box.maxX + 0.02D, floor + 0.03D, box.maxZ + 0.02D,
+                rgb[0], rgb[1], rgb[2], ZONE_FILL);
             poseStack.popPose();
         }
     }
@@ -290,7 +347,10 @@ public final class ColonyHighlightState {
     private static void drawZoneOutlines(Level level, PoseStack poseStack, VertexConsumer lines, Vec3 viewer,
             float partialTick) {
         outlinesDrawn = 0;
-        for (ZoneSnapshot zone : Layer.ZONES.shown() ? ZONES : List.<ZoneSnapshot>of()) {
+        for (ZoneSnapshot zone : ZONES) {
+            if (!Layer.zone(zone.delegation())) {
+                continue;
+            }
             Placed placed = Placed.at(level, zone.min(), partialTick);
             AABB box = localBoxOf(zone);
             double distance = Math.sqrt(placed.point(box.getCenter()).distanceToSqr(viewer));
@@ -300,15 +360,52 @@ public final class ColonyHighlightState {
             float[] rgb = shaded(colorOf(zone), zone.id());
             float alpha = (float) Math.max(0.35D, 1.0D - distance / OUTLINE_RANGE);
             placed.enter(poseStack);
-            LevelRenderer.renderLineBox(poseStack, lines, box.inflate(0.02D),
-                rgb[0], rgb[1], rgb[2], alpha);
+            boolean highlighted = ZoneSelection.highlighted(zone.id());
+            if (highlighted) {
+                LevelRenderer.renderLineBox(poseStack, lines, box.inflate(0.02D),
+                    rgb[0], rgb[1], rgb[2], alpha);
+            } else {
+                footprint(poseStack, lines, box.inflate(0.02D, 0.0D, 0.02D), groundLift(level, zone), rgb, alpha);
+            }
             outlinesDrawn++;
-            if (ZoneSelection.highlighted(zone.id())) {
+            if (highlighted) {
                 for (ZoneRing ring : zone.rings()) {
                     drawRing(poseStack, lines, ring, zone.min(), rgb);
                 }
             }
             poseStack.popPose();
+        }
+    }
+
+    /**
+     * How far over a zone's lowest row the ground beside it stands: a zone whose lowest row is the ground itself, a
+     * road or a footing laid in it, is outlined on top of that row rather than buried under the ground around it.
+     */
+    private static double groundLift(Level level, ZoneSnapshot zone) {
+        BlockPos beside = zone.min().offset(-1, 0, -1);
+        return level.isLoaded(beside) && !level.getBlockState(beside).getCollisionShape(level, beside).isEmpty()
+            ? 1.0D : 0.0D;
+    }
+
+    /** The rectangle a zone stands on, just over its floor: what marks a zone that is not aimed at or picked. */
+    private static void footprint(PoseStack stack, VertexConsumer lines, AABB box, double lift, float[] rgb,
+            float alpha) {
+        float y = (float) (box.minY + lift + 0.02D);
+        float[][] corners = {{(float) box.minX, (float) box.minZ}, {(float) box.maxX, (float) box.minZ},
+            {(float) box.maxX, (float) box.maxZ}, {(float) box.minX, (float) box.maxZ}};
+        for (int i = 0; i < 4; i++) {
+            float[] from = corners[i];
+            float[] to = corners[(i + 1) % 4];
+            float dx = to[0] - from[0];
+            float dz = to[1] - from[1];
+            float length = (float) Math.sqrt(dx * dx + dz * dz);
+            if (length == 0.0F) {
+                continue;
+            }
+            lines.addVertex(stack.last().pose(), from[0], y, from[1]).setColor(rgb[0], rgb[1], rgb[2], alpha)
+                .setNormal(stack.last(), dx / length, 0.0F, dz / length);
+            lines.addVertex(stack.last().pose(), to[0], y, to[1]).setColor(rgb[0], rgb[1], rgb[2], alpha)
+                .setNormal(stack.last(), dx / length, 0.0F, dz / length);
         }
     }
 
@@ -444,19 +541,47 @@ public final class ColonyHighlightState {
         }
     }
 
-    /** Queues the zone, path and placard cards; {@link WorldCards#flush} draws them with the residents' cards. */
+    /**
+     * Queues the zone, path, facility and placard cards; {@link WorldCards#flush} draws them with the residents'
+     * cards. From above every facility wears the card of the mode's side: building, what its build side tells, its
+     * yield or why it cannot work; in control mode, what its control side tells, its readings. In the player's own
+     * eyes zones and paths wear theirs, and facilities only a card that says what is wrong with them.
+     */
     private static void queueCards(Minecraft minecraft, Vec3 camera, float partialTick) {
-        for (ZoneSnapshot zone : Layer.ZONES.cards() ? ZONES : List.<ZoneSnapshot>of()) {
-            Placed placed = Placed.at(minecraft.level, zone.min(), partialTick);
-            AABB box = localBoxOf(zone);
-            Vec3 center = box.getCenter();
-            card(placed.point(new Vec3(center.x, box.maxY + CARD_HEAD_ROOM, center.z)),
-                titled(zone.delegation(), zone.id()), camera);
+        boolean controlling = controlling();
+        WorldCards.Look look = controlling ? WorldCards.Look.INFO : WorldCards.Look.PLACARD;
+        for (ZoneSnapshot zone : ZONES) {
+            if (!Layer.zone(zone.delegation())) {
+                continue;
+            }
+            BlockPos site = SITES.get(zone.id());
+            if (site != null && (Overhead.on() || OverheadTools.zoneCardInFirstPerson(zone.delegation()))) {
+                card(Placed.at(minecraft.level, site, partialTick).point(new Vec3(.5, 1 + CARD_HEAD_ROOM, .5)),
+                    told(zone.delegation(), zone.id(), controlling), camera, look);
+            }
         }
         for (ColonyPath path : Layer.PATHS.cards() ? PathSelection.paths() : List.<ColonyPath>of()) {
-            if (NOTES.containsKey(path.id()) && !path.points().isEmpty()) {
-                card(middleOf(path.points(), PATH_HEAD_ROOM), titled(path.delegation(), path.id()), camera);
+            BlockPos site = SITES.get(path.id());
+            if (site != null) {
+                card(Placed.at(minecraft.level, site, partialTick).point(new Vec3(.5, PATH_HEAD_ROOM, .5)),
+                    told(path.delegation(), path.id(), controlling), camera, look);
             }
+        }
+        if (Layer.WORKS.cards()) {
+            // A site at work wears its placard; the card it wears as a facility would only say the same again.
+            java.util.Set<UUID> placarded = new java.util.HashSet<>();
+            if (showWorkCards()) {
+                PLACARDS.forEach(placard -> placarded.add(placard.id()));
+            }
+            SITES.forEach((id, site) -> {
+                List<Line> lines = (controlling ? CONTROL_NOTES : NOTES).getOrDefault(id, List.of());
+                if (ZONES.stream().noneMatch(zone -> zone.id().equals(id))
+                        && PathSelection.paths().stream().noneMatch(path -> path.id().equals(id))
+                        && (Overhead.on() || WARNS.contains(id)) && !placarded.contains(id)) {
+                    card(Placed.at(minecraft.level, site, partialTick).point(STANDS.getOrDefault(id,
+                        new Vec3(.5, 1 + CARD_HEAD_ROOM, .5))), lines, camera, WorldCards.Look.INFO);
+                }
+            });
         }
         for (Placard placard : showWorkCards() ? PLACARDS : List.<Placard>of()) {
             Vec3 anchor = switch (placard.outline()) {
@@ -468,6 +593,27 @@ public final class ColonyHighlightState {
             };
             card(anchor, placard.lines(), camera);
         }
+    }
+
+    /** Whether the view from above is in a mode that works the colony's things rather than builds them. */
+    static boolean controlling() {
+        return Overhead.on() && !OverheadTools.mode().equals(OverheadTools.BUILD);
+    }
+
+    // A zone's or a path's card: building, what it is and what has been noted of it; worked, what its control side
+    // tells under what it is, or nothing when that side tells nothing.
+    private static List<Line> told(ResourceLocation delegation, UUID id, boolean controlling) {
+        if (!controlling) {
+            return titled(delegation, id);
+        }
+        List<Line> control = CONTROL_NOTES.getOrDefault(id, List.of());
+        if (control.isEmpty()) {
+            return List.of();
+        }
+        List<Line> lines = new ArrayList<>();
+        lines.add(Line.told(DelegationNames.told(delegation)));
+        lines.addAll(control);
+        return lines;
     }
 
     // What it is, then what has been noted of it.
@@ -502,18 +648,24 @@ public final class ColonyHighlightState {
             .orElse(List.of());
     }
 
+    // What is being built is building's business: its placards stand while building, not while the colony is worked.
     private static boolean showWorkCards() {
-        return Layer.WORKS.cards() && !(Overhead.on()
-            && OverheadTools.selected().filter(tool -> tool.id().equals(CombatContent.ID)).isPresent());
+        return Layer.WORKS.cards() && !controlling();
     }
 
     private static void card(Vec3 anchor, List<Line> lines, Vec3 camera) {
-        if (anchor.distanceTo(camera) > CARD_RANGE) {
+        card(anchor, lines, camera, WorldCards.Look.PLACARD);
+    }
+
+    private static void card(Vec3 anchor, List<Line> lines, Vec3 camera, WorldCards.Look look) {
+        if (lines == null || lines.isEmpty() || anchor.distanceTo(camera) > CARD_RANGE) {
             return;
         }
         List<ColonyLookCard.Row> rows = ColonyLookCard.rows(lines);
         if (!rows.isEmpty()) {
-            WorldCards.queue(anchor, rows, CARD_SCALE, WorldCards.Look.PLACARD, camera);
+            float scale = Overhead.on() ? Math.max(CARD_SCALE, (float) anchor.distanceTo(camera) * SCALE_PER_BLOCK)
+                : CARD_SCALE;
+            WorldCards.queue(anchor, rows, scale, look, camera);
         }
     }
 
@@ -554,6 +706,10 @@ public final class ColonyHighlightState {
         GhostRecipes.clear();
         recipesNeeded = true;
         NOTES.clear();
+        CONTROL_NOTES.clear();
+        WARNS.clear();
+        SITES.clear();
+        STANDS.clear();
         PLACARDS.clear();
         activeColonyId = null;
         requestCooldown = 0;
@@ -570,7 +726,7 @@ public final class ColonyHighlightState {
      */
     public static UUID shownColonyId(Player player) {
         UUID held = heldColonyId(player);
-        if (held != null || Layer.withoutBook() == Layer.Showing.NONE) {
+        if (held != null || !Layer.withoutBook()) {
             return held;
         }
         return CurrentColony.id(player).orElse(null);

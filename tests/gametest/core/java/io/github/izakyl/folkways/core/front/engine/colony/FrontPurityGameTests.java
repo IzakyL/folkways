@@ -4,7 +4,7 @@ import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
 import io.github.izakyl.folkways.core.colony.internal.ColonyRegistry;
-import io.github.izakyl.folkways.vanilla.build.BuildContent;
+import io.github.izakyl.folkways.core.build.BuildContent;
 import io.github.izakyl.folkways.core.testing.Purity;
 import java.util.List;
 import net.minecraft.gametest.framework.GameTest;

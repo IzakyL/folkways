@@ -15,6 +15,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import java.util.UUID;
 import net.minecraft.server.MinecraftServer;
 
@@ -32,11 +35,18 @@ final class FishingPresence implements HoldingKind {
 
     FishingPresence(Colony colony) {
         this.colony = colony;
+        PastDay.tally(colony, made);
         this.sweep = new Sweep(colony, FishingContent.ID, 100);
         Reader kept = Reader.of(colony.kept(FishingContent.ID));
         if (!kept.keys().isEmpty()) {
             made.load(kept.child(TAG_MADE).orElseThrow());
         }
+    }
+
+    @Override
+    public Optional<Component> invalidReason(Held held, ServerLevel level) {
+        return fisheries.containsKey(held.id()) ? Optional.empty()
+            : Optional.of(Component.translatable("folkways.facility.invalid.water"));
     }
 
     @Override
@@ -57,7 +67,8 @@ final class FishingPresence implements HoldingKind {
     public List<Grown> goals(ColonyView view) {
         List<Grown> casts = new ArrayList<>();
         fisheries.forEach((zone, spot) -> {
-            if (spot.water().in(view.level())) {
+            if (spot.water().in(view.level()) && view.level().isLoaded(spot.water().block(view.level()))
+                    && view.level().getFluidState(spot.water().block(view.level())).is(net.minecraft.tags.FluidTags.WATER)) {
                 casts.add(Grown.of(new CastNode(idOf(zone, spot), spot, sweep::nudge, made)));
             }
         });

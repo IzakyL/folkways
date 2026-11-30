@@ -11,6 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
 
 final class DefinitionCardCodec {
 
@@ -18,14 +19,55 @@ final class DefinitionCardCodec {
     }
 
     static Map<String, Object> ui(Card ui) {
-        List<Object> card = ui.elements().stream().<Object>map(DefinitionCardCodec::element).toList();
-        if (ui.overlays().isEmpty()) {
-            return Map.of("card", card);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("card", Map.of(
+            "build", ui.build().stream().map(DefinitionCardCodec::element).toList(),
+            "control", ui.control().stream().map(DefinitionCardCodec::element).toList()));
+        if (!ui.overlays().isEmpty()) {
+            data.put("overlay", ui.overlays().stream().<Object>map(overlay -> switch (overlay) {
+                case Card.Overlay.Range range -> Map.of("range", range.reading());
+                case Card.Overlay.Path path -> Map.of("path", path.routine());
+            }).toList());
         }
-        return Map.of("card", card, "overlay", ui.overlays().stream().<Object>map(overlay -> switch (overlay) {
-            case Card.Overlay.Range range -> Map.of("range", range.reading());
-            case Card.Overlay.Path path -> Map.of("path", path.routine());
-        }).toList());
+        if (!ui.places().equals(Card.Places.ON_TOP)) {
+            Map<String, Object> places = new LinkedHashMap<>();
+            ui.places().info().ifPresent(at -> places.put("info", point(at)));
+            ui.places().control().ifPresent(at -> places.put("control", point(at)));
+            data.put("places", Map.copyOf(places));
+        }
+        return Map.copyOf(data);
+    }
+
+    static Card card(Field ui) {
+        Field field = ui.get("card", Map.of());
+        var overlays = ui.get("overlay", List.of()).list(DefinitionCardCodec::overlay);
+        var places = ui.has("places") ? places(ui.get("places")) : Card.Places.ON_TOP;
+        if (!only(field, "build", "control")) {
+            throw field.invalid();
+        }
+        return new Card(field.get("build", List.of()).list(DefinitionCardCodec::element),
+            field.get("control", List.of()).list(DefinitionCardCodec::element), overlays, places);
+    }
+
+    /** Where the cards stand, each a point {@code [x, y, z]} from the lower corner of the anchor's block. */
+    static Card.Places places(Field field) {
+        if (!only(field, "info", "control")) {
+            throw field.invalid();
+        }
+        return new Card.Places(field.has("info") ? Optional.of(point(field.get("info"))) : Optional.empty(),
+            field.has("control") ? Optional.of(point(field.get("control"))) : Optional.empty());
+    }
+
+    private static List<Double> point(Vec3 at) {
+        return List.of(at.x, at.y, at.z);
+    }
+
+    private static Vec3 point(Field field) {
+        List<Double> coords = field.list(Field::number);
+        if (coords.size() != 3) {
+            throw field.invalid();
+        }
+        return new Vec3(coords.get(0), coords.get(1), coords.get(2));
     }
 
     static Card.Overlay overlay(Field field) {

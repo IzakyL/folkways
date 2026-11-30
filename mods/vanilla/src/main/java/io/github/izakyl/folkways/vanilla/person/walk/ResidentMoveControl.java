@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person.walk;
 
+import io.github.izakyl.folkways.core.resident.api.Gait;
 import io.github.izakyl.folkways.core.world.api.ClimbableBlocks;
 import io.github.izakyl.folkways.core.world.api.Realm;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
@@ -47,10 +48,18 @@ public class ResidentMoveControl extends MoveControl {
             return;
         }
         releaseSneak();
-        if (!tickGate()) {
-            tickWalking();
-        } else {
-            rightX = rightZ = 0;
+        double speed = speedModifier;
+        try {
+            if (mob.onGround() && !mob.isInWater()) {
+                speedModifier *= Gait.multiplier(mob.level(), mob.blockPosition());
+            }
+            if (!tickGate()) {
+                tickWalking();
+            } else {
+                rightX = rightZ = 0;
+            }
+        } finally {
+            speedModifier = speed;
         }
     }
 

@@ -28,10 +28,6 @@ rootProject.name = "folkways"
 include ":capture"
 project(":capture").projectDir = file("tests/promo/capture")
 
-// Pure Java facility solvers.
-include ":solve"
-project(":solve").projectDir = file("libs/solve")
-
 // The pinned Starlark evaluator with allocation checks at its interpreter boundary.
 include ":starlarkRuntime"
-project(":starlarkRuntime").projectDir = file("libs/starlark-runtime")
+project(":starlarkRuntime").projectDir = file("mods/core/starlark-runtime")

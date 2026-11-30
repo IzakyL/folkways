@@ -3,7 +3,7 @@ package io.github.izakyl.folkways.assistant.tool;
 import com.google.gson.JsonObject;
 import com.mojang.authlib.GameProfile;
 import io.github.izakyl.folkways.assistant.AssistantMod;
-import io.github.izakyl.folkways.assistant.tool.api.ToolReply;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
 import io.github.izakyl.folkways.assistant.tool.internal.ScriptHost;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.charter.Charter;
@@ -92,8 +92,8 @@ public final class FacilityScriptGameTests {
                 },
                 "projections": [{"gate": {"cells": [%s, %s], "axes": ["x"],
                                           "open_when": {"lever": True}}}],
-                "ui": {"card": [{"button": "open"}, {"toggle": "night"},
-                                {"readout": "lever", "as": "light"}]},
+                "ui": {"card": {"control": [{"button": "open"}, {"toggle": "night"},
+                                {"readout": "lever", "as": "light"}]}},
             })
             """.formatted(fixture.level.dimension().location(), xyz(station), xyz(door.above()), morning, night,
                 coordinates(door), coordinates(door.above())), new JsonObject()).thenCompose(preview -> {
@@ -174,13 +174,13 @@ public final class FacilityScriptGameTests {
                 "the state path rejects an out-of-range retry count");
             return host.run(player, """
                 gate = get("facilities/north_gate/definition")
-                gate["ui"]["card"] = [{"readout": "missing", "as": "light"}]
+                gate["ui"]["card"] = {"control": [{"readout": "missing", "as": "light"}]}
                 set("facilities/north_gate/definition", gate)
                 set("facilities/north_gate/runs/open", {"routine": "open"})
                 """, new JsonObject());
         }).thenCompose(preview -> {
             helper.assertTrue(preview.data().has("error") && !preview.data().has("revision")
-                && preview.component("refusal").getString().contains("ui.card[0].readout"),
+                && preview.component("refusal").getString().contains("ui.card.control[0].readout"),
                 "validation reports the bad readout and issues no confirmation token");
             return host.decide(player, "invalid-facility", true);
         }).thenCompose(rejected -> {

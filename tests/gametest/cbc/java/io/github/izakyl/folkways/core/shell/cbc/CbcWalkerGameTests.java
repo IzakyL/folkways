@@ -177,8 +177,8 @@ public final class CbcWalkerGameTests {
                             "ammunition": [[{"param": "shell"}, 1], ["createbigcannons:powder_charge", 1]]}}},
                     "triggers": {"walk": {"kind": "manual", "routine": "walk"},
                                  "shoot": {"kind": "manual", "routine": "shoot"}},
-                    "ui": {"card": [{"target": "walk", "pick": "pos", "default": True},
-                                    {"target": "shoot", "pick": "entity|pos"}]}})
+                    "ui": {"card": {"control": [{"target": "walk", "pick": "pos", "default": True},
+                                    {"target": "shoot", "pick": "entity|pos"}]}}})
                 """.formatted(new Gson().toJson(DefinitionCodec.extent(extent)),
                     anchor.getX(), anchor.getY(), anchor.getZ(), ShootRoutine.literal())));
         }).thenWaitUntil(AsyncWait.until(helper, () -> definition.get().isDone(), "walker cannon definition"))

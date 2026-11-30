@@ -22,6 +22,7 @@ final class ToolOverlay {
             return Optional.empty();
         }
         return OverheadTools.marks().stream()
+            .filter(source -> !Overhead.on() || Lens.shows(source.lens()))
             .flatMap(source -> source.marks().stream())
             .filter(mark -> {
                 Aim aim = Aim.of(minecraft.player).in(minecraft.level, mark.min());
@@ -54,6 +55,9 @@ final class ToolOverlay {
         pose.pushPose();
         pose.translate(-camera.x, -camera.y, -camera.z);
         OverheadTools.marks().forEach(source -> {
+            if (Overhead.on() && !Lens.shows(source.lens())) {
+                return;
+            }
             for (OverheadTools.Mark mark : source.marks()) {
                 Placed.drawAt(minecraft.level, pose, mark.min(),
                     event.getPartialTick().getGameTimeDeltaPartialTick(false), () -> {

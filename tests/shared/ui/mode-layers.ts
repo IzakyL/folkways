@@ -125,10 +125,11 @@ export const PREPARE_MODE_LAYERS = defineTask<Scene, boolean>({
       "io.github.izakyl.folkways.core.colony.api.ColonyView",
       "io.github.izakyl.folkways.core.front.engine.colony.ColonySettings",
       "io.github.izakyl.folkways.core.front.engine.colony.ZoneDrafts",
-      "io.github.izakyl.folkways.vanilla.build.Blueprint",
-      "io.github.izakyl.folkways.vanilla.build.BlueprintBlock",
-      "io.github.izakyl.folkways.vanilla.build.BlueprintVolume",
-      "io.github.izakyl.folkways.vanilla.build.BuildContent",
+      "io.github.izakyl.folkways.core.build.Blueprint",
+      "io.github.izakyl.folkways.core.build.BlueprintBlock",
+      "io.github.izakyl.folkways.core.build.BlueprintVolume",
+      "io.github.izakyl.folkways.core.build.BuildContent",
+      "io.github.izakyl.folkways.core.world.api.ChangeCauses",
       "io.github.izakyl.folkways.vanilla.damagecontrol.DamageControlContent",
       "net.minecraft.core.BlockPos",
       "net.minecraft.resources.ResourceLocation",
@@ -157,6 +158,7 @@ var recorded = (Attempt) record.invoke(damageControl, protectedArea.id(), colony
 if (recorded.refusal().isPresent()) {
     throw new IllegalStateException("baseline refused: " + recorded.refusal());
 }
+ChangeCauses.environmental(level, origin.offset(5, 0, 3));
 level.setBlockAndUpdate(origin.offset(5, 0, 3), Blocks.AIR.defaultBlockState());
 level.setBlockAndUpdate(origin.offset(7, 1, 3), Blocks.FIRE.defaultBlockState());
 var blocks = new ArrayList<BlueprintBlock>();

@@ -1,6 +1,15 @@
 package io.github.izakyl.folkways.core.facility.api;
 
+import io.github.izakyl.folkways.core.colony.api.Visibility;
+import io.github.izakyl.folkways.core.work.api.Node;
+import io.github.izakyl.folkways.core.plan.api.Grown;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
+import io.github.izakyl.folkways.core.colony.api.Claimed;
+import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
+import io.github.izakyl.folkways.core.front.engine.colony.ColonyScopes;
+import io.github.izakyl.folkways.core.front.engine.colony.HeldFacilities;
+import io.github.izakyl.folkways.core.front.engine.colony.PanelFacilities;
 import io.github.izakyl.folkways.core.facility.api.control.ControlRef;
 import io.github.izakyl.folkways.core.facility.api.control.PartEndpoint;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
@@ -12,10 +21,12 @@ import io.github.izakyl.folkways.core.plan.api.Workshop;
 import io.github.izakyl.folkways.core.transport.api.TransportPublication;
 import io.github.izakyl.folkways.core.travel.api.Passages;
 import io.github.izakyl.folkways.core.world.api.Closures;
+import io.github.izakyl.folkways.core.world.api.Fields;
 import io.github.izakyl.folkways.core.world.api.Keepouts;
 import io.github.izakyl.folkways.core.world.api.Structures;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -81,7 +92,7 @@ public final class Facilities {
         for (BlockPos cell : cells) {
             sources.addAll(protecting(level, cell));
         }
-        return sources.stream().sorted(java.util.Comparator.comparing((Source source) -> source.anchor().toString())
+        return sources.stream().sorted(Comparator.comparing((Source source) -> source.anchor().toString())
             .thenComparing(source -> source.id().toString())).toList();
     }
 
@@ -111,6 +122,38 @@ public final class Facilities {
                 && installed.key.colony().equals(colony))
             .forEach(installed -> cells.addAll(installed.facility.extent(level).cells()));
         return cells;
+    }
+
+    public static void releaseChildren(Colony colony, UUID parent) {
+        colony.claims().stream().filter(claim -> claim.parent().filter(parent::equals).isPresent())
+            .forEach(claim -> {
+                if (claim.what() instanceof Claimed.Area || claim.what() instanceof Claimed.Line) {
+                    ColonyFront.of(colony).erase(claim.id());
+                } else {
+                    colony.release(claim.id(), ClaimRelease.LET_GO);
+                }
+            });
+    }
+
+    public static List<Facility> at(ServerLevel level, Colony colony, WorldPos pos) {
+        return covering(level, colony, pos).stream()
+            .filter(operating -> operating.effectiveVisibility() == Visibility.SHOWN)
+            .map(Operating::facility).sorted(Comparator.comparingInt(facility -> {
+                if (facility instanceof HeldFacilities.Held held) {
+                    return held.holding().what() instanceof Claimed.Block
+                        || held.holding().what() instanceof Claimed.Point ? 0 : 2;
+                }
+                return 1;
+            })).toList();
+    }
+
+    public static List<Operating> covering(ServerLevel level, Colony colony, WorldPos pos) {
+        return Operations.all(colony).stream().filter(operating -> {
+            Facility facility = operating.facility();
+            return !(operating instanceof ColonyScopes.Scope)
+                && !(operating instanceof PanelFacilities.Section)
+                && facility.covers(level, pos);
+        }).toList();
     }
 
     public static Optional<UUID> colonyAt(ServerLevel level, WorldPos pos) {
@@ -251,12 +294,30 @@ public final class Facilities {
         }
         LOADED.put(key, installed);
         ownershipChanged(level);
+        FacilityChanges.changed(level, facility.id(), facility.site(), installed.extent);
         facility.extent(level).cells().forEach(at -> InventoryFeedback.store(level, at));
         return () -> {
             if (LOADED.get(key) == installed) {
                 unregister(key);
             }
         };
+    }
+
+    public static void replace(Colony colony, Facility facility) {
+        for (Installed installed : List.copyOf(LOADED.values())) {
+            if (installed.colony == colony && installed.facility.id().equals(facility.id())) {
+                installed.facility = facility;
+                installed.refresh();
+            }
+        }
+    }
+
+    public static void refresh(Colony colony, UUID owner) {
+        for (Installed installed : List.copyOf(LOADED.values())) {
+            if (installed.colony == colony && installed.facility.id().equals(owner)) {
+                installed.refresh();
+            }
+        }
     }
 
     public static boolean registered(ServerLevel level, UUID colony, UUID facility) {
@@ -283,6 +344,11 @@ public final class Facilities {
         WORLD.computeIfAbsent(key, ignored -> new Spatial(level, key)).update(contributions);
     }
 
+    public static void unregisterHeld(Colony colony, UUID facility) {
+        removeWhere(key -> key.colony().equals(colony.id()) && key.facility().equals(facility)
+            && LOADED.get(key).facility instanceof HeldFacilities.Held);
+    }
+
     public static void unregister(ServerLevel level, UUID colony, UUID facility) {
         unregister(new Key(level, colony, facility));
     }
@@ -296,6 +362,7 @@ public final class Facilities {
         Installed installed = LOADED.remove(key);
         if (installed != null) {
             ownershipChanged(key.level());
+            FacilityChanges.removed(key.level(), key.facility(), installed.facility.site(), installed.extent);
             installed.facility.extent(key.level()).cells().forEach(at -> InventoryFeedback.store(key.level(), at));
             installed.processing.ifPresent(ProcessingWorkshop::close);
             installed.clear();
@@ -310,7 +377,7 @@ public final class Facilities {
 
         private final Key key;
         private final Colony colony;
-        private final Facility facility;
+        private Facility facility;
         private final ChunkPos chunk;
         private final ResourceLocation workshopSource;
         private List<TransportPublication.Offering> publishedLanes = List.of();
@@ -321,6 +388,9 @@ public final class Facilities {
         private Map<String, Value> readings;
         private List<Contribution> contributions = List.of();
         private FacilityExtent extent = FacilityExtent.EMPTY;
+        private final Map<FacilityDeclarations.Entry, Node> nodes = new LinkedHashMap<>();
+        private List<FacilityDeclarations.Entry> declarations = List.of();
+        private List<Contribution> declared = List.of();
 
         private Installed(Key key, Colony colony, Facility facility, Optional<ProcessingWorkshop> processing) {
             this.key = key;
@@ -347,7 +417,7 @@ public final class Facilities {
                 extent = nextExtent;
                 ownershipChanged(level);
             }
-            if (prefab && Prefabs.covered(level, facility) || LOADED.containsKey(key)
+            if (facility.invalidReason(level).isPresent() || prefab && Prefabs.covered(level, facility) || LOADED.containsKey(key)
                     && ownershipConflict(level, facility.id()).isPresent()) {
                 if (readings != null) {
                     clear();
@@ -358,15 +428,35 @@ public final class Facilities {
             Map<String, Value> now = facility instanceof FacilityDefinition definition ? definition.projectionReadings(level)
                 : Map.copyOf(Readings.snapshot(level, facility.readings(level)));
             var nextWorkshop = processing.flatMap(process -> process.project(level));
-            if (!now.equals(readings) || !nextWorkshop.equals(workshop)) {
-                if (!now.equals(readings)) {
-                    geometry = List.copyOf(new LinkedHashSet<>(facility.projections(level, now)));
-                }
-                List<Contribution> next = new ArrayList<>(geometry);
-                nextWorkshop.ifPresent(next::add);
+            if (!now.equals(readings) || facility instanceof HeldFacilities.Held || facility.dynamicProjections()) {
+                geometry = List.copyOf(new LinkedHashSet<>(facility.projections(level, now)));
+            }
+            var owned = FacilityDeclarations.owned(colony, facility.id(), level);
+            if (!declarations.equals(owned)) {
+                declarations = owned;
+                declared = owned.stream().flatMap(entry -> entry.projection(colony).stream()).toList();
+            }
+            List<Contribution> next = new ArrayList<>(geometry);
+            next.addAll(declared);
+            nextWorkshop.ifPresent(next::add);
+            if (!contributions.equals(next)) {
                 update(next);
-                readings = now;
-                workshop = nextWorkshop;
+            }
+            readings = now;
+            workshop = nextWorkshop;
+            nodes.entrySet().removeIf(entry -> {
+                if (declarations.contains(entry.getKey())) {
+                    return false;
+                }
+                colony.withdraw(entry.getValue().spec().owner(), entry.getValue().id());
+                return true;
+            });
+            for (var entry : declarations) {
+                if (entry.isNode() && !nodes.containsKey(entry)) {
+                    Node node = entry.node(level);
+                    colony.submit(node.spec().owner(), level.dimension(), Grown.of(node), (ended, how) -> { });
+                    nodes.put(entry, node);
+                }
             }
             publishLanes();
         }
@@ -380,12 +470,18 @@ public final class Facilities {
             var afterWork = next.stream().filter(Contribution.Workshop.class::isInstance)
                 .map(Contribution.Workshop.class::cast).toList();
             spatial.update(next);
+            Fields.publish(level, key.colony(), key, next.stream()
+                .filter(Contribution.Field.class::isInstance).map(Contribution.Field.class::cast)
+                .map(Contribution.Field::source).toList());
             if (!beforeHops.equals(afterHops)) {
                 Passages.publish(level, key.colony(), key, afterHops.stream().map(Contribution.Hop::hop).toList());
             }
             if (!contributions.equals(next)) {
                 contributions = next;
                 ownershipChanged(level);
+                if (LOADED.get(key) == this) {
+                    FacilityChanges.changed(level, facility.id(), facility.site(), extent);
+                }
             }
             if (!beforeWork.equals(afterWork)) {
                 colony.publish(workshopSource, level.dimension(),
@@ -428,6 +524,10 @@ public final class Facilities {
         }
 
         private void clear() {
+            nodes.values().forEach(node -> colony.withdraw(node.spec().owner(), node.id()));
+            nodes.clear();
+            declarations = List.of();
+            declared = List.of();
             update(List.of());
             publishLanes();
         }
@@ -450,6 +550,11 @@ public final class Facilities {
         }
 
         private void update(List<Contribution> next) {
+            if (source instanceof WorldSource) {
+                Fields.publish(level, null, source, next.stream()
+                    .filter(Contribution.Field.class::isInstance).map(Contribution.Field.class::cast)
+                    .map(Contribution.Field::source).toList());
+            }
             installed.entrySet().removeIf(entry -> {
                 if (next.contains(entry.getKey())) {
                     return false;
@@ -471,6 +576,7 @@ public final class Facilities {
                     case Contribution.Workshop ignored -> { }
                     case Contribution.Lane ignored -> { }
                     case Contribution.Parts ignored -> { }
+                    case Contribution.Field ignored -> { }
                 }
             }
         }

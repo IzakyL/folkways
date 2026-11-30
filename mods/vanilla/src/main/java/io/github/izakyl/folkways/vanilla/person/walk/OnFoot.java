@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person.walk;
 
+import io.github.izakyl.folkways.core.resident.api.Breathable;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Conveyance;
 import io.github.izakyl.folkways.core.resident.api.Doing;
@@ -14,7 +15,7 @@ import io.github.izakyl.folkways.core.world.api.Realm;
 import io.github.izakyl.folkways.core.world.api.Structures;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
-import io.github.izakyl.folkways.vanilla.build.SiteTravel;
+import io.github.izakyl.folkways.core.build.SiteTravel;
 import io.github.izakyl.folkways.vanilla.damagecontrol.DamageControlContent;
 import io.github.izakyl.folkways.vanilla.patrol.PatrolContent;
 import java.util.LinkedHashSet;
@@ -172,7 +173,7 @@ public final class OnFoot implements Conveyance {
     private static Set<WorldPos> allowed(ServerLevel level, Mob body, Set<WorldPos> cells) {
         Set<WorldPos> safe = new LinkedHashSet<>();
         for (WorldPos cell : cells) {
-            if (WorldSpaces.storage(level, cell).filter(feet -> Breathing.canStay(body, feet)).isPresent()) {
+            if (WorldSpaces.storage(level, cell).filter(feet -> Breathable.canStay(body, feet)).isPresent()) {
                 safe.add(cell);
             }
         }
@@ -182,7 +183,7 @@ public final class OnFoot implements Conveyance {
     private static Set<BlockPos> here(ServerLevel level, Mob body, Set<WorldPos> cells) {
         Set<BlockPos> standing = new LinkedHashSet<>(cells.size());
         for (WorldPos cell : cells) {
-            WorldSpaces.storage(level, cell).filter(feet -> Breathing.canStay(body, feet)).ifPresent(standing::add);
+            WorldSpaces.storage(level, cell).filter(feet -> Breathable.canStay(body, feet)).ifPresent(standing::add);
         }
         return standing;
     }

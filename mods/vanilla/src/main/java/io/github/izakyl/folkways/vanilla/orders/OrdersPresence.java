@@ -15,11 +15,8 @@ import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.front.api.ColonyPanel;
-import io.github.izakyl.folkways.core.front.api.Fronts;
 import io.github.izakyl.folkways.core.front.api.HoldingKind;
 import io.github.izakyl.folkways.core.front.api.Schema;
-import io.github.izakyl.folkways.core.front.api.Settings;
-import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyStalls;
 import io.github.izakyl.folkways.core.front.engine.colony.SchemaCards;
@@ -88,6 +85,7 @@ final class OrdersPresence implements HoldingKind, ColonyPanel {
     private final Asking asking;
     private CompoundTag saved;
     private MinecraftServer observedServer;
+    private final Map<UUID, ColonySettings> drafts = new LinkedHashMap<>();
     private final Map<Order.Key, Order> orders = new LinkedHashMap<>();
     private final Map<WorldPos, Shelf> shelves = new LinkedHashMap<>();
     private Set<ResourceKey<Level>> ruledIn = Set.of();
@@ -244,8 +242,8 @@ final class OrdersPresence implements HoldingKind, ColonyPanel {
         ServerLevel level = loaded.get();
         WorldPos into = anchor(held, level);
         Attempt attempt = switch (routine) {
-            case OrderAct.MAINTAIN -> file(into, true, colony.view(level));
-            case OrderAct.DELIVER -> file(into, false, colony.view(level));
+            case OrderAct.MAINTAIN -> file(held.id(), into, true, colony.view(level));
+            case OrderAct.DELIVER -> file(held.id(), into, false, colony.view(level));
             default -> arguments.get("goods") instanceof Value.Text goods
                 ? withdraw(into, goods.value()) : Attempt.refused(OrderRefusal.UNKNOWN_ITEM);
         };
@@ -278,7 +276,7 @@ final class OrdersPresence implements HoldingKind, ColonyPanel {
             case STORE -> Optional.of(Value.of(shelf.store()));
             case FILTER_MODE -> Optional.of(new Value.Text(filter.only() ? FILTER_ONLY : FILTER_EXCEPT));
             default -> key.equals(OrdersContent.FILTER.key()) ? Optional.of(new Value.Items(filter.filters()))
-                : Optional.ofNullable(ColonyFront.of(colony).settings(OrdersContent.ID).parameters().get(key));
+                : Optional.ofNullable(draft(held.id()).parameters().get(key));
         };
     }
 
@@ -315,8 +313,12 @@ final class OrdersPresence implements HoldingKind, ColonyPanel {
                 key.equals(TAKE) ? on : shelf.take(), key.equals(STORE) ? on : shelf.store())));
         }
         ColonySettings.ofParameters(Map.of(key, value)).valueOf(key)
-            .ifPresent(next -> ColonyFront.of(colony).setSetting(OrdersContent.ID, key, next));
+            .ifPresent(next -> drafts.put(held.id(), draft(held.id()).with(key, next)));
         return Optional.of(List.of());
+    }
+
+    private ColonySettings draft(UUID holding) {
+        return drafts.getOrDefault(holding, ColonySettings.byDefault(OrdersContent.DRAFT));
     }
 
     private Shelf shelfAt(WorldPos into) {
@@ -334,8 +336,8 @@ final class OrdersPresence implements HoldingKind, ColonyPanel {
         return Attempt.went();
     }
 
-    private Attempt file(WorldPos into, boolean standing, ColonyView view) {
-        Settings draft = Fronts.of(colony).settings(OrdersContent.ID);
+    private Attempt file(UUID holding, WorldPos into, boolean standing, ColonyView view) {
+        ColonySettings draft = draft(holding);
         Optional<ItemSpec> what = draft.items(OrdersContent.ITEM.key());
         if (what.isEmpty()) {
             return Attempt.refused(OrderRefusal.NO_ITEM);
@@ -347,12 +349,17 @@ final class OrdersPresence implements HoldingKind, ColonyPanel {
                 || Containers.at(view.level(), into.block(view.level())).isEmpty()) {
             return Attempt.refused(OrderRefusal.NOT_A_CONTAINER);
         }
-        Order order = new Order(into, what.get(), draft.count(OrdersContent.LOW.key()),
-            draft.count(OrdersContent.COUNT.key()), standing);
+        int low = draft.count(OrdersContent.LOW.key());
+        int high = draft.count(OrdersContent.COUNT.key());
+        if (high < Order.MIN_COUNT || standing && low < Order.MIN_COUNT) {
+            return Attempt.refused(OrderRefusal.NO_COUNT);
+        }
+        Order order = new Order(into, what.get(), standing ? low : high, high, standing);
         if (!orders.containsKey(order.key()) && orders.size() >= MAX_ORDERS) {
             return Attempt.refused(OrderRefusal.TOO_MANY, Notice.count(MAX_ORDERS));
         }
         orders.put(order.key(), order);
+        drafts.remove(holding);
         observeTargets(view.level().getServer());
         filling.remove(order.key());
         pending.remove(order.key());
@@ -364,15 +371,9 @@ final class OrdersPresence implements HoldingKind, ColonyPanel {
     // A once order for count more than the container holds or is already promised, as a request from elsewhere
     // than its card files it: a storage terminal, say. Requests for goods already on order add to that order.
     Attempt request(ServerLevel level, WorldPos into, ItemSpec what, long count) {
-        if (count < Order.MIN_COUNT) {
-            return Attempt.refused(OrderRefusal.NO_COUNT);
-        }
-        if (Goods.stackSize(what) <= 0) {
-            return Attempt.refused(OrderRefusal.UNKNOWN_ITEM);
-        }
-        if (!into.in(level) || StoreAccess.at(level, into.block(level)).isEmpty()
-                || Containers.at(level, into.block(level)).isEmpty()) {
-            return Attempt.refused(OrderRefusal.NOT_A_CONTAINER);
+        Optional<Attempt> refused = unfit(level, into, what, count);
+        if (refused.isPresent()) {
+            return refused.get();
         }
         Order.Key key = new Order.Key(into, what);
         Order existing = orders.get(key);
@@ -406,6 +407,44 @@ final class OrdersPresence implements HoldingKind, ColonyPanel {
         refreshPending.set(true);
         write();
         return Attempt.went();
+    }
+
+    // A standing order to keep count of the goods in the container, as a request from elsewhere than its card files
+    // it; it takes the place of a once order for the same goods there.
+    Attempt keep(ServerLevel level, WorldPos into, ItemSpec what, long count) {
+        Optional<Attempt> refused = unfit(level, into, what, count);
+        if (refused.isPresent()) {
+            return refused.get();
+        }
+        if (count > Order.MAX_COUNT) {
+            return Attempt.refused(OrderRefusal.TOO_LARGE, Notice.count(Order.MAX_COUNT));
+        }
+        Order.Key key = new Order.Key(into, what);
+        if (!orders.containsKey(key) && orders.size() >= MAX_ORDERS) {
+            return Attempt.refused(OrderRefusal.TOO_MANY, Notice.count(MAX_ORDERS));
+        }
+        orders.put(key, new Order(into, what, (int) count, (int) count, true));
+        observeTargets(level.getServer());
+        filling.remove(key);
+        pending.remove(key);
+        failed.remove(key);
+        refreshPending.set(true);
+        write();
+        return Attempt.went();
+    }
+
+    private static Optional<Attempt> unfit(ServerLevel level, WorldPos into, ItemSpec what, long count) {
+        if (count < Order.MIN_COUNT) {
+            return Optional.of(Attempt.refused(OrderRefusal.NO_COUNT));
+        }
+        if (Goods.stackSize(what) <= 0) {
+            return Optional.of(Attempt.refused(OrderRefusal.UNKNOWN_ITEM));
+        }
+        if (!into.in(level) || StoreAccess.at(level, into.block(level)).isEmpty()
+                || Containers.at(level, into.block(level)).isEmpty()) {
+            return Optional.of(Attempt.refused(OrderRefusal.NOT_A_CONTAINER));
+        }
+        return Optional.empty();
     }
 
     Attempt cancel(WorldPos into, ItemSpec what) {

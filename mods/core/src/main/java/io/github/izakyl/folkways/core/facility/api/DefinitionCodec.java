@@ -1,7 +1,6 @@
 package io.github.izakyl.folkways.core.facility.api;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
@@ -282,8 +281,7 @@ public final class DefinitionCodec {
             root.get("parameters", Map.of()).map(DefinitionCodec::value),
             root.get("readings", Map.of()).map(DefinitionCodec::probe),
             root.get("name").string(), extent,
-            new Card(ui.get("card", List.of()).list(DefinitionCardCodec::element),
-                ui.get("overlay", List.of()).list(DefinitionCardCodec::overlay)),
+            DefinitionCardCodec.card(ui),
             gates,
             root.get("triggers", Map.of()).map(DefinitionTriggerCodec::trigger),
             root.has("workshop") ? Optional.of(workshop(root.get("workshop"))) : Optional.empty(),

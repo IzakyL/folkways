@@ -53,9 +53,8 @@ const MAINTAIN_DEMANDS = defineTask<Record<string, any>, Record<string, any>>({
       "io.github.izakyl.folkways.core.item.api.ItemFilter",
       "io.github.izakyl.folkways.vanilla.orders.OrdersContent",
       "io.github.izakyl.folkways.core.front.engine.colony.HeldFacilities",
-      "io.github.izakyl.folkways.core.front.engine.colony.ColonyFront",
       "io.github.izakyl.folkways.core.front.engine.colony.ColonyGround",
-      "io.github.izakyl.folkways.core.front.engine.colony.ColonySettings.Value",
+      "io.github.izakyl.folkways.core.facility.api.control.Value",
       "java.util.ArrayList",
       "java.util.List",
       "java.util.Map",
@@ -78,21 +77,19 @@ for (var raw : args.list("demands")) {
         ((Number) cell.get("y")).intValue(), ((Number) cell.get("z")).intValue());
     var colony = ColonyGround.ofBlock(level, at).orElseThrow(
         () -> new IllegalStateException("Demand container is not a colony member: " + at));
-    var front = ColonyFront.of(colony);
     var item = ResourceLocation.parse(String.valueOf(demand.get("item")));
     int count = ((Number) demand.get("count")).intValue();
-    front.setSetting(OrdersContent.ID, "item", new Value.Items(List.of(ItemFilter.item(item))));
     int low = demand.containsKey("low") ? ((Number) demand.get("low")).intValue() : 1;
-    front.setSetting(OrdersContent.ID, "low", new Value.Count(low));
-    front.setSetting(OrdersContent.ID, "count", new Value.Count(count));
-    var draft = front.settings(OrdersContent.ID);
-    if (draft.count("count") != count || draft.count("low") != low
-            || !draft.items("item").flatMap(spec -> spec.item()).filter(item::equals).isPresent()) {
-        throw new IllegalStateException("Demand draft did not retain " + demand);
-    }
     var act = Boolean.TRUE.equals(demand.get("once")) ? "deliver" : "maintain";
     var held = HeldFacilities.at(level, colony, at).orElseThrow(
         () -> new IllegalStateException("No held container at " + at));
+    for (var entry : Map.of("item", new Value.Items(List.of(ItemFilter.item(item))),
+            "low", Value.of(low), "count", Value.of(count)).entrySet()) {
+        var rejected = held.setParameter(entry.getKey(), entry.getValue());
+        if (!rejected.isEmpty()) {
+            throw new IllegalStateException("Order draft refused: " + rejected);
+        }
+    }
     var problems = held.run(player, act, Map.of());
     if (!problems.isEmpty()) {
         throw new IllegalStateException("Order at " + at + " refused: " + problems);

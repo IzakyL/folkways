@@ -3,7 +3,7 @@ package io.github.izakyl.folkways.assistant.tool;
 import static io.github.izakyl.folkways.vanilla.fixture.facility.ScriptedFacilityFixture.FACILITY;
 
 import com.google.gson.JsonObject;
-import io.github.izakyl.folkways.assistant.tool.api.ToolReply;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
 import io.github.izakyl.folkways.assistant.tool.internal.ScriptHost;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.testing.AsyncWait;

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.facility.api;
 
+import io.github.izakyl.folkways.core.colony.api.Visibility;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import java.util.List;
 import java.util.Optional;
@@ -33,6 +34,16 @@ public final class Operations {
         List<Operating> all = new java.util.ArrayList<>();
         LISTS.forEach(source -> all.addAll(source.apply(colony)));
         return all;
+    }
+
+    public static List<Operating> shown(Colony colony) {
+        return all(colony).stream().filter(operating -> operating.effectiveVisibility() == Visibility.SHOWN)
+            .toList();
+    }
+
+    public static List<Operating> hiddenChildren(Colony colony, UUID parent) {
+        return all(colony).stream().filter(operating -> operating.effectiveVisibility() == Visibility.HIDDEN
+            && operating.facility().parent().filter(parent::equals).isPresent()).toList();
     }
 
     public static Optional<Operating> find(Colony colony, UUID facility) {

@@ -323,7 +323,7 @@ public final class LetItWalkGameTests {
                     "park", Map.of("part", WalkerPark.PART, "offset", xyz(core))),
                 "routines", Map.of("walk", Map.of("use", "folkways_core:move_to")),
                 "triggers", Map.of("order", Map.of("kind", "manual", "routine", "walk")),
-                "ui", Map.of("card", List.of(Map.of("target", "walk", "pick", "pos", "default", true))));
+                "ui", Map.of("card", Map.of("control", List.of(Map.of("target", "walk", "pick", "pos", "default", true)))));
             var preview = services.preview(name, Optional.of(data));
             helper.assertTrue(preview.problems().isEmpty(), "the walker validates as a facility: " + preview.problems());
             helper.assertTrue(services.apply(preview).isEmpty(), "walker facility installed");

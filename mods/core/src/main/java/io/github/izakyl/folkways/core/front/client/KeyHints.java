@@ -31,6 +31,10 @@ public final class KeyHints {
     private static final int PADDING = 3;
     private static final int BED = 0x80000000;
     private static final float ABOVE_PANELS = 400.0F;
+    private static final int GAP = 2;
+    /** The least room beside what stands at the right worth keeping the hints in. */
+    private static final int NARROWEST = 100;
+    private static final String ELLIPSIS = "…";
 
     private KeyHints() {
     }
@@ -78,20 +82,54 @@ public final class KeyHints {
                 bottom = Math.min(bottom, area.top() - MARGIN);
             }
         }
+        // Left of what stands at the right, the mode switch, the View panel and the dock: a line too long for the room
+        // left is cut short, and what stands too far over to the left to leave any room is kept under instead.
+        int natural = top + cues.size() * CueLines.LINE;
+        int right = graphics.guiWidth();
+        for (ScreenRectangle area : OverheadScreen.aside()) {
+            if (area.top() >= Math.min(bottom, natural) + PADDING || area.bottom() <= top - PADDING) {
+                continue;
+            }
+            if (area.left() - 2 * PADDING - GAP - MARGIN >= NARROWEST) {
+                right = Math.min(right, area.left() - PADDING - GAP);
+            } else if (area.top() > top) {
+                bottom = Math.min(bottom, area.top() - MARGIN);
+            }
+        }
+        cues = fitted(font, cues, right - MARGIN - PADDING);
+        width = CueLines.width(font, cues);
+        // Lines that do not fit under one another are left off from the last, the camera's own, before the tool's.
         int available = Math.max(0, bottom - top);
-        int cueHeight = cues.size() * CueLines.LINE;
-        float scale = Math.min(1.0F, available / (float) cueHeight);
-        if (scale <= 0.0F) {
+        while (!cues.isEmpty() && cues.size() * CueLines.LINE - (CueLines.LINE - KeyGlyph.HEIGHT) > available) {
+            cues = cues.subList(0, cues.size() - 1);
+        }
+        if (cues.isEmpty()) {
             return;
         }
 
         int foot = cues.size() * CueLines.LINE - (CueLines.LINE - KeyGlyph.HEIGHT);
-        graphics.pose().pushPose();
-        graphics.pose().translate(MARGIN, top, 0.0F);
-        graphics.pose().scale(scale, scale, 1.0F);
-        graphics.fill(-PADDING, -PADDING, width + PADDING, foot + PADDING, BED);
-        CueLines.draw(graphics, font, cues, 0, 0);
-        graphics.pose().popPose();
+        graphics.fill(MARGIN - PADDING, top - PADDING, MARGIN + width + PADDING, top + foot + PADDING, BED);
+        CueLines.draw(graphics, font, cues, MARGIN, top);
+    }
+
+    /** Each line no wider than the room: what it does cut short with an ellipsis, or left off if not even that fits. */
+    private static List<Cue> fitted(Font font, List<Cue> cues, int room) {
+        List<Cue> fitted = new ArrayList<>();
+        for (Cue cue : cues) {
+            int wide = CueLines.width(font, cue);
+            if (wide <= room) {
+                fitted.add(cue);
+                continue;
+            }
+            int words = room - (wide - font.width(cue.does())) - font.width(ELLIPSIS);
+            if (words < font.width("WWW")) {
+                continue;
+            }
+            String cut = font.plainSubstrByWidth(cue.does().getString(), words).stripTrailing();
+            fitted.add(new Cue(cue.keys(), Component.literal(cut + ELLIPSIS).setStyle(cue.does().getStyle()),
+                cue.held(), cue.binding()));
+        }
+        return fitted;
     }
 
     @SubscribeEvent
@@ -132,15 +170,22 @@ public final class KeyHints {
                 : List.of();
             if (!toolCues.isEmpty()) {
                 cues.addAll(toolCues);
+            } else if (BookTools.idle()) {
+                // Nothing picked to draw from above: a click opens the card of what it lands on.
+                cues.add(Cue.of("folkways.keys.pick", Cue.Key.CLICK));
             } else {
                 switch (BookTools.gesture()) {
                     case POINT -> pointing(minecraft, cues);
                     case BOX -> marking(minecraft, cues);
                     case LINE -> lining(minecraft, cues);
                 }
+                if (Overhead.on() && OverheadTools.selected().isEmpty()) {
+                    cues.add(Cue.of("folkways.keys.pick.existing", Cue.Key.MODIFIER, Cue.Key.CLICK));
+                    cues.add(Cue.of("folkways.keys.back", Cue.Key.USE));
+                }
             }
         }
-        // From above the tools are buttons: Tab and the wheel over them are worn on the buttons they press.
+        // From above, Tab wears its badge on the mode switch, and the wheel on the picked book tool.
         if (!Overhead.on() && book.colonyId() != null) {
             cues.add(Cue.of("folkways.keys.gesture", Cue.Key.SNEAK, Cue.Key.WHEEL));
         }
@@ -173,11 +218,11 @@ public final class KeyHints {
         }
     }
 
-    // From above the drawing is let go by a button of its own, which wears its key; sneak there only takes the camera
-    // down.
+    // Backspace takes back a step and Escape lets the drawing go; from above their buttons wear the keys.
     private static void discard(List<Cue> cues) {
         if (!Overhead.on()) {
-            cues.add(Cue.of("folkways.keys.discard", Cue.Key.SNEAK, Cue.Key.CLICK));
+            cues.add(Cue.of("folkways.keys.undo", Cue.Key.BACKSPACE));
+            cues.add(Cue.of("folkways.keys.discard", Cue.Key.ESCAPE));
         }
     }
 
@@ -213,8 +258,9 @@ public final class KeyHints {
             return;
         }
         boolean cornered = ZoneSelection.drafting();
-        cues.add(Cue.of(cornered ? "folkways.keys.corner.opposite" : "folkways.keys.corner", Cue.Key.CLICK));
-        cues.add(Cue.of("folkways.keys.corner.air", Cue.Key.MODIFIER, Cue.Key.CLICK));
+        // The reach set with the wheel, corners go in the open air at it.
+        cues.add(Cue.of(ZoneSelection.inAir() ? "folkways.keys.corner.air"
+            : cornered ? "folkways.keys.corner.opposite" : "folkways.keys.corner", Cue.Key.CLICK));
         cues.add(Cue.of(Component.translatable("folkways.keys.reach", ZoneSelection.reach()),
             Cue.Key.MODIFIER, Cue.Key.WHEEL));
         if (cornered) {

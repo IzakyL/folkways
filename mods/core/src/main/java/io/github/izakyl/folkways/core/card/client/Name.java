@@ -7,24 +7,41 @@ import java.util.List;
 import javax.annotation.Nullable;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
 
-/** A setting's name before its control, with the hotkey that steps it in a small tab when it has one. */
+/**
+ * A setting's name before its control, with the hotkey that steps it in a small tab when it has one. On a compact card
+ * it keeps to one line, cut short with an ellipsis where its column is narrower, the whole name in its tooltip.
+ */
 final class Name extends UIElement {
-    private static final int NAME_ROOM = 120;
+    static final int NAME_ROOM = 120;
+    /** How wide a compact card's names run before they are cut short. */
+    static final int COMPACT_NAME_ROOM = 60;
+    private static final String ELLIPSIS = "…";
     private final ItemStack icon;
+    private final Component text;
+    private final boolean oneLine;
     private final List<FormattedCharSequence> lines;
     private final String key;
     private final float width;
 
     Name(ItemStack icon, Component text, @Nullable KeyMapping mapping) {
+        this(icon, text, mapping, NAME_ROOM, false);
+    }
+
+    Name(ItemStack icon, Component text, @Nullable KeyMapping mapping, int room, boolean oneLine) {
         this.icon = icon;
-        lines = Minecraft.getInstance().font.split(text, NAME_ROOM);
+        this.text = text;
+        this.oneLine = oneLine;
+        lines = oneLine ? List.of(text.getVisualOrderText()) : Minecraft.getInstance().font.split(text, room);
         String name = mapping == null || mapping.isUnbound() ? "" : mapping.getTranslatedKeyMessage().getString();
         this.key = name.length() <= 2 ? name : name.substring(0, 2);
-        width = width(icon, text, key);
+        width = width(icon, text, key, room);
         layout(layout -> layout.width(width)
             .height(12 + Math.max(0, lines.size() - 1) * 10).flexShrink(0));
         style(style -> style.tooltips(text));
@@ -36,9 +53,26 @@ final class Name extends UIElement {
     }
 
     static float width(ItemStack icon, Component text, String key) {
+        return width(icon, text, key, NAME_ROOM);
+    }
+
+    static float width(ItemStack icon, Component text, String key, int room) {
         var font = Minecraft.getInstance().font;
-        return Math.min(NAME_ROOM, font.width(text)) + (icon.isEmpty() ? 0 : 14)
+        return Math.min(room, font.width(text)) + (icon.isEmpty() ? 0 : 14)
             + (key.isEmpty() ? 0 : Math.round(font.width(key) * .75F) + 6);
+    }
+
+    private int keyRoom(Font font) {
+        return key.isEmpty() ? 0 : Math.round(font.width(key) * .75F) + 6;
+    }
+
+    // The name cut to the room it has, an ellipsis where it was cut.
+    private FormattedCharSequence fitted(Font font, int room) {
+        if (font.width(text) <= room) {
+            return text.getVisualOrderText();
+        }
+        FormattedText cut = font.substrByWidth(text, Math.max(0, room - font.width(ELLIPSIS)));
+        return Language.getInstance().getVisualOrder(FormattedText.composite(cut, FormattedText.of(ELLIPSIS)));
     }
 
     @Override
@@ -56,9 +90,11 @@ final class Name extends UIElement {
             x += 14;
         }
         int textWidth = 0;
-        for (int line = 0; line < lines.size(); line++) {
-            FormattedCharSequence words = lines.get(line);
-            graphics.drawString(font, words, x, y + 2 + line * 10, Rows.INK, false);
+        List<FormattedCharSequence> shown = oneLine ? List.of(fitted(font, Math.round(getSizeWidth()) - (x
+            - Math.round(getPositionX())) - keyRoom(font))) : lines;
+        for (int line = 0; line < shown.size(); line++) {
+            FormattedCharSequence words = shown.get(line);
+            graphics.drawString(font, words, x, y + 2 + line * 10, CardInk.ink(this, Rows.INK), false);
             textWidth = Math.max(textWidth, font.width(words));
         }
         if (!key.isEmpty()) {

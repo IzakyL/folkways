@@ -48,7 +48,7 @@ out.put("examples", String.join(" | ", snap.examples()));
 out.put("heartbeat", labor.consumeHeartbeat());
 out.put("stalls", String.join("\\n", labor.stalls()));
 var col = io.github.izakyl.folkways.core.front.engine.colony.ColonyGround.of(ctx.server(), colony).orElseThrow();
-var presence = col.service(ResourceLocation.parse("folkways_vanilla:build"), Object.class).orElse(null);
+var presence = col.service(ResourceLocation.parse("folkways_core:build"), Object.class).orElse(null);
 if (presence != null) {
   var sb = new StringBuilder();
   var sitesField = presence.getClass().getDeclaredField("sites"); sitesField.setAccessible(true);

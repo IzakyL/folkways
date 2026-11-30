@@ -24,12 +24,19 @@ public record Category(ResourceLocation id, String nameKey, ResourceLocation ico
     public static final Category LOGISTICS = core("logistics", "chest_minecart", 30);
     public static final Category DEFENSE = core("defense", "shield", 40);
     public static final Category CONSTRUCTION = core("construction", "scaffolding", 50);
+    public static final Category DISTRICTS = core("districts", "filled_map", 60);
     public static final Category OTHER = core("other", "paper", 1000);
+    /**
+     * What a shape drawn can be handed to from its inspector alone, as to the assistant: it stands in no group of the
+     * book's tools.
+     */
+    public static final Category INSPECTOR = core("inspector", "writable_book", 2000);
 
     private static final Map<ResourceLocation, Category> KNOWN = new ConcurrentHashMap<>();
 
     static {
-        for (Category known : List.of(TAKING, FOOD, LIVING, LOGISTICS, DEFENSE, CONSTRUCTION, OTHER)) {
+        for (Category known : List.of(TAKING, FOOD, LIVING, LOGISTICS, DEFENSE, CONSTRUCTION,
+                DISTRICTS, OTHER, INSPECTOR)) {
             KNOWN.put(known.id(), known);
         }
     }

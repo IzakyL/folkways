@@ -2,8 +2,8 @@ import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, tick } from "@izakyl/blockwright-minecraft";
 import { clickElement, panelElements, selectElement, waitForElement } from "../ldlib2";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
-import { foundBookColony, layFloor, openRtsTool } from "../shared/combat/overhead";
-import { PREPARE_RESIDENTS, PROJECT, type Vec } from "../shared/combat/rts-fixtures";
+import { foundBookColony, layFloor, openRtsTool, pickBuildMode } from "../shared/combat/overhead";
+import { PREPARE_RESIDENTS, PROJECT, PROJECT_POINT, type Vec } from "../shared/combat/rts-fixtures";
 import { BUDGET } from "../shared/harness/budgets";
 import { frames } from "../shared/harness/bw-helpers";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
@@ -16,9 +16,8 @@ const OPEN = { id: FACILITY + "button.open" };
 const CLOSE = { id: FACILITY + "button.close" };
 const TARGET = { id: FACILITY + "target.pick" };
 const NIGHT = { id: FACILITY + "toggle.night" };
-const READOUT = FACILITY + "readout.lever";
 
-test("RTS facility card opens and closes a gate with both camera layouts", async ({}, testInfo) => {
+test("RTS facility card opens and closes a gate with both camera layouts; building, its settings are set", async ({}, testInfo) => {
   test.setTimeout(BUDGET.standard);
   let pair: E2EPair | undefined;
   try {
@@ -51,8 +50,9 @@ test("RTS facility card opens and closes a gate with both camera layouts", async
 
     const at = await client.run(PROJECT, { ...gate, y: gate.y + 1, entity: "" });
     await input.click(client, { x: at.x, y: at.y }, { button: "left" });
-    await waitForElement(client, { id: "folkways.window.folkways_rts_unit" });
-    await waitForElement(client, { id: READOUT });
+    // The gate's card stands beside it, from the dock.
+    await waitForElement(client, { id: "folkways.window.folkways_dock" });
+    await waitForElement(client, OPEN);
 
     const card = () => panelElements(client);
     async function waitForGate(routine: string, open: boolean) {
@@ -65,10 +65,9 @@ test("RTS facility card opens and closes a gate with both camera layouts", async
           lever: gateState.lever, door: gateState.door, night: gateState.night,
           completed: elements.some(element => element.text === `Last: ${routine} · done`),
           disabled: selectElement(elements, open ? OPEN : CLOSE)?.active === false,
-          reading: selectElement(elements, { within: READOUT, path: [2] })?.text,
         };
       }, { timeout: 45_000 }).toEqual({
-        lever: open, door: open, night: open, completed: true, disabled: true, reading: open ? "On" : "Off",
+        lever: open, door: open, night: open, completed: true, disabled: true,
       });
     }
 
@@ -78,8 +77,9 @@ test("RTS facility card opens and closes a gate with both camera layouts", async
       return selectElement(await card(), CLOSE)?.active;
     }).toBe(false);
     expect(selectElement(await card(), OPEN)?.active).toBe(true);
-    // A number steps down before it steps up on the card, and its step down has the slot after its step up.
-    expect(await client.run(READ_HOTKEYS)).toEqual(["R", "T", "Y", "U", "", "K"]);
+    // The control card holds the gate's commands alone, keyed from the first slot; its settings are building's.
+    expect(await client.run(READ_HOTKEYS)).toEqual(["R", "T", "Y", "U"]);
+    expect(selectElement(await card(), { id: FACILITY + "choice.shell" }), "its settings are not on it").toBeUndefined();
     await input.key(client, { keyCode: 82 });
     await waitForGate("open", true);
     expect(selectElement(await card(), CLOSE)?.active).toBe(true);
@@ -94,23 +94,9 @@ test("RTS facility card opens and closes a gate with both camera layouts", async
 
     await client.run(SET_EDGE_SCROLL, { enabled: true });
     await frames(client, 5);
-    expect(await client.run(READ_HOTKEYS)).toEqual(["Q", "W", "E", "R", "D", "S"]);
+    expect(await client.run(READ_HOTKEYS)).toEqual(["Q", "W", "E", "R"]);
     await input.key(client, { keyCode: 87 });
     await waitForGate("close", false);
-
-    await clickElement(client, { id: FACILITY + "choice.shell.he" });
-    await clickElement(client, { id: FACILITY + "number.charges.increase" });
-    await expect.poll(async () => {
-      await tick.sprint(server, 10);
-      await frames(client, 3);
-      const { shell, charges } = await server.run(READ_GATE, gate);
-      return { shell, charges };
-    }).toEqual({ shell: "he", charges: 2 });
-    await clickElement(client, { id: FACILITY + "number.charges.decrease" });
-    await expect.poll(async () => {
-      await tick.sprint(server, 10);
-      return (await server.run(READ_GATE, gate)).charges;
-    }).toBe(1);
 
     const worldPoint = (dx: number) => client.run(PROJECT, { ...gate, x: gate.x + dx, entity: "" });
     await clickElement(client, TARGET);
@@ -133,6 +119,32 @@ test("RTS facility card opens and closes a gate with both camera layouts", async
     await waitForTargetRun(true);
     await input.click(client, await worldPoint(-3), { button: "right" });
     await waitForTargetRun(false);
+
+    // Building, the gate clicked stands its settings beside it instead.
+    await pickBuildMode(client);
+    await frames(client, 5);
+    // Building, a click opens the card of the block it lands on: the door's leaf, closed along the west of its block.
+    const leaf = await client.run(PROJECT_POINT, { at: { x: gate.x + 0.1, y: gate.y + 1.5, z: gate.z + 0.5 } });
+    await input.click(client, { x: leaf.x, y: leaf.y }, { button: "left" });
+    // The card stands small: the shell is picked from a list its button opens.
+    await waitForElement(client, { id: FACILITY + "choice.shell.open" });
+    expect(selectElement(await card(), OPEN), "the gate's commands are the control mode's").toBeUndefined();
+    await clickElement(client, { id: FACILITY + "choice.shell.open" });
+    await waitForElement(client, { text: "Explosive" });
+    await clickElement(client, { text: "Explosive" });
+    await clickElement(client, { text: "Confirm" });
+    await clickElement(client, { id: FACILITY + "number.charges.increase" });
+    await expect.poll(async () => {
+      await tick.sprint(server, 10);
+      await frames(client, 3);
+      const { shell, charges } = await server.run(READ_GATE, gate);
+      return { shell, charges };
+    }).toEqual({ shell: "he", charges: 2 });
+    await clickElement(client, { id: FACILITY + "number.charges.decrease" });
+    await expect.poll(async () => {
+      await tick.sprint(server, 10);
+      return (await server.run(READ_GATE, gate)).charges;
+    }).toBe(1);
   } catch (error) {
     pair?.failing(error);
     throw error;

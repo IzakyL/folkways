@@ -1,4 +1,4 @@
-import io.github.izakyl.folkways.vanilla.build.draft.*;
+import io.github.izakyl.folkways.core.build.draft.*;
 import io.github.izakyl.folkways.core.work.api.Joints;
 import io.github.izakyl.folkways.core.front.api.Schema;
 import io.github.izakyl.folkways.core.front.api.Settings;

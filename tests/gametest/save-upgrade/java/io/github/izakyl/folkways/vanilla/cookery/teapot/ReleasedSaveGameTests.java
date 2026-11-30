@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.vanilla.cookery.teapot;
 
 import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.TeapotBlockEntity;
+import io.github.izakyl.folkways.core.FolkwaysConfig;
 import io.github.izakyl.folkways.core.base.persist.upgrade.RawUpgrades;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
@@ -45,7 +46,8 @@ public final class ReleasedSaveGameTests {
     private static final BlockPos TEAPOT = new BlockPos(5, -59, 5);
     private static final ChunkPos CHUNK = new ChunkPos(TEAPOT);
     private static final Pattern LEGACY = Pattern.compile(
-        "folkways_(?:golems|epicfight|carving|cookery|carts|firearms|create):|folkways_vanilla:station_seat");
+        "folkways_(?:golems|epicfight|carving|cookery|carts|firearms|create):"
+            + "|folkways_vanilla:(?:station_seat|build|building|clearing|inline)(?![a-z0-9_./-])");
 
     private ReleasedSaveGameTests() {
     }
@@ -104,7 +106,7 @@ public final class ReleasedSaveGameTests {
         assertPassengers(helper, colony);
         server.saveEverything(true, true, true);
         CompoundTag saved = NbtIo.readCompressed(colonies, NbtAccounter.unlimitedHeap()).getCompound("data");
-        helper.assertValueEqual(saved.getInt("schemaVersion"), 5, "colony registry was upgraded and saved");
+        helper.assertValueEqual(saved.getInt("schemaVersion"), 6, "colony registry was upgraded and saved");
         assertCurrent(helper, saved);
 
         assertRenamed(helper, Path.of("config"), "folkways_create-server.toml", "folkways_core-create-server.toml");
@@ -114,6 +116,11 @@ public final class ReleasedSaveGameTests {
         helper.assertValueEqual(FolkwaysCreateConfig.seatTicks(), 13, "Create config value survives");
         helper.assertValueEqual(TaczConfig.rangeCap(), 31.0D, "TACZ config value survives");
         helper.assertValueEqual(CandBConfig.MATERIALS.get(), 128, "world Chisels & Bits override survives");
+        helper.assertTrue(FolkwaysConfig.simpleConstruction(), "old construction mode survives");
+        helper.assertValueEqual(FolkwaysConfig.maxBuildCells(), 327680, "existing Core config value wins");
+        helper.assertValueEqual(FolkwaysConfig.maxBlueprintVolume(), 16777216L, "old blueprint volume survives");
+        helper.assertValueEqual(FolkwaysConfig.drawSeconds(), 47, "old pattern deadline survives");
+        helper.assertValueEqual(FolkwaysConfig.buildingHaste(), List.of(0.85, 0.75, 0.65), "old builder haste survives");
         helper.succeed();
     }
 
@@ -123,7 +130,10 @@ public final class ReleasedSaveGameTests {
         var region = new SimpleRegionStorage(info, Path.of("released-entities"), DataFixers.getDataFixer(), false,
             DataFixTypes.ENTITY_CHUNK);
         try (var storage = new EntityStorage(region, level, Runnable::run)) {
-            var loaded = storage.loadEntities(CHUNK).join();
+            // Joining on the server thread can deadlock when the load needs that thread; keep it running tasks.
+            var pending = storage.loadEntities(CHUNK);
+            level.getServer().managedBlock(pending::isDone);
+            var loaded = pending.join();
             var roots = loaded.getEntities().toList();
             var hull = named(roots, "Hull");
             var crew = named(hull.getPassengers(), "Crew");
@@ -150,8 +160,8 @@ public final class ReleasedSaveGameTests {
             for (Entity resident : List.of(golem, cook, crew, sentry, rider)) {
                 helper.assertValueEqual(Bodies.of(resident).orElseThrow().colonyId().orElseThrow(), colony.id(),
                     "resident attachment retains membership for " + resident.getName().getString());
-                helper.assertValueEqual(resident.getPersistentData().getInt(RawUpgrades.VERSION), 5,
-                    "loaded resident has V5 data for " + resident.getName().getString());
+                helper.assertValueEqual(resident.getPersistentData().getInt(RawUpgrades.VERSION), 6,
+                    "loaded resident has V6 data for " + resident.getName().getString());
             }
             helper.assertValueEqual(colony.claimOf(golem.getUUID()).orElseThrow().owner(),
                 id("folkways_core:golem_body"), "golem membership claim migrated");
@@ -181,7 +191,7 @@ public final class ReleasedSaveGameTests {
     }
 
     private static void assertVersion(GameTestHelper helper, CompoundTag saved) {
-        helper.assertValueEqual(saved.getCompound("NeoForgeData").getInt(RawUpgrades.VERSION), 5,
+        helper.assertValueEqual(saved.getCompound("NeoForgeData").getInt(RawUpgrades.VERSION), 6,
             "Folkways data version for " + saved.getString("id"));
         assertCurrent(helper, saved);
     }

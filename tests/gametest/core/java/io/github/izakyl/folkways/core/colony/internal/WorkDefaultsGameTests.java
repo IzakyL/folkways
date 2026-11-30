@@ -40,7 +40,7 @@ public final class WorkDefaultsGameTests {
     }
 
     private static final ResourceLocation FIRST = Vocations.HAULING;
-    private static final ResourceLocation SECOND = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "building");
+    private static final ResourceLocation SECOND = ResourceLocation.fromNamespaceAndPath("folkways_core", "building");
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void declare(Declaring event) {

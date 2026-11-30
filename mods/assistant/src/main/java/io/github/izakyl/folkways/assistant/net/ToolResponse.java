@@ -4,7 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.izakyl.folkways.assistant.AssistantMod;
 import io.github.izakyl.folkways.assistant.tool.api.CaptureRequest;
-import io.github.izakyl.folkways.assistant.tool.api.ToolReply;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
 import io.github.izakyl.folkways.assistant.tool.internal.ScriptHost.RunReply;
 import io.github.izakyl.folkways.core.front.api.Ghost;
 import java.util.ArrayList;

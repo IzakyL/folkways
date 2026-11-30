@@ -48,14 +48,20 @@ public final class FearGameTests {
         BlockPos at = helper.absolutePos(new BlockPos(10, 1, 10));
         body.mob().moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
         body.mob().setOnGround(true);
+        body.mob().getRandom().setSeed(42L);
         helper.getLevel().addFreshEntity(body.mob());
         try {
             FearPresence fear = new FearPresence();
             helper.assertTrue(fear.urges(colony, worker(body), colony.view(helper.getLevel())).isEmpty(),
                 "an unhurt resident has nothing to flee");
             body.mob().hurt(helper.getLevel().damageSources().campfire(), 1.0F);
-            helper.assertTrue(fear.urges(colony, worker(body), colony.view(helper.getLevel())).stream()
-                    .anyMatch(urge -> urge.id().equals(FearPresence.FLEE)),
+            // Unattributed fire damage searches randomly rather than sampling an attacker direction.
+            // Like the real urge poll, retry if the first search happens not to find a safe footprint.
+            List<Urge> urges = List.of();
+            for (int attempt = 0; attempt < 20 && urges.isEmpty(); attempt++) {
+                urges = fear.urges(colony, worker(body), colony.view(helper.getLevel()));
+            }
+            helper.assertTrue(urges.stream().anyMatch(urge -> urge.id().equals(FearPresence.FLEE)),
                 "a campfire burn must make the resident flee");
         } finally {
             body.mob().discard();

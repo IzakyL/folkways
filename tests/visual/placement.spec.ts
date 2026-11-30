@@ -1,29 +1,56 @@
 import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { expect, test } from "@playwright/test";
-import { input, screen, tick, world, type MinecraftServer } from "@izakyl/blockwright-minecraft";
+import { defineTask, javaTask, input, screen, tick, world, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { cameraLookingAt } from "@izakyl/blockwright-minecraft/internal";
 import { copyFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { clickElement } from "../ldlib2";
 import { chooseBookTool, foundColonyFast, setBookGesture, waitForGroundedPlayer, type Vec } from "../shared/colony/colony-founding";
 import { aimAndLeftClick, markBox, useBook } from "../shared/ui/zone-tools";
-import { HANDOFF_CONFIRM } from "../shared/ui/schematic-tools";
+import { HANDOFF_CONFIRM, schematicSpec } from "../shared/ui/schematic-tools";
+import { BLUEPRINT_MATCH, BLUEPRINT_ORDER, BUILDING_RECORD, RAISE_BLUEPRINT, SITE_PLACARD, xyz } from "../shared/ui/blueprint-tasks";
 import { settlePanel } from "../shared/ui/site-panel";
 import { CONFIG_PATH, VisualRun } from "../shared/capture/visual-kit";
 import { LayoutProbe } from "../shared/capture/layout-lint";
 import { tracePath } from "../shared/harness/out-paths";
 import { seededOffThreadServer } from "../shared/harness/mod-settings";
 import { BUDGET } from "../shared/harness/budgets";
-import { clickUnverified, commandPos, frames, safeAction, safeScreen, screenOpen, tryCommand, waitForElement } from "../shared/harness/bw-helpers";
+import { clickUnverified, commandPos, frames, safeAction, tryCommand, waitForElement } from "../shared/harness/bw-helpers";
 import { newRunId } from "../shared/harness/run-id";
 
 const BOOK_ITEM = "folkways_core:colony_book";
 const RESIDENT_COUNT = 2;
-const OFFER = "offer:folkways_vanilla:draft";
+const OFFER = "offer:folkways_core:draft";
 const CHOOSE = "folkways.draft.choose";
 const PATTERN = "folkways.draft.pattern.folkways_vanilla.terraced_field";
-const PREVIEW = "folkways.draft.preview";
 const BUILD = "folkways.draft.confirm";
+
+const GHOSTS = defineTask<void, number>({
+  name: "folkways.visual.placement.ghosts", side: "client",
+  source: javaTask({ body: `
+var preview = Class.forName("io.github.izakyl.folkways.core.front.client.ShapePreview");
+var ghosts = preview.getDeclaredField("ghosts"); ghosts.setAccessible(true);
+return ((List<?>) ghosts.get(null)).size();
+` }),
+});
+const CONNECTED_FENCE = defineTask<void, boolean>({
+  name: "folkways.visual.placement.connectedFence", side: "client",
+  source: javaTask({ body: `
+var preview = Class.forName("io.github.izakyl.folkways.core.front.client.ShapePreview");
+var ghosts = preview.getDeclaredField("ghosts"); ghosts.setAccessible(true);
+for (Object ghost : (List<?>) ghosts.get(null)) {
+    var state = (net.minecraft.world.level.block.state.BlockState) ghost.getClass().getMethod("state").invoke(ghost);
+    if (state.is(net.minecraft.world.level.block.Blocks.SPRUCE_FENCE)
+        && (state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.NORTH)
+            || state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.EAST)
+            || state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.SOUTH)
+            || state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WEST))) {
+        return true;
+    }
+}
+return false;
+` }),
+});
 const HUT = "folkways.blueprints.entry.local.blueprint.hut";
 const HANDOFF_WINDOW = "folkways.window.blueprint_handoff";
 const HUT_ASSET = "tests/shared/assets/ghost-hut.nbt";
@@ -71,27 +98,33 @@ test("placing patterns and blueprints on camera", async ({}, testInfo) => {
     await waitForElement(client, { id: CHOOSE }, { timeoutMs: 8_000 });
     await clickElement(client, { id: CHOOSE });
     await settlePanel(server, client);
-    await waitForElement(client, { id: PATTERN }, { timeoutMs: 8_000 });
+    await waitForElement(client, { id: "folkways.draft.search" }, { timeoutMs: 8_000 });
     await run.shot(client, "01-pattern-list", {
       subject: "A box is marked: the book offers the patterns that can be drawn in it",
       worldState: { min, max }, hard: true,
     });
     await run.lint(probe, "window:pattern-list");
 
-    await clickElement(client, { id: PATTERN });
+    await clickElement(client, { id: "folkways.draft.search" });
+    await input.key(client, { text: "Terraced Field" });
     await settlePanel(server, client);
-    await waitForElement(client, { id: PREVIEW }, { timeoutMs: 8_000 });
+    await clickElement(client, { id: PATTERN }, { scrollIntoView: true });
+    await settlePanel(server, client);
+    await waitForElement(client, { id: BUILD }, { timeoutMs: 8_000 });
+    await expect.poll(async () => {
+      await settlePanel(server, client);
+      return client.run(CONNECTED_FENCE);
+    }, { timeout: 8_000, message: "the pattern preview has connected fences" }).toBe(true);
     await run.shot(client, "02-pattern-knobs", {
-      subject: "A pattern picked: its knobs, and only a preview to ask for before anything is built",
+      subject: "A pattern picked: its knobs and its automatic preview before anything is built",
       worldState: { pattern: PATTERN }, hard: true,
     });
     await run.lint(probe, "window:pattern-knobs");
 
-    await clickUnverified(client, { id: PREVIEW });
     await expect.poll(async () => {
       await settlePanel(server, client);
-      return screenOpen(await safeScreen(client));
-    }, { timeout: 8_000, message: "the preview closes the window" }).toBe(false);
+      return client.run(GHOSTS);
+    }, { timeout: 8_000, message: "the pattern is previewed automatically" }).toBeGreaterThan(0);
     const eye = { x: max.x + 6, y: max.y + 8, z: max.z + 6 };
     const middle = { x: (min.x + max.x) / 2, y: min.y, z: (min.z + max.z) / 2 };
     await run.shot(client, "03-pattern-preview", {
@@ -101,10 +134,9 @@ test("placing patterns and blueprints on camera", async ({}, testInfo) => {
       hard: true,
     });
 
-    await useBook(client);
     await waitForElement(client, { id: BUILD }, { timeoutMs: 8_000 });
     await run.shot(client, "04-pattern-confirm", {
-      subject: "Back in the window on the previewed pattern, which can now be built",
+      subject: "The same inspector on the previewed pattern, which can now be built",
       worldState: {}, hard: true,
     });
     await run.lint(probe, "window:pattern-confirm");
@@ -133,6 +165,8 @@ test("placing patterns and blueprints on camera", async ({}, testInfo) => {
     await input.key(client, { keyCode: 86, action: "press" });
     await input.key(client, { keyCode: 86, action: "release" });
     await screen.waitFor(client, "OverheadScreen");
+    await screen.clickWidget(client, { label: "Buildings" });
+    await frames(client, 5);
     await screen.clickWidget(client, { label: "Blueprints" });
     await waitForElement(client, { id: "folkways.blueprints.search" }, { timeoutMs: 8_000 });
     await settlePanel(server, client);
@@ -143,8 +177,10 @@ test("placing patterns and blueprints on camera", async ({}, testInfo) => {
     await run.lint(probe, "window:blueprint-shelf");
 
     await clickElement(client, { id: HUT }, { scrollIntoView: true });
-    await frames(client, 5);
-    await screen.dismiss(client);
+    await screen.waitFor(client, "OverheadScreen");
+    // Escape would discard the held blueprint. V leaves the camera without letting go of it.
+    await input.key(client, { keyCode: 86, action: "press" });
+    await input.key(client, { keyCode: 86, action: "release" });
     await settlePanel(server, client);
     await tryCommand(server, `gamemode creative ${playerName}`);
     const feet = { x: corner.x + 3.5, y: origin.y, z: corner.z + 12.5 };
@@ -172,6 +208,17 @@ test("placing patterns and blueprints on camera", async ({}, testInfo) => {
     await safeAction(() => screen.dismiss(client));
     await tryCommand(server, `gamemode survival ${playerName}`);
     await tick.sprint(server, 10);
+    const colony = String(founding.evidence.colonyId);
+    await expect.poll(async () => {
+      await tick.sprint(server, 10);
+      return (await server.run(BLUEPRINT_ORDER, { colony })).order;
+    }, { timeout: 30_000, message: "the hut handoff filed a build order" }).not.toBeNull();
+    const { anchor, id } = (await server.run(BLUEPRINT_ORDER, { colony })).order!;
+    await expect.poll(async () => {
+      await tick.sprint(server, 10);
+      await frames(client, 10);
+      return client.run(SITE_PLACARD, { id });
+    }, { timeout: 30_000, message: "the filed hut has a site placard" }).toBe(true);
     const siteEye = { x: corner.x + 12, y: origin.y + 8, z: corner.z + 12 };
     await run.shot(client, "09-blueprint-site", {
       subject: "The hut ordered: its site stands where it was set down",
@@ -180,8 +227,35 @@ test("placing patterns and blueprints on camera", async ({}, testInfo) => {
       hard: true,
     });
 
+    // Send the creative handoff for the same filed site after recording its unbuilt state.
+    await tryCommand(server, `gamemode creative ${playerName}`);
+    await tick.sprint(server, 3);
+    await client.run(RAISE_BLUEPRINT, { colony, name: "hut", anchor: xyz(anchor) });
+    await expect.poll(async () => {
+      await tick.sprint(server, 20);
+      return (await server.run(BUILDING_RECORD, { colony, source: "blueprint:local:blueprint/hut" }))?.anchor;
+    }, { timeout: 60_000, message: "the hut was raised at the filed site" }).toEqual(anchor);
+    await expect.poll(async () => {
+      await tick.sprint(server, 20);
+      return (await server.run(BLUEPRINT_ORDER, { colony })).order;
+    }, { timeout: 30_000, message: "the completed hut has no remaining site or placard" }).toBeNull();
+    await expect.poll(async () => {
+      await tick.sprint(server, 10);
+      await frames(client, 10);
+      return client.run(SITE_PLACARD, { id });
+    }, { timeout: 30_000, message: "the completed hut placard disappeared from the client" }).toBe(false);
+    const match = await server.run(BLUEPRINT_MATCH, { name: "hut", anchor: xyz(anchor), excavate: false, exactState: false });
+    expect(match.cells).toBe(schematicSpec(HUT_ASSET).cells.length);
+    expect(match.mismatches, "every hut blueprint cell matches").toEqual([]);
+    await run.shot(client, "10-blueprint-built", {
+      subject: "The hut completed at its ordered site",
+      worldState: { anchor, cells: match.cells },
+      camera: { dimension: "minecraft:overworld", position: siteEye, ...cameraLookingAt(siteEye, { x: corner.x + 3, y: corner.y, z: corner.z + 3 }), fov: 70 },
+      hard: true,
+    });
+
     run.expectTaken(["01-pattern-list", "02-pattern-knobs", "03-pattern-preview", "04-pattern-confirm", "05-pattern-site",
-      "06-blueprint-shelf", "07-blueprint-ghost", "08-blueprint-handoff", "09-blueprint-site"]);
+      "06-blueprint-shelf", "07-blueprint-ghost", "08-blueprint-handoff", "09-blueprint-site", "10-blueprint-built"]);
     run.expectLinted(["window:pattern-list", "window:pattern-knobs", "window:pattern-confirm",
       "window:blueprint-shelf", "window:blueprint-handoff"]);
     run.expectLintClean();

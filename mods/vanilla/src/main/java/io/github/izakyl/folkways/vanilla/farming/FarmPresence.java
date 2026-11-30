@@ -2,6 +2,9 @@ package io.github.izakyl.folkways.vanilla.farming;
 
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.base.persist.Writer;
+import io.github.izakyl.folkways.core.build.district.DistrictPlan.Cell;
+import io.github.izakyl.folkways.core.build.district.Districts;
+import io.github.izakyl.folkways.core.build.district.FieldFence;
 import io.github.izakyl.folkways.core.colony.api.Closing;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
@@ -52,6 +55,7 @@ final class FarmPresence implements HoldingKind {
 
     FarmPresence(Colony colony) {
         this.colony = colony;
+        PastDay.tally(colony, made);
         this.sweep = new Sweep(colony, FarmingContent.ID, 100);
         Reader kept = Reader.of(colony.kept(FarmingContent.ID));
         if (!kept.keys().isEmpty()) {
@@ -63,6 +67,16 @@ final class FarmPresence implements HoldingKind {
     public List<Line> lines(Held held, ColonyView view) {
         return held.zone().filter(zone -> zone.delegation().equals(FarmingContent.PLOT))
             .map(zone -> made.lines(zone, view)).orElseGet(List::of);
+    }
+
+    @Override
+    public void completeField(ServerLevel level, ZoneView zone, Set<BlockPos> painted) {
+        Set<Cell> fence = Districts.all(colony).stream().filter(district -> district.id().equals(zone.id()))
+            .findFirst().map(FieldFence::ring).orElseGet(Set::of);
+        painted.stream().filter(level::isLoaded).findFirst()
+            .flatMap(at -> Crop.of(level, at, zone.settings().choice(FarmingContent.CROP)))
+            .ifPresent(crop -> FieldPrinting.complete(level, zone, painted, crop, fence));
+        sweep.nudge();
     }
 
     public void tick(MinecraftServer server) {

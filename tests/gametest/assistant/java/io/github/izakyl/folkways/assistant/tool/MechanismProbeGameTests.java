@@ -13,7 +13,7 @@ import com.simibubi.create.content.kinetics.base.IRotate;
 import com.simibubi.create.content.kinetics.crank.ValveHandleBlockEntity;
 import com.simibubi.create.content.kinetics.gantry.GantryShaftBlock;
 import io.github.izakyl.folkways.assistant.sandbox.Sandbox;
-import io.github.izakyl.folkways.assistant.tool.api.ToolReply;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
 import io.github.izakyl.folkways.assistant.tool.internal.ScriptHost;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
@@ -462,8 +462,8 @@ public final class MechanismProbeGameTests {
                         },
                         "triggers": {"open": {"kind": "manual", "routine": "open"},
                                      "close": {"kind": "manual", "routine": "close"}},
-                        "ui": {"card": [{"button": "open", "icon": "minecraft:iron_door"},
-                                        {"button": "close", "icon": "minecraft:iron_bars"}]},
+                        "ui": {"card": {"control": [{"button": "open", "icon": "minecraft:iron_door"},
+                                        {"button": "close", "icon": "minecraft:iron_bars"}]}},
                     })
                     """.formatted(at.get("dimension").getAsString(), coordinates(valve.below(2)),
                         coordinates(piston.above(3)), coordinates(valve), opening[0], -opening[0])));

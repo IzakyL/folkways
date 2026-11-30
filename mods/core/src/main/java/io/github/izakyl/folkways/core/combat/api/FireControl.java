@@ -3,7 +3,7 @@ package io.github.izakyl.folkways.core.combat.api;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyContext;
 import io.github.izakyl.folkways.core.combat.api.SpottedTargets.Spot;
-import io.github.izakyl.folkways.solve.Engagements;
+import io.github.izakyl.folkways.core.solve.api.Engagements;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;

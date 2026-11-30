@@ -289,7 +289,7 @@ public final class ResidentWorkDefaultsGameTests {
         keeper.setData(FolkwaysPlayerAttachments.CURRENT_COLONY, Optional.of(colony.id()));
         stranger.setData(FolkwaysPlayerAttachments.CURRENT_COLONY, Optional.of(colony.id()));
         var hauling = Vocations.HAULING;
-        var building = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "building");
+        var building = ResourceLocation.fromNamespaceAndPath("folkways_core", "building");
         try {
             WorkDefaultsPage.editDefault(stranger, hauling, true, 0);
             helper.assertValueEqual(WorkDefaults.of(colony, PersonBody.ID).of(hauling), WorkPriorities.DEFAULT,

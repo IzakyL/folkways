@@ -18,7 +18,7 @@ const GROUPS = ["gathering", "processing", "construction", "transport", "defence
 const SPRITES = [
   "folkways_core:vocation_group/gathering", "folkways_vanilla:vocation/farming", "folkways_vanilla:vocation/fishing",
   "folkways_vanilla:vocation/herding", "folkways_core:vocation_group/processing", "folkways_vanilla:vocation/crafting",
-  "folkways_core:vocation_group/construction", "folkways_vanilla:vocation/building", "folkways_core:vocation_group/transport",
+  "folkways_core:vocation_group/construction", "folkways_core:vocation/building", "folkways_core:vocation_group/transport",
   "folkways_core:vocation/hauling", "folkways_vanilla:vocation/dispatching", "folkways_vanilla:vocation/conducting",
   "folkways_core:vocation_group/defence", "folkways_vanilla:vocation/patrolling", "folkways_vanilla:vocation/damage_control",
 ];
@@ -59,7 +59,7 @@ for (var entity : ((MinecraftServer)ctx.server()).overworld().getAllEntities()) 
         var perks = body.perks();
         var add = perks.getClass().getDeclaredMethod("addXp", ResourceLocation.class, int.class, RandomSource.class);
         add.setAccessible(true);
-        for (var trade : List.of("folkways_vanilla:farming", "folkways_vanilla:herding", "folkways_vanilla:building", "folkways_core:hauling", "folkways_vanilla:patrolling")) {
+        for (var trade : List.of("folkways_vanilla:farming", "folkways_vanilla:herding", "folkways_core:building", "folkways_core:hauling", "folkways_vanilla:patrolling")) {
             add.invoke(perks, ResourceLocation.parse(trade), 300, RandomSource.create(17));
         }
         return Map.of("uuid", entity.getUUID().toString());

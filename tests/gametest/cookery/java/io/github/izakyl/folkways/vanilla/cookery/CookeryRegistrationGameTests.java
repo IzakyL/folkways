@@ -267,6 +267,10 @@ public final class CookeryRegistrationGameTests {
             rig.presence.refresh(rig.level.getServer());
             helper.assertTrue(rig.colony.claimAt(at).isEmpty(), "removing the actual stove releases its ledger point");
             helper.assertTrue(rig.facilityAt(cell).isEmpty(), "removal leaves no held stove facility");
+            rig.level.setBlockAndUpdate(cell, ModBlocks.STOVE.get().defaultBlockState());
+            ColonyData.find(rig.level.getServer(), rig.colony.id()).orElseThrow().reconcile(rig.level.getServer());
+            rig.presence.refresh(rig.level.getServer());
+            helper.assertTrue(rig.colony.claimAt(at).isEmpty(), "a fresh stove does not inherit the claim");
         }
         helper.succeed();
     }
@@ -355,12 +359,25 @@ public final class CookeryRegistrationGameTests {
     public static void removingANativeComposterReconcilesItsRealPointAndWithdrawsTheKitchenRow(GameTestHelper helper) {
         try (Kitchen rig = new Kitchen(helper)) {
             BlockPos cell = helper.absolutePos(new BlockPos(4, 1, 4)); WorldPos at = WorldPos.of(rig.level, cell);
-            rig.level.setBlockAndUpdate(cell, Blocks.COMPOSTER.defaultBlockState()); rig.mark(cell);
+            var compost = rig.colony.service(CompostContent.ID, CompostPresence.class).orElseThrow();
+            var ready = Blocks.COMPOSTER.defaultBlockState().setValue(ComposterBlock.LEVEL, 8);
+            rig.level.setBlockAndUpdate(cell, ready); rig.mark(cell);
+            compost.refresh(rig.level.getServer());
+            helper.assertValueEqual(compost.goals(rig.colony.view(rig.level)).size(), 1,
+                "the native point has a collection task before removal");
             rig.level.setBlockAndUpdate(cell, Blocks.AIR.defaultBlockState());
             ColonyData.find(rig.level.getServer(), rig.colony.id()).orElseThrow().reconcile(rig.level.getServer());
             rig.presence.refresh(rig.level.getServer());
             helper.assertTrue(rig.colony.claimAt(at).isEmpty(), "loaded native point validation releases a removed composter");
             helper.assertTrue(rig.facilityAt(cell).isEmpty(), "the facility list does not retain a ghost native point");
+            compost.refresh(rig.level.getServer());
+            helper.assertTrue(compost.goals(rig.colony.view(rig.level)).isEmpty(),
+                "the released point has no collection task");
+            rig.level.setBlockAndUpdate(cell, ready);
+            ColonyData.find(rig.level.getServer(), rig.colony.id()).orElseThrow().reconcile(rig.level.getServer());
+            compost.refresh(rig.level.getServer());
+            helper.assertTrue(rig.colony.claimAt(at).isEmpty() && compost.goals(rig.colony.view(rig.level)).isEmpty(),
+                "replacing the composter does not inherit the point or its collection task");
         }
         helper.succeed();
     }

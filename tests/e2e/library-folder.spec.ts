@@ -57,7 +57,7 @@ test("server data loads from the folkways folder and data packs: files, resident
     const root = String(before?.root);
     evidence.root = root;
     expect(before?.shelves, "every shelf has its folder made on start").toEqual(
-      ["blueprint", "piece", "pattern", "resident_model", "resident_skin"].sort());
+      ["blueprint", "district", "piece", "pattern", "resident_model", "resident_skin"].sort());
 
     put(path.join(root, "pattern", "folder_slab.star"), PATTERN);
     put(path.join(root, "pattern", "Bad Name.star"), PATTERN);
@@ -161,8 +161,8 @@ const READ_LIBRARY = defineTask<void, {
     imports: [
       "io.github.izakyl.folkways.core.library.FileNames",
       "io.github.izakyl.folkways.core.library.Shelves",
-      "io.github.izakyl.folkways.vanilla.build.draft.Patterns",
-      "io.github.izakyl.folkways.vanilla.build.draft.Templates",
+      "io.github.izakyl.folkways.core.build.draft.Patterns",
+      "io.github.izakyl.folkways.core.build.draft.Templates",
       "io.github.izakyl.folkways.vanilla.person.look.ResidentLook",
       "io.github.izakyl.folkways.vanilla.person.look.ResidentLooks",
       "java.nio.file.Files",
@@ -214,8 +214,8 @@ const TRANSLATE = defineTask<{ first: string; second: string }, {
     imports: [
       "com.mojang.serialization.JsonOps",
       "io.github.izakyl.folkways.core.card.api.notice.Notice",
-      "io.github.izakyl.folkways.vanilla.build.draft.Pattern",
-      "io.github.izakyl.folkways.vanilla.build.draft.PatternText",
+      "io.github.izakyl.folkways.core.build.draft.Pattern",
+      "io.github.izakyl.folkways.core.build.draft.PatternText",
       "net.minecraft.client.Minecraft",
       "net.minecraft.client.resources.language.ClientLanguage",
       "net.minecraft.locale.Language",

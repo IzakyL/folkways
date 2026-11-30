@@ -93,6 +93,14 @@ public final class MemberToggle {
         if (answered.isPresent()) {
             return told(player, answered.get());
         }
+        var suspended = ColonyGround.heldAt(level, colony, clicked)
+            .or(() -> ColonyGround.heldAt(level, colony, ColonySites.anchor(level, clicked)))
+            .filter(claim -> colony.view(level).suspended(claim.id()));
+        if (suspended.isPresent()) {
+            colony.release(suspended.get().id(), ClaimRelease.LET_GO);
+            player.displayClientMessage(Notice.of(Moved.LEFT).component(), true);
+            return Attempt.went();
+        }
         Delegation declaring = ColonySites.accepting(level, clicked).orElse(null);
         if (declaring == null) {
             return told(player, Attempt.refused(Refusal.NOT_ENROLLABLE));
@@ -108,9 +116,6 @@ public final class MemberToggle {
         }
         Optional<UUID> owner = ColonyGround.ofBlock(level, pos).map(Colony::id);
         boolean ours = owner.filter(colony.id()::equals).isPresent();
-        if (!ours && owner.isPresent()) {
-            return told(player, Attempt.refused(Refusal.ANOTHER_COLONY));
-        }
         if (!ours) {
             var refusal = ProxyStores.refusal(level.getServer(), colony, declaring.id(), WorldPos.of(level, pos));
             if (refusal.isPresent()) {
@@ -121,10 +126,13 @@ public final class MemberToggle {
         if (ours) {
             ColonyGround.letGo(level, colony, pos);
             player.displayClientMessage(Notice.of(Moved.LEFT).component(), true);
-        } else if (ColonyGround.hold(level, colony, declaring.id(), pos).isPresent()) {
-            player.displayClientMessage(Notice.of(Moved.JOINED).component(), true);
         } else {
-            return told(player, Attempt.refused(Refusal.ANOTHER_COLONY));
+            var held = ColonyGround.hold(level, colony, declaring.id(), pos);
+            if (held.isEmpty()) {
+                return told(player, Attempt.refused(Refusal.ANOTHER_COLONY));
+            }
+            colony.site(held.get().id(), WorldPos.of(level, clicked));
+            player.displayClientMessage(Notice.of(Moved.JOINED).component(), true);
         }
         return Attempt.went();
     }

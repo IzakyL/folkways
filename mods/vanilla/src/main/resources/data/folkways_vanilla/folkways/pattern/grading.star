@@ -207,6 +207,9 @@ def survey(site, line, width):
             cz = floor(station["z"] + run["ux"] * o)
             ground = site.ground(cx, cz)
             if ground == None:
+                # The verge of a road may fall away into nothing; its middle may not.
+                if o != 0:
+                    continue
                 reject("error.road.ground", cx, cz)
             heights.append(ground)
             if o == 0:
@@ -393,6 +396,9 @@ def earthworks(site, line, profile, width, shoulder = 1, headroom = 4, canopy = 
                 continue
             ground = site.ground(x, z)
             if ground == None:
+                # Beside the road the ground may end, at a drop or the edge of the world: nothing is banked there.
+                if beyond > 0:
+                    continue
                 reject("error.road.side_ground", x, z)
             top = bed(level(profile, s))
             k = 0 if beyond < -NEARLY else max(1, ceil(beyond))
@@ -440,3 +446,96 @@ def only(site, listed, reach, of):
     if around == None:
         return None
     return trim(cells(listed), to = around)
+
+# The blocks a graded lot may wear on top, and what lies under each where the lot is filled.
+SURFACES = {
+    "minecraft:grass_block": "minecraft:dirt",
+    "minecraft:podzol": "minecraft:dirt",
+    "minecraft:mycelium": "minecraft:dirt",
+    "minecraft:coarse_dirt": "minecraft:dirt",
+    "minecraft:dirt": "minecraft:dirt",
+    "minecraft:moss_block": "minecraft:dirt",
+    "minecraft:mud": "minecraft:mud",
+    "minecraft:snow_block": "minecraft:dirt",
+    "minecraft:sand": "minecraft:sand",
+    "minecraft:red_sand": "minecraft:red_sand",
+    "minecraft:gravel": "minecraft:gravel",
+    "minecraft:stone": "minecraft:stone",
+}
+WALLS = {
+    "minecraft:sand": ["minecraft:sandstone"],
+    "minecraft:red_sand": ["minecraft:red_sandstone"],
+}
+RETAINED = 2
+
+def surface(site):
+    for block in site.survey(site.zone).blocks:
+        if block in SURFACES:
+            return block
+    return "minecraft:grass_block"
+
+# A district terrace levels a pad for a building on a slope and grades the rest of its lot back into the ground
+# around it. The zone is the lot, its top the first clear height over the pad, and the knobs how far the pad stands
+# in from each side of the lot. Around the pad the ground is cut and filled to within a step of one cell per cell of
+# the pad, so the lot meets its neighbours as a bank in the soil it already wears; only where a lot edge would still
+# stand more than RETAINED cells over the ground beyond it is the fill faced with a low stone wall.
+def terrace(site):
+    zone = site.zone
+    near = zone.origin
+    far = zone.at(x = zone.width - 1, z = zone.depth - 1).origin
+    x0 = min(near.x, far.x)
+    x1 = max(near.x, far.x)
+    z0 = min(near.z, far.z)
+    z1 = max(near.z, far.z)
+    px0 = x0 + site.count("west")
+    px1 = x1 - site.count("east")
+    pz0 = z0 + site.count("north")
+    pz1 = z1 - site.count("south")
+    pad = zone.height - 2
+    top = surface(site)
+    soil = SURFACES[top]
+    # Bare rock rather than masonry: the lot still reads as ground the district may build over again.
+    wall = WALLS.get(top, mix({"minecraft:stone": 3, "minecraft:andesite": 2, "minecraft:tuff": 1}))
+    dig = []
+    fill = []
+    faced = []
+    skin = []
+    for x in range(x0, x1 + 1):
+        for z in range(z0, z1 + 1):
+            ground = site.ground(x, z)
+            if ground == None:
+                continue
+            dx = max(px0 - x, 0, x - px1)
+            dz = max(pz0 - z, 0, z - pz1)
+            if dx == 0 and dz == 0:
+                target = pad
+            else:
+                # A seeded quarter-cell of slack keeps the banks from running in ruled lines.
+                reach = int(root(dx * dx + dz * dz) + 0.25 * site.rand(4))
+                target = max(pad - reach, min(pad + reach, ground))
+            if target == ground:
+                continue
+            edge = x == x0 or x == x1 or z == z0 or z == z1
+            if ground > target:
+                for y in range(target + 1, ground + 1):
+                    dig.append((x, y, z))
+                # Plants and trees on the dug ground go with it rather than float.
+                for y in range(ground + 1, ground + 12):
+                    if not site.matches(point(x, y, z), "foliage|replaceable"):
+                        break
+                    dig.append((x, y, z))
+            else:
+                held = edge and target - ground > RETAINED
+                for y in range(ground + 1, target):
+                    (faced if held else fill).append((x, y, z))
+            skin.append((x, target, z))
+    out = []
+    if dig:
+        out.append(clear("terrace_cut", cells(dig)))
+    if fill:
+        out.append(part("terrace_fill", cells(fill), [soil]))
+    if faced:
+        out.append(part("terrace_wall", cells(faced), wall))
+    if skin:
+        out.append(part("terrace_surface", cells(skin), [top]))
+    return out

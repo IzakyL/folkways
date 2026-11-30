@@ -5,10 +5,12 @@ import com.google.common.collect.ImmutableList;
 import com.google.gson.JsonObject;
 import io.github.izakyl.folkways.assistant.tool.api.CaptureRequest;
 import io.github.izakyl.folkways.assistant.tool.api.ToolRegistry;
-import io.github.izakyl.folkways.assistant.tool.api.ToolReply;
-import io.github.izakyl.folkways.assistant.tool.api.ToolSpec;
 import io.github.izakyl.folkways.core.front.api.operation.Commissioning;
 import io.github.izakyl.folkways.core.script.api.ScriptValues;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
+import io.github.izakyl.folkways.core.state.api.ToolSpec;
+import io.github.izakyl.folkways.core.state.internal.ActionTools;
+import io.github.izakyl.folkways.core.state.internal.FacilityTools;
 import io.github.izakyl.jpi.ai.SchemaValidator;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -143,8 +145,9 @@ public final class ScriptApi {
                 "dict: nodes [{id,graph,at}], edges [{id,graph,from,to,curve,length,samples}], "
                         + "ends [{id,graph,at,direction,path_point}], limited",
                 "result = rail_tracks(player()[\"at\"], player()[\"at\"])");
-        read(result, "patterns", "patterns()", "patterns",
-                "dict: patterns [{id, accepts, anchors, knobs [{key,type,default,options,...}], errors {error.key:text}}]",
+        read(result, "patterns", "patterns(id=None)", "patterns",
+                "dict: patterns [{id, accepts, anchors, knobs? [{key,type,default,options,...}], "
+                        + "errors? {error.key:text}}]; pass id for knobs and constraints",
                 "result = patterns()");
         result.add(new Function("draft", "draft",
                 "draft(pattern=None, dimension=None, points=None, at=None, to=None, settings=None, source=None)",

@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.vanilla.patrol;
 
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
+import io.github.izakyl.folkways.core.world.api.Fields;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import java.util.ArrayList;
 import java.util.List;
@@ -9,8 +10,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.MobSpawnType;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -41,6 +40,10 @@ public final class Wards {
 
     static void ward(ServerLevel level, BlockPos stop, long until, int radius, int comfort) {
         long now = level.getGameTime();
+        if (until > now) {
+            Fields.event(level, List.of(stop.immutable(), radius, comfort), new Fields.Source(Fields.SAFETY,
+                stop.immutable(), 4, radius * 2.0, now, until, false));
+        }
         HELD.computeIfAbsent(level.dimension(), ignored -> new ConcurrentHashMap<>())
             .compute(stop.immutable(), (at, previous) -> {
                 List<Ward> next = new ArrayList<>();
@@ -135,17 +138,8 @@ public final class Wards {
         }
     }
 
-    @SubscribeEvent
     public static void positionCheck(MobSpawnEvent.PositionCheck event) {
-        MobSpawnType how = event.getSpawnType();
-        if ((how != MobSpawnType.NATURAL && how != MobSpawnType.PATROL)
-                || !(event.getEntity() instanceof Enemy)) {
-            return;
-        }
-        ServerLevel level = event.getLevel().getLevel();
-        if (warded(level, BlockPos.containing(event.getX(), event.getY(), event.getZ()))) {
-            event.setResult(MobSpawnEvent.PositionCheck.Result.FAIL);
-        }
+        Fields.positionCheck(event);
     }
 
     @SubscribeEvent

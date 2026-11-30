@@ -41,7 +41,7 @@ import io.github.izakyl.folkways.core.world.api.Reach;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.Stand;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
-import io.github.izakyl.folkways.vanilla.ListedFacility;
+import io.github.izakyl.folkways.core.facility.api.ListedFacility;
 import io.github.izakyl.folkways.vanilla.create.rail.domain.RailContent;
 import io.github.izakyl.folkways.vanilla.create.rail.domain.RailPresence;
 import java.nio.charset.StandardCharsets;

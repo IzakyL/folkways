@@ -9,9 +9,10 @@ import io.github.izakyl.folkways.core.travel.internal.PathfindingLoad;
 import io.github.izakyl.folkways.core.travel.internal.TickBudget;
 import io.github.izakyl.folkways.core.travel.internal.Urgency;
 import io.github.izakyl.folkways.core.travel.internal.Ways;
-import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.Closures;
+import io.github.izakyl.folkways.core.world.api.Fields;
 import io.github.izakyl.folkways.core.world.api.Realm;
+import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -458,7 +459,8 @@ public final class Roaming {
         if (!anyGoalOn(net, ask, now)) {
             boolean open = false;
             List<BlockPos> tried = new ArrayList<>(goals);
-            tried.sort(Comparator.comparingDouble(goal -> goal.distSqr(ask.start())));
+            tried.sort(Comparator.comparingDouble(goal -> Fields
+                .destinationCost(level, goal, goal.distSqr(ask.start()))));
             for (BlockPos goal : tried.subList(0, Math.min(MOST_GOALS_TRIED, tried.size()))) {
                 Attach.Result end = Attach.end(level, net, roamer, ask.realm(), goal.asLong(),
                     Set.of(ask.start()), ask.start(), now);
@@ -503,11 +505,11 @@ public final class Roaming {
         return false;
     }
 
-    private static BlockPos nearest(BlockPos from, Set<BlockPos> goals) {
+    private BlockPos nearest(BlockPos from, Set<BlockPos> goals) {
         BlockPos best = from;
         double closest = Double.MAX_VALUE;
         for (BlockPos goal : goals) {
-            double apart = goal.distSqr(from);
+            double apart = Fields.destinationCost(level, goal, goal.distSqr(from));
             if (apart < closest) {
                 closest = apart;
                 best = goal;

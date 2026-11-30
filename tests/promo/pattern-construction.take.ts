@@ -128,7 +128,7 @@ return Sync.stamp(Map.of("residents",index));`,
 });
 
 const imports = ["io.github.izakyl.folkways.core.front.engine.colony.ColonyGround",
-  "io.github.izakyl.folkways.vanilla.build.*", "net.minecraft.core.BlockPos",
+  "io.github.izakyl.folkways.core.build.*", "net.minecraft.core.BlockPos",
   "net.minecraft.core.registries.BuiltInRegistries", "net.minecraft.resources.ResourceLocation",
   "net.minecraft.world.item.ItemStack", "net.minecraft.world.level.block.Blocks", "net.minecraft.world.Container",
   "io.github.izakyl.folkways.core.resident.api.Bodies", "io.github.izakyl.folkways.core.card.api.notice.Doings",
@@ -148,9 +148,9 @@ const COMMISSION = defineTask<Record<string, any>, Record<string, any>>({
   source: javaTask({
     imports: [
       "io.github.izakyl.folkways.core.front.engine.colony.ColonyGround",
-      "io.github.izakyl.folkways.vanilla.build.Commissions",
-      "io.github.izakyl.folkways.vanilla.build.draft.Hint",
-      "io.github.izakyl.folkways.vanilla.build.draft.Patterns",
+      "io.github.izakyl.folkways.core.build.Commissions",
+      "io.github.izakyl.folkways.core.build.draft.Hint",
+      "io.github.izakyl.folkways.core.build.draft.Patterns",
       "io.github.izakyl.folkways.core.front.api.Schema",
       "io.github.izakyl.folkways.core.item.api.ItemSpec",
       "net.minecraft.core.registries.Registries",
@@ -302,7 +302,7 @@ static boolean matches(BlockState actual,BlockState wanted){return wanted.isAir(
 `,body:`
 var level=ctx.server().overworld();var args=Args.of(ctx);var colony=ColonyGround.of(ctx.server(),UUID.fromString(args.string("colony_id"))).orElseThrow();
 if(!caseName.equals(args.string("name"))){caseName=args.string("name");expected.clear();expectedJoints.clear();placed.clear();if(heard!=null)heard.close();heard=null;heardFor=-1;}
-var presence=colony.service(ResourceLocation.parse("folkways_vanilla:build"),Object.class).orElseThrow();var book=field(presence,"book");
+var presence=colony.service(ResourceLocation.parse("folkways_core:build"),Object.class).orElseThrow();var book=field(presence,"book");
 var drawings=(Map<UUID,Blueprint>)field(book,"blueprints");var orders=(Map<UUID,BlueprintBuildOrder>)field(book,"orders");
 for(var order:orders.values()){
  var drawing=drawings.get(order.blueprintId());if(drawing==null)continue;
@@ -357,7 +357,7 @@ var chests=new ArrayList<Container>();
 for(var raw:args.list("chests")){var m=(Map<?,?>)raw;
   chests.add((Container)level.getBlockEntity(new BlockPos(((Number)m.get("x")).intValue(),((Number)m.get("y")).intValue(),((Number)m.get("z")).intValue())));}
 var colony=ColonyGround.of(server,UUID.fromString(args.string("colony_id"))).orElseThrow();
-var presence=colony.service(ResourceLocation.parse("folkways_vanilla:build"),Object.class).orElseThrow();
+var presence=colony.service(ResourceLocation.parse("folkways_core:build"),Object.class).orElseThrow();
 var f=presence.getClass().getDeclaredField("owed");f.setAccessible(true);
 var items=new LinkedHashMap<String,Integer>();
 for(var owed:((Map<?,?>)f.get(presence)).values())for(var need:((Map<?,?>)owed).entrySet())items.merge(need.getKey().toString(),((Number)need.getValue()).intValue(),Integer::sum);
@@ -386,9 +386,9 @@ return Sync.stamp(Map.of("ok",true,"stocked",stocked,"unstocked",unstocked));
 
 const CANCEL=defineTask<Record<string,any>,Record<string,any>>({name:"folkways.patternfilm.cancel",side:"server",source:javaTask({imports,members,body:`
 var level=ctx.server().overworld();var args=Args.of(ctx);var colony=ColonyGround.of(ctx.server(),UUID.fromString(args.string("colony_id"))).orElseThrow();
-var presence=colony.service(ResourceLocation.parse("folkways_vanilla:build"),Object.class).orElseThrow();var book=field(presence,"book");
+var presence=colony.service(ResourceLocation.parse("folkways_core:build"),Object.class).orElseThrow();var book=field(presence,"book");
 var grown=new ArrayList<>(((Map<?,?>)field(presence,"growing")).keySet());var orders=new ArrayList<>(((Map<?,?>)field(book,"orders")).keySet());
-for(var id:grown)call(presence,"act",ResourceLocation.parse("folkways_vanilla:build"),"stop:"+id,Optional.empty(),colony.view(level));
+for(var id:grown)call(presence,"act",ResourceLocation.parse("folkways_core:build"),"stop:"+id,Optional.empty(),colony.view(level));
 for(var id:orders)call(presence,"cancel",id);
 return Sync.stamp(Map.of("cancelledAfterFailure",orders.size(),"stoppedGrowth",grown.size()));
 `})});

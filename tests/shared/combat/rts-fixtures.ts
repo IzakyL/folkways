@@ -127,6 +127,31 @@ return Map.of("x",(left+right)/2,"y",(top+bottom)/2,"left",left,"top",top,"right
   }),
 });
 
+// Where a point of the world shows on screen, in GUI pixels: PROJECT's, to a fraction of a block.
+export const PROJECT_POINT = defineTask<{ at: Vec }, { x: number; y: number; width: number }>({
+  name: "folkways.combat-rts-input.project-point", side: "client",
+  source: javaTask({
+    imports: ["net.minecraft.client.Minecraft", "net.minecraft.world.phys.Vec3"],
+    body: `
+var a = Args.of(ctx);
+var mc = Minecraft.getInstance();
+var type = Class.forName("io.github.izakyl.folkways.core.command.client.CombatProjection");
+var constructor = type.getDeclaredConstructor(Minecraft.class);
+constructor.setAccessible(true);
+var projection = constructor.newInstance(mc);
+var point = type.getDeclaredMethod("point", Vec3.class);
+point.setAccessible(true);
+var pixel = ((Optional<?>) point.invoke(projection, a.vec3("at"))).orElseThrow();
+var x = pixel.getClass().getDeclaredMethod("x");
+x.setAccessible(true);
+var y = pixel.getClass().getDeclaredMethod("y");
+y.setAccessible(true);
+return Map.of("x", ((Number) x.invoke(pixel)).doubleValue(), "y", ((Number) y.invoke(pixel)).doubleValue(),
+    "width", mc.getWindow().getGuiScaledWidth());
+`,
+  }),
+});
+
 export const RESIZE = defineTask<{ width: number; height: number; scale: number }, boolean>({
   name: "folkways.combat-rts-input.resize-for-visual-review", side: "client",
   source: javaTask({

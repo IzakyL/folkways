@@ -355,7 +355,7 @@ export function staffing(l: Layout, humans: number): Staffing {
     [trade("herder", ["folkways_vanilla:herding"], [mc("shears")]), l.pens.length / 2, `${l.pens.length} pens / 2`],
     [trade("fisher", ["folkways_vanilla:fishing"], [mc("fishing_rod")]), l.fishing.length, `${l.fishing.length} fishing spots`],
     [trade("crafter", ["folkways_vanilla:crafting"], []), stations * 0.4, `${stations} stations x 0.4`],
-    [trade("builder", ["folkways_vanilla:building"], [mc("iron_pickaxe"), mc("iron_axe"), mc("iron_shovel")]), blocks / 50, `${blocks} blocks on order / 50`],
+    [trade("builder", ["folkways_core:building"], [mc("iron_pickaxe"), mc("iron_axe"), mc("iron_shovel")]), blocks / 50, `${blocks} blocks on order / 50`],
   ];
   // Each trade's whole share, then the hands left over one by one to the trades cut shortest by the rounding.
   const wanted = work.reduce((n, [, k]) => n + k, 0), shared = humans - drivers - haulers;

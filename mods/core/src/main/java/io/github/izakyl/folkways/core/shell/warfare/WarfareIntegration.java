@@ -5,14 +5,15 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.combat.api.LandingSites;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
+import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.facility.api.Controls;
+import io.github.izakyl.folkways.core.colony.api.Visibility;
+import io.github.izakyl.folkways.core.facility.api.Ports;
 import io.github.izakyl.folkways.core.facility.api.RoutineCards;
 import io.github.izakyl.folkways.core.facility.api.RuntimeFacilities;
-import io.github.izakyl.folkways.core.facility.api.Ports;
 import io.github.izakyl.folkways.core.facility.api.control.Control;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
 import io.github.izakyl.folkways.core.facility.api.control.ResourceKind;
-import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.work.api.Seating;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
@@ -67,7 +68,7 @@ public final class WarfareIntegration {
         }
         return Optional.of(new RuntimeFacilities.RuntimeFacility(
             RoutineCards.destinationAndDeposit(vehicle.getUUID(), "warfare_" + vehicle.getUUID(),
-                WorldSpaces.at(vehicle), controls, "destination", List.of(), List.of(vehicle.getUUID())), vehicle.getDisplayName(), false, seats,
+                WorldSpaces.at(vehicle), controls, "destination", List.of(), List.of(vehicle.getUUID())), vehicle.getDisplayName(), Visibility.HIDDEN, seats,
             Optional.of((player, routine) -> WarfareVehicles.provider().routineStarted(colony, player, vehicle,
                 routine))));
     }

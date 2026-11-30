@@ -5,6 +5,7 @@ import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
+import io.github.izakyl.folkways.core.facility.api.Contribution;
 import io.github.izakyl.folkways.core.facility.api.FacilityExtent;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -12,7 +13,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Set;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -24,9 +28,23 @@ import net.minecraft.server.level.ServerPlayer;
  */
 public interface HoldingKind {
 
+    /** Immediately realizes painted ground of a district field in Creative mode. */
+    default void completeField(ServerLevel level, ZoneView zone, Set<BlockPos> painted) {
+    }
+
     /** The physical body this kind adds to the held facility. */
     default FacilityExtent extent(Held held, ServerLevel level) {
         return FacilityExtent.EMPTY;
+    }
+
+    /** Why this holding cannot work, from its own world state. */
+    default Optional<Component> invalidReason(Held held, ServerLevel level) {
+        return Optional.empty();
+    }
+
+    /** Contributions supplied by this held facility. */
+    default List<Contribution> projections(Held held, ServerLevel level) {
+        return List.of();
     }
 
     /** Elements its card shows after the delegation's own settings. */

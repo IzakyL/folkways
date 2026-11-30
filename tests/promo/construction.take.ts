@@ -146,7 +146,7 @@ return Sync.stamp(Map.of("residents",index));`,
 });
 
 const imports = ["io.github.izakyl.folkways.core.front.engine.colony.ColonyGround",
-  "io.github.izakyl.folkways.vanilla.build.*", "net.minecraft.core.BlockPos",
+  "io.github.izakyl.folkways.core.build.*", "net.minecraft.core.BlockPos",
   "net.minecraft.core.registries.BuiltInRegistries", "net.minecraft.resources.ResourceLocation",
   "net.minecraft.world.item.ItemStack", "net.minecraft.world.level.block.Blocks", "net.minecraft.world.Container",
   "io.github.izakyl.folkways.core.resident.api.Bodies", "io.github.izakyl.folkways.core.card.api.notice.Doings",
@@ -169,7 +169,7 @@ for(var raw:args.list("cells")){var cell=(Map<?,?>)raw;var offset=pos(cell);var 
   if(!state.isAir())materials.merge(id.toString(),1,Integer::sum);
   level.setBlock(anchor.offset(offset),Boolean.TRUE.equals(args.value("buried"))?Blocks.STONE.defaultBlockState():Blocks.AIR.defaultBlockState(),2);
 }
-var presence=colony.service(ResourceLocation.parse("folkways_vanilla:build"),Object.class).orElseThrow();
+var presence=colony.service(ResourceLocation.parse("folkways_core:build"),Object.class).orElseThrow();
 var field=presence.getClass().getDeclaredField("book");field.setAccessible(true);var book=field.get(presence);
 var blueprint=new Blueprint(UUID.randomUUID(),args.string("name"),blocks,BlueprintVolume.around(blocks.stream().map(BlueprintBlock::offset).toList()).orElseThrow(),level.getGameTime());
 call(book,"add",level,blueprint);call(book,"place",level,blueprint.id(),blueprint.name(),anchor,Optional.empty(),"construction-take",level.getGameTime());
@@ -191,7 +191,7 @@ for(var resident:colony.residents()){var entity=level.getEntity(resident.id());i
  crew.add(Map.of("id",resident.id().toString(),"x",entity.getX(),"y",entity.getY(),"z",entity.getZ(),
  "doing",body.doing().map(one->Doings.name(one).getString()).orElse("idle"),
  "pack",body.pack().contents().stream().filter(stack->!stack.isEmpty()).map(Object::toString).toList()));}}
-var presence=colony.service(ResourceLocation.parse("folkways_vanilla:build"),Object.class).orElseThrow();
+var presence=colony.service(ResourceLocation.parse("folkways_core:build"),Object.class).orElseThrow();
 var sites=new ArrayList<Object>();
 for(var entry:((Map<?,?>)field(presence,"sites")).entrySet()){
  var site=entry.getValue();var live=(Map<?,?>)field(site,"live");var counts=new LinkedHashMap<String,Integer>();var pieces=new ArrayList<Object>();

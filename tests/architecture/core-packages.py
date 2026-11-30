@@ -16,6 +16,24 @@ REFERENCE = re.compile(r"\bio\.github\.izakyl\.folkways\.core(?:\.[A-Za-z_$][\w$
 # Core's infrastructure (entry point, configs, persistence, UI, effects) sits beside the domain, open to every module.
 INFRASTRUCTURE = {"base", "front", "effect", "library", "upgrade"}
 COLONY_API = {"colony.charter.Charters"}
+# Construction entry points shared with the Vanilla gameplay layer.
+BUILD_API = {
+    "build.Blueprint",
+    "build.BlueprintBlock",
+    "build.BlueprintHandoffPanel",
+    "build.BlueprintUploads",
+    "build.BlueprintVolume",
+    "build.BuildContent",
+    "build.BuildOrders",
+    "build.ConstructionNeeds",
+    "build.DistrictPreparation",
+    "build.MaintenanceOrders",
+    "build.SiteTravel",
+    "build.UploadBlueprintPacket",
+    "build.district.DistrictPlan",
+    "build.district.Districts",
+    "build.district.FieldFence",
+}
 # Native adapter entry points used by Vanilla gameplay.
 NATIVE_ADAPTER_API = {
     "shell.ae2.Ae2Devices",
@@ -77,6 +95,7 @@ NATIVE_ADAPTER_API = {
     "shell.tacz.TaczDischargeGuard",
     "shell.tacz.TaczGuns",
     "shell.toms.TomsIntegration",
+    "shell.toms.TomsTerminalScreens",
     "shell.warfare.DirectVehicleMotion",
     "shell.warfare.VehicleBoarding",
     "shell.warfare.VehicleCatapults",
@@ -203,7 +222,7 @@ def main():
                 if target:
                     parts = target.removeprefix(PREFIX).split(".")
                     if ("api" not in parts and parts[:2] != ["work", "support"]
-                            and name.removeprefix(PREFIX) not in COLONY_API
+                            and name.removeprefix(PREFIX) not in COLONY_API | BUILD_API
                             and not (module == "vanilla" and name.removeprefix(PREFIX) in NATIVE_ADAPTER_API)):
                         line = code.count(chr(10), 0, match.start()) + 1
                         violations.append(f"Plugin dependency {path}:{line} -> {target.removeprefix(PREFIX)}")

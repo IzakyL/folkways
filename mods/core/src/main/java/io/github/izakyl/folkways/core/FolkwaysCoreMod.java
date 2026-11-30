@@ -1,5 +1,7 @@
 package io.github.izakyl.folkways.core;
 
+import io.github.izakyl.folkways.core.world.api.Fields;
+import io.github.izakyl.folkways.core.build.BuildPlugin;
 import io.github.izakyl.folkways.core.combat.api.FireControl;
 import io.github.izakyl.folkways.core.combat.api.StdBallistics;
 import io.github.izakyl.folkways.core.shell.create.CreateIntegration;
@@ -130,7 +132,18 @@ public final class FolkwaysCoreMod {
     private final Labor labor = new Labor();
 
     public FolkwaysCoreMod(IEventBus modBus, ModContainer container) {
+        io.github.izakyl.folkways.core.state.internal.ActionTools.register(
+                io.github.izakyl.folkways.core.state.api.OperationRegistry.ACTIONS);
+        io.github.izakyl.folkways.core.state.internal.StateTools.register(
+                io.github.izakyl.folkways.core.state.api.StateRegistry.STATES);
+        io.github.izakyl.folkways.core.state.internal.ReadTools.register(
+                io.github.izakyl.folkways.core.state.api.QueryRegistry.READS);
         CoreUpgrades.register();
+        io.github.izakyl.folkways.core.state.internal.FacilityStateEntries.install();
+        BuildPlugin.install(modBus);
+        ConfigRenames.registerMerge("folkways_vanilla-server.toml", "folkways_core-server.toml",
+            java.util.List.of("blueprints.simpleConstruction", "blueprints.maxBuildCells",
+                "blueprints.maxBlueprintVolume", "blueprints.drawSeconds", "perks.buildingHaste"));
         CookeryUpgrades.register();
         CartsUpgrades.register();
         FirearmsUpgrades.register();
@@ -218,6 +231,9 @@ public final class FolkwaysCoreMod {
                 }
             });
         NeoForge.EVENT_BUS.addListener(labor::onServerTick);
+        NeoForge.EVENT_BUS.addListener(Fields::positionCheck);
+        NeoForge.EVENT_BUS.addListener(Fields::unload);
+        NeoForge.EVENT_BUS.addListener(Fields::unloadChunk);
         NeoForge.EVENT_BUS.addListener(Charters::tick);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.TagsUpdatedEvent.class, event -> {
             Goods.forgetTags();

@@ -149,6 +149,11 @@ final class Survey {
     }
 
     boolean answer(ServerLevel level, ColonyData colony, Map<UUID, Body> present, BiConsumer<Body, Boolean> seen) {
+        return answer(level, colony, present, seen, ignored -> { });
+    }
+
+    boolean answer(ServerLevel level, ColonyData colony, Map<UUID, Body> present, BiConsumer<Body, Boolean> seen,
+            Consumer<UUID> cargoChanged) {
         dimension = level.dimension();
         transports = () -> colony.works().transports().in(level.dimension());
         transportVersion = colony.works()::transportVersion;
@@ -246,7 +251,7 @@ final class Survey {
                     continue;
                 }
                 handsOf.remove(resident);
-                answered |= readHand(colony, present.get(resident), resident, seen);
+                answered |= readHand(colony, present.get(resident), resident, seen, cargoChanged);
             }
         } finally {
             budget.pause();
@@ -345,7 +350,8 @@ final class Survey {
         stands = around.done();
     }
 
-    private boolean readHand(ColonyData colony, Body body, UUID resident, BiConsumer<Body, Boolean> seen) {
+    private boolean readHand(ColonyData colony, Body body, UUID resident, BiConsumer<Body, Boolean> seen,
+            Consumer<UUID> cargoChanged) {
         if (body != null && reserved.contains(resident)) {
             seen.accept(body, false);
             return hands.remove(resident) != null;
@@ -382,8 +388,12 @@ final class Survey {
             tools,
             Optional.empty(),
             kit.cargoIn(contents), KitRules.snapshot(colony.works()), space, personalOnly.contains(resident)));
+        Crew.Hand current = hands.get(resident);
+        if (had != null && !current.cargo().isEmpty() && !sameStacks(had.cargo(), current.cargo())) {
+            cargoChanged.accept(resident);
+        }
         seen.accept(body, suppliesRead.getOrDefault(resident, true));
-        return had == null || !sameHand(had, hands.get(resident));
+        return had == null || !sameHand(had, current);
     }
 
     private void changed() {

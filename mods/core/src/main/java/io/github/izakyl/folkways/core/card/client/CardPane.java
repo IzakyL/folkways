@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.front.client.ColonyHighlightState;
 import io.github.izakyl.folkways.core.front.ui.screen.Window;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
@@ -15,7 +16,10 @@ import net.minecraft.network.chat.Component;
  * watches the card.
  */
 public class CardPane implements CardView.Host {
-    private final Window window;
+    private static final float WAITING = 12 + 5 + 12;
+
+    private final UIElement into;
+    private final Consumer<Component> title;
     private final UIElement desk;
     private UUID colony;
     private UUID facility;
@@ -23,7 +27,13 @@ public class CardPane implements CardView.Host {
     private CardView view;
 
     public CardPane(Window window, UIElement desk) {
-        this.window = window;
+        this(window.body(), window::title, desk);
+    }
+
+    /** A card drawn into {@code into}, its name told to {@code title}: a window's body, or a dock's. */
+    public CardPane(UIElement into, Consumer<Component> title, UIElement desk) {
+        this.into = into;
+        this.title = title;
         this.desk = desk;
     }
 
@@ -33,7 +43,7 @@ public class CardPane implements CardView.Host {
         this.facility = facility;
         drawn = this;
         view = null;
-        window.title(Component.translatable(CardView.ID + "window"));
+        title.accept(Component.translatable(CardView.ID + "window"));
         refresh();
     }
 
@@ -59,14 +69,29 @@ public class CardPane implements CardView.Host {
             view = view.refresh(status);
         } else {
             view = status == null ? null : CardView.of(status, this);
-            window.body().clearAllChildren();
-            window.body().addChildren(view == null
+            into.clearAllChildren();
+            into.addChildren(view == null
                 ? CardView.waiting(Component.translatable(CardView.KEY + "waiting"))
                 : view.body());
         }
         if (status != null) {
-            window.title(status.title());
+            title.accept(status.title());
         }
+    }
+
+    /** The status last drawn, if one has come. */
+    public Optional<CardStatus> status() {
+        return drawn instanceof CardStatus status ? Optional.of(status) : Optional.empty();
+    }
+
+    /** How tall the card is, or the line saying it is waiting. */
+    public float height() {
+        return view == null ? WAITING : view.height();
+    }
+
+    /** How wide the card would like to be. */
+    public float width() {
+        return view == null ? 130 : view.width();
     }
 
     @Override

@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.front.ui.screen;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.build.BlueprintsPage;
 import io.github.izakyl.folkways.core.front.api.ColonyPanel;
 import io.github.izakyl.folkways.core.front.api.ui.RegisteringUi;
 import java.util.ArrayList;
@@ -15,13 +16,14 @@ public final class PageKinds {
         core("residents", "player_head", "residents");
     public static final BookPage METRICS = core("metrics", "chest", "colony_panel");
     public static final BookPage FACILITIES = core("facilities", "lectern", "colony_panel");
+    public static final BookPage BLUEPRINTS = core("blueprints", "map", "colony_panel");
     public static final BookPage MEMBERS = core("members", "bell", "colony_panel");
     public static final BookPage LESSONS = core("lessons", "knowledge_book", "basics");
     public static final BookPage SETTINGS = core("settings", "comparator", "colony_panel");
 
     /** The book's pages, in the order its navigation lists them. */
     public static final List<BookPage> CORE =
-        List.of(OVERVIEW, CITIZENS, METRICS, FACILITIES, SETTINGS, MEMBERS, LESSONS);
+        List.of(OVERVIEW, CITIZENS, METRICS, FACILITIES, BLUEPRINTS, SETTINGS, MEMBERS, LESSONS);
 
     // Listed last, under the preferences heading.
     public static final List<BookPage> TRAILING = List.of(SETTINGS, MEMBERS, LESSONS);
@@ -53,6 +55,7 @@ public final class PageKinds {
         event.page(CITIZENS.id(), () -> Sectioned.flowing(new ResidentsPage(), ColonyPanel.Page.RESIDENTS));
         event.page(METRICS.id(), () -> new Sectioned(MetricsPage.create(), ColonyPanel.Page.STOCK));
         event.page(FACILITIES.id(), FacilitiesPage::new);
+        event.page(BLUEPRINTS.id(), BlueprintsPage::new);
         event.page(MEMBERS.id(), MembersPage::new);
         event.page(LESSONS.id(), LessonsPage::create);
         event.page(SETTINGS.id(), SettingsPage::of);

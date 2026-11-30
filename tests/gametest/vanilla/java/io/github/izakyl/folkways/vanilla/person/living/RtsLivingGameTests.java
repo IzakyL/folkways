@@ -117,7 +117,7 @@ public final class RtsLivingGameTests {
                 "a valid standalone manual order also postpones sleep");
             hold.close();
             Mood mood = new Mood();
-            mood.step(level.getGameTime(), 20, living.alertnessOf(body.id()).orElseThrow(), 0, false, false);
+            mood.step(level.getGameTime(), 20, living.alertnessOf(body.id()).orElseThrow(), 0, 0, false);
             helper.assertValueEqual(
                 mood.reasons.get("rest"),
                 -10,

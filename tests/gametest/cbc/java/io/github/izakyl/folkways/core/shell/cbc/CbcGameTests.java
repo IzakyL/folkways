@@ -8,10 +8,10 @@ import com.mojang.authlib.GameProfile;
 import com.simibubi.create.content.kinetics.crank.HandCrankBlock;
 import com.simibubi.create.content.kinetics.crank.HandCrankBlockEntity;
 import io.github.izakyl.folkways.assistant.sandbox.Sandbox;
-import io.github.izakyl.folkways.assistant.tool.api.ToolReply;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
 import io.github.izakyl.folkways.assistant.tool.internal.ActionTools;
 import io.github.izakyl.folkways.assistant.tool.internal.ScriptHost;
-import io.github.izakyl.folkways.assistant.tool.internal.Surveys;
+import io.github.izakyl.folkways.core.state.internal.Surveys;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
@@ -306,12 +306,12 @@ public final class CbcGameTests {
                 "triggers": {"auto": {"kind": "condition", "routine": "shoot",
                                       "source": "folkways_core:fire_control", "enabled": True, "cooldown": 120},
                              "manual": {"kind": "manual", "routine": "shoot"}},
-                "ui": {"card": [{"target": "shoot", "pick": "entity|pos", "default": True, "icon": "minecraft:target"},
-                                {"choice": "shell",
+                "ui": {"card": {"build": [{"choice": "shell",
                                  "options": ["createbigcannons:solid_shot", "createbigcannons:he_shell"],
                                  "labels": ["solid", "he"],
                                  "icons": ["createbigcannons:solid_shot", "createbigcannons:he_shell"]},
                                 {"number": "range", "min": 32, "max": 160, "step": 16, "label": "range"}],
+                                "control": [{"target": "shoot", "pick": "entity|pos", "default": True, "icon": "minecraft:target"}]},
                        "overlay": [{"range": "nearby"}, {"path": "shoot"}]}})
             """.formatted(level.dimension().location(), xyz, xyz, xyz, ShootRoutine.literal());
         String run = """

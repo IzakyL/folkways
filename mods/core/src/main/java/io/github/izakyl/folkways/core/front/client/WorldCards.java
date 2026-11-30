@@ -17,6 +17,7 @@ import java.util.Map;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -40,9 +41,19 @@ import org.lwjgl.system.MemoryStack;
 
 final class WorldCards {
 
-    record Look(float backgroundOpacity, int bodyColor) {
-        static final Look PLATE = new Look(0.4F, ColonyLookCard.TEXT_COLOR);
-        static final Look PLACARD = new Look(0.62F, 0xFFDDDDDD);
+    /**
+     * How a card looks: a resident's plate, a placard of what is being built, dimmed outside building, or the card a
+     * facility wears, which reads the same in every mode, each mode wearing its own side.
+     */
+    record Look(String name, float backgroundOpacity, int bodyColor) {
+        static final Look PLATE = new Look("plate", 0.4F, ColonyLookCard.TEXT_COLOR);
+        static final Look PLACARD = new Look("placard", 0.62F, 0xFFDDDDDD);
+        static final Look INFO = new Look("info", 0.62F, 0xFFDDDDDD);
+
+        /** Whether it stands where it is, known by its place rather than its title. */
+        boolean fixed() {
+            return this != PLATE;
+        }
     }
 
     private static final float PAD_X = 3.0F;
@@ -68,7 +79,9 @@ final class WorldCards {
     /**
      * Draws the queued cards nearest first, skipping those hidden by blocks at their middle and all four corners.
      * Partly hidden cards draw whole in front of the world. Every card that any drawn card would cover even in
-     * part is dropped, so a card is either whole on screen or not there. Each card is flushed on its own.
+     * part is dropped, so a card is either whole on screen or not there. A card standing in the view from above
+     * ({@link CardDock#standing}) is drawn over them all, so every card it covers in part is dropped too, as is every
+     * card under a message along the action bar ({@link ActionBarRoom}). Each card is flushed on its own.
      */
     static void flush(Minecraft minecraft, PoseStack poseStack, Vec3 camera) {
         if (QUEUE.isEmpty()) {
@@ -87,6 +100,11 @@ final class WorldCards {
         Quaternionf toView = new Quaternionf(view.rotation()).conjugate();
         Map<String, CardBackdrop.Ink> inks = new HashMap<>();
         List<float[]> shown = new ArrayList<>();
+        CardDock.DOCK.standing().ifPresent(standing -> shown.add(viewPlane(minecraft, standing)));
+        // From above, a message along the action bar keeps the cards it would be drawn over away while it shows.
+        if (Overhead.on()) {
+            ActionBarRoom.taken(minecraft).ifPresent(taken -> shown.add(viewPlane(minecraft, taken)));
+        }
         MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         buffers.endBatch();
         poseStack.pushPose();
@@ -165,7 +183,7 @@ final class WorldCards {
     // placard stays where it is and shares its title with others, a chest's with every chest's, so it is known by
     // where it stands.
     private static String key(Queued card) {
-        if (card.look() == Look.PLACARD || card.rows().isEmpty()) {
+        if (card.look().fixed() || card.rows().isEmpty()) {
             return card.anchor().toString();
         }
         return switch (card.rows().getFirst()) {
@@ -191,6 +209,21 @@ final class WorldCards {
         float bottom = -PAD_Y * card.scale();
         return new float[] {(view.x() - halfWidth) / depth, (view.y() + bottom) / depth,
             (view.x() + halfWidth) / depth, (view.y() + top) / depth};
+    }
+
+    /**
+     * A rectangle of the screen, in GUI pixels, on the view plane {@link #screenRect} measures in: undoes the
+     * projection's scale and offset, the depth having already been divided through.
+     */
+    private static float[] viewPlane(Minecraft minecraft, ScreenRectangle rect) {
+        Matrix4f projection = RenderSystem.getProjectionMatrix();
+        float width = minecraft.getWindow().getGuiScaledWidth();
+        float height = minecraft.getWindow().getGuiScaledHeight();
+        float x0 = (2.0F * rect.left() / width - 1.0F + projection.m20()) / projection.m00();
+        float x1 = (2.0F * rect.right() / width - 1.0F + projection.m20()) / projection.m00();
+        float y0 = (1.0F - 2.0F * rect.bottom() / height + projection.m21()) / projection.m11();
+        float y1 = (1.0F - 2.0F * rect.top() / height + projection.m21()) / projection.m11();
+        return new float[] {x0, y0, x1, y1};
     }
 
     private static boolean overlaps(float[] a, float[] b) {

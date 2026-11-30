@@ -367,13 +367,13 @@ public final class FieldChoresGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos origin = helper.absolutePos(new BlockPos(1, 1, 1));
         Set<BlockPos> cells = new LinkedHashSet<>();
-        for (BlockPos cell : BlockPos.betweenClosed(origin, origin.offset(5, 0, 1))) {
+        for (BlockPos cell : BlockPos.betweenClosed(origin, origin.offset(7, 0, 1))) {
             level.setBlockAndUpdate(cell, Blocks.DIRT.defaultBlockState());
             level.setBlockAndUpdate(cell.above(), Blocks.AIR.defaultBlockState());
             cells.add(cell.immutable());
         }
         Set<BlockPos> squares = new LinkedHashSet<>();
-        for (int x : List.of(0, 1, 4, 5)) {
+        for (int x : List.of(0, 1, 6, 7)) {
             squares.add(origin.offset(x, 0, 0));
             squares.add(origin.offset(x, 0, 1));
         }
@@ -385,10 +385,10 @@ public final class FieldChoresGameTests {
             helper.assertTrue(job.cells().size() == 4, "a square is sown four saplings at once: " + job.cells());
             covered.addAll(job.cells());
         }
-        helper.assertTrue(covered.equals(squares), "two squares of four, two cells apart, got " + covered);
+        helper.assertTrue(covered.equals(squares), "two squares of four, four cells apart, got " + covered);
 
         Set<BlockPos> strip = new LinkedHashSet<>();
-        for (int x = 0; x <= 5; x++) {
+        for (int x = 0; x <= 7; x++) {
             strip.add(origin.offset(x, 0, 0));
         }
         List<Job> alone = jobsOf(sweep(level, zone(level, strip), strip, "dark_oak_sapling", 2));

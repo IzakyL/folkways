@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.command.client;
 
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.card.client.CardView;
+import io.github.izakyl.folkways.core.front.api.ui.Dock;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
@@ -34,7 +35,8 @@ import net.minecraft.resources.ResourceLocation;
 /**
  * The selection's command card at the bottom right, and the details window (seats, weapons, stock) it opens on
  * demand. Both are LDLib2 windows laid over the overhead view; their widget is one of the overhead screen's
- * children, so LDLib2 adapters find them, and pointer input over them is routed to them before the RTS tool.
+ * children, so LDLib2 adapters find them, and pointer input over them is routed to them before the RTS tool. A
+ * selected facility's card is the dock's instead, which stands it in the world beside the facility.
  */
 final class UnitWindow {
     static final String ID = "folkways_rts_unit";
@@ -45,6 +47,7 @@ final class UnitWindow {
     private static final float RIGHT = 2;
     private static final float BOTTOM = 2;
     private static final float GAP = 4;
+    private int inked;
 
     /** What a selection's command card is drawn from. */
     interface Panel {
@@ -113,6 +116,57 @@ final class UnitWindow {
     private int laidWidth = -1, laidHeight = -1, laidDetails = -1;
     private UIElement desk;
     private com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog popup;
+    private final UIElement facilityBody = new UIElement()
+        .layout(layout -> layout.widthPercent(100).flexGrow(1).flexShrink(1).minHeight(0));
+    private final Dock.Content docked = new Docked();
+
+    /** The selected facility's card, as the dock shows it: standing beside the facility. */
+    private final class Docked implements Dock.Content {
+        @Override
+        public Component title() {
+            return panel instanceof FacilityCard ? panel.title() : Component.empty();
+        }
+
+        @Override
+        public UIElement body() {
+            return facilityBody;
+        }
+
+        @Override
+        public float height() {
+            return panel instanceof FacilityCard card ? card.preferredHeight() - FacilityCard.TITLE_AND_FRAME + 4
+                : 60;
+        }
+
+        @Override
+        public float width() {
+            return panel instanceof FacilityCard card ? card.preferredWidth() : Dock.WIDTH;
+        }
+
+        @Override
+        public boolean compact() {
+            return true;
+        }
+
+
+        @Override
+        public boolean standing() {
+            return true;
+        }
+
+        @Override
+        public Optional<Dock.Spot> stands() {
+            return panel instanceof FacilityCard card ? card.spot() : Optional.empty();
+        }
+
+        @Override
+        public void closed() {
+            if (!hiding) {
+                dismissed = selection();
+                drawn = null;
+            }
+        }
+    }
 
     UnitWindow(Host host) {
         this.host = host;
@@ -143,6 +197,11 @@ final class UnitWindow {
                     drawn = null;
                 }
             });
+            // Over the view from above every window stands on the plate the world's cards stand on.
+            float opacity = Window.plateOpacity();
+            window.plate(true, opacity);
+            details.plate(true, opacity);
+            DeskTextures.overhead(root);
             root.addChildren(window.frame(), details.frame());
             desk = root;
             ui = new ModularUI(UI.of(root, List.of(
@@ -202,6 +261,9 @@ final class UnitWindow {
             return;
         }
         ui.tick();
+        if (++inked % 5 == 0) {
+            io.github.izakyl.folkways.core.card.client.CardInk.plate(desk);
+        }
         Set<UUID> selection = selection();
         if (selection.isEmpty() || selection.equals(dismissed)) {
             if (selection.isEmpty()) {
@@ -217,7 +279,6 @@ final class UnitWindow {
             detailsWanted = false;
             closeDetails();
             facilities(selection);
-            place();
             return;
         }
         List<UnitSnapshot.Unit> vehicles = host.selectedVehicles().stream().map(ClientUnits::unit)
@@ -230,6 +291,11 @@ final class UnitWindow {
                 ClientUnits.vehicleProfile(unit.id()).map(profile -> profile.id().toString()).orElse(""))).toList(),
             focus.map(UnitSnapshot.Unit::id).map(Object::toString).orElse(""), host.armed(), host.attackMoveDefault(),
             ClientUnits.vehicleProfiles(), detailsWanted, host.orders().getString());
+        if (Dock.shown().orElse(null) == docked) {
+            hiding = true;
+            Dock.close(docked);
+            hiding = false;
+        }
         if (!Objects.equals(signature, drawn)) {
             drawn = signature;
             UnitPanel commands = new UnitPanel(this, focus, vehicles, host.selectedResidents());
@@ -278,14 +344,24 @@ final class UnitWindow {
             drawn = signature;
             if (!(panel instanceof FacilityCard card) || !card.refresh(facilities)) {
                 panel = new FacilityCard(this, facilities);
-                window.body().clearAllChildren();
-                window.body().addChildren(panel.commands());
+                facilityBody.clearAllChildren();
+                facilityBody.addChildren(panel.commands());
             }
-            window.title(panel.title());
-            if (!window.isOpen()) {
-                window.open();
+        }
+        if (window.isOpen()) {
+            hiding = true;
+            window.close();
+            hiding = false;
+        }
+        // A facility with nothing to work on its control side has no card standing beside it.
+        if (panel instanceof FacilityCard card && card.empty()) {
+            if (Dock.shown().orElse(null) == docked) {
+                hiding = true;
+                Dock.close(docked);
+                hiding = false;
             }
-            laidWidth = laidHeight = -1;
+        } else if (Dock.shown().orElse(null) != docked) {
+            Dock.show(docked);
         }
     }
 
@@ -303,6 +379,7 @@ final class UnitWindow {
         if (window != null && window.isOpen()) {
             window.close();
         }
+        Dock.close(docked);
         hiding = false;
         closeDetails();
         drawn = null;
@@ -390,7 +467,9 @@ final class UnitWindow {
 
     /** Presses the command card's button with this token, as a hotkey does; false when the card has none. */
     boolean press(String token) {
-        return panel != null && window != null && window.isOpen() && panel.press(token);
+        boolean shown = window != null && window.isOpen() || panel instanceof FacilityCard
+            && Dock.shown().orElse(null) == docked;
+        return panel != null && shown && panel.press(token);
     }
 
     /** Opens or closes the details window for the focused unit. */

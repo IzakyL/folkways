@@ -40,6 +40,7 @@ public final class ColonyData implements TravelSources {
         this.claims = new Claims(colonyId);
         this.inventory = new InventoryIndex(colonyId);
         claims.setReleasedListener(works::released);
+        claims.setValidityListener(works::validityChanged);
         wire(claims, keeps);
     }
 

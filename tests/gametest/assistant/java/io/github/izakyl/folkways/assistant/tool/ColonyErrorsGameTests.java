@@ -2,7 +2,7 @@ package io.github.izakyl.folkways.assistant.tool;
 
 import com.google.gson.JsonObject;
 import io.github.izakyl.folkways.assistant.AssistantMod;
-import io.github.izakyl.folkways.assistant.tool.api.ToolReply;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
 import io.github.izakyl.folkways.assistant.tool.internal.ReadTools;
 import io.github.izakyl.folkways.core.base.task.ColonyLog;
 import io.github.izakyl.folkways.core.colony.api.Colonies;

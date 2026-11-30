@@ -70,6 +70,7 @@ public final class BlockChanges {
     }
 
     public static void changed(ServerLevel level, BlockPos cell) {
+        Fields.changed(level, cell);
         List<Listener> listeners = LISTENING.get(level);
         if (listeners == null) {
             return;

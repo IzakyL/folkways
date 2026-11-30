@@ -1,0 +1,8 @@
+{
+  "anchor": "#folkways_vanilla:room/workstation",
+  "needs": [
+    "#folkways_core:housing/storage",
+    "#folkways_core:housing/lighting"
+  ],
+  "serves": "work"
+}

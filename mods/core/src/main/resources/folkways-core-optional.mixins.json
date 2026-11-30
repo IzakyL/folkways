@@ -24,6 +24,7 @@
     "defaultRequire": 0
   },
   "client": [
+    "TomsTerminalScreenAccessor",
     "epicfight.EpicFightNetworkManagerEvidenceMixin",
     "epicfight.MinecraftReloadPairingGuardMixin",
     "epicfight.AnimationManagerPairingGuardMixin"

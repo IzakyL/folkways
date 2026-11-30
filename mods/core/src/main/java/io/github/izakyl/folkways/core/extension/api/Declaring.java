@@ -12,6 +12,7 @@ import io.github.izakyl.folkways.core.travel.api.Passage;
 import io.github.izakyl.folkways.core.travel.api.Passages;
 import io.github.izakyl.folkways.core.vocation.api.VocationSpec;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
+import io.github.izakyl.folkways.core.work.api.NodeKinds;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import net.minecraft.resources.ResourceLocation;
@@ -57,6 +58,10 @@ public final class Declaring extends Event implements IModBusEvent {
 
     public void residentKind(ResidentKind kind) {
         ResidentKinds.register(kind);
+    }
+
+    public void nodeKind(NodeKinds.Kind kind) {
+        NodeKinds.register(kind);
     }
 
     public void passage(Passage passage) {

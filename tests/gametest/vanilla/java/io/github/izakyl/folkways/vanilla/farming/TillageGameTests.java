@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.vanilla.farming;
 
-import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.front.api.Settings;
+import io.github.izakyl.folkways.core.front.api.ZoneView;
 import io.github.izakyl.folkways.core.testing.Proxies;
 import io.github.izakyl.folkways.core.work.api.Outcome;
 import io.github.izakyl.folkways.core.world.api.Stances;
@@ -9,6 +10,7 @@ import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -108,7 +110,7 @@ public final class TillageGameTests {
     public static void snowOverUntillableSoilOrWithoutAHoeIsLeftAlone(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos ground = helper.absolutePos(new BlockPos(2, 1, 2));
-        for (Block soil : List.of(Blocks.STONE, Blocks.FARMLAND, Blocks.COARSE_DIRT, Blocks.ROOTED_DIRT)) {
+        for (Block soil : List.of(Blocks.STONE, Blocks.FARMLAND)) {
             place(level, ground, soil.defaultBlockState());
             place(level, ground.above(), Blocks.SNOW.defaultBlockState());
             helper.assertFalse(Tillage.canTill(level, ground, level.getBlockState(ground), Tillage.PLAIN_HOE,
@@ -216,7 +218,7 @@ public final class TillageGameTests {
     public static void grassOverUntillableSoilOrWithoutAHoeIsLeftAlone(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos ground = helper.absolutePos(new BlockPos(2, 1, 2));
-        for (Block soil : List.of(Blocks.STONE, Blocks.FARMLAND, Blocks.COARSE_DIRT)) {
+        for (Block soil : List.of(Blocks.STONE, Blocks.FARMLAND)) {
             place(level, ground, soil.defaultBlockState());
             place(level, ground.above(), Blocks.SHORT_GRASS.defaultBlockState());
             till(level, ground, new ItemStack(Items.WOODEN_HOE));
@@ -257,6 +259,53 @@ public final class TillageGameTests {
         helper.assertTrue(level.getBlockState(ground).is(Blocks.FARMLAND), "bare soil is still tilled");
         helper.assertTrue(outcome instanceof Outcome.Done done && done.noises().size() == 1,
             "bare soil only makes the tilling noise");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 20)
+    public static void multiPassSoilsAreTilledByResidents(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos ground = helper.absolutePos(new BlockPos(2, 1, 2));
+        for (Block soil : List.of(Blocks.COARSE_DIRT, Blocks.ROOTED_DIRT)) {
+            for (Block cover : List.of(Blocks.AIR, Blocks.SHORT_GRASS, Blocks.SNOW)) {
+                place(level, ground, soil.defaultBlockState());
+                place(level, ground.above(), cover.defaultBlockState());
+                helper.assertTrue(Tillage.canTill(level, ground, level.getBlockState(ground), Tillage.PLAIN_HOE,
+                    Tillage.Clearing.ALL), "the multi-pass soil is planned");
+                Outcome outcome = till(level, ground, new ItemStack(Items.WOODEN_HOE));
+                helper.assertTrue(level.getBlockState(ground).is(Blocks.FARMLAND), "one job finishes tilling");
+                helper.assertTrue(level.getBlockState(ground.above()).isAir(), "the cover was cleared");
+                helper.assertTrue(outcome instanceof Outcome.Done done && done.made().stream()
+                    .filter(stack -> stack.is(Items.HANGING_ROOTS)).mapToInt(ItemStack::getCount).sum()
+                    == (soil == Blocks.ROOTED_DIRT ? 1 : 0), "only rooted dirt yields one hanging root");
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 20)
+    public static void multiPassSoilsAreTilledByPrint(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos coarse = helper.absolutePos(new BlockPos(2, 1, 2));
+        BlockPos rooted = coarse.east();
+        place(level, coarse, Blocks.COARSE_DIRT.defaultBlockState());
+        place(level, rooted, Blocks.ROOTED_DIRT.defaultBlockState());
+        place(level, coarse.above(), Blocks.SHORT_GRASS.defaultBlockState());
+        place(level, rooted.above(), Blocks.SNOW.defaultBlockState());
+        place(level, coarse.south(), Blocks.WATER.defaultBlockState());
+        Set<BlockPos> cells = Set.of(coarse, rooted);
+        Settings settings = Proxies.of(Settings.class, (proxy, method, args) -> true);
+        ZoneView zone = Proxies.of(ZoneView.class, (proxy, method, args) -> switch (method.getName()) {
+            case "cells" -> cells;
+            case "settings" -> settings;
+            default -> throw new AssertionError(method.getName());
+        });
+        Crop crop = Crop.of(level, coarse, ResourceLocation.withDefaultNamespace("wheat")).orElseThrow();
+        FieldPrinting.complete(level, zone, cells, crop, Set.of());
+        for (BlockPos ground : cells) {
+            helper.assertTrue(level.getBlockState(ground).is(Blocks.FARMLAND), "the print finishes tilling");
+            helper.assertTrue(level.getBlockState(ground.above()).is(Blocks.WHEAT), "the turned soil is planted");
+        }
         helper.succeed();
     }
 

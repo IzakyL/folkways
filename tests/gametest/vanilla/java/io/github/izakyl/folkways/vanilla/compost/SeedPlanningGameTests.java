@@ -187,6 +187,16 @@ public final class SeedPlanningGameTests {
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core")
     public static void realStoresAcrossDimensionsAndLocalPacksRefreshBetweenCalls(GameTestHelper helper) {
+        var level = helper.getLevel();
+        helper.startSequence().thenWaitUntil(() -> {
+            for (int x = 5; x <= 7; x++) {
+                helper.assertTrue(level.isPositionEntityTicking(helper.absolutePos(new BlockPos(x, 1, 4))),
+                    "local resident chunks must be entity ticking before registration");
+            }
+        }).thenExecute(() -> assertRealStoresAcrossDimensions(helper));
+    }
+
+    private static void assertRealStoresAcrossDimensions(GameTestHelper helper) {
         var level = helper.getLevel();var server = level.getServer();var nether = server.getLevel(Level.NETHER);
         helper.assertTrue(nether != null, "the normal test server provides its other dimension");
         var colony = Colonies.mint(server);var bodies = new ArrayList<ResidentEntity>();

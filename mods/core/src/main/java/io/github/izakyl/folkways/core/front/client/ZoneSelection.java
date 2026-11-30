@@ -1,7 +1,6 @@
 package io.github.izakyl.folkways.core.front.client;
 
 import net.neoforged.neoforge.network.PacketDistributor;
-import net.minecraft.client.gui.screens.ConfirmScreen;
 import io.github.izakyl.folkways.core.front.engine.net.ZoneImpactPacket;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -42,21 +41,20 @@ public final class ZoneSelection {
     private static BlockPos max;
     private static Direction aimedFace;
     private static int range = DEFAULT_RANGE;
+    /** Whether corners are set in the air at the reach, since the reach was set with the wheel for this box. */
+    private static boolean inAir;
+    /** The corner set first, which taking a step back returns to. */
+    private static BlockPos first;
+    private static BlockPos last;
 
     private static UUID selectedId;
 
     private ZoneSelection() {
     }
 
+    /** What a zone handed over would affect is confirmed in the inspector that handed it over. */
     public static void confirmImpact(ZoneImpactPacket packet) {
-        Minecraft minecraft = Minecraft.getInstance();
-        var previous = minecraft.screen;
-        minecraft.setScreen(new ConfirmScreen(confirmed -> {
-            minecraft.setScreen(previous);
-            if (confirmed) {
-                PacketDistributor.sendToServer(packet.request());
-            }
-        }, Component.translatable("folkways.preview.clear"), packet.affected()));
+        KindInspector.impact(packet);
     }
 
     public static void selected(UUID id) {
@@ -69,7 +67,7 @@ public final class ZoneSelection {
             || minecraft.player != null && aimedZone(minecraft.player).map(zone -> zone.id().equals(id)).orElse(false);
     }
 
-    public record Marked(BlockPos min, BlockPos max) {
+    public record Marked(BlockPos min, BlockPos max, BlockPos site) {
         public int sizeX() {
             return max.getX() - min.getX() + 1;
         }
@@ -94,14 +92,36 @@ public final class ZoneSelection {
         if (min == null || max == null) {
             return Optional.empty();
         }
-        return Optional.of(new Marked(min, max));
+        return Optional.of(new Marked(min, max, last));
     }
 
     public static void clear() {
         origin = null;
         min = null;
         max = null;
+        first = null;
+        last = null;
         aimedFace = null;
+        inAir = false;
+    }
+
+    /** Takes back the corner set last: a whole box goes back to its first corner, a first corner to nothing. */
+    static void undo() {
+        if (min != null && first != null) {
+            BlockPos kept = first;
+            boolean air = inAir;
+            clear();
+            origin = kept;
+            inAir = air;
+        } else if (origin != null) {
+            clear();
+            Draft.say(Component.translatable("folkways.zone.dropped"));
+        }
+    }
+
+    /** Whether corners go in the air at the reach the wheel set. */
+    static boolean inAir() {
+        return inAir;
     }
 
     public static boolean drafting() {
@@ -170,18 +190,19 @@ public final class ZoneSelection {
             return true;
         }
         if (min != null) {
+            boolean air = inAir;
             clear();
+            inAir = air;
         }
         BookTools.mark(player.level());
         if (origin == null) {
             origin = clicked;
-            Draft.say(Component.translatable("folkways.zone.corner"));
             return true;
         }
         setBox(origin, clicked);
+        first = origin;
+        last = clicked;
         origin = null;
-        Draft.say(Component.translatable("folkways.zone.marked",
-            max.getX() - min.getX() + 1, max.getY() - min.getY() + 1, max.getZ() - min.getZ() + 1));
         return true;
     }
 
@@ -196,6 +217,8 @@ public final class ZoneSelection {
                 return false;
             }
             range = Mth.clamp(range + step, MIN_RANGE, MAX_RANGE);
+            // The reach set, corners go in the air at it until the box is let go.
+            inAir = true;
             Draft.say(Component.translatable("folkways.zone.reach", range));
             return true;
         }
@@ -212,8 +235,6 @@ public final class ZoneSelection {
         if (gripped().size() > 1) {
             min = min.relative(axis, by);
             max = max.relative(axis, by);
-            BlockPos corner = shown(min);
-            Draft.say(Component.translatable("folkways.zone.shifted", corner.getX(), corner.getY(), corner.getZ()));
             return true;
         }
         if (gripped().getFirst().getAxisDirection() == Direction.AxisDirection.POSITIVE) {
@@ -221,8 +242,6 @@ public final class ZoneSelection {
         } else {
             min = clampBelow(min.relative(axis, by), max, axis);
         }
-        Draft.say(Component.translatable("folkways.zone.marked",
-            max.getX() - min.getX() + 1, max.getY() - min.getY() + 1, max.getZ() - min.getZ() + 1));
         return true;
     }
 
@@ -256,7 +275,7 @@ public final class ZoneSelection {
     }
 
     private static BlockPos aimedCell(Player player) {
-        if (FolkwaysClientGameEvents.modifierDown()) {
+        if (inAir) {
             // A cell in the air, at the reach the wheel set: on the ship the box is being marked on, if it is.
             BlockPos marking = origin != null ? origin : min;
             Aim aim = marking == null ? Aim.of(player) : Aim.of(player).in(player.level(), marking);
@@ -281,14 +300,14 @@ public final class ZoneSelection {
     }
 
     static Optional<ZoneSnapshot> aimedZone(Player player) {
-        if (!Layer.ZONES.shown()) {
-            return Optional.empty();
-        }
         Aim seen = Aim.of(player);
         ZoneSnapshot best = null;
         double bestDistance = Double.MAX_VALUE;
         double bestVolume = Double.MAX_VALUE;
         for (ZoneSnapshot zone : ColonyHighlightState.zones()) {
+            if (!Layer.zone(zone.delegation())) {
+                continue;
+            }
             // A zone keeps the cells of the ship it lies on, if it does: the ray is met there.
             Aim aim = seen.in(player.level(), zone.min());
             Vec3 eye = aim.from();

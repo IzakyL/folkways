@@ -18,9 +18,9 @@ export const COMMISSION = defineTask<Record<string, any>, Record<string, any>>({
   source: javaTask({
     imports: [
       "io.github.izakyl.folkways.core.front.engine.colony.ColonyGround",
-      "io.github.izakyl.folkways.vanilla.build.Commissions",
-      "io.github.izakyl.folkways.vanilla.build.draft.Hint",
-      "io.github.izakyl.folkways.vanilla.build.draft.Patterns",
+      "io.github.izakyl.folkways.core.build.Commissions",
+      "io.github.izakyl.folkways.core.build.draft.Hint",
+      "io.github.izakyl.folkways.core.build.draft.Patterns",
       "io.github.izakyl.folkways.core.front.api.Schema",
       "io.github.izakyl.folkways.core.item.api.ItemSpec",
       "net.minecraft.core.registries.Registries",

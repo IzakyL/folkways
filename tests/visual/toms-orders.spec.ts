@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { screen, tick, world, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
-import { clickElement, panelElements, waitForElement } from "../ldlib2";
+import { input, screen, tick, world, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { waitForGroundedPlayer, type Vec } from "../shared/colony/colony-founding";
 import { VisualRun } from "../shared/capture/visual-kit";
 import { BUDGET } from "../shared/harness/budgets";
@@ -9,13 +8,27 @@ import { seededServer } from "../shared/harness/mod-settings";
 import { tracePath } from "../shared/harness/out-paths";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { newRunId } from "../shared/harness/run-id";
-import { openTomsTerminal, orderAtTomsTerminal, stageTomsNetwork, ORDER_BUTTON, TOMS_ORDERS } from "../shared/ui/toms-orders";
+import {
+  gridSlot, openTomsRequests, openTomsTerminal, orderAtTomsTerminal, searchTerminal, showColonyGoods,
+  stageTomsNetwork, terminalFrame, TOMS_LABELS,
+} from "../shared/ui/toms-orders";
 
-const INGOT = "minecraft:iron_ingot";
 const BREAD = "minecraft:bread";
 
-// A Tom's terminal that is a colony store orders from the colony: the "Order…" button, the picker and the
-// requests it files, read back from the colony's order book.
+async function labels(client: MinecraftClient) {
+  return (await screen.widgets(client)).filter(widget => widget.visible).map(widget => widget.label ?? "");
+}
+
+async function settle(client: MinecraftClient, server: MinecraftServer, ticks = 6) {
+  for (let i = 0; i < ticks; i++) {
+    await tick.sprint(server, 1);
+    await frames(client, 2);
+  }
+}
+
+// A Tom's terminal that is a colony store orders from the colony: a button in the terminal's own column mixes the
+// goods the colony can make into the grid at count 0, clicking one asks how many and whether once or kept in stock,
+// and a second button lists this network's requests.
 test("ordering smelted goods from the colony at a Tom's storage terminal", async ({}, testInfo) => {
   test.setTimeout(BUDGET.heavy);
   const run = new VisualRun("toms-orders");
@@ -46,60 +59,86 @@ test("ordering smelted goods from the colony at a Tom's storage terminal", async
     expect(staged.enrolled.terminal, "the book enrols the terminal and its network").toBe("Went[]");
 
     await openTomsTerminal(client, server, terminal);
-    await run.shot(client, "01-terminal-button", {
-      subject: "A Tom's storage terminal that is a colony store wears an \"Order…\" button above its top-right corner",
+    const toggle = (await screen.widgets(client)).find(widget => widget.label === TOMS_LABELS.show)!;
+    const requestsButton = (await screen.widgets(client)).find(widget => widget.label === TOMS_LABELS.requests)!;
+    const frame = await terminalFrame(client);
+    run.note("column", { toggle, requestsButton, frame: { left: frame.left, top: frame.top } });
+    expect(toggle.x, "the toggle stands in the terminal's left column").toBeLessThan(frame.left);
+    expect(requestsButton.x).toBe(toggle.x);
+    expect(requestsButton.y).toBe(toggle.y + 18);
+    await input.move(client, { x: toggle.x + 8, y: toggle.y + 8 });
+    await frames(client, 3);
+    await run.shot(client, "01-toggle-button", {
+      subject: "The terminal's left column gains a colony-goods toggle and a requests button under Tom's own buttons; the toggle's hint shows",
       worldState: { terminal, colony: staged.colony_id },
       hard: true,
     });
 
-    let picker: unknown;
+    await showColonyGoods(client, server);
+    await input.move(client, gridSlot(frame, 0));
+    await frames(client, 3);
+    await run.shot(client, "02-colony-goods", {
+      subject: "With the toggle on, goods the colony can make (smelted at its furnace) fill the empty grid at count 0; the hovered one's tooltip says it can be ordered",
+      worldState: {},
+      hard: true,
+    });
+
+    const order: Record<string, unknown> = {};
     await orderAtTomsTerminal(client, server, {
+      item: "Iron Ingot",
       amount: 16,
-      catalog: { toggle: "Craftable", item: "Iron Ingot" },
       beforeConfirm: async () => {
-        const elements = await panelElements(client);
-        picker = elements.filter(element => element.id?.startsWith("folkways.toms.orders")).map(element =>
-          ({ id: element.id, text: element.text }));
-        await run.shot(client, "02-order-picker", {
-          subject: "The order panel: iron ingots selected directly in the terminal, 16 set with +10 and +1",
-          worldState: { picker },
+        order.once = await labels(client);
+        order.amount = (await screen.widgets(client)).find(widget => widget.className.includes("EditBox"))?.value;
+        await run.shot(client, "03-order-once", {
+          subject: "Clicking the count-0 iron ingot opens Tom's-style order window over the terminal: 16 set with the steps, ordered once",
+          worldState: { order },
           hard: true,
         });
       },
     });
-    run.note("picker", picker);
-    const confirmation = picker as Array<{ id?: string; text?: string }>;
-    expect(confirmation).toContainEqual({ id: TOMS_ORDERS.chosen, text: "Iron Ingot" });
-    for (const id of [TOMS_ORDERS.search, TOMS_ORDERS.offers, TOMS_ORDERS.requests]) {
-      expect(confirmation.some(element => element.id === id)).toBe(false);
-    }
+    expect(order.once).toContain(TOMS_LABELS.once);
+    expect(order.amount, "the steps set 16").toBe("16");
 
-    await screen.clickWidget(client, { label: ORDER_BUTTON });
-    await tick.sprint(server, 1);
-    const status = (await waitForElement(client, { id: TOMS_ORDERS.status(INGOT) })).text;
-    expect(["Waiting", "In progress", "Stalled"]).toContain(status);
-    const row = (await panelElements(client)).filter(element => (element.text ?? "").includes("16 × Iron Ingot"));
-    expect(row.length, "the pending request names its count and goods").toBeGreaterThan(0);
-    run.note("ordered", { status });
-    await run.shot(client, "03-order-pending", {
-      subject: "After Order: the request for 16 iron ingots is listed for this network with its status and a cancel button",
-      worldState: { status },
+    await orderAtTomsTerminal(client, server, {
+      item: "Glass",
+      amount: 32,
+      keep: true,
+      button: "middle",
+      beforeConfirm: async () => {
+        order.keep = await labels(client);
+        await run.shot(client, "04-order-keep", {
+          subject: "Middle-clicking the count-0 glass, the order window switched to keep 32 in stock with a standing order",
+          worldState: { order },
+          hard: true,
+        });
+      },
+    });
+    expect(order.keep).toContain(TOMS_LABELS.keep);
+    run.note("order", order);
+
+    await searchTerminal(client, server, "");
+    await openTomsRequests(client, server);
+    const listed = await labels(client);
+    run.note("requests", listed);
+    expect(listed).toContain("16 × Iron Ingot");
+    expect(listed).toContain("32 × Glass");
+    expect(listed.some(label => label.startsWith("Kept at 32"))).toBe(true);
+    expect(listed.some(label => ["Waiting", "In progress", "Stalled"].includes(label))).toBe(true);
+    await run.shot(client, "05-requests", {
+      subject: "The requests window lists only this network's requests: 16 iron ingots once and 32 glass kept in stock, each with its state and a cancel button",
+      worldState: { listed },
       hard: true,
     });
 
-    await clickElement(client, { id: TOMS_ORDERS.cancel(INGOT) });
+    await screen.clickWidget(client, { label: "Cancel Iron Ingot" });
     let gone = false;
     for (let attempt = 0; attempt < 40 && !gone; attempt++) {
-      await tick.sprint(server, 1);
-      await frames(client, 2);
-      gone = !(await panelElements(client)).some(element => element.id === TOMS_ORDERS.request(INGOT));
+      await settle(client, server, 1);
+      gone = !(await labels(client)).includes("16 × Iron Ingot");
     }
     expect(gone, "cancelling withdraws the request").toBe(true);
-    await run.shot(client, "04-order-cancelled", {
-      subject: "After cancel: the request is withdrawn and the list is empty again",
-      worldState: {},
-      hard: true,
-    });
+    expect(await labels(client)).toContain("32 × Glass");
   } catch (error) {
     pair?.failing(error);
     throw error;

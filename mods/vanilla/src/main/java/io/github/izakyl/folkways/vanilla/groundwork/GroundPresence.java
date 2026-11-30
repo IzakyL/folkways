@@ -18,10 +18,11 @@ import io.github.izakyl.folkways.core.front.api.Settings;
 import io.github.izakyl.folkways.core.front.api.ZoneView;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.card.api.notice.Notice;
-import io.github.izakyl.folkways.vanilla.build.Blueprint;
-import io.github.izakyl.folkways.vanilla.build.BlueprintBlock;
-import io.github.izakyl.folkways.vanilla.build.BlueprintVolume;
-import io.github.izakyl.folkways.vanilla.build.BuildOrders;
+import io.github.izakyl.folkways.core.build.Blueprint;
+import io.github.izakyl.folkways.core.build.BlueprintBlock;
+import io.github.izakyl.folkways.core.build.BlueprintVolume;
+import io.github.izakyl.folkways.core.build.BuildOrders;
+import io.github.izakyl.folkways.core.build.DistrictPreparation;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -219,8 +220,8 @@ final class GroundPresence implements HoldingKind {
                 refusal = Optional.of(GroundRefusal.ORDER_TOO_LARGE);
                 return;
             }
-            Blueprint blueprint = new Blueprint(UUID.randomUUID(), "groundwork", blocks, List.of(), List.of(),
-                volume.get(), level.getGameTime(), true);
+            Blueprint blueprint = new Blueprint(UUID.randomUUID(), DistrictPreparation.DRAWING, blocks, List.of(),
+                List.of(), volume.get(), level.getGameTime(), true);
             if (BuildOrders.fileOnce(colony, level, blueprint, view.at(origin))) {
                 initialized.add(zone);
             } else {
@@ -247,8 +248,12 @@ final class GroundPresence implements HoldingKind {
 
     private final PastDay made = new PastDay();
 
+    private final GroundworkDistricts districts;
+
     GroundPresence(Colony colony) {
         this.colony = colony;
+        this.districts = new GroundworkDistricts(colony);
+        PastDay.tally(colony, made);
         this.sweep = new Sweep(colony, GroundworkContent.ID, 100);
         Reader kept = Reader.of(colony.kept(GroundworkContent.ID));
         if (kept.keys().isEmpty()) {
@@ -309,6 +314,7 @@ final class GroundPresence implements HoldingKind {
         sites.keySet().retainAll(seen);
         initialized.retainAll(seen);
         keepMade();
+        districts.advance(server);
     }
 
     public void closed(Closing why) {

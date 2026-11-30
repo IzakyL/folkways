@@ -9,6 +9,7 @@ import com.simibubi.create.content.trains.schedule.destination.DestinationInstru
 import com.simibubi.create.content.trains.station.GlobalStation;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.Controls;
+import io.github.izakyl.folkways.core.colony.api.Visibility;
 import io.github.izakyl.folkways.core.facility.api.RoutineCards;
 import io.github.izakyl.folkways.core.facility.api.RuntimeFacilities;
 import io.github.izakyl.folkways.core.facility.api.control.Control;
@@ -29,8 +30,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.Set;
+import java.util.UUID;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -94,7 +95,7 @@ public record RailDrive(CarriageContraptionEntity entity, Train train) implement
         }
         return Optional.of(new RuntimeFacilities.RuntimeFacility(
             RoutineCards.destinationAndDeposit(drive.train.id, "train_" + drive.train.id, drive.anchor(), controls,
-                "destination", cargoPorts, loaded.stream().map(each -> each.getUUID()).toList()), Component.translatable("folkways.create.train.facility"), true, seats,
+                "destination", cargoPorts, loaded.stream().map(each -> each.getUUID()).toList()), Component.translatable("folkways.create.train.facility"), Visibility.SHOWN, seats,
             Optional.empty()));
     }
 

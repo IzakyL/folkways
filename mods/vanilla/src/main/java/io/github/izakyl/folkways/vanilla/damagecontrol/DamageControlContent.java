@@ -47,7 +47,7 @@ public final class DamageControlContent {
     public static void enroll(Registering event) {
         event.holding(ID, colony -> colony.service(ID, DamageControlPresence.class).map(HoldingKind.class::cast));
         List<Schema.Setting> settings = List.of(flag("extinguish", true),
-            flag("repair", false), flag("refill", true));
+            flag("repair", true), flag("refill", true));
         event.enrollment(ID, new Enrollment(List.of(new Delegation(ID,
             new Shape.Volume(FolkwaysVanillaConfig.maxDamageControlCells()), new Schema(settings),
             ResourceLocation.withDefaultNamespace("water_bucket")).in(Category.DEFENSE)),

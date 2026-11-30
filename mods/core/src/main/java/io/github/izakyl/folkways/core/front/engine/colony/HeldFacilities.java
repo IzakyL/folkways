@@ -1,13 +1,17 @@
 package io.github.izakyl.folkways.core.front.engine.colony;
 
+import io.github.izakyl.folkways.core.colony.api.Visibility;
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.colony.api.Claim;
+import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import io.github.izakyl.folkways.core.facility.api.Facility;
+import io.github.izakyl.folkways.core.facility.api.Facilities;
+import io.github.izakyl.folkways.core.facility.api.Contribution;
 import io.github.izakyl.folkways.core.facility.api.FacilityExtent;
 import io.github.izakyl.folkways.core.facility.api.Operating;
 import io.github.izakyl.folkways.core.facility.api.Operations;
@@ -50,6 +54,25 @@ public final class HeldFacilities {
         Operations.listing(HeldFacilities::all);
     }
 
+    public static void refresh(Colony colony, MinecraftServer server, Map<Held, Runnable> installed) {
+        List<Held> current = all(colony);
+        installed.entrySet().removeIf(entry -> {
+            Held held = entry.getKey();
+            if (current.contains(held) && held.loaded(server)
+                    .filter(level -> Facilities.registered(level, colony.id(), held.id())).isPresent()) {
+                return false;
+            }
+            entry.getValue().run();
+            return true;
+        });
+        for (Held held : current) {
+            if (!installed.containsKey(held)) {
+                held.loaded(server).filter(level -> !Facilities.registered(level, colony.id(), held.id()))
+                    .ifPresent(level -> installed.put(held, Facilities.register(level, colony, held)));
+            }
+        }
+    }
+
     public static Optional<Held> find(Colony colony, UUID id) {
         return colony.claim(id)
             .filter(holding -> site(holding).isPresent())
@@ -61,7 +84,8 @@ public final class HeldFacilities {
     public static Optional<Held> at(ServerLevel level, Colony colony, net.minecraft.core.BlockPos clicked) {
         return ColonyGround.heldAt(level, colony, ColonySites.anchor(level, clicked))
             .or(() -> ColonyGround.heldAt(level, colony, clicked))
-            .flatMap(holding -> find(colony, holding.id()));
+            .flatMap(holding -> find(colony, holding.id()))
+            .or(() -> all(colony).stream().filter(held -> held.site().equals(WorldPos.of(level, clicked))).findFirst());
     }
 
     /** Every held thing of the colony that is a facility. */
@@ -77,6 +101,9 @@ public final class HeldFacilities {
     }
 
     private static Optional<WorldPos> site(Claim holding) {
+        if (holding.site().isPresent()) {
+            return holding.site();
+        }
         return switch (holding.what()) {
             case Claimed.Area area -> area.covered().stream().findFirst();
             case Claimed.Line line -> line.points().stream().findFirst();
@@ -87,6 +114,31 @@ public final class HeldFacilities {
     }
 
     public record Held(Colony colony, Claim holding, Delegation delegation) implements Operating, Facility {
+
+        @Override
+        public Visibility visibility() {
+            return holding.visibility();
+        }
+
+        @Override
+        public Optional<UUID> parent() {
+            return holding.parent();
+        }
+
+        @Override
+        public boolean covers(ServerLevel level, WorldPos pos) {
+            if (site().equals(pos)) {
+                return true;
+            }
+            return switch (holding.what()) {
+                case Claimed.Area area -> area.covered().contains(pos);
+                case Claimed.Line line -> line.points().contains(pos);
+                case Claimed.Block block -> Facility.super.covers(level, pos)
+                    || pos.in(level) && block.cell().equals(WorldPos.of(level,
+                        ColonySites.anchor(level, pos.block(level))));
+                default -> Facility.super.covers(level, pos);
+            };
+        }
 
         @Override
         public ResourceLocation kind() {
@@ -110,7 +162,7 @@ public final class HeldFacilities {
         /** The held thing as its kinds see it. */
         public HoldingKind.Held view() {
             ColonyFront front = ColonyFront.of(colony);
-            return new HoldingKind.Held(colony, holding.id(), delegation.id(), site(),
+            return new HoldingKind.Held(colony, holding.id(), delegation.id(), holding.what().singleCell().orElse(site()),
                 holding.what() instanceof Claimed.Area ? front.zone(holding.id()).map(zone -> zone) : Optional.empty(),
                 holding.what() instanceof Claimed.Line ? front.path(holding.id()).map(path -> path) : Optional.empty(),
                 front.drawn(holding.id()).orElseGet(ColonySettings::empty));
@@ -131,6 +183,20 @@ public final class HeldFacilities {
         }
 
         @Override
+        public Optional<Component> invalidReason(ServerLevel level) {
+            if (colony.view(level).suspended(id())) {
+                return Optional.of(Component.translatable("folkways.facility.invalid.block"));
+            }
+            HoldingKind.Held held = view();
+            return kinds().stream().flatMap(kind -> kind.invalidReason(held, level).stream()).findFirst();
+        }
+
+        @Override
+        public List<Contribution> projections(ServerLevel level, Map<String, Value> readings) {
+            return kinds().stream().flatMap(kind -> kind.projections(view(), level).stream()).toList();
+        }
+
+        @Override
         public Component title() {
             return Component.translatable("folkways.delegation." + delegation.id().getNamespace() + "."
                 + delegation.id().getPath());
@@ -147,15 +213,9 @@ public final class HeldFacilities {
             elements.add(new Card.Element.Lines());
             elements.addAll(SchemaCards.elements(delegation.schema()));
             kinds().forEach(kind -> elements.addAll(kind.elements()));
-            if (releasable()) {
-                elements.add(new Card.Element.Button(RELEASE, Optional.empty(), Map.of(),
-                    Optional.of(new Card.Label("folkways.selection.release", true))));
-            }
-            return new Card(elements);
-        }
-
-        private boolean releasable() {
-            return holding.what() instanceof Claimed.Area || holding.what() instanceof Claimed.Line;
+            elements.add(new Card.Element.Button(RELEASE, Optional.empty(), Map.of(),
+                Optional.of(new Card.Label("folkways.selection.release", true)), true));
+            return new Card(elements, List.of(), List.of(), Card.Places.ON_TOP);
         }
 
         @Override
@@ -224,6 +284,10 @@ public final class HeldFacilities {
 
         @Override
         public List<DefinedFacilities.Problem> run(ServerPlayer by, String routine, Map<String, Value> arguments) {
+            if (routine.equals(RELEASE) && holding.what().singleCell().isPresent()) {
+                colony.release(holding.id(), ClaimRelease.LET_GO);
+                return List.of();
+            }
             HoldingKind.Held view = view();
             for (HoldingKind kind : kinds()) {
                 var done = kind.act(view, by, routine, arguments);
@@ -231,7 +295,7 @@ public final class HeldFacilities {
                     return done.get();
                 }
             }
-            if (routine.equals(RELEASE) && releasable()) {
+            if (routine.equals(RELEASE)) {
                 return ColonyFront.of(colony).erase(holding.id()) ? List.of()
                     : List.of(new DefinedFacilities.Problem("routine", "refused", routine));
             }
@@ -271,6 +335,10 @@ public final class HeldFacilities {
             ColonyView view = colony.view(level);
             HoldingKind.Held held = view();
             List<Line> lines = new ArrayList<>();
+            var invalid = invalidReason(level);
+            if (invalid.isPresent()) {
+                return List.of(Line.text(invalid.get()));
+            }
             kinds().forEach(kind -> lines.addAll(kind.lines(held, view)));
             held.zone().ifPresent(zone -> lines.addAll(ColonyStalls.lines(colony, level, zone.cells()::contains)));
             return lines;

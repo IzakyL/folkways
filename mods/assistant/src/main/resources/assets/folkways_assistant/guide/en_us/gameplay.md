@@ -319,7 +319,7 @@ or a data pack, then run `/reload`.
 ## Gathering wild food
 <!-- guide:groundwork-gathering-wild-food -->
 
-In a groundwork zone, enable **Forage** and leave **Clear** and **Fill** off. Farmers then break the marked food
+In a clearing zone, enable **Forage** and leave **Clear** and **Fill** off. Farmers then break the marked food
 plants and carry their normal drops to colony storage. Forage is off by default.
 
 Foraging clears land rather than harvesting it: sweet berry bushes, cave vines and other wild plants are removed and
@@ -337,12 +337,12 @@ Pam's HarvestCraft 2 Crops (the six gardens) and Supplementaries (wild flax). No
 mushrooms, ordinary crop fields and leaves. Croptopia plants are not included by default. A data pack can add plants
 to the `#folkways_vanilla:forage` block tag.
 
-Groundwork runs once: finished targets are not revisited. Redraw the zone or change its settings to find new targets.
+Clearing runs once: finished targets are not revisited. Redraw the zone or change its settings to find new targets.
 
 ## Fallen logs
 <!-- guide:groundwork-fallen-logs -->
 
-A groundwork zone's **Fell trees** setting also clears fallen logs: horizontal logs resting on solid ground, with no
+A clearing zone's **Fell trees** setting also clears fallen logs: horizontal logs resting on solid ground, with no
 upright log or leaves attached. Moss carpets, vines, mushrooms and ferns on or beside a log are collected with it,
 even just outside the zone. Quark hollow logs count as fallen logs.
 

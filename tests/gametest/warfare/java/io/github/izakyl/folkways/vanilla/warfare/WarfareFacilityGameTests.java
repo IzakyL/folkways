@@ -110,7 +110,7 @@ public final class WarfareFacilityGameTests {
                 "ammunition", List.of(List.of(BuiltInRegistries.ITEM.getKey(shell).toString(), 1))))),
             "readings", Map.of("nearby", Map.of("probe", "folkways_vanilla:hostile_within", "range", 48)),
             "triggers", Map.of("order", Map.of("kind", "manual", "routine", "shoot")),
-            "ui", Map.of("card", List.of(), "overlay", List.of(Map.of("range", "nearby"), Map.of("path", "shoot"))));
+            "ui", Map.of("card", Map.of(), "overlay", List.of(Map.of("range", "nearby"), Map.of("path", "shoot"))));
         var preview = services.preview(name, Optional.of(data));
         helper.assertTrue(preview.problems().isEmpty(), "turret facility validates: " + preview.problems());
         helper.assertTrue(services.apply(preview).isEmpty(), "turret facility installed");

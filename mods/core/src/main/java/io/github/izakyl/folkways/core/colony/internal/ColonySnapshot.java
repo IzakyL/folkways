@@ -76,10 +76,18 @@ public final class ColonySnapshot implements ColonyView {
     }
 
     @Override
+    public boolean suspended(UUID claim) {
+        return colony.claims().suspended(claim);
+    }
+
+    @Override
     public Set<BlockPos> blocks(ResourceLocation owner) {
         return blocks.computeIfAbsent(owner, key -> {
             Set<BlockPos> found = new LinkedHashSet<>();
             for (Claim claim : colony.claims().of(key)) {
+                if (suspended(claim.id())) {
+                    continue;
+                }
                 claim.what().singleCell().flatMap(cell -> WorldSpaces.storage(level, cell)).filter(level::isLoaded).ifPresent(found::add);
             }
             return Set.copyOf(found);

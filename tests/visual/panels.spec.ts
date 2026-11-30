@@ -326,6 +326,8 @@ test("panels and item models on camera", async ({}, testInfo) => {
     await clickElement(client, { id: "folkways.metrics.raze.back" });
     await safeAction(() => frames(client, 2));
 
+    expect((await panelElements(client)).some(element =>
+      element.id === "folkways.book.scope.6ab7c31b-cfed-3b47-b192-3f94f39486b0")).toBe(false);
     await openSettingsScope(server, client, "folkways_vanilla:composting", "folkways.card.flag.enabled");
     await tick.sprint(server, 5);
     await safeAction(() => frames(client, 3));
@@ -334,7 +336,7 @@ test("panels and item models on camera", async ({}, testInfo) => {
       worldState: { tokens: await tokensOf(client) }, hard: true,
     });
 
-    const tools = await openSettingsScope(server, client, "folkways_vanilla:building", "folkways.card.items.tool");
+    const tools = await openSettingsScope(server, client, "folkways_core:building", "folkways.card.items.tool");
     await clickElement(client, tools, { scrollIntoView: true });
     await softly(() => waitForElement(client, { id: "folkways.selector.close" }, { timeoutMs: 8_000 }));
     await tick.sprint(server, 5);

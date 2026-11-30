@@ -44,6 +44,7 @@ final class PasturePresence implements HoldingKind {
 
     PasturePresence(Colony colony) {
         this.colony = colony;
+        PastDay.tally(colony, made);
         this.sweep = new Sweep(colony, PastureContent.ID, 100);
         this.herd = new Herd(this::remember, made);
         this.apiaries = new Apiaries(colony, made, sweep::nudge);

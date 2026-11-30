@@ -18,6 +18,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.ItemAbilities;
 
@@ -65,6 +67,10 @@ final class TillNode extends FarmNode {
         Optional<BlockState> turned = crop.tilled(level, ground, state, hoe);
         if (turned.isEmpty()) {
             return new Outcome.Done(heard, taken, Optional.empty());
+        }
+        // Vanilla's first pass on rooted dirt yields one hanging root; later passes yield nothing.
+        if (state.is(Blocks.ROOTED_DIRT)) {
+            taken.add(new ItemStack(Items.HANGING_ROOTS));
         }
         level.setBlock(ground, turned.get(), 3);
         heard.add(WorkNoise.placed(ground, turned.get()));

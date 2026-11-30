@@ -3,12 +3,12 @@ package io.github.izakyl.folkways.assistant.tool;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import io.github.izakyl.folkways.assistant.AssistantMod;
-import io.github.izakyl.folkways.assistant.tool.api.ToolReply;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
 import io.github.izakyl.folkways.assistant.tool.internal.Guide;
 import io.github.izakyl.folkways.assistant.tool.internal.MechanicsReads;
 import io.github.izakyl.folkways.assistant.tool.internal.ReadTools;
 import io.github.izakyl.folkways.assistant.tool.internal.ScriptApi;
-import io.github.izakyl.folkways.assistant.tool.internal.ToolText;
+import io.github.izakyl.folkways.core.state.internal.ToolText;
 import io.github.izakyl.folkways.core.colony.charter.Charter;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
@@ -81,7 +81,7 @@ public final class MechanicsGameTests {
                             "minecraft:smoker", "minecraft:composter")), "main vanilla station types: " + ids);
                     helper.assertFalse(stations.data().has("colony_id"), "catalogue has no colony capture");
                     helper.assertTrue(ids(read(fixture, "vocations", null, null)).containsAll(Set.of(
-                            "folkways_vanilla:crafting", "folkways_vanilla:building", "folkways_vanilla:farming", "folkways_vanilla:fishing",
+                            "folkways_vanilla:crafting", "folkways_core:building", "folkways_vanilla:farming", "folkways_vanilla:fishing",
                             "folkways_vanilla:herding", "folkways_core:hauling", "folkways_vanilla:patrolling")), "registered trades");
                     var zones = read(fixture, "zones", null, null);
                     helper.assertTrue(ids(zones).containsAll(Set.of("folkways_vanilla:farm", "folkways_vanilla:ground",

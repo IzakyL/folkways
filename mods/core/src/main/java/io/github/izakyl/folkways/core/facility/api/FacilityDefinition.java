@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.facility.api;
 
+import io.github.izakyl.folkways.core.colony.api.Visibility;
 import io.github.izakyl.folkways.core.facility.api.control.Motion;
 import io.github.izakyl.folkways.core.facility.api.control.Control;
 import io.github.izakyl.folkways.core.facility.api.control.ControlRef;
@@ -11,6 +12,8 @@ import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.world.api.Realm;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
+import io.github.izakyl.folkways.core.card.api.notice.Line;
+import net.minecraft.network.chat.Component;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -34,7 +37,21 @@ public record FacilityDefinition(UUID id, WorldPos anchor, Map<String, Placed> c
                      Map<String, Value> parameters, Map<String, Probed> probes,
                      String name, FacilityExtent extent, Card card, List<Gate> gates,
                      Map<String, Switch> switches, Optional<FacilityWorkshop> workshop, List<Lane> lanes,
-                     List<MovingKeepout> keepouts, Map<String, PostDefinition> posts, List<Ride> rides) implements Facility {
+                     List<MovingKeepout> keepouts, Map<String, PostDefinition> posts, List<Ride> rides,
+                     Visibility visibility) implements Facility {
+
+    public FacilityDefinition(UUID id, WorldPos anchor, Map<String, Placed> controls, Map<String, Routine.Use> routines,
+                  Map<String, Value> parameters, Map<String, Probed> probes, String name, FacilityExtent extent,
+                  Card card, List<Gate> gates, Map<String, Switch> switches, Optional<FacilityWorkshop> workshop,
+                  List<Lane> lanes, List<MovingKeepout> keepouts, Map<String, PostDefinition> posts, List<Ride> rides) {
+        this(id, anchor, controls, routines, parameters, probes, name, extent, card, gates, switches, workshop,
+            lanes, keepouts, posts, rides, Visibility.SHOWN);
+    }
+
+    public FacilityDefinition withVisibility(Visibility visibility) {
+        return new FacilityDefinition(id, anchor, controls, routines, parameters, probes, name, extent, card, gates,
+            switches, workshop, lanes, keepouts, posts, rides, visibility);
+    }
 
     public FacilityDefinition(UUID id, WorldPos anchor, Map<String, Placed> controls, Map<String, Routine.Use> routines,
                   Map<String, Value> parameters, Map<String, Probed> probes, String name,
@@ -198,6 +215,31 @@ public record FacilityDefinition(UUID id, WorldPos anchor, Map<String, Placed> c
         projected.add(new Contribution.Parts(parts));
         projected.add(new Contribution.Protection(Set.copyOf(extent.cells())));
         return List.copyOf(projected);
+    }
+
+    @Override
+    public Optional<Component> invalidReason(ServerLevel level) {
+        var resolved = resolve(level);
+        var missing = controls.keySet().stream().filter(name -> !resolved.containsKey(name)).findFirst();
+        if (missing.isPresent()) {
+            return Optional.of(Component.translatable("folkways.facility.invalid.control", missing.get()));
+        }
+        for (var entry : probes.entrySet()) {
+            Probed probe = entry.getValue();
+            if (probe.source().isEmpty()) {
+                WorldPos at = anchor.at(anchor.cell().offset(probe.offset()));
+                if (Readings.of(probe.probe(), at, probe.config()).flatMap(reading -> reading.read(level)).isEmpty()) {
+                    return Optional.of(Component.translatable("folkways.facility.invalid.reading", entry.getKey()));
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    @Override
+    public List<Line> lines(ServerLevel level, Map<String, Value> readings) {
+        return invalidReason(level).map(reason -> List.of(Line.text(reason)))
+            .orElse(List.of());
     }
 
     @Override

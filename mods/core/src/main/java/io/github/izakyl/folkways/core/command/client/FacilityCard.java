@@ -7,26 +7,32 @@ import io.github.izakyl.folkways.core.card.client.CardView;
 import io.github.izakyl.folkways.core.card.net.CardStatus;
 import io.github.izakyl.folkways.core.command.combat.net.ClientUnits;
 import io.github.izakyl.folkways.core.command.combat.net.UnitSnapshot;
+import io.github.izakyl.folkways.core.front.api.ui.Dock;
+import io.github.izakyl.folkways.core.facility.api.CardPlaces;
 import io.github.izakyl.folkways.core.front.client.Overhead;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The selected facility's card in the command view: the card as every window draws it, with the command view's
- * hotkeys on its commands and targets picked in the world.
+ * The selected facility's card in the command view: the controls of its control side, drawn small as a card standing
+ * in the world is, with the command view's hotkeys on its commands and targets picked in the world. What that side
+ * tells is the card the facility wears in the world.
  */
 final class FacilityCard implements UnitWindow.Panel, CardView.Host {
     static final ItemStack ICON = new ItemStack(Items.LEVER);
-    private static final float FRAME_WIDTH = 34;
-    private static final float TITLE_AND_FRAME = 22 + 22;
+    static final CardView.Quadrant QUADRANT = new CardView.Quadrant(Card.Side.CONTROL, Card.Face.CONTROL);
+    private static final float FRAME_WIDTH = 8;
+    static final float TITLE_AND_FRAME = 22 + 22;
     private static final float WAITING = 12 + 5 + 12;
 
     private final UnitWindow owner;
@@ -51,12 +57,37 @@ final class FacilityCard implements UnitWindow.Panel, CardView.Host {
         return true;
     }
 
+    /**
+     * Where the card stands beside the facility: where the server says, or, until it has, where the selection's body
+     * and card put it.
+     */
+    Optional<Dock.Spot> spot() {
+        if (unit == null) {
+            return Optional.empty();
+        }
+        Optional<Dock.Spot> told = ClientUnits.facilityStatus(unit.id())
+            .flatMap(status -> status.site().flatMap(site -> status.stands().map(at -> new Dock.Spot(site.pos(), at))));
+        Level level = Minecraft.getInstance().level;
+        if (told.isPresent() || level == null || !unit.position().in(level)) {
+            return told;
+        }
+        UnitSnapshot.FacilityUnit facility = unit.facility().orElseThrow();
+        return CardPlaces.control(level, unit.position(), facility.extent(), facility.card().places())
+            .map(at -> new Dock.Spot(unit.position().block(level), at));
+    }
+
+    /** Whether the facility's card has no controls on its control side, so nothing stands beside it. */
+    boolean empty() {
+        return unit == null || QUADRANT.of(ClientUnits.facilityStatus(unit.id()).map(CardStatus::card)
+            .orElseGet(() -> unit.facility().orElseThrow().card())).isEmpty();
+    }
+
     /** Until the server's status comes, what the selection already says about the facility. */
     private CardStatus known() {
         UnitSnapshot.FacilityUnit facility = unit.facility().orElseThrow();
         return new CardStatus(unit.owner().orElse(new UUID(0, 0)), unit.id(), unit.name(), facility.card(),
             facility.parameters(), facility.triggers(), List.of(), Map.of(), List.of(), Optional.empty(), List.of(),
-            Map.of(), List.of());
+            Map.of(), List.of(), Optional.empty(), Optional.empty());
     }
 
     @Override
@@ -94,6 +125,16 @@ final class FacilityCard implements UnitWindow.Panel, CardView.Host {
     // ---------------------------------------------------------------- what the command view does for the card
 
     @Override
+    public Optional<CardView.Quadrant> quadrant() {
+        return Optional.of(QUADRANT);
+    }
+
+    @Override
+    public boolean compact() {
+        return true;
+    }
+
+    @Override
     public KeyMapping key(int slot) {
         return CombatKeys.facilityKey(slot);
     }
@@ -115,7 +156,7 @@ final class FacilityCard implements UnitWindow.Panel, CardView.Host {
 
     @Override
     public UIElement desk(UIElement asking) {
-        return owner.desk();
+        return Dock.desk().orElseGet(owner::desk);
     }
 
     @Override

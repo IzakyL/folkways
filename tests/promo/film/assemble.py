@@ -1,6 +1,5 @@
-"""Join the rendered shots with crossfades, lay the music under them and encode two films:
-folkways-promo-upload.mp4 at the size the takes were filmed at, for the video platform, and
-folkways-promo-preview.mp4 at 720p30, small enough to stream for a look."""
+"""Join the rendered shots with crossfades, lay the music under them and encode the film, folkways-promo.mp4, at the
+size the takes were filmed at."""
 import glob, json, os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILM = os.path.normpath(os.path.join(HERE, "..", "..", "out", "promo", "film"))
@@ -45,25 +44,19 @@ for i in range(1, len(segs)):
     v, a = f"v{i}", f"a{i}"
     acc = off + segs[i][1]
 n = len(segs)
-fc.append(f"[{v}]fade=t=in:st=0:d=1.2,fade=t=out:st={total-1.8:.3f}:d=1.8,split[full][small]")
-fc.append("[small]scale=1280:720:flags=lanczos,fps=30[preview]")
+fc.append(f"[{v}]fade=t=in:st=0:d=1.2,fade=t=out:st={total-1.8:.3f}:d=1.8[full]")
 fc.append(f"[{n}:a]aresample=48000,volume=0.9[m]")
 fc.append(f"[{a}][m]amix=inputs=2:duration=first:normalize=0,afade=t=in:d=1,afade=t=out:st={total-2.5:.3f}:d=2.5,"
-          "alimiter=limit=0.95,asplit[afull][apreview]")
+          "alimiter=limit=0.95[afull]")
 open(GRAPH, "w").write(";\n".join(fc))
 
-# The upload keeps all the detail the platform will re-encode from; the preview is capped to stream anywhere.
+# The film keeps all the detail a video platform will re-encode from.
 four_k = H >= 2160
-upload = ["-map", "[full]", "-map", "[afull]",
-          "-c:v", "libx264", "-preset", "slow", "-crf", "16",
-          "-maxrate", "60M" if four_k else "20M", "-bufsize", "120M" if four_k else "40M",
-          "-profile:v", "high", "-level:v", "5.2" if four_k else "4.2",
-          "-g", "120", "-keyint_min", "120", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
-          "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", os.path.join(FILM, f"{NAME}-upload.mp4")]
-preview = ["-map", "[preview]", "-map", "[apreview]",
-           "-c:v", "libx264", "-preset", "slow", "-crf", "24", "-maxrate", "2.5M", "-bufsize", "5M",
-           "-profile:v", "high", "-level:v", "4.0", "-g", "60", "-keyint_min", "60", "-sc_threshold", "0",
-           "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
-           os.path.join(FILM, f"{NAME}-preview.mp4")]
+film = ["-map", "[full]", "-map", "[afull]",
+        "-c:v", "libx264", "-preset", "slow", "-crf", "16",
+        "-maxrate", "60M" if four_k else "20M", "-bufsize", "120M" if four_k else "40M",
+        "-profile:v", "high", "-level:v", "5.2" if four_k else "4.2",
+        "-g", "120", "-keyint_min", "120", "-sc_threshold", "0", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "320k", "-movflags", "+faststart", os.path.join(FILM, f"{NAME}.mp4")]
 subprocess.run(["ffmpeg", "-v", "error", "-y", *inp, "-/filter_complex", GRAPH,
-                *upload, *preview], check=True)
+                *film], check=True)

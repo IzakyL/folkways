@@ -137,7 +137,7 @@ for (const locale of ["en_us", "zh_cn"]) {
         + `"dimension": "minecraft:overworld", "points": ${JSON.stringify(points)}})`;
       const changes = [
         ["residents", 'set("residents/" + ls("residents")[0] + "/name", "Rowan")'],
-        ["work", 'set("residents/" + ls("residents")[0] + "/work/folkways_vanilla:building", {"allowed": False})'],
+        ["work", 'set("residents/" + ls("residents")[0] + "/work/folkways_core:building", {"allowed": False})'],
         ["settings", 'set("scripts/visual_example", "def example():\\n    return 1\\n")'],
         ["drawings", `set("facilities/visual-patrol", ${JSON.stringify({
           dimension: "minecraft:overworld", kind: "folkways_vanilla:patrol", points,

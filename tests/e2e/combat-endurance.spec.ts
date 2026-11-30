@@ -96,7 +96,7 @@ test("GUARD survives two combat rounds, returns to its slot, then resumes real w
 
     // Observe a real groundwork node before GUARD takes precedence; don't synthesize doing/navigation state.
     await waitFor("groundwork labor begins before combat", reading =>
-      reading.doing.startsWith("folkways_vanilla:clearing") && reading.workBlock === "minecraft:dirt", 900, 5);
+      reading.doing.startsWith("folkways_core:clearing") && reading.workBlock === "minecraft:dirt", 900, 5);
 
     let guardOrder = "";
     for (let round = 1; round <= 2; round++) {
@@ -140,7 +140,7 @@ test("GUARD survives two combat rounds, returns to its slot, then resumes real w
     for (let elapsed = 0; elapsed < 1200; elapsed += 4) {
       await tick.sprint(server, 4);
       const reading = await sample("after release: groundwork resumes");
-      laborObservedAgain ||= reading.doing.startsWith("folkways_vanilla:clearing");
+      laborObservedAgain ||= reading.doing.startsWith("folkways_core:clearing");
       if (reading.workBlock === "minecraft:air" && reading.dirtCount > 0) {
         completed = reading;
         break;

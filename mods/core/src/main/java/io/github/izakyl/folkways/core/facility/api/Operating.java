@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.facility.api;
 
+import io.github.izakyl.folkways.core.colony.api.Visibility;
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.facility.api.control.Reading;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
@@ -28,6 +29,10 @@ public interface Operating {
     UUID id();
 
     Facility facility();
+
+    default Visibility effectiveVisibility() {
+        return facility().visibility();
+    }
 
     Component title();
 

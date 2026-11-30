@@ -1,6 +1,8 @@
 load("folkways_vanilla:materials.star", "MASONRY", "offer")
 
 accepts = ["path"]
+# A conservative grade for a planned leg, with room left for the track transitions.
+way_limits = {"minimum": 1, "grade_run": 4}
 knobs = [
     items("track", default = ["create:track"], icon = "create:track"),
     items("ballast", offer(["minecraft:tuff"], MASONRY, ["minecraft:gravel"]),

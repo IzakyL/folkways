@@ -1,7 +1,7 @@
 package io.github.izakyl.folkways.core.combat.api;
 
 import io.github.izakyl.folkways.core.facility.api.Routine;
-import io.github.izakyl.folkways.solve.Ballistics;
+import io.github.izakyl.folkways.core.solve.api.Ballistics;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;

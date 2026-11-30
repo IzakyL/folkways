@@ -4,7 +4,9 @@ import io.github.izakyl.folkways.core.front.api.ui.Signs;
 import io.github.izakyl.folkways.core.front.client.ColonyLookCard.Row;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 import net.minecraft.client.gui.Font;
+import net.minecraft.network.chat.Style;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
@@ -14,6 +16,10 @@ import net.minecraft.world.item.ItemStack;
  */
 final class LookCardLayout {
     private static final int LINE_HEIGHT = 10;
+    /** How wide a line of words runs before it is parted, in the font's pixels. */
+    static final int LINE_WIDTH = 150;
+    /** What parts a long line, as a facility's description strings its figures together. */
+    private static final String PARTS = " · ";
     private static final int TEXT_INK = 8;
     private static final int PROGRESS_HEIGHT = 2;
     private static final int PROGRESS_ROW = PROGRESS_HEIGHT + 2;
@@ -57,6 +63,8 @@ final class LookCardLayout {
         for (Row row : rows) {
             if (row instanceof Row.Gauge gauge) {
                 gauges.add(gauge);
+            } else if (row instanceof Row.Text text) {
+                words.addAll(wrapped(font, text));
             } else {
                 words.add(row);
             }
@@ -121,6 +129,40 @@ final class LookCardLayout {
             y += GAUGE_PITCH;
         }
         return new Laid(width, height, List.copyOf(pieces));
+    }
+
+    /**
+     * A line of words no wider than {@link #LINE_WIDTH}: a long one is parted where its parts are, at the dots between
+     * them, as many to a line as fit, and a part still too wide wraps at its spaces.
+     */
+    static List<Row.Text> wrapped(Font font, Row.Text text) {
+        if (font.width(text.text()) <= LINE_WIDTH) {
+            return List.of(text);
+        }
+        List<Row.Text> lines = new ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String part : text.text().split(Pattern.quote(PARTS))) {
+            String joined = line.isEmpty() ? part : line + PARTS + part;
+            if (font.width(joined) <= LINE_WIDTH) {
+                line.setLength(0);
+                line.append(joined);
+                continue;
+            }
+            if (!line.isEmpty()) {
+                lines.add(new Row.Text(line.toString(), text.color()));
+                line.setLength(0);
+            }
+            if (font.width(part) <= LINE_WIDTH) {
+                line.append(part);
+            } else {
+                font.getSplitter().splitLines(part, LINE_WIDTH, Style.EMPTY).forEach(cut ->
+                    lines.add(new Row.Text(cut.getString(), text.color())));
+            }
+        }
+        if (!line.isEmpty()) {
+            lines.add(new Row.Text(line.toString(), text.color()));
+        }
+        return lines;
     }
 
     private static int pitch(Row row) {

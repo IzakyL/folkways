@@ -218,7 +218,7 @@ public final class WalkerArmDigGameTests {
                 "routines", Map.of("dig", Map.of("source", DIG, "with",
                     Map.of("fits", trials, "walks", kind == Run.WALKING ? 10 : 0))),
                 "triggers", Map.of("dig", Map.of("kind", "manual", "routine", "dig")),
-                "ui", Map.of("card", List.of(Map.of("target", "dig", "pick", "box"))));
+                "ui", Map.of("card", Map.of("control", List.of(Map.of("target", "dig", "pick", "box")))));
             var preview = services.preview(name, Optional.of(data));
             helper.assertTrue(preview.problems().isEmpty(), "the arm validates as a facility: " + preview.problems());
             if (kind == Run.TRIAL) {

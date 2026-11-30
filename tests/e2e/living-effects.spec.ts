@@ -35,7 +35,7 @@ for (const stage of twins()) test(stage.title("residents use idle activities and
     await tick.sprint(server, 100);
     const residents = await world.entities(server, { dimension: "minecraft:overworld", types: ["folkways_vanilla:resident"], limit: 10 });
     expect(residents.entities.length).toBe(2);
-    expect((await details(server, residents.entities[0].uuid)).join("\n")).toContain("Basic bed");
+    expect((await details(server, residents.entities[0].uuid)).join("\n")).toContain("Not a room");
     const { x, y, z } = origin;
     // Keep residents off the cells about to become solid walls, furniture and roof.
     const clear = stage.stand({ x: x + 2.5, y, z: z + 2.5 });
@@ -54,7 +54,8 @@ for (const stage of twins()) test(stage.title("residents use idle activities and
     // Commands bypass placement events, so allow the 600-tick cache to expire and the survey to finish.
     await tick.sprint(server, 800);
     const life = await details(server, residents.entities[0].uuid);
-    expect(life.join("\n")).toContain("Excellent bedroom");
+    expect(life.join("\n")).toContain("Fine Bedroom · Tier 3 · Completeness 4 · Spaciousness 3 · Beauty 4");
+    expect(life.join("\n")).toContain("Suggestion: add 4 floor cells");
     expect(life.join("\n")).toContain("Mood");
     expect(life.join("\n")).toContain("Recreation");
     expect(life.join("\n")).not.toContain("folkways.");
@@ -72,7 +73,7 @@ for (const stage of twins()) test(stage.title("residents use idle activities and
     await mustCommand(server, `setblock ${at(x, y + 3, z)} minecraft:air`);
     // Commands bypass player placement events; the bounded periodic survey must notice those changes too.
     await tick.sprint(server, 800);
-    expect((await details(server, residents.entities[0].uuid)).join("\n")).toContain("Basic bed");
+    expect((await details(server, residents.entities[0].uuid)).join("\n")).toContain("Not a room");
   } catch (error) {
     pair?.failing(error);
     throw error;

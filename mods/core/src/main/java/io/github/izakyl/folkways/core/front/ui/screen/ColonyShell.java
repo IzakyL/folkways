@@ -43,6 +43,7 @@ public final class ColonyShell
     public static final ResourceLocation ID =
         ResourceLocation.fromNamespaceAndPath(FolkwaysCoreMod.MOD_ID, "colony");
     private static final Map<Player, ResourceLocation> REQUESTED_PAGE = new WeakHashMap<>();
+    private static final Map<Player, UUID> REQUESTED_FOCUS = new WeakHashMap<>();
 
     private static final int PANEL_WIDTH = 500;
     private static final int PANEL_HEIGHT = 310;
@@ -85,16 +86,28 @@ public final class ColonyShell
 
     /** A requested main page still has to be declared, visible, and owned by the book's current holder. */
     public static void open(ServerPlayer player, ResourceLocation page) {
+        open(player, page, Optional.empty());
+    }
+
+    public static void open(ServerPlayer player, ResourceLocation page, Optional<UUID> focus) {
         if (CurrentColony.of(player).isEmpty()
             || PageKinds.all().stream().noneMatch(kind -> kind.id().equals(page))) {
             return;
         }
         REQUESTED_PAGE.put(player, page);
+        if (page.equals(PageKinds.CITIZENS.id())) {
+            focus.ifPresent(id -> REQUESTED_FOCUS.put(player, id));
+        }
         try {
             open(player);
         } finally {
             REQUESTED_PAGE.remove(player);
+            REQUESTED_FOCUS.remove(player);
         }
+    }
+
+    static Optional<UUID> requestedFocus(Player player) {
+        return Optional.ofNullable(REQUESTED_FOCUS.get(player));
     }
 
     // The panel again, for another colony: on the next tick, once the press that asked for it is done with this one.

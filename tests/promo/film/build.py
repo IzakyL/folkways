@@ -74,7 +74,6 @@ def household(lead=0.5, work=2.0):
     return [("workforce", [(lead, closed, 1.0)]), ("household", [(closed, done, work), (done, end, 1.0)])]
 
 SHOTS = [
-    ("card:disclaimer",),
     ("household", "household/01-household.mp4", household(), 0.4, "bl"),          # grass left of the beds
     ("workshop", "declare/01-workshop.mp4", [("workshop", declared("workshop"))], 0.4, "tl"),
     ("field", "declare/02-field.mp4", [("field", declared("field"))], 0.4, "tl"),
@@ -92,7 +91,6 @@ SHOTS = [
     ], 0.7, "bl"),
     ("models", "models/01-models.mp4", [("models", [(0.0, 45.0, 2.0)])], 0.0, "tc"),  # bare grass above the fence
     ("airship", "airship/01-airship.mp4", [("airship", [(2.0, 31.8, 1.3)])], 0.5, "tl"),  # fog left of the ship
-    ("card:ending",),
 ]
 
 _n = 0
@@ -240,45 +238,6 @@ def render_shot(name, src, sections, gain, place, shade=True):
     run(inputs, chain, cur, out_len, out)
     return out, out_len
 
-CARD_STYLE = {  # weight, size, colour
-    "big": ("Black", 150, "white"),
-    "label": ("Bold", 32, GOLD),
-    "body": ("Regular", 40, "white"),
-    "url": ("Bold", 56, "white"),
-    "note": ("Light", 32, "0xBBBBBB"),
-}
-
-def render_card(key):
-    card = TEXT.get("cards", {}).get(key)
-    if not card:
-        return None
-    length = float(card["seconds"])
-    out = os.path.join(OUT, f"card-{key}.mp4")
-    al = alpha(0.6, length - 0.6, 0.8)
-    blocks = []
-    for line in card["lines"]:
-        style, text = line["style"], line.get("text", "")
-        if style == "gap" or not text:
-            blocks.append((None, px(36)))
-            continue
-        weight, size, color = CARD_STYLE[style]
-        blocks.append(((weight, px(size), color, text), block_height(text, px(size)) + px(28)))
-    # centred on the screen, unless the card names where its top-left corner sits (in 1920x1080 pixels)
-    if "left" in card or "top" in card:
-        horiz, edge, y = "l", px(card.get("left", MARGIN_X)), px(card.get("top", MARGIN_Y))
-    else:
-        horiz, edge, y = "c", W // 2, (H - sum(h for _, h in blocks)) // 2
-    filters = []
-    for spec, h in blocks:
-        if spec:
-            weight, size, color, text = spec
-            filters += text_block(weight, text, size, horiz, edge, y, al, color=color, shadow=0)
-        y += h
-    inputs = ["-f", "lavfi", "-i", f"color=0x0b0b0c:s={W}x{H}:r=60:d={length}",
-              "-f", "lavfi", "-t", str(length), "-i", "anullsrc=r=48000:cl=stereo"]
-    run(inputs, ["[0:v]" + ",".join(filters) + "[vt]", "[1:a]anull[a]"], "vt", length, out)
-    return out, length
-
 def run(inputs, chain, vout, length, out):
     fc = os.path.join(TXT, os.path.basename(out) + ".fc")
     with open(fc, "w") as f:
@@ -303,13 +262,9 @@ def notes():
     order = []
     texts = []
     for shot in SHOTS:
-        if shot[0].startswith("card:"):
-            card = TEXT.get("cards", {}).get(shot[0][5:]) or {}
-            texts += [line.get("text", "") for line in card.get("lines", [])]
-        else:
-            for section, _ in shot[2]:
-                scene = TEXT.get("scenes", {}).get(section, {})
-                texts += [scene.get("tag", "")] + scene.get("captions", [])
+        for section, _ in shot[2]:
+            scene = TEXT.get("scenes", {}).get(section, {})
+            texts += [scene.get("tag", "")] + scene.get("captions", [])
     for text in texts:
         for mark in MARK.findall(text):
             if mark not in order:
@@ -333,9 +288,7 @@ def main():
         if only and name not in only:
             continue
         print("render", name, flush=True)
-        seg = render_card(name[5:]) if name.startswith("card:") else render_shot(*shot)
-        if seg:
-            segs.append(seg)
+        segs.append(render_shot(*shot))
     if not only:
         with open(os.path.join(OUT, "segments.json"), "w") as f:
             json.dump({"width": W, "height": H, "segments": segs}, f)

@@ -130,7 +130,7 @@ for (const installed of [false, true]) test(`display search with JEC ${installed
     expect((await optInViaBook(server, client, player, barrel, "chest")).member).toBe(true);
     await openColonyPanelViaBook(server, client, player, founded.standBlock);
     await clickTab(client, "folkways.tab.settings");
-    const hash = createHash("md5").update("folkways_core:colony_settings/folkways_vanilla:building").digest();
+    const hash = createHash("md5").update("folkways_core:colony_settings/folkways_core:building").digest();
     hash[6] = (hash[6] & 0x0f) | 0x30;
     hash[8] = (hash[8] & 0x3f) | 0x80;
     const id = hash.toString("hex").replace(/^(........)(....)(....)(....)/, "$1-$2-$3-$4-");

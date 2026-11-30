@@ -71,14 +71,17 @@ var data = new LinkedHashMap<String, Object>(Map.of(
     "close", Map.of("kind", "manual", "routine", "close"),
     "pick", Map.of("kind", "manual", "routine", "pick"),
     "night", Map.of("kind", "schedule", "routine", "close", "dayTime", 13000, "enabled", true)),
-  "ui", Map.of("card", List.of(
-    Map.of("button", "open", "icon", "minecraft:iron_door", "enabled_when", Map.of("lever", false)),
-    Map.of("button", "close", "icon", "minecraft:iron_bars", "enabled_when", Map.of("lever", true)),
-    Map.of("toggle", "night", "icon", "minecraft:clock"),
-    Map.of("target", "pick", "pick", "pos", "default", true, "label", "Pick gate target"),
-    Map.of("choice", "shell", "options", List.of("solid", "he"), "labels", List.of("Solid", "Explosive")),
-    Map.of("number", "charges", "min", 1, "max", 3, "step", 1),
-    Map.of("readout", "lever", "as", "light", "label", "Gate open"))),
+  // Its settings are built in; what it is worked with, and what that tells, is the control side.
+  "ui", Map.of("card", Map.of(
+    "build", List.of(
+      Map.of("choice", "shell", "options", List.of("solid", "he"), "labels", List.of("Solid", "Explosive")),
+      Map.of("number", "charges", "min", 1, "max", 3, "step", 1)),
+    "control", List.of(
+      Map.of("button", "open", "icon", "minecraft:iron_door", "enabled_when", Map.of("lever", false)),
+      Map.of("button", "close", "icon", "minecraft:iron_bars", "enabled_when", Map.of("lever", true)),
+      Map.of("toggle", "night", "icon", "minecraft:clock"),
+      Map.of("target", "pick", "pick", "pos", "default", true, "label", "Pick gate target"),
+      Map.of("readout", "lever", "as", "light", "label", "Gate open")))),
   "projections", List.of(Map.of("gate", Map.of("cells", List.of(List.of(x, y, z), List.of(x, y + 1, z)),
     "open_when", Map.of("lever", true))))));
 if (args.flag("visualReadouts", false)) {
@@ -99,11 +102,12 @@ if (args.flag("visualReadouts", false)) {
       "contents", Map.of("probe", contents.toString(), "offset", List.of(0, 0, 1)),
       "replenishment", Map.of("probe", progress.toString(), "offset", List.of(0, 0, 1)),
       "status", Map.of("probe", status.toString())));
-  var card = new ArrayList<Object>((List<?>) ((Map<?, ?>) data.get("ui")).get("card"));
-  card.add(Map.of("readout", "status", "as", "text", "label", "Supply status"));
-  card.add(Map.of("readout", "replenishment", "as", "progress", "label", "Iron stock"));
-  card.add(Map.of("readout", "contents", "as", "slots", "label", "Supply chest"));
-  data.put("ui", Map.of("card", card));
+  var sides = (Map<?, ?>) ((Map<?, ?>) data.get("ui")).get("card");
+  var control = new ArrayList<Object>((List<?>) sides.get("control"));
+  control.add(Map.of("readout", "status", "as", "text", "label", "Supply status"));
+  control.add(Map.of("readout", "replenishment", "as", "progress", "label", "Iron stock"));
+  control.add(Map.of("readout", "contents", "as", "slots", "label", "Supply chest"));
+  data.put("ui", Map.of("card", Map.of("build", sides.get("build"), "control", control)));
 }
 var problems = facilities.apply(facilities.preview(name, Optional.of(data)));
 if (!problems.isEmpty()) {
@@ -128,14 +132,8 @@ export const READ_HOTKEYS = defineTask<void, string[]>({
     imports: ["com.lowdragmc.lowdraglib2.gui.ui.UIElement",
       "io.github.izakyl.folkways.core.front.api.ui.OverheadTools"],
     body: `
-var handler = OverheadTools.selectedHandler().orElseThrow();
-var window = handler.getClass().getDeclaredField("window");
-window.setAccessible(true);
-var card = window.get(handler);
-var desk = card.getClass().getDeclaredField("desk");
-desk.setAccessible(true);
 var pending = new ArrayDeque<UIElement>();
-pending.add((UIElement) desk.get(card));
+pending.add(io.github.izakyl.folkways.core.front.api.ui.Dock.desk().orElseThrow());
 var hotkeys = new ArrayList<String>();
 while (!pending.isEmpty()) {
   var element = pending.removeFirst();

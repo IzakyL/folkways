@@ -1,6 +1,7 @@
 load("folkways_vanilla:materials.star", "LOGS", "MASONRY", "PLANKS", "ROOFING", "offer")
 
 accepts = ["path"]
+way_limits = {"width_margin": 7}
 knobs = [
     count("height", 5, 14, default = 7, icon = "minecraft:ladder"),
     count("thickness", 3, 9, default = 5, icon = "minecraft:stone_brick_slab"),
@@ -168,13 +169,58 @@ def merlons(scope, gaps):
 def openings(runs, joins, thick, y, base):
     return [lane(runs[j], thick - 2).at(y = y - base).sized(height = 3) for j in joins]
 
-def plan(runs, lengths, square, gate_length, spacing, gated, points, clearway):
+def project(points, lengths, mark):
+    best = None
+    for i in range(len(lengths)):
+        a = points[i]
+        b = points[i + 1]
+        dx = b.x - a.x
+        dz = b.z - a.z
+        span = root(dx * dx + dz * dz)
+        t = ((mark.x - a.x) * dx + (mark.z - a.z) * dz) / span
+        t = max(0.0, min(span, t))
+        ox = a.x + dx * t / span - mark.x
+        oz = a.z + dz * t / span - mark.z
+        off = ox * ox + oz * oz
+        if best == None or off < best[0]:
+            best = (off, i, int(t * lengths[i] / span + 0.5))
+    return best[1], best[2]
+
+# Crossings marked on the wall (a district hands them over as the site's anchors) each get a way through: crossings
+# close together share one wider gatehouse, and one with no room for a gatehouse between the towers is an arch.
+def crossings(runs, lengths, square, gate_width, points, marked):
+    found = sorted([project(points, lengths, mark) for mark in marked])
+    clusters = []
+    for run, z in found:
+        if clusters and clusters[-1]["run"] == run and z - clusters[-1]["hi"] < gate_width + 11:
+            clusters[-1]["hi"] = z
+        else:
+            clusters.append({"run": run, "lo": z, "hi": z})
+    gates = []
+    arches = []
+    for cluster in clusters:
+        width = min(9, gate_width + cluster["hi"] - cluster["lo"])
+        width += 1 - width % 2
+        length = width + 8
+        centre = (cluster["lo"] + cluster["hi"]) // 2
+        low = square // 2 + 3 + (length - 1) // 2
+        high = lengths[cluster["run"]] - (square - 1) // 2 - 3 - length // 2
+        if low <= centre and centre <= high:
+            gates.append({"run": cluster["run"], "z": centre, "width": width, "length": length})
+        else:
+            arches.append({"run": cluster["run"], "z": centre, "width": min(width, gate_width)})
+    return gates, arches
+
+def plan(runs, lengths, square, gate_length, spacing, gated, points, clearway, marked, gate_width):
     towers = [{"run": 0, "z": 0, "joins": [0]}]
     for i in range(1, len(runs)):
         towers.append({"run": i, "z": 0, "joins": [i - 1, i]})
     towers.append({"run": len(runs) - 1, "z": lengths[-1], "joins": [len(runs) - 1]})
-    gate = None
-    if gated:
+    gates = []
+    arches = []
+    if marked:
+        gates, arches = crossings(runs, lengths, square, gate_width, points, marked)
+    elif gated:
         longest = 0
         best = -1
         for i in range(len(runs)):
@@ -186,17 +232,19 @@ def plan(runs, lengths, square, gate_length, spacing, gated, points, clearway):
         z = lengths[longest] // 2
         if z - (gate_length - 1) // 2 < square // 2 + 3 or z + gate_length // 2 > lengths[longest] - (square - 1) // 2 - 3:
             reject("error.wall.gate_length")
-        gate = {"run": longest, "z": z}
+        gates.append({"run": longest, "z": z, "width": gate_width, "length": gate_length})
     middles = []
     if spacing > 0:
         for i in range(len(runs)):
             count = int(lengths[i] / spacing)
             for k in range(1, count):
                 z = int(float(lengths[i]) * k / count + 0.5)
-                if gate != None and gate["run"] == i and max(z - gate["z"], gate["z"] - z) < gate_length // 2 + square // 2 + clearway:
+                near = [way for way in gates + arches if way["run"] == i
+                    and max(z - way["z"], way["z"] - z) < way.get("length", way["width"]) // 2 + square // 2 + clearway]
+                if near:
                     continue
                 middles.append({"run": i, "z": z, "joins": [i]})
-    return towers + middles, gate
+    return towers + middles, gates, arches
 
 def draw(site):
     points = site.path.points
@@ -212,8 +260,8 @@ def draw(site):
     lengths = [run.depth - 1 for run in runs]
     square = thick + 4
     for length in lengths:
-        if length < square + 3:
-            reject("error.wall.stretch", square + 3)
+        if length < thick + way_limits["width_margin"]:
+            reject("error.wall.stretch", thick + way_limits["width_margin"])
     for i in range(1, len(points) - 1):
         ax = points[i].x - points[i - 1].x
         az = points[i].z - points[i - 1].z
@@ -223,8 +271,10 @@ def draw(site):
             reject("error.wall.corner")
     gate_width = 3 if height < 7 else 5
     gate_length = gate_width + 8
-    towers, gate = plan(runs, lengths, square, gate_length, spacing, site.flag("gate"), points,
-        2 * height + 10)
+    # A district marks where ways cross the wall as the site's anchors, in the zone's own coordinates.
+    marked = [site.zone.at(x = a[0], y = a[1], z = a[2]).origin for a in site.anchors]
+    towers, gates, arches = plan(runs, lengths, square, gate_length, spacing, site.flag("gate"), points,
+        2 * height + 10, marked, gate_width)
     inner = inward(points)
     wall = site.items("wall")
     base = site.items("base")
@@ -255,13 +305,13 @@ def draw(site):
         for j in tower["joins"]:
             offset = 0 if j == tower["run"] else lengths[j]
             stations[j].append({"node": tower, "a": offset + z0, "b": offset + z0 + square - 1})
-    if gate != None:
+    for gate in gates:
         gate["id"] = serial
         serial += 1
         gate["kind"] = "gate"
-        z0 = gate["z"] - (gate_length - 1) // 2
+        z0 = gate["z"] - (gate["length"] - 1) // 2
         run = runs[gate["run"]]
-        low, high = ground(site, run, square + 2, z0 - 1, z0 + gate_length)
+        low, high = ground(site, run, square + 2, z0 - 1, z0 + gate["length"])
         centre = run.at(z = gate["z"]).center()
         floor = site.ground(centre.x, centre.z)
         if floor == None:
@@ -269,7 +319,7 @@ def draw(site):
         gate["floor"] = floor
         gate["low"] = low
         gate["level"] = max(high, floor) + height + 2
-        stations[gate["run"]].append({"node": gate, "a": z0, "b": z0 + gate_length - 1})
+        stations[gate["run"]].append({"node": gate, "a": z0, "b": z0 + gate["length"] - 1})
     for i in range(len(runs)):
         stations[i] = sorted(stations[i], key = start_of)
         for k in range(1, len(stations[i])):
@@ -371,19 +421,47 @@ def draw(site):
         battlements.append(ring(footprint.at(y = level + 1 - base_y).sized(height = 2), gaps))
         battlements.append(merlons(footprint.at(y = level + 3 - base_y), gaps))
 
+    # An arch is cut through the curtain where a way crosses with no room for a gatehouse, the walk running over it.
+    passages = []
+    rings = []
+    floors = []
+    for way in arches:
+        run = runs[way["run"]]
+        base_y = run.origin.y
+        centre = run.at(z = way["z"]).center()
+        floor = site.ground(centre.x, centre.z)
+        if floor == None:
+            reject("error.wall.gate_ground")
+        mouth = way["z"] - way["width"] // 2
+        room = lane(run, square + 4).at(z = mouth, y = floor + 1 - base_y).sized(depth = way["width"], height = 3)
+        opening = vault(room, way["width"] // 2)
+        passages.append(opening)
+        passages.append(lane(run, square + 4).at(z = mouth, y = floor + 1 - base_y).sized(depth = way["width"],
+            height = 2))
+        rings.append(subtract(intersect(vault(room, way["width"] // 2, grow = 1), lane(run, thick).at(z = mouth - 1,
+            y = floor + 1 - base_y).sized(depth = way["width"] + 2, height = 3 + way["width"] // 2 + 1)), opening))
+        floors.append(lane(run, square + 4).at(z = mouth, y = floor - base_y).sized(depth = way["width"]))
+    if passages:
+        cut = group(passages)
+        bodies = [subtract(body, cut) for body in bodies]
+        plinths = [subtract(plinth, cut) for plinth in plinths]
     parts = [clear("headroom", group(clears))]
     for body in bodies:
         parts.append(part("wall", body, wall))
     for plinth in plinths:
         parts.append(part("plinth", plinth, base))
+    if passages:
+        parts.append(clear("passage", group(passages)))
+        parts.append(part("voussoir", group(rings), trim, fit = "layered"))
+        parts.append(part("paving", group(floors), base))
     for deck in walks:
         parts.append(part("walk", deck, walkway, fit = "layered"))
     for edge in edges:
         parts.append(part("edge", edge, trim, fit = "layered", labels = ["walk"]))
     parts.append(part("platform", group(tops), walkway, labels = ["walk"]))
     parts.append(part("cornice", group(rims), trim, labels = ["walk"]))
-    if gate != None:
-        parts += gatehouse(site, runs, gate, thick, square, gate_width, gate_length, inner, stations, height)
+    for gate in gates:
+        parts += gatehouse(site, runs, gate, thick, square, gate["width"], gate["length"], inner, stations, height)
     for crest in crests:
         parts.append(part("parapet", crest, wall, fit = "connected", support = "walk"))
     for rail in rails:

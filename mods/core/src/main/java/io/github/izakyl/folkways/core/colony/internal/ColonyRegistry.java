@@ -6,13 +6,15 @@ import io.github.izakyl.folkways.core.base.persist.Writer;
 import io.github.izakyl.folkways.core.base.persist.upgrade.DataVersion;
 import io.github.izakyl.folkways.core.base.persist.upgrade.Surface;
 import io.github.izakyl.folkways.core.base.persist.upgrade.Upgrades;
+import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Closing;
 import io.github.izakyl.folkways.core.travel.internal.ColonyWays;
+import io.github.izakyl.folkways.core.world.api.Fields;
 import java.nio.file.Files;
 import java.util.Collection;
-import java.util.IdentityHashMap;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -160,14 +162,25 @@ public final class ColonyRegistry extends SavedData {
             colony.claims().forgetAll(server);
             colony.works().closed(Closing.RAZED);
             ColonyWays.forget(colonyId);
+            Fields.forgetColony(colonyId);
         }
         razed.add(colonyId);
         setDirty();
     }
 
     // Whether any colony already holds this block or entity: each is held by one colony at most.
-    boolean taken(Claimed what) {
-        return colonies.values().stream().anyMatch(colony -> colony.claims().taken(what));
+    boolean taken(MinecraftServer server, Claimed what) {
+        return colonies.values().stream().anyMatch(colony ->
+            colony.claims().taken(what) && !colony.claims().replaceable(server, what));
+    }
+
+    void releaseReplaced(MinecraftServer server, Claimed what) {
+        for (ColonyData colony : colonies.values()) {
+            if (colony.claims().replaceable(server, what)) {
+                what.singleCell().flatMap(colony.claims()::at)
+                    .ifPresent(claim -> colony.claims().release(server, claim.id(), ClaimRelease.GONE));
+            }
+        }
     }
 
     public Collection<ColonyData> colonies() {

@@ -479,7 +479,12 @@ public final class ColonyLabor implements WorkListener {
 
     private void answer(ServerLevel level, Map<UUID, Body> present) {
         if (survey.answer(
-            level, colony, present, (body, supply) -> kits.read(works, body, supply, inbox::raise))) {
+            level, colony, present, (body, supply) -> kits.read(works, body, supply, inbox::raise), resident -> {
+                // A gear sweep can return cargo to the pack after a profile change has already been planned.
+                // Newly observed cargo on an idle hand needs another ordinary stowing request.
+                runners.find(resident).filter(runner -> !runner.executing() && runner.route.isEmpty())
+                    .ifPresent(runner -> inbox.raise(new Message.Idle(resident)));
+            })) {
             inbox.raise(Message.ANSWERED);
         }
         waysAnswered |= ColonyWays.answered(colony, level);

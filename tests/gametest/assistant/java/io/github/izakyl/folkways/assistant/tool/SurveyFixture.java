@@ -3,7 +3,7 @@ package io.github.izakyl.folkways.assistant.tool;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import io.github.izakyl.folkways.assistant.tool.internal.ActionTools;
-import io.github.izakyl.folkways.assistant.tool.internal.Surveys;
+import io.github.izakyl.folkways.core.state.internal.Surveys;
 import io.github.izakyl.folkways.core.testing.AsyncWait;
 import io.github.izakyl.folkways.core.testing.Cleanup;
 import net.minecraft.core.BlockPos;

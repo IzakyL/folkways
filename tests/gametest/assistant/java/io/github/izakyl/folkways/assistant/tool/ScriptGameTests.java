@@ -4,8 +4,8 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import io.github.izakyl.folkways.assistant.tool.api.ActionRegistry;
 import io.github.izakyl.folkways.assistant.tool.api.ToolRegistry;
-import io.github.izakyl.folkways.assistant.tool.api.ToolReply;
-import io.github.izakyl.folkways.assistant.tool.api.ToolSpec;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
+import io.github.izakyl.folkways.core.state.api.ToolSpec;
 import io.github.izakyl.folkways.assistant.tool.internal.ActionTools;
 import io.github.izakyl.folkways.assistant.tool.internal.ReadTools;
 import io.github.izakyl.folkways.assistant.tool.internal.ScriptApi;
@@ -249,10 +249,20 @@ public final class ScriptGameTests {
         var queries = ActionGameTests.queries(fixture);
         var work = queries.get("set_work");
         String script = """
-            set("residents/%s/work/%s", {"keenness": 4})
-            set("facilities/new zone", %s)
-            """.formatted(fixture.person.getUUID(), work.get("vocation").getAsString(), queries.get("create_zone"));
-        var check = host.run(fixture.player, script, new JsonObject()).thenCompose(preview -> {
+            set("residents/%s/work/%s", {"keenness": %d})
+            set("facilities/%s", %s)
+            """;
+        var firstZone = queries.get("create_zone");
+        var secondZone = firstZone.deepCopy();
+        for (String corner : List.of("from", "to")) {
+            var point = secondZone.getAsJsonObject(corner);
+            point.addProperty("x", point.get("x").getAsInt() + 1);
+        }
+        String first = script.formatted(fixture.person.getUUID(), work.get("vocation").getAsString(), 4,
+                "new zone", firstZone);
+        String second = script.formatted(fixture.person.getUUID(), work.get("vocation").getAsString(), 2,
+                "second zone", secondZone);
+        var check = host.run(fixture.player, first, new JsonObject()).thenCompose(preview -> {
             ok(helper, preview);
             var units = ConfirmedAction.reviewUnits(preview);
             helper.assertTrue(units.size() == 2, "the resident and the zone each have a review unit");
@@ -267,7 +277,7 @@ public final class ScriptGameTests {
             ok(helper, resident);
             helper.assertTrue(resident.data().getAsJsonArray("applied").size() == 1,
                     "the zone approval did not stale the work change");
-            return host.run(fixture.player, script.replace("4}", "2}"), new JsonObject());
+            return host.run(fixture.player, second, new JsonObject());
         }).thenCompose(preview -> {
             ok(helper, preview);
             var units = ConfirmedAction.reviewUnits(preview);
@@ -537,10 +547,12 @@ public final class ScriptGameTests {
         ReadFixture fixture = new ReadFixture(helper);
         ScriptHost host = new ScriptHost();
         var queries = ActionGameTests.queries(fixture);
+        var store = io.github.izakyl.folkways.core.front.engine.colony.HeldFacilities
+            .at(helper.getLevel(), fixture.colony, fixture.chest).orElseThrow();
         String writes = """
             set("residents/%s/name", "After")
-            set("facilities/folkways_vanilla:orders/parameters/count", 7)
-            """.formatted(fixture.person.getUUID());
+            set("facilities/%s/parameters/count", 7)
+            """.formatted(fixture.person.getUUID(), store.id());
         var build = queries.get("commission_build");
         build.add("dimension", build.getAsJsonObject("at").remove("dimension"));
         var survey = queries.get("request_survey");
@@ -593,14 +605,12 @@ public final class ScriptGameTests {
                 }).thenCompose(applied -> {
                     ok(helper, applied);
                     return host.run(fixture.player, """
-                        scope = "facilities/folkways_vanilla:orders"
-                        id = get(scope)["id"]
-                        result = [get(scope + "/parameters/count"), get("facilities/" + id + "/parameters/count")]
-                        """, new JsonObject());
+                        result = get("facilities/%s/parameters/count")
+                        """.formatted(store.id()), new JsonObject());
                 }).thenAccept(reply -> {
                     ok(helper, reply);
-                    helper.assertTrue(reply.data().getAsJsonArray("result").toString().equals("[7,7]"),
-                            "the parameter write is readable by scope name and UUID");
+                    helper.assertTrue(reply.data().get("result").getAsInt() == 7,
+                            "the order draft parameter write is readable by store UUID");
                 });
         finish(helper, fixture, check);
     }

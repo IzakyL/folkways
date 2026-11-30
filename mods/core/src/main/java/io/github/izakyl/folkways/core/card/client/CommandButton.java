@@ -5,6 +5,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -27,6 +28,8 @@ public final class CommandButton extends Button {
     private Component label;
     private Boolean lamp;
     private String glyph = "";
+    private ResourceLocation sprite;
+    private Integer tint;
     private boolean paper;
 
     public CommandButton(ItemStack icon) {
@@ -57,7 +60,19 @@ public final class CommandButton extends Button {
 
     // A button with neither icon nor sign is its words alone.
     private boolean bare() {
-        return icon.isEmpty() && glyph.isEmpty();
+        return icon.isEmpty() && glyph.isEmpty() && sprite == null;
+    }
+
+    /** A 16x16 texture drawn in place of the item icon. */
+    public CommandButton sprite(ResourceLocation texture) {
+        sprite = texture;
+        return this;
+    }
+
+    /** Its words in this colour rather than ink, as a command that removes something is in red. */
+    public CommandButton tint(int colour) {
+        tint = colour;
+        return this;
     }
 
     /** A small lamp in the icon's corner: lit while a switch is on. */
@@ -80,7 +95,11 @@ public final class CommandButton extends Button {
     }
 
     private int words() {
-        return paper ? isActive() ? INK : PALE_INK : isActive() ? 0xFFF3E7C8 : 0xFF9C8A70;
+        if (tint != null) {
+            int ink = CardInk.ink(this, tint);
+            return isActive() ? ink : (ink & 0x00FFFFFF) | 0x90000000;
+        }
+        return paper ? CardInk.ink(this, isActive() ? INK : PALE_INK) : isActive() ? 0xFFF3E7C8 : 0xFF9C8A70;
     }
 
     /** The width the button takes in its row. */
@@ -105,13 +124,17 @@ public final class CommandButton extends Button {
         var graphics = context.graphics;
         graphics.flush();
         graphics.renderItem(icon, x + (SIZE - 16) / 2, y + (SIZE - 16) / 2);
+        if (sprite != null) {
+            graphics.blit(sprite, x + (SIZE - 16) / 2, y + (SIZE - 16) / 2, 0, 0, 16, 16, 16, 16);
+        }
         if (!glyph.isEmpty()) {
             var font = Minecraft.getInstance().font;
             graphics.drawString(font, glyph, x + (SIZE - font.width(glyph) + 1) / 2, y + (SIZE - 8) / 2,
                 words(), false);
         }
         if (!isActive() && !bare()) {
-            graphics.fill(x + 1, y + 1, x + SIZE - 1, y + SIZE - 1, 0x80EADCB6);
+            // Greyed as what it lies on: washed out on paper, smoked over on a plate.
+            graphics.fill(x + 1, y + 1, x + SIZE - 1, y + SIZE - 1, CardInk.onPlate(this) ? 0x40000000 : 0x80EADCB6);
         }
         if (!key.isEmpty()) {
             // Small and bottom-right, as RTS command cards print their hotkeys.

@@ -164,7 +164,7 @@ public final class StorePortGameTests {
             FacilityDefinition facility = new FacilityDefinition(UUID.randomUUID(), target,
                 Map.of(name, new FacilityDefinition.Placed(BlockPos.ZERO, Ports.part(ResourceKind.ITEM))),
                 Map.of(), Map.of(), Map.of(), "Part", FacilityExtent.blocks(List.of(target, alias)),
-                new Card(List.of()), List.of(), Map.of(), Optional.empty(), List.of());
+                Card.EMPTY, List.of(), Map.of(), Optional.empty(), List.of());
             Runnable remove = Facilities.register(f.level, f.colony, facility);
             try {
                 Stock stock = stock(f.survey());

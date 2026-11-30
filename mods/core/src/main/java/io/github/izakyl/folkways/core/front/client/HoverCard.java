@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
 import io.github.izakyl.folkways.core.front.api.ui.Signs;
 import io.github.izakyl.folkways.core.front.client.ColonyLookCard.Row;
 import io.github.izakyl.folkways.core.front.engine.net.LookLines;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
@@ -68,6 +69,8 @@ final class HoverCard {
                 }
             }
         }
-        return ColonyLookCard.rows(ColonyHighlightState.aimedLines(minecraft));
+        var lines = new ArrayList<>(ColonyHighlightState.aimedLines(minecraft));
+        lines.addAll(ColonyLookState.building(minecraft));
+        return ColonyLookCard.rows(lines);
     }
 }

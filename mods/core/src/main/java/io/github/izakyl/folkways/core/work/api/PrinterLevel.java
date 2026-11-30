@@ -21,6 +21,7 @@ import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.flag.FeatureFlagSet;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeManager;
@@ -57,12 +58,12 @@ import net.minecraft.world.ticks.LevelTickAccess;
  */
 final class PrinterLevel implements ServerLevelAccessor, SchematicPrinter.Printed {
 
-    private final ServerLevel level;
+    private final Level level;
     private final BoundingBox bounds;
     private final Map<BlockPos, BlockState> blocks = new HashMap<>();
     private final Map<BlockPos, BlockEntity> entities = new HashMap<>();
 
-    PrinterLevel(ServerLevel level, Vec3i size) {
+    PrinterLevel(Level level, Vec3i size) {
         this.level = level;
         this.bounds = new BoundingBox(0, 0, 0, Math.max(0, size.getX() - 1), Math.max(0, size.getY() - 1),
             Math.max(0, size.getZ() - 1));
@@ -162,7 +163,7 @@ final class PrinterLevel implements ServerLevelAccessor, SchematicPrinter.Printe
 
     @Override
     public ServerLevel getLevel() {
-        return level;
+        return level instanceof ServerLevel server ? server : null;
     }
 
     @Override

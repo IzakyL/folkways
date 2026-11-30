@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.core.front.engine.colony;
 import io.github.izakyl.folkways.core.card.api.notice.DebugText;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.facility.api.Facilities;
 import io.github.izakyl.folkways.core.front.engine.Enrollments;
 import io.github.izakyl.folkways.core.front.engine.net.DebugFocusPacket.Kind;
 import io.github.izakyl.folkways.core.front.engine.net.DebugFocusPacket.Link;
@@ -80,12 +81,14 @@ public final class DebugFocus {
         } else if (requested instanceof DebugTarget.Block block && level.isLoaded(block.pos())) {
             WorldPos at = WorldPos.of(level, block.pos());
             var debug = labor == null ? null : labor.debugSite(level, at);
-            boolean member = colony.claimAt(at).isPresent();
+            var facilities = Facilities.covering(level, colony, at);
+            boolean member = colony.claimAt(at).isPresent() || !facilities.isEmpty();
             boolean store = colony.inventory().snapshot().store(at).isPresent();
             if (member || store || debug != null && !debug.work().isEmpty()) {
                 target = requested;
                 card.add(Line.text(Component.translatable("folkways.debug.overlay.facility",
                     DebugText.where(block.pos().toShortString()))));
+                facilities.forEach(facility -> card.add(Line.text(facility.title())));
                 if (debug != null) {
                     card.addAll(debug.lines());
                     for (DebugWork work : debug.work()) {

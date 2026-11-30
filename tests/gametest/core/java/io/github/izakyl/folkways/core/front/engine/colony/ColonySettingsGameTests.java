@@ -4,9 +4,11 @@ import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.base.persist.Writer;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
+import io.github.izakyl.folkways.core.card.api.notice.Sentence;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
 import io.github.izakyl.folkways.core.front.api.Delegation;
 import io.github.izakyl.folkways.core.front.api.Enrollment;
+import io.github.izakyl.folkways.core.front.api.PastDay;
 import io.github.izakyl.folkways.core.front.api.Registering;
 import io.github.izakyl.folkways.core.front.api.Schema;
 import io.github.izakyl.folkways.core.front.api.Shape;
@@ -55,6 +57,9 @@ public final class ColonySettingsGameTests {
             var front = ColonyFront.of(colony);
             var at = helper.absolutePos(BlockPos.ZERO);
             var zone = front.addZone(level, ZONE, Set.of(at), ColonySettings.empty()).orElseThrow();
+            var output = new PastDay().told(zone, colony.view(level));
+            helper.assertTrue(output.tokens().getLast() instanceof Sentence.Token.Word word
+                && word.notice().key().equals("folkways.card.made.dash"), "no output is a neutral dash");
             var path = front.addPath(level, PATH, List.of(at, at.east()), ColonySettings.empty()).orElseThrow();
             var held = io.github.izakyl.folkways.core.facility.api.Operations.find(colony, zone.id()).orElseThrow();
             helper.assertTrue(held.card().parameter("count").isPresent(), "the delegation's settings are on the card");

@@ -3,9 +3,12 @@ package io.github.izakyl.folkways.core.colony.internal;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.base.persist.Writer;
 import io.github.izakyl.folkways.core.colony.api.Claim;
+import io.github.izakyl.folkways.core.colony.api.ClaimProtection;
 import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
+import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.WorkDefaults;
+import io.github.izakyl.folkways.core.colony.api.Visibility;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.Resident;
@@ -24,7 +27,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -57,9 +62,14 @@ public final class Claims implements ColonyChangeSource {
     // The held bodies something carrying them took out of the world, to put back as they were: a train's riders while
     // their carriage runs over ground no one has loaded. Still here and at their work, only not simulated meanwhile.
     private final Set<UUID> carriedOff = new LinkedHashSet<>();
+    // Sites that no longer match their registered kind. Derived from loaded world blocks, never saved.
+    private final Set<UUID> suspended = new LinkedHashSet<>();
+    private final Map<UUID, ResourceLocation> blockTypes = new HashMap<>();
     private Runnable dirtyListener = () -> {
     };
     private BiConsumer<Claim, ClaimRelease> releasedListener = (claim, why) -> {
+    };
+    private Consumer<Claim> validityListener = claim -> {
     };
 
     Claims(UUID colony) {
@@ -75,6 +85,10 @@ public final class Claims implements ColonyChangeSource {
         this.releasedListener = releasedListener;
     }
 
+    void setValidityListener(Consumer<Claim> validityListener) {
+        this.validityListener = validityListener;
+    }
+
     Optional<Claim> hold(MinecraftServer server, ResourceLocation owner, Claimed what) {
         if (taken(what)) {
             return Optional.empty();
@@ -87,8 +101,14 @@ public final class Claims implements ColonyChangeSource {
         Claim claim = new Claim(UUID.randomUUID(), owner, what);
         put(claim);
         switch (what) {
-            case Claimed.Block block -> blockEntity(server, block.cell())
-                .ifPresent(entity -> ColonyMembership.join(entity, colony));
+            case Claimed.Block block -> {
+                blockEntity(server, block.cell()).ifPresent(entity -> ColonyMembership.join(entity, colony));
+                if (server != null) {
+                    WorldSpaces.resolve(server, block.cell()).filter(where -> where.level().isLoaded(where.cell()))
+                        .ifPresent(where -> blockTypes.put(claim.id(),
+                            BuiltInRegistries.BLOCK.getKey(where.level().getBlockState(where.cell()).getBlock())));
+                }
+            }
             case Claimed.Entity entity -> joining.ifPresent(body -> {
                 WorkDefaultApplication.apply(ColonyData.find(server, colony)
                     .map(data -> data.keeps().kept(WorkDefaults.ID)).orElseGet(CompoundTag::new), body);
@@ -97,12 +117,47 @@ public final class Claims implements ColonyChangeSource {
                     present.add(body.id());
                 }
             });
-            case Claimed.Point ignored -> { }
+            case Claimed.Point point -> {
+                if (server != null) {
+                    WorldSpaces.resolve(server, point.cell()).filter(where -> where.level().isLoaded(where.cell()))
+                        .ifPresent(where -> blockTypes.put(claim.id(),
+                            BuiltInRegistries.BLOCK.getKey(where.level().getBlockState(where.cell()).getBlock())));
+                }
+            }
             case Claimed.Area ignored -> { }
             case Claimed.Line ignored -> { }
         }
         dirtyListener.run();
         return Optional.of(claim);
+    }
+
+    Claim putArea(UUID id, ResourceLocation owner, Claimed.Area area) {
+        Claim old = held.get(id);
+        if (old != null && (!old.owner().equals(owner) || !(old.what() instanceof Claimed.Area))) {
+            throw new IllegalArgumentException("Not an area of " + owner);
+        }
+        Claim next = old == null ? new Claim(id, owner, area) : old.moved(area);
+        put(next);
+        dirtyListener.run();
+        return next;
+    }
+
+    void site(UUID id, WorldPos site) {
+        Claim claim = held.get(id);
+        if (claim != null) {
+            held.put(id, new Claim(id, claim.owner(), claim.what(), claim.visibility(), claim.parent(), Optional.of(site)));
+            dirtyListener.run();
+        }
+    }
+
+    void relate(UUID id, Visibility visibility,
+                Optional<UUID> parent) {
+        Claim claim = held.get(id);
+        if (claim != null) {
+            Claim next = new Claim(id, claim.owner(), claim.what(), visibility, parent, claim.site());
+            held.put(id, next);
+            dirtyListener.run();
+        }
     }
 
     Optional<Claim> release(MinecraftServer server, UUID id, ClaimRelease why) {
@@ -111,6 +166,7 @@ public final class Claims implements ColonyChangeSource {
             return Optional.empty();
         }
         drop(gone);
+        blockTypes.remove(id);
         switch (gone.what()) {
             case Claimed.Block block -> blockEntity(server, block.cell())
                 .filter(this::marked).ifPresent(ColonyMembership::leave);
@@ -128,6 +184,24 @@ public final class Claims implements ColonyChangeSource {
         dirtyListener.run();
         releasedListener.accept(gone, why);
         return Optional.of(gone);
+    }
+
+    boolean replaceable(MinecraftServer server, Claimed what) {
+        if (!(what instanceof Claimed.Block) && !(what instanceof Claimed.Point)) {
+            return false;
+        }
+        WorldPos cell = what.singleCell().orElseThrow();
+        Claim claim = at(cell).orElse(null);
+        if (claim == null) {
+            return false;
+        }
+        ResourceLocation expected = blockTypes.get(claim.id());
+        return expected != null && WorldSpaces.resolve(server, cell)
+            .filter(where -> where.level().isLoaded(where.cell())
+                && (what instanceof Claimed.Point || where.level().getBlockEntity(where.cell()) != null))
+            .map(where -> !expected.equals(BuiltInRegistries.BLOCK.getKey(
+                where.level().getBlockState(where.cell()).getBlock())))
+            .orElse(false);
     }
 
     boolean taken(Claimed what) {
@@ -156,6 +230,10 @@ public final class Claims implements ColonyChangeSource {
 
     public Optional<Claim> get(UUID id) {
         return Optional.ofNullable(held.get(id));
+    }
+
+    public boolean suspended(UUID id) {
+        return suspended.contains(id);
     }
 
     public Optional<Claim> at(WorldPos cell) {
@@ -235,7 +313,7 @@ public final class Claims implements ColonyChangeSource {
         return List.copyOf(found);
     }
 
-    // Loaded blocks keep their entity mark; native points keep satisfying their declared predicate.
+    // Protected blocks recover their marks when their type returns; native points use their declared predicate.
     void reconcile(MinecraftServer server) {
         for (Claim claim : List.copyOf(held.values())) {
             reconcile(server, claim);
@@ -246,18 +324,58 @@ public final class Claims implements ColonyChangeSource {
         at(cell).ifPresent(claim -> reconcile(server, claim));
     }
 
+    void protectionChanged(MinecraftServer server) {
+        for (UUID id : List.copyOf(suspended)) {
+            get(id).ifPresent(claim -> reconcile(server, claim));
+        }
+    }
+
+    private boolean protectedByRepair(MinecraftServer server, Claim claim, WorldPos cell) {
+        return Colonies.of(server, colony).filter(owner ->
+            ClaimProtection.restores(server, owner, cell, blockTypes.get(claim.id()))).isPresent();
+    }
+
     private void reconcile(MinecraftServer server, Claim claim) {
         WorldPos cell = claim.what().singleCell().orElse(null);
-        if (cell == null) return;
+        if (cell == null || !held.containsKey(claim.id())) {
+            return;
+        }
+        boolean wasSuspended = suspended.contains(claim.id());
+        if (wasSuspended && !protectedByRepair(server, claim, cell)) {
+            release(server, claim.id(), ClaimRelease.GONE);
+            return;
+        }
         WorldSpaces.Block where = WorldSpaces.resolve(server, cell).orElse(null);
         if (where == null || !where.level().isLoaded(where.cell())) {
             return;
         }
         BlockEntity entity = where.level().getBlockEntity(where.cell());
-        boolean valid = claim.what() instanceof Claimed.Point
-            ? PointSites.accepts(claim.owner(), where.level(), where.cell()) : entity != null && marked(entity);
-        if (!valid) {
+        ResourceLocation actual = BuiltInRegistries.BLOCK.getKey(where.level().getBlockState(where.cell()).getBlock());
+        ResourceLocation expected = blockTypes.get(claim.id());
+        boolean valid;
+        if (claim.what() instanceof Claimed.Point) {
+            valid = PointSites.accepts(claim.owner(), where.level(), where.cell())
+                && (expected == null || expected.equals(actual));
+        } else {
+            valid = entity != null && (expected == null || expected.equals(actual)) && marked(entity);
+            if (!valid && entity != null && expected != null && expected.equals(actual)
+                && ColonyMembership.owner(entity).isEmpty()
+                && (wasSuspended || protectedByRepair(server, claim, cell))) {
+                ColonyMembership.join(entity, colony);
+                valid = true;
+            }
+        }
+        if (valid && expected == null) {
+            blockTypes.put(claim.id(), actual);
+            dirtyListener.run();
+        }
+        if (!valid && !wasSuspended && !protectedByRepair(server, claim, cell)) {
             release(server, claim.id(), ClaimRelease.GONE);
+            return;
+        }
+        boolean changed = valid ? suspended.remove(claim.id()) : suspended.add(claim.id());
+        if (changed) {
+            validityListener.accept(claim);
         }
     }
 
@@ -271,7 +389,13 @@ public final class Claims implements ColonyChangeSource {
             Claimed now = claim.what().moved(moved);
             if (!now.equals(claim.what())) {
                 drop(claim);
-                put(claim.moved(now));
+                Claim next = claim.moved(now);
+                if (claim.site().isPresent()) {
+                    WorldPos site = claim.site().get();
+                    next = new Claim(next.id(), next.owner(), next.what(), next.visibility(), next.parent(),
+                        Optional.of(moved.getOrDefault(site, site)));
+                }
+                put(next);
                 changed = true;
             }
         }
@@ -293,6 +417,8 @@ public final class Claims implements ColonyChangeSource {
             entities.clear();
             present.clear();
             carriedOff.clear();
+            suspended.clear();
+            blockTypes.clear();
             dirtyListener.run();
         }
     }
@@ -310,6 +436,7 @@ public final class Claims implements ColonyChangeSource {
 
     private void drop(Claim claim) {
         held.remove(claim.id());
+        suspended.remove(claim.id());
         switch (claim.what()) {
             case Claimed.Block block -> blocks.remove(block.cell(), claim.id());
             case Claimed.Point point -> blocks.remove(point.cell(), claim.id());
@@ -346,7 +473,7 @@ public final class Claims implements ColonyChangeSource {
     }
 
     CompoundTag save() {
-        return Writer.of().children("held", held.values(), Claims::write).tag();
+        return Writer.of().children("held", held.values(), this::write).tag();
     }
 
     void load(Reader reader) {
@@ -356,11 +483,18 @@ public final class Claims implements ColonyChangeSource {
                 throw new IllegalArgumentException("Duplicate persisted claim " + claim.id());
             }
             put(claim);
+            entry.id("block_type").ifPresent(type -> blockTypes.put(claim.id(), type));
         }
     }
 
-    private static CompoundTag write(Claim claim) {
+    private CompoundTag write(Claim claim) {
         Writer writer = Writer.of().uuid(TAG_ID, claim.id()).id(TAG_OWNER, claim.owner());
+        Optional.ofNullable(blockTypes.get(claim.id())).ifPresent(type -> writer.id("block_type", type));
+        claim.site().ifPresent(site -> writer.blob("site", site.save()));
+        claim.parent().ifPresent(parent -> writer.uuid("parent", parent));
+        if (claim.visibility() != Visibility.SHOWN) {
+            writer.string("visibility", claim.visibility().name());
+        }
         switch (claim.what()) {
             case Claimed.Entity entity -> writer.uuid(TAG_ENTITY, entity.entity()).id(TAG_TYPE, entity.type());
             case Claimed.Block block -> writer.blob(TAG_BLOCK, block.cell().save());
@@ -373,7 +507,9 @@ public final class Claims implements ColonyChangeSource {
     }
 
     private static Claim read(Reader reader) {
-        return new Claim(reader.uuid(TAG_ID).orElseThrow(), reader.id(TAG_OWNER).orElseThrow(), shape(reader));
+        return new Claim(reader.uuid(TAG_ID).orElseThrow(), reader.id(TAG_OWNER).orElseThrow(), shape(reader),
+            reader.string("visibility").map(Visibility::valueOf)
+                .orElse(Visibility.SHOWN), reader.uuid("parent"), reader.child("site").flatMap(WorldPos::load));
     }
 
     private static Claimed shape(Reader reader) {

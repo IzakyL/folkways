@@ -1,8 +1,9 @@
 package io.github.izakyl.folkways.core.front.client;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import io.github.izakyl.folkways.core.front.api.Ghost;
-import io.github.izakyl.folkways.core.front.api.ui.LonePanel;
+import io.github.izakyl.folkways.core.front.api.ui.Inspector;
 import io.github.izakyl.folkways.core.front.api.ui.Taking;
 import java.util.List;
 import java.util.Optional;
@@ -13,7 +14,6 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -53,17 +53,23 @@ record Draft<D>(
         dropped.run();
     }
 
-    /** Sends the shape to become a holding of the delegation, at its defaults; its card opens once it stands. */
-    void send(UUID colony, ResourceLocation delegation) {
+    /** Sends the shape to become a holding of the delegation, set so; its card opens once it stands. */
+    void send(UUID colony, ResourceLocation delegation, CompoundTag settings) {
         drawn.get().ifPresent(shape -> {
-            PacketDistributor.sendToServer(sender.packet(colony, shape, delegation, new CompoundTag()));
+            PacketDistributor.sendToServer(sender.packet(colony, shape, delegation, settings));
             drop();
         });
     }
 
+    /** What is drawn now, to tell whether it has changed. */
+    Optional<?> shape() {
+        return drawn.get();
+    }
+
     /**
-     * Opens what an offer asks before it takes the shape, in a panel of its own, or hands the shape straight to an
-     * offer that asks nothing; false if it cannot be offered.
+     * Opens what an offer asks before it takes the shape in an inspector, or hands the shape straight to an offer
+     * that asks nothing; false if it cannot be offered. The inspector stays beside the world: what the offer would
+     * build stands in the shape as it is set, and the inspector is put away if the shape changes or is let go.
      */
     boolean offer(ResourceLocation id, Component title) {
         Optional<D> shape = drawn.get();
@@ -76,37 +82,34 @@ record Draft<D>(
         if (shape.isEmpty() || body.isEmpty()) {
             return false;
         }
-        // The shape stays drawn until the offer has been taken, so backing out of it, or off to look at a
-        // preview, loses nothing.
-        LonePanel.open(OFFER_PANEL, title, OFFER_WIDTH, OFFER_HEIGHT, pane -> body.get().apply(shape.get(),
-            new Taking() {
+        // The shape stays drawn until the offer has been taken, so backing out of it loses nothing.
+        D over = shape.get();
+        Inspector.open(OFFER_PANEL, title, OFFER_WIDTH, OFFER_HEIGHT, pane -> {
+            UIElement asked = body.get().apply(over, new Taking() {
                 @Override
                 public void done() {
                     drop();
-                    back();
+                    pane.close();
                 }
 
                 @Override
                 public void preview(List<Ghost> ghosts) {
-                    ShapePreview.show(id, shape.get(), drawn, ghosts);
-                    back();
-                    say(Component.translatable("folkways.draft.previewing"));
+                    ShapePreview.show(id, over, drawn, ghosts);
                 }
 
                 @Override
                 public boolean previewed() {
-                    return ShapePreview.of(id, shape.get());
+                    return ShapePreview.of(id, over);
                 }
-            }));
+            });
+            asked.addEventListener(UIEvents.TICK, event -> {
+                if (pane.isOpen() && !drawn.get().filter(over::equals).isPresent()) {
+                    pane.close();
+                }
+            });
+            return asked;
+        });
         return true;
-    }
-
-    // Back to whatever the panel was opened over: the world, or the view from above.
-    private static void back() {
-        Screen open = Minecraft.getInstance().screen;
-        if (open != null && !(open instanceof OverheadScreen)) {
-            open.onClose();
-        }
     }
 
     static void say(Component message) {

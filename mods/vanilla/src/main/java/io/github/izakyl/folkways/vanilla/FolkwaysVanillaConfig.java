@@ -47,12 +47,7 @@ public final class FolkwaysVanillaConfig {
     private static final ModConfigSpec.IntValue SENTRY_CALL_RADIUS;
     private static final ModConfigSpec.IntValue SENTRY_CALL_RESPONDERS;
     private static final ModConfigSpec.IntValue SENTRY_CALL_TICKS;
-    private static final ModConfigSpec.IntValue MAX_BUILD_CELLS;
-    private static final ModConfigSpec.BooleanValue SIMPLE_CONSTRUCTION;
-    private static final ModConfigSpec.LongValue MAX_BLUEPRINT_VOLUME;
-    private static final ModConfigSpec.IntValue DRAW_SECONDS;
     private static final ModConfigSpec.ConfigValue<List<? extends String>> REFUSED_RECIPES;
-    private static final ModConfigSpec.ConfigValue<List<? extends Number>> BUILDING_HASTE;
     private static final ModConfigSpec.ConfigValue<List<? extends Number>> CRAFTING_HASTE;
     private static final ModConfigSpec.ConfigValue<List<? extends Number>> HERDING_HASTE;
     private static final ModConfigSpec.ConfigValue<List<? extends Number>> FARMING_HASTE;
@@ -175,25 +170,6 @@ public final class FolkwaysVanillaConfig {
             .defineInRange("sentryCallTicks", 200, 20, 1200);
         BUILDER.pop();
 
-        BUILDER.push("blueprints");
-        SIMPLE_CONSTRUCTION = BUILDER
-            .comment("Builders stop upon entering their work area and build in place without access scaffolds.",
-                "Materials, tools and work time are unchanged. Read while the work runs; not stored in orders.")
-            .define("simpleConstruction", false);
-        MAX_BUILD_CELLS = BUILDER
-            .comment("Most cells one blueprint or drawn pattern may set, including cells it digs out.",
-                "Also caps draft scans and sampled voxel layers, including overlapping layers.")
-            .defineInRange("maxBuildCells", 262_144, 1, 4_194_304);
-        MAX_BLUEPRINT_VOLUME = BUILDER
-            .comment("Maximum bounding-box volume in cells for a blueprint or finished draft.",
-                "Bounds the volume walked before occupied cells are counted.")
-            .defineInRange("maxBlueprintVolume", 33_554_432L, 1L, 1_073_741_824L);
-        DRAW_SECONDS = BUILDER
-            .comment("Longest one pattern may take to draw, in seconds, before it is stopped and refused.",
-                "Includes both Starlark evaluation and native fitting.")
-            .defineInRange("drawSeconds", 30, 1, 3_600);
-        BUILDER.pop();
-
         BUILDER.push("crafting");
         REFUSED_RECIPES = BUILDER
             .comment("Recipes, by id, residents never craft, smelt or cut by, as though they did not exist:",
@@ -208,12 +184,6 @@ public final class FolkwaysVanillaConfig {
         BUILDER.pop();
 
         BUILDER.push("perks");
-        BUILDING_HASTE = BUILDER
-            .comment("What one rank of the builder's quick hands does to the time a placement takes, read",
-                "as a multiplier on the base wind-up: the first entry is rank 1, the second rank 2, and so",
-                "on. Below 1 is faster, above 1 slower, and a rank past the end of the list counts as no",
-                "change at all. Shorten the list to cap how far the perk carries.")
-            .<Number>defineList("buildingHaste", List.of(1.0D / 1.1D, 1.0D / 1.2D, 1.0D / 1.35D), () -> 1.0D, HASTE_STEP);
         CRAFTING_HASTE = BUILDER
             .comment("The crafter's quick hands, as a multiplier on the wind-up of a craft, a furnace load",
                 "or a fetch from an output slot. One entry per rank, below 1 for faster.")
@@ -369,22 +339,6 @@ public final class FolkwaysVanillaConfig {
         return read(MAX_GROUNDWORK_CELLS);
     }
 
-    public static int maxBuildCells() {
-        return read(MAX_BUILD_CELLS);
-    }
-
-    public static boolean simpleConstruction() {
-        return read(SIMPLE_CONSTRUCTION);
-    }
-
-    public static long maxBlueprintVolume() {
-        return read(MAX_BLUEPRINT_VOLUME);
-    }
-
-    public static int drawSeconds() {
-        return read(DRAW_SECONDS);
-    }
-
     public static Set<ResourceLocation> refusedRecipes() {
         Set<ResourceLocation> refused = new LinkedHashSet<>();
         for (String id : read(REFUSED_RECIPES)) {
@@ -394,10 +348,6 @@ public final class FolkwaysVanillaConfig {
             }
         }
         return refused;
-    }
-
-    public static List<? extends Number> buildingHaste() {
-        return read(BUILDING_HASTE);
     }
 
     public static List<? extends Number> craftingHaste() {

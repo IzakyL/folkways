@@ -3,7 +3,7 @@ import { defineTask, input, javaTask, screen, type MinecraftClient } from "@izak
 import { clickUnverified, safeAction, safeScreen, screenName, softly } from "../shared/harness/bw-helpers";
 import { REPO_ROOT } from "../shared/harness/out-paths";
 import { sleepMs } from "./promo-kit";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 // The book's view from above, as the takes work it: the mouse and the keys a player has, and the tasks that tell a
@@ -16,8 +16,10 @@ export type Cell = [number, number];
 
 // The game is in Chinese (blockwright.toml#promo-land): its buttons are found by what they say there.
 export const SAYS: Record<string, string> = Object.assign({},
-  ...["core", "vanilla", "create", "cookery", "carts", "golems"].map(mod => JSON.parse(
-    readFileSync(path.join(REPO_ROOT, `mods/${mod}/src/main/resources/assets/folkways_${mod}/lang/zh_cn.json`), "utf8"))));
+  ...readdirSync(path.join(REPO_ROOT, "mods"))
+    .map(mod => path.join(REPO_ROOT, `mods/${mod}/src/main/resources/assets/folkways_${mod}/lang/zh_cn.json`))
+    .filter(file => existsSync(file))
+    .map(file => JSON.parse(readFileSync(file, "utf8"))));
 
 // The view's own numbers (Overhead.java): how fast the walking keys fly it, how far a wheel notch moves it along its
 // line of sight, and how far a dragged pixel turns it.
@@ -474,7 +476,7 @@ return Map.of("x",where.x,"y",where.y,"z",where.z,"yaw",(double)camera.getYRot()
 });
 
 // The ground at each cell, under any tree; a tree standing on one is felled and the grass and flowers round it
-// pulled, for the mouse to reach the ground from a slanted view.
+// pulled, for the mouse to reach the ground from a slanted view, unless keep asks for the ground left as it grew.
 export const TOPS = defineTask<Record<string, any>, Record<string, any>>({
   name: "folkways.promo.overhead-tops",
   side: "server",
@@ -484,11 +486,11 @@ export const TOPS = defineTask<Record<string, any>, Record<string, any>>({
       "net.minecraft.world.level.levelgen.Heightmap"],
     body: `
 var level=ctx.server().overworld();var args=Args.of(ctx);
-var tops=new ArrayList<Object>();int felled=0;
+var tops=new ArrayList<Object>();int felled=0;boolean keep=args.flag("keep",false);
 for(var raw:args.list("cells")){var m=(Map<?,?>)raw;
   int x=((Number)m.get("x")).intValue(),z=((Number)m.get("z")).intValue();
   level.getChunk(x>>4,z>>4);
-  for(int dx=-3;dx<=3;dx++)for(int dz=-3;dz<=3;dz++){
+  if(!keep)for(int dx=-3;dx<=3;dx++)for(int dz=-3;dz<=3;dz++){
     var at=new BlockPos.MutableBlockPos(x+dx,level.getHeight(Heightmap.Types.MOTION_BLOCKING,x+dx,z+dz)-1,z+dz);
     while(at.getY()>level.getMinBuildHeight()){
       var state=level.getBlockState(at);
@@ -501,7 +503,10 @@ for(var raw:args.list("cells")){var m=(Map<?,?>)raw;
         level.setBlock(plant,Blocks.AIR.defaultBlockState(),2);
     }
   }
-  tops.add(level.getHeight(Heightmap.Types.OCEAN_FLOOR,x,z)-1);}
+  var top=new BlockPos.MutableBlockPos(x,level.getHeight(Heightmap.Types.OCEAN_FLOOR,x,z)-1,z);
+  while(keep&&top.getY()>level.getMinBuildHeight()&&(level.getBlockState(top).is(BlockTags.LOGS)
+      ||level.getBlockState(top).is(BlockTags.LEAVES)||level.getBlockState(top).isAir()))top.move(0,-1,0);
+  tops.add(top.getY());}
 return Sync.stamp(Map.of("ok",true,"tops",tops,"felled",felled));
 `,
   }),

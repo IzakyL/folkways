@@ -63,7 +63,7 @@ public final class WorkerConstraintGameTests {
     public static void multiVocationFitnessUsesHeldToolsAcrossVocations(GameTestHelper helper) {
         var fixture = new PlanningFixture(helper);
         var base = fixture.crew.hands().getFirst();
-        var building = Vocations.required(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "building"));
+        var building = Vocations.required(ResourceLocation.fromNamespaceAndPath("folkways_core", "building"));
         var patrol = Vocations.required(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "patrolling"));
         var resident = PersonBody.RESIDENT.get().create(helper.getLevel());
         var licences = List.of(resident.licences().of(building).orElseThrow(), resident.licences().of(patrol).orElseThrow());
@@ -115,7 +115,7 @@ public final class WorkerConstraintGameTests {
         var f = new PlanningFixture(helper);
         var g = new PlanningFixture(helper);
         var hauling = Vocations.required(Vocations.HAULING);
-        var building = Vocations.required(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "building"));
+        var building = Vocations.required(ResourceLocation.fromNamespaceAndPath("folkways_core", "building"));
         var haul = licence(hauling, Keenness.FIRST);
         var build = licence(building, Keenness.FIRST);
         var lessKeenHaul = licence(hauling, Keenness.THIRD);
@@ -315,7 +315,7 @@ public final class WorkerConstraintGameTests {
     private static void carrierLosesTheTool(GameTestHelper helper, boolean atTheWork) throws Exception {
         var f = new PlanningFixture(helper);
         var g = new PlanningFixture(helper);
-        var building = Vocations.required(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "building"));
+        var building = Vocations.required(ResourceLocation.fromNamespaceAndPath("folkways_core", "building"));
         var hauling = Vocations.required(Vocations.HAULING);
         var licences = List.of(licence(building, Keenness.FIRST), licence(hauling, Keenness.FIRST));
         var stone = Goods.specOf(new ItemStack(Items.COBBLESTONE));
@@ -398,7 +398,7 @@ public final class WorkerConstraintGameTests {
             throws Exception {
         var f = new PlanningFixture(helper);
         var g = new PlanningFixture(helper);
-        var building = Vocations.required(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "building"));
+        var building = Vocations.required(ResourceLocation.fromNamespaceAndPath("folkways_core", "building"));
         var hauling = Vocations.required(Vocations.HAULING);
         var licences = List.of(licence(building, Keenness.FIRST), licence(hauling, Keenness.FIRST));
         var wall = Nodes.done(NodeSpec.of(UUID.randomUUID(), ResourceLocation.withDefaultNamespace("build"),
@@ -518,7 +518,7 @@ public final class WorkerConstraintGameTests {
             fixture = new PlanningFixture(helper);
             first = fixture.crew.hands().getFirst();
             second = new PlanningFixture(helper).crew.hands().getFirst();
-            var building = Vocations.required(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "building"));
+            var building = Vocations.required(ResourceLocation.fromNamespaceAndPath("folkways_core", "building"));
             licences = List.of(licence(building, Keenness.FIRST),
                 licence(Vocations.required(Vocations.HAULING), Keenness.FIRST));
             stone = work(building, Items.COBBLESTONE, ItemAbilities.PICKAXE_DIG);
@@ -635,7 +635,7 @@ public final class WorkerConstraintGameTests {
             f = new PlanningFixture(helper);
             var g = new PlanningFixture(helper);
             var hauling = Vocations.required(Vocations.HAULING);
-            var building = Vocations.required(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "building"));
+            var building = Vocations.required(ResourceLocation.fromNamespaceAndPath("folkways_core", "building"));
             var haul = licence(hauling, Keenness.FIRST);
             var build = licence(building, Keenness.FIRST);
             var one = f.crew.hands().getFirst();

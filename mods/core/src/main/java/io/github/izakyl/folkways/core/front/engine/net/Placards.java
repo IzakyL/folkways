@@ -4,12 +4,16 @@ import io.github.izakyl.folkways.core.front.api.Placard;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.netty.handler.codec.DecoderException;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.world.phys.Vec3;
 
 public final class Placards {
 
@@ -17,11 +21,28 @@ public final class Placards {
     static final int MAX_PLACARDS = 256;
     private static final int MAX_POINTS = 512;
 
-    public record Note(UUID id, List<Line> lines) {
+    /**
+     * What is noted of a thing of the colony's at its site: the card it wears while building, {@code build}, and the
+     * one it wears while it is worked, {@code control}, each its card's information on that side; empty when that
+     * side tells nothing. A facility's note says where its card stands, {@code at}, in the level's storage
+     * coordinates; a zone's and a path's stand where their cards always have. One that {@code warns} says what is
+     * wrong with it, and is worn in the player's own eyes too.
+     */
+    public record Note(UUID id, BlockPos site, Optional<Vec3> at, List<Line> build, List<Line> control,
+                       boolean warns) {
         public Note {
-            lines = List.copyOf(lines);
+            Objects.requireNonNull(at);
+            build = List.copyOf(build);
+            control = List.copyOf(control);
+        }
+
+        public Note(UUID id, BlockPos site, List<Line> build) {
+            this(id, site, Optional.empty(), build, List.of(), false);
         }
     }
+
+    private static final StreamCodec<FriendlyByteBuf, Vec3> POINT = StreamCodec.of(FriendlyByteBuf::writeVec3,
+        FriendlyByteBuf::readVec3);
 
     static final StreamCodec<FriendlyByteBuf, Placard.Outline> OUTLINE = StreamCodec.of(Placards::writeOutline,
         Placards::readOutline);
@@ -34,7 +55,11 @@ public final class Placards {
 
     static final StreamCodec<RegistryFriendlyByteBuf, Note> NOTE = StreamCodec.composite(
         UUIDUtil.STREAM_CODEC, Note::id,
-        SyncCodecs.lines(MAX_LINES), Note::lines,
+        BlockPos.STREAM_CODEC, Note::site,
+        ByteBufCodecs.optional(POINT), Note::at,
+        SyncCodecs.lines(MAX_LINES), Note::build,
+        SyncCodecs.lines(MAX_LINES), Note::control,
+        ByteBufCodecs.BOOL, Note::warns,
         Note::new);
 
     private Placards() {

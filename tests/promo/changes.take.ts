@@ -429,7 +429,7 @@ async function stageUi(run: VisualRun, server: any, client: any, player: string,
         mark(name);
         await sleepMs(1_100);
       }
-      const scope = createHash("md5").update("folkways_core:colony_settings/folkways_vanilla:building").digest();
+      const scope = createHash("md5").update("folkways_core:colony_settings/folkways_core:building").digest();
       scope[6] = (scope[6] & 0x0f) | 0x30;
       scope[8] = (scope[8] & 0x3f) | 0x80;
       const id = scope.toString("hex").replace(/^(........)(....)(....)(....)/, "$1-$2-$3-$4-");

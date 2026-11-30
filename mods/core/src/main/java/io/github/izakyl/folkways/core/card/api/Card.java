@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.core.card.api;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -12,21 +13,74 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * What a facility shows the player: elements bound by name to its routines, triggers, parameters and readings, and
  * what the world shows around it while it is selected. A card is data; the client binds the names to values.
  */
-public record Card(List<Element> elements, List<Overlay> overlays) {
-    public static final Card EMPTY = new Card(List.of(), List.of());
+public record Card(List<Element> build, List<Element> control, List<Overlay> overlays, Places places) {
+    public static final Card EMPTY = new Card(List.of(), List.of(), List.of(), Places.ON_TOP);
 
     public Card {
-        elements = List.copyOf(elements);
+        build = List.copyOf(build);
+        control = List.copyOf(control);
         overlays = List.copyOf(overlays);
+        Objects.requireNonNull(places);
     }
 
-    public Card(List<Element> elements) {
-        this(elements, List.of());
+    public enum Side { BUILD, CONTROL }
+
+    public enum Face { INFO, CONTROL }
+
+    public record IndexedElement(int index, Element element) {
+    }
+
+    public List<Element> elements() {
+        return java.util.stream.Stream.concat(build.stream(), control.stream()).toList();
+    }
+
+    public List<Element> elements(Side side) {
+        return side == Side.BUILD ? build : control;
+    }
+
+    /** The elements on a face, retaining their indices in the whole card. */
+    public List<IndexedElement> elements(Side side, Face face) {
+        List<Element> elements = elements(side);
+        int offset = side == Side.BUILD ? 0 : build.size();
+        List<IndexedElement> result = new ArrayList<>();
+        for (int i = 0; i < elements.size(); i++) {
+            int next = i;
+            while (next < elements.size() && elements.get(next) instanceof Element.Heading) {
+                next++;
+            }
+            Face actual = next == elements.size() ? Face.INFO : elements.get(next).face();
+            if (actual == face) {
+                result.add(new IndexedElement(offset + i, elements.get(i)));
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /** Replace elements by global index; appended elements belong to the last nonempty side. */
+    public Card withElements(List<Element> next) {
+        int split = control.isEmpty() ? next.size() : Math.min(build.size(), next.size());
+        return new Card(next.subList(0, split), next.subList(split, next.size()), overlays, places);
+    }
+
+    /**
+     * Where the facility's two cards stand in the world, as points from the lower corner of its site's block: the
+     * card it wears there, which says how it is doing, and the card that works it, which the command view shows
+     * while it is selected. A point left out stands on top of the facility's body, at its middle, so the card that
+     * works it stands where the other was and hides it.
+     */
+    public record Places(Optional<Vec3> info, Optional<Vec3> control) {
+        public static final Places ON_TOP = new Places(Optional.empty(), Optional.empty());
+
+        public Places {
+            Objects.requireNonNull(info);
+            Objects.requireNonNull(control);
+        }
     }
 
 
@@ -61,13 +115,33 @@ public record Card(List<Element> elements, List<Overlay> overlays) {
     }
 
     public sealed interface Element {
+        default Face face() {
+            return switch (this) {
+                case Lines ignored -> Face.INFO;
+                case Readout ignored -> Face.INFO;
+                case Rows ignored -> Face.INFO;
+                case Note ignored -> Face.INFO;
+                case Heading ignored -> Face.INFO;
+                default -> Face.CONTROL;
+            };
+        }
+
+        /**
+         * A command. One that {@code removes} takes the facility out of the colony: it is drawn in red with the
+         * removal mark in place of its icon, so it does not read as harmless beside the others.
+         */
         record Button(String routine, Optional<ResourceLocation> icon, Map<String, Value> enabledWhen,
-                      Optional<Label> label)
+                      Optional<Label> label, boolean removes)
             implements Element {
             public Button {
                 Objects.requireNonNull(routine);
                 Objects.requireNonNull(icon);
                 enabledWhen = Map.copyOf(enabledWhen);
+            }
+
+            public Button(String routine, Optional<ResourceLocation> icon, Map<String, Value> enabledWhen,
+                          Optional<Label> label) {
+                this(routine, icon, enabledWhen, label, false);
             }
 
             public Button(String routine, Optional<ResourceLocation> icon, Map<String, Value> enabledWhen) {
@@ -381,7 +455,7 @@ public record Card(List<Element> elements, List<Overlay> overlays) {
 
     /** The parameter elements on the card. */
     public List<Element.Parameter> parameters() {
-        return elements.stream().filter(Element.Parameter.class::isInstance).map(Element.Parameter.class::cast).toList();
+        return elements().stream().filter(Element.Parameter.class::isInstance).map(Element.Parameter.class::cast).toList();
     }
 
     public Optional<Element.Parameter> parameter(String param) {

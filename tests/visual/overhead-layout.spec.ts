@@ -3,7 +3,7 @@ import { defineTask, input, javaTask, screen, tick } from "@izakyl/blockwright-m
 import { QUIET_TOASTS } from "../shared/capture/ponder";
 import { VisualRun } from "../shared/capture/visual-kit";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
-import { foundBookColony, layFloor, pickRtsTool, tapV } from "../shared/combat/overhead";
+import { foundBookColony, layFloor, tapV } from "../shared/combat/overhead";
 import { PREPARE_RESIDENTS, PROJECT, RESIZE } from "../shared/combat/rts-fixtures";
 import { SET_UP_GATE } from "../shared/combat/rts-gate";
 import { BUDGET } from "../shared/harness/budgets";
@@ -72,6 +72,13 @@ test("view from above: build and RTS controls along the edges, at three GUI scal
         await client.run(RESIZE, size);
         await client.run(QUIET_TOASTS);
         await frames(client, 8);
+        if (mode === "build") {
+          const view = await screen.current(client);
+          const safety = (await screen.widgets(client)).find(widget => widget.label === "Safety");
+          expect(safety, "the Safety lens remains available at every size").toBeDefined();
+          expect(safety!.y + safety!.height, "the View panel leaves room for the dock")
+            .toBeLessThanOrEqual(view!.height - 80);
+        }
         await input.move(client, { x: 2, y: 2 });
         await frames(client, 3);
         await run.shot(client, `${mode}-${size.width}x${size.height}-gui${size.scale}`, {
@@ -93,13 +100,27 @@ test("view from above: build and RTS controls along the edges, at three GUI scal
     await tick.sprint(server, 3);
     await input.click(client, { x: centre.x + 60, y: centre.y + 20 });
     await tick.sprint(server, 3);
-    expect((await screen.widgets(client)).map((widget: any) => widget.label)).toContain("Set it up");
-    await sweep("build", "Build mode drawing a patrol route: groups, tools, layers and the line's buttons");
-    await input.key(client, { keyCode: 259 });
+    await waitForPresent(server, client, "folkways.inspector.confirm");
+    await input.key(client, { keyCode: 258 });
+    await frames(client, 3);
+    expect((await screen.widgets(client)).map(widget => widget.label), "Tab leaves a draft in Build").toContain("Zones");
+    await sweep("build", "Build mode drawing a patrol route: groups, tools, the View panel and the line's buttons");
+    await input.key(client, { keyCode: 256 });
     await frames(client, 3);
 
-    await pickRtsTool(client);
+    await screen.clickWidget(client, { label: "Safety" });
+    await tick.sprint(server, 20);
+    await frames(client, 12);
+    await run.shot(client, "safety-heatmap", {
+      subject: "Safety selected in the View panel, showing the camera-centered heatmap alone",
+      worldState: { lens: "safety" }, hard: true,
+    });
+    await screen.clickWidget(client, { label: "General" });
+    await frames(client, 3);
+
+    await input.key(client, { keyCode: 258 });
     await frames(client, 5);
+    expect((await screen.widgets(client)).map(widget => widget.label), "Tab switches to Control").not.toContain("Zones");
     for (let step = 0; step < 4; step++) {
       expect(await client.run(BIND_GROUPS, { residents, step })).toBe(true);
       await tick.sprint(server, 4);
@@ -107,7 +128,7 @@ test("view from above: build and RTS controls along the edges, at three GUI scal
     }
     const at = await client.run(PROJECT, { ...gate, y: gate.y + 1, entity: "" });
     await input.click(client, at, { button: "left" });
-    await waitForPresent(server, client, "folkways.card.readout.lever");
+    await waitForPresent(server, client, "folkways.card.button.open");
     await sweep("rts", "RTS mode with a gate's command card and two bound groups");
   } catch (error) {
     pair?.failing(error);

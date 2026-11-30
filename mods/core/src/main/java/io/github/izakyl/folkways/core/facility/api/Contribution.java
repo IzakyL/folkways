@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.facility.api;
 
 import io.github.izakyl.folkways.core.facility.api.control.ControlRef;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
+import io.github.izakyl.folkways.core.world.api.Fields;
 import io.github.izakyl.folkways.core.world.api.Keepouts;
 import io.github.izakyl.folkways.core.world.api.Structures;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -88,6 +89,8 @@ public sealed interface Contribution {
             return latency + rate.map(each -> ((count - 1) / each.count()) * each.ticks()).orElse(0L);
         }
     }
+
+    record Field(Fields.Source source) implements Contribution { }
 
     record Workshop(io.github.izakyl.folkways.core.plan.api.Workshop workshop) implements Contribution {
     }

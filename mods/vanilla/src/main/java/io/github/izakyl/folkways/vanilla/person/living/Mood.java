@@ -24,6 +24,8 @@ final class Mood {
     long housed = -2L * DAY;
     long fineMeal = -DAY;
     long dined = -DAY;
+    int dinedTier = 2;
+    int environment;
     long drank = -DAY;
     long nextBreak;
     long activityDay = -1;
@@ -45,14 +47,14 @@ final class Mood {
             : leisure < 70 ? 0 : (leisure - 70) / 6);
     }
 
-    int step(long now, int food, int alertness, int home, boolean safe, boolean uncomfortable) {
-        return step(now, food, alertness, home, safe, uncomfortable, 1.0, 0);
+    int step(long now, int food, int alertness, int home, double safety, boolean uncomfortable) {
+        return step(now, food, alertness, home, safety, uncomfortable, 1.0, 0);
     }
 
     // What happened in this step: above zero when a reason rose into a bonus, below when one fell into a penalty.
     // A bonus wearing off or a penalty healing is no event, leisure and safety's shadow drift rather than happen,
     // and the first step after a load has nothing to compare against.
-    int step(long now, int food, int alertness, int home, boolean safe, boolean uncomfortable,
+    int step(long now, int food, int alertness, int home, double safety, boolean uncomfortable,
               double discomfort, int reassurance) {
         if (lastTick < 0 && chatted < 0) { chatted = now - DAY; }
         long elapsed = lastTick < 0 ? 0 : Math.clamp(now - lastTick, 0, 200);
@@ -61,16 +63,18 @@ final class Mood {
         meals.values().removeIf(at -> now - at > DAY * 2L);
         Map<String, Integer> parts = new LinkedHashMap<>();
         parts.put("food", food <= 4 ? -15 : now - fineMeal < DAY ? 8 : meals.size() >= 3 ? 4 : 0);
-        parts.put("dining", now - dined < DAY ? 6 : 0);
+        parts.put("dining", now - dined < DAY ? new int[]{3, 4, 6, 8, 10}[dinedTier] : 0);
         parts.put("drink", now - drank < DAY ? 4 : 0);
-        parts.put("housing", now - housed < DAY * 2L ? housing : home);
+        parts.put("housing", home);
         parts.put("rest", alertness <= 0 ? -10 : alertness < 400 ? -5 : now - rested < DAY ? 4 : 0);
         parts.put("leisure", leisureMood(leisure));
         parts.put("social", now - chatted < DAY ? 4 : now - chatted > DAY * 2L ? -4 : 0);
         double shadow = Math.max(0, 1.0 - (now - attacked) * (1.0 + reassurance / 10.0) / DAY);
-        parts.put("safety", (safe ? 3 + reassurance : 0) - (int) Math.round(12 * shadow));
-        parts.put("environment", uncomfortable ? -5 : comfortable ? 4 : 0);
-        for (String part : java.util.List.of("food", "housing", "environment")) {
+        double field = Math.clamp(safety, 0, 4);
+        int safetyMood = (int) Math.round(field * 1.5 + Math.min(1, field / 2) * reassurance);
+        parts.put("safety", safetyMood - (int) Math.round(12 * shadow));
+        parts.put("environment", environment);
+        for (String part : List.of("food", "housing", "environment")) {
             parts.computeIfPresent(part, (key, value) -> value < 0 ? (int) Math.round(value * discomfort) : value);
         }
         int shift = 0;
@@ -121,7 +125,7 @@ final class Mood {
 
     CompoundTag save() {
         return Writer.of().decimal("mood", (float) value).decimal("leisure", (float) leisure)
-            .blob("times", times()).integer("housing", housing)
+            .blob("times", times()).integer("housing", housing).integer("dinedTier", dinedTier)
             .children("events", events, event -> Writer.of().string("reason", event.reason())
                 .integer("amount", event.amount()).longValue("at", event.at()).tag())
             .children("meals", meals.entrySet(), entry -> {
@@ -152,6 +156,7 @@ final class Mood {
         value = Math.clamp(reader.decimal("mood").orElseThrow(), 0, 100);
         leisure = Math.clamp(reader.decimal("leisure").orElseThrow(), 0, 100);
         housing = reader.integer("housing").orElseThrow();
+        dinedTier = Math.clamp(reader.integer("dinedTier").orElse(2), 0, 4);
         Reader times = reader.child("times").orElseThrow();
         attacked = times.longValue("attacked").orElseThrow();
         chatted = times.longValue("chatted").orElseThrow();

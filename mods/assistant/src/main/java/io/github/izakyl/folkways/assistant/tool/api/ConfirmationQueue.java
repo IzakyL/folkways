@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.assistant.tool.api;
 
+
 import com.google.gson.JsonObject;
 import io.github.izakyl.folkways.core.front.api.Ghost;
 import java.util.ArrayList;

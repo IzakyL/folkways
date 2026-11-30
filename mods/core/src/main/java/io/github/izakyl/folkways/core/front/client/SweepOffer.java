@@ -11,6 +11,7 @@ import io.github.izakyl.folkways.core.front.api.Books;
 import io.github.izakyl.folkways.core.front.api.Category;
 import io.github.izakyl.folkways.core.front.api.Delegation;
 import io.github.izakyl.folkways.core.front.api.ui.BoxOffers;
+import io.github.izakyl.folkways.core.front.api.ui.Confirms;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Taking;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
@@ -74,14 +75,16 @@ final class SweepOffer {
         Button take = new Button().setText(Component.translatable(TOKEN + ".take"));
         take.layout(layout -> layout.flexShrink(0));
         Tokens.name(take, TOKEN + ".take");
-        take.setOnClick(event -> {
+        Runnable taken = () -> {
             Optional<UUID> colony = colonyInHand();
             if (chosen.isEmpty() || colony.isEmpty()) {
                 return;
             }
             PacketDistributor.sendToServer(new SweepBlocksPacket(colony.get(), min, max, List.copyOf(chosen)));
             taking.done();
-        });
+        };
+        Confirms.mark(take, taken);
+        take.setOnClick(event -> taken.run());
         list.addEventListener(UIEvents.TICK, event -> take.setDisplay(!chosen.isEmpty()));
         ScrollerView kinds = Rows.fills(Rows.box());
         kinds.addScrollViewChild(list);

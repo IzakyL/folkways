@@ -81,7 +81,7 @@ const SCALE: Scale = {
 };
 
 const ALL_VOCATIONS = [
-  "folkways_vanilla:farming", "folkways_vanilla:herding", "folkways_vanilla:building", "folkways_vanilla:crafting",
+  "folkways_vanilla:farming", "folkways_vanilla:herding", "folkways_core:building", "folkways_vanilla:crafting",
   "folkways_core:hauling", "folkways_vanilla:fishing", "folkways_vanilla:conducting", "folkways_vanilla:dispatching",
   // Human residents do not patrol: the golems keep the watch, and no human is kitted with a weapon for it.
   "folkways_vanilla:patrolling",
@@ -1204,7 +1204,7 @@ const BUILD_PROGRESS = defineTask<{ colony_id: string }, Record<string, any>>({
   side: "server",
   timeoutMs: 20_000,
   source: javaTask({
-    imports: ["io.github.izakyl.folkways.core.front.engine.colony.ColonyGround", "io.github.izakyl.folkways.vanilla.build.BuildContent"],
+    imports: ["io.github.izakyl.folkways.core.front.engine.colony.ColonyGround", "io.github.izakyl.folkways.core.build.BuildContent"],
     body: `
 var colony = ColonyGround.of(ctx.server(), UUID.fromString(Args.of(ctx).string("colony_id"))).orElseThrow();
 var presence = colony.service(BuildContent.ID, Object.class).orElseThrow();

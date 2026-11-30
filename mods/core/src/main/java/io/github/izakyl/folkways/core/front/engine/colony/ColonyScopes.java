@@ -11,8 +11,10 @@ import io.github.izakyl.folkways.core.facility.api.Trigger;
 import io.github.izakyl.folkways.core.facility.api.control.Reading;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.front.api.ColonyPanel;
+import io.github.izakyl.folkways.core.front.api.CoreSettings;
 import io.github.izakyl.folkways.core.front.api.Schema;
 import io.github.izakyl.folkways.core.front.engine.Enrollments;
+import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -51,8 +53,12 @@ public final class ColonyScopes {
     public static List<Scope> all(Colony colony) {
         List<Scope> scopes = new ArrayList<>();
         ColonySchemas.all().forEach((scope, schema) -> {
-            if (!schema.settings().isEmpty()) {
-                scopes.add(new Scope(colony, scope, schema));
+            Schema shown = Vocations.of(scope).filter(vocation -> CoreSettings.tool(vocation).byDefault().isEmpty())
+                .map(vocation -> new Schema(schema.settings().stream()
+                    .filter(setting -> !setting.key().equals(CoreSettings.TOOL_KEY)).toList()))
+                .orElse(schema);
+            if (!shown.settings().isEmpty()) {
+                scopes.add(new Scope(colony, scope, shown));
             }
         });
         return scopes;
@@ -92,7 +98,7 @@ public final class ColonyScopes {
         public Card card() {
             List<Card.Element> elements = new ArrayList<>(SchemaCards.elements(schema));
             panel().ifPresent(panel -> elements.add(new Card.Element.Rows(ROWS, Optional.empty())));
-            return new Card(elements);
+            return new Card(elements, List.of(), List.of(), Card.Places.ON_TOP);
         }
 
         private Optional<ColonyPanel> panel() {

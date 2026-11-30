@@ -18,8 +18,8 @@ import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-// The terminal's order board travels whole each time: a player asks, the server answers with what can be ordered,
-// the requests here and what became of the last press.
+// The terminal's order board travels whole each time: a player asks, the server answers with what the colony can
+// make (for the terminal's grid) or the requests here (for the requests window), and what became of the last press.
 public final class TomsOrderNetwork {
 
     static final int MOST_OFFERS = 512;
@@ -29,7 +29,7 @@ public final class TomsOrderNetwork {
     }
 
     public enum Action {
-        PEEK, OPEN, PLACE, CANCEL, CATALOG
+        PEEK, OPEN, PLACE, CANCEL, CATALOG, KEEP
     }
 
     public record Ask(Action action, String item, int count) implements CustomPacketPayload {
@@ -77,7 +77,8 @@ public final class TomsOrderNetwork {
                 List<TomsOrders.Request> asked = new ArrayList<>();
                 TomsOrders.Status[] statuses = TomsOrders.Status.values();
                 for (int i = 0; i < requests; i++) {
-                    asked.add(new TomsOrders.Request(buf.readResourceLocation(), buf.readVarLong(), buf.readVarLong(),
+                    asked.add(new TomsOrders.Request(buf.readResourceLocation(), buf.readBoolean(), buf.readVarLong(),
+                        buf.readVarLong(),
                         buf.readVarLong(), buf.readVarLong(), statuses[Math.floorMod(buf.readVarInt(), statuses.length)],
                         TEXT.decode(buf)));
                 }
@@ -101,6 +102,7 @@ public final class TomsOrderNetwork {
                 buf.writeVarInt(requests.size());
                 for (TomsOrders.Request request : requests) {
                     buf.writeResourceLocation(request.item());
+                    buf.writeBoolean(request.standing());
                     buf.writeVarLong(request.asked());
                     buf.writeVarLong(request.high());
                     buf.writeVarLong(request.held());
@@ -158,12 +160,15 @@ public final class TomsOrderNetwork {
             case PEEK, OPEN, CATALOG -> Attempt.went();
             case PLACE -> item.map(id -> TomsOrders.place(network.get(), id, ask.count()))
                 .orElseGet(() -> Attempt.refused(TomsOrderRefusal.UNKNOWN));
+            case KEEP -> item.map(id -> TomsOrders.keep(network.get(), id, ask.count()))
+                .orElseGet(() -> Attempt.refused(TomsOrderRefusal.UNKNOWN));
             case CANCEL -> item.map(id -> TomsOrders.cancel(network.get(), id))
                 .orElseGet(() -> Attempt.refused(TomsOrderRefusal.UNKNOWN));
         };
-        boolean peek = ask.action() == Action.PEEK;
-        return new Board(ask.action(), Optional.empty(), peek ? List.of() : TomsOrders.offers(network.get()),
-            peek ? List.of() : TomsOrders.requests(network.get()),
+        boolean catalog = ask.action() == Action.CATALOG;
+        boolean requests = ask.action() != Action.PEEK && !catalog;
+        return new Board(ask.action(), Optional.empty(), catalog ? TomsOrders.offers(network.get()) : List.of(),
+            requests ? TomsOrders.requests(network.get()) : List.of(),
             attempt.refusal().map(why -> why.component()), !attempt.refused());
     }
 

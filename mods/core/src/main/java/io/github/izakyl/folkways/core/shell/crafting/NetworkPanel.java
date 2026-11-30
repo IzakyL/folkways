@@ -218,7 +218,7 @@ public final class NetworkPanel {
                 String unit = probe.network().get().tasks() ? "tasks" : "cpus";
                 elements.add(new Card.Element.Note(label("folkways.panel.network." + unit + ".detail")));
             }
-            return new Card(elements);
+            return new Card(elements, List.of(), List.of(), Card.Places.ON_TOP);
         }
 
         @Override

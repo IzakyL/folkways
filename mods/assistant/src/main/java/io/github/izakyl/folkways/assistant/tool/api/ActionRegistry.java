@@ -3,8 +3,9 @@ package io.github.izakyl.folkways.assistant.tool.api;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
-import io.github.izakyl.folkways.core.front.api.Ghost;
-import io.github.izakyl.jpi.ai.SchemaValidator;
+import io.github.izakyl.folkways.core.state.api.OperationRegistry;
+import io.github.izakyl.folkways.core.state.api.StateContext;
+import io.github.izakyl.folkways.core.state.api.ToolReply;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
@@ -18,99 +19,32 @@ import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
-import java.util.function.BiFunction;
-import java.util.function.Supplier;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
-public final class ActionRegistry {
+public final class ActionRegistry extends OperationRegistry {
 
     public static final int CONFIRMATION_TICKS = 1800;
 
-    public static final ActionRegistry ACTIONS = new ActionRegistry();
-
-    public record Spec(ToolSpec tool, String category, boolean destructive, boolean explicitApproval) {
-
-        public Spec(ToolSpec tool, String category, boolean destructive) {
-            this(tool, category, destructive, false);
-        }
-    }
-
-    /** raise, where not null, applies the change at once in creative instead of handing it to the colony. */
-    public record Plan(Component summary, JsonObject changes, String state, Supplier<CompletableFuture<ToolReply>> apply,
-            List<Ghost> ghosts, Supplier<CompletableFuture<ToolReply>> raise) {
-
-        public Plan(Component summary, JsonObject changes, String state, Supplier<CompletableFuture<ToolReply>> apply,
-                List<Ghost> ghosts) {
-            this(summary, changes, state, apply, ghosts, null);
-        }
-
-        public Plan(Component summary, JsonObject changes, String state, Supplier<CompletableFuture<ToolReply>> apply) {
-            this(summary, changes, state, apply, List.of());
-        }
-    }
-
-    @FunctionalInterface
-    public interface AsyncPreparation {
-
-        CompletableFuture<Plan> prepare(ToolContext context, JsonObject args, Supplier<ToolContext> current);
-    }
-
-    private record Entry(Spec spec, BiFunction<ToolContext, JsonObject, Plan> prepare,
-            AsyncPreparation prepareAsync, boolean visible) {
-    }
-
-    public static final class Refused extends IllegalArgumentException {
-
-        private final String code;
-
-        private final Component explanation;
-
-        public Refused(String code) {
-            this(code, code, null);
-        }
-
-        public Refused(String code, Component explanation) {
-            this(code, code, explanation);
-        }
-
-        public Refused(String error, String code, Component explanation) {
-            super(error);
-            this.code = code;
-            this.explanation = explanation;
-        }
-    }
-
-    private final Map<String, Entry> entries = new TreeMap<>();
+    public static final ActionRegistry ACTIONS = new ActionRegistry(OperationRegistry.ACTIONS);
 
     private final Map<ServerPlayer, Map<String, Long>> used = new WeakHashMap<>();
 
     private final byte[] secret = new byte[32];
 
+    /** A separate confirmation ledger over the complete registered operation set. */
+    public static ActionRegistry fresh() {
+        return new ActionRegistry(OperationRegistry.ACTIONS);
+    }
+
     public ActionRegistry() {
         new SecureRandom().nextBytes(secret);
     }
 
-    public void register(Spec spec, BiFunction<ToolContext, JsonObject, Plan> prepare) {
-        register(spec, prepare, (context, args, current) ->
-                CompletableFuture.completedFuture(prepare.apply(context, args)));
-    }
-
-    public void register(Spec spec, BiFunction<ToolContext, JsonObject, Plan> prepare,
-            AsyncPreparation prepareAsync) {
-        entries.put(spec.tool().id(), new Entry(spec, prepare, prepareAsync, true));
-    }
-
-    /** Register an operation used by the script host without publishing a standalone action. */
-    public void registerInternal(Spec spec, BiFunction<ToolContext, JsonObject, Plan> prepare) {
-        entries.put(spec.tool().id(), new Entry(spec, prepare, (context, args, current) ->
-                CompletableFuture.completedFuture(prepare.apply(context, args)), false));
-    }
-
-    public List<Spec> specs() {
-        return entries.values().stream().filter(Entry::visible).map(Entry::spec).toList();
+    private ActionRegistry(OperationRegistry shared) {
+        super(shared);
+        new SecureRandom().nextBytes(secret);
     }
 
     public ToolReply preview(ServerPlayer player, String name, JsonObject args) {
@@ -137,7 +71,7 @@ public final class ActionRegistry {
         }
     }
 
-    private ToolReply preview(ServerPlayer player, String name, JsonObject args, ToolContext context,
+    private ToolReply preview(ServerPlayer player, String name, JsonObject args, StateContext context,
             Entry entry, Plan plan) {
         JsonObject data = plan.changes().deepCopy();
         data.addProperty("revision", revision(player, name, args, plan, player.serverLevel().getGameTime()
@@ -160,24 +94,6 @@ public final class ActionRegistry {
         } catch (IllegalArgumentException invalid) {
             return CompletableFuture.failedFuture(invalid);
         }
-    }
-
-    public static ToolReply error(Throwable failure) {
-        while (failure.getCause() != null) {
-            failure = failure.getCause();
-        }
-        if (failure instanceof Refused refused) {
-            ToolReply reply = ToolReply.error(refused.getMessage());
-            reply.data().addProperty("code", refused.code);
-            if (refused.explanation != null) {
-                JsonObject text = new JsonObject();
-                text.addProperty("$text", 0);
-                reply.data().add("refusal", text);
-                return new ToolReply(reply.data(), List.of(refused.explanation));
-            }
-            return reply;
-        }
-        return ToolReply.invalid(failure instanceof IllegalArgumentException ? failure.getMessage() : null);
     }
 
     public CompletableFuture<Plan> validateAsync(ServerPlayer player, String name, JsonObject args, String revision) {
@@ -294,27 +210,11 @@ public final class ActionRegistry {
         }
     }
 
-    public void arguments(String name, JsonObject args) {
-        entry(name, args);
-    }
-
-    private ToolContext context(ServerPlayer player) {
+    private StateContext context(ServerPlayer player) {
         if (!player.getServer().isSameThread()) {
             throw new IllegalStateException("Actions must run on the server thread");
         }
-        return new ToolContext(player, CurrentColony.of(player).orElseThrow(() -> new Refused("not_member")));
-    }
-
-    private Entry entry(String name, JsonObject args) {
-        Entry entry = entries.get(name);
-        if (entry == null) {
-            throw new Refused("unsupported_action_charter_razing_upload_and_creative_are_excluded");
-        }
-        var errors = SchemaValidator.validate(entry.spec().tool().schema(), args);
-        if (!errors.isEmpty()) {
-            throw new Refused("invalid_arguments", Component.literal(name + ": " + ToolRegistry.describeSchemaErrors(errors)));
-        }
-        return entry;
+        return StateContext.forPlayer(player, CurrentColony.of(player).orElseThrow(() -> new Refused("not_member")));
     }
 
     private String revision(ServerPlayer player, String name, JsonObject args, Plan plan, String issued) {

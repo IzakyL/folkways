@@ -185,10 +185,25 @@ public final class KitChecks {
                 (upgrade.isEmpty() || store.countItem(upgrade.getItem()) == 1)
                     && (disc.isEmpty() || store.countItem(disc.getItem()) == 1),
                 "removed upgrades and discs return through normal hauling: " + labor.diagnosis()))
-            .thenExecute(() -> profiles.assign(List.of(body.id()), Optional.empty()))
+            .thenWaitUntil(() -> helper.assertTrue(labor.route(body).isEmpty(),
+                "previous hauling has settled before unassigning the idle resident"))
+            .thenExecute(() -> {
+                profiles.assign(List.of(body.id()), Optional.empty());
+                if (GearSlots.equipment(rootSlot).isEmpty()) {
+                    // Native accessory removal is deferred to the equipment sweep. Let the planner see the
+                    // profile change first, while the root is still worn and cannot yet be stowed.
+                    labor.tick();
+                    helper.assertTrue(!GearSlots.slot(rootSlot).orElseThrow().worn(body).isEmpty(),
+                        "the native equipment sweep has not yet returned the backpack");
+                }
+            })
             .thenWaitUntil(() -> helper.assertTrue(GearSlots.slot(rootSlot).orElseThrow().worn(body).isEmpty()
                 && body.pack().count(backpack.getItem()) == 0 && store.countItem(backpack.getItem()) == 2,
-                "unassignment returns both original backpacks without loss: " + labor.diagnosis()))
+                "unassignment returns both original backpacks without loss: worn="
+                    + GearSlots.slot(rootSlot).orElseThrow().worn(body)
+                    + ", pack=" + body.pack().count(backpack.getItem()) + ", store=" + store.countItem(backpack.getItem())
+                    + ", removable=" + GearSlots.slot(rootSlot).orElseThrow().removable(body)
+                    + ", route=" + labor.route(body)))
             .thenExecute(() -> {
                 helper.assertTrue(KitProviders.capabilities(body).equals(KitCapabilities.NONE)
                     && body.pack().plannableCells(item -> false) == 18, "returned gear no longer grants capacity");

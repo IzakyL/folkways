@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.colony.internal;
 
+import com.mojang.authlib.GameProfile;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.base.persist.upgrade.DataVersion;
@@ -7,9 +8,12 @@ import io.github.izakyl.folkways.core.base.persist.upgrade.Surface;
 import io.github.izakyl.folkways.core.base.persist.upgrade.Upgrades;
 import io.github.izakyl.folkways.core.base.persist.Writer;
 import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
+import io.github.izakyl.folkways.core.colony.api.ClaimProtection;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
+import io.github.izakyl.folkways.core.front.engine.colony.MemberToggle;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
+import io.github.izakyl.folkways.core.testing.Cleanup;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -26,6 +30,7 @@ import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.ComposterBlock;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -157,7 +162,7 @@ public final class ColonyMemberWritesGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void demolishedBlocksAndPointsLeaveOnTheNextTickWithoutLosingNeighboursOrAreas(GameTestHelper helper) {
+    public static void demolishedBlocksAndPointsReleaseWithoutLosingNeighboursOrAreas(GameTestHelper helper) {
         var level = helper.getLevel();
         var colony = Colonies.mint(level.getServer());
         var block = WorldPos.of(level, helper.absolutePos(new BlockPos(1, 1, 1)));
@@ -175,7 +180,7 @@ public final class ColonyMemberWritesGameTests {
         var area = colony.hold(OWNER, new Claimed.Area(Set.of(block, point))).orElseThrow();
         AtomicInteger released = new AtomicInteger();
         ColonyData.find(level.getServer(), colony.id()).orElseThrow().claims().setReleasedListener((claim, why) -> {
-            helper.assertTrue(why == ClaimRelease.GONE, "world changes report the gone lifecycle reason");
+            helper.assertTrue(why == ClaimRelease.GONE, "demolition releases the site");
             released.incrementAndGet();
         });
 
@@ -188,8 +193,8 @@ public final class ColonyMemberWritesGameTests {
 
         helper.runAfterDelay(2, () -> {
             helper.assertTrue(colony.claimAt(block).isEmpty() && colony.claimAt(point).isEmpty(),
-                "the normal server tick clears both marked blocks and native points without a heartbeat or explicit reconcile");
-            helper.assertTrue(released.get() == 2, "each demolished site is released once");
+                "the normal server tick releases both unprotected sites");
+            helper.assertTrue(released.get() == 2, "both demolished sites are released");
             helper.assertTrue(colony.claim(neighbourBlockHolding.id()).isPresent()
                 && colony.claim(neighbourPointHolding.id()).isPresent(), "valid block state changes retain both kinds of site");
             helper.assertTrue(colony.claim(area.id()).isPresent(), "demolition does not erase a player's drawn area");
@@ -198,14 +203,110 @@ public final class ColonyMemberWritesGameTests {
             helper.runAfterDelay(2, () -> {
                 try {
                     helper.assertTrue(colony.claimAt(block).isEmpty() && colony.claimAt(point).isEmpty(),
-                        "placing fresh blocks after demolition does not revive either old registration");
+                        "placing fresh blocks does not revive either registration");
                     helper.assertTrue(ColonyMembership.owner(level.getBlockEntity(block.cell())).isEmpty(),
-                        "the replacement block entity has no inherited colony mark");
+                        "the replacement block entity remains unmarked");
                     helper.succeed();
                 } finally {
                     colony.raze();
                 }
             });
+        });
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void anUnprotectedSameTickReplacementDoesNotInheritABlockClaim(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        Cleanup.on(helper, colony::raze);
+        var at = WorldPos.of(level, helper.absolutePos(new BlockPos(1, 1, 1)));
+        level.setBlockAndUpdate(at.cell(), Blocks.CHEST.defaultBlockState());
+        var claim = colony.hold(OWNER, new Claimed.Block(at)).orElseThrow();
+        level.setBlockAndUpdate(at.cell(), Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(at.cell(), Blocks.CHEST.defaultBlockState());
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(colony.claim(claim.id()).isEmpty(), "the fresh unmarked entity does not inherit the claim");
+            helper.assertTrue(ColonyMembership.owner(level.getBlockEntity(at.cell())).isEmpty(),
+                "the replacement is still unmarked");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void protectedPointSuspendsAndReleasesWhenProtectionEnds(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        var cell = WorldPos.of(level, helper.absolutePos(new BlockPos(1, 1, 1)));
+        level.setBlockAndUpdate(cell.cell(), Blocks.COMPOSTER.defaultBlockState());
+        var point = colony.hold(OWNER, new Claimed.Point(cell)).orElseThrow();
+        Runnable unprotect = ClaimProtection.register((server, owner, at, type) ->
+            owner.id().equals(colony.id()) && at.equals(cell)
+                && type.equals(ResourceLocation.withDefaultNamespace("composter")));
+        Cleanup.on(helper, () -> {
+            unprotect.run();
+            colony.raze();
+        });
+        level.setBlockAndUpdate(cell.cell(), Blocks.AIR.defaultBlockState());
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(colony.view(level).suspended(point.id()), "a protected native point suspends");
+            level.setBlockAndUpdate(cell.cell(), Blocks.COMPOSTER.defaultBlockState());
+            helper.runAfterDelay(2, () -> {
+                helper.assertTrue(colony.claim(point.id()).isPresent() && !colony.view(level).suspended(point.id()),
+                    "the original native block restores the same point");
+                level.setBlockAndUpdate(cell.cell(), Blocks.AIR.defaultBlockState());
+                helper.runAfterDelay(2, () -> {
+                    helper.assertTrue(colony.view(level).suspended(point.id()), "the native point suspends again");
+                    unprotect.run();
+                    colony.claimProtectionChanged();
+                    helper.assertTrue(colony.claim(point.id()).isEmpty(), "protection ending releases the point");
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void differentBlockReplacesSuspendedClaim(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        var other = Colonies.mint(level.getServer());
+        var cell = WorldPos.of(level, helper.absolutePos(new BlockPos(1, 1, 1)));
+        level.setBlockAndUpdate(cell.cell(), Blocks.CHEST.defaultBlockState());
+        var old = colony.hold(OWNER, new Claimed.Block(cell)).orElseThrow();
+        Runnable unprotect = ClaimProtection.register((server, owner, at, type) ->
+            at.equals(cell) && (owner.id().equals(colony.id()) || owner.id().equals(other.id())));
+        Cleanup.on(helper, unprotect);
+        level.setBlockAndUpdate(cell.cell(), Blocks.BARREL.defaultBlockState());
+        helper.runAfterDelay(2, () -> {
+            try {
+                helper.assertTrue(colony.view(level).suspended(old.id()), "the old block registration is suspended");
+                var replacement = other.hold(OWNER, new Claimed.Block(cell)).orElseThrow();
+                helper.assertTrue(colony.claim(old.id()).isEmpty(), "registering the new block releases the old claim");
+                helper.assertTrue(other.claimAt(cell).filter(replacement::equals).isPresent(),
+                    "the new colony holds the replacement");
+                helper.assertTrue(colony.hold(OWNER, new Claimed.Block(cell)).isEmpty(),
+                    "an active registration still excludes another colony");
+                level.setBlockAndUpdate(cell.cell(), Blocks.AIR.defaultBlockState());
+                helper.runAfterDelay(2, () -> {
+                    try {
+                        helper.assertTrue(other.view(level).suspended(replacement.id()), "replacement suspends");
+                        var player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "claim_release"));
+                        helper.assertFalse(MemberToggle.toggleAt(level, other, cell.cell(), player).refused(),
+                            "the book can release a suspended registration even without an enrollable block");
+                        helper.assertTrue(other.claimAt(cell).isEmpty(), "the suspended claim was explicitly released");
+                        helper.succeed();
+                    } finally {
+                        unprotect.run();
+                        colony.raze();
+                        other.raze();
+                    }
+                });
+            } catch (RuntimeException | Error failure) {
+                unprotect.run();
+                colony.raze();
+                other.raze();
+                throw failure;
+            }
         });
     }
 
@@ -239,15 +340,15 @@ public final class ColonyMemberWritesGameTests {
         var colony = Colonies.mint(level.getServer());
         var cell = WorldPos.of(level, helper.absolutePos(new BlockPos(1, 1, 1)));
         level.setBlockAndUpdate(cell.cell(), Blocks.CHEST.defaultBlockState());
-        colony.hold(OWNER, new Claimed.Block(cell)).orElseThrow();
-        ColonyMembership.leave(level.getBlockEntity(cell.cell()));
+        var holding = colony.hold(OWNER, new Claimed.Block(cell)).orElseThrow();
+        level.setBlockAndUpdate(cell.cell(), Blocks.STONE.defaultBlockState());
         for (int x = 0; x < 5000; x++) {
             ColonyMemberWrites.blockChanged(level, new BlockPos(24_000_000 + x, 80, 24_000_000));
         }
         helper.runAfterDelay(2, () -> {
             try {
-                helper.assertTrue(colony.claimAt(cell).isEmpty(),
-                    "bounded dirty tracking still reconciles invalid holdings after a large edit");
+                helper.assertTrue(colony.claim(holding.id()).isEmpty(),
+                    "bounded dirty tracking still releases invalid holdings after a large edit");
                 helper.assertTrue(!level.isLoaded(new BlockPos(24_000_000, 80, 24_000_000)),
                     "overflow does not inspect or load every changed cell");
                 helper.succeed();
