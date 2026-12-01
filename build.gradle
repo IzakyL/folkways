@@ -3,7 +3,7 @@ plugins {
 }
 
 // The root builds no mod of its own. The suite table places test outputs in their runtime modules.
-def modProjects = ["core", "vanilla", "airline", "assistant"]
+def modProjects = ["core", "vanilla", "airline", "assistant", "camps"]
 def gameTests = new groovy.json.JsonSlurper().parse(file("tests/gametest/suites.json"))
 modProjects.each { name ->
     def mod = project(":${name}")

@@ -228,6 +228,7 @@ elements are distinguished by their types on either side. Either side may be omi
 
 | File | What it does |
 |---|---|
+| `data/<ns>/folkways/camp/<id>.json` | Camps module definitions: stages draw weighted pools of building `pattern` ids. `biomes` selects biome ids or tags, `mobs` and `loot` set spawner and chest contents, and `shallowWater` permits sites in shallow water. |
 | `data/<recipe ns>/crafting_perks/<recipe path>.json` | Refund or byproduct for one recipe when a resident crafter has the matching perk, e.g. `{"refund": true, "byproduct": "minecraft:wheat_seeds", "count": 1}`. Recipes without a file get nothing. |
 | `folkways_vanilla:gameplay/fishing_discoveries` (loot table) | Treasure finds while fishing. The uncommon-fish perk samples `minecraft:gameplay/fishing`, so edits to that table carry through. |
 | `folkways_core:colony_book` (recipe) | The colony book recipe. |

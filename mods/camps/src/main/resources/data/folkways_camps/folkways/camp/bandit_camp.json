@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "radius": {
+    "min": 10,
+    "max": 26
+  },
+  "biomes": [],
+  "mobs": [
+    "minecraft:zombie"
+  ],
+  "loot": "minecraft:chests/pillager_outpost",
+  "stages": [
+    {
+      "draws": [
+        {
+          "pool": [
+            {
+              "pattern": "folkways_camps:camp/spawner_hut",
+              "weight": 1
+            }
+          ],
+          "count": 1
+        }
+      ]
+    },
+    {
+      "draws": [
+        {
+          "pool": [
+            {
+              "pattern": "folkways_camps:camp/bandit_yard",
+              "weight": 1
+            }
+          ],
+          "count": 1
+        },
+        {
+          "pool": [
+            {
+              "pattern": "folkways_camps:camp/watchtower",
+              "weight": 1
+            }
+          ],
+          "count": 1
+        }
+      ]
+    },
+    {
+      "draws": [
+        {
+          "pool": [
+            {
+              "pattern": "folkways_camps:camp/bandit_keep",
+              "weight": 1
+            }
+          ],
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

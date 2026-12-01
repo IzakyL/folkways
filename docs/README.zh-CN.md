@@ -44,7 +44,7 @@ Folkways 是面向 **Minecraft 1.21.1 / NeoForge** 的殖民地模组。
 
 ## 模组一览
 
-本仓库构建四个模组，`mods/` 下每个目录对应一个，产物为 `folkways-<目录名>-*.jar`。所有扩展都需要 Core；Airline 还需要 Vanilla。
+本仓库构建五个模组，`mods/` 下每个目录对应一个，产物为 `folkways-<目录名>-*.jar`。所有扩展都需要 Core；Airline 还需要 Vanilla。
 
 | 模组                                      | 目录                 | 额外依赖                                                                              | 作用                                                                   |
 | ----------------------------------------- | -------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
@@ -52,6 +52,7 @@ Folkways 是面向 **Minecraft 1.21.1 / NeoForge** 的殖民地模组。
 | Folkways Vanilla                          | `mods/vanilla`       | Core                                                                                  | 居民在原版方块中的工种：种植、畜牧、捕鱼、制作、搬运；内置建造样式和构件；武器、装备方案和巡逻 |
 | Folkways Airline                          | `mods/airline`       | Core、Vanilla、机械动力 6.0.10–6.0.x、Sable 2.0.6                                     | 机场图纸、勘测、塔台、跑道、直升机坪、滑行道和停机位，机场可建在 Sable 结构上随之移动 |
 | Folkways Assistant                        | `mods/assistant`     | Core；客户端和服务器都需安装                                                          | 游戏内聊天助手，通过你配置的语言模型读取殖民地并回答问题               |
+| Folkways Camps | `mods/camps` | Core | 活跃殖民地附近的敌对营地，按生物群系使用不同图纸，分三阶段扩建，含刷怪笼与战利品 |
 
 Assistant 提供工具注册表，通过 Core 的殖民地和设施 API 读取数据、预览并确认变更。在助手设置中配置模型，并按提供商的要求填写 API 密钥。支持的提供商见[聚落助手联动说明](INTEGRATIONS.zh-CN.md#聚落助手)。修改设施定义、设施参数或殖民地脚本始终需要确认。
 
@@ -72,7 +73,7 @@ Airline 的跑道标线、停机位和预订见[模组联动 · 机场](INTEGRAT
 | [NeoForge](https://neoforged.net/)       | 21.1.233 或更新版本           |
 | [LDLib2](https://modrinth.com/mod/ldlib) | 2.2.37 或更新版本，需单独安装 |
 
-**Core 和 Vanilla 必装**，Airline 和助手按需安装。**所有 Folkways jar 必须来自同一次构建。**
+**Core 和 Vanilla 必装**，Airline、助手和 Camps 按需安装。**所有 Folkways jar 必须来自同一次构建。**
 
 各个 jar 的作用和依赖见[模组一览](#模组一览)。
 Core 和 Vanilla 只在装有[模组联动](INTEGRATIONS.zh-CN.md)所列受支持版本时启用 TACZ、卓越前线和机械动力集成，
@@ -160,7 +161,7 @@ npm run setup
 ```
 
 Setup 会下载锁定版本的集成依赖，并生成 Gradle 必需的清单。
-四个模组 jar 汇总到 `build/libs/`。
+五个模组 jar 汇总到 `build/libs/`。
 Blockwright 测试 SDK 对 Windows 的支持仍处于候选阶段，详见[开发环境](CONTRIBUTING.zh-CN.md#开发环境)。
 
 开发与 PR 流程见[贡献指南](CONTRIBUTING.zh-CN.md)。

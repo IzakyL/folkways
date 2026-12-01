@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "radius": {
+    "min": 10,
+    "max": 26
+  },
+  "biomes": [
+    "minecraft:desert",
+    "minecraft:badlands",
+    "minecraft:eroded_badlands",
+    "minecraft:wooded_badlands"
+  ],
+  "mobs": [
+    "minecraft:husk"
+  ],
+  "loot": "minecraft:chests/desert_pyramid",
+  "stages": [
+    {
+      "draws": [
+        {
+          "pool": [
+            {
+              "pattern": "folkways_camps:camp/desert_nomad_shelter",
+              "weight": 1
+            }
+          ],
+          "count": 1
+        }
+      ]
+    },
+    {
+      "draws": [
+        {
+          "pool": [
+            {
+              "pattern": "folkways_camps:camp/desert_nomad_yard",
+              "weight": 1
+            }
+          ],
+          "count": 1
+        },
+        {
+          "pool": [
+            {
+              "pattern": "folkways_camps:camp/desert_nomad_lookout",
+              "weight": 1
+            }
+          ],
+          "count": 1
+        }
+      ]
+    },
+    {
+      "draws": [
+        {
+          "pool": [
+            {
+              "pattern": "folkways_camps:camp/desert_nomad_keep",
+              "weight": 1
+            }
+          ],
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

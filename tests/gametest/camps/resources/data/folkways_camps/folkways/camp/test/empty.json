@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "radius": {
+    "min": 10,
+    "max": 14
+  },
+  "stages": [
+    {
+      "draws": [
+        {
+          "pool": [],
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

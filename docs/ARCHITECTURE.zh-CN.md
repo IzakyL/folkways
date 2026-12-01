@@ -253,4 +253,4 @@ interface Scope { boolean allows(Affected affected); }   // Scope.COLONY，或 S
 
 - **Core**：以上所有机制和 API，不包含具体玩法内容。
 - **Vanilla**：原版方块上的职业、持有物种类、内置 pattern 和区划种类。
-- **扩展**（Airline、Assistant）：在 Core 的 API 上注册自己的设施、图纸和工具。
+- **扩展**（Airline、Assistant、Camps）：在 Core 的 API 上注册自己的设施、图纸和工具。

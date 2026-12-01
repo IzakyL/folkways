@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "radius": {
+    "min": 10,
+    "max": 26
+  },
+  "biomes": [
+    "#minecraft:is_river",
+    "#minecraft:is_beach",
+    "#minecraft:is_ocean"
+  ],
+  "mobs": [
+    "minecraft:drowned"
+  ],
+  "loot": "minecraft:chests/shipwreck_supply",
+  "stages": [
+    {
+      "draws": [
+        {
+          "pool": [
+            {
+              "pattern": "folkways_camps:camp/raider_dock_shelter",
+              "weight": 1
+            }
+          ],
+          "count": 1
+        }
+      ]
+    },
+    {
+      "draws": [
+        {
+          "pool": [
+            {
+              "pattern": "folkways_camps:camp/raider_dock_yard",
+              "weight": 1
+            }
+          ],
+          "count": 1
+        },
+        {
+          "pool": [
+            {
+              "pattern": "folkways_camps:camp/raider_dock_lookout",
+              "weight": 1
+            }
+          ],
+          "count": 1
+        }
+      ]
+    },
+    {
+      "draws": [
+        {
+          "pool": [
+            {
+              "pattern": "folkways_camps:camp/raider_dock_keep",
+              "weight": 1
+            }
+          ],
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "shallowWater": true
+}

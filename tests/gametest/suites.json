@@ -1,5 +1,6 @@
 {
   "sources": {
+    "camps": {"project": "camps", "owner": "camps", "sourceSet": "gametest", "directory": "camps"},
     "vanilla": {"project": "vanilla", "owner": "vanilla", "sourceSet": "gametest", "directory": "vanilla"},
     "airline": {"project": "airline", "owner": "airline", "sourceSet": "gametest", "directory": "airline"},
     "assistant": {"project": "assistant", "owner": "assistant", "sourceSet": "gametest", "directory": "assistant"},
@@ -47,6 +48,14 @@
     "warfare": {"project": "vanilla", "owner": "vanilla", "sourceSet": "warfareTest", "directory": "warfare"}
   },
   "suites": {
+    "camps": {
+      "modules": ["core", "vanilla", "assistant", "camps"],
+      "libs": ["create"],
+      "sources": ["core-fixtures", "camps"],
+      "namespaces": ["folkways_camps"],
+      "directory": "run/gametest/camps",
+      "properties": {"folkways.core.integrationTests": "false"}
+    },
     "core": {
       "modules": ["core", "vanilla", "assistant"],
       "libs": ["create"],
