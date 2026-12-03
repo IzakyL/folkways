@@ -105,7 +105,13 @@ public final class GroundStatePaths {
         }
         Building record = building(context, args.get("id").getAsString());
         String verb = args.get("do").getAsString();
-        return new OperationRegistry.Plan(Component.literal(verb + " building " + record.name()), args,
+        var title = switch (verb) {
+            case "undo" -> Component.translatable("folkways.tool.building.undo", record.name());
+            case "rerun" -> Component.translatable("folkways.tool.building.rerun", record.name());
+            case "delete" -> Component.translatable("folkways.tool.building.delete", record.name());
+            default -> throw new OperationRegistry.Refused("invalid_arguments");
+        };
+        return new OperationRegistry.Plan(title, args,
                 record.toString(), () -> {
                     Building current = building(context, record.id().toString());
                     var result = switch (verb) {
@@ -189,7 +195,7 @@ public final class GroundStatePaths {
 
     private static OperationRegistry.Plan rename(StateContext context, JsonObject args) {
         Building record = building(context, args.get("id").getAsString());
-        return new OperationRegistry.Plan(Component.literal("Rename building " + record.name()), args, record.name(),
+        return new OperationRegistry.Plan(Component.translatable("folkways.tool.building.rename", record.name()), args, record.name(),
                 () -> {
                     if (!Buildings.rename(context.colony(), record.id(), args.get("name").getAsString())) {
                         throw new OperationRegistry.Refused("unknown_building");
@@ -212,7 +218,7 @@ public final class GroundStatePaths {
                 || (kind.shape() instanceof Shape.Block && level.getBlockEntity(cell) == null))) {
             throw new OperationRegistry.Refused("invalid_arguments");
         }
-        return new OperationRegistry.Plan(Component.literal(kind == null ? "Release block" : "Register block"),
+        return new OperationRegistry.Plan(Component.translatable(kind == null ? "folkways.tool.block.release" : "folkways.tool.block.add"),
                 args, before.map(claim -> claim.owner().toString()).orElse("null"), () -> {
                     if (!WorldPos.of(level, cell).equals(at)) {
                         throw new OperationRegistry.Refused("invalid_arguments");
