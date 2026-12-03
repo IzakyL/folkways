@@ -6,22 +6,22 @@ lang = {
     "en_us": {
         "title": "Apron",
         "stands": "Stand count",
-        "size": "Stand spacing and lead-in length (odd)"
+        "size": "Stand spacing"
     },
     "zh_cn": {
         "title": "停机坪",
         "stands": "停机位数量",
-        "size": "机位间距与引导线长度（奇数）"
+        "size": "机位间距"
     },
     "zh_hk": {
         "title": "停機坪",
         "stands": "停機位數量",
-        "size": "機位間距與引導線長度（奇數）"
+        "size": "機位間距"
     },
     "zh_tw": {
         "title": "停機坪",
         "stands": "停機位數量",
-        "size": "機位間距與引導線長度（奇數）"
+        "size": "機位間距"
     }
 }
 

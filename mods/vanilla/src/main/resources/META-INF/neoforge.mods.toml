@@ -8,7 +8,7 @@ modId = "${mod_id}"
 version = "${version}"
 displayName = "Folkways Vanilla"
 displayURL = "https://github.com/IzakyL/folkways"
-description = "Settlers who plan their own work. Found a colony, mark out fields, pens and fishing waters, and the settlement schedules the whole day's labour for itself."
+description = "Settlers who plan their own work. Found a colony, mark out fields, pens and fishing waters, and the settlement schedules the whole day's labor for itself."
 authors = "IzakyL"
 
 [[dependencies.${mod_id}]]

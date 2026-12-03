@@ -6,7 +6,7 @@ lang = {
         "error.runway.length": "Runway length must be 48–512 blocks (including both ends)",
         "error.earthworks": "The foundation needs more than 8 blocks of grading",
         "error.ground": "No ground beneath the foundation",
-        "error.clearance.size": "Clearance exceeds 150000 cells; clear tall obstacles in smaller stages",
+        "error.clearance.size": "Clearance exceeds 150,000 blocks; clear tall obstacles in smaller stages",
         "error.zone": "The marked zone is too small for these settings"
     },
     "zh_cn": {
@@ -19,7 +19,7 @@ lang = {
         "error.zone": "标记区域不足以容纳当前设置"
     },
     "zh_hk": {
-        "error.width": "寬度必須為奇數",
+        "error.width": "闊度必須為奇數",
         "error.runway.points": "請標記同高的兩個不同點",
         "error.runway.length": "跑道長度須為 48–512 格（包含兩端）",
         "error.earthworks": "地基挖填超過 8 格",

@@ -49,7 +49,7 @@ lang = {
         "beam": "Beams",
         "tiles": "Roof tiles",
         "ridge": "Ridge",
-        "fence": "Railing",
+        "fence": "Railing material",
         "lamp": "Lamps",
         "error.arcade.steep": "Too steep for one stretch: add a point or lengthen it",
         "error.material": "Choose material for %s",

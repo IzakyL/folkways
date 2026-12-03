@@ -307,8 +307,8 @@ final class AssistantPanel {
         quiet(status);
         status.layout(layout -> layout.paddingHorizontal(GAP * 2 + 2));
         Tokens.name(status, "folkways.assistant.status");
-        Button fresh = iconButton("folkways.assistant.new", "new", session::fresh);
-        IconTooltips.install(fresh, Component.translatable("folkways.assistant.fresh"));
+        Button fresh = iconButton("folkways.assistant.fresh", "new", session::fresh);
+        Tokens.name(fresh, "folkways.assistant.new");
         settingsButton = iconButton("folkways.assistant.settings", "settings", this::openSettings);
         pane.offsetCloseTooltip();
         pane.titleAction(fresh);

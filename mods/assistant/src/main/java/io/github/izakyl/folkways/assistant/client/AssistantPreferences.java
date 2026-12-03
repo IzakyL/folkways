@@ -181,7 +181,6 @@ final class AssistantPreferences {
                 }
             });
             Tokens.name(delete, "folkways.assistant.delete." + entry.id());
-            delete.style(style -> style.tooltips(Component.translatable("folkways.assistant.delete_entry")));
             entryList.addChildren(Rows.row().addChildren(select, delete));
         }
     }
