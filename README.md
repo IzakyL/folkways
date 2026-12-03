@@ -58,7 +58,7 @@ versions. Back up your world before trying a nightly build.
   beside the pointer and in the status line. Paint a **Clearing** first: residents fell, clear, fill and level the
   ground through clearing zones, then the clearing goes away and the district can be painted.
   In creative, **Complete immediately** clears it at once.
-  Roads, walls and (with Create) railways are painted as bands and drawn along their middle: roads get kerbs, lamps
+  Roads, walls and (with Create) railways are painted as bands and drawn along their middle: roads get curbs, lamps
   and graded slopes and bridge rivers and gaps, and walls raise a gatehouse where they cross a road. After
   confirmation, these ways take down the colony buildings in their path and are laid at their footing; buildings
   off the way stay standing.
@@ -77,7 +77,7 @@ versions. Back up your world before trying a nightly build.
   then staff patrol routes and sentry posts, or command people and golems directly;
   Core and Vanilla integrate supported TACZ and Superb Warfare firearms.
 - **Protect and restore buildings.** Mark damage-control areas for residents to
-  put out fires. Record a baseline to replace blocks lost to explosions, mobs,
+  put out fires. Record the original layout to replace blocks lost to explosions, mobs,
   fire or fluids with materials from colony stores. Finished constructions get such an area,
   with repairs on, unless you turn off **Auto damage control** when handing them over or painting a district. If the area is too large,
   the order warns you; district cards also list buildings whose areas are too large or waiting for chunks to load.
@@ -89,7 +89,7 @@ This repository builds four mods, one per directory under `mods/`. Each ships as
 
 | Mod                                       | Directory            | Also requires                                                                       | What it does                                                                                                                    |
 | ----------------------------------------- | -------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Folkways Core                             | `mods/core`          | —                                                                                   | The colony engine: residents who plan their own work, their pathfinding, the Colony Book and panel, and direct commands and squads for any resident kind. Includes construction, blueprints, the pattern engine and the AE2/RS2 **Network service** vocation |
+| Folkways Core                             | `mods/core`          | —                                                                                   | The colony engine: residents who plan their own work, their pathfinding, the Colony Book and panel, and direct commands and squads for any resident kind. Includes construction, blueprints, the pattern engine and the AE2/RS2 **Network crafting** vocation |
 | Folkways Vanilla                          | `mods/vanilla`       | Core                                                                                | Residents and their trades among vanilla blocks: farming, herding, fishing, crafting, hauling; built-in building patterns and pieces; weapons, equipment profiles and patrols |
 | Folkways Airline                          | `mods/airline`       | Core, Vanilla, Create 6.0.10–6.0.x, Sable 2.0.6                                     | Airport patterns, surveys, towers, runways, helipads, taxiways and stands, including moving airports on Sable structures |
 | Folkways Assistant                        | `mods/assistant`     | Core; install on both client and server                                             | An in-game chat assistant that reads your colony and answers questions through a language model you configure                   |
@@ -99,7 +99,7 @@ Core’s colony and facility APIs. Configure a model in the assistant settings a
 provider requires one. See the [colony assistant integration](docs/INTEGRATIONS.md#colony-assistant) for supported
 providers. Facility definitions, facility parameters and colony script writes always require confirmation.
 
-Core includes both directions of the AE2 and RS2 integrations, including the **Network service** vocation.
+Core includes both directions of the AE2 and RS2 integrations, including the **Network crafting** vocation.
 It also includes the Modular Golems, Epic Fight and Chisels & Bits integrations. See [Integrations](docs/INTEGRATIONS.md)
 for verified versions. Core also provides Cookery, Tavern and AstikorCarts Redux adapters. Vanilla adds
 kitchens, winemaking and cart lines when the corresponding integrations are enabled. When upgrading, remove the old `folkways-golems-*.jar`, `folkways-epicfight-*.jar`,
@@ -168,16 +168,16 @@ one another. Automatic fire avoids colony entities and blocks. Player-chosen sho
 explosions follow vanilla or the installed mod's rules.
 
 The **Colony assistant** saves conversations on this client by world or server and by player.
-Open **History** to resume a conversation, or ask the assistant to look up text from previous sessions.
+Open **History** to resume a conversation, or ask the assistant to look up text from previous conversations.
 The assistant assumes your model can see images. It photographs nearby views, and checks a drafted build or
 facility change from several sides before showing it to you. Turn off **Model supports image input** in
 **Settings** for a text-only model.
-The assistant groups changes by subject and presents them one at a time in a review window beside the conversation.
+The assistant groups changes by subject and presents them one at a time in the **Review changes** window beside the conversation.
 The window describes the current group and offers **Locate**, **Confirm** and **Reject**. You can decide on each group
 independently. Changes that depend on each other share a group. Until you decide, the change is marked in the world: an outline round the
 resident it touches, a line through the points it draws, the drawn blocks of a build, or a facility's old extent
 faint beside its new one, with the cells it gains or gives up tinted.
-In creative, a build's review window also offers **Build now** or **Have the colony build it**, as placing a blueprint does.
+In creative, a build's **Review changes** window also offers **Build now** or **Have the colony build it**, as placing a blueprint does.
 Loaded colony vehicles, such as crewed Superb Warfare vehicles, hitched carts and Create trains, are also
 facilities the assistant can send to a destination; select one in **Control** to use its command card.
 
@@ -193,12 +193,12 @@ Residents can walk through a projected gate while its opening conditions hold. C
 
 For damage control, mark two corners with the book, right-click and choose **Damage control** to
 protect the area, and allow residents to work in **Damage control**.
-Repairs are on by default. On the area's card, use **Reset baseline** to record the blocks to restore;
+Repairs are on by default. On the area's card, use **Reset saved layout** to record the blocks to restore;
 **Restore missing blocks** can be turned off. Containers, crops, fluids and machines are normally excluded;
 held blocks can be recorded by block state, without their contents.
-Blocks a player breaks or places become the new baseline and are not undone.
+Blocks a player breaks or places become part of the saved layout and are not undone.
 Drawn facilities whose blocks are lost stay inactive until they are back. A missing held block is released unless
-its original type is in an active repair baseline. A suspended store is unavailable until the block returns;
+its original type is in the saved layout of an area with repairs enabled. A suspended store is unavailable until the block returns;
 ending its repair protection releases the registration.
 
 ### Investigating residents

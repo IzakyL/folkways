@@ -256,7 +256,7 @@ saves walking.
 
 ### Applied Energistics 2 and Refined Storage 2
 
-Core provides both directions of the AE2 and RS2 integrations, including the **Network service** vocation.
+Core provides both directions of the AE2 and RS2 integrations, including the **Network crafting** vocation.
 
 Register ME terminals, crafting terminals or ME chests (AE2), or Grids, Crafting Grids, Pattern Grids and
 item Storage Monitors (RS2), with the Colony Book; every AE2/RS2 network device on one network shares
@@ -267,7 +267,7 @@ through a storage controller, belong to that network's container facility. An AE
 ME Interface counts the inner network's storage in the outer network, and mutually connected ME
 networks count as one. RS2 Interfaces expose their export buffers.
 
-To let the network use colony Workshop recipes, enable the **Network service** vocation (off by default):
+To let the network use colony Workshop recipes, enable the **Network crafting** vocation (off by default):
 residents collect the inputs, process them at workshops and return the products. Accepted work survives
 reloads and is finished even if the network order is canceled; work that cannot continue returns its inputs
 to the network. A per-player terminal button shows or hides these colony-only craftable entries.
