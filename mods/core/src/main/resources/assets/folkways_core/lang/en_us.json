@@ -1550,5 +1550,9 @@
   "folkways.district.reason.no_colony": "The book is not bound to a colony you act for",
   "folkways.district.reason.unsupported": "This server does not support that",
   "folkways.build.auto_damage_control.on": "Auto damage control: On",
-  "folkways.build.auto_damage_control.off": "Auto damage control: Off"
+  "folkways.build.auto_damage_control.off": "Auto damage control: Off",
+  "folkways.build.hull.off": "Build as a Sable ship: Off",
+  "folkways.build.hull.on": "Build as a Sable ship: On",
+  "folkways.build.hull.unavailable": "No ship can be laid here without Sable",
+  "folkways.building.moored": "%s stays moored until it is launched"
 }

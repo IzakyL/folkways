@@ -52,7 +52,7 @@ public final class DraftOffer {
     }
 
     private static void send(CompoundTag file, BlockPos anchor, String siteName, boolean raise,
-            boolean autoDamageControl) {
+            boolean autoDamageControl, boolean hull) {
         Optional<UUID> colony = colonyInHand();
         if (colony.isEmpty()) {
             LOGGER.warn("no bound colony book in hand; the drawing was not sent");
@@ -60,7 +60,7 @@ public final class DraftOffer {
         }
         bytesOf(file).ifPresent(bytes -> BlueprintUploads.send(new UploadBlueprintPacket(
             colony.get(), ID.getPath(), siteName, bytes, anchor, true, Rotation.NONE, Mirror.NONE, raise,
-            autoDamageControl),
+            autoDamageControl, hull),
             PacketDistributor::sendToServer));
     }
 
@@ -69,14 +69,14 @@ public final class DraftOffer {
     }
 
     static void commission(Pattern pattern, Hint hint, Chosen settings, Direction facing, String siteName,
-            boolean raise, boolean autoDamageControl) {
+            boolean raise, boolean autoDamageControl, boolean hull) {
         Optional<UUID> colony = colonyInHand();
         if (colony.isEmpty()) {
             LOGGER.warn("no bound colony book in hand; the drawing was not sent");
             return;
         }
         PacketDistributor.sendToServer(new CommissionPacket(colony.get(), pattern.id(), hint.save(),
-            settings.save(), facing, siteName, raise, autoDamageControl));
+            settings.save(), facing, siteName, raise, autoDamageControl, hull));
     }
 
     private static Optional<UUID> colonyInHand() {

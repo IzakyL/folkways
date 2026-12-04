@@ -1550,5 +1550,9 @@
   "folkways.district.reason.no_colony": "手中的书没有绑定到你可管理的殖民地",
   "folkways.district.reason.unsupported": "此服务器不支持该操作",
   "folkways.build.auto_damage_control.on": "自动损管：开启",
-  "folkways.build.auto_damage_control.off": "自动损管：关闭"
+  "folkways.build.auto_damage_control.off": "自动损管：关闭",
+  "folkways.build.hull.off": "作为 Sable 结构建造：关闭",
+  "folkways.build.hull.on": "作为 Sable 结构建造：开启",
+  "folkways.build.hull.unavailable": "未加载 Sable，无法在此铺设船体",
+  "folkways.building.moored": "%s 已系泊，下水前保持不动"
 }

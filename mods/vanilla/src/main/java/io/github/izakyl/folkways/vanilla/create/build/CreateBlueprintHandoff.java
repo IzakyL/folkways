@@ -16,7 +16,8 @@ public final class CreateBlueprintHandoff {
     private CreateBlueprintHandoff() {
     }
 
-    public static void handOff(boolean excavate, String siteName, boolean raise, boolean autoDamageControl) {
+    public static void handOff(boolean excavate, String siteName, boolean raise, boolean autoDamageControl,
+            boolean hull) {
         Minecraft minecraft = Minecraft.getInstance();
         Player player = minecraft.player;
         if (player == null) {
@@ -35,7 +36,7 @@ public final class CreateBlueprintHandoff {
         var schematic = draft.get();
         BlueprintUploads.send(new UploadBlueprintPacket(book.get(), schematic.name(), siteName, schematic.bytes(),
             schematic.anchor(), excavate, schematic.settings().getRotation(), schematic.settings().getMirror(),
-            raise, autoDamageControl),
+            raise, autoDamageControl, hull),
             PacketDistributor::sendToServer);
     }
 

@@ -8,6 +8,7 @@ import io.github.izakyl.folkways.core.state.api.Actor;
 import io.github.izakyl.folkways.core.state.api.Scope;
 import io.github.izakyl.folkways.core.state.api.StateContext;
 import io.github.izakyl.folkways.core.state.api.StateRegistry;
+import io.github.izakyl.folkways.core.world.api.Realm;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Comparator;
@@ -155,6 +156,13 @@ public final class Buildings {
         UndoResult result = undo(colony, building);
         remove(colony, building.id());
         return result;
+    }
+
+    /** Lets the ship a building was built as go from its moorings; fails when it is not held for this colony. */
+    public static UndoResult launch(Colony colony, Building building) {
+        boolean let = building.anchor().realm() instanceof Realm.Frame(UUID ship)
+            && colony.service(BuildContent.ID, BuildPresence.class).map(site -> site.launch(ship)).orElse(false);
+        return new UndoResult(List.of(), let ? List.of() : List.of("not_moored"), building.ledger());
     }
 
     public static boolean rename(Colony colony, UUID id, String name) {

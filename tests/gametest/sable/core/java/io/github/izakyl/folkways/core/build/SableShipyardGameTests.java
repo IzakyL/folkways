@@ -33,6 +33,7 @@ import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.testing.TestWorker;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.world.api.Realm;
+import io.github.izakyl.folkways.core.world.api.Shipyards;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
@@ -306,6 +307,95 @@ public final class SableShipyardGameTests {
                 helper.assertTrue(SubLevelContainer.getContainer(level).getSubLevel(deck.ship().getUniqueId()) != null,
                     "the ship is still one sub-level");
             }).thenSucceed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 600)
+    public static void aDrawingIsBuiltAsANewShip(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos corner = new BlockPos(136, 102, 40);
+        forceAround(helper, corner, 4);
+        for (BlockPos ground : BlockPos.betweenClosed(corner.offset(-2, -3, -2), corner.offset(3, -3, 3))) {
+            level.setBlockAndUpdate(ground, Blocks.STONE.defaultBlockState());
+        }
+        Colony colony = Colonies.mint(level.getServer());
+        BlockPos chest = corner.offset(-2, -2, 0);
+        level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
+        colony.hold(PATTERN, new Claimed.Block(WorldPos.of(level, chest))).orElseThrow();
+        BuildPresence presence = presence(colony);
+        Pattern pattern = Pattern.inline(PATTERN, SOURCE);
+        Chosen settings = Chosen.load(pattern.knobs(), new CompoundTag());
+        var filed = Commissions.file(level, presence, pattern, new Hint.Zone(corner, corner.east().south()), settings,
+            Direction.NORTH, "Hull", Optional.empty(), "", Optional.of(SOURCE), true, true);
+        UUID[] ship = {null};
+        Cleanup.on(helper, () -> {
+            colony.raze();
+            var container = SubLevelContainer.getContainer(level);
+            if (ship[0] != null && container.getSubLevel(ship[0]) != null) {
+                Shipyards.release(level.getServer(), ship[0]);
+                container.removeSubLevel(container.getSubLevel(ship[0]), SubLevelRemovalReason.REMOVED);
+            }
+        });
+        helper.startSequence().thenWaitUntil(AsyncWait.until(helper, filed::isDone, "hull filed"))
+            .thenExecute(() -> {
+                helper.assertTrue(filed.join().filed(), "filed: " + filed.join().message());
+                var order = order(colony, level);
+                helper.assertTrue(order.anchor().realm() instanceof Realm.Frame, "the order stands in a new ship");
+                ship[0] = ((Realm.Frame) order.anchor().realm()).structure();
+                helper.assertTrue(presence.moored(ship[0]), "the colony moors the ship it laid");
+            })
+            .thenIdle(40)
+            .thenExecute(() -> {
+                var space = WorldSpaces.frame(level, ship[0]);
+                helper.assertTrue(space.isPresent(), "the empty ship outlasts its first ticks");
+                Vec3 origin = space.get().toWorld(Vec3.ZERO);
+                helper.assertTrue(origin.distanceTo(Vec3.atLowerCornerOf(corner)) < 0.05,
+                    "the moored ship stands where it was laid: " + origin);
+            })
+            .thenWaitUntil(() -> helper.assertTrue(FiledOrderRig.ready(colony, level, order(colony, level).id()),
+                "the site opens"))
+            .thenExecute(() -> {
+                var order = order(colony, level);
+                Worker worker = worker(level, Vec3.atBottomCenterOf(corner.west(2)));
+                try {
+                    FiledOrderRig.work(helper, colony, order.id(), worker);
+                } finally {
+                    worker.body().discard();
+                }
+            })
+            .thenIdle(40)
+            .thenExecute(() -> {
+                var space = WorldSpaces.frame(level, ship[0]).orElseThrow(() -> new AssertionError("the ship stands"));
+                for (BlockPos cell : cells(BlockPos.ZERO)) {
+                    BlockPos stored = space.storage(cell);
+                    helper.assertTrue(level.getBlockState(stored).is(Blocks.COBBLESTONE), "the ship holds " + cell);
+                    helper.assertValueEqual(WorldSpaces.at(level, stored), new WorldPos(new Realm.Frame(ship[0]), cell),
+                        "every block stays in the one ship");
+                }
+                var record = Buildings.all(colony).getFirst();
+                helper.assertValueEqual(record.anchor(), new WorldPos(new Realm.Frame(ship[0]), BlockPos.ZERO),
+                    "the building is the ship's own");
+                helper.assertTrue(Buildings.launch(colony, record).failed().isEmpty(), "the ship is launched");
+                helper.assertFalse(presence.moored(ship[0]), "a launched ship is no longer moored");
+            })
+            .thenIdle(40)
+            .thenExecute(() -> {
+                var space = WorldSpaces.frame(level, ship[0]).orElseThrow(() -> new AssertionError("the ship stands"));
+                helper.assertTrue(space.toWorld(Vec3.ZERO).y < corner.getY() - 0.5,
+                    "the launched ship falls freely: " + space.toWorld(Vec3.ZERO));
+            }).thenSucceed();
+    }
+
+    private static void forceAround(GameTestHelper helper, BlockPos centre, int reach) {
+        ServerLevel level = helper.getLevel();
+        for (int x = (centre.getX() - reach) >> 4; x <= (centre.getX() + reach) >> 4; x++) {
+            for (int z = (centre.getZ() - reach) >> 4; z <= (centre.getZ() + reach) >> 4; z++) {
+                int cx = x;
+                int cz = z;
+                if (level.setChunkForced(cx, cz, true)) {
+                    Cleanup.on(helper, () -> level.setChunkForced(cx, cz, false));
+                }
+            }
+        }
     }
 
     private static BlueprintBuildOrder order(Colony colony, ServerLevel level) {

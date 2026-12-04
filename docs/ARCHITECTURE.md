@@ -184,7 +184,9 @@ planned but not yet paved has no effect. Districts use the graph to decide wheth
 - **Orders and construction**: `BuildOrders` and `BuildSite` break a drawing into nodes for builders; in Creative
   mode `CreativePrinting` places the blocks directly in batches. An order anchored in a moving structure's frame
   (a Sable ship) is built into that structure: sites work in its storage cells, and records keep cells as the realm
-  has them, so they follow the ship;
+  has them, so they follow the ship. A drawing handed over as a new ship has `Shipyards` lay one at its corner with
+  its keel block in place, moored until launched; `BuildPresence` keeps the moorings and holds them again after a
+  reload;
 - **Damage control**: `MaintenanceOrders` creates repair nodes from a recorded baseline, driven by Vanilla's damage
   control zone. `ChangeCauses` tells each change's cause apart: only a real player's breaking or placing becomes the new baseline;
   explosions, mobs, fire, flowing fluids, falling blocks and unexplained changes against the baseline are damage to

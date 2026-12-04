@@ -78,6 +78,7 @@ import io.github.izakyl.folkways.core.shell.structure.SableCopies;
 import io.github.izakyl.folkways.core.shell.structure.SableObstacles;
 import io.github.izakyl.folkways.core.shell.structure.SablePassage;
 import io.github.izakyl.folkways.core.shell.structure.SableSpaces;
+import io.github.izakyl.folkways.core.shell.structure.SableYard;
 import io.github.izakyl.folkways.core.shell.tacz.TaczIntegration;
 import io.github.izakyl.folkways.core.shell.toms.TomsIntegration;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareIntegration;
@@ -95,6 +96,7 @@ import io.github.izakyl.folkways.core.work.internal.HaulWork;
 import io.github.izakyl.folkways.core.work.internal.KitRuleRegistry;
 import io.github.izakyl.folkways.core.world.api.FrameCopies;
 import io.github.izakyl.folkways.core.world.api.Structures;
+import io.github.izakyl.folkways.core.world.api.Shipyards;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.core.world.internal.LocalGrounds;
 import java.util.Set;
@@ -286,6 +288,7 @@ public final class FolkwaysCoreMod {
         }
         if (ModList.get().isLoaded("sable")) {
             WorldSpaces.install(new SableSpaces());
+            Shipyards.install(new SableYard());
             FrameCopies.install(new SableCopies());
             Structures.install(SableObstacles.class, new SableObstacles());
             modBus.addListener(Declaring.class, event -> event.passage(new SablePassage()));

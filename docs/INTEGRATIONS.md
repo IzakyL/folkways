@@ -147,6 +147,11 @@ registered blocks travel with the ship. Residents can teleport between safe foot
 when crossing between structures or between a structure and the shore, even while the structures are moving.
 Projected gates on a deck offer walking routes only while their opening conditions hold.
 
+Blueprints and patterns placed on a ship are built into it, by residents or by creative printing. When handing a
+drawing over, **Build as a Sable ship** lays a new ship where it is placed instead, with no glue or physics
+assembler: the ship is held still while it is built and stays moored once complete, until it is launched with the
+building's `launch` action (state path `buildings/<id>/actions/<name>`, `{"do": "launch"}`).
+
 ### Let it Walk!
 
 Core supports Let it Walk! 0.1.5 through 0.1.x on Sable 2.0.6 and Create 6.0.10. A walker's hull is
