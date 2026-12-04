@@ -43,7 +43,7 @@ public final class DispatchScene {
     }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("dispatch", "Dispatch: order from a Create package network");
+        scene.title("dispatch", "Package dispatch");
         PonderScenery.openWorld(scene, util, PLATE);
         PonderScenery.grassGround(scene, util, PLATE);
 
@@ -69,7 +69,7 @@ public final class DispatchScene {
 
         scene.overlay().showOutline(PonderPalette.BLUE, "network", network, 180);
         scene.overlay().showText(180)
-            .text("Build a Create package network: stock behind a packager and a stock link, plus a Stock Ticker. Each packager must pass parcels to a frogport on one moving chain net, or to a postbox set to a station. Nothing else may take from those packagers.")
+            .text("Build a Create network with stock, packagers, stock links and a stock ticker. Each packager must feed only a frogport on one moving chain network or a station-addressed postbox.")
             .pointAt(util.vector().topOf(link))
             .placeNearTarget()
             .attachKeyFrame();
@@ -78,14 +78,14 @@ public final class DispatchScene {
         scene.overlay().showControls(util.vector().topOf(desk), Pointing.DOWN, 50).leftClick().withItem(book);
         scene.idle(10);
         scene.overlay().showText(100)
-            .text("With Take in picked, left-click the stock link or Stock Ticker to take the network in. Left-click a frogport or chain conveyor to take in its chain net, or a postbox to take it in. Click again to give it back. Ordering starts once its shipping is taken in too.")
+            .text("Take in the stock link or stock ticker, the chain network via frogport or conveyor, or the postbox. Click again to release. Ordering needs shipping too.")
             .pointAt(util.vector().blockSurface(desk, Direction.NORTH))
             .placeNearTarget()
             .attachKeyFrame();
         scene.idle(110);
 
         scene.overlay().showText(70)
-            .text("A network locked in Create can only be handed over by someone allowed to use it.")
+            .text("Only authorized users can hand off a locked Create network.")
             .pointAt(util.vector().blockSurface(desk, Direction.NORTH))
             .placeNearTarget()
             .attachKeyFrame();
@@ -99,14 +99,14 @@ public final class DispatchScene {
         scene.idle(10);
         scene.overlay().showOutline(PonderPalette.GREEN, "seat", util.select().position(seat), 90);
         scene.overlay().showText(90)
-            .text("The Stock Ticker is a desk. A resident with the Dispatch trade sits on a seat beside it, on the same level or one below.")
+            .text("A Dispatch resident needs a seat beside the stock ticker, level with it or one block below.")
             .pointAt(util.vector().topOf(seat))
             .placeNearTarget()
             .attachKeyFrame();
         scene.idle(100);
 
         scene.overlay().showText(80)
-            .text("The colony orders only while its own keeper sits at the desk. Without one, stock is counted but cannot be ordered.")
+            .text("Only a colony keeper seated at the desk allows orders; otherwise stock is read-only.")
             .pointAt(util.vector().topOf(desk))
             .placeNearTarget()
             .attachKeyFrame();
@@ -114,7 +114,7 @@ public final class DispatchScene {
 
         scene.overlay().showOutline(PonderPalette.GREEN, "port", util.select().position(port), 90);
         scene.overlay().showText(90)
-            .text("Every frogport on a held chain net is a pick-up point, except those beside packagers and those over a container. So is every held postbox a colony train stops at. Addresses that are * or contain { } , \\ are skipped.")
+            .text("Held frogports qualify unless beside packagers or above containers. Held postboxes need colony train stops. Skip addresses equal to * or containing { } , \\ .")
             .pointAt(util.vector().topOf(port))
             .placeNearTarget()
             .attachKeyFrame();
@@ -127,7 +127,7 @@ public final class DispatchScene {
         scene.idle(10);
         hauler.hold(scene, new ItemStack(Items.IRON_INGOT, 16));
         scene.overlay().showText(90)
-            .text("When the colony needs goods the network has, it orders them to the handiest pick-up point. A hauler waits there and unpacks the order.")
+            .text("Orders use the most convenient pick-up point; a hauler waits and unpacks.")
             .pointAt(util.vector().topOf(port))
             .placeNearTarget()
             .attachKeyFrame();
@@ -137,7 +137,7 @@ public final class DispatchScene {
 
         hauler.hold(scene, new ItemStack(Items.COBBLESTONE, 8));
         scene.overlay().showText(70)
-            .text("Parcels nobody here is waiting for are unpacked too, so they don't clog the pick-up point.")
+            .text("Unclaimed parcels are unpacked too, keeping pick-up points clear.")
             .pointAt(util.vector().topOf(port))
             .placeNearTarget()
             .attachKeyFrame();
@@ -145,7 +145,7 @@ public final class DispatchScene {
         hauler.hold(scene, ItemStack.EMPTY);
 
         scene.overlay().showText(80)
-            .text("Dispatch networks under Facilities show each network, whether someone is at the desk, its pick-up points and what is on the way.")
+            .text("Facilities → Dispatch networks shows desk staffing, pick-up points and incoming goods.")
             .pointAt(util.vector().topOf(desk))
             .placeNearTarget()
             .attachKeyFrame();

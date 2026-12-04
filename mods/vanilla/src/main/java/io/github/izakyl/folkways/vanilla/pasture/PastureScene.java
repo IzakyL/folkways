@@ -44,7 +44,7 @@ public final class PastureScene {
     }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("pasture", "Pastures: keep a herd, harvest the rest");
+        scene.title("pasture", "Pasture management");
         PonderScenery.openWorld(scene, util, PLATE);
         PonderScenery.grassGround(scene, util, PLATE);
 
@@ -61,14 +61,14 @@ public final class PastureScene {
 
         scene.overlay().showOutline(PASTURE, "pasture", util.select().fromTo(1, 0, 1, 6, 2, 6), 180);
         scene.overlay().showText(90)
-            .text("Mark out a pasture like a farm. On its card, choose the Animal (cows, sheep, pigs or chickens), Retained adults (0–64) and Shear wool.")
+            .text("Choose Animal (cow, sheep, pig or chicken), Adults to keep (0–64) and Shear wool.")
             .pointAt(util.vector().topOf(3, 1, 3))
             .placeNearTarget()
             .attachKeyFrame();
         scene.idle(100);
 
         scene.overlay().showText(90)
-            .text("Young animals count toward the herd, but only grown ones count as retained adults.")
+            .text("Young animals count toward herd size, but not retained adults.")
             .pointAt(util.vector().topOf(3, 1, 1))
             .placeNearTarget()
             .attachKeyFrame();
@@ -83,7 +83,7 @@ public final class PastureScene {
         ElementLink<EntityElement> calf = cow(scene, util.vector().topOf(4, 0, 3), 0.0F, true);
         herder.hold(scene, ItemStack.EMPTY);
         scene.overlay().showText(90)
-            .text("At or below the target, residents feed adults in pairs to breed them. At the target, one extra young is allowed; feeding then waits until it grows up.")
+            .text("At or below target, adults breed in pairs. At target, one extra young may grow before feeding resumes.")
             .pointAt(util.vector().topOf(4, 1, 3))
             .placeNearTarget()
             .attachKeyFrame();
@@ -105,7 +105,7 @@ public final class PastureScene {
         scene.world().modifyEntity(extraB, Entity::discard);
         herder.hold(scene, new ItemStack(Items.BEEF, 3));
         scene.overlay().showText(100)
-            .text("Only grown animals above the target are culled: keep four with six grown cows, and two are culled. A target of 0 culls every grown animal.")
+            .text("Only surplus adults are culled: 6 adults, target 4, cull 2. Target 0 culls all adults.")
             .pointAt(util.vector().topOf(3, 1, 3))
             .placeNearTarget()
             .attachKeyFrame();
@@ -118,7 +118,7 @@ public final class PastureScene {
         herder.hold(scene, new ItemStack(Items.MILK_BUCKET));
         scene.overlay().showOutline(PASTURE, "milk", util.select().position(util.grid().at(2, 1, 2)), 90);
         scene.overlay().showText(90)
-            .text("Cows are milked only when the colony needs milk, once per cow per day.")
+            .text("Milk is collected only on demand, once per cow daily.")
             .pointAt(util.vector().topOf(2, 1, 2))
             .placeNearTarget()
             .attachKeyFrame();
@@ -139,7 +139,7 @@ public final class PastureScene {
         scene.world().createItemEntity(util.vector().centerOf(9, 1, 2), new Vec3(0.0, 0.15, 0.0),
             new ItemStack(Items.WHITE_WOOL, 2));
         scene.overlay().showText(100)
-            .text("With Shear wool on, sheep are shorn when their wool grows back; shears must be allowed under Settings → Trade tools. Eggs are picked up where they land.")
+            .text("Shear wool harvests regrown wool; allow shears in Settings → Trade tools. Fallen eggs are collected.")
             .pointAt(util.vector().topOf(9, 1, 2))
             .placeNearTarget()
             .attachKeyFrame();
@@ -153,7 +153,7 @@ public final class PastureScene {
         scene.world().modifyEntity(milker, entity -> PonderScenery.stand(entity, util.vector().topOf(3, 0, 0), 180.0F));
         scene.overlay().showOutline(PonderPalette.RED, "gap", util.select().position(gap), 80);
         scene.overlay().showText(90)
-            .text("A gap in the fence shows in red on the pasture's card. Animals that wander out stop counting, and the pasture breeds back up.")
+            .text("Fence gaps show red on the card. Escaped animals don't count; the herd breeds to replace them.")
             .colored(PonderPalette.RED)
             .pointAt(util.vector().topOf(3, 0, 1))
             .placeNearTarget()

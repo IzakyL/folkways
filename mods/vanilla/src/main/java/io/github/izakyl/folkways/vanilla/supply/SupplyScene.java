@@ -27,7 +27,7 @@ final class SupplyScene {
     }
 
     static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("creative_supplies", "Creative supplies: only what the task needs");
+        scene.title("creative_supplies", "Creative supplies");
         PonderScenery.openWorld(scene, util, 7);
         PonderScenery.grassGround(scene, util, 7);
         BlockPos source = util.grid().at(1, 1, 2);
@@ -41,19 +41,19 @@ final class SupplyScene {
         scene.overlay().showControls(util.vector().topOf(source), Pointing.DOWN, 70)
             .rightClick().withItem(new ItemStack(SupplyContent.ITEM.get()));
         scene.overlay().showText(90)
-            .text("In creative mode, place a creative supply box and set it to offer all items, or a whitelist of items, tags and searches.")
+            .text("In Creative, supply all items or allow specific items, tags and searches.")
             .pointAt(util.vector().topOf(source)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
         scene.overlay().showOutline(PonderPalette.GREEN, source, util.select().position(source), 90);
         scene.overlay().showText(90)
-            .text("Take in the box with the book to supply tasks. Take in a plain chest too, for finished goods.")
+            .text("Take in the supply box for tasks and a chest for finished goods.")
             .pointAt(util.vector().topOf(store)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
         var resident = PonderScenery.body(scene, PersonBody.RESIDENT.get(), util.vector().topOf(1, 0, 4), 180);
         resident.walkTo(scene, util.vector().topOf(1, 0, 3));
         resident.hold(scene, new ItemStack(Items.WHEAT, 3));
         scene.overlay().showText(90)
-            .text("Residents take only what their current job needs. If their pack is full or the box is out of reach, they wait.")
+            .text("Residents take only what their task needs, waiting if full or out of reach.")
             .pointAt(util.vector().topOf(source)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
         resident.walkTo(scene, util.vector().topOf(3, 0, 3));
@@ -61,7 +61,7 @@ final class SupplyScene {
         resident.walkTo(scene, util.vector().topOf(5, 0, 3));
         resident.hold(scene, ItemStack.EMPTY);
         scene.overlay().showText(100)
-            .text("To test a full production chain, whitelist only raw ingredients and order the final dish. Residents must make everything in between.")
+            .text("Allow only raw ingredients and order the final dish to test the entire production chain.")
             .pointAt(util.vector().topOf(table)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
     }

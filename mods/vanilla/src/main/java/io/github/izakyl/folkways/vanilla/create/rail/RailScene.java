@@ -50,7 +50,7 @@ public final class RailScene {
     }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("rail", "Rail: give the colony a train to run");
+        scene.title("rail", "Colony trains");
         PonderScenery.openWorld(scene, util, PLATE);
         PonderScenery.grassGround(scene, util, PLATE);
 
@@ -80,7 +80,7 @@ public final class RailScene {
         scene.idle(15);
 
         scene.overlay().showText(80)
-            .text("Build and assemble a train with Create as usual. The colony can run it for you.")
+            .text("The colony can operate normally assembled Create trains.")
             .pointAt(util.vector().topOf(3, 3, TRACK_Z))
             .placeNearTarget()
             .attachKeyFrame();
@@ -93,7 +93,7 @@ public final class RailScene {
         scene.idle(10);
         scene.overlay().showOutline(PonderPalette.GREEN, "seat", util.select().position(driverSeat), 90);
         scene.overlay().showText(100)
-            .text("With the Colony Book in your off hand, use a Train Schedule on the driver's seat of a train that has none. The colony takes the train on.")
+            .text("With colony book offhand, apply a train schedule to an unscheduled driver's seat.")
             .pointAt(util.vector().topOf(driverSeat))
             .placeNearTarget()
             .attachKeyFrame();
@@ -102,7 +102,7 @@ public final class RailScene {
         scene.overlay().showControls(util.vector().topOf(driverSeat), Pointing.DOWN, 40).rightClick();
         scene.idle(10);
         scene.overlay().showText(70)
-            .text("With the book still in your off hand, use an empty hand on the seat to take the schedule out and give the train back.")
+            .text("Keep the book offhand; empty-hand click the seat to return the train and recover the schedule.")
             .pointAt(util.vector().topOf(driverSeat))
             .placeNearTarget()
             .attachKeyFrame();
@@ -115,14 +115,14 @@ public final class RailScene {
         driver.face(scene, FACING_EAST);
         scene.idle(10);
         scene.overlay().showText(90)
-            .text("When the train stops at a station with an empty driver's seat, a resident with the Drive trade sits in it.")
+            .text("At a station, a Drive resident fills an empty driver's seat.")
             .pointAt(util.vector().topOf(driverSeat))
             .placeNearTarget()
             .attachKeyFrame();
         scene.idle(100);
 
         scene.overlay().showText(80)
-            .text("Give every stop a time delay long enough to board. Residents plan rides from the schedule, so a stop that waits for anything else stops the train from being ridden.")
+            .text("Every stop needs enough boarding time and time-delay conditions only. Other waits prevent passenger travel.")
             .pointAt(util.vector().topOf(firstStation))
             .placeNearTarget()
             .attachKeyFrame();
@@ -141,7 +141,7 @@ public final class RailScene {
         glide(scene, List.of(driver, passenger), run, ticks);
         scene.idle(10);
         scene.overlay().showText(100)
-            .text("A train with a driver, two or more stations and a free seat becomes a way to travel. Residents ride it between its stations.")
+            .text("Passengers need a driver, at least two stations and a free seat.")
             .pointAt(util.vector().topOf(2 + RUN, 4, TRACK_Z))
             .placeNearTarget()
             .attachKeyFrame();
@@ -150,14 +150,14 @@ public final class RailScene {
         passenger.walk(scene, util.vector().topOf(2 + RUN, 0, TRACK_Z + 1));
         passenger.walk(scene, util.vector().topOf(2 + RUN, 0, TRACK_Z + 2));
         scene.overlay().showText(80)
-            .text("Riders get off at their station while the train waits. If a train is not ridden, Create's train map says why.")
+            .text("Riders exit during stops. Create's train map explains why trains aren't ridden.")
             .pointAt(util.vector().topOf(secondStation))
             .placeNearTarget()
             .attachKeyFrame();
         scene.idle(90);
 
         scene.overlay().showText(80)
-            .text("Trains under Facilities show each train's stations, whether it is running or stopped, and when it has no driver.")
+            .text("Facilities → Trains shows stations, running or stopped status and missing drivers.")
             .pointAt(util.vector().topOf(2 + RUN, 3, TRACK_Z))
             .placeNearTarget()
             .attachKeyFrame();

@@ -24,7 +24,7 @@ public final class CartsScene {
     }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("carts", "Cart lines: stations and laps");
+        scene.title("carts", "Cart lines");
         PonderScenery.openWorld(scene, util, 9);
         PonderScenery.grassGround(scene, util, 9);
         scene.world().setBlock(util.grid().at(1, 1, 4), Blocks.BARREL.defaultBlockState(), false);
@@ -40,11 +40,11 @@ public final class CartsScene {
         scene.world().showSection(util.select().fromTo(0, 0, 0, 8, 2, 8), Direction.DOWN);
         scene.idle(10);
         scene.overlay().showText(100)
-            .text("Draw a line through each station in turn, then right-click and choose Cart line. On its card, choose the Cart and the Route, Out and back or Loop. The colony makes the cart and sets it at the first station.")
+            .text("Draw through stations in order, right-click Cart line, then choose Cart and Route (Out and back or Loop). The colony makes and places the cart at the first stop.")
             .pointAt(util.vector().topOf(3, 0, 4)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
         scene.overlay().showText(110)
-            .text("A hauler pulls the cart from station to station, stopping at each for loading. A supply cart takes a tame adult horse from a pasture, which then stops counting there. Leave wide gates and room at corners.")
+            .text("Haulers stop for loading at each station. Supply carts recruit a tame adult pasture horse, removing it from the pasture count. Leave wide gates and corners.")
             .pointAt(util.vector().topOf(3, 0, 4)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
     }

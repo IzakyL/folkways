@@ -25,7 +25,7 @@ public final class SharedToolsScene {
     private SharedToolsScene() { }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("cookery_tools", "Shared kitchen tools: borrow and return");
+        scene.title("cookery_tools", "Shared kitchen tools");
         PonderScenery.openWorld(scene, util, 9);
         PonderScenery.grassGround(scene, util, 9);
         BlockPos rack = util.grid().at(2, 1, 2);
@@ -45,13 +45,13 @@ public final class SharedToolsScene {
         ItemStack book = PonderScenery.book(Shape.Gesture.POINT);
 
         scene.overlay().showControls(util.vector().topOf(rack), Pointing.DOWN, 65).leftClick().withItem(book);
-        scene.overlay().showText(95).text("Take in a kitchenware rack as storage. Its two slots each hold one tool; other storage is used when it is full.")
+        scene.overlay().showText(95).text("Take in the rack as storage: two slots, one tool each. Overflow uses other storage.")
             .pointAt(util.vector().topOf(rack)).placeNearTarget().attachKeyFrame();
         scene.idle(105);
 
         var first = PonderScenery.body(scene, PersonBody.RESIDENT.get(), util.vector().topOf(4, 0, 4), 180);
         var second = PonderScenery.body(scene, PersonBody.RESIDENT.get(), util.vector().topOf(5, 0, 6), 180);
-        scene.overlay().showText(95).text("Crafters don't each grab a knife. A task borrows the knife, shovel or sickle it needs and keeps it until done.")
+        scene.overlay().showText(95).text("Tasks borrow knives, kitchen shovels or sickles until done, not per crafter.")
             .pointAt(first.at().add(0, 1, 0)).placeNearTarget().attachKeyFrame();
         scene.idle(105);
         first.walkTo(scene, util.vector().topOf(2, 0, 3));
@@ -61,7 +61,7 @@ public final class SharedToolsScene {
         first.walkTo(scene, util.vector().topOf(6, 0, 3));
         first.lookAt(scene, util.vector().centerOf(firstBoard));
         scene.overlay().showOutline(PonderPalette.GREEN, firstBoard, util.select().position(firstBoard), 90);
-        scene.overlay().showText(95).text("One knife, one user at a time. Other tasks wait for it; waiting never makes a second knife.")
+        scene.overlay().showText(95).text("One knife, one task. Waiting tasks don't trigger another knife order.")
             .pointAt(util.vector().topOf(secondBoard)).placeNearTarget().attachKeyFrame();
         scene.idle(105);
         first.walkTo(scene, util.vector().topOf(2, 0, 3));
@@ -76,7 +76,7 @@ public final class SharedToolsScene {
         second.hold(scene, new ItemStack(ModItems.IRON_KITCHEN_KNIFE.get()));
         second.walkTo(scene, util.vector().topOf(6, 0, 5));
         second.lookAt(scene, util.vector().centerOf(secondBoard));
-        scene.overlay().showText(90).text("Returned tools go to an allowed rack first, then other storage, keeping their name, enchantments and wear.")
+        scene.overlay().showText(90).text("Tools return to allowed racks first, then storage, retaining names, enchantments and wear.")
             .pointAt(util.vector().topOf(rack)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
         second.walkTo(scene, util.vector().topOf(2, 0, 3));
@@ -108,7 +108,7 @@ public final class SharedToolsScene {
         first.walkTo(scene, util.vector().topOf(4, 0, 3));
         first.lookAt(scene, util.vector().centerOf(table));
         first.hold(scene, new ItemStack(Items.IRON_INGOT));
-        scene.overlay().showText(105).text("A new tool is made only when no usable one exists and none is on its way. Tools are made before the food, so the first crafter can make the first knife.")
+        scene.overlay().showText(105).text("Make tools before food, but only if none are usable or incoming.")
             .pointAt(util.vector().topOf(table)).placeNearTarget().attachKeyFrame();
         scene.idle(115);
         first.hold(scene, new ItemStack(ModItems.IRON_KITCHEN_KNIFE.get()));
@@ -117,13 +117,13 @@ public final class SharedToolsScene {
         first.hold(scene, ItemStack.EMPTY);
         scene.world().modifyBlockEntity(rack, KitchenwareRacksBlockEntity.class,
             holder -> holder.setItemLeft(new ItemStack(ModItems.IRON_KITCHEN_KNIFE.get())));
-        scene.overlay().showText(95).text("To run two tasks at once, place a Maintain order for knives with Min and Target both at 2. Borrowed knives still count, so no extras are made.")
+        scene.overlay().showText(95).text("For two parallel tasks, Maintain knives with Min and Target at 2. Borrowed knives count.")
             .pointAt(util.vector().topOf(store)).placeNearTarget().attachKeyFrame();
         scene.idle(105);
         scene.world().modifyBlockEntity(rack, KitchenwareRacksBlockEntity.class,
             holder -> holder.setItemRight(new ItemStack(ModItems.IRON_KITCHEN_KNIFE.get())));
         scene.overlay().showOutline(PonderPalette.GREEN, rack, util.select().position(rack), 90);
-        scene.overlay().showText(95).text("Settings → Trade tools still decides which tools may be used. An empty list allows none, and more residents don't mean more tools.")
+        scene.overlay().showText(95).text("Settings → Trade tools controls allowed tools. Empty means none; more residents don't create more tools.")
             .pointAt(util.vector().topOf(rack)).placeNearTarget().attachKeyFrame();
         scene.idle(105);
         scene.markAsFinished();

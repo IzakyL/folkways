@@ -40,7 +40,7 @@ public final class WorkshopScene {
     }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("workshop", "Workshop: the colony's stations");
+        scene.title("workshop", "Workstations");
         PonderScenery.openWorld(scene, util, PLATE);
         PonderScenery.grassGround(scene, util, PLATE);
 
@@ -68,14 +68,14 @@ public final class WorkshopScene {
         scene.idle(20);
         scene.overlay().showOutline(PonderPalette.GREEN, stations, stations, 90);
         scene.overlay().showText(90)
-            .text("With Take in picked, left-click a crafting table, stonecutter or smithing table to add it as a station. Furnaces, blast furnaces and smokers work the same way.")
+            .text("Take in crafting tables, stonecutters, smithing tables, furnaces, blast furnaces and smokers as workstations.")
             .pointAt(util.vector().topOf(table))
             .placeNearTarget()
             .attachKeyFrame();
         scene.idle(100);
 
         scene.overlay().showText(80)
-            .text("A station needs a spot within reach and in view where a resident can stand. A fully walled-in station is skipped.")
+            .text("Workstations need a standing spot with reach and line of sight. Blocked stations are skipped.")
             .pointAt(util.vector().blockSurface(cutter, Direction.SOUTH))
             .placeNearTarget()
             .attachKeyFrame();
@@ -95,7 +95,7 @@ public final class WorkshopScene {
         resident.hold(scene, new ItemStack(Items.STICK, 4));
         scene.overlay().showOutline(PonderPalette.OUTPUT, table, util.select().position(table), 90);
         scene.overlay().showText(90)
-            .text("Residents with the Craft trade work them, making what orders need with ingredients from storage.")
+            .text("The Craft trade fills orders with materials from stores.")
             .pointAt(util.vector().topOf(table))
             .placeNearTarget()
             .attachKeyFrame();
@@ -108,7 +108,7 @@ public final class WorkshopScene {
         scene.idle(20);
         resident.hold(scene, new ItemStack(Items.STONE_BRICKS, 1));
         scene.overlay().showText(80)
-            .text("The stonecutter uses its own recipes. The smithing table is only used for upgrades, never trims.")
+            .text("Stonecutters use their own recipes; smithing tables upgrade gear but never trim it.")
             .pointAt(util.vector().topOf(cutter))
             .placeNearTarget()
             .attachKeyFrame();
@@ -131,7 +131,7 @@ public final class WorkshopScene {
         scene.overlay().showOutline(PonderPalette.FAST, "furnaces",
             util.select().position(furnace).add(util.select().position(second)), 90);
         scene.overlay().showText(90)
-            .text("At a furnace, they load a batch and come back when it is done. Big batches are split across idle furnaces of the same kind.")
+            .text("Workers collect batches when done; large batches use multiple idle furnaces of the same type.")
             .pointAt(util.vector().topOf(second))
             .placeNearTarget()
             .attachKeyFrame();
@@ -146,7 +146,7 @@ public final class WorkshopScene {
         resident.hold(scene, ItemStack.EMPTY);
         scene.world().modifyBlock(second, state -> state.setValue(BlockStateProperties.LIT, true), false);
         scene.overlay().showText(90)
-            .text("A loaded furnace that goes out gets one piece of fuel at a time, only from the Fuel list: coal and charcoal by default.")
+            .text("Loaded, unlit furnaces get one allowed fuel item at a time; defaults are coal and charcoal.")
             .pointAt(util.vector().topOf(second))
             .placeNearTarget()
             .attachKeyFrame();
@@ -159,7 +159,7 @@ public final class WorkshopScene {
         resident.hold(scene, new ItemStack(Items.IRON_INGOT, 8));
         scene.overlay().showOutline(PonderPalette.OUTPUT, furnace, util.select().position(furnace), 80);
         scene.overlay().showText(80)
-            .text("Finished items nobody is waiting for are taken out too, to make room.")
+            .text("Unclaimed finished items are cleared to free up space.")
             .pointAt(util.vector().topOf(furnace))
             .placeNearTarget()
             .attachKeyFrame();
@@ -170,7 +170,7 @@ public final class WorkshopScene {
 
         scene.overlay().showOutline(PonderPalette.GREEN, stations, stations, 90);
         scene.overlay().showText(90)
-            .text("Facilities lists every station; click one to open its card. The Fuel list is in Settings.")
+            .text("Open workstation cards from Facilities; the Fuel list is under Settings.")
             .pointAt(util.vector().topOf(furnace))
             .placeNearTarget()
             .attachKeyFrame();

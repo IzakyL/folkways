@@ -20,7 +20,7 @@ public final class TavernScene {
     private TavernScene() { }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("tavern", "Tavern: from the vineyard to a glass of wine");
+        scene.title("tavern", "Winemaking and taverns");
         PonderScenery.openWorld(scene, util, 8);
         PonderScenery.grassGround(scene, util, 8);
         scene.world().showSection(util.select().fromTo(0, 0, 0, 7, 5, 7), Direction.DOWN);
@@ -35,7 +35,7 @@ public final class TavernScene {
             scene.world().setBlock(util.grid().at(x, 5, z), tavern("trellis", "type", "cross_up_down"), false);
         }
         scene.overlay().showText(130)
-            .text("Mark out a rectangular farm and choose grapevines. Supply trellises and vines. Residents raise a four-high post at each corner and a trellis roof five blocks up.")
+            .text("Select grapevines for a rectangular farm. Supply trellises and vines: four-high corners, roof five blocks up.")
             .pointAt(util.vector().topOf(4, 1, 4)).placeNearTarget().attachKeyFrame();
         scene.idle(140);
         for (int x : new int[] {2, 4}) for (int z : new int[] {2, 4}) {
@@ -46,7 +46,7 @@ public final class TavernScene {
         var resident = PonderScenery.body(scene, PersonBody.RESIDENT.get(), util.vector().topOf(3, 0, 6), 180);
         resident.walkTo(scene, util.vector().topOf(3, 0, 5));
         scene.overlay().showText(110)
-            .text("Vines are planted at the posts, climb over the roof and hang grapes below. Residents pick the ripe ones. Leave room around the plot.")
+            .text("Vines climb the posts; residents pick ripe hanging grapes. Leave space around the plot.")
             .pointAt(util.vector().centerOf(grapes)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
         scene.world().destroyBlock(grapes);
@@ -64,7 +64,7 @@ public final class TavernScene {
         scene.world().setBlock(tap, tavern("tap", "facing", "south"), false);
         resident.walkTo(scene, util.vector().topOf(1, 0, 3));
         scene.overlay().showText(120)
-            .text("Take in a pressing tub and a Tavern barrel as kitchen stations, allow the Craft trade and order wine. Eight grapes press into a bucket of juice. Supply buckets and empty bottles.")
+            .text("Take in pressing tub and Tavern barrel, assign Craft and order wine. Eight grapes yield one juice bucket; supply buckets and bottles.")
             .pointAt(util.vector().topOf(tub)).placeNearTarget().attachKeyFrame();
         scene.idle(130);
         scene.world().setBlock(util.grid().at(6, 1, 2), tavern("stepladder", "facing", "west", "half", "bottom"), false);
@@ -80,7 +80,7 @@ public final class TavernScene {
         resident.walkTo(scene, util.vector().topOf(5, 3, 2));
         resident.lookAt(scene, util.vector().topOf(barrel.above(2)));
         scene.overlay().showText(135)
-            .text("The barrel takes four buckets from the top, so give residents a way up, such as a stepladder. Put a closed tap on its side with solid ground below. Once fermented, residents fill bottles one at a time.")
+            .text("The barrel takes four buckets from above. Provide top access and solid ground under a closed side tap. Fermented wine is bottled individually.")
             .pointAt(util.vector().topOf(barrel.above(2))).placeNearTarget().attachKeyFrame();
         scene.idle(145);
         resident.hold(scene, ItemStack.EMPTY);
@@ -95,7 +95,7 @@ public final class TavernScene {
         scene.world().modifyBlockEntity(cabinet, BarCabinetBlockEntity.class, bottles -> bottles.setLeftItem(wine.copy()));
         scene.world().modifyBlockEntity(counter, TavernCounterBlockEntity.class, bottles -> bottles.setItem(0, wine.copy()));
         scene.overlay().showText(125)
-            .text("Bar cabinets taken in as storage are stocked by orders. Bar counters in a dining area restock from its Bar drinks; choose wine there.")
+            .text("Orders stock registered bar cabinets. Dining area counters automatically restock from Bar drinks.")
             .pointAt(util.vector().topOf(counter)).placeNearTarget().attachKeyFrame();
         scene.idle(135);
         resident.walkTo(scene, util.vector().topOf(4, 0, 3));
@@ -103,7 +103,7 @@ public final class TavernScene {
         scene.world().modifyBlockEntity(counter, TavernCounterBlockEntity.class, bottles -> bottles.setItem(0, ItemStack.EMPTY));
         resident.hold(scene, wine);
         scene.overlay().showText(115)
-            .text("After a meal, a diner may fetch a bottle from the counter, or sit on a chair beside it for a drink. Drinking gives the wine's effects and leaves the empty bottle.")
+            .text("After meals, diners may fetch wine or drink seated beside the counter, gaining effects and leaving empty bottles.")
             .pointAt(resident.at().add(0, 1.5, 0)).placeNearTarget().attachKeyFrame();
         scene.idle(125);
     }
