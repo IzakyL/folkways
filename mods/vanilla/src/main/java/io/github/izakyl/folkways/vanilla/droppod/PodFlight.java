@@ -42,7 +42,7 @@ final class PodFlight {
     private static boolean solid(ServerLevel level, Vec3 point, BlockPos opening) {
         BlockPos cell = BlockPos.containing(point);
         if (!level.hasChunkAt(cell)) return false;
-        if (opening != null && (cell.equals(opening) || cell.equals(opening.above()) || cell.equals(opening.above(2)))) {
+        if (opening != null && (cell.equals(opening) || cell.equals(opening.above()))) {
             return false;
         }
         var state = level.getBlockState(cell);

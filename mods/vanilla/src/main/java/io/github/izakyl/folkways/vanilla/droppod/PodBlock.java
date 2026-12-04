@@ -16,9 +16,11 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
-/** Both cells are ordinary pushable blocks. The accompanying entity owns the payload and seat. */
-public final class PodBlock extends Block {
+/** Two ordinary cells, with a persistent seat identity and cargo on the lower half. */
+public final class PodBlock extends Block implements net.minecraft.world.level.block.EntityBlock {
     public enum Kind {
         CREW("crew_pod"), BOMBARD("bombard_shell"), EMPLACEMENT("emplacement_pod"), ARMORY("armory_pod");
 
@@ -38,6 +40,11 @@ public final class PodBlock extends Block {
             .setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.LOWER));
     }
 
+    @Override
+    public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new PodBlockEntity(pos, state);
+    }
+
     public Kind kind() {
         return kind;
     }
@@ -45,6 +52,23 @@ public final class PodBlock extends Block {
     public static boolean lower(BlockState state) {
         return state.getBlock() instanceof PodBlock
             && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER;
+    }
+
+    @Override
+    protected net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state,
+            net.minecraft.world.level.BlockGetter level, BlockPos pos,
+            net.minecraft.world.phys.shapes.CollisionContext context) {
+        if (kind != Kind.CREW) return box(2, 0, 2, 14, lower(state) ? 16 : 14, 14);
+        boolean lower = lower(state);
+        int bottom = lower ? 1 : 0;
+        int top = lower ? 16 : 11;
+        VoxelShape cabin = lower ? box(2, 0, 2, 14, 1, 14) : box(2, 11, 2, 14, 14, 14);
+        Direction front = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
+        if (front != Direction.WEST) cabin = Shapes.or(cabin, box(2, bottom, 2, 3, top, 14));
+        if (front != Direction.EAST) cabin = Shapes.or(cabin, box(13, bottom, 2, 14, top, 14));
+        if (front != Direction.NORTH) cabin = Shapes.or(cabin, box(2, bottom, 2, 14, top, 3));
+        if (front != Direction.SOUTH) cabin = Shapes.or(cabin, box(2, bottom, 13, 14, top, 14));
+        return cabin;
     }
 
     @Override
@@ -78,6 +102,7 @@ public final class PodBlock extends Block {
         level.setBlock(pos.above(), state.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER), 3);
         if (level instanceof ServerLevel server) {
             DropPodEntity pod = DropPodEntity.createDocked(server, pos, kind, stack.getOrDefault(DropPodContent.PAYLOAD.get(), ""));
+            if (pod != null && level.getBlockEntity(pos) instanceof PodBlockEntity data) data.bind(pod);
             if (pod != null && placer != null) {
                 io.github.izakyl.folkways.core.resident.api.Bodies.colonyOf(placer)
                     .or(() -> placer instanceof Player ? io.github.izakyl.folkways.core.colony.charter.Charters

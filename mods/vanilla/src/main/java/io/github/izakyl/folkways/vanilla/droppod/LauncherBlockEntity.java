@@ -1,32 +1,67 @@
 package io.github.izakyl.folkways.vanilla.droppod;
 
+import io.github.izakyl.folkways.core.facility.api.Facilities;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import io.github.izakyl.folkways.core.facility.api.Facilities;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 import net.minecraft.world.phys.Vec3;
 
 public final class LauncherBlockEntity extends BlockEntity {
     private boolean powered;
     private int opening;
+    private StructureBlockInfo contained;
 
     public LauncherBlockEntity(BlockPos at, BlockState state) {
         super(DropPodContent.LAUNCHER_ENTITY.get(), at, state);
     }
 
+    public StructureBlockInfo contained() {
+        return contained;
+    }
+
+    public boolean accepts(BlockState state) {
+        return contained == null && state.getBlock() instanceof PodBlock;
+    }
+
+    public boolean load(StructureBlockInfo info) {
+        if (!accepts(info.state())) return false;
+        contained = new StructureBlockInfo(worldPosition, info.state(), info.nbt() == null ? null : info.nbt().copy());
+        sync();
+        if (level instanceof ServerLevel server && PodBlock.lower(info.state())) {
+            DropPodEntity.byStoredSeat(server, contained).ifPresent(pod -> pod.dockAt(server, worldPosition));
+        }
+        return true;
+    }
+
+    public void clear() {
+        contained = null;
+        sync();
+    }
+
+    private void sync() {
+        setChanged();
+        if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
+    }
+
     public boolean loaded() {
-        return level != null && PodBlock.lower(level.getBlockState(worldPosition.above()));
+        return DropPodLauncher.lower(getBlockState()) && contained != null && PodBlock.lower(contained.state())
+            && level != null && level.getBlockEntity(worldPosition.above()) instanceof LauncherBlockEntity upper
+            && upper.contained != null && !PodBlock.lower(upper.contained.state())
+            && upper.contained.state().is(contained.state().getBlock())
+            && upper.contained.state().getValue(DropPodLauncher.FACING) == contained.state().getValue(DropPodLauncher.FACING);
     }
 
     public Optional<DropPodEntity> pod() {
-        return level instanceof ServerLevel server ? DropPodEntity.at(server, worldPosition.above()) : Optional.empty();
+        return level instanceof ServerLevel server ? DropPodEntity.byStoredSeat(server, contained) : Optional.empty();
     }
 
     public boolean blocked() {
@@ -35,13 +70,14 @@ public final class LauncherBlockEntity extends BlockEntity {
     }
 
     private Vec3 start() {
-        return WorldSpaces.world(level, WorldSpaces.at(level, worldPosition.above()))
-            .orElse(Vec3.atBottomCenterOf(worldPosition.above()));
+        return WorldSpaces.containing(level, worldPosition)
+            .map(frame -> frame.toWorld(Vec3.atBottomCenterOf(frame.local(worldPosition)).add(0, .125, 0)))
+            .orElse(Vec3.atBottomCenterOf(worldPosition).add(0, .125, 0));
     }
 
     private Vec3 velocity() {
         return WorldSpaces.containing(level, worldPosition).map(frame -> {
-            Vec3 local = Vec3.atBottomCenterOf(frame.local(worldPosition.above()));
+            Vec3 local = Vec3.atBottomCenterOf(frame.local(worldPosition));
             return frame.toWorld(local.add(0, -1, 0)).subtract(frame.toWorld(local)).scale(PodFlight.EJECTION_SPEED)
                 .add(frame.velocity(local));
         }).orElse(new Vec3(0, -PodFlight.EJECTION_SPEED, 0));
@@ -56,20 +92,22 @@ public final class LauncherBlockEntity extends BlockEntity {
     }
 
     public void fire() {
+        if (!DropPodLauncher.lower(getBlockState())) {
+            if (level != null && level.getBlockEntity(worldPosition.below()) instanceof LauncherBlockEntity lower) lower.fire();
+            return;
+        }
         opening = 8;
         setChanged();
         if (!(level instanceof ServerLevel server)) return;
         server.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         if (!loaded()) return;
-        BlockPos lower = worldPosition.above();
-        PodBlock.Kind kind = ((PodBlock) server.getBlockState(lower).getBlock()).kind();
-        DropPodEntity entity = pod().orElseGet(() -> DropPodEntity.createDocked(server, lower, kind, ""));
+        PodBlock.Kind kind = ((PodBlock) contained.state().getBlock()).kind();
+        String cargo = contained.nbt() == null ? "" : contained.nbt().getString("cargo");
+        DropPodEntity entity = pod().orElseGet(() -> DropPodEntity.createDocked(server, worldPosition, kind, cargo));
         Vec3 start = start();
         Vec3 velocity = velocity();
-        server.setBlock(lower, Blocks.AIR.defaultBlockState(), 3);
-        if (server.getBlockState(lower.above()).getBlock() instanceof PodBlock) {
-            server.setBlock(lower.above(), Blocks.AIR.defaultBlockState(), 3);
-        }
+        clear();
+        if (server.getBlockEntity(worldPosition.above()) instanceof LauncherBlockEntity upper) upper.clear();
         if (entity != null) {
             Facilities.colonyAt(server, WorldSpaces.at(server, worldPosition)).ifPresent(entity::owner);
             entity.launch(start, velocity, WorldSpaces.at(server, worldPosition));
@@ -77,10 +115,10 @@ public final class LauncherBlockEntity extends BlockEntity {
     }
 
     void tick() {
-        if (level == null) return;
+        if (level == null || !DropPodLauncher.lower(getBlockState())) return;
         if (opening > 0) opening--;
         if (level.isClientSide()) return;
-        boolean signal = level.hasNeighborSignal(worldPosition);
+        boolean signal = level.hasNeighborSignal(worldPosition) || level.hasNeighborSignal(worldPosition.above());
         if (signal && !powered) fire();
         if (powered != signal) {
             powered = signal;
@@ -92,6 +130,12 @@ public final class LauncherBlockEntity extends BlockEntity {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider lookup) {
         super.saveAdditional(tag, lookup);
         tag.putBoolean("powered", powered);
+        if (contained != null) {
+            CompoundTag slot = new CompoundTag();
+            slot.put("state", NbtUtils.writeBlockState(contained.state()));
+            if (contained.nbt() != null) slot.put("data", contained.nbt().copy());
+            tag.put("contained", slot);
+        }
     }
 
     @Override
@@ -99,6 +143,15 @@ public final class LauncherBlockEntity extends BlockEntity {
         super.loadAdditional(tag, lookup);
         powered = tag.getBoolean("powered");
         opening = tag.getInt("opening");
+        contained = null;
+        if (tag.contains("contained")) {
+            CompoundTag slot = tag.getCompound("contained");
+            BlockState state = NbtUtils.readBlockState(lookup.lookupOrThrow(Registries.BLOCK), slot.getCompound("state"));
+            if (accepts(state)) {
+                contained = new StructureBlockInfo(worldPosition, state,
+                    slot.contains("data") ? slot.getCompound("data") : null);
+            }
+        }
     }
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider lookup) {

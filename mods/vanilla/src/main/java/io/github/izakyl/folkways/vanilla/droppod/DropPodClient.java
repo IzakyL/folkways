@@ -34,7 +34,6 @@ final class DropPodClient {
         for (PodBlock.Kind kind : PodBlock.Kind.values()) {
             if (DropPodContent.stack(kind, "").isEmpty()) continue;
             event.register(model(kind.id));
-            if (kind != PodBlock.Kind.BOMBARD) event.register(model(kind.id + "_hatch"));
         }
     }
 
@@ -52,25 +51,30 @@ final class DropPodClient {
             buffers.getBuffer(Sheets.cutoutBlockSheet()), null, baked, 1, 1, 1, light, overlay);
     }
 
-    private static void rotateX(PoseStack pose, double x, double y, double z, float degrees) {
-        pose.translate(x, y, z);
-        pose.mulPose(Axis.XP.rotationDegrees(degrees));
-        pose.translate(-x, -y, -z);
-    }
-
     private static final class LauncherRenderer implements BlockEntityRenderer<LauncherBlockEntity> {
         @Override
         public void render(LauncherBlockEntity launcher, float partial, PoseStack pose, MultiBufferSource buffers,
                            int light, int overlay) {
+            var stored = launcher.contained();
+            if (stored != null && PodBlock.lower(stored.state())) {
+                pose.pushPose();
+                pose.translate(.5, .125, .5);
+                pose.mulPose(Axis.YP.rotationDegrees(180 - stored.state().getValue(
+                    net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING).toYRot()));
+                pose.translate(-.5, 0, -.5);
+                draw(((PodBlock) stored.state().getBlock()).kind().id, pose, buffers, light, overlay);
+                pose.popPose();
+            }
+            if (!DropPodLauncher.lower(launcher.getBlockState())) return;
             pose.pushPose();
             pose.translate(.5, 0, .5);
-            pose.mulPose(Axis.YP.rotationDegrees(-launcher.getBlockState().getValue(DropPodLauncher.FACING).toYRot()));
+            pose.mulPose(Axis.YP.rotationDegrees(180 - launcher.getBlockState().getValue(DropPodLauncher.FACING).toYRot()));
             for (int leaf = 0; leaf < 2; leaf++) {
                 pose.pushPose();
                 pose.mulPose(Axis.YP.rotationDegrees(leaf * 180));
-                pose.translate(-.375, 1, 0);
+                pose.translate(-.375, .125, 0);
                 pose.mulPose(Axis.ZP.rotationDegrees(-90 * launcher.openness(partial)));
-                pose.translate(.375, -1, 0);
+                pose.translate(.375, -.125, 0);
                 pose.translate(-.5, 0, -.5);
                 draw("drop_pod_launcher_leaf", pose, buffers, light, overlay);
                 pose.popPose();
@@ -89,13 +93,9 @@ final class DropPodClient {
                            int light) {
             if (!pod.docked()) {
                 pose.pushPose();
-                pose.mulPose(Axis.YP.rotationDegrees(-pod.facing().toYRot()));
+                pose.mulPose(Axis.YP.rotationDegrees(180 - pod.facing().toYRot()));
                 pose.translate(-.5, 0, -.5);
                 draw(pod.kind().id, pose, buffers, light, OverlayTexture.NO_OVERLAY);
-                if (pod.kind() != PodBlock.Kind.BOMBARD) {
-                    rotateX(pose, .5, .25, .1875, -90 * pod.hatchProgress(partial));
-                    draw(pod.kind().id + "_hatch", pose, buffers, light, OverlayTexture.NO_OVERLAY);
-                }
                 pose.popPose();
             }
             super.render(pod, yaw, partial, pose, buffers, light);

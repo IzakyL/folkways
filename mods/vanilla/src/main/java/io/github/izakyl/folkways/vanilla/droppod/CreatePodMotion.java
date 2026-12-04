@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.vanilla.droppod;
 import com.simibubi.create.api.contraption.BlockMovementChecks;
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
+import io.github.izakyl.folkways.vanilla.droppod.create.PodLoading;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -26,31 +27,27 @@ final class CreatePodMotion {
             if (!(state.getBlock() instanceof PodBlock)) return BlockMovementChecks.CheckResult.PASS;
             Direction other = state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER
                 ? Direction.UP : Direction.DOWN;
-            return BlockMovementChecks.CheckResult.of(side == other && state.canStickTo(level.getBlockState(pos.relative(side))));
+            var neighbour = pos.relative(side);
+            var adjoining = PodLoading.contents(level, neighbour,
+                level.getBlockState(neighbour));
+            return BlockMovementChecks.CheckResult.of(side == other && state.canStickTo(adjoining));
         });
     }
 
-    static Optional<Carrier> find(ServerLevel level, PodBlock.Kind kind, Vec3 previous, UUID carrier, BlockPos cell) {
-        Carrier closest = null;
-        double distance = 4;
+    static Optional<Carrier> find(ServerLevel level, UUID seat) {
         for (Entity entity : level.getAllEntities()) {
             if (!(entity instanceof AbstractContraptionEntity moving) || moving.getContraption() == null) continue;
-            if (carrier != null && !carrier.equals(moving.getUUID())) continue;
             for (var entry : moving.getContraption().getBlocks().entrySet()) {
-                if (cell != null && !cell.equals(entry.getKey())) continue;
-                var state = entry.getValue().state();
-                if (!PodBlock.lower(state) || ((PodBlock) state.getBlock()).kind() != kind) continue;
+                var info = entry.getValue();
+                if (!PodBlock.lower(info.state()) || info.nbt() == null || !info.nbt().hasUUID("seat")
+                    || !seat.equals(info.nbt().getUUID("seat"))) continue;
                 Vec3 stored = moving.toGlobalVector(Vec3.atBottomCenterOf(entry.getKey()), 1);
                 Vec3 world = WorldSpaces.containing(level, BlockPos.containing(stored))
                     .map(frame -> frame.toWorld(stored.subtract(Vec3.atLowerCornerOf(frame.storageOrigin()))))
                     .orElse(stored);
-                double error = previous.distanceToSqr(world);
-                if (carrier != null || error < distance) {
-                    closest = new Carrier(moving.getUUID(), entry.getKey(), world);
-                    distance = error;
-                }
+                return Optional.of(new Carrier(moving.getUUID(), entry.getKey(), world));
             }
         }
-        return Optional.ofNullable(closest);
+        return Optional.empty();
     }
 }

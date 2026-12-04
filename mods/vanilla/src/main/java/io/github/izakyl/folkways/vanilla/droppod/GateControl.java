@@ -18,6 +18,7 @@ record GateControl(WorldPos anchor, LauncherBlockEntity gate) implements Signal 
         Controls.register(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "drop_pod_launcher"),
             Controls.SPECIFIC, (level, pos) -> pos.in(level)
                 && level.getBlockEntity(pos.block(level)) instanceof LauncherBlockEntity launcher
+                && DropPodLauncher.lower(launcher.getBlockState())
                 ? List.of(new GateControl(pos, launcher)) : List.of());
     }
 

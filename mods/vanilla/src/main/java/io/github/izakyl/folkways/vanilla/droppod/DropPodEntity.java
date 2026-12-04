@@ -24,7 +24,7 @@ import net.minecraft.sounds.SoundSource;
 
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.piston.PistonMovingBlockEntity;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -83,10 +83,6 @@ public final class DropPodEntity extends Entity {
         return Direction.from3DDataValue(entityData.get(FACING));
     }
 
-    public float hatchProgress(float partial) {
-        return landed() ? Math.min(1, (landedTicks + partial) / 10) : 0;
-    }
-
     public Optional<WorldPos> anchor() {
         return Optional.ofNullable(anchor);
     }
@@ -131,8 +127,19 @@ public final class DropPodEntity extends Entity {
         return pod;
     }
 
-    private boolean matching(BlockState state) {
-        return PodBlock.lower(state) && ((PodBlock) state.getBlock()).kind() == kind();
+    public static Optional<DropPodEntity> byStoredSeat(ServerLevel level, StructureBlockInfo info) {
+        if (info == null || info.nbt() == null || !info.nbt().hasUUID("seat")) return Optional.empty();
+        UUID id = info.nbt().getUUID("seat");
+        Entity entity = level.getEntity(id);
+        if (entity instanceof DropPodEntity pod && pod.docked()) return Optional.of(pod);
+        var pending = DOCKED.get(level);
+        if (pending != null) {
+            for (var ref : pending) {
+                DropPodEntity pod = ref.get();
+                if (pod != null && pod.docked() && !pod.isRemoved() && id.equals(pod.getUUID())) return Optional.of(pod);
+            }
+        }
+        return Optional.empty();
     }
 
     private Vec3 storedWorld(ServerLevel level, BlockPos cell, Vec3 offset) {
@@ -141,46 +148,44 @@ public final class DropPodEntity extends Entity {
             frame.toWorld(stored.subtract(Vec3.atLowerCornerOf(frame.storageOrigin())))).orElse(stored);
     }
 
+    public void dockAt(ServerLevel level, BlockPos cell) {
+        anchor = WorldSpaces.at(level, cell);
+        moving = null;
+        movingCell = null;
+        setPos(storedWorld(level, cell, level.getBlockEntity(cell) instanceof LauncherBlockEntity
+            ? new Vec3(0, .125, 0) : Vec3.ZERO));
+    }
+
+    private boolean owns(ServerLevel level, BlockPos cell) {
+        if (level.getBlockEntity(cell) instanceof PodBlockEntity data) return getUUID().equals(data.seat());
+        if (level.getBlockEntity(cell) instanceof LauncherBlockEntity tube) {
+            var info = tube.contained();
+            return info != null && info.nbt() != null && info.nbt().hasUUID("seat")
+                && getUUID().equals(info.nbt().getUUID("seat"));
+        }
+        return false;
+    }
+
     private boolean followBlocks(ServerLevel level, BlockPos cell) {
-        if (moving == null && matching(level.getBlockState(cell))) {
-            setPos(storedWorld(level, cell, Vec3.ZERO));
+        if (moving == null && owns(level, cell)) {
+            dockAt(level, cell);
             return true;
         }
-        // Vanilla pistons expose the moved lower block and its continuous offset while extending or retracting.
-        for (Direction direction : Direction.values()) {
-            BlockPos next = cell.relative(direction);
-            if (level.getBlockEntity(next) instanceof PistonMovingBlockEntity piston
-                && matching(piston.getMovedState()) && piston.getMovementDirection() == direction) {
-                anchor = WorldSpaces.at(level, next);
-                setPos(storedWorld(level, next, new Vec3(piston.getXOff(1), piston.getYOff(1), piston.getZOff(1))));
-                return true;
-            }
-        }
-        if (level.getBlockEntity(cell) instanceof PistonMovingBlockEntity piston && matching(piston.getMovedState())) {
-            setPos(storedWorld(level, cell, new Vec3(piston.getXOff(1), piston.getYOff(1), piston.getZOff(1))));
+        var carried = CreatePodMotion.find(level, getUUID());
+        if (carried.isPresent()) {
+            moving = carried.get().entity();
+            movingCell = carried.get().cell();
+            setPos(carried.get().world());
             return true;
         }
-        if (io.github.izakyl.folkways.core.shell.api.OptionalIntegrations.CREATE.enabled()) {
-            var carried = CreatePodMotion.find(level, kind(), position(), moving, movingCell);
-            if (carried.isPresent()) {
-                moving = carried.get().entity();
-                movingCell = carried.get().cell();
-                setPos(carried.get().world());
-                return true;
-            }
-        }
-        // A piston may finish between seat ticks, or a contraption may disassemble at the last observed position.
         BlockPos last = anchor.realm() instanceof io.github.izakyl.folkways.core.world.api.Realm.Frame frame
             ? WorldSpaces.frame(level, frame.structure()).map(space ->
                 space.storage(BlockPos.containing(space.toLocal(position()).add(0, .05, 0)))).orElse(cell)
             : BlockPos.containing(position().add(0, .05, 0));
         for (BlockPos base : java.util.List.of(cell, last)) {
             for (BlockPos next : BlockPos.betweenClosed(base.offset(-1, -1, -1), base.offset(1, 1, 1))) {
-                if (matching(level.getBlockState(next)) && at(level, next).filter(other -> other != this).isEmpty()) {
-                    anchor = WorldSpaces.at(level, next);
-                    moving = null;
-                    movingCell = null;
-                    setPos(storedWorld(level, next, Vec3.ZERO));
+                if (owns(level, next)) {
+                    dockAt(level, next);
                     return true;
                 }
             }
