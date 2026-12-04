@@ -34,8 +34,8 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
  * What a ship's modules need, read from the ship as it stands and never saved: whether each can be walked to from
- * the first module built aboard with a doorway, which of its sockets nothing joins, what the control linkage from its terminals
- * refuses, and how heavy it is and where its centre of mass lies. Nothing here stops a module being placed; the
+ * the first module built aboard with a doorway, which of its sockets nothing joins, what the control linkage from
+ * its terminals refuses, and how heavy it is and where its centre of mass lies. Nothing here stops a module being placed; the
  * ship's card only shows it. Like a district's figures, the reading is a cache, taken again when the modules
  * aboard change or a few hundred ticks pass.
  */
@@ -204,7 +204,6 @@ public final class ShipChecks {
         reading.mass().ifPresent(mass -> lines.add(Line.said(new Notice(MASS, List.of(
             Notice.count(Math.round(mass.kilograms())), Notice.text(String.format(Locale.ROOT, "%.1f, %.1f, %.1f",
                 mass.centre().x, mass.centre().y, mass.centre().z)))))));
-        var space = WorldSpaces.frame(level, reading.frame());
         for (Module module : reading.modules()) {
             if (!module.reachable()) {
                 lines.add(Line.said(new Notice(UNREACHABLE, List.of(Notice.text(module.name())))));

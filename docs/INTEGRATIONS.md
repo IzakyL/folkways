@@ -154,6 +154,12 @@ drawing over, **Build as a Sable ship** lays a new ship where it is placed inste
 assembler: the ship is held still while it is built and stays moored once complete, until it is launched with the
 building's `launch` action (state path `buildings/<id>/actions/<name>`, `{"do": "launch"}`).
 
+A ship can also grow from modules. Marking a box aboard offers the modules of a ship style, such as Vanilla's
+`airship` (with Create): the module docks at the nearest socket it can join, and corridors, shafts and redstone
+lines are built to the sockets already aboard before it. The ship's card says which modules cannot be walked to,
+which sockets are not joined and what the control line refuses, with the ship's mass and centre of mass; none of
+it stops a module being placed.
+
 ### Let it Walk!
 
 Core supports Let it Walk! 0.1.5 through 0.1.x on Sable 2.0.6 and Create 6.0.10. A walker's hull is

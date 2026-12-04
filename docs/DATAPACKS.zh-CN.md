@@ -12,6 +12,7 @@
 |---|---|---|---|
 | `pattern` | `<游戏目录>/folkways/pattern/` | `data/<ns>/folkways/pattern/` | Starlark 建筑样式（`.star`） |
 | `district` | `<游戏目录>/folkways/district/` | `data/<ns>/folkways/district/` | Starlark 区划种类（`.star`） |
+| `ship` | `<游戏目录>/folkways/ship/` | `data/<ns>/folkways/ship/` | Starlark 舰船风格（`.star`） |
 | `piece` | `<游戏目录>/folkways/piece/` | `data/<ns>/folkways/piece/` | 供样式拼接使用的结构构件（`.nbt`） |
 | `blueprint` | `<游戏目录>/folkways/blueprint/` | `data/<ns>/folkways/blueprint/` | 整栋建筑，在“蓝图”页放置（`.nbt`） |
 | `resident_model` | `<游戏目录>/folkways/resident_model/` | `data/<ns>/folkways/resident_model/` | 基岩版格式的居民模型 |
@@ -37,7 +38,7 @@
 - 绘制时提示未注册的方块 ID。显式缺失的方块不建造也不挖空；材料槽为空时，仍按部件名拒绝绘制；未注册的材料条目保留在一旁。
 - 样式需要定义 `draw(site)`。没有 `draw` 的文件视为共享库，供其他样式用 `load()` 引用，例如 `load("folkways_vanilla:materials.star", "NAME")`。
   样式也可加载标准模块 `@std//math` 和 `@std//text`。
-- 样式还可以设置 `knobs`、`lang`、`accepts`（例如 `["zone"]` 或 `["path"]`）、`phases`、`capture`、`detail` 和 `grain`。`detail = "bits"` 需要 Core 的 Chisels & Bits 联动。
+- 样式还可以设置 `knobs`、`lang`、`accepts`（例如 `["zone"]`、`["path"]` 或 `["socket"]`）、`phases`、`capture`、`detail` 和 `grain`。`detail = "bits"` 需要 Core 的 Chisels & Bits 联动。
   Vanilla 在内置数据包 `mod/folkways_vanilla:chiselsandbits` 中提供 `folkways_vanilla:pavilion` 等样式。
 - 路径样式可声明 `way_limits` 供区划规划使用。可选的正整数项有 `minimum`（路径最短长度）、`grade_run`（每升高一格所需的水平格数）、
   `landing`（桥头引道范围）、`width_margin`（城墙最短长度超出墙厚的部分）、`wet_depth` 和 `wet_length`（涉水限制）。
@@ -54,6 +55,10 @@
   - 总计 900,000 字节。
 - 样式自身文本的翻译方式见 [CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md#翻译与建筑样式)。
 
+- 舰船舱室接受 `"socket"`：它从所吸附接口前方的那一格向外绘制，`site.socket` 给出该接口的 `facing` 和 `type`（自由放置时为 `""`）。
+  在船上，`site.hull` 提供 `sockets(type = None)`、`has(point)` 和 `frame`，并以船体代替地面：船体覆盖不到的列视为比场地低一格的平整甲板。
+  舱室用标签 `socket:walk`、`socket:shaft`、`socket:redstone` 和 `socket:control` 标出自己的接口。
+
 **`district`（`.star`）**
 - 服务端的区划种类声明所属层（`base` 或 `right_of_way`）、参数、地块与街巷参数、角色对应的建筑样式模板、交叉样式及布局。
 - 作为屏障而非道路的线状种类可设置 `network = False`；名为 `street` 的交叉声明指定自动规划的街巷如何穿过屏障。
@@ -65,6 +70,11 @@
 - 田地种类还可设 `fence`（沿田地边缘格绘制的图样，以路径标记）和 `street` 交叉口（栅栏门图样，以“门柱、门、门柱”三格路径标记）。栅栏门开在道路或铺装路面与边缘相接处，否则朝向最近的道路或据点；设施不包括栅栏和每道门往里的一小段通道。删除田地区划时会拆除栅栏。原版农场与林场使用 `district_field_fence` 和 `district_field_gate`。
 - 原版模块提供居民区、农场、林场、道路、城墙、清场以及（安装 Create 时的）铁路种类。居民区自带风格参数，农场与林场分别选择作物和树种。参数不同的涂抹不会扩张现有区划。
 - 建筑样式可静态声明 `footprint(width=(a,b), depth=(c,d), front="street")`，并以标签 `entry` 标记入口。
+
+**`ship`（`.star`）**
+- 舰船风格列出所含舱室 `modules`（接受接口的样式）、连接各类接口的 `connectors`（`walk`、`shaft`、`redstone`；控制输出由红石连接件接入）、
+  舱室必须接通的接口类型 `required`，以及所需模组 `requires`。连接件是路径样式：首尾两点是两端接口，中间各点是船规划出的路线。
+- Vanilla 的 `airship` 风格使用 `ship_cockpit`、`ship_engine` 和 `ship_cabin`，由 `ship_corridor`、`ship_shaft` 和 `ship_redstone` 连接。
 
 **`piece`（`.nbt`）**
 - 原版结构文件，压缩或未压缩均可，每个上限 8 MiB。
