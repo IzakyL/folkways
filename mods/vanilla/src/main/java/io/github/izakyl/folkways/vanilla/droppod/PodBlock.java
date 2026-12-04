@@ -48,6 +48,18 @@ public final class PodBlock extends Block {
     }
 
     @Override
+    public boolean isStickyBlock(BlockState state) {
+        return true;
+    }
+
+    @Override
+    public boolean canStickTo(BlockState state, BlockState other) {
+        return other.is(this) && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF)
+            != other.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF)
+            && state.getValue(BlockStateProperties.HORIZONTAL_FACING) == other.getValue(BlockStateProperties.HORIZONTAL_FACING);
+    }
+
+    @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(BlockStateProperties.HORIZONTAL_FACING, BlockStateProperties.DOUBLE_BLOCK_HALF);
     }
@@ -65,7 +77,13 @@ public final class PodBlock extends Block {
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         level.setBlock(pos.above(), state.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER), 3);
         if (level instanceof ServerLevel server) {
-            DropPodEntity.createDocked(server, pos, kind, stack.getOrDefault(DropPodContent.PAYLOAD.get(), ""));
+            DropPodEntity pod = DropPodEntity.createDocked(server, pos, kind, stack.getOrDefault(DropPodContent.PAYLOAD.get(), ""));
+            if (pod != null && placer != null) {
+                io.github.izakyl.folkways.core.resident.api.Bodies.colonyOf(placer)
+                    .or(() -> placer instanceof Player ? io.github.izakyl.folkways.core.colony.charter.Charters
+                        .joined(server.getServer(), placer.getUUID()).stream().findFirst().map(c -> c.id())
+                        : java.util.Optional.empty()).ifPresent(pod::owner);
+            }
         }
     }
 
@@ -76,7 +94,7 @@ public final class PodBlock extends Block {
         if (level instanceof ServerLevel server) {
             BlockPos lower = lower(state) ? pos : pos.below();
             DropPodEntity.at(server, lower).ifPresent(pod -> {
-                if (pod.getFirstPassenger() == player) player.stopRiding();
+                if (pod.getFirstPassenger() == player) pod.disembark();
                 else player.startRiding(pod);
             });
         }

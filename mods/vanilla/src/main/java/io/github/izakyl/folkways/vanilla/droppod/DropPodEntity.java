@@ -19,11 +19,11 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.piston.PistonMovingBlockEntity;
 
 import net.minecraft.world.item.ItemStack;
@@ -40,9 +40,15 @@ public final class DropPodEntity extends Entity {
     private static final java.util.Map<ServerLevel, java.util.List<java.lang.ref.WeakReference<DropPodEntity>>> DOCKED =
         new java.util.WeakHashMap<>();
     private WorldPos anchor;
+    private WorldPos launchGate;
     private static final EntityDataAccessor<Integer> KIND =
         SynchedEntityData.defineId(DropPodEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> FACING =
+        SynchedEntityData.defineId(DropPodEntity.class, EntityDataSerializers.INT);
     private String cargo = "";
+    private UUID moving;
+    private BlockPos movingCell;
+    private int missingTicks;
 
     private int landedTicks;
 
@@ -58,6 +64,7 @@ public final class DropPodEntity extends Entity {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(PHASE, 0);
         builder.define(KIND, 0);
+        builder.define(FACING, Direction.NORTH.get3DDataValue());
     }
 
     public boolean docked() {
@@ -70,6 +77,18 @@ public final class DropPodEntity extends Entity {
 
     public PodBlock.Kind kind() {
         return PodBlock.Kind.values()[entityData.get(KIND)];
+    }
+
+    public Direction facing() {
+        return Direction.from3DDataValue(entityData.get(FACING));
+    }
+
+    public float hatchProgress(float partial) {
+        return landed() ? Math.min(1, (landedTicks + partial) / 10) : 0;
+    }
+
+    public Optional<WorldPos> anchor() {
+        return Optional.ofNullable(anchor);
     }
 
     public String cargo() {
@@ -101,6 +120,10 @@ public final class DropPodEntity extends Entity {
         pod.anchor = WorldSpaces.at(level, pos);
         pod.entityData.set(KIND, kind.ordinal());
         pod.cargo = cargo;
+        if (PodBlock.lower(level.getBlockState(pos))) {
+            pod.entityData.set(FACING, level.getBlockState(pos).getValue(
+                net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING).get3DDataValue());
+        }
         pod.setPos(WorldSpaces.world(level, pod.anchor).orElse(Vec3.atBottomCenterOf(pos)));
         if (!level.addFreshEntity(pod)) return null;
         DOCKED.computeIfAbsent(level, ignored -> new java.util.ArrayList<>())
@@ -108,21 +131,94 @@ public final class DropPodEntity extends Entity {
         return pod;
     }
 
+    private boolean matching(BlockState state) {
+        return PodBlock.lower(state) && ((PodBlock) state.getBlock()).kind() == kind();
+    }
+
+    private Vec3 storedWorld(ServerLevel level, BlockPos cell, Vec3 offset) {
+        Vec3 stored = Vec3.atBottomCenterOf(cell).add(offset);
+        return WorldSpaces.containing(level, cell).map(frame ->
+            frame.toWorld(stored.subtract(Vec3.atLowerCornerOf(frame.storageOrigin())))).orElse(stored);
+    }
+
+    private boolean followBlocks(ServerLevel level, BlockPos cell) {
+        if (moving == null && matching(level.getBlockState(cell))) {
+            setPos(storedWorld(level, cell, Vec3.ZERO));
+            return true;
+        }
+        // Vanilla pistons expose the moved lower block and its continuous offset while extending or retracting.
+        for (Direction direction : Direction.values()) {
+            BlockPos next = cell.relative(direction);
+            if (level.getBlockEntity(next) instanceof PistonMovingBlockEntity piston
+                && matching(piston.getMovedState()) && piston.getMovementDirection() == direction) {
+                anchor = WorldSpaces.at(level, next);
+                setPos(storedWorld(level, next, new Vec3(piston.getXOff(1), piston.getYOff(1), piston.getZOff(1))));
+                return true;
+            }
+        }
+        if (level.getBlockEntity(cell) instanceof PistonMovingBlockEntity piston && matching(piston.getMovedState())) {
+            setPos(storedWorld(level, cell, new Vec3(piston.getXOff(1), piston.getYOff(1), piston.getZOff(1))));
+            return true;
+        }
+        if (io.github.izakyl.folkways.core.shell.api.OptionalIntegrations.CREATE.enabled()) {
+            var carried = CreatePodMotion.find(level, kind(), position(), moving, movingCell);
+            if (carried.isPresent()) {
+                moving = carried.get().entity();
+                movingCell = carried.get().cell();
+                setPos(carried.get().world());
+                return true;
+            }
+        }
+        // A piston may finish between seat ticks, or a contraption may disassemble at the last observed position.
+        BlockPos last = anchor.realm() instanceof io.github.izakyl.folkways.core.world.api.Realm.Frame frame
+            ? WorldSpaces.frame(level, frame.structure()).map(space ->
+                space.storage(BlockPos.containing(space.toLocal(position()).add(0, .05, 0)))).orElse(cell)
+            : BlockPos.containing(position().add(0, .05, 0));
+        for (BlockPos base : java.util.List.of(cell, last)) {
+            for (BlockPos next : BlockPos.betweenClosed(base.offset(-1, -1, -1), base.offset(1, 1, 1))) {
+                if (matching(level.getBlockState(next)) && at(level, next).filter(other -> other != this).isEmpty()) {
+                    anchor = WorldSpaces.at(level, next);
+                    moving = null;
+                    movingCell = null;
+                    setPos(storedWorld(level, next, Vec3.ZERO));
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public void disembark() {
+        if (!(level() instanceof ServerLevel server)) return;
+        Entity rider = getFirstPassenger();
+        if (rider == null) return;
+        Vec3 beside = PodLanding.safe(server, position());
+        rider.stopRiding();
+        if (rider.getVehicle() != this) {
+            rider.teleportTo(beside.x, beside.y, beside.z);
+            rider.setDeltaMovement(Vec3.ZERO);
+            rider.fallDistance = 0;
+        }
+    }
+
     public void unpack(boolean creative) {
         if (!docked()) return;
-        ejectPassengers();
+        disembark();
         ItemStack stack = DropPodContent.stack(kind(), cargo);
         if (!creative && !stack.isEmpty()) level().addFreshEntity(new ItemEntity(level(), getX(), getY(), getZ(), stack));
         discard();
     }
 
-    public void launch(Vec3 start, Vec3 velocity) {
+    public void launch(Vec3 start, Vec3 velocity, WorldPos gate) {
         colony = getFirstPassenger() == null ? colony : Bodies.colonyOf(getFirstPassenger()).orElse(colony);
+        launchGate = gate;
         setPos(start);
         if (getFirstPassenger() != null) getFirstPassenger().fallDistance = 0;
         setDeltaMovement(velocity);
         entityData.set(PHASE, 1);
         anchor = null;
+        moving = null;
+        movingCell = null;
     }
 
     public Optional<UUID> owner() {
@@ -131,6 +227,12 @@ public final class DropPodEntity extends Entity {
 
     public void owner(UUID id) {
         colony = id;
+    }
+
+    @Override
+    protected Vec3 getPassengerAttachmentPoint(Entity passenger, net.minecraft.world.entity.EntityDimensions dimensions,
+                                               float partialTick) {
+        return new Vec3(0, .2, 0);
     }
 
     @Override
@@ -146,45 +248,38 @@ public final class DropPodEntity extends Entity {
     @Override
     public void tick() {
         super.tick();
-        if (!(level() instanceof ServerLevel server)) return;
+        if (!(level() instanceof ServerLevel server)) {
+            if (landed()) landedTicks++;
+            return;
+        }
         if (docked()) {
             if (anchor == null || !anchor.in(server)) return;
             BlockPos cell = anchor.block(server);
             if (!server.hasChunkAt(cell)) return;
-            if (!PodBlock.lower(server.getBlockState(cell))) {
-                // The pushable cells carry no block entity. Follow the moving piston's lower cell.
-                boolean found = false;
-                for (Direction direction : Direction.values()) {
-                    BlockPos next = cell.relative(direction);
-                    if (server.getBlockEntity(next) instanceof PistonMovingBlockEntity moving
-                        && PodBlock.lower(moving.getMovedState()) && moving.getMovementDirection() == direction
-                        || PodBlock.lower(server.getBlockState(next)) && !at(server, next).isPresent()) {
-                        anchor = WorldSpaces.at(server, next);
-                        found = true;
-                        break;
-                    }
-                }
-                if (!found && !(server.getBlockEntity(cell) instanceof PistonMovingBlockEntity)) {
-                    unpack(false);
-                    return;
-                }
+            if (followBlocks(server, cell)) {
+                missingTicks = 0;
+            } else if (++missingTicks > 20) {
+                unpack(false);
             }
-            WorldSpaces.world(server, anchor).ifPresent(this::setPos);
             return;
         }
         if (getFirstPassenger() != null) getFirstPassenger().fallDistance = 0;
         if (landed()) {
-            if (++landedTicks >= 600) discard();
+            if (getFirstPassenger() != null) disembark();
+            if (++landedTicks >= 600 && getFirstPassenger() == null) discard();
             return;
         }
-        Vec3 velocity = PodFlight.step(getDeltaMovement());
+        Vec3 velocity = getDeltaMovement();
         Vec3 next = position().add(velocity);
-        var hit = PodFlight.collision(server, position(), next);
-        setDeltaMovement(velocity);
+        var hit = PodFlight.collision(server, position(), next, launchGate);
+        setDeltaMovement(PodFlight.step(velocity));
         setPos(hit.orElse(next));
         server.sendParticles(ParticleTypes.FLAME, getX(), getY(), getZ(), 3, .1, .1, .1, .02);
         server.sendParticles(ParticleTypes.SMOKE, getX(), getY(), getZ(), 4, .1, .1, .1, .02);
-        if (hit.isPresent() || getY() < server.getMinBuildHeight()) land(server);
+        if (hit.isPresent() || getY() < server.getMinBuildHeight()) {
+            server.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, getX(), getY(), getZ(), 12, .25, .1, .25, .02);
+            land(server);
+        }
     }
 
     private void land(ServerLevel server) {
@@ -195,27 +290,17 @@ public final class DropPodEntity extends Entity {
             var owner = colony == null ? java.util.Optional.<io.github.izakyl.folkways.core.colony.api.Colony>empty()
                 : Colonies.of(server.getServer(), colony);
             for (LivingEntity other : server.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(4),
-                candidate -> candidate instanceof Enemy && candidate != rider)) {
+                candidate -> candidate instanceof net.minecraft.world.entity.Mob && candidate != rider)) {
                 if (other.position().distanceToSqr(position()) > 16
-                    || owner.filter(c -> ColonyDamage.belongs(server, c, other)).isPresent()) continue;
+                    || owner.filter(c -> ColonyDamage.belongs(server, c, other)).isPresent()
+                    || owner.isEmpty() && Bodies.colonyOf(other).isPresent()) continue;
                 other.hurt(damageSources().generic(), 6);
                 Vec3 offset = other.position().subtract(position());
                 other.knockback(1, -offset.x, -offset.z);
             }
             server.playSound(null, blockPosition(), SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 1, 1);
         }
-        if (rider != null) {
-            rider.stopRiding();
-            for (BlockPos cell : BlockPos.betweenClosed(blockPosition().offset(-2, 0, -2),
-                blockPosition().offset(2, 1, 2))) {
-                if (server.getBlockState(cell.below()).isSolidRender(server, cell.below())
-                    && server.isEmptyBlock(cell) && server.isEmptyBlock(cell.above())) {
-                    rider.teleportTo(cell.getX() + .5, cell.getY(), cell.getZ() + .5);
-                    break;
-                }
-            }
-            rider.fallDistance = 0;
-        }
+        disembark();
         if (kind() != PodBlock.Kind.CREW && !cargo.isEmpty()) {
             io.github.izakyl.folkways.vanilla.droppod.liberate.LiberatePayload.deliver(server, position(), cargo, colony);
             if (kind() == PodBlock.Kind.BOMBARD) discard();
@@ -226,10 +311,14 @@ public final class DropPodEntity extends Entity {
     protected void readAdditionalSaveData(CompoundTag tag) {
         entityData.set(PHASE, tag.getInt("phase"));
         anchor = WorldPos.load(Reader.of(tag.getCompound("anchor"))).orElse(null);
+        launchGate = WorldPos.load(Reader.of(tag.getCompound("gate"))).orElse(null);
         entityData.set(KIND, tag.getInt("kind"));
         cargo = tag.getString("cargo");
+        entityData.set(FACING, tag.contains("facing") ? tag.getInt("facing") : Direction.NORTH.get3DDataValue());
         colony = tag.hasUUID("colony") ? tag.getUUID("colony") : null;
         landedTicks = tag.getInt("landed_ticks");
+        moving = tag.hasUUID("carrier") ? tag.getUUID("carrier") : null;
+        movingCell = moving == null ? null : net.minecraft.core.BlockPos.of(tag.getLong("carrier_cell"));
 
     }
 
@@ -237,10 +326,16 @@ public final class DropPodEntity extends Entity {
     protected void addAdditionalSaveData(CompoundTag tag) {
         tag.putInt("phase", entityData.get(PHASE));
         if (anchor != null) tag.put("anchor", anchor.save());
+        if (launchGate != null) tag.put("gate", launchGate.save());
         tag.putInt("kind", entityData.get(KIND));
         tag.putString("cargo", cargo);
+        tag.putInt("facing", entityData.get(FACING));
         if (colony != null) tag.putUUID("colony", colony);
         tag.putInt("landed_ticks", landedTicks);
+        if (moving != null && movingCell != null) {
+            tag.putUUID("carrier", moving);
+            tag.putLong("carrier_cell", movingCell.asLong());
+        }
 
     }
 }

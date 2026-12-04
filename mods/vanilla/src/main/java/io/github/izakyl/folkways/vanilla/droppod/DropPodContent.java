@@ -78,6 +78,16 @@ public final class DropPodContent {
         RECIPES.register(bus);
         Vehicles.register(new LauncherVehicles());
         GateControl.install();
+        io.github.izakyl.folkways.core.work.api.Seating.register(
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "crew_pod"),
+            io.github.izakyl.folkways.core.work.api.Seating.SPECIFIC, new PodSeating());
+        if (OptionalIntegrations.CREATE.enabled()) CreatePodMotion.install();
+        bus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
+            if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.REDSTONE_BLOCKS)) {
+                event.accept(LAUNCHER_ITEM.get());
+                PODS.values().forEach(item -> event.accept(item.get()));
+            }
+        });
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) DropPodClient.install(bus);
     }
 }

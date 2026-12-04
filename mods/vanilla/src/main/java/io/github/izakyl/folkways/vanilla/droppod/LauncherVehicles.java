@@ -65,7 +65,7 @@ final class LauncherVehicles implements Vehicles.Provider {
     @Override
     public Vehicles.Result leave(Entity entity, int seat) {
         if (!(entity instanceof DropPodEntity pod) || !pod.docked()) return Vehicles.Result.refused("unavailable");
-        entity.ejectPassengers();
+        pod.disembark();
         return Vehicles.Result.success();
     }
 

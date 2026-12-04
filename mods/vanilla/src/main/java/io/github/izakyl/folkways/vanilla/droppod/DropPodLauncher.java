@@ -64,7 +64,6 @@ public final class DropPodLauncher extends Block implements EntityBlock, io.gith
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state,
                                                                 BlockEntityType<T> type) {
-        if (level.isClientSide()) return null;
         return (world, at, block, entity) -> {
             if (entity instanceof LauncherBlockEntity launcher) launcher.tick();
         };

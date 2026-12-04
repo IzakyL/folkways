@@ -199,4 +199,39 @@ public final class ShipModuleGameTests {
                     "the lone door is said: " + cockpitModule.unjoined());
             }).thenSucceed();
     }
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 400)
+    public static void aDropPodBayJoinsTheCockpitAndItsRedstoneTerminal(GameTestHelper helper) {
+        ResourceLocation bayId = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "ship_droppod");
+        var deck = SableShipyardGameTests.deck(helper, new BlockPos(132, 100, 140), 10);
+        ServerLevel level = deck.level();
+        Colony colony = Colonies.mint(level.getServer());
+        Cleanup.on(helper, colony::raze);
+        var helm = module(deck, colony, COCKPIT, deck.deck().offset(-4, 0, -3), Direction.NORTH);
+        CompletableFuture<Commissions.Said>[] bay = new CompletableFuture[1];
+        helper.startSequence()
+            .thenWaitUntil(AsyncWait.until(helper, helm::isDone, "cockpit raised"))
+            .thenExecute(() -> {
+                helper.assertTrue(helm.join().filed(), "cockpit built");
+                bay[0] = module(deck, colony, bayId, deck.deck().offset(3, 0, 4), Direction.SOUTH);
+            })
+            .thenWaitUntil(AsyncWait.until(helper, () -> bay[0] != null && bay[0].isDone(), "bay raised"))
+            .thenExecute(() -> {
+                helper.assertTrue(bay[0].join().filed(), "drop pod bay built: " + bay[0].join().message());
+                var room = built(colony, bayId);
+                var cockpit = built(colony, COCKPIT);
+                var gates = room.cells().stream().filter(cell -> level.getBlockState(deck.stored(cell)).getBlock()
+                    instanceof io.github.izakyl.folkways.vanilla.droppod.DropPodLauncher).toList();
+                helper.assertValueEqual(gates.size(), 2, "two launch gates");
+                helper.assertTrue(Buildings.all(colony).stream().anyMatch(building ->
+                    building.source().equals("pattern:folkways_vanilla:ship_corridor")), "corridor connects the bay");
+                helper.assertTrue(Buildings.all(colony).stream().anyMatch(building ->
+                    building.source().equals("pattern:folkways_vanilla:ship_redstone")), "ship redstone joins the terminal");
+                BlockPos terminal = cockpit.marks().cells().get("label:socket:control").getFirst();
+                var result = Linkage.analyze(level, List.of(deck.stored(terminal)));
+                for (BlockPos gate : gates) {
+                    helper.assertTrue(result.accepted().stream().anyMatch(mapping -> mapping.effect() == Linkage.Effect.pulse
+                        && mapping.effector().equals(deck.at(gate))), "terminal reaches gate " + gate);
+                }
+            }).thenSucceed();
+    }
 }

@@ -6,6 +6,10 @@ import io.github.izakyl.folkways.vanilla.droppod.DropPodEntity;
 import io.github.izakyl.folkways.vanilla.droppod.LauncherBlockEntity;
 import io.github.izakyl.folkways.vanilla.droppod.PodBlock;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.piston.PistonBaseBlock;
+import io.github.izakyl.folkways.vanilla.person.PersonBody;
+import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.entity.EntityType;
@@ -102,6 +106,37 @@ public final class DropPodGameTests {
             helper.assertTrue(pod.getY() < 98, "pod moved below ship: " + pod.position()
                 + " velocity " + pod.getDeltaMovement() + " age " + pod.tickCount);
             helper.assertTrue(pod.getFirstPassenger() == rider || pod.landed(), "rider not lost");
+            helper.succeed();
+        });
+    }
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 80)
+    public static void aResidentStaysWithAPistonLoadedPodOnAShip(GameTestHelper helper) {
+        var deck = SableShipyardGameTests.deck(helper, new BlockPos(100, 100, 156), 3);
+        var level = deck.level();
+        BlockPos pos = deck.stored(deck.deck().below());
+        level.setBlockAndUpdate(pos, DropPodContent.LAUNCHER.get().defaultBlockState());
+        var gate = (LauncherBlockEntity) level.getBlockEntity(pos);
+        var pod = place(helper, pos.above(2));
+        var rider = PersonBody.RESIDENT.get().create(level);
+        rider.setPos(pod.position());
+        level.addFreshEntity(rider);
+        Cleanup.on(helper, rider::discard);
+        helper.assertTrue(rider.startRiding(pod, true), "resident boards");
+        level.setBlockAndUpdate(pos.above(4), Blocks.PISTON.defaultBlockState().setValue(PistonBaseBlock.FACING, Direction.DOWN));
+        helper.runAtTickTime(20, () ->
+            level.setBlockAndUpdate(pos.above(4).east(), Blocks.REDSTONE_BLOCK.defaultBlockState()));
+        helper.runAtTickTime(32, () -> {
+            helper.assertTrue(gate.loaded(), "piston loaded the two-cell pod");
+            helper.assertTrue(pod.getFirstPassenger() == rider && gate.pod().orElse(null) == pod,
+                "the resident and original seat reached the chamber");
+            var before = pod.position();
+            var pose = deck.ship().logicalPose();
+            pose.position().add(2, 0, 0);
+            pod.tick();
+            pod.positionRider(rider);
+            helper.assertTrue(pod.position().distanceTo(before) > 1, "seat followed ship motion");
+            helper.assertTrue(rider.getVehicle() == pod && rider.position().distanceTo(pod.position()) < 2,
+                "resident followed the same seat");
             helper.succeed();
         });
     }

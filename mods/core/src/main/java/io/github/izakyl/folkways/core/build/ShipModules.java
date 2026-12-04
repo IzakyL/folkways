@@ -334,6 +334,7 @@ final class ShipModules {
             }
             BlockState state = at(cell);
             return state.isSignalSource() || state.is(Blocks.REDSTONE_WIRE)
+                || state.getBlock() instanceof io.github.izakyl.folkways.core.facility.api.linkage.RedstonePulseReceiver
                 || state.hasProperty(BlockStateProperties.POWERED) || state.hasProperty(BlockStateProperties.LIT);
         }
     }

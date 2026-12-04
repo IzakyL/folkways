@@ -1,32 +1,120 @@
 {
-  "variants": {
-    "facing=north,half=lower": {
-      "model": "folkways_vanilla:block/armory_pod",
-      "y": 0
+  "multipart": [
+    {
+      "when": {
+        "facing": "north",
+        "half": "lower"
+      },
+      "apply": {
+        "model": "folkways_vanilla:block/armory_pod",
+        "y": 0
+      }
     },
-    "facing=north,half=upper": {
-      "model": "folkways_vanilla:block/pod_empty"
+    {
+      "when": {
+        "facing": "north",
+        "half": "lower"
+      },
+      "apply": {
+        "model": "folkways_vanilla:block/armory_pod_hatch",
+        "y": 0
+      }
     },
-    "facing=east,half=lower": {
-      "model": "folkways_vanilla:block/armory_pod",
-      "y": 90
+    {
+      "when": {
+        "facing": "north",
+        "half": "upper"
+      },
+      "apply": {
+        "model": "folkways_vanilla:block/pod_empty"
+      }
     },
-    "facing=east,half=upper": {
-      "model": "folkways_vanilla:block/pod_empty"
+    {
+      "when": {
+        "facing": "east",
+        "half": "lower"
+      },
+      "apply": {
+        "model": "folkways_vanilla:block/armory_pod",
+        "y": 90
+      }
     },
-    "facing=south,half=lower": {
-      "model": "folkways_vanilla:block/armory_pod",
-      "y": 180
+    {
+      "when": {
+        "facing": "east",
+        "half": "lower"
+      },
+      "apply": {
+        "model": "folkways_vanilla:block/armory_pod_hatch",
+        "y": 90
+      }
     },
-    "facing=south,half=upper": {
-      "model": "folkways_vanilla:block/pod_empty"
+    {
+      "when": {
+        "facing": "east",
+        "half": "upper"
+      },
+      "apply": {
+        "model": "folkways_vanilla:block/pod_empty"
+      }
     },
-    "facing=west,half=lower": {
-      "model": "folkways_vanilla:block/armory_pod",
-      "y": 270
+    {
+      "when": {
+        "facing": "south",
+        "half": "lower"
+      },
+      "apply": {
+        "model": "folkways_vanilla:block/armory_pod",
+        "y": 180
+      }
     },
-    "facing=west,half=upper": {
-      "model": "folkways_vanilla:block/pod_empty"
+    {
+      "when": {
+        "facing": "south",
+        "half": "lower"
+      },
+      "apply": {
+        "model": "folkways_vanilla:block/armory_pod_hatch",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "half": "upper"
+      },
+      "apply": {
+        "model": "folkways_vanilla:block/pod_empty"
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "half": "lower"
+      },
+      "apply": {
+        "model": "folkways_vanilla:block/armory_pod",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "half": "lower"
+      },
+      "apply": {
+        "model": "folkways_vanilla:block/armory_pod_hatch",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "half": "upper"
+      },
+      "apply": {
+        "model": "folkways_vanilla:block/pod_empty"
+      }
     }
-  }
+  ]
 }
