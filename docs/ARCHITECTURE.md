@@ -256,7 +256,7 @@ record Lot(Rect rect, Direction facing, String role, long seed,     // facing it
   temporarily unreachable on the card. Failed automatic damage control is reported on the district card by
   building; if chunks are unloaded, creation waits for them to load. Filings whose order and completed building
   record are both missing can be retried; damage control records do not decide what to generate.
-- **Figures are derived** (`DistrictStats`): the card's **In this district** section counts the residents whose
+- **Figures are derived** (`DistrictStats`): the card's **Overview** section counts the residents whose
   bed lies in the district's area, the facilities there (and how many cannot work) and what the colony's work made
   there over the past day, all read from facts over the area. The figures are an unsaved cache: an index of
   facilities by chunk finds those in the area, and a district's figures are read again when its paint changes, a

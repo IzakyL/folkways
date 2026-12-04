@@ -67,7 +67,7 @@ Core keeps residents from walking into moving contraptions. With Create installe
 
 - **Schematics.** Place a schematic with Create's tools while holding the Colony Book in the
   other hand, then choose **Hand Off**. Decide whether to keep or dig out whatever stands in the
-  blueprint's empty cells, and whether **Auto damage control** looks after the result. Builders work through it like any other build order; nothing appears
+  blueprint's empty cells, and whether **Auto repair** looks after the result. Builders work through it like any other build order; nothing appears
   instantly, even in creative. The completed order warns you if the drawing is too large for automatic damage control.
 - **Trains.** With the book in the off hand, use a Train Schedule on the driver's seat of a train
   without one. Residents with the **Drive** trade run it, and other residents ride it as

@@ -79,7 +79,7 @@ versions. Back up your world before trying a nightly build.
 - **Protect and restore buildings.** Mark damage-control areas for residents to
   put out fires. Record the original layout to replace blocks lost to explosions, mobs,
   fire or fluids with materials from colony stores. Finished constructions get such an area,
-  with repairs on, unless you turn off **Auto damage control** when handing them over or painting a district. If the area is too large,
+  with repairs on, unless you turn off **Auto repair** when handing them over or painting a district. If the area is too large,
   the order warns you; district cards also list buildings whose areas are too large or waiting for chunks to load.
 
 ## Mods
@@ -137,7 +137,7 @@ Ponder, Flywheel and the Starlark interpreter are bundled in Core. They do not n
 2. Right-click to open the colony panel and select **New Colony**.
 3. Left-click chests, beds and work stations with the book to register them. A new book starts out taking things in.
 4. In Survival, stock food in a registered chest and leave a registered bed free. Newcomers
-   arrive over time. Click **Let one in** on **Workforce** to admit one. In Creative, the button
+   arrive over time. Click **Admit one** on **Workforce** to admit one. In Creative, the button
    admits a settler immediately, regardless of the queue, beds or food.
 5. Sneak and scroll to turn the book to its next gesture: taking in, marking out a box or drawing a line.
    Mark out two opposite corners of a plot, right-click and choose **Farm**: the farm's card opens to set it up.
@@ -170,7 +170,7 @@ explosions follow vanilla or the installed mod's rules.
 The **Colony assistant** saves conversations on this client by world or server and by player.
 Open **History** to resume a conversation, or ask the assistant to look up text from previous conversations.
 The assistant assumes your model can see images. It photographs nearby views, and checks a drafted build or
-facility change from several sides before showing it to you. Turn off **Model supports image input** in
+facility change from several sides before showing it to you. Turn off **Model supports images** in
 **Settings** for a text-only model.
 The assistant groups changes by subject and presents them one at a time in the **Review changes** window beside the conversation.
 The window describes the current group and offers **Locate**, **Confirm** and **Reject**. You can decide on each group
