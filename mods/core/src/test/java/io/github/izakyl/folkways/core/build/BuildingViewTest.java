@@ -2,9 +2,11 @@ package io.github.izakyl.folkways.core.build;
 
 import static org.junit.Assert.assertEquals;
 
+import io.github.izakyl.folkways.core.world.api.Realm;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
@@ -48,6 +50,26 @@ public final class BuildingViewTest {
         assertEquals(1, view.find("minecraft:stone", "wall", "bed").size());
         assertEquals(0, view.find("minecraft:dirt", "wall", "bed").size());
         assertEquals(view.cells().getFirst(), view.find("minecraft:stone", "wall", "bed").getFirst());
+    }
+
+    @Test
+    public void shipCellsWriteBackToTheirFrame() throws Exception {
+        UUID ship = UUID.fromString("26e75fd2-1641-432f-8b10-8506dd0e4bdb");
+        BlockPos anchor = new BlockPos(0, 1, 0);
+        var building = new Building(UUID.randomUUID(), "test", new CompoundTag(), "Helm",
+            new WorldPos(new Realm.Frame(ship), anchor), Direction.NORTH, List.of(anchor, anchor.east()),
+            new Marks(Map.of("part:terminal", List.of(anchor.east()))), 0);
+        var view = new BuildingView(building, "minecraft:overworld", Map.of());
+        assertEquals("frame:" + ship, view.realm());
+        assertEquals(ship.toString(), view.structure());
+        var terminal = view.find(Starlark.NONE, "terminal", Starlark.NONE).getFirst();
+        assertEquals("blocks/frame:" + ship + "/1,1,0", view.blockPath(terminal));
+        assertEquals("(2, 2, 3)", view.local(StarlarkInt.of(2), StarlarkInt.of(1), StarlarkInt.of(3)).toString());
+        assertEquals(Optional.of(new Realm.Frame(ship)), Realm.ofKey(view.realm()));
+        assertEquals(Optional.of(Realm.of(Level.OVERWORLD)), Realm.ofKey("minecraft:overworld"));
+        assertEquals(Optional.empty(), Realm.ofKey("frame:not-a-uuid"));
+        assertEquals(Starlark.NONE, new BuildingView(building(Direction.NORTH), "minecraft:overworld", Map.of())
+            .structure());
     }
 
     @Test

@@ -57,6 +57,8 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
   changes without removing blocks; the `buildings/<id>` state path undoes or reruns the ledger. Rerun uses the
   script and loaded library sources saved at completion, even if the drawing changes or disappears. Older records
   and records whose snapshot exceeds the pattern source limit resolve the original drawing ID instead.
+  On a ship, `b.cells`, `b.find`, `b.box` and `b.local` give the ship's own cells, `b.structure` its UUID, and
+  `b.block_path` names the realm `frame:<uuid>`.
 - Missing block IDs are reported when drawing. Explicit missing blocks are not built or excavated;
   an empty material slot still refuses the drawing by part name. Unregistered material entries are kept aside.
 - A pattern defines `draw(site)`. A file with no `draw` is a library that other

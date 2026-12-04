@@ -27,9 +27,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 
 public final class GroundStatePaths {
@@ -139,11 +137,12 @@ public final class GroundStatePaths {
                 .findFirst().orElseThrow(() -> new OperationRegistry.Refused("unknown_building"));
     }
 
+    /** A cell path's realm is a dimension id or {@code frame:<uuid>}; its cell is the realm's own. */
     private static WorldPos parse(List<String> keys) {
         try {
-            ResourceLocation dimension = ResourceLocation.parse(keys.getFirst());
+            Realm realm = Realm.ofKey(keys.getFirst()).orElseThrow(IllegalArgumentException::new);
             String[] parts = keys.get(1).split(",", -1);
-            if (!dimension.toString().equals(keys.getFirst()) || parts.length != 3) {
+            if (parts.length != 3) {
                 throw new IllegalArgumentException();
             }
             BlockPos cell = new BlockPos(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]),
@@ -151,10 +150,15 @@ public final class GroundStatePaths {
             if (!coordinates(cell).equals(keys.get(1))) {
                 throw new IllegalArgumentException();
             }
-            return WorldPos.of(ResourceKey.create(Registries.DIMENSION, dimension), cell);
+            return new WorldPos(realm, cell);
         } catch (RuntimeException failure) {
             throw new OperationRegistry.Refused("invalid_arguments");
         }
+    }
+
+    /** The state path of a cell: {@code blocks/<dimension or frame:<uuid>>/<x>,<y>,<z>} in the realm's own cells. */
+    public static String blockPath(WorldPos at) {
+        return "blocks/" + StateRegistry.segment(at.realm().key()) + "/" + coordinates(at.cell());
     }
 
     private static String coordinates(BlockPos cell) {
@@ -202,7 +206,7 @@ public final class GroundStatePaths {
     private static OperationRegistry.Plan block(StateContext context, JsonObject args) {
         WorldPos at = parse(List.of(args.get("dimension").getAsString(), args.get("cell").getAsString()));
         var level = at.level(context.server()).orElseThrow(() -> new OperationRegistry.Refused("invalid_arguments"));
-        var cell = at.cell();
+        var cell = at.block(level);
         var kind = args.has("as") ? delegation(args.get("as").getAsString()) : null;
         var before = ColonyGround.heldAt(level, context.colony(), cell);
         if (!WorldPos.of(level, cell).equals(at) || before.filter(claim -> !registeredBlock(claim)).isPresent()) {
@@ -285,12 +289,7 @@ public final class GroundStatePaths {
             if (!registeredBlock(claim)) {
                 continue;
             }
-            claim.what().singleCell().ifPresent(at -> {
-                if (at.realm() instanceof Realm.Dimension dimension) {
-                    values.put("blocks/" + StateRegistry.segment(dimension.id().location().toString())
-                            + "/" + coordinates(at.cell()), blockValue(claim.owner()));
-                }
-            });
+            claim.what().singleCell().ifPresent(at -> values.put(blockPath(at), blockValue(claim.owner())));
         }
     }
 }

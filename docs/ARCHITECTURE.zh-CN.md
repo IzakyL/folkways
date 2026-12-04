@@ -240,6 +240,9 @@ facilities/<名>   blocks/…   buildings/<id>   districts/<id>
 nodes/<名>        fields/<名>   residents/…   …
 ```
 
+格子路径 `blocks/<realm>/<x>,<y>,<z>` 用所在 realm 自己的坐标表示格子：realm 是维度 ID，移动结构则写作
+`frame:<uuid>`，因此船上的格子无论船开到哪里，路径都不变。
+
 写入先进草稿预览，确认后执行；可写范围由 `Scope` 限制：
 
 ```java

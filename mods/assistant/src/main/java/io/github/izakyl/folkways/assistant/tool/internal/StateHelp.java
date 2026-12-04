@@ -22,7 +22,8 @@ final class StateHelp {
                 surveys/<id>, and routines/<id>.
                 Write residents/<id>/name, residents/<id>/work/<vocation>, and work_defaults/<kind>/<vocation>.
                 List buildings with ls("buildings"); read buildings/<id> and write buildings/<id>/name.
-                Read, write {as: kind}, or delete blocks/<dimension>/<x>,<y>,<z> at the registration anchor.
+                Read, write {as: kind}, or delete blocks/<realm>/<x>,<y>,<z> at the registration anchor.
+                The realm is a dimension id, or frame:<uuid> for a moving structure in its own cells.
                 Block kinds: %s.
                 Work writes merge allowed and keenness fields.
                 Write or delete scripts/<name> as Starlark source. Load a library with load("//scripts/<name>", ...).

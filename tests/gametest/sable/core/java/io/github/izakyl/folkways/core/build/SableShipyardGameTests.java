@@ -16,6 +16,10 @@ import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.resident.api.Resident;
+import io.github.izakyl.folkways.core.state.api.Actor;
+import io.github.izakyl.folkways.core.state.api.Scope;
+import io.github.izakyl.folkways.core.state.api.StateContext;
+import io.github.izakyl.folkways.core.state.api.StateRegistry;
 import io.github.izakyl.folkways.core.plan.api.Grown;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
 import io.github.izakyl.folkways.core.work.api.Ending;
@@ -396,6 +400,60 @@ public final class SableShipyardGameTests {
                 }
             }
         }
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 300)
+    public static void onBuiltRegistersBlocksInTheShipsOwnCells(GameTestHelper helper) {
+        Deck deck = deck(helper, new BlockPos(168, 100, 40), 3);
+        ServerLevel level = deck.level();
+        Colony colony = Colonies.mint(level.getServer());
+        Cleanup.on(helper, colony::raze);
+        BlockPos anchor = deck.deck();
+        BlockPos stored = deck.stored(anchor);
+        String source = """
+            def draw(site):
+                return [blocks("bed", {point(0, 0, 0): "minecraft:red_bed[facing=east,part=foot]",
+                                       point(1, 0, 0): "minecraft:red_bed[facing=east,part=head]"},
+                               labels = ["bed"])]
+
+            def on_built(b):
+                beds = [cell for cell in b.find(label = "bed", block = "minecraft:red_bed")
+                        if b.delegation(cell) != None]
+                if len(beds) != 1:
+                    fail("expected one bed anchor among " + str(b.find(label = "bed", block = "minecraft:red_bed")))
+                set(b.block_path(beds[0]), {"as": "bed"})
+            """;
+        Pattern pattern = Pattern.inline(PATTERN, source);
+        Chosen settings = Chosen.load(pattern.knobs(), new CompoundTag());
+        var raised = Rounds.drawOnce(level, pattern, new Hint.Zone(stored, stored.east()), settings, Direction.NORTH)
+            .thenCompose(once -> {
+                var drafted = (Rounds.Once.Drafted) once;
+                CompoundTag saved = settings.save();
+                saved.putString(BuildingScripts.INLINE_SOURCE, source);
+                return BuildPackets.raised(level, presence(colony), drafted.blueprint(), drafted.corner(),
+                    "pattern:" + PATTERN, saved, Direction.NORTH, drafted.marks(), Optional.empty());
+            });
+        helper.startSequence().thenWaitUntil(AsyncWait.until(helper, raised::isDone, "bed raised"))
+            .thenExecute(() -> {
+                helper.assertTrue(raised.join().filed(), "raised: " + raised.join().message());
+                var record = Buildings.all(colony).getFirst();
+                helper.assertTrue(record.problems().isEmpty(), "on_built ran cleanly: " + record.problems());
+                helper.assertValueEqual(record.ledger().size(), 1, "one block registered: " + record.ledger());
+                String path = record.ledger().getFirst().path();
+                helper.assertTrue(path.startsWith(path(deck)), "the path names the ship: " + path);
+                var context = new StateContext(colony, new Actor.Building(record.id()), Scope.COLONY);
+                helper.assertValueEqual(StateRegistry.STATES.snapshot(context, false).get(path).toString(),
+                    "{\"as\":\"bed\"}", "the snapshot reads the ship's registered bed");
+                helper.assertTrue(colony.claims().stream().anyMatch(claim -> claim.what().singleCell()
+                    .filter(at -> at.realm().equals(deck.realm())).isPresent()), "the bed is held in the ship's realm");
+                helper.assertTrue(Buildings.undo(colony, record).failed().isEmpty(), "undo restores");
+                helper.assertTrue(StateRegistry.STATES.snapshot(context, false).get(path).isJsonNull(),
+                    "the bed is released");
+            }).thenSucceed();
+    }
+
+    private static String path(Deck deck) {
+        return "blocks/" + StateRegistry.segment(deck.realm().key()) + "/";
     }
 
     private static BlueprintBuildOrder order(Colony colony, ServerLevel level) {
