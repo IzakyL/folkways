@@ -1098,6 +1098,8 @@ public final class BuildPresence implements GhostSource {
                 owed.getOrDefault(order.id(), Map.of()),
                 level.registryAccess())));
         }
+        // Each ship the colony has modules on carries a card of what its modules lack.
+        ShipChecks.all(colony, level).forEach(reading -> placards.add(ShipChecks.card(level, reading)));
         return List.copyOf(placards);
     }
 

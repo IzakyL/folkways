@@ -64,6 +64,7 @@ final class ShipSockets {
                 own.add(stored);
             }
         }
-        return HullSocket.labelled(marks, own, at -> level.isLoaded(at) && level.getBlockState(at).isAir());
+        // A built module's sockets face out of its own blocks, whatever connector has since been laid against them.
+        return HullSocket.labelled(marks, own, at -> true);
     }
 }

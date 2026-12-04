@@ -124,6 +124,16 @@ public final class ShipModuleGameTests {
                     "one connector was laid: " + raised[1].join().message().getString());
                 helper.assertTrue(level.getServer() != null && dev.ryanhcode.sable.api.sublevel.SubLevelContainer
                     .getContainer(level).getSubLevel(deck.ship().getUniqueId()) != null, "the ship is one sub-level");
+                var readings = ShipChecks.all(colony, level);
+                helper.assertValueEqual(readings.size(), 1, "one ship is read");
+                var reading = readings.getFirst();
+                helper.assertValueEqual(reading.modules().size(), 2, "both cabins are its modules");
+                helper.assertTrue(reading.modules().stream().allMatch(ShipChecks.Module::reachable),
+                    "both cabins can be walked to: " + reading.modules());
+                helper.assertTrue(reading.modules().stream().allMatch(module -> module.unjoined().isEmpty()),
+                    "both doors are joined: " + reading.modules());
+                helper.assertTrue(reading.mass().filter(mass -> mass.kilograms() > 0).isPresent(),
+                    "the ship is weighed: " + reading.mass());
             }).thenSucceed();
     }
 
@@ -177,6 +187,16 @@ public final class ShipModuleGameTests {
                         + " rejected " + result.rejected());
                 helper.assertTrue(result.rejected().isEmpty(), "nothing on the line is rejected: "
                     + result.rejected());
+                var reading = ShipChecks.all(colony, level).getFirst();
+                helper.assertTrue(reading.refused().isEmpty(), "the card shows no refused control: "
+                    + reading.refused());
+                var cockpitModule = reading.modules().stream().filter(module -> module.building().equals(built.id()))
+                    .findFirst().orElseThrow();
+                helper.assertTrue(cockpitModule.unjoined().stream().allMatch(socket -> socket.type().equals("walk")),
+                    "only the cockpit's door is left unjoined, with nothing aboard to walk to: "
+                        + cockpitModule.unjoined());
+                helper.assertTrue(cockpitModule.unjoined().stream().anyMatch(socket -> socket.type().equals("walk")),
+                    "the lone door is said: " + cockpitModule.unjoined());
             }).thenSucceed();
     }
 }
