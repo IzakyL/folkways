@@ -1,5 +1,15 @@
 package io.github.izakyl.folkways.core.build;
 
+import com.simibubi.create.content.redstone.link.RedstoneLinkBlock;
+import com.simibubi.create.content.redstone.link.RedstoneLinkBlockEntity;
+import io.github.izakyl.folkways.core.shell.create.control.Terminal;
+import io.github.izakyl.folkways.core.shell.create.control.Typewriter;
+import io.github.izakyl.folkways.core.world.api.BlockLinks;
+import io.github.izakyl.folkways.core.front.api.operation.Commissioning;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
 import dev.ryanhcode.sable.api.physics.constraint.FixedConstraintConfiguration;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
@@ -44,6 +54,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import io.github.izakyl.folkways.core.front.api.operation.Commissioning;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -449,6 +460,79 @@ public final class SableShipyardGameTests {
                 helper.assertTrue(Buildings.undo(colony, record).failed().isEmpty(), "undo restores");
                 helper.assertTrue(StateRegistry.STATES.snapshot(context, false).get(path).isJsonNull(),
                     "the bed is released");
+            }).thenSucceed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 300)
+    public static void onBuiltLinksATypewriterToTwoTerminals(GameTestHelper helper) {
+        Deck deck = deck(helper, new BlockPos(200, 100, 40), 3);
+        ServerLevel level = deck.level();
+        Colony colony = Colonies.mint(level.getServer());
+        Cleanup.on(helper, colony::raze);
+        BlockPos anchor = deck.deck();
+        BlockPos stored = deck.stored(anchor);
+        List<BlockPos> receivers = List.of(stored.east(), stored.east().south());
+        var receiver = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:redstone_link")).defaultBlockState()
+            .setValue(RedstoneLinkBlock.FACING, Direction.UP).setValue(RedstoneLinkBlock.RECEIVER, true);
+        for (BlockPos cell : receivers) {
+            level.setBlockAndUpdate(cell, receiver);
+            // Create builds a receiver's link behaviour on its first read.
+            ((RedstoneLinkBlockEntity) level.getBlockEntity(cell)).readClient(new CompoundTag(), level.registryAccess());
+        }
+        String source = """
+            def draw(site):
+                return [blocks("helm", {point(0, 0, 0): "folkways_core:anonymous_typewriter[facing=north]"},
+                               labels = ["typewriter"])]
+
+            def on_built(b):
+                hub = b.find(label = "typewriter")[0]
+                set(b.block_path(hub) + "/links", [b.local(1, 0, 0), b.local(1, 0, 1)])
+            """;
+        Pattern pattern = Pattern.inline(PATTERN, source);
+        Chosen settings = Chosen.load(pattern.knobs(), new CompoundTag());
+        CompletableFuture<Commissioning.Result>[] raised = new CompletableFuture[1];
+        helper.startSequence()
+            .thenWaitUntil(() -> receivers.forEach(cell -> helper.assertTrue(BlockLinks.linker().orElseThrow()
+                .refusal(level, cell.west(), cell).filter(reason -> !reason.equals("not_a_typewriter")).isEmpty(),
+                "waiting for Create to ready the receiver at " + cell)))
+            .thenExecute(() -> raised[0] = Rounds.drawOnce(level, pattern, new Hint.Zone(stored, stored), settings,
+                Direction.NORTH).thenCompose(once -> {
+                    var drafted = (Rounds.Once.Drafted) once;
+                    CompoundTag saved = settings.save();
+                    saved.putString(BuildingScripts.INLINE_SOURCE, source);
+                    return BuildPackets.raised(level, presence(colony), drafted.blueprint(), drafted.corner(),
+                        "pattern:" + PATTERN, saved, Direction.NORTH, drafted.marks(), Optional.empty());
+                }))
+            .thenWaitUntil(AsyncWait.until(helper, () -> raised[0].isDone(), "typewriter raised"))
+            .thenExecute(() -> {
+                helper.assertTrue(raised[0].join().filed(), "raised: " + raised[0].join().message());
+                var record = Buildings.all(colony).getFirst();
+                helper.assertTrue(record.problems().isEmpty(), "on_built ran cleanly: " + record.problems());
+                helper.assertValueEqual(record.ledger().size(), 1, "one link write: " + record.ledger());
+                String path = record.ledger().getFirst().path();
+                helper.assertValueEqual(path, path(deck) + anchor.getX() + "," + anchor.getY() + "," + anchor.getZ()
+                    + "/links", "the links path names the typewriter in the ship");
+                Typewriter writer = (Typewriter) level.getBlockEntity(stored);
+                helper.assertValueEqual(Set.copyOf(writer.points()), Set.copyOf(receivers), "both terminals bound");
+                receivers.forEach(cell -> helper.assertTrue(level.getBlockEntity(cell) instanceof Terminal,
+                    "the receiver became a terminal at " + cell));
+                var context = new StateContext(colony, new Actor.Building(record.id()), Scope.COLONY);
+                helper.assertValueEqual(StateRegistry.STATES.snapshot(context, false).get(path).getAsJsonArray().size(),
+                    2, "the snapshot lists both links");
+                var undone = Buildings.undo(colony, record);
+                helper.assertTrue(undone.failed().isEmpty() && undone.skipped().isEmpty(), "undo unlinks: " + undone
+                    + " ledger " + record.ledger() + " now " + StateRegistry.STATES.snapshot(context, false).get(path));
+                helper.assertTrue(writer.points().isEmpty(), "the typewriter lets both go");
+                receivers.forEach(cell -> helper.assertTrue(level.getBlockState(cell).getBlock()
+                    instanceof RedstoneLinkBlock, "the terminal is a receiver again at " + cell));
+            })
+            .thenWaitUntil(() -> receivers.forEach(cell -> helper.assertTrue(BlockLinks.linker().orElseThrow()
+                .refusal(level, stored, cell).isEmpty(), "the receiver is free again at " + cell)))
+            .thenExecute(() -> {
+                var record = Buildings.all(colony).getFirst();
+                helper.assertTrue(Buildings.rerun(colony, record).failed().isEmpty(), "rerun replays the links");
+                helper.assertValueEqual(((Typewriter) level.getBlockEntity(stored)).points().size(), 2,
+                    "the replay binds both terminals again");
             }).thenSucceed();
     }
 

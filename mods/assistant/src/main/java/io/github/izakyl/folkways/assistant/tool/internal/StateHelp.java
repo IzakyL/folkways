@@ -24,6 +24,8 @@ final class StateHelp {
                 List buildings with ls("buildings"); read buildings/<id> and write buildings/<id>/name.
                 Read, write {as: kind}, or delete blocks/<realm>/<x>,<y>,<z> at the registration anchor.
                 The realm is a dimension id, or frame:<uuid> for a moving structure in its own cells.
+                With Create, read, write or delete blocks/<realm>/<x>,<y>,<z>/links on a typewriter: a list of
+                [x, y, z] terminal cells in its own structure. Empty-frequency receivers become terminals.
                 Block kinds: %s.
                 Work writes merge allowed and keenness fields.
                 Write or delete scripts/<name> as Starlark source. Load a library with load("//scripts/<name>", ...).

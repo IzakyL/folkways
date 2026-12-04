@@ -285,7 +285,8 @@ nodes/<name>        fields/<name>   residents/…   …
 ```
 
 A cell path `blocks/<realm>/<x>,<y>,<z>` names the cell in its realm's own coordinates: the realm is a dimension id,
-or `frame:<uuid>` for a moving structure, so a ship's cells keep their paths wherever it sails.
+or `frame:<uuid>` for a moving structure, so a ship's cells keep their paths wherever it sails. A hub such as
+a typewriter exposes `blocks/<realm>/<cell>/links` through the `BlockLinks` port, limited to its own structure.
 
 Writes go into a draft for preview and run once confirmed; a `Scope` limits what may be written:
 

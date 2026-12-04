@@ -19,11 +19,14 @@ import io.github.izakyl.folkways.core.state.api.Scope;
 import io.github.izakyl.folkways.core.state.api.StateContext;
 import io.github.izakyl.folkways.core.state.api.StateRegistry;
 import io.github.izakyl.folkways.core.state.api.ToolReply;
+import io.github.izakyl.folkways.core.world.api.BlockLinks;
 import io.github.izakyl.folkways.core.world.api.HousingRooms;
 import io.github.izakyl.folkways.core.world.api.Realm;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.BlockPos;
@@ -81,8 +84,122 @@ public final class GroundStatePaths {
         }, (keys, value) -> new StateRegistry.Operation("release_block", blockArguments(keys)),
                 (before, after) -> blockValue(delegation(after.getAsJsonObject().get("as").getAsString()).id()),
                 (context, keys, value) -> Scope.Affected.local(FacilityExtent.blocks(List.of(parse(keys)))));
+        var link = QueryRegistry.spec("link_block", "Link a typewriter to terminals in its own structure.",
+                ActionTools.fields("dimension:string", "cell:string", "links:array"), "dimension", "cell", "links");
+        actions.registerInternal(new OperationRegistry.Spec(link, "building", true), GroundStatePaths::link);
+        registry.register("blocks/*/*/links", GroundStatePaths::parse, (keys, value) -> {
+            JsonObject args = blockArguments(keys);
+            args.add("links", links(value));
+            return new StateRegistry.Operation("link_block", args);
+        }, (keys, value) -> {
+            JsonObject args = blockArguments(keys);
+            args.add("links", new JsonArray());
+            return new StateRegistry.Operation("link_block", args);
+        }, (before, after) -> links(after), GroundStatePaths::linkExtent);
         registry.registerRead("rooms/*/*", GroundStatePaths::parse);
         registry.captureWith(GroundStatePaths::capture);
+    }
+
+    /** Links are a list of cells in the hub's realm, each {@code [x, y, z]}, {@code {x, y, z}} or "x,y,z". */
+    private static JsonArray links(JsonElement value) {
+        if (!(value instanceof JsonArray cells)) {
+            throw new OperationRegistry.Refused("invalid_arguments");
+        }
+        var seen = new java.util.LinkedHashSet<BlockPos>();
+        for (JsonElement cell : cells) {
+            seen.add(linkCell(cell));
+        }
+        JsonArray links = new JsonArray();
+        seen.stream().sorted().forEach(cell -> {
+            JsonArray at = new JsonArray();
+            at.add(cell.getX());
+            at.add(cell.getY());
+            at.add(cell.getZ());
+            links.add(at);
+        });
+        return links;
+    }
+
+    private static BlockPos linkCell(JsonElement cell) {
+        try {
+            if (cell instanceof JsonArray xyz && xyz.size() == 3) {
+                return new BlockPos(whole(xyz.get(0)), whole(xyz.get(1)), whole(xyz.get(2)));
+            }
+            if (cell instanceof JsonObject xyz && xyz.size() == 3) {
+                return new BlockPos(whole(xyz.get("x")), whole(xyz.get("y")), whole(xyz.get("z")));
+            }
+            if (cell instanceof JsonPrimitive text && text.isString()) {
+                return parse(List.of("minecraft:overworld", text.getAsString())).cell();
+            }
+        } catch (RuntimeException malformed) {
+            // Refused below.
+        }
+        throw new OperationRegistry.Refused("invalid_arguments");
+    }
+
+    private static int whole(JsonElement number) {
+        double value = number.getAsDouble();
+        if (value != Math.rint(value) || Math.abs(value) > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException();
+        }
+        return (int) value;
+    }
+
+    /** A link write touches the hub, the cells it links and those it lets go of. */
+    private static Scope.Affected linkExtent(StateContext context, List<String> keys, JsonElement value) {
+        WorldPos hub = parse(keys);
+        var cells = new java.util.LinkedHashSet<WorldPos>();
+        cells.add(hub);
+        if (value instanceof JsonArray) {
+            for (JsonElement cell : links(value)) {
+                cells.add(new WorldPos(hub.realm(), linkCell(cell)));
+            }
+        }
+        linked(context, hub).ifPresent(cells::addAll);
+        return Scope.Affected.local(FacilityExtent.blocks(List.copyOf(cells)));
+    }
+
+    private static Optional<List<WorldPos>> linked(StateContext context, WorldPos hub) {
+        return hub.level(context.server()).flatMap(level -> BlockLinks.linker().flatMap(linker ->
+                linker.links(level, hub.block(level)).map(cells -> cells.stream()
+                        .map(cell -> WorldPos.of(level, cell)).toList())));
+    }
+
+    private static OperationRegistry.Plan link(StateContext context, JsonObject args) {
+        WorldPos at = parse(List.of(args.get("dimension").getAsString(), args.get("cell").getAsString()));
+        var linker = BlockLinks.linker().orElseThrow(() -> new OperationRegistry.Refused("invalid_arguments"));
+        var level = at.level(context.server()).orElseThrow(() -> new OperationRegistry.Refused("invalid_arguments"));
+        BlockPos hub = at.block(level);
+        if (!WorldPos.of(level, hub).equals(at)) {
+            throw new OperationRegistry.Refused("invalid_arguments");
+        }
+        var before = linker.links(level, hub).orElseThrow(() -> new OperationRegistry.Refused("invalid_arguments"));
+        List<BlockPos> targets = new ArrayList<>();
+        for (JsonElement cell : links(args.get("links"))) {
+            WorldPos target = new WorldPos(at.realm(), linkCell(cell));
+            BlockPos stored = target.block(level);
+            // Links stay inside the hub's own structure, which also keeps a dimension's links off any ship.
+            if (!WorldPos.of(level, stored).equals(target)) {
+                throw new OperationRegistry.Refused("invalid_arguments");
+            }
+            if (!before.contains(stored)) {
+                linker.refusal(level, hub, stored).ifPresent(reason -> {
+                    throw new OperationRegistry.Refused("invalid_arguments: " + reason, "invalid_arguments",
+                            Component.literal(target.cell().toShortString() + ": " + reason));
+                });
+            }
+            targets.add(stored);
+        }
+        return new OperationRegistry.Plan(Component.literal(targets.isEmpty() ? "Unlink typewriter"
+                : "Link typewriter to " + targets.size() + " terminal(s)"), args, String.valueOf(before.size()), () -> {
+                    if (!WorldPos.of(level, hub).equals(at) || linker.links(level, hub).isEmpty()) {
+                        throw new OperationRegistry.Refused("invalid_arguments");
+                    }
+                    linker.link(level, hub, targets);
+                    JsonObject reply = new JsonObject();
+                    reply.addProperty("linked", linker.links(level, hub).map(List::size).orElse(0));
+                    return CompletableFuture.completedFuture(new ToolReply(reply, List.of()));
+                });
     }
 
     private static Scope.Affected buildingExtent(StateContext context, List<String> keys, JsonElement value) {
@@ -291,5 +408,28 @@ public final class GroundStatePaths {
             }
             claim.what().singleCell().ifPresent(at -> values.put(blockPath(at), blockValue(claim.owner())));
         }
+        BlockLinks.linker().ifPresent(linker -> {
+            // A colony's links are read wherever it holds ground or keeps a building record.
+            var levels = new java.util.LinkedHashSet<net.minecraft.server.level.ServerLevel>();
+            context.colony().views(context.server()).forEach(view -> levels.add(view.level()));
+            Buildings.all(context.colony()).forEach(record -> record.anchor().level(context.server())
+                    .ifPresent(levels::add));
+            for (var level : levels) {
+                linker.hubs(level).forEach((hub, cells) -> {
+                    WorldPos at = WorldPos.of(level, hub);
+                    JsonArray links = new JsonArray();
+                    cells.stream().map(cell -> WorldPos.of(level, cell))
+                            .filter(cell -> cell.realm().equals(at.realm())).map(WorldPos::cell).sorted()
+                            .forEach(cell -> {
+                                JsonArray xyz = new JsonArray();
+                                xyz.add(cell.getX());
+                                xyz.add(cell.getY());
+                                xyz.add(cell.getZ());
+                                links.add(xyz);
+                            });
+                    values.put(blockPath(at) + "/links", links);
+                });
+            }
+        });
     }
 }

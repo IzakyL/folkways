@@ -47,6 +47,10 @@ public final class HubPosts {
         LOADED.computeIfAbsent(level, world -> new HashSet<>()).add(hub);
     }
 
+    static List<Typewriter> hubs(ServerLevel level) {
+        return List.copyOf(LOADED.getOrDefault(level, Set.of()));
+    }
+
     static void unloaded(ServerLevel level, Typewriter hub) {
         var hubs = LOADED.get(level);
         if (hubs != null) {
