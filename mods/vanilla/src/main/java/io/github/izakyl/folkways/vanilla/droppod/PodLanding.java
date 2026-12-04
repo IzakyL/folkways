@@ -20,6 +20,7 @@ final class PodLanding {
     private static Optional<BlockPos> beside(ServerLevel level, BlockPos centre, int range) {
         return StreamSupport.stream(BlockPos.betweenClosed(centre.offset(-range, -1, -range),
             centre.offset(range, range, range)).spliterator(), false)
+            .filter(cell -> cell.getX() != centre.getX() || cell.getZ() != centre.getZ())
             .filter(cell -> standing(level, cell)).map(BlockPos::immutable)
             .min(Comparator.comparingDouble(cell -> cell.distSqr(centre)));
     }
