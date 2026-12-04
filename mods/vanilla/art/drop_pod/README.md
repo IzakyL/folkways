@@ -1,20 +1,23 @@
 # Drop pods and launcher / 空降弹体与发射闸
 
 The shared source is `build.py`. It generates native Minecraft cuboid JSON
-models, one 64 × 64 pixel atlas per variant, and the four preview scenes in
-`drop_pods.blend`. Each texel covers one model pixel (16 pixels per block).
+models using Create casing textures and a few 16 × 16 metal textures, plus
+the three preview scenes in `drop_pods.blend`. Each texel covers one model
+pixel (16 pixels per block).
 
 ## Models
 
 | Variant | Body model (under `models/block/`) | Animated model |
 | --- | --- | --- |
-| Crew pod | `crew_pod.json` | `crew_pod_hatch.json` |
+| Crew pod | `crew_pod.json` | — |
 | Bombard shell | `bombard_shell.json` | — |
-| Emplacement pod | `emplacement_pod.json` | `emplacement_pod_hatch.json` |
-| Armory pod | `armory_pod.json` | `armory_pod_hatch.json` |
+| Emplacement pod | `emplacement_pod.json` | — |
+| Armory pod | `armory_pod.json` | — |
 | Launcher | `drop_pod_launcher.json` | `drop_pod_launcher_leaf.json` |
 
-The matching item files are in `models/item/` and atlases in `textures/block/`.
+The crew pod has a hollow cabin with an open front. The other pods are closed.
+
+The matching item files are in `models/item/` and local textures in `textures/block/`.
 `drop_pod_launcher_closed.json` combines the frame and both shut leaves for
 static displays and the item model. The body and moving parts are exported
 in their closed model-space positions; the renderer applies the pivots.
@@ -27,7 +30,6 @@ bottom-centred block coordinates.
 
 | Part | Pivot (model pixels) | Pivot (bottom-centred blocks) | Rotation axis | Closed / open |
 | --- | --- | --- | --- | --- |
-| Hatch (all three variants) | (8, 4, 3) | (0, 0.25, −0.3125) | +X | 0° / −90° |
 | Left launcher leaf | (2, 16, 8) | (−0.375, 1, 0) | +Z | 0° / −90° |
 | Right launcher leaf | (14, 16, 8) | (0.375, 1, 0) | local +Z | 0° / −90° |
 
@@ -39,18 +41,20 @@ A seated pod has its bottom at launcher model Y = 16.
 ---
 
 唯一真源为 `build.py`。脚本生成 Minecraft 原生长方体 JSON 模型、
-各变体的 64 × 64 像素贴图，以及 `drop_pods.blend` 中的四个预览场景。
+使用 Create 机壳贴图及少量 16 × 16 金属贴图，以及 `drop_pods.blend` 中的三个预览场景。
 每一纹素对应一个模型像素（每格 16 像素）。
 
 ## 模型
 
 | 变体 | 主体模型（`models/block/`） | 动画模型 |
 | --- | --- | --- |
-| 载人舱 | `crew_pod.json` | `crew_pod_hatch.json` |
+| 载人舱 | `crew_pod.json` | — |
 | 炮击弹 | `bombard_shell.json` | — |
-| 布防舱 | `emplacement_pod.json` | `emplacement_pod_hatch.json` |
-| 军械舱 | `armory_pod.json` | `armory_pod_hatch.json` |
+| 布防舱 | `emplacement_pod.json` | — |
+| 军械舱 | `armory_pod.json` | — |
 | 发射闸 | `drop_pod_launcher.json` | `drop_pod_launcher_leaf.json` |
+
+载人舱内部为空腔，正面留有开口。其他弹体为封闭箱体。
 
 对应物品模型位于 `models/item/`，贴图位于 `textures/block/`。
 `drop_pod_launcher_closed.json` 包括管壁与两扇闭合叶片，用于物品和静态展示。
@@ -63,7 +67,6 @@ A seated pod has its bottom at launcher model Y = 16.
 
 | 部件 | 转轴（模型像素） | 转轴（方块坐标） | 旋转轴 | 闭合 / 张开 |
 | --- | --- | --- | --- | --- |
-| 舱门（三种变体） | (8, 4, 3) | (0, 0.25, −0.3125) | +X | 0° / −90° |
 | 左侧叶片 | (2, 16, 8) | (−0.375, 1, 0) | +Z | 0° / −90° |
 | 右侧叶片 | (14, 16, 8) | (0.375, 1, 0) | 局部 +Z | 0° / −90° |
 
