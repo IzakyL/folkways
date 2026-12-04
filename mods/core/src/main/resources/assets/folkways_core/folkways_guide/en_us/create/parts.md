@@ -36,3 +36,14 @@ Integer, 0 off and 1–15 the corresponding redstone strength. Link the terminal
 occupy the hub's required seat. Write the level from that post and watch the downstream mechanism, then write
 zero when done. A terminal's signal feedback is distinct from the output setting used as command
 feedback. Probe each useful level for thresholds, lag and overshoot. A disconnected or unstaffed hub cannot write.
+
+The strength is always raw, including next to an Adjustable Chain Gearshift or Analog Transmission.
+
+## `throttle`
+<!-- guide:parts/throttle requires=create -->
+
+Writes a number from 0 to 1, using the same seat and terminal as `level`.
+Available when linkage analysis identifies a monotone, unambiguous effect. Zero requests its minimum reachable
+effect; one requests its maximum. The terminal writes the closest raw strength and feedback is the normalized
+effect, not necessarily the exact requested value. Inspect `typewriters/<id>/linkage` for its tables and located
+rejections. A minimum effect is not necessarily a stopped machine; check the actual effect before operating.

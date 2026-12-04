@@ -43,6 +43,11 @@ public non-sealed interface Signal extends Control {
         return feedback();
     }
 
+    /** The reachable command value used for agreement, when a signal rounds an accepted write. */
+    default Value commandTarget(ServerLevel level, Value requested) {
+        return requested;
+    }
+
     /** The world position driven by this destination signal, when it supports automatic repositioning. */
     default Optional<Vec3> travelPosition(ServerLevel level) {
         return Optional.empty();

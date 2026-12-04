@@ -1,5 +1,7 @@
 package io.github.izakyl.folkways.core.shell.create.control;
 
+import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import com.simibubi.create.content.kinetics.chainDrive.ChainDriveBlock;
 import com.simibubi.create.content.redstone.link.RedstoneLinkBlock;
 import com.simibubi.create.content.redstone.link.RedstoneLinkBlockEntity;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
@@ -9,6 +11,8 @@ import io.github.izakyl.folkways.core.facility.api.DefinitionCodec;
 import io.github.izakyl.folkways.core.facility.api.FacilityExtent;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
+import io.github.izakyl.folkways.core.facility.api.linkage.Linkage;
+import io.github.izakyl.folkways.core.facility.api.linkage.Tables;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
 import io.github.izakyl.folkways.core.shell.create.actuator.ComposedActuatorGameTests;
 import io.github.izakyl.folkways.core.testing.Cleanup;
@@ -35,6 +39,8 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RedstoneWallTorchBlock;
+import net.minecraft.world.level.block.RedStoneWireBlock;
+import net.minecraft.world.level.block.state.properties.RedstoneSide;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -75,8 +81,9 @@ public final class ControlHubGameTests {
             helper.assertTrue(signal.write(level, site.fixture.body.mob(), Value.of(12)) == Signal.Write.REFUSED,
                 "a resident away from the seat cannot energize a terminal");
             site.assertOutput(0);
-            level.setBlockAndUpdate(site.channel.north(), BuiltInRegistries.BLOCK.get(Terminal.CHAIN_GEARSHIFT).defaultBlockState());
-            site.assertOutput(15);
+            level.setBlockAndUpdate(site.channel.north(),
+                BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:adjustable_chain_gearshift")).defaultBlockState());
+            site.assertOutput(0);
         }).thenSucceed();
     }
 
@@ -99,17 +106,17 @@ public final class ControlHubGameTests {
         helper.startSequence().thenWaitUntil(site::assertReceiverReady).thenExecute(() -> {
             site.connect();
             site.fixture.level.setBlockAndUpdate(site.channel.north(),
-                BuiltInRegistries.BLOCK.get(Terminal.CHAIN_GEARSHIFT).defaultBlockState());
+                BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:adjustable_chain_gearshift")).defaultBlockState());
             site.install(service, Map.of("use", "folkways_core:write_all", "with", Map.of("channel", 8)));
-            site.assertOutput(15);
+            site.assertOutput(0);
             helper.assertTrue(service.run(NAME, "run", Map.of()).isEmpty(), "ordinary write accepted");
         }).thenWaitUntil(() -> {
             helper.assertTrue(service.recent(NAME).filter(result -> result.ending().equals("done")).isPresent(),
                 "wait for the write and its closing agreement");
-            site.assertOutput(7);
+            site.assertOutput(8);
             helper.assertTrue(site.staffed(), "retain the post through the closing agreement");
         }).thenWaitUntil(() -> helper.assertTrue(!site.staffed(), "release the post when the run ends"))
-            .thenExecute(() -> site.assertOutput(15)).thenSucceed();
+            .thenExecute(() -> site.assertOutput(0)).thenSucceed();
     }
 
     @GameTest(template = "empty", timeoutTicks = 450)
@@ -177,6 +184,89 @@ public final class ControlHubGameTests {
                     "native gantry reaches the picked column");
                 helper.assertTrue(level.getSignal(outlet, Direction.UP) == 0, "the hub restores its resting level");
             }).thenSucceed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 400)
+    public static void linkageAndThrottle(GameTestHelper helper) {
+        var site = new Site(helper);
+        var level = site.fixture.level;
+        var labor = site.startLabor();
+        var service = DefinedFacilities.of(site.fixture.colony).orElseThrow();
+        helper.onEachTick(labor::tick);
+        var terminal = site.channel.above(4);
+        var gearshift = terminal.east();
+        var source = gearshift.south();
+        var consumer = gearshift.east(2);
+        var chain = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:encased_chain_drive"));
+        var gear = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:adjustable_chain_gearshift"));
+        var shaft = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:shaft"));
+        var flywheel = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:flywheel"));
+        Runnable[] release = {() -> { }};
+        Cleanup.on(helper, () -> release[0].run());
+        helper.startSequence().thenWaitUntil(site::assertReceiverReady).thenExecute(() -> {
+            var hub = site.connect();
+            level.setBlockAndUpdate(terminal, ControlHub.TERMINAL.get().defaultBlockState());
+            hub.claim(terminal);
+            level.setBlockAndUpdate(source, chain.defaultBlockState()
+                .setValue(BlockStateProperties.AXIS, Direction.Axis.X)
+                .setValue(ChainDriveBlock.PART, ChainDriveBlock.Part.END)
+                .setValue(ChainDriveBlock.CONNECTED_ALONG_FIRST_COORDINATE, false));
+            level.setBlockAndUpdate(gearshift, gear.defaultBlockState()
+                .setValue(BlockStateProperties.AXIS, Direction.Axis.X)
+                .setValue(ChainDriveBlock.PART, ChainDriveBlock.Part.START)
+                .setValue(ChainDriveBlock.CONNECTED_ALONG_FIRST_COORDINATE, false));
+            level.setBlockAndUpdate(gearshift.east(), shaft.defaultBlockState()
+                .setValue(BlockStateProperties.AXIS, Direction.Axis.X));
+            level.setBlockAndUpdate(consumer, flywheel.defaultBlockState()
+                .setValue(BlockStateProperties.AXIS, Direction.Axis.X));
+            var motor = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:creative_motor"));
+            level.setBlockAndUpdate(source.east(), motor.defaultBlockState()
+                .setValue(BlockStateProperties.FACING, Direction.WEST));
+            release[0] = service.posts().request(site.signal().requiredPost(level).orElseThrow());
+        }).thenWaitUntil(() -> helper.assertTrue(site.staffed()
+                && level.getBlockEntity(gearshift) instanceof KineticBlockEntity driven && source.equals(driven.source),
+                "wait for the control hub resident and chain-side drive"))
+            .thenExecute(() -> {
+                var result = Linkage.analyze(level, List.of(terminal));
+                var expected = Tables.chainGearshift(true);
+                var mapping = result.accepted().stream().filter(item -> item.effector().equals(WorldPos.of(level, consumer)))
+                    .findFirst().orElseThrow(() -> new AssertionError("missing kinetic consumer: " + result));
+                helper.assertTrue(mapping.effect() == Linkage.Effect.rpm_scale
+                    && java.util.Arrays.equals(mapping.table(), expected), "chain drive has the native inverse ratio");
+                var throttle = Controls.signal(level, WorldPos.of(level, terminal), HubPosts.THROTTLE).orElseThrow();
+                helper.assertTrue(throttle.write(level, site.fixture.body.mob(), Value.of(0.5)) == Signal.Write.WRITTEN,
+                    "staffed throttle writes");
+                int raw = Tables.nearest(expected, 0.5);
+                helper.assertTrue(level.getSignal(terminal, Direction.UP) == raw,
+                    "throttle selects the closest raw level");
+                helper.assertTrue(throttle.feedback().orElseThrow().read(level)
+                    .equals(Optional.of(Value.of(Tables.normalized(expected, raw)))), "feedback is normalized");
+                helper.assertTrue(throttle.type().agrees(throttle.commandTarget(level, Value.of(0.5)),
+                    Value.of(Tables.normalized(expected, raw))), "quantized commands can settle");
+            }).thenSucceed();
+    }
+
+    @GameTest(template = "empty")
+    public static void linkageRejectsUnknownIntermediate(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var terminal = helper.absolutePos(new BlockPos(2, 3, 2));
+        var wire = terminal.east();
+        var unknown = wire.east();
+        for (BlockPos pos : List.of(wire, unknown, unknown.east())) {
+            level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
+        }
+        level.setBlockAndUpdate(unknown, Blocks.OBSERVER.defaultBlockState()
+            .setValue(BlockStateProperties.FACING, Direction.WEST));
+        level.setBlockAndUpdate(unknown.east(), Blocks.REDSTONE_LAMP.defaultBlockState());
+        level.setBlockAndUpdate(wire, Blocks.REDSTONE_WIRE.defaultBlockState()
+            .setValue(RedStoneWireBlock.EAST, RedstoneSide.SIDE)
+            .setValue(RedStoneWireBlock.WEST, RedstoneSide.SIDE));
+        level.setBlockAndUpdate(terminal, ControlHub.TERMINAL.get().defaultBlockState());
+        var result = Linkage.analyze(level, List.of(terminal));
+        helper.assertTrue(result.rejected().stream().anyMatch(item ->
+            item.position().equals(WorldPos.of(level, unknown)) && item.reason() == Linkage.Reason.UNKNOWN_ELEMENT),
+            "reject an unknown intermediate at its location: " + result);
+        helper.succeed();
     }
 
     private static List<Integer> cells(BlockPos pos) {

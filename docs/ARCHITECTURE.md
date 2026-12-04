@@ -75,6 +75,8 @@ blocks, capabilities and entities every time, and the highest-priority adapter w
 in `core/shell/neoforge` and integration adapters in their own `core/shell/<integration>`. A control is only a
 candidate until a facility refers to it by name.
 
+Control linkage analysis derives terminal-to-effect transfer tables from known elements and reports located rejections for unresolved paths.
+
 ### Facilities
 
 ```java

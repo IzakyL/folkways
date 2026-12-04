@@ -5,6 +5,9 @@ import io.github.izakyl.folkways.core.facility.api.Post;
 import io.github.izakyl.folkways.core.facility.api.PostDefinition;
 import io.github.izakyl.folkways.core.facility.api.Posts;
 import io.github.izakyl.folkways.core.facility.api.control.PostKey;
+import io.github.izakyl.folkways.core.facility.api.control.ControlRef;
+import io.github.izakyl.folkways.core.facility.api.linkage.Linkage;
+import io.github.izakyl.folkways.core.facility.api.linkage.Tables;
 import io.github.izakyl.folkways.core.facility.api.control.Reading;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.SignalType;
@@ -27,6 +30,8 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 
 public final class HubPosts {
     public static final String PART = "level";
+    public static final String THROTTLE = "throttle";
+    private static final SignalType.Real THROTTLE_TYPE = new SignalType.Real(0, 1, 0);
     private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_core", "control_hub");
     private static final SignalType.Real TYPE = new SignalType.Real(0, 15, 1);
     private static final Map<ServerLevel, Set<Typewriter>> LOADED = new HashMap<>();
@@ -35,12 +40,96 @@ public final class HubPosts {
     }
 
     static void install() {
-        Controls.register(ID, Controls.SPECIFIC, (level, at) -> terminal(level, at) != null
-            ? List.of(new Channel(at)) : List.of());
+        Controls.register(ID, Controls.SPECIFIC, (level, at) -> {
+            if (terminal(level, at) == null) {
+                return List.of();
+            }
+            var channel = new Channel(at);
+            return throttle(level, at).isPresent() ? List.of(channel, new Throttle(at)) : List.of(channel);
+        });
         Posts.register((level, colony) -> LOADED.getOrDefault(level, Set.of()).stream()
             .filter(hub -> !hub.isRemoved() && level.isLoaded(hub.getBlockPos()))
-            .flatMap(hub -> post(level, hub).stream()).toList());
+            .flatMap(hub -> post(level, hub).stream()).map(HubPosts::withThrottle).toList());
+        LinkageState.install();
         NeoForge.EVENT_BUS.addListener(LevelEvent.Unload.class, event -> LOADED.remove(event.getLevel()));
+    }
+
+    static Set<Typewriter> loaded(ServerLevel level) {
+        return Set.copyOf(LOADED.getOrDefault(level, Set.of()));
+    }
+
+    private static Post withThrottle(Post post) {
+        return new Post(post.key(), post.site(), post.stance(), ref -> post.covers().test(ref)
+            || ref.part().equals(THROTTLE) && post.covers().test(new ControlRef(ref.at(), PART)),
+            post.demand(), post.station());
+    }
+
+    private static Optional<double[]> throttle(ServerLevel level, WorldPos at) {
+        return Optional.ofNullable(terminal(level, at)).flatMap(Terminal::hub)
+            .flatMap(hub -> Linkage.analyze(level, hub.points()).throttle(at));
+    }
+
+    private record Throttle(WorldPos anchor) implements Signal {
+        @Override
+        public String part() {
+            return THROTTLE;
+        }
+
+        @Override
+        public Object leaseKey() {
+            return new ControlRef(anchor, PART);
+        }
+
+        @Override
+        public SignalType type() {
+            return THROTTLE_TYPE;
+        }
+
+        @Override
+        public boolean valid(ServerLevel level) {
+            return throttle(level, anchor).isPresent();
+        }
+
+        @Override
+        public Optional<Stances> stance(ServerLevel level) {
+            return Optional.of(Stances.WHEREVER);
+        }
+
+        @Override
+        public Optional<PostKey> requiredPost(ServerLevel level) {
+            return new Channel(anchor).requiredPost(level);
+        }
+
+        @Override
+        public boolean admits(Mob writer) {
+            return new Channel(anchor).admits(writer);
+        }
+
+        @Override
+        public Optional<Reading> feedback() {
+            return Optional.of(level -> throttle(level, anchor)
+                .flatMap(table -> Optional.ofNullable(terminal(level, anchor))
+                    .map(terminal -> Value.of(Tables.normalized(table, terminal.signal())))));
+        }
+
+        @Override
+        public Value commandTarget(ServerLevel level, Value requested) {
+            if (requested instanceof Value.Real(double number)) {
+                return throttle(level, anchor).map(table -> Value.of(Tables.normalized(table,
+                    Tables.nearest(table, number)))).orElse(requested);
+            }
+            return requested;
+        }
+
+        @Override
+        public Write write(ServerLevel level, Mob writer, Value value) {
+            if (!(value instanceof Value.Real(double number)) || THROTTLE_TYPE.check(value).isPresent()) {
+                return Write.REFUSED;
+            }
+            return throttle(level, anchor)
+                .map(table -> new Channel(anchor).write(level, writer, Value.of(Tables.nearest(table, number))))
+                .orElse(Write.REFUSED);
+        }
     }
 
     static void loaded(ServerLevel level, Typewriter hub) {
