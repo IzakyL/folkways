@@ -18,6 +18,11 @@ public interface World {
         return Integer.MIN_VALUE;
     }
 
+    /** The ship this world is read aboard, when a drawing stands on one. */
+    default Optional<HullWorld.View> hull() {
+        return Optional.empty();
+    }
+
     /** Prepares this view on the caller's thread before handing it to a drafting worker. */
     default World snapshot(Area area) {
         return this;

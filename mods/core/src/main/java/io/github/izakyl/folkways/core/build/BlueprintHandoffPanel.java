@@ -29,7 +29,7 @@ public final class BlueprintHandoffPanel {
 
     private boolean excavate;
     private boolean autoDamageControl = true;
-    private boolean hull;
+    private Hull hull = Hull.GROUND;
 
     private BlueprintHandoffPanel(Handing handOff) {
         this.handOff = handOff;
@@ -38,7 +38,7 @@ public final class BlueprintHandoffPanel {
     // What becomes of the blueprint once the page is settled: filed with the colony, or in creative raised at once.
     @FunctionalInterface
     public interface Handing {
-        void hand(boolean excavate, String siteName, boolean raise, boolean autoDamageControl, boolean hull);
+        void hand(boolean excavate, String siteName, boolean raise, boolean autoDamageControl, Hull hull);
     }
 
     public static void open(Handing handOff) {

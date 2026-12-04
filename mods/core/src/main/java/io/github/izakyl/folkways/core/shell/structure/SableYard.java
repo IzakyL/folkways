@@ -87,6 +87,38 @@ public final class SableYard implements Shipyards.Yard {
     }
 
     @Override
+    public boolean reserve(ServerLevel level, UUID structure, BlockPos from, Vec3i size) {
+        ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
+        if (container == null || !(container.getSubLevel(structure) instanceof ServerSubLevel ship) || ship.isRemoved()) {
+            return false;
+        }
+        var plot = ship.getPlot();
+        for (int x = from.getX() >> 4; x <= (from.getX() + Math.max(1, size.getX()) - 1) >> 4; x++) {
+            for (int z = from.getZ() >> 4; z <= (from.getZ() + Math.max(1, size.getZ()) - 1) >> 4; z++) {
+                ChunkPos chunk = new ChunkPos(x, z);
+                if (plot.getChunk(chunk) == null) {
+                    plot.newEmptyChunk(chunk);
+                }
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public Optional<Shipyards.Mass> mass(ServerLevel level, UUID structure) {
+        ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
+        if (container == null || !(container.getSubLevel(structure) instanceof ServerSubLevel ship) || ship.isRemoved()) {
+            return Optional.empty();
+        }
+        var tracker = ship.getMassTracker();
+        Vector3dc centre = tracker.getCenterOfMass();
+        BlockPos origin = ship.getPlot().getCenterBlock();
+        return centre == null ? Optional.empty() : Optional.of(new Shipyards.Mass(tracker.getMass(),
+            new net.minecraft.world.phys.Vec3(centre.x() - origin.getX(), centre.y() - origin.getY(),
+                centre.z() - origin.getZ())));
+    }
+
+    @Override
     public void release(ServerLevel level, UUID structure) {
         PhysicsConstraintHandle holding = held.remove(structure);
         if (holding != null && holding.isValid()) {

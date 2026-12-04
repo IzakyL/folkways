@@ -17,13 +17,13 @@ public final class HullToggle {
     private HullToggle() {
     }
 
-    public static Button button(Consumer<Boolean> chosen) {
+    public static Button button(Consumer<Hull> chosen) {
         boolean[] on = {false};
         Button button = new Button().setText(Component.translatable(TOKEN + ".off"));
         button.setOnClick(event -> {
             on[0] = !on[0];
             button.setText(Component.translatable(TOKEN + (on[0] ? ".on" : ".off")));
-            chosen.accept(on[0]);
+            chosen.accept(on[0] ? Hull.NEW : Hull.GROUND);
         });
         Tokens.name(button, TOKEN);
         button.setDisplay(ModList.get().isLoaded("sable"));

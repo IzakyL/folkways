@@ -181,7 +181,7 @@ public final class HeldBlueprints {
         }
 
         private boolean send(BlockPos corner, Rotation rotation, Mirror mirror, boolean excavate, String siteName,
-                boolean raise, boolean autoDamageControl, boolean hull) {
+                boolean raise, boolean autoDamageControl, Hull chosen) {
             Player player = Minecraft.getInstance().player;
             Optional<UUID> colony = player == null ? Optional.empty() : Books.heldColony(player);
             if (colony.isEmpty()) {
@@ -190,6 +190,8 @@ public final class HeldBlueprints {
                 }
                 return false;
             }
+            // A blueprint set down on a ship is built into it.
+            Hull hull = Hull.at(player.level(), corner, chosen);
             if (!entry.local()) {
                 PacketDistributor.sendToServer(new PlaceBlueprintPacket(colony.get(), entry.id(), siteName, corner,
                     excavate, rotation, mirror, raise, autoDamageControl, hull));

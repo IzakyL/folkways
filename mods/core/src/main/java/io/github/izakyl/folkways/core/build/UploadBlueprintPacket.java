@@ -11,7 +11,7 @@ import net.minecraft.world.level.block.Rotation;
 
 public record UploadBlueprintPacket(UUID colonyId, String name, String siteName, byte[] file, BlockPos anchor,
         boolean airIsEmpty, Rotation rotation, Mirror mirror, boolean raiseInCreative, boolean autoDamageControl,
-        boolean hull)
+        Hull hull)
         implements CustomPacketPayload {
 
     public static final int MAX_BYTES = 24 * 1024;
@@ -31,7 +31,7 @@ public record UploadBlueprintPacket(UUID colonyId, String name, String siteName,
 
     public UploadBlueprintPacket(UUID colonyId, String name, String siteName, byte[] file,
             BlockPos anchor, boolean airIsEmpty, Rotation rotation, Mirror mirror, boolean raiseInCreative) {
-        this(colonyId, name, siteName, file, anchor, airIsEmpty, rotation, mirror, raiseInCreative, true, false);
+        this(colonyId, name, siteName, file, anchor, airIsEmpty, rotation, mirror, raiseInCreative, true, Hull.GROUND);
     }
 
     @Override
@@ -50,7 +50,7 @@ public record UploadBlueprintPacket(UUID colonyId, String name, String siteName,
         buffer.writeEnum(mirror);
         buffer.writeBoolean(raiseInCreative);
         buffer.writeBoolean(autoDamageControl);
-        buffer.writeBoolean(hull);
+        hull.write(buffer);
     }
 
     private static UploadBlueprintPacket decode(RegistryFriendlyByteBuf buffer) {
@@ -63,6 +63,6 @@ public record UploadBlueprintPacket(UUID colonyId, String name, String siteName,
             buffer.readBoolean(),
             buffer.readEnum(Rotation.class),
             buffer.readEnum(Mirror.class),
-            buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean());
+            buffer.readBoolean(), buffer.readBoolean(), Hull.read(buffer));
     }
 }

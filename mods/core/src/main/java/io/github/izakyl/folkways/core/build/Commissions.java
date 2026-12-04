@@ -61,20 +61,18 @@ public final class Commissions {
             Chosen settings, Direction facing, String siteName, Optional<UUID> playerId, String playerName,
             Optional<String> source, boolean autoDamageControl) {
         return file(level, site, pattern, hint, settings, facing, siteName, playerId, playerName, source,
-            autoDamageControl, false);
+            autoDamageControl, Hull.GROUND);
     }
 
-    /** With {@code hull}, the drawing is not set down where it was drawn but built as a new ship standing there. */
+    /** The hull says whether the drawing is set down where it was drawn, built as a new ship or into a ship. */
     static CompletableFuture<Said> file(ServerLevel level, BuildPresence site, Pattern pattern, Hint hint,
             Chosen settings, Direction facing, String siteName, Optional<UUID> playerId, String playerName,
-            Optional<String> source, boolean autoDamageControl, boolean hull) {
+            Optional<String> source, boolean autoDamageControl, Hull hull) {
         return Rounds.drawOnce(level, pattern, hint, settings, facing).thenApply(once -> {
             if (!(once instanceof Rounds.Once.Drafted drafted)) {
                 return new Said(false, ((Rounds.Once.Refused) once).why());
             }
-            Optional<BlockPos> laid = hull
-                ? site.hull(level, drafted.corner(), drafted.blueprint())
-                : Optional.of(drafted.corner());
+            Optional<BlockPos> laid = site.lay(level, hull, drafted.corner(), drafted.blueprint());
             if (laid.isEmpty()) {
                 return new Said(false, Component.translatable(BuildPackets.HULL_UNAVAILABLE));
             }

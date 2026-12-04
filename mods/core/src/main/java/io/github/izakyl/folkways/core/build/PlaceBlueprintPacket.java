@@ -12,7 +12,7 @@ import net.minecraft.world.level.block.Rotation;
 // A blueprint off the server's own shelf, set down by its name: the server has the file, so none is sent.
 public record PlaceBlueprintPacket(UUID colonyId, ResourceLocation blueprint, String siteName, BlockPos anchor,
         boolean airIsEmpty, Rotation rotation, Mirror mirror, boolean raiseInCreative, boolean autoDamageControl,
-        boolean hull)
+        Hull hull)
         implements CustomPacketPayload {
 
     public static final Type<PlaceBlueprintPacket> TYPE = new Type<>(
@@ -23,7 +23,7 @@ public record PlaceBlueprintPacket(UUID colonyId, ResourceLocation blueprint, St
 
     public PlaceBlueprintPacket(UUID colonyId, ResourceLocation blueprint, String siteName, BlockPos anchor,
             boolean airIsEmpty, Rotation rotation, Mirror mirror, boolean raiseInCreative) {
-        this(colonyId, blueprint, siteName, anchor, airIsEmpty, rotation, mirror, raiseInCreative, true, false);
+        this(colonyId, blueprint, siteName, anchor, airIsEmpty, rotation, mirror, raiseInCreative, true, Hull.GROUND);
     }
 
     @Override
@@ -41,7 +41,7 @@ public record PlaceBlueprintPacket(UUID colonyId, ResourceLocation blueprint, St
         buffer.writeEnum(mirror);
         buffer.writeBoolean(raiseInCreative);
         buffer.writeBoolean(autoDamageControl);
-        buffer.writeBoolean(hull);
+        hull.write(buffer);
     }
 
     private static PlaceBlueprintPacket decode(RegistryFriendlyByteBuf buffer) {
@@ -53,6 +53,6 @@ public record PlaceBlueprintPacket(UUID colonyId, ResourceLocation blueprint, St
             buffer.readBoolean(),
             buffer.readEnum(Rotation.class),
             buffer.readEnum(Mirror.class),
-            buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean());
+            buffer.readBoolean(), buffer.readBoolean(), Hull.read(buffer));
     }
 }

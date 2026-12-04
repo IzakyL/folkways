@@ -200,7 +200,7 @@ public final class BuildPackets {
     // A structure file set down whole at anchor, turned and flipped so: filed with the colony, or raised at once.
     private static void setDown(ServerPlayer player, UUID colonyId, String name, Optional<CompoundTag> file,
             String siteName, BlockPos anchor, boolean airIsEmpty, Rotation rotation, Mirror mirror,
-            boolean raiseInCreative, boolean autoDamageControl, boolean hull, Optional<ResourceLocation> source) {
+            boolean raiseInCreative, boolean autoDamageControl, Hull hull, Optional<ResourceLocation> source) {
         Optional<BuildPresence> site = Books.actingFor(player, colonyId)
             .flatMap(colony -> BuildContent.presenceIn(colony.service(BuildContent.ID, Object.class)));
         if (site.isEmpty()) {
@@ -212,7 +212,7 @@ public final class BuildPackets {
             refuse(player, Component.translatable("folkways.blueprint.unreadable"));
             return;
         }
-        if (hull && !Shipyards.available()) {
+        if (hull instanceof Hull.New && !Shipyards.available()) {
             refuse(player, Component.translatable(HULL_UNAVAILABLE));
             return;
         }
@@ -246,14 +246,14 @@ public final class BuildPackets {
     }
 
     private static void filePrepared(ServerPlayer player, UUID colonyId, Blueprint prepared, BlockPos corner,
-            String siteName, boolean raise, boolean autoDamageControl, boolean hull, String source, Direction facing) {
+            String siteName, boolean raise, boolean autoDamageControl, Hull hull, String source, Direction facing) {
         ServerLevel level = player.serverLevel();
         Optional<BuildPresence> site = Books.actingFor(player, colonyId)
             .flatMap(colony -> BuildContent.presenceIn(colony.service(BuildContent.ID, Object.class)));
         if (site.isEmpty()) {
             return;
         }
-        Optional<BlockPos> laid = hull ? site.get().hull(level, corner, prepared) : Optional.of(corner);
+        Optional<BlockPos> laid = site.get().lay(level, hull, corner, prepared);
         if (laid.isEmpty()) {
             refuse(player, Component.translatable(HULL_UNAVAILABLE));
             return;
@@ -309,7 +309,7 @@ public final class BuildPackets {
                 refuse(player, Component.translatable("folkways.draft.stale", packet.pattern().toString()));
                 return;
             }
-            if (packet.hull() && !Shipyards.available()) {
+            if (packet.hull() instanceof Hull.New && !Shipyards.available()) {
                 refuse(player, Component.translatable(HULL_UNAVAILABLE));
                 return;
             }
@@ -326,14 +326,13 @@ public final class BuildPackets {
     }
 
     private static void raiseOnce(ServerLevel level, ServerPlayer player, BuildPresence site, Pattern pattern, Hint hint,
-            Chosen settings, Direction facing, boolean autoDamageControl, boolean hull) {
+            Chosen settings, Direction facing, boolean autoDamageControl, Hull hull) {
         Rounds.logged(Rounds.drawOnce(level, pattern, hint, settings, facing).thenAccept(once -> {
             if (!(once instanceof Rounds.Once.Drafted drafted)) {
                 refuse(player, ((Rounds.Once.Refused) once).why());
                 return;
             }
-            Optional<BlockPos> laid = hull ? site.hull(level, drafted.corner(), drafted.blueprint())
-                : Optional.of(drafted.corner());
+            Optional<BlockPos> laid = site.lay(level, hull, drafted.corner(), drafted.blueprint());
             if (laid.isEmpty()) {
                 refuse(player, Component.translatable(HULL_UNAVAILABLE));
                 return;

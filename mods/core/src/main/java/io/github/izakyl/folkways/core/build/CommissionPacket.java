@@ -10,7 +10,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 public record CommissionPacket(UUID colonyId, ResourceLocation pattern, CompoundTag hint, CompoundTag settings,
-        Direction facing, String siteName, boolean raiseInCreative, boolean autoDamageControl, boolean hull)
+        Direction facing, String siteName, boolean raiseInCreative, boolean autoDamageControl, Hull hull)
         implements CustomPacketPayload {
 
     private static final long MAX_TAG_BYTES = 256 * 1024L;
@@ -23,7 +23,7 @@ public record CommissionPacket(UUID colonyId, ResourceLocation pattern, Compound
 
     public CommissionPacket(UUID colonyId, ResourceLocation pattern, CompoundTag hint,
             CompoundTag settings, Direction facing, String siteName, boolean raiseInCreative) {
-        this(colonyId, pattern, hint, settings, facing, siteName, raiseInCreative, true, false);
+        this(colonyId, pattern, hint, settings, facing, siteName, raiseInCreative, true, Hull.GROUND);
     }
 
     @Override
@@ -40,7 +40,7 @@ public record CommissionPacket(UUID colonyId, ResourceLocation pattern, Compound
         buffer.writeUtf(SiteNames.typed(siteName), SiteNames.WIRE);
         buffer.writeBoolean(raiseInCreative);
         buffer.writeBoolean(autoDamageControl);
-        buffer.writeBoolean(hull);
+        hull.write(buffer);
     }
 
     private static CommissionPacket decode(RegistryFriendlyByteBuf buffer) {
@@ -51,7 +51,7 @@ public record CommissionPacket(UUID colonyId, ResourceLocation pattern, Compound
             tagOf(buffer),
             buffer.readEnum(Direction.class),
             buffer.readUtf(SiteNames.WIRE),
-            buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean());
+            buffer.readBoolean(), buffer.readBoolean(), Hull.read(buffer));
     }
 
     private static CompoundTag tagOf(RegistryFriendlyByteBuf buffer) {

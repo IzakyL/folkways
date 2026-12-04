@@ -34,6 +34,7 @@ import io.github.izakyl.folkways.core.build.draft.Hint;
 import io.github.izakyl.folkways.core.build.draft.Pattern;
 import io.github.izakyl.folkways.core.build.draft.Patterns;
 import io.github.izakyl.folkways.core.build.draft.World;
+import io.github.izakyl.folkways.core.build.Hull;
 import io.github.izakyl.folkways.core.build.HullToggle;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -78,7 +79,7 @@ public final class DraftPanel {
     @FunctionalInterface
     interface HandOff {
         void send(CompoundTag file, BlockPos corner, String siteName, boolean raise, boolean autoDamageControl,
-            boolean hull);
+            Hull hull);
     }
 
     /**
@@ -114,7 +115,7 @@ public final class DraftPanel {
     private Button confirm;
     private Button raiseNow;
     private boolean autoDamageControl = true;
-    private boolean hull;
+    private Hull hull = Hull.GROUND;
     /** The knobs the last preview was drawn with, and how long until changed ones are drawn again. */
     private CompoundTag previewedWith;
     private int previewIn = -1;
@@ -189,6 +190,8 @@ public final class DraftPanel {
         });
         Tokens.name(maintain, "folkways.build.auto_damage_control");
         Button ship = HullToggle.button(chosen -> hull = chosen);
+        // A mark already aboard a ship is built into it; only one on the ground can become a new ship.
+        ship.setDisplay(net.neoforged.fml.ModList.get().isLoaded("sable") && DraftOffer.onShip(hint.anchor(), Hull.GROUND) == Hull.GROUND);
         UIElement page = Rows.page().addChildren(scroller, name.row(), maintain, ship, Rows.actions(confirm, raiseNow));
         page.layout(layout -> layout.flexGrow(1).flexShrink(1).minWidth(0).minHeight(0));
         // A drawing is taken up only while the page is open; one that comes back after it has closed is let go.

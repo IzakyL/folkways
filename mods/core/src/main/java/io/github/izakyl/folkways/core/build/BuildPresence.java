@@ -220,6 +220,20 @@ public final class BuildPresence implements GhostSource {
             });
     }
 
+    /**
+     * The stored cell to set a drawing at {@code corner} down from, as the hull asks: there, in a new ship laid
+     * there, or there in the ship it was drawn on, with room made in that ship for it. Nothing when it cannot be.
+     */
+    Optional<BlockPos> lay(ServerLevel level, Hull hull, BlockPos corner, Blueprint drawing) {
+        return switch (hull) {
+            case Hull.Ground ground -> Optional.of(corner);
+            case Hull.New fresh -> hull(level, corner, drawing);
+            case Hull.Into into -> WorldPos.of(level, corner).realm().equals(new Realm.Frame(into.frame()))
+                && Shipyards.reserve(level, into.frame(), corner, drawing.volume().size())
+                ? Optional.of(corner) : Optional.empty();
+        };
+    }
+
     /** Lets a ship this colony moored go; false when it holds no such ship. */
     boolean launch(UUID ship) {
         if (!moored.remove(ship)) {
@@ -1085,6 +1099,7 @@ public final class BuildPresence implements GhostSource {
             List<BlockPos> marks = drawing == null ? List.of() : switch (drawing.hint()) {
                 case Hint.Zone zone -> List.of(zone.min(), zone.max());
                 case Hint.Path path -> path.points();
+                case Hint.Socket socket -> List.of(socket.at());
             };
             String pattern = drawing == null ? "blueprint"
                 : drawing.source().isPresent() ? "inline" : drawing.pattern().toString();

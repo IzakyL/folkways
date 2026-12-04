@@ -340,7 +340,7 @@ public final class SableShipyardGameTests {
         Pattern pattern = Pattern.inline(PATTERN, SOURCE);
         Chosen settings = Chosen.load(pattern.knobs(), new CompoundTag());
         var filed = Commissions.file(level, presence, pattern, new Hint.Zone(corner, corner.east().south()), settings,
-            Direction.NORTH, "Hull", Optional.empty(), "", Optional.of(SOURCE), true, true);
+            Direction.NORTH, "Hull", Optional.empty(), "", Optional.of(SOURCE), true, Hull.NEW);
         UUID[] ship = {null};
         Cleanup.on(helper, () -> {
             colony.raze();

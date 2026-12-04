@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.front.api.Books;
 import io.github.izakyl.folkways.core.shell.create.build.CreateSchematicDraft;
 import io.github.izakyl.folkways.core.build.BlueprintHandoffPanel;
 import io.github.izakyl.folkways.core.build.BlueprintUploads;
+import io.github.izakyl.folkways.core.build.Hull;
 import io.github.izakyl.folkways.core.build.UploadBlueprintPacket;
 import java.util.Optional;
 import java.util.UUID;
@@ -17,7 +18,7 @@ public final class CreateBlueprintHandoff {
     }
 
     public static void handOff(boolean excavate, String siteName, boolean raise, boolean autoDamageControl,
-            boolean hull) {
+            Hull chosen) {
         Minecraft minecraft = Minecraft.getInstance();
         Player player = minecraft.player;
         if (player == null) {
@@ -36,7 +37,7 @@ public final class CreateBlueprintHandoff {
         var schematic = draft.get();
         BlueprintUploads.send(new UploadBlueprintPacket(book.get(), schematic.name(), siteName, schematic.bytes(),
             schematic.anchor(), excavate, schematic.settings().getRotation(), schematic.settings().getMirror(),
-            raise, autoDamageControl, hull),
+            raise, autoDamageControl, Hull.at(player.level(), schematic.anchor(), chosen)),
             PacketDistributor::sendToServer);
     }
 

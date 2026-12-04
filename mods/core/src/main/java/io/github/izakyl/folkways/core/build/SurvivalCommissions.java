@@ -291,6 +291,7 @@ public final class SurvivalCommissions implements Commissioning.Source {
         List<BlockPos> anchors = switch (hint) {
             case Hint.Path path -> ready.resolvedPath().isEmpty() ? path.points() : ready.resolvedPath();
             case Hint.Zone zone -> List.of(zone.min(), zone.max());
+            case Hint.Socket socket -> List.of(socket.at());
         };
         Optional<Commissioning.Drawing.RailConnections> connections = Optional.empty();
         if (pattern.equals(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "railway"))) {
