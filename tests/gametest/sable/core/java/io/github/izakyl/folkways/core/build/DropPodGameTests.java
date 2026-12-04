@@ -1,5 +1,26 @@
 package io.github.izakyl.folkways.core.build;
 
+import io.github.izakyl.folkways.core.colony.api.Claimed;
+import io.github.izakyl.folkways.core.colony.api.Colonies;
+import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.combat.api.Vehicles;
+import io.github.izakyl.folkways.core.command.combat.group.UnitGroups;
+import io.github.izakyl.folkways.core.facility.api.Controls;
+import io.github.izakyl.folkways.core.facility.api.control.Signal;
+import io.github.izakyl.folkways.core.facility.api.control.Value;
+import io.github.izakyl.folkways.vanilla.person.PersonContent;
+import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
+import java.util.List;
+import java.util.LinkedHashMap;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.vanilla.droppod.DropPodContent;
 import io.github.izakyl.folkways.vanilla.droppod.DropPodEntity;
@@ -114,31 +135,224 @@ public final class DropPodGameTests {
         });
     }
 
-    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 100)
-    public static void aPodOnAShipFiresThroughTheGate(GameTestHelper helper) {
-        var deck = SableShipyardGameTests.deck(helper, new BlockPos(84, 100, 156), 3);
+    private record LandingRig(SableShipyardGameTests.Deck deck, LauncherBlockEntity gate,
+                              DropPodEntity pod, Signal fire, BlockPos floor) {
+        ServerLevel level() {
+            return deck.level();
+        }
+
+        Vec3 estimate() {
+            var axes = ((Value.Vector) fire.readings().get("landing").read(level()).orElseThrow()).values();
+            return new Vec3(axes.get(0), axes.get(1), axes.get(2));
+        }
+
+        void launch(GameTestHelper helper) {
+            helper.assertTrue(fire.write(level(), null, Value.PULSE) == Signal.Write.WRITTEN, "fire pulse accepted");
+            helper.assertTrue(!gate.loaded(), "ship gate cleared");
+        }
+    }
+
+    private static LandingRig landingRig(GameTestHelper helper, int x) {
+        var deck = SableShipyardGameTests.deck(helper, new BlockPos(x, 100, 192), 3);
         var level = deck.level();
+        var floor = new BlockPos(x, 70, 192);
+        var previous = new LinkedHashMap<BlockPos, BlockState>();
+        for (BlockPos cell : BlockPos.betweenClosed(floor.offset(-12, 0, -12), floor.offset(12, 0, 12))) {
+            BlockPos saved = cell.immutable();
+            previous.put(saved, level.getBlockState(saved));
+            level.setBlockAndUpdate(saved, Blocks.STONE.defaultBlockState());
+        }
+        Cleanup.on(helper, () -> previous.forEach(level::setBlockAndUpdate));
         BlockPos pos = deck.stored(deck.deck().below());
         var gate = tube(level, pos);
         var pod = load(helper, pos);
-        var rider = EntityType.PIG.create(level);
+        var fire = Controls.signal(level, WorldSpaces.at(level, pos), "fire").orElseThrow(() -> new AssertionError("gate control resolves"));
+        return new LandingRig(deck, gate, pod, fire, floor);
+    }
+
+    private static Colony colony(GameTestHelper helper) {
+        var colony = Colonies.mint(helper.getLevel().getServer());
+        Cleanup.on(helper, colony::raze);
+        return colony;
+    }
+
+    private static ResidentEntity resident(GameTestHelper helper, Colony colony, Vec3 feet) {
+        var body = PersonBody.RESIDENT.get().create(helper.getLevel());
+        body.setPos(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(2, 2, 2))));
+        body.setNoAi(true);
+        helper.assertTrue(helper.getLevel().addFreshEntity(body), "resident spawned");
+        Cleanup.on(helper, body::discard);
+        helper.assertTrue(colony.hold(PersonContent.ID, Claimed.Entity.of(body)).isPresent(),
+            "resident registered with colony");
+        body.joinColony(colony.id());
+        colony.entered(body);
+        body.pack().setItem(0, new ItemStack(Items.COOKED_BEEF, 32));
+        body.setPos(feet);
+        return body;
+    }
+
+    private static void board(GameTestHelper helper, DropPodEntity pod, ResidentEntity rider) {
         rider.setPos(pod.position());
-        level.addFreshEntity(rider);
-        Cleanup.on(helper, rider::discard);
-        helper.assertTrue(rider.startRiding(pod), "rider boarded");
+        var result = Vehicles.of(pod).orElseThrow().board(pod, rider, 0);
+        helper.assertTrue(result.accepted(), "resident boarded: " + result.key()
+            + ", resident=" + rider.position() + ", pod=" + pod.position()
+            + ", vehicle=" + rider.getVehicle() + ", owner=" + pod.owner());
+    }
+
+    private static double horizontal(Vec3 a, Vec3 b) {
+        return Math.hypot(a.x - b.x, a.z - b.z);
+    }
+
+    private static void assertLanding(GameTestHelper helper, LandingRig rig, DropPodEntity pod, Vec3 estimate) {
+        helper.assertTrue(pod.landed(), "pod landed");
+        helper.assertTrue(Math.abs(pod.getY() - rig.floor().getY() - 1) < .2, "pod landed on ground: " + pod.position());
+        helper.assertTrue(horizontal(pod.position(), estimate) <= 1.5,
+            "actual landing " + pod.position() + " matches estimate " + estimate);
+    }
+
+    private static void assertStanding(GameTestHelper helper, DropPodEntity pod, ResidentEntity rider) {
+        var level = helper.getLevel();
+        BlockPos feet = rider.blockPosition();
+        helper.assertTrue(rider.isAlive() && rider.getVehicle() == null, "resident disembarked alive");
+        helper.assertTrue(horizontal(pod.position(), rider.position()) >= .5
+            && horizontal(pod.position(), rider.position()) <= 4, "resident stands beside the pod");
+        helper.assertTrue(level.isEmptyBlock(feet) && level.isEmptyBlock(feet.above())
+            && level.getBlockState(feet.below()).isFaceSturdy(level, feet.below(), Direction.UP),
+            "resident stands in a clear cell with solid footing: " + feet);
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 100)
+    public static void aPodOnAShipFiresThroughTheGate(GameTestHelper helper) {
+        var rig = landingRig(helper, 84);
+        var colony = colony(helper);
+        var rider = resident(helper, colony, Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(2, 2, 2))));
+        var groups = UnitGroups.of(colony);
+        var squad = groups.stopSelection(List.of(rider));
+        board(helper, rig.pod(), rider);
+        float health = rider.getHealth();
+        helper.onEachTick(() -> helper.assertTrue(rider.getHealth() == health, "resident took no damage"));
         helper.runAtTickTime(20, () -> {
-            helper.assertTrue(pod.docked(), "docked until fire");
-            helper.assertTrue(pod.getFirstPassenger() == rider, "passenger stays in pod");
-            gate.fire();
-            helper.assertTrue(!gate.loaded(), "ship gate cleared");
-        });
-        helper.runAtTickTime(45, () -> {
-            helper.assertTrue(pod.getY() < 98, "pod moved below ship: " + pod.position()
-                + " velocity " + pod.getDeltaMovement() + " age " + pod.tickCount);
-            helper.assertTrue(pod.getFirstPassenger() == rider || pod.landed(), "rider not lost");
-            helper.succeed();
+            helper.assertTrue(rig.pod().docked() && rig.pod().getFirstPassenger() == rider, "passenger stays in loaded pod");
+            Vec3 estimate = rig.estimate();
+            helper.assertTrue(horizontal(estimate, rig.pod().position()) < 1.5
+                && Math.abs(estimate.y - rig.floor().getY() - 1) < .2, "level ship predicts ground directly below");
+            rig.launch(helper);
+            helper.startSequence().thenWaitUntil(() -> assertLanding(helper, rig, rig.pod(), estimate))
+                .thenExecuteAfter(5, () -> {
+                    assertStanding(helper, rig.pod(), rider);
+                    helper.assertTrue(groups.ofResident(rider.getUUID()).orElseThrow() == squad, "original squad retained");
+                }).thenSucceed();
         });
     }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 100)
+    public static void impactHurtsEnemiesButNotResidentsOrBlocks(GameTestHelper helper) {
+        var rig = landingRig(helper, 116);
+        var colony = colony(helper);
+        var rider = resident(helper, colony, rig.pod().position());
+        board(helper, rig.pod(), rider);
+        Vec3 estimate = rig.estimate();
+        var friendly = resident(helper, colony, estimate.add(-2, 0, 0));
+        var enemy = EntityType.ZOMBIE.create(rig.level());
+        // Keep AI physics enabled so the zombie can actually travel when knocked back.
+        enemy.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0);
+        enemy.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE).setBaseValue(0);
+        enemy.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.CARVED_PUMPKIN));
+        enemy.setPos(estimate.add(2, 0, 0));
+        rig.level().addFreshEntity(enemy);
+        Cleanup.on(helper, enemy::discard);
+        float friendlyHealth = friendly.getHealth();
+        float enemyHealth = enemy.getHealth();
+        Vec3 enemyStart = enemy.position();
+        var fragile = new LinkedHashMap<BlockPos, BlockState>();
+        BlockPos centre = BlockPos.containing(estimate);
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            fragile.put(centre.relative(direction, 2).relative(direction.getClockWise(), 2), Blocks.GLASS.defaultBlockState());
+            BlockPos flower = centre.relative(direction, 2).relative(direction.getClockWise());
+            rig.level().setBlockAndUpdate(flower.below(), Blocks.DIRT.defaultBlockState());
+            fragile.put(flower, Blocks.POPPY.defaultBlockState());
+        }
+        fragile.forEach(rig.level()::setBlockAndUpdate);
+        Cleanup.on(helper, () -> fragile.keySet().forEach(cell -> rig.level().removeBlock(cell, false)));
+        rig.launch(helper);
+        helper.startSequence().thenWaitUntil(() -> assertLanding(helper, rig, rig.pod(), estimate))
+            .thenExecuteAfter(4, () -> {
+                helper.assertTrue(enemy.getHealth() < enemyHealth, "enemy damaged by impact");
+                helper.assertTrue(horizontal(enemy.position(), enemyStart) > .25
+                    && horizontal(enemy.position(), rig.pod().position()) > horizontal(enemyStart, rig.pod().position()),
+                    "enemy knocked away from impact: " + enemyStart + " -> " + enemy.position());
+                helper.assertTrue(friendly.getHealth() == friendlyHealth, "colony resident unharmed");
+                fragile.forEach((cell, state) -> helper.assertTrue(rig.level().getBlockState(cell).equals(state),
+                    "fragile block intact at " + cell));
+            }).thenSucceed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 100)
+    public static void tiltedShipPredictsAnOffsetLanding(GameTestHelper helper) {
+        var rig = landingRig(helper, 148);
+        var pose = rig.deck().ship().logicalPose();
+        pose.orientation().rotateZ(Math.toRadians(20));
+        Vec3 underneath = rig.deck().space().toWorld(Vec3.atBottomCenterOf(rig.deck().deck().below()).add(0, .125, 0));
+        Vec3 estimate = rig.estimate();
+        helper.assertTrue(horizontal(estimate, underneath) > 3, "tilt shifts the predicted landing more than three blocks");
+        rig.launch(helper);
+        helper.succeedWhen(() -> assertLanding(helper, rig, rig.pod(), estimate));
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 700)
+    public static void landedCrewPodExpiresWithoutDrops(GameTestHelper helper) {
+        var rig = landingRig(helper, 180);
+        helper.runAtTickTime(10, () -> {
+            var rider = resident(helper, colony(helper), rig.pod().position());
+            board(helper, rig.pod(), rider);
+            Vec3 estimate = rig.estimate();
+            rig.launch(helper);
+            helper.startSequence().thenWaitUntil(() -> assertLanding(helper, rig, rig.pod(), estimate))
+                .thenExecuteAfter(5, () -> assertStanding(helper, rig.pod(), rider))
+                .thenExecuteAfter(570, () -> helper.assertTrue(!rig.pod().isRemoved(), "pod remains temporarily after landing"))
+                .thenExecuteAfter(30, () -> {
+                    helper.assertTrue(rig.pod().isRemoved(), "pod expires about 600 ticks after landing");
+                    helper.assertTrue(rig.level().getEntitiesOfClass(ItemEntity.class,
+                        new AABB(estimate, estimate).inflate(6)).isEmpty(), "no items dropped by self-destruction");
+                }).thenSucceed();
+        });
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 120)
+    public static void flightSurvivesEntitySaveAndReload(GameTestHelper helper) {
+        var rig = landingRig(helper, 212);
+        helper.runAtTickTime(10, () -> {
+            var colony = colony(helper);
+            var rider = resident(helper, colony, rig.pod().position());
+            board(helper, rig.pod(), rider);
+            Vec3 estimate = rig.estimate();
+            rig.launch(helper);
+            helper.runAtTickTime(18, () -> {
+                helper.assertTrue(!rig.pod().docked() && !rig.pod().landed(), "saved in flight");
+                var position = rig.pod().position();
+                var velocity = rig.pod().getDeltaMovement();
+                var saved = new CompoundTag();
+                helper.assertTrue(rig.pod().save(saved), "pod and its passenger saved");
+                rider.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                rig.pod().remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                var restored = (DropPodEntity) EntityType.loadEntityRecursive(saved, rig.level(), entity -> entity);
+                helper.assertTrue(restored != null && rig.level().tryAddFreshEntityWithPassengers(restored), "pod tree restored");
+                Cleanup.on(helper, restored::discard);
+                helper.assertTrue(restored.getFirstPassenger() instanceof ResidentEntity, "resident restored with pod");
+                var passenger = (ResidentEntity) restored.getFirstPassenger();
+                Cleanup.on(helper, passenger::discard);
+                helper.assertTrue(passenger.getUUID().equals(rider.getUUID()), "same resident restored");
+                helper.assertTrue(restored.position().distanceTo(position) < .01
+                    && restored.getDeltaMovement().distanceTo(velocity) < .01, "position and velocity persisted");
+                helper.startSequence().thenWaitUntil(() -> assertLanding(helper, rig, restored, estimate))
+                    .thenExecuteAfter(5, () -> {
+                        assertStanding(helper, restored, passenger);
+                        helper.assertTrue(passenger.colonyId().orElseThrow().equals(colony.id()), "colony retained across reload");
+                    }).thenSucceed();
+            });
+        });
+    }
+
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 200)
     public static void aResidentStaysWithAPistonLoadedPodOnAShip(GameTestHelper helper) {
         var deck = SableShipyardGameTests.deck(helper, new BlockPos(100, 100, 156), 3);
