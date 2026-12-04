@@ -1557,6 +1557,8 @@
   "folkways.ship.placed": "%s；已铺设 %s 段连接件把它接入船体",
   "folkways.ship.unconnected": "%s；船上暂无可连接其 %s 接口的位置",
   "folkways.ship.not_aboard": "该接口不在此处的船上",
+  "folkways.ship.dock": "吸附到船上最近的%s；其余接口由连接件接入",
+  "folkways.ship.dock.free": "放在船上此处；接口由连接件接入",
   "folkways.ship.card.title": "船只：%s 个舱室",
   "folkways.ship.card.mass": "质量 %s kg，重心位于 %s",
   "folkways.ship.card.unreachable": "无法步行到达%s",
