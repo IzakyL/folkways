@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 import net.neoforged.neoforge.common.NeoForge;
@@ -66,7 +67,24 @@ public final class HubPosts {
 
     private static Optional<double[]> throttle(ServerLevel level, WorldPos at) {
         return Optional.ofNullable(terminal(level, at)).flatMap(Terminal::hub)
-            .flatMap(hub -> Linkage.analyze(level, hub.points()).throttle(at));
+            .flatMap(hub -> analysis(level, hub).throttle(at));
+    }
+
+    private record Analysed(long tick, List<BlockPos> points, Linkage.Result result) {
+    }
+
+    private static final Map<Typewriter, Analysed> ANALYSED = new java.util.WeakHashMap<>();
+
+    /** One analysis per typewriter per tick: throttle discovery, validity and feedback all read it. */
+    private static Linkage.Result analysis(ServerLevel level, Typewriter hub) {
+        long now = level.getGameTime();
+        List<BlockPos> points = hub.points();
+        Analysed cached = ANALYSED.get(hub);
+        if (cached == null || cached.tick() != now || !cached.points().equals(points)) {
+            cached = new Analysed(now, points, Linkage.analyze(level, points));
+            ANALYSED.put(hub, cached);
+        }
+        return cached.result();
     }
 
     private record Throttle(WorldPos anchor) implements Signal {

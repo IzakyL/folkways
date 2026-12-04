@@ -32,7 +32,8 @@ public final class Tables {
     }
 
     public static double[] analogTransmission() {
-        return of(i -> 1 - i / 16.0);
+        // Simulated 1.3.x: no signal passes rotation unchanged, full signal disconnects the output.
+        return of(i -> i == 0 ? 1 : i == 15 ? 0 : 1 - i / 16.0);
     }
 
     public static double[] chainGearshift(boolean inverse) {

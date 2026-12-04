@@ -34,7 +34,8 @@ public final class LinkageTest {
     public void kineticTablesAndThrottle() {
         double[] analog = Tables.analogTransmission();
         assertEquals(1, analog[0], 0);
-        assertEquals(1 / 16.0, analog[15], 0);
+        assertEquals(0, analog[15], 0);
+        assertEquals(1 - 14 / 16.0, analog[14], 0);
         assertEquals(1, Tables.chainGearshift(false)[0], 0);
         assertEquals(1.125, Tables.chainGearshift(false)[1], 0);
         assertEquals(2, Tables.chainGearshift(false)[15], 0);
