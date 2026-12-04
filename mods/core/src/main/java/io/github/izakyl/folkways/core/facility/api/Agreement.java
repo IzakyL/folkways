@@ -50,7 +50,7 @@ final class Agreement implements Node {
             }
             Optional<Reading> feedback = signal.get().commandFeedback();
             if (feedback.isPresent() && feedback.get().read(level)
-                    .filter(read -> expect.type().agrees(expect.target(), read)).isEmpty()) {
+                    .filter(read -> expect.type().agrees(signal.get().commandTarget(level, expect.target()), read)).isEmpty()) {
                 return false;
             }
         }

@@ -69,6 +69,8 @@ interface Motion extends Control {                     // 可驱动的运动部�
 同一个位置由优先级高的适配器决定。原版方块的适配器在 `core/shell/neoforge`，集成的在各自的 `core/shell/<集成>`。
 控件只是候选，被某个设施按名字引用后才有意义。
 
+控制联动分析从已知元件推导终端到效果的传递表，并为无法解析的路径报告带位置的拒绝原因。
+
 ### 设施
 
 ```java
@@ -260,3 +262,5 @@ interface Scope { boolean allows(Affected affected); }   // Scope.COLONY，或 S
 - **Core**：以上所有机制和 API，不包含具体玩法内容。
 - **Vanilla**：原版方块上的职业、持有物种类、内置 pattern 和区划种类。
 - **扩展**（Airline、Assistant）：在 Core 的 API 上注册自己的设施、图纸和工具。
+
+模组可在 `assets/<modid>/folkways_guide/` 下提供助手指南；章节可用 `requires` 声明仅当所列模组中至少一个已加载且其可选集成已启用时才提供。

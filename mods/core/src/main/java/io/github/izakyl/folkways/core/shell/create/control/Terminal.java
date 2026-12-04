@@ -6,7 +6,6 @@ import io.github.izakyl.folkways.core.shell.create.dispatch.PackageNetworks;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -20,11 +19,6 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public final class Terminal extends BlockEntity {
     static final ResourceLocation RECEIVER = ResourceLocation.fromNamespaceAndPath("create", "redstone_link");
-    static final ResourceLocation CHAIN_GEARSHIFT =
-        ResourceLocation.fromNamespaceAndPath("create", "adjustable_chain_gearshift");
-    private static final ResourceLocation ANALOG_TRANSMISSION =
-        ResourceLocation.fromNamespaceAndPath("simulated", "analog_transmission");
-
     private BlockPos owner;
     private UUID hubId;
     private Mob writer;
@@ -81,20 +75,7 @@ public final class Terminal extends BlockEntity {
         if (level != null && level.isClientSide() && published >= 0) {
             return published;
         }
-        int value = output();
-        if (level != null) {
-            for (Direction side : Direction.values()) {
-                BlockPos cell = worldPosition.relative(side);
-                if (!level.hasChunkAt(cell)) {
-                    continue;
-                }
-                var adjacent = BuiltInRegistries.BLOCK.getKey(level.getBlockState(cell).getBlock());
-                if (adjacent.equals(CHAIN_GEARSHIFT) || adjacent.equals(ANALOG_TRANSMISSION)) {
-                    return 15 - value;
-                }
-            }
-        }
-        return value;
+        return output();
     }
 
     /** Drives a copied terminal during an assistant probe. */

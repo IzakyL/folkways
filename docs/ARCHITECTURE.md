@@ -75,6 +75,8 @@ blocks, capabilities and entities every time, and the highest-priority adapter w
 in `core/shell/neoforge` and integration adapters in their own `core/shell/<integration>`. A control is only a
 candidate until a facility refers to it by name.
 
+Control linkage analysis derives terminal-to-effect transfer tables from known elements and reports located rejections for unresolved paths.
+
 ### Facilities
 
 ```java
@@ -304,3 +306,6 @@ The assistant's tools, buildings' `on_built` scripts and the Starlark runtime (`
 - **Core**: every mechanism and API above, with no specific gameplay content.
 - **Vanilla**: vocations on vanilla blocks, holding kinds, built-in patterns and district kinds.
 - **Extensions** (Airline, Assistant): register their own facilities, drawings and tools on Core's APIs.
+
+Mods contribute assistant guidance under `assets/<modid>/folkways_guide/`; chapters can declare `requires` to
+be offered only when at least one of the listed mods is loaded and its optional integration is enabled.
