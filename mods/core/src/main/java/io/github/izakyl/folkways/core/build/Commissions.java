@@ -68,6 +68,10 @@ public final class Commissions {
     static CompletableFuture<Said> file(ServerLevel level, BuildPresence site, Pattern pattern, Hint hint,
             Chosen settings, Direction facing, String siteName, Optional<UUID> playerId, String playerName,
             Optional<String> source, boolean autoDamageControl, Hull hull) {
+        if (hint instanceof Hint.Socket socket) {
+            return ShipModules.file(level, site, pattern, socket, settings, facing, siteName, playerId, playerName,
+                source, autoDamageControl);
+        }
         return Rounds.drawOnce(level, pattern, hint, settings, facing).thenApply(once -> {
             if (!(once instanceof Rounds.Once.Drafted drafted)) {
                 return new Said(false, ((Rounds.Once.Refused) once).why());

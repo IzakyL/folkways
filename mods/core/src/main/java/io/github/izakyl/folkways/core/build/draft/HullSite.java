@@ -36,7 +36,7 @@ public final class HullSite implements StarlarkValue {
     }
 
     @StarlarkMethod(name = "sockets", doc = "The sockets the ship shows, nearest first: a door or doorway (walk),"
-        + " a shaft end (shaft), a redstone link (redstone), a terminal or typewriter (control), and those built"
+        + " a shaft end (shaft), a redstone link transmitter (redstone), a receiver or control terminal (control), and those built"
         + " modules marked with socket:<type> labels. type picks one kind.",
         parameters = {@Param(name = "type", defaultValue = "None", named = true, allowedTypes = {
             @net.starlark.java.annot.ParamType(type = String.class),

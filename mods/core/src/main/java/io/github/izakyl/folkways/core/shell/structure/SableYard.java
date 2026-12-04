@@ -96,8 +96,16 @@ public final class SableYard implements Shipyards.Yard {
         for (int x = from.getX() >> 4; x <= (from.getX() + Math.max(1, size.getX()) - 1) >> 4; x++) {
             for (int z = from.getZ() >> 4; z <= (from.getZ() + Math.max(1, size.getZ()) - 1) >> 4; z++) {
                 ChunkPos chunk = new ChunkPos(x, z);
-                if (plot.getChunk(chunk) == null) {
+                if (!plot.contains(chunk)) {
+                    return false;
+                }
+                if (plot.getChunk(plot.toLocal(chunk)) != null || plot.getChunk(chunk) != null) {
+                    continue;
+                }
+                try {
                     plot.newEmptyChunk(chunk);
+                } catch (IllegalStateException present) {
+                    // Sable already holds this chunk of the plot.
                 }
             }
         }

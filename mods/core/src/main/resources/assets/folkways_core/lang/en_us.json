@@ -1554,5 +1554,8 @@
   "folkways.build.hull.off": "Build as a Sable ship: Off",
   "folkways.build.hull.on": "Build as a Sable ship: On",
   "folkways.build.hull.unavailable": "No ship can be laid here without Sable",
+  "folkways.ship.placed": "%s; %s connector(s) laid to join it to the ship",
+  "folkways.ship.unconnected": "%s; nothing aboard to join its %s socket(s) to yet",
+  "folkways.ship.not_aboard": "That socket is not on a ship here",
   "folkways.building.moored": "%s stays moored until it is launched"
 }

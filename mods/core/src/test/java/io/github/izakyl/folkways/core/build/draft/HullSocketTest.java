@@ -104,10 +104,8 @@ public final class HullSocketTest {
             DoubleBlockHalf.UPPER));
         BoundingBox box = new BoundingBox(0, 0, 0, 6, 3, 6);
         var found = HullSocket.scan(at -> blocks.getOrDefault(at, Blocks.AIR.defaultBlockState()), box);
-        assertEquals(1, found.size());
-        HullSocket door = found.getFirst();
-        assertEquals(new BlockPos(3, 1, 3), door.cell());
-        assertEquals("walk", door.type());
-        assertEquals(Direction.Axis.X, door.facing().getAxis());
+        // A door joins both its sides.
+        assertEquals(Set.of(new HullSocket(new BlockPos(3, 1, 3), Direction.EAST, "walk"),
+            new HullSocket(new BlockPos(3, 1, 3), Direction.WEST, "walk")), Set.copyOf(found));
     }
 }

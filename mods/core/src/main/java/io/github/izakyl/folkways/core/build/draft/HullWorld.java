@@ -64,12 +64,14 @@ public final class HullWorld implements World {
 
     /** Every socket of the ship: those its blocks show and those its built modules recorded. */
     public static List<HullSocket> sockets(Level level, UUID frame, BoundingBox box) {
-        List<HullSocket> found = new ArrayList<>(HullSocket.scan(level::getBlockState, box));
+        // What a module recorded about its own sockets stands over what its blocks suggest.
+        List<HullSocket> found = new ArrayList<>();
         for (var source : RECORDED) {
-            for (HullSocket socket : source.apply(level, frame)) {
-                if (found.stream().noneMatch(seen -> seen.cell().equals(socket.cell()))) {
-                    found.add(socket);
-                }
+            found.addAll(source.apply(level, frame));
+        }
+        for (HullSocket socket : HullSocket.scan(level::getBlockState, box)) {
+            if (found.stream().noneMatch(seen -> seen.cell().equals(socket.cell()))) {
+                found.add(socket);
             }
         }
         return List.copyOf(found);

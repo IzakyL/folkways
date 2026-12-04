@@ -457,6 +457,14 @@ public final class BuildPresence implements GhostSource {
         return filed;
     }
 
+    /** The order waits until every one of {@code after} is built or given up. */
+    void follow(UUID order, Set<UUID> after) {
+        if (!after.isEmpty()) {
+            book.following(order, after);
+            keep();
+        }
+    }
+
     void expectDemolition(UUID order, Map<BlockPos, BlockState> expected) {
         demolitionStates.put(order, Map.copyOf(expected));
         keep();

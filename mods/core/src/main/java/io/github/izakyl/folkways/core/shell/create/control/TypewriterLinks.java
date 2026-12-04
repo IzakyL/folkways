@@ -1,6 +1,9 @@
 package io.github.izakyl.folkways.core.shell.create.control;
 
+import com.simibubi.create.content.redstone.link.LinkBehaviour;
 import com.simibubi.create.content.redstone.link.RedstoneLinkBlock;
+import com.simibubi.create.content.redstone.link.RedstoneLinkBlockEntity;
+import net.minecraft.nbt.CompoundTag;
 import io.github.izakyl.folkways.core.world.api.BlockLinks;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.LinkedHashMap;
@@ -35,6 +38,10 @@ final class TypewriterLinks implements BlockLinks.Linker {
             return Optional.of("other_structure");
         }
         var entity = level.getBlockEntity(target);
+        if (entity instanceof RedstoneLinkBlockEntity receiver && receiver.getBehaviour(LinkBehaviour.TYPE) == null) {
+            // Create constructs a receiver's link behaviour on its first read; one just built has had none.
+            receiver.readClient(new CompoundTag(), level.registryAccess());
+        }
         if (entity instanceof Terminal terminal) {
             terminal.reconcile();
             return terminal.unbound() || terminal.belongsTo(writer) ? Optional.empty() : Optional.of("bound");

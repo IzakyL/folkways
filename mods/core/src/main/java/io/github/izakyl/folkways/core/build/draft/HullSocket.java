@@ -119,8 +119,8 @@ public record HullSocket(BlockPos cell, Direction facing, String type) {
 
     /**
      * The sockets the blocks of a hull show by themselves within {@code box}: doors and two-high doorways in a
-     * wall to walk through, the open ends of shafts, redstone links as inputs and control terminals and
-     * typewriters as outputs.
+     * wall to walk through, the open ends of shafts, redstone link transmitters as inputs and receivers and control
+     * terminals as outputs.
      */
     public static List<HullSocket> scan(Function<BlockPos, BlockState> blocks, BoundingBox box) {
         List<HullSocket> found = new ArrayList<>();
@@ -135,18 +135,22 @@ public record HullSocket(BlockPos cell, Direction facing, String type) {
             if (type == null) {
                 continue;
             }
-            Optional<Direction> facing;
+            BlockPos cell = at.immutable();
             if (type.equals(SHAFT)) {
                 Direction.Axis axis = state.getValue(BlockStateProperties.AXIS);
-                facing = Direction.stream().filter(side -> side.getAxis() == axis && air.test(at.relative(side)))
-                    .findFirst();
+                Direction.stream().filter(side -> side.getAxis() == axis && air.test(cell.relative(side)))
+                    .findFirst().ifPresent(side -> found.add(new HullSocket(cell, side, type)));
+            } else if (type.equals(WALK)) {
+                // A doorway joins both its sides: either can be walked up to.
+                for (Direction side : Direction.Plane.HORIZONTAL) {
+                    if (air.test(cell.relative(side)) && air.test(cell.relative(side).above())
+                            && !solid.test(cell.relative(side.getOpposite()))) {
+                        found.add(new HullSocket(cell, side, type));
+                    }
+                }
             } else {
-                Predicate<BlockPos> open = type.equals(WALK) ? air.or(cell -> inside.test(cell)
-                    && blocks.apply(cell).getBlock() instanceof DoorBlock) : air;
-                facing = outward(at, type, open, solid);
+                outward(cell, type, air, solid).ifPresent(side -> found.add(new HullSocket(cell, side, type)));
             }
-            BlockPos cell = at.immutable();
-            facing.ifPresent(side -> found.add(new HullSocket(cell, side, type)));
         }
         return List.copyOf(found);
     }
@@ -157,12 +161,14 @@ public record HullSocket(BlockPos cell, Direction facing, String type) {
             return state.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER ? WALK : null;
         }
         String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
-        if (id.equals("folkways_core:control_terminal") || id.endsWith("typewriter")
-                && id.startsWith("folkways_core:")) {
+        if (id.equals("folkways_core:control_terminal")) {
             return CONTROL;
         }
         if (id.equals("create:redstone_link")) {
-            return REDSTONE;
+            // A receiver sends a signal out like a terminal; a transmitter takes one in.
+            return state.hasProperty(BlockStateProperties.POWERED) && state.getValues().keySet().stream()
+                .anyMatch(property -> property.getName().equals("receiver")
+                    && Boolean.TRUE.equals(state.getValue(property))) ? CONTROL : REDSTONE;
         }
         if (id.startsWith("create:") && id.endsWith("shaft") && state.hasProperty(BlockStateProperties.AXIS)) {
             return SHAFT;
