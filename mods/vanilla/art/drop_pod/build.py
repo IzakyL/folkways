@@ -33,7 +33,8 @@ VARIANTS = {
     "emplacement_pod": ANDESITE,
     "armory_pod": "minecraft:block/spruce_planks",
 }
-LEAF_PIVOT = (2, 16, 8)
+LEAF_PIVOT = (2, 2, 8)
+FRAMES = {}
 MODELS = {}
 
 
@@ -47,56 +48,117 @@ def box(start, end, texture, overrides=None):
     return {"from": start, "to": end, "faces": faces}
 
 
-def collar(y, height):
-    return box((2, y, 2), (14, y + height, 14), BRASS_METAL,
-               {"up": BRASS, "down": BRASS})
+def framed_box(start, end, name, source):
+    part = box(start, end, source)
+    for side, face in part["faces"].items():
+        _, _, width, height = face["uv"]
+        u = (16 - width) // 2
+        v = (16 - height) // 2 if side in ("up", "down") else 0
+        ref = f"folkways_vanilla:block/{name}_{width}x{height}_{v}"
+        FRAMES[ref] = (source, u, v, width, height)
+        face.update(texture=ref, uv=[u, v, u + width, v + height])
+    return part
+
+
+def collar(y):
+    return framed_box((2, y, 2), (14, y + 1, 14), "drop_pod_brass", BRASS)
 
 
 def make_pod(name, texture):
-    parts = [collar(0, 1)]
+    parts = [collar(0)]
     if name == "crew_pod":
-        # Two levels of three walls; the front remains open from Y=1 to Y=23.
-        for bottom, top in ((1, 12), (12, 23)):
+        for bottom, top in ((1, 14), (14, 27)):
             parts.extend([
-                box((3, bottom, 3), (4, top, 13), texture),
-                box((12, bottom, 3), (13, top, 13), texture),
-                box((4, bottom, 12), (12, top, 13), texture),
+                framed_box((2, bottom, 2), (3, top, 13), name, texture),
+                framed_box((13, bottom, 2), (14, top, 13), name, texture),
+                framed_box((2, bottom, 13), (14, top, 14), name, texture),
             ])
-        parts.append(box((3, 23, 3), (13, 30, 13), texture))
+        parts.append(framed_box((2, 27, 2), (14, 29, 14), name, texture))
     else:
         band = {"bombard_shell": RED, "emplacement_pod": HAZARD}.get(name)
         if band:
             parts.extend([
-                box((3, 1, 3), (13, 14, 13), texture),
-                box((3, 14, 3), (13, 17, 13), band),
-                box((3, 17, 3), (13, 30, 13), texture),
+                framed_box((2, 1, 2), (14, 14, 14), name, texture),
+                box((2, 14, 2), (14, 17, 14), band),
+                framed_box((2, 17, 2), (14, 29, 14), name, texture),
             ])
         else:
-            parts.extend([
-                box((3, 1, 3), (13, 16, 13), texture),
-                box((3, 16, 3), (13, 30, 13), texture),
-            ])
-    parts.append(collar(30, 2))
+            for bottom, top in ((1, 15), (15, 29)):
+                parts.append(framed_box((2, bottom, 2), (14, top, 14), name, texture))
+    parts.append(collar(29))
     MODELS[name] = (texture, parts)
 
 
 for name, texture in VARIANTS.items():
     make_pod(name, texture)
 
-walls = [
-    box(start, end, ANDESITE, {"up": BRASS, "down": BRASS})
+
+walls = []
+for bottom, top in ((0, 16), (16, 32)):
+    ref = f"folkways_vanilla:block/drop_pod_launcher_{'lower' if bottom == 0 else 'upper'}"
     for start, end in (
-        ((0, 0, 0), (16, 16, 2)),
-        ((0, 0, 14), (16, 16, 16)),
-        ((0, 0, 2), (2, 16, 14)),
-        ((14, 0, 2), (16, 16, 14)),
-    )
-]
-leaf = box((2, 14, 2), (8, 16, 14), ANDESITE_METAL)
-opposite = box((8, 14, 2), (14, 16, 14), ANDESITE_METAL)
+        ((0, bottom, 0), (16, top, 2)),
+        ((0, bottom, 14), (16, top, 16)),
+        ((0, bottom, 2), (2, top, 14)),
+        ((14, bottom, 2), (16, top, 14)),
+    ):
+        part = box(start, end, ref, {"up": BRASS, "down": BRASS})
+        for side, face in part["faces"].items():
+            if side in ("up", "down"):
+                continue
+            _, _, width, height = face["uv"]
+            u = 2 if width == 12 else 0
+            if width == 2 and ((side == "east" and start[2] == 14)
+                               or (side == "west" and start[2] == 0)):
+                u = 14
+            face["uv"] = [u, 0, u + width, height]
+        walls.append(part)
+
+leaf = box((2, 0, 2), (8, 2, 14), ANDESITE_METAL)
+opposite = box((8, 0, 2), (14, 2, 14), ANDESITE_METAL)
 MODELS["drop_pod_launcher"] = (ANDESITE, walls)
+MODELS["drop_pod_launcher_upper"] = (ANDESITE, [])
 MODELS["drop_pod_launcher_leaf"] = (ANDESITE, [leaf])
 MODELS["drop_pod_launcher_closed"] = (ANDESITE, walls + [leaf, opposite])
+
+
+def texture_pixels(ref, extracted):
+    namespace, path = ref.split(":")
+    image = bpy.data.images.load(str(extracted / "assets" / namespace / f"textures/{path}.png"),
+                                 check_existing=True)
+    pixels = list(image.pixels)
+    return lambda x, y: bytes(round(255 * channel) for channel in
+                              pixels[4 * ((15 - y) * 16 + x):4 * ((15 - y) * 16 + x) + 3])
+
+
+def frame_coordinate(position, size):
+    # Keep the two outer edges instead of cropping the casing.
+    if size == 1:
+        return 0
+    if position == 0 or position == size - 1:
+        return 0 if position == 0 else 15
+    return 1 + round((position - 1) * 13 / max(1, size - 3))
+
+
+def write_frames(textures, extracted):
+    sources = {}
+    for ref, (source, u, v, width, height) in FRAMES.items():
+        if source not in sources:
+            sources[source] = texture_pixels(source, extracted)
+        sample = sources[source]
+        def pixel(x, y):
+            return sample(frame_coordinate(max(0, min(width - 1, x - u)), width),
+                          frame_coordinate(max(0, min(height - 1, y - v)), height))
+        write_texture(textures / f"{ref.rsplit('/', 1)[-1]}.png", pixel)
+
+    andesite = texture_pixels(ANDESITE, extracted)
+    brass = texture_pixels(BRASS, extracted)
+    for half in ("lower", "upper"):
+        def pixel(x, y):
+            if (half == "lower" and y >= 14) or (half == "upper" and y < 2):
+                return brass(x, y)
+            return andesite(x, y)
+        write_texture(textures / f"drop_pod_launcher_{half}.png", pixel)
 
 
 def write_band(path, hazard=False):
@@ -109,6 +171,10 @@ def write_band(path, hazard=False):
             colors = ("cb7760", "a74c40", "753a33")
         return bytes.fromhex(colors[y % 3])
 
+    write_texture(path, pixel)
+
+
+def write_texture(path, pixel):
     def chunk(tag, data):
         return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data))
 
@@ -122,7 +188,7 @@ def write_json(path, data):
     path.write_text(json.dumps(data, indent=2) + "\n")
 
 
-def write_assets():
+def write_assets(extracted):
     textures = ASSETS / "textures/block"
     for name in (*VARIANTS, "drop_pod_launcher"):
         (textures / f"{name}.png").unlink(missing_ok=True)
@@ -131,6 +197,7 @@ def write_assets():
     for metal in ("brass_metal", "andesite_metal"):
         shutil.copyfile(AIRLINE / f"textures/block/tower_{metal}.png",
                         textures / f"drop_pod_{metal}.png")
+    write_frames(textures, extracted)
     write_band(textures / "drop_pod_red_band.png")
     write_band(textures / "drop_pod_hazard_band.png", hazard=True)
     for name, (particle, parts) in MODELS.items():
@@ -159,7 +226,11 @@ def write_assets():
             },
         })
     write_json(ASSETS / "models/item/drop_pod_launcher.json",
-               {"parent": "folkways_vanilla:block/drop_pod_launcher_closed"})
+               {"parent": "folkways_vanilla:block/drop_pod_launcher_closed",
+                "display": {"gui": {"rotation": [30, 225, 0], "translation": [0, -4, 0],
+                                    "scale": [0.4] * 3},
+                            "fixed": {"translation": [0, -4, 0], "scale": [0.45] * 3},
+                            "ground": {"translation": [0, 2, 0], "scale": [0.33] * 3}}})
 
 
 # Blender uses X right, Y back, Z up; model coordinates use Y up, -Z forward.
@@ -168,8 +239,8 @@ def world(point):
     return Vector(((x - 8) / 16, (z - 8) / 16, y / 16))
 
 
-def material_for(ref, shade, alpha, extracted):
-    name = f"{ref}:{shade}:{alpha}"
+def material_for(ref, shade, extracted):
+    name = f"{ref}:{shade}"
     if name in bpy.data.materials:
         return bpy.data.materials[name]
     namespace, path = ref.split(":")
@@ -189,19 +260,11 @@ def material_for(ref, shade, alpha, extracted):
     links = material.node_tree.links
     links.new(texture.outputs["Color"], emission.inputs["Color"])
     output = nodes.new("ShaderNodeOutputMaterial")
-    if alpha < 1:
-        mix = nodes.new("ShaderNodeMixShader")
-        mix.inputs[0].default_value = alpha
-        links.new(nodes.new("ShaderNodeBsdfTransparent").outputs[0], mix.inputs[1])
-        links.new(emission.outputs[0], mix.inputs[2])
-        links.new(mix.outputs[0], output.inputs[0])
-        material.surface_render_method = "BLENDED"
-    else:
-        links.new(emission.outputs[0], output.inputs[0])
+    links.new(emission.outputs[0], output.inputs[0])
     return material
 
 
-def instantiate(scene, name, part, extracted, offset=(0, 0, 0), transform=lambda p: p, alpha=1):
+def instantiate(scene, name, part, extracted, offset=(0, 0, 0), transform=lambda p: p):
     x, y, z = part["from"]
     X, Y, Z = part["to"]
     quads = [
@@ -226,16 +289,16 @@ def instantiate(scene, name, part, extracted, offset=(0, 0, 0), transform=lambda
             uv.data[index].uv = coord
         nx, ny, nz = polygon.normal
         shade = 1.0 if nz > 0.5 else 0.5 if nz < -0.5 else 0.8 if abs(ny) > 0.5 else 0.6
-        mesh.materials.append(material_for(face["texture"], shade, alpha, extracted))
+        mesh.materials.append(material_for(face["texture"], shade, extracted))
         polygon.material_index = len(mesh.materials) - 1
     obj = bpy.data.objects.new(name, mesh)
     scene.collection.objects.link(obj)
 
 
-def add_model(scene, name, extracted, offset=(0, 0, 0), transform=lambda p: p, alpha=1):
+def add_model(scene, name, extracted, offset=(0, 0, 0), transform=lambda p: p):
     _, parts = MODELS[name]
     for part in parts:
-        instantiate(scene, name, part, extracted, offset, transform, alpha)
+        instantiate(scene, name, part, extracted, offset, transform)
 
 
 def leaf_open(point):
@@ -286,35 +349,35 @@ def add_tower(scene, extracted, offset):
 
 def build_previews(extracted):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    pods = scene_for("v6_pods", (0, 0, 1), (3, -9, 3), 8.5, (1500, 660))
+    pods = scene_for("v7_pods", (0, 0, 0.95), (3, -9, 3), 5.4, (1500, 750))
     for i, name in enumerate(VARIANTS):
-        add_model(pods, name, extracted, ((i - 2.5) * 1.35, 0, 0))
-    add_tower(pods, extracted, (1.5 * 1.35, 0, 0))
-    instantiate(pods, "Create casing", box((0, 0, 0), (16, 16, 16), ANDESITE),
-                extracted, (2.5 * 1.35, 0, 0))
+        add_model(pods, name, extracted, ((i - 1.5) * 1.25, 0, 0))
 
-    closed = scene_for("v6_launcher", (0, 0, 1.5), (4, -6, 3), 3.8, (850, 1000))
-    add_gate(closed, extracted, False)
-    add_model(closed, "crew_pod", extracted, (0, 0, 1))
-    for height in (1, 2):
-        add_model(closed, "drop_pod_launcher", extracted, (0, 0, height), alpha=0.2)
+    empty = scene_for("v7_launcher", (0, 0, 1), (1, -2, 9), 2.65, (900, 1000))
+    add_gate(empty, extracted, True)
 
-    top = scene_for("v6_launcher_top", (0, 0, 0.5), (1, -2, 8), 1.65, (800, 800))
-    add_gate(top, extracted, True)
+    loaded = scene_for("v7_launcher_loaded", (0.7, 0, 1), (4, -6, 7), 3.5, (1100, 1000))
+    add_gate(loaded, extracted, False)
+    add_model(loaded, "crew_pod", extracted, (0, 0, 2 / 16))
+    add_tower(loaded, extracted, (1.5, 0, 0))
+
+    bottom = scene_for("v7_launcher_bottom", (0, 0, 0.55), (4, -7, -4), 3.5, (900, 1000))
+    add_gate(bottom, extracted, True)
+    add_model(bottom, "crew_pod", extracted, (0, 0, -15 / 16))
 
     bpy.context.window.scene = pods
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(HERE / "drop_pods.blend"))
-    for scene in (pods, closed, top):
+    for scene in (pods, empty, loaded, bottom):
         scene.render.filepath = str(PREVIEWS / (scene.name + ".png"))
         bpy.ops.render.render(write_still=True, scene=scene.name)
 
 
 if __name__ == "__main__":
-    write_assets()
     with tempfile.TemporaryDirectory() as directory, ZipFile(CREATE_JAR) as create, ZipFile(CLIENT_JAR) as client:
         extracted = Path(directory)
         for jar, prefix in ((create, "assets/create/textures/block/"),
                             (client, "assets/minecraft/textures/block/spruce_planks.png")):
             jar.extractall(extracted, [name for name in jar.namelist() if name.startswith(prefix)])
+        write_assets(extracted)
         build_previews(extracted)

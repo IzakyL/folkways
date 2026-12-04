@@ -2,7 +2,7 @@
 
 The shared source is `build.py`. It generates native Minecraft cuboid JSON
 models using Create casing textures and a few 16 × 16 metal textures, plus
-the three preview scenes in `drop_pods.blend`. Each texel covers one model
+the four preview scenes in `drop_pods.blend`. Each texel covers one model
 pixel (16 pixels per block).
 
 ## Models
@@ -19,7 +19,9 @@ The crew pod has a hollow cabin with an open front. The other pods are closed.
 
 The matching item files are in `models/item/` and local textures in `textures/block/`.
 `drop_pod_launcher_closed.json` combines the frame and both shut leaves for
-static displays and the item model. The body and moving parts are exported
+static displays and the item model. The two-block opaque tube is exported in full for the lower half;
+`drop_pod_launcher_upper.json` is empty to avoid drawing it twice.
+The body and moving parts are exported
 in their closed model-space positions; the renderer applies the pivots.
 
 ## Animation
@@ -30,18 +32,18 @@ bottom-centred block coordinates.
 
 | Part | Pivot (model pixels) | Pivot (bottom-centred blocks) | Rotation axis | Closed / open |
 | --- | --- | --- | --- | --- |
-| Left launcher leaf | (2, 16, 8) | (−0.375, 1, 0) | +Z | 0° / −90° |
-| Right launcher leaf | (14, 16, 8) | (0.375, 1, 0) | local +Z | 0° / −90° |
+| Left launcher leaf | (2, 2, 8) | (−0.375, 0.125, 0) | +Z | 0° / −90° |
+| Right launcher leaf | (14, 2, 8) | (0.375, 0.125, 0) | local +Z | 0° / −90° |
 
 For the right leaf, apply the left leaf's local opening rotation first,
 then yaw the entire result 180° about +Y through the bottom-centre origin.
-The leaves fold down against the inside wall, clearing the 12 × 12 aperture.
-A seated pod has its bottom at launcher model Y = 16.
+The leaves fold down below the tube wall, clearing the 12 × 12 aperture.
+A seated pod has its bottom at launcher model Y = 2.
 
 ---
 
 唯一真源为 `build.py`。脚本生成 Minecraft 原生长方体 JSON 模型、
-使用 Create 机壳贴图及少量 16 × 16 金属贴图，以及 `drop_pods.blend` 中的三个预览场景。
+使用 Create 机壳贴图及少量 16 × 16 金属贴图，以及 `drop_pods.blend` 中的四个预览场景。
 每一纹素对应一个模型像素（每格 16 像素）。
 
 ## 模型
@@ -58,6 +60,8 @@ A seated pod has its bottom at launcher model Y = 16.
 
 对应物品模型位于 `models/item/`，贴图位于 `textures/block/`。
 `drop_pod_launcher_closed.json` 包括管壁与两扇闭合叶片，用于物品和静态展示。
+两格高的不透明贯通管完整导出到下半块；
+`drop_pod_launcher_upper.json` 为空模型，避免重复绘制。
 主体和活动部件采用闭合状态的模型坐标导出，转轴变换由渲染器应用。
 
 ## 动画
@@ -67,12 +71,12 @@ A seated pod has its bottom at launcher model Y = 16.
 
 | 部件 | 转轴（模型像素） | 转轴（方块坐标） | 旋转轴 | 闭合 / 张开 |
 | --- | --- | --- | --- | --- |
-| 左侧叶片 | (2, 16, 8) | (−0.375, 1, 0) | +Z | 0° / −90° |
-| 右侧叶片 | (14, 16, 8) | (0.375, 1, 0) | 局部 +Z | 0° / −90° |
+| 左侧叶片 | (2, 2, 8) | (−0.375, 0.125, 0) | +Z | 0° / −90° |
+| 右侧叶片 | (14, 2, 8) | (0.375, 0.125, 0) | 局部 +Z | 0° / −90° |
 
 右侧叶片先应用左侧叶片的局部开闸旋转，再整体绕穿过底面中心的 +Y 轴旋转
-180°。开闸时叶片向下折叠贴合管壁，留出 12 × 12 的方孔。
-弹体就位时底面位于发射闸模型的 Y = 16。
+180°。开闸时叶片向下折叠至管壁下方，留出 12 × 12 的方孔。
+弹体就位时底面位于发射闸模型的 Y = 2。
 
 ## Regenerate / 重新生成
 
