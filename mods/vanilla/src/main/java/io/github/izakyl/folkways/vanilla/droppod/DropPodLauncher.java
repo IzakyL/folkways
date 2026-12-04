@@ -14,7 +14,8 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 
-public final class DropPodLauncher extends Block implements EntityBlock {
+public final class DropPodLauncher extends Block implements EntityBlock, io.github.izakyl.folkways.core.facility.api.linkage.RedstonePulseReceiver,
+        io.github.izakyl.folkways.core.build.draft.ShipDiagnostics {
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
 
     public DropPodLauncher(Properties properties) {
@@ -30,6 +31,29 @@ public final class DropPodLauncher extends Block implements EntityBlock {
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
+    }
+
+    @Override
+    public boolean canConnectRedstone(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, Direction side) {
+        return true;
+    }
+
+    @Override
+    public java.util.List<String> shipWarnings(net.minecraft.server.level.ServerLevel level, BlockPos position) {
+        java.util.List<String> warnings = new java.util.ArrayList<>();
+        BlockPos below = position.below();
+        if (!level.getBlockState(below).getCollisionShape(level, below).isEmpty()) {
+            warnings.add("folkways.drop_pod.blocked_below");
+        }
+        for (int i = 1; i <= 2; i++) {
+            BlockPos at = position.above(i);
+            BlockState state = level.getBlockState(at);
+            if (!(state.getBlock() instanceof PodBlock) && !state.getCollisionShape(level, at).isEmpty()) {
+                warnings.add("folkways.drop_pod.blocked_above");
+                break;
+            }
+        }
+        return warnings;
     }
 
     @Override

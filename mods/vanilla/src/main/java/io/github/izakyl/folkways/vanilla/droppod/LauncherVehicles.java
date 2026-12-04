@@ -5,7 +5,6 @@ import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.command.api.CrewSelection;
 import io.github.izakyl.folkways.core.resident.api.Body;
-import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -16,7 +15,7 @@ import net.minecraft.world.entity.Entity;
 final class LauncherVehicles implements Vehicles.Provider {
     @Override
     public boolean accepts(Entity entity) {
-        return entity instanceof DropPodEntity pod && pod.docked();
+        return entity instanceof DropPodEntity pod && pod.docked() && pod.kind() == PodBlock.Kind.CREW;
     }
 
     @Override
@@ -32,7 +31,7 @@ final class LauncherVehicles implements Vehicles.Provider {
 
     @Override
     public Vehicles.Capabilities capabilities(Entity entity) {
-        return new Vehicles.Capabilities(true, Vehicles.Airframe.GROUND, false, List.of(Vehicles.Action.MOVE));
+        return new Vehicles.Capabilities(true, Vehicles.Airframe.GROUND, false, List.of());
     }
 
     @Override
@@ -45,7 +44,7 @@ final class LauncherVehicles implements Vehicles.Provider {
         DropPodEntity pod = (DropPodEntity) entity;
         if (seat != 0 || !(entity.level() instanceof ServerLevel level) || body.colonyId().isEmpty()
             || owner(entity).filter(id -> !body.colonyId().orElseThrow().equals(id)).isPresent()
-            || pod.launcher().filter(LauncherBlockEntity::loaded).isEmpty()) {
+            || pod.kind() != PodBlock.Kind.CREW || !pod.docked() || pod.getFirstPassenger() != null) {
             return Vehicles.Result.refused("unavailable");
         }
         if (body.mob().distanceToSqr(entity) > 4 || !body.mob().startRiding(entity, true)) {
@@ -72,10 +71,7 @@ final class LauncherVehicles implements Vehicles.Provider {
 
     @Override
     public Vehicles.Result order(Entity entity, Vehicles.Order order) {
-        if (order.action() != Vehicles.Action.MOVE || order.points().isEmpty()) return Vehicles.Result.refused("unsupported");
-        return WorldSpaces.world(entity.level(), order.points().getFirst()).flatMap(target ->
-            ((DropPodEntity) entity).launcher().map(block -> block.launch(target, new PodPayload.Crew())))
-            .orElseGet(() -> Vehicles.Result.refused("destination"));
+        return Vehicles.Result.refused("unsupported");
     }
 
     @Override
@@ -86,7 +82,7 @@ final class LauncherVehicles implements Vehicles.Provider {
     @Override
     public Vehicles.Status status(Entity entity) {
         return new Vehicles.Status(1, 1, 0, 0, Map.of("drop_pod",
-            ((DropPodEntity) entity).launcher().filter(LauncherBlockEntity::loaded).isPresent() ? 1 : 0),
+            entity.getFirstPassenger() != null ? 1 : 0),
             "combat.vehicle.drop_pod_ready");
     }
 }

@@ -1,17 +1,3 @@
 {
-  "parent": "folkways_vanilla:block/drop_pod_launcher_frame",
-  "display": {
-    "gui": {
-      "rotation": [
-        30,
-        225,
-        0
-      ],
-      "scale": [
-        0.3,
-        0.3,
-        0.3
-      ]
-    }
-  }
+  "parent": "folkways_vanilla:block/drop_pod_launcher_closed"
 }

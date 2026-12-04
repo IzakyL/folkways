@@ -218,7 +218,19 @@ public final class ShipChecks {
             lines.add(Line.said(new Notice(REFUSED, List.of(Notice.text(at.toShortString()),
                 Notice.named("folkways.ship.linkage." + rejection.reason().name().toLowerCase(Locale.ROOT))))));
         }
-        if (reading.ready()) {
+        boolean warning = false;
+        BoundingBox bounds = reading.box();
+        for (BlockPos at : BlockPos.betweenClosed(bounds.minX(), bounds.minY(), bounds.minZ(),
+                bounds.maxX(), bounds.maxY(), bounds.maxZ())) {
+            if (level.isLoaded(at) && level.getBlockState(at).getBlock() instanceof
+                    io.github.izakyl.folkways.core.build.draft.ShipDiagnostics diagnostics) {
+                for (String key : diagnostics.shipWarnings(level, at)) {
+                    lines.add(Line.said(new Notice(key, List.of(Notice.text(at.toShortString())))));
+                    warning = true;
+                }
+            }
+        }
+        if (reading.ready() && !warning) {
             lines.add(Line.said(new Notice(READY, List.of())));
         }
         BoundingBox box = reading.box();

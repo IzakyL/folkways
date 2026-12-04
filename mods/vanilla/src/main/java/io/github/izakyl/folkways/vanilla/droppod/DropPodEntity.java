@@ -2,7 +2,9 @@ package io.github.izakyl.folkways.vanilla.droppod;
 
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
-import io.github.izakyl.folkways.core.solve.api.Ballistics;
+import io.github.izakyl.folkways.core.colony.api.Colonies;
+import io.github.izakyl.folkways.core.combat.api.ColonyDamage;
+
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.Optional;
@@ -17,19 +19,33 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.piston.PistonMovingBlockEntity;
+
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.core.Direction;
+
 import net.minecraft.world.phys.Vec3;
 
 public final class DropPodEntity extends Entity {
-    private static final Ballistics.Model FLIGHT = new Ballistics.Model(4, .08, 1);
+
     private static final EntityDataAccessor<Integer> PHASE =
         SynchedEntityData.defineId(DropPodEntity.class, EntityDataSerializers.INT);
-    private WorldPos launcher;
-    private Vec3 origin;
-    private Ballistics.Shot shot;
-    private int flightTicks;
+    // A just-placed seat may not yet be in the level's entity lookup while its chunk is being loaded.
+    private static final java.util.Map<ServerLevel, java.util.List<java.lang.ref.WeakReference<DropPodEntity>>> DOCKED =
+        new java.util.WeakHashMap<>();
+    private WorldPos anchor;
+    private static final EntityDataAccessor<Integer> KIND =
+        SynchedEntityData.defineId(DropPodEntity.class, EntityDataSerializers.INT);
+    private String cargo = "";
+
     private int landedTicks;
-    private PodPayload payload = new PodPayload.Crew();
+
     private UUID colony;
 
     public DropPodEntity(EntityType<?> type, Level level) {
@@ -41,6 +57,7 @@ public final class DropPodEntity extends Entity {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(PHASE, 0);
+        builder.define(KIND, 0);
     }
 
     public boolean docked() {
@@ -51,29 +68,61 @@ public final class DropPodEntity extends Entity {
         return entityData.get(PHASE) == 2;
     }
 
-    public Optional<LauncherBlockEntity> launcher() {
-        if (launcher == null || !launcher.in(level())) return Optional.empty();
-        return level().getBlockEntity(launcher.block(level())) instanceof LauncherBlockEntity block
-            ? Optional.of(block) : Optional.empty();
+    public PodBlock.Kind kind() {
+        return PodBlock.Kind.values()[entityData.get(KIND)];
     }
 
-    public void dock(WorldPos address, Vec3 where) {
-        launcher = address;
-        setPos(where);
+    public String cargo() {
+        return cargo;
     }
 
-    public boolean launch(Vec3 start, Vec3 target, PodPayload carrying) {
-        Vec3 from = start.add(0, 2, 0);
-        var solutions = Ballistics.solve(FLIGHT, target.subtract(from));
-        if (solutions.isEmpty()) return false;
-        shot = solutions.getLast();
-        origin = from;
-        payload = carrying;
+    public static Optional<DropPodEntity> at(ServerLevel level, BlockPos pos) {
+        WorldPos address = WorldSpaces.at(level, pos);
+        var pending = DOCKED.get(level);
+        if (pending != null) {
+            pending.removeIf(reference -> reference.get() == null || reference.get().isRemoved()
+                || !reference.get().docked());
+            for (var reference : pending) {
+                DropPodEntity pod = reference.get();
+                if (pod != null && address.equals(pod.anchor)) return Optional.of(pod);
+            }
+        }
+        for (Entity entity : level.getAllEntities()) {
+            if (entity instanceof DropPodEntity pod && pod.docked() && address.equals(pod.anchor)) {
+                return Optional.of(pod);
+            }
+        }
+        return Optional.empty();
+    }
+
+    public static DropPodEntity createDocked(ServerLevel level, BlockPos pos, PodBlock.Kind kind, String cargo) {
+        DropPodEntity pod = DropPodContent.POD_ENTITY.get().create(level);
+        if (pod == null) return null;
+        pod.anchor = WorldSpaces.at(level, pos);
+        pod.entityData.set(KIND, kind.ordinal());
+        pod.cargo = cargo;
+        pod.setPos(WorldSpaces.world(level, pod.anchor).orElse(Vec3.atBottomCenterOf(pos)));
+        if (!level.addFreshEntity(pod)) return null;
+        DOCKED.computeIfAbsent(level, ignored -> new java.util.ArrayList<>())
+            .add(new java.lang.ref.WeakReference<>(pod));
+        return pod;
+    }
+
+    public void unpack(boolean creative) {
+        if (!docked()) return;
+        ejectPassengers();
+        ItemStack stack = DropPodContent.stack(kind(), cargo);
+        if (!creative && !stack.isEmpty()) level().addFreshEntity(new ItemEntity(level(), getX(), getY(), getZ(), stack));
+        discard();
+    }
+
+    public void launch(Vec3 start, Vec3 velocity) {
         colony = getFirstPassenger() == null ? colony : Bodies.colonyOf(getFirstPassenger()).orElse(colony);
         setPos(start);
+        if (getFirstPassenger() != null) getFirstPassenger().fallDistance = 0;
+        setDeltaMovement(velocity);
         entityData.set(PHASE, 1);
-        launcher = null;
-        return true;
+        anchor = null;
     }
 
     public Optional<UUID> owner() {
@@ -86,7 +135,7 @@ public final class DropPodEntity extends Entity {
 
     @Override
     protected boolean canAddPassenger(Entity passenger) {
-        return docked() && getPassengers().isEmpty() && launcher().filter(LauncherBlockEntity::loaded).isPresent();
+        return docked() && kind() == PodBlock.Kind.CREW && getPassengers().isEmpty();
     }
 
     @Override
@@ -99,37 +148,62 @@ public final class DropPodEntity extends Entity {
         super.tick();
         if (!(level() instanceof ServerLevel server)) return;
         if (docked()) {
-            if (launcher != null && launcher.in(server) && server.hasChunkAt(launcher.block(server))) {
-                launcher().ifPresentOrElse(block -> setPos(block.world(0)), () -> {
-                    ejectPassengers();
-                    discard();
-                });
+            if (anchor == null || !anchor.in(server)) return;
+            BlockPos cell = anchor.block(server);
+            if (!server.hasChunkAt(cell)) return;
+            if (!PodBlock.lower(server.getBlockState(cell))) {
+                // The pushable cells carry no block entity. Follow the moving piston's lower cell.
+                boolean found = false;
+                for (Direction direction : Direction.values()) {
+                    BlockPos next = cell.relative(direction);
+                    if (server.getBlockEntity(next) instanceof PistonMovingBlockEntity moving
+                        && PodBlock.lower(moving.getMovedState()) && moving.getMovementDirection() == direction
+                        || PodBlock.lower(server.getBlockState(next)) && !at(server, next).isPresent()) {
+                        anchor = WorldSpaces.at(server, next);
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found && !(server.getBlockEntity(cell) instanceof PistonMovingBlockEntity)) {
+                    unpack(false);
+                    return;
+                }
             }
+            WorldSpaces.world(server, anchor).ifPresent(this::setPos);
             return;
         }
+        if (getFirstPassenger() != null) getFirstPassenger().fallDistance = 0;
         if (landed()) {
             if (++landedTicks >= 600) discard();
             return;
         }
-        if (shot == null || origin == null) {
-            land(server);
-            return;
-        }
-        flightTicks++;
-        double time = flightTicks - 4;
-        Vec3 next = time < 0 ? origin.add(0, time * .5, 0)
-            : origin.add(Ballistics.position(FLIGHT, shot.aim(), Math.min(time, shot.ticks())));
-        setDeltaMovement(next.subtract(position()));
-        setPos(next);
+        Vec3 velocity = PodFlight.step(getDeltaMovement());
+        Vec3 next = position().add(velocity);
+        var hit = PodFlight.collision(server, position(), next);
+        setDeltaMovement(velocity);
+        setPos(hit.orElse(next));
         server.sendParticles(ParticleTypes.FLAME, getX(), getY(), getZ(), 3, .1, .1, .1, .02);
         server.sendParticles(ParticleTypes.SMOKE, getX(), getY(), getZ(), 4, .1, .1, .1, .02);
-        if (time >= shot.ticks()) land(server);
+        if (hit.isPresent() || getY() < server.getMinBuildHeight()) land(server);
     }
 
     private void land(ServerLevel server) {
         entityData.set(PHASE, 2);
         setDeltaMovement(Vec3.ZERO);
         Entity rider = getFirstPassenger();
+        if (kind() == PodBlock.Kind.CREW) {
+            var owner = colony == null ? java.util.Optional.<io.github.izakyl.folkways.core.colony.api.Colony>empty()
+                : Colonies.of(server.getServer(), colony);
+            for (LivingEntity other : server.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(4),
+                candidate -> candidate instanceof Enemy && candidate != rider)) {
+                if (other.position().distanceToSqr(position()) > 16
+                    || owner.filter(c -> ColonyDamage.belongs(server, c, other)).isPresent()) continue;
+                other.hurt(damageSources().generic(), 6);
+                Vec3 offset = other.position().subtract(position());
+                other.knockback(1, -offset.x, -offset.z);
+            }
+            server.playSound(null, blockPosition(), SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 1, 1);
+        }
         if (rider != null) {
             rider.stopRiding();
             for (BlockPos cell : BlockPos.betweenClosed(blockPosition().offset(-2, 0, -2),
@@ -142,42 +216,31 @@ public final class DropPodEntity extends Entity {
             }
             rider.fallDistance = 0;
         }
-        if (payload instanceof PodPayload.Supply supply) {
-            io.github.izakyl.folkways.vanilla.droppod.liberate.LiberatePayload.deliver(server, position(), supply.arguments());
-            discard();
+        if (kind() != PodBlock.Kind.CREW && !cargo.isEmpty()) {
+            io.github.izakyl.folkways.vanilla.droppod.liberate.LiberatePayload.deliver(server, position(), cargo, colony);
+            if (kind() == PodBlock.Kind.BOMBARD) discard();
         }
     }
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         entityData.set(PHASE, tag.getInt("phase"));
-        launcher = WorldPos.load(Reader.of(tag.getCompound("launcher"))).orElse(null);
+        anchor = WorldPos.load(Reader.of(tag.getCompound("anchor"))).orElse(null);
+        entityData.set(KIND, tag.getInt("kind"));
+        cargo = tag.getString("cargo");
         colony = tag.hasUUID("colony") ? tag.getUUID("colony") : null;
         landedTicks = tag.getInt("landed_ticks");
-        if (tag.contains("payload")) payload = new PodPayload.Supply(tag.getCompound("payload"));
-        if (tag.contains("origin_x")) {
-            origin = new Vec3(tag.getDouble("origin_x"), tag.getDouble("origin_y"), tag.getDouble("origin_z"));
-            shot = new Ballistics.Shot(new Ballistics.Aim(tag.getDouble("yaw"), tag.getDouble("pitch")),
-                tag.getDouble("duration"));
-            flightTicks = tag.getInt("flight_ticks");
-        }
+
     }
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
         tag.putInt("phase", entityData.get(PHASE));
-        if (launcher != null) tag.put("launcher", launcher.save());
+        if (anchor != null) tag.put("anchor", anchor.save());
+        tag.putInt("kind", entityData.get(KIND));
+        tag.putString("cargo", cargo);
         if (colony != null) tag.putUUID("colony", colony);
         tag.putInt("landed_ticks", landedTicks);
-        if (payload instanceof PodPayload.Supply supply) tag.put("payload", supply.arguments());
-        if (origin != null && shot != null) {
-            tag.putDouble("origin_x", origin.x);
-            tag.putDouble("origin_y", origin.y);
-            tag.putDouble("origin_z", origin.z);
-            tag.putDouble("yaw", shot.aim().yaw());
-            tag.putDouble("pitch", shot.aim().pitch());
-            tag.putDouble("duration", shot.ticks());
-            tag.putInt("flight_ticks", flightTicks);
-        }
+
     }
 }

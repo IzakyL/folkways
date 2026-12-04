@@ -953,12 +953,14 @@
   "folkways.district.role.tavern": "酒館",
   "folkways.district.role.field": "農田",
   "folkways.district.role.woodlot": "林地",
-  "block.folkways_vanilla.drop_pod_launcher": "空降艙發射器",
-  "item.folkways_vanilla.drop_pod": "空降艙",
-  "combat.vehicle.drop_pod_no_ammo": "未裝填空降艙",
-  "combat.vehicle.drop_pod_no_crew": "沒有乘員",
-  "combat.vehicle.drop_pod_range": "目標超出射程",
-  "combat.vehicle.drop_pod_blocked": "發射器上方被擋住",
+  "block.folkways_vanilla.drop_pod_launcher": "空投發射閘",
   "combat.vehicle.drop_pod_ready": "就緒",
-  "entity.folkways_vanilla.drop_pod": "空降艙"
+  "entity.folkways_vanilla.drop_pod": "空降艙",
+  "block.folkways_vanilla.crew_pod": "載人艙",
+  "block.folkways_vanilla.bombard_shell": "砲擊彈",
+  "block.folkways_vanilla.emplacement_pod": "布防艙",
+  "block.folkways_vanilla.armory_pod": "軍械艙",
+  "folkways.drop_pod.named": "%s（%s）",
+  "folkways.drop_pod.blocked_below": "%s 的空投發射閘：下方受阻",
+  "folkways.drop_pod.blocked_above": "%s 的空投發射閘：管腔受阻"
 }

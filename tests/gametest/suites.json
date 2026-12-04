@@ -13,6 +13,7 @@
     "core-fixtures": {"project": "vanilla", "owner": "core", "sourceSet": "gameTestFixtures", "directory": "fixtures/core-fixtures"},
     "vanilla-fixtures": {"project": "vanilla", "owner": "vanilla", "sourceSet": "vanillaGameTestFixtures", "directory": "fixtures/vanilla-fixtures"},
     "ae2": {"project": "vanilla", "owner": "core", "sourceSet": "ae2Test", "directory": "ae2"},
+    "liberate": {"project": "vanilla", "owner": "vanilla", "sourceSet": "liberateTest", "directory": "liberate"},
     "cbc": {"project": "vanilla", "owner": "core", "sourceSet": "cbcTest", "directory": "cbc"},
     "curios": {"project": "vanilla", "owner": "core", "sourceSet": "curiosTest", "directory": "curios"},
     "accessories": {"project": "vanilla", "owner": "core", "sourceSet": "accessoriesTest", "directory": "accessories"},

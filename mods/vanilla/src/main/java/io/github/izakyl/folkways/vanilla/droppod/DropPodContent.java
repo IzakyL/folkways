@@ -1,16 +1,24 @@
 package io.github.izakyl.folkways.vanilla.droppod;
 
+import com.mojang.serialization.Codec;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
+import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
+import java.util.EnumMap;
+import java.util.Map;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.registries.DeferredBlock;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 public final class DropPodContent {
@@ -20,32 +28,56 @@ public final class DropPodContent {
         DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, "folkways_vanilla");
     private static final DeferredRegister<EntityType<?>> ENTITIES =
         DeferredRegister.create(Registries.ENTITY_TYPE, "folkways_vanilla");
+    private static final DeferredRegister<net.minecraft.world.item.crafting.RecipeSerializer<?>> RECIPES =
+        DeferredRegister.create(Registries.RECIPE_SERIALIZER, "folkways_vanilla");
+    public static final DeferredHolder<net.minecraft.world.item.crafting.RecipeSerializer<?>,
+        net.minecraft.world.item.crafting.RecipeSerializer<PodLoadingRecipe>> LOADING =
+        RECIPES.register("pod_loading", () -> new net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer<>(PodLoadingRecipe::new));
+    private static final DeferredRegister<DataComponentType<?>> COMPONENTS =
+        DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, "folkways_vanilla");
 
-    public static final net.neoforged.neoforge.registries.DeferredBlock<DropPodLauncher> LAUNCHER =
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<String>> PAYLOAD =
+        COMPONENTS.register("pod_payload", () -> DataComponentType.<String>builder().persistent(Codec.STRING)
+            .networkSynchronized(ByteBufCodecs.STRING_UTF8).build());
+    public static final DeferredBlock<DropPodLauncher> LAUNCHER =
         BLOCKS.register("drop_pod_launcher", () -> new DropPodLauncher(BlockBehaviour.Properties.of()
             .strength(4).noOcclusion().noCollission()));
-    public static final net.neoforged.neoforge.registries.DeferredItem<Item> LAUNCHER_ITEM =
+    public static final DeferredItem<Item> LAUNCHER_ITEM =
         ITEMS.register("drop_pod_launcher", () -> new BlockItem(LAUNCHER.get(), new Item.Properties()));
-    public static final net.neoforged.neoforge.registries.DeferredItem<Item> POD =
-        ITEMS.register("drop_pod", () -> new Item(new Item.Properties().stacksTo(1)));
-    public static final net.neoforged.neoforge.registries.DeferredHolder<BlockEntityType<?>, BlockEntityType<LauncherBlockEntity>> LAUNCHER_ENTITY =
+    private static final Map<PodBlock.Kind, DeferredItem<Item>> PODS = new EnumMap<>(PodBlock.Kind.class);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<LauncherBlockEntity>> LAUNCHER_ENTITY =
         BLOCK_ENTITIES.register("drop_pod_launcher", () -> BlockEntityType.Builder.of(
             LauncherBlockEntity::new, LAUNCHER.get()).build(null));
-    public static final net.neoforged.neoforge.registries.DeferredHolder<EntityType<?>, EntityType<DropPodEntity>> POD_ENTITY =
+    public static final DeferredHolder<EntityType<?>, EntityType<DropPodEntity>> POD_ENTITY =
         ENTITIES.register("drop_pod", () -> EntityType.Builder.<DropPodEntity>of(DropPodEntity::new, MobCategory.MISC)
             .sized(.85f, 1.9f).clientTrackingRange(12).updateInterval(1).build("folkways_vanilla:drop_pod"));
 
     private DropPodContent() {
     }
 
+    public static ItemStack stack(PodBlock.Kind kind, String payload) {
+        var item = PODS.get(kind);
+        if (item == null) return ItemStack.EMPTY;
+        ItemStack stack = new ItemStack(item.get());
+        if (!payload.isEmpty()) stack.set(PAYLOAD.get(), payload);
+        return stack;
+    }
+
     public static void install(IEventBus bus) {
+        for (PodBlock.Kind kind : PodBlock.Kind.values()) {
+            if (kind != PodBlock.Kind.CREW && !OptionalIntegrations.CREATE_LIBERATE.enabled()) continue;
+            var block = BLOCKS.register(kind.id, () -> new PodBlock(kind, BlockBehaviour.Properties.of()
+                .strength(3).noOcclusion().noLootTable()));
+            PODS.put(kind, ITEMS.register(kind.id, () -> new PodItem(block.get(), new Item.Properties().stacksTo(1))));
+        }
         BLOCKS.register(bus);
         ITEMS.register(bus);
         BLOCK_ENTITIES.register(bus);
         ENTITIES.register(bus);
-        bus.addListener(RegisterCapabilitiesEvent.class, event -> event.registerBlockEntity(
-            Capabilities.ItemHandler.BLOCK, LAUNCHER_ENTITY.get(), (box, side) -> box.ammunition()));
+        COMPONENTS.register(bus);
+        RECIPES.register(bus);
         Vehicles.register(new LauncherVehicles());
+        GateControl.install();
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) DropPodClient.install(bus);
     }
 }

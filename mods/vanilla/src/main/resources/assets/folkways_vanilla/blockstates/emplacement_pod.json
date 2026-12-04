@@ -1,0 +1,32 @@
+{
+  "variants": {
+    "facing=north,half=lower": {
+      "model": "folkways_vanilla:block/emplacement_pod",
+      "y": 0
+    },
+    "facing=north,half=upper": {
+      "model": "folkways_vanilla:block/pod_empty"
+    },
+    "facing=east,half=lower": {
+      "model": "folkways_vanilla:block/emplacement_pod",
+      "y": 90
+    },
+    "facing=east,half=upper": {
+      "model": "folkways_vanilla:block/pod_empty"
+    },
+    "facing=south,half=lower": {
+      "model": "folkways_vanilla:block/emplacement_pod",
+      "y": 180
+    },
+    "facing=south,half=upper": {
+      "model": "folkways_vanilla:block/pod_empty"
+    },
+    "facing=west,half=lower": {
+      "model": "folkways_vanilla:block/emplacement_pod",
+      "y": 270
+    },
+    "facing=west,half=upper": {
+      "model": "folkways_vanilla:block/pod_empty"
+    }
+  }
+}

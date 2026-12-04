@@ -164,6 +164,9 @@ public record HullSocket(BlockPos cell, Direction facing, String type) {
         if (id.equals("folkways_core:control_terminal")) {
             return CONTROL;
         }
+        if (state.getBlock() instanceof io.github.izakyl.folkways.core.facility.api.linkage.RedstonePulseReceiver) {
+            return REDSTONE;
+        }
         if (id.equals("create:redstone_link")) {
             // A receiver sends a signal out like a terminal; a transmitter takes one in.
             return state.hasProperty(BlockStateProperties.POWERED) && state.getValues().keySet().stream()

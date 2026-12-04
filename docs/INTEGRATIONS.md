@@ -14,6 +14,7 @@ server and every client.
 | [Create](https://modrinth.com/mod/create) [6.0.7,7.0) | Core / Vanilla | Schematic building, trains, elevators, rail laying, ordering through package networks, fan stream readings for facilities |
 | [Create: FireFighting Additions](https://modrinth.com/mod/create-firefighting-additions) 0.2.3-beta+ | Core / Vanilla | Extinguishers and hydrant hoses for damage control |
 | [Create Big Cannons](https://modrinth.com/mod/create-big-cannons) 5.11.7 | Core | Facility controls and readings for cannon mounts, autocannons and drop mortars |
+| Create: Liberate 26.2.607-fix1 | Vanilla | Optional equipment and effect pods |
 | [Sable](https://modrinth.com/mod/sable) | Core | Residents live and work aboard sub-levels such as Create Aeronautics ships |
 | [Let it Walk!](https://www.curseforge.com/minecraft/mc-mods/let-it-walk) [0.1.5,0.2) | Core | Walkers as facilities that residents drive to a picked spot |
 | Sable 2.0.6 / Create [6.0.10,6.1) | Folkways Airline (required) | Airport patterns, surveys, towers and moving landing facilities |
@@ -142,7 +143,15 @@ shots in a row, fire control engaging a hostile, an autocannon container and a d
 ammunition from an enrolled deck store within the hull extent. Set
 `createbigcannons = false` in `config/folkways_core-integrations.toml` and restart to disable the adapter.
 
+### Create: Liberate
+
+Vanilla optionally supports 26.2.607-fix1. Bombard Shells accept ORBITAL, Emplacement Pods accept DEFENSIVE,
+and Armory Pods accept SUPPORT_WEAPON and EQUIPMENT. EAGLE and MISSION are unsupported.
+The Drop Launch Gate responds to a facility's `fire` pulse or redstone; it has no card of its own.
+
 ### Sable
+
+Vanilla Drop Launch Gates can be fitted to Sable ships and follow the ship’s orientation.
 
 Residents walk onto and off ships and other sub-levels, keep working aboard while they move, and
 registered blocks travel with the ship. Residents can teleport between safe footholds within four blocks

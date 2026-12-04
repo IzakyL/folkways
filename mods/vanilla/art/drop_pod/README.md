@@ -1,36 +1,78 @@
-# Drop pods / 空降舱
+# Drop pods and launcher / 空降弹体与发射闸
 
-All variants use a 1 × 1 × 2 block envelope with an octagonal body, a tapered
-crown and a bottom buffer ring. OBJ coordinates are X right, Y up, −Z forward,
-in block units. The body origin is its bottom centre.
+The shared source is `build.py`. It generates native Minecraft cuboid JSON
+models, one 64 × 64 pixel atlas per variant, and the four preview scenes in
+`drop_pods.blend`. Each texel covers one model pixel (16 pixels per block).
 
-| Variant | Hatch OBJ | Hatch pivot (body space) | Closed / open |
-| --- | --- | --- | --- |
-| `crew_pod` | `crew_pod_hatch` | `(0, 0.10, -0.445)` | 0° / −90° about +X |
-| `bombard_shell` | None | — | — |
-| `emplacement_pod` | `emplacement_pod_hatch` | `(0, 0.10, -0.445)` | 0° / −90° about +X |
-| `armory_pod` | `armory_pod_hatch` | `(0, 0.10, -0.445)` | 0° / −90° about +X |
+## Models
 
-The three hatch exports have identical meshes and UVs, but each has its own
-MTL pointing at its body's 64 × 64 atlas. Apply rotation in hatch-local space
-before translating to the pivot. The closed envelope includes the attached
-hatch; the open hatch acts as a step outside the envelope.
+| Variant | Body model (under `models/block/`) | Animated model |
+| --- | --- | --- |
+| Crew pod | `crew_pod.json` | `crew_pod_hatch.json` |
+| Bombard shell | `bombard_shell.json` | — |
+| Emplacement pod | `emplacement_pod.json` | `emplacement_pod_hatch.json` |
+| Armory pod | `armory_pod.json` | `armory_pod_hatch.json` |
+| Launcher | `drop_pod_launcher.json` | `drop_pod_launcher_leaf.json` |
 
-全部变体采用 1 × 1 × 2 格的八边形舱体、收窄的鼻锥和底部缓冲环。
-OBJ 使用方块单位，X 向右、Y 向上、−Z 向前；舱体原点位于底面中心。
+The matching item files are in `models/item/` and atlases in `textures/block/`.
+`drop_pod_launcher_closed.json` combines the frame and both shut leaves for
+static displays and the item model. The body and moving parts are exported
+in their closed model-space positions; the renderer applies the pivots.
 
-| 变体 | 舱门 OBJ | 舱体坐标中的铰链位置 | 闭合 / 张开 |
-| --- | --- | --- | --- |
-| 载人舱 | `crew_pod_hatch` | `(0, 0.10, -0.445)` | 绕 +X 旋转 0° / −90° |
-| 炮击弹 | 无 | — | — |
-| 布防舱 | `emplacement_pod_hatch` | `(0, 0.10, -0.445)` | 绕 +X 旋转 0° / −90° |
-| 军械舱 | `armory_pod_hatch` | `(0, 0.10, -0.445)` | 绕 +X 旋转 0° / −90° |
+## Animation
 
-三种舱门的网格及 UV 完全相同，分别导出 OBJ 和 MTL，使用各自舱体的 64 × 64 贴图。
-先在舱门局部空间旋转，再平移到铰链位置。闭合时舱门不超出方块边界，打开后可充当踏板。
+Coordinates are model pixels, X right, Y up, −Z forward. The bottom-centre
+origin is (8, 0, 8). Divide by 16 after subtracting that origin to obtain
+bottom-centred block coordinates.
 
-Regenerate / 重新生成：
+| Part | Pivot (model pixels) | Pivot (bottom-centred blocks) | Rotation axis | Closed / open |
+| --- | --- | --- | --- | --- |
+| Hatch (all three variants) | (8, 4, 3) | (0, 0.25, −0.3125) | +X | 0° / −90° |
+| Left launcher leaf | (2, 16, 8) | (−0.375, 1, 0) | +Z | 0° / −90° |
+| Right launcher leaf | (14, 16, 8) | (0.375, 1, 0) | local +Z | 0° / −90° |
+
+For the right leaf, apply the left leaf's local opening rotation first,
+then yaw the entire result 180° about +Y through the bottom-centre origin.
+The leaves fold down against the inside wall, clearing the 12 × 12 aperture.
+A seated pod has its bottom at launcher model Y = 16.
+
+---
+
+唯一真源为 `build.py`。脚本生成 Minecraft 原生长方体 JSON 模型、
+各变体的 64 × 64 像素贴图，以及 `drop_pods.blend` 中的四个预览场景。
+每一纹素对应一个模型像素（每格 16 像素）。
+
+## 模型
+
+| 变体 | 主体模型（`models/block/`） | 动画模型 |
+| --- | --- | --- |
+| 载人舱 | `crew_pod.json` | `crew_pod_hatch.json` |
+| 炮击弹 | `bombard_shell.json` | — |
+| 布防舱 | `emplacement_pod.json` | `emplacement_pod_hatch.json` |
+| 军械舱 | `armory_pod.json` | `armory_pod_hatch.json` |
+| 发射闸 | `drop_pod_launcher.json` | `drop_pod_launcher_leaf.json` |
+
+对应物品模型位于 `models/item/`，贴图位于 `textures/block/`。
+`drop_pod_launcher_closed.json` 包括管壁与两扇闭合叶片，用于物品和静态展示。
+主体和活动部件采用闭合状态的模型坐标导出，转轴变换由渲染器应用。
+
+## 动画
+
+坐标以模型像素为单位，X 向右，Y 向上，−Z 向前。底面中心原点为
+(8, 0, 8)。减去该原点再除以 16，即得以底面中心为原点的方块坐标。
+
+| 部件 | 转轴（模型像素） | 转轴（方块坐标） | 旋转轴 | 闭合 / 张开 |
+| --- | --- | --- | --- | --- |
+| 舱门（三种变体） | (8, 4, 3) | (0, 0.25, −0.3125) | +X | 0° / −90° |
+| 左侧叶片 | (2, 16, 8) | (−0.375, 1, 0) | +Z | 0° / −90° |
+| 右侧叶片 | (14, 16, 8) | (0.375, 1, 0) | 局部 +Z | 0° / −90° |
+
+右侧叶片先应用左侧叶片的局部开闸旋转，再整体绕穿过底面中心的 +Y 轴旋转
+180°。开闸时叶片向下折叠贴合管壁，留出 12 × 12 的方孔。
+弹体就位时底面位于发射闸模型的 Y = 16。
+
+## Regenerate / 重新生成
 
 ```sh
-/opt/blender-5.2.1-linux-x64/blender -b --python mods/vanilla/art/drop_pod/build_drop_pod.py
+/opt/blender-5.2.1-linux-x64/blender -b --python mods/vanilla/art/drop_pod/build.py
 ```

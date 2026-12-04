@@ -12,6 +12,7 @@ Folkways 可以与不少模组配合使用。本页介绍各联动为殖民地�
 | [机械动力 Create](https://modrinth.com/mod/create) [6.0.7,7.0) | Core / Vanilla | 蓝图施工、列车、电梯、铺设铁路、通过物流网络订货、供设施读取的鼓风机气流读数 |
 | [机械动力：消防附加](https://modrinth.com/mod/create-firefighting-additions) 0.2.3-beta+ | Core / Vanilla | 损害管制使用灭火器和消防栓水带 |
 | [Create Big Cannons](https://modrinth.com/mod/create-big-cannons) 5.11.7 | Core | 炮架、自动炮和投弹迫击炮的设施控件和读数 |
+| Create: Liberate 26.2.607-fix1 | Vanilla | 战备弹体 |
 | [Sable](https://modrinth.com/mod/sable) | Core | 居民在 Create Aeronautics 飞船等子世界结构上生活和工作 |
 | [Let it Walk!](https://www.curseforge.com/minecraft/mc-mods/let-it-walk) [0.1.5,0.2) | Core | 步行机成为设施，居民把它开到指定地点 |
 | Sable 2.0.6 / Create [6.0.10,6.1) | Folkways Airline（必需） | 机场图纸、勘测、塔台和移动着陆设施 |
@@ -110,7 +111,14 @@ GameTest 还覆盖三份发射药的装填、超限装填被拒、炮口装填�
 居民也能从静止步行机的船体范围内已登记的甲板仓储取用弹药，装填并击发机上的大炮。
 可在 `config/folkways_core-integrations.toml` 中设置 `createbigcannons = false` 并重启，以关闭适配。
 
+### Create: Liberate
+
+Vanilla 可选集成 26.2.607-fix1。炮击弹支持 ORBITAL，布防舱支持 DEFENSIVE，军械舱支持 SUPPORT_WEAPON 和 EQUIPMENT。EAGLE 和 MISSION 不支持。
+空投发射闸由设施中的 `fire` 脉冲或红石触发，不自带操作卡。
+
 ### Sable
+
+Vanilla 的空投发射闸可以装在 Sable 船上，发射方向随船体姿态变化。
 
 居民可以走上走下飞船等子世界结构，结构移动时也能继续在上面工作，已登记的方块会随飞船一起移动。
 居民在结构之间或结构与岸边之间跨越时，可以在相距四格以内的安全落脚点之间瞬移，结构移动时也可以。

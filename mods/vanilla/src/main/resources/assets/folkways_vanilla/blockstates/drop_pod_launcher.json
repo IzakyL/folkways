@@ -1,19 +1,19 @@
 {
   "variants": {
     "facing=north": {
-      "model": "folkways_vanilla:block/drop_pod_launcher_frame",
+      "model": "folkways_vanilla:block/drop_pod_launcher",
       "y": 0
     },
     "facing=east": {
-      "model": "folkways_vanilla:block/drop_pod_launcher_frame",
+      "model": "folkways_vanilla:block/drop_pod_launcher",
       "y": 90
     },
     "facing=south": {
-      "model": "folkways_vanilla:block/drop_pod_launcher_frame",
+      "model": "folkways_vanilla:block/drop_pod_launcher",
       "y": 180
     },
     "facing=west": {
-      "model": "folkways_vanilla:block/drop_pod_launcher_frame",
+      "model": "folkways_vanilla:block/drop_pod_launcher",
       "y": 270
     }
   }

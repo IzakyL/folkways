@@ -26,8 +26,8 @@ final class DropPodClient {
         event.registerEntityRenderer(DropPodContent.POD_ENTITY.get(), PodRenderer::new);
     }
 
-    private static void draw(PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
-        Minecraft.getInstance().getItemRenderer().renderStatic(new ItemStack(DropPodContent.POD.get()),
+    private static void draw(PoseStack pose, MultiBufferSource buffers, int light, int overlay, PodBlock.Kind kind) {
+        Minecraft.getInstance().getItemRenderer().renderStatic(DropPodContent.stack(kind, ""),
             ItemDisplayContext.NONE, light, overlay, pose, buffers, null, 0);
     }
 
@@ -39,7 +39,7 @@ final class DropPodClient {
             pose.pushPose();
             pose.translate(.5, .5, .5);
             pose.mulPose(Axis.YP.rotationDegrees(-launcher.getBlockState().getValue(DropPodLauncher.FACING).toYRot()));
-            draw(pose, buffers, light, overlay);
+            // The loaded pod already has a block model.
             pose.popPose();
         }
     }
@@ -55,7 +55,7 @@ final class DropPodClient {
             if (!pod.docked()) {
                 pose.pushPose();
                 pose.translate(.5, .5, .5);
-                draw(pose, buffers, light, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+                draw(pose, buffers, light, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, pod.kind());
                 pose.popPose();
             }
             super.render(pod, yaw, partial, pose, buffers, light);
@@ -63,7 +63,7 @@ final class DropPodClient {
 
         @Override
         public ResourceLocation getTextureLocation(DropPodEntity entity) {
-            return ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "textures/entity/drop_pod.png");
+            return ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "textures/entity/" + entity.kind().id + ".png");
         }
     }
 }

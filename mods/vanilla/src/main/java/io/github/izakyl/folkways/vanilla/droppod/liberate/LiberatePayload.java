@@ -1,12 +1,5 @@
 package io.github.izakyl.folkways.vanilla.droppod.liberate;
 
-import io.github.izakyl.folkways.core.colony.charter.Charters;
-import io.github.izakyl.folkways.core.resident.api.Bodies;
-import io.github.izakyl.folkways.vanilla.droppod.DropPodEntity;
-import io.github.izakyl.folkways.vanilla.droppod.LauncherBlockEntity;
-import io.github.izakyl.folkways.vanilla.droppod.PodPayload;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -23,34 +16,58 @@ public final class LiberatePayload {
         return LANDING.get();
     }
 
-    public static boolean intercept(ServerLevel level, Vec3 target, String id, UUID owner, UUID delivery,
-                                    float directionX, float directionZ, float yaw, String round, UUID entity) {
-        if (landing() != null || owner == null) return false;
-        var colonies = Charters.joined(level.getServer(), owner).stream().map(c -> c.id()).toList();
-        var body = level.getEntity(owner);
-        var residentColony = body == null ? java.util.Optional.<UUID>empty() : Bodies.colonyOf(body);
-        var candidates = new ArrayList<LauncherBlockEntity>();
-        for (var candidate : level.getAllEntities()) {
-            if (candidate instanceof DropPodEntity pod && pod.docked()
-                && pod.owner().filter(colony -> colonies.contains(colony) || residentColony.filter(colony::equals).isPresent()).isPresent()) {
-                pod.launcher().filter(LauncherBlockEntity::loaded)
-                    .filter(launcher -> launcher.passenger().isEmpty() && !launcher.blocked()).ifPresent(candidates::add);
-            }
+    private static final String TYPE = "net.everla.createliberate.stratagem.StratagemType";
+
+    private static Object type(String id) throws ReflectiveOperationException {
+        Class<?> cls = Class.forName(TYPE);
+        return Boolean.TRUE.equals(cls.getMethod("isValidId", String.class).invoke(null, id))
+            ? cls.getMethod("byId", String.class).invoke(null, id) : null;
+    }
+
+    public static net.minecraft.network.chat.Component name(String id) {
+        try {
+            Object type = type(id);
+            if (type != null) return net.minecraft.network.chat.Component.translatable(
+                (String) type.getClass().getMethod("getTranslationKey").invoke(type));
+        } catch (ReflectiveOperationException ignored) {
         }
-        candidates.sort(Comparator.comparingDouble(block -> block.world(3).distanceToSqr(target)));
+        return net.minecraft.network.chat.Component.literal(id);
+    }
+
+    public static String matching(net.minecraft.world.item.ItemStack stack,
+                                  io.github.izakyl.folkways.vanilla.droppod.PodBlock.Kind kind) {
+        var key = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
+        if (!key.getNamespace().equals("createliberate")) return "";
+        try {
+            Class<?> cls = Class.forName(TYPE);
+            for (Object type : cls.getEnumConstants()) {
+                String category = ((Enum<?>) cls.getMethod("getCategory").invoke(type)).name();
+                boolean correct = switch (kind) {
+                    case CREW -> false;
+                    case BOMBARD -> category.equals("ORBITAL");
+                    case EMPLACEMENT -> category.equals("DEFENSIVE");
+                    case ARMORY -> category.equals("SUPPORT_WEAPON") || category.equals("EQUIPMENT");
+                };
+                if (!correct) continue;
+                String item = (String) cls.getMethod("getPermissionItemId").invoke(type);
+                if (key.getPath().equals(item) || key.toString().equals(item)) {
+                    return (String) cls.getMethod("getId").invoke(type);
+                }
+            }
+        } catch (ReflectiveOperationException ignored) {
+        }
+        return "";
+    }
+
+    public static void deliver(ServerLevel level, Vec3 point, String id, UUID colony) {
         CompoundTag arguments = new CompoundTag();
         arguments.putString("id", id);
-        arguments.putUUID("owner", owner);
-        if (delivery != null) arguments.putUUID("delivery", delivery);
-        if (entity != null) arguments.putUUID("entity", entity);
-        if (round != null) arguments.putString("round", round);
-        arguments.putFloat("x", directionX);
-        arguments.putFloat("z", directionZ);
-        arguments.putFloat("yaw", yaw);
-        for (var launcher : candidates) {
-            if (launcher.launch(target, new PodPayload.Supply(arguments)).accepted()) return true;
-        }
-        return false;
+        var owner = level.players().stream().filter(player -> colony != null
+            && io.github.izakyl.folkways.core.colony.api.Colonies.of(level.getServer(), colony)
+                .filter(c -> io.github.izakyl.folkways.core.colony.charter.Charters.member(level.getServer(), c, player.getUUID()))
+                .isPresent()).findFirst();
+        owner.or(() -> level.players().stream().findFirst()).ifPresent(player -> arguments.putUUID("owner", player.getUUID()));
+        deliver(level, point, arguments);
     }
 
     public static void deliver(ServerLevel level, Vec3 target, CompoundTag arguments) {

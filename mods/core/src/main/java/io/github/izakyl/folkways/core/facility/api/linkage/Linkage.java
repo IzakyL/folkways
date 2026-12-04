@@ -19,7 +19,7 @@ public final class Linkage {
     }
 
     public enum Effect {
-        rpm_scale, redstone, wheel_brake, wheel_steer_left, wheel_steer_right
+        rpm_scale, redstone, pulse, wheel_brake, wheel_steer_left, wheel_steer_right
     }
 
     public enum Merge {
