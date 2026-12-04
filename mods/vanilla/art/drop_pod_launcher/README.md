@@ -1,31 +1,40 @@
-# Drop pod launcher / 空降舱发射器
+# Drop pod launcher / 空投发射闸
 
-The open brass frame uses Minecraft block units: X right, Y up, −Z forward.
-The frame origin is its bottom centre. The docked pod origin in frame
-coordinates is `(0, 0, 0)` and its hatch faces −Z.
+The gate is a 1 × 1 × 1 block at the bottom of a vertical tube. OBJ coordinates
+are X right, Y up, −Z forward, in block units. The frame origin is its bottom
+centre. A seated pod has origin `(0, 1, 0)` and hatch facing −Z.
 
-| Part | Pivot in frame coordinates | Rotation | Closed / open |
+| Part | Pivot in frame coordinates | Local rotation | Closed / open |
 | --- | --- | --- | --- |
-| Right clamp | `(0.59, 1.28, 0)` | +Y | 0° / +90° |
-| Left clamp (copy) | `(-0.59, 1.28, 0)` | +Y | 180° / 270° |
-| Lid | `(0, 2.91, 0.61)` | +X | 0° / +105° |
+| Frame | `(0, 0, 0)` | None | — |
+| Leaf | `(-0.48, 0.91, 0)` | +Z | 0° / −90° |
+| Opposite leaf | `(0.48, 0.91, 0)` | Local +Z | 0° / −90° |
+| First clamp | `(0.445, 1, -0.445)` | +Y | 0° / +90° |
 
-Apply rotations in each part's local space before translating to its pivot.
-The left clamp is the right clamp rotated by 180° about +Y in its closed pose.
-Only the frame, one clamp and the lid are exported; the pod is rendered separately.
+For the opposite leaf rotate the first leaf's pivot and local basis 180° about
++Y (equivalent to mirroring the opening arrangement). Apply the −90° opening
+rotation about its own local +Z before the yaw. Instantiate the remaining
+three clamps with yaw offsets 90°, 180°, and 270° about +Y, rotating both the
+pivot and the local basis. Apply the +90° release rotation in local space,
+then yaw and translate. Only one OBJ of each moving part is exported.
+Clamps rise at most 0.23 blocks above the frame.
 
-开放式黄铜发射架使用 Minecraft 方块单位：X 向右、Y 向上、−Z 向前。
-架体原点为底面中心；停放弹体在架体坐标中的原点为 `(0, 0, 0)`，舱门朝 −Z。
+空投发射闸位于竖直发射管底部，为 1 × 1 × 1 格方块。
+OBJ 使用方块单位，X 向右、Y 向上、−Z 向前；框架原点位于底面中心。
+停放时弹体原点为 `(0, 1, 0)`，舱门朝 −Z。
 
-| 部件 | 架体坐标系中的转轴位置 | 旋转轴 | 闭合 / 张开 |
+| 部件 | 框架坐标中的转轴位置 | 局部旋转轴 | 闭合 / 张开 |
 | --- | --- | --- | --- |
-| 右夹钳 | `(0.59, 1.28, 0)` | +Y | 0° / +90° |
-| 左夹钳（复制） | `(-0.59, 1.28, 0)` | +Y | 180° / 270° |
-| 顶盖 | `(0, 2.91, 0.61)` | +X | 0° / +105° |
+| 框架 | `(0, 0, 0)` | 无 | — |
+| 第一扇闸门 | `(-0.48, 0.91, 0)` | +Z | 0° / −90° |
+| 对侧闸门 | `(0.48, 0.91, 0)` | 局部 +Z | 0° / −90° |
+| 第一只夹爪 | `(0.445, 1, -0.445)` | +Y | 0° / +90° |
 
-先在各部件局部空间旋转，再平移到转轴位置。
-左夹钳为右夹钳绕 +Y 转 180° 后的闭合姿态。
-仅导出架体、一只夹钳和顶盖；弹体由渲染器单独绘制。
+对侧闸门由第一扇的转轴和局部坐标系绕 +Y 旋转 180° 得到（等效镜像开合）。
+先绕自己的局部 +Z 旋转 −90°，再应用上述方位旋转和转轴平移。
+其余三个夹爪则将第一只的转轴与局部坐标系分别绕 +Y 旋转 90°、180°、270°，
+松开时先执行局部 +90° 转动，再应用方位旋转和平移。
+每种活动部件仅导出一个 OBJ；夹爪最高伸出框架 0.23 格。
 
 Regenerate / 重新生成：
 

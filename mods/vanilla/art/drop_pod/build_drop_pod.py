@@ -11,7 +11,7 @@ from mathutils import Vector
 HERE = Path(__file__).resolve().parent
 ASSETS = HERE.parents[1] / "src/main/resources/assets/folkways_vanilla"
 OBJ_DIR = ASSETS / "models/obj"
-TEXTURE = ASSETS / "textures/entity/drop_pod.png"
+TEXTURE_DIR = ASSETS / "textures/entity"
 PREVIEWS = Path("/tmp/claude-1000/s/615836267903/scratchpad")
 HINGE = (0, 0.10, -0.445)
 
@@ -27,6 +27,8 @@ TILES = {
     "rim": (17, 33, 31, 47),
     "canvas": (33, 33, 47, 47),
     "stone": (49, 33, 63, 47),
+    "band": (17, 49, 31, 63),
+    "strap": (33, 49, 47, 63),
 }
 PALETTES = {
     "copper": ("874c38", "a55c42", "b66b4b", "db9463", "633e33"),
@@ -39,14 +41,39 @@ PALETTES = {
     "rim": ("806137", "ad8545", "d8af63", "efcb84", "5a4833"),
     "canvas": ("afa27a", "c5ba90", "dcd0a4", "eee0b3", "80765b"),
     "stone": ("696e66", "777d71", "898e80", "969a8b", "50564e"),
+    "band": ("775d39", "b08a4f", "d2ab6c", "efd08e", "493b2b"),
+    "strap": ("48362a", "62452f", "805d40", "ac8050", "322921"),
 }
 
 
-def write_atlas(path=TEXTURE):
+VARIANTS = {
+    "crew_pod": {},
+    "bombard_shell": {
+        "copper": ("303436", "41474a", "51585c", "737b7c", "232728"),
+        "panel": ("383b3c", "42484a", "555a5c", "7a8384", "252829"),
+        "band": ("762a26", "a83931", "c44f40", "e37957", "552623"),
+    },
+    "emplacement_pod": {
+        "copper": ("565d63", "707b80", "899599", "aebbbc", "383f44"),
+        "panel": ("4e565c", "697479", "899498", "b5bdbb", "3a4247"),
+        "glass": ("555c60", "697477", "899599", "aebbbc", "383f44"),
+        "band": ("28292a", "dfb64b", "eac95f", "ffdf74", "292a2b"),
+    },
+    "armory_pod": {
+        "copper": ("454a35", "626c43", "7f8957", "a2a977", "34392d"),
+        "panel": ("4a5037", "66754a", "83935c", "a9b27e", "383e2c"),
+        "glass": ("795136", "936742", "ab7950", "c79969", "4b392d"),
+        "band": ("4b3727", "725035", "956b46", "bd8b55", "352a21"),
+    },
+}
+HATCH_VARIANTS = ("crew_pod", "emplacement_pod", "armory_pod")
+
+
+def write_atlas(path, variant=None):
     rng = random.Random(37)
     pixels = [[(52, 45, 38)] * 64 for _ in range(64)]
     for name, (x0, y0, x1, y1) in TILES.items():
-        colors = [tuple(bytes.fromhex(color)) for color in PALETTES[name]]
+        colors = [tuple(bytes.fromhex(color)) for color in VARIANTS.get(variant, {}).get(name, PALETTES[name])]
         for y in range(y0 - 1, y1 + 1):
             for x in range(x0 - 1, x1 + 1):
                 u = max(0, min(x - x0, x1 - x0 - 1))
@@ -62,6 +89,15 @@ def write_atlas(path=TEXTURE):
                         shade = 3
                     elif u in (2, w - 3) and v % 8 == 2:
                         shade = 4
+                elif name == "band":
+                    if variant == "emplacement_pod":
+                        shade = 1 if ((u + v) // 4) % 2 else 0
+                    elif v in (0, h - 1):
+                        shade = 4
+                    elif u in (2, w - 3) and v % 5 == 1:
+                        shade = 3
+                elif name == "strap":
+                    shade = 4 if u in (0, w - 1) else (3 if v % 7 == 1 else 1)
                 elif name == "wood":
                     if u % 5 == 0:
                         shade = 4
@@ -69,7 +105,7 @@ def write_atlas(path=TEXTURE):
                         shade = 2
                     elif (u + 2 * v) % 13 == 0:
                         shade = 0
-                elif name == "glass":
+                elif name == "glass" and variant in (None, "crew_pod"):
                     shade = 1 if u + v > 13 else 0
                     if 4 <= u + v - 10 <= 5 or 2 <= u + v - 10 <= 2:
                         shade = 2
@@ -194,58 +230,63 @@ def nozzle(model, x, z, radius, bottom, top, recessed=False):
         cap(model, mouth, "dark", False)
 
 
-def fin(model, angle):
-    # Swept silhouette follows the tapered crown.
-    profile = [(0.34, 1.50), (.575, 1.64), (.46, 1.88), (.21, 1.91)]
-
-    def point(radius, y, offset):
-        return (radius * math.cos(angle) - offset * math.sin(angle),
-                y, radius * math.sin(angle) + offset * math.cos(angle))
-
-    a = [point(r, y, -.026) for r, y in profile]
-    b = [point(r, y, .026) for r, y in profile]
-    model.face(a[::-1], "brass")
-    model.face(b, "panel")
-    for i in range(4):
-        j = (i + 1) % 4
-        model.face([a[i], a[j], b[j], b[i]], "rim")
-
-
-def body_model():
-    model = Model("drop_pod_body")
+def body_model(variant):
+    model = Model(f"{variant}_body")
+    has_hatch = variant in HATCH_VARIANTS
+    sharp = variant == "bombard_shell"
     levels = [
         ring(.10, .43, .43, .30),
         ring(.16, .49, .49, .34),
         ring(.24, .49, .49, .34),
-        ring(.36, .46, .47, .34),
+        ring(.36, .455, .47, .34),
+        ring(1.36, .455, .47, .34),
+        ring(1.47, .48, .48, .34),
         ring(1.51, .46, .47, .34),
-        ring(1.61, .45, .45, .32),
-        ring(1.82, .29, .29, .20),
-        ring(1.96, .13, .13, .09),
-        ring(2.00, .075, .075, .05),
+        ring(1.58, .43, .43, .31),
+        ring(1.80, .22 if sharp else .29, .22 if sharp else .29, .15 if sharp else .20),
+        ring(1.96, .055 if sharp else .13, .055 if sharp else .13, .04 if sharp else .09),
+        ring(2.00, .018 if sharp else .075, .018 if sharp else .075, .012 if sharp else .05),
     ]
-    for i, tile in enumerate(("iron", "rim", "brass", "copper", "rim",
-                              "panel", "copper", "brass")):
-        join(model, levels[i], levels[i + 1], tile, skip=(0,) if i <= 3 else ())
+    for i, tile in enumerate(("iron", "rim", "brass", "copper", "band",
+                              "band", "rim", "copper", "copper", "panel")):
+        join(model, levels[i], levels[i + 1], tile,
+             skip=(0,) if has_hatch and i < 6 else ())
     cap(model, levels[0], "iron", False)
-    cap(model, levels[-1], "brass", True)
-    inner = [ring(.17, .39, .40, .32), ring(.36, .41, .43, .32),
-             ring(1.51, .41, .43, .32)]
-    for a, b in zip(inner, inner[1:]):
-        join(model, a, b, "wood", skip=(0,), inward=True)
-    cap(model, inner[0], "dark", True)
-    cap(model, inner[-1], "dark", False)
+    cap(model, levels[-1], "panel", True)
+    if has_hatch:
+        inner = [ring(.17, .39, .40, .32), ring(.36, .41, .43, .32),
+                 ring(1.51, .41, .43, .32)]
+        for a, b in zip(inner, inner[1:]):
+            join(model, a, b, "wood", skip=(0,), inward=True)
+        cap(model, inner[0], "dark", True)
+        cap(model, inner[-1], "dark", False)
+        for sign in (-1, 1):
+            lo, hi = sorted((sign * .34, sign * .38))
+            model.box((lo, .10, -.472), (hi, 1.51, -.415), "brass")
+        model.box((-.20, .44, .36), (.20, .98, .405), "dark")
+        model.box((-.20, .40, .28), (.20, .46, .405), "wood")
+
+    # Side hardware remains within the square clearance of the tube.
     for sign in (-1, 1):
-        lo, hi = sorted((sign * .34, sign * .38))
-        model.box((lo, .10, -.472), (hi, 1.51, -.415), "brass")
-    for angle in (0, math.pi / 2, math.pi):
-        fin(model, angle)
-    # Recessed centre opening and four small decorative outlets.
+        lo, hi = sorted((sign * .452, sign * .495))
+        if variant == "emplacement_pod":
+            for z in (-.22, .22):
+                model.box((lo, .35, z - .055), (hi, 1.31, z + .055), "iron")
+                model.box((lo, .39, z - .085), (hi, .49, z + .085), "brass")
+                model.box((lo, 1.20, z - .085), (hi, 1.30, z + .085), "rim")
+            model.box((lo, .61, -.26), (hi, .70, .26), "band")
+        elif variant == "armory_pod":
+            for z in (-.22, 0, .22):
+                model.box((lo, .37, z - .096), (hi, 1.33, z + .096), "wood")
+            for y in (.48, 1.12):
+                strap_lo, strap_hi = sorted((sign * .452, sign * .5))
+                model.box((strap_lo, y, -.32), (strap_hi, y + .09, .32), "strap")
+        else:
+            for z in (-.23, .23):
+                model.box((lo, .43, z - .027), (hi, 1.29, z + .027), "iron")
     nozzle(model, 0, 0, .19, 0, .13, recessed=True)
     for x, z in ((.29, 0), (-.29, 0), (0, .29), (0, -.29)):
         nozzle(model, x, z, .105, .012, .15)
-    model.box((-.20, .44, .36), (.20, .98, .405), "dark")
-    model.box((-.20, .40, .28), (.20, .46, .405), "wood")
     return model
 
 
@@ -254,8 +295,8 @@ def window_circle(y, z, radius):
              y + math.cos(i * math.pi / 4) * radius, z) for i in range(8)]
 
 
-def hatch_model():
-    model = Model("drop_pod_hatch", HINGE)
+def hatch_model(variant):
+    model = Model(f"{variant}_hatch", HINGE)
     # A single articulated leaf, with its bottom edge on the hinge axis.
     model.box((-.333, .10, -.468), (.333, 1.51, -.426), "panel")
     model.box((-.285, .16, -.426), (.285, 1.45, -.404), "wood")
@@ -310,7 +351,7 @@ def export_obj(obj, texture_name="drop_pod"):
     )
 
 
-def make_material(path=TEXTURE):
+def make_material(path):
     material = bpy.data.materials.new("Drop pod pixel atlas")
     material.use_nodes = True
     nodes = material.node_tree.nodes
@@ -357,35 +398,37 @@ def preview_camera():
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     OBJ_DIR.mkdir(parents=True, exist_ok=True)
-    TEXTURE.parent.mkdir(parents=True, exist_ok=True)
+    TEXTURE_DIR.mkdir(parents=True, exist_ok=True)
     PREVIEWS.mkdir(parents=True, exist_ok=True)
-    write_atlas()
-    material = make_material()
-    body = body_model().create(material)
-    hatch = hatch_model().create(material)
-    export_obj(body)
-    export_obj(hatch)
 
-    # The source blend contains the two game meshes, in their closed pose.
-    # Preview props are created only after saving, so they never ship in it.
+    for index, variant in enumerate(VARIANTS):
+        texture = TEXTURE_DIR / f"{variant}.png"
+        write_atlas(texture, variant)
+        material = make_material(texture)
+        body = body_model(variant).create(material)
+        export_obj(body, variant)
+        body.location.x = (index - 1.5) * 1.43
+        if variant in HATCH_VARIANTS:
+            hatch = hatch_model(variant).create(material)
+            export_obj(hatch, variant)
+            hatch.location.x = body.location.x
+
+    for name in ("drop_pod_body", "drop_pod_hatch"):
+        for suffix in (".obj", ".mtl"):
+            (OBJ_DIR / (name + suffix)).unlink(missing_ok=True)
+    (TEXTURE_DIR / "drop_pod.png").unlink(missing_ok=True)
     bpy.context.preferences.filepaths.save_version = 0
     bpy.ops.wm.save_as_mainfile(filepath=str(HERE / "drop_pod.blend"))
 
-    reference = Model("Two one-block reference cubes")
-    for y in (0, 1):
-        reference.box((1.05, y, -.5), (2.05, y + .99, .5), "stone")
-    reference_obj = reference.create(material)
+    bpy.data.objects["crew_pod_hatch"].rotation_euler.x = math.radians(-90)
     camera = preview_camera()
     scene = bpy.context.scene
-    camera.data.ortho_scale = 4.6
-    for name, position, target, angle in (
-        ("closed", (5, 3.4, -7), (.75, .92, -.12), 0),
-        ("open", (5, 3.4, -7), (.75, .82, -.42), -90),
-    ):
-        hatch.rotation_euler.x = math.radians(angle)
-        aim(camera, position, target)
-        scene.render.filepath = str(PREVIEWS / f"pod2_{name}.png")
-        bpy.ops.render.render(write_still=True)
+    scene.render.resolution_x = 1440
+    scene.render.resolution_y = 790
+    camera.data.ortho_scale = 6.35
+    aim(camera, (3.0, 3.6, -9), (0, .90, -.20))
+    scene.render.filepath = str(PREVIEWS / "v3_pods.png")
+    bpy.ops.render.render(write_still=True)
 
 
 if __name__ == "__main__":
