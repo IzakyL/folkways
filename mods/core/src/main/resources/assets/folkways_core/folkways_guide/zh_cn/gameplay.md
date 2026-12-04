@@ -344,6 +344,7 @@ Q、W、E、R、A、S、D、F。J 解除对所选居民、载具和设施的 RTS
 个柜子，并轮换后续条目，不遍历其他方块实体。修复检查同样轮换，关闭某个区域的修复后，仍启用的重叠区域可接手。施工打印器还将基准的最长边限制在 1,024 格。
 
 ## 控制中枢
+<!-- guide:control-hubs requires=create -->
 
 安装机械动力后，手持**不记名打字机**右击频率为空的无线红石信号终端接收器。放下打字机，
 即可绑定转换后的**控制终端**。在有标记的一面紧贴放置机械动力坐垫，设施运行时会召集居民操作终端。
@@ -351,7 +352,7 @@ Q、W、E、R、A、S、D、F。J 解除对所选居民、载具和设施的 RTS
 
 ## 电梯
 
-<!-- guide:elevators -->
+<!-- guide:elevators requires=create -->
 
 安装机械动力后，居民可以乘坐机械动力的电梯。照常建好并驱动电梯：电梯滑轮下方是粘合的轿厢，轿厢上有移动的红石触点，
 各楼层有对应的电梯触点，轿厢旁有能走到的候梯平台。书处于点选手势时，左键电梯滑轮，把它纳入殖民地。
@@ -361,7 +362,7 @@ Q、W、E、R、A、S、D、F。J 解除对所选居民、载具和设施的 RTS
 
 ## 森罗酒馆
 
-<!-- guide:kaleidoscope-tavern -->
+<!-- guide:kaleidoscope-tavern requires=kaleidoscope_tavern -->
 
 同时安装 Kaleidoscope Tavern（森罗酒馆）和 Kaleidoscope Cookery（森罗厨房）后，居民会种葡萄、酿葡萄酒，并在用餐区供应。
 

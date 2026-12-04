@@ -1,5 +1,5 @@
 ## `turn`
-<!-- guide:parts/turn -->
+<!-- guide:parts/turn requires=create -->
 
 Runs a Create Hand Crank or Valve Handle for a signed number of uses.
 Integer -64 to 64. Zero requests no uses. Positive is native forward use and negative reverses it. Hand Cranks
@@ -13,7 +13,7 @@ short probe to find the direction and travel in the actual build. Completion fee
 so use fresh actuator readings before issuing an identical command.
 
 ## `motion`
-<!-- guide:parts/motion -->
+<!-- guide:parts/motion requires=create -->
 
 Reads the travel of a Create mechanical piston, rope pulley or gantry.
 Read-only offset in blocks, normally 0 to the reported `maximum`. For pistons it represents extension along the
@@ -29,7 +29,7 @@ find the signed motion and stopping distance. Elevator floor selection belongs t
 The sensor takes no write and does not move the mechanism by itself.
 
 ## `level`
-<!-- guide:parts/level -->
+<!-- guide:parts/level requires=create -->
 
 Sets the 0–15 output of a Folkways Control Hub terminal.
 Integer, 0 off and 1–15 the corresponding redstone strength. Link the terminal to its hub and have the resident

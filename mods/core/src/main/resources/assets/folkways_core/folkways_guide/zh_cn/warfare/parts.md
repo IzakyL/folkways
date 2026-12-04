@@ -1,5 +1,5 @@
 ## `aim/<uuid>`
-<!-- guide:parts/aim/<uuid> -->
+<!-- guide:parts/aim/<uuid> requires=superbwarfare -->
 
 设置 Superb Warfare 固定炮位的原生偏航和俯仰。
 实数向量 `[yaw,pitch]`，单位为度。偏航 -360 至 360，俯仰 -90 至 90，负俯仰表示向上。
@@ -8,7 +8,7 @@
 迫击炮先设置目标角度再转动，火炮更新瞄准向量。被阻挡或被占用时可能拒绝。移动载具上的武器不是设施部件，由乘员按载具 profile（座位、库存和武器规则）及 RTS 命令瞄准和开火。
 
 ## `fire/<uuid>`
-<!-- guide:parts/fire/<uuid> -->
+<!-- guide:parts/fire/<uuid> requires=superbwarfare -->
 
 按下 Superb Warfare 固定炮塔或火炮的原生扳机。
 无参数脉冲。炮位须静止、未锁定且由炮手值守。通过 `ammo/<uuid>` 补充兼容的原生备用弹药，
@@ -17,7 +17,7 @@
 此控制不支持背包供弹装填；移动车载武器由乘员按载具 profile 操作。迫击炮使用 `breech/<uuid>`。
 
 ## `ammo/<uuid>`
-<!-- guide:parts/ammo/<uuid> -->
+<!-- guide:parts/ammo/<uuid> requires=superbwarfare -->
 
 在 Superb Warfare 载具的原生弹药容器中存取物品栈。
 物品端口。从车体旁补充兼容的备用弹药。存取受原生槽位检查、堆叠上限和实际库存限制，应检查传输回执。
@@ -25,7 +25,7 @@
 也可能暴露此部件。迫击炮使用单发炮膛部件。
 
 ## `breech/<uuid>`
-<!-- guide:parts/breech/<uuid> -->
+<!-- guide:parts/breech/<uuid> requires=superbwarfare -->
 
 为 Superb Warfare 迫击炮装填并启动原生倒计时。
 物品端口，每次成功传输一枚兼容的 `MortarShellItem`。在完好、静止、未锁定的迫击炮旁先设置瞄准，

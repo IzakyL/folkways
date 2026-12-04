@@ -1,5 +1,5 @@
 ## `aim`
-<!-- guide:parts/aim -->
+<!-- guide:parts/aim requires=createbigcannons -->
 
 Sets a supported Create Big Cannons mount's yaw and pitch.
 Real vector `[yaw, pitch]` in degrees. Yaw accepts -360 to 360 and pitch accepts the displayed limits from
@@ -22,7 +22,7 @@ retention, size and blast, a Powder Charge's power and stress, and a Big Cartrid
 `createbigcannons:power` component.
 
 ## `breech`
-<!-- guide:parts/breech -->
+<!-- guide:parts/breech requires=createbigcannons -->
 
 Loads an assembled big cannon through its quick-firing breech, one munition per deposit, as a player's hand does.
 Item port on a horizontally assembled big cannon with a quick-firing breech. Deposit one projectile, then each
@@ -59,7 +59,7 @@ Other ways CBC loads a big cannon:
   parts.
 
 ## `muzzle`
-<!-- guide:parts/muzzle -->
+<!-- guide:parts/muzzle requires=createbigcannons -->
 
 Pushes a munition into the muzzle of an assembled big cannon, as a player's hand does.
 Item port on a horizontally assembled big cannon whose last tube cell is open and unconnected at the muzzle, whatever
@@ -72,7 +72,7 @@ and any seated load CBC would not fire safely, by the same rules as `breech`. Th
 chamber outward and cannot take anything out.
 
 ## `ram`
-<!-- guide:parts/ram -->
+<!-- guide:parts/ram requires=createbigcannons -->
 
 One stroke of a Ram Rod into the muzzle of an assembled big cannon.
 Pulse on the same cannons as `muzzle`. A stroke finds the first munition within `ramRodReach` cells of the muzzle and
@@ -82,7 +82,7 @@ nothing is refused, with the reason in `folkways_core:cbc/refusal`. A munition p
 strokes as cells lie between the muzzle and the top of the load; `@std//ballistics` counts them.
 
 ## `ammo`
-<!-- guide:parts/ammo -->
+<!-- guide:parts/ammo requires=createbigcannons -->
 
 Feeds a mounted autocannon or drop mortar the way a player's hand does.
 Item port. On an autocannon it is the breech's ammo container slot: deposit one filled Autocannon Ammo Container
@@ -98,7 +98,7 @@ before dropping the same kind of round again, so a deposit reports busy until th
 Read refusals from `folkways_core:cbc/refusal`. Neither weapon reports `ballistics`.
 
 ## `fire`
-<!-- guide:parts/fire -->
+<!-- guide:parts/fire requires=createbigcannons -->
 
 Fires the cannon on a mount: a pulse on a big cannon, a level on an autocannon.
 On a big cannon it is a pulse with no argument. It requires a horizontal assembled big cannon with an ignitable

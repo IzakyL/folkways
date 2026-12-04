@@ -432,6 +432,7 @@ Refill uses fluid capabilities at colony stores, including water buckets. Worker
 Server settings under `damageControl` cap a zone at 32,768 cells by default, share 512 scan cells per colony per tick, and allow four simultaneous responders. Residents share the surveyed fire list and a per-tick allowance for target footing searches equal to the responder limit. Each selection considers up to 128 rotating fire addresses; unreachable targets wait a second before retrying. Scan allowance rotates between dimensions even when it is only one cell. A fire survey keeps at most 4,096 pending fire addresses. Nearby cabinets announce themselves on their own ticks; each indexed lookup checks up to 64 cabinets and rotates through larger lists, without enumerating unrelated block entities. Partial repairs also rotate, and disabling a zone lets an enabled overlapping zone take over its repairs. The construction printer also limits a baseline's longest edge to 1,024 blocks.
 
 ## Control hubs
+<!-- guide:control-hubs requires=create -->
 
 With Create installed, use an **Anonymous Typewriter** on Redstone Link receivers with both frequencies
 empty. Place the typewriter to bind the converted **Control Terminals** and put a Create seat against its
@@ -439,6 +440,7 @@ marked face. A facility run calls a resident to operate the terminals. Vacant te
 and breaking the typewriter restores the receivers.
 
 ## Elevators
+<!-- guide:elevators requires=create -->
 
 With Create installed, residents ride Create elevators. Build and power the
 elevator as usual: a glued cabin under an elevator pulley, a moving redstone
@@ -452,6 +454,7 @@ do not add capacity. A full cabin leaves the next resident waiting for a later
 trip. A stopped or overstressed drive cannot carry anyone.
 
 ## Kaleidoscope Tavern
+<!-- guide:kaleidoscope-tavern requires=kaleidoscope_tavern -->
 
 With Kaleidoscope Tavern installed alongside Kaleidoscope Cookery,
 residents grow grapes, make wine and serve it in dining areas.

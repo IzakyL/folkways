@@ -1,5 +1,5 @@
 ## `destination/<uuid>`
-<!-- guide:parts/destination/<uuid> -->
+<!-- guide:parts/destination/<uuid> requires=create,astikorcartsredux,superbwarfare -->
 
 Sends a loaded Create train, AstikorCarts cart or Superb Warfare vehicle toward a destination.
 Data with a block position `[x,y,z]` in integer coordinates. Create trains also accept an exact nonblank station
@@ -22,7 +22,7 @@ name. The suffix identifies the train or vehicle, so keep the discovered ID incl
 None of these writes reserves the unloading area. Use fresh vehicle positions and the cargo port after movement.
 
 ## `cargo/<uuid>`
-<!-- guide:parts/cargo/<uuid> -->
+<!-- guide:parts/cargo/<uuid> requires=create,astikorcartsredux -->
 
 Transfers items to or from a Create train carriage or an AstikorCarts cargo cart.
 Item stack and positive integer count. The native container defines filters, slot limits and available counts.
@@ -35,7 +35,7 @@ count before dispatch. Do not assume all cargo on a train is in a single carriag
   distinct from the cargo port. Drawn entities without a cargo inventory, including a plow, have no cargo part.
 
 ## `plowing/<uuid>`
-<!-- guide:parts/plowing/<uuid> -->
+<!-- guide:parts/plowing/<uuid> requires=astikorcartsredux -->
 
 Engages or disengages an AstikorCarts Redux plow.
 Write a Boolean from beside the plow. Feedback reads the native switch state. Load the tools, turn plowing on
@@ -44,7 +44,7 @@ The blades work when the hitched plow moves horizontally. By hand, right-click t
 sneak-right-click to open its tool slots.
 
 ## `tools/<uuid>`
-<!-- guide:parts/tools/<uuid> -->
+<!-- guide:parts/tools/<uuid> requires=astikorcartsredux -->
 
 Transfers items into and out of the three native slots of an AstikorCarts Redux plow.
 Transfer an item stack and a positive integer count from beside the plow. The native slots accept ordinary

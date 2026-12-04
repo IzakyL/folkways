@@ -1,5 +1,5 @@
 ## `aim/<uuid>`
-<!-- guide:parts/aim/<uuid> -->
+<!-- guide:parts/aim/<uuid> requires=superbwarfare -->
 
 Sets a Superb Warfare fixed emplacement's aim in native yaw and pitch.
 Real vector `[yaw,pitch]` in degrees. Yaw -360 to 360, pitch -90 to 90, with negative pitch looking up.
@@ -11,7 +11,7 @@ can refuse the write. Guns on mobile vehicles are not facility parts: their crew
 vehicle profile (seats, stock and weapon rules) and RTS commands.
 
 ## `fire/<uuid>`
-<!-- guide:parts/fire/<uuid> -->
+<!-- guide:parts/fire/<uuid> requires=superbwarfare -->
 
 Presses the native trigger of a Superb Warfare fixed turret or artillery piece.
 Pulse with no argument. Start from a stationary, unlocked, crewed emplacement. Stock its compatible native
@@ -22,7 +22,7 @@ press. There is no shared reload duration across weapons. Backpack-fed reload is
 vehicle guns are run by their crew under the vehicle profile. For the mortar see `breech/<uuid>` instead.
 
 ## `ammo/<uuid>`
-<!-- guide:parts/ammo/<uuid> -->
+<!-- guide:parts/ammo/<uuid> requires=superbwarfare -->
 
 Transfers stacks through a Superb Warfare vehicle's native ammunition container.
 Item port. Supply compatible backup ammunition from beside the hull. Each deposit or draw is limited by the
@@ -31,7 +31,7 @@ and leaves chambering to the gun's native reload. A non-mortar vehicle with cont
 even if it has no Folkways aim or fire signal. Mortars use their single-round breech part.
 
 ## `breech/<uuid>`
-<!-- guide:parts/breech/<uuid> -->
+<!-- guide:parts/breech/<uuid> requires=superbwarfare -->
 
 Loads a Superb Warfare mortar and starts its native countdown.
 Item port, one compatible `MortarShellItem` per successful transfer. From beside the intact, stationary,

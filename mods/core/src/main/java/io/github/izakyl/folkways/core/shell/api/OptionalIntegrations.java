@@ -43,6 +43,10 @@ public enum OptionalIntegrations {
         }
     }
 
+    public String modId() {
+        return modId;
+    }
+
     public boolean enabled() {
         return Startup.DECISIONS.stream().anyMatch(decision -> decision.integration() == this && decision.reason() == null) && (this != TAVERN || COOKERY.enabled())
             && (this != FIREFIGHTING && this != CBC || CREATE.enabled());

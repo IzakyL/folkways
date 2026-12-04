@@ -1,5 +1,5 @@
 ## `destination/<uuid>`
-<!-- guide:parts/destination/<uuid> -->
+<!-- guide:parts/destination/<uuid> requires=create,astikorcartsredux,superbwarfare -->
 
 让已加载的机械动力列车、AstikorCarts 车或 Superb Warfare 载具前往目的地。
 数据值为整数方块坐标 `[x,y,z]`。机械动力列车还接受非空的精确车站名。后缀标识列车或载具，
@@ -19,7 +19,7 @@
 这些写入均不会预留卸货区。移动后使用最新的载具位置和货物端口。
 
 ## `cargo/<uuid>`
-<!-- guide:parts/cargo/<uuid> -->
+<!-- guide:parts/cargo/<uuid> requires=create,astikorcartsredux -->
 
 向机械动力列车车厢或 AstikorCarts 货车存取物品。
 物品栈和正整数数量，原生容器决定筛选、槽位限制和可用数量。后缀为车厢实体或车辆的 UUID。
@@ -31,7 +31,7 @@
   没有货物库存的牵引实体（包括犁）没有货物部件。
 
 ## `plowing/<uuid>`
-<!-- guide:parts/plowing/<uuid> -->
+<!-- guide:parts/plowing/<uuid> requires=astikorcartsredux -->
 
 开启或关闭 AstikorCarts Redux 犁的耕作状态。
 在犁旁写入布尔值，反馈读取原生的开关状态。装好工具，开启耕作，再用 `destination/<uuid>`
@@ -39,7 +39,7 @@
 玩家可右键点击犁来切换状态，潜行时右键点击则打开工具槽。
 
 ## `tools/<uuid>`
-<!-- guide:parts/tools/<uuid> -->
+<!-- guide:parts/tools/<uuid> requires=astikorcartsredux -->
 
 向 AstikorCarts Redux 犁的三个原生槽位存取物品。
 在犁旁传输物品栈和正整数数量。原生槽位也接受普通物品，只有具有工具等级的工具才会作用于地面，
