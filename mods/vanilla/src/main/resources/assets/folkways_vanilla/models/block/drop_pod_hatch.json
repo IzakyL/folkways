@@ -1,0 +1,8 @@
+{
+  "loader": "neoforge:obj",
+  "model": "folkways_vanilla:models/obj/drop_pod_hatch.obj",
+  "flip_v": true,
+  "textures": {
+    "particle": "minecraft:block/copper_block"
+  }
+}

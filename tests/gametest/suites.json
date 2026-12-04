@@ -203,6 +203,14 @@
       "directory": "run/gametest/cbc",
       "properties": {"folkways.core.integrationTests": "true"}
     },
+    "liberate": {
+      "modules": ["core", "vanilla", "assistant"],
+      "libs": ["create", "createbigcannons", "ritchiesprojectilelib", "geckolib", "curios-liberate", "createliberate"],
+      "sources": ["core-fixtures", "liberate"],
+      "namespaces": ["folkways_vanilla"],
+      "directory": "run/gametest/liberate",
+      "properties": {"folkways.core.integrationTests": "true"}
+    },
     "cbc-sable": {
       "modules": ["core", "vanilla", "assistant"],
       "libs": ["create", "createbigcannons", "ritchiesprojectilelib", "sable", "sable-companion"],

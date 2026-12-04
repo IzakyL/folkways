@@ -17,6 +17,7 @@ import org.slf4j.LoggerFactory;
 public enum OptionalIntegrations {
     CREATE("create", "[6.0.7,7.0)"),
     CBC("createbigcannons", "[5.11.7]"),
+    CREATE_LIBERATE("createliberate", "[26.2.607-fix1]"),
     FIREFIGHTING("createfirefightingadd", "[0.2.3-beta,)"),
     MODULAR_GOLEMS("modulargolems", "[3.1.43]"),
     EPIC_FIGHT("epicfight", "[21.17.3.1]"),

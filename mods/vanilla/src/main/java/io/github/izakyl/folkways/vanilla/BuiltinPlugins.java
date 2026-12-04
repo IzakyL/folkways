@@ -19,6 +19,7 @@ public final class BuiltinPlugins {
 
     public static void install(IEventBus modBus) {
         PersonPlugin.install(modBus);
+        io.github.izakyl.folkways.vanilla.droppod.DropPodContent.install(modBus);
         WaresPlugin.install(modBus);
         FarmingPlugin.install(modBus);
         io.github.izakyl.folkways.vanilla.compost.CompostContent.install(modBus);

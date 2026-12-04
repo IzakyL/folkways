@@ -952,5 +952,13 @@
   "folkways.district.role.well": "水井",
   "folkways.district.role.tavern": "酒馆",
   "folkways.district.role.field": "农田",
-  "folkways.district.role.woodlot": "林地"
+  "folkways.district.role.woodlot": "林地",
+  "block.folkways_vanilla.drop_pod_launcher": "空降舱发射器",
+  "item.folkways_vanilla.drop_pod": "空降舱",
+  "combat.vehicle.drop_pod_no_ammo": "未装填空降舱",
+  "combat.vehicle.drop_pod_no_crew": "没有乘员",
+  "combat.vehicle.drop_pod_range": "目标超出射程",
+  "combat.vehicle.drop_pod_blocked": "发射器上方被挡住",
+  "combat.vehicle.drop_pod_ready": "就绪",
+  "entity.folkways_vanilla.drop_pod": "空降舱"
 }

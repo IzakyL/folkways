@@ -952,5 +952,13 @@
   "folkways.district.role.well": "Well",
   "folkways.district.role.tavern": "Tavern",
   "folkways.district.role.field": "Field",
-  "folkways.district.role.woodlot": "Woodlot"
+  "folkways.district.role.woodlot": "Woodlot",
+  "block.folkways_vanilla.drop_pod_launcher": "Drop pod launcher",
+  "item.folkways_vanilla.drop_pod": "Drop pod",
+  "combat.vehicle.drop_pod_no_ammo": "No drop pod loaded",
+  "combat.vehicle.drop_pod_no_crew": "No occupant",
+  "combat.vehicle.drop_pod_range": "Target outside drop pod range",
+  "combat.vehicle.drop_pod_blocked": "Launcher overhead obstructed",
+  "combat.vehicle.drop_pod_ready": "Ready",
+  "entity.folkways_vanilla.drop_pod": "Drop pod"
 }

@@ -1050,3 +1050,20 @@ astikorcartsredux = { target = ["server", "client"] }
 folkways_capture = { target = ["client"] }
 superbwarfare = { target = ["server", "client"] }
 kotlinforforge = { target = ["server", "client"] }
+
+[mods.createliberate]
+url = "https://cdn.modrinth.com/data/B5C84kmv/versions/OkDqYlgS/createliberate-26.2.607-fix1.jar"
+sha512 = "74f726f1a46f7b4cac50d03c29f86863f8116d0889d80e6ef1295767f7f1c15a2ca7ecc26fa2b3de7fa962ad0e62d5e2a93c1f0253ce10178ebd4a9910ed5c94"
+target = []
+
+[mods.curios-liberate]
+url = "https://cdn.modrinth.com/data/vvuO3ImH/versions/yohfFbgD/curios-neoforge-9.5.1%2B1.21.1.jar"
+sha512 = "5981a267686b744e7e3c227f78cbcd5267c14ac6979a28e814695f4589273998563147207fef4a5cdb7cdbdc39797cd95d9e4abadb55869f18e02a38d0654ae5"
+target = []
+
+[profile.liberate.mods]
+createliberate = { target = ["server", "client"] }
+curios-liberate = { target = ["server", "client"] }
+geckolib = { target = ["server", "client"] }
+createbigcannons = { target = ["server", "client"] }
+ritchiesprojectilelib = { target = ["server", "client"] }
