@@ -13,6 +13,7 @@ import io.github.izakyl.folkways.core.front.api.operation.Commissioning;
 import io.github.izakyl.folkways.core.world.api.Shipyards;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -172,21 +173,18 @@ final class ShipModules {
     }
 
     /**
-     * The connector is drawn along the route with the sockets at its ends: the first point is the new module's
-     * socket, the last the one aboard it joins, and the cells between are the connector's own.
+     * The connector is drawn along the route with the sockets at its ends. Redstone is drawn from its control
+     * output toward its input so that directional repeaters face the incoming signal.
      */
     private static CompletableFuture<Optional<Link>> drawLink(ServerLevel level, Pattern connector,
             ShipRouter.Route route) {
-        List<BlockPos> points = new ArrayList<>();
-        points.add(route.from().cell());
-        points.addAll(route.cells());
-        points.add(route.to().cell());
-        Hint.Path path = new Hint.Path(points);
+        Hint.Path path = new Hint.Path(pointsOf(route));
         if (!connector.accepts(path)) {
             return CompletableFuture.completedFuture(Optional.empty());
         }
         Chosen defaults = Chosen.load(connector.knobs(), new CompoundTag());
-        return Rounds.drawOnce(level, connector, path, defaults, route.from().facing()).thenApply(once ->
+        Direction facing = reverseRedstone(route) ? route.to().facing() : route.from().facing();
+        return Rounds.drawOnce(level, connector, path, defaults, facing).thenApply(once ->
             once instanceof Rounds.Once.Drafted drawn
                 ? Optional.of(new Link(route, connector.id(), drawn)) : Optional.empty());
     }
@@ -232,7 +230,12 @@ final class ShipModules {
         points.add(route.from().cell());
         points.addAll(route.cells());
         points.add(route.to().cell());
+        if (reverseRedstone(route)) Collections.reverse(points);
         return points;
+    }
+
+    private static boolean reverseRedstone(ShipRouter.Route route) {
+        return route.mode() == ShipRouter.Mode.REDSTONE && route.to().type().equals(HullSocket.CONTROL);
     }
 
     // What was done, and which socket kinds were left unjoined.

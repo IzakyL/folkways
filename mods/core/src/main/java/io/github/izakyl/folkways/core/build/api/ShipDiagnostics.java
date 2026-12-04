@@ -1,4 +1,4 @@
-package io.github.izakyl.folkways.core.build.draft;
+package io.github.izakyl.folkways.core.build.api;
 
 import java.util.List;
 import net.minecraft.core.BlockPos;

@@ -223,7 +223,7 @@ public final class ShipChecks {
         for (BlockPos at : BlockPos.betweenClosed(bounds.minX(), bounds.minY(), bounds.minZ(),
                 bounds.maxX(), bounds.maxY(), bounds.maxZ())) {
             if (level.isLoaded(at) && level.getBlockState(at).getBlock() instanceof
-                    io.github.izakyl.folkways.core.build.draft.ShipDiagnostics diagnostics) {
+                    io.github.izakyl.folkways.core.build.api.ShipDiagnostics diagnostics) {
                 for (String key : diagnostics.shipWarnings(level, at)) {
                     lines.add(Line.said(new Notice(key, List.of(Notice.text(at.toShortString())))));
                     warning = true;

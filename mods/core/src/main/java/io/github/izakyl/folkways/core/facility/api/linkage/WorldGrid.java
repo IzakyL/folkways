@@ -102,8 +102,9 @@ public final class WorldGrid implements Linkage.Grid {
 
     private Linkage.Element fallback(BlockPos position, BlockPos incoming) {
         BlockState state = level.getBlockState(position);
-        if (state.getBlock() instanceof RedstonePulseReceiver) {
-            return new Linkage.Element(List.of(), List.of(new Linkage.Sink(position, Linkage.Effect.pulse,
+        if (state.getBlock() instanceof RedstonePulseReceiver receiver) {
+            BlockPos target = receiver.pulsePosition(state, position);
+            return new Linkage.Element(List.of(), List.of(new Linkage.Sink(target, Linkage.Effect.pulse,
                 Tables.of(power -> power > 0 ? 1 : 0))), List.of(), Linkage.Merge.MAX, potentialSources(level, position));
         }
         if (state.isAir()) {
