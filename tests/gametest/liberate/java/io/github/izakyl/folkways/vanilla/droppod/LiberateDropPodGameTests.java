@@ -2,6 +2,13 @@ package io.github.izakyl.folkways.vanilla.droppod;
 
 import io.github.izakyl.folkways.vanilla.droppod.liberate.LiberatePayload;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import io.github.izakyl.folkways.core.testing.Cleanup;
+import java.util.List;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
@@ -30,5 +37,50 @@ public final class LiberateDropPodGameTests {
         helper.assertTrue(LiberatePayload.matching(card, PodBlock.Kind.ARMORY).isEmpty(), "defensive card is not equipment");
         helper.assertTrue(!DropPodContent.stack(PodBlock.Kind.EMPLACEMENT, "").isEmpty(), "optional pod registered");
         helper.succeed();
+    }
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 60)
+    public static void orbitalEffectStartsOnlyOnLanding(GameTestHelper helper) {
+        launch(helper, PodBlock.Kind.BOMBARD, "stratagem_orbital_120mm_he_barrage", "Orbital120mmBarrageEntity", false);
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 60)
+    public static void defensiveEffectStartsAtThePod(GameTestHelper helper) {
+        launch(helper, PodBlock.Kind.EMPLACEMENT, "stratagem_gatling_sentry", "HellpodEntity", true);
+    }
+
+    private static void launch(GameTestHelper helper, PodBlock.Kind kind, String permission, String effect,
+                               boolean near) {
+        var level = helper.getLevel();
+        BlockPos position = helper.absolutePos(new BlockPos(2, 4, 2));
+        level.setBlockAndUpdate(position.below(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(position, DropPodContent.LAUNCHER.get().defaultBlockState());
+        var card = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("createliberate", permission)));
+        String id = LiberatePayload.matching(card, kind);
+        helper.assertTrue(!id.isEmpty(), "permission matches " + kind + ": " + permission);
+        ItemStack stack = DropPodContent.stack(kind, id);
+        PodBlock block = (PodBlock) ((BlockItem) stack.getItem()).getBlock();
+        level.setBlockAndUpdate(position.above(), block.defaultBlockState());
+        block.setPlacedBy(level, position.above(), block.defaultBlockState(), null, stack);
+        var pod = DropPodEntity.at(level, position.above()).orElseThrow();
+        Cleanup.on(helper, pod::discard);
+        LauncherBlockEntity gate = (LauncherBlockEntity) level.getBlockEntity(position);
+        AABB region = new AABB(position).inflate(5, 110, 5);
+        helper.assertTrue(effects(level, region).isEmpty(), "no effect until launch and landing");
+        gate.fire();
+        helper.assertTrue(effects(level, region).isEmpty(), "no effect while in flight");
+        helper.runAtTickTime(10, () -> {
+            var effects = effects(level, region);
+            Cleanup.on(helper, () -> effects.forEach(Entity::discard));
+            helper.assertTrue(effects.stream().noneMatch(entity -> entity.getClass().getSimpleName().contains("Beacon")),
+                "no beacon was created");
+            helper.assertTrue(effects.stream().anyMatch(entity -> entity.getClass().getSimpleName().equals(effect)
+                && (!near || Math.abs(entity.getY() - pod.getY()) < 4)), "effect appears after landing: " + effects);
+            helper.succeed();
+        });
+    }
+
+    private static List<Entity> effects(net.minecraft.server.level.ServerLevel level, AABB region) {
+        return level.getEntitiesOfClass(Entity.class, region, entity ->
+            BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()).getNamespace().equals("createliberate"));
     }
 }

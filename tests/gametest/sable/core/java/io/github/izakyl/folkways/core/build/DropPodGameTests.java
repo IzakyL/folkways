@@ -92,10 +92,15 @@ public final class DropPodGameTests {
         level.addFreshEntity(rider);
         Cleanup.on(helper, rider::discard);
         helper.assertTrue(rider.startRiding(pod), "rider boarded");
-        gate.fire();
-        helper.assertTrue(!gate.loaded(), "ship gate cleared");
-        helper.runAtTickTime(6, () -> {
-            helper.assertTrue(pod.getY() < 98, "pod moved below ship");
+        helper.runAtTickTime(20, () -> {
+            helper.assertTrue(pod.docked(), "docked until fire");
+            helper.assertTrue(pod.getFirstPassenger() == rider, "passenger stays in pod");
+            gate.fire();
+            helper.assertTrue(!gate.loaded(), "ship gate cleared");
+        });
+        helper.runAtTickTime(45, () -> {
+            helper.assertTrue(pod.getY() < 98, "pod moved below ship: " + pod.position()
+                + " velocity " + pod.getDeltaMovement() + " age " + pod.tickCount);
             helper.assertTrue(pod.getFirstPassenger() == rider || pod.landed(), "rider not lost");
             helper.succeed();
         });
