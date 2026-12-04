@@ -147,7 +147,7 @@ Core 已内置 Ponder、Flywheel 和 Starlark 解释器，无需单独安装这�
 Folkways 还可与约三十个模组配合使用，涵盖机械动力与 Create Aeronautics、烹饪、枪械与战斗、仓储网络、饰品以及客户端工具。
 各联动的内容、游戏内用法和版本要求见[模组联动](INTEGRATIONS.zh-CN.md)。
 
-Vanilla 提供**载人舱**和**空投发射闸**；安装 Create: Liberate 26.2.607-fix1 时还提供三种战备弹体。
+安装 Create 时，Vanilla 提供**载人舱**和**空投发射闸**；安装 Create: Liberate 26.2.607-fix1 时还提供三种战备弹体。
 
 安装机械动力后，可用**不记名打字机**将多个**控制终端**交由一个居民岗位操作。
 

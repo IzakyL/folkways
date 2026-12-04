@@ -53,17 +53,28 @@ public final class LiberateDropPodGameTests {
         var level = helper.getLevel();
         BlockPos position = helper.absolutePos(new BlockPos(2, 4, 2));
         level.setBlockAndUpdate(position.below(), Blocks.STONE.defaultBlockState());
-        level.setBlockAndUpdate(position, DropPodContent.LAUNCHER.get().defaultBlockState());
+        var tube = DropPodContent.LAUNCHER.get().defaultBlockState();
+        level.setBlockAndUpdate(position, tube);
+        level.setBlockAndUpdate(position.above(), tube.setValue(DropPodLauncher.HALF,
+            net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
         var card = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("createliberate", permission)));
         String id = LiberatePayload.matching(card, kind);
         helper.assertTrue(!id.isEmpty(), "permission matches " + kind + ": " + permission);
         ItemStack stack = DropPodContent.stack(kind, id);
         PodBlock block = (PodBlock) ((BlockItem) stack.getItem()).getBlock();
-        level.setBlockAndUpdate(position.above(), block.defaultBlockState());
-        block.setPlacedBy(level, position.above(), block.defaultBlockState(), null, stack);
-        var pod = DropPodEntity.at(level, position.above()).orElseThrow();
+        level.setBlockAndUpdate(position.above(2), block.defaultBlockState());
+        block.setPlacedBy(level, position.above(2), block.defaultBlockState(), null, stack);
+        var pod = DropPodEntity.at(level, position.above(2)).orElseThrow();
         Cleanup.on(helper, pod::discard);
         LauncherBlockEntity gate = (LauncherBlockEntity) level.getBlockEntity(position);
+        for (int i = 0; i < 2; i++) {
+            BlockPos source = position.above(2 + i);
+            PodBlockEntity data = (PodBlockEntity) level.getBlockEntity(source);
+            LauncherBlockEntity slot = (LauncherBlockEntity) level.getBlockEntity(position.above(i));
+            helper.assertTrue(slot.load(new net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo(
+                source, level.getBlockState(source), data.saveWithoutMetadata(level.registryAccess()))), "loaded pod half");
+            level.setBlockAndUpdate(source, Blocks.AIR.defaultBlockState());
+        }
         AABB region = new AABB(position).inflate(5, 110, 5);
         helper.assertTrue(effects(level, region).isEmpty(), "no effect until launch and landing");
         gate.fire();

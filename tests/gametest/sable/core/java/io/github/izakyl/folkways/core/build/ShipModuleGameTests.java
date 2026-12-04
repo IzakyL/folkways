@@ -219,8 +219,8 @@ public final class ShipModuleGameTests {
                 helper.assertTrue(bay[0].join().filed(), "drop pod bay built: " + bay[0].join().message());
                 var room = built(colony, bayId);
                 var cockpit = built(colony, COCKPIT);
-                var gates = room.cells().stream().filter(cell -> level.getBlockState(deck.stored(cell)).getBlock()
-                    instanceof io.github.izakyl.folkways.vanilla.droppod.DropPodLauncher).toList();
+                var gates = room.cells().stream().filter(cell -> io.github.izakyl.folkways.vanilla.droppod.DropPodLauncher.lower(
+                    level.getBlockState(deck.stored(cell)))).toList();
                 helper.assertValueEqual(gates.size(), 2, "two launch gates");
                 helper.assertTrue(Buildings.all(colony).stream().anyMatch(building ->
                     building.source().equals("pattern:folkways_vanilla:ship_corridor")), "corridor connects the bay");
@@ -230,7 +230,7 @@ public final class ShipModuleGameTests {
                 var result = Linkage.analyze(level, List.of(deck.stored(terminal)));
                 for (BlockPos gate : gates) {
                     helper.assertTrue(result.accepted().stream().anyMatch(mapping -> mapping.effect() == Linkage.Effect.pulse
-                        && mapping.effector().equals(deck.at(gate))), "terminal reaches gate " + gate);
+                        && mapping.effector().equals(deck.at(gate))), "terminal reaches gate " + gate + "; accepted: " + result.accepted() + "; rejected: " + result.rejected() + "; rejection states: " + result.rejected().stream().map(r -> { var cell = deck.stored(r.position().cell()); return cell + " " + level.getBlockState(cell); }).toList());
                 }
             }).thenSucceed();
     }
