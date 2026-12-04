@@ -176,9 +176,9 @@ public final class Buildings {
         // Only retire a nonempty record when every recorded cell is loaded and air. Standing buildings
         // normally reject on their first cell; incomplete observations never retire a record.
         for (Building building : all(colony)) {
-            if (!building.cells().isEmpty() && building.anchor().level(server).filter(level ->
-                    building.cells().stream().allMatch(cell -> level.isLoaded(cell) && level.isEmptyBlock(cell)))
-                    .isPresent()) {
+            var level = building.anchor().level(server);
+            if (!building.cells().isEmpty() && level.flatMap(building::stored).filter(cells -> cells.stream()
+                    .allMatch(cell -> level.get().isLoaded(cell) && level.get().isEmptyBlock(cell))).isPresent()) {
                 remove(colony, building.id());
             }
         }

@@ -182,7 +182,9 @@ planned but not yet paved has no effect. Districts use the graph to decide wheth
   then fitted to the terrain. Built-in styles live under Vanilla's `folkways/pattern/`. `BlueprintShelf` records
   captured blueprints’ ownership and colony sharing with the structure file; the server filters its offers and checks edits;
 - **Orders and construction**: `BuildOrders` and `BuildSite` break a drawing into nodes for builders; in Creative
-  mode `CreativePrinting` places the blocks directly in batches;
+  mode `CreativePrinting` places the blocks directly in batches. An order anchored in a moving structure's frame
+  (a Sable ship) is built into that structure: sites work in its storage cells, and records keep cells as the realm
+  has them, so they follow the ship;
 - **Damage control**: `MaintenanceOrders` creates repair nodes from a recorded baseline, driven by Vanilla's damage
   control zone. `ChangeCauses` tells each change's cause apart: only a real player's breaking or placing becomes the new baseline;
   explosions, mobs, fire, flowing fluids, falling blocks and unexplained changes against the baseline are damage to

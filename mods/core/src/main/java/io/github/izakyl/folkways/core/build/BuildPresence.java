@@ -209,10 +209,11 @@ public final class BuildPresence implements GhostSource {
             }
             return;
         }
+        // A record keeps its cells as its realm has them: a ship's own cells, wherever the ship has gone.
+        WorldPos at = WorldPos.of(level, anchor);
         Building building = new Building(UUID.randomUUID(), source, DistrictDemolition.placed(settings, blueprint), siteName(""),
-            WorldPos.of(level, anchor), facing,
-            blueprint.blocks().stream().map(block -> anchor.offset(block.offset())).toList(),
-            marks.moved(anchor), level.getGameTime());
+            at, facing, blueprint.blocks().stream().map(block -> at.cell().offset(block.offset())).toList(),
+            marks.moved(at.cell()), level.getGameTime());
         spend("");
         Building completed = Buildings.completed(colony, building);
         if (!settings.contains("autoDamageControl") || settings.getBoolean("autoDamageControl")) {
@@ -844,7 +845,7 @@ public final class BuildPresence implements GhostSource {
                     .map(blueprint -> DistrictDemolition.placed(settings, blueprint)).orElse(settings);
                 Building building = new Building(order,
                     recipe == null ? filed.source() : "pattern:" + recipe.pattern(), placed, filed.name(), filed.anchor(),
-                    recipe == null ? filed.facing() : recipe.facing(), List.copyOf(sites.get(order).metCells()),
+                    recipe == null ? filed.facing() : recipe.facing(), List.copyOf(sites.get(order).met()),
                     recipe == null ? Marks.EMPTY : recipe.marks().moved(filed.anchor().cell()),
                     filed.anchor().level(server).orElseThrow().getGameTime());
                 Building completed = Buildings.completed(colony, building,

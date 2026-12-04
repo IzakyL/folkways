@@ -163,7 +163,8 @@ final class Published<T> {
   由 `core/build/draft` 解释：体块、切分、立面、构件、调色板，再贴合到地形上。内置风格在 Vanilla 的
   `folkways/pattern/` 下。`BlueprintShelf` 随结构文件记录采集蓝图的所有者和殖民地共享状态；服务器按权限提供蓝图并校验编辑；
 - **订单与施工**：`BuildOrders` 和 `BuildSite` 把图纸拆成节点交给建筑工；创造模式下 `CreativePrinting`
-  分批直接放方块；
+  分批直接放方块。锚点落在移动结构坐标系（Sable 船）里的建造单就建进这艘船：工地在它的存储坐标里施工，
+  记录按所在 realm 的坐标保存格子，因此随船移动；
 - **损管**：`MaintenanceOrders` 按记录的基线生成修复节点，由 Vanilla 的损管区域驱动。`ChangeCauses` 区分每次改动的原因：
   只有真实玩家的拆和放被接受为新基线；爆炸、怪物、火烧、流体冲毁、方块掉落以及与基线不符且原因不明的改动都算作损坏，
   即使重新加载后也需要修复；居民自己施工的改动两者都不算；

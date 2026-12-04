@@ -445,12 +445,14 @@ final class BuildSite {
      * than in it. Nearest by ground distance alone, since its height is what is asked.
      */
     private OptionalInt home() {
-        if (!(target.realm() instanceof Realm.Dimension) || target.cells().isEmpty()) {
+        if (target.cells().isEmpty()) {
             return OptionalInt.empty();
         }
+        // Holdings are kept as their realm has them; on a ship the height comes back to its storage.
         BlockPos min = null;
         BlockPos max = null;
-        for (BlockPos cell : target.cells().keySet()) {
+        for (BlockPos stored : target.cells().keySet()) {
+            BlockPos cell = target.cell(stored).cell();
             min = min == null ? cell : BlockPos.min(min, cell);
             max = max == null ? cell : BlockPos.max(max, cell);
         }
@@ -472,7 +474,7 @@ final class BuildSite {
                 long dz = Math.max(0, Math.max(min.getZ() - cell.getZ(), cell.getZ() - max.getZ()));
                 if (dx * dx + dz * dz < best) {
                     best = dx * dx + dz * dz;
-                    height = OptionalInt.of(cell.getY());
+                    height = OptionalInt.of(cell.getY() + target.storageOrigin().getY());
                 }
             }
         }

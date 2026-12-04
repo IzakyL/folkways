@@ -1,0 +1,315 @@
+package io.github.izakyl.folkways.core.build;
+
+import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
+import dev.ryanhcode.sable.api.physics.constraint.FixedConstraintConfiguration;
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.companion.math.BoundingBox3i;
+import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
+import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
+import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.base.persist.Reader;
+import io.github.izakyl.folkways.core.build.draft.Chosen;
+import io.github.izakyl.folkways.core.build.draft.Hint;
+import io.github.izakyl.folkways.core.build.draft.Pattern;
+import io.github.izakyl.folkways.core.colony.api.Claimed;
+import io.github.izakyl.folkways.core.colony.api.Colonies;
+import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.resident.api.Resident;
+import io.github.izakyl.folkways.core.plan.api.Grown;
+import io.github.izakyl.folkways.core.runtime.LaborFixture;
+import io.github.izakyl.folkways.core.work.api.Ending;
+import io.github.izakyl.folkways.vanilla.person.PersonBody;
+import io.github.izakyl.folkways.vanilla.person.PersonContent;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.BiConsumer;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import io.github.izakyl.folkways.core.testing.AsyncWait;
+import io.github.izakyl.folkways.core.testing.Cleanup;
+import io.github.izakyl.folkways.core.testing.TestWorker;
+import io.github.izakyl.folkways.core.work.api.Worker;
+import io.github.izakyl.folkways.core.world.api.Realm;
+import io.github.izakyl.folkways.core.world.api.WorldPos;
+import io.github.izakyl.folkways.core.world.api.WorldSpaces;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import org.joml.Quaterniond;
+import org.joml.Vector3d;
+
+@EventBusSubscriber(modid = FolkwaysCoreMod.CORE_ID, bus = EventBusSubscriber.Bus.MOD)
+@GameTestHolder(FolkwaysCoreMod.MOD_ID)
+@PrefixGameTestTemplate(false)
+public final class SableShipyardGameTests {
+
+    private static final ResourceLocation PATTERN = ResourceLocation.fromNamespaceAndPath("folkways_core", "test/deckhouse");
+    private static final String SOURCE = """
+        def draw(site):
+            return [part("base", site.zone, ["minecraft:cobblestone"], labels = ["floor"]),
+                    part("column", site.zone.at(y = 1), ["minecraft:cobblestone"], labels = ["post"])]
+        """;
+
+    @SubscribeEvent
+    public static void register(RegisterGameTestsEvent event) {
+        event.register(SableShipyardGameTests.class);
+    }
+
+    /** A stone deck held still in the air, as a moored ship would be. */
+    record Deck(ServerLevel level, ServerSubLevel ship, WorldSpaces.Frame space, Realm.Frame realm, BlockPos deck) {
+
+        /** The storage cell of a cell in the deck's own frame. */
+        BlockPos stored(BlockPos local) {
+            return space.storage(local);
+        }
+
+        WorldPos at(BlockPos local) {
+            return new WorldPos(realm, local);
+        }
+    }
+
+    // Sable's physics uses float positions; keep the deck near the origin rather than at the test's own spot.
+    static Deck deck(GameTestHelper helper, BlockPos centre, int half) {
+        ServerLevel level = helper.getLevel();
+        for (int x = (centre.getX() - half - 2) >> 4; x <= (centre.getX() + half + 2) >> 4; x++) {
+            for (int z = (centre.getZ() - half - 2) >> 4; z <= (centre.getZ() + half + 2) >> 4; z++) {
+                int cx = x;
+                int cz = z;
+                if (level.setChunkForced(cx, cz, true)) {
+                    Cleanup.on(helper, () -> level.setChunkForced(cx, cz, false));
+                }
+            }
+        }
+        List<BlockPos> blocks = new ArrayList<>();
+        for (BlockPos floor : BlockPos.betweenClosed(centre.offset(-half, -1, -half), centre.offset(half, -1, half))) {
+            level.setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState());
+            blocks.add(floor.immutable());
+        }
+        var ship = SubLevelAssemblyHelper.assembleBlocks(level, centre.below(), blocks, BoundingBox3i.from(blocks));
+        var physics = SubLevelPhysicsSystem.require(level);
+        physics.updatePose(ship);
+        physics.getPipeline().resetVelocity(ship);
+        var center = ship.getPlot().getCenterBlock();
+        var localAnchor = new Vector3d(center.getX() + .5, center.getY() + .5, center.getZ() + .5);
+        var fixed = physics.getPipeline().addConstraint(ship, null, new FixedConstraintConfiguration(localAnchor,
+            ship.logicalPose().transformPosition(new Vector3d(localAnchor)),
+            new Quaterniond(ship.logicalPose().orientation()).conjugate()));
+        Cleanup.on(helper, () -> {
+            var container = SubLevelContainer.getContainer(level);
+            if (container.getSubLevel(ship.getUniqueId()) == ship) {
+                fixed.remove();
+                container.removeSubLevel(ship, SubLevelRemovalReason.REMOVED);
+            }
+        });
+        var space = WorldSpaces.frame(level, ship.getUniqueId()).orElseThrow();
+        BlockPos deck = BlockPos.containing(space.toLocal(Vec3.atCenterOf(centre)));
+        return new Deck(level, ship, space, new Realm.Frame(ship.getUniqueId()), deck);
+    }
+
+    private static Set<BlockPos> cells(BlockPos anchor) {
+        var cells = new HashSet<BlockPos>();
+        for (int y = 0; y < 2; y++) {
+            cells.addAll(Set.of(anchor.above(y), anchor.above(y).east(), anchor.above(y).south(),
+                anchor.above(y).east().south()));
+        }
+        return cells;
+    }
+
+    private static BuildPresence presence(Colony colony) {
+        return colony.service(BuildContent.ID, BuildPresence.class).orElseThrow();
+    }
+
+    private static Worker worker(ServerLevel level, Vec3 feet) {
+        Mob body = EntityType.PIG.create(level);
+        body.setPos(feet);
+        SimpleContainer pack = new SimpleContainer(new ItemStack(Items.COBBLESTONE, 64));
+        return TestWorker.of(body, new Resident(body.getUUID(), ResourceLocation.withDefaultNamespace("pig")), pack)
+            .spill(stack -> { });
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 300)
+    public static void creativePrintingRaisesIntoAFrame(GameTestHelper helper) {
+        Deck deck = deck(helper, new BlockPos(40, 100, 40), 3);
+        ServerLevel level = deck.level();
+        Colony colony = Colonies.mint(level.getServer());
+        Cleanup.on(helper, colony::raze);
+        BlockPos anchor = deck.deck();
+        BlockPos stored = deck.stored(anchor);
+        Pattern pattern = Pattern.inline(PATTERN, SOURCE);
+        Chosen settings = Chosen.load(pattern.knobs(), new CompoundTag());
+        var raised = Rounds.drawOnce(level, pattern, new Hint.Zone(stored, stored.east().south()), settings,
+                Direction.NORTH)
+            .thenCompose(once -> {
+                helper.assertTrue(once instanceof Rounds.Once.Drafted, "the deckhouse is drawn over the deck: " + once);
+                var drafted = (Rounds.Once.Drafted) once;
+                return BuildPackets.raised(level, presence(colony), drafted.blueprint(), drafted.corner(),
+                    "pattern:" + PATTERN, settings.save(), Direction.NORTH, drafted.marks(), Optional.empty());
+            });
+        helper.startSequence().thenWaitUntil(AsyncWait.until(helper, raised::isDone, "deckhouse raised"))
+            .thenExecute(() -> {
+                helper.assertTrue(raised.join().filed(), "creative raise succeeded: " + raised.join().message());
+                for (BlockPos cell : cells(anchor)) {
+                    helper.assertTrue(level.getBlockState(deck.stored(cell)).is(Blocks.COBBLESTONE),
+                        "the deck holds the printed block at " + cell);
+                }
+                var record = Buildings.all(colony).getFirst();
+                helper.assertValueEqual(record.anchor(), deck.at(anchor), "the record stands in the deck's frame");
+                helper.assertValueEqual(Set.copyOf(record.cells()), cells(anchor), "cells are the deck's own");
+                helper.assertValueEqual(Set.copyOf(record.marks().cells().get("label:post")),
+                    Set.of(anchor.above(), anchor.above().east(), anchor.above().south(),
+                        anchor.above().east().south()), "marks are the deck's own");
+            }).thenSucceed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 400)
+    public static void residentsBuildAnOrderInAFrame(GameTestHelper helper) {
+        Deck deck = deck(helper, new BlockPos(72, 100, 40), 3);
+        ServerLevel level = deck.level();
+        Colony colony = Colonies.mint(level.getServer());
+        Cleanup.on(helper, colony::raze);
+        BlockPos chest = deck.deck().west(2);
+        level.setBlockAndUpdate(deck.stored(chest), Blocks.CHEST.defaultBlockState());
+        colony.hold(PATTERN, new Claimed.Block(deck.at(chest))).orElseThrow();
+        BlockPos anchor = deck.deck();
+        BlockPos stored = deck.stored(anchor);
+        Pattern pattern = Pattern.inline(PATTERN, SOURCE);
+        Chosen settings = Chosen.load(pattern.knobs(), new CompoundTag());
+        var filed = Commissions.file(level, presence(colony), pattern, new Hint.Zone(stored, stored.east().south()),
+            settings, Direction.NORTH, "Deckhouse", Optional.empty(), "", Optional.of(SOURCE));
+        helper.startSequence().thenWaitUntil(AsyncWait.until(helper, filed::isDone, "deckhouse filed"))
+            .thenExecute(() -> helper.assertTrue(filed.join().filed(), "filed: " + filed.join().message()))
+            .thenWaitUntil(() -> {
+                var order = order(colony, level);
+                helper.assertValueEqual(order.anchor(), deck.at(anchor), "the order is anchored in the deck's frame");
+                helper.assertTrue(FiledOrderRig.ready(colony, level, order.id()), "the site opens");
+            }).thenExecute(() -> {
+                var order = order(colony, level);
+                Worker worker = worker(level, WorldSpaces.world(level, deck.at(anchor.west())).orElseThrow());
+                try {
+                    FiledOrderRig.work(helper, colony, order.id(), worker);
+                } finally {
+                    worker.body().discard();
+                }
+                for (BlockPos cell : cells(anchor)) {
+                    helper.assertTrue(level.getBlockState(deck.stored(cell)).is(Blocks.COBBLESTONE),
+                        "the deck holds the laid block at " + cell);
+                }
+                var record = Buildings.all(colony).getFirst();
+                helper.assertValueEqual(record.anchor(), deck.at(anchor), "the record stands in the deck's frame");
+                helper.assertValueEqual(Set.copyOf(record.cells()), cells(anchor), "cells are the deck's own");
+            }).thenSucceed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 1600)
+    public static void aRealResidentBuildsOnAShip(GameTestHelper helper) {
+        Deck deck = deck(helper, new BlockPos(104, 100, 40), 3);
+        // A freshly forced chunk takes a few ticks before entities placed in it are tracked.
+        BlockPos centre = new BlockPos(104, 100, 40);
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(deck.level().isPositionEntityTicking(centre),
+            "the deck's chunk ticks entities")).thenExecute(() -> buildAboard(helper, deck));
+    }
+
+    private static void buildAboard(GameTestHelper helper, Deck deck) {
+        ServerLevel level = deck.level();
+        BlockPos at = deck.deck();
+        Map<BlockPos, BlockState> local = new LinkedHashMap<>();
+        for (int y = 0; y < 4; y++) {
+            local.put(at.offset(2, y, 0), Blocks.STONE.defaultBlockState());
+        }
+        local.put(at.offset(2, 0, 1), Blocks.STONE.defaultBlockState());
+        local.put(at.offset(2, 0, -1), Blocks.STONE.defaultBlockState());
+
+        var body = PersonBody.RESIDENT.get().create(level);
+        body.setPos(WorldSpaces.world(level, deck.at(at.west(2)))
+            .orElseThrow(() -> new AssertionError("the deck stands in the level")).add(0, .02, 0));
+        body.setOnGround(true);
+        body.pack().setItem(0, new ItemStack(Items.STONE, 64));
+        body.pack().setItem(1, new ItemStack(Items.SCAFFOLDING, 16));
+        helper.assertTrue(level.addFreshEntity(body), "the resident is spawned at " + body.position());
+        Colony colony = Colonies.mint(level.getServer());
+        colony.hold(PersonContent.ID, Claimed.Entity.of(body))
+            .orElseThrow(() -> new AssertionError("the resident joins the colony: found=" + level.getEntity(body.getUUID())
+                + " removed=" + body.isRemoved() + " added=" + body.isAddedToLevel() + " at " + body.position()
+                + " chunk=" + level.isPositionEntityTicking(body.blockPosition())));
+        body.joinColony(colony.id());
+        colony.entered(body);
+        LaborFixture labor = new LaborFixture(colony, level);
+        Set<UUID> asked = new HashSet<>();
+        Set<UUID> ended = new HashSet<>();
+        BuildSite.Asks asks = new BuildSite.Asks() {
+            @Override
+            public Optional<Colony> colony() {
+                return Optional.of(colony);
+            }
+
+            @Override
+            public void submit(ResourceKey<Level> dimension, Grown work, BiConsumer<UUID, Ending> heard) {
+                work.nodes().forEach(node -> asked.add(node.id()));
+                colony.submit(BuildContent.ID, dimension, work, (node, how) -> {
+                    ended.add(node);
+                    heard.accept(node, how);
+                });
+            }
+
+            @Override
+            public void withdraw(UUID node) {
+                ended.add(node);
+                colony.withdraw(BuildContent.ID, node);
+            }
+        };
+        BuildTarget target = new BuildTarget(deck.realm(), local).in(level);
+        BuildSite site = new BuildSite(UUID.randomUUID(), asks, target, new TemporaryScaffolds(() -> { }));
+        site.start(level, Set.of());
+        Cleanup.on(helper, () -> {
+            site.close();
+            labor.close();
+            body.discard();
+            colony.raze();
+        });
+        helper.onEachTick(() -> {
+            site.tick(level);
+            labor.tick();
+        });
+        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(site.complete() && ended.containsAll(asked),
+                "the resident finishes the ship's site: " + site.refusals() + " at " + WorldSpaces.at(body)
+                    + ", left " + site.left()))
+            .thenExecute(() -> {
+                local.forEach((cell, state) -> helper.assertValueEqual(level.getBlockState(deck.stored(cell)), state,
+                    "the ship holds the laid block at " + cell));
+                helper.assertValueEqual(WorldSpaces.at(body).realm(), deck.realm(), "the resident is still aboard");
+                helper.assertTrue(BlockPos.betweenClosedStream(at.offset(-3, 0, -3), at.offset(3, 5, 3)).noneMatch(cell ->
+                    level.getBlockState(deck.stored(cell)).is(Blocks.SCAFFOLDING)), "no scaffold is left aboard");
+                helper.assertTrue(SubLevelContainer.getContainer(level).getSubLevel(deck.ship().getUniqueId()) != null,
+                    "the ship is still one sub-level");
+            }).thenSucceed();
+    }
+
+    private static BlueprintBuildOrder order(Colony colony, ServerLevel level) {
+        return BlueprintBook.load(Reader.of(colony.kept(BuildContent.ID).getCompound("book")), level.registryAccess())
+            .allBuildOrders().getFirst();
+    }
+}

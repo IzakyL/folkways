@@ -77,6 +77,7 @@ dependencies {
         lib("chiselsandbits-api"), lib("chiselsandbits-core"), lib("scena-core")
     firefightingTestCompileOnly lib("createfirefightingadd")
     sableTestCompileOnly lib("sable"), lib("sable-companion")
+    sableCoreTestCompileOnly lib("sable"), lib("sable-companion")
     warfareTestCompileOnly lib("sable"), lib("sable-companion")
     warfareTestImplementation project(":airline")
     // The walker and hull cannon fixtures also probe a copy in the Assistant's sandbox.
