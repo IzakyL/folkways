@@ -114,12 +114,13 @@ GameTest 还覆盖三份发射药的装填、超限装填被拒、炮口装填�
 ### Create: Liberate
 
 Vanilla 可选集成 26.2.607-fix1。炮击弹支持 ORBITAL，布防舱支持 DEFENSIVE，军械舱支持 SUPPORT_WEAPON 和 EQUIPMENT。EAGLE 和 MISSION 不支持。
-安装 Create 后，空投发射闸由设施中的 `fire` 脉冲或红石触发，不自带操作卡。
+安装 Create: Liberate 后，空投舱会自动采用与之匹配的资源包外观。
+空投发射闸由设施中的 `fire` 脉冲或红石触发，不自带操作卡。
 
 ### Sable
 
-安装 Create 后，Vanilla 的两格高空投发射闸可以装在 Sable 船上，发射方向随船体姿态变化。
-发射管与 CBC 炮管一样从顶部装填，可由 Create 动态结构或已安装的 CBC 火炮装载器推动弹体。
+Vanilla 的两格高空投发射闸可以装在 Sable 船上，发射方向随船体姿态变化。
+没有 Create 时，手持载人舱对发射闸顶部使用即可手动装填。安装 Create 后，可由动态结构或已安装的 CBC 火炮装载器从顶部装填弹体。
 发射时弹体从管底离开。
 
 居民可以走上走下飞船等子世界结构，结构移动时也能继续在上面工作，已登记的方块会随飞船一起移动。

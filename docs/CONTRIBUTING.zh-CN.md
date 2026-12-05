@@ -54,6 +54,7 @@ npm run typecheck
 
 每个模组有一个套件（`core`、`vanilla`、`assistant`、`airline`），每个集成有一个或多个以它命名的套件
 （`create`、`cookery`、`tacz`、`ae2`、`storage-drawers`……）；完整清单和各自加载的模组见 `tests/gametest/suites.json`。
+使用 `-Psuite=vanilla-no-create -Ptests=VanillaDropPodGameTests` 检查未安装 Create 时的空投舱；常规 `vanilla` 套件还会加载 Create 以测试铁路。
 `save-upgrade` 重新加载一份发布版存档（见[存档兼容性](#存档兼容性)）。套件请逐个运行以控制内存，
 运行前在运行目录的 `eula.txt` 中接受 Minecraft EULA。`npm run test:airline:shards` 用多个服务器并行运行 Airline 套件。
 

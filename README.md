@@ -227,7 +227,8 @@ Folkways also works with about thirty other mods, from Create and Create Aeronau
 storage networks, accessories and client tools. See [Integrations](docs/INTEGRATIONS.md) for what each one
 adds, how to use it in game and the versions it needs.
 
-With Create installed, Vanilla adds the **Crew Pod** and **Drop Launch Gate**; Create: Liberate 26.2.607-fix1 optionally adds three equipment and effect pod variants.
+Vanilla adds the **Crew Pod** and **Drop Launch Gate** without requiring Create. Use a Crew Pod on top of the gate
+to load it by hand when Create is absent. Create: Liberate 26.2.607-fix1 optionally adds three equipment and effect pod variants.
 
 With Create installed, an **Anonymous Typewriter** links **Control Terminals** to one resident duty seat.
 

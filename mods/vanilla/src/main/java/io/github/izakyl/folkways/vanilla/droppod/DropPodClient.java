@@ -11,10 +11,16 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.Pack;
+import net.minecraft.server.packs.repository.PackSource;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.event.AddPackFindersEvent;
 
 final class DropPodClient {
     private DropPodClient() {
@@ -23,6 +29,14 @@ final class DropPodClient {
     static void install(IEventBus bus) {
         bus.addListener(DropPodClient::renderers);
         bus.addListener(DropPodClient::models);
+        bus.addListener(DropPodClient::addPackFinder);
+    }
+
+    private static void addPackFinder(AddPackFindersEvent event) {
+        if (event.getPackType() != PackType.CLIENT_RESOURCES || !ModList.get().isLoaded("createliberate")) return;
+        event.addPackFinders(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "resourcepacks/droppod_liberate"),
+            PackType.CLIENT_RESOURCES, Component.translatable("folkways.drop_pod.liberate_pack"),
+            PackSource.BUILT_IN, true, Pack.Position.TOP);
     }
 
     private static ModelResourceLocation model(String name) {

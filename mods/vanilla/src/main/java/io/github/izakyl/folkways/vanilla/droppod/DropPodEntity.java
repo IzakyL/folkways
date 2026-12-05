@@ -5,6 +5,7 @@ import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.combat.api.ColonyDamage;
 
+import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.Optional;
@@ -116,7 +117,7 @@ public final class DropPodEntity extends Entity {
         pod.anchor = WorldSpaces.at(level, pos);
         pod.entityData.set(KIND, kind.ordinal());
         pod.cargo = cargo;
-        if (PodBlock.lower(level.getBlockState(pos))) {
+        if (PodBlock.lower(level.getBlockState(pos)) || DropPodLauncher.lower(level.getBlockState(pos))) {
             pod.entityData.set(FACING, level.getBlockState(pos).getValue(
                 net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING).get3DDataValue());
         }
@@ -171,12 +172,14 @@ public final class DropPodEntity extends Entity {
             dockAt(level, cell);
             return true;
         }
-        var carried = CreatePodMotion.find(level, getUUID());
-        if (carried.isPresent()) {
-            moving = carried.get().entity();
-            movingCell = carried.get().cell();
-            setPos(carried.get().world());
-            return true;
+        if (OptionalIntegrations.CREATE.enabled()) {
+            var carried = CreatePodMotion.find(level, getUUID());
+            if (carried.isPresent()) {
+                moving = carried.get().entity();
+                movingCell = carried.get().cell();
+                setPos(carried.get().world());
+                return true;
+            }
         }
         BlockPos last = anchor.realm() instanceof io.github.izakyl.folkways.core.world.api.Realm.Frame frame
             ? WorldSpaces.frame(level, frame.structure()).map(space ->

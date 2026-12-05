@@ -147,12 +147,14 @@ ammunition from an enrolled deck store within the hull extent. Set
 
 Vanilla optionally supports 26.2.607-fix1. Bombard Shells accept ORBITAL, Emplacement Pods accept DEFENSIVE,
 and Armory Pods accept SUPPORT_WEAPON and EQUIPMENT. EAGLE and MISSION are unsupported.
-With Create, the Drop Launch Gate responds to a facility's `fire` pulse or redstone; it has no card of its own.
+When Create: Liberate is installed, drop pods automatically use a matching resource pack.
+The Drop Launch Gate responds to a facility's `fire` pulse or redstone; it has no card of its own.
 
 ### Sable
 
-With Create installed, the two-block Drop Launch Gate can be fitted to Sable ships and follows the ship’s orientation.
-Pods load through its top like ammunition in a CBC cannon barrel, using Create contraptions or the CBC Cannon Loader when installed.
+The two-block Drop Launch Gate can be fitted to Sable ships and follows the ship’s orientation.
+Without Create, use a Crew Pod item on the top of the gate to load it by hand. With Create, pods load through its top
+using contraptions or the CBC Cannon Loader when installed.
 A loaded pod leaves the bottom of the tube when fired.
 
 Residents walk onto and off ships and other sub-levels, keep working aboard while they move, and

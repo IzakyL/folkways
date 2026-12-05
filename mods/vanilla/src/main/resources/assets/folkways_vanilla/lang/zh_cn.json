@@ -953,6 +953,7 @@
   "folkways.district.role.tavern": "酒馆",
   "folkways.district.role.field": "农田",
   "folkways.district.role.woodlot": "林地",
+  "folkways.drop_pod.liberate_pack": "Folkways 空投舱（Create: Liberate 风格）",
   "block.folkways_vanilla.drop_pod_launcher": "空投发射闸",
   "combat.vehicle.drop_pod_ready": "就绪",
   "entity.folkways_vanilla.drop_pod": "空降舱",
