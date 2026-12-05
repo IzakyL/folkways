@@ -49,7 +49,7 @@ public final class LiberateDropPodGameTests {
         ItemStack card = new ItemStack(BuiltInRegistries.ITEM.get(
             ResourceLocation.fromNamespaceAndPath("createliberate", "stratagem_gatling_sentry")));
         helper.assertTrue(!LiberatePayload.matching(card, PodBlock.Kind.EMPLACEMENT).isEmpty(), "defensive card is accepted");
-        helper.assertTrue(LiberatePayload.matching(card, PodBlock.Kind.ARMORY).isEmpty(), "defensive card is not equipment");
+        helper.assertTrue(LiberatePayload.matching(card, PodBlock.Kind.CREW).isEmpty(), "crew pod does not accept defensive cards");
         ItemStack orbital = new ItemStack(BuiltInRegistries.ITEM.get(
             ResourceLocation.fromNamespaceAndPath("createliberate", "stratagem_orbital_120mm_he_barrage")));
         for (PodBlock.Kind kind : PodBlock.Kind.values()) {

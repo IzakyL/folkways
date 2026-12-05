@@ -145,9 +145,8 @@ ammunition from an enrolled deck store within the hull extent. Set
 
 ### Create: Liberate
 
-Vanilla optionally supports 26.2.607-fix1. Emplacement Pods accept DEFENSIVE and Armory Pods accept SUPPORT_WEAPON and
-EQUIPMENT. ORBITAL, EAGLE and MISSION stratagems are not carried by pods.
-These two pods are drawn in Liberate's own style and fire from the same Drop Launch Gate as the Crew Pod; the gate and the Crew Pod keep their industrial look.
+Vanilla optionally supports 26.2.607-fix1. Emplacement Pods accept DEFENSIVE. ORBITAL, EAGLE, MISSION, SUPPORT_WEAPON and EQUIPMENT stratagems are not carried by pods.
+The Emplacement Pod is drawn in Liberate's own style and fires from the same Drop Launch Gate as the Crew Pod; the gate and the Crew Pod keep their industrial look.
 The Drop Launch Gate responds to a facility's `fire` pulse or redstone; it has no card of its own.
 
 ### Sable

@@ -70,7 +70,6 @@ public final class LiberatePayload {
                 boolean correct = switch (kind) {
                     case CREW -> false;
                     case EMPLACEMENT -> category.equals("DEFENSIVE");
-                    case ARMORY -> category.equals("SUPPORT_WEAPON") || category.equals("EQUIPMENT");
                 };
                 if (!correct) continue;
                 String item = (String) cls.getMethod("getPermissionItemId").invoke(type);
