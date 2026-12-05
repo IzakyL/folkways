@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "create:block/andesite_casing"
+    "particle": "minecraft:block/iron_block"
   },
   "elements": []
 }

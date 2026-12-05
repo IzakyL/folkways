@@ -1,0 +1,37 @@
+{
+  "sources": [
+    {
+      "type": "paletted_permutations",
+      "textures": [
+        "folkways_vanilla:droppod_liberate/drop_pod_collar_12x1_0",
+        "folkways_vanilla:droppod_liberate/drop_pod_collar_12x12_2",
+        "folkways_vanilla:droppod_liberate/crew_pod_1x13_0",
+        "folkways_vanilla:droppod_liberate/crew_pod_11x13_0",
+        "folkways_vanilla:droppod_liberate/crew_pod_1x11_2",
+        "folkways_vanilla:droppod_liberate/crew_pod_12x13_0",
+        "folkways_vanilla:droppod_liberate/crew_pod_12x1_7",
+        "folkways_vanilla:droppod_liberate/crew_pod_12x2_0",
+        "folkways_vanilla:droppod_liberate/crew_pod_12x12_2",
+        "folkways_vanilla:droppod_liberate/bombard_shell_12x13_0",
+        "folkways_vanilla:droppod_liberate/bombard_shell_12x12_2",
+        "folkways_vanilla:droppod_liberate/drop_pod_bombard_shell_band",
+        "folkways_vanilla:droppod_liberate/bombard_shell_12x12_0",
+        "folkways_vanilla:droppod_liberate/emplacement_pod_12x13_0",
+        "folkways_vanilla:droppod_liberate/emplacement_pod_12x12_2",
+        "folkways_vanilla:droppod_liberate/drop_pod_emplacement_pod_band",
+        "folkways_vanilla:droppod_liberate/emplacement_pod_12x12_0",
+        "folkways_vanilla:droppod_liberate/armory_pod_12x14_0",
+        "folkways_vanilla:droppod_liberate/armory_pod_12x12_2",
+        "folkways_vanilla:droppod_liberate/drop_pod_launcher_rim",
+        "folkways_vanilla:droppod_liberate/drop_pod_launcher_base",
+        "folkways_vanilla:droppod_liberate/drop_pod_launcher_lower",
+        "folkways_vanilla:droppod_liberate/drop_pod_launcher_upper",
+        "folkways_vanilla:droppod_liberate/drop_pod_leaf"
+      ],
+      "palette_key": "folkways_vanilla:droppod_liberate/key",
+      "permutations": {
+        "liberate": "createliberate:entity/stratagem_materials"
+      }
+    }
+  ]
+}

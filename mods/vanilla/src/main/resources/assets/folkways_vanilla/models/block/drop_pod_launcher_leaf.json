@@ -1,8 +1,8 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "create:block/andesite_casing",
-    "drop_pod_andesite_metal": "folkways_vanilla:block/drop_pod_andesite_metal"
+    "particle": "minecraft:block/iron_block",
+    "drop_pod_leaf": "folkways_vanilla:block/drop_pod_leaf"
   },
   "elements": [
     {
@@ -24,7 +24,7 @@
             6,
             2
           ],
-          "texture": "#drop_pod_andesite_metal"
+          "texture": "#drop_pod_leaf"
         },
         "south": {
           "uv": [
@@ -33,7 +33,7 @@
             6,
             2
           ],
-          "texture": "#drop_pod_andesite_metal"
+          "texture": "#drop_pod_leaf"
         },
         "west": {
           "uv": [
@@ -42,7 +42,7 @@
             12,
             2
           ],
-          "texture": "#drop_pod_andesite_metal"
+          "texture": "#drop_pod_leaf"
         },
         "east": {
           "uv": [
@@ -51,7 +51,7 @@
             12,
             2
           ],
-          "texture": "#drop_pod_andesite_metal"
+          "texture": "#drop_pod_leaf"
         },
         "up": {
           "uv": [
@@ -60,7 +60,7 @@
             6,
             12
           ],
-          "texture": "#drop_pod_andesite_metal"
+          "texture": "#drop_pod_leaf"
         },
         "down": {
           "uv": [
@@ -69,7 +69,7 @@
             6,
             12
           ],
-          "texture": "#drop_pod_andesite_metal"
+          "texture": "#drop_pod_leaf"
         }
       }
     }

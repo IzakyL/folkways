@@ -1,11 +1,12 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "create:block/andesite_casing",
+    "particle": "minecraft:block/iron_block",
     "drop_pod_launcher_lower": "folkways_vanilla:block/drop_pod_launcher_lower",
-    "brass_casing": "create:block/brass_casing",
+    "drop_pod_launcher_rim": "folkways_vanilla:block/drop_pod_launcher_rim",
+    "drop_pod_launcher_base": "folkways_vanilla:block/drop_pod_launcher_base",
     "drop_pod_launcher_upper": "folkways_vanilla:block/drop_pod_launcher_upper",
-    "drop_pod_andesite_metal": "folkways_vanilla:block/drop_pod_andesite_metal"
+    "drop_pod_leaf": "folkways_vanilla:block/drop_pod_leaf"
   },
   "elements": [
     {
@@ -63,7 +64,7 @@
             16,
             2
           ],
-          "texture": "#brass_casing"
+          "texture": "#drop_pod_launcher_rim"
         },
         "down": {
           "uv": [
@@ -72,7 +73,7 @@
             16,
             2
           ],
-          "texture": "#brass_casing"
+          "texture": "#drop_pod_launcher_base"
         }
       }
     },
@@ -131,7 +132,7 @@
             16,
             2
           ],
-          "texture": "#brass_casing"
+          "texture": "#drop_pod_launcher_rim"
         },
         "down": {
           "uv": [
@@ -140,7 +141,7 @@
             16,
             2
           ],
-          "texture": "#brass_casing"
+          "texture": "#drop_pod_launcher_base"
         }
       }
     },
@@ -199,7 +200,7 @@
             2,
             12
           ],
-          "texture": "#brass_casing"
+          "texture": "#drop_pod_launcher_rim"
         },
         "down": {
           "uv": [
@@ -208,7 +209,7 @@
             2,
             12
           ],
-          "texture": "#brass_casing"
+          "texture": "#drop_pod_launcher_base"
         }
       }
     },
@@ -267,7 +268,7 @@
             2,
             12
           ],
-          "texture": "#brass_casing"
+          "texture": "#drop_pod_launcher_rim"
         },
         "down": {
           "uv": [
@@ -276,7 +277,7 @@
             2,
             12
           ],
-          "texture": "#brass_casing"
+          "texture": "#drop_pod_launcher_base"
         }
       }
     },
@@ -335,7 +336,7 @@
             16,
             2
           ],
-          "texture": "#brass_casing"
+          "texture": "#drop_pod_launcher_rim"
         },
         "down": {
           "uv": [
@@ -344,7 +345,7 @@
             16,
             2
           ],
-          "texture": "#brass_casing"
+          "texture": "#drop_pod_launcher_base"
         }
       }
     },
@@ -403,7 +404,7 @@
             16,
             2
           ],
-          "texture": "#brass_casing"
+          "texture": "#drop_pod_launcher_rim"
         },
         "down": {
           "uv": [
@@ -412,7 +413,7 @@
             16,
             2
           ],
-          "texture": "#brass_casing"
+          "texture": "#drop_pod_launcher_base"
         }
       }
     },
@@ -471,7 +472,7 @@
             2,
             12
           ],
-          "texture": "#brass_casing"
+          "texture": "#drop_pod_launcher_rim"
         },
         "down": {
           "uv": [
@@ -480,7 +481,7 @@
             2,
             12
           ],
-          "texture": "#brass_casing"
+          "texture": "#drop_pod_launcher_base"
         }
       }
     },
@@ -539,7 +540,7 @@
             2,
             12
           ],
-          "texture": "#brass_casing"
+          "texture": "#drop_pod_launcher_rim"
         },
         "down": {
           "uv": [
@@ -548,7 +549,7 @@
             2,
             12
           ],
-          "texture": "#brass_casing"
+          "texture": "#drop_pod_launcher_base"
         }
       }
     },
@@ -571,7 +572,7 @@
             6,
             2
           ],
-          "texture": "#drop_pod_andesite_metal"
+          "texture": "#drop_pod_leaf"
         },
         "south": {
           "uv": [
@@ -580,7 +581,7 @@
             6,
             2
           ],
-          "texture": "#drop_pod_andesite_metal"
+          "texture": "#drop_pod_leaf"
         },
         "west": {
           "uv": [
@@ -589,7 +590,7 @@
             12,
             2
           ],
-          "texture": "#drop_pod_andesite_metal"
+          "texture": "#drop_pod_leaf"
         },
         "east": {
           "uv": [
@@ -598,7 +599,7 @@
             12,
             2
           ],
-          "texture": "#drop_pod_andesite_metal"
+          "texture": "#drop_pod_leaf"
         },
         "up": {
           "uv": [
@@ -607,7 +608,7 @@
             6,
             12
           ],
-          "texture": "#drop_pod_andesite_metal"
+          "texture": "#drop_pod_leaf"
         },
         "down": {
           "uv": [
@@ -616,7 +617,7 @@
             6,
             12
           ],
-          "texture": "#drop_pod_andesite_metal"
+          "texture": "#drop_pod_leaf"
         }
       }
     },
@@ -639,7 +640,7 @@
             6,
             2
           ],
-          "texture": "#drop_pod_andesite_metal"
+          "texture": "#drop_pod_leaf"
         },
         "south": {
           "uv": [
@@ -648,7 +649,7 @@
             6,
             2
           ],
-          "texture": "#drop_pod_andesite_metal"
+          "texture": "#drop_pod_leaf"
         },
         "west": {
           "uv": [
@@ -657,7 +658,7 @@
             12,
             2
           ],
-          "texture": "#drop_pod_andesite_metal"
+          "texture": "#drop_pod_leaf"
         },
         "east": {
           "uv": [
@@ -666,7 +667,7 @@
             12,
             2
           ],
-          "texture": "#drop_pod_andesite_metal"
+          "texture": "#drop_pod_leaf"
         },
         "up": {
           "uv": [
@@ -675,7 +676,7 @@
             6,
             12
           ],
-          "texture": "#drop_pod_andesite_metal"
+          "texture": "#drop_pod_leaf"
         },
         "down": {
           "uv": [
@@ -684,7 +685,7 @@
             6,
             12
           ],
-          "texture": "#drop_pod_andesite_metal"
+          "texture": "#drop_pod_leaf"
         }
       }
     }
