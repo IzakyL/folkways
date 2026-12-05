@@ -6,7 +6,7 @@ covers one model pixel (16 pixels per block).
 
 - The launcher and the crew pod ship in the mod in an industrial style. Their 16 × 16
   textures are built from vanilla iron block and anvil textures, so they need no other mod.
-- The Create: Liberate stratagem pods (bombard shell, emplacement pod, armory pod) exist
+- The Create: Liberate stratagem pods (emplacement pod, armory pod) exist
   only with Liberate and are drawn only in its style. Their models ship in the built-in
   resource pack `resourcepacks/droppod_liberate`, enabled only when Liberate is loaded. Liberate's
   textures are All Rights Reserved, so the pack holds none of its pixels: each texel
@@ -18,7 +18,6 @@ covers one model pixel (16 pixels per block).
 | Variant | Body model (under `models/block/`) | Animated model |
 | --- | --- | --- |
 | Crew pod | `crew_pod.json` | — |
-| Bombard shell | `bombard_shell.json` | — |
 | Emplacement pod | `emplacement_pod.json` | — |
 | Armory pod | `armory_pod.json` | — |
 | Launcher | `drop_pod_launcher.json` | `drop_pod_launcher_leaf.json` |
@@ -54,7 +53,7 @@ A seated pod has its bottom at launcher model Y = 2.
 以及 `drop_pods.blend` 中的预览场景。每一纹素对应一个模型像素（每格 16 像素）。
 
 - 发射闸和载人舱随模组发布，采用工业风格。其 16 × 16 贴图由原版铁块和铁砧贴图生成，不依赖其他模组。
-- 机械动力：解放斗士的战备弹体（炮击弹、布防舱、军械舱）仅在加载解放斗士时存在，只采用其风格。
+- 机械动力：解放斗士的战备弹体（布防舱、军械舱）仅在加载解放斗士时存在，只采用其风格。
   模型位于内置资源包 `resourcepacks/droppod_liberate`，仅在加载解放斗士时启用。
   解放斗士的贴图为保留所有权利，因此资源包不含其任何像素：包内贴图的每个纹素都是
   `createliberate:entity/stratagem_materials` 中的坐标，由方块图集的 `paletted_permutations`
@@ -65,7 +64,6 @@ A seated pod has its bottom at launcher model Y = 2.
 | 变体 | 主体模型（`models/block/`） | 动画模型 |
 | --- | --- | --- |
 | 载人舱 | `crew_pod.json` | — |
-| 炮击弹 | `bombard_shell.json` | — |
 | 布防舱 | `emplacement_pod.json` | — |
 | 军械舱 | `armory_pod.json` | — |
 | 发射闸 | `drop_pod_launcher.json` | `drop_pod_launcher_leaf.json` |

@@ -69,7 +69,6 @@ public final class LiberatePayload {
                 String category = ((Enum<?>) cls.getMethod("getCategory").invoke(type)).name();
                 boolean correct = switch (kind) {
                     case CREW -> false;
-                    case BOMBARD -> category.equals("ORBITAL");
                     case EMPLACEMENT -> category.equals("DEFENSIVE");
                     case ARMORY -> category.equals("SUPPORT_WEAPON") || category.equals("EQUIPMENT");
                 };

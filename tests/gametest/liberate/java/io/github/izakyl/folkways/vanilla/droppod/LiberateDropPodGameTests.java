@@ -33,7 +33,7 @@ public final class LiberateDropPodGameTests {
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void stratagemIconsResolve(GameTestHelper helper) {
         var mod = ModList.get().getModFileById("createliberate").getFile();
-        for (String id : List.of("orbital_laser", "gatling_sentry", "apw1")) {
+        for (String id : List.of("gatling_sentry", "apw1")) {
             var expected = ResourceLocation.fromNamespaceAndPath("createliberate", "item/stratagem_" + id + "_icon");
             helper.assertTrue(LiberatePayload.icon(id).filter(expected::equals).isPresent(),
                 "icon resolves for " + id);
@@ -49,16 +49,15 @@ public final class LiberateDropPodGameTests {
         ItemStack card = new ItemStack(BuiltInRegistries.ITEM.get(
             ResourceLocation.fromNamespaceAndPath("createliberate", "stratagem_gatling_sentry")));
         helper.assertTrue(!LiberatePayload.matching(card, PodBlock.Kind.EMPLACEMENT).isEmpty(), "defensive card is accepted");
-        helper.assertTrue(LiberatePayload.matching(card, PodBlock.Kind.BOMBARD).isEmpty(), "defensive card is not orbital");
         helper.assertTrue(LiberatePayload.matching(card, PodBlock.Kind.ARMORY).isEmpty(), "defensive card is not equipment");
+        ItemStack orbital = new ItemStack(BuiltInRegistries.ITEM.get(
+            ResourceLocation.fromNamespaceAndPath("createliberate", "stratagem_orbital_120mm_he_barrage")));
+        for (PodBlock.Kind kind : PodBlock.Kind.values()) {
+            helper.assertTrue(LiberatePayload.matching(orbital, kind).isEmpty(), "no pod carries an orbital strike: " + kind);
+        }
         helper.assertTrue(!DropPodContent.stack(PodBlock.Kind.EMPLACEMENT, "").isEmpty(), "optional pod registered");
         helper.succeed();
     }
-    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 60)
-    public static void orbitalEffectStartsOnlyOnLanding(GameTestHelper helper) {
-        launch(helper, PodBlock.Kind.BOMBARD, "stratagem_orbital_120mm_he_barrage", "Orbital120mmBarrageEntity", false);
-    }
-
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 60)
     public static void defensiveEffectStartsAtThePod(GameTestHelper helper) {
         launch(helper, PodBlock.Kind.EMPLACEMENT, "stratagem_gatling_sentry", "HellpodEntity", true);

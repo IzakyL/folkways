@@ -958,7 +958,6 @@
   "combat.vehicle.drop_pod_ready": "就绪",
   "entity.folkways_vanilla.drop_pod": "空降舱",
   "block.folkways_vanilla.crew_pod": "载人舱",
-  "block.folkways_vanilla.bombard_shell": "炮击弹",
   "block.folkways_vanilla.emplacement_pod": "布防舱",
   "block.folkways_vanilla.armory_pod": "军械舱",
   "folkways.drop_pod.named": "%s（%s）",

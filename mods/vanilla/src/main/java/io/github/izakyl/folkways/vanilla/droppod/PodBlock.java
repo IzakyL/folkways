@@ -22,7 +22,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 /** Two ordinary cells, with a persistent seat identity and cargo on the lower half. */
 public final class PodBlock extends Block implements net.minecraft.world.level.block.EntityBlock {
     public enum Kind {
-        CREW("crew_pod"), BOMBARD("bombard_shell"), EMPLACEMENT("emplacement_pod"), ARMORY("armory_pod");
+        CREW("crew_pod"), EMPLACEMENT("emplacement_pod"), ARMORY("armory_pod");
 
         public final String id;
 

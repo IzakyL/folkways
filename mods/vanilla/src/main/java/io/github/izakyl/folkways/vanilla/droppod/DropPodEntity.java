@@ -313,7 +313,6 @@ public final class DropPodEntity extends Entity {
         disembark();
         if (kind() != PodBlock.Kind.CREW && !cargo().isEmpty()) {
             io.github.izakyl.folkways.vanilla.droppod.liberate.LiberatePayload.deliver(server, position(), cargo(), colony);
-            if (kind() == PodBlock.Kind.BOMBARD) discard();
         }
     }
 

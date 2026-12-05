@@ -958,7 +958,6 @@
   "combat.vehicle.drop_pod_ready": "Ready",
   "entity.folkways_vanilla.drop_pod": "Drop pod",
   "block.folkways_vanilla.crew_pod": "Crew Pod",
-  "block.folkways_vanilla.bombard_shell": "Bombard Shell",
   "block.folkways_vanilla.emplacement_pod": "Emplacement Pod",
   "block.folkways_vanilla.armory_pod": "Armory Pod",
   "folkways.drop_pod.named": "%s (%s)",

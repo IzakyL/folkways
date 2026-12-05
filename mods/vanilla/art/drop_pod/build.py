@@ -32,11 +32,11 @@ VANILLA_SOURCES = ("iron_block", "anvil")
 LIBERATE_SHEET = "createliberate:entity/stratagem_materials"
 KEY_BLUE = 0x5A  # a key texel is (x, y, KEY_BLUE); hand-picked colours never use this blue
 LEAF_PIVOT = (2, 2, 8)
-PODS = ("crew_pod", "bombard_shell", "emplacement_pod", "armory_pod")
+PODS = ("crew_pod", "emplacement_pod", "armory_pod")
 # The mod's own launcher and crew pod keep the industrial style; the stratagem pods exist only with
 # Create: Liberate and are drawn only in its style.
 BASE_PODS = ("crew_pod",)
-LIBERATE_PODS = ("bombard_shell", "emplacement_pod", "armory_pod")
+LIBERATE_PODS = ("emplacement_pod", "armory_pod")
 
 
 # ---------------------------------------------------------------- pixels
@@ -152,7 +152,7 @@ def vanilla_style(v):
 
 def liberate_style():
     grey, black = (1, 0), (2, 0)
-    red, olive, green = (0, 1), (6, 1), (2, 1)
+    olive, green = (6, 1), (2, 1)
     # Hand-picked accents in Liberate's own swatch colours (no key blue).
     amber, ink = hexrgb("ccad3b"), hexrgb("2c3233")
     plate = lambda swatch: liberate(*swatch, 0)
@@ -165,10 +165,8 @@ def liberate_style():
 
     return {
         "collar": plate(grey),
-        "bombard_shell": plate(black),
         "emplacement_pod": plate(olive),
         "armory_pod": plate(green),
-        "bombard_shell_band": liberate(*red, 3),
         "emplacement_pod_band": hazard,
     }
 
@@ -333,7 +331,7 @@ def model_json(particle, parts):
             "elements": elements}
 
 
-GENERATED = ("crew_pod_", "bombard_shell_", "emplacement_pod_", "armory_pod_", "drop_pod_")
+GENERATED = ("crew_pod_", "emplacement_pod_", "armory_pod_", "drop_pod_")
 
 
 def write_style(style):
