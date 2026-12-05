@@ -41,9 +41,7 @@ public final class TypewriterBlock extends Block implements EntityBlock {
                                                                    BlockEntityType<T> type) {
         return level.isClientSide() ? null : (world, pos, blockState, entity) -> {
             if (entity instanceof Typewriter typewriter) {
-                if (world.getGameTime() % 20 == 0) {
-                    typewriter.reconcile();
-                }
+                typewriter.reconcile();
             }
         };
     }

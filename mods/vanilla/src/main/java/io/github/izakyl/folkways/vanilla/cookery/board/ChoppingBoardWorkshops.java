@@ -65,7 +65,7 @@ public final class ChoppingBoardWorkshops {
         BoardOwnership.Batch owned = batch.get();
         Job job = Job.recover(owned.recipe(), board.get(), level);
         BoardWork work = new BoardWork(colonyId, at, stances, job, bookings, changed, owned);
-        return List.of(Grown.of(work));
+        return List.of(bookings.recovery(at, work));
     }
 
     public static void release(UUID colonyId, ServerLevel level, WorldPos at) {

@@ -24,7 +24,8 @@ dependencies {
     compileOnly lib("toms_storage")
     compileOnly lib("geckolib"), lib("epicfight")
     compileOnly lib("tacz"), lib("superbwarfare"), lib("kotlinforforge")
-    compileOnly lib("kaleidoscope_cookery"), lib("kaleidoscope_tavern"), lib("astikorcartsredux")
+    compileOnly lib("kaleidoscope_cookery"), lib("kaleidoscope_tavern"), lib("kaleidoscope_orchard")
+    compileOnly lib("astikorcartsredux")
     compileOnly("net.createmod.ponder:ponder-neoforge:${project.ponder_version}") {
         transitive = false
     }
@@ -36,7 +37,7 @@ dependencies {
 }
 
 // Optional suites stay out of the base Vanilla test source set.
-["cookeryIntegrationTest", "cookeryTest", "cartsIntegrationTest"].each { name ->
+["cookeryIntegrationTest", "cookeryTest", "orchardTest", "cartsIntegrationTest"].each { name ->
     def suite = sourceSets.create(name)
     neoForge.addModdingDependenciesTo(suite)
     configurations[suite.compileOnlyConfigurationName].extendsFrom(configurations.gametestCompileOnly)

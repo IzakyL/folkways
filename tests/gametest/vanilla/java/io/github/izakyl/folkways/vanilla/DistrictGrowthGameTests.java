@@ -25,6 +25,8 @@ import io.github.izakyl.folkways.core.colony.internal.ColonyData;
 import io.github.izakyl.folkways.core.colony.internal.ColonyMemberWrites;
 import io.github.izakyl.folkways.core.front.api.operation.Commissioning;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
+import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
+import io.github.izakyl.folkways.core.runtime.LaborFixture;
 import io.github.izakyl.folkways.core.resident.api.Resident;
 import io.github.izakyl.folkways.core.testing.AsyncWait;
 import io.github.izakyl.folkways.core.testing.Cleanup;
@@ -55,6 +57,8 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -479,6 +483,55 @@ public final class DistrictGrowthGameTests {
         } finally {
             fixture.close();
         }
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 3000)
+    public static void farmCultivatesNaturalSoils(GameTestHelper helper) {
+        var fixture = new Fixture(helper, 9, 9);
+        var labor = new LaborFixture(fixture.colony, fixture.level);
+        Cleanup.on(helper, () -> {
+            labor.close();
+            fixture.close();
+        });
+        BlockPos start = fixture.origin.offset(2, -1, 2);
+        List<Block> soils = List.of(Blocks.MOSS_BLOCK, Blocks.PODZOL, Blocks.MYCELIUM, Blocks.MUD, Blocks.PACKED_MUD);
+        Set<BlockPos> ground = new HashSet<>();
+        for (int i = 0; i < soils.size(); i++) {
+            BlockPos cell = start.offset(i % 3, 0, i / 3);
+            fixture.level.setBlockAndUpdate(cell, soils.get(i).defaultBlockState());
+            ground.add(cell);
+        }
+        fixture.level.setBlockAndUpdate(start.above(), Blocks.SHORT_GRASS.defaultBlockState());
+        BlockPos water = start.offset(2, 0, 1);
+        fixture.level.setBlockAndUpdate(water.below(), Blocks.STONE.defaultBlockState());
+        fixture.level.setBlockAndUpdate(water, Blocks.WATER.defaultBlockState());
+        BlockPos path = start.north();
+        fixture.level.setBlockAndUpdate(path, Blocks.STONE_BRICKS.defaultBlockState());
+        BlockPos fence = start.north(2);
+        fixture.level.setBlockAndUpdate(fence.above(), Blocks.OAK_FENCE.defaultBlockState());
+
+        Set<BlockPos> cells = new HashSet<>(ground);
+        cells.addAll(List.of(water, path, fence));
+        ColonyFront.of(fixture.colony).putZone(fixture.level, UUID.randomUUID(), FarmingContent.PLOT,
+            cells, ColonySettings.empty());
+        fixture.resident.pack().setItem(0, new ItemStack(Items.IRON_HOE));
+        fixture.resident.pack().setItem(1, new ItemStack(Items.WHEAT_SEEDS, 64));
+        fixture.resident.pack().setItem(2, new ItemStack(Items.BREAD, 64));
+        fixture.resident.setNoAi(false);
+        fixture.colony.entered(fixture.resident);
+        helper.onEachTick(labor::tick);
+        helper.startSequence().thenWaitUntil(() -> {
+            for (BlockPos cell : ground) {
+                helper.assertTrue(fixture.level.getBlockState(cell).is(Blocks.FARMLAND)
+                    && fixture.level.getBlockState(cell.above()).is(Blocks.WHEAT),
+                    "natural soil cultivated at " + cell);
+            }
+        }).thenExecute(() -> {
+            helper.assertTrue(fixture.level.getBlockState(water).is(Blocks.WATER), "water stays");
+            helper.assertTrue(fixture.level.getBlockState(path).is(Blocks.STONE_BRICKS), "paving stays");
+            helper.assertTrue(fixture.level.getBlockState(fence.above()).is(Blocks.OAK_FENCE), "fence stays");
+            helper.assertTrue(fixture.level.getBlockState(fence).is(Blocks.GRASS_BLOCK), "ground under fence stays");
+        }).thenSucceed();
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core")

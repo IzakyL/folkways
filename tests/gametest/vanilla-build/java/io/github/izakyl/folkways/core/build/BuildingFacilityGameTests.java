@@ -75,7 +75,7 @@ public final class BuildingFacilityGameTests {
                 "pattern:folkways_core:test/building_facility", new CompoundTag(), "Workshop", WorldPos.of(level, anchor), Direction.NORTH,
                 List.of(anchor, anchor.east()), Marks.EMPTY, level.getGameTime()), Optional.of("""
                     def on_built(b):
-                        set("fields/test", {"field": "beauty", "at": b.local(0, 0, 0), "strength": 3, "radius": 8})
+                        set("fields/test", {"field": "comfort", "at": b.local(0, 0, 0), "strength": 3, "radius": 8})
                         set("facilities/test", {"kind": "folkways_vanilla:farm", "dimension": b.dim,
                             "cells": [b.local(0, 0, 0)]})
                     """));

@@ -20,7 +20,7 @@ public final class Scheduler {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("folkways-labor");
 
-    private static final Set<Unassigned.Reason> CREW_COULD_ANSWER = Set.of(Unassigned.Reason.NO_LICENCE,
+    private static final Set<Unassigned.Reason> CREW_COULD_ANSWER = Set.of(Unassigned.Reason.NO_LICENCE, Unassigned.Reason.NOT_ASSIGNED,
         Unassigned.Reason.NO_TOOL, Unassigned.Reason.NO_WAY, Unassigned.Reason.PACK_FULL,
         Unassigned.Reason.PACK_BUSY, Unassigned.Reason.WORKER_AWAY);
 

@@ -55,9 +55,13 @@ public final class Endorsements {
 
     private static Attempt apply(Colony colony, Enrollments.Admitting admitting, Endorsed answer) {
         return switch (answer) {
-            case Endorsed.Joins joins -> colony.hold(admitting.owner(), Claimed.Entity.of(joins.body().mob()))
-                .map(held -> Attempt.went())
-                .orElseGet(() -> Attempt.refused(EndorsementRefusal.HELD_ELSEWHERE));
+            case Endorsed.Joins joins -> {
+                boolean admitted = true;
+                for (Body body : joins.bodies()) {
+                    admitted &= colony.hold(admitting.owner(), Claimed.Entity.of(body.mob())).isPresent();
+                }
+                yield admitted ? Attempt.went() : Attempt.refused(EndorsementRefusal.HELD_ELSEWHERE);
+            }
             case Endorsed.Leaves leaves -> {
                 colony.claimOf(leaves.body().id()).ifPresent(held -> colony.release(held.id(), ClaimRelease.LET_GO));
                 yield Attempt.went();

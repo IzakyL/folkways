@@ -22,7 +22,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 /**
- * A district's card, docked down the right of the view from above as a facility's is: how it is realised,
+ * A district's world-anchored card: how it is realised,
  * how far it has got, and what can be done with it. The settings window revises its plan on Apply.
  * Deleting it asks for a second press rather than a dialog.
  */
@@ -79,6 +79,18 @@ final class DistrictCard implements Dock.Content {
         return height;
     }
 
+
+    @Override
+    public boolean standing() {
+        return true;
+    }
+
+    @Override
+    public Optional<Dock.Spot> stands() {
+        return plan().flatMap(plan -> plan.surfaces().stream().sorted().findFirst())
+            .map(cell -> new Dock.Spot(cell.block(),
+                net.minecraft.world.phys.Vec3.atCenterOf(cell.block()).add(0, 1, 0)));
+    }
 
     @Override
     public boolean alive() {

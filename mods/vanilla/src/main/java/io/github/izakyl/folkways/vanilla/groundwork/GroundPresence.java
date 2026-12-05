@@ -57,6 +57,7 @@ final class GroundPresence implements HoldingKind {
         private boolean discovering;
         private boolean loaded;
         private String configuration;
+        private final Survey.Geometry geometry = new Survey.Geometry();
         private final Survey.Drops drops = new Survey.Drops();
         private final Map<String, Chores> works = new LinkedHashMap<>();
         private Optional<GroundRefusal> refusal = Optional.empty();
@@ -74,7 +75,7 @@ final class GroundPresence implements HoldingKind {
                 works.remove(GroundworkContent.WEED);
                 weeding = new Weeding(grass, flowers);
             }
-            Survey survey = new Survey(level, view.cells());
+            Survey survey = new Survey(level, view.cells(), geometry);
             if (discovering) {
                 survey.discovering();
             }
@@ -122,6 +123,9 @@ final class GroundPresence implements HoldingKind {
             if (settings.flag(GroundworkContent.HAUL)) {
                 settle(GroundworkContent.HAUL, (at, chore) -> new HaulNode(at, chore), survey.haul(view::at, drops));
             }
+            if (!settings.flag(GroundworkContent.HAUL)) {
+                drops.geometry.close();
+            }
             works.keySet().removeIf(work -> work.equals(GroundworkContent.WEED) ? !grass && !flowers
                 : !settings.flag(work));
         }
@@ -158,6 +162,8 @@ final class GroundPresence implements HoldingKind {
                 + settings.items(GroundworkContent.BLOCK).map(ItemSpec::describe).orElse("")
                 + zone.cells().stream().map(BlockPos::asLong).sorted().toList();
             if (configuration != null && !configuration.equals(configured)) {
+                geometry.close();
+                drops.geometry.close();
                 initialized.remove(this.zone);
                 targets.clear();
                 works.clear();
@@ -230,7 +236,9 @@ final class GroundPresence implements HoldingKind {
         }
 
         void goals(ServerLevel level, List<Grown> into) {
-            works.values().forEach(chores -> chores.goals(level, into));
+            List<Grown> work = new ArrayList<>();
+            works.values().forEach(chores -> chores.goals(level, work));
+            work.forEach(goal -> into.add(goal.atFacility(zone)));
         }
     }
 
@@ -311,14 +319,35 @@ final class GroundPresence implements HoldingKind {
                 seen.add(zone.id());
             }
         }
-        sites.keySet().retainAll(seen);
+        sites.entrySet().removeIf(entry -> {
+            if (seen.contains(entry.getKey())) {
+                return false;
+            }
+            entry.getValue().geometry.close();
+            entry.getValue().drops.geometry.close();
+            return true;
+        });
         initialized.retainAll(seen);
         keepMade();
         districts.advance(server);
     }
 
     public void closed(Closing why) {
+        made.untally();
+        if (why == Closing.INACTIVE) {
+            sites.entrySet().removeIf(entry -> {
+                if (colony.claim(entry.getKey()).isPresent()) return false;
+                entry.getValue().geometry.close();
+                entry.getValue().drops.geometry.close();
+                return true;
+            });
+            initialized.retainAll(sites.keySet());
+        }
         keepMade();
+        sites.values().forEach(site -> {
+            site.geometry.close();
+            site.drops.geometry.close();
+        });
         sites.clear();
         initialized.clear();
     }

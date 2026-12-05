@@ -1,6 +1,8 @@
 package io.github.izakyl.folkways.core.shell.create.control;
 
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.Interests;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -8,6 +10,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
@@ -17,6 +20,10 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public final class Typewriter extends BlockEntity {
     private final Set<BlockPos> points = new LinkedHashSet<>();
+    private static final long TERMINAL = Interests.register("typewriter_terminal",
+        state -> state.getBlock() instanceof TerminalBlock);
+    private BlockWatch.Handle watch;
+    private final Set<BlockPos> pending = new LinkedHashSet<>();
     private UUID id = UUID.randomUUID();
 
     public Typewriter(BlockPos pos, BlockState state) {
@@ -46,27 +53,63 @@ public final class Typewriter extends BlockEntity {
                 || !(level.getBlockEntity(pos) instanceof Terminal terminal)) {
             return;
         }
-        terminal.reconcile();
+        terminal.validateOwner();
         if (terminal.unbound() && points.add(pos.immutable())) {
             if (level instanceof ServerLevel world) {
                 HubPosts.loaded(world, this);
             }
             terminal.attach(this);
+            watchPoints();
             sync();
         }
     }
 
     void remove(BlockPos pos) {
         if (points.remove(pos)) {
+            watchPoints();
             sync();
         }
     }
 
-    void reconcile() {
-        if (level != null && points.removeIf(pos -> level.hasChunkAt(pos)
-                && (!(level.getBlockEntity(pos) instanceof Terminal terminal) || !terminal.belongsTo(this)))) {
-            sync();
+    private void watchPoints() {
+        if (!(level instanceof ServerLevel world)) {
+            return;
         }
+        if (watch == null) {
+            watch = BlockWatch.immediate(world, BlockWatch.Shape.cells(points), TERMINAL, changes -> {
+                for (var change : changes) {
+                    if (change.rebuild()) {
+                        for (BlockPos point : points) {
+                            if (change.section() == null || change.section().equals(SectionPos.of(point))) {
+                                pending.add(point);
+                            }
+                        }
+                    } else {
+                        pending.add(change.cell());
+                    }
+                }
+            });
+        } else {
+            watch.reshape(BlockWatch.Shape.cells(points));
+        }
+    }
+
+    void reconcile() {
+        if (level == null) {
+            return;
+        }
+        // The periodic pass also catches changes to connection NBT without a block write.
+        if (level.getGameTime() % 20 == 0) {
+            pending.addAll(points);
+        }
+        for (BlockPos pos : Set.copyOf(pending)) {
+            if (points.contains(pos) && level.hasChunkAt(pos)
+                    && (!(level.getBlockState(pos).getBlock() instanceof TerminalBlock)
+                        || !(level.getBlockEntity(pos) instanceof Terminal terminal) || !terminal.belongsTo(this))) {
+                remove(pos);
+            }
+        }
+        pending.clear();
     }
 
     void restoreReceivers() {
@@ -83,6 +126,8 @@ public final class Typewriter extends BlockEntity {
         super.onLoad();
         if (level instanceof ServerLevel world) {
             HubPosts.loaded(world, this);
+            pending.addAll(points);
+            watchPoints();
         }
     }
 
@@ -91,6 +136,11 @@ public final class Typewriter extends BlockEntity {
         if (level instanceof ServerLevel world) {
             HubPosts.unloaded(world, this);
         }
+        if (watch != null) {
+            watch.close();
+            watch = null;
+        }
+        pending.clear();
         super.setRemoved();
     }
 
@@ -117,6 +167,10 @@ public final class Typewriter extends BlockEntity {
         points.clear();
         Arrays.stream(tag.getLongArray("Points")).mapToObj(BlockPos::of).map(worldPosition::offset)
             .forEach(points::add);
+        pending.addAll(points);
+        if (watch != null) {
+            watchPoints();
+        }
     }
 
     @Override

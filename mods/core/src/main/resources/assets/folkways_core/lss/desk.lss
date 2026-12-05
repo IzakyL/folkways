@@ -1,270 +1,126 @@
-// The desk is a village ledger: paper in a wooden frame, oak tags for buttons, ink for words and red ink for
-// what is marked. Frames are nine-slice sprites under textures/gui/desk: sprite(path, x, y, w, h, left, top,
-// right, bottom), the last four the edge kept unstretched.
+// Flat translucent surfaces, compact controls and the overhead tools' selection line.
 
 .folkways_desk .panel_bg {
-  // DeskTextures lays tiled paper under the ten-pixel oak frame; leave a texel of breathing room inside.
-  padding-all: 11;
-  gap-all: 6;
+  padding-all: 4;
+  gap-all: 4;
 }
 .folkways_desk .__dialog_title__ {
-  // A light oak plank keeps fine ink strokes clear.
-  background: sprite(folkways_core:textures/gui/desk/title.png, 0, 0, 16, 16, 2, 2, 2, 2);
+  background: empty;
 }
 .folkways_desk .__dialog_title__ label {
-  text-color: #2b1c12;
+  text-color: #ffffff;
 }
 .folkways_desk text, .folkways_desk label {
-  text-color: #3b2a1a;
+  text-color: #f0eee6;
   text-shadow: false;
 }
-.folkways_desk .preview_bg {
-  background: sprite(folkways_core:textures/gui/desk/card.png, 0, 0, 16, 16, 3, 3, 3, 3);
-  padding-all: 4;
+.folkways_desk label, .folkways_desk .__button_text__ {
+  min-height: 12;
 }
 
-// Buttons: oak tags
+// Buttons: flat beds, like the overhead chips. A card's own buttons draw their words themselves and match by class, since a
+// button subclass is not a `button` to the stylesheet.
+.folkways_desk button:host, .folkways_desk .folkways_press:host {
+  base-background: color(#14ffffff);
+  hover-background: color(#28ffffff);
+  pressed-background: color(#0cffffff);
+}
 .folkways_desk button:host {
-  base-background: sprite(folkways_core:textures/gui/desk/button.png, 0, 0, 16, 16, 4, 4, 4, 4);
-  hover-background: sprite(folkways_core:textures/gui/desk/button_hover.png, 0, 0, 16, 16, 4, 4, 4, 4);
-  pressed-background: sprite(folkways_core:textures/gui/desk/button_pressed.png, 0, 0, 16, 16, 4, 4, 4, 4);
-  height: 20;
-  padding-all: 3;
+  height: 18;
+  padding-all: 2;
 }
 .folkways_desk button .__button_text__ {
-  text-color: #2b1c12;
+  text-color: #f2f2f2;
 }
-.folkways_desk button.__disabled__ {
-  base-background: sprite(folkways_core:textures/gui/desk/button_disabled.png, 0, 0, 16, 16, 4, 4, 4, 4);
+.folkways_desk button.__disabled__, .folkways_desk .folkways_press.__disabled__ {
+  base-background: empty;
 }
 .folkways_desk button.__disabled__ .__button_text__ {
-  text-color: #8f7f62;
+  text-color: #8a8a8a;
 }
-
-// A card's own buttons draw their words themselves; on paper they wear the same oak tags. They match by class,
-// since a button subclass is not a `button` to the stylesheet.
-.folkways_desk .folkways_press:host {
-  base-background: sprite(folkways_core:textures/gui/desk/button.png, 0, 0, 16, 16, 4, 4, 4, 4);
-  hover-background: sprite(folkways_core:textures/gui/desk/button_hover.png, 0, 0, 16, 16, 4, 4, 4, 4);
-  pressed-background: sprite(folkways_core:textures/gui/desk/button_pressed.png, 0, 0, 16, 16, 4, 4, 4, 4);
-}
-.folkways_desk .folkways_press.__disabled__ {
-  base-background: sprite(folkways_core:textures/gui/desk/button_disabled.png, 0, 0, 16, 16, 4, 4, 4, 4);
-}
-// What is chosen or switched on stays pressed in, under the pointer too.
-.folkways_desk .folkways_press.folkways_chosen {
-  base-background: sprite(folkways_core:textures/gui/desk/button_pressed.png, 0, 0, 16, 16, 4, 4, 4, 4);
-  hover-background: sprite(folkways_core:textures/gui/desk/button_pressed.png, 0, 0, 16, 16, 4, 4, 4, 4);
-}
-
-// The list of pages: bare lines, a pencilled wash under the pointer, the open page shaded with a red ribbon
-.folkways_desk button.folkways_nav {
+// A picker's lines are a list: bare until pointed at. Its own buttons along the foot are glass like any other.
+.folkways_desk dialog button {
   base-background: empty;
-  hover-background: color(#2a3b2a1a);
-  pressed-background: color(#403b2a1a);
+  hover-background: color(#28ffffff);
+  pressed-background: color(#0cffffff);
 }
-.folkways_desk button.folkways_selected {
-  base-background: color(#d6c497);
+.folkways_desk .__dialog_button-container__ button {
+  base-background: color(#14ffffff);
+  hover-background: color(#28ffffff);
+  pressed-background: color(#0cffffff);
 }
-.folkways_desk button.folkways_chosen {
-  base-background: sprite(folkways_core:textures/gui/desk/button_hover.png, 0, 0, 16, 16, 4, 4, 4, 4);
-}
-.folkways_desk button.folkways_chosen .__button_text__ {
-  text-color: #9a3324;
-}
-
-// A missing model dependency keeps a chosen look visibly disabled too.
-.folkways_desk button.__disabled__.folkways_chosen {
-  base-background: sprite(folkways_core:textures/gui/desk/button_disabled.png, 0, 0, 16, 16, 4, 4, 4, 4);
+// Selection backgrounds are installed by DeskTextures, with a green line along the foot.
+.folkways_desk button.folkways_chosen .__button_text__, .folkways_desk button.folkways_selected .__button_text__ {
+  text-color: #ffffff;
 }
 .folkways_desk button.__disabled__.folkways_chosen .__button_text__ {
-  text-color: #8f7f62;
+  text-color: #8a8a8a;
 }
 
-// Ledger lines: rows of paper parted by faded rules
+// The list of pages: bare lines, a wash under the pointer, the open page marked.
+.folkways_desk button.folkways_nav {
+  base-background: empty;
+  hover-background: color(#28ffffff);
+  pressed-background: color(#18ffffff);
+}
+
+// Lists: spacing rather than stacked surfaces
 .folkways_desk .folkways_list {
-  background: color(#c4ad7e);
+  background: empty;
 }
-.folkways_desk .folkways_row {
-  background: color(#eadcb6);
+.folkways_desk .folkways_row, .folkways_desk .folkways_card, .folkways_desk .preview_bg {
+  background: empty;
 }
-.folkways_desk .folkways_card {
-  background: sprite(folkways_core:textures/gui/desk/card.png, 0, 0, 16, 16, 3, 3, 3, 3);
+.folkways_desk .preview_bg {
+  padding-all: 4;
 }
 .folkways_desk .folkways_priority {
-  background: sprite(folkways_core:textures/gui/desk/field.png, 0, 0, 16, 16, 3, 3, 3, 3);
+  background: color(#50000000);
 }
 .folkways_desk .folkways_link {
-  text-color: #9a3324;
+  text-color: #8cc8ff;
 }
 .folkways_desk button.folkways_danger .__button_text__ {
-  text-color: #8a2416;
+  text-color: #ff8f7a;
 }
 
-// Fields and ticks: slips of fresh paper
+// Fields and ticks: simple dark wells
 .folkways_desk text-field:host, .folkways_desk .__search-component_text-field__ {
-  background: sprite(folkways_core:textures/gui/desk/field.png, 0, 0, 16, 16, 3, 3, 3, 3);
-  focus-overlay: sdf(#00000000, 1, 1, #9a3324);
-  text-color: #3b2a1a;
+  background: sdf(#50000000, 0, 1, #30ffffff);
+  focus-overlay: sdf(#00000000, 0, 1, #ff6ba88a);
+  text-color: #f2f2f2;
   text-shadow: false;
-  cursor-color: #9a3324;
-  error-color: #9a3324;
+  cursor-color: #ffffff;
+  error-color: #ff8f7a;
   // A field stands 14 tall; three above and below would leave its words 8 of the font's 9 and crop their tops.
   padding-all: 3;
   padding-top: 2;
   padding-bottom: 2;
 }
 .folkways_desk .__toggle_button__ {
-  base-background: sprite(folkways_core:textures/gui/desk/field.png, 0, 0, 16, 16, 3, 3, 3, 3);
-  pressed-background: sprite(folkways_core:textures/gui/desk/field.png, 0, 0, 16, 16, 3, 3, 3, 3);
-  hover-background: group(sprite(folkways_core:textures/gui/desk/field.png, 0, 0, 16, 16, 3, 3, 3, 3), sdf(#00000000, 1, 1, #9a3324));
+  base-background: color(#50000000);
+  pressed-background: color(#50000000);
+  hover-background: color(#28ffffff);
 }
 .folkways_desk .__toggle_mark-icon__ {
   background: sprite(folkways_core:textures/gui/desk/check.png);
 }
 
-// Scrolling: a wooden rod in a groove
+// Scrolling: a light bar in a dark groove
 .folkways_desk .__scroller_view_view-port__ {
   background: empty;
   padding-all: 0;
 }
 .folkways_desk .__scroller_scroll_container__ {
-  background: sprite(folkways_core:textures/gui/desk/track.png, 0, 0, 8, 8, 2, 2, 2, 2);
+  background: color(#0cffffff);
   padding-all: 1;
 }
 .folkways_desk scroller-vertical .__scroller_scroll_bar__, .folkways_desk scroller-horizontal .__scroller_scroll_bar__ {
-  base-background: sprite(folkways_core:textures/gui/desk/rod.png, 0, 0, 8, 8, 3, 3, 3, 3);
-  hover-background: sprite(folkways_core:textures/gui/desk/rod_hover.png, 0, 0, 8, 8, 3, 3, 3, 3);
-  pressed-background: sprite(folkways_core:textures/gui/desk/rod_hover.png, 0, 0, 8, 8, 3, 3, 3, 3);
+  base-background: color(#ff899692);
+  hover-background: color(#ffc1d1c9);
+  pressed-background: color(#ffc1d1c9);
 }
 
-// Pickers and menus wear tiled paper inside four-pixel oak rails; DeskTextures installs their local rules.
+// Pickers and menus stand on a darker plate; DeskTextures installs their local rules.
 
-.folkways_desk label, .folkways_desk .__button_text__ {
-  min-height: 12;
-}
-
-// Container forms group settings by purpose instead of giving every entry a ledger row.
-
-// A card standing in the world beside what it is of wears no paper: it is a dark see-through plate, as the world's
-// own cards are. Over the view from above the whole desk is such a plate: every window, picker and menu opened
-// there, wherever it is laid, is inked as the plate's; the root of each layer over the view wears folkways_overhead
-// beside the desk's class. On the plate words are light, buttons are glass edged in a hairline, and what is chosen
-// or switched on is gold, as a selected command is; inks set where a card was made are lightened by CardInk.
-.folkways_desk .folkways_plate {
-  padding-all: 4;
-  gap-all: 4;
-}
-.folkways_desk .folkways_plate .__dialog_title__, .folkways_desk.folkways_overhead .__dialog_title__ {
-  background: color(#18ffffff);
-}
-.folkways_desk .folkways_plate .__dialog_title__ label, .folkways_desk.folkways_overhead .__dialog_title__ label {
-  text-color: #ffffff;
-}
-.folkways_desk .folkways_plate text, .folkways_desk .folkways_plate label,
-.folkways_desk.folkways_overhead text, .folkways_desk.folkways_overhead label {
-  text-color: #e2e2e2;
-}
-.folkways_desk .folkways_plate button:host, .folkways_desk .folkways_plate .folkways_press:host,
-.folkways_desk.folkways_overhead button:host, .folkways_desk.folkways_overhead .folkways_press:host {
-  base-background: sdf(#2cffffff, 1, 1, #50ffffff);
-  hover-background: sdf(#4cffffff, 1, 1, #a0ffffff);
-  pressed-background: sdf(#1cffffff, 1, 1, #a0ffffff);
-}
-// A picker's lines are a list: bare until pointed at. Its own buttons along the foot are glass like any other.
-.folkways_desk.folkways_overhead dialog button {
-  base-background: empty;
-  hover-background: color(#30ffffff);
-  pressed-background: color(#20ffffff);
-}
-.folkways_desk.folkways_overhead .__dialog_button-container__ button {
-  base-background: sdf(#2cffffff, 1, 1, #50ffffff);
-  hover-background: sdf(#4cffffff, 1, 1, #a0ffffff);
-  pressed-background: sdf(#1cffffff, 1, 1, #a0ffffff);
-}
-.folkways_desk .folkways_plate button .__button_text__, .folkways_desk.folkways_overhead button .__button_text__ {
-  text-color: #f2f2f2;
-}
-.folkways_desk .folkways_plate button.__disabled__, .folkways_desk .folkways_plate .folkways_press.__disabled__,
-.folkways_desk.folkways_overhead button.__disabled__, .folkways_desk.folkways_overhead .folkways_press.__disabled__ {
-  base-background: sdf(#0effffff, 1, 1, #24ffffff);
-}
-.folkways_desk .folkways_plate button.__disabled__ .__button_text__,
-.folkways_desk.folkways_overhead button.__disabled__ .__button_text__ {
-  text-color: #808080;
-}
-// What is chosen or switched on, a picker's current line among it: gold glass with a gold edge.
-.folkways_desk .folkways_plate .folkways_press.folkways_chosen, .folkways_desk .folkways_plate button.folkways_chosen,
-.folkways_desk .folkways_plate button.folkways_selected,
-.folkways_desk.folkways_overhead .folkways_press.folkways_chosen, .folkways_desk.folkways_overhead button.folkways_chosen,
-.folkways_desk.folkways_overhead button.folkways_selected {
-  base-background: sdf(#70e8b44a, 1, 1, #fff0c060);
-  hover-background: sdf(#88e8b44a, 1, 1, #fff0c060);
-}
-.folkways_desk .folkways_plate button.folkways_chosen .__button_text__,
-.folkways_desk .folkways_plate button.folkways_selected .__button_text__,
-.folkways_desk.folkways_overhead button.folkways_chosen .__button_text__,
-.folkways_desk.folkways_overhead button.folkways_selected .__button_text__ {
-  text-color: #ffffff;
-}
-.folkways_desk .folkways_plate button.__disabled__.folkways_chosen,
-.folkways_desk.folkways_overhead button.__disabled__.folkways_chosen {
-  base-background: sdf(#20e8b44a, 1, 1, #60f0c060);
-}
-.folkways_desk .folkways_plate button.__disabled__.folkways_chosen .__button_text__,
-.folkways_desk.folkways_overhead button.__disabled__.folkways_chosen .__button_text__ {
-  text-color: #808080;
-}
-.folkways_desk .folkways_plate button.folkways_nav, .folkways_desk.folkways_overhead button.folkways_nav {
-  base-background: empty;
-  hover-background: color(#30ffffff);
-  pressed-background: color(#40ffffff);
-}
-.folkways_desk .folkways_plate .folkways_list, .folkways_desk.folkways_overhead .folkways_list {
-  background: color(#1cffffff);
-}
-.folkways_desk .folkways_plate .folkways_row, .folkways_desk .folkways_plate .folkways_card,
-.folkways_desk .folkways_plate .preview_bg,
-.folkways_desk.folkways_overhead .folkways_row, .folkways_desk.folkways_overhead .folkways_card,
-.folkways_desk.folkways_overhead .preview_bg {
-  background: color(#12ffffff);
-}
-.folkways_desk .folkways_plate .folkways_priority, .folkways_desk.folkways_overhead .folkways_priority {
-  background: color(#50000000);
-}
-.folkways_desk .folkways_plate .folkways_link, .folkways_desk.folkways_overhead .folkways_link {
-  text-color: #8cc8ff;
-}
-.folkways_desk .folkways_plate button.folkways_danger .__button_text__,
-.folkways_desk.folkways_overhead button.folkways_danger .__button_text__ {
-  text-color: #ff8f7a;
-}
-.folkways_desk .folkways_plate text-field:host, .folkways_desk .folkways_plate .__search-component_text-field__,
-.folkways_desk.folkways_overhead text-field:host, .folkways_desk.folkways_overhead .__search-component_text-field__ {
-  background: sdf(#80000000, 1, 1, #50ffffff);
-  focus-overlay: sdf(#00000000, 1, 1, #fff0c060);
-  text-color: #f2f2f2;
-  cursor-color: #ffffff;
-  error-color: #ff8f7a;
-}
-// A box to tick: a dark well with a light rim, ticked in white.
-.folkways_desk .folkways_plate .__toggle_button__, .folkways_desk.folkways_overhead .__toggle_button__ {
-  base-background: sdf(#80000000, 1, 1, #c0ffffff);
-  pressed-background: sdf(#80000000, 1, 1, #c0ffffff);
-  hover-background: sdf(#80000000, 1, 1, #fff0c060);
-}
-.folkways_desk .folkways_plate .__toggle_mark-icon__, .folkways_desk.folkways_overhead .__toggle_mark-icon__ {
-  background: sprite(folkways_core:textures/gui/desk/check_light.png);
-}
-.folkways_desk .folkways_plate .__scroller_scroll_container__,
-.folkways_desk.folkways_overhead .__scroller_scroll_container__ {
-  background: color(#30000000);
-}
-.folkways_desk .folkways_plate scroller-vertical .__scroller_scroll_bar__,
-.folkways_desk .folkways_plate scroller-horizontal .__scroller_scroll_bar__,
-.folkways_desk.folkways_overhead scroller-vertical .__scroller_scroll_bar__,
-.folkways_desk.folkways_overhead scroller-horizontal .__scroller_scroll_bar__ {
-  base-background: color(#60ffffff);
-  hover-background: color(#90ffffff);
-  pressed-background: color(#90ffffff);
-}
+// Container forms group settings by purpose instead of giving every entry a row.

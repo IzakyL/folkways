@@ -158,6 +158,28 @@ public final class CombatSelectionOwnershipGameTests {
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core")
+    public static void playerGroupRetainsEscortWhilePlayerIsSelected(GameTestHelper helper) {
+        Fixture f = new Fixture(helper);
+        Body a = f.resident(2), b = f.resident(4);
+        var own = f.ownership;
+        helper.assertTrue(own.select(f.first, List.of(a.id(), b.id())), "select residents");
+        helper.assertTrue(own.bindGroup(f.first, CombatSelectionOwnership.PLAYER_GROUP), "bind escort");
+        helper.assertTrue(own.recallGroup(f.first, CombatSelectionOwnership.PLAYER_GROUP), "recall player");
+        helper.assertTrue(own.snapshot(f.first).selection().isEmpty(), "escort is not the player's movement selection");
+        helper.assertValueEqual(Set.copyOf(own.snapshot(f.first).groups().getLast()), Set.of(a.id(), b.id()),
+            "escort stays in group zero");
+        helper.assertTrue(own.owns(f.first, a) && own.owns(f.first, b), "escort remains reserved");
+        own.tick(f.level.getServer());
+        for (Body body : List.of(a, b)) {
+            helper.assertTrue(ResidentCommands.of(f.colony).current(body.id())
+                .filter(order -> order.mode() == ResidentCommands.Mode.GUARD).isPresent(), "escort follows the player");
+        }
+        own.clearContext(f.first);
+        helper.assertFalse(own.owns(f.first, a) || own.owns(f.first, b), "clearing releases the escort");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core")
     public static void exactGroupReplacementExpandsShrinksAndTogglesWithoutClearingSelection(GameTestHelper helper) {
         Fixture f = new Fixture(helper);
         Body a = f.resident(2), b = f.resident(4), c = f.resident(6), d = f.resident(8);

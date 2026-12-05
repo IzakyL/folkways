@@ -20,6 +20,8 @@ final class LookCardLayout {
     static final int LINE_WIDTH = 150;
     /** What parts a long line, as a facility's description strings its figures together. */
     private static final String PARTS = " · ";
+    /** What leads each line a long line is parted into after its first. */
+    private static final String CONTINUED = "  ";
     private static final int TEXT_INK = 8;
     private static final int PROGRESS_HEIGHT = 2;
     private static final int PROGRESS_ROW = PROGRESS_HEIGHT + 2;
@@ -139,10 +141,12 @@ final class LookCardLayout {
         if (font.width(text.text()) <= LINE_WIDTH) {
             return List.of(text);
         }
+        // Lines after the first stand indented under it, so the parts of one figure read as its own.
         List<Row.Text> lines = new ArrayList<>();
         StringBuilder line = new StringBuilder();
         for (String part : text.text().split(Pattern.quote(PARTS))) {
-            String joined = line.isEmpty() ? part : line + PARTS + part;
+            String lead = lines.isEmpty() ? "" : CONTINUED;
+            String joined = line.isEmpty() ? lead + part : line + PARTS + part;
             if (font.width(joined) <= LINE_WIDTH) {
                 line.setLength(0);
                 line.append(joined);
@@ -152,11 +156,13 @@ final class LookCardLayout {
                 lines.add(new Row.Text(line.toString(), text.color()));
                 line.setLength(0);
             }
-            if (font.width(part) <= LINE_WIDTH) {
-                line.append(part);
+            String indent = lines.isEmpty() ? "" : CONTINUED;
+            if (font.width(indent + part) <= LINE_WIDTH) {
+                line.append(indent).append(part);
             } else {
+                // A part too long for a line wraps at its spaces, every line of it at the part's own indent.
                 font.getSplitter().splitLines(part, LINE_WIDTH, Style.EMPTY).forEach(cut ->
-                    lines.add(new Row.Text(cut.getString(), text.color())));
+                    lines.add(new Row.Text(indent + cut.getString(), text.color())));
             }
         }
         if (!line.isEmpty()) {

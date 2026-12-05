@@ -6,6 +6,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
@@ -25,7 +26,7 @@ import net.minecraft.world.entity.player.Player;
 // the founder may.
 final class Razing {
 
-    private static final int WARNING_COLOR = 0xFF8A2416;
+    private static final int WARNING_COLOR = Inks.BAD;
 
     private boolean confirming;
     private String typed = "";

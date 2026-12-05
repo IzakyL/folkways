@@ -62,22 +62,14 @@ final class PersonPresence implements ColonyPanel {
     }
 
     private void refresh(MinecraftServer server) {
-        if (settlers.gather(server.overworld().getDayTime(), people(server))) {
+        if (settlers.gather(server.overworld().getDayTime(), heads(colony))) {
             keep();
         }
     }
 
-    private int people(MinecraftServer server) {
+    static int heads(Colony colony) {
         int counted = 0;
-        for (ColonyView view : colony.views(server)) {
-            counted += heads(view);
-        }
-        return counted;
-    }
-
-    static int heads(ColonyView view) {
-        int counted = 0;
-        for (Resident resident : view.residents()) {
+        for (Resident resident : colony.residents()) {
             if (resident.kind().equals(PersonBody.ID)) {
                 counted++;
             }
@@ -130,6 +122,6 @@ final class PersonPresence implements ColonyPanel {
             return Component.translatable("folkways.settlers.next.full");
         }
         return Component.translatable("folkways.settlers.next",
-            Component.literal(Long.toString(settlers.ticksToNext(heads(view)) / 20L)));
+            Component.literal(Long.toString(settlers.ticksToNext(heads(colony)) / 20L)));
     }
 }

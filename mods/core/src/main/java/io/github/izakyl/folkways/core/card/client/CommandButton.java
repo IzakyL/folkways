@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.card.client;
 
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -10,19 +11,19 @@ import net.minecraft.world.item.ItemStack;
 
 /**
  * A square command-card button that wears an item as its icon; its name is in the tooltip, so a whole card fits
- * on one row. A gold frame marks the command a plain right-click on the ground issues. On paper ({@link #paper}) it
- * is an oak tag with ink words, as the desk's other buttons are.
+ * on one row. A green underline marks the command a plain right-click on the ground issues. On the desk ({@link #press})
+ * it is glass with light words, as the desk's other buttons are.
  */
 public final class CommandButton extends Button {
     public static final int SIZE = 20;
-    private static final int DEFAULT = 0xFFE2B33C;
+    private static final int DEFAULT = Inks.SELECTED;
     private final ItemStack icon;
-    private static final int LAMP_ON = 0xFF6FCF5A;
-    private static final int LAMP_OFF = 0xFF5A4E40;
-    /** The style class that dresses a button drawn here as the desk's oak tags. */
-    public static final String PAPER = "folkways_press";
-    private static final int INK = 0xFF2B1C12;
-    private static final int PALE_INK = 0xFF8F7F62;
+    private static final int LAMP_ON = Inks.GOOD;
+    private static final int LAMP_OFF = Inks.UNLIT;
+    /** The style class that dresses a button drawn here as the desk's glass buttons. */
+    public static final String PRESS = "folkways_press";
+    private static final int INK = Inks.TITLE;
+    private static final int PALE_INK = Inks.PALE;
     private boolean byDefault;
     private String key = "";
     private Component label;
@@ -30,7 +31,7 @@ public final class CommandButton extends Button {
     private String glyph = "";
     private ResourceLocation sprite;
     private Integer tint;
-    private boolean paper;
+    private boolean press;
 
     public CommandButton(ItemStack icon) {
         this.icon = icon;
@@ -87,19 +88,18 @@ public final class CommandButton extends Button {
         return this;
     }
 
-    /** Dresses the button as the desk's oak tags, its words in ink. */
-    public CommandButton paper() {
-        paper = true;
-        addClass(PAPER);
+    /** Dresses the button as the desk's glass buttons. */
+    public CommandButton press() {
+        press = true;
+        addClass(PRESS);
         return this;
     }
 
     private int words() {
         if (tint != null) {
-            int ink = CardInk.ink(this, tint);
-            return isActive() ? ink : (ink & 0x00FFFFFF) | 0x90000000;
+            return isActive() ? tint : (tint & 0x00FFFFFF) | 0x90000000;
         }
-        return paper ? CardInk.ink(this, isActive() ? INK : PALE_INK) : isActive() ? 0xFFF3E7C8 : 0xFF9C8A70;
+        return isActive() ? press ? INK : Inks.TEXT : PALE_INK;
     }
 
     /** The width the button takes in its row. */
@@ -133,8 +133,8 @@ public final class CommandButton extends Button {
                 words(), false);
         }
         if (!isActive() && !bare()) {
-            // Greyed as what it lies on: washed out on paper, smoked over on a plate.
-            graphics.fill(x + 1, y + 1, x + SIZE - 1, y + SIZE - 1, CardInk.onPlate(this) ? 0x40000000 : 0x80EADCB6);
+            // Smoked over, as the glass it lies on.
+            graphics.fill(x + 1, y + 1, x + SIZE - 1, y + SIZE - 1, 0x40000000);
         }
         if (!key.isEmpty()) {
             // Small and bottom-right, as RTS command cards print their hotkeys.
@@ -144,15 +144,15 @@ public final class CommandButton extends Button {
             graphics.pose().translate(x + SIZE - 2 - font.width(key) * scale, y + SIZE - 2 - 7 * scale, 200);
             graphics.pose().scale(scale, scale, 1);
             // A dark tab behind the letter keeps it readable over any icon.
-            graphics.fill(-1, -1, font.width(key), 8, 0xC0201810);
-            graphics.drawString(font, key, 0, 0, 0xFFFFE29A, false);
+            graphics.fill(-1, -1, font.width(key), 8, Inks.KEY_TAB);
+            graphics.drawString(font, key, 0, 0, Inks.TEXT, false);
             graphics.pose().popPose();
         }
         if (lamp != null) {
             // Above the item, as the hotkey tab is.
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 200);
-            graphics.fill(x + 1, y + 1, x + 7, y + 7, 0xE0201810);
+            graphics.fill(x + 1, y + 1, x + 7, y + 7, Inks.HOVER);
             graphics.fill(x + 2, y + 2, x + 6, y + 6, lamp ? LAMP_ON : LAMP_OFF);
             graphics.pose().popPose();
         }
@@ -161,10 +161,7 @@ public final class CommandButton extends Button {
             graphics.drawString(font, label, x + (bare() ? 5 : SIZE + 2), y + (SIZE - 8) / 2, words(), false);
         }
         if (byDefault) {
-            graphics.fill(x, y, x + SIZE, y + 1, DEFAULT);
             graphics.fill(x, y + SIZE - 1, x + SIZE, y + SIZE, DEFAULT);
-            graphics.fill(x, y, x + 1, y + SIZE, DEFAULT);
-            graphics.fill(x + SIZE - 1, y, x + SIZE, y + SIZE, DEFAULT);
         }
         graphics.flush();
     }

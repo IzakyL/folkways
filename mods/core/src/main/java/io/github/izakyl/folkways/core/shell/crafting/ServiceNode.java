@@ -69,7 +69,7 @@ public final class ServiceNode implements Node, Staged {
             return new NodeSpec(spec.id(), spec.owner(), spec.site(), spec.stances(), List.of(), List.of(), List.of(),
                 List.of(), io.github.izakyl.folkways.core.work.api.Workload.Once.of(1),
                 new io.github.izakyl.folkways.core.work.api.WorkEffort.Total(0), spec.pace(), spec.vocation(),
-                spec.gesture(), spec.focus(), 1, spec.doing(), spec.about(), spec.subject());
+                spec.gesture(), spec.focus(), 1, spec.doing(), spec.about(), spec.subject(), spec.facility());
         }
         if (colonySupplied) {
             return spec;
@@ -79,7 +79,7 @@ public final class ServiceNode implements Node, Staged {
         spec.needs().forEach(need -> leaves.add(new Amount(need.spec(), -need.count())));
         return new NodeSpec(spec.id(), spec.owner(), spec.site(), spec.stances(), List.of(), List.of(), leaves,
             spec.tools(), spec.workload(), spec.effort(), spec.pace(), spec.vocation(), spec.gesture(), spec.focus(),
-            spec.estimate(), spec.doing(), spec.about(), spec.subject());
+            spec.estimate(), spec.doing(), spec.about(), spec.subject(), spec.facility());
     }
 
     @Override

@@ -45,6 +45,14 @@ public interface Operating {
         return facility().card();
     }
 
+    default boolean operatorAssignment() {
+        return true;
+    }
+
+    default java.util.Set<UUID> operators(io.github.izakyl.folkways.core.colony.api.Colony colony) {
+        return Operators.read(colony).facilities().getOrDefault(id(), java.util.Set.of());
+    }
+
     /** The level its readings are taken in while it is loaded there. */
     Optional<ServerLevel> loaded(MinecraftServer server);
 

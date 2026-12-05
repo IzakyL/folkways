@@ -36,6 +36,7 @@ public final class CompostContent {
         Mechanics.station(Mechanics.Station.block(Blocks.COMPOSTER, POINT, FarmingContent.VOCATION,
                 List.of(), List.of(Component.translatable("folkways.mechanics.compost"))));
         event.colony(ID, scope -> {
+            scope.activeWhileHeld(POINT);
             SeedSupport seeds = new SeedSupport(scope.colony(), scope.server());
             CompostPresence state = new CompostPresence(scope.colony(), scope.server(), seeds);
             scope.share(state);

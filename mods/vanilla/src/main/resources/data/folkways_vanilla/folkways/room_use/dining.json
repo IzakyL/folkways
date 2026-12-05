@@ -1,7 +1,0 @@
-{
-  "anchor": "#folkways_vanilla:room/dining",
-  "needs": [
-    "#folkways_core:housing/lighting"
-  ],
-  "serves": "dining"
-}

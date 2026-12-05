@@ -25,6 +25,7 @@ public final class CookeryContent {
     public static final ResourceLocation STOVE = id("stove");
     public static final ResourceLocation PREPARING = id("preparing_food");
     public static final ResourceLocation CHOPPING = id("chopping_food");
+    public static final ResourceLocation BREWING = id("brewing");
     public static final ResourceLocation COOKING = id("cooking_food");
     public static final ResourceLocation TAKING = id("serving_food");
 
@@ -47,6 +48,7 @@ public final class CookeryContent {
             com.github.ysbbbbbb.kaleidoscopecookery.init.ModItems.RICE_SEED.get()));
         io.github.izakyl.folkways.vanilla.cookery.dining.CookeryDiningTables.register();
         BuiltinKitchenStations.register();
+        KitchenFootings.install();
         CookeryDining.register();
         if (OptionalIntegrations.TAVERN.enabled()) {
             io.github.izakyl.folkways.vanilla.cookery.tavern.TavernSupport.register();
@@ -55,6 +57,9 @@ public final class CookeryContent {
         KitchenMechanics.declare();
         io.github.izakyl.folkways.vanilla.cookery.farming.CookeryCrops.register();
         io.github.izakyl.folkways.vanilla.cookery.farming.CookerySickle.register();
+        if (OptionalIntegrations.ORCHARD.enabled()) {
+            io.github.izakyl.folkways.vanilla.cookery.orchard.OrchardSupport.register();
+        }
         io.github.izakyl.folkways.vanilla.cookery.gear.CookeryGear.register(
             colony -> Fronts.of(colony).settings(ID).flag("wear_hat"),
             colony -> Fronts.of(colony).settings(ID).flag("wear_farmer_armor"),
@@ -65,6 +70,8 @@ public final class CookeryContent {
         io.github.izakyl.folkways.core.colony.api.WorkDecorators.register(ID, (colony, work) ->
             colony.service(ID, CookeryPresence.class).map(state -> state.tools().decorate(work)).orElse(work));
         event.colony(SeedPresence.ID, scope -> {
+            scope.activeWhileHeld(SeedPresence.GRASS);
+            scope.activeWhileLicensed(io.github.izakyl.folkways.vanilla.farming.FarmingContent.VOCATION);
             var support = new SeedSupport(scope.colony(), scope.server());
             var seeds = new SeedPresence(scope.colony(), support::budget, () ->
                 scope.colony().residents().stream().anyMatch(resident -> {
@@ -80,6 +87,13 @@ public final class CookeryContent {
             scope.closed(seeds::closed);
         });
         event.colony(ID, scope -> {
+            // Shared tools and clothing also serve farms and seed-gathering away from the kitchen.
+            scope.activeWhileHeld(STATION, STOVE,
+                io.github.izakyl.folkways.vanilla.farming.FarmingContent.PLOT, SeedPresence.GRASS,
+                io.github.izakyl.folkways.vanilla.wares.WaresContent.STATION);
+            scope.activeWhileLicensed(io.github.izakyl.folkways.vanilla.farming.FarmingContent.VOCATION);
+            scope.activeWhileKept(io.github.izakyl.folkways.vanilla.cookery.tools.TaskTools.ID,
+                tag -> !tag.getList("loans", net.minecraft.nbt.Tag.TAG_COMPOUND).isEmpty());
             CookeryPresence state = new CookeryPresence(scope.colony(), scope.server());
             scope.share(state);
             scope.watch(STATION, state);

@@ -21,9 +21,10 @@ const SPRITES = [
   "folkways_core:vocation_group/construction", "folkways_core:vocation/building", "folkways_core:vocation_group/transport",
   "folkways_core:vocation/hauling", "folkways_vanilla:vocation/dispatching", "folkways_vanilla:vocation/conducting",
   "folkways_core:vocation_group/defence", "folkways_vanilla:vocation/patrolling", "folkways_vanilla:vocation/damage_control",
+  "folkways_core:vocation/network_service",
 ];
 
-// Check actual atlas entries and the paper/dark rendering paths, including the Create-owned sprites.
+// Check actual atlas entries and the shared sprite fallback for the world-card rendering path.
 const ICONS = defineTask<{ sprites: string }, Array<{ id: string; width: number; height: number; dark: string; glyph: boolean }>>({
   name: "folkways.vocation-groups.icons", side: "client",
   source: javaTask({ imports: ["net.minecraft.client.Minecraft", "net.minecraft.resources.ResourceLocation",
@@ -112,7 +113,7 @@ for (const locale of ["en_us", "zh_cn"]) test(`vocation groups fold the work gri
     await setVisualLanguage(client, locale);
     await client.run(SET_GUI_SCALE, { scale: 1 });
     expect(await client.run(ICONS, { sprites: SPRITES.join(",") })).toEqual(SPRITES.map(id => ({
-      id, width: 10, height: 10, dark: id.replace(":", ":dark/"), glyph: true,
+      id, width: 10, height: 10, dark: id, glyph: true,
     })));
     const grounded = await waitForGroundedPlayer(server);
     const origin = { x: Math.round(grounded.pos.x) + 4, y: Math.round(grounded.pos.y), z: Math.round(grounded.pos.z) + 4 };
@@ -175,6 +176,7 @@ for (const locale of ["en_us", "zh_cn"]) test(`vocation groups fold the work gri
     await server.run(GROW, { prefix: first });
     await clickElement(client, { id: `folkways.resident.name.${first}` }, { scrollIntoView: true });
     await waitForElement(client, { id: "folkways.resident.mood" });
+    await clickElement(client, { id: "folkways.resident.detail.skills" });
     await scrollElementIntoView(client, { id: `folkways.resident.vocation_group.${GATHERING}` });
     await frames(client, 5);
     const detail = await panelElements(client);

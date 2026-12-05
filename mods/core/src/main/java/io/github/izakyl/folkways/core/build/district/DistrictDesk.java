@@ -23,6 +23,7 @@ import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -61,7 +62,7 @@ final class DistrictDesk {
             case "kinds" -> answer(player, ask, kinds());
             case "nearby" -> answer(player, ask, nearby(player, colony.get()));
             case "stats" -> answer(player, ask, DistrictStats.reply(player.serverLevel(), colony.get(), body));
-            case "ground" -> answer(player, ask, ground(player, colony.get(), body));
+            case "ground" -> answer(player, ask, ground(player.serverLevel(), colony.get(), body));
             case "paint" -> paint(player, colony.get(), body).thenAccept(reply -> answer(player, ask, reply));
             case "act" -> act(player, colony.get(), body).thenAccept(reply -> answer(player, ask, reply));
             default -> answer(player, ask, refusal("invalid_arguments"));
@@ -258,7 +259,7 @@ final class DistrictDesk {
      * What keeps the columns asked after from being built on, for the tool to mark: each flawed column as its x, z
      * and the index of its flaw among {@code names}. Columns of chunks the server does not hold are left out.
      */
-    static JsonObject ground(ServerPlayer player, Colony colony, JsonObject body) {
+    static JsonObject ground(ServerLevel level, Colony colony, JsonObject body) {
         Set<Cell> cells = new java.util.HashSet<>();
         String written = body.has("cells") ? body.get("cells").getAsString() : "";
         for (String pair : written.isEmpty() ? new String[0] : written.split(";")) {
@@ -279,9 +280,15 @@ final class DistrictDesk {
             names.add(flaw.key());
         }
         reply.add("names", names);
+        JsonArray loaded = new JsonArray();
+        cells.removeIf(cell -> !level.hasChunkAt(cell.x(), cell.z()));
+        cells.forEach(cell -> {
+            loaded.add(cell.x());
+            loaded.add(cell.z());
+        });
+        reply.add("loaded", loaded);
         JsonArray flaws = new JsonArray();
-        DistrictGroundwork.flaws(player.serverLevel(), cells,
-            DistrictGroundwork.held(colony, player.serverLevel())).forEach((cell, flaw) -> {
+        DistrictGroundwork.flaws(level, cells, DistrictGroundwork.held(colony, level)).forEach((cell, flaw) -> {
             flaws.add(cell.x());
             flaws.add(cell.z());
             flaws.add(flaw.ordinal());

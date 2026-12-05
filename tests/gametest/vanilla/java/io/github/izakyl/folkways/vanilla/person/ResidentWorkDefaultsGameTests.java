@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.card.api.notice.Notice;
+import io.github.izakyl.folkways.core.card.api.notice.Attempt;
 import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
@@ -54,6 +55,7 @@ import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -159,7 +161,7 @@ public final class ResidentWorkDefaultsGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 180)
-    public static void realImmigrationCopiesTheCurrentTemplateOnlyToTheNextArrival(GameTestHelper helper) {
+    public static void realImmigrationCopiesTheCurrentTemplateOnlyToTheNextArrival(GameTestHelper helper) throws Exception {
         var level = helper.getLevel();
         Colony colony = Colonies.mint(level.getServer());
         List<ResidentEntity> people = new ArrayList<>();
@@ -185,13 +187,19 @@ public final class ResidentWorkDefaultsGameTests {
         }
         Vocation trade = Vocations.all().getFirst();
         WorkDefaults.set(colony, PersonBody.ID, trade.id(), false, 1);
+        var chanceField = FolkwaysVanillaConfig.class.getDeclaredField("FAMILY_ARRIVAL_CHANCE");
+        chanceField.setAccessible(true);
+        var chance = (ModConfigSpec.DoubleValue) chanceField.get(null);
         helper.runAfterDelay(105, () -> {
+            double oldChance = chance.get();
             try {
+                // This test compares separate admissions; paired admissions have their own GameTest.
+                chance.set(0.0);
                 queue.tick(level.getServer());
                 helper.assertTrue(queue.waiting() >= 2, "settlers have gathered through the real queue");
                 var player = helper.makeMockPlayer(GameType.SURVIVAL);
                 var firstAttempt = Endorsements.called(level, colony, player, PersonBody.ID);
-                helper.assertFalse(firstAttempt.refused(), "the supplied colony admits a human: " + firstAttempt);
+                helper.assertTrue(firstAttempt instanceof Attempt.Went, "the supplied colony admits a human: " + firstAttempt);
                 ResidentEntity first = resident(level, colony.residents().getFirst().id());
                 people.add(first);
                 assertRule(helper, first, trade, false, Keenness.FIRST);
@@ -201,13 +209,14 @@ public final class ResidentWorkDefaultsGameTests {
                 WorkDefaults.set(colony, PersonBody.ID, trade.id(), false, 4);
                 assertRule(helper, first, trade, true, Keenness.SECOND);
                 var secondAttempt = Endorsements.called(level, colony, player, PersonBody.ID);
-                helper.assertFalse(secondAttempt.refused(), "the next human also joins: " + secondAttempt);
+                helper.assertTrue(secondAttempt instanceof Attempt.Went, "the next human also joins: " + secondAttempt);
                 ResidentEntity second = colony.residents().stream().filter(who -> !who.id().equals(first.id()))
                     .map(who -> resident(level, who.id())).findFirst().orElseThrow();
                 people.add(second);
                 assertRule(helper, second, trade, false, Keenness.FOURTH);
                 helper.succeed();
             } finally {
+                chance.set(oldChance);
                 people.forEach(Entity::discard);
                 colony.raze();
             }

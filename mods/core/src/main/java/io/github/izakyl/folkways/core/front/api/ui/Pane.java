@@ -26,7 +26,7 @@ public interface Pane {
     void offsetCloseTooltip();
 
     /**
-     * Dresses the window apart from the desk: its frame wears the background in place of paper and oak, takes the
+     * Dresses the window apart from the desk: its frame wears the background in place of the desk's plate, takes the
      * style class, and carries the stylesheet down to everything inside it, title bar included.
      */
     void dress(String styleClass, ResourceLocation stylesheet, IGuiTexture background);

@@ -94,6 +94,17 @@ public final class DiningFoods {
         return item.place(new BlockPlaceContext(level, null, InteractionHand.MAIN_HAND, actual, hit)).consumesAction();
     }
 
+    /** Native tabletop placement, looking toward the table as the intended diner would. */
+    public static boolean placeBlock(ServerLevel level, BlockPos at, ItemStack actual, Direction facing) {
+        if (!(actual.getItem() instanceof BlockItem item) || !level.isLoaded(at)
+                || !level.getBlockState(at).canBeReplaced()) return false;
+        var hit = new BlockHitResult(Vec3.atBottomCenterOf(at), Direction.UP, at.below(), false);
+        var context = new BlockPlaceContext(level, null, InteractionHand.MAIN_HAND, actual, hit) {
+            @Override public Direction getHorizontalDirection() { return facing.getOpposite(); }
+        };
+        return context.getClickedPos().equals(at) && item.place(context).consumesAction();
+    }
+
     public static void eaten(ServerLevel level, BlockPos at, Worker who) {
         level.playSound(null, at, SoundEvents.GENERIC_EAT, SoundSource.NEUTRAL, 0.5F,
             0.9F + level.random.nextFloat() * 0.1F);

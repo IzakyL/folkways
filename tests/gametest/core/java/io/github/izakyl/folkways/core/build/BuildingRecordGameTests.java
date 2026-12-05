@@ -56,6 +56,33 @@ public final class BuildingRecordGameTests {
         event.register(BuildingRecordGameTests.class);
     }
 
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void demolitionAndStableBuildingList(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        BlockPos at = helper.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlockAndUpdate(at, Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(at.east(), Blocks.STONE.defaultBlockState());
+        var building = Buildings.completed(colony, new Building(java.util.UUID.randomUUID(), "test",
+            new CompoundTag(), "Workshop", WorldPos.of(level, at), Direction.NORTH,
+            java.util.List.of(at, at.east()), Marks.EMPTY, level.getGameTime()));
+        try {
+            Buildings.survey(colony, level.getServer());
+            helper.assertTrue(Buildings.all(colony) == Buildings.all(colony), "unchanged records share their list");
+            level.removeBlock(at, false);
+            io.github.izakyl.folkways.core.world.api.BlockWatch.flush(level.getServer());
+            Buildings.survey(colony, level.getServer());
+            helper.assertTrue(Buildings.exists(colony, building.id()), "a partly standing building remains");
+            level.removeBlock(at.east(), false);
+            io.github.izakyl.folkways.core.world.api.BlockWatch.flush(level.getServer());
+            Buildings.survey(colony, level.getServer());
+            helper.assertTrue(Buildings.all(colony).isEmpty(), "last removal retires the building");
+        } finally {
+            colony.raze();
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 200)
     public static void survivalBuildingRecord(GameTestHelper helper) {
         var level = helper.getLevel();

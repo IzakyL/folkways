@@ -36,18 +36,15 @@ public final class Rows {
     /** Style class on a {@link #wideBox()}: content past its right edge is reached by scrolling sideways. */
     public static final String WIDE_SCROLL = "folkways_wide_scroll";
 
-    private static final int HEADING_HEIGHT = 18;
+    private static final int HEADING_HEIGHT = 14;
 
-    /** Style class of a section heading's words, inked again where it stands on a plate rather than on paper. */
-    public static final String HEADING = "folkways_heading";
-
-    public static final int INK = 0xFF3B2A1A;
-    public static final int QUIET = 0xFF7D6748;
-    private static final int SECTION = 0xFF9A3324;
-    private static final int TITLE = 0xFF2B1C12;
+    public static final int INK = Inks.TEXT;
+    public static final int QUIET = Inks.QUIET;
+    private static final int SECTION = Inks.HEADING;
+    private static final int TITLE = Inks.TITLE;
 
     private static final int METER_HEIGHT = 6;
-    private static final int METER_BED = 0xFFC4AD7E;
+    private static final int METER_BED = Inks.BED;
 
     private Rows() {
     }
@@ -57,7 +54,7 @@ public final class Rows {
         return text.copy().withStyle(style -> style.withColor(QUIET));
     }
 
-    // A list: full-width rows parted by hairlines, as tall as its rows and no taller.
+    // A list: full-width rows parted by a little space, as tall as its rows and no taller.
     public static UIElement table() {
         return new UIElement()
             .layout(layout -> layout.flexDirection(FlexDirection.COLUMN).widthPercent(100).gapAll(1))
@@ -187,9 +184,7 @@ public final class Rows {
 
     // A section inside a page.
     public static UIElement heading(Component text) {
-        UIElement line = headed(text, SECTION, HEADING_HEIGHT);
-        line.getChildren().getFirst().addClass(HEADING);
-        return line;
+        return headed(text, SECTION, HEADING_HEIGHT);
     }
 
     // The page's own name; whatever is added after it sits at the right end of the line.
@@ -271,8 +266,9 @@ public final class Rows {
         UIElement fill = new UIElement()
             .layout(layout -> layout.heightPercent(100).widthPercent(0));
         return new UIElement()
+            // Raised a pixel off the line's middle, level with the middle of the font's capitals beside it.
             .layout(layout -> layout.flexGrow(1).flexShrink(1).minWidth(0)
-                .height(METER_HEIGHT).alignSelf(AlignItems.CENTER))
+                .height(METER_HEIGHT).alignSelf(AlignItems.CENTER).marginBottom(2))
             .style(style -> style.background(new ColorRectTexture(METER_BED)))
             .addChildren(fill);
     }
@@ -320,7 +316,7 @@ public final class Rows {
             .minScrollPixel(ROW_HEIGHT)
             .maxScrollPixel(ROW_HEIGHT));
         view.viewPort(port -> port.layout(layout -> layout
-            .widthPercent(100).alignItems(AlignItems.STRETCH)));
+            .widthPercent(100).minWidth(0).flexShrink(1).alignItems(AlignItems.STRETCH)));
         view.viewContainer(container -> container.layout(layout -> layout
             .flexDirection(FlexDirection.COLUMN).widthPercent(100).heightAuto()));
         return tracked(view);
@@ -367,6 +363,10 @@ public final class Rows {
     // sideways track is laid at the bar's few pixels, so that one is given the track's width outright.
     private static ScrollerView tracked(ScrollerView view) {
         for (Scroller scroller : List.of(view.horizontalScroller, view.verticalScroller)) {
+            scroller.layout(layout -> layout.flexShrink(0));
+            scroller.scrollContainer.style(style -> style.background(new ColorRectTexture(0x0CFFFFFF)));
+            scroller.scrollBar.buttonStyle(style -> style.baseTexture(new ColorRectTexture(0xFF899692))
+                .hoverTexture(new ColorRectTexture(0xFFC1D1C9)).pressedTexture(new ColorRectTexture(0xFFC1D1C9)));
             for (UIElement holder : scroller.scrollContainer.getChildren()) {
                 holder.layout(layout -> layout.flexGrow(1));
             }

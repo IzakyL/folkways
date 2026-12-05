@@ -156,7 +156,7 @@ private static boolean ours(ServerLevel level, BlockPos at, String colonyId) {
   }),
 });
 
-/** Seeds the colony's settler queue with {@code count} and admits them one call at a time through Endorsements. */
+/** Seeds the colony's settler queue with {@code count} and admits them through Endorsements, including family arrivals. */
 export const ADMIT_SETTLERS = defineTask<{ player: string; colony_id: string; count: number }, ColonyTaskValue>({
   name: "folkways.colony.admit-settlers",
   side: "server",
@@ -192,7 +192,8 @@ ResourceLocation kind = PersonBody.ID;
 List<Object> rounds = new ArrayList<Object>();
 int admitted = 0;
 boolean pending = false;
-for (int round = 0; round < target; round++) {
+for (int round = 0; round < target && admitted < target; round++) {
+    int before = colony.residents().size();
     Attempt attempt = Endorsements.called(level, colony, player, kind);
     String refusal = refusalKey(attempt);
     Map<String, Object> one = new LinkedHashMap<String, Object>();
@@ -208,7 +209,7 @@ for (int round = 0; round < target; round++) {
     if (refusal != null) {
         break;
     }
-    admitted++;
+    admitted += colony.residents().size() - before;
 }
 
 Map<String, Object> out = new LinkedHashMap<String, Object>();

@@ -81,7 +81,7 @@ public final class ReadTools {
                 ReadTools::player);
         JsonObject environment = new JsonObject();
         environment.add("at", positionSchema());
-        registry.register(QueryRegistry.spec("environment_at", "Read beauty, safety and the surveyed room at a position.",
+        registry.register(QueryRegistry.spec("environment_at", "Read comfort, safety and the surveyed room at a position.",
             environment, "at"), ReadTools::environment);
         SurveyReads.register(registry);
         RailReads.register(registry);
@@ -176,6 +176,12 @@ public final class ReadTools {
                 context.colony().views(context.server()))));
         body.balk().ifPresent(balk -> data.addProperty("balk_code", balk.why().translationKey()));
         if (detail) {
+            var effects = body.effects();
+            data.add("effects", JSON.toJsonTree(io.github.izakyl.folkways.core.effect.Stats.EXPLAINED.stream()
+                .flatMap(stat -> effects.breakdowns(stat).stream()).toList()));
+            data.add("traits", JSON.toJsonTree(body.innateTraitIds().stream().map(Object::toString).toList()));
+            body.relationships().ifPresent(relationships -> data.add("relationships", relationships));
+            body.moodExplanation().ifPresent(mood -> data.add("mood", mood));
             JsonArray trades = new JsonArray();
             for (var vocation : Vocations.all()) {
                 body.licences().trade(vocation).ifPresent(trade -> {
@@ -349,7 +355,7 @@ public final class ReadTools {
             data.addProperty("grade", Math.max(0, room.grade().ordinal() - 1));
             data.addProperty("completeness", room.completeness());
             data.addProperty("spaciousness", room.spaciousness());
-            data.addProperty("room_beauty", room.beauty());
+            data.addProperty("room_comfort", room.comfort());
             data.add("room", text.text(room.description()));
             data.add("suggestion", text.text(room.advice()));
         });

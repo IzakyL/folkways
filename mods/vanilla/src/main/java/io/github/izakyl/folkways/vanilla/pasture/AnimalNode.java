@@ -1,11 +1,13 @@
 package io.github.izakyl.folkways.vanilla.pasture;
 
+import io.github.izakyl.folkways.core.work.support.WorkerTopics;
 import io.github.izakyl.folkways.core.work.api.NodeSpec;
 import io.github.izakyl.folkways.core.work.api.Outcome;
 import io.github.izakyl.folkways.core.work.api.Readiness;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.front.api.PastDay;
 import java.util.UUID;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.Animal;
@@ -32,7 +34,12 @@ abstract class AnimalNode extends PenNode {
     @Override
     public final Outcome commit(ServerLevel level, Worker who) {
         Animal beast = standing(level);
-        return beast == null ? refuse(PastureRefusal.BEAST_GONE) : counted(level, work(level, who, beast));
+        if (beast == null) return refuse(PastureRefusal.BEAST_GONE);
+        Outcome outcome = counted(level, work(level, who, beast));
+        if (this instanceof ShearNode && outcome instanceof Outcome.Done done) {
+            WorkerTopics.items(level, who, ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "sheared"), spec().site().where(), done.made());
+        }
+        return outcome;
     }
 
     private Animal standing(ServerLevel level) {

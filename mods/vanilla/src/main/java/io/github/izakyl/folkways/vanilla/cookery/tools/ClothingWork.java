@@ -76,7 +76,7 @@ final class ClothingWork implements Node {
         spec = new NodeSpec(from.id(), from.owner(), from.site(), Stances.WHEREVER, from.needs(), from.gives(),
             leaves, from.tools(),
             new Workload.Custom(), WorkEffort.NONE, from.pace(), from.vocation(), from.gesture(),
-            from.focus(), from.estimate(), from.doing(), from.about(), from.subject());
+            from.focus(), from.estimate(), from.doing(), from.about(), from.subject(), from.facility());
     }
 
     @Override

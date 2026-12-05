@@ -40,7 +40,12 @@ def main():
     for path, source in sources.items():
         if "upgrade" in path.parts:
             continue
-        if re.search(r'fromNamespaceAndPath\(\s*"folkways"|"folkways:', source):
+        # Shared trait and immigration registries deliberately use the folkways data-pack library paths.
+        namespace_source = source.replace('ResourceLocation.fromNamespaceAndPath("folkways", "trait")', "") \
+            if path.name == "Traits.java" else source
+        if path.name == "ImmigrationTier.java":
+            namespace_source = source.replace('ResourceLocation.fromNamespaceAndPath("folkways", "immigration")', "")
+        if re.search(r'fromNamespaceAndPath\(\s*"folkways"|"folkways:', namespace_source):
             errors.append(f"{path}: old content namespace outside migrations")
         refusal = re.search(r'enum\s+(\w+)\s+implements\s+RefusalKind(?:\.Named)?\s*\{(.*?);', source, re.S)
         if refusal:

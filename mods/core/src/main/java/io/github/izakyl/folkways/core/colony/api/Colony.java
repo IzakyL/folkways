@@ -178,6 +178,10 @@ public interface Colony {
 
     boolean isCarriedOff(UUID entity);
 
+    // A held resident's licences changed.
+    default void licencesChanged() {
+    }
+
     void raze();
 
     <T> Optional<T> service(ResourceLocation owner, Class<T> type);

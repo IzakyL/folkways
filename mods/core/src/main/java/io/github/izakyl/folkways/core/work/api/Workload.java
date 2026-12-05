@@ -6,6 +6,9 @@ import net.minecraft.server.level.ServerLevel;
 
 public sealed interface Workload {
 
+    ResourceLocation DIG = ResourceLocation.fromNamespaceAndPath("folkways_core", "dig");
+    ResourceLocation PLACE = ResourceLocation.fromNamespaceAndPath("folkways_core", "place");
+
     // Wind up once, then change the world in one commit that either all happens or none of it does.
     record Once(int baseTicks, Haste haste) implements Workload {
 
@@ -46,6 +49,10 @@ public sealed interface Workload {
         Haste NONE = who -> 1.0;
 
         double of(Worker who);
+
+        static Haste of(ResourceLocation trade, ResourceLocation activity) {
+            return who -> 1.0 / who.effects().value(Stats.WORK_SPEED, trade, activity);
+        }
 
         // Work of a trade takes its ticks over the worker's speed at that trade.
         static Haste of(ResourceLocation trade) {

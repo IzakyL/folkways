@@ -44,6 +44,11 @@ export type Provider = {
   extended?: boolean;
   /** Requests replay had no turn left for. */
   overrun: number;
+  /** Chooses the recorded turn a replayed request is answered with, for takes whose requests overlap; without it the
+   * turns are served in order. Answers undefined when no turn fits. */
+  pick?: (request: any, turns: Recording["turns"]) => number | undefined;
+  /** Changes a request on its way to the live model, for a take that asks it differently from the game. */
+  rewrite?: (request: any) => any;
   save(extra?: Record<string, unknown>): string | undefined;
   close(): Promise<void>;
 };
@@ -74,15 +79,17 @@ export async function startProvider(segment: string, mode = providerMode(segment
       let parsed: any = {};
       try { parsed = JSON.parse(body); } catch { /* a non-JSON request is passed on as it came */ }
       const asked: Asked = { messages: parsed.messages?.length ?? 0, last: (parsed.messages ?? []).slice(-2).map(brief) };
+      const index = mode === "replay" ? (provider.pick ? provider.pick(parsed, recorded!.turns) : provider.served) : undefined;
       // A recording that ends early goes on live, when a key is at hand: a take can be extended a step at a time.
-      const live = mode === "live" || (!recorded!.turns[provider.served] && !!key
+      const live = mode === "live" || ((index === undefined || !recorded!.turns[index]) && !!key
         && process.env.FOLKWAYS_PROMO_ASSISTANT !== "replay");
       if (live) {
         if (mode === "replay") {
-          provider.served++;
+          if (!provider.pick) provider.served++;
           provider.extended = true;
         }
-        await forward(request, response, body, key!, turn => {
+        const sent = provider.rewrite && body ? JSON.stringify(provider.rewrite(parsed)) : body;
+        await forward(request, response, sent, key!, turn => {
           provider.turns.push({ asked, turn });
           // Kept as it grows, to follow a live take and to read what went wrong when one fails.
           mkdirSync(LIVE, { recursive: true });
@@ -90,8 +97,8 @@ export async function startProvider(segment: string, mode = providerMode(segment
         });
         return;
       }
-      const next = recorded!.turns[provider.served];
-      provider.served++;
+      const next = index === undefined ? undefined : recorded!.turns[index];
+      if (!provider.pick) provider.served++;
       if (!next) {
         provider.overrun++;
         await stream(response, { content: "", finish_reason: "stop" }, parsed.stream !== false);

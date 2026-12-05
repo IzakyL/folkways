@@ -2,6 +2,7 @@
   "sources": {
     "vanilla": {"project": "vanilla", "owner": "vanilla", "sourceSet": "gametest", "directory": "vanilla"},
     "airline": {"project": "airline", "owner": "airline", "sourceSet": "gametest", "directory": "airline"},
+    "talk": {"project": "talk", "owner": "talk", "sourceSet": "gametest", "directory": "talk"},
     "assistant": {"project": "assistant", "owner": "assistant", "sourceSet": "gametest", "directory": "assistant"},
     "vanilla-build": {
       "project": "vanilla",
@@ -37,6 +38,7 @@
     "carving": {"project": "vanilla", "owner": "core", "sourceSet": "chiselsandbitsTest", "directory": "carving"},
     "cookery": {"project": "vanilla", "owner": "vanilla", "sourceSet": "cookeryIntegrationTest", "directory": "cookery"},
     "cookery-base": {"project": "vanilla", "owner": "vanilla", "sourceSet": "cookeryTest", "directory": "cookery-base"},
+    "orchard": {"project": "vanilla", "owner": "vanilla", "sourceSet": "orchardTest", "directory": "orchard"},
     "carts": {"project": "vanilla", "owner": "vanilla", "sourceSet": "cartsIntegrationTest", "directory": "carts"},
     "create": {"project": "vanilla", "owner": "vanilla", "sourceSet": "createTest", "directory": "create"},
     "firefighting": {"project": "vanilla", "owner": "vanilla", "sourceSet": "firefightingTest", "directory": "firefighting"},
@@ -61,6 +63,14 @@
       "sources": ["core-fixtures", "vanilla-fixtures", "vanilla", "vanilla-build"],
       "namespaces": ["folkways_core", "folkways_vanilla", "folkways_assistant"],
       "directory": "run/gametest/vanilla",
+      "properties": {"folkways.core.integrationTests": "false"}
+    },
+    "talk": {
+      "modules": ["core", "vanilla", "talk"],
+      "libs": ["create"],
+      "sources": ["core-fixtures", "talk"],
+      "namespaces": ["folkways_core", "folkways_talk"],
+      "directory": "run/gametest/talk",
       "properties": {"folkways.core.integrationTests": "false"}
     },
     "assistant": {
@@ -110,6 +120,14 @@
       "sources": ["core-fixtures", "vanilla-fixtures", "cookery"],
       "namespaces": ["folkways_core", "folkways_vanilla", "folkways_assistant"],
       "directory": "run/gametest/tavern",
+      "properties": {"folkways.core.integrationTests": "false"}
+    },
+    "orchard": {
+      "modules": ["core", "vanilla", "assistant"],
+      "libs": ["create", "geckolib", "kaleidoscope_cookery", "kaleidoscope_tavern", "kaleidoscope_orchard"],
+      "sources": ["core-fixtures", "vanilla-fixtures", "orchard"],
+      "namespaces": ["folkways_core", "folkways_vanilla", "folkways_assistant"],
+      "directory": "run/gametest/orchard",
       "properties": {"folkways.core.integrationTests": "false"}
     },
     "carts": {

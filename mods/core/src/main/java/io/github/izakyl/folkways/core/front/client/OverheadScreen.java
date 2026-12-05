@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.front.client;
 
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.izakyl.folkways.core.front.api.Category;
 import io.github.izakyl.folkways.core.front.api.Shape;
@@ -45,8 +46,8 @@ final class OverheadScreen extends Screen {
     /** The dock needs its minimum window height and room around it. */
     private static final int LAYER_DOCK_ROOM = CardDock.MIN_HEIGHT + 4 * MARGIN;
     private static final int STATUS_HEIGHT = 12;
-    private static final int STATUS = 0xFFF0EEE6;
-    private static final int BED = 0x80000000;
+    private static final int STATUS = Inks.TEXT;
+    private static final int BED = Inks.PLATE;
     /** How far down the game's toasts (a tutorial's, an advancement's) reach from the top right. */
     private static final int TOASTS = 32;
     /** How wide the game's toasts are, at the top right. */
@@ -54,10 +55,10 @@ final class OverheadScreen extends Screen {
     /** The thin line joining an open group to the tools it reveals. */
     private static final int STEM = 0x806BA88A;
     /** The View panel: its bed, its padding, its title's and sections' words, and the room above a section. */
-    private static final int PANEL_BED = 0x60000000;
+    private static final int PANEL_BED = Inks.PLATE;
     private static final int PANEL_PADDING = 3;
-    private static final int PANEL_TITLE = 0xFFF0EEE6;
-    private static final int PANEL_SECTION = 0xFFB4AE9E;
+    private static final int PANEL_TITLE = Inks.TEXT;
+    private static final int PANEL_SECTION = Inks.HEADING;
     private static final int SECTION_GAP = 4;
     /** How tall a chip of the View panel is, and how far its General's own switches sit in from the edge. */
     private static final int PANEL_CHIP = 14;
@@ -321,7 +322,7 @@ final class OverheadScreen extends Screen {
         // A search over every group's tools at the left of the band; what it finds hangs under the groups.
         search = new EditBox(font, MARGIN, MARGIN, SEARCH_WIDTH, Chip.HEIGHT,
             Component.translatable("folkways.overhead.search"));
-        search.setHint(Component.translatable("folkways.overhead.search").withStyle(ChatFormatting.DARK_GRAY));
+        search.setHint(Component.translatable("folkways.overhead.search").withStyle(ChatFormatting.GRAY));
         search.setValue(query);
         search.setResponder(typed -> query = typed);
         addRenderableWidget(search);
@@ -590,8 +591,9 @@ final class OverheadScreen extends Screen {
         int tall = 2 * PANEL_PADDING + line + 2 * (SECTION_GAP + line) + singleRows * (PANEL_CHIP + GAP);
         boolean compact = height - top - tall < LAYER_DOCK_ROOM;
         int radios = compact ? 2 : 1;
+        int switchColumns = compact ? 4 : 2;
         // As wide as its widest row and no wider: each section's grid at its chips' own widths, and the words.
-        int panelWidth = switches.isEmpty() ? 0 : SWITCH_INDENT + gridWidth(switches, 2);
+        int panelWidth = switches.isEmpty() ? 0 : SWITCH_INDENT + gridWidth(switches, switchColumns);
         if (panelGeneral) {
             panelWidth = Math.max(panelWidth, gridWidth(overlays.subList(0, 1), 1));
             panelWidth = Math.max(panelWidth, gridWidth(overlays.subList(1, overlays.size()), radios));
@@ -611,7 +613,7 @@ final class OverheadScreen extends Screen {
         int right = width - MARGIN;
         int left = right - panelWidth;
         // One bed under the whole panel keeps its words legible on snow and on night alike; it is laid before the
-        // chips, which wear their own darker beds over it.
+        // chips, which need only a tint when selected or hovered.
         addRenderableOnly((graphics, mouseX, mouseY, partialTick) -> {
             if (panel.width() > 0) {
                 graphics.fill(panel.left(), panel.top(), panel.right(), panel.bottom(), PANEL_BED);
@@ -631,7 +633,7 @@ final class OverheadScreen extends Screen {
         at += line;
         if (panelGeneral) {
             at = lensRows(overlays.subList(0, 1), left, at, panelWidth, 1, compact);
-            at = lensRows(switches, left + SWITCH_INDENT, at, panelWidth - SWITCH_INDENT, 2, compact);
+            at = lensRows(switches, left + SWITCH_INDENT, at, panelWidth - SWITCH_INDENT, switchColumns, compact);
             at = lensRows(overlays.subList(1, overlays.size()), left, at, panelWidth, radios, compact);
         } else {
             at = lensRows(overlays, left, at, panelWidth, radios, compact);

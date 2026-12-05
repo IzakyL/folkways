@@ -69,17 +69,28 @@ public record Card(List<Element> build, List<Element> control, List<Overlay> ove
     }
 
     /**
-     * Where the facility's two cards stand in the world, as points from the lower corner of its site's block: the
-     * card it wears there, which says how it is doing, and the card that works it, which the command view shows
-     * while it is selected. A point left out stands on top of the facility's body, at its middle, so the card that
-     * works it stands where the other was and hides it.
+     * Four independently placed faces, relative to the lower corner of the facility's site.
+     * Omitted positions default to the top of the facility.
      */
-    public record Places(Optional<Vec3> info, Optional<Vec3> control) {
+    public record Places(Optional<Vec3> buildInfo, Optional<Vec3> buildControl,
+                         Optional<Vec3> controlInfo, Optional<Vec3> controlControl) {
         public static final Places ON_TOP = new Places(Optional.empty(), Optional.empty());
 
+        public Places(Optional<Vec3> info, Optional<Vec3> control) {
+            this(info, control, info, control);
+        }
+
         public Places {
-            Objects.requireNonNull(info);
-            Objects.requireNonNull(control);
+            Objects.requireNonNull(buildInfo);
+            Objects.requireNonNull(buildControl);
+            Objects.requireNonNull(controlInfo);
+            Objects.requireNonNull(controlControl);
+        }
+
+        public Optional<Vec3> at(Side side, Face face) {
+            return side == Side.BUILD
+                ? (face == Face.INFO ? buildInfo : buildControl)
+                : (face == Face.INFO ? controlInfo : controlControl);
         }
     }
 

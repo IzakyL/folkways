@@ -185,7 +185,7 @@ final class DiningSupplies {
                 if (accepted.isEmpty()) { continue; }
                 var drink = refills.compute(key, (ignored, chosen) -> chosen != null && accepted.contains(chosen)
                     ? chosen : accepted.get(random.nextInt(accepted.size())));
-                wanted.add(Grown.of(new StockCabinet(cabinet, key, drink)));
+                wanted.add(Grown.of(new StockCabinet(cabinet, key, drink)).atFacility(cabinet.zone));
             }
         }
         return List.copyOf(wanted);

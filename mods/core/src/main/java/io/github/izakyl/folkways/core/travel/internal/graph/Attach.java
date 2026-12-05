@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.resident.api.Gait;
 import io.github.izakyl.folkways.core.travel.internal.PathfindingLoad;
 import io.github.izakyl.folkways.core.world.api.Realm;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -70,10 +71,12 @@ final class Attach {
         LongArrayList waiting = new LongArrayList();
         double run = 0.0D;
         double costRun = 0.0D;
+        LongSet witness = null;
         for (int at = trail.size() - 2; at >= 0; at--) {
             BlockPos cell = trail.get(at);
             run += Math.sqrt(last.distSqr(cell));
             costRun += Sweep.walkedCost(read.swept().nodes().get(at + 1));
+            witness = Waypoints.together(witness, net.witness(last.asLong(), cell.asLong()));
             last = cell;
             if (run < Waypoints.SPACING || at == 0) {
                 waiting.add(cell.asLong());
@@ -82,27 +85,28 @@ final class Attach {
             int id = net.admit(cell.asLong(), now);
             if (id != previous) {
                 int cost = ticks(costRun);
-                net.link(previous, id, cost, now);
-                net.link(id, previous, cost, now);
+                net.link(previous, id, cost, now, witness);
+                net.link(id, previous, cost, now, witness);
             }
             for (int held = 0; held < waiting.size(); held++) {
-                net.remember(waiting.getLong(held), id, now);
+                net.remember(waiting.getLong(held), id, now, witness);
             }
             waiting.clear();
+            witness = null;
             previous = id;
             run = 0.0D;
             costRun = 0.0D;
         }
         for (int held = 0; held < waiting.size(); held++) {
-            net.remember(waiting.getLong(held), previous, now);
+            net.remember(waiting.getLong(held), previous, now, witness);
         }
         long end = trail.getFirst().asLong();
         if (net.reaching(end) < 0) {
             int id = net.admit(end, now);
             if (id != previous) {
                 int cost = ticks(Math.max(costRun, 1.0D));
-                net.link(previous, id, cost, now);
-                net.link(id, previous, cost, now);
+                net.link(previous, id, cost, now, witness);
+                net.link(id, previous, cost, now, witness);
             }
         }
         return true;

@@ -3,6 +3,8 @@ package io.github.izakyl.folkways.vanilla.person;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.resident.api.ResidentKind;
+import io.github.izakyl.folkways.core.resident.api.Doing;
+import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.world.api.Reach;
 import io.github.izakyl.folkways.core.effect.Effects;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
@@ -17,7 +19,12 @@ import io.github.izakyl.folkways.vanilla.person.name.ResidentNames;
 import io.github.izakyl.folkways.vanilla.person.walk.OpenDoorwayGoal;
 import io.github.izakyl.folkways.vanilla.person.walk.ResidentMoveControl;
 import io.github.izakyl.folkways.vanilla.person.walk.ResidentPathNavigation;
+import java.util.List;
 import java.util.Optional;
+import io.github.izakyl.folkways.vanilla.person.trait.Traits;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -64,6 +71,13 @@ public class ResidentEntity extends PathfinderMob implements WeaponHands {
     private static final EntityDataAccessor<Optional<BlockPos>> DATA_CAST_LINE =
         SynchedEntityData.defineId(ResidentEntity.class, EntityDataSerializers.OPTIONAL_BLOCK_POS);
 
+    private static final EntityDataAccessor<String> DATA_WORK_MOTION =
+        SynchedEntityData.defineId(ResidentEntity.class, EntityDataSerializers.STRING);
+
+    // Which way a directed work motion reaches, as a ResidentMotion.Reach ordinal.
+    private static final EntityDataAccessor<Byte> DATA_REACH =
+        SynchedEntityData.defineId(ResidentEntity.class, EntityDataSerializers.BYTE);
+
     private static final EntityDataAccessor<String> DATA_LEISURE =
         SynchedEntityData.defineId(ResidentEntity.class, EntityDataSerializers.STRING);
 
@@ -82,13 +96,141 @@ public class ResidentEntity extends PathfinderMob implements WeaponHands {
     public void leisureMotion(String motion, int phase) {
         entityData.set(DATA_LEISURE, motion);
         entityData.set(DATA_LEISURE_PHASE, phase);
+        syncMotion();
     }
     public int leisurePhase() { return entityData.get(DATA_LEISURE_PHASE); }
     public String leisureMotion() { return entityData.get(DATA_LEISURE); }
 
+    private WorkGesture workGesture = WorkGesture.NONE;
+
+    public boolean canLookAtConversation() {
+        return doing().map(doing -> doing.what().getPath().equals("walking"))
+            .orElse(workGesture == WorkGesture.NONE);
+    }
+
+    public ResidentMotion workMotion() {
+        ResidentMotion motion = ResidentMotion.named(entityData.get(DATA_WORK_MOTION));
+        // Scene previews also set leisure directly, without a server body state.
+        return motion == ResidentMotion.NONE && level().isClientSide()
+            ? ResidentMotion.from(null, WorkGesture.NONE, leisureMotion(), isSleeping(), castLine().isPresent())
+            : motion;
+    }
+
+    /** Which way the current directed motion reaches. */
+    public ResidentMotion.Reach reach() {
+        ResidentMotion.Reach[] reaches = ResidentMotion.Reach.values();
+        return reaches[Math.floorMod(entityData.get(DATA_REACH), reaches.length)];
+    }
+
+    /** The clip the current motion plays: the motion itself, turned the way it reaches when it is directed. */
+    public String workClip() {
+        return workMotion().clip(reach());
+    }
+
+    @Override
+    public void workGesture(WorkGesture gesture) {
+        workGesture = gesture;
+    }
+
+    @Override
+    public void setDoing(Doing doing) {
+        WeaponHands.super.setDoing(doing);
+        syncMotion();
+    }
+
+    @Override
+    public void clearDoing() {
+        WeaponHands.super.clearDoing();
+        workGesture = WorkGesture.NONE;
+        syncMotion();
+    }
+
+    private void syncMotion() {
+        if (!(level() instanceof ServerLevel)) {
+            return;
+        }
+        Doing current = doing().orElse(null);
+        ResidentMotion motion = ResidentMotion.from(current, workGesture, leisureMotion(),
+            isSleeping(), castLine().isPresent());
+        entityData.set(DATA_WORK_MOTION, motion.id());
+        if (motion == ResidentMotion.SERVING && current != null) {
+            // Serving carries the dish the work names, not the bowl or plate it is taken out with: the hand shows
+            // the served item so every look can hold it out in front.
+            ServedDish.of(current).filter(dish -> !ItemStack.isSameItem(dish, getMainHandItem()))
+                .ifPresent(this::presentHeldItem);
+        }
+    }
+
+    private List<ResourceLocation> innateTraits;
+    public enum Family { SIBLING, COUSIN }
+    private final java.util.Map<java.util.UUID, Family> family = new java.util.LinkedHashMap<>();
+    private Optional<WorkIdentity> activeWork = Optional.empty();
+
+    public java.util.Map<java.util.UUID, Family> family() {
+        return java.util.Map.copyOf(family);
+    }
+
+    public void family(java.util.UUID resident, Family relation) {
+        if (!resident.equals(getUUID())) {
+            family.put(resident, relation);
+        }
+    }
+
+    @Override
+    public void activeWork(Optional<WorkIdentity> work) {
+        activeWork = work;
+    }
+
+    public Optional<WorkIdentity> activeWork() {
+        return activeWork;
+    }
+
+    public Optional<ResourceLocation> activeTrade() {
+        return activeWork.map(WorkIdentity::trade);
+    }
+
+    @Override
+    public void completedWork(WorkIdentity work) {
+        LivingContent.completedWork(this, work);
+    }
+
+    @Override
+    public Optional<com.google.gson.JsonObject> relationships() {
+        return LivingContent.relationships(this);
+    }
+
+
+    public List<ResourceLocation> traits() {
+        if (innateTraits == null && level() instanceof ServerLevel) {
+            innateTraits = Traits.draw(level().registryAccess(), getUUID());
+        }
+        return innateTraits == null ? List.of() : innateTraits;
+    }
+
+    @Override
+    public List<ResourceLocation> innateTraitIds() {
+        return traits();
+    }
+
+    public double traitWeight(String key) {
+        return Traits.definitions(level().registryAccess(), traits())
+            .stream().mapToDouble(trait -> trait.weights().getOrDefault(key, 1.0)).reduce(1.0, (a, b) -> a * b);
+    }
+
+    public double traitOffset(String key) {
+        return Traits.definitions(level().registryAccess(), traits())
+            .stream().mapToDouble(trait -> trait.weights().getOrDefault(key, 0.0)).sum();
+    }
+
     @Override
     public Effects effects() {
-        return WeaponHands.super.effects().with(LivingContent.effects(this));
+        return WeaponHands.super.effects().with(Traits.effects(
+            level().registryAccess(), traits())).with(LivingContent.effects(this));
+    }
+
+    @Override
+    public java.util.Optional<com.google.gson.JsonObject> moodExplanation() {
+        return LivingContent.moodExplanation(this);
     }
 
     private boolean handIsPresentation;
@@ -109,6 +251,8 @@ public class ResidentEntity extends PathfinderMob implements WeaponHands {
         builder.define(DATA_GIVEN, "");
         builder.define(DATA_SURNAME, "");
         builder.define(DATA_CAST_LINE, Optional.empty());
+        builder.define(DATA_WORK_MOTION, "");
+        builder.define(DATA_REACH, (byte) ResidentMotion.Reach.LEVEL.ordinal());
         builder.define(DATA_LEISURE, "");
         builder.define(DATA_LEISURE_PHASE, 0);
         builder.define(DATA_FOOD_LEVEL, 20.0F);
@@ -145,6 +289,7 @@ public class ResidentEntity extends PathfinderMob implements WeaponHands {
     public void tick() {
         super.tick();
         if (!level().isClientSide() && level() instanceof ServerLevel serverLevel) {
+            syncMotion();
             if (!hasActiveAttack() && weaponDrawn()) {
                 holsterWeapon();
             }
@@ -202,6 +347,7 @@ public class ResidentEntity extends PathfinderMob implements WeaponHands {
         }
         holsterWeapon();
         handIsPresentation = false;
+        workGesture = WorkGesture.NONE;
         super.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         presentCastLine(Optional.empty());
     }
@@ -209,6 +355,16 @@ public class ResidentEntity extends PathfinderMob implements WeaponHands {
     @Override
     public void presentCastLine(Optional<BlockPos> cell) {
         entityData.set(DATA_CAST_LINE, cell);
+        syncMotion();
+    }
+
+    @Override
+    public void presentReach(Optional<BlockPos> cell) {
+        ResidentMotion.Reach reach = cell
+            .map(at -> ResidentMotion.Reach.of(at.getY() + 0.5 - getY()))
+            .orElse(ResidentMotion.Reach.LEVEL);
+        entityData.set(DATA_REACH, (byte) reach.ordinal());
+        syncMotion();
     }
 
     public Optional<BlockPos> castLine() {
@@ -285,6 +441,7 @@ public class ResidentEntity extends PathfinderMob implements WeaponHands {
         }
         clearHandPresentation();
         handIsPresentation = false;
+        workGesture = WorkGesture.NONE;
         super.setItemSlot(EquipmentSlot.MAINHAND, pack().removeItemNoUpdate(packSlot));
         return true;
     }
@@ -457,6 +614,17 @@ public class ResidentEntity extends PathfinderMob implements WeaponHands {
             super.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         }
         super.addAdditionalSaveData(tag);
+        var savedTraits = new ListTag();
+        traits().forEach(id -> savedTraits.add(StringTag.valueOf(id.toString())));
+        tag.put("innate_traits", savedTraits);
+        var savedFamily = new ListTag();
+        family.forEach((id, relation) -> {
+            var entry = new CompoundTag();
+            entry.putUUID("resident", id);
+            entry.putString("kind", relation.name());
+            savedFamily.add(entry);
+        });
+        tag.put("family", savedFamily);
         if (handIsPresentation) {
             super.setItemSlot(EquipmentSlot.MAINHAND, shown);
         }
@@ -473,6 +641,23 @@ public class ResidentEntity extends PathfinderMob implements WeaponHands {
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        innateTraits = null;
+        if (tag.contains("innate_traits")) {
+            innateTraits = tag.getList("innate_traits", Tag.TAG_STRING).stream()
+                .map(entry -> ResourceLocation.parse(entry.getAsString())).toList();
+        }
+        traits();
+        family.clear();
+        for (var entry : tag.getList("family", Tag.TAG_COMPOUND)) {
+            var relation = (CompoundTag) entry;
+            if (relation.hasUUID("resident")) {
+                for (Family kind : Family.values()) {
+                    if (kind.name().equals(relation.getString("kind"))) {
+                        family(relation.getUUID("resident"), kind);
+                    }
+                }
+            }
+        }
         entityData.set(DATA_LOOK, tag.getString(TAG_LOOK));
         setNames(tag.getString(TAG_GIVEN), tag.getString(TAG_SURNAME));
         refreshEffects();
@@ -490,6 +675,7 @@ public class ResidentEntity extends PathfinderMob implements WeaponHands {
 
     @Override
     public void die(DamageSource cause) {
+        LivingContent.witnessed(this, true);
         super.die(cause);
         if (level() instanceof ServerLevel serverLevel) {
             // The obituary reaches only who carries the colony's book; the log keeps how and where for the rest.

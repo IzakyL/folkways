@@ -11,8 +11,10 @@ import dev.vfyjxf.taffy.style.AlignContent;
 import dev.vfyjxf.taffy.style.FlexWrap;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
-import io.github.izakyl.jpi.auth.Credential;
+import io.github.izakyl.jpi.ai.ProviderRegistry;
 import io.github.izakyl.jpi.mc.JpiMini;
+import io.github.izakyl.jpi.profile.Profile;
+import io.github.izakyl.jpi.profile.ProviderPresets;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -20,7 +22,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -29,7 +30,7 @@ final class AssistantPreferences {
 
     private final AssistantSession session;
 
-    private final List<AssistantSettings.Entry> entries = new ArrayList<>();
+    private final List<Profile> entries = new ArrayList<>();
 
     private final Map<String, String> keys = new HashMap<>();
 
@@ -46,7 +47,7 @@ final class AssistantPreferences {
 
     private final Set<String> approvals = new HashSet<>();
 
-    private final Toggle images = new Toggle();
+    private final Toggle images = new Toggle().noText();
 
     private final TextField url = AssistantPanel.field("folkways.assistant.base_url", "");
 
@@ -54,45 +55,56 @@ final class AssistantPreferences {
 
     private final TextField key = AssistantPanel.field("folkways.assistant.api_key", "");
 
-    private final Label endpoint = AssistantPanel.quiet(Rows.text(Component.empty()));
+    private final Button apiChoice = new Button();
 
     private final Label keyHint = AssistantPanel.quiet(Rows.text(Component.translatable("folkways.assistant.key_hint")));
 
-    private String provider;
+    private String api;
 
     AssistantPreferences(AssistantSession session) {
         this.session = session;
         try {
-            AssistantSettings.Config saved = AssistantSettings.loadConfig();
-            entries.addAll(saved.entries());
-            selectedId = saved.selectedEntryId();
-            provider = saved.active().provider();
-            approvals.addAll(saved.autoApprove());
+            approvals.addAll(AssistantSettings.loadConfig().autoApprove());
+            entries.addAll(JpiMini.profiles().list());
+            selectedId = JpiMini.profiles().selectedId(AssistantSettings.CONSUMER).orElse(null);
         } catch (IOException | RuntimeException failure) {
-            AssistantSettings.Entry entry = AssistantSettings.Entry.from(
-                    AssistantSettings.preset("openai-compatible", Set.of()));
-            entries.add(entry);
-            selectedId = entry.id();
-            provider = entry.provider();
             session.note(Component.translatable("folkways.assistant.config_error"));
+        }
+        // Entries are shared with other mods through jpi-mini; an empty list starts with an unsaved preset.
+        if (entries.isEmpty()) {
+            entries.add(Profile.preset(Profile.OPENAI_COMPATIBLE));
+        }
+        if (selectedId == null || entries.stream().noneMatch(entry -> entry.id().equals(selectedId))) {
+            selectedId = entries.getFirst().id();
         }
     }
 
     UIElement build() {
         choices.setDisplay(false);
-        for (String choice : List.of("deepseek", "anthropic", "google", "openai-compatible")) {
-            Button button = AssistantPanel.button("folkways.assistant.provider." + choice, () -> add(choice));
+        for (var preset : ProviderPresets.all()) {
+            Button button = new Button().setText(Component.literal(preset.displayName()))
+                    .setOnClick(event -> add(preset.id()));
             button.layout(layout -> layout.widthAuto().flexShrink(0));
             button.addClass("folkways_assistant_outline");
             choices.addChildren(button);
         }
+        Tokens.name(apiChoice, "folkways.assistant.api");
+        apiChoice.layout(layout -> layout.widthAuto().flexShrink(0));
+        apiChoice.addClass("folkways_assistant_outline");
+        apiChoice.setOnClick(event -> {
+            var apis = JpiMini.providers().apis();
+            if (!apis.isEmpty()) {
+                api = apis.get((apis.indexOf(api) + 1) % apis.size());
+                apiChoice.setText(Component.literal(ProviderRegistry.displayName(api)));
+            }
+        });
         key.setFormatter(value -> Component.literal("*".repeat(value.length())));
         UIElement categories = Rows.table();
         Tokens.name(images, "folkways.assistant.image_input");
         UIElement imageRow = Rows.row().addChildren(
                 Rows.name(Component.translatable("folkways.assistant.image_input")), images);
         for (String category : List.of("settings", "work", "residents", "drawings")) {
-            Toggle toggle = new Toggle();
+            Toggle toggle = new Toggle().noText();
             Tokens.name(toggle, "folkways.assistant.auto." + category);
             toggle.setOn(approvals.contains(category), false);
             toggle.setOnToggleChanged(on -> {
@@ -115,36 +127,37 @@ final class AssistantPreferences {
         add.addClass("folkways_assistant_outline");
         Button save = AssistantPanel.button("folkways.assistant.save", this::save);
         save.addClass("folkways_assistant_primary");
-        return form.addChildren(entryList, add, choices, providerLabel, endpoint, url,
+        return form.addChildren(entryList, add, choices, providerLabel,
+                Rows.row().addChildren(Rows.name(Component.translatable("folkways.assistant.api")), apiChoice),
+                AssistantPanel.quiet(Rows.text(Component.translatable("folkways.assistant.base_url"))), url,
                 AssistantPanel.quiet(Rows.text(Component.translatable("folkways.assistant.model"))), model, key,
                 keyHint, imageRow,
                 AssistantPanel.section(Component.translatable("folkways.assistant.auto_section")), categories,
                 Rows.actions(save));
     }
 
-    private AssistantSettings.Entry selected() {
+    private Profile selected() {
         return entries.stream().filter(entry -> entry.id().equals(selectedId)).findFirst().orElseThrow();
     }
 
     private void remember() {
-        AssistantSettings.Entry old = selected();
+        Profile old = selected();
         int index = entries.indexOf(old);
-        String endpoint = url.getText().trim();
-        if (!old.baseUrl().equals(endpoint) && !AssistantSettings.sameOrigin(old.baseUrl(), endpoint)) {
+        Profile edited = old.withBaseUrl(url.getText().trim()).withModel(model.getText().trim())
+                .withImageInput(images.isOn()).withApi(api);
+        // A key never follows its entry to another host; saving the new endpoint drops the stored key too.
+        if (!old.baseUrl().equals(edited.baseUrl()) && !AssistantSettings.sameOrigin(old.baseUrl(), edited.baseUrl())) {
             keys.remove(old.id());
-            deleted.add(old.id());
-            selectedId = UUID.randomUUID().toString();
             key.setText("");
         } else if (!key.getText().isBlank()) {
             keys.put(selectedId, key.getText().trim());
         }
-        entries.set(index, new AssistantSettings.Entry(selectedId, old.provider(), old.name(), endpoint,
-                model.getText().trim(), images.isOn()));
+        entries.set(index, edited);
     }
 
     private void add(String type) {
         remember();
-        AssistantSettings.Entry entry = AssistantSettings.Entry.from(AssistantSettings.preset(type, approvals));
+        Profile entry = Profile.preset(type);
         entries.add(entry);
         selectedId = entry.id();
         choices.setDisplay(false);
@@ -153,9 +166,9 @@ final class AssistantPreferences {
 
     private void refreshEntries() {
         entryList.clearAllChildren();
-        for (AssistantSettings.Entry entry : List.copyOf(entries)) {
+        for (Profile entry : List.copyOf(entries)) {
             Component name = entry.name() == null || entry.name().isBlank()
-                    ? Component.translatable("folkways.assistant.provider." + entry.provider())
+                    ? Component.literal(ProviderPresets.get(entry.provider()).displayName())
                             .append(" · " + entry.model()) : Component.literal(entry.name());
             Button select = new Button().setText(name).setOnClick(event -> {
                         remember();
@@ -187,21 +200,19 @@ final class AssistantPreferences {
     }
 
     private void fill() {
-        AssistantSettings settings = selected().settings(approvals);
-        provider = settings.provider();
-        providerLabel.setText(Component.translatable("folkways.assistant.provider." + provider));
+        AssistantSettings settings = AssistantSettings.of(selected(), approvals);
+        providerLabel.setText(Component.literal(ProviderPresets.get(settings.provider()).displayName()));
+        api = settings.api();
+        apiChoice.setText(Component.literal(ProviderRegistry.displayName(api)));
         refreshEntries();
         url.setText(settings.baseUrl());
         model.setText(settings.model());
         images.setOn(settings.imageInput(), false);
         key.setText(keys.getOrDefault(selectedId, ""));
-        url.setDisplay(provider.equals("openai-compatible"));
-        endpoint.setDisplay(!provider.equals("openai-compatible"));
-        endpoint.setText(Component.literal(settings.baseUrl()));
         String selected = selectedId;
         CompletableFuture.supplyAsync(() -> {
             try {
-                return JpiMini.credentials().get(AssistantModels.credentialKey(selected)).isPresent();
+                return JpiMini.profiles().hasApiKey(selected);
             } catch (IOException failure) {
                 return false;
             }
@@ -218,17 +229,25 @@ final class AssistantPreferences {
             return;
         }
         remember();
-        AssistantSettings.Config config = new AssistantSettings.Config(entries, selectedId, approvals);
+        AssistantSettings.Config config = new AssistantSettings.Config(approvals);
+        List<Profile> saved = List.copyOf(entries);
+        String chosen = selectedId;
         Map<String, String> entered = Map.copyOf(keys);
         Set<String> removed = Set.copyOf(deleted);
         CompletableFuture.runAsync(() -> {
+            var profiles = JpiMini.profiles();
             try {
-                for (var item : entered.entrySet()) {
-                    JpiMini.credentials().put(AssistantModels.credentialKey(item.getKey()),
-                            new Credential.ApiKey(item.getValue()));
+                for (Profile entry : saved) {
+                    profiles.put(entry);
                 }
+                for (var item : entered.entrySet()) {
+                    profiles.putApiKey(item.getKey(), item.getValue());
+                }
+                for (String id : removed) {
+                    profiles.remove(id);
+                }
+                profiles.select(AssistantSettings.CONSUMER, chosen);
                 config.save();
-                AssistantModels.removeCredentials(removed);
             } catch (IOException failure) {
                 throw new IllegalStateException("Could not save assistant settings", failure);
             }

@@ -21,7 +21,7 @@ public final class Run implements Intent {
         this.call = Objects.requireNonNull(call, "call");
         this.resumed = resumed;
         spec = NodeSpec.of(call.id(), call.owner(), new WorkSite.AtBlock(call.site()), Stances.WHEREVER,
-            Workload.Once.of(0)).done();
+            Workload.Once.of(0)).facility(call.facility()).done();
     }
 
     public ResourceLocation routine() {

@@ -20,6 +20,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import software.bernie.geckolib.animatable.GeoReplacedEntity;
@@ -43,10 +44,10 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 @OnlyIn(Dist.CLIENT)
 public final class ResidentGeoBackend extends GeoReplacedEntityRenderer<ResidentEntity, ResidentGeoBackend.Crew> {
 
-    private ResidentGeoBackend(EntityRendererProvider.Context context) {
+    private ResidentGeoBackend(EntityRendererProvider.Context context, CastLineRenderer castLine) {
         super(context, new Rig(), Crew.INSTANCE);
         addRenderLayer(new ResidentGeoArmorLayer(this, context));
-        addRenderLayer(new ResidentGeoHeldItemLayer(this, context));
+        addRenderLayer(new ResidentGeoHeldItemLayer(this, context, castLine));
         gear = new ResidentGeoGearLayer(this, context);
         addRenderLayer(gear);
     }
@@ -58,8 +59,8 @@ public final class ResidentGeoBackend extends GeoReplacedEntityRenderer<Resident
         return ((ResidentGeoBackend) backend).gear.model();
     }
 
-    public static EntityRenderer<ResidentEntity> create(EntityRendererProvider.Context context) {
-        return new ResidentGeoBackend(context);
+    public static EntityRenderer<ResidentEntity> create(EntityRendererProvider.Context context, CastLineRenderer castLine) {
+        return new ResidentGeoBackend(context, castLine);
     }
 
     @Override
@@ -85,6 +86,21 @@ public final class ResidentGeoBackend extends GeoReplacedEntityRenderer<Resident
         ((Rig) getGeoModel()).currentModel = getCurrentEntity() == null ? null
             : modelOf(getCurrentEntity()).orElse(null);
         super.preRender(pose, crew, baked, buffers, buffer, isReRender, partialTick, light, overlay, colour);
+    }
+
+    // A model whose seated clip is authored for a rider resting where the seat holds its passenger is drawn that much
+    // above the resident, which rides like a player a vehicle attachment lower; it rises as the clip blends in.
+    @Override
+    public Vec3 getRenderOffset(ResidentEntity resident, float partialTick) {
+        Vec3 offset = super.getRenderOffset(resident, partialTick);
+        Optional<ResidentLook.Model> model = modelOf(resident);
+        if (model.isEmpty() || !MaidLooks.seatsAtPassengerPoint(model.get())) {
+            return offset;
+        }
+        boolean seated = ResidentAnimation.seated(resident) && !resident.isSleeping();
+        float height = seated ? (float) resident.getVehicleAttachmentPoint(resident.getVehicle()).y : 0;
+        float lift = Crew.blend(resident).lift(seated, height, resident.tickCount + partialTick);
+        return lift == 0 ? offset : offset.add(0, lift, 0);
     }
 
     private static List<ResidentLook.Model> loadedModels() {
@@ -124,7 +140,8 @@ public final class ResidentGeoBackend extends GeoReplacedEntityRenderer<Resident
         @Override
         public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
             layers(controllers, "pre_parallel");
-            controllers.add(new AnimationController<>(this, "move", 4, Crew::chooseLoop));
+            // Neither layer transitions by itself: ResidentGeoBlend eases every change of either, stopping included.
+            controllers.add(new AnimationController<>(this, "move", 0, Crew::chooseLoop));
             controllers.add(new AnimationController<>(this, "work", 0, Crew::chooseWork));
             layers(controllers, "parallel");
         }
@@ -164,16 +181,39 @@ public final class ResidentGeoBackend extends GeoReplacedEntityRenderer<Resident
             if (!(entity instanceof ResidentEntity resident)) {
                 return PlayState.STOP;
             }
-            if (ResidentAnimation.seated(resident)) {
-                state.getController().forceAnimationReset();
+            Optional<ResidentLook.Model> model = modelOf(resident);
+            AnimationController<Crew> controller = state.getController();
+            if (model.isEmpty() || resident.isSleeping()) {
+                controller.forceAnimationReset();
                 return PlayState.STOP;
             }
-            Optional<String> work = modelOf(resident).flatMap(ResidentLook.Model::workAnimation);
+            if (resident.workMotion() == ResidentMotion.FISHING && resident.swinging
+                    && resident.swingTime <= FRESH_SWING_TICKS) {
+                Optional<String> cast = ResidentAnimation.named(model.get(), "swing:fishing_rod");
+                if (cast.isPresent()) {
+                    controller.forceAnimationReset();
+                    return state.setAndContinue(once(cast.get()));
+                }
+            }
+            // Finish an authored cast before settling into the held rod loop.
+            Optional<String> cast = ResidentAnimation.named(model.get(), "swing:fishing_rod");
+            if (resident.workMotion() == ResidentMotion.FISHING && cast.isPresent()
+                    && once(cast.get()).equals(controller.getCurrentRawAnimation()) && !controller.hasAnimationFinished()) {
+                return PlayState.CONTINUE;
+            }
+            Optional<String> motion = ResidentAnimation.work(resident, model.get());
+            if (motion.isPresent()) {
+                return state.setAndContinue(loop(motion.get()));
+            }
+            if (ResidentAnimation.seated(resident) || ResidentAnimation.leisure(resident, model.get()).isPresent()) {
+                controller.forceAnimationReset();
+                return PlayState.STOP;
+            }
+            Optional<String> work = model.get().workAnimation();
             if (work.isEmpty()) {
                 return PlayState.STOP;
             }
-            AnimationController<Crew> controller = state.getController();
-            boolean playing = controller.getCurrentRawAnimation() != null && !controller.hasAnimationFinished();
+            boolean playing = once(work.get()).equals(controller.getCurrentRawAnimation()) && !controller.hasAnimationFinished();
             if (!playing && resident.swinging && resident.swingTime <= FRESH_SWING_TICKS) {
                 controller.forceAnimationReset();
                 return state.setAndContinue(once(work.get()));
@@ -194,6 +234,10 @@ public final class ResidentGeoBackend extends GeoReplacedEntityRenderer<Resident
             return cache;
         }
 
+        static ResidentGeoBlend blend(ResidentEntity resident) {
+            return ResidentGeoBlend.of(INSTANCE.cache.getManagerForId(resident.getId()));
+        }
+
         @Override
         public EntityType<?> getReplacingEntityType() {
             return PersonBody.RESIDENT.get();
@@ -203,6 +247,7 @@ public final class ResidentGeoBackend extends GeoReplacedEntityRenderer<Resident
     private static final class Rig extends GeoModel<Crew> {
 
         private static final String HEAD_BONE = "head";
+        private static final List<String> BLENDED = List.of("move", "work");
         private ResidentLook.Model currentModel;
 
         @Override
@@ -253,6 +298,11 @@ public final class ResidentGeoBackend extends GeoReplacedEntityRenderer<Resident
         public void setCustomAnimations(Crew crew, long instanceId, AnimationState<Crew> state) {
             super.setCustomAnimations(crew, instanceId, state);
             Entity entity = state.getData(DataTickets.ENTITY);
+            if (entity != null) {
+                var manager = crew.getAnimatableInstanceCache().getManagerForId(instanceId);
+                ResidentGeoBlend.of(manager).apply(manager, BLENDED, getAnimationProcessor().getRegisteredBones(),
+                    entity.tickCount + state.getPartialTick());
+            }
             if (entity instanceof ResidentEntity resident && ResidentAnimation.seated(resident)
                     && modelOf(resident).flatMap(ResidentLook.Model::seatedAnimation).isEmpty()) {
                 // Old humanoid packs can ride without adding an authored animation. GeckoLib resets
@@ -270,9 +320,11 @@ public final class ResidentGeoBackend extends GeoReplacedEntityRenderer<Resident
             if (look == null) {
                 return;
             }
-            String motion = entity instanceof ResidentEntity resident ? resident.leisureMotion() : "";
+            String motion = entity instanceof ResidentEntity resident ? resident.workMotion().id() : "";
             boolean ownAnimation = entity instanceof ResidentEntity resident
-                && modelOf(resident).map(model -> model.leisureAnimations().containsKey(motion)).orElse(false);
+                && modelOf(resident).map(model -> ResidentAnimation.leisure(resident, model).isPresent()
+                    || ResidentAnimation.work(resident, model).isPresent()
+                    || resident.isSleeping() && ResidentAnimation.sleep(model).isPresent()).orElse(false);
             float age = entity == null ? 0 : entity.tickCount + state.getPartialTick();
             if (!ownAnimation && (motion.equals("dining") || motion.equals("drinking"))) {
                 // Keep the model's seated legs while bringing food to the mouth. Packs without
@@ -307,10 +359,12 @@ public final class ResidentGeoBackend extends GeoReplacedEntityRenderer<Resident
                         }
                     });
             }
+            if (entity instanceof ResidentEntity resident && resident.isSleeping()) {
+                return;
+            }
             headBone().ifPresent(head -> {
                 head.setRotX((ownAnimation ? head.getRotX() : 0) + look.headPitch() * Mth.DEG_TO_RAD);
                 head.setRotY((ownAnimation ? head.getRotY() : 0) + look.netHeadYaw() * Mth.DEG_TO_RAD);
-                if (!ownAnimation && motion.equals("chatting")) { head.setRotX(head.getRotX() + Mth.sin(age * 0.15F) * 0.08F); }
                 if (!ownAnimation && motion.equals("petting")) { head.setRotX(0.5F); }
                 if (!ownAnimation && (motion.equals("dining") || motion.equals("drinking"))) { head.setRotX(head.getRotX() + 0.15F); }
             });

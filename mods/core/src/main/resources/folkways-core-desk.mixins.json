@@ -4,6 +4,7 @@
   "package": "io.github.izakyl.folkways.core.front.client.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "DeskBackgroundMixin",
     "DeskTooltipsMixin",
     "LDLibFontsMixin",
     "LocalPlayerMixin"

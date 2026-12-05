@@ -7,6 +7,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
 import com.mojang.blaze3d.systems.RenderSystem;
 import io.github.izakyl.folkways.core.equipment.api.GearSlots;
 import io.github.izakyl.folkways.core.equipment.api.Mannequins;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
@@ -26,9 +27,9 @@ import org.joml.Vector3f;
 /** Client drawing for the equipment page: inventory-like slots with a state mark, and the dressed figure. */
 @OnlyIn(Dist.CLIENT)
 final class EquipmentFaces {
-    // Ledger palette: a slot is a pressed hollow in the paper, darker above and left, lit below and right.
-    private static final int SHADE = 0xFF8B7352, LIGHT = 0xFFF4EAD0, HOLLOW = 0xFFCDB98F, HOVER = 0x40FFFFFF;
-    private static final int OUTLINE = 0xFF3B2A1A;
+    // A slot is a dark well in the glass, rimmed light below and right; a chosen one is rimmed in the selection line's green.
+    private static final int SHADE = 0x30FFFFFF, LIGHT = 0x50FFFFFF, HOLLOW = 0x80000000, HOVER = 0x30FFFFFF;
+    private static final int OUTLINE = 0xFF000000, CHOSEN = Inks.SELECTED;
 
     /** What one slot shows; shared by every copy a style makes of its texture. */
     static final class Shown {
@@ -68,7 +69,7 @@ final class EquipmentFaces {
                                     float width, float height, float partialTicks) {
             int left = Math.round(x), top = Math.round(y);
             int right = Math.round(x + width), bottom = Math.round(y + height);
-            graphics.fill(left, top, right, bottom, shown.selected ? OUTLINE : SHADE);
+            graphics.fill(left, top, right, bottom, shown.selected ? CHOSEN : SHADE);
             graphics.fill(left + 1, top + 1, right, bottom, LIGHT);
             graphics.fill(left + 1, top + 1, right - 1, bottom - 1, HOLLOW);
             int itemX = left + (right - left - 16) / 2, itemY = top + (bottom - top - 16) / 2;
@@ -160,7 +161,7 @@ final class EquipmentFaces {
                     new Quaternionf().rotateZ((float) Math.PI), null, figure);
             } finally {
                 graphics.pose().popPose();
-                // The figure stands in front of the page, which it must, or the paper hides it; then its depth is
+                // The figure stands in front of the page, which it must, or the page's glass hides it; then its depth is
                 // forgotten, so a window drawn later over the page still covers it. Sunk below the page's plane
                 // instead, the figure was hidden behind the page itself.
                 graphics.flush();

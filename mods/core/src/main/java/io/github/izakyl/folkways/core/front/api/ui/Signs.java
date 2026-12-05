@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -41,16 +40,6 @@ public final class Signs {
     private static final int COUNT_INK = 7;
     private static final int SHADOW = 0xFF3F3F3F;
     private static final String MORE = "…";
-    // Glyphs are drawn white with a dark rim for the world's dark cards. On the ledger's paper each is drawn from its
-    // twin under ledger/, the white inked and the rim dropped; one with no twin is tinted to ink whole, and those whose
-    // own colour is what they say are left as they are. Vocation and group sprites keep their colour in every
-    // namespace.
-    private static final String LEDGER = "ledger/";
-    private static final Set<ResourceLocation> COLOURED = Set.of(ours("glyph/admits"), ours("glyph/refuses"),
-        ours("glyph/lacks"), ours("glyph/mood_happy"), ours("glyph/mood_neutral"), ours("glyph/mood_sad"));
-    private static final float INK_RED = (Rows.INK >> 16 & 0xFF) / 255f;
-    private static final float INK_GREEN = (Rows.INK >> 8 & 0xFF) / 255f;
-    private static final float INK_BLUE = (Rows.INK & 0xFF) / 255f;
     private static final Sign PLUS = new Sign.Mark(ours("glyph/plus"), 6, 6);
     private static final Sign YIELDS = new Sign.Mark(ours("glyph/yields"), 8, 6);
 
@@ -184,21 +173,11 @@ public final class Signs {
     public static void draw(GuiGraphics graphics, Font font, Laid laid, int x, int y) {
         for (Placed placed : laid.placed()) {
             switch (placed) {
-                case Placed.Glyph glyph -> {
-                    ResourceLocation twin = glyph.sprite().withPrefix(LEDGER);
-                    boolean coloured = coloured(glyph.sprite());
-                    boolean tinted = !coloured && drawn(twin).isEmpty();
-                    if (tinted) {
-                        graphics.setColor(INK_RED, INK_GREEN, INK_BLUE, 1f);
-                    }
-                    graphics.blitSprite(tinted || coloured ? glyph.sprite() : twin,
-                        x + glyph.x(), y + glyph.y(), glyph.width(), glyph.height());
-                    if (tinted) {
-                        graphics.setColor(1f, 1f, 1f, 1f);
-                    }
-                }
+                // Use the shared glyph, or a vocation's optional dark-background variant.
+                case Placed.Glyph glyph -> graphics.blitSprite(onDark(glyph.sprite()),
+                    x + glyph.x(), y + glyph.y(), glyph.width(), glyph.height());
                 case Placed.Item item -> drawItem(graphics, item.stack(), x + item.x(), y + item.y());
-                // Words are inked onto the page; only a count, white over its item, keeps the shadow it needs.
+                // Words lie bare on the glass; only a count, white over its item, keeps the shadow it needs.
                 case Placed.Text text -> LDLibFonts.drawText(graphics, font, Component.literal(text.text()),
                     x + text.x(), y + text.y(), text.color(), false);
                 // The item's drawer cleared the depth behind it, so the count needs no lift to show.
@@ -208,15 +187,11 @@ public final class Signs {
         }
     }
 
-    private static boolean coloured(ResourceLocation sprite) {
-        return vocation(sprite) || COLOURED.contains(sprite);
-    }
-
     private static boolean vocation(ResourceLocation sprite) {
         return sprite.getPath().startsWith("vocation/") || sprite.getPath().startsWith("vocation_group/");
     }
 
-    /** A coloured vocation's light-rimmed twin for world cards and HUDs, in the sprite's own namespace. */
+    /** A vocation's optional dark-background variant for world cards and HUDs, in its own namespace. */
     public static ResourceLocation onDark(ResourceLocation sprite) {
         if (vocation(sprite)) {
             ResourceLocation twin = sprite.withPrefix("dark/");

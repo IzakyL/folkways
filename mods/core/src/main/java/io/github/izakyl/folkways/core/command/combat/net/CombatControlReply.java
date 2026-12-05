@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.command.combat.net;
 
 import io.github.izakyl.folkways.core.world.api.WorldPos;
+import io.github.izakyl.folkways.core.command.combat.control.CombatSelectionOwnership;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -9,7 +10,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
-/** Only the requesting player's authoritative selection and nine shortcuts are returned. */
+/** Only the requesting player's authoritative selection and ten shortcuts are returned. */
 public record CombatControlReply(
     long request,
     UUID colonyId,
@@ -34,7 +35,7 @@ public record CombatControlReply(
         groups = groups.stream().map(List::copyOf).toList();
         points = List.copyOf(points);
         if (selection.size() > CombatPackets.MAX_MEMBERS
-            || groups.size() != 9
+            || groups.size() != CombatSelectionOwnership.GROUPS
             || groups.stream().anyMatch(group -> group.size() > CombatPackets.MAX_MEMBERS)
             || points.size() > CombatPackets.MAX_POINTS) {
             throw new IllegalArgumentException("invalid combat control snapshot");
@@ -72,8 +73,8 @@ public record CombatControlReply(
         WorldPos at = WorldPos.read(buffer);
         long revision = buffer.readVarLong();
         List<UUID> selection = CombatSelectionPacket.readIds(buffer, CombatPackets.MAX_MEMBERS);
-        List<List<UUID>> groups = new ArrayList<>(9);
-        for (int slot = 0; slot < 9; slot++) {
+        List<List<UUID>> groups = new ArrayList<>(CombatSelectionOwnership.GROUPS);
+        for (int slot = 0; slot < CombatSelectionOwnership.GROUPS; slot++) {
             groups.add(CombatSelectionPacket.readIds(buffer, CombatPackets.MAX_MEMBERS));
         }
         int count = buffer.readVarInt();

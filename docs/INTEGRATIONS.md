@@ -21,6 +21,7 @@ server and every client.
 | [Chisels & Bits](https://www.curseforge.com/minecraft/mc-mods/chisels-bits) 21.1.33 | Core | Carved builds and voxel-detail patterns |
 | [Kaleidoscope Cookery](https://github.com/KaleidoscopeMods/KaleidoscopeCookery) 1.6.0+ | Core + Vanilla | A working colony kitchen, rice paddies and seed gathering |
 | [Kaleidoscope Tavern](https://github.com/KaleidoscopeMods/KaleidoscopeTavern) 1.2.0+ | Core + Vanilla | Vineyards, winemaking and bar counters |
+| [Kaleidoscope Orchard](https://modrinth.com/mod/kaleidoscope-orchard) 0.0.2+ | Vanilla | Fruit trees picked or felled, blueberry and strawberry fields |
 | [Modular Golems](https://modrinth.com/mod/modular-golems) 3.1.43 | Core | Golems join the colony as workers |
 | [TACZ](https://modrinth.com/mod/timeless-and-classics-zero) 1.1.8+ (including 1.2.0) | Core + Vanilla | Residents use guns with real ammunition |
 | [Superb Warfare](https://modrinth.com/mod/superb-warfare) [0.8.9.2,0.8.9.3) and Kotlin for Forge 5.x | Core + Vanilla | Residents use guns and crew emplacements |
@@ -47,8 +48,8 @@ server and every client.
 
 Core enables Modular Golems, Epic Fight and Chisels & Bits for the verified versions in the table.
 Folkways Vanilla adds Epic Fight combat and rendering for human residents when Core enables the integration.
-Set `modulargolems`, `epicfight`, `chiselsandbits`, `kaleidoscope_cookery`, `kaleidoscope_tavern` or
-`astikorcartsredux` to `false` in `config/folkways_core-integrations.toml`
+Set `modulargolems`, `epicfight`, `chiselsandbits`, `kaleidoscope_cookery`, `kaleidoscope_tavern`,
+`kaleidoscope_orchard` or `astikorcartsredux` to `false` in `config/folkways_core-integrations.toml`
 and restart to disable an integration. Core logs a warning when it detects an unsupported target version.
 
 Sophisticated Storage and Backpacks also need Sophisticated Core 1.5.33+; Functional Storage needs
@@ -72,12 +73,8 @@ Core keeps residents from walking into moving contraptions. With Create installe
 - **Trains.** With the book in the off hand, use a Train Schedule on the driver's seat of a train
   without one. Residents with the **Drive** trade run it, and other residents ride it as
   passengers. The conductor stands duty in the native cab for the ride. The train needs at least two stops, each a single named station, and only
-  time-based wait conditions. Use an empty hand on the seat to take the train back. Facility control
-  discovery can show item ports for loaded freight carriages. Each delegated train with a loaded carriage appears
-  once in colony facilities, with its loaded seats and freight ports. `move_to` accepts a station name or picks the
-  nearest station on the train's graph to the requested coordinates. An idle train can take a native destination,
-  and a scheduled train can jump to a matching stop. An off-schedule destination pauses the existing
-  schedule so the train can make the requested trip.
+  time-based wait conditions. Use an empty hand on the seat to take the train back. A delegated train is also a
+  facility: its freight carriages offer item ports, and `move_to` sends it to a station by name or nearest coordinates.
 - **Elevators.** Build a powered Create elevator, then left-click its pulley with **Take in** picked.
   Residents walk in, ride and walk out. Capacity comes from the clear floor area, and landings
   must be clear and walkable.
@@ -115,30 +112,16 @@ damage-control zone's settings. Only water is used.
 ### Create Big Cannons
 
 Core supports CBC 5.11.7 for NeoForge 1.21.1, with Create 6.0.7 through 6.0.x and
-Ritchie’s Projectile Library 2.1.2. Residents work a regular Cannon Mount as a player does by hand. A
-horizontal big cannon offers `aim`, a `fire` pulse and a `breech` port on its quick-firing breech; an autocannon
-offers `aim`, a `fire` level for its cadence and an `ammo` port for its Autocannon Ammo Container; a drop mortar
-offers `aim` and an `ammo` port at its muzzle. Attach a Create Hand Crank to each axis a resident needs to
-aim. Residents drive the shafts, and CBC limits the final rotation to the requested angle. Heavy guns may need
-reduction gearing to stay within the cranks' stress capacity. Through the breech, residents
-load a projectile and then one charge at a time, ramming the column deeper as a Ram Rod does, up to CBC's safe
-propellant stress for the cannon. Every quick-firing breech is rated for two Powder Charges unless a datapack raises
-it. A load beyond that is refused with its reason. Any big cannon with an open muzzle also offers a `muzzle` port and a
-`ram` pulse: a resident pushes the charges and then the projectile into the muzzle and rams each down with Ram Rod
-strokes, following CBC's reach, strength and cooldown. A filled Big Cartridge is requested with its power; after the
-shot the spent case is ejected when the breech next opens for loading. The aim part reports the cannon's geometry,
-bore and native munition figures, and the optional `@std//ballistics` module lays the cannon from them, loads the
-listed projectile and charges in order through the breech or muzzle and fires; the predicted flight counts every
-charge and a cartridge's power. Sliding and screw breeches and the Cannon Loader are worked through the player's own
-levers, clutches and gearshifts, or loaded at the muzzle. A routine that publishes an engagement can
-take assignments from colony fire control, which predicts the trajectory and blast to avoid colony entities and blocks.
-Player-chosen shots skip this prediction. Same-colony entities and member players cannot damage one another, and blasts
-follow CBC's native rules. A GameTest verifies that a resident
-aboard a stationary, rotated Sable sub-level can load the cannon and fire it with `@std//ballistics` at a
-world-space target. GameTests also cover a three-charge load, a refused overload, a muzzle load, two Big Cartridge
-shots in a row, fire control engaging a hostile, an autocannon container and a drop mortar round. A resident can also load and fire a cannon on a stationary walker, drawing
-ammunition from an enrolled deck store within the hull extent. Set
-`createbigcannons = false` in `config/folkways_core-integrations.toml` and restart to disable the adapter.
+Ritchie’s Projectile Library 2.1.2. Residents work a regular Cannon Mount as a player does by hand: big cannons
+offer `aim`, a `fire` pulse and a `breech` port (or a `muzzle` port and `ram` pulse), autocannons `aim`, `fire` and
+an `ammo` port, and drop mortars `aim` and `ammo`. Attach a Create Hand Crank to each axis a resident needs to aim.
+Residents load projectiles, charges and Big Cartridges within CBC's own safety limits, and refuse an overload with
+its reason. Sliding and screw breeches and the Cannon Loader are worked through the player's own levers, clutches
+and gearshifts, or loaded at the muzzle. The optional `@std//ballistics` module lays, loads and fires a cannon from
+its reported geometry and munitions, also aboard Sable sub-levels and walkers. A routine that publishes an
+engagement can take assignments from colony fire control, which avoids colony entities and blocks; blasts follow
+CBC's native rules. Set `createbigcannons = false` in `config/folkways_core-integrations.toml` and restart to
+disable the adapter.
 
 ### Sable
 
@@ -151,15 +134,10 @@ Projected gates on a deck offer walking routes only while their opening conditio
 
 Core supports Let it Walk! 0.1.5 through 0.1.x on Sable 2.0.6 and Create 6.0.10. A walker's hull is
 a Sable sub-level, so residents stand, walk about and sit in Create seats on its deck while it walks.
-With the colony assistant, name a walker as a facility over its hull: its Pilot Controls expose `destination` and its
-Walker Core exposes `park`. A walker can reposition itself between passes when sweeping a picked box. Select the walker in Control mode and right-click the
-ground. A resident beside the Pilot Controls drives it within about one block of the destination. The walker
-keeps its heading for nearby moves and turns toward distant destinations before walking. Driving needs a turning
-core and an unparked walker. The crew must already be aboard, since
-residents cannot climb onto a hull standing on its legs, and a walk cannot be redirected until it
-ends. The Pilot Controls also expose each action key that has a frequency set: a routine can press it once, as a
-pilot's click would, to power whatever the key is linked to. The controls also expose native height, lean and
-numbered limb inputs; a limb's reading gives where its end stands, in the world and in the hull's own space. Jumping, flight and the Remote Controller are left to players. Set `let_it_walk = false`
+With the colony assistant, name a walker as a facility over its hull: its Pilot Controls expose `destination`, action
+keys, height, lean and limbs, and its Walker Core exposes `park`. Select the walker in Control mode and right-click
+the ground; a resident at the Pilot Controls drives it there. The crew must already be aboard, and a walk cannot be
+redirected until it ends. Jumping, flight and the Remote Controller are left to players. Set `let_it_walk = false`
 in `config/folkways_core-integrations.toml` and restart to disable the adapter.
 
 ### Airports (Folkways Airline)
@@ -168,17 +146,11 @@ Airline provides airport drawing patterns, surveys, towers, runway and helipad g
 Sable supports moving airport frames. Core controls Superb Warfare vehicles using the shared landing-site geometry.
 Airline requires Create 6.0.10 through 6.0.x and Sable 2.0.6. A claimed tower is staffed while a resident is on duty in its seat.
 
-Runways and taxiway patterns accept any level heading. Runway numbers follow the landing heading rounded
-to ten degrees (north is 36); parallel runways receive L/C/R designators, mirrored at the opposite end.
-
-Runways are delimited by continuous white edge lines and piano-key threshold stripes at both ends, including on
-oblique headings. The drawing adds long centreline dashes and paired aiming points. Aprons are continuous gray
-pavement: a yellow lead-in ending at a three-block white stop line identifies each stand. Clearance to pavement
-boundaries and neighbouring stands determines parking dimensions. Connected pavement is
-taxiable without a yellow centreline; routes prefer guide lines and central clearance, and admit aircraft by the
-minimum boundary clearance along the route. Unreachable stands or runways are reported. Helipads use a white
-border and slender white H (width about 60% of height), with an optional yellow touchdown circle. All facilities
-can share continuous pavement; grass gaps are unnecessary.
+Runways and taxiways accept any level heading. Runways are numbered by heading (with L/C/R for parallels) and marked
+with white edge lines, threshold stripes and centreline dashes. Stands are marked on continuous gray aprons by a
+yellow lead-in and a white stop line, and helipads by a white border and H. Connected pavement is taxiable, and
+unreachable stands or runways are reported. Surveys keep up with changes to the airport; an airport in unloaded
+chunks is unavailable for dispatch until it can be surveyed again.
 
 Airport bookings queue Superb Warfare combat departures (including catapults) and landings in request order. Without Airline, Vanilla keeps a local runway queue. Bookings are not saved.
 
@@ -313,6 +285,10 @@ milling flour to cooking. Residents also farm flooded rice plots, gather grass s
 surplus and share kitchen tools and farm clothing, returning each after the task. Heat sources must be
 lit and sheltered. Stir-fries burn if left too long.
 
+Residents set single-block plated dishes directly on native dining tables and eat them bite by bite.
+Other foods and dishes whose tabletop is occupied use the native display slots. Adjacent tables share their
+food with every chair around the group, preferring the serving nearest each diner’s chair.
+
 Lessons: thirteen lessons in the **Kitchen** folder.
 
 ### Kaleidoscope Tavern
@@ -323,6 +299,15 @@ stock them and diners drink there. Barrels need a way onto their top, and the co
 buckets and empty bottles in store.
 
 Lesson: Tavern: from the vineyard to a glass of wine.
+
+### Kaleidoscope Orchard
+
+Requires Kaleidoscope Cookery and Kaleidoscope Tavern. A farm plot can grow fruit trees, blueberries and
+strawberries. Every fruit tree is planted from the fruit-tree sapling; an orange, kiwi or lemon tree also
+takes one of its fruit as a graft, so keep some in store. Each tree is listed twice among the crops:
+**(fell)** fells it and replants, **(pick fruit)** picks ripe fruit and lets the tree bear again.
+Roots drain the soil around them to coarse dirt, and residents hoe it back to dirt so the trees keep
+bearing. Water beside the roots makes bigger harvests while it lasts; residents do not bring it.
 
 ## Residents and defense
 
@@ -360,61 +345,25 @@ avoid colony entities and blocks. Player-chosen shots skip aim prediction, and e
   emplacement: its `aim` part reports the muzzle, aim limits, selected shell, range, blast and native flight, and the
   optional `@std//ballistics` module lays the gun from the gunner's seat, supplies its container and fires.
 
-With Iris shaders enabled, Core uses per-vertex rendering for SimpleBedrockModel triangle meshes to avoid
-corrupt vehicle geometry in Iris 1.8's bulk conversion. Vehicle models and shadows remain enabled.
+Colony-owned Superb Warfare vehicles register as facilities while loaded, and the assistant can send a crewed
+vehicle with `move_to`. In Control mode their command card fits each airframe: ground vehicles **Move**, **Attack**
+and **Stop**; helicopters also **Land**; fixed wing **Loiter** over a clicked point and **Land**. Aircraft take off
+from a free departure surface when ordered to move, hold the selected altitude band (**Low**, **Cruise**, **High**)
+and keep clear of other commanded vehicles. **Land** returns to the **Home airport** unless you choose another, and
+departures use an SW catapult on the runway when one is set up with a shuttle and controller lever. Vehicles share
+selection and shortcuts **1–9** with squads; Ctrl-click appends waypoints, and clicking an earlier one closes a patrol
+loop. Crew assignments, ownership and flight orders survive reloads; player-driven vehicles keep native controls.
 
-Colony-owned Superb Warfare vehicles register as facilities while loaded. The assistant can call `move_to` for a
-crewed mobile hull. In Control mode their command card keeps the airframe's orders, crew controls and profile picker. Resident crew assignments and colony ownership
-survive reloads; leaving releases the residents back to their ordinary work. Flight orders and deck-local parking
-anchors also survive reloads; interrupted catapult departures stop safely before a new departure order.
-Crew can leave a supported hull at rest on pavement or a moving deck. The unit command API exposes seats,
-weapons, firing rules, routes and receipts separately from the interface windows. Ground vehicles, helicopters and
-fixed-wing aircraft plan velocity and attitude at the native engine boundary, retaining SW collision and energy
-failure behavior. Airline, when installed, supplies helipads and runway ends.
-Runway candidates use each aircraft's acceleration to lift speed, touchdown braking distance, OBB span and tracking margin;
-approach turns use the separately surveyed airspace corridor.
-The command card fits each airframe: ground vehicles **Move**, **Attack** and **Stop**; helicopters also **Land**,
-and **Stop** hovers in place; fixed wing **Loiter** over a clicked point and **Land**. There is no take-off command:
-a movement or loiter order to a parked aircraft first takes a free, suitable departure surface at its current
-airport. Aircraft hold the selected altitude band (**Low**, **Cruise**, **High**; Cruise by default) above the
-terrain ahead, climbing early for hills.
-Commanded vehicles predict nearby vehicle motion, keep following distance and pass obstacles on their right;
-at crossing conflicts the higher entity id yields. Ground vehicles and helicopters reserve separate stopping
-positions around a shared destination. Helicopters keep horizontal or vertical clearance during flight and
-pad movements; fixed-wing aircraft wait behind ground traffic and separate vertically in flight alongside
-the existing runway queue. Player-driven vehicles retain native controls.
-**Land** returns to the **Home airport** by default; when several airports are available, choose an airport,
-and it assigns the runway end or helipad automatically. Home is saved with the vehicle's Control state, initially
-from its parking location (nearest airport as fallback), and updated after landing. A temporarily unavailable home
-is retained while another landing site is used; only removal from the airport registry reassigns it.
-Fixed-wing arrivals also
-reserve a fitting free stand when the airport has stands. Departures use an available catapult whenever its shuttle and controller lever can provide enough
-assistance, including on runways long enough for an ordinary takeoff roll.
-SW catapult rails are runway accessories, listed under the runway
-in the airport page. Place a shuttle on the rails and a lever beside the controller for commanded departure.
-The aircraft taxis to the shuttle, attaches, triggers the native controller through redstone and resumes its climb
-from the remaining runway. Catapult and ordinary departures share the runway queue. Stationary and translating-platform
-catapult takeoff and fixed-wing landing have been verified. Shuttle return after a moving launch remains experimental.
-Vehicles share server-authoritative selection and shortcuts **1–9** with squads. Ctrl-click appends waypoints;
-clicking an earlier waypoint closes a patrol loop. Accepted routes appear in the world, and the unit window shows
-the current destination, attack target and each firing seat's target and firing state. Ammunition is shown per seat
-and weapon.
+Ownership stays with the colony after crew dismount; use **Release ownership** on the command card to give it up.
+Only vehicles your client tracks can be claimed, and locked vehicles cannot be claimed or commanded.
 
-Colony ownership of a Superb Warfare vehicle remains after crew dismount, including automatic idle release.
-Use **Release ownership** on its command card to disembark and give it up while grounded. Unowned vehicles appear
-and can be claimed only while the player's client tracks them; colony-owned vehicles remain commandable at any
-distance while loaded. Locked vehicles cannot be claimed or commanded.
+Enable **Vehicle crew** for residents who may board. Automatic boarding fills the seats the bound **Vehicle
+profile** requires, by default the driver and armed seats, and each staffed firing seat fights under its weapon
+rules. Selected squads board passenger seats and stay squads after **Disembark passengers**.
 
-Enable **Vehicle crew** for residents who may board. Automatic boarding recruits residents outside Control mode by
-path ETA and fills only the seats required by the bound **Vehicle profile**: the driver and armed seats by default.
-Each staffed firing seat selects targets and fires independently under its weapon rules. Selected squads board passenger seats and keep their
-original membership after **Disembark passengers**.
-
-The Colony Book's **Vehicle profile** page edits named profiles for each vehicle type: required seats, optional crew
-equipment, inventory targets and refill thresholds, energy targets and seat weapon defaults. Stationary vehicles
-without a Control order receive physical deliveries from colony stores inside the registered sites' horizontal bounding
-footprint. Charging draws FE from stored batteries and returns the remainder; it does not generate energy.
-
+The Colony Book's **Vehicle profile** page edits named profiles for each vehicle type: required seats, crew
+equipment, inventory and energy targets, and seat weapon defaults. Parked vehicles at registered sites are supplied
+from colony stores, and charged from stored batteries.
 
 ### Epic Fight
 
@@ -428,6 +377,9 @@ do not dodge, raise shields or fight bare-handed with Epic Fight moves.
 GeckoLib lets residents use Bedrock-format models from the **Look pool** tab; without it these
 looks fall back to a skin. With Touhou Little Maid, built-in maids and installed model packs
 appear in the look pool, one by one or by pack. They need GeckoLib on the client.
+Skin and model residents play the same hand-posed work and leisure motions. Models with Winefox-compatible
+bones receive them as supplemental clips, including lying flat in bed, kneeling to pet an animal and sitting on
+the ground to relax. A resident serving food holds the dish out in both hands.
 
 ## Colony management and interface
 
@@ -444,8 +396,8 @@ appear in the look pool, one by one or by pack. They need GeckoLib on the client
 ## Colony assistant
 
 With Folkways Assistant installed on both client and server, use the assistant icon on a colony screen,
-or bind **Open colony assistant** in Controls. Pick a provider entry under **Settings**: DeepSeek,
-Anthropic, Google Gemini, or an OpenAI-compatible Chat Completions endpoint.
+or bind **Open colony assistant** in Controls. Pick a shared profile under **Settings**. Start with a provider preset (such as OpenAI, Anthropic, Google Gemini,
+DeepSeek or a local model server), or Custom. Choose the protocol independently and edit the base URL and model.
 Set an API key for endpoints that require one. You can save several entries and select the one to use.
 Then ask things like "Why is Anna idle?" or "What is the colony short of?"
 
@@ -455,33 +407,28 @@ conversation-history text those scripts fetch. Credentials stay on the client. C
 membership, and changes such as renames or path commissions wait for your confirmation by default.
 **Auto-approve: General settings** can approve ordinary colony settings changes. Facility definitions, facility
 parameters and colony script writes always require your explicit confirmation.
-Image input is on by default for every entry. Successful scripts can capture nearby views on the client, up to
-six per run, and send the images to the model. Turn it off for a text-only model; a saved choice is kept.
-Settings are kept in `config/folkways-assistant.json` and keys in
-`config/jpi-mini/credentials.json`.
+Image input is on by default; scripts can then capture nearby views for the model. Turn it off for a text-only model.
+Assistant-only settings are kept in `config/folkways-assistant.json`, shared profiles in
+`config/jpi-mini/profiles.json` and keys in `config/jpi-mini/credentials.json`.
 
-Conversations are saved on the client under `folkways/assistant/sessions/`, per world or server and per player:
-up to 512 KiB each, the latest 20 per folder, and removed after 90 days unused.
+Conversations are saved on the client under `folkways/assistant/sessions/`, per world or server and per player;
+old and excess ones are removed.
 
 The assistant designates facilities from the controls it discovers and your hints, mostly by combining built-in
 routines. When those fall short it writes Starlark routines or trigger conditions, which run on the server
 within step, time and memory limits and may only write controls and read. Saved facilities work for every member, with or without the assistant.
 
 For a player-built machine, such as a door raised by a valve handle, a cannon or a walker, the assistant first reads how
-the machine is connected: power sources, shafts and gears with their ratios, clutches, actuators and the controls that
-reach them. It then tries candidate controls and observes how the mechanism responds before writing the facility.
-Trials can test a walk or aim a cannon mounted on a ship without moving the actual machine or firing a shot.
-Trials exclude Create rails, stations and parcel logistics. The assistant runs one trial at a time, usually lasting a
-few seconds. In the world, the parts the assistant reads are outlined, the control it tries is ringed,
-and the observed movement is played back over the machine.
+the machine is connected and tries candidate controls, observing how the mechanism responds, before writing the
+facility. Trials never move the actual machine or fire a shot, and exclude Create rails, stations and parcel
+logistics. The parts it reads and the control it tries are marked in the world, and the observed movement is played
+back over the machine.
 
 A player-defined facility can offer rides between stops so residents can travel by a custom lift, platform, or ferry.
 
-A facility can declare duty posts at a footing or native seat. A post covers signals and ports in reach
-and any additional named controls. Integrations can extend that coverage. Staffed posts perform signal
-writes and item transfers between covered ports and the resident's pack, including timed sequences.
-Ordinary hauling brings distant stock to the post before the resident loads it. A sequence whose controls
-share a stance can also be performed by one resident after arrival.
+A facility can declare duty posts at a footing or native seat. A staffed post writes signals and moves items
+between the ports in its reach and the resident's pack, including timed sequences; ordinary hauling brings distant
+stock to the post first.
 
 The assistant reads facility definitions at `facilities/<id>/definition`. Script routines use `{source, with}` and can
 load colony libraries from `//scripts/<name>` and standard modules from `@std//<module>`. Cancelling an active script run requires batch approval.

@@ -2,8 +2,13 @@ plugins {
     id "net.neoforged.moddev" version "2.0.141"
 }
 
+// A locally published development build is usable when validating offline before its tag reaches JitPack.
+ext.jpiLocal = gradle.startParameter.offline && file(
+    "${System.getProperty('user.home')}/.m2/repository/io/github/izakyl/jpi-mini-mc/0.1.2/jpi-mini-mc-0.1.2.jar").isFile()
+ext.jpiGroup = jpiLocal ? "io.github.izakyl" : "com.github.IzakyL.jpi-mini"
+
 // The root builds no mod of its own. The suite table places test outputs in their runtime modules.
-def modProjects = ["core", "vanilla", "airline", "assistant"]
+def modProjects = ["core", "vanilla", "airline", "assistant", "talk"]
 def gameTests = new groovy.json.JsonSlurper().parse(file("tests/gametest/suites.json"))
 modProjects.each { name ->
     def mod = project(":${name}")
@@ -62,6 +67,9 @@ def gameTestDirectory = providers.gradleProperty("gameTestDirectory").getOrElse(
 def listTests = providers.gradleProperty("listTests").map { file(it).absolutePath }
 
 repositories {
+    if (jpiLocal) {
+        mavenLocal { content { includeGroup jpiGroup } }
+    }
     maven {
         url = "https://jitpack.io"
         content { includeGroup "com.github.IzakyL.jpi-mini" }
@@ -135,7 +143,7 @@ dependencies {
     if (suites.any { it.saeculariaRuntime }) {
         runtimeOnly files(core.tasks.named("saeculariaRuntime"))
     }
-    runtimeOnly("com.github.IzakyL.jpi-mini:jpi-mini-mc:0.1.0") { transitive = false }
+    runtimeOnly("${jpiGroup}:jpi-mini-mc:0.1.2") { transitive = false }
     runtimeOnly ldlib2Coordinate
     additionalRuntimeClasspath project(":starlarkRuntime")
 
@@ -223,7 +231,7 @@ tasks.register("checkNamespaces", Exec) {
 
 tasks.register("checkV5Namespaces", Exec) {
     group = "verification"
-    description = "Checks that the frozen V5 table maps every published legacy id to an id that exists."
+    description = "Checks the frozen V5 table against live IDs and successors of retired GUI sprites."
     commandLine "python3", "tests/architecture/v5-namespaces.py"
 }
 

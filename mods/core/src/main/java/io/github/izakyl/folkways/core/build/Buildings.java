@@ -4,10 +4,14 @@ import com.google.gson.JsonElement;
 import io.github.izakyl.folkways.core.build.api.BuildingCompletion.Result;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.colony.api.ColonyTopics;
+import net.minecraft.network.chat.Component;
 import io.github.izakyl.folkways.core.state.api.Actor;
 import io.github.izakyl.folkways.core.state.api.Scope;
 import io.github.izakyl.folkways.core.state.api.StateContext;
 import io.github.izakyl.folkways.core.state.api.StateRegistry;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.Interests;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Comparator;
@@ -15,10 +19,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import java.util.function.Function;
 import net.minecraft.resources.ResourceLocation;
@@ -26,10 +32,14 @@ import net.minecraft.server.MinecraftServer;
 
 public final class Buildings {
 
-    private record Cached(long revision, Map<UUID, Building> buildings) {
+    private record Cached(long revision, Map<UUID, Building> buildings, List<Building> list) {
+        Cached(long revision, Map<UUID, Building> buildings) {
+            this(revision, buildings, List.copyOf(buildings.values()));
+        }
     }
 
     private static final Map<Colony, Cached> CACHE = new WeakHashMap<>();
+    private static final Map<Colony, Observations> WATCHES = new WeakHashMap<>();
     private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_core", "buildings");
 
     static Result maintain(Colony colony, ServerLevel level, Blueprint blueprint, BlockPos anchor, Building building) {
@@ -53,6 +63,10 @@ public final class Buildings {
 
     static void unload(Colony colony, MinecraftServer server) {
         CACHE.remove(colony);
+        var watches = WATCHES.remove(colony);
+        if (watches != null) {
+            watches.records.values().forEach(watch -> watch.handle.close());
+        }
         AutomaticMaintenance.unload(colony);
     }
 
@@ -69,6 +83,10 @@ public final class Buildings {
                 building.problems(), building.script());
         }
         put(colony, building);
+        ColonyTopics.record(colony, new ColonyTopics.Topic(ResourceLocation.fromNamespaceAndPath("folkways_core", "built"),
+            new ColonyTopics.Content(ColonyTopics.ContentType.OTHER, ResourceLocation.fromNamespaceAndPath("folkways_core", "building"), 1),
+            building.anchor(), Optional.of(building.id()), Optional.of(Component.literal(building.name())),
+            building.builtAt(), Set.of(), 1));
         return execute(colony, building, inline, true);
     }
 
@@ -96,6 +114,14 @@ public final class Buildings {
         colony.keepEntry(ID, id.toString(), Optional.empty());
         records.remove(id);
         CACHE.put(colony, new Cached(colony.keptRevision(ID), records));
+        var watches = WATCHES.get(colony);
+        if (watches != null) {
+            Observation watch = watches.records.remove(id);
+            watches.pending.remove(id);
+            if (watch != null) {
+                watch.handle.close();
+            }
+        }
         AutomaticMaintenance.dropBuilding(colony, id);
     }
 
@@ -172,20 +198,92 @@ public final class Buildings {
         return cached(colony).buildings().containsKey(id);
     }
 
+    private static final class Observations {
+        final Map<UUID, Observation> records = new LinkedHashMap<>();
+        final Set<UUID> pending = new HashSet<>();
+        long revision = -1;
+    }
+
+    private static final class Observation {
+        final ServerLevel level;
+        final List<BlockPos> cells;
+        final BlockWatch.Handle handle;
+        final Set<BlockPos> occupied = new HashSet<>();
+
+        Observation(ServerLevel level, List<BlockPos> cells, Runnable candidate) {
+            this.level = level;
+            this.cells = cells;
+            handle = BlockWatch.watch(level, BlockWatch.Shape.cells(cells), Interests.NON_AIR, changes -> {
+                for (var change : changes) {
+                    if (change.rebuild()) {
+                        for (BlockPos cell : cells) {
+                            if (change.section() == null || change.section().equals(SectionPos.of(cell))) {
+                                read(cell, change.reason() == BlockWatch.Reason.UNLOADED);
+                            }
+                        }
+                    } else {
+                        read(change.cell(), false);
+                    }
+                }
+                if (occupied.isEmpty()) {
+                    candidate.run();
+                }
+            });
+            cells.forEach(cell -> read(cell, false));
+        }
+
+        void read(BlockPos cell, boolean unloaded) {
+            if (unloaded || !level.isLoaded(cell) || !level.isEmptyBlock(cell)) {
+                occupied.add(cell);
+            } else {
+                occupied.remove(cell);
+            }
+        }
+    }
+
     static void survey(Colony colony, MinecraftServer server) {
-        // Only retire a nonempty record when every recorded cell is loaded and air. Standing buildings
-        // normally reject on their first cell; incomplete observations never retire a record.
-        for (Building building : all(colony)) {
-            if (!building.cells().isEmpty() && building.anchor().level(server).filter(level ->
-                    building.cells().stream().allMatch(cell -> level.isLoaded(cell) && level.isEmptyBlock(cell)))
-                    .isPresent()) {
-                remove(colony, building.id());
+        var watches = WATCHES.computeIfAbsent(colony, ignored -> new Observations());
+        long revision = colony.keptRevision(ID);
+        if (watches.revision != revision) {
+            watches.revision = revision;
+            for (Building building : all(colony)) {
+                if (building.cells().isEmpty()) {
+                    continue;
+                }
+                building.anchor().level(server).ifPresent(level -> {
+                    Observation watch = watches.records.get(building.id());
+                    if (watch == null || watch.level != level || !watch.cells.equals(building.cells())) {
+                        if (watch != null) {
+                            watch.handle.close();
+                        }
+                        watch = new Observation(level, building.cells(), () -> watches.pending.add(building.id()));
+                        watches.records.put(building.id(), watch);
+                        if (watch.occupied.isEmpty()) {
+                            watches.pending.add(building.id());
+                        }
+                    }
+                });
+            }
+            watches.records.keySet().removeIf(id -> {
+                if (!exists(colony, id)) {
+                    watches.records.get(id).handle.close();
+                    return true;
+                }
+                return false;
+            });
+        }
+        for (UUID id : List.copyOf(watches.pending)) {
+            watches.pending.remove(id);
+            Observation watch = watches.records.get(id);
+            if (watch != null && watch.occupied.isEmpty() && watch.cells.stream()
+                    .allMatch(cell -> watch.level.isLoaded(cell) && watch.level.isEmptyBlock(cell))) {
+                remove(colony, id);
             }
         }
     }
 
     public static List<Building> all(Colony colony) {
-        return List.copyOf(cached(colony).buildings().values());
+        return cached(colony).list();
     }
 
     private static Cached cached(Colony colony) {

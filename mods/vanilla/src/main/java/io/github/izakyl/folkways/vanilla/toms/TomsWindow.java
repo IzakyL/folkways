@@ -45,7 +45,7 @@ abstract class TomsWindow extends Screen {
         graphics.pose().translate(0f, 0f, ABOVE);
         graphics.fill(0, 0, width, height, 0x70000000);
         TomsLook.panel(graphics, left, top, panelWidth, panelHeight);
-        graphics.drawString(font, title, left + 8, top + 7, TomsLook.TEXT, false);
+        graphics.drawString(font, title, left + 8, top + (TomsLook.TITLE_HEIGHT - 8) / 2, TomsLook.TITLE, false);
         renderPanel(graphics, mouseX, mouseY, delta);
         super.render(graphics, mouseX, mouseY, delta);
         graphics.pose().popPose();

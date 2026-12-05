@@ -690,6 +690,7 @@ public final class FacilityScriptGameTests {
             rig.colony.keep(DefinedFacilities.ID, saved);
             // Install a fresh service over the on-disk representation and let it take a new snapshot of the world.
             DefinedFacilities.install(Proxies.of(ColonyContext.class, (proxy, method, args) -> switch (method.getName()) {
+                case "activeWhileKept" -> null;
                 case "colony" -> rig.colony;
                 case "server" -> rig.level.getServer();
                 case "share" -> {

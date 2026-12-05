@@ -13,12 +13,23 @@ final class AirportJurisdiction {
 
     static Airport select(Airport raw, List<TowerCoverage.Tower> towers, Predicate<BlockPos> blocked,
                           BlockPos requested) {
-        List<TowerCoverage.Facility> coverage = new ArrayList<>(raw.footprints().stream()
-            .map(area -> TowerCoverage.inspect(area, towers, blocked)).toList());
+        return select(raw, towers, blocked, requested, List.of(), Set.of());
+    }
+
+    static Airport select(Airport raw, List<TowerCoverage.Tower> towers, Predicate<BlockPos> blocked,
+                          BlockPos requested, List<TowerCoverage.Facility> previous, Set<BlockPos> dirty) {
+        List<Footprint> footprints = raw.footprints();
+        List<TowerCoverage.Facility> coverage = new ArrayList<>();
+        boolean reuse = previous.size() == footprints.size() + raw.ground().edges().size();
+        for (Footprint area : footprints) {
+            var old = reuse ? previous.get(coverage.size()) : null;
+            coverage.add(TowerCoverage.inspect(area, TowerCoverage.samples(area), towers, blocked, old, dirty));
+        }
         List<GroundGraph.Edge> edges = new ArrayList<>();
         for (GroundGraph.Edge edge : raw.ground().edges()) {
+            var old = reuse ? previous.get(coverage.size()) : null;
             TowerCoverage.Facility sight = TowerCoverage.inspect(Airport.Rectangle.between(edge.from(), edge.to()),
-                TowerCoverage.samples(edge), towers, blocked);
+                TowerCoverage.samples(edge), towers, blocked, old, dirty);
             coverage.add(sight);
             if (sight.covered()) {
                 edges.add(edge);

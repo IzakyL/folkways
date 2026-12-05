@@ -83,6 +83,7 @@ public final class WaresContent {
         Stations.declare();
         declaring.refinement(Smelt.SMELTING);
         declaring.colony(ID, scope -> {
+            scope.activeWhileHeld(STORE, STATION);
             CraftRecipes recipes = new CraftRecipes(scope.server());
             scope.closed(why -> recipes.closed());
             WaresPresence state = new WaresPresence(scope.colony(), recipes);

@@ -16,6 +16,7 @@ import io.github.izakyl.folkways.core.card.api.notice.Notice;
 import io.github.izakyl.folkways.core.card.api.notice.Sentence;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.effect.perk.PerkPool;
+import io.github.izakyl.folkways.core.facility.api.Operators;
 import io.github.izakyl.folkways.core.front.api.ResidentLines;
 import io.github.izakyl.folkways.core.front.api.ui.Bay;
 import io.github.izakyl.folkways.core.front.api.ui.Children;
@@ -43,6 +44,7 @@ import io.github.izakyl.folkways.core.vocation.api.Vocation;
 import io.github.izakyl.folkways.core.vocation.api.VocationGroup;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +53,8 @@ import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -96,13 +100,15 @@ public final class ResidentsPage implements Draw {
     private Pane detail;
     private boolean detailShown;
     private UIElement tracks;
+    private UIElement facilities;
     private UIElement tracksHeading;
     private UIElement sharedHeading;
     private Perks sharedPerks;
     private final Map<ResourceLocation, Track> tradeTracks = new LinkedHashMap<>();
     private final Map<VocationGroup, UIElement> groupHeadings = new LinkedHashMap<>();
     private UIElement doing;
-    private Label residentName;
+    private final List<UIElement> detailPages = new ArrayList<>();
+    private final List<Button> detailTabs = new ArrayList<>();
     private UIElement marks;
     private TextField nameField;
     private Button renameButton;
@@ -205,20 +211,50 @@ public final class ResidentsPage implements Draw {
         renameButton = rename;
 
         doing = SignLine.of();
-        residentName = Rows.name(Component.empty());
         marks = SignLine.of();
         tracks = Rows.page();
+        facilities = Rows.page();
         Tokens.name(tracks, "folkways.resident.vocations");
-        ScrollerView scroller = Rows.fills(Rows.box());
-        scroller.addScrollViewChild(Rows.page().addChildren(bay(player), tracks));
+        UIElement tabs = Rows.strip();
+        tabs.layout(layout -> layout.gapAll(2));
+        UIElement content = Rows.fills(Rows.page());
+        detailTab(tabs, content, "profile", bay(player));
+        detailTab(tabs, content, "skills", tracks);
+        detailTab(tabs, content, "facilities", facilities);
+        selectDetailTab(0);
 
         UIElement body = Rows.page().addChildren(
-            Rows.strip().addChildren(residentName, marks, back, rename),
-            nameField,
-            Rows.strip().addChildren(Rows.value(Component.translatable("folkways.ui.residents.doing")), doing),
-            scroller);
+            Rows.strip().addChildren(marks, doing, Rows.spacer(), back),
+            Rows.strip().addChildren(nameField, rename),
+            tabs, content);
         body.layout(layout -> layout.flexGrow(1).flexShrink(1).minHeight(0));
         return body;
+    }
+
+    private void detailTab(UIElement tabs, UIElement content, String key, UIElement page) {
+        int index = detailTabs.size();
+        Button tab = new Button().setText(Component.translatable("folkways.resident.detail." + key));
+        tab.layout(layout -> layout.flexGrow(1).flexShrink(1).minWidth(0));
+        tab.setOnClick(event -> selectDetailTab(index));
+        Tokens.name(tab, "folkways.resident.detail." + key);
+        ScrollerView scroll = Rows.fills(Rows.box());
+        scroll.addScrollViewChild(page);
+        detailTabs.add(tab);
+        detailPages.add(scroll);
+        tabs.addChildren(tab);
+        content.addChildren(scroll);
+    }
+
+    private void selectDetailTab(int selected) {
+        for (int index = 0; index < detailTabs.size(); index++) {
+            Button tab = detailTabs.get(index);
+            detailPages.get(index).setDisplay(index == selected);
+            if (index == selected) {
+                tab.addClass("folkways_chosen");
+            } else {
+                tab.removeClass("folkways_chosen");
+            }
+        }
     }
 
     private static UIElement header(PriorityTable columns) {
@@ -402,6 +438,25 @@ public final class ResidentsPage implements Draw {
             }
         }
         tag.put("marks", marks.save());
+        if (colony.isPresent()) {
+            tag.putUUID("colony", colony.get().id());
+            ListTag facilities = new ListTag();
+            var selected = Operators.read(colony.get()).residents()
+                .getOrDefault(body.get().id(), java.util.Set.of());
+            for (var facility : io.github.izakyl.folkways.core.facility.api.Operations.shown(colony.get())) {
+                CompoundTag entry = new CompoundTag();
+                entry.putUUID(ID, facility.id());
+                entry.put(NAME, Pages.text(player.registryAccess(), facility.title()));
+                try {
+                    entry.putLong("at", facility.facility().site().cell().asLong());
+                } catch (RuntimeException unplaced) {
+                    // A facility with no place of its own is told by its title alone.
+                }
+                entry.putBoolean("selected", selected.contains(facility.id()));
+                facilities.add(entry);
+            }
+            tag.put("facilities", facilities);
+        }
         ListTag tracks = new ListTag();
         for (ResourceLocation vocation : Vocations.ids()) {
             CompoundTag track = new CompoundTag();
@@ -637,7 +692,7 @@ public final class ResidentsPage implements Draw {
             return;
         }
         String showing = compound.getString(ID);
-        residentName.setText(Pages.readText(registries, compound.get(NAME)));
+
         SignLine.show(marks, Sentence.load(compound.getList("marks", Tag.TAG_COMPOUND)));
         boolean ownRename = !compound.getBoolean(NAMED);
         if (nameField != null) {
@@ -647,6 +702,7 @@ public final class ResidentsPage implements Draw {
             renameButton.setDisplay(ownRename);
         }
         if (nameField != null && !showing.isEmpty() && !showing.equals(state.filled)) {
+            selectDetailTab(0);
             nameField.setText(Pages.readText(registries, compound.get(NAME)).getString());
             state.filled = showing;
         }
@@ -655,6 +711,47 @@ public final class ResidentsPage implements Draw {
         }
         if (doing != null) {
             SignLine.show(doing, Sentence.load(compound.getList(DOING, Tag.TAG_COMPOUND)));
+        }
+        if (facilities != null && compound.hasUUID("colony")) {
+            facilities.clearAllChildren();
+            facilities.addChildren(Rows.heading(Component.translatable("folkways.operators.facilities")));
+            UUID colony = compound.getUUID("colony");
+            UUID resident = UUID.fromString(showing);
+            ListTag list = compound.getList("facilities", Tag.TAG_COMPOUND);
+            // Two facilities of one title, two furnaces, are told apart by where they stand.
+            Map<String, Integer> titles = new HashMap<>();
+            for (int index = 0; index < list.size(); index++) {
+                titles.merge(Pages.readText(registries, list.getCompound(index).get(NAME)).getString(), 1, Integer::sum);
+            }
+            for (int index = 0; index < list.size(); index++) {
+                CompoundTag entry = list.getCompound(index);
+                UUID facility = entry.getUUID(ID);
+                boolean on = entry.getBoolean("selected");
+                Button toggle = new Button().setText(Component.translatable(
+                    on ? "folkways.operators.selected" : "folkways.operators.unselected"));
+                if (on) {
+                    toggle.addClass("folkways_chosen");
+                }
+                toggle.setOnClick(event -> io.github.izakyl.folkways.core.card.client.ClientCards.press(
+                    colony, facility, new io.github.izakyl.folkways.core.card.net.CardOrders.Press.Set(
+                        -1, "resident_facilities", new io.github.izakyl.folkways.core.facility.api.control.Value.Text(
+                            resident + "/" + !on)), ignored -> { }));
+                Tokens.name(toggle, "folkways.resident.facility." + facility);
+                Component title = Pages.readText(registries, entry.get(NAME));
+                Label name = Rows.name(title);
+                UIElement strip = Rows.strip().addChildren(name);
+                if (entry.contains("at")) {
+                    BlockPos at = BlockPos.of(entry.getLong("at"));
+                    Component where = Component.translatable("folkways.book.facilities.at", at.getX(), at.getY(), at.getZ());
+                    name.style(style -> style.tooltips(title, where.copy().withStyle(ChatFormatting.GRAY)));
+                    if (titles.getOrDefault(title.getString(), 0) > 1) {
+                        Label place = Rows.value(where);
+                        place.textStyle(style -> style.textColor(Rows.QUIET));
+                        strip.addChildren(place);
+                    }
+                }
+                facilities.addChildren(strip.addChildren(toggle));
+            }
         }
         if (tracks == null) {
             return;

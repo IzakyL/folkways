@@ -59,9 +59,13 @@ public final class LivingPreemptionGameTests {
     public static void abstractEffortSeparatesFoodFromTimeAndPersistsFractions(GameTestHelper helper) {
         Colony colony = Colonies.mint(helper.getLevel().getServer());
         Body body = PersonBody.RESIDENT.get().create(helper.getLevel());
+        var savedBody = body.mob().saveWithoutId(new net.minecraft.nbt.CompoundTag());
+        savedBody.put("innate_traits", new net.minecraft.nbt.ListTag());
+        body.mob().load(savedBody);
         body.mob().moveTo(helper.absolutePos(new BlockPos(1, 2, 1)).getCenter());
         helper.getLevel().addFreshEntity(body.mob());
         colony.hold(PersonContent.ID, Claimed.Entity.of(body.mob())).orElseThrow();
+        body.joinColony(colony.id());
         try {
             WorkExertion.performed(body.mob(), 2, 1, 3);
             colony.service(LivingContent.ID, LivingPresence.class).orElseThrow()

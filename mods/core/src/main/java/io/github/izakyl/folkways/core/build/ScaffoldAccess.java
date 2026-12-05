@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -29,7 +30,7 @@ final class ScaffoldAccess {
     }
 
     static Optional<List<BlockPos>> find(ServerLevel level, BlockPos focus, Predicate<BlockPos> clear,
-            int minHeight, int maxHeight, Predicate<BlockPos> base) {
+            int minHeight, int maxHeight, Predicate<BlockPos> base, Consumer<BlockPos> read) {
         List<BlockPos> ends = new ArrayList<>();
         for (int dx = -WORK_SPAN; dx <= WORK_SPAN; dx++) {
             for (int dz = -WORK_SPAN; dz <= WORK_SPAN; dz++) {
@@ -52,7 +53,7 @@ final class ScaffoldAccess {
                 Across across = open.removeFirst();
                 BlockPos origin = across.end();
                 Optional<List<BlockPos>> column = columns.computeIfAbsent(origin,
-                    pos -> column(level, pos, clear, minHeight, maxHeight, base));
+                    pos -> column(level, pos, clear, minHeight, maxHeight, base, read));
                 if (column.isPresent()) {
                     List<BlockPos> support = column.get();
                     int score = support.size() + 2 * (across.cells().size() - 1);
@@ -85,13 +86,14 @@ final class ScaffoldAccess {
     }
 
     private static Optional<List<BlockPos>> column(ServerLevel level, BlockPos top, Predicate<BlockPos> clear,
-            int minHeight, int maxHeight, Predicate<BlockPos> base) {
+            int minHeight, int maxHeight, Predicate<BlockPos> base, Consumer<BlockPos> read) {
         List<BlockPos> down = new ArrayList<>();
         BlockPos cell = top;
         while (down.size() < maxHeight && clear.test(cell)) {
             down.add(cell);
             cell = cell.below();
         }
+        read.accept(cell);
         if (down.size() < minHeight || !level.hasChunkAt(cell)
                 || !level.getBlockState(cell).isFaceSturdy(level, cell, Direction.UP) || !base.test(cell.above())) {
             return Optional.empty();

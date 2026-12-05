@@ -92,10 +92,12 @@ test("RTS real pointer and keyboard inputs select, bind, queue, stop, suspend an
     // bind cell would bind, which is its job).
     const beforeFrame = await client.run(READ_CLIENT);
     const frameTop = boxes[0].height - beforeFrame.barHeight;
-    // Nothing is bound yet: the dock is the cell that binds the selection to the first free group.
+    // Group 0 always represents the player; the bind cell adds the selection to the first free group.
     const dock = beforeFrame.buttons;
-    expect(dock.map(hit => hit.kind), "with a selection and no groups the dock offers only to bind one").toEqual(["BIND"]);
-    const dockX = (dock[0].x + dock[dock.length - 1].x + dock[dock.length - 1].width) / 2;
+    expect(dock.map(hit => hit.kind), "with no bound groups the dock offers group 0 and bind").toEqual(["GROUP", "BIND"]);
+    expect(dock[0].slot).toBe(0);
+    const bindCell = dock[1];
+    const dockX = bindCell.x + bindCell.width / 2;
     for (const button of ["right"] as const) {
       await input.click(client, { x: dockX, y: frameTop }, { button });
       if (button === "right") {
@@ -168,13 +170,13 @@ test("RTS real pointer and keyboard inputs select, bind, queue, stop, suspend an
     expect(unbound.server.owned).toEqual([true, true, true]);
 
     // A group cell shows pressed exactly while its members are the selection, whether recalled by key or cell; the
-    // dock shows only the groups that have members.
+    // dock always shows group 0 as well as the groups that have members.
     const groupTextures = async (slots: number[]) => {
       await frames(client, 3);
       const state = await client.run(READ_CLIENT);
       const groups = state.buttons.filter(hit => hit.kind === "GROUP");
-      expect(groups.map(hit => hit.slot)).toEqual(state.control.groups
-        .map((members, index) => members.length > 0 ? index + 1 : 0).filter(slot => slot > 0));
+      expect(groups.map(hit => hit.slot)).toEqual([0, ...state.control.groups.slice(0, 9)
+        .map((members, index) => members.length > 0 ? index + 1 : 0).filter(slot => slot > 0)]);
       expect(groups.filter(hit => hit.texture === "pressed").map(hit => hit.slot)).toEqual(slots);
     };
     const bind = async (slot: number, members: string[]) => {

@@ -1,0 +1,19 @@
+{
+  "translation": "folkways.trait.chatty",
+  "weights": {
+    "chat": 1.5
+  },
+  "modifiers": [
+    {
+      "op": "multiply",
+      "stat": "folkways_core:social_recovery",
+      "value": 1.2
+    }
+  ],
+  "excludes": [
+    "folkways_vanilla:reserved"
+  ],
+  "compatibility": {
+    "folkways_vanilla:chatty": 10
+  }
+}

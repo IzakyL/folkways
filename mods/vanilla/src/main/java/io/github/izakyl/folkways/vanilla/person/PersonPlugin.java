@@ -13,6 +13,7 @@ import io.github.izakyl.folkways.vanilla.person.fear.FearContent;
 import io.github.izakyl.folkways.vanilla.person.living.Housing;
 import io.github.izakyl.folkways.vanilla.person.living.LivingContent;
 import io.github.izakyl.folkways.vanilla.person.living.LivingInlay;
+import io.github.izakyl.folkways.vanilla.person.living.MoodSparks;
 import io.github.izakyl.folkways.vanilla.person.look.LookPool;
 import io.github.izakyl.folkways.vanilla.person.look.LookSet;
 import io.github.izakyl.folkways.vanilla.person.look.LooksPage;
@@ -30,7 +31,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 
@@ -46,6 +46,7 @@ public final class PersonPlugin {
 
     public static void install(IEventBus modBus) {
         PersonBody.register(modBus);
+        MoodSparks.register(modBus);
         modBus.addListener(PersonBody::createAttributes);
         modBus.addListener(Declaring.class, event -> {
             event.locomotion(Walking.INSTANCE);
@@ -76,13 +77,15 @@ public final class PersonPlugin {
         modBus.addListener(ResidentLooks::registerDataPackRegistry);
         modBus.addListener(LookSet::registerDataPackRegistry);
         modBus.addListener(ResidentNames::registerDataPackRegistry);
+        modBus.addListener(io.github.izakyl.folkways.vanilla.person.trait.Traits::register);
+        modBus.addListener(io.github.izakyl.folkways.vanilla.person.living.ImmigrationTier::register);
         modBus.addListener(ResidentModelPackets::registerPayloads);
         NeoForge.EVENT_BUS.addListener(ResidentModels::onAddReloadListener);
         NeoForge.EVENT_BUS.addListener(LivingContent::exerted);
+        NeoForge.EVENT_BUS.addListener(LivingContent::damaged);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, LivingContent::monsterSlain);
         NeoForge.EVENT_BUS.addListener(LivingContent::petRemoved);
         PackKeeps.add(LivingContent::rations);
-        NeoForge.EVENT_BUS.addListener(BlockEvent.BreakEvent.class, LivingContent::blockChanged);
-        NeoForge.EVENT_BUS.addListener(BlockEvent.EntityPlaceEvent.class, LivingContent::blockChanged);
         NeoForge.EVENT_BUS.addListener(ResidentModelPackets::onPlayerLoggedIn);
         NeoForge.EVENT_BUS.addListener(ServerStoppingEvent.class, event -> ResidentModels.forgetServer());
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> ResidentModels.forgetServer());

@@ -9,6 +9,7 @@ import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
 import io.github.izakyl.folkways.core.front.api.Category;
 import io.github.izakyl.folkways.core.front.api.Shape;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.LonePanel;
 import io.github.izakyl.folkways.core.front.api.ui.Pane;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
@@ -32,7 +33,7 @@ final class ShapePicker {
     static final String TOKEN = "folkways.book.pick";
     private static final float WIDTH = 220f;
     private static final float HEIGHT = 300f;
-    private static final int OFF = 0xFF8F7F62;
+    private static final int OFF = Inks.PALE;
 
     private ShapePicker() {
     }

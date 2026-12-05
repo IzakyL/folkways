@@ -15,6 +15,7 @@ import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.Operating;
 import io.github.izakyl.folkways.core.facility.api.Operations;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
@@ -53,7 +54,7 @@ final class BookFacilities {
     static final int MOST = 200;
     private static final int PERIOD = 20;
     private static final int TITLE_SHARE = 40;
-    static final int TROUBLE = 0xFF9A3324;
+    static final int TROUBLE = Inks.BAD;
     static final ResourceLocation DEFINED = ResourceLocation.fromNamespaceAndPath("folkways_core", "defined");
     private static final ResourceLocation FACILITY = ResourceLocation.withDefaultNamespace("lever");
 
@@ -168,7 +169,7 @@ final class BookFacilities {
     private static Entry entry(MinecraftServer server, Operating operating) {
         ResourceLocation kind = operating.kind();
         Component kindName = operating instanceof HeldFacilities.Held held
-            ? held.title()
+            ? held.kindName()
             : Component.translatableWithFallback(
                 "folkways.book.facilities.kind." + kind.getNamespace() + "." + kind.getPath(), kind.toString());
         List<Line> lines = List.of();
@@ -284,7 +285,7 @@ final class BookFacilities {
             .ifPresent(words -> tip.add(words.copy().withStyle(entry.trouble() ? ChatFormatting.RED
                 : ChatFormatting.GRAY)));
         if (entry.group() != Group.DISTRICTS) {
-            tip.add(Component.translatable("folkways.book.facilities.open").withStyle(ChatFormatting.DARK_GRAY));
+            tip.add(Component.translatable("folkways.book.facilities.open").withStyle(ChatFormatting.GRAY));
             press.setOnClick(event -> BookCards.open(colony, entry.id()));
         }
         press.style(style -> style.tooltips(tip.toArray(Component[]::new)));

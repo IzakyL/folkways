@@ -48,6 +48,7 @@ final class FarmPresence implements HoldingKind {
     private final Sweep sweep;
 
     private final Map<Plot, Field> fields = new LinkedHashMap<>();
+    private final Map<Plot, List<ZoneView>> zones = new LinkedHashMap<>();
 
     private final PastDay made = new PastDay();
 
@@ -91,11 +92,15 @@ final class FarmPresence implements HoldingKind {
         long stamp = ++sweeps;
         FrontView front = Fronts.of(colony);
         Set<Plot> chosen = new LinkedHashSet<>();
+        zones.clear();
         for (ColonyView view : colony.views(server)) {
             ServerLevel level = view.level();
             for (ZoneView plot : front.zonesIn(view.level())) {
                 if (plot.delegation().equals(FarmingContent.PLOT)) {
-                    scan(level, plot, stamp).ifPresent(chosen::add);
+                    scan(level, plot, stamp).ifPresent(key -> {
+                        chosen.add(key);
+                        zones.computeIfAbsent(key, ignored -> new ArrayList<>()).add(plot);
+                    });
                 }
             }
         }
@@ -107,6 +112,7 @@ final class FarmPresence implements HoldingKind {
     }
 
     public void closed(Closing why) {
+        made.untally();
         retireAllBut(Set.of());
         keepMade();
     }
@@ -131,9 +137,17 @@ final class FarmPresence implements HoldingKind {
 
     public List<Grown> goals(ColonyView view) {
         List<Grown> goals = new ArrayList<>();
-        for (Field field : fields.values()) {
-            field.chores().forEach(chores -> chores.goals(view.level(), goals));
-        }
+        fields.forEach((key, field) -> {
+            List<Grown> work = new ArrayList<>();
+            field.chores().forEach(chores -> chores.goals(view.level(), work));
+            for (Grown goal : work) {
+                var ground = goal.nodes().getFirst().spec().site().where();
+                var owner = zones.getOrDefault(key, List.of()).stream()
+                    .filter(zone -> ground.in(view.level()) && zone.cells().contains(ground.block(view.level())))
+                    .map(ZoneView::id).findFirst();
+                goals.add(owner.map(goal::atFacility).orElse(goal));
+            }
+        });
         return goals;
     }
 

@@ -81,6 +81,9 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     private static final Map<UUID, Entity> SEEN = new HashMap<>();
     private int unitsIn;
     private final Map<Integer, List<UUID>> shortcuts = new HashMap<>();
+    private final PlayerWalk playerWalk = new PlayerWalk();
+    private boolean playerSelected;
+    private boolean recallingPlayer;
     private final Map<UUID, LivingEntity> residents = new LinkedHashMap<>();
     private final List<WorldPos> route = new ArrayList<>();
     private Context context;
@@ -601,6 +604,10 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 if (!state.accepted() && userOperation) {
                     fail("folkways.combat.error.rejected");
                 }
+                if (state.operation() == CombatControlPacket.Operation.RECALL) {
+                    playerSelected = state.accepted() && recallingPlayer;
+                    recallingPlayer = false;
+                }
                 Set<UUID> nextVehicles = state.selection().stream()
                     .filter(id -> unit(id).filter(value -> value.kind() == UnitSnapshot.Kind.VEHICLE).isPresent())
                     .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
@@ -625,6 +632,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 for (int slot = 1; slot <= 9; slot++) {
                     shortcuts.put(slot, state.groups().get(slot - 1));
                 }
+                shortcuts.put(0, state.groups().getLast());
                 boolean stableHeartbeat =
                     state.accepted()
                     && state.operation() == CombatControlPacket.Operation.HEARTBEAT
@@ -1043,6 +1051,16 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
 
     private void order(double x, double y, boolean smart) {
         boolean attack = attackMoveMode;
+        if (playerSelected) {
+            Optional<WorldPos> point = ground(x, y);
+            if (point.isEmpty() || !playerWalk.start(Minecraft.getInstance().player, point.get())) {
+                fail("folkways.rts.ground_required");
+            } else {
+                moveMarker = point.get();
+                markerUntil = Util.getMillis() + 3000;
+            }
+            return;
+        }
         if (selected.isEmpty() && vehicles.isEmpty() && !facilities.isEmpty()) {
             if (smart) {
                 defaultFacilityTarget(x, y);
@@ -1206,6 +1224,12 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                     }
                 }
             }
+            if (projection.bounds(minecraft.player.getBoundingBox())
+                    .filter(bounds -> bounds.contains(endX, endY)).isPresent()
+                    && minecraft.player.distanceToSqr(minecraft.gameRenderer.getMainCamera().getPosition()) < nearest) {
+                shortcut(0, false);
+                return true;
+            }
             if (pointed != null) {
                 next.add(pointed);
             } else {
@@ -1291,12 +1315,12 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             }
         }
         int slot =
-            keyCode >= GLFW.GLFW_KEY_1 && keyCode <= GLFW.GLFW_KEY_9
+            keyCode >= GLFW.GLFW_KEY_0 && keyCode <= GLFW.GLFW_KEY_9
             ? keyCode - GLFW.GLFW_KEY_0
-            : keyCode >= GLFW.GLFW_KEY_KP_1 && keyCode <= GLFW.GLFW_KEY_KP_9
+            : keyCode >= GLFW.GLFW_KEY_KP_0 && keyCode <= GLFW.GLFW_KEY_KP_9
             ? keyCode - GLFW.GLFW_KEY_KP_0
-            : 0;
-        if (slot > 0) {
+            : -1;
+        if (slot >= 0) {
             if (!ready()) {
                 return true;
             }
@@ -1314,7 +1338,8 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             armed = Command.NONE;
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE && (!selected.isEmpty() || !vehicles.isEmpty() || !facilities.isEmpty())) {
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE
+                && (playerSelected || !selected.isEmpty() || !vehicles.isEmpty() || !facilities.isEmpty())) {
             vehicles.clear();
             facilities.clear();
             replaceSelection(Set.of());
@@ -1330,6 +1355,16 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     private void command(KeyMapping mapping) {
         dragging = false;
         if (!ready()) {
+            return;
+        }
+        if (playerSelected) {
+            if (mapping == CombatKeys.MOVE) {
+                arm(Command.MOVE);
+            } else if (mapping == CombatKeys.STOP) {
+                playerWalk.clear();
+            } else if (mapping == CombatKeys.RELEASE) {
+                replaceSelection(Set.of());
+            }
             return;
         }
         if (selected.isEmpty() && vehicles.isEmpty() && facilities.isEmpty()) {
@@ -1380,6 +1415,9 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             fail("folkways.rts.syncing");
             return;
         }
+        playerSelected = false;
+        recallingPlayer = false;
+        playerWalk.clear();
         if (!selected.equals(next)) {
             clearRoute();
         }
@@ -1396,6 +1434,8 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             return;
         }
         if (!bind) {
+            recallingPlayer = slot == 0;
+            playerWalk.clear();
             clearRoute();
             vehicles.clear();
             facilities.clear();
@@ -1557,6 +1597,9 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         if (limit < DOCK_ROOM) {
             limit = screenWidth;
             floor = windows.stream().mapToInt(ScreenRectangle::top).min().orElse(floor) - DOCK_CLEARANCE + DOCK_MARGIN;
+        }
+        if (playerSelected) {
+            chosen.add(minecraft.player.getUUID());
         }
         cards.render(graphics, mouseX, mouseY, chosen, residents, listedFacilities().stream().map(UnitSnapshot.Unit::id)
             .collect(java.util.stream.Collectors.toSet()), shortcuts, visibleFailure(), limit, floor);
@@ -2029,6 +2072,8 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
 
     @Override
     public void cancel() {
+        playerWalk.clear();
+        playerSelected = false;
         dragging = false;
         clearFailure();
         attackMoveMode = false;
@@ -2059,7 +2104,23 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         CombatPackets.clearRoute();
     }
 
+    void movePlayer(net.minecraft.client.player.Input input) {
+        if (Overhead.sendsPlayerPosition(Minecraft.getInstance().player)) {
+            // The view's keyboard belongs to its camera. Only click-to-walk supplies body input.
+            input.forwardImpulse = input.leftImpulse = 0;
+            input.up = input.down = input.left = input.right = input.jumping = false;
+        }
+        if (active() && playerSelected && Minecraft.getInstance().player != null) {
+            playerWalk.input(Minecraft.getInstance().player, input);
+        } else {
+            playerWalk.clear();
+        }
+    }
+
     void reset() {
+        playerWalk.clear();
+        playerSelected = false;
+        recallingPlayer = false;
         SEEN.clear();
         clearFailure();
         if (Minecraft.getInstance().getConnection() != null) {

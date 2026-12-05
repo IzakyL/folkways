@@ -33,6 +33,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
@@ -58,6 +59,26 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class GrassSourcesGameTests {
     @SubscribeEvent
     public static void register(RegisterGameTestsEvent event) { event.register(GrassSourcesGameTests.class); }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core")
+    public static void grassIndexObservesNewAndRemovedGrass(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos first = helper.absolutePos(new BlockPos(3, 1, 3));
+        BlockPos second = first.east();
+        level.setBlockAndUpdate(first, Blocks.GRASS_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(second, Blocks.GRASS_BLOCK.defaultBlockState());
+        try (GrassIndex index = new GrassIndex(level, Set.of(first, second))) {
+            helper.assertTrue(index.first().isEmpty(), "empty geometry is indexed");
+            level.setBlockAndUpdate(second.above(), Blocks.SHORT_GRASS.defaultBlockState());
+            helper.assertValueEqual(index.first(), Optional.of(second), "new grass is indexed immediately");
+            level.setBlockAndUpdate(first.above(), Blocks.SHORT_GRASS.defaultBlockState());
+            level.removeBlock(second.above(), false);
+            helper.assertValueEqual(index.first(), Optional.of(first), "removed grass is not retained");
+            level.removeBlock(first.above(), false);
+            helper.assertTrue(index.first().isEmpty(), "the last grass disappears");
+        }
+        helper.succeed();
+    }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core")
     public static void realShortGrassNeedsTheRealHeadSlotAndDeliversNativeModSeeds(GameTestHelper helper) {

@@ -14,6 +14,7 @@ import io.github.izakyl.folkways.core.inventory.api.StoreRule;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.plan.api.Grown;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
+import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.TaskTools;
 import io.github.izakyl.folkways.core.shell.create.firefighting.HoseSessions;
@@ -245,6 +246,8 @@ final class FirefightingPresence {
             .leaves(List.of(new Amount(item, 1)))
             .vocation(DamageControlContent.trade())
             .doing(DamageControlContent.REFILLING)
+            .gesture(WorkGesture.SWING)
+            .focus(source.cell())
             .done();
         return new Node() {
             public NodeSpec spec() {

@@ -16,6 +16,7 @@ final class Fitness {
     enum Unfit {
         BOUND_ELSEWHERE,
         NO_LICENCE,
+        NOT_ASSIGNED,
         NO_TOOL,
         NO_ROOM
     }
@@ -38,6 +39,9 @@ final class Fitness {
             return Optional.of(Unfit.BOUND_ELSEWHERE);
         }
         for (NodeSpec step : work.steps()) {
+            if (step.facility().filter(facility -> !hand.operators().allows(facility)).isPresent()) {
+                return Optional.of(Unfit.NOT_ASSIGNED);
+            }
             if (!hand.takes(step.vocation())) {
                 return Optional.of(Unfit.NO_LICENCE);
             }

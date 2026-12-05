@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.cookery.pot;
 
+import io.github.izakyl.folkways.core.work.support.WorkerTopics;
 import com.github.ysbbbbbb.kaleidoscopecookery.api.blockentity.IPot;
 import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.PotBlockEntity;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.tag.TagMod;
@@ -21,7 +22,7 @@ import io.github.izakyl.folkways.core.work.api.ToolNeed;
 import io.github.izakyl.folkways.core.work.api.ToolUse;
 import io.github.izakyl.folkways.core.work.api.WorkAction;
 import io.github.izakyl.folkways.core.work.api.WorkEffort;
-import io.github.izakyl.folkways.core.work.api.WorkGesture;
+import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.work.api.WorkHolding;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
@@ -47,6 +48,7 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
@@ -97,7 +99,7 @@ final class PotWork implements KitchenWork, ProcessLoop.Steps {
             .tools(shovel ? List.of(new ToolUse(SHOVEL, 0)) : List.of()).effort(WorkEffort.NONE)
             .estimate((int) Math.min(Integer.MAX_VALUE, ((long) plan.recipe().time() + (plan.mode() == PotPlan.Mode.DARK ? 800L : 0L) + 20L * (plan.recipe().stirFryCount() + 2)) * runs))
             .doing(CookeryContent.COOKING, plan.produces()).done();
-        recoveryGoal = recovering ? Grown.of(this) : null;
+        recoveryGoal = recovering ? bookings.recovery(at, this) : null;
         closure = new KitchenClosure(how -> {
             if (recoveryHold != null) {
                 recoveryHold.release(how);
@@ -451,6 +453,7 @@ final class PotWork implements KitchenWork, ProcessLoop.Steps {
                 }
                 PotBatch.clear(pot);
                 nudge();
+                if (targetMet) WorkerTopics.items(level, who, ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "cooked"), at, taken.outputs());
                 return new Outcome.Done(List.of(), taken.outputs(), targetMet ? Optional.of(new Xp(WaresContent.trade(), plan.count())) : Optional.empty(), supplied.get().unused());
             } catch (RuntimeException | LinkageError broken) {
                 before.restore(level);

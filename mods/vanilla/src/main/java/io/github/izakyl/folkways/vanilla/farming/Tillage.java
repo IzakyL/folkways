@@ -28,6 +28,7 @@ final class Tillage {
     static final TagKey<Block> WEEDS = tag("weeds");
     static final TagKey<Block> FLOWERS = tag("flowers");
     static final TagKey<Block> TILLABLE_UNDER_WEEDS = tag("tillable_under_weeds");
+    static final TagKey<Block> SOIL_TO_PREPARE = tag("soil_to_prepare");
 
     // What a plot lets its residents pull up: flowers are often planted on purpose, so each is the plot's own choice.
     record Clearing(boolean grass, boolean flowers) {
@@ -53,7 +54,8 @@ final class Tillage {
         }
         // The work clears what is in the way and asks the hoe again before turning the soil.
         return clearing.clearsForTilling(level.getBlockState(ground.above()))
-            && hoe.canPerformAction(ItemAbilities.HOE_TILL) && state.is(TILLABLE_UNDER_WEEDS);
+            && hoe.canPerformAction(ItemAbilities.HOE_TILL)
+            && (state.is(TILLABLE_UNDER_WEEDS) || state.is(SOIL_TO_PREPARE));
     }
 
     static Optional<BlockState> tilled(Level level, BlockPos ground, BlockState state, ItemStack hoe) {
@@ -63,6 +65,7 @@ final class Tillage {
         Vec3 hit = Vec3.atCenterOf(ground);
         UseOnContext context = new UseOnContext(level, null, InteractionHand.MAIN_HAND, hoe,
             new BlockHitResult(hit, Direction.UP, ground, false));
+        boolean prepare = state.is(SOIL_TO_PREPARE);
         for (int pass = 0; pass < 3; pass++) {
             BlockState turned = state.getToolModifiedState(context, ItemAbilities.HOE_TILL, true);
             if (turned == null || turned.equals(state)) {
@@ -73,7 +76,9 @@ final class Tillage {
             }
             state = turned;
         }
-        return Optional.empty();
+        // A field is already marked for cultivation. Prepare natural soils the vanilla hoe cannot turn,
+        // without extending this fallback to stone, paving or other building materials.
+        return prepare ? Optional.of(Blocks.FARMLAND.defaultBlockState()) : Optional.empty();
     }
 
     private static TagKey<Block> tag(String path) {

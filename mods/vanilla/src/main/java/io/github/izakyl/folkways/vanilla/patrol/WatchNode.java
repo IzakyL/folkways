@@ -12,10 +12,12 @@ import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.core.work.api.Xp;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
+import io.github.izakyl.folkways.vanilla.combat.weapon.ResidentWeapons;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
 
 // Standing a while at one stop of a beat, which wards the ground round it and puts the patroller on duty.
 final class WatchNode implements Node {
@@ -34,6 +36,11 @@ final class WatchNode implements Node {
             .vocation(PatrolContent.trade())
             .doing(PatrolContent.PATROLLING)
             .done();
+    }
+
+    @Override
+    public Optional<ItemStack> heldPresentation(Worker worker) {
+        return ResidentWeapons.presentation(worker, null);
     }
 
     @Override

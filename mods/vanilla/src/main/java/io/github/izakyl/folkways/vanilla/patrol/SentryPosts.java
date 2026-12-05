@@ -406,7 +406,7 @@ public final class SentryPosts implements HoldingKind, ColonyPanel {
 
     @Override
     public List<Card.Row> rows(Page page, ColonyView view) {
-        if (page != Page.RESIDENTS) {
+        if (page != Page.FACILITIES) {
             return List.of();
         }
         List<Card.Row> rows = new ArrayList<>();

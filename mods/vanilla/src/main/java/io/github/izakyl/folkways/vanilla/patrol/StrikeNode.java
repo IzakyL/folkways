@@ -25,6 +25,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
 
 // BodyRunner owns the attack and its drawn weapon, including a weapon's continuing engagement.
 final class StrikeNode implements Node {
@@ -54,6 +55,11 @@ final class StrikeNode implements Node {
             .doing(PatrolContent.FIGHTING)
             .focus(site.cell())
             .done();
+    }
+
+    @Override
+    public Optional<ItemStack> heldPresentation(Worker worker) {
+        return ResidentWeapons.presentation(worker, standing((ServerLevel) worker.body().level()));
     }
 
     @Override

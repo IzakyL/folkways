@@ -1,9 +1,13 @@
 package io.github.izakyl.folkways.vanilla.warfare;
 
+import com.atsuishio.superbwarfare.block.AircraftCatapultBlock;
+import com.atsuishio.superbwarfare.block.CatapultControllerBlock;
+import com.atsuishio.superbwarfare.init.ModBlocks;
 import com.atsuishio.superbwarfare.init.ModEntities;
 import com.atsuishio.superbwarfare.init.ModItems;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.combat.api.FireControl;
+import io.github.izakyl.folkways.core.combat.api.LandingSites;
 import io.github.izakyl.folkways.core.combat.api.SpottedTargets.Spot;
 import io.github.izakyl.folkways.core.command.combat.net.FacilityOrders;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
@@ -11,17 +15,22 @@ import io.github.izakyl.folkways.core.facility.api.Operating;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.testing.ShootRoutine;
+import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicBoolean;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -35,6 +44,42 @@ public final class WarfareFacilityGameTests {
     @SubscribeEvent
     public static void register(RegisterGameTestsEvent event) {
         event.register(WarfareFacilityGameTests.class);
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", batch = "warfare", template = "warfare_range")
+    public static void runwayAccessoryCacheObservesBlockEditsImmediately(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos start = helper.absolutePos(new BlockPos(4, 1, 4));
+        BlockPos controller = start.west();
+        var rail = ModBlocks.AIRCRAFT_CATAPULT.get().defaultBlockState()
+            .setValue(AircraftCatapultBlock.FACING, Direction.EAST);
+        var control = ModBlocks.CATAPULT_CONTROLLER.get().defaultBlockState()
+            .setValue(CatapultControllerBlock.FACING, Direction.EAST);
+        var site = new LandingSites.Site("cache-test:" + start, "Cache test", LandingSites.Kind.RUNWAY_END,
+            WorldPos.of(level, start.above()), Direction.EAST.toYRot(), 4, 2);
+        AtomicBoolean offered = new AtomicBoolean(true);
+        LandingSites.register(world -> world == level && offered.get() ? List.of(site) : List.of());
+        Cleanup.on(helper, () -> offered.set(false));
+        java.util.function.Supplier<LandingSites.Site> read = () -> LandingSites.in(level).stream()
+            .filter(found -> found.id().equals(site.id())).findFirst().orElseThrow();
+        level.setBlockAndUpdate(controller, control);
+        level.setBlockAndUpdate(start, rail);
+        level.setBlockAndUpdate(start.east(), rail);
+        helper.assertValueEqual(read.get().catapults().size(), 1, "initial accessory is observed");
+        level.setBlockAndUpdate(start.east(), Blocks.AIR.defaultBlockState());
+        helper.assertValueEqual(read.get().catapults().getFirst().length(), 1,
+            "an edit inside the cached geometry is visible in the same tick");
+        level.setBlockAndUpdate(controller, Blocks.AIR.defaultBlockState());
+        helper.assertTrue(read.get().catapults().isEmpty(),
+            "a removed controller outside the runway's first row invalidates its accessory");
+        level.setBlockAndUpdate(controller, control);
+        helper.assertValueEqual(read.get().catapults().size(), 1, "a previously missing accessory can be rediscovered");
+        offered.set(false);
+        LandingSites.in(level);
+        level.setBlockAndUpdate(controller, Blocks.AIR.defaultBlockState());
+        offered.set(true);
+        helper.assertTrue(read.get().catapults().isEmpty(), "a retired and restored site is surveyed afresh");
+        helper.succeed();
     }
 
     @GameTest(templateNamespace = "folkways_vanilla", batch = "warfare", template = "warfare_range",

@@ -130,6 +130,7 @@ public final class BuildingScriptGameTests {
         Buildings.survey(colony, level.getServer());
         helper.assertTrue(Buildings.all(colony).contains(building), "standing building is retained");
         level.removeBlock(at, false);
+        io.github.izakyl.folkways.core.world.api.BlockWatch.flush(level.getServer());
         Buildings.survey(colony, level.getServer());
         helper.assertTrue(Buildings.all(colony).isEmpty(), "fully torn down building is retired");
         colony.raze();
@@ -195,7 +196,7 @@ public final class BuildingScriptGameTests {
             }
             source.append("""
                 def on_built(b):
-                    set("fields/large", {"field": "beauty", "at": b.local(0, 0, 0),
+                    set("fields/large", {"field": "comfort", "at": b.local(0, 0, 0),
                                          "strength": v0, "radius": 8})
                 """);
             var record = Buildings.completed(colony, record(helper, "pattern:" + PATTERN, where, 1),
@@ -246,7 +247,7 @@ public final class BuildingScriptGameTests {
         var source = "pattern:" + PATTERN;
         Buildings.completed(colony, record(helper, source, at, 2), Optional.of("""
             def on_built(b):
-                set("fields/captured", {"field": "beauty", "at": b.local(0, 0, 0), "strength": 3, "radius": 8})
+                set("fields/captured", {"field": "comfort", "at": b.local(0, 0, 0), "strength": 3, "radius": 8})
             """));
         var original = Buildings.all(colony).getFirst();
         Buildings.undo(colony, original);
@@ -304,18 +305,18 @@ public final class BuildingScriptGameTests {
         var colony = Colonies.mint(level.getServer());
         var at = helper.absolutePos(new BlockPos(2, 1, 2));
         try {
-            double before = Fields.value(level, Fields.BEAUTY, at);
+            double before = Fields.value(level, Fields.COMFORT, at);
             var building = Buildings.completed(colony, record(helper, "pattern:" + PATTERN, at, 1),
                 Optional.of("""
                     def on_built(b):
-                        set("fields/garden", {"field": "beauty", "at": b.local(0, 0, 0),
+                        set("fields/garden", {"field": "comfort", "at": b.local(0, 0, 0),
                                               "strength": 3, "radius": 8})
                     """));
             helper.assertValueEqual(building.ledger().size(), 1, "field registered: " + building.problems());
-            helper.assertTrue(Fields.value(level, Fields.BEAUTY, at) > before, "beauty raised");
+            helper.assertTrue(Fields.value(level, Fields.COMFORT, at) > before, "comfort raised");
             helper.assertTrue(Buildings.undo(colony, building).failed().isEmpty(), "undo field");
             helper.assertTrue(Fields.published(level, colony.id()).isEmpty(), "field withdrawn");
-            helper.assertTrue(Fields.value(level, Fields.BEAUTY, at) == before, "beauty restored");
+            helper.assertTrue(Fields.value(level, Fields.COMFORT, at) == before, "comfort restored");
             helper.succeed();
         } finally {
             colony.raze();

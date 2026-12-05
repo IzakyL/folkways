@@ -1,0 +1,37 @@
+plugins {
+    id "net.neoforged.moddev"
+    id "java-library"
+    id "maven-publish"
+}
+
+ext.modId = "folkways_talk"
+ext.modName = "folkways-talk"
+apply from: rootProject.file("gradle/mod.gradle")
+evaluationDependsOn(":vanilla")
+evaluationDependsOn(":core")
+
+repositories {
+    if (rootProject.jpiLocal) {
+        mavenLocal { content { includeGroup rootProject.jpiGroup } }
+    }
+    maven {
+        url = "https://jitpack.io"
+        content {
+            includeGroup "com.github.IzakyL.jpi-mini"
+        }
+    }
+}
+
+dependencies {
+    api project(":core")
+    jarJar(implementation("${rootProject.jpiGroup}:jpi-mini-mc")) {
+        version {
+            strictly "[0.1.2,0.2.0)"
+            prefer "0.1.2"
+            if (rootProject.jpiLocal) { require "0.1.2" }
+        }
+        transitive = false
+    }
+    gametestImplementation project(":vanilla")
+    gametestImplementation project(":vanilla").sourceSets.gameTestFixtures.output
+}

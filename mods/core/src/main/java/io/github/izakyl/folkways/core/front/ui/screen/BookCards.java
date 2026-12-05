@@ -36,6 +36,7 @@ public final class BookCards {
     private static final Map<UUID, UUID> WATCHING = new LinkedHashMap<>();
     private static UIElement root;
     private static Window window;
+    private static UIElement holder;
     private static CardPane pane;
 
     /** How a card on a book page is drawn: no run state, scrolled with its page, its rows pinging and opening here. */
@@ -83,7 +84,7 @@ public final class BookCards {
                 unwatch();
                 root = desk;
                 window = cards;
-                UIElement holder = CardFooter.holder();
+                holder = CardFooter.holder();
                 pane = new CardPane(holder, cards::title, desk) {
                     @Override
                     public void open(UUID colony, UUID facility) {
@@ -135,6 +136,7 @@ public final class BookCards {
         Map<UUID, UUID> wanted = new LinkedHashMap<>();
         if (window.isOpen()) {
             pane.refresh();
+            CardWindow.fit(window, holder, pane, ColonyShell.CARD_WIDTH, ColonyShell.CARD_HEIGHT);
             pane.facility().ifPresent(facility -> wanted.put(facility, pane.colony().orElseThrow()));
         }
         WANTED.forEach((element, asked) -> {

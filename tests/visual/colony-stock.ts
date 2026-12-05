@@ -243,7 +243,7 @@ function well(): BlueprintBlock[] {
   return blocks;
 }
 
-const STOCK_COLONY = defineTask<Record<string, any>, Record<string, any>>({
+export const STOCK_COLONY = defineTask<Record<string, any>, Record<string, any>>({
   name: "folkways.visual.stock-colony",
   side: "server",
   timeoutMs: 30_000,

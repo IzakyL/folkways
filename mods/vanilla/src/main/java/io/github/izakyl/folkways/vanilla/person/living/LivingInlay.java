@@ -4,6 +4,7 @@ import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import dev.vfyjxf.taffy.style.FlexWrap;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Inlay;
 import io.github.izakyl.folkways.core.front.api.ui.Nook;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
@@ -19,9 +20,9 @@ import net.minecraft.network.chat.Component;
 
 public final class LivingInlay implements Inlay {
 
-    private static final int GOOD = 0xFF527B32;
-    private static final int BAD = 0xFFA33F32;
-    private static final int NEUTRAL = 0xFFBA923F;
+    private static final int GOOD = Inks.GOOD;
+    private static final int BAD = Inks.BAD;
+    private static final int NEUTRAL = Inks.BUSY;
     private static final int CAPTION_WIDTH = 56;
     private static final int METER_WIDTH = 90;
 
@@ -42,6 +43,7 @@ public final class LivingInlay implements Inlay {
     }
 
     private static void show(UIElement page, CompoundTag read) {
+        var registry = Minecraft.getInstance().level.registryAccess();
         double mood = read.getDouble("mood");
         UIElement meter = Rows.meter();
         Rows.meterFill(meter, (float) mood, mood < 40 ? BAD : mood >= 70 ? GOOD : NEUTRAL);
@@ -63,7 +65,7 @@ public final class LivingInlay implements Inlay {
         UIElement reasons = Rows.strip();
         reasons.layout(layout -> layout.flexWrap(FlexWrap.WRAP));
         CompoundTag parts = read.getCompound("reasons");
-        for (String reason : List.of("food", "dining", "drink", "housing", "rest", "leisure", "social", "safety", "environment")) {
+        for (String reason : List.of("food", "dining", "drink", "housing", "rest", "leisure", "social", "safety", "environment", "traits")) {
             int amount = parts.getInt(reason);
             if (amount == 0) { continue; }
             Label label = Rows.value(Component.translatable("folkways.mood.reason." + reason, signed(amount)));
@@ -81,7 +83,40 @@ public final class LivingInlay implements Inlay {
             }
             reasons.addChildren(label);
         }
-        page.addChildren(reasons, Rows.heading(Component.translatable("folkways.mood.recent")));
+        page.addChildren(reasons);
+        ListTag traits = read.getList("traits", Tag.TAG_COMPOUND);
+        if (!traits.isEmpty()) {
+            page.addChildren(Rows.heading(Component.translatable("folkways.trait.title")));
+            UIElement row = Rows.strip();
+            row.layout(layout -> layout.flexWrap(FlexWrap.WRAP));
+            for (Tag entry : traits) {
+                Component name = Pages.readText(registry, entry);
+                Label label = Rows.value(name);
+                if (name.getStyle().getHoverEvent() != null) {
+                    Component tooltip = name.getStyle().getHoverEvent().getValue(net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT);
+                    if (tooltip != null) {
+                        label.style(style -> style.tooltips(tooltip));
+                    }
+                }
+                row.addChildren(label);
+            }
+            page.addChildren(row);
+        }
+        page.addChildren(Rows.heading(Component.translatable("folkways.resident.effects")));
+        page.addChildren(Rows.note(Component.translatable("folkways.effect.baseline")));
+        var registries = Minecraft.getInstance().level.registryAccess();
+        for (Tag entry : read.getList("explanation", Tag.TAG_COMPOUND)) {
+            page.addChildren(Rows.note(Pages.readText(registries, entry)));
+        }
+        page.addChildren(Rows.heading(Component.translatable("folkways.relationship.title")));
+        ListTag relationships = read.getList("relationships", Tag.TAG_COMPOUND);
+        if (relationships.isEmpty()) {
+            page.addChildren(Rows.note(Component.translatable("folkways.relationship.empty")));
+        }
+        for (Tag entry : relationships) {
+            page.addChildren(Rows.note(Pages.readText(registries, entry)));
+        }
+        page.addChildren(Rows.heading(Component.translatable("folkways.mood.recent")));
         ListTag events = read.getList("events", Tag.TAG_COMPOUND);
         if (events.isEmpty()) {
             page.addChildren(Rows.note(Component.translatable("folkways.mood.recent.empty")));

@@ -260,6 +260,13 @@ ordering = "AFTER"
 side = "BOTH"
 
 [[dependencies.${mod_id}]]
+modId = "kaleidoscope_orchard"
+type = "optional"
+versionRange = "[1.0.0,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
 modId = "astikorcartsredux"
 type = "optional"
 versionRange = "[1.2.2,)"

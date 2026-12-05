@@ -79,6 +79,7 @@ public final class ColonyHighlightState {
     private static final Map<UUID, BlockPos> SITES = new HashMap<>();
     /** Where a facility's card stands from its site's lower corner, when the facility says so. */
     private static final Map<UUID, Vec3> STANDS = new HashMap<>();
+    private static final Map<UUID, Vec3> CONTROL_STANDS = new HashMap<>();
     private static final List<Placard> PLACARDS = new ArrayList<>();
     // How many zone outlines the last world frame drew, read by what checks the overlays reach the screen.
     private static int outlinesDrawn;
@@ -116,6 +117,7 @@ public final class ColonyHighlightState {
         WARNS.clear();
         SITES.clear();
         STANDS.clear();
+        CONTROL_STANDS.clear();
         packet.notes().forEach(note -> {
             NOTES.put(note.id(), note.build());
             CONTROL_NOTES.put(note.id(), note.control());
@@ -124,6 +126,8 @@ public final class ColonyHighlightState {
             }
             SITES.put(note.id(), note.site());
             note.at().ifPresent(at -> STANDS.put(note.id(), at.subtract(Vec3.atLowerCornerOf(note.site()))));
+            note.controlAt().ifPresent(at -> CONTROL_STANDS.put(note.id(),
+                at.subtract(Vec3.atLowerCornerOf(note.site()))));
         });
         PLACARDS.clear();
         PLACARDS.addAll(packet.placards());
@@ -185,6 +189,7 @@ public final class ColonyHighlightState {
             NOTES.clear();
             SITES.clear();
             STANDS.clear();
+            CONTROL_STANDS.clear();
             PLACARDS.clear();
             recipesNeeded = true;
             requestCooldown = 0;
@@ -550,20 +555,23 @@ public final class ColonyHighlightState {
     private static void queueCards(Minecraft minecraft, Vec3 camera, float partialTick) {
         boolean controlling = controlling();
         WorldCards.Look look = controlling ? WorldCards.Look.INFO : WorldCards.Look.PLACARD;
+        var stands = controlling ? CONTROL_STANDS : STANDS;
         for (ZoneSnapshot zone : ZONES) {
             if (!Layer.zone(zone.delegation())) {
                 continue;
             }
             BlockPos site = SITES.get(zone.id());
             if (site != null && (Overhead.on() || OverheadTools.zoneCardInFirstPerson(zone.delegation()))) {
-                card(Placed.at(minecraft.level, site, partialTick).point(new Vec3(.5, 1 + CARD_HEAD_ROOM, .5)),
+                card(Placed.at(minecraft.level, site, partialTick).point(stands.getOrDefault(zone.id(),
+                    new Vec3(.5, 1 + CARD_HEAD_ROOM, .5))),
                     told(zone.delegation(), zone.id(), controlling), camera, look);
             }
         }
         for (ColonyPath path : Layer.PATHS.cards() ? PathSelection.paths() : List.<ColonyPath>of()) {
             BlockPos site = SITES.get(path.id());
             if (site != null) {
-                card(Placed.at(minecraft.level, site, partialTick).point(new Vec3(.5, PATH_HEAD_ROOM, .5)),
+                card(Placed.at(minecraft.level, site, partialTick).point(stands.getOrDefault(path.id(),
+                    new Vec3(.5, PATH_HEAD_ROOM, .5))),
                     told(path.delegation(), path.id(), controlling), camera, look);
             }
         }
@@ -578,7 +586,7 @@ public final class ColonyHighlightState {
                 if (ZONES.stream().noneMatch(zone -> zone.id().equals(id))
                         && PathSelection.paths().stream().noneMatch(path -> path.id().equals(id))
                         && (Overhead.on() || WARNS.contains(id)) && !placarded.contains(id)) {
-                    card(Placed.at(minecraft.level, site, partialTick).point(STANDS.getOrDefault(id,
+                    card(Placed.at(minecraft.level, site, partialTick).point(stands.getOrDefault(id,
                         new Vec3(.5, 1 + CARD_HEAD_ROOM, .5))), lines, camera, WorldCards.Look.INFO);
                 }
             });
@@ -710,6 +718,7 @@ public final class ColonyHighlightState {
         WARNS.clear();
         SITES.clear();
         STANDS.clear();
+        CONTROL_STANDS.clear();
         PLACARDS.clear();
         activeColonyId = null;
         requestCooldown = 0;

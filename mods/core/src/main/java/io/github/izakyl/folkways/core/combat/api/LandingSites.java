@@ -65,6 +65,10 @@ public final class LandingSites {
     @FunctionalInterface
     public interface Facilities {
         List<Catapult> catapults(ServerLevel level, Site runway);
+
+        /** The current source-owned sites, so a geometry cache can release retired subscriptions. */
+        default void retain(ServerLevel level, List<Site> sites) {
+        }
     }
 
     public static void registerFacilities(Facilities facilities) {
@@ -97,7 +101,9 @@ public final class LandingSites {
     }
 
     public static List<Site> in(ServerLevel level) {
-        return PROVIDERS.stream().flatMap(provider -> provider.sites(level).stream()).map(site -> {
+        var sites = PROVIDERS.stream().flatMap(provider -> provider.sites(level).stream()).toList();
+        FACILITIES.forEach(provider -> provider.retain(level, sites));
+        return sites.stream().map(site -> {
             if (site.kind() != Kind.RUNWAY_END) {
                 return site;
             }

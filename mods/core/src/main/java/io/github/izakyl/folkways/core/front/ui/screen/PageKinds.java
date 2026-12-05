@@ -54,7 +54,7 @@ public final class PageKinds {
         event.page(OVERVIEW.id(), OverviewPage::new);
         event.page(CITIZENS.id(), () -> Sectioned.flowing(new ResidentsPage(), ColonyPanel.Page.RESIDENTS));
         event.page(METRICS.id(), () -> new Sectioned(MetricsPage.create(), ColonyPanel.Page.STOCK));
-        event.page(FACILITIES.id(), FacilitiesPage::new);
+        event.page(FACILITIES.id(), () -> new Sectioned(new FacilitiesPage(), ColonyPanel.Page.FACILITIES));
         event.page(BLUEPRINTS.id(), BlueprintsPage::new);
         event.page(MEMBERS.id(), MembersPage::new);
         event.page(LESSONS.id(), LessonsPage::create);

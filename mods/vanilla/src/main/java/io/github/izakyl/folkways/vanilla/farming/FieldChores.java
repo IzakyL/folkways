@@ -88,7 +88,7 @@ final class FieldChores {
         });
         Crop growing = crop;
         for (Job job : standing) {
-            if (busy.containsKey(job.cell()) || spent.contains(job.cell()) || !job.ground().in(level)) {
+            if (busy.containsKey(job.key()) || spent.contains(job.key()) || !job.ground().in(level)) {
                 continue;
             }
             into.add(Grown.of(maker.make(chore(growing, job))));
@@ -103,7 +103,7 @@ final class FieldChores {
             changed = false;
             for (Job candidate : standing) {
                 if (added >= extra) { break; }
-                if (busy.containsKey(candidate.cell()) || found.containsAll(candidate.cells())) { continue; }
+                if (busy.containsKey(candidate.key()) || found.containsAll(candidate.cells())) { continue; }
                 if (candidate.cells().stream().anyMatch(at -> found.stream().anyMatch(old ->
                         Math.abs(at.getX() - old.getX()) + Math.abs(at.getZ() - old.getZ()) == 1
                         && at.getY() == old.getY()))) {
@@ -121,15 +121,15 @@ final class FieldChores {
     }
 
     void planned(FarmNode.Chore chore, Consumer<RefusalKind> fail) {
-        busy.putIfAbsent(chore.job().cell(), new Busy(chore.crop(), chore.job(), fail));
+        busy.putIfAbsent(chore.job().key(), new Busy(chore.crop(), chore.job(), fail));
         changed.run();
     }
 
     void ended(FarmNode.Chore chore, Ending how) {
         if (how instanceof Ending.Done) {
-            spent.add(chore.job().cell());
+            spent.add(chore.job().key());
         }
-        busy.remove(chore.job().cell());
+        busy.remove(chore.job().key());
         changed.run();
     }
 
@@ -141,6 +141,6 @@ final class FieldChores {
         return UUID.nameUUIDFromBytes(("folkways_vanilla:farm/" + kind + "/"
             + growing.id() + "/" + growing.harvestMethod().map(HarvestMethods::idOf).orElse(HarvestMethods.PICK)
             + "/" + job.ground() + "/"
-            + job.cell()).getBytes(StandardCharsets.UTF_8));
+            + job.key()).getBytes(StandardCharsets.UTF_8));
     }
 }

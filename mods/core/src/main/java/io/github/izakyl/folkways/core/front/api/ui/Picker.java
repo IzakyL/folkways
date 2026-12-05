@@ -471,7 +471,7 @@ public final class Picker {
             row.setActive(false);
             row.style(style -> style.tooltips(reason));
             if (row instanceof Toggle box) {
-                box.toggleLabel(label -> label.textStyle(style -> style.textColor(0xFF8F7F62)));
+                box.toggleLabel(label -> label.textStyle(style -> style.textColor(Inks.PALE)));
             }
         });
         row.layout(layout -> layout.widthPercent(100).height(ROW).flexShrink(0));
@@ -485,7 +485,7 @@ public final class Picker {
     }
 
     // A button reads from its left edge, as a line in a list does; a line too long for it rolls while hovered.
-    // The words clip to their own box: clipping the button would cut its oak tag down to the inside of its padding.
+    // The words clip to their own box: clipping the button would cut its glass down to the inside of its padding.
     private static void leftward(Button press) {
         press.layout(layout -> layout.justifyContent(AlignContent.FLEX_START).paddingHorizontal(4));
         press.text.setOverflowVisible(false);
@@ -499,7 +499,7 @@ public final class Picker {
         if (row instanceof Toggle box) {
             box.setOn(on, false);
             box.toggleLabel(label -> label.textStyle(style -> style.textColor(
-                !row.isActive() ? 0xFF8F7F62
+                !row.isActive() ? Inks.PALE
                     : !on && covered != null && covered.contains(key) ? Rows.QUIET : Rows.INK)));
         } else if (on) {
             row.addClass(CHOSEN);

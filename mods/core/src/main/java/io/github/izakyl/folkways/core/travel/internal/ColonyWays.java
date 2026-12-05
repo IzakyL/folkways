@@ -20,11 +20,14 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.level.LevelEvent;
 
 public final class ColonyWays {
 
@@ -47,6 +50,15 @@ public final class ColonyWays {
     };
 
     private static boolean singleThread;
+
+    public static void install() {
+        NeoForge.EVENT_BUS.addListener(LevelEvent.Unload.class, event -> {
+            if (event.getLevel() instanceof ServerLevel level) {
+                removeGraphs(track -> track.server() == level.getServer()
+                    && track.dimension().equals(level.dimension()));
+            }
+        });
+    }
 
     public static void singleThread(boolean enabled) {
         singleThread = enabled;
@@ -158,19 +170,29 @@ public final class ColonyWays {
     }
 
     public static void forget(UUID colony) {
-        GRAPHS.keySet().removeIf(track -> track.colony().equals(colony));
+        removeGraphs(track -> track.colony().equals(colony));
         Hops.forget(colony);
     }
 
     public static void forget(UUID colony, ResourceKey<Level> dimension) {
-        GRAPHS.keySet().removeIf(track -> track.colony().equals(colony) && track.dimension().equals(dimension));
+        removeGraphs(track -> track.colony().equals(colony) && track.dimension().equals(dimension));
     }
 
     public static void forgetServer(MinecraftServer server) {
-        GRAPHS.keySet().removeIf(track -> track.server() == server);
+        removeGraphs(track -> track.server() == server);
         Hops.forgetServer();
         Closures.forgetServer(server);
         Passages.forgetServer(server);
+    }
+
+    private static void removeGraphs(Predicate<Track> gone) {
+        GRAPHS.entrySet().removeIf(entry -> {
+            if (!gone.test(entry.getKey())) {
+                return false;
+            }
+            entry.getValue().dispose();
+            return true;
+        });
     }
 
     private static Roaming graph(TravelSources colony, ServerLevel level) {

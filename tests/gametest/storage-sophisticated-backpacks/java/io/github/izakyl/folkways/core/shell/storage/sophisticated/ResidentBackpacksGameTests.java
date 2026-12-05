@@ -30,6 +30,8 @@ public final class ResidentBackpacksGameTests {
     public static void duplicateUuidsAndOptionalSlownessUseNativeRules(GameTestHelper helper) {
         var body = PersonBody.RESIDENT.get().create(helper.getLevel());
         helper.getLevel().addFreshEntity(body);
+        helper.assertTrue(LoadedBodies.in(helper.getLevel()).contains(body),
+            "a loaded resident is indexed even before joining a colony");
         var nerfs = Config.SERVER.nerfsConfig;
         boolean previousDedupe = Config.SERVER.tickDedupeLogicDisabled.get();
         boolean previousSlow = nerfs.tooManyBackpacksSlowness.get();
@@ -62,6 +64,8 @@ public final class ResidentBackpacksGameTests {
             nerfs.maxNumberOfBackpacks.set(previousMax);
             body.discard();
         }
+        helper.assertFalse(LoadedBodies.in(helper.getLevel()).contains(body),
+            "unloading a resident removes it from periodic backpack scans");
         helper.succeed();
     }
 }

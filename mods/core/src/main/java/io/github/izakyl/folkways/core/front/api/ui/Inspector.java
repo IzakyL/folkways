@@ -7,7 +7,7 @@ import net.neoforged.api.distmarker.OnlyIn;
 /**
  * What a shape drawn is about to become, before it is handed over: its name, what can be set, what it would affect
  * and what can be done with it, with Enter pressing what it is for ({@link Confirms}). It stands beside the world
- * while it is open, so what it would build can be seen as it is set: docked down the right of the view from above,
+ * while it is open, so what it would build can be seen as it is set: beside the shape in the view from above,
  * in a panel of its own in the player's own eyes. Once it is confirmed the new facility's card takes its place.
  */
 @OnlyIn(Dist.CLIENT)
