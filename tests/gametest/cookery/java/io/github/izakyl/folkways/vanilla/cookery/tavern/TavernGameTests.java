@@ -10,6 +10,9 @@ import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 public final class TavernGameTests {
     @SubscribeEvent
     public static void register(RegisterGameTestsEvent event) {
-        if (ModList.get().isLoaded("kaleidoscope_tavern")) event.register(TavernNativeGameTests.class);
+        if (ModList.get().isLoaded("kaleidoscope_tavern")) {
+            event.register(TavernNativeGameTests.class);
+            event.register(io.github.izakyl.folkways.vanilla.farming.VineyardGameTests.class);
+        }
     }
 }

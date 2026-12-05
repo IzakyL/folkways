@@ -35,8 +35,8 @@ public final class StateFootprintTest {
 
     @Test
     public void everyWritablePatternDeclaresItsFootprint() {
-        assertEquals(Set.of("blocks/*/*", "buildings/*", "buildings/*/actions/*", "buildings/*/name", "residents/*/name", "residents/*/work/*", "work_defaults/*/*", "scripts/*",
-                "surveys/*", "builds/*", "nodes/*", "fields/*", "districts/*/paint/*", "facilities/*", "facilities/*/parameters/*", "facilities/*/definition",
+        assertEquals(Set.of("blocks/*/*", "buildings/*", "buildings/*/actions/*", "buildings/*/name", "residents/*/name", "residents/*/work/*", "residents/*/facilities", "work_defaults/*/*", "scripts/*",
+                "surveys/*", "builds/*", "nodes/*", "fields/*", "districts/*/paint/*", "facilities/*", "facilities/*/parameters/*", "facilities/*/definition", "facilities/*/operators",
                 "facilities/*/triggers/*", "facilities/*/triggers/*/enabled", "facilities/*/triggers/*/retries",
                 "facilities/*/triggers/*/backoff", "facilities/*/routines/*", "facilities/*/runs/*"),
                 registry().writablePatterns());

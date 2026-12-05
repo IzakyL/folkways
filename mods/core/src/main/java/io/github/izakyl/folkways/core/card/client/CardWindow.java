@@ -14,8 +14,10 @@ import io.github.izakyl.folkways.core.front.ui.screen.Desk;
 import io.github.izakyl.folkways.core.front.ui.screen.LonePanels;
 import io.github.izakyl.folkways.core.front.ui.screen.Window;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -69,14 +71,48 @@ public final class CardWindow {
         shown.show(colony, facility);
         window.setOnClose(() -> back(parent));
         window.onDismiss(() -> back(parent));
-        desk.root().addEventListener(UIEvents.TICK, event -> shown.refresh());
+        desk.root().addEventListener(UIEvents.TICK, event -> {
+            shown.refresh();
+            fit(window, holder, shown, WIDTH, HEIGHT);
+        });
         ModularUI ui = new ModularUI(UI.of(desk.root(), List.of(
             StylesheetManager.INSTANCE.getStylesheetSafe(StylesheetManager.MC),
             StylesheetManager.INSTANCE.getStylesheetSafe(
                 ResourceLocation.fromNamespaceAndPath("folkways_core", "lss/desk.lss"))), screen -> screen),
             minecraft.player);
-        minecraft.setScreen(new Held(ui, parent, colony, facility));
+        minecraft.setScreen(new Held(ui, parent, colony, facility, window));
         window.open();
+    }
+
+    /**
+     * Grows the window to show the whole card once it is laid out, its last row included, as far as the screen allows;
+     * a card shorter than the window keeps the window's own height. {@code holder} is the element the card is
+     * drawn into, its size what the window leaves the card.
+     */
+    public static void fit(Window window, UIElement holder, CardPane shown, float width, float height) {
+        float frame = window.frame().getSizeHeight();
+        float held = holder.getSizeHeight();
+        if (frame <= 0 || held <= 0) {
+            return;
+        }
+        float wanted = (float) Math.ceil(shown.height() + frame - held);
+        window.preferSize(width, Math.max(height, wanted));
+    }
+
+    /**
+     * Where the card window on screen stands, in GUI pixels, so the world's cards it would be drawn over keep away
+     * while it shows: a chest's own card looming behind the chest's facility card reads as one muddle.
+     */
+    public static Optional<ScreenRectangle> covering() {
+        if (!(Minecraft.getInstance().screen instanceof Held held) || held.window == null) {
+            return Optional.empty();
+        }
+        UIElement frame = held.window.frame();
+        if (!frame.isDisplayed() || frame.getSizeWidth() <= 0 || frame.getSizeHeight() <= 0) {
+            return Optional.empty();
+        }
+        return Optional.of(new ScreenRectangle(Math.round(frame.getPositionX()), Math.round(frame.getPositionY()),
+            Math.round(frame.getSizeWidth()), Math.round(frame.getSizeHeight())));
     }
 
     private static void back(Screen parent) {
@@ -90,12 +126,14 @@ public final class CardWindow {
         private final Screen parent;
         private final UUID colony;
         private final UUID facility;
+        private final Window window;
 
-        private Held(ModularUI ui, Screen parent, UUID colony, UUID facility) {
+        private Held(ModularUI ui, Screen parent, UUID colony, UUID facility, Window window) {
             super(ui, Component.translatable(CardView.ID + "window"));
             this.parent = parent;
             this.colony = colony;
             this.facility = facility;
+            this.window = window;
         }
 
         @Override

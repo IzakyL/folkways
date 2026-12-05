@@ -114,8 +114,9 @@ public final class PersonInlay implements Inlay {
     }
 
     private static Label caption(String key) {
-        Label label = Rows.name(Component.translatable(key));
-        label.layout(layout -> layout.width(LABEL_WIDTH).flexGrow(0).flexShrink(0));
+        // As wide as its word, never narrower than the others, so a long word in any language never runs under the field.
+        Label label = Rows.value(Component.translatable(key));
+        label.layout(layout -> layout.minWidth(LABEL_WIDTH).flexGrow(0).flexShrink(0));
         return label;
     }
 

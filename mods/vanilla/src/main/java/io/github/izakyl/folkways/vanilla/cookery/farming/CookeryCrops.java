@@ -45,6 +45,7 @@ public final class CookeryCrops {
     }
 
     private record Rice() implements CropBehavior {
+        public boolean blockSurvey() { return true; }
         public Block block() { return ModBlocks.RICE_CROP.get(); }
         public List<Item> seeds() { return List.of(ModItems.WILD_RICE_SEED.get(), ModItems.RICE_SEED.get()); }
         public boolean needsFarmland() { return false; }
@@ -86,6 +87,7 @@ public final class CookeryCrops {
     }
 
     private record Lettuce() implements CropBehavior {
+        public boolean blockSurvey() { return true; }
         public Block block() { return ModBlocks.LETTUCE_CROP.get(); }
         public List<Item> seeds() { return List.of(ModItems.LETTUCE_SEED.get()); }
         public boolean needsFarmland() { return true; }
@@ -98,6 +100,7 @@ public final class CookeryCrops {
     // These native crop interactions require a Player despite only reading the crop, RNG and world. Keep their
     // exact harvest/reset rules here with the real resident as actor, rather than impersonating a player.
     private record Picking(Block block, Item seed, boolean needsFarmland, int afterAge) implements CropBehavior {
+        public boolean blockSurvey() { return true; }
         public List<Item> seeds() { return List.of(seed); }
         public boolean ripe(LevelReader level, BlockPos base) {
             BlockState state = level.getBlockState(base);

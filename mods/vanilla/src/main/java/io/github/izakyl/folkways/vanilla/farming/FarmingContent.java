@@ -23,6 +23,8 @@ import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import java.util.List;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class FarmingContent {
@@ -64,6 +66,10 @@ public final class FarmingContent {
 
     static final int CELL_TICKS = 10;
 
+    static final int PICK_TICKS = 40;
+
+    static final int PICK_TICKS_PER_FRUIT = 20;
+
     static final int FELL_TICKS_PER_LOG = 12;
 
     static final int FELL_TICKS_PER_LEAF = 2;
@@ -100,9 +106,18 @@ public final class FarmingContent {
         return HASTE.of(who);
     }
 
+    private static boolean bushes;
+
     public static void declare(Declaring declaring) {
+        synchronized (FarmingContent.class) {
+            if (!bushes) {
+                CropBehaviors.register(new BerryBush(Blocks.SWEET_BERRY_BUSH, Items.SWEET_BERRIES));
+                bushes = true;
+            }
+        }
         declaring.vocation(SPEC.ordered(100).grouped(VocationGroup.GATHERING));
         declaring.colony(ID, scope -> {
+            scope.activeWhileHeld(PLOT);
             FarmPresence state = new FarmPresence(scope.colony());
             scope.share(state);
             scope.tick(state::tick);

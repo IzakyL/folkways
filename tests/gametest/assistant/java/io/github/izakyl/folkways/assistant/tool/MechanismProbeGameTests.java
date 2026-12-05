@@ -25,6 +25,8 @@ import io.github.izakyl.folkways.core.runtime.LaborFixture;
 import io.github.izakyl.folkways.core.testing.AsyncWait;
 import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.world.api.Reach;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.Interests;
 import io.github.izakyl.folkways.core.world.api.Realm;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import java.util.ArrayList;
@@ -44,6 +46,7 @@ import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.LeverBlock;
@@ -196,6 +199,72 @@ public final class MechanismProbeGameTests {
                     row.get("to").getAsString().contains("iron_door") && row.get("to").getAsString().contains("open=true")),
                     "the door opened in the trial: " + report);
                 helper.assertTrue(world(level, box).equals(before), "the blocks in the world are unchanged");
+            }).thenSucceed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = WAIT,
+            batch = "mechanism_probe_failed_cleanup")
+    public static void probeReleasesChunkTicketsWhenSweepThrows(GameTestHelper helper) {
+        var fixture = new ReadFixture(helper);
+        Cleanup.on(helper, fixture::close);
+        var level = helper.getLevel();
+        BlockPos lever = helper.absolutePos(new BlockPos(2, 2, 1));
+        BlockPos door = lever.east();
+        SurveyFixture.confirm(helper, fixture.player, lever, door);
+        for (BlockPos support : List.of(lever.below(), door.below())) {
+            level.setBlockAndUpdate(support, Blocks.STONE.defaultBlockState());
+        }
+        level.setBlockAndUpdate(lever, Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR));
+        BlockState lower = Blocks.IRON_DOOR.defaultBlockState();
+        level.setBlock(door, lower, 3);
+        level.setBlock(door.above(), lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
+        JsonObject area = new JsonObject();
+        area.addProperty("dimension", level.dimension().location().toString());
+        area.add("from", position(lever.offset(-1, -1, -1)));
+        area.add("to", position(door.offset(1, 2, 1)));
+        var answer = new AtomicReference<CompletableFuture<ToolReply>>();
+        var watch = new AtomicReference<BlockWatch.Handle>();
+        var sandbox = new AtomicReference<ServerLevel>();
+        int[] failed = {0};
+        Cleanup.on(helper, () -> {
+            if (watch.get() != null) {
+                watch.get().close();
+            }
+        });
+        helper.startSequence().thenExecute(() -> answer.set(new ScriptHost().run(fixture.player, """
+            area = %s
+            at = %s
+            control = {"x": at["x"], "y": at["y"], "z": at["z"], "part": "lever"}
+            result = probe(area=area, control=control, value=True, ticks=60)
+            """.formatted(area, fixture.at(lever)), new JsonObject())))
+            .thenWaitUntil(() -> {
+                var copy = Sandbox.level(level.getServer()).orElse(null);
+                helper.assertTrue(copy != null && Sandbox.busy() && copy.hasChunkAt(lever)
+                    && copy.getBlockState(lever.below()).is(Blocks.STONE)
+                    && copy.getBlockState(door.below()).is(Blocks.STONE), "probe has two copied supports");
+                sandbox.set(copy);
+            }).thenExecute(() -> {
+                var copy = sandbox.get();
+                var distance = copy.getChunkSource().chunkMap.getDistanceManager();
+                helper.assertTrue(distance.shouldForceTicks(new ChunkPos(lever).toLong()), "probe holds chunk ticket");
+                watch.set(BlockWatch.immediate(copy, BlockWatch.Shape.cells(List.of(lever.below(), door.below())),
+                    Interests.ANY, changes -> {
+                        for (var change : changes) {
+                            if (!change.rebuild() && change.after().isAir()) {
+                                failed[0]++;
+                                throw new IllegalStateException("injected sweep failure");
+                            }
+                        }
+                    }));
+            }).thenWaitUntil(() -> helper.assertTrue(answer.get().isDone(), "failed cleanup completes probe"))
+            .thenExecute(() -> {
+                helper.assertTrue(failed[0] > 0, "sweep actually threw");
+                watch.get().close();
+                var distance = sandbox.get().getChunkSource().chunkMap.getDistanceManager();
+                helper.assertTrue(!distance.shouldForceTicks(new ChunkPos(lever).toLong())
+                    && !distance.shouldForceTicks(new ChunkPos(door).toLong()), "all fixture chunk tickets released");
+                helper.assertTrue(!Sandbox.busy(), "failed probe no longer active");
+                helper.assertTrue(level.getBlockState(lever.below()).is(Blocks.STONE), "source remains unchanged");
             }).thenSucceed();
     }
 

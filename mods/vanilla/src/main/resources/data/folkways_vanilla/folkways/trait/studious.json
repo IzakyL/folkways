@@ -1,0 +1,11 @@
+{
+  "translation": "folkways.trait.studious",
+  "weights": {},
+  "modifiers": [
+    {
+      "op": "multiply",
+      "stat": "folkways_core:proficiency",
+      "value": 1.15
+    }
+  ]
+}

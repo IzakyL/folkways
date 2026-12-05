@@ -77,6 +77,8 @@ public final class DispatchContent {
                         List.of(Component.translatable("folkways.mechanics.dispatch")))));
         declaring.vocation(SPEC.ordered(300).grouped(VocationGroup.TRANSPORT));
         declaring.colony(ID, scope -> {
+            scope.activeWhileHeld(PORT);
+            scope.activeWhileKept(ID, DispatchPresence::hasNetworkWork);
             DispatchPresence state = new DispatchPresence(scope.colony());
             scope.share(state);
             scope.tick(state::tick);

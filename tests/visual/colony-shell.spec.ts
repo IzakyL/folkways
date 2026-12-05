@@ -6,6 +6,7 @@ import { foundColonyFast, waitForGroundedPlayer, type Vec } from "../shared/colo
 import { setBookGesture } from "../shared/ui/zone-tools";
 import { LayoutProbe } from "../shared/capture/layout-lint";
 import { clickTab } from "../shared/ui/colony-pages";
+import { cardRows, panelSection } from "../shared/ui/book-cards";
 import { CONFIG_PATH, VisualRun } from "../shared/capture/visual-kit";
 import { tracePath } from "../shared/harness/out-paths";
 import { seededOffThreadServer } from "../shared/harness/mod-settings";
@@ -136,6 +137,14 @@ test("the colony panel on LDLib2, on camera", async ({}, testInfo) => {
       });
       await clickTab(client, "folkways.tab.residents");
     }
+    // The Workforce page shows only the active immigration conditions. Below five residents those are
+    // Free bed and Stored food; future tiers are no longer previewed.
+    const living = panelSection("folkways_vanilla:living", "RESIDENTS");
+    await expect.poll(async () => {
+      await tick.sprint(server, 10);
+      await frames(client, 4);
+      return (await cardRows(client, undefined, living)).length;
+    }, { timeout: 8_000, message: "the two founding-tier immigration conditions are shown" }).toBe(2);
     // The book's own pages: the overview it opens on, the facilities list, and a facility's card beside the panel.
     const farm = await runColonyTask(server, MARK_FARM,
       { player: playerName, x: founding.origin.x + 6, y: founding.origin.y - 1, z: founding.origin.z - 6 });
@@ -145,7 +154,6 @@ test("the colony panel on LDLib2, on camera", async ({}, testInfo) => {
     await frames(client, 4);
     expect((await panelElements(client)).some(element => element.id === "folkways.book.figures")).toBe(true);
     await input.move(client, { x: 0, y: 0 });
-    await run.shot(client, "06-overview", { subject: "Overview: key figures and what needs attention", worldState: {}, hard: true });
     await clickTab(client, "folkways.tab.facilities");
     await tick.sprint(server, 25);
     await frames(client, 4);

@@ -287,7 +287,7 @@ export const PASSING = new Set([
 
 
 export const UNASSIGNED_PASSING = new Set([
-  "CLAIM_TAKEN", "PACK_FULL", "NO_LICENCE", "NO_TOOL",
+  "CLAIM_TAKEN", "PACK_FULL", "NO_LICENCE", "NOT_ASSIGNED", "NO_TOOL",
 ]);
 
 export const UNASSIGNED_TRANSIENT = new Set([

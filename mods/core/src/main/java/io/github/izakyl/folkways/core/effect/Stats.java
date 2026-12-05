@@ -28,9 +28,18 @@ public final class Stats {
     public static final Stat FATIGUE = new Stat(id("fatigue"), 1.0, 0.1, 10.0);
 
     // Share of negative food, housing and weather memories retained.
-    public static final Stat DISCOMFORT = new Stat(id("discomfort"), 1.0, 0.0, 1.0);
+    public static final Stat DISCOMFORT = new Stat(id("discomfort"), 1.0, 0.0, 3.0);
 
     public static final Stat SOCIAL_RECOVERY = new Stat(id("social_recovery"), 1.0, 1.0, 5.0);
+
+    public static final Stat REST_RATE = new Stat(id("rest_rate"), 1, 0, 10);
+    public static final Stat LEISURE_RATE = new Stat(id("leisure_rate"), 1, 0, 10);
+    public static final Stat DINING_MOOD = new Stat(id("dining_mood"), 3, 0, 100);
+
+    public static final Stat PROFICIENCY = new Stat(id("proficiency"), 1, 0, 5);
+
+    public static final java.util.List<Stat> EXPLAINED = java.util.List.of(WORK_SPEED, MOVE_SPEED, REST_RATE,
+        LEISURE_RATE, DINING_MOOD, REACH, PACK_ROOM, APPETITE, TOOL_WEAR, FATIGUE, DISCOMFORT, SOCIAL_RECOVERY, PROFICIENCY);
 
     private Stats() {
     }

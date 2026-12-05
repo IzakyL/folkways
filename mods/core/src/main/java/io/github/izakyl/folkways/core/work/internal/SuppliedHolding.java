@@ -24,11 +24,13 @@ final class SuppliedHolding implements WorkHolding {
     private final boolean joining;
     private WorkHolding holding;
     private HoldingStep result;
+    private boolean presenting;
 
     SuppliedHolding(Node node, Placement placement, HoldingContext context) {
         this.node = node;
         approach = new Approach(node, placement, context);
         this.joining = context.joining() && approach.arrived();
+        present(context);
     }
 
     boolean travelling() {
@@ -49,6 +51,9 @@ final class SuppliedHolding implements WorkHolding {
         if (step instanceof HoldingStep.Done || step instanceof HoldingStep.Failed) {
             result = step;
             approach.rise(context);
+            clearPresentation(context);
+        } else if (step instanceof HoldingStep.Running) {
+            present(context);
         }
         return step;
     }
@@ -86,16 +91,33 @@ final class SuppliedHolding implements WorkHolding {
     public void hardRelease(HoldingContext context, Disposition result, PreemptReason reason) {
         execution().hardRelease(context, result, reason);
         approach.rise(context);
+        clearPresentation(context);
     }
 
     @Override
     public void suspended(HoldingContext context, PreemptReason reason) {
         execution().suspended(context, reason);
+        clearPresentation(context);
     }
 
     @Override
     public void resumed(HoldingContext context) {
         execution().resumed(context);
+        present(context);
+    }
+
+    private void present(HoldingContext context) {
+        node.heldPresentation(context.worker()).ifPresent(stack -> {
+            presenting = true;
+            context.body().presentHeldItem(stack.copy());
+        });
+    }
+
+    private void clearPresentation(HoldingContext context) {
+        if (presenting) {
+            context.body().clearHandPresentation();
+            presenting = false;
+        }
     }
 
     private WorkHolding execution() {

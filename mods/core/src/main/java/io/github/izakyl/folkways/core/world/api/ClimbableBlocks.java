@@ -19,7 +19,9 @@ public final class ClimbableBlocks {
     }
 
     public static boolean isClimbable(BlockState state) {
-        return state.is(BlockTags.CLIMBABLE) || state.is(RESIDENT_CLIMBABLE);
+        // Tavern's living trellis is climbable for players, but residents work it from the ground.
+        return !Footing.forbidsStandingAbove(state)
+            && (state.is(BlockTags.CLIMBABLE) || state.is(RESIDENT_CLIMBABLE));
     }
 
     public static boolean offersFloor(BlockState state) {

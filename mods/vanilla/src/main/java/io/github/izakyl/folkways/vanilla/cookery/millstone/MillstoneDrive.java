@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.cookery.millstone;
 
+import io.github.izakyl.folkways.vanilla.ApproachCache;
 import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.MillstoneBlockEntity;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.base.persist.Required;
@@ -42,7 +43,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
-import net.minecraft.world.level.block.Block;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 
@@ -85,13 +87,18 @@ public final class MillstoneDrive {
         final UUID turn;
         final long generation;
         WorldPos exit;
-        long surroundings;
+        final BlockWatch.Handle watch;
+        boolean surroundingsDirty;
         boolean driving = true;
         Lease(UUID colony, UUID batch, WorldPos at, MillstoneBlockEntity mill, Mob actor,
               KitchenBookings bookings, UUID turn, long generation, WorldPos exit) {
             this.colony = colony; this.batch = batch; this.at = at; this.mill = mill; this.actor = actor;
             this.bookings = bookings; this.turn = turn; this.generation = generation; this.exit = exit;
-            surroundings = surroundings((ServerLevel) actor.level(), at);
+            ServerLevel level = (ServerLevel) actor.level();
+            BlockPos center = at.block(level);
+            watch = BlockWatch.immediate(level, BlockWatch.Shape.box(BoundingBox.fromCorners(
+                center.offset(-4, -1, -4), center.offset(4, 2, 4))), ApproachCache.GEOMETRY,
+                changes -> surroundingsDirty = true);
         }
         boolean valid() {
             return driving && actor.isAlive() && !actor.isPassenger() && actor.hurtTime == 0 && licensed(actor)
@@ -161,6 +168,7 @@ public final class MillstoneDrive {
         mill.get().bindEntity(actor);
         if (!mill.get().isBoundTo(actor)) {
             LEASES.remove(actor.getUUID());
+            lease.watch.close();
             return false;
         }
         actor.getNavigation().stop();
@@ -185,29 +193,13 @@ public final class MillstoneDrive {
                 queueExit(actor, at, colony, exit(level, at, actor).orElse(null), false);
             }
         } else {
-            long current = surroundings(level, lease.at);
-            if (current != lease.surroundings) {
-                lease.surroundings = current;
+            if (lease.surroundingsDirty || lease.exit == null
+                    || io.github.izakyl.folkways.core.world.api.Keepouts.forbidden(level, lease.exit.block(level))) {
+                lease.surroundingsDirty = false;
                 lease.exit = exit(level, lease.at, actor).orElse(null);
                 if (lease.exit == null) { detach(lease, false); }
             }
         }
-    }
-
-    // Native movement is controlled by the mill, so rebuilding paths every rotation tick is unnecessary.
-    // Recheck a real path only when nearby support or collision blocks actually change.
-    private static long surroundings(ServerLevel level, WorldPos at) {
-        long fingerprint = 0xcbf29ce484222325L;
-        BlockPos center = at.block(level);
-        for (int x = -4; x <= 4; x++) {
-            for (int z = -4; z <= 4; z++) {
-                for (int y = -1; y <= 2; y++) {
-                    BlockPos cell = center.offset(x, y, z);
-                    fingerprint = (fingerprint ^ (level.isLoaded(cell) ? Block.getId(level.getBlockState(cell)) : -1)) * 0x100000001b3L;
-                }
-            }
-        }
-        return fingerprint;
     }
 
     public static void after(MillstoneBlockEntity mill, NativeBatch before) {
@@ -241,6 +233,7 @@ public final class MillstoneDrive {
             lease.mill.unbindEntity();
             lease.mill.refresh();
         }
+        lease.watch.close();
         lease.driving = false;
         queueExit(lease.actor, lease.at, lease.colony, lease.exit, awaited);
         if (!awaited) { LEASES.remove(lease.actor.getUUID()); }
@@ -382,6 +375,9 @@ public final class MillstoneDrive {
 
     private static void forget(Mob actor) {
         Lease lease = LEASES.remove(actor.getUUID());
+        if (lease != null) {
+            lease.watch.close();
+        }
         if (lease != null && lease.mill.isBoundTo(actor)) {
             lease.mill.unbindEntity();
             lease.mill.refresh();

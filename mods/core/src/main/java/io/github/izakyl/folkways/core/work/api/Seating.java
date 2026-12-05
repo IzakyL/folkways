@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import io.github.izakyl.folkways.core.world.api.EntityData;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -203,10 +204,14 @@ public final class Seating {
     // Runs after passengers are restored: a seat saved under a stance never resumes.
     private static void restored(EntityTickEvent.Post event) {
         Entity body = event.getEntity();
-        if (body.level().isClientSide() || !body.getPersistentData().contains(MARKER)) {
+        if (body.level().isClientSide()) {
             return;
         }
-        CompoundTag marker = Required.compound(body.getPersistentData(), MARKER);
+        CompoundTag data = EntityData.existing(body);
+        if (data == null || !data.contains(MARKER)) {
+            return;
+        }
+        CompoundTag marker = Required.compound(data, MARKER);
         UUID entity = Required.uuid(marker, "entity");
         Held held = HELD.get(body.getUUID());
         if (held != null && marker.hasUUID("token") && held.token().equals(marker.getUUID("token"))) {
@@ -215,7 +220,7 @@ public final class Seating {
         if (body.getVehicle() != null && body.getVehicle().getUUID().equals(entity)) {
             body.stopRiding();
         }
-        body.getPersistentData().remove(MARKER);
+        data.remove(MARKER);
     }
 
     private static void leaving(EntityLeaveLevelEvent event) {

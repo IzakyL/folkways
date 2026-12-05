@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.runtime;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.front.engine.colony.ColonyStalls;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.work.api.NodeSpec;
@@ -19,7 +20,10 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
@@ -61,6 +65,21 @@ public final class StallsGameTests {
         helper.assertTrue(
             readout.line(Map.of(), phases, schedule, diagnosis, runners, 0).contains("released=0"),
             "consuming starts the next logging period");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 20)
+    public static void aMissingSourceNamesEachAlternative(GameTestHelper helper) {
+        WorldPos at = WorldPos.of(helper.getLevel(), helper.absolutePos(BlockPos.ZERO));
+        ItemSpec goods = ItemSpec.anyOf(List.of(ItemSpec.of(Items.WHEAT), ItemSpec.of(Items.WHEAT_SEEDS)));
+        Stall stall = new Stall(at, LaborRefusal.NO_SOURCE, Optional.of(goods), OWNER, Optional.empty());
+        TranslatableContents reason = (TranslatableContents) ColonyStalls.reason(stall).getContents();
+        helper.assertValueEqual(reason.getKey(), LaborRefusal.NO_SOURCE.translationKey(), "the shortage reason");
+        Component names = (Component) reason.getArgs()[0];
+        helper.assertValueEqual(names.getString(),
+            Items.WHEAT.getDescription().getString() + " | " + Items.WHEAT_SEEDS.getDescription().getString(),
+            "the shortage names both alternatives");
+        helper.assertTrue(!names.getString().contains("minecraft:"), "no raw ids in the shortage");
         helper.succeed();
     }
 

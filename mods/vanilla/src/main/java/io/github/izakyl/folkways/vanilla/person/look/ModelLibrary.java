@@ -187,6 +187,14 @@ public record ModelLibrary(
                 }
             }
         }
+        // Local model packs use their own names. Only compatible rigs get the same optional supplement.
+        try {
+            MaidAssets.supplement(authored, MaidAssets.residentMotions(),
+                Set.copyOf(MaidAssets.boneNames(JsonParser.parseString(
+                    new String(geometry, StandardCharsets.UTF_8)).getAsJsonObject())), "");
+        } catch (RuntimeException ignored) {
+            // Keep the existing model validation/fallback for geometry that cannot be interpreted here.
+        }
         List<String> textures = texturesIn(contents, label, rejected);
         if (textures.isEmpty()) {
             return;

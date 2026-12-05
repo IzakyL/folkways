@@ -16,7 +16,7 @@ import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.work.api.Readiness;
 import io.github.izakyl.folkways.core.work.api.WorkAction;
 import io.github.izakyl.folkways.core.work.api.WorkEffort;
-import io.github.izakyl.folkways.core.work.api.WorkGesture;
+import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.work.api.WorkHolding;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
@@ -68,7 +68,7 @@ final class TrayWork implements KitchenWork {
         spec = NodeSpec.of(batch, CookeryContent.ID, new WorkSite.AtBlock(at), stances, new Workload.Custom())
             .needs(recovering ? List.of() : List.of(new Need(job.input(), count, true))).gives(output).leaves(output).effort(WorkEffort.NONE)
             .vocation(WaresContent.trade()).estimate(40 + job.time()).doing(CookeryContent.COOKING).done();
-        recoveryGoal = recovering ? Grown.of(this) : null;
+        recoveryGoal = recovering ? bookings.recovery(at, this) : null;
         closure = new KitchenClosure(how -> {
             if (hold != null) {
                 hold.release(how);

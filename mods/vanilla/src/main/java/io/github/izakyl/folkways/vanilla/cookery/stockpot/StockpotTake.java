@@ -199,7 +199,7 @@ class StockpotTake extends StockpotAction {
             KitchenBookings bookings,
             Runnable changed) {
             super(colony, batch, at, stances, plan, bookings, changed);
-            goal = Grown.of(this);
+            goal = bookings.recovery(at, this);
         }
 
         Grown recoveryGoal() {

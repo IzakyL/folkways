@@ -23,6 +23,8 @@ import io.github.izakyl.folkways.core.front.client.ColonyDebugState;
 import io.github.izakyl.folkways.core.front.client.ColonyHighlightState;
 import io.github.izakyl.folkways.core.front.client.ColonyLookState;
 import io.github.izakyl.folkways.core.front.client.ZoneSelection;
+import io.github.izakyl.folkways.core.world.client.ClientRooms;
+import io.github.izakyl.folkways.core.world.api.HousingRooms;
 import io.github.izakyl.folkways.core.front.engine.Enrollments;
 import io.github.izakyl.folkways.core.front.engine.authority.AtBody;
 import io.github.izakyl.folkways.core.front.engine.authority.ColonyAuthority;
@@ -117,6 +119,8 @@ public final class FolkwaysUiNetworkEvents {
             asPlayer(FolkwaysUiNetworkEvents::sweepBlocks));
         registrar.playToServer(RequestLookAtPacket.TYPE, RequestLookAtPacket.STREAM_CODEC,
             asPlayer(FolkwaysUiNetworkEvents::requestLookAt));
+        registrar.playToServer(RequestRoomsPacket.TYPE, RequestRoomsPacket.STREAM_CODEC,
+            asPlayer(FolkwaysUiNetworkEvents::requestRooms));
 
         registrar.playToServer(RequestDebugFocusPacket.TYPE, RequestDebugFocusPacket.STREAM_CODEC,
             asPlayer((packet, player) -> {
@@ -149,6 +153,8 @@ public final class FolkwaysUiNetworkEvents {
             (packet, context) -> onClient(context, () ->
                 ColonyDebugState.focus(packet)));
 
+        registrar.playToClient(RoomsPacket.TYPE, RoomsPacket.STREAM_CODEC,
+            (packet, context) -> onClient(context, () -> ClientRooms.heard(packet)));
         registrar.playToClient(LookAtSnapshotPacket.TYPE, LookAtSnapshotPacket.STREAM_CODEC,
             (packet, context) -> onClient(context, () -> ColonyLookState.handleLookAtSnapshot(packet)));
         registrar.playToClient(ColonyOverviewPacket.TYPE, ColonyOverviewPacket.STREAM_CODEC,
@@ -358,7 +364,8 @@ public final class FolkwaysUiNetworkEvents {
                 build = held.lines(level, Map.of());
                 if (!build.isEmpty() || !control.isEmpty()) {
                     notes.add(new Placards.Note(held.id(), facility.site().block(level),
-                        Optional.empty(), build, control, false));
+                        CardPlaces.at(level, facility, Card.Side.BUILD, Card.Face.INFO),
+                        CardPlaces.at(level, facility, Card.Side.CONTROL, Card.Face.INFO), build, control, false));
                 }
             } else {
                 Optional<Component> reason = facility.invalidReason(level);
@@ -366,7 +373,9 @@ public final class FolkwaysUiNetworkEvents {
                 control = overviewLines(operating, control, Optional.empty());
                 if (!build.isEmpty() || !control.isEmpty()) {
                     notes.add(new Placards.Note(operating.id(), facility.site().block(level),
-                        CardPlaces.info(level, facility), build, control, reason.isPresent()));
+                        CardPlaces.at(level, facility, Card.Side.BUILD, Card.Face.INFO),
+                        CardPlaces.at(level, facility, Card.Side.CONTROL, Card.Face.INFO), build, control,
+                        reason.isPresent()));
                 }
             }
         }
@@ -420,4 +429,13 @@ public final class FolkwaysUiNetworkEvents {
                 packet.reach())));
     }
 
+    // The rooms of the colony's own survey about where the player's view from above looks, which it is kept near.
+    private static void requestRooms(RequestRoomsPacket packet, ServerPlayer player) {
+        ColonyAuthority.forColony(player, packet.colonyId()).map(ColonyAuthority::colony).ifPresent(colony -> {
+            var rooms = HousingRooms.of(colony.id());
+            BlockPos focus = ColonyOverviews.near(player.blockPosition(), packet.focus());
+            PacketDistributor.sendToPlayer(player, RoomsPacket.of(rooms.isEmpty() ? java.util.List.of()
+                : rooms.get().look(player.serverLevel(), focus, packet.reach())));
+        });
+    }
 }

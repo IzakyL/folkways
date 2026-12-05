@@ -52,7 +52,7 @@ jobs:
           - label: vanilla
             suites: vanilla cookery-base
           - label: cookery
-            suites: cookery tavern
+            suites: cookery tavern orchard
           - label: carts
             suites: carts
           - label: create
@@ -65,6 +65,8 @@ jobs:
             suites: carving create-placement
           - label: assistant
             suites: assistant
+          - label: talk
+            suites: talk
           - label: epicfight
             suites: epicfight
     name: GameTests (${{ matrix.label }})
@@ -195,7 +197,7 @@ jobs:
           cat > notes.md <<EOF
           Built automatically from master at ${GITHUB_SHA::7} (mod version ends in \`-nightly.${GITHUB_SHA::7}\`). Untested pre-release.
 
-          Install **folkways-core** and **folkways-vanilla**, plus LDLib2. Add **folkways-airline** for airports with Create and Sable, and **folkways-assistant** for the colony assistant. All Folkways jars must come from the same build.
+          Install **folkways-core** and **folkways-vanilla**, plus LDLib2. Add **folkways-airline** for airports with Create and Sable, and **folkways-assistant** for the colony assistant, and **folkways-talk** for resident conversations. All Folkways jars must come from the same build.
 
           When upgrading, remove the old **folkways-carts**, **folkways-carving**, **folkways-chiselsandbits**, **folkways-cookery**, **folkways-create**, **folkways-epicfight**, **folkways-firearms** and **folkways-golems** jars. Core and Vanilla now provide these integrations.
 

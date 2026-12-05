@@ -7,6 +7,7 @@ import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.front.api.ResidentLines;
 import io.github.izakyl.folkways.core.front.engine.Enrollments;
+import io.github.izakyl.folkways.core.front.engine.net.LookLines;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.Doing;
 import io.github.izakyl.folkways.core.resident.api.Doings;
@@ -49,18 +50,25 @@ public final class ColonyLooks {
         }
         lines.add(new Line.Text(mob.getDisplayName(), marks));
         lines.add(Line.gauge(Meter.HEALTH, Mth.ceil(mob.getHealth()), Mth.ceil(mob.getMaxHealth())));
+        List<Line> looks = new ArrayList<>();
         for (ColonyView view : views) {
             for (ResidentLines linesSource : sources) {
-                lines.addAll(linesSource.lookLines(resident.id(), view));
+                looks.addAll(linesSource.lookLines(resident.id(), view));
             }
         }
-        lines.add(Line.busy(resident.doing().orElseGet(() -> Doing.open(Doings.IDLE))));
+        List<Line> doing = new ArrayList<>();
+        doing.add(Line.busy(resident.doing().orElseGet(() -> Doing.open(Doings.IDLE))));
         for (ColonyView view : views) {
             for (ResidentLines linesSource : sources) {
-                lines.addAll(linesSource.doingLines(resident.id(), view));
+                doing.addAll(linesSource.doingLines(resident.id(), view));
             }
         }
-        lines.removeIf(Line.Blocked.class::isInstance);
+        // What the resident is doing always reaches the card; the extensions' lines give way to it when the card is full.
+        looks.removeIf(Line.Blocked.class::isInstance);
+        doing.removeIf(Line.Blocked.class::isInstance);
+        int room = Math.max(0, LookLines.MAX_LINES - lines.size() - Math.min(doing.size(), LookLines.MAX_LINES / 2));
+        lines.addAll(looks.subList(0, Math.min(looks.size(), room)));
+        lines.addAll(doing);
         return List.copyOf(lines);
     }
 }

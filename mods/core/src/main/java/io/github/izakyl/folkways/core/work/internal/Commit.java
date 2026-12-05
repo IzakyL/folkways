@@ -16,6 +16,7 @@ import io.github.izakyl.folkways.core.work.api.ToolNeed;
 import io.github.izakyl.folkways.core.work.api.WorkAction;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.support.Staged;
+import io.github.izakyl.folkways.core.world.api.ChangeCauses;
 import io.github.izakyl.folkways.core.effect.Effects;
 import java.util.ArrayList;
 import java.util.List;
@@ -84,7 +85,7 @@ public final class Commit {
             Runnable undo) {
         Outcome outcome;
         try {
-            outcome = node.commit(level, new Supplied(who, goods));
+            outcome = ChangeCauses.resident(() -> node.commit(level, new Supplied(who, goods)));
         } catch (RuntimeException | LinkageError broken) {
             undo.run();
             throw broken;

@@ -88,9 +88,19 @@ final class ClientGround {
                 flawed.put(Cells.of(flaws.get(i).getAsInt(), flaws.get(i + 1).getAsInt()), known);
             }
         }
+        Set<Long> loaded = new java.util.HashSet<>();
+        var read = reply.getAsJsonArray("loaded");
+        if (read == null) {
+            return;
+        }
+        for (int i = 0; i + 1 < read.size(); i += 2) {
+            loaded.add(Cells.of(read.get(i).getAsInt(), read.get(i + 1).getAsInt()));
+        }
         for (long cell : asked) {
             READINGS.remove(cell);
-            READINGS.put(cell, new Reading(flawed.getOrDefault(cell, -1), seen));
+            if (loaded.contains(cell)) {
+                READINGS.put(cell, new Reading(flawed.getOrDefault(cell, -1), seen));
+            }
         }
         var oldest = READINGS.keySet().iterator();
         while (READINGS.size() > MOST_KEPT && oldest.hasNext()) {

@@ -7,7 +7,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
 import com.mojang.blaze3d.platform.InputConstants;
-import io.github.izakyl.folkways.core.card.client.CardInk;
 import io.github.izakyl.folkways.core.front.api.ui.Confirms;
 import io.github.izakyl.folkways.core.front.api.ui.Dock;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
@@ -34,11 +33,11 @@ import org.joml.Vector2f;
 import org.joml.Vector4f;
 
 /**
- * The dock down the right of the view from above, under its layers: one LDLib2 window whose widget is one of the
+ * The selected world card in the view from above: one LDLib2 window whose widget is one of the
  * view's children, laid as the command view lays its card. It shows one {@link Dock.Content} at a time, the button
  * that opens the same thing in the book under it. A press that lands on it is its own, before the view's tools.
  *
- * <p>A standing content, a facility's card, leaves the dock: it stands beside the facility, laid again each frame where
+ * <p>The selected card stands beside its subject, laid again each frame where
  * the facility shows, above every card of the world and hiding those it covers, even where the facility itself is
  * hidden behind blocks. Whatever it shows, and every picker it opens, stands on the see-through plate the world's
  * own cards stand on, as everything over the view from above does.
@@ -49,7 +48,6 @@ final class CardDock implements Dock.Host {
     static final int MIN_HEIGHT = 60;
     private static final String KEY = "folkways.dock.";
     private static final float EDGE = 2;
-    private static final float TITLE_AND_FRAME = 22 + 26;
     private static final float FOOTER = 30;
     /** The title bar, the plate's padding about it and the body, and the gap between them. */
     private static final float TITLE_AND_PLATE = 22 + 8 + 4;
@@ -79,6 +77,10 @@ final class CardDock implements Dock.Host {
     private int laid = -1;
     private boolean hiding;
     private ScreenRectangle stood;
+    private Vec3 lastCamera;
+    private Matrix4f lastView;
+    private Matrix4f lastProjection;
+    private float lastPartialTick;
     private final Set<Integer> captured = new HashSet<>();
 
     private CardDock() {
@@ -95,7 +97,6 @@ final class CardDock implements Dock.Host {
             root.addClass("folkways_desk");
             root.setAllowHitTest(false);
             DeskTextures.installPopups(root);
-            DeskTextures.overhead(root);
             window = Window.of(ID, Component.empty(), 0, 0, Dock.WIDTH, 160, 120, MIN_HEIGHT);
             window.setOnClose(() -> {
                 if (!hiding) {
@@ -135,6 +136,7 @@ final class CardDock implements Dock.Host {
 
     private void detach() {
         stood = null;
+        lastCamera = null;
         if (ui != null) {
             ui.onRemoved();
         }
@@ -201,7 +203,7 @@ final class CardDock implements Dock.Host {
             return;
         }
         shownIn = OverheadTools.mode();
-        window.plate(true, Window.plateOpacity());
+        window.frame().setDisplay(true);
         window.compactTitle(next.compact());
         holder.addChildren(next.body());
         window.titleActions(next.titleActions());
@@ -241,9 +243,6 @@ final class CardDock implements Dock.Host {
             titled = title;
             window.title(title);
         }
-        if (!content.standing()) {
-            place();
-        }
     }
 
     /**
@@ -251,16 +250,15 @@ final class CardDock implements Dock.Host {
      * centred over the spot, under whatever of the view's controls along the top it would meet, or under the
      * facility's foot where there is no room over it. It is never taller than {@link #STANDING_TALL} of the screen,
      * nor wider than {@link #STANDING_WIDE} of it (its body scrolls), and keeps above what the tool holds along the
-     * bottom, such as the squad strip. While the spot is unknown or behind the camera it waits in the dock.
+     * bottom, such as the squad strip. While the spot is unknown or behind the camera it is hidden.
      */
     void stand(Minecraft minecraft, Vec3 camera, Matrix4f view, Matrix4f projection, float partialTick) {
         stood = null;
-        // What was inked for paper where it was made, a picker's names and placeholder among it, is lightened for the
-        // plate before it is first drawn, not a few ticks after.
-        if (desk != null && minecraft.screen == screen) {
-            CardInk.plate(desk);
-        }
-        if (content == null || !content.standing() || window == null || !window.isOpen()
+        lastCamera = camera;
+        lastView = new Matrix4f(view);
+        lastProjection = new Matrix4f(projection);
+        lastPartialTick = partialTick;
+        if (content == null || window == null || !window.isOpen()
             || minecraft.screen != screen || minecraft.level == null) {
             return;
         }
@@ -281,6 +279,10 @@ final class CardDock implements Dock.Host {
         Optional<Dock.Spot> spot = content.stands();
         Optional<Vector2f> over = spot.flatMap(at -> onScreen(minecraft, at.site(), at.at(), camera, view, projection,
             partialTick));
+        window.frame().setDisplay(over.isPresent());
+        if (over.isEmpty()) {
+            return;
+        }
         if (over.isPresent()) {
             float x = over.get().x();
             float y = over.get().y();
@@ -344,27 +346,18 @@ final class CardDock implements Dock.Host {
             (1.0F - clip.y() / clip.w()) / 2.0F * window.getGuiScaledHeight()));
     }
 
+    @Override
+    public Optional<Vector2f> project(Dock.Spot spot) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (lastCamera == null || minecraft.level == null || minecraft.screen != screen) {
+            return Optional.empty();
+        }
+        return onScreen(minecraft, spot.site(), spot.at(), lastCamera, lastView, lastProjection, lastPartialTick);
+    }
+
     /** Where a standing card stands this frame, in GUI pixels; empty when none does. */
     Optional<ScreenRectangle> standing() {
         return Optional.ofNullable(stood);
-    }
-
-    private void place() {
-        var mc = Minecraft.getInstance().getWindow();
-        int width = mc.getGuiScaledWidth();
-        int height = mc.getGuiScaledHeight();
-        float top = OverheadScreen.dockTop();
-        float room = Math.max(80, height - EDGE - top);
-        float wanted = content.height() + TITLE_AND_FRAME + (content.inBook().isPresent() ? FOOTER : 0);
-        float tall = Math.min(room, wanted);
-        float wide = Math.min(Dock.WIDTH, width - 2 * EDGE);
-        int key = Objects.hash(width, height, Math.round(tall), Math.round(wide), Math.round(top));
-        if (key == laid) {
-            return;
-        }
-        laid = key;
-        window.frame().layout(layout -> layout.left(width - EDGE - wide).top(height - EDGE - tall).width(wide)
-            .height(tall));
     }
 
     /** Presses what Enter presses in the content shown; false when it has nothing for Enter. */
@@ -392,7 +385,7 @@ final class CardDock implements Dock.Host {
     // ----------------------------------------------------------------------------------------- pointer routing
 
     List<ScreenRectangle> covered() {
-        if (window == null || !window.isOpen()) {
+        if (window == null || !window.isOpen() || !window.frame().isDisplayed()) {
             return List.of();
         }
         UIElement frame = window.frame();

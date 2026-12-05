@@ -14,6 +14,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
@@ -55,6 +56,11 @@ public final class RtsClient {
         @SubscribeEvent
         public static void tick(ClientTickEvent.Post event) {
             CONTROLLER.tick();
+        }
+
+        @SubscribeEvent
+        public static void movePlayer(MovementInputUpdateEvent event) {
+            CONTROLLER.movePlayer(event.getInput());
         }
 
         @SubscribeEvent

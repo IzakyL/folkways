@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.colony.api.Visibility;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.plan.api.Grown;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.colony.api.ColonyTopics;
 import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
@@ -20,8 +21,10 @@ import io.github.izakyl.folkways.core.inventory.api.InventoryFeedback;
 import io.github.izakyl.folkways.core.plan.api.Workshop;
 import io.github.izakyl.folkways.core.transport.api.TransportPublication;
 import io.github.izakyl.folkways.core.travel.api.Passages;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import io.github.izakyl.folkways.core.world.api.Closures;
 import io.github.izakyl.folkways.core.world.api.Fields;
+import io.github.izakyl.folkways.core.world.api.Interests;
 import io.github.izakyl.folkways.core.world.api.Keepouts;
 import io.github.izakyl.folkways.core.world.api.Structures;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -147,6 +150,14 @@ public final class Facilities {
             })).toList();
     }
 
+    public static Optional<ColonyTopics.Place> topicPlace(ServerLevel level, Colony colony, WorldPos at) {
+        return covering(level, colony, at).stream()
+            .filter(operating -> operating.effectiveVisibility() == Visibility.SHOWN).findFirst()
+            .or(() -> covering(level, colony, at.at(at.cell().below())).stream()
+                .filter(operating -> operating.effectiveVisibility() == Visibility.SHOWN).findFirst())
+            .map(operating -> new ColonyTopics.Place(operating.id(), operating.title()));
+    }
+
     public static List<Operating> covering(ServerLevel level, Colony colony, WorldPos pos) {
         return Operations.all(colony).stream().filter(operating -> {
             Facility facility = operating.facility();
@@ -202,6 +213,11 @@ public final class Facilities {
 
     public static void ownershipChanged(ServerLevel level) {
         FacilityOwnership.invalidate(level);
+        for (Installed installed : LOADED.values()) {
+            if (installed.key.level() == level) {
+                installed.dirty = true;
+            }
+        }
     }
 
     public static void ownershipBlockChanged(ServerLevel level, BlockPos pos) {
@@ -307,6 +323,7 @@ public final class Facilities {
         for (Installed installed : List.copyOf(LOADED.values())) {
             if (installed.colony == colony && installed.facility.id().equals(facility.id())) {
                 installed.facility = facility;
+                installed.dirty = true;
                 installed.refresh();
             }
         }
@@ -315,6 +332,7 @@ public final class Facilities {
     public static void refresh(Colony colony, UUID owner) {
         for (Installed installed : List.copyOf(LOADED.values())) {
             if (installed.colony == colony && installed.facility.id().equals(owner)) {
+                installed.dirty = true;
                 installed.refresh();
             }
         }
@@ -366,6 +384,9 @@ public final class Facilities {
             installed.facility.extent(key.level()).cells().forEach(at -> InventoryFeedback.store(key.level(), at));
             installed.processing.ifPresent(ProcessingWorkshop::close);
             installed.clear();
+            if (installed.watch != null) {
+                installed.watch.close();
+            }
         }
     }
 
@@ -388,6 +409,8 @@ public final class Facilities {
         private Map<String, Value> readings;
         private List<Contribution> contributions = List.of();
         private FacilityExtent extent = FacilityExtent.EMPTY;
+        private BlockWatch.Handle watch;
+        private boolean dirty = true;
         private final Map<FacilityDeclarations.Entry, Node> nodes = new LinkedHashMap<>();
         private List<FacilityDeclarations.Entry> declarations = List.of();
         private List<Contribution> declared = List.of();
@@ -412,13 +435,48 @@ public final class Facilities {
 
         private void refresh() {
             ServerLevel level = key.level();
-            FacilityExtent nextExtent = facility.extent(level);
-            if (!extent.equals(nextExtent)) {
+            FacilityExtent nextExtent = watch == null || dirty || facility.dynamicExtent()
+                ? facility.extent(level) : extent;
+            if (watch == null || !extent.equals(nextExtent)) {
                 extent = nextExtent;
+                var cells = new LinkedHashSet<BlockPos>();
+                extent.cells().stream().filter(at -> at.in(level)).forEach(at -> cells.add(at.block(level)));
+                cells.add(facility.site().block(level));
+                for (BlockPos cell : List.copyOf(cells)) {
+                    for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+                        cells.add(cell.relative(side));
+                    }
+                }
+                var shape = BlockWatch.Shape.cells(cells);
+                if (watch == null) {
+                    watch = BlockWatch.watch(level, shape,
+                        Interests.ANY, changes -> {
+                            dirty = true;
+                            for (var change : changes) {
+                                if (change.rebuild()) {
+                                    FacilityOwnership.invalidate(level);
+                                } else {
+                                    ownershipBlockChanged(level, change.cell());
+                                }
+                            }
+                        });
+                } else {
+                    watch.reshape(shape);
+                }
+                dirty = true;
                 ownershipChanged(level);
+            }
+            // Definitions and processing workshops also read live capabilities and entities, which do not
+            // necessarily write a block. Keep their existing polling; static facilities use their watched extent.
+            boolean live = facility instanceof FacilityDefinition || processing.isPresent() || facility.dynamicProjections()
+                || facility instanceof HeldFacilities.Held;
+            if (!dirty && !live) {
+                publishLanes();
+                return;
             }
             if (facility.invalidReason(level).isPresent() || prefab && Prefabs.covered(level, facility) || LOADED.containsKey(key)
                     && ownershipConflict(level, facility.id()).isPresent()) {
+                dirty = false;
                 if (readings != null) {
                     clear();
                     readings = null;
@@ -428,7 +486,7 @@ public final class Facilities {
             Map<String, Value> now = facility instanceof FacilityDefinition definition ? definition.projectionReadings(level)
                 : Map.copyOf(Readings.snapshot(level, facility.readings(level)));
             var nextWorkshop = processing.flatMap(process -> process.project(level));
-            if (!now.equals(readings) || facility instanceof HeldFacilities.Held || facility.dynamicProjections()) {
+            if (dirty || !now.equals(readings) || facility instanceof HeldFacilities.Held || facility.dynamicProjections()) {
                 geometry = List.copyOf(new LinkedHashSet<>(facility.projections(level, now)));
             }
             var owned = FacilityDeclarations.owned(colony, facility.id(), level);
@@ -442,6 +500,7 @@ public final class Facilities {
             if (!contributions.equals(next)) {
                 update(next);
             }
+            dirty = false;
             readings = now;
             workshop = nextWorkshop;
             nodes.entrySet().removeIf(entry -> {
@@ -454,7 +513,7 @@ public final class Facilities {
             for (var entry : declarations) {
                 if (entry.isNode() && !nodes.containsKey(entry)) {
                     Node node = entry.node(level);
-                    colony.submit(node.spec().owner(), level.dimension(), Grown.of(node), (ended, how) -> { });
+                    colony.submit(node.spec().owner(), level.dimension(), Grown.of(node).atFacility(facility.id()), (ended, how) -> { });
                     nodes.put(entry, node);
                 }
             }

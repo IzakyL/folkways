@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.front.client;
 
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.front.api.ui.Cue;
@@ -29,7 +30,7 @@ public final class KeyHints {
 
     private static final int MARGIN = 6;
     private static final int PADDING = 3;
-    private static final int BED = 0x80000000;
+    private static final int BED = Inks.PLATE;
     private static final float ABOVE_PANELS = 400.0F;
     private static final int GAP = 2;
     /** The least room beside what stands at the right worth keeping the hints in. */

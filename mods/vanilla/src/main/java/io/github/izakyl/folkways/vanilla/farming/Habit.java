@@ -7,6 +7,7 @@ import java.util.Deque;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
@@ -68,8 +69,17 @@ sealed interface Habit {
 
         @Override
         public List<BlockPos> harvest(Crop crop, LevelReader level, BlockPos base) {
+            return harvest(crop, level, base, cell -> { });
+        }
+
+        List<BlockPos> harvest(Crop crop, LevelReader level, BlockPos base, Consumer<BlockPos> reads) {
             int height = 0;
-            while (crop.grows(level.getBlockState(base.above(height)))) {
+            while (true) {
+                BlockPos at = base.above(height);
+                reads.accept(at);
+                if (!crop.grows(level.getBlockState(at))) {
+                    break;
+                }
                 height++;
             }
             if (height < harvestHeight) {
@@ -136,14 +146,19 @@ sealed interface Habit {
 
         @Override
         public List<BlockPos> harvest(Crop crop, LevelReader level, BlockPos base) {
+            return harvest(level, base, cell -> { });
+        }
+
+        List<BlockPos> harvest(LevelReader level, BlockPos base, Consumer<BlockPos> reads) {
             List<BlockPos> trunk = new ArrayList<>();
             for (int up = 0; up < height; up++) {
                 BlockPos cell = base.above(up);
+                reads.accept(cell);
                 if (level.getBlockState(cell).is(BlockTags.LOGS)) {
                     trunk.add(cell.immutable());
                 }
             }
-            return trunk.isEmpty() ? List.of() : spread(level, base, trunk);
+            return trunk.isEmpty() ? List.of() : spread(level, base, trunk, reads);
         }
 
         @Override
@@ -199,6 +214,10 @@ sealed interface Habit {
         // than the distance the leaf itself keeps to a log. A placed leaf never decays and is nobody's tree.
         @Override
         public List<BlockPos> canopy(LevelReader level, List<BlockPos> cut) {
+            return canopy(level, cut, cell -> { });
+        }
+
+        List<BlockPos> canopy(LevelReader level, List<BlockPos> cut, Consumer<BlockPos> reads) {
             Set<BlockPos> seen = new LinkedHashSet<>(cut);
             List<BlockPos> leaves = new ArrayList<>();
             List<BlockPos> ring = cut;
@@ -207,12 +226,13 @@ sealed interface Habit {
                 for (BlockPos cell : ring) {
                     for (Direction side : Direction.values()) {
                         BlockPos leaf = cell.relative(side);
+                        reads.accept(leaf);
                         if (!seen.add(leaf) || !level.hasChunkAt(leaf)
                             || !ownLeaf(level.getBlockState(leaf), step)) {
                             continue;
                         }
                         if (leaves.size() >= MAX_CANOPY_CELLS) {
-                            return Felling.withAttachments(level, cut, leaves);
+                            return Felling.withAttachments(level, cut, leaves, reads);
                         }
                         leaves.add(leaf);
                         next.add(leaf);
@@ -220,7 +240,7 @@ sealed interface Habit {
                 }
                 ring = next;
             }
-            return Felling.withAttachments(level, cut, leaves);
+            return Felling.withAttachments(level, cut, leaves, reads);
         }
 
         static boolean leaf(BlockState state) {
@@ -250,14 +270,18 @@ sealed interface Habit {
 
         // The tree is every log joined to the foot of its trunk, however tall it stands and wherever its boughs go:
         // a log left behind hangs in the air with nothing to find it by.
-        private List<BlockPos> spread(LevelReader level, BlockPos base, List<BlockPos> trunk) {
+        private List<BlockPos> spread(LevelReader level, BlockPos base, List<BlockPos> trunk, Consumer<BlockPos> reads) {
             Set<BlockPos> body = new LinkedHashSet<>(trunk);
             Deque<BlockPos> frontier = new ArrayDeque<>(trunk);
             while (!frontier.isEmpty() && body.size() < MAX_BODY_CELLS) {
                 BlockPos cell = frontier.removeFirst();
                 for (BlockPos around : BlockPos.betweenClosed(cell.offset(-1, -1, -1), cell.offset(1, 1, 1))) {
                     BlockPos next = around.immutable();
-                    if (body.contains(next) || !sprawls(base, next) || !level.hasChunkAt(next)
+                    if (body.contains(next) || !sprawls(base, next)) {
+                        continue;
+                    }
+                    reads.accept(next);
+                    if (!level.hasChunkAt(next)
                         || !level.getBlockState(next).is(BlockTags.LOGS)) {
                         continue;
                     }

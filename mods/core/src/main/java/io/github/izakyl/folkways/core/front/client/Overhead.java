@@ -355,7 +355,7 @@ public final class Overhead {
      * What the middle of the view looks at: the tactical camera's own pivot, else the ground or block its centre ray
      * meets. Empty while the view is closed.
      */
-    static Optional<Vec3> looksAt(Minecraft minecraft) {
+    public static Optional<Vec3> looksAt(Minecraft minecraft) {
         if (!on()) {
             return Optional.empty();
         }

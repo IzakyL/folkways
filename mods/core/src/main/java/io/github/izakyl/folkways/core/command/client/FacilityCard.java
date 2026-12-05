@@ -72,7 +72,8 @@ final class FacilityCard implements UnitWindow.Panel, CardView.Host {
             return told;
         }
         UnitSnapshot.FacilityUnit facility = unit.facility().orElseThrow();
-        return CardPlaces.control(level, unit.position(), facility.extent(), facility.card().places())
+        return CardPlaces.at(level, unit.position(), facility.extent(), facility.card().places(),
+            Card.Side.CONTROL, Card.Face.CONTROL)
             .map(at -> new Dock.Spot(unit.position().block(level), at));
     }
 
@@ -87,7 +88,7 @@ final class FacilityCard implements UnitWindow.Panel, CardView.Host {
         UnitSnapshot.FacilityUnit facility = unit.facility().orElseThrow();
         return new CardStatus(unit.owner().orElse(new UUID(0, 0)), unit.id(), unit.name(), facility.card(),
             facility.parameters(), facility.triggers(), List.of(), Map.of(), List.of(), Optional.empty(), List.of(),
-            Map.of(), List.of(), Optional.empty(), Optional.empty());
+            Map.of(), List.of(), Optional.empty(), Optional.empty(), Optional.empty());
     }
 
     @Override

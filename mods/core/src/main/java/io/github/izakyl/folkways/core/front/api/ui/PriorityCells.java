@@ -21,10 +21,10 @@ public final class PriorityCells {
 
     public static final int WIDTH = 24;
     private static final int ABBREVIATION = 2;
-    private static final int ALLOWED_COLOR = 0xFF2B1C12;
-    private static final int BARRED_COLOR = 0xFF8A2416;
-    private static final int HEADER_COLOR = 0xFF9A3324;
-    private static final int MIXED_COLOR = 0xFFA8701C;
+    private static final int ALLOWED_COLOR = Inks.TITLE;
+    private static final int BARRED_COLOR = Inks.BAD;
+    private static final int HEADER_COLOR = Inks.HEADING;
+    private static final int MIXED_COLOR = Inks.BUSY;
 
     private PriorityCells() {
     }

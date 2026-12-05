@@ -48,17 +48,11 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
 ### Shelf rules and limits
 
 **`pattern`** (`.star`)
-- A pattern may define `on_built(b)` in the same script to register blocks and facilities
-  after completion. Writes are limited to the building and its immediate surroundings, or the
-  entire lot or street segment for a district-built building. Its `b.lot` gives the marked ground
-  cells, for example to create a named area under `facilities/`. A drawn facility can specify its display position with `site`. What it registers are ordinary
-  facilities, independent of the building. A facility it creates shows its card at the first cell
-  labelled `card`, if the pattern labels one (for example the door). Undo reverses recorded
-  changes without removing blocks; the `buildings/<id>` state path undoes or reruns the ledger. Rerun uses the
-  script and loaded library sources saved at completion, even if the drawing changes or disappears. Older records
-  and records whose snapshot exceeds the pattern source limit resolve the original drawing ID instead.
-- Missing block IDs are reported when drawing. Explicit missing blocks are not built or excavated;
-  an empty material slot still refuses the drawing by part name. Unregistered material entries are kept aside.
+- A pattern may define `on_built(b)` in the same script to register blocks and facilities after completion,
+  within the building and its surroundings (its whole lot or street segment when a district built it). `b.lot` gives
+  the marked ground, and a cell labelled `card` (for example the door) carries a created facility's card. What it
+  registers are ordinary facilities; the `buildings/<id>` state path undoes or reruns its recorded changes.
+- Missing block IDs are reported when drawing and are not built.
 - A pattern defines `draw(site)`. A file with no `draw` is a library that other
   patterns can `load()`, for example
   `load("folkways_vanilla:materials.star", "NAME")`. Patterns can also load the standard modules
@@ -67,72 +61,30 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
   `["path"]`), `phases`, `capture`, `detail` and `grain`. `detail = "bits"` needs
   the Chisels & Bits integration in Core. Vanilla ships patterns such as
   `folkways_vanilla:pavilion` in the built-in `mod/folkways_vanilla:chiselsandbits` pack.
-- Path patterns can declare `way_limits` to guide district planning. The optional positive integer entries are
-  `minimum` (path length), `grade_run` (horizontal blocks per block of rise), `landing` (bridge approach reach),
-  `width_margin` (minimum wall stretch in addition to thickness), `wet_depth` and `wet_length` (ford limits).
-- `mounts` lists the surfaces a pattern can hang from: `"floor"`, `"wall"` and `"ceiling"`
-  (default `["floor"]`). The body is always drawn upright in local coordinates; `site.mount`
-  gives the mount, `site.anchors` the mounting blocks in local coordinates and `site.normal`
-  the outward direction. Vanilla's `house_kit.star` provides `attach()` for footings, wall beams
-  and braces, or ceiling hangers. Outside a plain floor, every solid block must connect through
-  solid blocks to a mounting block, and other blocks must touch such a block; otherwise the draft
-  is refused.
-- Loading is capped at 200,000 Starlark steps. Drawing time is capped by
-  `blueprints.drawSeconds` (default 30 s), including native fitting. Loading and Starlark
-  evaluation during drawing share Core’s script memory limits.
-- Each draft scan and the total number of voxel layers are capped by
-  `blueprints.maxBuildCells` (default 262,144).
-  The finished draft's bounding box is capped at 1,024 cells per edge and
-  `blueprints.maxBlueprintVolume` (default 33,554,432 cells).
-- Limits on what the server sends to each player:
-  - 131,072 characters per pattern;
-  - 256 patterns;
-  - 900,000 bytes in total.
+- Path patterns can declare `way_limits` (minimum length, grade, bridge approaches, fords) to guide district planning.
+- `mounts` lists the surfaces a pattern can hang from: `"floor"` (default), `"wall"` and `"ceiling"`. The body is
+  drawn upright; `site.mount`, `site.anchors` and `site.normal` describe the mount, and Vanilla's `house_kit.star`
+  provides `attach()` for supports. A mounted draft must connect to its mounting blocks.
+- Loading and drawing are capped in steps, time (`blueprints.drawSeconds`) and memory, drafts in size
+  (`blueprints.maxBuildCells`, `blueprints.maxBlueprintVolume`), and the pattern source sent to each player in size.
 - [CONTRIBUTING.md](CONTRIBUTING.md#translations-and-patterns) explains how patterns
   translate their own words.
 
 **`district`** (`.star`)
-- Server-side district kinds declare a layer (`base` or `right_of_way`), knobs,
-  lot and street parameters, role-to-pattern templates, crossing patterns and a layout.
-- Linear kinds may set `network = False` for barriers rather than roads. A crossing
-  named `street` declares how an automatically planned connection crosses that barrier.
-- A right of way whose `pattern` accepts a path is drawn along the centre lines of its painted band: each stroke
-  becomes a path, split where strokes branch and cut into pieces of a few dozen blocks, with the band's width
-  given to the pattern's knob named by `breadth` (default `width`). `bridge` names the pattern for stretches over
-  water or a gap and `bridge_knobs` maps its knobs to the kind's own (a road's bridge is paved with its surface),
-  `fixed` holds knob values always passed to the pattern (an item id for an items knob), and `requires` lists the
-  mods a kind needs before it is offered. A base kind whose `street` pattern takes a path draws its streets the
-  same way; `mounted_streets` key `floor_stair` names the zone pattern for streets on a mounted floor. A wall is
-  drawn as one continuous path with the crossings on it handed over as the site's anchors. A crossing written `"self"` is drawn by the right of way itself (a wall raises its
-  own gatehouse there, or leaves an opening where there is no room for one) while the other side keeps its road.
-- A right of way painted over other districts asks to confirm only what stands on its own band. The districts it
-  cuts are laid out again around it: lots already ordered or built on keep their place unless their building is
-  in the way, and every street left still reaches a road.
-- The district engine stores painted faces and plans independently of zone and path claims.
-  A district can be painted on floors, cliff faces and ceilings. The layout assigns fitting roles
-  at plan time using `place(role, per = N)` (one lot per N lots, rounded to the nearest whole
-  lot) and weighted `fill(weights)`. Each lot and street segment is ordered once, streets first;
-  a lot the player later clears is not rebuilt. Work starts only where residents can already walk.
-  Creative can print them in sequence. A base kind may name a street pattern with `street`.
-- A base kind may also set `mounted_roles` (role-to-pattern templates for wall and ceiling lots,
-  and for small floor lots in a mounted district), `mounted_lots` (their lot and street
-  parameters) and `grading` (the pattern that levels a pad under the building on a lot too steep to build
-  on and grades the rest of the lot back into the ground around it; the engine passes the pad as the zone's top and
-  the `west`, `east`, `north` and `south` count knobs). A lot parameter `irregularity` (0 to 1) jogs the streets,
-  sets lots back behind verges, varies their depth and shifts each building within its lot. Streets on
-  walls and ceilings may be set with `mounted_streets` (keys `wall`, `stair`, `ladder`, `ceiling`),
-  defaulting respectively to `district_wall_walkway`, `district_switchback_stair`, `district_cliff_ladder`
-  and `district_suspension_bridge`. The `crossings` keys `cliff_transition` and `ceiling_transition`
-  select the transition patterns, defaulting to `district_cliff_transition` and `district_ceiling_transition`.
-- A base kind may instead declare `field = "namespace:zone_kind"` in place of lots and layout.
-  It creates one zone facility covering all upward-facing painted blocks, with matching choice knobs
-  passed as facility parameters. Edits resize the same facility; removing the district removes it.
-- A field kind may also set `fence` (a pattern drawn along the field's edge cells, marked as a path) and a `street`
-  crossing (the gate pattern, marked as a path of post, gate and post). Gates open where a road or paving meets the
-  edge, or toward the nearest road or holding; the facility leaves out the fence and a short lane in from each gate.
-  Deleting a field takes down its fence. Vanilla's farm and forestry use `district_field_fence` and `district_field_gate`.
-- Vanilla provides residential, farm, forestry, road, wall, clearing and (with Create) railway kinds. Residential has its own style knob;
-  farm and forestry select their crop or tree. Paint with different knobs does not extend the existing district.
+- Server-side district kinds declare a layer (`base` or `right_of_way`), knobs, lot and street parameters,
+  role-to-pattern templates, crossing patterns and a layout, which assigns roles with `place(role, per = N)` and
+  weighted `fill(weights)`.
+- A right of way whose `pattern` accepts a path is drawn along the centre lines of its painted band, with the band's
+  width passed to the knob named by `breadth`. `bridge` and `bridge_knobs` choose the pattern over water or gaps,
+  `fixed` passes constant knob values and `requires` lists the mods the kind needs. Linear kinds may set
+  `network = False` for barriers such as walls; their `crossings` (a `street` crossing, or `"self"` to draw it
+  themselves) say how roads pass.
+- A base kind may name a `street` pattern, and set `mounted_roles`, `mounted_lots` and `mounted_streets` for walls
+  and ceilings, `grading` for lots too steep to build on, and the lot parameter `irregularity`. Vanilla's defaults
+  are its `district_*` patterns.
+- A base kind may instead declare `field = "namespace:zone_kind"`: one zone facility over the painted floor, with
+  matching knobs as its parameters, optionally fenced by a `fence` pattern with a `street` gate crossing.
+- Vanilla provides residential, farm, forestry, road, wall, clearing and (with Create) railway kinds.
 - Building patterns can declare a static `footprint(width=(a,b), depth=(c,d), front="street")`
   and mark their entrance with the label `entry`.
 
@@ -142,19 +94,12 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
 - At most 256 pieces and blueprints combined are sent to players.
 
 **`blueprint`** (`.nbt`)
-- A blueprint can ship a same-named `.star` file defining `on_built(b)`. It uses the same building scope
-  and reversible ledger as patterns.
-- Missing palette block IDs are reported when loading. Unloaded cells are kept aside with their
-  original states and data, never treated as air.
-- Vanilla structure files, placed whole and never stamped by patterns.
-- At placement, size is checked against `blueprints.maxBuildCells` and
-  `blueprints.maxBlueprintVolume`.
-- **Capture blueprint** in the construction selection tools saves a selected area under the name you give it. The
-  file goes to both `<game>/folkways/blueprint/<name>.nbt` and
-  `<game>/folkways/piece/<name>.nbt` on the server. Capture is refused when the
-  name is already taken or the file would be larger than 2 MiB. Captured blueprints belong to their creator
-  and are private until shared with a colony. The companion piece remains available for patterns. Older loose files
-  and data-pack blueprints are public, read-only library entries.
+- Vanilla structure files, placed whole and never stamped by patterns; size is checked against the `[blueprints]`
+  limits at placement.
+- A blueprint can ship a same-named `.star` file defining `on_built(b)`, as patterns do.
+- **Capture blueprint** in the construction selection tools saves a selected area on the server as both a blueprint
+  and a piece, up to 2 MiB. Captured blueprints are private to their creator until shared with a colony; data-pack
+  blueprints are public and read-only.
 
 **`resident_model`** (one folder per model)
 
@@ -219,12 +164,39 @@ not change them.
 - New colonies draw from every name set merged.
 - To replace the built-in names, override `folkways_vanilla:default`.
 
+The `folkways:trait` registry loads innate human resident traits from `data/<ns>/folkways/trait/*.json`; each
+resident draws two compatible ones. For example:
+
+```json
+{"translation":"mypack.trait.careful","modifiers":[{"op":"multiply","stat":"folkways_core:work_speed","value":0.95}],"weights":{"comfort":1.2},"excludes":["folkways_vanilla:easygoing"]}
+```
+
+`modifiers` adjust resident stats or flags, optionally for a trade or activity; `weights` tune behaviour such as
+chatting or seeking comfort; `excludes` and `compatibility` decide how traits pair.
+
+Talk's `folkways_talk:persona` registry loads extra personas from `data/<ns>/folkways_talk/persona/*.json`. They
+shape AI speech only. `match` selects residents by look ID, name or both, and the best match wins:
+
+```json
+{"match":{"look":"mypack:resident","name":"Qinghe"},"priority":100,"description":"Speaks gently and addresses others warmly."}
+```
+
+The `folkways:immigration` registry loads settler requirements from `data/<ns>/folkways/immigration/*.json`. Every
+entry whose `population` the colony has reached applies, setting colony-wide minimums such as `average_mood`,
+`average_bedroom_grade`, `average_bed_safety` or `average_bedroom_comfort`. Free beds and food are always required.
+Vanilla ships `founding`, `hamlet`, `village` and `town`.
+
+```json
+{"population":10,"average_mood":55,"average_bed_safety":2}
+```
+
 ## Other data files
 
 Facility definitions declare card elements in a `ui.card` object such as
 `{"build": [{"flag": "enabled"}], "control": [{"button": "open"}]}`. The build side holds settings and
 construction information; the control side holds manual operations and their readings. Read-only and interactive
 elements are distinguished by their types on either side. Either side may be omitted and defaults to an empty list.
+Optional `ui.places` offsets move the cards from the top of the facility.
 
 | File | What it does |
 |---|---|
@@ -250,9 +222,10 @@ Item filters in patterns and colony settings also accept any `#tag`.
 
 | Tag | Kind | Purpose |
 |---|---|---|
-| `folkways_core:no_footing` | block | Residents never stand on top of these |
+| `folkways_core:no_footing` | block | Residents never stand on top of or climb these |
+| `folkways_vanilla:kitchen/appliance_tops` | block | Appliances whose tops residents do not stand on |
 | `folkways_core:climbable` | block | Residents climb these like ladders |
-| `folkways_core:fast_walk` | block | Residents walk faster on these, and route over them by that speed; ships paving such as `minecraft:dirt_path`, `gravel`, `cobblestone`, `stone_bricks`, `bricks`, `smooth_stone` and their slabs |
+| `folkways_core:fast_walk` | block | Residents walk faster on these and prefer them; ships common paving |
 
 **Food and mood**
 
@@ -263,14 +236,19 @@ Item filters in patterns and colony settings also accept any `#tag`.
 | `folkways_vanilla:fine_meals` | item | Eating one lifts mood |
 | `folkways_vanilla:food_groups/{meat,fish,stew,grain,vegetable,fruit}` | item | Meal variety for mood; untagged food counts as "other" |
 
-**Housing and dining**
+**Spaces and dining**
 
-Room uses are defined in data-pack `folkways/room_use/*.json` files: an anchor block tag, required functional block tags (`needs`), and the activity served. Beauty and safety are sampled from field tags and transient sources.
+Spaces are defined in data-pack `folkways/space/*.json` files. `region` is `enclosed` (found from an `anchor` block
+tag, with functional block tags in `needs`), `facility` (a drawn facility kind, by `delegation`) or `excavation`;
+`serves` names the vocations, activities or uses it helps; `criteria` lists named world scorers, optionally with
+parameters such as `{"scorer":"light","minimum":8}`. Vanilla ships bedroom, dining, kitchen, leisure, workshop,
+smithy, farm, pasture and mine spaces.
 
 | Tag | Kind | Purpose |
 |---|---|---|
 | `folkways_core:housing/{storage,table,lighting}` | block | Functional furnishings required by room uses |
-| `folkways_core:field/<field>/<strength>` | block | Local beauty and safety sources |
+| `folkways_core:field/<field>/<strength>` | block | Local `comfort` and `safety` sources |
+| `folkways_core:field/noisy_workstations` | block | Completed work at these blocks produces temporary noise |
 | `folkways_vanilla:dining/tables` | block | Dining tables |
 | `folkways_vanilla:dining/chairs` | block | Seats; bottom-half stairs always count |
 
@@ -281,6 +259,7 @@ Room uses are defined in data-pack `folkways/room_use/*.json` files: an anchor b
 | `folkways_vanilla:weeds` | block | Cleared when a field clears grass |
 | `folkways_vanilla:flowers` | block | Cleared when a field clears flowers |
 | `folkways_vanilla:tillable_under_weeds` | block | Ground that can be tilled once weeds are gone |
+| `folkways_vanilla:soil_to_prepare` | block | Natural soils residents prepare as farmland even when a vanilla hoe cannot till them |
 | `folkways_vanilla:forage` | block | Plants foragers clear and harvest |
 | `folkways_vanilla:fallen_logs` | block | Fallen logs, in addition to `#minecraft:logs` |
 | `folkways_vanilla:fallen_log_decorations` | block | Cleared around fallen logs |
@@ -301,7 +280,7 @@ Room uses are defined in data-pack `folkways/room_use/*.json` files: an anchor b
 |---|---|---|
 | `folkways_core:prospectable_minerals` | block | Ores the prospecting perk may find |
 | `folkways_core:prospecting_stone` | block | Stone that counts for prospecting |
-| `folkways_core:field_fence` | block | What a field fence may be built of; only these are taken down where a field's fence no longer runs after repainting or deletion |
+| `folkways_core:field_fence` | block | What a field fence may be built of, and what is taken down with it |
 | `folkways_vanilla:damage_control_excluded` | block | Never recorded for repair |
 
 **Extension mods**
@@ -323,23 +302,14 @@ Server settings live in each world's `serverconfig/`:
 - `folkways_core-tacz-server.toml`
 - `folkways_core-chiselsandbits-server.toml`
 
-Construction limits (`[blueprints]`) and the builder's `perks.buildingHaste` are in
-`folkways_core-server.toml`. So are `navigation.fastWalkMultiplier` (default 1.3), the walking speed on
-`folkways_core:fast_walk` blocks, and the district surface settings `districts.surfaceSmoothingRadius`
-(default 3 blocks) and `districts.surfaceCurvatureDegrees` (default 30°): painted cells whose smoothed
-surface bends more than that are left out of planning.
-
-The `buildings.scripts` setting controls completed-building scripts: `ALL` (default),
-`SERVER` (data-pack scripts only), or `OFF` (none).
-
-Core's `[scripts]` settings apply to each Starlark run, including loaded libraries.
-`allocationMiB` defaults to 64 MiB and rejects guarded operations before allocation.
-`cumulativeAllocationMiB` defaults to 256 MiB for scripts and draft drawing on JVMs that report
-per-thread allocation. It includes allocations reclaimed during the run. Folkways Java builtins
-are excluded from this cumulative count. Starlark operations and callbacks still count.
-Either refusal surfaces as a script error.
+Construction limits (`[blueprints]`), the builder's `perks.buildingHaste`, the paving speed
+`navigation.fastWalkMultiplier` and the district surface settings under `[districts]` are in
+`folkways_core-server.toml`. `buildings.scripts` chooses which completed-building scripts run (`ALL`, `SERVER` or
+`OFF`), and `[scripts]` caps the memory each Starlark run may allocate.
 
 Startup switches for optional integrations live in `config/folkways_core-integrations.toml` on both sides.
 
 Client settings live in `config/`: `folkways_core-client.toml`,
 `folkways-windows.properties` and `folkways-drawing-settings.properties`.
+
+Talk's `folkways_talk-client.toml` sets whether AI mode falls back to templates and how long it waits for generation.

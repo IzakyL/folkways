@@ -57,6 +57,10 @@ public final class BuildContent {
         return HASTE.of(who);
     }
 
+    public static double haste(Worker who, ResourceLocation activity) {
+        return Workload.Haste.of(VOCATION, activity).of(who);
+    }
+
     public static void declare(Declaring declaring) {
         declaring.vocation(SPEC.ordered(100).grouped(VocationGroup.CONSTRUCTION));
         declaring.colony(ID, scope -> {

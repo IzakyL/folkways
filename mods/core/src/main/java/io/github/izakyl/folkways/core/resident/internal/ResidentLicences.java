@@ -37,9 +37,15 @@ public final class ResidentLicences implements Licences {
     private volatile long revision;
     private Supplier<Licences> existing;
     private Supplier<Licences> assign;
+    private Runnable changed = () -> { };
 
     public ResidentLicences(ResourceLocation body) {
         this.body = body;
+    }
+
+    public ResidentLicences(ResourceLocation body, Runnable changed) {
+        this(body);
+        this.changed = changed;
     }
 
     public ResidentLicences(ResourceLocation body, Supplier<Licences> existing, Supplier<Licences> assign) {
@@ -111,6 +117,7 @@ public final class ResidentLicences implements Licences {
 
     private void touched() {
         revision = REVISIONS.incrementAndGet();
+        changed.run();
     }
 
     @Override

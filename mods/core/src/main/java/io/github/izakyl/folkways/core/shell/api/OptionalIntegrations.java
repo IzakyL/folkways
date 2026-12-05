@@ -23,6 +23,8 @@ public enum OptionalIntegrations {
     CHISELS_AND_BITS("chiselsandbits", "[21.1.33]"),
     COOKERY("kaleidoscope_cookery", "[1.6.0-neoforge+mc1.21.1,)"),
     TAVERN("kaleidoscope_tavern", "[1.2.0-neoforge+mc1.21.1,)"),
+    // Orchard 0.0.2 reports itself as 1.0.0, and loads only beside Cookery and Tavern.
+    ORCHARD("kaleidoscope_orchard", "[1.0.0,)"),
     CARTS("astikorcartsredux", "[1.2.2,)"),
     TACZ("tacz", "[1.1.8,)"),
     SUPERB_WARFARE("superbwarfare", "[0.8.9.2,0.8.9.3)"),
@@ -45,6 +47,7 @@ public enum OptionalIntegrations {
 
     public boolean enabled() {
         return Startup.DECISIONS.stream().anyMatch(decision -> decision.integration() == this && decision.reason() == null) && (this != TAVERN || COOKERY.enabled())
+            && (this != ORCHARD || TAVERN.enabled())
             && (this != FIREFIGHTING && this != CBC || CREATE.enabled());
     }
 

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.work.api;
 
+import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.resident.api.Doing;
 import io.github.izakyl.folkways.core.resident.api.Doings;
@@ -31,7 +32,8 @@ public record NodeSpec(
     int estimate,
     ResourceLocation doing,
     Optional<String> about,
-    Optional<ResourceLocation> subject
+    Optional<ResourceLocation> subject,
+    Optional<UUID> facility
 ) implements ActionSpec {
 
     public NodeSpec {
@@ -45,9 +47,14 @@ public record NodeSpec(
         }
     }
 
+    public NodeSpec withFacility(UUID facility) {
+        return new NodeSpec(id, owner, site, stances, needs, gives, leaves, tools, workload, effort, pace,
+            vocation, gesture, focus, estimate, doing, about, subject, Optional.of(facility));
+    }
+
     public NodeSpec about(Optional<String> about) {
         return new NodeSpec(id, owner, site, stances, needs, gives, leaves, tools, workload, effort, pace,
-            vocation, gesture, focus, estimate, doing, about, subject);
+            vocation, gesture, focus, estimate, doing, about, subject, facility);
     }
 
     /**
@@ -95,6 +102,7 @@ public record NodeSpec(
         private ResourceLocation doing = Doings.WORKING;
         private Optional<String> about = Optional.empty();
         private Optional<ResourceLocation> subject = Optional.empty();
+        private Optional<UUID> facility = Optional.empty();
 
         private Builder(UUID id, ResourceLocation owner, WorkSite site, Stances stances,
                 Workload workload) {
@@ -107,6 +115,11 @@ public record NodeSpec(
             this.estimate = workload instanceof Workload.Once once
                 ? once.baseTicks()
                 : 0;
+        }
+
+        public Builder facility(UUID facility) {
+            this.facility = Optional.of(facility);
+            return this;
         }
 
         public Builder needs(List<Need> needs) {
@@ -202,7 +215,7 @@ public record NodeSpec(
 
         public NodeSpec done() {
             return new NodeSpec(id, owner, site, stances, needs, gives, leaves, tools, workload, effort, pace,
-                vocation, gesture, focus, estimate, doing, about, subject);
+                vocation, gesture, focus, estimate, doing, about, subject, facility);
         }
     }
 }

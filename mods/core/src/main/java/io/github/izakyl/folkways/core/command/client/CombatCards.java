@@ -55,8 +55,7 @@ final class CombatCards {
     }
 
     /** A cell as drawn: where, which group, whether it binds, and whether it was drawn pressed, hovered or plain. */
-    private record Hit(int x, int y, int width, int height, int slot, boolean bind, String state,
-            Component tooltip) {
+    private record Hit(int x, int y, int width, int height, int slot, boolean bind, String state) {
         static boolean within(ScreenRectangle area, double mouseX, double mouseY) {
             return mouseX >= area.left() && mouseX < area.right() && mouseY >= area.top() && mouseY < area.bottom();
         }
@@ -122,6 +121,7 @@ final class CombatCards {
         hits.clear();
 
         List<Integer> bound = new ArrayList<>();
+        bound.add(0);
         int free = 0;
         for (int slot = 1; slot <= 9; slot++) {
             if (groups.getOrDefault(slot, List.of()).isEmpty()) {
@@ -140,10 +140,16 @@ final class CombatCards {
                 x = MARGIN;
                 y -= CELL_HEIGHT + GAP;
             }
-            List<UUID> members = groups.get(slot);
-            long available = members.stream().filter(id -> residents.containsKey(id) || facilities.contains(id))
+            List<UUID> members = groups.getOrDefault(slot, List.of());
+            if (slot == 0 && minecraft.player != null) {
+                members = new ArrayList<>(members);
+                members.addFirst(minecraft.player.getUUID());
+            }
+            long available = members.stream().filter(id -> residents.containsKey(id) || facilities.contains(id)
+                || id.equals(minecraft.player.getUUID()))
                 .count();
-            boolean chosen = !selected.isEmpty() && selected.equals(Set.copyOf(members));
+            boolean chosen = slot == 0 ? selected.contains(minecraft.player.getUUID())
+                : !selected.isEmpty() && selected.equals(Set.copyOf(members));
             ScreenRectangle area = new ScreenRectangle(x, y, CELL, CELL_HEIGHT);
             boolean hovered = Hit.within(area, mouseX, mouseY);
             graphics.fill(x, y, x + CELL, y + CELL_HEIGHT, hovered ? BED_HOVERED : BED);
@@ -155,7 +161,8 @@ final class CombatCards {
             small(graphics, Long.toString(available), x + 3, y + CELL_HEIGHT - 8,
                 available < members.size() ? SHORT : LABEL);
             LivingEntity representative =
-                members.stream().map(residents::get).filter(Objects::nonNull).findFirst().orElse(null);
+                slot == 0 ? minecraft.player
+                    : members.stream().map(residents::get).filter(Objects::nonNull).findFirst().orElse(null);
             int faceX = x + CELL - FACE - 3;
             int faceY = y + (CELL_HEIGHT - FACE) / 2;
             if (representative != null) {
@@ -168,8 +175,7 @@ final class CombatCards {
                 graphics.renderItem(FacilityCard.ICON, 0, 0);
                 graphics.pose().popPose();
             }
-            hits.add(new Hit(x, y, CELL, CELL_HEIGHT, slot, false, chosen ? "pressed" : hovered ? "hover" : "normal",
-                Component.translatable("folkways.rts.group_card", slot, available, members.size())));
+            hits.add(new Hit(x, y, CELL, CELL_HEIGHT, slot, false, chosen ? "pressed" : hovered ? "hover" : "normal"));
             x += CELL + GAP;
         }
         if (adding) {
@@ -182,8 +188,7 @@ final class CombatCards {
             graphics.fill(x, y, x + ADD, y + CELL_HEIGHT, hovered ? BED_HOVERED : BED);
             graphics.drawString(font, "+", x + (ADD - font.width("+") + 1) / 2, y + (CELL_HEIGHT - 8) / 2,
                 hovered ? LABEL : QUIET, true);
-            hits.add(new Hit(x, y, ADD, CELL_HEIGHT, free, true, hovered ? "hover" : "normal",
-                Component.translatable("folkways.rts.group_bind", free)));
+            hits.add(new Hit(x, y, ADD, CELL_HEIGHT, free, true, hovered ? "hover" : "normal"));
         }
         drawnTop = hits.isEmpty() ? drawnHeight : y;
 
@@ -195,10 +200,7 @@ final class CombatCards {
             graphics.drawString(font, failure, MARGIN + 3, top + 2, SHORT, true);
         }
 
-        hits.stream()
-            .filter(hit -> hit.contains(mouseX, mouseY))
-            .findFirst()
-            .ifPresent(hit -> graphics.renderTooltip(font, hit.tooltip(), mouseX, Math.min(mouseY, drawnTop - 2)));
+
     }
 
     private static void small(GuiGraphics graphics, String text, int x, int y, int color) {

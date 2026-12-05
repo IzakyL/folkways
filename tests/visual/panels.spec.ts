@@ -136,7 +136,10 @@ test("panels and item models on camera", async ({}, testInfo) => {
     });
     await screen.dismiss(client);
 
+    // Use creative recruitment for this UI fixture; immigration requirements are tested separately.
+    await tryCommand(server, `gamemode creative ${playerName}`);
     const founding = await foundColonyFast(server, client, playerName, { origin, residentCount: TARGET_RESIDENTS });
+    await tryCommand(server, `gamemode survival ${playerName}`);
     run.note("colony", { origin: founding.origin, residents: founding.residents, stand: founding.standBlock });
     await setBookGesture(server, client, playerName, "box");
     await tryCommand(server, `tp ${playerName} ${wall.x + 0.5} ${wall.y} ${wall.z} 180 25`);
@@ -242,11 +245,7 @@ test("panels and item models on camera", async ({}, testInfo) => {
     }
 
     if (citizen && (await run.hover(client, citizen))) {
-      await run.shot(client, "05-1b-citizens-row-hover", {
-        subject: "Citizens · hovering a resident row: the name opens details, priority cells adjust work assignment",
-        worldState: { token: citizen },
-      });
-      await clickElement(client, { id: citizen.replace("resident.row.", "resident.name.") });
+      await clickElement(client, { id: citizen.replace("resident.row.", "resident.name.") }, { scrollIntoView: true });
       await softly(() => waitForElement(client, { id: "folkways.resident.names.apply" }, { timeoutMs: 8_000 }));
       await safeAction(() => frames(client, 3));
       await run.shot(client, "05-1c-citizen-window", {

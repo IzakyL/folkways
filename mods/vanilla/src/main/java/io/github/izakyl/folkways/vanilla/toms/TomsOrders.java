@@ -226,7 +226,7 @@ public final class TomsOrders {
                 Status status = order.stalled().isPresent() ? Status.STALLED : order.begun() ? Status.WORKING
                     : order.held() >= order.high() ? Status.STOCKED : Status.WAITING;
                 rows.add(new Request(item.get(), true, order.high(), order.high(), order.held(), order.coming(),
-                    status, order.stalled().map(Notice::component)));
+                    status, order.stalled()));
                 continue;
             }
             Placed filed = placed.get(item.get());
@@ -235,7 +235,7 @@ public final class TomsOrders {
             Status status = order.stalled().isPresent() ? Status.STALLED
                 : order.begun() ? Status.WORKING : Status.WAITING;
             rows.add(new Request(item.get(), false, asked, order.high(), order.held(), order.coming(), status,
-                order.stalled().map(Notice::component)));
+                order.stalled()));
         }
         long now = now(network);
         InventorySnapshot inventory = network.colony().inventory().snapshot();

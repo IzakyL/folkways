@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person.living;
 
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import io.github.izakyl.folkways.core.world.api.HousingRooms;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.base.persist.Reader;
@@ -124,7 +125,7 @@ public final class ColonyPetsGameTests {
             for (BlockPos roof : BlockPos.betweenClosed(fixture.origin.above(3), fixture.origin.offset(13, 3, 13))) {
                 fixture.level.setBlockAndUpdate(roof, Blocks.AIR.defaultBlockState());
             }
-            fixture.rooms.changed(fixture.level, fixture.beds.getFirst());
+            BlockWatch.flush(fixture.level.getServer());
             fixture.survey();
             helper.assertTrue(fixture.rooms.get(fixture.level, fixture.beds.getFirst()).grade()
                 == HousingRooms.Grade.NOT_A_ROOM, "removed roof invalidates previously qualifying housing");

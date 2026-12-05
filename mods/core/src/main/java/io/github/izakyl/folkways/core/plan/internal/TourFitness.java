@@ -78,11 +78,12 @@ final class TourFitness {
             if (pinned != null) {
                 bound.add(pinned);
             }
-            steps.add(weave.vertex(member).node().spec());
+            steps.add(weave.vertex(member).spec());
         }
         return Fitness.of(hand, new Fitness.Work(steps, bound, 0)).map(unfit -> switch (unfit) {
             case BOUND_ELSEWHERE -> Unassigned.Reason.SAME_WORKER_SPLIT;
             case NO_LICENCE -> Unassigned.Reason.NO_LICENCE;
+            case NOT_ASSIGNED -> Unassigned.Reason.NOT_ASSIGNED;
             case NO_TOOL -> Unassigned.Reason.NO_TOOL;
             case NO_ROOM -> Unassigned.Reason.PACK_FULL;
         }).orElse(null);

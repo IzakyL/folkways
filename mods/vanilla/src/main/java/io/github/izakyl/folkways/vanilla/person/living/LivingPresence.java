@@ -1,5 +1,11 @@
 package io.github.izakyl.folkways.vanilla.person.living;
 
+import io.github.izakyl.folkways.core.build.BuildOrders;
+import io.github.izakyl.folkways.core.colony.api.Claimed;
+import io.github.izakyl.folkways.core.effect.Scope;
+import io.github.izakyl.folkways.core.work.api.Workload;
+import io.github.izakyl.folkways.core.world.api.RoomUses;
+import io.github.izakyl.folkways.vanilla.wares.WaresContent;
 import io.github.izakyl.folkways.core.world.api.HousingRooms;
 import io.github.izakyl.folkways.core.world.api.Fields;
 import io.github.izakyl.folkways.core.base.persist.Reader;
@@ -24,6 +30,7 @@ import io.github.izakyl.folkways.core.front.api.GhostSource;
 import io.github.izakyl.folkways.core.front.api.HoldingKind;
 import io.github.izakyl.folkways.core.front.api.Placard;
 import io.github.izakyl.folkways.core.front.api.ResidentLines;
+import io.github.izakyl.folkways.core.front.api.read.Residents;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
 import io.github.izakyl.folkways.core.inventory.api.InventorySnapshot;
 import io.github.izakyl.folkways.core.item.api.Goods;
@@ -48,6 +55,7 @@ import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import io.github.izakyl.folkways.vanilla.patrol.Wards;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
+import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -82,6 +90,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, ColonyPanel {
 
+    // How many memories and bonds the card over a head names; the detail names them all.
     private static final int VITALS_INTERVAL = 10;
 
     // A resident carries food for this many days, counted by what it nourishes, and goes for more once down to
@@ -111,6 +120,8 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
     private final Map<UUID, Rest> wear = new LinkedHashMap<>();
     private final Map<UUID, AwakeTime> awakeTime = new LinkedHashMap<>();
 
+    private final Map<UUID, Component> lastWork = new LinkedHashMap<>();
+    private final Map<UUID, Long> lastRemark = new LinkedHashMap<>();
     private final Map<UUID, Mood> moods = new LinkedHashMap<>();
     private final HousingRooms rooms = new HousingRooms();
     private record Nameplate(List<String> lines, Set<WorldPos> beds) { }
@@ -118,6 +129,7 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
     private final Set<WorldPos> editedSigns = new LinkedHashSet<>();
     private final ColonyPets pets;
     private final Leisure leisure;
+    private final Conversations conversations;
     private final Dining dining;
 
     Mood mood(UUID resident) {
@@ -127,30 +139,194 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
     Mood assignMood(UUID resident) {
         return moods.computeIfAbsent(resident, ignored -> new Mood());
     }
-    void changed() { unwritten = true; }
-    void changed(ServerLevel level, BlockPos at) { rooms.changed(level, at); }
+    void changed() {
+        unwritten = true;
+        opinionCache.clear();
+    }
     void petRemoved(UUID id) {
         if (pets.removed(id)) { unwritten = true; write(); }
     }
 
+    private record CachedEffects(long tick, ServerLevel level, BlockPos at, Effects effects) { }
+    private final Map<UUID, CachedEffects> effectCache = new LinkedHashMap<>();
+
     Effects effects(UUID resident, ServerLevel level, BlockPos at) {
+        CachedEffects cached = effectCache.get(resident);
+        if (cached != null && cached.tick() == level.getGameTime() && cached.level() == level && cached.at().equals(at)) {
+            return withSocial(cached.effects(), level, resident);
+        }
         Mood mood = moods.get(resident);
         List<Effects.Part> parts = new ArrayList<>();
         if (mood != null) {
             parts.add(new Effects.Part("mood", Modifier.multiply(Stats.WORK_SPEED, Mood.speed(mood.value))));
         }
         rooms.requestNearby(level, at);
-        int tier = rooms.tierAt(level, at, "work");
-        if (tier >= 2) {
-            parts.add(new Effects.Part("workplace", Modifier.multiply(Stats.WORK_SPEED,
-                new double[]{1, 1, 1.03, 1.06, 1.1}[tier])));
+        for (var space : rooms.spacesAt(level, at)) {
+            double factor = HousingRooms.workFactor(space.room().grade().tier);
+            if (factor <= 1) {
+                continue;
+            }
+            for (String served : space.uses()) {
+                if (!served.contains(":")) {
+                    continue;
+                }
+                var id = ResourceLocation.parse(served);
+                var scope = id.equals(Workload.DIG)
+                    || id.equals(Workload.PLACE)
+                    ? Scope.activity(id)
+                    : Scope.trade(id);
+                parts.add(new Effects.Part("space/" + space.useId(), new Modifier.Multiply(Stats.WORK_SPEED, factor, scope)));
+            }
         }
-        return Effects.of(parts);
+        BlockPos restAt = bedFor(resident).filter(bed -> bed.in(level))
+            .map(bed -> bed.block(level)).orElse(at);
+        int bedroom = bedFor(resident).filter(bed -> bed.in(level))
+            .map(bed -> rooms.tierAt(level, restAt, "sleep")).orElse(0);
+        parts.add(new Effects.Part("room/bedroom", Modifier.multiply(Stats.REST_RATE,
+            new double[]{0.8, 1, 1.05, 1.1, 1.2}[bedroom])));
+        parts.add(new Effects.Part("room/leisure", Modifier.multiply(Stats.LEISURE_RATE,
+            new double[]{1, 1, 1.1, 1.2, 1.3}[rooms.tierAt(level, at, "leisure")])));
+        parts.add(new Effects.Part("field/comfort", Modifier.multiply(Stats.REST_RATE,
+            comfortRate(Fields.value(level, Fields.COMFORT, restAt) * traitWeight(level, resident, "comfort")))));
+        parts.add(new Effects.Part("field/comfort", Modifier.multiply(Stats.LEISURE_RATE,
+            comfortRate(Fields.value(level, Fields.COMFORT, at) * traitWeight(level, resident, "comfort")))));
+        parts.add(diningPart(level, at));
+        Effects result = Effects.of(parts);
+        effectCache.put(resident, new CachedEffects(level.getGameTime(), level, at.immutable(), result));
+        return withSocial(result, level, resident);
     }
 
-    int roomTier(ServerLevel level, BlockPos at, String use) {
+    private Effects withSocial(Effects effects, ServerLevel level, UUID resident) {
+        return level.getEntity(resident) instanceof ResidentEntity person
+            ? effects.with(Effects.of(Relationships.parts(this, level, person))) : effects;
+    }
+
+    String sharedRoom(ServerLevel level, UUID first, UUID second) {
+        var a = bedFor(first).filter(bed -> bed.in(level));
+        var b = bedFor(second).filter(bed -> bed.in(level));
+        if (a.isEmpty() || b.isEmpty()) {
+            return "";
+        }
+        var surveyed = rooms.surveyed(level);
+        var left = surveyed.stream().filter(room -> room.beds().contains(a.get().block(level))
+            && room.room().grade().tier > 0).findFirst();
+        var right = surveyed.stream().filter(room -> room.beds().contains(b.get().block(level))
+            && room.room().grade().tier > 0).findFirst();
+        if (left.isEmpty() || right.isEmpty()) {
+            return "";
+        }
+        if (left.get().cells().equals(right.get().cells())) {
+            var room = left.get().room();
+            return room.spaciousness() <= 1 ? "cramped" : room.grade().tier >= 2 ? "goodRoom" : "roommate";
+        }
+        return left.get().door() != null && right.get().door() != null
+            && left.get().door().distSqr(right.get().door()) <= 16 ? "neighbour" : "";
+    }
+
+    private record Pair(UUID first, UUID second) { }
+    private record OpinionCache(long tick, ServerLevel level, Residents.Relationship relationship) { }
+    private final Map<Pair, OpinionCache> opinionCache = new LinkedHashMap<>();
+
+    Residents.Relationship relationship(ServerLevel level, UUID first, UUID second) {
+        long now = level.getGameTime();
+        Pair pair = new Pair(first, second);
+        var cached = opinionCache.get(pair);
+        if (cached != null && cached.tick() == now && cached.level() == level) {
+            return cached.relationship();
+        }
+        var result = Relationships.read(this, level, first, second);
+        opinionCache.put(pair, new OpinionCache(now, level, result));
+        return result;
+    }
+
+    List<Residents.Relationship> relationships(ServerLevel level, UUID resident) {
+        return colony.residents().stream().filter(LivingContent::looksAfter).map(Resident::id)
+            .filter(id -> !id.equals(resident)).map(id -> relationship(level, resident, id))
+            .filter(relation -> relation.opinion() != 0 || !relation.housing().isEmpty()
+                || !relation.family().isEmpty() || !relation.memories().isEmpty())
+            .sorted(Comparator.comparingInt((Residents.Relationship relation) -> Math.abs(relation.opinion())).reversed()
+                .thenComparing(Residents.Relationship::resident)).toList();
+    }
+
+    List<Component> relationshipLines(ServerLevel level, UUID resident) {
+        return relationships(level, resident).stream().limit(6).map(relation -> {
+            var entity = level.getEntity(relation.resident());
+            Component name = entity == null ? Component.literal(relation.resident().toString()) : entity.getDisplayName();
+            var line = Component.translatable("folkways.relationship.entry", name,
+                Component.translatable("folkways.relationship." + relation.label()), relation.opinion());
+            if (!relation.housing().isEmpty()) {
+                line.append(" · ").append(Component.translatable("folkways.relationship." + relation.housing()));
+            }
+            if (!relation.family().isEmpty()) {
+                line.append(" · ").append(Component.translatable("folkways.relationship." + relation.family()));
+            }
+            for (var reason : relation.reasons().stream().limit(3).toList()) {
+                line.append(" · ").append(Component.translatable("folkways.relationship." + reason.key()))
+                    .append(" " + (reason.amount() > 0 ? "+" : "") + reason.amount());
+            }
+            return (Component) line;
+        }).toList();
+    }
+
+    void completedWork(ResidentEntity person, Body.WorkIdentity work) {
+        if (!(person.level() instanceof ServerLevel level) || person.activeTrade().isEmpty()) {
+            return;
+        }
+        for (ResidentEntity peer : level.getEntitiesOfClass(ResidentEntity.class, person.getBoundingBox().inflate(6),
+                other -> other != person && other.isAlive() && other.colonyId().equals(person.colonyId())
+                    && other.activeTrade().equals(person.activeTrade())
+                    && other.activeWork().filter(active -> active.doing().equals(work.doing()) && active.facility().equals(work.facility())).isPresent())) {
+            assignMood(person.id()).remember(Mood.Kind.WORKED_TOGETHER, peer.id(), 4, level.getGameTime());
+            assignMood(peer.id()).remember(Mood.Kind.WORKED_TOGETHER, person.id(), 4, level.getGameTime());
+            changed();
+        }
+    }
+
+    void witnessed(ResidentEntity person, boolean died) {
+        if (!(person.level() instanceof ServerLevel level)) {
+            return;
+        }
+        for (ResidentEntity peer : level.getEntitiesOfClass(ResidentEntity.class, person.getBoundingBox().inflate(12),
+                other -> other != person && other.isAlive() && other.colonyId().equals(person.colonyId())
+                    && other.hasLineOfSight(person))) {
+            var relation = Relationships.read(this, level, peer.id(), person.id());
+            if (relation.opinion() >= 20 || !relation.family().isEmpty()) {
+                assignMood(peer.id()).remember(died ? Mood.Kind.SAW_DIE : Mood.Kind.SAW_HURT, person.id(),
+                    died ? -10 : -4, level.getGameTime());
+                changed();
+            }
+        }
+    }
+
+    static double traitWeight(ServerLevel level, UUID resident, String key) {
+        return level.getEntity(resident) instanceof ResidentEntity person ? person.traitWeight(key) : 1;
+    }
+
+    private static double comfortRate(double comfort) {
+        return 1 + comfort * (comfort < 0 ? 0.15 / 4 : 0.10 / 4);
+    }
+
+    Optional<HousingRooms.Room> roomAt(ServerLevel level, BlockPos at) {
         rooms.requestNearby(level, at);
-        return rooms.tierAt(level, at, use);
+        return rooms.roomAt(level, at);
+    }
+
+    Optional<HousingRooms.Room> bedroom(ServerLevel level, UUID resident) {
+        return bedFor(resident).filter(at -> at.in(level)).map(at -> rooms.request(level, at.block(level)));
+    }
+
+    Optional<Component> lastWork(UUID resident) {
+        return Optional.ofNullable(lastWork.get(resident));
+    }
+
+    private Effects.Part diningPart(ServerLevel level, BlockPos at) {
+        return new Effects.Part("room/dining", Modifier.add(Stats.DINING_MOOD,
+            new int[]{0, 1, 3, 5, 7}[rooms.tierAt(level, at, "dining")]));
+    }
+
+    int diningMood(ServerLevel level, BlockPos table) {
+        rooms.requestNearby(level, table);
+        return (int) Effects.of(List.of(diningPart(level, table))).value(Stats.DINING_MOOD);
     }
 
     private boolean unwritten;
@@ -158,10 +334,30 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
     LivingPresence(Colony colony) {
         this.colony = colony;
         this.pets = new ColonyPets(colony, rooms);
+        HousingRooms.register(colony.id(), rooms);
         this.leisure = new Leisure(colony, this);
+        this.conversations = new Conversations(colony, this);
         this.dining = new Dining(colony, this);
         this.sweep = new Sweep(colony, LivingContent.ID, 100);
         load(Reader.of(colony.kept(LivingContent.ID)));
+    }
+
+
+    private void refreshSpaces(ColonyView view) {
+        var level = view.level();
+        Map<RoomUses.Use, List<Set<BlockPos>>> areas = new LinkedHashMap<>();
+        for (var use : RoomUses.spaces()) {
+            if (use.region().equals("facility")) {
+                var owner = ResourceLocation.parse(use.delegation());
+                areas.put(use, view.claims().stream().filter(claim -> claim.owner().equals(owner)
+                        && claim.what() instanceof Claimed.Area)
+                    .map(claim -> claim.what().cells().stream().filter(at -> at.in(level))
+                        .map(at -> at.block(level)).collect(Collectors.toSet())).toList());
+            } else if (use.region().equals("excavation")) {
+                areas.put(use, BuildOrders.excavations(colony, level));
+            }
+        }
+        rooms.refreshSpaces(level, areas, view.blocks(WaresContent.STORE));
     }
 
     void refresh(MinecraftServer server) {
@@ -173,6 +369,7 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         }
         for (ColonyView view : colony.views(server)) {
             Set<BlockPos> heldBeds = view.blocks(LivingContent.BED);
+            refreshSpaces(view);
             rooms.retain(view.level(), heldBeds);
             for (BlockPos bed : heldBeds) {
                 rooms.request(view.level(), bed);
@@ -182,7 +379,12 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         unwritten |= wear.keySet().retainAll(belonging);
         awakeTime.keySet().retainAll(belonging);
         unwritten |= moods.keySet().retainAll(belonging);
+        effectCache.keySet().retainAll(belonging);
+        opinionCache.keySet().removeIf(pair -> !belonging.contains(pair.first()) || !belonging.contains(pair.second()));
+        lastWork.keySet().retainAll(belonging);
+        lastRemark.keySet().retainAll(belonging);
         leisure.retain(belonging);
+        conversations.retain(belonging);
         hunger.retain(belonging);
         tiredness.retain(belonging);
         nameplates(server);
@@ -340,6 +542,8 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
             }
         }
         rooms.tick();
+        effectCache.clear();
+        opinionCache.clear();
         if (pets.tick(server)) { unwritten = true; write(); }
         for (ColonyView view : colony.views(server)) {
             ServerLevel level = view.level();
@@ -365,6 +569,15 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
                 Hunger his = bellies.computeIfAbsent(resident.id(), id -> new Hunger());
                 his.setExhaustionRateMul((float) view.effectsOf(resident).value(Stats.APPETITE));
                 if (server.getTickCount() % VITALS_INTERVAL == 0) {
+                    Bodies.of(living).flatMap(Body::doing).ifPresent(doing -> {
+                        var job = doing.toward().orElse(doing.what());
+                        if (!Set.of("walking", "idle", "sleeping", "eat", "sleep",
+                                "strolling", "petting", "recreating", "dining", "drinking").contains(job.getPath())) {
+                            lastWork.put(resident.id(), Component.translatableWithFallback(
+                                "folkways.doing." + job.toString().replace(':', '.'), job.toString()));
+                        }
+                    });
+                    if (living instanceof ResidentEntity person) { conversations.check(view, person); }
                     autoFeed(living, his, level);
                     step(living, his, level, naturalRegen);
                     Mood mood = assignMood(resident.id());
@@ -377,17 +590,36 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
                     }
                     double safety = Fields.value(level, Fields.SAFETY, living.blockPosition());
                     boolean rain = level.isRainingAt(living.blockPosition());
-                    mood.environment = (int) Math.round(bed.map(at -> rooms.homeBeauty(level, at.block(level)))
-                        .orElseGet(() -> Fields.value(level, Fields.BEAUTY, living.blockPosition())));
+                    int environment = (int) Math.round(bed.map(at -> rooms.homeComfort(level, at.block(level)))
+                        .orElseGet(() -> Fields.value(level, Fields.COMFORT, living.blockPosition())));
                     Effects traits = view.effectsOf(resident);
                     int shift = mood.step(level.getGameTime(), his.foodLevel(), alertnessOf(resident.id()).orElse(Rest.SPENT),
-                        home, safety, rain, traits.value(Stats.DISCOMFORT), Wards.comfort(level, living.blockPosition()));
+                        home, safety, rain, traits.value(Stats.DISCOMFORT), Wards.comfort(level, living.blockPosition()), environment,
+                        traitWeight(level, resident.id(), "safety"), traitWeight(level, resident.id(), "comfort"),
+                        traitWeight(level, resident.id(), "fine_meal"),
+                        living instanceof ResidentEntity person ? (int) Math.round(person.traitOffset("mood")) : 0);
+                    effectCache.remove(resident.id());
+                    long now = level.getGameTime();
+                    if (now - lastRemark.getOrDefault(resident.id(), -24000L) >= 1200) {
+                        var notable = mood.experiences.stream().filter(part -> Math.abs(part.amount()) >= 6
+                            && now - mood.sinceId(part.id()) <= VITALS_INTERVAL).findFirst();
+                        var housing = mood.events.stream().filter(event -> event.at() == now
+                            && event.reason().equals("housing") && event.amount() >= 3).findFirst();
+                        if (notable.isPresent() || housing.isPresent()) {
+                            lastRemark.put(resident.id(), now);
+                            var reason = notable.map(part -> new Residents.Reason(part.id(), part.amount()))
+                                .orElseGet(() -> new Residents.Reason("housing", housing.orElseThrow().amount()));
+                            Residents.chatStarted(new Residents.Chat(level, colony, resident.id(), resident.id(),
+                                now + 100, Optional.of(reason)));
+                        }
+                    }
                     if (shift != 0) {
                         MoodSparks.show(level, living, shift > 0);
                     }
                     unwritten = true;
                 }
                 if (living instanceof ResidentEntity person) {
+                    conversations.look(level, person);
                     person.foodLevel(20.0F * his.foodLevel() / Hunger.MAX_FOOD_LEVEL);
                 }
             }
@@ -472,13 +704,19 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         ServerLevel where = colony.level();
         BlockPos at = who.body().blockPosition();
         boolean urgent = hunger.urgent(level.get());
+        // Someone already bringing food to the table should finish serving it, even when another
+        // resident has just set the first dish. Otherwise dining can interrupt the second delivery.
+        boolean settingTable = Bodies.of(who.body()).flatMap(body -> body.doing())
+            .filter(doing -> doing.what().equals(LivingContent.SETTING_TABLE)
+                || doing.toward().filter(LivingContent.SETTING_TABLE::equals).isPresent()).isPresent();
+        boolean preempts = !settingTable && (urgent || !who.effects().has(Stats.PATIENT));
         double weight = urgent ? Urge.NOW : Urge.SPARE;
-        Optional<Urge> meal = dining.urge(who, colony, weight, urgent || !who.effects().has(Stats.PATIENT));
+        Optional<Urge> meal = dining.urge(who, colony, weight, preempts);
         if (meal.isPresent()) { return meal; }
         if (!carriesAMeal(who)) { return Optional.empty(); }
         var observed = this.colony.inventory().snapshot().residents().get(who.resident().id());
         if (observed == null || observed.state() != InventorySnapshot.State.OBSERVED) { return Optional.empty(); }
-        return Optional.of(new Urge(EAT, weight, urgent || !who.effects().has(Stats.PATIENT),
+        return Optional.of(new Urge(EAT, weight, preempts,
             () -> new EatAction(where, this, who.resident().id(), at, observed.version())));
     }
 
@@ -647,24 +885,23 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         if (belly != null) {
             belly.eat(food);
             Mood mood = assignMood(resident);
-            mood.meals.put(foodGroup(eaten), now);
-            if (eaten.is(FINE_MEALS)) { mood.fineMeal = now; }
+            mood.meal(foodGroup(eaten), now);
+            if (eaten.is(FINE_MEALS)) { mood.remember(Mood.Kind.FINE_MEAL, 8, now); }
             sweep.nudge();
             unwritten = true;
             write();
         }
     }
 
-    void dined(UUID resident, long now, int tier) {
-        assignMood(resident).dinedTier = tier;
-        assignMood(resident).dined = now;
+    void dined(UUID resident, long now, int amount) {
+        assignMood(resident).remember(Mood.Kind.DINED, amount, now);
         sweep.nudge();
         unwritten = true;
         write();
     }
 
     void drank(UUID resident, long now) {
-        assignMood(resident).drank = now;
+        assignMood(resident).remember(Mood.Kind.DRANK, 4, now);
         sweep.nudge();
         unwritten = true;
         write();
@@ -691,25 +928,14 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         if (tired == null) {
             return false;
         }
-        int tier = bedFor(resident).filter(at -> at.in(level))
-            .map(at -> rooms.tierAt(level, at.block(level), "sleep")).orElse(0);
-        tired.sleep(ticks * new double[]{0.8, 1, 1.05, 1.1, 1.2}[tier]);
+        Effects effects = Optional.ofNullable(level.getEntity(resident)).flatMap(Bodies::of)
+            .map(Body::effects).orElseGet(() -> effects(resident, level,
+                bedFor(resident).filter(at -> at.in(level)).map(at -> at.block(level)).orElse(BlockPos.ZERO)));
+        tired.sleep(ticks * effects.value(Stats.REST_RATE));
         if (restorative) {
-            long now = level.getGameTime();
-            Mood mood = assignMood(resident);
-            mood.rested = now;
-            bedFor(resident).ifPresent(bed -> {
-                for (ColonyView view : colony.views(level.getServer())) {
-                    if (!bed.in(view.level())) {
-                        continue;
-                    }
-                    HousingRooms.Room room = rooms.request(view.level(), bed.block(view.level()));
-                    if (room.grade() != HousingRooms.Grade.PENDING) {
-                        mood.housing = room.grade().mood;
-                        mood.housed = now;
-                    }
-                }
-            });
+            String grade = bedroom(level, resident).map(room -> room.grade().name().toLowerCase(java.util.Locale.ROOT))
+                .orElse("");
+            assignMood(resident).remember(Mood.Kind.RESTED, grade, 4, level.getGameTime());
         }
         unwritten = true;
         write();
@@ -795,8 +1021,12 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
 
     public void closed(Closing why) {
         awakeTime.clear();
+        lastWork.clear();
+        lastRemark.clear();
         dining.clear();
+        conversations.clear();
         rooms.clear();
+        beds.close();
         if (why == Closing.RAZED) {
             beds.clear();
             bellies.clear();
@@ -830,10 +1060,8 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
             return List.of();
         }
         int alertness = alertnessOf(resident).orElse(Rest.SPENT);
-        List<Line> lines = new ArrayList<>();
-        lines.add(Line.gauge(LivingContent.FULLNESS, his.foodLevel(), Hunger.MAX_FOOD_LEVEL));
-        lines.add(Line.gauge(LivingContent.ALERTNESS, alertness, Rest.MAX_ALERTNESS));
-        return List.copyOf(lines);
+        return List.of(Line.gauge(LivingContent.FULLNESS, his.foodLevel(), Hunger.MAX_FOOD_LEVEL),
+            Line.gauge(LivingContent.ALERTNESS, alertness, Rest.MAX_ALERTNESS));
     }
 
     @Override
@@ -848,6 +1076,15 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
     CompoundTag reading(UUID resident, ColonyView view) {
         Mood mood = mood(resident);
         CompoundTag tag = new CompoundTag();
+        if (view.level().getEntity(resident) instanceof ResidentEntity person) {
+            ListTag traits = new ListTag();
+            io.github.izakyl.folkways.vanilla.person.trait.Traits.labels(view.level().registryAccess(), person.traits())
+                .forEach(label -> traits.add(Pages.text(view.level().registryAccess(), label)));
+            tag.put("traits", traits);
+        }
+        ListTag relationships = new ListTag();
+        relationshipLines(view.level(), resident).forEach(line -> relationships.add(Pages.text(view.level().registryAccess(), line)));
+        tag.put("relationships", relationships);
         tag.putInt("mood", (int) mood.value);
         tag.putDouble("speed", Math.round(Mood.speed(mood.value) * 100) / 100.0);
         tag.putInt("alertness", alertnessOf(resident).orElse(Rest.SPENT));
@@ -863,6 +1100,13 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
             events.add(entry);
         }
         tag.put("events", events);
+        Optional.ofNullable(view.level().getEntity(resident)).flatMap(Bodies::of).ifPresent(body -> {
+            ListTag details = new ListTag();
+            for (Component component : EffectLines.components(body.effects(), mood)) {
+                details.add(Pages.text(view.level().registryAccess(), component));
+            }
+            tag.put("explanation", details);
+        });
         bedFor(resident).filter(at -> at.in(view.level())).ifPresent(at -> {
             HousingRooms.Room room = rooms.get(view.level(), at.block(view.level()));
             tag.put("room", Pages.text(view.level().registryAccess(), room.description()));
@@ -879,13 +1123,10 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         lines.add(sleeper.map(level::getEntity).<Line>map(found -> Line.text(
                 Component.translatable("folkways.housing.sleeper", found.getDisplayName())))
             .orElseGet(() -> Line.said(sleeper.isPresent() ? CLAIMED_SAID : UNCLAIMED_SAID)));
-        HousingRooms.Room room = rooms.get(level, at);
-        lines.add(Line.text(room.description()));
-        lines.add(Line.text(room.advice()));
         return List.copyOf(lines);
     }
 
-    // Over every bed of the colony, a card naming who sleeps there and what its room is worth.
+    // Over every bed of the colony, a card naming who sleeps there.
     @Override
     public List<Placard> placards(ColonyView view) {
         ServerLevel level = view.level();
@@ -915,14 +1156,16 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
             return List.of();
         }
         List<Card.Row> rows = new ArrayList<>();
-        int mouths = mouths(view);
-        for (SettlerNeed need : settlerNeeds(view.level().getServer())) {
+        int mouths = population();
+        List<SettlerNeed> active = settlerNeeds(view.level().getServer());
+        for (SettlerNeed need : active) {
             Line detail;
             if (!need.complete()) {
                 colony.inventory().ensureObserved();
                 detail = Line.text(Component.translatable("folkways.settlers.checking_stock"));
             } else {
-                detail = Line.told(told(need, mouths));
+                detail = need.kind() == LivingNeed.BED || need.kind() == LivingNeed.FOOD
+                    ? Line.told(told(need, mouths)) : Line.text(need.asRefusal(mouths).component());
             }
             rows.add(Card.Row.of(new ItemStack(BuiltInRegistries.ITEM.get(need.kind().icon())),
                 Line.text(Component.translatable(need.kind().nameKey())), List.of(detail)));
@@ -937,29 +1180,73 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         if (!need.met(mouths)) {
             tokens.add(Sentence.glyph("lacks"));
         }
-        tokens.add(Sentence.ware(item, need.have()));
+        tokens.add(Sentence.ware(item, (int) need.have()));
         tokens.add(Sentence.glyph("slash"));
-        tokens.add(Sentence.word(Notice.count(need.want(mouths))));
+        tokens.add(Sentence.word(Notice.count((long) need.want(mouths))));
         return new Sentence(tokens);
     }
 
-    private static int mouths(ColonyView colony) {
-        return (int) colony.residents().stream().filter(LivingContent::looksAfter).count();
+    private int population() {
+        return (int) colony.residents().stream().filter(resident -> resident.kind().equals(PersonBody.ID)).count();
     }
 
-    // Across every place the colony holds: a free bed each, and stored food for every mouth plus one.
     List<SettlerNeed> settlerNeeds(MinecraftServer server) {
-        int freeBeds = 0;
-        for (ColonyView view : colony.views(server)) {
-            freeBeds += beds.freeMemberBeds(view).size();
-        }
-        SettlerNeed bed = new SettlerNeed(LivingNeed.BED, freeBeds, 1);
-        return List.of(bed, LivingContent.food(colony)
+        return settlerNeeds(server, population());
+    }
+
+    List<SettlerNeed> settlerNeeds(MinecraftServer server, int tierPopulation) {
+        ImmigrationTier tier = ImmigrationTier.at(server.registryAccess(), tierPopulation);
+        List<SettlerNeed> needs = new ArrayList<>();
+        List<WorldPos> free = arrivalBeds(server);
+        needs.add(new SettlerNeed(LivingNeed.BED, free.size(), 1));
+        needs.add(LivingContent.food(colony)
             .map(food -> SettlerNeed.counting(LivingNeed.FOOD, food,
                     FolkwaysVanillaConfig.foodPerResident(), SettlerNeed.Per.RESIDENT)
                 .filled(Fronts.of(colony).stocked(server, food), colony.inventory().snapshot().coverage().complete()))
             .orElseGet(() -> new SettlerNeed(LivingNeed.FOOD, 0,
                 FolkwaysVanillaConfig.foodPerResident(), SettlerNeed.Per.RESIDENT, Optional.empty())));
+        List<Resident> residents = colony.residents().stream()
+            .filter(resident -> resident.kind().equals(PersonBody.ID)).toList();
+        tier.averageBedroomGrade().ifPresent(wanted -> {
+            double average = residents.stream().mapToDouble(resident -> beds.bedFor(resident.id())
+                .flatMap(bed -> bed.level(server).map(level -> Math.max(0, rooms.get(level, bed.block(level)).grade().tier)))
+                .orElse(0)).average().orElse(wanted);
+            needs.add(new SettlerNeed(LivingNeed.AVERAGE_BEDROOM_GRADE, average, wanted));
+        });
+        tier.averageMood().ifPresent(wanted -> {
+            double average = residents.stream().mapToDouble(resident -> mood(resident.id()).value)
+                .average().orElse(wanted);
+            needs.add(new SettlerNeed(LivingNeed.AVERAGE_MOOD, average, wanted));
+        });
+        tier.averageBedSafety().ifPresent(wanted -> {
+            double average = residents.stream().mapToDouble(resident -> beds.bedFor(resident.id())
+                .flatMap(bed -> bed.level(server).map(level -> Fields.value(level, Fields.SAFETY, bed.block(level))))
+                .orElse(0.0)).average().orElse(wanted);
+            needs.add(new SettlerNeed(LivingNeed.AVERAGE_BED_SAFETY, average, wanted));
+        });
+        tier.averageBedroomComfort().ifPresent(wanted -> {
+            double average = residents.isEmpty() ? wanted : colony.views(server).stream()
+                .flatMap(view -> rooms.surveyed(view.level()).stream()
+                    .filter(room -> room.room().grade().tier > 0 && room.uses().contains("sleep")
+                        && room.beds().stream().anyMatch(view.blocks(LivingContent.BED)::contains))
+                    .map(room -> room.cells().stream().mapToDouble(at -> Fields.value(view.level(), Fields.COMFORT, at))
+                        .average().orElse(0))).mapToDouble(Double::doubleValue).average().orElse(-4);
+            needs.add(new SettlerNeed(LivingNeed.AVERAGE_BEDROOM_COMFORT, average, wanted));
+        });
+        return List.copyOf(needs);
+    }
+
+    List<WorldPos> arrivalBeds(MinecraftServer server) {
+        List<WorldPos> free = new ArrayList<>();
+        for (ColonyView view : colony.views(server)) {
+            free.addAll(beds.freeMemberBeds(view));
+        }
+        return List.copyOf(free);
+    }
+
+    void arrivalBed(UUID resident, WorldPos bed) {
+        unwritten |= beds.claim(resident, bed);
+        write();
     }
 
     private void write() {

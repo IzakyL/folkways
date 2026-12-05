@@ -19,6 +19,10 @@ path = "build/libs/folkways-core-*.jar"
 [mods.folkways_vanilla]
 path = "build/libs/folkways-vanilla-*.jar"
 
+[mods.folkways_talk]
+path = "build/libs/folkways-talk-*.jar"
+target = []
+
 [mods.folkways_assistant]
 path = "build/libs/folkways-assistant-*.jar"
 target = []
@@ -32,6 +36,12 @@ target = []
 [mods.kaleidoscope_tavern]
 url = "https://cdn.modrinth.com/data/r9RZvhiJ/versions/W9ILsQt7/kaleidoscopetavern-1.2.0-neoforge%2Bmc1.21.1.jar"
 sha512 = "2481f11727ee303004d2e849739651f63bc28493a79d2e6a784f45632fc92e27ce4a43cc3b08b71740aa1f2a1879c15cc097c65d7a95d9d642c4a9958df6c473"
+target = []
+
+# Optional fruit trees and berries, which need Cookery and Tavern beside them.
+[mods.kaleidoscope_orchard]
+url = "https://cdn.modrinth.com/data/UQJIT5UV/versions/knjmoq9K/kaleidoscope_orchard-0.0.2.jar"
+sha512 = "06308575755090a2b8c7cda4460db629836874aba08a6a9d9f5d072750082872eeac4b74a305bd4b87244d742904292d662dddd42fb27d4033cc810f5f377ea7"
 target = []
 
 # Chisels & Bits bundles Scena and its API/core; the extracted jars are compile-only fixtures.
@@ -384,6 +394,34 @@ let_it_walk = { target = ["server", "client"] }
 kaleidoscope_cookery = { target = ["server", "client"] }
 kaleidoscope_tavern = { target = ["server", "client"] }
 
+# The resident life promo: Resident Talk with its LLM profiles, Kaleidoscope Cookery's appliances for the kitchen work,
+# Kaleidoscope Orchard's fruit trees and bushes, and Touhou Little Maid's Wine Fox look, on a Chinese client with the usual promo light, camera and sound.
+[profile.promo-talk.neoforge]
+jvm_args = ["-Xmx4G"]
+
+[profile.promo-talk.neoforge.server]
+world = "vanilla"
+properties = { "level-seed" = "folkways-promo", "view-distance" = "12", "spawn-monsters" = "false", "level-type" = "minecraft:flat", "generator-settings" = '{"biome":"minecraft:plains","features":false,"lakes":false,"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":3},{"block":"minecraft:grass_block","height":1}],"structure_overrides":[]}' }
+
+[profile.promo-talk.neoforge.client]
+game_args = ["--width", "1920", "--height", "1080"]
+options = { lang = "zh_cn", guiScale = "2", overrideWidth = "1920", overrideHeight = "1080", maxFps = "260", renderDistance = "12", graphicsMode = "1", entityShadows = "true", entityDistanceScaling = "4.0", biomeBlendRadius = "3", ao = "true", tutorialStep = "none", pauseOnLostFocus = "false", bobView = "false", fovEffectScale = "0.0", soundCategory_music = "0.0", soundCategory_record = "0.0", soundCategory_ambient = "0.0" }
+
+[profile.promo-talk.neoforge.client.display]
+device = "gpu"
+width = 1920
+height = 1080
+
+[profile.promo-talk.mods]
+folkways_talk = { target = ["server", "client"] }
+sodium = { target = ["client"] }
+iris = { target = ["client"] }
+kaleidoscope_cookery = { target = ["server", "client"] }
+touhou_little_maid = { target = ["server", "client"] }
+# The orchard scene's fruit trees and berry bushes; Orchard needs Tavern beside Cookery.
+kaleidoscope_tavern = { target = ["server", "client"] }
+kaleidoscope_orchard = { target = ["server", "client"] }
+
 # The promo profile with Touhou Little Maid installed on both sides, for the shot that shows its models lent to
 # residents as looks. Nothing else of it is used, and every other promo take stays without it. The game is in
 # Chinese, as the film's viewers read it.
@@ -465,6 +503,11 @@ create = { target = ["server", "client"] }
 # The e2e pair with Touhou Little Maid on both sides, for the looks it lends.
 [profile.maids.mods]
 touhou_little_maid = { target = ["server", "client"] }
+
+# Touhou Little Maid with Kaleidoscope Cookery, for residents filmed at the kitchen's own appliances.
+[profile.maids-cookery.mods]
+touhou_little_maid = { target = ["server", "client"] }
+kaleidoscope_cookery = { target = ["server", "client"] }
 
 # RTS selection and commands are part of Vanilla.
 [profile.rts.mods]
@@ -1050,3 +1093,6 @@ astikorcartsredux = { target = ["server", "client"] }
 folkways_capture = { target = ["client"] }
 superbwarfare = { target = ["server", "client"] }
 kotlinforforge = { target = ["server", "client"] }
+
+[profile.talk.mods]
+folkways_talk = { target = ["server", "client"] }

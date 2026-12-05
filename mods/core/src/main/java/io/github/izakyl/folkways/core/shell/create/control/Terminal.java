@@ -3,11 +3,17 @@ package io.github.izakyl.folkways.core.shell.create.control;
 import com.simibubi.create.content.redstone.link.RedstoneLinkBlock;
 import com.simibubi.create.content.redstone.link.RedstoneLinkBlockEntity;
 import io.github.izakyl.folkways.core.shell.create.dispatch.PackageNetworks;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.Interests;
+import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
@@ -24,6 +30,15 @@ public final class Terminal extends BlockEntity {
         ResourceLocation.fromNamespaceAndPath("create", "adjustable_chain_gearshift");
     private static final ResourceLocation ANALOG_TRANSMISSION =
         ResourceLocation.fromNamespaceAndPath("simulated", "analog_transmission");
+
+    private static final long NEIGHBOR = Interests.register("terminal_inverter", Terminal::inverter);
+    private static final long HUB = Interests.register("terminal_hub",
+        state -> state.getBlock() instanceof TypewriterBlock);
+    private BlockWatch.Handle watch;
+    private BlockWatch.Handle ownerWatch;
+    private boolean ownerDirty = true;
+    private final Set<BlockPos> pending = new LinkedHashSet<>();
+    private final Set<BlockPos> inverted = new LinkedHashSet<>();
 
     private BlockPos owner;
     private UUID hubId;
@@ -46,6 +61,7 @@ public final class Terminal extends BlockEntity {
 
     Optional<Typewriter> hub() {
         if (level == null || owner == null || !level.hasChunkAt(owner)
+                || !(level.getBlockState(owner).getBlock() instanceof TypewriterBlock)
                 || !(level.getBlockEntity(owner) instanceof Typewriter hub)
                 || !belongsTo(hub) || !hub.connected(worldPosition)) {
             return Optional.empty();
@@ -56,6 +72,7 @@ public final class Terminal extends BlockEntity {
     void attach(Typewriter hub) {
         owner = hub.getBlockPos();
         hubId = hub.id();
+        watchOwner();
         setChanged();
         var state = getBlockState();
         level.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
@@ -83,18 +100,82 @@ public final class Terminal extends BlockEntity {
         }
         int value = output();
         if (level != null) {
-            for (Direction side : Direction.values()) {
-                BlockPos cell = worldPosition.relative(side);
-                if (!level.hasChunkAt(cell)) {
-                    continue;
+            if (watch == null) {
+                for (Direction side : Direction.values()) {
+                    pending.add(worldPosition.relative(side));
                 }
-                var adjacent = BuiltInRegistries.BLOCK.getKey(level.getBlockState(cell).getBlock());
-                if (adjacent.equals(CHAIN_GEARSHIFT) || adjacent.equals(ANALOG_TRANSMISSION)) {
-                    return 15 - value;
+            }
+            for (BlockPos cell : Set.copyOf(pending)) {
+                if (level.hasChunkAt(cell) && inverter(level.getBlockState(cell))) {
+                    inverted.add(cell);
+                } else {
+                    inverted.remove(cell);
                 }
+            }
+            pending.clear();
+            if (!inverted.isEmpty()) {
+                return 15 - value;
             }
         }
         return value;
+    }
+
+    private static boolean inverter(BlockState state) {
+        var key = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        return key.equals(CHAIN_GEARSHIFT) || key.equals(ANALOG_TRANSMISSION);
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level instanceof ServerLevel world) {
+            List<BlockPos> cells = java.util.Arrays.stream(Direction.values()).map(worldPosition::relative).toList();
+            pending.addAll(cells);
+            watch = BlockWatch.immediate(world, BlockWatch.Shape.cells(cells), NEIGHBOR, changes -> {
+                for (var change : changes) {
+                    if (change.rebuild()) {
+                        for (BlockPos cell : cells) {
+                            if (change.section() == null || change.section().equals(SectionPos.of(cell))) {
+                                pending.add(cell);
+                            }
+                        }
+                    } else {
+                        pending.add(change.cell());
+                    }
+                }
+            });
+            watchOwner();
+        }
+    }
+
+    private void watchOwner() {
+        ownerDirty = true;
+        if (!(level instanceof ServerLevel world)) {
+            return;
+        }
+        if (ownerWatch != null) {
+            ownerWatch.close();
+            ownerWatch = null;
+        }
+        if (owner != null) {
+            ownerWatch = BlockWatch.immediate(world, BlockWatch.Shape.cells(List.of(owner)), HUB,
+                changes -> ownerDirty = true);
+        }
+    }
+
+    @Override
+    public void setRemoved() {
+        if (watch != null) {
+            watch.close();
+            watch = null;
+        }
+        if (ownerWatch != null) {
+            ownerWatch.close();
+            ownerWatch = null;
+        }
+        pending.clear();
+        inverted.clear();
+        super.setRemoved();
     }
 
     /** Drives a copied terminal during an assistant probe. */
@@ -124,13 +205,22 @@ public final class Terminal extends BlockEntity {
         }
     }
 
+    void validateOwner() {
+        ownerDirty = true;
+        reconcile();
+    }
+
     void reconcile() {
         if (level == null) {
             return;
         }
-        if (owner != null && level.hasChunkAt(owner) && hub().isEmpty()) {
-            restore();
-            return;
+        if (ownerDirty || level.getGameTime() % 20 == 0) {
+            ownerDirty = false;
+            // The fallback catches ownership NBT changes that do not write a block state.
+            if (owner != null && level.hasChunkAt(owner) && hub().isEmpty()) {
+                restore();
+                return;
+            }
         }
         if (writer != null && !staffedBy(writer)) {
             writer = null;
@@ -165,6 +255,9 @@ public final class Terminal extends BlockEntity {
         super.loadAdditional(tag, lookup);
         owner = tag.hasUUID("Hub") ? worldPosition.offset(BlockPos.of(tag.getLong("OwnerOffset"))) : null;
         hubId = owner == null ? null : tag.getUUID("Hub");
+        if (watch != null) {
+            watchOwner();
+        }
     }
 
     @Override

@@ -8,7 +8,7 @@ import io.github.izakyl.folkways.core.work.api.NodeSpec;
 import io.github.izakyl.folkways.core.work.api.Outcome;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.work.api.WorkEffort;
-import io.github.izakyl.folkways.core.work.api.WorkGesture;
+import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
@@ -17,8 +17,9 @@ import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
-import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import io.github.izakyl.folkways.core.world.api.BlockChanges;
+
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.Interests;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
@@ -32,7 +33,7 @@ final class SleepAction implements Node {
     private final int ticks;
     private int sleptTicks;
     private LivingEntity sleeper;
-    private BlockChanges.Heard blockWatch;
+    private BlockWatch.Handle blockWatch;
     private boolean credited;
 
     SleepAction(LivingPresence works, ServerLevel level, BlockPos bed, int ticks) {
@@ -77,7 +78,7 @@ final class SleepAction implements Node {
     @Override
     public Optional<RefusalKind> planned(ServerLevel level, Consumer<RefusalKind> fail) {
         BlockPos bed = spec.site().cell();
-        blockWatch = BlockChanges.afterWrites(level, BoundingBox.fromCorners(bed, bed), () -> {
+        blockWatch = BlockWatch.watch(level, BlockWatch.Shape.cells(java.util.List.of(bed)), Interests.BED, changes -> {
             if (!bedExists(level)) {
                 fail.accept(LaborRefusal.WORK_BROKE);
             }

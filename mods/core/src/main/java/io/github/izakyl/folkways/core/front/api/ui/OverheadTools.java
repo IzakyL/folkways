@@ -256,6 +256,7 @@ public final class OverheadTools {
         /** Core's own overlays' orders; a module's goes between or after them. */
         public static final int DAMAGE_CONTROL = 100;
         public static final int DISTRICTS = 200;
+        public static final int ROOMS = 300;
 
         public Lens {
             Objects.requireNonNull(id);

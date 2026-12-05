@@ -31,8 +31,19 @@ final class DefinitionCardCodec {
         }
         if (!ui.places().equals(Card.Places.ON_TOP)) {
             Map<String, Object> places = new LinkedHashMap<>();
-            ui.places().info().ifPresent(at -> places.put("info", point(at)));
-            ui.places().control().ifPresent(at -> places.put("control", point(at)));
+            Card.Places placement = ui.places();
+            if (placement.buildInfo().equals(placement.controlInfo())) {
+                placement.buildInfo().ifPresent(at -> places.put("info", point(at)));
+            } else {
+                placement.buildInfo().ifPresent(at -> places.put("build_info", point(at)));
+                placement.controlInfo().ifPresent(at -> places.put("control_info", point(at)));
+            }
+            if (placement.buildControl().equals(placement.controlControl())) {
+                placement.buildControl().ifPresent(at -> places.put("control", point(at)));
+            } else {
+                placement.buildControl().ifPresent(at -> places.put("build_control", point(at)));
+                placement.controlControl().ifPresent(at -> places.put("control_control", point(at)));
+            }
             data.put("places", Map.copyOf(places));
         }
         return Map.copyOf(data);
@@ -51,11 +62,16 @@ final class DefinitionCardCodec {
 
     /** Where the cards stand, each a point {@code [x, y, z]} from the lower corner of the anchor's block. */
     static Card.Places places(Field field) {
-        if (!only(field, "info", "control")) {
+        if (!only(field, "info", "control", "build_info", "build_control", "control_info", "control_control")) {
             throw field.invalid();
         }
-        return new Card.Places(field.has("info") ? Optional.of(point(field.get("info"))) : Optional.empty(),
-            field.has("control") ? Optional.of(point(field.get("control"))) : Optional.empty());
+        return new Card.Places(position(field, "build_info", "info"), position(field, "build_control", "control"),
+            position(field, "control_info", "info"), position(field, "control_control", "control"));
+    }
+
+    private static Optional<Vec3> position(Field field, String key, String fallback) {
+        return field.has(key) ? Optional.of(point(field.get(key)))
+            : field.has(fallback) ? Optional.of(point(field.get(fallback))) : Optional.empty();
     }
 
     private static List<Double> point(Vec3 at) {

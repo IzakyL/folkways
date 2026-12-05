@@ -9,11 +9,15 @@ import io.github.izakyl.folkways.core.front.api.ui.Pane;
 import io.github.izakyl.folkways.core.front.ui.screen.LonePanels;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * Where an inspector opens: docked down the right of the view from above, in the dock its card then takes over;
+ * Where an inspector opens: beside the drawn shape in the view from above;
  * in a lone panel in the player's own eyes.
  */
 final class Inspectors {
@@ -36,6 +40,7 @@ final class Inspectors {
     static final class Docked implements Dock.Content, Pane {
         private final float height;
         private final LonePanel.Body body;
+        private final Optional<Dock.Spot> spot;
         private final UIElement holder = new UIElement()
             .layout(layout -> layout.widthPercent(100).flexGrow(1).flexShrink(1).minHeight(0));
         private Component title;
@@ -48,6 +53,14 @@ final class Inspectors {
             this.title = title;
             this.height = height;
             this.body = body;
+            Optional<BlockPos> site = BookTools.shape().flatMap(shape -> switch (shape) {
+                case ZoneSelection.Marked box -> Optional.of(box.site());
+                case PathSelection.Drawn path -> Optional.of(path.site());
+                default -> Optional.empty();
+            });
+            var player = Minecraft.getInstance().player;
+            spot = site.or(() -> player == null ? Optional.empty() : Aim.cell(player))
+                .map(at -> new Dock.Spot(at, Vec3.atBottomCenterOf(at).add(0, 1.6D, 0)));
         }
 
         @Override
@@ -69,6 +82,16 @@ final class Inspectors {
             return height;
         }
 
+
+        @Override
+        public boolean standing() {
+            return true;
+        }
+
+        @Override
+        public Optional<Dock.Spot> stands() {
+            return spot;
+        }
 
         @Override
         public boolean inspects() {

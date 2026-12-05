@@ -1,0 +1,9 @@
+{
+  "translation": "folkways.trait.particular",
+  "weights": {
+    "comfort": 1.5
+  },
+  "excludes": [
+    "folkways_vanilla:easygoing"
+  ]
+}

@@ -90,10 +90,15 @@ public final class DamageControlGameTests {
             level, at, level.getBlockState(at), player);
         event.setCanceled(true);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(event);
-        ChangeCauses.environmental(level, at);
-        level.removeBlock(at, false);
-        helper.assertValueEqual(ChangeCauses.cause(level, at), ChangeCauses.Cause.ENVIRONMENT,
-            "cancelled player break must not override the actual environmental cause");
+        Runnable stop = ChangeCauses.interest(level, Set.of(at));
+        try {
+            ChangeCauses.environmental(level, at);
+            level.removeBlock(at, false);
+            helper.assertValueEqual(ChangeCauses.cause(level, at), ChangeCauses.Cause.ENVIRONMENT,
+                "cancelled player break must not override the actual environmental cause");
+        } finally {
+            stop.run();
+        }
         helper.succeed();
     }
 
@@ -343,6 +348,9 @@ public final class DamageControlGameTests {
         survey.scan(rig.level, zones, 4, (zone, pos, state) -> {
         });
         helper.assertValueEqual(survey.fires().size(), 1, "overlapping zones publish one address");
+        survey.scan(rig.level, List.of(zones.getLast()), 1, (zone, pos, state) -> { });
+        helper.assertValueEqual(survey.fires().size(), 1, "removing one zone preserves overlapping coverage");
+        survey.close();
         Incidents claims = new Incidents();
         UUID first = UUID.randomUUID();
         helper.assertTrue(claims.claim(rig.at(), first, 4), "first responder claims the fire");
@@ -574,13 +582,12 @@ public final class DamageControlGameTests {
         });
         helper.assertValueEqual(survey.fires().size(), 1, "next slices find the fire");
         rig.level.removeBlock(fire, false);
-        survey.scan(rig.level, zones, 8, (zone, at, state) -> {
-        });
-        helper.assertTrue(survey.fires().isEmpty(), "periodic scan removes vanished fires");
+        helper.assertValueEqual(survey.scan(rig.level, zones, 8, (zone, at, state) -> { }), 0,
+            "static coverage does not spend periodic block reads");
+        helper.assertTrue(survey.fires().isEmpty(), "write removes vanished fires");
         rig.level.setBlock(fire, Blocks.FIRE.defaultBlockState(), 2);
-        survey.scan(rig.level, zones, 8, (zone, at, state) -> {
-        });
-        helper.assertValueEqual(survey.fires().size(), 1, "periodic scan finds reignition");
+        helper.assertValueEqual(survey.fires().size(), 1, "write finds reignition before any scan");
+        survey.close();
         rig.close();
         helper.succeed();
     }

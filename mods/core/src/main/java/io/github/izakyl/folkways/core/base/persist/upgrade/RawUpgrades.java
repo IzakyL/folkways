@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.base.persist.upgrade;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,14 +25,37 @@ public final class RawUpgrades {
             || raw.getAllKeys().stream().anyMatch(key -> ownedKey(key) || key.startsWith("FolkwaysFurnace"));
     }
 
+    private static final java.util.Set<String> NAMESPACES = java.util.Set.of(
+        "folkways_core", "folkways_vanilla", "folkways_create", "folkways_cookery",
+        "folkways_firearms", "folkways_carts", "folkways_carving", "folkways_chiselsandbits",
+        "folkways_golems", "folkways_epicfight", "folkways_airline");
+
     public static boolean ownId(String id) {
-        return id.startsWith("folkways:") || ownNamespace(id.split(":", 2)[0]);
+        if (id.startsWith("folkways:")) {
+            return true;
+        }
+        int separator = id.indexOf(':');
+        if (separator < 0) {
+            return ownNamespace(id);
+        }
+        // Match the namespace in place, without splitting or copying the identifier.
+        for (String namespace : NAMESPACE_NAMES) {
+            if (separator == namespace.length() && id.startsWith(namespace)) {
+                return true;
+            }
+        }
+        return false;
     }
 
+    public static boolean ownId(ResourceLocation id) {
+        String namespace = id.getNamespace();
+        return namespace.equals("folkways") || ownNamespace(namespace);
+    }
+
+    private static final String[] NAMESPACE_NAMES = NAMESPACES.toArray(String[]::new);
+
     public static boolean ownNamespace(String namespace) {
-        return java.util.Set.of("folkways_core", "folkways_vanilla", "folkways_create", "folkways_cookery",
-            "folkways_firearms", "folkways_carts", "folkways_carving", "folkways_chiselsandbits", "folkways_golems",
-            "folkways_epicfight", "folkways_airline").contains(namespace);
+        return NAMESPACES.contains(namespace);
     }
 
     public static int storedVersion(CompoundTag raw, int fallback) {

@@ -22,6 +22,8 @@ public final class FolkwaysVanillaConfig {
     private static final ModConfigSpec.IntValue FOOD_PER_RESIDENT;
     private static final ModConfigSpec.IntValue SETTLER_INTERVAL_TICKS;
     private static final ModConfigSpec.IntValue MAX_WAITING_SETTLERS;
+    private static final ModConfigSpec.DoubleValue FAMILY_ARRIVAL_CHANCE;
+    private static final ModConfigSpec.DoubleValue COUSIN_CHANCE;
     private static final ModConfigSpec.IntValue MAX_DAMAGE_CONTROL_CELLS;
     private static final ModConfigSpec.IntValue DAMAGE_CONTROL_SCAN_BUDGET;
     private static final ModConfigSpec.IntValue DAMAGE_CONTROL_CONCURRENCY;
@@ -70,12 +72,16 @@ public final class FolkwaysVanillaConfig {
             .defineInRange("foodPerResident", 8, 1, 256);
         SETTLER_INTERVAL_TICKS = BUILDER
             .comment("Day-time ticks one settler takes to gather at a colony of nobody. A colony of N",
-                "takes (N + 1) times this, so a small colony fills fast and a large one slowly.")
+                "takes (1 + N / 4.0) times this, so a small colony fills fast and a large one slowly.")
             .defineInRange("settlerIntervalTicks", 2_400, 20, 1_728_000);
         MAX_WAITING_SETTLERS = BUILDER
             .comment("How many settlers may stand waiting at one colony. Nothing gathers past it, so a",
                 "world left running does not hand back a crowd.")
             .defineInRange("maxWaitingSettlers", 5, 1, 64);
+        FAMILY_ARRIVAL_CHANCE = BUILDER.comment("Chance of admitting two related settlers when both can be housed and fed.")
+            .defineInRange("familyArrivalChance", 0.2, 0, 1);
+        COUSIN_CHANCE = BUILDER.comment("Chance a family pair are cousins rather than siblings.")
+            .defineInRange("cousinChance", 0.25, 0, 1);
         BUILDER.pop();
 
         BUILDER.push("damageControl");
@@ -225,6 +231,14 @@ public final class FolkwaysVanillaConfig {
 
     public static boolean immigrationEnabled() {
         return read(IMMIGRATION_ENABLED);
+    }
+
+    public static double familyArrivalChance() {
+        return FAMILY_ARRIVAL_CHANCE.get();
+    }
+
+    public static double cousinChance() {
+        return COUSIN_CHANCE.get();
     }
 
     public static int foodPerResident() {

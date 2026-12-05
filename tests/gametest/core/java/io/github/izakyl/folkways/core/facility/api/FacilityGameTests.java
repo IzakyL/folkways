@@ -70,11 +70,38 @@ public final class FacilityGameTests {
     // Signals the test adapter answers, by cell; it outranks Core's vanilla adapter.
     private static final Map<WorldPos, List<Signal>> EXTRA = new java.util.concurrent.ConcurrentHashMap<>();
 
+    private static final Map<WorldPos, Facility> NATIVE = new LinkedHashMap<>();
+
     @SubscribeEvent
     public static void register(RegisterGameTestsEvent event) {
         event.register(FacilityGameTests.class);
+        Prefabs.register(ResourceLocation.parse("folkways_test:discovery"), (level, pos) ->
+            Optional.ofNullable(NATIVE.get(WorldPos.of(level, pos)))
+                .filter(facility -> level.getBlockState(pos).is(Blocks.GOLD_BLOCK)));
         Controls.register(ResourceLocation.fromNamespaceAndPath("folkways_test", "facility_parts"), Controls.SPECIFIC,
             (level, pos) -> EXTRA.getOrDefault(pos, List.of()));
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void nativeDiscoveryRebuildsWithoutQueryingAnchor(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos anchor = helper.absolutePos(new BlockPos(2, 2, 2));
+        WorldPos site = WorldPos.of(level, anchor);
+        WorldPos remote = WorldPos.of(level, anchor.offset(3, 0, 0));
+        var facility = ContainerFacility.network(site, List.of(site, remote), Set.of(site));
+        NATIVE.put(site, facility);
+        Cleanup.on(helper, () -> NATIVE.remove(site));
+        level.setBlockAndUpdate(anchor, Blocks.AIR.defaultBlockState());
+        helper.assertTrue(Facilities.ownerOf(level, site).isEmpty(), "initially no native facility");
+        helper.assertTrue(Facilities.ownerOf(level, remote).isEmpty(), "remote cell already discovered");
+        level.setBlockAndUpdate(anchor, Blocks.GOLD_BLOCK.defaultBlockState());
+        io.github.izakyl.folkways.core.world.api.BlockWatch.flush(level.getServer());
+        helper.assertValueEqual(Facilities.ownerOf(level, remote).map(Facility::id), Optional.of(facility.id()),
+            "the changed anchor is rediscovered without requesting it again");
+        level.setBlockAndUpdate(anchor, Blocks.AIR.defaultBlockState());
+        io.github.izakyl.folkways.core.world.api.BlockWatch.flush(level.getServer());
+        helper.assertTrue(Facilities.ownerOf(level, remote).isEmpty(), "removed native facility no longer owns body");
+        helper.succeed();
     }
 
     // Adapters' answers for one block are merged; only the same part is decided by priority.

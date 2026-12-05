@@ -37,7 +37,10 @@ public final class DamageControlContent {
         event.vocation(new VocationSpec(ID, List.of(), List.of())
             .ordered(200).grouped(VocationGroup.DEFENCE));
         event.colony(ID, scope -> {
-            DamageControlPresence presence = new DamageControlPresence(scope.colony());
+            scope.activeWhileHeld(ID);
+            DamageControlPresence presence = new DamageControlPresence(scope.colony(), false);
+            scope.activated(presence::listen);
+            scope.watch(ID, presence);
             scope.share(presence);
             scope.tick(presence::tick);
             scope.closed(presence::closed);

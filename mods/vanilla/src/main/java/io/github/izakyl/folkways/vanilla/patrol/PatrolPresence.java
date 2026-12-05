@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.patrol;
 
+import io.github.izakyl.folkways.vanilla.world.GeometryCache;
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.colony.api.Asking;
@@ -90,6 +91,8 @@ final class PatrolPresence implements HoldingKind {
         }
     }
 
+    private final GeometryCache<WorldPos, Optional<BlockPos>> routeGeometry = new GeometryCache<>();
+
     private final Colony colony;
     private final PatrolSupplies supplies;
     private final PatrolTeams teams;
@@ -149,10 +152,12 @@ final class PatrolPresence implements HoldingKind {
     }
 
     void refresh(MinecraftServer server) {
+        Set<WorldPos> activeMarks = new java.util.HashSet<>();
         Map<UUID, List<Stop>> found = new LinkedHashMap<>();
         for (ColonyView view : colony.views(server)) {
-            found.putAll(Beats.charted(Fronts.of(colony), view.level()));
+            found.putAll(Beats.charted(Fronts.of(colony), view.level(), routeGeometry, activeMarks));
         }
+        routeGeometry.retain(activeMarks::contains);
         routes = Map.copyOf(found);
         laps.keySet().retainAll(found.keySet());
         long now = server.overworld().getGameTime();
@@ -276,7 +281,7 @@ final class PatrolPresence implements HoldingKind {
                 order.add(new Before(watches.get(at - 1).id(), watches.get(at).id()));
             }
         }
-        return new Grown(watches, order).byOneWorker();
+        return new Grown(watches, order).byOneWorker().atFacility(route);
     }
 
     private void ended(UUID node, Ending how) {
@@ -331,7 +336,11 @@ final class PatrolPresence implements HoldingKind {
             : guard.isPresent() || onDuty(who.resident().id(), level.getGameTime())
             || routeWorkers.containsKey(resident) || teams.member(resident)
             ? called(who).filter(target -> ResidentWeapons.planned(colony, who, target))
-                .or(() -> teams.foe(who).filter(target -> ResidentWeapons.planned(colony, who, target)))
+                .or(() -> teams.member(resident) ? attacker(body).filter(target ->
+                    teams.permission(who, target).getAsBoolean() && ResidentWeapons.planned(colony, who, target))
+                    : Optional.empty())
+                .or(() -> teams.foe(who).filter(target -> teams.permission(who, target).getAsBoolean()
+                    && ResidentWeapons.planned(colony, who, target)))
                 .or(() -> nearestFoe(level, who, guard))
             : attacker(body);
         foe = foe.filter(target -> teams.permission(who, target).getAsBoolean()
@@ -410,6 +419,7 @@ final class PatrolPresence implements HoldingKind {
                 .filter(target -> !seen.contains(target)).ifPresent(seen::add);
         }
         return seen.stream().filter(mob -> insideLeash(level, guard, WorldSpaces.at(mob)))
+            .filter(mob -> teams.permission(worker, mob).getAsBoolean())
             .filter(mob -> ResidentWeapons.planned(colony, worker, mob))
             .min(Comparator.comparingDouble(body::distanceToSqr));
     }
@@ -563,6 +573,7 @@ final class PatrolPresence implements HoldingKind {
     }
 
     public void closed(Closing why) {
+        routeGeometry.close();
         supplies.close(why);
         routes = Map.of();
         laps.clear();

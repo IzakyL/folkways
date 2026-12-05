@@ -54,7 +54,7 @@ for (const stage of twins()) test(stage.title("residents use idle activities and
     // Commands bypass placement events, so allow the 600-tick cache to expire and the survey to finish.
     await tick.sprint(server, 800);
     const life = await details(server, residents.entities[0].uuid);
-    expect(life.join("\n")).toContain("Fine Bedroom · Tier 3 · Completeness 4 · Spaciousness 3 · Beauty 4");
+    expect(life.join("\n")).toContain("Fine Bedroom · Completeness 4 · Spaciousness 3 · Comfort 4");
     expect(life.join("\n")).toContain("Suggestion: add 4 floor cells");
     expect(life.join("\n")).toContain("Mood");
     expect(life.join("\n")).toContain("Recreation");
@@ -69,7 +69,7 @@ for (const stage of twins()) test(stage.title("residents use idle activities and
       }
     }
     expect([...seen], "the real scheduler should run visible idle activities").not.toHaveLength(0);
-    expect([...seen].every(kind => ["strolling", "chatting", "petting", "relaxing"].includes(kind))).toBe(true);
+    expect([...seen].every(kind => ["strolling", "petting", "relaxing"].includes(kind))).toBe(true);
     await mustCommand(server, `setblock ${at(x, y + 3, z)} minecraft:air`);
     // Commands bypass player placement events; the bounded periodic survey must notice those changes too.
     await tick.sprint(server, 800);

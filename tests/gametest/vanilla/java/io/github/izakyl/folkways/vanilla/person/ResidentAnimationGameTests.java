@@ -60,16 +60,21 @@ public final class ResidentAnimationGameTests {
             "models without a seated animation keep their idle upper body while the renderer applies humanoid seated legs");
         var dining = new ResidentLook.Model(resource, resource, resource, "idle", "walk",
             Optional.of("work"), Optional.of("ride"), ResidentLooks.FALLBACK.appearance().skin(), 1.0F,
-            Map.of("dining", "table_meal"));
+            Map.of("dining_seated", "table_meal"));
         resident.leisureMotion("dining");
-        helper.assertValueEqual(ResidentAnimation.loop(resident, dining, false), "table_meal",
-            "a seated table meal uses the model's authored dining animation");
+        // The dedicated server does not bake model animations. Supply the authored clip to the selection
+        // predicate, and also verify that the ordinary loop falls back when the clip is unavailable.
+        helper.assertValueEqual(ResidentAnimation.leisure(resident, dining, "table_meal"::equals),
+            Optional.of("table_meal"), "a seated table meal uses the model's authored dining animation");
+        helper.assertValueEqual(ResidentAnimation.loop(resident, dining, false), "ride",
+            "an unavailable clip falls back to the seated pose");
         helper.assertValueEqual(ResidentAnimation.loop(resident, model, false), "ride",
             "models without a dining clip retain seated legs for the renderer's eating gesture");
         var seatedMeal = new ResidentLook.Model(resource, resource, resource, "idle", "walk",
             Optional.empty(), Optional.of("ride"), ResidentLooks.FALLBACK.appearance().skin(), 1.0F,
             Map.of("dining", "standing_meal", "dining_seated", "seated_meal"));
-        helper.assertValueEqual(ResidentAnimation.loop(resident, seatedMeal, false), "seated_meal",
+        helper.assertValueEqual(ResidentAnimation.leisure(resident, seatedMeal, name -> true),
+            Optional.of("seated_meal"),
             "seated meals select the composed chair and item-use clip");
         resident.leisureMotion("");
         helper.assertValueEqual(ResidentAnimation.loop(resident, dining, false), "ride",

@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.front.engine.item.HeldBook;
 import io.github.izakyl.folkways.core.front.engine.net.LookAtSnapshotPacket;
 import io.github.izakyl.folkways.core.front.engine.net.LookLines;
 import io.github.izakyl.folkways.core.front.engine.net.RequestLookAtPacket;
+import io.github.izakyl.folkways.core.world.api.Fields;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.Util;
@@ -13,6 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -46,7 +48,7 @@ public final class ColonyLookState {
     }
 
     static void cycleField() {
-        field = field == 1 ? -1 : field + 1;
+        field = field + 1 >= Fields.all().size() ? -1 : field + 1;
         latest = null;
     }
 
@@ -66,6 +68,12 @@ public final class ColonyLookState {
                 || latest.fieldIndex() != field(minecraft)) {
             return;
         }
+        List<Fields.Kind> kinds = Fields.all();
+        if (latest.fieldIndex() >= kinds.size()) {
+            return;
+        }
+        Fields.Kind kind = kinds.get(latest.fieldIndex());
+        float range = Math.max(1, Math.max(Math.abs((float) kind.min()), Math.abs((float) kind.max())));
         var pose = event.getPoseStack();
         var camera = event.getCamera().getPosition();
         pose.pushPose();
@@ -77,12 +85,16 @@ public final class ColonyLookState {
         double half = Math.max(1, latest.step()) / 2.0D;
         for (var sample : latest.field()) {
             BlockPos at = sample.at();
-            float amount = Math.abs(sample.value()) / 4;
+            float amount = Math.clamp(Math.abs(sample.value()) / range, 0, 1);
+            boolean negative = sample.value() < 0;
+            int color = negative ? 0xff0000 : kind.color();
+            float red = negative ? 1 : Mth.lerp(amount, 0.2F, (color >> 16 & 0xFF) / 255F);
+            float green = Mth.lerp(amount, 0.3F, (color >> 8 & 0xFF) / 255F);
+            float blue = Mth.lerp(amount, 0.2F, (color & 0xFF) / 255F);
             LevelRenderer.addChainedFilledBoxVertices(pose, fills,
                 at.getX() + 0.5 - half, at.getY() + 0.03, at.getZ() + 0.5 - half,
                 at.getX() + 0.5 + half, at.getY() + 0.06, at.getZ() + 0.5 + half,
-                sample.value() < 0 ? 1 : 0.2F, field(minecraft) == 0 ? amount : 0.3F,
-                field(minecraft) == 1 ? amount : 0.2F, 0.2F + amount * 0.4F);
+                red, green, blue, 0.2F + amount * 0.4F);
         }
         buffers.endBatch(type);
         pose.popPose();

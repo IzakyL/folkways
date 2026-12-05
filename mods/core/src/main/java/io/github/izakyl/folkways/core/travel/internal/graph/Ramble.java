@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.resident.api.Gait;
 import io.github.izakyl.folkways.core.world.api.Realm;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -79,6 +80,7 @@ final class Ramble {
         Map<Node, Integer> anchor = new HashMap<>();
         Map<Node, Double> since = new HashMap<>();
         Map<Node, Double> elapsed = new HashMap<>();
+        Map<Node, LongSet> terrain = new HashMap<>();
         LongArrayList made = new LongArrayList();
         IntArrayList madeAt = new IntArrayList();
         int laid = 0;
@@ -95,20 +97,27 @@ final class Ramble {
                 anchor.put(node, id);
                 since.put(node, Math.sqrt(cell.distSqr(BlockPos.of(net.cellOf(id)))));
                 elapsed.put(node, since.get(node));
+                terrain.put(node, net.attachmentWitness(cell.asLong(), id));
                 continue;
             }
             Integer held = anchor.get(came);
             if (held == null) {
                 continue;
             }
+            Optional<BlockPos> past = read.on().toLocal(came.asBlockPos());
+            if (past.isEmpty()) {
+                continue;
+            }
+            LongSet witness = Waypoints.together(terrain.get(came), net.witness(past.get().asLong(), cell.asLong()));
             double run = since.get(came) + node.distanceTo(came);
             double costRun = elapsed.get(came) + Sweep.walkedCost(node);
             int beside = standing >= 0 ? -1 : crowding(made, madeAt, cell);
             if (standing < 0 && (run < Waypoints.SPACING || beside < 0 && made.size() >= MOST_MADE)) {
-                net.remember(cell.asLong(), held, now);
+                net.remember(cell.asLong(), held, now, witness);
                 anchor.put(node, held);
                 since.put(node, run);
                 elapsed.put(node, costRun);
+                terrain.put(node, witness);
                 continue;
             }
             int id;
@@ -122,15 +131,17 @@ final class Ramble {
                 madeAt.add(id);
             }
             double drift = Math.sqrt(cell.distSqr(BlockPos.of(net.cellOf(id))));
+            LongSet landing = net.attachmentWitness(cell.asLong(), id);
             if (id != held) {
                 int cost = Math.max(1, (int) Math.round((costRun + drift) / Gait.BLOCKS_PER_TICK));
-                net.linkAtMost(held, id, cost, now);
-                net.linkAtMost(id, held, cost, now);
+                net.linkAtMost(held, id, cost, now, Waypoints.together(witness, landing));
+                net.linkAtMost(id, held, cost, now, Waypoints.together(witness, landing));
                 laid++;
             }
             anchor.put(node, id);
             since.put(node, drift);
             elapsed.put(node, drift);
+            terrain.put(node, landing);
         }
         return laid;
     }

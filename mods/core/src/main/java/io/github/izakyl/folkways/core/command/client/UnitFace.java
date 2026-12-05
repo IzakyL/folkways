@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.combat.api.Portraits;
 import java.util.UUID;
 import io.github.izakyl.folkways.core.command.combat.net.ClientUnits;
 import io.github.izakyl.folkways.core.command.combat.net.UnitSnapshot;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -14,9 +15,9 @@ import net.minecraft.world.item.Items;
 
 /** A resident's live portrait or a vehicle's icon inside a unit window; an empty frame while out of sight. */
 final class UnitFace extends UIElement {
-    private static final int FRAME = 0xFFC4AD7E;
-    private static final int BED = 0xFFEADCB6;
-    private static final int WAITING = 0x889A3324;
+    private static final int FRAME = 0x60FFFFFF;
+    private static final int BED = 0x26FFFFFF;
+    private static final int WAITING = 0x88C0402C;
     private final UUID resident;
     private final int size;
     private final boolean waiting;
@@ -67,7 +68,7 @@ final class UnitFace extends UIElement {
             long phase = (System.currentTimeMillis() / 250) % 3;
             for (int dot = 0; dot < 3; dot++) {
                 int left = x + size / 2 - 5 + dot * 4;
-                graphics.fill(left, y + size - 4, left + 2, y + size - 2, dot == phase ? 0xFFFFF4D6 : 0xFF9A3324);
+                graphics.fill(left, y + size - 4, left + 2, y + size - 2, dot == phase ? 0xFFFFF4D6 : Inks.BAD);
             }
         }
     }

@@ -52,6 +52,7 @@ final class MaidModelFiles {
         if (!models) {
             return files;
         }
+        JsonObject supplement = MaidAssets.residentMotions();
         for (MaidLooks.Maid maid : maids) {
             try {
                 MaidResources source = maid.source();
@@ -69,6 +70,8 @@ final class MaidModelFiles {
                     // again when the resident blinks, sleeps or loses health, or when its clip advances.
                     geometry = MaidAssets.geometry(model, Set.of());
                     animationFile = MaidAssets.animations(maid, animations);
+                    MaidAssets.supplement(animationFile.getAsJsonObject("animations"), supplement, Set.copyOf(bones),
+                        maid.animation(""));
                 } else {
                     geometry = MaidAssets.geometry(model, MaidAssets.hiddenByScripts(maid.animations(), bones));
                 }

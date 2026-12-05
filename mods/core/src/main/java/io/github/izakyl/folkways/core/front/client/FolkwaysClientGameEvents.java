@@ -280,6 +280,7 @@ public final class FolkwaysClientGameEvents {
             // A standing card is laid first: the world's cards it covers give way to it.
             CardDock.DOCK.stand(Minecraft.getInstance(), event.getCamera().getPosition(), event.getModelViewMatrix(),
                 event.getProjectionMatrix(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
+            WorldText.collect(event);
             WorldCards.flush(Minecraft.getInstance(), event.getPoseStack(), event.getCamera().getPosition());
         }
         ColonyLookState.renderField(event);

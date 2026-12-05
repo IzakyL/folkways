@@ -3,7 +3,6 @@ package io.github.izakyl.folkways.core.shell.storage.sophisticated;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentKits;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentSuppliers;
-import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.KitProvider;
 import io.github.izakyl.folkways.core.resident.api.KitProviders;
@@ -95,12 +94,14 @@ final class ResidentJukebox {
         if (!(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
+        var bodies = LoadedBodies.in(level);
+        if (bodies.isEmpty() && PLAYING.isEmpty()) {
+            return;
+        }
         Set<UUID> loaded = new HashSet<>();
-        for (var entity : level.getAllEntities()) {
-            Bodies.of(entity).ifPresent(body -> {
-                loaded.add(body.id());
-                update(body);
-            });
+        for (Body body : bodies) {
+            loaded.add(body.id());
+            update(body);
         }
         for (var id : List.copyOf(PLAYING.keySet())) {
             if (PLAYING.get(id).level == level && !loaded.contains(id)) {

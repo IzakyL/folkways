@@ -207,7 +207,7 @@ final class WorkshopScriptWork implements RunBoundary {
                 }
             };
             if (!facilities.postRuns().start(level, facility, batch, run.resumed, false, ended)) {
-                colony.submit(DefinedFacilities.ID, level.dimension(), Grown.of(batch), ended);
+                colony.submit(DefinedFacilities.ID, level.dimension(), Grown.of(batch).atFacility(facility.id()), ended);
             }
             run.batch = batch.id();
         } else {

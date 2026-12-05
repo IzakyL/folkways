@@ -42,6 +42,7 @@ public final class Ae2Integration {
             ExternalAttachments.register(new ExternalStorage());
             StoreAccess.registerLocalRules((level, pos) -> Ae2Devices.at(level, pos).isPresent());
             event.colony(OWNER, scope -> {
+                scope.activeWhileStores();
                 NetworkPresence presence = new NetworkPresence(scope.colony());
                 scope.share(presence);
                 scope.tick(presence::tick);

@@ -33,37 +33,30 @@
 ### 各分类的规则与上限
 
 **`pattern`（`.star`）**
-- 样式可在同一脚本中定义 `on_built(b)`，在建成后登记方块和设施。写入限于建筑及其紧邻范围，由区划建造的建筑则可写入整块地块或路段。`b.lot` 提供标记的地面格子，例如用于在 `facilities/` 下创建具名区域。绘制的设施可以通过 `site` 指定显示位置。它登记的都是普通设施，与建筑相互独立。如果样式用标签 `card` 标出了格子（例如门口），它所建设施的卡片就显示在第一个这样的格子上。撤销会还原账本中的改动，不拆除方块；状态路径 `buildings/<id>` 可撤销或重跑这份账本。重跑使用建成时保存的脚本和已加载的库源码，即使图纸改动或消失也不受影响。旧记录和快照超过样式源码上限的记录仍按原图纸 ID 查找脚本。
-- 绘制时提示未注册的方块 ID。显式缺失的方块不建造也不挖空；材料槽为空时，仍按部件名拒绝绘制；未注册的材料条目保留在一旁。
+- 样式可在同一脚本中定义 `on_built(b)`，在建成后登记方块和设施，范围限于建筑及其周边（由区划建造时为整块地块或路段）。
+  `b.lot` 提供标记的地面，标签为 `card` 的格子（例如门口）承载所建设施的卡片。它登记的都是普通设施；状态路径 `buildings/<id>` 可撤销或重跑记录的改动。
+- 绘制时提示未注册的方块 ID，这些方块不会建造。
 - 样式需要定义 `draw(site)`。没有 `draw` 的文件视为共享库，供其他样式用 `load()` 引用，例如 `load("folkways_vanilla:materials.star", "NAME")`。
   样式也可加载标准模块 `@std//math` 和 `@std//text`。
 - 样式还可以设置 `knobs`、`lang`、`accepts`（例如 `["zone"]` 或 `["path"]`）、`phases`、`capture`、`detail` 和 `grain`。`detail = "bits"` 需要 Core 的 Chisels & Bits 联动。
   Vanilla 在内置数据包 `mod/folkways_vanilla:chiselsandbits` 中提供 `folkways_vanilla:pavilion` 等样式。
-- 路径样式可声明 `way_limits` 供区划规划使用。可选的正整数项有 `minimum`（路径最短长度）、`grade_run`（每升高一格所需的水平格数）、
-  `landing`（桥头引道范围）、`width_margin`（城墙最短长度超出墙厚的部分）、`wet_depth` 和 `wet_length`（涉水限制）。
-- `mounts` 列出样式能挂在哪些表面上：`"floor"`、`"wall"`、`"ceiling"`（默认 `["floor"]`）。主体始终在 Y 轴朝上的局部坐标里画；
-  `site.mount` 给出挂载方式，`site.anchors` 给出挂载格（局部坐标），`site.normal` 给出朝外的方向。Vanilla 的 `house_kit.star`
-  提供 `attach()`，按挂载方式生成基座与垫脚、插墙梁与斜撑或天花板吊杆。不是普通地面时，每个实心方块都必须经由实心方块连到挂载格，
-  其他方块必须贴着这样的方块，否则草图会被拒绝。
-- 载入时最多执行 200,000 步 Starlark；绘制时间受 `blueprints.drawSeconds` 限制（默认 30 秒），包括原生适配。载入与绘制中的 Starlark 执行共用 Core 的脚本内存上限。
-- 每次草图扫描的格数和体素总层数均受 `blueprints.maxBuildCells` 限制（默认 262,144 格）。
-  成品草图的包围盒每边最多 1,024 格，总体积受 `blueprints.maxBlueprintVolume` 限制（默认 33,554,432 格）。
-- 服务器发给每名玩家的内容有以下上限：
-  - 每个样式 131,072 个字符；
-  - 最多 256 个样式；
-  - 总计 900,000 字节。
+- 路径样式可声明 `way_limits`（最短长度、坡度、桥头引道、涉水）供区划规划使用。
+- `mounts` 列出样式能挂在哪些表面上：`"floor"`（默认）、`"wall"`、`"ceiling"`。主体始终朝上绘制；`site.mount`、`site.anchors`
+  和 `site.normal` 描述挂载方式，Vanilla 的 `house_kit.star` 提供生成支撑的 `attach()`。挂载的草图必须连到挂载格。
+- 载入和绘制有步数、时间（`blueprints.drawSeconds`）和内存上限，草图有尺寸上限（`blueprints.maxBuildCells`、`blueprints.maxBlueprintVolume`），
+  服务器发给每名玩家的样式源码也有总量上限。
 - 样式自身文本的翻译方式见 [CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md#翻译与建筑样式)。
 
 **`district`（`.star`）**
-- 服务端的区划种类声明所属层（`base` 或 `right_of_way`）、参数、地块与街巷参数、角色对应的建筑样式模板、交叉样式及布局。
-- 作为屏障而非道路的线状种类可设置 `network = False`；名为 `street` 的交叉声明指定自动规划的街巷如何穿过屏障。
-- 通行权种类的 `pattern` 若接受路径，就沿涂抹带的中心线绘制：每一笔成为一条路径，在分叉处断开，并切成几十格一段，涂抹带宽度传给 `breadth` 指定的计数参数（默认 `width`）。`bridge` 指定跨越水面或空洞的样式，`bridge_knobs` 把桥的参数对应到种类自己的参数（道路的桥面沿用其路面），`fixed` 给出始终传给样式的参数值（物品参数写物品 ID），`requires` 列出该种类需要的模组，未安装时不提供该种类。基础种类的 `street` 样式若接受路径，街巷也这样绘制；`mounted_streets` 的 `floor_stair` 键指定挂载区划地面街道所用的区域样式。城墙作为一条连续路径绘制，路口以场地锚点的形式交给样式。交叉写作 `"self"` 时由通行权自己绘制交叉处（城墙在此建城门楼，放不下时留出缺口），另一侧照常保留道路。
-- 通行权涂过其他区划时，只要求确认它自身涂抹带上的建筑。被切开的区划围绕它重新规划：已下单或已建的地块保持原位，除非其建筑挡路；剩下的每段街巷都仍连到道路。
-- 区划引擎独立于现有区域和路径登记，保存涂抹的面与规划结果；区划可以涂在地面、崖壁和天花板上。布局在规划时使用 `place(role, per = N)`（每 N 块地分配一块，四舍五入）和加权的 `fill(weights)` 分配尺寸合适的角色。每块地、每段街道只下一次建造单，先街巷后地块；玩家之后清空的地块不会重建。只有居民已经能走到的地方才会动工。创造模式可以依次打印。基础种类可以通过 `street` 指定街巷样式。
-- 基础种类还可以设置 `mounted_roles`（崖壁和天花板地块，以及挂载区划里小块地面地块的角色样式模板）、`mounted_lots`（它们的地块与街巷参数）和 `grading`（地块太陡时，在建筑下整出平台并把地块其余部分顺坡衔接到周围地面的样式；引擎以区域顶部传入平台高度，以 `west`、`east`、`north`、`south` 计数参数传入平台位置）。地块参数 `irregularity`（0 到 1）会让街巷错位转折、地块退到绿地之后、进深各不相同，并让建筑在地块内略有偏移。崖壁和天花板上的街道可通过 `mounted_streets` 声明（键为 `wall`、`stair`、`ladder`、`ceiling`），分别默认使用 `district_wall_walkway`、`district_switchback_stair`、`district_cliff_ladder` 和 `district_suspension_bridge`。过渡件由 `crossings` 中的 `cliff_transition`、`ceiling_transition` 指定，分别默认为 `district_cliff_transition` 和 `district_ceiling_transition`。
-- 基础种类可改用 `field = "namespace:zone_kind"`，不划分地块、不规划街道。它将所有涂抹的朝上方块登记为一个区域设施，并将同名选择参数传给设施。修改区划会调整同一设施，删除区划则移除设施。
-- 田地种类还可设 `fence`（沿田地边缘格绘制的图样，以路径标记）和 `street` 交叉口（栅栏门图样，以“门柱、门、门柱”三格路径标记）。栅栏门开在道路或铺装路面与边缘相接处，否则朝向最近的道路或据点；设施不包括栅栏和每道门往里的一小段通道。删除田地区划时会拆除栅栏。原版农场与林场使用 `district_field_fence` 和 `district_field_gate`。
-- 原版模块提供居民区、农场、林场、道路、城墙、清场以及（安装 Create 时的）铁路种类。居民区自带风格参数，农场与林场分别选择作物和树种。参数不同的涂抹不会扩张现有区划。
+- 服务端的区划种类声明所属层（`base` 或 `right_of_way`）、参数、地块与街巷参数、角色对应的建筑样式模板、交叉样式及布局；
+  布局用 `place(role, per = N)` 和加权的 `fill(weights)` 分配角色。
+- 通行权种类的 `pattern` 若接受路径，就沿涂抹带的中心线绘制，涂抹带宽度传给 `breadth` 指定的参数。`bridge` 和 `bridge_knobs`
+  选择跨越水面或空洞的样式，`fixed` 传入固定参数值，`requires` 列出该种类需要的模组。作为屏障的线状种类（如城墙）可设置
+  `network = False`，并用 `crossings`（`street` 交叉，或写作 `"self"` 由自己绘制）声明道路如何穿过。
+- 基础种类可以用 `street` 指定街巷样式，用 `mounted_roles`、`mounted_lots`、`mounted_streets` 设置崖壁和天花板上的地块与街道，
+  用 `grading` 处理太陡的地块，并可设置地块参数 `irregularity`。Vanilla 的默认值是它的 `district_*` 样式。
+- 基础种类可改用 `field = "namespace:zone_kind"`：在涂抹的地面上建一个区域设施，同名参数传给设施，可选用 `fence` 样式和 `street` 栅栏门交叉围起来。
+- 原版模块提供居民区、农场、林场、道路、城墙、清场以及（安装 Create 时的）铁路种类。
 - 建筑样式可静态声明 `footprint(width=(a,b), depth=(c,d), front="street")`，并以标签 `entry` 标记入口。
 
 **`piece`（`.nbt`）**
@@ -72,11 +65,9 @@
 - 构件和蓝图合计最多向玩家发送 256 个。
 
 **`blueprint`（`.nbt`）**
-- 蓝图可附带同名 `.star` 文件，定义 `on_built(b)`，使用与样式相同的建筑范围限制和可撤销账本。
-- 载入时提示调色板中未注册的方块 ID。未加载的格子连同原始状态及数据保留在一旁，绝不当作空气。
-- 原版结构文件，整体放置，不会被样式拼接。
-- 放置时按 `blueprints.maxBuildCells` 和 `blueprints.maxBlueprintVolume` 检查尺寸。
-- 使用建设选区工具中的“采集蓝图”可以把选中的区域按指定名字保存。服务器会同时写入 `<游戏目录>/folkways/blueprint/<名字>.nbt` 和 `<游戏目录>/folkways/piece/<名字>.nbt`。名字已被占用或文件超过 2 MiB 时会拒绝保存。采集的蓝图归创建者所有，在共享给殖民地前仅创建者可见；配套构件仍供样式使用。旧版散装文件和数据包蓝图是公开的只读库条目。
+- 原版结构文件，整体放置，不会被样式拼接；放置时按 `[blueprints]` 上限检查尺寸。
+- 蓝图可附带同名 `.star` 文件，像样式一样定义 `on_built(b)`。
+- 使用建设选区工具中的“采集蓝图”可以把选中的区域在服务器上同时保存为蓝图和构件，上限 2 MiB。采集的蓝图在共享给殖民地前仅创建者可见；数据包蓝图公开且只读。
 
 **`resident_model`（每个模型一个文件夹）**
 
@@ -133,11 +124,35 @@ resident_model/<模型>/
 - 新殖民地从所有姓名组合并后的列表中抽取。
 - 要替换内置名字，覆盖 `folkways_vanilla:default` 即可。
 
+`folkways:trait` 注册表从 `data/<ns>/folkways/trait/*.json` 读取人类居民的天生特质，每位居民抽取两个相容的特质。例如：
+
+```json
+{"translation":"mypack.trait.careful","modifiers":[{"op":"multiply","stat":"folkways_core:work_speed","value":0.95}],"weights":{"comfort":1.2},"excludes":["folkways_vanilla:easygoing"]}
+```
+
+`modifiers` 调整居民的数值或标志，可限定职业或活动；`weights` 调整聊天、追求舒适等行为倾向；`excludes` 和 `compatibility` 决定特质如何搭配。
+
+Talk 的 `folkways_talk:persona` 注册表从 `data/<ns>/folkways_talk/persona/*.json` 读取附加人设，仅影响 AI 台词。
+`match` 按外观 ID、名字或两者选择居民，匹配最好的一项生效：
+
+```json
+{"match":{"look":"mypack:resident","name":"青禾"},"priority":100,"description":"说话温和，称呼亲切。"}
+```
+
+`folkways:immigration` 注册表从 `data/<ns>/folkways/immigration/*.json` 读取移民要求。殖民地人口达到 `population` 的条目全部生效，
+设定 `average_mood`、`average_bedroom_grade`、`average_bed_safety`、`average_bedroom_comfort` 等全殖民地的最低要求。空床和存粮始终必需。
+Vanilla 提供 `founding`、`hamlet`、`village` 和 `town`。
+
+```json
+{"population":10,"average_mood":55,"average_bed_safety":2}
+```
+
 ## 其他数据文件
 
 设施定义通过 `ui.card` 对象声明卡片元素，例如
 `{"build": [{"flag": "enabled"}], "control": [{"button": "open"}]}`。建造侧容纳设置和建造信息，
 控制侧容纳手动操作及其读数。两侧均按元素类型区分只读信息与交互控件。任一侧均可省略，默认为空列表。
+可选的 `ui.places` 偏移可以把卡片从设施顶部移开。
 
 | 文件 | 作用 |
 |---|---|
@@ -162,9 +177,10 @@ resident_model/<模型>/
 
 | 标签 | 类型 | 作用 |
 |---|---|---|
-| `folkways_core:no_footing` | 方块 | 居民永远不会站在这些方块上 |
+| `folkways_core:no_footing` | 方块 | 居民永远不会站在这些方块上或攀爬它们 |
+| `folkways_vanilla:kitchen/appliance_tops` | 方块 | 居民不会站在这些厨具顶部 |
 | `folkways_core:climbable` | 方块 | 居民像梯子一样攀爬这些方块 |
-| `folkways_core:fast_walk` | 方块 | 居民走在上面更快，寻路也按这个速度计时；默认包含 `minecraft:dirt_path`、`gravel`、`cobblestone`、`stone_bricks`、`bricks`、`smooth_stone` 及其台阶等铺路方块 |
+| `folkways_core:fast_walk` | 方块 | 居民走在上面更快，因此偏爱这些方块；默认包含常见铺路方块 |
 
 **食物与心情**
 
@@ -175,14 +191,17 @@ resident_model/<模型>/
 | `folkways_vanilla:fine_meals` | 物品 | 吃到后心情提升 |
 | `folkways_vanilla:food_groups/{meat,fish,stew,grain,vegetable,fruit}` | 物品 | 用于心情的饮食多样性；未加标签的食物算作“其他” |
 
-**住房与用餐**
+**空间与用餐**
 
-房间用途由数据包的 `folkways/room_use/*.json` 文件定义，包含锚点方块标签、功能件标签（`needs`）和服务的活动。美观与安全由场标签和临时源叠加。
+空间由数据包的 `folkways/space/*.json` 定义。`region` 为 `enclosed`（从锚点方块标签 `anchor` 找出，功能件标签写在 `needs`）、
+`facility`（按 `delegation` 指定绘制的设施种类）或 `excavation`；`serves` 列出受益的职业、活动或用途；`criteria` 列出具名的世界评分项，
+可带参数，例如 `{"scorer":"light","minimum":8}`。Vanilla 提供卧室、餐厅、厨房、娱乐、工坊、铁匠铺、农田、牧场和矿场空间。
 
 | 标签 | 类型 | 作用 |
 |---|---|---|
 | `folkways_core:housing/{storage,table,lighting}` | 方块 | 房间用途需要的功能件 |
-| `folkways_core:field/<场>/<强度>` | 方块 | 局部美观与安全场源 |
+| `folkways_core:field/<场>/<强度>` | 方块 | 局部舒适（`comfort`）与安全（`safety`）场源 |
+| `folkways_core:field/noisy_workstations` | 方块 | 在这些方块完成工作会产生临时噪声 |
 | `folkways_vanilla:dining/tables` | 方块 | 餐桌 |
 | `folkways_vanilla:dining/chairs` | 方块 | 座位；下半台阶始终算作座位 |
 
@@ -193,6 +212,7 @@ resident_model/<模型>/
 | `folkways_vanilla:weeds` | 方块 | 农田开启清除杂草时清除 |
 | `folkways_vanilla:flowers` | 方块 | 农田开启清除花朵时清除 |
 | `folkways_vanilla:tillable_under_weeds` | 方块 | 清除杂草后可以耕地的地面 |
+| `folkways_vanilla:soil_to_prepare` | 方块 | 即使原版锄头无法耕作，居民也会将其整理为耕地的天然土壤 |
 | `folkways_vanilla:forage` | 方块 | 采集工清理并收获的植物 |
 | `folkways_vanilla:fallen_logs` | 方块 | 倒木，`#minecraft:logs` 之外的补充 |
 | `folkways_vanilla:fallen_log_decorations` | 方块 | 清理倒木时一并清除的装饰 |
@@ -213,7 +233,7 @@ resident_model/<模型>/
 |---|---|---|
 | `folkways_core:prospectable_minerals` | 方块 | 勘探专长可能找到的矿石 |
 | `folkways_core:prospecting_stone` | 方块 | 计入勘探的石头 |
-| `folkways_core:field_fence` | 方块 | 田地栅栏可用的材料；重新涂抹或删除后栅栏不再经过的位置只拆除这些方块 |
+| `folkways_core:field_fence` | 方块 | 田地栅栏可用的材料，也是拆除栅栏时拆掉的方块 |
 | `folkways_vanilla:damage_control_excluded` | 方块 | 不记录到修复基准中 |
 
 **扩展模组**
@@ -235,20 +255,11 @@ Folkways 还会读取 `c:foods`、`c:tools` 和 `c:tools/melee_weapon`。
 - `folkways_core-tacz-server.toml`
 - `folkways_core-chiselsandbits-server.toml`
 
-施工限制（`[blueprints]`）和建造工的 `perks.buildingHaste` 位于
-`folkways_core-server.toml`。同一文件里还有 `navigation.fastWalkMultiplier`（默认 1.3，`folkways_core:fast_walk` 方块上的行走倍率），
-以及区划表面设置 `districts.surfaceSmoothingRadius`（默认 3 格）和 `districts.surfaceCurvatureDegrees`（默认 30°）：
-平滑后的表面弯折超过这个角度的涂抹格不参与规划。
-
-`buildings.scripts` 控制建筑建成后脚本的执行：`ALL`（默认，全部）、
-`SERVER`（仅数据包脚本）或 `OFF`（全部关闭）。
-
-Core 的 `[scripts]` 设置适用于每次 Starlark 运行，包括加载的脚本库。
-`allocationMiB` 默认为 64 MiB，在受保护的操作分配内存前检查预算。
-`cumulativeAllocationMiB` 默认为 256 MiB，在支持线程分配统计的 JVM 上同时适用于脚本和草图绘制。
-累计值包括运行期间已回收的内存。Folkways 的 Java 内置函数不计入累计值，Starlark 操作和回调仍计入。
-超出任一上限都会返回脚本错误。
+施工限制（`[blueprints]`）、建造工的 `perks.buildingHaste`、铺装路面速度 `navigation.fastWalkMultiplier` 以及 `[districts]` 下的区划表面设置位于
+`folkways_core-server.toml`。`buildings.scripts` 选择执行哪些建筑建成后脚本（`ALL`、`SERVER` 或 `OFF`），`[scripts]` 限制每次 Starlark 运行可分配的内存。
 
 启动时的可选联动开关位于 `config/folkways_core-integrations.toml`，适用于客户端和服务器。
 
 客户端设置位于 `config/`：`folkways_core-client.toml`、`folkways-windows.properties` 和 `folkways-drawing-settings.properties`。
+
+Talk 的 `folkways_talk-client.toml` 设置 AI 模式是否回退到模板，以及等待生成的时长。

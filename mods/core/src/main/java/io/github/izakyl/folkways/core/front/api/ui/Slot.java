@@ -21,8 +21,8 @@ public final class Slot extends UIElement {
         super.drawBackgroundAdditional(context);
         int x = Math.round(getPositionX()), y = Math.round(getPositionY());
         var graphics = context.graphics;
-        graphics.fill(x, y, x + SLOT, y + SLOT, 0xFFC4AD7E);
-        graphics.fill(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, 0xFF8B7A5E);
+        graphics.fill(x, y, x + SLOT, y + SLOT, 0x50FFFFFF);
+        graphics.fill(x + 1, y + 1, x + SLOT - 1, y + SLOT - 1, 0x80000000);
         graphics.flush();
         graphics.renderItem(stack, x + 1, y + 1);
         graphics.renderItemDecorations(Minecraft.getInstance().font, stack, x + 1, y + 1);

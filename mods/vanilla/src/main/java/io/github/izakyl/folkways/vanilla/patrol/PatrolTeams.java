@@ -19,8 +19,10 @@ import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import io.github.izakyl.folkways.core.combat.api.DefenseControl;
 import io.github.izakyl.folkways.core.combat.api.SpottedTargets.Spot;
 import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
+import io.github.izakyl.folkways.vanilla.combat.Threats;
 import io.github.izakyl.folkways.core.combat.api.GroupMotion;
 import io.github.izakyl.folkways.vanilla.combat.weapon.PatrolSupplies;
+import io.github.izakyl.folkways.vanilla.combat.weapon.ResidentWeapons;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,10 +38,31 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 /** Drawn-route ownership stays in patrol; only the shared planner decides group destinations. */
 final class PatrolTeams {
+    // Give up after ten seconds without a sight report or progress toward the foe (closing distance or damage).
+    private static final int PURSUIT_TIMEOUT = 200;
+    private static final int PURSUIT_LIMIT = 600;
+
+    private static final class Pursuit {
+        private final Mob target;
+        private final long startedAt;
+        private long seenAt;
+        private long progressAt;
+        private double distance;
+        private float health;
+
+        private Pursuit(Mob target, Mob observer, long now) {
+            this.target = target;
+            startedAt = seenAt = progressAt = now;
+            distance = observer.distanceTo(target);
+            health = target.getHealth();
+        }
+    }
+
     private static final class Team {
         private final UUID id = UUID.randomUUID();
         private List<Stop> stops;
@@ -49,7 +72,7 @@ final class PatrolTeams {
         private Set<UUID> roster = Set.of();
         private boolean planningFailed;
         private UUID foe;
-        private long engagingUntil;
+        private Pursuit pursuit;
         private Response response;
         private GroupMotion diversion;
         private long generation;
@@ -102,6 +125,11 @@ final class PatrolTeams {
                 team.foe = null;
                 team.generation++;
             }
+            if (team.response == null && team.pursuit != null
+                && !pursuing(team, bodies, server.overworld().getGameTime())) {
+                team.pursuit = null;
+                team.foe = null;
+            }
             if (bodies.isEmpty()) {
                 team.status = "waiting";
                 continue;
@@ -125,11 +153,6 @@ final class PatrolTeams {
                 }
             }
             long now = server.overworld().getGameTime();
-            if (team.response == null && team.foe != null && (now >= team.engagingUntil
-                || bodies.stream().noneMatch(body ->
-                    SpottedTargets.of(colony).get(body.mob(), team.foe).isPresent()))) {
-                team.foe = null;
-            }
             boolean danger = bodies.stream().anyMatch(body -> body.mob().getHealth() <= body.mob().getMaxHealth() * .35
                 || PatrolSupplies.of(colony).underway(body.id()));
             Map<UUID, WorldPos> old = team.motion.destinations();
@@ -169,6 +192,30 @@ final class PatrolTeams {
         }
     }
 
+    private boolean pursuing(Team team, List<Body> bodies, long now) {
+        Pursuit pursuit = team.pursuit;
+        Mob target = pursuit.target;
+        List<Mob> defenders = bodies.stream().filter(body -> team(body.id()).orElse(null) == team)
+            .map(Body::mob).filter(body -> body.level() == target.level() && Threats.hostile(target, body))
+            .toList();
+        if (defenders.isEmpty()) {
+            return false;
+        }
+        SpottedTargets spots = SpottedTargets.of(colony);
+        if (defenders.stream().anyMatch(body -> spots.report(body, target)
+            || spots.get(body, target.getUUID()).isPresent())) {
+            pursuit.seenAt = now;
+        }
+        double distance = defenders.stream().mapToDouble(body -> body.distanceTo(target)).min().orElseThrow();
+        if (distance < pursuit.distance || target.getHealth() < pursuit.health) {
+            pursuit.progressAt = now;
+        }
+        pursuit.distance = Math.min(pursuit.distance, distance);
+        pursuit.health = target.getHealth();
+        return now - pursuit.startedAt < PURSUIT_LIMIT
+            && now - pursuit.seenAt < PURSUIT_TIMEOUT && now - pursuit.progressAt < PURSUIT_TIMEOUT;
+    }
+
     private void validate(Body body, WorldPos at) {
         if (!body.mob().isAlive() || body.mob().isRemoved() || !at.in(body.mob().level())
             || !body.mob().level().hasChunkAt(at.block(body.mob().level()))) {
@@ -191,14 +238,23 @@ final class PatrolTeams {
     Optional<Mob> foe(Worker worker) {
         return team(worker.resident().id()).filter(team -> team.foe != null
             && (team.response == null || responseValid(team, worker.body().level().getGameTime())))
-            .flatMap(team -> SpottedTargets.of(colony).get(worker.body(), team.foe))
-            .flatMap(spot -> SpottedTargets.of(colony).resolve(spot, worker.body()));
+            .flatMap(team -> {
+                Mob body = worker.body();
+                // A moving foe can invalidate its old spot before the next observation has been published.
+                if (team.pursuit != null && SpottedTargets.of(colony).report(body, team.pursuit.target)) {
+                    return Optional.of(team.pursuit.target);
+                }
+                return SpottedTargets.of(colony).get(body, team.foe)
+                    .flatMap(spot -> SpottedTargets.of(colony).resolve(spot, body));
+            });
     }
 
     void engaging(Worker worker, Mob target) {
         team(worker.resident().id()).ifPresent(team -> {
-            team.foe = target.getUUID();
-            team.engagingUntil = worker.body().level().getGameTime() + 20;
+            if (team.response == null && team.pursuit == null) {
+                team.foe = target.getUUID();
+                team.pursuit = new Pursuit(target, worker.body(), worker.body().level().getGameTime());
+            }
         });
     }
 
@@ -277,9 +333,19 @@ final class PatrolTeams {
         }
         Response response = team.response;
         return () -> team(worker.resident().id()).orElse(null) == team
-            && (response == null ? team.response == null && insideLeash(team, worker, target)
+            && (response == null ? team.response == null
+                && (insideLeash(team, worker, target)
+                    || team.pursuit != null && team.pursuit.target == target
+                    || attacking(team, worker, target))
                 : team.response == response && response.target().equals(target.getUUID())
                 && responseValid(team, worker.body().level().getGameTime()));
+    }
+
+    private boolean attacking(Team team, Worker worker, Mob target) {
+        if (target.getTarget() != null && team.roster.contains(target.getTarget().getUUID())) return true;
+        if (!(worker.body().level() instanceof ServerLevel level)) return false;
+        return team.roster.stream().anyMatch(id -> level.getEntity(id) instanceof Mob member
+            && member.getLastHurtByMob() == target && member.tickCount - member.getLastHurtByMobTimestamp() <= 100);
     }
 
     private boolean insideLeash(Team team, Worker worker, Mob target) {
@@ -295,6 +361,7 @@ final class PatrolTeams {
             team.diversion = null;
             team.response = null;
             team.foe = null;
+            team.pursuit = null;
             team.generation++;
         }
     }
@@ -340,6 +407,11 @@ final class PatrolTeams {
             @Override
             public NodeSpec spec() {
                 return spec;
+            }
+
+            @Override
+            public Optional<ItemStack> heldPresentation(Worker worker) {
+                return ResidentWeapons.presentation(worker, null);
             }
 
             @Override

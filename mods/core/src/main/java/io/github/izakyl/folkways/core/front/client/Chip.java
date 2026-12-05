@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.front.client;
 
 import io.github.izakyl.folkways.core.front.api.ui.Cue;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import net.minecraft.client.Minecraft;
@@ -22,11 +23,11 @@ final class Chip extends AbstractButton {
     /** The padding of a slim chip, one of a panel's rows. */
     private static final int SLIM_PADDING = 3;
     private static final int ICON = 16;
-    private static final int BED = 0x80000000;
-    private static final int BED_HOVERED = 0xB0000000;
-    private static final int LABEL = 0xFFF0EEE6;
-    private static final int LABEL_OFF = 0xFFA0A0A0;
-    private static final int LIT = 0xFF6BA88A;
+    private static final int BED = Inks.PLATE;
+    private static final int BED_HOVERED = Inks.HOVER;
+    private static final int LABEL = Inks.TEXT;
+    private static final int LABEL_OFF = Inks.QUIET;
+    private static final int LIT = Inks.SELECTED;
 
     private static final int BARE_PADDING = 2;
     private static final int DIMMED = 0xA0000000;
@@ -97,7 +98,10 @@ final class Chip extends AbstractButton {
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         Font font = Minecraft.getInstance().font;
         int on = lit.getAsInt();
-        graphics.fill(getX(), getY(), getX() + width, getY() + height, isHovered() && active ? BED_HOVERED : BED);
+        int bed = padding == SLIM_PADDING
+            ? (isHovered() && active ? 0x28FFFFFF : on > 0 ? 0x306BA88A : 0)
+            : (isHovered() && active ? BED_HOVERED : BED);
+        graphics.fill(getX(), getY(), getX() + width, getY() + height, bed);
         if (bare) {
             graphics.renderItem(icon, getX() + BARE_PADDING, getY() + 1);
             if (!active) {
@@ -114,7 +118,7 @@ final class Chip extends AbstractButton {
                 at += ICON + 2;
             }
             graphics.drawString(font, getMessage(), at, getY() + (height - 8) / 2,
-                on > 0 && active ? LABEL : LABEL_OFF, true);
+                active ? LABEL : LABEL_OFF, true);
         }
         if (keys.length > 0) {
             KeyBadge.corner(graphics, getX() + width, getY() + height, keys);

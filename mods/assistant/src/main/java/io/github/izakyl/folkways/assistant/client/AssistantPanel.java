@@ -1,6 +1,6 @@
 package io.github.izakyl.folkways.assistant.client;
 
-import com.lowdragmc.lowdraglib2.gui.texture.SDFRectTexture;
+import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
 import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap;
@@ -14,10 +14,12 @@ import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
 import io.github.izakyl.folkways.assistant.tool.api.ConfirmationQueue;
 import io.github.izakyl.folkways.core.front.api.ui.DeskLaunchers;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Pane;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.front.client.IconTooltips;
+import io.github.izakyl.folkways.core.front.ui.screen.Window;
 import io.github.izakyl.jpi.ai.Subscription;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
@@ -38,10 +40,7 @@ final class AssistantPanel {
     private static final ResourceLocation STYLESHEET =
             ResourceLocation.fromNamespaceAndPath("folkways_assistant", "lss/assistant.lss");
 
-    // The desk's paper and the oak that edges its tooltips (LedgerTooltips), so the assistant sits with the cards.
-    private static final int SURFACE = 0xFFEADCB6;
-
-    private static final int EDGE = 0xFF6E4A2C;
+    // The hairline that edges the desk's plates, so the assistant sits with its windows.
 
     private static final int GAP = Rows.GAP;
 
@@ -183,7 +182,7 @@ final class AssistantPanel {
         if (historyWindow == null) {
             historyWindow = desk.window("folkways.assistant.history",
                     Component.translatable("folkways.assistant.history"), 260, 240, pane -> {
-                        dress(pane);
+                        dressOver(pane);
                         historyList.viewContainer(container -> container.layout(layout -> layout
                                 .gapAll(1).paddingAll(GAP + 2)));
                         return Rows.fills(new UIElement().layout(layout -> layout
@@ -229,7 +228,7 @@ final class AssistantPanel {
             settingsWindow = desk.window("folkways.assistant.preferences",
                     Component.translatable("folkways.assistant.settings"), 360, 300, pane -> {
                         pane.offsetCloseTooltip();
-                        dress(pane);
+                        dressOver(pane);
                         var preferences = new AssistantPreferences(session);
                         var box = Rows.fills(Rows.box());
                         box.viewContainer(container -> container.layout(layout -> layout
@@ -356,8 +355,12 @@ final class AssistantPanel {
             entry(text, role, index);
             if (!role.equals("assistant")) {
                 quiet(text);
+                scroller.addScrollViewChild(text);
+            } else {
+                scroller.addScrollViewChild(new UIElement()
+                    .layout(layout -> layout.widthPercent(100).paddingAll(GAP + 1).flexShrink(0))
+                    .addClass("folkways_assistant_answer").addChildren(text));
             }
-            scroller.addScrollViewChild(text);
         }
         if (!runs.isEmpty()) {
             scroller.addScrollViewChild(runs(entries, runs, session.running() && pending.isEmpty()));
@@ -404,7 +407,7 @@ final class AssistantPanel {
                     .widthPercent(100).flexGrow(1).flexShrink(1).minHeight(0));
             Pane pane = desk.window("folkways.assistant.review.0",
                     Component.translatable("folkways.assistant.review"), REVIEW_WIDTH, REVIEW_HEIGHT, window -> {
-                        dress(window);
+                        dressOver(window);
                         return body;
                     });
             pane.beside(chatWindow);
@@ -544,7 +547,8 @@ final class AssistantPanel {
         entry(text, "user", index);
         float width = Minecraft.getInstance().font.width(said) + 13;
         UIElement bubble = new UIElement().layout(layout -> layout.width(width).maxWidthPercent(85).flexShrink(1))
-                .addClass("folkways_assistant_bubble").addChildren(text);
+                .addClass("folkways_assistant_bubble")
+                .style(style -> style.background(new ColorRectTexture(0xFF304454))).addChildren(text);
         return new UIElement().layout(layout -> layout.flexDirection(FlexDirection.ROW).widthPercent(100)
                 .justifyContent(AlignContent.FLEX_END).flexShrink(0)).addChildren(bubble);
     }
@@ -691,8 +695,17 @@ final class AssistantPanel {
     }
 
     static void dress(Pane pane) {
-        pane.dress("folkways_assistant_window", STYLESHEET, SDFRectTexture.of(SURFACE).setRadius(4).setStroke(2)
-                .setBorderColor(EDGE));
+        dress(pane, Math.round(Math.max(0.94F, Window.plateOpacity()) * 255.0F) << 24 | 0x101418);
+    }
+
+    // Settings, history and a change under review open over the chat, so they stand on the popup plate and its
+    // words do not read through them.
+    static void dressOver(Pane pane) {
+        dress(pane, Inks.POPUP);
+    }
+
+    private static void dress(Pane pane, int plate) {
+        pane.dress("folkways_assistant_window", STYLESHEET, new ColorRectTexture(plate));
     }
 
     private static void setChosen(Button button, boolean chosen) {

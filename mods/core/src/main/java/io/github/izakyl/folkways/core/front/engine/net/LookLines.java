@@ -7,7 +7,8 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 
 public record LookLines(int entityId, List<Line> lines) {
-    public static final int MAX_LINES = 8;
+    /** A card over a head: name, health, the extensions' few lines, then what the resident is doing. */
+    public static final int MAX_LINES = 16;
     public static final int MAX_RESIDENTS = 16;
     static final StreamCodec<RegistryFriendlyByteBuf, LookLines> STREAM_CODEC = StreamCodec.composite(
         ByteBufCodecs.VAR_INT, LookLines::entityId,

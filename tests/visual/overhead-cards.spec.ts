@@ -227,7 +227,7 @@ test("view from above: each mode wears its info cards, and a facility picked sta
       await frames(client, 3);
       await run.shot(client, "build-control", { subject: "Build mode: the gate's settings stand beside it",
         worldState: { mode: "build", facility: "gate" }, hard: true });
-      // A picker it opens over the view stands on the same plate, not on the book's paper.
+      // A picker it opens over the view stands on the same dark glass as every desk window.
       await clickElement(client, { id: "folkways.card.choice.shell.open" });
       await waitForElement(client, { id: "folkways.choice.cancel" });
       await input.move(client, { x: 2, y: 2 });
@@ -240,7 +240,7 @@ test("view from above: each mode wears its info cards, and a facility picked sta
       await frames(client, 4);
 
       if (process.env.OVERHEAD_CARDS_INSPECTOR !== "0") {
-        await inspect(server, client, run, origin, door.width);
+        await inspect(server, client, run, origin);
       }
 
       // In control mode every facility wears what its control side tells instead, the gate whether it is open.
@@ -283,8 +283,7 @@ test("view from above: each mode wears its info cards, and a facility picked sta
   });
 
 /** Picks the farm, draws a box, and hands it over with Enter from the inspector, which then gives way. */
-async function inspect(server: any, client: MinecraftClient, run: VisualRun, origin: { x: number; y: number; z: number },
-  viewWidth: number) {
+async function inspect(server: any, client: MinecraftClient, run: VisualRun, origin: { x: number; y: number; z: number }) {
   await screen.clickWidget(client, { label: "Food & farming" });
   await frames(client, 4);
   await screen.clickWidget(client, { label: "Farm" });
@@ -307,10 +306,10 @@ async function inspect(server: any, client: MinecraftClient, run: VisualRun, ori
     }
     await frames(client, 4);
   }
-  expect(inspector, "a whole box opens the inspector docked down the right").toBeTruthy();
+  expect(inspector, "a whole box opens the inspector beside the drawing").toBeTruthy();
   const dock = shown.find(element => element.id === DOCK && element.visible);
-  expect(dock!.x, "the inspector docks on the right half").toBeGreaterThan(viewWidth / 2);
-  expect(Math.abs(dock!.x + dock!.width - viewWidth), "the inspector docks against the right edge").toBeLessThan(5);
+  expect(Math.abs(dock!.x + dock!.width / 2 - to.x), "the inspector follows the last marked corner")
+    .toBeLessThan(30);
   const ask = shown.find(element => element.id === "folkways.inspector.offer.folkways_assistant:ask" && element.visible);
   expect(ask, "the assistant's hand-over stands in the inspector's title bar").toBeTruthy();
   expect(ask!.x + ask!.width, "it stands left of the close button, inside the dock").toBeLessThan(dock!.x + dock!.width);
@@ -318,7 +317,7 @@ async function inspect(server: any, client: MinecraftClient, run: VisualRun, ori
   const labels = (await screen.widgets(client)).map((widget: any) => widget.label);
   expect(labels, "the drawing bar gives way to the inspector").not.toContain("Discard");
   await input.move(client, { x: 2, y: 2 });
-  await run.shot(client, "inspector", { subject: "The inspector of a farm being drawn, docked down the right", worldState: { kind: "farm" }, hard: true });
+  await run.shot(client, "inspector", { subject: "The inspector of a farm being drawn, standing beside the drawing", worldState: { kind: "farm" }, hard: true });
   await input.key(client, { keyCode: KEY_ENTER });
   await tick.sprint(server, 20);
   await frames(client, 6);

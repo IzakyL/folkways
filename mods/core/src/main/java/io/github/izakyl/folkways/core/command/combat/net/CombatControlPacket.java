@@ -31,7 +31,6 @@ public record CombatControlPacket(long request, UUID colonyId, Operation operati
             || residents.size() > CombatPackets.MAX_MEMBERS
             || slot < 0
             || slot > 9
-            || (operation == Operation.BIND || operation == Operation.RECALL) && slot == 0
             || operation != Operation.SELECT && operation != Operation.RELEASE && !residents.isEmpty()
             || operation == Operation.RELEASE && residents.isEmpty()) {
             throw new IllegalArgumentException("invalid combat control operation");

@@ -39,7 +39,8 @@ public final class MaidLooks {
     private static final String WALK = "walk";
     private static final String WORK = "swing_hand";
     // The motions a resident plays, by the names Touhou Little Maid's GeckoLib models give them.
-    static final List<String> PLAYED = List.of(IDLE, WALK, WORK, "chair", "use_mainhand:eat", "use_mainhand:drink");
+    static final List<String> PLAYED = List.of(IDLE, WALK, WORK, "chair", "use_mainhand:eat", "use_mainhand:drink",
+        "sleep", "run", "hold_mainhand:fishing", "swing:fishing_rod");
     public static final int PARALLEL_LAYERS = 8;
 
     private static volatile List<Maid> maids;
@@ -51,6 +52,12 @@ public final class MaidLooks {
         String idle = model.idleAnimation();
         return idle.startsWith("maid.") && idle.endsWith(".idle")
             ? Optional.of(idle.substring(0, idle.length() - IDLE.length()) + layer) : Optional.empty();
+    }
+
+    // Touhou Little Maid seats a maid with its chair clip, which drops the whole body a block to fold it into the seat:
+    // a maid rides with no vehicle attachment, its feet where the seat holds its passenger.
+    public static boolean seatsAtPassengerPoint(ResidentLook.Model model) {
+        return model.seatedAnimation().isPresent() && layerAnimation(model, "chair").equals(model.seatedAnimation());
     }
 
     // geometry and animations are paths under the pack folder; a maid that is not a GeckoLib model names the

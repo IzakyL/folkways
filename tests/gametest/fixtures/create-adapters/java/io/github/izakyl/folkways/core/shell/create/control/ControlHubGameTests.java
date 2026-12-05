@@ -66,6 +66,26 @@ public final class ControlHubGameTests {
     }
 
     @GameTest(template = "empty")
+    public static void directBlockWriteInvalidatesAConnection(GameTestHelper helper) {
+        var site = new Site(helper);
+        helper.startSequence().thenWaitUntil(site::assertReceiverReady).thenExecute(() -> {
+            Typewriter hub = site.connect();
+            var level = site.fixture.level;
+            var pos = site.channel;
+            var section = level.getChunkAt(pos).getSection(level.getSectionIndex(pos.getY()));
+            var original = level.getBlockState(pos);
+            try {
+                section.setBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15,
+                    Blocks.STONE.defaultBlockState());
+                hub.reconcile();
+                helper.assertTrue(hub.points().isEmpty(), "a raw write bypassing onRemove invalidates the connection");
+            } finally {
+                section.setBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15, original);
+            }
+        }).thenSucceed();
+    }
+
+    @GameTest(template = "empty")
     public static void unstaffedOutputIsSafe(GameTestHelper helper) {
         var site = new Site(helper);
         helper.startSequence().thenWaitUntil(site::assertReceiverReady).thenExecute(() -> {
@@ -77,6 +97,13 @@ public final class ControlHubGameTests {
             site.assertOutput(0);
             level.setBlockAndUpdate(site.channel.north(), BuiltInRegistries.BLOCK.get(Terminal.CHAIN_GEARSHIFT).defaultBlockState());
             site.assertOutput(15);
+            level.setBlockAndUpdate(site.channel.north(), Blocks.AIR.defaultBlockState());
+            site.assertOutput(0);
+            level.setBlockAndUpdate(site.channel.south(),
+                BuiltInRegistries.BLOCK.get(Terminal.CHAIN_GEARSHIFT).defaultBlockState());
+            site.assertOutput(15);
+            level.setBlockAndUpdate(site.channel.south(), Blocks.AIR.defaultBlockState());
+            site.assertOutput(0);
         }).thenSucceed();
     }
 

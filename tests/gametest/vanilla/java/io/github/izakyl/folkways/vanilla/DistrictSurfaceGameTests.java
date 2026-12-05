@@ -301,7 +301,7 @@ public final class DistrictSurfaceGameTests {
             .filter(entry -> entry.getKey().equals(entry.getValue().parent()) && entry.getValue().pattern().isEmpty())
             .map(Map.Entry::getKey).findFirst().orElseThrow();
         var resident = PersonBody.RESIDENT.get().create(level);
-        resident.setNoAi(!survival);
+        resident.setNoAi(true);
         resident.moveTo(start.getX() + 0.5, start.getY(), start.getZ() + 0.5);
         if (survival) {
             // Keep enough materials with the resident to exercise construction access without stock resupply.
@@ -328,6 +328,7 @@ public final class DistrictSurfaceGameTests {
         colony.entered(resident);
         LaborFixture labor = survival ? new LaborFixture(colony, level) : null;
         boolean[] closed = {false};
+        boolean[] ready = {!survival};
         Set<UUID> constructionTargets = new HashSet<>();
         Map<UUID, Set<UUID>> dependencies = new HashMap<>();
         Cleanup.on(helper, () -> {
@@ -336,6 +337,8 @@ public final class DistrictSurfaceGameTests {
                 labor.close();
             }
             resident.discard();
+            Buildings.all(colony).forEach(building -> building.cells().forEach(at ->
+                level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState())));
             colony.raze();
             painted.forEach(cell -> level.setBlockAndUpdate(cell.block(), Blocks.AIR.defaultBlockState()));
         });
@@ -343,33 +346,23 @@ public final class DistrictSurfaceGameTests {
             if (closed[0]) {
                 return;
             }
-            if (labor != null) {
+            if (labor != null && ready[0]) {
+                var previousRoute = labor.route(resident);
                 labor.tick();
                 // Leisure walks between jobs may fail to find a way; only construction work is held to reachability.
                 helper.assertTrue(resident.balk().stream()
                     .filter(balk -> !LEISURE.contains(balk.doing().what().getPath()))
                     .noneMatch(balk -> balk.why() == LaborRefusal.NO_WAY_THERE
                         || balk.why() == BuildRefusal.NO_WAY_TO_BUILD),
-                    "resident never abandons an unreachable construction target: " + resident.balk());
+                    "resident never abandons an unreachable construction target: " + resident.balk()
+                        + " at " + resident.blockPosition() + "; route=" + previousRoute.stream()
+                            .map(node -> node.spec().site() + ": " + node.spec().stances()).toList());
                 helper.assertTrue(labor.diagnosis().refused().stream().noneMatch(refusal ->
                     refusal.why() == LaborRefusal.NO_WAY_THERE || refusal.why() == BuildRefusal.NO_WAY_TO_BUILD),
                     "no failed construction approach: " + labor.diagnosis());
                 var route = labor.route(resident);
                 if (!route.isEmpty() && route.getFirst().spec().owner().equals(BuildContent.ID)) {
                     constructionTargets.add(route.getFirst().spec().id());
-                }
-                District current = Districts.all(colony).getFirst();
-                var orders = Reader.of(colony.kept(BuildContent.ID).getCompound("book")).children("buildOrders")
-                    .stream().map(entry -> BlueprintBuildOrder.load(entry, level.registryAccess()).orElseThrow())
-                    .toList();
-                if (dependencies.isEmpty() && orders.stream().anyMatch(order -> !order.after().isEmpty())
-                        && current.filed().values().stream().filter(filing -> filing.street().isEmpty()).count()
-                            == lots.size()) {
-                    helper.assertTrue(Buildings.all(colony).isEmpty(), "all lots are ordered before any road finishes");
-                    helper.assertTrue(networkFiled(current), "all mounted streets have orders before construction");
-                    orders.forEach(order -> dependencies.put(order.id(), order.after()));
-                    helper.assertTrue(dependencies.values().stream().anyMatch(after -> !after.isEmpty()),
-                        "the filed orders include street dependencies");
                 }
                 Set<UUID> finished = Buildings.all(colony).stream().map(building -> building.id())
                     .collect(java.util.stream.Collectors.toSet());
@@ -391,8 +384,31 @@ public final class DistrictSurfaceGameTests {
             ? () -> helper.assertTrue(cottagesBuilt.getAsBoolean(),
                 "all cliff cottages built by resident: " + labor.diagnosis())
             : AsyncWait.until(helper, cottagesBuilt, "mounted cottage printed");
-        var sequence = helper.startSequence()
-            .thenWaitUntil(awaitCottages)
+        var sequence = helper.startSequence();
+        if (survival) {
+            // The drawing workers publish their orders asynchronously. Idle labor must not send the
+            // resident on a random leisure walk before the initial street network is planned.
+            sequence.thenWaitUntil(AsyncWait.until(helper, () -> {
+                District current = Districts.all(colony).getFirst();
+                return networkFiled(current)
+                    && current.filed().values().stream().filter(filing -> filing.street().isEmpty()).count()
+                        == lots.size()
+                    && DistrictReach.walkable(level, colony, start);
+            }, "cliff orders and initial street reachable")).thenExecute(() -> {
+                District current = Districts.all(colony).getFirst();
+                var orders = Reader.of(colony.kept(BuildContent.ID).getCompound("book")).children("buildOrders")
+                    .stream().map(entry -> BlueprintBuildOrder.load(entry, level.registryAccess()).orElseThrow())
+                    .toList();
+                helper.assertTrue(Buildings.all(colony).isEmpty(), "all lots are ordered before any road finishes");
+                helper.assertTrue(networkFiled(current), "all mounted streets have orders before construction");
+                orders.forEach(order -> dependencies.put(order.id(), order.after()));
+                helper.assertTrue(dependencies.values().stream().anyMatch(after -> !after.isEmpty()),
+                    "the filed orders include street dependencies");
+                resident.setNoAi(false);
+                ready[0] = true;
+            });
+        }
+        sequence.thenWaitUntil(awaitCottages)
             .thenExecute(() -> {
                 helper.assertTrue(!survival || !constructionTargets.isEmpty(), "resident performed construction work");
                 helper.assertTrue(!survival || !dependencies.isEmpty(), "district orders were filed as one plan");

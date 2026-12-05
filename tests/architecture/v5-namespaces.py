@@ -129,6 +129,19 @@ def inventory(ref, namespaces):
     return ids
 
 
+def retired_gui_successor(resource_id):
+    """The frozen V5 table also included client-only art, not just persisted content IDs."""
+    namespace, path = resource_id.split(":", 1)
+    # The old ledger icons and the identical dark vocation variants now share their base sprites.
+    # Both the atlas ID and the full texture path must have a live successor.
+    match = re.fullmatch(r"(textures/gui/sprites/)?(?:ledger/(?=(?:doing|delegation|glyph)/)"
+                         r"|dark/(?=vocation(?:_group)?/))(.+)", path)
+    if match:
+        prefix, suffix = match.groups()
+        return f"{namespace}:{prefix or ''}{suffix}"
+    return resource_id
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ref", default=PUBLISHED, help="Git revision of the published mods")
@@ -151,7 +164,8 @@ def main():
     migrated_network = core_network & mapping.keys()
     wrong = {f"{old} -> {new}" for old, new in expected.items() if mapping.get(old) != new}
     missing = published - mapping.keys()
-    dangling = {f"{old} -> {new}" for old, new in entries if new not in current}
+    dangling = {f"{old} -> {new}" for old, new in entries
+                if new not in current and retired_gui_successor(new) not in current}
     for label, ids in (("Missing V5 sources", missing), ("Missing V5 targets", dangling), ("Incorrect V5 destinations", wrong),
                        ("Unpublished network sources", unpublished), ("Missing Core network IDs", missing_network),
                        ("Core network IDs in V5 migration", migrated_network)):

@@ -64,6 +64,11 @@ public interface SuppressionMethod {
 
     Optional<SuppressionSession> open(ServerLevel level, Worker who, WorldPos target);
 
+    // Extensions may inspect block-entity contents or other conditions without block writes.
+    default boolean periodicInspection() {
+        return true;
+    }
+
     // Equipment supply discovery shares the zone's bounded scan and never changes the world here.
     default void inspect(Colony colony, ZoneView zone, ServerLevel level, BlockPos pos, BlockState state) {
     }

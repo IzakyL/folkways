@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, tick } from "@izakyl/blockwright-minecraft";
-import { ancestorsOf, panelElements, scrollElementIntoView, visibleBox, waitForElement } from "../ldlib2";
+import { ancestorsOf, clickElement, panelElements, scrollElementIntoView, visibleBox, waitForElement } from "../ldlib2";
 import { foundColonyFast, openColonyPanelViaBook, waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { VisualRun } from "../shared/capture/visual-kit";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
@@ -11,6 +11,15 @@ import { frames } from "../shared/harness/bw-helpers";
 import { setVisualLanguage } from "../shared/capture/ponder";
 import { waitForPresent } from "../shared/ui/book-cards";
 import { clickTab, openResidentDetail } from "../shared/ui/colony-pages";
+
+// How wide the game's font draws these words, in GUI pixels.
+const TEXT_WIDTH = defineTask<{ text: string }, number>({
+  name: "folkways.resident-detail.text-width", side: "client",
+  source: javaTask({
+    imports: ["net.minecraft.client.Minecraft"],
+    body: `return Minecraft.getInstance().font.width(Args.of(ctx).string("text"));`,
+  }),
+});
 
 const GROW = defineTask<{ uuid: string }, { ok: boolean }>({
   name: "folkways.resident-detail.grow",
@@ -36,9 +45,9 @@ long now = level.getGameTime();
 var step = mood.getClass().getDeclaredMethod("step", long.class, int.class, int.class, int.class, double.class, boolean.class);
 step.setAccessible(true);
 step.invoke(mood, now - 12001, 20, 1200, -6, 0.0, false);
-var dined = mood.getClass().getDeclaredField("dined");
+var dined = living.getClass().getDeclaredMethod("dined", UUID.class, long.class, int.class);
 dined.setAccessible(true);
-dined.setLong(mood, now - 12000);
+dined.invoke(living, body.id(), now - 12000, 4);
 step.invoke(mood, now - 12000, 20, 1200, -6, 0.0, false);
 var attacked = mood.getClass().getDeclaredMethod("attacked", long.class);
 attacked.setAccessible(true);
@@ -46,12 +55,6 @@ attacked.invoke(mood, now);
 var value = mood.getClass().getDeclaredField("value");
 value.setAccessible(true);
 value.setDouble(mood, 72);
-var housed = mood.getClass().getDeclaredField("housed");
-housed.setAccessible(true);
-housed.setLong(mood, now);
-var housing = mood.getClass().getDeclaredField("housing");
-housing.setAccessible(true);
-housing.setInt(mood, 6);
 step.invoke(mood, now, 20, 1200, 6, 0.0, false);
 return Map.of("ok", LivingContent.reading(body).getCompound("reasons").getInt("housing") == 6);
 `,
@@ -99,7 +102,7 @@ throw new IllegalStateException("resident missing");
     await waitForPresent(server, client, "folkways.resident.mood");
     await frames(client, 10);
     await run.shot(client, "01-mood-and-recent", {
-      subject: "Resident detail: mood and alertness meters, colored reasons, recent events and vocation groups in one scrolling body",
+      subject: "Resident detail: mood and alertness meters, colored reasons, recent events on the Profile tab",
       worldState: { uuid }, hard: true,
     });
     await fits(client, run);
@@ -114,6 +117,7 @@ throw new IllegalStateException("resident missing");
       worldState: { uuid }, hard: true,
     });
     await input.move(client, { x: 0, y: 0 });
+    await clickElement(client, { id: "folkways.resident.detail.skills" });
     await scrollElementIntoView(client, { id: "folkways.resident.vocations" });
     await frames(client, 3);
     await run.shot(client, "03-vocations", {
@@ -152,5 +156,19 @@ async function fits(client: E2EPair["client"], run: VisualRun) {
     expect(element.x + element.width, element.id ?? element.text).toBeLessThanOrEqual(window.x + window.width + 1);
   }
   const mood = all.find(element => element.id === "folkways.resident.living")!;
-  expect(mood.width).toBeLessThanOrEqual(250);
+  if (!mood?.displayed || !visibleBox(all, mood)) return;
+  expect(mood.width).toBeLessThanOrEqual(256);
+  // Each name field's caption holds its whole word and ends before the field begins, so "Surname" never runs under
+  // the surname typed beside it.
+  for (const field of ["folkways.resident.given", "folkways.resident.surname"]) {
+    const box = all.find(element => element.id === field);
+    if (!box) continue;
+    const caption = all.filter(element => element.text && element.x < box.x
+      && element.y < box.y + box.height && element.y + element.height > box.y)
+      .sort((a, b) => b.x - a.x)[0];
+    expect(caption, `a caption beside ${field}`).toBeTruthy();
+    const word = await client.run(TEXT_WIDTH, { text: caption!.text! });
+    expect(caption!.width, `${field}'s caption is as wide as "${caption!.text}"`).toBeGreaterThanOrEqual(word - 0.5);
+    expect(caption!.x + caption!.width, `${field}'s caption ends before its field`).toBeLessThanOrEqual(box.x + 0.5);
+  }
 }

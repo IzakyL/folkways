@@ -148,7 +148,7 @@ public class TavernStation implements Appliance {
         var active = activeRecovery(colony, level, at, bookings);
         if (!active.isEmpty() || !bookings.free(at)) return active;
         return TavernBatch.read(level, at, barrel).filter(b -> b.colony().equals(colony))
-            .map(b -> List.of(Grown.of(new TavernWork(colony, at, stances, bookings, changed, barrel, b)))).orElse(List.of());
+            .map(b -> List.of(new TavernWork(colony, at, stances, bookings, changed, barrel, b).recovery())).orElse(List.of());
     }
     public void release(UUID colony, ServerLevel level, WorldPos at) {
         RECOVERIES.remove(new Key(colony, at));

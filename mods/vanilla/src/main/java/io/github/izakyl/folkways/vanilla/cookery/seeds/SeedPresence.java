@@ -26,7 +26,7 @@ import io.github.izakyl.folkways.core.work.api.NodeSpec;
 import io.github.izakyl.folkways.core.work.api.Outcome;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.work.api.Readiness;
-import io.github.izakyl.folkways.core.work.api.WorkGesture;
+import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
@@ -75,6 +75,7 @@ public final class SeedPresence implements HoldingKind {
     private final Sweep sweep;
     private final KitchenBookings bookings = new KitchenBookings();
     private final Map<UUID, WorldPos> areas = new LinkedHashMap<>();
+    private final Map<UUID, GrassIndex> grassIndexes = new LinkedHashMap<>();
     private final Map<UUID, Source> active = new LinkedHashMap<>();
 
     public SeedPresence(Colony colony, Function<ServerLevel, SeedBudget> budgets, BooleanSupplier enabled) {
@@ -97,9 +98,17 @@ public final class SeedPresence implements HoldingKind {
                 if (zone.delegation().equals(GRASS) && !zone.cells().isEmpty()) {
                     WorldPos anchor = zone.at(zone.cells().stream().min(BlockPos::compareTo).orElseThrow());
                     current.put(zone.id(), anchor);
+                    indexFor(view.level(), zone);
                 }
             }
         }
+        grassIndexes.entrySet().removeIf(entry -> {
+            if (current.containsKey(entry.getKey())) {
+                return false;
+            }
+            entry.getValue().close();
+            return true;
+        });
         areas.forEach((zone, at) -> { if (!at.equals(current.get(zone))) { bookings.withdraw(at); } });
         current.values().forEach(bookings::admit);
         areas.clear();
@@ -107,7 +116,25 @@ public final class SeedPresence implements HoldingKind {
         active.entrySet().removeIf(entry -> !entry.getValue().anchor.equals(current.get(entry.getKey())));
     }
 
-    public void closed(Closing why) { bookings.clear(); areas.clear(); active.clear(); }
+    public void closed(Closing why) {
+        bookings.clear();
+        areas.clear();
+        active.clear();
+        grassIndexes.values().forEach(GrassIndex::close);
+        grassIndexes.clear();
+    }
+
+    private GrassIndex indexFor(ServerLevel level, ZoneView zone) {
+        GrassIndex index = grassIndexes.get(zone.id());
+        if (index == null || index.level != level || !index.ground.equals(zone.cells())) {
+            if (index != null) {
+                index.close();
+            }
+            index = new GrassIndex(level, zone.cells());
+            grassIndexes.put(zone.id(), index);
+        }
+        return index;
+    }
 
     private List<Body> farmers(ColonyView view) {
         return view.residents().stream().map(resident -> view.level().getEntity(resident.id()))
@@ -156,9 +183,7 @@ public final class SeedPresence implements HoldingKind {
                 continue;
             }
             if (!bookings.free(areas.get(zone.id()))) { continue; }
-            Optional<BlockPos> grass = zone.cells().stream().filter(level::isLoaded)
-                .filter(ground -> level.getBlockState(ground.above()).is(Blocks.SHORT_GRASS))
-                .sorted(BlockPos::compareTo).findFirst();
+            Optional<BlockPos> grass = indexFor(level, zone).first();
             if (grass.isPresent()) {
                 offer(goals, level, zone, grass.get(), farmers.getFirst(), false);
             } else if (zone.settings().flag(RESTORE_GRASS)) {

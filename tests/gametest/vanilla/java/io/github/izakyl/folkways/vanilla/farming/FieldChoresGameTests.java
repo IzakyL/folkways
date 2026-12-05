@@ -1,6 +1,28 @@
 package io.github.izakyl.folkways.vanilla.farming;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.build.api.BuildingCompletion;
+import io.github.izakyl.folkways.core.build.district.DistrictKinds;
+import io.github.izakyl.folkways.core.build.district.Districts;
+import io.github.izakyl.folkways.core.build.district.SurfaceCell;
+import io.github.izakyl.folkways.core.card.api.notice.Line;
+import io.github.izakyl.folkways.core.colony.api.Claimed;
+import io.github.izakyl.folkways.core.colony.api.Colonies;
+import io.github.izakyl.folkways.core.colony.internal.ColonyWorks;
+import io.github.izakyl.folkways.core.work.api.LaborRefusal;
+import io.github.izakyl.folkways.core.work.api.Stall;
+import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
+import io.github.izakyl.folkways.core.front.engine.colony.HeldFacilities;
+import io.github.izakyl.folkways.core.testing.TestWorker;
+import io.github.izakyl.folkways.core.work.internal.Commit;
+import io.github.izakyl.folkways.core.world.api.ChangeCauses;
+import io.github.izakyl.folkways.vanilla.damagecontrol.DamageControlContent;
+import io.github.izakyl.folkways.vanilla.person.PersonContent;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Vec3i;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.world.level.block.CropBlock;
 import io.github.izakyl.folkways.core.colony.api.Asking;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.plan.api.Grown;
@@ -23,6 +45,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.IntStream;
@@ -59,6 +82,34 @@ public final class FieldChoresGameTests {
     @SubscribeEvent
     public static void register(RegisterGameTestsEvent event) {
         event.register(FieldChoresGameTests.class);
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void cachedFieldNoticesCropGrowthAndReplacement(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos ground = helper.absolutePos(new BlockPos(2, 1, 2));
+        for (BlockPos at : BlockPos.betweenClosed(ground.offset(-2, 0, -2), ground.offset(2, 0, 2))) {
+            level.setBlock(at, Blocks.STONE.defaultBlockState(), 2);
+        }
+        level.setBlock(ground, Blocks.FARMLAND.defaultBlockState(), 2);
+        BlockPos base = ground.above();
+        level.setBlock(base, Blocks.WHEAT.defaultBlockState(), 2);
+        Crop crop = Crop.of(level, ground, ResourceLocation.withDefaultNamespace("wheat")).orElseThrow();
+        Field field = new Field(crop, Tillage.Clearing.ALL, WorldPos.of(level, ground), () -> { }, new PastDay());
+        ZoneView zone = zone(level, Set.of(ground));
+        try {
+            helper.assertValueEqual(field.scan(level, zone, crop, 1).ripe(), 0, "young wheat is not ready");
+            field.settle(1);
+            level.setBlock(base, Blocks.WHEAT.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.CropBlock.AGE, 7), 2);
+            helper.assertValueEqual(field.scan(level, zone, crop, 2).ripe(), 1, "growth invalidates the harvest scan");
+            field.settle(2);
+            level.setBlock(base, Blocks.AIR.defaultBlockState(), 2);
+            helper.assertValueEqual(field.scan(level, zone, crop, 3).ripe(), 0, "removal invalidates the cached harvest");
+        } finally {
+            field.close();
+        }
+        helper.succeed();
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 100)
@@ -254,6 +305,61 @@ public final class FieldChoresGameTests {
         helper.succeed();
     }
 
+    // Thorns nobody walks through keep an aisle beside every row, though nothing stops a body in them.
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 100)
+    public static void sweetBerriesAreSownWithAislesAndPickedWhenFull(GameTestHelper helper)
+            throws ReflectiveOperationException {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = helper.absolutePos(new BlockPos(1, 1, 1));
+        Set<BlockPos> cells = new LinkedHashSet<>();
+        for (BlockPos cell : BlockPos.betweenClosed(origin, origin.offset(3, 0, 5))) {
+            level.setBlockAndUpdate(cell, Blocks.GRASS_BLOCK.defaultBlockState());
+            level.setBlockAndUpdate(cell.above(), Blocks.AIR.defaultBlockState());
+            cells.add(cell.immutable());
+        }
+        helper.assertTrue(Crop.sowable().contains(ResourceLocation.withDefaultNamespace("sweet_berry_bush")),
+            "sweet berries are offered as a crop");
+        Set<BlockPos> sown = new LinkedHashSet<>();
+        for (Job job : jobsOf(sweep(level, zone(level, cells), cells, "sweet_berry_bush", 1))) {
+            sown.addAll(job.cells());
+        }
+        for (BlockPos cell : cells) {
+            boolean aisle = (cell.getX() - origin.getX()) % 2 == 1;
+            helper.assertTrue(sown.contains(cell) != aisle,
+                (aisle ? "an aisle is left bare: " : "a row beside an aisle is sown: ") + cell);
+        }
+
+        Crop crop = Crop.of(level, origin, ResourceLocation.withDefaultNamespace("sweet_berry_bush")).orElseThrow();
+        helper.assertTrue(crop.seed() == Items.SWEET_BERRIES, "bushes are sown from their berries");
+        helper.assertFalse(crop.needsFarmland(), "bushes grow on the ground as it is");
+        BlockPos base = origin.above();
+        level.setBlockAndUpdate(base, Blocks.SWEET_BERRY_BUSH.defaultBlockState()
+            .setValue(net.minecraft.world.level.block.SweetBerryBushBlock.AGE, 2));
+        helper.assertTrue(crop.harvestFrom(level, origin).isEmpty(), "a bush is picked only when full");
+        level.setBlockAndUpdate(base, Blocks.SWEET_BERRY_BUSH.defaultBlockState()
+            .setValue(net.minecraft.world.level.block.SweetBerryBushBlock.AGE, 3));
+        helper.assertValueEqual(crop.harvestFrom(level, origin), List.of(base), "a full bush is ripe");
+        Body body = PersonBody.RESIDENT.get().create(level);
+        body.mob().setPos(origin.getCenter());
+        try {
+            Worker worker = io.github.izakyl.folkways.core.testing.TestWorker.of(body)
+                .pack(new net.minecraft.world.SimpleContainer(8));
+            Job job = new Job(WorldPos.of(level, origin), List.of(base), Stances.WHEREVER, origin);
+            Outcome outcome = io.github.izakyl.folkways.core.work.internal.Commit.run(level,
+                new HarvestNode(new FarmNode.Chore(UUID.randomUUID(), crop, job,
+                    new FieldChores("harvest", HarvestNode::new, () -> { }, new PastDay()))), worker);
+            helper.assertTrue(outcome instanceof Outcome.Done done && done.made().size() == 1
+                && done.made().getFirst().is(Items.SWEET_BERRIES)
+                && done.made().getFirst().getCount() >= 2 && done.made().getFirst().getCount() <= 3,
+                "a full bush gives two or three berries, got " + outcome);
+            helper.assertValueEqual(level.getBlockState(base).getValue(
+                net.minecraft.world.level.block.SweetBerryBushBlock.AGE), 1, "the picked bush stays to bear again");
+        } finally {
+            body.mob().discard();
+        }
+        helper.succeed();
+    }
+
     // A stalk that grew since the field was surveyed still comes away whole, leaving only its foot to grow again.
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 20)
     public static void bambooThatGrewAfterPlanningIsTakenToTheTop(GameTestHelper helper)
@@ -358,6 +464,131 @@ public final class FieldChoresGameTests {
         logs.forEach(at -> helper.assertTrue(level.getBlockState(at).isAir(), "the logs were removed"));
         leaves.forEach(at -> helper.assertTrue(level.getBlockState(at).isAir(), "the leaves were removed"));
         helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void districtWorkDoesNotBecomeDamage(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        var body = PersonBody.RESIDENT.get().create(level);
+        BlockPos tree = helper.absolutePos(new BlockPos(3, 1, 3));
+        BlockPos farm = tree.east(7);
+        BlockPos wall = tree.east();
+        BlockPos leaf = tree.above(3);
+        BlockPos decaying = tree.west().above(3);
+        try {
+            body.setNoAi(true);
+            body.moveTo(tree.getX() + .5, tree.getY() + 1, tree.getZ() + .5);
+            level.addFreshEntity(body);
+            colony.hold(PersonContent.ID, Claimed.Entity.of(body)).orElseThrow();
+            TestWorker worker = TestWorker.of(body).effects(Effects.NONE)
+                .held(need -> new ItemStack(Items.IRON_HOE));
+            for (var district : Map.of("forestry", tree, "farm", farm).entrySet()) {
+                Set<SurfaceCell> brush = new LinkedHashSet<>();
+                for (BlockPos pos : BlockPos.betweenClosed(district.getValue().offset(-2, 0, -2),
+                        district.getValue().offset(2, 0, 2))) {
+                    level.setBlockAndUpdate(pos, Blocks.DIRT.defaultBlockState());
+                    brush.add(new SurfaceCell(pos, Direction.UP));
+                }
+                var kind = DistrictKinds.find(ResourceLocation.parse("folkways_vanilla:" + district.getKey()))
+                    .orElseThrow();
+                helper.assertTrue(Districts.paintSurfaces(level, colony, UUID.randomUUID(), kind,
+                    new CompoundTag(), 1, brush, false, false, false, "").applied(),
+                    "district painted with automatic damage control");
+            }
+
+            List<BlockPos> logs = List.of(tree.above(), tree.above(2));
+            logs.forEach(pos -> level.setBlockAndUpdate(pos, Blocks.OAK_LOG.defaultBlockState()));
+            level.setBlockAndUpdate(leaf, Blocks.OAK_LEAVES.defaultBlockState()
+                .setValue(LeavesBlock.DISTANCE, 1));
+            level.setBlockAndUpdate(decaying, Blocks.OAK_LEAVES.defaultBlockState()
+                .setValue(LeavesBlock.DISTANCE, 7));
+            level.setBlockAndUpdate(wall.above(), Blocks.STONE.defaultBlockState());
+
+            // The same automatic baseline (including air) that completed district construction publishes.
+            BuildingCompletion.publish(colony, level, tree.west(), new Vec3i(3, 4, 1));
+            BuildingCompletion.publish(colony, level, farm, new Vec3i(1, 2, 1));
+            var zones = ColonyFront.of(colony).zonesIn(level).stream()
+                .filter(zone -> zone.delegation().equals(DamageControlContent.ID)).toList();
+            var wood = zones.stream().filter(zone -> zone.cells().contains(tree)).findFirst().orElseThrow();
+            var field = zones.stream().filter(zone -> zone.cells().contains(farm)).findFirst().orElseThrow();
+            helper.assertTrue(wood.settings().flag("repair") && field.settings().flag("repair"),
+                "the automatic zones have repair enabled");
+
+            Crop oak = Crop.of(level, tree, ResourceLocation.withDefaultNamespace("oak_sapling")).orElseThrow();
+            Job cut = new Job(WorldPos.of(level, tree), logs, List.of(leaf), Stances.WHEREVER, tree);
+            FieldChores felling = new FieldChores("fell", FellNode::new, () -> { }, new PastDay());
+            felling.settle(oak, List.of(cut), Set.of(tree));
+            helper.assertTrue(Commit.run(level, new FellNode(new FarmNode.Chore(UUID.randomUUID(), oak, cut,
+                felling)), worker) instanceof Outcome.Done, "resident fells the tree");
+            logs.forEach(pos -> helper.assertTrue(level.getBlockState(pos).isAir(), "log removed"));
+            helper.assertTrue(level.getBlockState(leaf).isAir(), "canopy removed");
+            level.getBlockState(decaying).randomTick(level, decaying, level.random);
+            helper.assertTrue(level.getBlockState(decaying).isAir(), "unsupported leaf decays naturally");
+
+            Crop wheat = Crop.of(level, farm, ResourceLocation.withDefaultNamespace("wheat")).orElseThrow();
+            Job till = new Job(WorldPos.of(level, farm), List.of(farm), Stances.WHEREVER, farm);
+            FieldChores soil = new FieldChores("till", chore -> new TillNode(chore, Tillage.Clearing.ALL),
+                () -> { }, new PastDay());
+            soil.settle(wheat, List.of(till), Set.of(farm));
+            helper.assertTrue(Commit.run(level, new TillNode(new FarmNode.Chore(UUID.randomUUID(), wheat, till,
+                soil), Tillage.Clearing.ALL), worker) instanceof Outcome.Done, "resident tills the soil");
+            helper.assertTrue(level.getBlockState(farm).is(Blocks.FARMLAND), "soil actually tilled");
+
+            FieldChores sowing = new FieldChores("sow", PlantNode::new, () -> { }, new PastDay());
+            sowing.settle(wheat, List.of(till), Set.of(farm));
+            worker.pack().setItem(0, new ItemStack(Items.WHEAT_SEEDS, 2));
+            PlantNode sow = new PlantNode(new FarmNode.Chore(UUID.randomUUID(), wheat, till, sowing));
+            helper.assertTrue(Commit.run(level, sow, worker) instanceof Outcome.Done, "resident sows wheat");
+            helper.assertTrue(level.getBlockState(farm.above()).is(Blocks.WHEAT), "wheat actually sown");
+            ChangeCauses.reconcile(level.getServer());
+            assertDamage(helper, colony, wood.id(), 0, "felled logs, canopy and natural leaf decay");
+            assertDamage(helper, colony, field.id(), 0, "tilled soil and newly sown wheat in recorded air");
+
+            level.setBlockAndUpdate(farm.above(), Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 7));
+            Job harvest = new Job(WorldPos.of(level, farm), List.of(farm.above()), Stances.WHEREVER, farm);
+            FieldChores harvesting = new FieldChores("harvest", HarvestNode::new, () -> { }, new PastDay());
+            harvesting.settle(wheat, List.of(harvest), Set.of(farm));
+            helper.assertTrue(Commit.run(level, new HarvestNode(new FarmNode.Chore(UUID.randomUUID(), wheat, harvest,
+                harvesting)), worker) instanceof Outcome.Done, "resident harvests ripe wheat");
+            helper.assertTrue(level.getBlockState(farm.above()).isAir(), "crop actually harvested");
+            helper.assertTrue(Commit.run(level, sow, worker) instanceof Outcome.Done, "resident replants");
+            helper.assertTrue(level.getBlockState(farm.above()).is(Blocks.WHEAT), "crop actually replanted");
+            ChangeCauses.reconcile(level.getServer());
+            assertDamage(helper, colony, field.id(), 0, "harvest and replant");
+
+            WorldPos stone = WorldPos.of(level, wall.above());
+            ((ColonyWorks) colony).stalled(level.dimension(), List.of(
+                new Stall(stone, LaborRefusal.NO_ONE_FIT, Optional.empty(),
+                    DamageControlContent.REPAIRING, Optional.of("block.minecraft.stone")),
+                new Stall(stone, LaborRefusal.NO_ONE_FIT, Optional.empty(),
+                    DamageControlContent.REPAIRING, Optional.of("block.minecraft.oak_log")),
+                new Stall(WorldPos.of(level, tree), LaborRefusal.NO_ONE_FIT, Optional.empty(),
+                    FarmingContent.FELLING, Optional.empty())));
+            helper.assertValueEqual(noRepairWarnings(level, colony, wood.id()), 0L,
+                "unrelated and stale stalls do not appear on a sound damage control zone");
+            level.removeBlock(wall.above(), false);
+            ChangeCauses.reconcile(level.getServer());
+            assertDamage(helper, colony, wood.id(), 1, "stone broken outside resident work");
+            helper.assertValueEqual(noRepairWarnings(level, colony, wood.id()), 1L,
+                "outstanding repair shows one warning, not multiple copies");
+        } finally {
+            colony.raze();
+            body.discard();
+        }
+        helper.succeed();
+    }
+
+    private static void assertDamage(GameTestHelper helper, Colony colony, UUID zone, int expected, String work) {
+        List<Line> lines = HeldFacilities.find(colony, zone).orElseThrow().lines(helper.getLevel(), Map.of());
+        var status = (TranslatableContents) ((Line.Text) lines.getFirst()).component().getContents();
+        helper.assertValueEqual(((Number) status.getArgs()[1]).intValue(), expected, work);
+    }
+
+    private static long noRepairWarnings(ServerLevel level, Colony colony, UUID zone) {
+        return HeldFacilities.find(colony, zone).orElseThrow().lines(level, Map.of()).stream()
+            .filter(line -> line instanceof Line.Blocked blocked
+                && blocked.notice().key().equals(LaborRefusal.NO_ONE_FIT.translationKey())).count();
     }
 
     // A dark oak grows from four saplings in a square and from no fewer: a wood lot of them is sown a square at a

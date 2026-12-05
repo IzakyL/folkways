@@ -8,6 +8,8 @@ import io.github.izakyl.folkways.core.plan.api.Intent;
 import io.github.izakyl.folkways.core.plan.api.Produce;
 import io.github.izakyl.folkways.core.plan.api.Refinement;
 import io.github.izakyl.folkways.core.plan.api.Workshop;
+import io.github.izakyl.folkways.core.resident.api.Doings;
+import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.work.api.Amount;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.work.api.NodeSpec;
@@ -53,7 +55,7 @@ record SupplyWorkshop(UUID key, Colony colony, WorldPos at, Stances stances, Sup
             spec = NodeSpec.of(UUID.randomUUID(), SupplyContent.ID, site(), stances, Workload.Once.of(10))
                 .gives(new Amount(Goods.specOf(goods), goods.getCount()))
                 .leaves(List.of(new Amount(Goods.specOf(goods), goods.getCount())))
-                .doing(SupplyContent.TAKING, Goods.specOf(goods)).done();
+                .doing(Doings.FETCHING, Goods.specOf(goods)).gesture(WorkGesture.SWING).focus(at.cell()).done();
         }
 
         public NodeSpec spec() { return spec; }

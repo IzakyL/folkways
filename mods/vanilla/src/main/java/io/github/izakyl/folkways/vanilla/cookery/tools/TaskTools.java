@@ -23,11 +23,13 @@ import io.github.izakyl.folkways.core.work.api.ToolNeed;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.support.Tools;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
+import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.vanilla.cookery.gear.CookeryGear;
 import io.github.izakyl.folkways.vanilla.orders.OrderReturns;
 import io.github.izakyl.folkways.vanilla.orders.Orders;
 import io.github.izakyl.folkways.vanilla.wares.WaresContent;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -279,7 +281,15 @@ public final class TaskTools {
         };
         Optional<ToolStock.Destination> chosen = destinations.stream().filter(target ->
             target.at().equals(home)).filter(room).findFirst();
-        if (chosen.isEmpty()) { chosen = destinations.stream().filter(room).findFirst(); }
+        if (chosen.isEmpty()) {
+            // Keep the rack preference, but do not send ordinary tool returns across the colony just
+            // because a remote chest happened to be enumerated first in the inventory snapshot.
+            var borrower = stock.body(lease.resident()).map(body -> body.mob().position());
+            chosen = destinations.stream().filter(room).min(Comparator
+                .comparingInt(ToolStock.Destination::priority).reversed()
+                .thenComparingDouble(target -> borrower.flatMap(pos -> WorldSpaces.world(level, target.at())
+                    .map(center -> center.distanceToSqr(pos))).orElse(Double.POSITIVE_INFINITY)));
+        }
         if (chosen.isPresent()) {
             WorldPos next = chosen.get().at();
             if (!next.equals(returningTo.put(lease.id(), next))) { persist(); }
@@ -419,7 +429,7 @@ public final class TaskTools {
                 else { LoanClothing.recover(this, lease, body); }
             });
         }
-        if (why == Closing.SHUTDOWN) {
+        if (why != Closing.RAZED) {
             persist();
         } else {
             colony.keep(ID, new CompoundTag());

@@ -282,11 +282,11 @@ public final class DiningGameTests {
             helper.assertValueEqual(f.living.foodLevelOf(f.person.getUUID()).orElseThrow(), 10, "one stew restores six food points");
             helper.assertValueEqual(eaten.made().stream().filter(item -> item.is(Items.BOWL)).mapToInt(ItemStack::getCount).sum(), 1,
                 "the native interaction produces exactly one bowl");
-            helper.assertTrue(f.living.mood(f.person.getUUID()).dined == f.level.getGameTime(), "dining records its own mood experience");
+            helper.assertTrue(f.living.mood(f.person.getUUID()).since(Mood.Kind.DINED) == f.level.getGameTime(), "dining records its own mood experience");
             helper.assertTrue(meal.commit(f.level, f.worker) instanceof Outcome.Failed, "replaying a finished meal cannot consume again");
             helper.assertValueEqual(f.living.foodLevelOf(f.person.getUUID()).orElseThrow(), 10, "replay grants no extra nourishment");
             LivingPresence loaded = new LivingPresence(f.colony);
-            helper.assertTrue(loaded.mood(f.person.getUUID()).dined == f.level.getGameTime(), "the dining experience persists with the colony");
+            helper.assertTrue(loaded.mood(f.person.getUUID()).since(Mood.Kind.DINED) == f.level.getGameTime(), "the dining experience persists with the colony");
         }
         helper.succeed();
     }
@@ -316,7 +316,7 @@ public final class DiningGameTests {
                 first.released(f.level, f.worker, Ending.DROPPED);
                 helper.assertValueEqual(f.display.getItem(0).getCount(), 1, "cancelling the long meal preserves its serving");
                 helper.assertValueEqual(f.person.leisureMotion(), "", "cancellation releases the long eating pose");
-                helper.assertTrue(f.living.mood(f.person.getUUID()).dined < 0, "cancelled meals grant no dining mood");
+                helper.assertTrue(f.living.mood(f.person.getUUID()).since(Mood.Kind.DINED) < 0, "cancelled meals grant no dining mood");
                 Node retry = f.urge().orElseThrow().take().get();
                 helper.assertTrue(retry != first, "cancellation releases the actual seat and portion for a fresh reservation");
                 helper.assertValueEqual(((Workload.Once) retry.spec().workload()).baseTicks(), 400,
@@ -347,7 +347,7 @@ public final class DiningGameTests {
             helper.assertTrue(meal.commit(f.level, f.worker) instanceof Outcome.Done, "meal settlement trusts arrival");
             helper.assertTrue(f.display.getItem(0).isEmpty(), "the reserved portion is consumed");
             helper.assertValueEqual(f.living.foodLevelOf(f.person.getUUID()).orElseThrow(), 9, "the bread restores nutrition");
-            helper.assertTrue(f.living.mood(f.person.getUUID()).dined >= 0, "the diner gets the table meal bonus");
+            helper.assertTrue(f.living.mood(f.person.getUUID()).since(Mood.Kind.DINED) >= 0, "the diner gets the table meal bonus");
             helper.assertValueEqual(f.person.leisureMotion(), "", "settlement clears the dining pose");
         }
         helper.succeed();
@@ -364,7 +364,7 @@ public final class DiningGameTests {
             helper.assertTrue(meal instanceof EatAction, "an empty table does not block carried food");
             helper.assertTrue(meal.commit(f.level, f.worker) instanceof Outcome.Done, "the pocket ration can be eaten");
             helper.assertValueEqual(f.person.pack().getItem(0).getCount(), 1, "one pocket ration is eaten");
-            helper.assertTrue(f.living.mood(f.person.getUUID()).dined < 0, "pocket meals grant no table dining bonus");
+            helper.assertTrue(f.living.mood(f.person.getUUID()).since(Mood.Kind.DINED) < 0, "pocket meals grant no table dining bonus");
         }
         helper.succeed();
     }
@@ -415,7 +415,7 @@ public final class DiningGameTests {
             helper.assertValueEqual(((Outcome.Done) result).made().stream().filter(stack -> stack.is(Items.GLASS_BOTTLE)).mapToInt(ItemStack::getCount).sum(), 1,
                 "the native empty bottle is returned exactly once");
             helper.assertValueEqual(f.person.getPersistentData().getInt("folkways_vanilla:table_drinks"), 1, "only consumption advances drinking history");
-            helper.assertValueEqual(f.living.mood(f.person.getUUID()).drank, f.level.getGameTime(), "drinking records its own mood experience");
+            helper.assertValueEqual(f.living.mood(f.person.getUUID()).since(Mood.Kind.DRANK), f.level.getGameTime(), "drinking records its own mood experience");
             helper.assertTrue(f.goals().stream().anyMatch(goal -> goal.spec().focus().filter(cabinet::equals).isPresent()), "the emptied slot requests replenishment");
             helper.assertTrue(f.drinking().isEmpty(), "a completed drink has a cooldown");
         }

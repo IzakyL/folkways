@@ -63,6 +63,11 @@ public final class BuildingPerks {
         return BuildContent.haste(worker);
     }
 
+    public static double constructionHaste(Worker worker, net.minecraft.resources.ResourceLocation activity) {
+        interrupt(worker);
+        return BuildContent.haste(worker, activity);
+    }
+
     public static void mined(Worker worker, BlockState stone) {
         if (!ordinaryStone(stone)) {
             STREAKS.remove(worker.body());

@@ -1,0 +1,16 @@
+{
+  "anchor": "#folkways_vanilla:room/workstation",
+  "needs": [
+    "#folkways_core:housing/storage",
+    "#folkways_core:housing/lighting"
+  ],
+  "serves": [
+    "folkways_vanilla:crafting"
+  ],
+  "region": "enclosed",
+  "criteria": [
+    "completeness",
+    "spaciousness",
+    "comfort"
+  ]
+}

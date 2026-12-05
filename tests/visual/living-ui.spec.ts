@@ -150,13 +150,12 @@ player.getAbilities().flying = true; player.onUpdateAbilities(); return true;
       const cards = await client.run(PLACARDS);
       run.note("surveyed_placards", cards);
       const text = cards.flat().join("\n");
-      return text.includes(catalog["folkways.housing.fine"])
-        && text.includes(catalog["folkways.housing.not_a_room"])
-        && !text.includes(catalog["folkways.housing.pending"]);
-    }, { timeout: 90_000, message: "both enrolled beds must finish their real room surveys" }).toBe(true);
+      return text.includes(catalog["folkways.page.living.unclaimed"]);
+    }, { timeout: 90_000, message: "both enrolled beds must show their occupancy" }).toBe(true);
     const placards = await client.run(PLACARDS);
     const bedText = placards.flat().join("\n");
-    expect(bedText).toContain(catalog["folkways.housing.not_a_room"]);
+    expect(bedText).not.toContain(catalog["folkways.housing.not_a_room"]);
+    expect(bedText).not.toContain(catalog["folkways.housing.fine"]);
     expect(bedText).toContain(catalog["folkways.page.living.unclaimed"]);
     expect(bedText).not.toContain(catalog["folkways.housing.pending"]);
     expect(bedText).not.toMatch(/folkways\.|Format error/);
@@ -175,9 +174,9 @@ player.getAbilities().flying = true; player.onUpdateAbilities(); return true;
     };
     await command(`tp @e[type=folkways_vanilla:resident,limit=1] ${x - 10} ${y} ${z + 3}`);
     await view({ x: x + 1, y: y + 1.62, z: z + 5.5 }, { x: x + 1, y: y + 1.4, z: z + 0.5 });
-    await shot("01-claimed-private-bed", "Held book: claimed bed, resident name, private bedroom grade and improvement advice");
+    await shot("01-claimed-private-bed", "Held book: claimed bed, resident name without room scoring");
     await view({ x: spare.x + 0.5, y: y + 1.62, z: z + 5 }, { x: spare.x + 0.8, y: y + 0.8, z: z + 0.5 });
-    await shot("02-unclaimed-exposed-bed", "Held book: unclaimed bed outside, exposed grade and shelter advice");
+    await shot("02-unclaimed-exposed-bed", "Held book: unclaimed bed outside, without room scoring");
     await command(`tp @e[type=folkways_vanilla:resident,limit=1] ${x - 10} ${y} ${z + 3}`);
     await view({ x: x - 10, y: y + 1.62, z: z + 8 }, { x: x - 10, y: y + 1.5, z: z + 3 });
     // Pose after the observer settles, while simulation is frozen, so an old labour route cannot

@@ -74,6 +74,72 @@ public final class DispatchPlanningGameTests {
         event.register(DispatchPlanningGameTests.class);
     }
 
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void unobservedPortApproachTracksObstruction(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(3, 1, 3));
+        BlockPos feet = at.east();
+        level.setBlockAndUpdate(feet.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        var colony = Colonies.mint(level.getServer());
+        try {
+            var dispatch = colony.service(DispatchContent.ID, DispatchPresence.class).orElseThrow();
+            WorldPos port = WorldPos.of(level, at);
+            WorldPos standing = WorldPos.of(level, feet);
+            helper.assertTrue(dispatch.stancesAt(level, port).orElseThrow().cells().contains(standing),
+                "the uncatalogued port has a supported stance");
+            level.setBlockAndUpdate(feet, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            helper.assertTrue(dispatch.stancesAt(level, port).stream().noneMatch(s -> s.cells().contains(standing)),
+                "a wall immediately removes a cached stance");
+            level.removeBlock(feet, false);
+            helper.assertTrue(dispatch.stancesAt(level, port).orElseThrow().cells().contains(standing),
+                "opening the approach restores the stance");
+        } finally {
+            colony.raze();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void keeperPostUpdatesStanceWithoutChangingItsKey(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos seat = helper.absolutePos(new BlockPos(3, 1, 3));
+        BlockPos feet = seat.east();
+        level.setBlockAndUpdate(feet.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(seat.west().below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        UUID id = UUID.randomUUID();
+        PackageNetwork original = PackageNetworks.get();
+        PackageNetworks.install(Proxies.of(PackageNetwork.class, (proxy, method, args) -> switch (method.getName()) {
+            case "desksOf" -> List.of(seat.west());
+            case "seatsBeside" -> args[1].equals(seat.west()) ? List.of(seat) : List.of();
+            default -> method.invoke(PackageNetwork.absent(), args);
+        }));
+        Colony colony = Colonies.mint(level.getServer());
+        try {
+            WorldPos at = WorldPos.of(level, seat);
+            WorldPos standing = WorldPos.of(level, feet);
+            colony.hold(DispatchContent.ID, new Claimed.Block(at)).orElseThrow();
+            DispatchPresence dispatch = colony.service(DispatchContent.ID, DispatchPresence.class).orElseThrow();
+            dispatch.take(id);
+            dispatch.refresh(level.getServer());
+            var first = dispatch.keeperPosts(level).getFirst();
+            helper.assertTrue(first.stance().cells().contains(standing), "the keeper can approach the seat");
+            level.setBlockAndUpdate(feet, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            dispatch.refresh(level.getServer());
+            var blocked = dispatch.keeperPosts(level).getFirst();
+            helper.assertTrue(blocked.key().equals(first.key()) && !blocked.stance().cells().contains(standing),
+                "the existing post retains its identity but withdraws the obstruction");
+            level.removeBlock(feet, false);
+            dispatch.refresh(level.getServer());
+            var opened = dispatch.keeperPosts(level).getFirst();
+            helper.assertTrue(opened.key().equals(first.key()) && opened.stance().cells().contains(standing),
+                "the opened seat is reachable again");
+        } finally {
+            colony.raze();
+            PackageNetworks.install(original);
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 100)
     public static void nativePortArrivalsRemainInDispatch(GameTestHelper helper) {
         var level = helper.getLevel();

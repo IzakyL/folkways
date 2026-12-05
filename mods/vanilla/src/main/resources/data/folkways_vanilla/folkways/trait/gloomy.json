@@ -1,0 +1,9 @@
+{
+  "translation": "folkways.trait.gloomy",
+  "weights": {
+    "mood": -4
+  },
+  "excludes": [
+    "folkways_vanilla:cheerful"
+  ]
+}

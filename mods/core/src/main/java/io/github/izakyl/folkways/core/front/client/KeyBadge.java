@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.front.client;
 
 import io.github.izakyl.folkways.core.front.api.ui.Cue;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -8,14 +9,14 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
 /**
- * The key that presses a button, printed small in the button's corner as the command cards print theirs: gold on a
- * dark tab. Keys that have a button wear it there rather than take a line among the key hints.
+ * The key that presses a button, printed small in the button's corner as the command cards print theirs: light
+ * words on a dark tab. Keys that have a button wear it there rather than take a line among the key hints.
  */
 public final class KeyBadge {
     private static final float SMALL = .75F;
     private static final int INSET = 2;
-    private static final int TAB = 0xC0201810;
-    private static final int INK = 0xFFFFE29A;
+    private static final int TAB = Inks.KEY_TAB;
+    private static final int INK = Inks.TEXT;
     private static final int LIT = 0xFFE0662B;
     /**
      * A mouse drawn in the badge, in its unscaled pixels, as tall as the tab: two buttons over a body, the gaps between

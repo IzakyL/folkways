@@ -65,7 +65,7 @@ public final class LookLineCards {
         float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         Vec3 camera = event.getCamera().getPosition();
         Vec3 anchor = entity.getPosition(partialTick).add(0.0D, entity.getBbHeight() + HEAD_ROOM, 0.0D);
-        List<Row> rows = ColonyLookCard.rows(lines);
+        List<Row> rows = ColonyLookCard.rows(lines).stream().filter(row -> !(row instanceof Row.Bar)).toList();
         double range = Overhead.on() ? OVERHEAD_RANGE : RANGE;
         if (anchor.distanceToSqr(camera) > range * range || rows.isEmpty()) {
             return false;

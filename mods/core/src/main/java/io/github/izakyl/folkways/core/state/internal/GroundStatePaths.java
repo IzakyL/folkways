@@ -255,7 +255,7 @@ public final class GroundStatePaths {
                 card.addProperty("grade", Math.max(0, room.grade().tier));
                 card.addProperty("completeness", room.completeness());
                 card.addProperty("spaciousness", room.spaciousness());
-                card.addProperty("beauty", room.beauty());
+                card.addProperty("comfort", room.comfort());
                 card.addProperty("suggestion", room.problem());
                 card.add("uses", new com.google.gson.Gson().toJsonTree(cached.uses()));
                 if (room.mixedBlock() != null) {

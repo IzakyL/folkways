@@ -145,7 +145,7 @@ test("combat: close tactical command demonstration", async ({}, testInfo) => {
           run.note("groupRecalled", await selection(client, server, context, cast.residents, recall));
           await frames(client, 10);
           const grouped = await client.run(READ_CLIENT);
-          expect(grouped.buttons.filter((p) => p.kind === "GROUP")).toHaveLength(9);
+          expect(grouped.buttons.filter((p) => p.kind === "GROUP")).toHaveLength(10);
           expect(grouped.buttons.filter((p) => p.texture === "pressed").map((p) => p.slot)).toEqual([1]);
           run.note("pressedGroup", grouped);
           run.note("movementModeBefore", grouped);

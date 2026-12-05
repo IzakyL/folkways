@@ -1,13 +1,17 @@
 package io.github.izakyl.folkways.vanilla.cookery.dining;
 
 import com.github.ysbbbbbb.kaleidoscopecookery.block.decoration.ChairBlock;
+import com.github.ysbbbbbb.kaleidoscopecookery.block.decoration.TableBlock;
 import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.decoration.TableBlockEntity;
 import com.github.ysbbbbbb.kaleidoscopecookery.entity.SitEntity;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks;
+import io.github.izakyl.folkways.core.world.api.Interests;
+import io.github.izakyl.folkways.vanilla.cookery.CookeryDining;
 import io.github.izakyl.folkways.vanilla.person.living.DiningDrinks;
 import io.github.izakyl.folkways.vanilla.person.living.DiningTables;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
@@ -17,7 +21,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
-/** Uses the native four display slots, keeping full item components and native rendering/save data. */
+/** Uses native placed dishes and the four display slots, keeping native rendering/save data. */
 public final class CookeryDiningTables {
     private static boolean registered;
     private CookeryDiningTables() { }
@@ -25,17 +29,28 @@ public final class CookeryDiningTables {
         if (registered) { return; }
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "cookery_dining");
         DiningTables.register(id, new DiningTables.Table() {
+            private final long interest = Interests.register("cookery_dining_table",
+                state -> state.getBlock() instanceof TableBlock);
             public boolean stable() { return true; }
+            public int dependencyRadius() { return 0; }
+            public long interests() { return interest; }
             public Optional<BlockState> sample() { return Optional.of(ModBlocks.TABLE_OAK.get().defaultBlockState()); }
+            public boolean preferredSample() { return true; }
             public boolean matches(ServerLevel level, BlockPos at) {
-                if (!level.getBlockState(at).hasBlockEntity()) { return false; }
-                return level.getBlockEntity(at) instanceof TableBlockEntity;
+                return level.getBlockState(at).getBlock() instanceof TableBlock;
+            }
+            public boolean placeFood(ServerLevel level, BlockPos at, ItemStack actual, Direction facing) {
+                return CookeryDining.placeOnTable(level, at.above(), actual, facing);
             }
             public Container inventory(ServerLevel level, BlockPos at) {
                 return level.getBlockEntity(at) instanceof TableBlockEntity table ? new TableStore(table) : null;
             }
         });
         DiningTables.registerSeat(id, new DiningTables.Seat() {
+            private final long interest = Interests.register(
+                "cookery_dining_chair", state -> state.getBlock() instanceof ChairBlock);
+            public int dependencyRadius() { return 0; }
+            public long interests() { return interest; }
             public boolean matches(ServerLevel level, BlockPos at) { return level.getBlockState(at).getBlock() instanceof ChairBlock; }
             public boolean available(ServerLevel level, BlockPos at, Mob diner) {
                 return level.getEntitiesOfClass(SitEntity.class, new AABB(at)).stream()

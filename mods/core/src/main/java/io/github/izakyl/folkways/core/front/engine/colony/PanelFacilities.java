@@ -73,6 +73,11 @@ public final class PanelFacilities {
         }
 
         @Override
+        public boolean operatorAssignment() {
+            return false;
+        }
+
+        @Override
         public Facility facility() {
             return this;
         }

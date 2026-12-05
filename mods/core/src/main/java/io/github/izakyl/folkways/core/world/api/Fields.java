@@ -18,12 +18,16 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.animal.Animal;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.event.entity.living.MobSpawnEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
@@ -31,27 +35,37 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 public final class Fields {
     public record Kind(String name, int min, int max, int color) { }
 
-    public static final Kind BEAUTY = new Kind("beauty", -4, 4, 0x49c46a);
+    public static final Kind COMFORT = new Kind("comfort", -4, 4, 0x49c46a);
     public static final Kind SAFETY = new Kind("safety", 0, 4, 0x58a8ef);
     private static final Map<Kind, Map<Integer, TagKey<Block>>> TAGS = new HashMap<>();
+    static final long FIELD_INTEREST = Interests.register("field_source",
+        state -> TAGS.keySet().stream().anyMatch(kind -> strength(kind, state) != 0));
     private static final Map<String, Kind> KINDS = new LinkedHashMap<>();
     static {
-        register(BEAUTY);
         register(SAFETY);
+        register(COMFORT);
     }
     private static final Map<ServerLevel, Map<Object, Source>> EVENTS = new WeakHashMap<>();
     private static final Published<Source> PUBLISHED = new Published<>();
     private static final Map<ServerLevel, Map<BlockPos, Set<BlockPos>>> ROOMS = new WeakHashMap<>();
     private static final Map<ServerLevel, Cache> CACHES = new WeakHashMap<>();
+    private static final TagKey<Block> WORKSTATIONS = TagKey.create(Registries.BLOCK,
+        ResourceLocation.fromNamespaceAndPath("folkways_core", "field/noisy_workstations"));
+    private static final Set<EntityType<?>> PASTURE = Set.of(EntityType.COW, EntityType.SHEEP,
+        EntityType.PIG, EntityType.CHICKEN, EntityType.HORSE);
+    private record Noise(BlockPos at) { }
+    private record Animals(long until, List<BlockPos> positions) { }
     private static final int SCAN_BUDGET = 128;
     private static final int MAX_CELLS = 4096;
 
     private record Sample(Kind kind, BlockPos at) { }
 
     private static final class Cache {
+        final Map<BlockPos, BlockWatch.Handle> watches = new HashMap<>();
         final Map<BlockPos, List<Source>> blocks = bounded();
         final Map<BlockPos, Map<Sample, Double>> values = bounded();
         final Map<BlockPos, Boolean> queried = bounded();
+        final Map<BlockPos, Animals> animals = bounded();
         final Map<Set<BlockPos>, List<Source>> interiors = new IdentityHashMap<>();
         long tick = Long.MIN_VALUE;
         int scans;
@@ -120,9 +134,20 @@ public final class Fields {
         TAGS.put(kind, tags);
     }
 
+    public static boolean sheltered(ServerLevel level, BlockPos at) {
+        return ownerRoom(level, at) != null;
+    }
+
     public static void attack(ServerLevel level, Object resident, BlockPos at) {
         long now = level.getGameTime();
         event(level, resident, new Source(SAFETY, at, -4, 8, now, now + 24000, true));
+    }
+
+    public static void workCompleted(ServerLevel level, BlockPos at) {
+        if (level.getBlockState(at).is(WORKSTATIONS)) {
+            long now = level.getGameTime();
+            event(level, new Noise(at.immutable()), new Source(COMFORT, at.immutable(), -2, 6, now, now + 1200, true));
+        }
     }
 
     public static void positionCheck(MobSpawnEvent.PositionCheck event) {
@@ -170,8 +195,12 @@ public final class Fields {
     }
 
     public static double sum(Kind kind, List<Source> sources, BlockPos at, long now) {
-        return Math.clamp(sources.stream().filter(source -> source.kind().equals(kind))
-            .mapToDouble(source -> source.contribution(at, now)).sum(), kind.min(), kind.max());
+        return Math.clamp(total(kind, sources, at, now), kind.min(), kind.max());
+    }
+
+    private static double total(Kind kind, List<Source> sources, BlockPos at, long now) {
+        return sources.stream().filter(source -> source.kind().equals(kind))
+            .mapToDouble(source -> source.contribution(at, now)).sum();
     }
 
     private static Cache cache(ServerLevel level) {
@@ -180,7 +209,10 @@ public final class Fields {
 
     public static void unload(LevelEvent.Unload event) {
         if (event.getLevel() instanceof ServerLevel level) {
-            CACHES.remove(level);
+            Cache removed = CACHES.remove(level);
+            if (removed != null) {
+                removed.watches.values().forEach(BlockWatch.Handle::close);
+            }
             EVENTS.remove(level);
             PUBLISHED.forgetLevel(level);
             ROOMS.remove(level);
@@ -192,14 +224,23 @@ public final class Fields {
             Cache cache = cache(level);
             var chunk = event.getChunk().getPos();
             cache.blocks.keySet().removeIf(cell -> cell.getX() >> 2 == chunk.x && cell.getZ() >> 2 == chunk.z);
-            cache.values.keySet().removeIf(cell -> Math.abs((cell.getX() >> 2) - chunk.x) <= 1
-                && Math.abs((cell.getZ() >> 2) - chunk.z) <= 1);
+            cache.watches.entrySet().removeIf(entry -> {
+                BlockPos cell = entry.getKey();
+                if (cell.getX() >> 2 == chunk.x && cell.getZ() >> 2 == chunk.z) {
+                    invalidateSourceCell(cache, cell);
+                    entry.getValue().close();
+                    return true;
+                }
+                return false;
+            });
         }
     }
 
     public static void forgetColony(UUID colony) {
         PUBLISHED.forgetColony(colony);
         CACHES.values().forEach(cache -> {
+            cache.watches.values().forEach(BlockWatch.Handle::close);
+            cache.watches.clear();
             cache.blocks.clear();
             cache.values.clear();
             cache.queried.clear();
@@ -242,7 +283,7 @@ public final class Fields {
     }
 
     private static double value(ServerLevel level, Kind kind, BlockPos at, boolean query) {
-        Set<BlockPos> room = ROOMS.getOrDefault(level, Map.of()).get(at);
+        Set<BlockPos> room = ownerRoom(level, at);
         Cache cache = cache(level);
         long now = level.getGameTime();
         List<Source> dynamic = dynamicSources(level);
@@ -258,14 +299,17 @@ public final class Fields {
             cache.queried.put(cell, true);
         }
         if (!query && room == null && !cache.queried.containsKey(cell)) {
-            return sum(kind, dynamic, at, now);
+            return localValue(level, cache, kind, at, room, total(kind, dynamic, at, now));
         }
         Sample key = new Sample(kind, at.immutable());
         Map<Sample, Double> values = cache.values.computeIfAbsent(cell, unused -> new HashMap<>());
         if (values.containsKey(key)) {
-            return values.get(key);
+            return localValue(level, cache, kind, at, room, values.get(key));
         }
         List<Source> sources = new ArrayList<>(dynamic);
+        if (kind.equals(COMFORT)) {
+            sources.removeIf(source -> source.kind().equals(COMFORT) && ownerRoom(level, source.at()) != room);
+        }
         boolean complete = true;
         if (room != null) {
             sources.addAll(cache.interiors.getOrDefault(room, List.of()));
@@ -285,14 +329,53 @@ public final class Fields {
                 }
             }
         }
-        double result = sum(kind, sources, at, now);
-        if (room != null && kind.equals(SAFETY)) {
-            result = Math.max(2, result);
-        }
+        double result = total(kind, sources, at, now);
         if (complete) {
             values.put(key, result);
         }
-        return result;
+        return localValue(level, cache, kind, at, room, result);
+    }
+
+    private static double localValue(ServerLevel level, Cache cache, Kind kind, BlockPos at,
+            Set<BlockPos> room, double result) {
+        if (kind.equals(SAFETY)) {
+            // Sample live light rather than caching it: propagation and the day/night cycle are independent
+            // of block-tag changes. A dark cell can lose two points, but a surveyed room keeps its floor.
+            if (level.getBrightness(LightLayer.BLOCK, at) == 0 && level.getMaxLocalRawBrightness(at) <= 7) {
+                result -= 2;
+            }
+            if (room != null) {
+                result = Math.max(2, result);
+            }
+        } else if (kind.equals(COMFORT)) {
+            result += smell(level, cache, at, room);
+        }
+        return Math.clamp(result, kind.min(), kind.max());
+    }
+
+    private static int smell(ServerLevel level, Cache cache, BlockPos at, Set<BlockPos> room) {
+        // One bounded entity query per 16-block section every 100 ticks, shared by nearby samples.
+        BlockPos section = new BlockPos(at.getX() >> 4, at.getY() >> 4, at.getZ() >> 4);
+        Animals animals = cache.animals.get(section);
+        long now = level.getGameTime();
+        if (animals == null || now >= animals.until()) {
+            BlockPos start = new BlockPos(section.getX() << 4, section.getY() << 4, section.getZ() << 4);
+            AABB bounds = new AABB(start).expandTowards(15, 15, 15).inflate(8);
+            List<BlockPos> positions = level.getEntitiesOfClass(Animal.class, bounds,
+                animal -> animal.isAlive() && PASTURE.contains(animal.getType())).stream()
+                .map(Animal::blockPosition).toList();
+            animals = new Animals(now + 100, positions);
+            cache.animals.put(section, animals);
+        }
+        int count = 0;
+        for (BlockPos animal : animals.positions()) {
+            boolean sameRoom = room == null ? ownerRoom(level, animal) == null : room.contains(animal)
+                || room.contains(animal.below());
+            if (sameRoom && animal.distSqr(at) <= 64 && ++count == 12) {
+                break;
+            }
+        }
+        return -(count / 4);
     }
 
     private static List<Source> dynamicSources(ServerLevel level) {
@@ -315,11 +398,14 @@ public final class Fields {
         return List.copyOf(sources);
     }
 
-    static int roomBeauty(ServerLevel level, Set<BlockPos> cells, List<Source> blocks) {
+    static int roomComfort(ServerLevel level, Set<BlockPos> cells, List<Source> blocks) {
         List<Source> sources = dynamicSources(level);
+        sources.removeIf(source -> source.kind().equals(COMFORT) && !cells.contains(source.at())
+            && !cells.contains(source.at().below()) && !cells.contains(source.at().below(2)));
         sources.addAll(blocks);
         return Math.clamp((int) Math.round(cells.stream().mapToDouble(at ->
-            sum(BEAUTY, sources, at, level.getGameTime())).average().orElse(0)), 0, 4);
+            localValue(level, cache(level), COMFORT, at, cells,
+                total(COMFORT, sources, at, level.getGameTime()))).average().orElse(0)), 0, 4);
     }
 
     record Improvement(Block block, int score) { }
@@ -334,7 +420,7 @@ public final class Fields {
         BlockPos at = cells.stream().filter(pos -> level.getBlockState(pos).isAir())
             .min(Comparator.<BlockPos>comparingDouble(center::distSqr).thenComparing(Comparator.naturalOrder()))
             .orElse(cells.stream().findFirst().orElse(BlockPos.ZERO));
-        for (var entry : TAGS.get(BEAUTY).entrySet()) {
+        for (var entry : TAGS.get(COMFORT).entrySet()) {
             if (entry.getKey() <= 0) {
                 continue;
             }
@@ -344,8 +430,8 @@ public final class Fields {
                 continue;
             }
             List<Source> next = new ArrayList<>(sources);
-            next.add(new Source(BEAUTY, at, entry.getKey(), 8, 0, Long.MAX_VALUE, false));
-            int result = roomBeauty(level, cells, next);
+            next.add(new Source(COMFORT, at, entry.getKey(), 8, 0, Long.MAX_VALUE, false));
+            int result = roomComfort(level, cells, next);
             if (best == Blocks.AIR || result > projected) {
                 best = block.get();
                 projected = result;
@@ -358,8 +444,18 @@ public final class Fields {
     }
 
     private static boolean indoors(ServerLevel level, BlockPos at) {
+        return ownerRoom(level, at) != null;
+    }
+
+    private static Set<BlockPos> ownerRoom(ServerLevel level, BlockPos at) {
         var rooms = ROOMS.getOrDefault(level, Map.of());
-        return rooms.containsKey(at) || rooms.containsKey(at.below()) || rooms.containsKey(at.below(2));
+        for (int y = 0; y <= 2; y++) {
+            Set<BlockPos> room = rooms.get(at.below(y));
+            if (room != null) {
+                return room;
+            }
+        }
+        return null;
     }
 
     private static BlockPos coarse(BlockPos at) {
@@ -395,10 +491,34 @@ public final class Fields {
             cache.values.clear();
         }
         cache.blocks.put(cell, result);
+        cache.watches.entrySet().removeIf(entry -> {
+            if (!cache.blocks.containsKey(entry.getKey())) {
+                entry.getValue().close();
+                return true;
+            }
+            return false;
+        });
+        cache.watches.computeIfAbsent(cell, ignored -> BlockWatch.watch(level,
+            BlockWatch.Shape.box(net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(
+                origin, origin.offset(3, 3, 3))), FIELD_INTEREST | Interests.LIGHT_EMITTING, changes -> {
+                    for (BlockWatch.Change change : changes) {
+                        if (change.rebuild()) {
+                            cache.blocks.remove(cell);
+                            invalidateSourceCell(cache, cell);
+                        } else {
+                            changed(level, change.cell(), change.after());
+                        }
+                    }
+                }));
         return result;
     }
 
-    public static void changed(ServerLevel level, BlockPos at) {
+    private static void invalidateSourceCell(Cache cache, BlockPos source) {
+        cache.values.keySet().removeIf(cell -> Math.abs(cell.getX() - source.getX()) <= 2
+            && Math.abs(cell.getY() - source.getY()) <= 2 && Math.abs(cell.getZ() - source.getZ()) <= 2);
+    }
+
+    private static void changed(ServerLevel level, BlockPos at, BlockState state) {
         Cache cache = CACHES.get(level);
         if (cache == null) {
             return;
@@ -408,10 +528,10 @@ public final class Fields {
         if (old != null) {
             List<Source> next = new ArrayList<>(old);
             next.removeIf(source -> source.at().equals(at));
-            addBlock(level, at, next);
+            addBlock(state, at, next);
             if (!old.equals(next)) {
                 cache.blocks.put(cell, List.copyOf(next));
-                cache.invalidate(new Source(BEAUTY, at, 0, 8, 0, Long.MAX_VALUE, false));
+                cache.invalidate(new Source(COMFORT, at, 0, 8, 0, Long.MAX_VALUE, false));
             }
         }
     }
@@ -427,7 +547,10 @@ public final class Fields {
     }
 
     private static void addBlock(LevelChunk chunk, BlockPos at, List<Source> sources) {
-        BlockState state = chunk.getBlockState(at);
+        addBlock(chunk.getBlockState(at), at, sources);
+    }
+
+    private static void addBlock(BlockState state, BlockPos at, List<Source> sources) {
         for (Kind kind : KINDS.values()) {
             int strength = strength(kind, state);
             if (strength != 0 && (!kind.equals(SAFETY) || state.getLightEmission() > 0)) {
@@ -446,6 +569,6 @@ public final class Fields {
     }
 
     static boolean decorative(BlockState state) {
-        return strength(BEAUTY, state) != 0;
+        return strength(COMFORT, state) != 0;
     }
 }

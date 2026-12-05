@@ -1,0 +1,10 @@
+{
+  "translation": "folkways.trait.timid",
+  "weights": {
+    "safety": 1.5,
+    "flee": 1.3
+  },
+  "excludes": [
+    "folkways_vanilla:brave"
+  ]
+}

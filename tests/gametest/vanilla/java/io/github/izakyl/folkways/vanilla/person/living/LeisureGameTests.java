@@ -40,7 +40,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.Parrot;
 import net.minecraft.world.entity.animal.Wolf;
@@ -59,6 +58,20 @@ public final class LeisureGameTests {
     @SubscribeEvent public static void register(RegisterGameTestsEvent event) { event.register(LeisureGameTests.class); }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void activityChoiceUsesTwoOptions(GameTestHelper helper) {
+        var level = helper.getLevel();
+        for (long seed = 0; seed < 64; seed++) {
+            var original = net.minecraft.util.RandomSource.create(seed);
+            int expected = original.nextInt(2);
+            long next = original.nextLong();
+            level.random.setSeed(seed);
+            helper.assertValueEqual(Leisure.firstActivity(level), expected, "neutral choice");
+            helper.assertValueEqual(level.random.nextLong(), next, "neutral choice preserves random consumption");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void residentsCanEnjoyColonyParrotsButRespectAnotherOwnersPet(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         Colony colony = Colonies.mint(level.getServer());
@@ -75,7 +88,7 @@ public final class LeisureGameTests {
         pet.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 1.5);
         level.addFreshEntity(pet);
         try {
-            seedChoice(level, 1);
+            seedChoice(level, 0);
             TestWorker who = TestWorker.of(actor).effects(Effects.NONE);
             Node action = leisure.urge(who, colony.view(level)).orElseThrow().take().get();
             helper.assertTrue(action.spec().doing().getPath().equals("petting"), "untamed colony parrot can be enjoyed");
@@ -89,7 +102,7 @@ public final class LeisureGameTests {
             pet.setOwnerUUID(UUID.randomUUID());
             // Use a new scheduler so the previous activity's retry delay does not mask the ownership check.
             leisure = new Leisure(colony, living);
-            seedChoice(level, 1);
+            seedChoice(level, 0);
             Node other = leisure.urge(who, colony.view(level)).orElseThrow().take().get();
             helper.assertFalse(other.spec().doing().getPath().equals("petting"), "adoption by another owner takes priority over colony origin");
             other.ended(level, Ending.DROPPED);
@@ -114,7 +127,7 @@ public final class LeisureGameTests {
         pet.setTame(true, true); pet.setOwnerUUID(owner); pet.setOrderedToSit(true); pet.setNoAi(true);
         pet.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 1.5); level.addFreshEntity(pet);
         try {
-            seedChoice(level, 1);
+            seedChoice(level, 0);
             TestWorker who = TestWorker.of(actor).effects(Effects.NONE);
             Node action = leisure.urge(who, colony.view(level)).orElseThrow().take().get();
             helper.assertTrue(action.spec().doing().getPath().equals("petting"), "member's wolf is chosen");
@@ -127,7 +140,7 @@ public final class LeisureGameTests {
             }
             helper.assertTrue(living.mood(actor.getUUID()).leisure > before + 4.9, "partial interaction restores entertainment");
             helper.assertTrue(pet.isOrderedToSit(), "owner's sit order is preserved");
-            seedChoice(level, 1);
+            seedChoice(level, 0);
             Node blocked = leisure.urge(TestWorker.of(other).effects(Effects.NONE), colony.view(level)).orElseThrow().take().get();
             helper.assertFalse(blocked.spec().doing().getPath().equals("petting"), "one resident per pet");
             blocked.ended(level, Ending.DROPPED);
@@ -137,40 +150,12 @@ public final class LeisureGameTests {
             // A fresh resident can reserve the pet after the original interaction is cancelled.
             ResidentEntity third = person(level, at.west(2));
             try {
-                seedChoice(level, 1);
+                seedChoice(level, 0);
                 Node next = leisure.urge(TestWorker.of(third).effects(Effects.NONE), colony.view(level)).orElseThrow().take().get();
                 helper.assertTrue(next.spec().doing().getPath().equals("petting"), "reservation released");
                 next.ended(level, Ending.DROPPED);
             } finally { third.discard(); }
         } finally { actor.discard(); other.discard(); pet.discard(); leisure.clear(); colony.raze(); }
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void routedWorkEndsOrdinaryLeisureForBothChatPartners(GameTestHelper helper) throws Exception {
-        for (boolean routeInitiator : List.of(true, false)) {
-            try (RoutedLeisure h = new RoutedLeisure(helper, true)) {
-                seedChoice(h.level, 0);
-                h.interrupt(h.actor, h.runner);
-                h.interrupt(h.peer, h.partner);
-                helper.assertValueEqual(h.runner.interruptedWork().orElseThrow().spec().doing().getPath(),
-                    "chatting", "the first resident starts a conversation");
-                helper.assertValueEqual(h.partner.interruptedWork().orElseThrow().spec().doing().getPath(),
-                    "chatting", "the invited resident joins the same conversation");
-
-                ResidentEntity leaving = routeInitiator ? h.actor : h.peer;
-                ResidentEntity staying = routeInitiator ? h.peer : h.actor;
-                BodyRunner worker = routeInitiator ? h.runner : h.partner;
-                BodyRunner other = routeInitiator ? h.partner : h.runner;
-                Node job = h.queue(leaving, worker);
-                h.interrupt(leaving, worker);
-                helper.assertTrue(worker.softPreempt().isPresent(), "leisure has a chance to yield softly");
-                h.labor.tick(worker, h.level, leaving);
-                helper.assertValueEqual(worker.holding().orElseThrow(), job.id(), "the resident leaves for work");
-                h.interrupt(staying, other);
-                helper.assertTrue(other.ownUrge().isEmpty(), "the shared chat ends for the other resident too");
-            }
-        }
         helper.succeed();
     }
 
@@ -193,53 +178,6 @@ public final class LeisureGameTests {
                 "the same break is still running");
             helper.assertValueEqual(h.runner.queued(), List.of(job.id()), "work stays queued for after the break");
         }
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void chatPartnersWaitToMeetAndDangerEndsTheConversation(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        Colony colony = Colonies.mint(level.getServer());
-        LivingPresence living = new LivingPresence(colony);
-        Leisure leisure = new Leisure(colony, living);
-        BlockPos at = helper.absolutePos(new BlockPos(3, 2, 3));
-        for (BlockPos floor : BlockPos.betweenClosed(at.offset(-1, -1, -1), at.offset(8, -1, 2))) {
-            level.setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState());
-        }
-        ResidentEntity first = person(level, at), second = person(level, at.east(6));
-        var view = new ColonyView() {
-            public ServerLevel level() { return level; }
-            public ResourceKey<Level> dimension() { return level.dimension(); }
-            public List<Claim> claims() { return List.of(); }
-            public Set<BlockPos> blocks(ResourceLocation owner) { return Set.of(); }
-            public List<Resident> residents() { return List.of(first.resident(), second.resident()); }
-            public Effects effectsOf(Resident resident) { return Effects.NONE; }
-        };
-        try {
-            TestWorker one = TestWorker.of(first).effects(Effects.NONE), two = TestWorker.of(second).effects(Effects.NONE);
-            seedChoice(level, 0);
-            Node initiating = leisure.urge(one, view).orElseThrow().take().get();
-            Node invited = leisure.urge(two, view).orElseThrow().take().get();
-            helper.assertTrue(initiating.spec().doing().getPath().equals("chatting"), "conversation chosen");
-            first.setDoing(Doing.heading(initiating.spec().doing(), Optional.empty(), Doing.Wares.NONE));
-            double before = living.mood(second.getUUID()).leisure;
-            helper.assertTrue(((Workload.Continuous) invited.spec().workload()).holds(level, two), "invited partner waits for approach from six blocks away");
-            helper.assertTrue(living.mood(second.getUUID()).leisure == before, "waiting alone gives no social reward");
-            first.moveTo(second.getX() - 1, second.getY(), second.getZ());
-            first.setDoing(Doing.open(initiating.spec().doing())); second.setDoing(Doing.open(invited.spec().doing()));
-            for (int i = 0; i < 100; i++) {
-                helper.assertTrue(((Workload.Continuous) initiating.spec().workload()).holds(level, one), "initiator chats");
-                helper.assertTrue(((Workload.Continuous) invited.spec().workload()).holds(level, two), "partner chats");
-            }
-            initiating.spec().gesture().perform(first, 0, at); invited.spec().gesture().perform(second, 0, at);
-            helper.assertTrue(first.leisurePhase() != second.leisurePhase(), "partners alternate speaking gestures");
-            helper.assertTrue(living.mood(second.getUUID()).leisure > before, "meeting restores recreation");
-            first.setLastHurtByMob(EntityType.ZOMBIE.create(level));
-            helper.assertTrue(leisure.urge(one, view).isEmpty(), "being attacked cancels active leisure");
-            helper.assertFalse(((Workload.Continuous) invited.spec().workload()).holds(level, two), "the other partner also stops");
-            initiating.released(level, one, Ending.DROPPED); invited.released(level, two, Ending.DROPPED);
-            first.clearDoing(); second.clearDoing();
-        } finally { first.discard(); second.discard(); leisure.clear(); colony.raze(); }
         helper.succeed();
     }
 
@@ -307,8 +245,14 @@ public final class LeisureGameTests {
 
     private static void seedChoice(ServerLevel level, int choice) {
         long seed = 0;
-        while (RandomSource.create(seed).nextInt(3) != choice) { seed++; }
-        level.random.setSeed(seed);
+        while (true) {
+            level.random.setSeed(seed);
+            if (Leisure.firstActivity(level) == choice) {
+                level.random.setSeed(seed);
+                return;
+            }
+            seed++;
+        }
     }
 
     private static ResidentEntity person(ServerLevel level, BlockPos at) {

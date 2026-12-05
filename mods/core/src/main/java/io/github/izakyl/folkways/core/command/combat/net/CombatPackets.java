@@ -159,10 +159,7 @@ public final class CombatPackets {
             || current.colony() == null
             || residents.size() > MAX_MEMBERS
             || slot < 0
-            || slot > 9
-            || (operation == CombatControlPacket.Operation.BIND
-            || operation == CombatControlPacket.Operation.RECALL)
-            && slot == 0) {
+            || slot > 9) {
             return false;
         }
         long request = ++requestedControl;
@@ -457,14 +454,16 @@ public final class CombatPackets {
             };
         boolean accepted = false;
         CombatSelectionOwnership.Snapshot state =
-            new CombatSelectionOwnership.Snapshot(0, List.of(), Collections.nCopies(9, List.of()));
+            new CombatSelectionOwnership.Snapshot(0, List.of(),
+                Collections.nCopies(CombatSelectionOwnership.GROUPS, List.of()));
         if (fresh(controlRequests, player, packet.request()) && colony.isPresent()) {
             CombatSelectionOwnership ownership = CombatSelectionOwnership.of(colony.get());
+            int group = packet.slot() == 0 ? CombatSelectionOwnership.PLAYER_GROUP : packet.slot() - 1;
             accepted =
                 switch (packet.operation()) {
                     case SELECT -> ownership.select(player, packet.residents());
-                    case BIND -> ownership.bindGroup(player, packet.slot() - 1);
-                    case RECALL -> ownership.recallGroup(player, packet.slot() - 1);
+                    case BIND -> ownership.bindGroup(player, group);
+                    case RECALL -> ownership.recallGroup(player, group);
                     case HEARTBEAT -> ownership.heartbeat(player);
                     case SUSPEND -> ownership.suspend(player);
                     case CLEAR -> {

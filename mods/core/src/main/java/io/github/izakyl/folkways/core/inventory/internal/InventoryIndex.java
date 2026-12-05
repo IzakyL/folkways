@@ -25,7 +25,8 @@ import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.plan.api.Workshop;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.Pack;
-import io.github.izakyl.folkways.core.world.api.BlockChanges;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.Interests;
 import io.github.izakyl.folkways.core.world.api.Reach;
 import io.github.izakyl.folkways.core.world.api.Stand;
 import io.github.izakyl.folkways.core.world.api.StandGeometry;
@@ -63,7 +64,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
-import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.slf4j.Logger;
 
 public final class InventoryIndex implements ColonyInventory, InventoryFeedback {
@@ -98,6 +98,44 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
     private final Map<ProviderKey, Set<WorldPos>> providerMembers = new LinkedHashMap<>();
     private final Map<Stash, StoreEntry> stores = new LinkedHashMap<>();
     private final Map<WorldPos, Stash> aliases = new HashMap<>();
+    private MinecraftServer writeServer;
+    private final Map<WorldSpaces.Block, Stash> writePositions = new HashMap<>();
+    private boolean writeIndexDirty;
+
+    public void bindWrites(MinecraftServer server) {
+        writeServer = server;
+        writeIndexDirty = true;
+        syncWriteIndex();
+    }
+
+    // Rebuild only following membership/alias edits, never an ordinary contents mutation.
+    private void syncWriteIndex() {
+        if (!writeIndexDirty || writeServer == null) {
+            return;
+        }
+        writeIndexDirty = false;
+        Map<WorldSpaces.Block, Stash> next = new HashMap<>();
+        for (Stash store : stores.keySet()) {
+            WorldSpaces.resolve(writeServer, store.pos()).ifPresentOrElse(block -> next.put(block, store),
+                () -> writeIndexDirty = true);
+        }
+        for (WorldPos alias : aliases.keySet()) {
+            WorldSpaces.resolve(writeServer, alias).ifPresentOrElse(block -> next.put(block, Stash.at(alias)),
+                () -> writeIndexDirty = true);
+        }
+        writePositions.forEach((block, stash) -> {
+            if (!next.containsKey(block)) {
+                StoreWrites.remove(this, block);
+            }
+        });
+        next.forEach((block, stash) -> {
+            if (!stash.equals(writePositions.get(block))) {
+                StoreWrites.add(this, block, stash);
+            }
+        });
+        writePositions.clear();
+        writePositions.putAll(next);
+    }
     private final Map<ResourceKey<Level>, Map<WorldPos, Set<WorldPos>>> proxyAccess = new HashMap<>();
     private record PhysicalStore(ResourceKey<Level> dimension, Object key) {
     }
@@ -229,6 +267,7 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
             if (!stores.containsKey(where)) {
                 StoreEntry entry = new StoreEntry(where, level.dimension());
                 stores.put(where, entry);
+                writeIndexDirty = true;
                 topology++;
                 dirty(entry);
                 if (immediate-- > 0) {
@@ -265,6 +304,7 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
         due.remove(entry);
         entry.close();
         stores.remove(entry.where, entry);
+        writeIndexDirty = true;
         identities.remove(new PhysicalStore(entry.dimension, entry.physicalKey), entry);
         aliases.values().removeIf(entry.where::equals);
         topology++;
@@ -272,6 +312,7 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
 
     // Known mutations publish small inventories immediately. Larger entries retain the sliced reader.
     private void capture(MinecraftServer server, Entry entry) {
+        syncWriteIndex();
         due.remove(entry);
         entry.queued = false;
         boolean wasNotifying = notifying;
@@ -364,10 +405,14 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
                     }
                 });
         }
-        if (!access.equals(proxyAccess.put(level.dimension(), access))) {
+        var previousAccess = proxyAccess.put(level.dimension(), access);
+        if (!access.equals(previousAccess)) {
+            var previous = previousAccess == null ? Map.<WorldPos, Set<WorldPos>>of() : previousAccess;
             for (StoreEntry entry : List.copyOf(stores.values())) {
-                if (entry.dimension.equals(level.dimension())) {
-                    entry.dirtyApproach();
+                if (entry.dimension.equals(level.dimension()) && entry.aliases.stream().anyMatch(alias ->
+                        !access.getOrDefault(alias, Set.of()).equals(previous.getOrDefault(alias, Set.of())))) {
+                    entry.markApproach();
+                    dirty(entry);
                 }
             }
         }
@@ -589,7 +634,13 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
         if (entry.state == State.UNOBSERVED) {
             entry.state(State.QUEUED);
         }
-        if (!read(entry, server)) {
+        if (entry instanceof StoreEntry store && entry.state == State.OBSERVED
+                && store.approach.state() == State.DIRTY) {
+            WorldSpaces.resolve(server, store.where.pos()).ifPresent(block -> {
+                store.watchApproaches(block.level());
+                store.observeApproach(block.level());
+            });
+        } else if (!read(entry, server)) {
             enqueue(entry);
         }
     }
@@ -611,8 +662,8 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
 
     private void dirty(Entry entry) {
         if (entry instanceof StoreEntry store && store.approach.declared()) {
-            Approach old = store.approach;
-            store.approach = new Approach(old.revision(), State.DIRTY, old.stands(), old.taking(), old.putting(), true);
+            store.footings.clear();
+            store.markApproach();
         }
         entry.state(State.DIRTY);
         entry.generation++;
@@ -707,7 +758,6 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
     }
 
     public void chunk(ServerLevel level, int x, int z, boolean loaded) {
-        int span = (int) Math.ceil(Reach.PLAYER_BLOCK_REACH);
         for (StoreEntry entry : stores.values()) {
             WorldSpaces.storage(level, entry.where.pos()).ifPresent(pos -> {
                 boolean physical = pos.getX() >> 4 == x && pos.getZ() >> 4 == z
@@ -720,9 +770,6 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
                         due.remove(entry);
                         entry.queued = false;
                     }
-                } else if (x >= (pos.getX() - span) >> 4 && x <= (pos.getX() + span) >> 4
-                    && z >= (pos.getZ() - span) >> 4 && z <= (pos.getZ() + span) >> 4) {
-                    entry.dirtyApproach();
                 }
             });
         }
@@ -733,6 +780,7 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
         residents.values().forEach(ResidentEntry::detach);
         stores.values().forEach(StoreEntry::close);
         stores.clear();
+        writeIndexDirty = true;
         endpoints.clear();
         aliases.clear();
         identities.clear();
@@ -757,6 +805,7 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
     }
 
     private void publish() {
+        syncWriteIndex();
         Version version = new Version(epoch, contents, policy, topology, approaches, coverage);
         if (published != null && published.version().equals(version)) {
             return;
@@ -842,7 +891,10 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
                     WorldPos at = endpoint.anchor();
                     found.add(at);
                     Stash where = aliases.getOrDefault(at, Stash.at(at));
-                    StoreEntry entry = stores.computeIfAbsent(where, stash -> new StoreEntry(stash, key.dimension()));
+                    StoreEntry entry = stores.computeIfAbsent(where, stash -> {
+                        writeIndexDirty = true;
+                        return new StoreEntry(stash, key.dimension());
+                    });
                     boolean changed = entry.provider != provider || !endpoint.equals(entry.endpoint);
                     entry.provider = provider;
                     entry.endpoint = endpoint;
@@ -951,6 +1003,7 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
                     if (entry == null) {
                         entry = new StoreEntry(where, dimension);
                         stores.put(where, entry);
+                        writeIndexDirty = true;
                         enqueue(entry);
                     }
                     entry.aliases.add(at);
@@ -1012,7 +1065,9 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
         boolean slotted = true;
         boolean container;
         long checked;
-        final Map<WorldPos, BlockChanges.Heard> ground = new LinkedHashMap<>();
+        final Map<WorldPos, BlockWatch.Handle> ground = new LinkedHashMap<>();
+        final Map<WorldPos, BlockWatch.Handle> ports = new LinkedHashMap<>();
+        final Map<WorldPos, Set<Stand>> footings = new LinkedHashMap<>();
 
         StoreEntry(Stash where, ResourceKey<Level> dimension) {
             this.where = where;
@@ -1021,8 +1076,11 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
         }
 
         void close() {
-            ground.values().forEach(BlockChanges.Heard::close);
+            ground.values().forEach(BlockWatch.Handle::close);
+            ports.values().forEach(BlockWatch.Handle::close);
             ground.clear();
+            ports.clear();
+            footings.clear();
         }
 
         void unloaded() {
@@ -1032,22 +1090,40 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
             reading = null;
         }
 
-        void dirtyApproach() {
+        void markApproach() {
             if (approach.state() != State.DIRTY) {
-                approach = new Approach(approach.revision(), State.DIRTY, approach.stands());
+                approach = new Approach(approach.revision(), State.DIRTY, approach.stands(),
+                    approach.taking(), approach.putting(), approach.declared());
                 covered++;
                 coverage++;
             }
-            dirty(this);
+            if (!readingNow) {
+                enqueue(this);
+            }
+        }
+
+        void dirtyApproach() {
+            footings.clear();
+            markApproach();
             publish();
+        }
+
+        void dirtyApproach(WorldPos alias) {
+            footings.remove(alias);
+            markApproach();
         }
 
         private void splitAlias(WorldPos alias) {
             aliases.remove(alias);
-            InventoryIndex.this.aliases.remove(alias);
+            if (InventoryIndex.this.aliases.remove(alias) != null) {
+                writeIndexDirty = true;
+            }
             if (offered(Set.of(alias))) {
                 Stash split = Stash.at(alias);
-                StoreEntry entry = stores.computeIfAbsent(split, at -> new StoreEntry(at, dimension));
+                StoreEntry entry = stores.computeIfAbsent(split, at -> {
+                    writeIndexDirty = true;
+                    return new StoreEntry(at, dimension);
+                });
                 dirty(entry);
             }
         }
@@ -1148,6 +1224,7 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
             Stash canonical = Stash.at(WorldPos.of(level, anchor));
             if (!canonical.equals(where)) {
                 stores.remove(where, this);
+                writeIndexDirty = true;
                 StoreEntry had = stores.get(canonical);
                 if (had != null && had != this) {
                     aliases.addAll(had.aliases);
@@ -1158,9 +1235,16 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
                 stores.put(where, this);
             }
             aliases.add(where.pos());
-            oldAliases.stream().filter(alias -> !aliases.contains(alias))
-                .forEach(alias -> InventoryIndex.this.aliases.remove(alias, where));
-            aliases.forEach(alias -> InventoryIndex.this.aliases.put(alias, where));
+            oldAliases.stream().filter(alias -> !aliases.contains(alias)).forEach(alias -> {
+                if (InventoryIndex.this.aliases.remove(alias, where)) {
+                    writeIndexDirty = true;
+                }
+            });
+            for (WorldPos alias : aliases) {
+                if (!where.equals(InventoryIndex.this.aliases.put(alias, where))) {
+                    writeIndexDirty = true;
+                }
+            }
             if (!aliases.equals(oldAliases)) {
                 topology++;
                 InventoryIndex.this.topology++;
@@ -1168,6 +1252,7 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
             }
             if (!membershipDue.containsKey(dimension) && !retained(this, null)) {
                 stores.remove(where);
+                writeIndexDirty = true;
                 close();
                 InventoryIndex.this.aliases.values().removeIf(where::equals);
                 InventoryIndex.this.topology++;
@@ -1179,20 +1264,7 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
                 return true;
             }
 
-            for (WorldPos alias : approachesAt()) {
-                if (!ground.containsKey(alias)) {
-                    BlockPos cell = alias.block(level);
-                    int span = (int) Math.ceil(Reach.PLAYER_BLOCK_REACH);
-                    BoundingBox box = BoundingBox.fromCorners(cell.offset(-span, -span - 1, -span),
-                        cell.offset(span, span + 2, span));
-                    ground.put(alias, BlockChanges.listen(level, box, changed -> dirtyApproach()));
-                }
-            }
-            for (WorldPos alias : List.copyOf(ground.keySet())) {
-                if (!approachesAt().contains(alias)) {
-                    ground.remove(alias).close();
-                }
-            }
+            watchApproaches(level);
             Container container = provider == null ? null
                 : provider.open(level, new InventoryProviders.Endpoint(endpoint.inventory(), where.pos()));
             ItemPort port = provider == null ? StoreAccess.at(level, anchor).orElse(null)
@@ -1262,6 +1334,7 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
                 reading = null;
                 refused = Set.of();
                 sampled = false;
+                footings.clear();
                 approach = new Approach(approach.revision(), State.DIRTY, approach.stands());
             }
             // Workshop approaches do not depend on completing a possibly sliced inventory read.
@@ -1334,6 +1407,32 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
             return access;
         }
 
+        private void watchApproaches(ServerLevel level) {
+            Set<WorldPos> access = approachesAt();
+            for (WorldPos alias : access) {
+                if (!ground.containsKey(alias)) {
+                    BlockPos cell = alias.block(level);
+                    ground.put(alias, BlockWatch.immediate(level, Reach.workableShape(cell),
+                        Interests.SOLID | Interests.PASSABLE | Interests.FOOTING | Interests.DYNAMIC_SHAPE, changes -> dirtyApproach(alias)));
+                    ports.put(alias, BlockWatch.immediate(level, BlockWatch.Shape.cells(List.of(cell)),
+                        Interests.ANY, changes -> {
+                            dirtyApproach(alias);
+                            state(State.DIRTY);
+                            generation++;
+                            enqueue(this);
+                        }));
+                    markApproach();
+                }
+            }
+            for (WorldPos alias : List.copyOf(ground.keySet())) {
+                if (!access.contains(alias)) {
+                    ground.remove(alias).close();
+                    ports.remove(alias).close();
+                    dirtyApproach(alias);
+                }
+            }
+        }
+
         private void observeApproach(ServerLevel level) {
             if (approach.state() != State.OBSERVED) {
                 Set<Stand> stands = new LinkedHashSet<>();
@@ -1341,12 +1440,14 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
                 Set<Stand> putting = new LinkedHashSet<>();
                 boolean declared = false;
                 for (WorldPos alias : approachesAt()) {
-                    var block = WorldSpaces.resolve(level.getServer(), alias);
-                    var port = block.flatMap(at -> StoreAccess.at(at.level(), at.cell()));
-                    Set<Stand> cells = port.map(item -> item.stance(block.orElseThrow().level())
-                        .map(Stances::cells).orElseGet(Set::of).stream().map(Stand::new)
-                        .collect(java.util.stream.Collectors.toSet()))
-                        .orElseGet(() -> StandGeometry.footingsOf(level, alias));
+                    Set<Stand> cells = footings.computeIfAbsent(alias, point -> {
+                        var block = WorldSpaces.resolve(level.getServer(), point);
+                        var port = block.flatMap(at -> StoreAccess.at(at.level(), at.cell()));
+                        return port.map(item -> item.stance(block.orElseThrow().level())
+                            .map(Stances::cells).orElseGet(Set::of).stream().map(Stand::new)
+                            .collect(java.util.stream.Collectors.toSet()))
+                            .orElseGet(() -> StandGeometry.footingsOf(level, point));
+                    });
                     declared |= cells.stream().anyMatch(stand -> !alias.sameRealm(stand.cell()));
                     stands.addAll(cells);
                     Set<Operation> allowed = operations.getOrDefault(alias, Set.of());
@@ -1363,6 +1464,8 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
                     InventoryIndex.this.approaches++;
                 }
                 approach = new Approach(approaches, State.OBSERVED, stands, taking, putting, declared);
+                covered++;
+                coverage++;
             }
         }
     }

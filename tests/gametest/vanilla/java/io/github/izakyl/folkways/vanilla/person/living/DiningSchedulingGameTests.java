@@ -58,7 +58,7 @@ public final class DiningSchedulingGameTests {
                     "the delivered cake starts whole");
                 rig.hungry();
             })
-            .thenWaitUntil(() -> helper.assertTrue(rig.living.mood(rig.person.getUUID()).dined >= rig.hungryAt,
+            .thenWaitUntil(() -> helper.assertTrue(rig.living.mood(rig.person.getUUID()).since(Mood.Kind.DINED) >= rig.hungryAt,
                 "the scheduled dining urge must finish its full windup and commit"))
             .thenExecute(() -> {
                 helper.assertTrue(rig.dining, "the executor ran the dining gesture during the meal");
@@ -96,7 +96,7 @@ public final class DiningSchedulingGameTests {
                 helper.assertTrue(bottles.getItem(0).is(Items.POTION), "table service leaves the cabinet bottle for diners");
                 rig.hungry();
             })
-            .thenWaitUntil(() -> helper.assertTrue(rig.living.mood(rig.person.getUUID()).dined >= rig.hungryAt,
+            .thenWaitUntil(() -> helper.assertTrue(rig.living.mood(rig.person.getUUID()).since(Mood.Kind.DINED) >= rig.hungryAt,
                 "the hungry resident completes a real table meal"))
             .thenExecute(() -> {
                 var marked = front.zonesIn(rig.level).stream().filter(zone -> zone.delegation().equals(LivingContent.DINING)).findFirst().orElseThrow();
@@ -108,7 +108,7 @@ public final class DiningSchedulingGameTests {
             .thenExecute(() -> {
                 helper.assertTrue(rig.fetching, "the resident performed the drinking action at the cabinet");
                 helper.assertValueEqual(rig.person.getPersistentData().getInt("folkways_vanilla:table_drinks"), 1, "exactly one cabinet bottle is drunk");
-                helper.assertTrue(rig.living.mood(rig.person.getUUID()).drank >= rig.hungryAt, "drinking records its own mood experience");
+                helper.assertTrue(rig.living.mood(rig.person.getUUID()).since(Mood.Kind.DRANK) >= rig.hungryAt, "drinking records its own mood experience");
                 helper.assertTrue(java.util.stream.IntStream.range(0, rig.person.pack().getContainerSize())
                     .noneMatch(slot -> rig.person.pack().getItem(slot).is(Items.POTION)), "the drunk bottle leaves the diner's pack");
                 helper.assertTrue(StoreAccess.owningPart(rig.level, cabinet).isPresent(),

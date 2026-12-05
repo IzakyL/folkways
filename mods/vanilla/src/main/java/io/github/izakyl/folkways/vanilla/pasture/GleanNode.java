@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.pasture;
 
+import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.work.api.Amount;
 import io.github.izakyl.folkways.core.work.api.Outcome;
 import io.github.izakyl.folkways.core.work.api.Readiness;
@@ -18,6 +19,7 @@ final class GleanNode extends PenNode {
 
     GleanNode(ServerLevel level, Chore chore) {
         super(PenNode.declare(chore, Herd.Job.GLEAN).leaves(leaves(level, chore)).doing(PastureContent.GLEANING)
+            .gesture(WorkGesture.GATHER)
             .done(), chore);
     }
 

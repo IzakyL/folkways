@@ -198,7 +198,6 @@ public final class Labor {
     }
 
     public void shutdown() {
-        ColonyMemberWrites.forgetServer();
         sites.values().forEach(ColonyLabor::close);
         sites.clear();
         simulationTicks = 0;

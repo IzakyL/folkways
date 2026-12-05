@@ -110,8 +110,11 @@ public final class TowerGameTests {
             "UI identifies the sight obstruction");
         site.set(blocker, Blocks.GLASS.defaultBlockState());
         helper.assertValueEqual(site.scan(tower).runways().size(), 1, "real glass transmits the same sight ray");
+        Airports.cancelSurvey(site.level, tower);
         site.set(tower, AirlineContent.AIRPORT_TOWER.get().defaultBlockState()
             .setValue(AirportTowerBlock.FACING, Direction.NORTH));
+        helper.assertTrue(AirportRegistry.of(site.level).pending(tower), "rotation immediately invalidates coverage");
+        helper.assertTrue(Airports.scanning(site.level, tower), "rotation automatically queues survey");
         helper.assertTrue(site.scan(tower).runways().isEmpty(), "real operator-facing tower refuses the runway");
         site.set(tower, Blocks.AIR.defaultBlockState());
         BlockPos low = origin.offset(0, 1, 40);
@@ -296,8 +299,15 @@ public final class TowerGameTests {
                 helper.assertTrue(!site.level.hasChunkAt(origin), "rescan never forces the facility chunk");
                 Airport cached = Airports.at(site.level, tower).orElseThrow();
                 helper.assertValueEqual(cached.helipads().size(), 1, "last complete world facility remains cached");
-                helper.assertTrue(cached.flaws().stream().noneMatch(problem -> problem.kind() == AirportFlaw.UNLOADED),
-                    "unloaded chunks alone do not invalidate a completed survey");
+                helper.assertTrue(cached.flaws().stream().anyMatch(problem -> problem.kind() == AirportFlaw.UNLOADED),
+                    "unloaded chunks invalidate the completed survey");
+                site.load(tower);
+                helper.assertTrue(Airports.scanning(site.level, tower), "remote chunk load queues recovery");
+            }).thenWaitUntil(() -> {
+                helper.assertTrue(!Airports.scanning(site.level, tower), "reloaded survey completes");
+                helper.assertTrue(Airports.at(site.level, tower).orElseThrow().flaws().stream()
+                    .noneMatch(problem -> problem.kind() == AirportFlaw.UNLOADED), "reloaded region recovers clearance");
+            }).thenExecute(() -> {
                 site.unloadAll();
             }).thenWaitUntil(() -> helper.assertTrue(!site.level.hasChunkAt(tower), "tower chunk also unloads"))
             .thenExecute(() -> {
@@ -348,8 +358,8 @@ public final class TowerGameTests {
         helper.assertValueEqual(Airports.at(level, tower).orElseThrow().helipads(), List.of(pad),
             "unloaded rescan retains the last complete geometry");
         var needs = new AirportRequirements(7, 0, 0, true);
-        helper.assertValueEqual(Airports.at(level, tower).orElseThrow().candidates(needs).helipads().size(), 1,
-            "cached complete facility remains a candidate");
+        helper.assertValueEqual(Airports.at(level, tower).orElseThrow().candidates(needs).helipads().size(), 0,
+            "incomplete measurement cannot authorize the retained facility");
         new AirportScan(level, tower);
         level.setBlockAndUpdate(pad.center(), Blocks.WHITE_CONCRETE.defaultBlockState());
         helper.assertTrue(registry.pending(tower), "actual block mutation invalidates related cache");
@@ -391,6 +401,41 @@ public final class TowerGameTests {
             Airport airport = Airports.at(site.level, tower).orElseThrow();
             helper.assertTrue(airport.runways().isEmpty(), "damaged edge fails runway validation");
         }).thenSucceed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", batch = "airline_parallel_towers_2", timeoutTicks = 1800)
+    public static void approachReadIsWatchedAndLocalRepairReusesTerrain(GameTestHelper helper) {
+        var site = new TowerTestSite(helper);
+        BlockPos origin = site.pos(0, 85, 0);
+        BlockPos tower = origin.offset(24, 24, 80);
+        site.tower(tower, Direction.NORTH, null, "Approach race");
+        site.runway(origin, Direction.EAST, 48, 5);
+        BlockPos pillar = origin.west(10).above(8);
+        var scan = new AirportScan(site.level, tower);
+        for (int step = 0; step < 8_000_000 && !scan.approachRead(pillar); step++) {
+            helper.assertTrue(!scan.advance(Runnable::run), "scan cannot finish before reading the approach");
+        }
+        helper.assertTrue(scan.approachRead(pillar), "approach column already sampled");
+        site.set(pillar, Blocks.STONE.defaultBlockState());
+        helper.assertTrue(!scan.unchanged(), "write after early approach read invalidates in-flight result");
+        helper.assertTrue(site.scan(tower).flaws().stream()
+            .anyMatch(problem -> problem.kind() == AirportFlaw.APPROACH_OBSTRUCTED), "retry sees pillar");
+        var registry = AirportRegistry.of(site.level);
+        helper.assertTrue(!registry.needsSurvey(tower), "unchanged survey needs no periodic remeasurement");
+        site.set(pillar, Blocks.AIR.defaultBlockState());
+        var repair = new AirportScan(site.level, tower);
+        for (int step = 0; step < 8_000_000; step++) {
+            if (repair.advance(Runnable::run)) {
+                helper.assertTrue(repair.result().flaws().stream()
+                    .noneMatch(problem -> problem.kind() == AirportFlaw.APPROACH_OBSTRUCTED), "local repair sees removal");
+                helper.assertValueEqual(repair.copiedCells(), 1, "only changed approach column is read from world");
+                registry.cache(repair.result());
+                registry.complete(repair);
+                helper.succeed();
+                return;
+            }
+        }
+        helper.fail("local repair did not finish");
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")

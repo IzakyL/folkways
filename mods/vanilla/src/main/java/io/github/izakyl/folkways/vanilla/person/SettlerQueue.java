@@ -28,7 +28,7 @@ final class SettlerQueue {
     }
 
     static long ticksPerSettler(int population) {
-        return (long) FolkwaysVanillaConfig.settlerIntervalTicks() * (Math.max(0, population) + 1L);
+        return (long) FolkwaysVanillaConfig.settlerIntervalTicks() * (4L + Math.max(0, population)) / 4L;
     }
 
     long ticksToNext(int population) {

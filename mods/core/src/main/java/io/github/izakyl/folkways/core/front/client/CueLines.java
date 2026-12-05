@@ -8,7 +8,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 
-/** Draws key hints, one to a line: the icons of its keys, then what they do; inked, for the ledger's paper. */
+/** Draws key hints, one to a line: the icons of its keys, then what they do; inked unshadowed, for the desk. */
 record CueLines(Cues cues, boolean inked) implements ClientTooltipComponent {
 
     static final int LINE = 13;

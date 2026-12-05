@@ -13,6 +13,8 @@ import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.Resident;
 import io.github.izakyl.folkways.core.resident.api.ResidentKinds;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.Interests;
 import io.github.izakyl.folkways.core.world.api.Realm;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
@@ -53,6 +55,8 @@ public final class Claims implements ColonyChangeSource {
     private static final String TAG_REALM = "realm";
     private static final String TAG_CELLS = "cells";
 
+    private MinecraftServer server;
+    private final Map<UUID, BlockWatch.Handle> watches = new HashMap<>();
     private final UUID colony;
     private final Map<UUID, Claim> held = new LinkedHashMap<>();
     private final Map<WorldPos, UUID> blocks = new HashMap<>();
@@ -303,10 +307,15 @@ public final class Claims implements ColonyChangeSource {
 
     // The held bodies loaded and ticking in this level.
     public List<Body> bodiesIn(ServerLevel level) {
+        return loadedBodiesIn(level).stream()
+            .filter(body -> level.isPositionEntityTicking(body.mob().blockPosition())).toList();
+    }
+
+    public List<Body> loadedBodiesIn(ServerLevel level) {
         List<Body> found = new ArrayList<>();
         for (UUID id : List.copyOf(present)) {
             Entity entity = level.getEntity(id);
-            if (entity != null && !entity.isRemoved() && level.isPositionEntityTicking(entity.blockPosition())) {
+            if (entity != null && !entity.isRemoved()) {
                 Bodies.of(entity).ifPresent(found::add);
             }
         }
@@ -406,6 +415,8 @@ public final class Claims implements ColonyChangeSource {
 
     // The colony is gone: unmark what can be reached now; the rest is unmarked as it loads, against the razed list.
     void forgetAll(MinecraftServer server) {
+        watches.values().forEach(BlockWatch.Handle::close);
+        watches.clear();
         for (Claim claim : held.values()) {
             if (claim.what() instanceof Claimed.Block block) {
                 blockEntity(server, block.cell()).filter(this::marked).ifPresent(ColonyMembership::leave);
@@ -423,8 +434,32 @@ public final class Claims implements ColonyChangeSource {
         }
     }
 
+    void on(MinecraftServer server) {
+        this.server = server;
+        held.values().forEach(this::watch);
+    }
+
+    private void watch(Claim claim) {
+        if (server == null) {
+            return;
+        }
+        claim.what().singleCell().flatMap(cell -> WorldSpaces.resolve(server, cell)).ifPresent(where -> {
+            var old = watches.remove(claim.id());
+            if (old != null) {
+                old.close();
+            }
+            var handle = BlockWatch.immediate(where.level(),
+                BlockWatch.Shape.cells(List.of(where.cell())),
+                Interests.ANY, changes -> {
+                    ColonyMemberWrites.blockChanged(where.level(), where.cell());
+                });
+            watches.put(claim.id(), handle);
+        });
+    }
+
     private void put(Claim claim) {
         held.put(claim.id(), claim);
+        watch(claim);
         switch (claim.what()) {
             case Claimed.Block block -> blocks.put(block.cell(), claim.id());
             case Claimed.Point point -> blocks.put(point.cell(), claim.id());
@@ -436,6 +471,10 @@ public final class Claims implements ColonyChangeSource {
 
     private void drop(Claim claim) {
         held.remove(claim.id());
+        var watch = watches.remove(claim.id());
+        if (watch != null) {
+            watch.close();
+        }
         suspended.remove(claim.id());
         switch (claim.what()) {
             case Claimed.Block block -> blocks.remove(block.cell(), claim.id());

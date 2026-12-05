@@ -20,6 +20,9 @@ import io.github.izakyl.folkways.core.state.api.StateRegistry;
 import io.github.izakyl.folkways.core.state.api.ToolReply;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import java.util.List;
+import java.util.Set;
+import java.util.LinkedHashSet;
+import io.github.izakyl.folkways.core.facility.api.Operators;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -36,6 +39,15 @@ public final class StateTools {
 
     public static void register(StateRegistry registry) {
         FacilityTools.register(registry);
+        var assignment = ActionTools.fields("id:string", "side:string", "selected:array");
+        assignment.getAsJsonObject("selected").add("items", ActionTools.fields("id:string").get("id"));
+        registry.operations().registerInternal(new OperationRegistry.Spec(QueryRegistry.spec("set_operators",
+            "Set an independent facility or resident whitelist; an empty array allows all.",
+            assignment, "id", "side", "selected"), "settings", false, true), StateTools::operators);
+        registry.register("residents/*/facilities", keys -> uuid(keys, 0),
+            (keys, value) -> assignment("resident", keys.getFirst(), value), null, StateRegistry.Footprint.GLOBAL);
+        registry.register("facilities/*/operators", keys -> { },
+            (keys, value) -> assignment("facility", keys.getFirst(), value), null, StateRegistry.Footprint.GLOBAL);
         GroundStatePaths.register(registry);
         NodeStatePaths.register(registry);
         FieldStatePaths.register(registry);
@@ -53,7 +65,7 @@ public final class StateTools {
             id(keys, 0);
             id(keys, 1);
         }, (keys, value) -> workOperation("set_work_default", "resident_kind", keys, value), null, StateTools::mergeWork, StateRegistry.Footprint.GLOBAL);
-        for (String pattern : List.of("colony", "colony/problems", "residents/*", "residents/*/trace",
+        for (String pattern : List.of("colony", "colony/problems", "residents/*", "residents/*/trace", "residents/*/traits", "residents/*/relationships",
                 "routines/*")) {
             registry.registerRead(pattern, keys -> { });
         }
@@ -96,6 +108,42 @@ public final class StateTools {
         registry.captureReplies(StateTools::captureReplies);
     }
 
+    private static StateRegistry.Operation assignment(String side, String id, JsonElement value) {
+        JsonObject args = arguments("id", id);
+        args.addProperty("side", side);
+        args.add("selected", value);
+        return operation("set_operators", args);
+    }
+
+    static JsonArray ids(Set<UUID> ids) {
+        JsonArray values = new JsonArray();
+        ids.stream().sorted().forEach(id -> values.add(id.toString()));
+        return values;
+    }
+
+    private static OperationRegistry.Plan operators(StateContext context, JsonObject args) {
+        var colony = context.colony();
+        boolean facility = args.get("side").getAsString().equals("facility");
+        String name = args.get("id").getAsString();
+        UUID id;
+        Set<UUID> selected = new LinkedHashSet<>();
+        try {
+            id = facility ? FacilityTools.find(context, name).orElseThrow().id() : UUID.fromString(name);
+            for (JsonElement value : args.getAsJsonArray("selected")) {
+                selected.add(UUID.fromString(value.getAsString()));
+            }
+        } catch (RuntimeException invalid) {
+            throw new OperationRegistry.Refused("invalid_arguments");
+        }
+        var current = Operators.read(colony);
+        var before = (facility ? current.facilities() : current.residents()).getOrDefault(id, Set.of());
+        return new OperationRegistry.Plan(Component.translatable(
+            facility ? "folkways.operators" : "folkways.operators.facilities"), args, ids(before).toString(),
+            () -> CompletableFuture.completedFuture((facility ? Operators.setFacility(colony, id, selected)
+                : Operators.setResident(colony, id, selected)) ? new ToolReply(args, List.of())
+                : ToolReply.error("invalid_arguments")));
+    }
+
     private static OperationRegistry.Plan script(StateContext context, JsonObject args) {
         String name = args.get("name").getAsString();
         String source = args.has("source") ? args.get("source").getAsString() : null;
@@ -120,7 +168,17 @@ public final class StateTools {
             String id = resident.id().toString();
             String path = "residents/" + id;
             JsonObject args = arguments("resident_id", id);
-            values.put(path, ReadTools.resident(context, args));
+            ToolReply residentReply = ReadTools.resident(context, args);
+            values.put(path, residentReply);
+            if (residentReply.data().has("relationships")) {
+                JsonObject relationships = residentReply.data().getAsJsonObject("relationships");
+                values.put(path + "/relationships", new ToolReply(relationships, List.of()));
+            }
+            if (residentReply.data().has("traits")) {
+                JsonObject traits = new JsonObject();
+                traits.add("traits", residentReply.data().get("traits"));
+                values.put(path + "/traits", new ToolReply(traits, List.of()));
+            }
             values.put(path + "/trace", PlanReads.read(context, args, "trace", false));
         }
         values.values().forEach(reply -> {
@@ -189,6 +247,9 @@ public final class StateTools {
         var colony = context.colony();
         var server = context.server();
         var vocations = Vocations.all();
+        var operators = Operators.read(colony);
+        colony.residents().forEach(resident -> values.put("residents/" + resident.id() + "/facilities",
+            ids(operators.residents().getOrDefault(resident.id(), Set.of()))));
         Residents.of(colony, server).forEach(body -> {
             String prefix = "residents/" + body.mob().getUUID();
             var name = body.mob().getCustomName();

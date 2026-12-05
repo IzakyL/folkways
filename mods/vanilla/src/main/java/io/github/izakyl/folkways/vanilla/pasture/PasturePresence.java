@@ -112,7 +112,9 @@ final class PasturePresence implements HoldingKind {
     }
 
     public void closed(Closing why) {
+        made.untally();
         retireAllBut(Set.of());
+        herd.close();
         apiaries.close();
         if (made.consumeChanged()) {
             remember();
@@ -139,9 +141,11 @@ final class PasturePresence implements HoldingKind {
                 && io.github.izakyl.folkways.core.resident.api.Bodies.of(living)
                     .map(body -> body.perks().rank(PastureContent.NURTURE) > 0).orElse(false);
         }).map(resident -> resident.id()).findFirst();
-        for (Map<Herd.Job, PenChores> pen : pens.values()) {
-            pen.values().forEach(chores -> chores.goals(view.level(), goals, nurturer));
-        }
+        pens.forEach((id, pen) -> {
+            List<Grown> work = new ArrayList<>();
+            pen.values().forEach(chores -> chores.goals(view.level(), work, nurturer));
+            work.forEach(goal -> goals.add(goal.atFacility(id)));
+        });
         return goals;
     }
 

@@ -4,6 +4,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.card.api.notice.Sentence;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Signs;
 import io.github.izakyl.folkways.core.front.api.ui.Signs.Sign;
@@ -17,12 +18,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * A facility's status lines on the page: the same lines its hover card tells in the world, inked on paper. Words and
+ * A facility's status lines on the page: the same lines its hover card tells in the world. Words and
  * pictures share one line each; a gauge or a bar is a meter.
  */
 public final class CardLines {
-    public static final int WARN = 0xFF9A3324;
-    private static final int METER = 0xFF557A46;
+    public static final int WARN = Inks.BAD;
+    private static final int METER = Inks.GOOD;
 
     private CardLines() {
     }
@@ -46,10 +47,10 @@ public final class CardLines {
             }
             case Line.Blocked blocked -> {
                 if (blocked.told().isEmpty()) {
-                    drawn.add(words(blocked.notice().component(), WARN));
+                    drawn.add(words(blocked.component(), WARN));
                 } else {
                     List<Sign> signs = new ArrayList<>();
-                    signs.add(new Sign.Word(blocked.notice().component().getString(), WARN));
+                    signs.add(new Sign.Word(blocked.component().getString(), WARN));
                     signs.addAll(Signs.of(blocked.told().get(), WARN));
                     drawn.add(new Pictures(signs));
                 }
@@ -83,10 +84,7 @@ public final class CardLines {
                 if (more > 0) {
                     notes.add(Component.translatable("folkways.store.contents.more", more).getString());
                 }
-                if (contents.total() > 0) {
-                    notes.add(Component.translatable("folkways.store.contents.room", contents.used(), contents.total())
-                        .getString());
-                }
+
                 if (!notes.isEmpty()) {
                     drawn.add(words(Component.literal(String.join(" · ", notes)), Rows.QUIET));
                 }
@@ -101,7 +99,7 @@ public final class CardLines {
             case Line.Said said -> said.notice().component();
             case Line.Literal literal -> Component.literal(literal.text());
             case Line.Text text -> text.component();
-            case Line.Blocked blocked -> blocked.notice().component();
+            case Line.Blocked blocked -> blocked.component();
             default -> Component.empty();
         };
     }
@@ -122,6 +120,13 @@ public final class CardLines {
     private static UIElement words(Component text, int color) {
         var label = Rows.text(text);
         label.textStyle(style -> style.textColor(color));
+        var hover = text.getStyle().getHoverEvent();
+        if (hover != null) {
+            Component tooltip = hover.getValue(net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT);
+            if (tooltip != null) {
+                label.style(style -> style.tooltips(tooltip));
+            }
+        }
         return label;
     }
 

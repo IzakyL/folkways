@@ -42,6 +42,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 public final class SteamerStation implements Appliance {
     private record RecoveryKey(UUID colony, WorldPos at) { }
@@ -105,6 +106,14 @@ public final class SteamerStation implements Appliance {
         BlockPos base = cell;
         while (base.getY() > level.getMinBuildHeight() && level.getBlockState(base.below()).is(ModBlocks.STEAMER.get())) { base = base.below(); }
         return base.immutable();
+    }
+
+    @Override
+    public BoundingBox approachBounds(ServerLevel level, WorldPos at) {
+        BlockPos base = at.block(level);
+        int height = parts(level, at).size();
+        return BoundingBox.fromCorners(
+            base.offset(-5, -6, -5), base.offset(5, height + 5, 5));
     }
 
     static List<WorldPos> parts(ServerLevel level, WorldPos base) {

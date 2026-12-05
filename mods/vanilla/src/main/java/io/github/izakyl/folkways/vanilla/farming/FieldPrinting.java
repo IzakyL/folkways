@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.FarmBlock;
 import net.minecraft.world.level.block.SaplingBlock;
+import net.minecraft.world.level.block.SweetBerryBushBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** The Creative shortcut to the same tillage and planting rules as a resident's field. */
@@ -27,7 +28,8 @@ final class FieldPrinting {
     }
 
     static void complete(ServerLevel level, ZoneView zone, Set<BlockPos> painted, Crop crop, Set<Cell> fence) {
-        if (!(crop.block() instanceof CropBlock) && !(crop.habit() instanceof Habit.Tree)) {
+        if (!(crop.block() instanceof CropBlock) && !(crop.block() instanceof SweetBerryBushBlock)
+                && !(crop.habit() instanceof Habit.Tree)) {
             return;
         }
         List<BlockPos> ground = painted.stream().filter(cell -> Loaded.around(level, cell, crop.reach()))
@@ -71,6 +73,9 @@ final class FieldPrinting {
                         RandomSource random = random(base);
                         state = herb.getStateForAge(random.nextInt(3) == 0
                             ? herb.getMaxAge() : random.nextInt(herb.getMaxAge()));
+                    }
+                    if (crop.block() instanceof SweetBerryBushBlock) {
+                        state = state.setValue(SweetBerryBushBlock.AGE, random(base).nextInt(SweetBerryBushBlock.MAX_AGE + 1));
                     }
                     level.setBlockAndUpdate(base, state);
                 }

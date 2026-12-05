@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.compost;
 
+import io.github.izakyl.folkways.vanilla.world.GeometryCache;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.colony.api.Claim;
 import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
@@ -11,6 +12,7 @@ import io.github.izakyl.folkways.core.facility.api.Contribution;
 import io.github.izakyl.folkways.core.front.api.HoldingKind;
 import io.github.izakyl.folkways.core.plan.api.Grown;
 import io.github.izakyl.folkways.core.plan.api.Workshop;
+import io.github.izakyl.folkways.core.world.api.Reach;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.Stand;
 import io.github.izakyl.folkways.core.world.api.StandGeometry;
@@ -38,6 +40,7 @@ public final class CompostPresence implements HoldingKind, Claim.Watch {
     private final CompostBookings bookings = new CompostBookings();
     private final Map<WorldPos, Optional<Stances>> sites = new LinkedHashMap<>();
     private final Map<WorldPos, CompostPrefab> prefabs = new LinkedHashMap<>();
+    private final GeometryCache<WorldPos, Optional<Stances>> geometry = new GeometryCache<>();
     private boolean dirty = true;
 
     public CompostPresence(Colony colony, MinecraftServer server, SeedSupport seeds) {
@@ -60,6 +63,7 @@ public final class CompostPresence implements HoldingKind, Claim.Watch {
     public void released(Claim holding, ClaimRelease why) {
         for (WorldPos at : holding.what().cells()) {
             bookings.withdraw(at);
+            geometry.remove(at);
             sites.remove(at);
             prefabs.remove(at);
             at.level(server).ifPresent(level -> station.release(colony.id(), level, at));
@@ -86,6 +90,7 @@ public final class CompostPresence implements HoldingKind, Claim.Watch {
             if (!marked.contains(at)) {
                 bookings.withdraw(at);
                 at.level(server).ifPresent(level -> station.release(colony.id(), level, at));
+                geometry.remove(at);
                 sites.remove(at);
             }
         }
@@ -96,6 +101,7 @@ public final class CompostPresence implements HoldingKind, Claim.Watch {
                 if (prefab.isEmpty()) {
                     bookings.withdraw(at);
                     station.release(colony.id(), level, at);
+                    geometry.remove(at);
                     sites.remove(at);
                 } else {
                     bookings.admit(at);
@@ -110,7 +116,8 @@ public final class CompostPresence implements HoldingKind, Claim.Watch {
                 if (at.in(level)) {
                     for (Contribution contribution : prefab.projections(level, Map.of())) {
                         if (contribution instanceof Contribution.Workshop work) {
-                            workshops.add(work.workshop());
+                            workshops.add(colony.claimAt(at).map(claim -> work.workshop().atFacility(claim.id()))
+                                .orElse(work.workshop()));
                         }
                     }
                 }
@@ -127,14 +134,17 @@ public final class CompostPresence implements HoldingKind, Claim.Watch {
             if (at.in(level) && CompostPrefab.at(level, at.block(level)).isPresent()) {
                 var stances = approach(level, at);
                 sites.put(at, stances);
-                goals.addAll(prefab.workshop().orElseThrow().goals(level, stances, planning));
+                prefab.workshop().orElseThrow().goals(level, stances, planning)
+                    .forEach(goal -> goals.add(colony.claimAt(at).map(claim -> goal.atFacility(claim.id())).orElse(goal)));
             }
         });
         return List.copyOf(goals);
     }
 
-    private static Optional<Stances> approach(ServerLevel level, WorldPos at) {
-        return Stances.of(StandGeometry.footingsOf(level, at).stream().map(Stand::cell).toList());
+    private Optional<Stances> approach(ServerLevel level, WorldPos at) {
+        BlockPos cell = at.block(level);
+        return geometry.get(at, level, cell, () -> Reach.workableShape(cell), GeometryCache.FOOTING,
+            () -> Stances.of(StandGeometry.footingsOf(level, at).stream().map(Stand::cell).toList()));
     }
 
     public void closed(Closing why) {
@@ -142,6 +152,7 @@ public final class CompostPresence implements HoldingKind, Claim.Watch {
             colony.publish(CompostContent.ID, level.dimension(), List.of());
         }
         station.stop(colony.id(), why);
+        geometry.close();
         sites.clear();
         prefabs.clear();
         bookings.clear();

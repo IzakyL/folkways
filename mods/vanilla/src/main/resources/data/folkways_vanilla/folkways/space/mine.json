@@ -1,0 +1,15 @@
+{
+  "region": "excavation",
+  "serves": [
+    "folkways_core:dig"
+  ],
+  "criteria": [
+    {
+      "scorer": "light",
+      "minimum": 8
+    },
+    "storage",
+    "access",
+    "safety"
+  ]
+}

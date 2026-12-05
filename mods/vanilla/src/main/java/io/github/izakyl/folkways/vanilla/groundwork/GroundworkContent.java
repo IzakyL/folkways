@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.groundwork;
 
+import io.github.izakyl.folkways.core.build.DistrictPreparation;
 import io.github.izakyl.folkways.core.front.engine.colony.ZoneDrafts;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.vocation.api.Vocation;
@@ -53,6 +54,8 @@ public final class GroundworkContent {
 
     public static void declare(Declaring declaring) {
         declaring.colony(ID, scope -> {
+            scope.activeWhileHeld(ZONE);
+            DistrictPreparation.activate(scope);
             GroundPresence state = new GroundPresence(scope.colony());
             scope.share(state);
             scope.tick(state::tick);

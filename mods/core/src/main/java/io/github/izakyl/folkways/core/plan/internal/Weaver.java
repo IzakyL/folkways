@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.plan.internal;
 
 import io.github.izakyl.folkways.core.FolkwaysConfig;
+import io.github.izakyl.folkways.core.facility.api.Operators;
 import io.github.izakyl.folkways.core.inventory.api.Stash;
 import io.github.izakyl.folkways.core.facility.api.control.Port.Operation;
 import io.github.izakyl.folkways.core.item.api.Goods;
@@ -109,6 +110,7 @@ public final class Weaver {
 
     // The graph: the work on it, the growth each node came from, and what each growth says about nodes.
     private final Map<UUID, Node> nodes = new LinkedHashMap<>();
+    private final Map<UUID, UUID> facilityOf = new HashMap<>();
     private final Map<UUID, Expansion> grownBy = new LinkedHashMap<>();
     private final Map<UUID, List<Expansion>> feeding = new LinkedHashMap<>();
     private final Set<Expansion> live = new LinkedHashSet<>();
@@ -307,7 +309,7 @@ public final class Weaver {
             return;
         }
         for (Node node : work.nodes()) {
-            attempted.put(node.id(), PlanTask.of(node.spec(), node.worker().orElse(null)));
+            attempted.put(node.id(), PlanTask.of(specOf(node), node.worker().orElse(null)));
             taskSummaries++;
         }
     }
@@ -474,7 +476,11 @@ public final class Weaver {
         for (Node node : work.nodes()) {
             Request was = asked.get(node.id());
             regrow(node.id(), Ending.REVOKED);
-            Request request = new Request(owner, Grown.of(node));
+            Grown single = Grown.of(node);
+            if (work.facility().isPresent()) {
+                single = single.atFacility(work.facility().get());
+            }
+            Request request = new Request(owner, single);
             if (was != null) {
                 request.after.addAll(was.after);
             }
@@ -817,6 +823,7 @@ public final class Weaver {
             undo(grown, Ending.REVOKED);
         }
         nodes.clear();
+        facilityOf.clear();
         grownBy.clear();
         feeding.clear();
         makings.clear();
@@ -937,7 +944,8 @@ public final class Weaver {
     // What one resident could do, as far as fitness reads it: whom, which trades and tools, how big a pack.
     private record Able(UUID id, ResourceLocation kind, int pack, Set<ResourceLocation> trades,
                         List<ResourceLocation> tools,
-                        ToolPolicy toolRules, Set<UUID> carried) {
+                        ToolPolicy toolRules, Set<UUID> carried,
+                        Operators.Permissions operators) {
 
         static Able of(Crew.Hand hand, List<Workshop> workshops) {
             Set<ResourceLocation> trades = new LinkedHashSet<>();
@@ -946,7 +954,7 @@ public final class Weaver {
                 hand.tools().stream().map(tool -> BuiltInRegistries.ITEM.getKey(tool.getItem())).toList(),
                 hand.toolRules(), workshops.stream()
                     .filter(workshop -> workshop.bearer().filter(hand.id()::equals).isPresent())
-                    .map(Workshop::key).collect(java.util.stream.Collectors.toSet()));
+                    .map(Workshop::key).collect(java.util.stream.Collectors.toSet()), hand.operators());
         }
     }
 
@@ -1071,6 +1079,10 @@ public final class Weaver {
             return;
         }
         Grown work = result.graph();
+        Optional<UUID> facility = goal.facility().or(() -> goal.nodes().getFirst().spec().facility());
+        if (facility.isPresent()) {
+            work = work.atFacility(facility.get());
+        }
         if (work.nodes().stream().anyMatch(node -> nodes.containsKey(node.id()))) {
             LOGGER.error("refinement for {} collided with existing work", id);
             return;
@@ -1728,6 +1740,9 @@ public final class Weaver {
             return 0;
         }
         Grown work = expanded.graph();
+        if (offer.from().facilityId().isPresent()) {
+            work = work.atFacility(offer.from().facilityId().get());
+        }
         List<Hold> holds = new ArrayList<>(change.holds());
         holds.addAll(expanded.holds());
         Optional<RefusalKind> turned = Expansion.take(holds);
@@ -2442,6 +2457,7 @@ public final class Weaver {
     private void place(Expansion grown, Grown work) {
         for (Node node : work.nodes()) {
             add(grown, node);
+            work.facility().ifPresent(facility -> facilityOf.put(node.id(), facility));
         }
         work.links().forEach(grown::link);
         work.workerGroups().forEach(grown::together);
@@ -2581,6 +2597,7 @@ public final class Weaver {
         claims.release(node);
         cooldowns.forget(node);
         Node gone = nodes.remove(node);
+        facilityOf.remove(node);
         if (gone != null) {
             for (int at = 0; at < gone.spec().needs().size(); at++) {
                 List<Gap> short_ = gapsOf.remove(Edge.idOf(node, at));
@@ -2783,11 +2800,16 @@ public final class Weaver {
     // ---- what the plan shows ----
 
     // The node as the schedule takes it: a carry whose goods are handed on to it shows those goods.
+    private NodeSpec specOf(Node node) {
+        UUID facility = facilityOf.get(node.id());
+        return facility == null ? node.spec() : node.spec().withFacility(facility);
+    }
+
     private Vertex vertexOf(UUID id) {
         Node node = nodes.get(id);
         Node worked = node instanceof TransferNode transfer && transfer.handedOn()
             ? transfer.resolved(cargoOf(id)) : node;
-        return new Vertex(id, worked, placement(id));
+        return new Vertex(id, worked, placement(id), specOf(worked));
     }
 
     // Shows what changed since the plan was last shown: each piece of work touched since, with its old group's and
@@ -3006,7 +3028,7 @@ public final class Weaver {
             Node node = nodes.get(id);
             if (node != null) {
                 node.worker().ifPresent(bound::add);
-                steps.add(node.spec());
+                steps.add(specOf(node));
             }
         }
         return new Fitness.Work(steps, bound, cells);

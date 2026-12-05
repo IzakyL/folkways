@@ -55,6 +55,7 @@ public final class SupplyContent {
 
     private static void declare(Declaring event) {
         event.colony(ID, scope -> {
+            scope.activeWhileHeld(SOURCE);
             SupplyPresence state = new SupplyPresence(scope.colony(), scope.server());
             scope.share(state);
             scope.watch(SOURCE, state);

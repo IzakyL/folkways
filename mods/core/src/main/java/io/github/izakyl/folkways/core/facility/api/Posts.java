@@ -55,6 +55,10 @@ public final class Posts {
         return DefinedFacilities.of(colony).map(DefinedFacilities::posts);
     }
 
+    static boolean hasSources() {
+        return !SOURCES.isEmpty();
+    }
+
     public static void register(Source source) {
         SOURCES.add(source);
     }
@@ -183,7 +187,7 @@ public final class Posts {
         Duty duty = new Duty(post, () -> duties.containsKey(key));
         duty.level = level;
         duties.put(key, duty);
-        colony.submit(duty.spec.owner(), level.dimension(), Grown.of(duty), (id, ending) ->
+        colony.submit(duty.spec.owner(), level.dimension(), Grown.of(duty).atFacility(duty.post.key().owner()), (id, ending) ->
             level.getServer().execute(() -> duties.remove(key, duty)));
         return duty.id();
     }
@@ -219,7 +223,7 @@ public final class Posts {
             this.post = post;
             this.demanded = demanded;
             var builder = NodeSpec.of(UUID.randomUUID(), post.key().source(), post.site(), post.station().approach(post), this)
-                .effort(WorkEffort.NONE);
+                .effort(WorkEffort.NONE).facility(post.key().owner());
             post.station().describe(builder);
             if (post.key().source().equals(DefinedFacilities.ID)) {
                 builder.doing(Doings.OPERATING, Optional.of(post.key().name()));
