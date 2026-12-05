@@ -9,7 +9,7 @@ Folkways 可以与不少模组配合使用。本页介绍各联动为殖民地�
 
 | 模组 | Folkways jar | 联动内容 |
 |---|---|---|
-| [机械动力 Create](https://modrinth.com/mod/create) [6.0.7,7.0) | Core / Vanilla | 蓝图施工、列车、电梯、铺设铁路、通过物流网络订货、供设施读取的鼓风机气流读数 |
+| [机械动力 Create](https://modrinth.com/mod/create) [6.0.7,7.0) | Core / Vanilla | 蓝图施工、列车、电梯、铺设铁路、通过物流网络订货、供设施读取的鼓风机气流读数、空投舱 |
 | [机械动力：消防附加](https://modrinth.com/mod/create-firefighting-additions) 0.2.3-beta+ | Core / Vanilla | 损害管制使用灭火器和消防栓水带 |
 | [Create Big Cannons](https://modrinth.com/mod/create-big-cannons) 5.11.7 | Core | 炮架、自动炮和投弹迫击炮的设施控件和读数 |
 | Create: Liberate 26.2.607-fix1 | Vanilla | 战备弹体 |
@@ -120,7 +120,7 @@ Vanilla 可选集成 26.2.607-fix1。布防舱支持 DEFENSIVE。ORBITAL、EAGLE
 ### Sable
 
 Vanilla 的两格高空投发射闸可以装在 Sable 船上，发射方向随船体姿态变化。
-没有 Create 时，手持载人舱或补给舱对发射闸顶部使用即可手动装填。安装 Create 后，可由动态结构或已安装的 CBC 火炮装载器从顶部装填弹体。
+弹体可由动态结构或已安装的 CBC 火炮装载器从顶部装填弹体。
 发射时弹体从管底离开。
 
 居民可以走上走下飞船等子世界结构，结构移动时也能继续在上面工作，已登记的方块会随飞船一起移动。

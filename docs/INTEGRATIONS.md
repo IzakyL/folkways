@@ -11,7 +11,7 @@ server and every client.
 
 | Mod | Folkways jar | Adds |
 |---|---|---|
-| [Create](https://modrinth.com/mod/create) [6.0.7,7.0) | Core / Vanilla | Schematic building, trains, elevators, rail laying, ordering through package networks, fan stream readings for facilities |
+| [Create](https://modrinth.com/mod/create) [6.0.7,7.0) | Core / Vanilla | Schematic building, trains, elevators, rail laying, ordering through package networks, fan stream readings for facilities, drop pods |
 | [Create: FireFighting Additions](https://modrinth.com/mod/create-firefighting-additions) 0.2.3-beta+ | Core / Vanilla | Extinguishers and hydrant hoses for damage control |
 | [Create Big Cannons](https://modrinth.com/mod/create-big-cannons) 5.11.7 | Core | Facility controls and readings for cannon mounts, autocannons and drop mortars |
 | Create: Liberate 26.2.607-fix1 | Vanilla | Optional equipment and effect pods |
@@ -152,8 +152,7 @@ The Drop Launch Gate responds to a facility's `fire` pulse or redstone; it has n
 ### Sable
 
 The two-block Drop Launch Gate can be fitted to Sable ships and follows the ship’s orientation.
-Without Create, use a Crew Pod or Supply Pod item on the top of the gate to load it by hand. With Create, pods load
-through its top using contraptions or the CBC Cannon Loader when installed.
+Pods load through its top using contraptions or the CBC Cannon Loader when installed.
 A loaded pod leaves the bottom of the tube when fired.
 
 Residents walk onto and off ships and other sub-levels, keep working aboard while they move, and

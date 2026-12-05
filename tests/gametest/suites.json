@@ -73,14 +73,6 @@
       "directory": "run/gametest/assistant",
       "properties": {"folkways.core.integrationTests": "false"}
     },
-    "vanilla-no-create": {
-      "modules": ["core", "vanilla", "assistant"],
-      "libs": ["geckolib"],
-      "sources": ["core-fixtures", "vanilla-fixtures", "vanilla"],
-      "namespaces": ["folkways_core", "folkways_vanilla", "folkways_assistant"],
-      "directory": "run/gametest/vanilla-no-create",
-      "properties": {"folkways.core.integrationTests": "false"}
-    },
     "airline": {
       "modules": ["core", "vanilla", "assistant", "airline"],
       "libs": ["create", "sable", "sable-companion"],

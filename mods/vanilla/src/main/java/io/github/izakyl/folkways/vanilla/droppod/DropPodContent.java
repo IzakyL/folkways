@@ -73,6 +73,7 @@ public final class DropPodContent {
     }
 
     public static void install(IEventBus bus) {
+        if (!OptionalIntegrations.CREATE.enabled()) return;
         for (PodBlock.Kind kind : PodBlock.Kind.values()) {
             if (kind == PodBlock.Kind.EMPLACEMENT && !OptionalIntegrations.CREATE_LIBERATE.enabled()) continue;
             var block = BLOCKS.register(kind.id, () -> {
@@ -104,7 +105,7 @@ public final class DropPodContent {
         io.github.izakyl.folkways.core.work.api.Seating.register(
             net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "crew_pod"),
             io.github.izakyl.folkways.core.work.api.Seating.SPECIFIC, new PodSeating());
-        if (OptionalIntegrations.CREATE.enabled()) CreatePodMotion.install();
+        CreatePodMotion.install();
         bus.addListener(net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent.class, event -> {
             if (event.getTabKey().equals(net.minecraft.world.item.CreativeModeTabs.REDSTONE_BLOCKS)) {
                 event.accept(LAUNCHER_ITEM.get());
