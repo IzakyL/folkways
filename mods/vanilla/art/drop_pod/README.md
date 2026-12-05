@@ -4,10 +4,11 @@ The shared source is `build.py`. It generates native Minecraft cuboid JSON
 models in two styles, plus the preview scenes in `drop_pods.blend`. Each texel
 covers one model pixel (16 pixels per block).
 
-- The base style ships in the mod. Its 16 × 16 textures are built from vanilla
-  iron block, anvil and spruce plank textures, so it needs no other mod.
-- The Create: Liberate style ships as the built-in resource pack
-  `resourcepacks/droppod_liberate`, enabled only when Liberate is loaded. Liberate's
+- The launcher and the crew pod ship in the mod in an industrial style. Their 16 × 16
+  textures are built from vanilla iron block and anvil textures, so they need no other mod.
+- The Create: Liberate stratagem pods (bombard shell, emplacement pod, armory pod) exist
+  only with Liberate and are drawn only in its style. Their models ship in the built-in
+  resource pack `resourcepacks/droppod_liberate`, enabled only when Liberate is loaded. Liberate's
   textures are All Rights Reserved, so the pack holds none of its pixels: each texel
   of its textures is a coordinate into `createliberate:entity/stratagem_materials`,
   and a `paletted_permutations` block atlas source looks the colours up at load time.
@@ -52,8 +53,9 @@ A seated pod has its bottom at launcher model Y = 2.
 唯一真源为 `build.py`。脚本生成两套风格的 Minecraft 原生长方体 JSON 模型，
 以及 `drop_pods.blend` 中的预览场景。每一纹素对应一个模型像素（每格 16 像素）。
 
-- 基础风格随模组发布。其 16 × 16 贴图由原版铁块、铁砧和云杉木板贴图生成，不依赖其他模组。
-- 机械动力：解放斗士风格以内置资源包 `resourcepacks/droppod_liberate` 发布，仅在加载解放斗士时启用。
+- 发射闸和载人舱随模组发布，采用工业风格。其 16 × 16 贴图由原版铁块和铁砧贴图生成，不依赖其他模组。
+- 机械动力：解放斗士的战备弹体（炮击弹、布防舱、军械舱）仅在加载解放斗士时存在，只采用其风格。
+  模型位于内置资源包 `resourcepacks/droppod_liberate`，仅在加载解放斗士时启用。
   解放斗士的贴图为保留所有权利，因此资源包不含其任何像素：包内贴图的每个纹素都是
   `createliberate:entity/stratagem_materials` 中的坐标，由方块图集的 `paletted_permutations`
   来源在加载时取色。

@@ -1,7 +1,0 @@
-{
-  "parent": "minecraft:block/block",
-  "textures": {
-    "particle": "folkways_vanilla:droppod_liberate/drop_pod_launcher_lower_liberate"
-  },
-  "elements": []
-}

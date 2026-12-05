@@ -114,7 +114,7 @@ GameTest 还覆盖三份发射药的装填、超限装填被拒、炮口装填�
 ### Create: Liberate
 
 Vanilla 可选集成 26.2.607-fix1。炮击弹支持 ORBITAL，布防舱支持 DEFENSIVE，军械舱支持 SUPPORT_WEAPON 和 EQUIPMENT。EAGLE 和 MISSION 不支持。
-安装 Create: Liberate 后，空投舱会自动采用与之匹配的资源包外观。
+这三种弹体采用 Liberate 自身的外观，与载人舱共用同一个空投发射闸；发射闸和载人舱保持工业风格不变。
 空投发射闸由设施中的 `fire` 脉冲或红石触发，不自带操作卡。
 
 ### Sable

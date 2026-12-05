@@ -1,7 +1,7 @@
 """Generate the drop pod models and textures in two styles, plus Blender previews.
 
-The base style is built from vanilla iron, anvil steel and spruce textures and ships in the mod.
-The Create: Liberate style ships as the built-in `droppod_liberate` resource pack. That pack holds
+The industrial launcher and crew pod are built from vanilla iron and anvil steel textures and ship in the mod.
+The Create: Liberate stratagem pods ship as the built-in `droppod_liberate` resource pack. That pack holds
 no Liberate pixels: every texel is a coordinate into `createliberate:entity/stratagem_materials`,
 which the block atlas resolves at load time through a `paletted_permutations` source.
 """
@@ -28,11 +28,15 @@ CLIENT_JAR = Path.home() / ".gradle/caches/neoformruntime/artifacts/minecraft_1.
 LIBERATE_JARS = sorted(ROOT.glob(".blockwright-store/cache/*/createliberate-*.jar"))
 PREVIEWS = Path(os.environ.get("DROP_POD_PREVIEWS", tempfile.gettempdir()))
 SIDES = ("north", "south", "west", "east", "up", "down")
-VANILLA_SOURCES = ("iron_block", "anvil", "spruce_planks")
+VANILLA_SOURCES = ("iron_block", "anvil")
 LIBERATE_SHEET = "createliberate:entity/stratagem_materials"
 KEY_BLUE = 0x5A  # a key texel is (x, y, KEY_BLUE); hand-picked colours never use this blue
 LEAF_PIVOT = (2, 2, 8)
 PODS = ("crew_pod", "bombard_shell", "emplacement_pod", "armory_pod")
+# The mod's own launcher and crew pod keep the industrial style; the stratagem pods exist only with
+# Create: Liberate and are drawn only in its style.
+BASE_PODS = ("crew_pod",)
+LIBERATE_PODS = ("bombard_shell", "emplacement_pod", "armory_pod")
 
 
 # ---------------------------------------------------------------- pixels
@@ -83,7 +87,6 @@ def vanilla_style(v):
     steel_tint = (0.93, 0.98, 1.06)
     steel = lambda x, y: shade(v("anvil", x, y), 1.32, steel_tint)
     dark = lambda x, y: shade(v("anvil", x, y), 0.95, steel_tint)
-    spruce = lambda x, y: v("spruce_planks", x, y)
 
     def casing(rim, inner, rivets=True):
         """A plate inside a two-pixel bevelled rim, riveted at the corners."""
@@ -101,18 +104,7 @@ def vanilla_style(v):
             return inner(x, y)
         return pixel
 
-    red = hexrgb("9c2b27")
     yellow, black = hexrgb("e9b02a"), hexrgb("2c2d31")
-
-    def red_band(x, y):
-        row = y % 4
-        if row == 0:
-            return shade(iron(x, y), 0.95)
-        if row == 3:
-            return shade(red, 0.62)
-        if row == 1 and x % 4 == 2:
-            return shade(red, 1.35)
-        return red
 
     def hazard(x, y):
         stripe = yellow if (x + y) // 3 % 2 == 0 else black
@@ -150,11 +142,6 @@ def vanilla_style(v):
     return {
         "collar": casing(iron, iron),
         "crew_pod": casing(iron, steel),
-        "bombard_shell": casing(steel, dark),
-        "emplacement_pod": casing(iron, steel),
-        "armory_pod": casing(iron, spruce),
-        "bombard_shell_band": red_band,
-        "emplacement_pod_band": hazard,
         "leaf": tread,
         "launcher_lower": wall((13, 14, 15)),
         "launcher_upper": wall((0, 1, 2)),
@@ -164,7 +151,7 @@ def vanilla_style(v):
 
 
 def liberate_style():
-    gunmetal, grey, black = (0, 0), (1, 0), (2, 0)
+    grey, black = (1, 0), (2, 0)
     red, olive, green = (0, 1), (6, 1), (2, 1)
     # Hand-picked accents in Liberate's own swatch colours (no key blue).
     amber, ink = hexrgb("ccad3b"), hexrgb("2c3233")
@@ -176,24 +163,13 @@ def liberate_style():
             return fill(black)(x, y)
         return amber if (x + y) // 3 % 2 == 0 else ink
 
-    def wall(rim_rows):
-        body = plate(gunmetal)
-        rim = fill(grey)
-        return lambda x, y: rim(x, y) if y in rim_rows else body(x, y)
-
     return {
         "collar": plate(grey),
-        "crew_pod": plate(gunmetal),
         "bombard_shell": plate(black),
         "emplacement_pod": plate(olive),
         "armory_pod": plate(green),
         "bombard_shell_band": liberate(*red, 3),
         "emplacement_pod_band": hazard,
-        "leaf": liberate(*black, 2),
-        "launcher_lower": wall((14, 15)),
-        "launcher_upper": wall((0, 1)),
-        "launcher_rim": hazard,
-        "launcher_base": fill(black),
     }
 
 
@@ -263,11 +239,11 @@ def framed_box(style, start, end, name, role):
     return part
 
 
-def build_models(style, particles):
+def build_models(style, particles, pods, launcher):
     def collar(y):
         return framed_box(style, (2, y, 2), (14, y + 1, 14), "drop_pod_collar", "collar")
 
-    for name in PODS:
+    for name in pods:
         parts = [collar(0)]
         if name == "crew_pod":
             for bottom, top in ((1, 14), (14, 27)):
@@ -289,6 +265,8 @@ def build_models(style, particles):
         parts.append(collar(29))
         style.models[name] = (particles(name, parts), parts)
 
+    if not launcher:
+        return
     walls = []
     rim, base = style.plain("launcher_rim"), style.plain("launcher_base")
     for bottom, top in ((0, 16), (16, 32)):
@@ -371,6 +349,7 @@ def write_style(style):
 
 def write_item_models():
     for name in PODS:
+        # Liberate pods resolve their block model from the pack.
         write_json(ASSETS / f"models/item/{name}.json", {
             "parent": f"folkways_vanilla:block/{name}",
             "display": {
@@ -538,23 +517,27 @@ def scene_for(name, target, direction, scale, resolution):
     return scene
 
 
-def build_previews(previews, styles):
+def build_previews(previews, base, compat):
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    scenes = []
-    for style in styles:
-        pods = scene_for(f"{style.name}_pods", (0, 0, 0.95), (3, -9, 3), 5.4, (1500, 750))
-        for i, name in enumerate(PODS):
-            previews.add_model(pods, style, name, ((i - 1.5) * 1.25, 0, 0))
+    owner = {**{name: base for name in BASE_PODS}, **{name: compat for name in LIBERATE_PODS}}
 
-        loaded = scene_for(f"{style.name}_launcher", (0.75, 0, 1), (4, -6, 7), 3.6, (1100, 1000))
-        previews.add_gate(loaded, style, False)
-        previews.add_model(loaded, style, "crew_pod", (0, 0, 2 / 16))
-        previews.add_gate(loaded, style, True, (1.5, 0, 0))
+    pods = scene_for("pods", (0, 0, 0.95), (3, -9, 3), 5.4, (1500, 750))
+    for i, name in enumerate(PODS):
+        previews.add_model(pods, owner[name], name, ((i - 1.5) * 1.25, 0, 0))
 
-        bottom = scene_for(f"{style.name}_launcher_bottom", (0, 0, 0.55), (4, -7, -4), 3.5, (900, 1000))
-        previews.add_gate(bottom, style, True)
-        previews.add_model(bottom, style, "crew_pod", (0, 0, -15 / 16))
-        scenes.extend((pods, loaded, bottom))
+    loaded = scene_for("launchers", (2.25, 0, 1.4), (4, -6, 5), 6.4, (1500, 1000))
+    for i, name in enumerate(PODS):
+        previews.add_gate(loaded, base, False, (1.5 * i, 0, 0))
+        # Half lowered into the tube, so the pod and the gate both show.
+        previews.add_model(loaded, owner[name], name, (1.5 * i, 0, 2 / 16 + 1))
+
+    gate = scene_for("launcher_open", (0, 0, 1), (4, -6, 7), 3.0, (900, 1000))
+    previews.add_gate(gate, base, True)
+
+    bottom = scene_for("launcher_bottom", (0, 0, 0.55), (4, -7, -4), 3.5, (900, 1000))
+    previews.add_gate(bottom, base, True)
+    previews.add_model(bottom, base, "crew_pod", (0, 0, -15 / 16))
+    scenes = [pods, loaded, gate, bottom]
 
     bpy.context.window.scene = scenes[0]
     bpy.context.preferences.filepaths.save_version = 0
@@ -575,8 +558,7 @@ def liberate_sheet(directory):
     return image.size[0], image.size[1], list(image.pixels)
 
 
-VANILLA_PARTICLES = {"armory_pod": "minecraft:block/spruce_planks",
-                     "drop_pod_launcher": "minecraft:block/iron_block"}
+VANILLA_PARTICLES = {"drop_pod_launcher": "minecraft:block/iron_block"}
 
 
 def first_sprite(name, parts):
@@ -590,9 +572,12 @@ if __name__ == "__main__":
         client.extractall(extracted, [f"assets/minecraft/textures/block/{name}.png" for name in VANILLA_SOURCES])
         base = Style("vanilla", vanilla_style(Vanilla(extracted)))
         compat = Style("liberate", liberate_style())
-        build_models(base, lambda name, parts: VANILLA_PARTICLES.get(name, "minecraft:block/anvil"))
-        build_models(compat, first_sprite)
+        build_models(base, lambda name, parts: VANILLA_PARTICLES.get(name, "minecraft:block/anvil"),
+                     BASE_PODS, launcher=True)
+        build_models(compat, first_sprite, LIBERATE_PODS, launcher=False)
+        for name in LIBERATE_PODS:
+            (ASSETS / f"models/block/{name}.json").unlink(missing_ok=True)
         write_style(base)
         write_item_models()
         write_liberate_pack(compat)
-        build_previews(Previews(extracted, liberate_sheet(extracted)), (base, compat))
+        build_previews(Previews(extracted, liberate_sheet(extracted)), base, compat)
