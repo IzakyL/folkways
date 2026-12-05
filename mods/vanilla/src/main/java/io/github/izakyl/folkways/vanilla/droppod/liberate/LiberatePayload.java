@@ -68,7 +68,7 @@ public final class LiberatePayload {
             for (Object type : cls.getEnumConstants()) {
                 String category = ((Enum<?>) cls.getMethod("getCategory").invoke(type)).name();
                 boolean correct = switch (kind) {
-                    case CREW -> false;
+                    case CREW, SUPPLY -> false;
                     case EMPLACEMENT -> category.equals("DEFENSIVE");
                 };
                 if (!correct) continue;

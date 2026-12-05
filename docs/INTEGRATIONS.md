@@ -152,8 +152,8 @@ The Drop Launch Gate responds to a facility's `fire` pulse or redstone; it has n
 ### Sable
 
 The two-block Drop Launch Gate can be fitted to Sable ships and follows the ship’s orientation.
-Without Create, use a Crew Pod item on the top of the gate to load it by hand. With Create, pods load through its top
-using contraptions or the CBC Cannon Loader when installed.
+Without Create, use a Crew Pod or Supply Pod item on the top of the gate to load it by hand. With Create, pods load
+through its top using contraptions or the CBC Cannon Loader when installed.
 A loaded pod leaves the bottom of the tube when fired.
 
 Residents walk onto and off ships and other sub-levels, keep working aboard while they move, and

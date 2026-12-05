@@ -25,6 +25,27 @@ final class PodLanding {
             .min(Comparator.comparingDouble(cell -> cell.distSqr(centre)));
     }
 
+    static Optional<BlockPos> supplyCell(ServerLevel level, Vec3 point) {
+        for (var frame : WorldSpaces.frames(level)) {
+            var local = BlockPos.containing(frame.toLocal(point));
+            if (frame.bounds().filter(box -> box.inflatedBy(2).isInside(local)).isEmpty()) continue;
+            var cell = supplyCell(level, frame.storage(local), true);
+            if (cell.isPresent()) return cell;
+        }
+        BlockPos centre = BlockPos.containing(point);
+        return supplyCell(level, centre, true).or(() -> supplyCell(level, centre, false));
+    }
+
+    private static Optional<BlockPos> supplyCell(ServerLevel level, BlockPos centre, boolean supported) {
+        return StreamSupport.stream(BlockPos.betweenClosed(centre.offset(-4, -1, -4),
+            centre.offset(4, 4, 4)).spliterator(), false)
+            .filter(cell -> level.hasChunkAt(cell) && !level.isOutsideBuildHeight(cell)
+                && !level.isOutsideBuildHeight(cell.above())
+                && level.getBlockState(cell).canBeReplaced() && level.getBlockState(cell.above()).canBeReplaced())
+            .filter(cell -> !supported || !level.getBlockState(cell.below()).getCollisionShape(level, cell.below()).isEmpty())
+            .map(BlockPos::immutable).min(Comparator.comparingDouble(cell -> cell.distSqr(centre)));
+    }
+
     static Vec3 safe(ServerLevel level, Vec3 point) {
         // Consider the actual storage cells of a hull, not the empty world cells at its rendered position.
         for (var frame : WorldSpaces.frames(level)) {

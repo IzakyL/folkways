@@ -16,7 +16,7 @@ final class PodLabel {
 
     static void draw(PodBlock.Kind kind, String cargo, PoseStack pose, MultiBufferSource buffers,
                      int light, int overlay) {
-        if (kind == PodBlock.Kind.CREW || cargo.isEmpty()) return;
+        if (kind != PodBlock.Kind.EMPLACEMENT || cargo.isEmpty()) return;
         var icon = LiberatePayload.icon(cargo);
         if (icon.isEmpty()) return;
         var sprite = Minecraft.getInstance().getTextureAtlas(TextureAtlas.LOCATION_BLOCKS).apply(icon.get());

@@ -104,14 +104,16 @@ public final class LauncherBlockEntity extends BlockEntity {
         PodBlock.Kind kind = ((PodBlock) contained.state().getBlock()).kind();
         String cargo = contained.nbt() == null ? "" : contained.nbt().getString("cargo");
         DropPodEntity entity = pod().orElseGet(() -> DropPodEntity.createDocked(server, worldPosition, kind, cargo));
+        if (entity == null) return;
+        if (kind == PodBlock.Kind.SUPPLY && contained.nbt() != null) {
+            entity.loadSupplies(contained.nbt(), contained.state().getValue(DropPodLauncher.FACING));
+        }
         Vec3 start = start();
         Vec3 velocity = velocity();
         clear();
         if (server.getBlockEntity(worldPosition.above()) instanceof LauncherBlockEntity upper) upper.clear();
-        if (entity != null) {
-            Facilities.colonyAt(server, WorldSpaces.at(server, worldPosition)).ifPresent(entity::owner);
-            entity.launch(start, velocity, WorldSpaces.at(server, worldPosition));
-        }
+        Facilities.colonyAt(server, WorldSpaces.at(server, worldPosition)).ifPresent(entity::owner);
+        entity.launch(start, velocity, WorldSpaces.at(server, worldPosition));
     }
 
     void tick() {

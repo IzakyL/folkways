@@ -20,7 +20,8 @@ final class PodItem extends BlockItem {
 
     @Override
     public InteractionResult useOn(UseOnContext context) {
-        if (OptionalIntegrations.CREATE.enabled() || ((PodBlock) getBlock()).kind() != PodBlock.Kind.CREW
+        PodBlock.Kind kind = ((PodBlock) getBlock()).kind();
+        if (OptionalIntegrations.CREATE.enabled() || kind == PodBlock.Kind.EMPLACEMENT
             || context.getClickedFace() != Direction.UP
             || !(context.getLevel().getBlockEntity(context.getClickedPos()) instanceof LauncherBlockEntity upper)
             || DropPodLauncher.lower(upper.getBlockState())) {
@@ -38,10 +39,16 @@ final class PodItem extends BlockItem {
         if (!lower.accepts(state) || !upper.accepts(upperState)) return InteractionResult.FAIL;
 
         if (level instanceof ServerLevel server) {
-            var pod = DropPodEntity.createDocked(server, pos, PodBlock.Kind.CREW, "");
-            if (pod == null) return InteractionResult.FAIL;
             CompoundTag data = new CompoundTag();
-            data.putUUID("seat", pod.getUUID());
+            if (kind == PodBlock.Kind.SUPPLY) {
+                var inventory = new PodBlockEntity(pos, state);
+                inventory.restore(context.getItemInHand());
+                data = inventory.saveWithoutMetadata(server.registryAccess());
+            } else {
+                var pod = DropPodEntity.createDocked(server, pos, kind, "");
+                if (pod == null) return InteractionResult.FAIL;
+                data.putUUID("seat", pod.getUUID());
+            }
             lower.load(new StructureBlockInfo(pos, state, data));
             upper.load(new StructureBlockInfo(pos.above(), upperState, null));
             if (context.getPlayer() == null || !context.getPlayer().isCreative()) {

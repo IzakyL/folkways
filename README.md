@@ -228,7 +228,8 @@ storage networks, accessories and client tools. See [Integrations](docs/INTEGRAT
 adds, how to use it in game and the versions it needs.
 
 Vanilla adds the **Crew Pod** and **Drop Launch Gate** without requiring Create. Use a Crew Pod on top of the gate
-to load it by hand when Create is absent. Create: Liberate 26.2.607-fix1 optionally adds the **Emplacement Pod**.
+to load it by hand when Create is absent. The **Supply Pod** loads the same way and lands as a 27-slot container,
+keeping its contents through flight. Create: Liberate 26.2.607-fix1 optionally adds the **Emplacement Pod**.
 
 With Create installed, an **Anonymous Typewriter** links **Control Terminals** to one resident duty seat.
 

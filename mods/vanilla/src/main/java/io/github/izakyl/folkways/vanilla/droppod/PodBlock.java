@@ -4,8 +4,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
@@ -14,20 +16,37 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/** Two ordinary cells, with a persistent seat identity and cargo on the lower half. */
-public final class PodBlock extends Block implements net.minecraft.world.level.block.EntityBlock {
+/** Two ordinary cells, with any persistent seat identity or inventory on the lower half. */
+public class PodBlock extends Block implements net.minecraft.world.level.block.EntityBlock {
     public enum Kind {
-        CREW("crew_pod"), EMPLACEMENT("emplacement_pod");
+        CREW("crew_pod"), EMPLACEMENT("emplacement_pod"), SUPPLY("supply_pod");
 
         public final String id;
 
         Kind(String id) {
             this.id = id;
+        }
+    }
+
+    public static final BooleanProperty LANDED =
+        BooleanProperty.create("landed");
+
+    static final class Supply extends PodBlock {
+        Supply(Properties properties) {
+            super(Kind.SUPPLY, properties);
+            registerDefaultState(defaultBlockState().setValue(LANDED, false));
+        }
+
+        @Override
+        protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+            super.createBlockStateDefinition(builder);
+            builder.add(LANDED);
         }
     }
 
@@ -100,6 +119,11 @@ public final class PodBlock extends Block implements net.minecraft.world.level.b
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         level.setBlock(pos.above(), state.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER), 3);
+        if (kind == Kind.SUPPLY) {
+            // Supply pods are ordinary containers until the gate creates their flying entity.
+            if (level.getBlockEntity(pos) instanceof PodBlockEntity data) data.restore(stack);
+            return;
+        }
         if (level instanceof ServerLevel server) {
             DropPodEntity pod = DropPodEntity.createDocked(server, pos, kind, stack.getOrDefault(DropPodContent.PAYLOAD.get(), ""));
             if (pod != null && level.getBlockEntity(pos) instanceof PodBlockEntity data) data.bind(pod);
@@ -115,6 +139,15 @@ public final class PodBlock extends Block implements net.minecraft.world.level.b
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
                                                 BlockHitResult hit) {
+        if (kind == Kind.SUPPLY) {
+            BlockPos lower = lower(state) ? pos : pos.below();
+            if (level instanceof ServerLevel && level.getBlockEntity(lower) instanceof PodBlockEntity data) {
+                player.openMenu(new SimpleMenuProvider(
+                    (id, inventory, viewer) -> ChestMenu.threeRows(id, inventory, data.inventory()),
+                    getName()));
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide());
+        }
         if (kind != Kind.CREW) return InteractionResult.PASS;
         if (level instanceof ServerLevel server) {
             BlockPos lower = lower(state) ? pos : pos.below();
@@ -130,7 +163,13 @@ public final class PodBlock extends Block implements net.minecraft.world.level.b
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         if (level instanceof ServerLevel server) {
             BlockPos lower = lower(state) ? pos : pos.below();
-            DropPodEntity.at(server, lower).ifPresent(pod -> pod.unpack(player.isCreative()));
+            if (kind == Kind.SUPPLY) {
+                if (!player.isCreative() && level.getBlockEntity(lower) instanceof PodBlockEntity data) {
+                    popResource(level, lower, data.supplyStack());
+                }
+            } else {
+                DropPodEntity.at(server, lower).ifPresent(pod -> pod.unpack(player.isCreative()));
+            }
             BlockPos other = lower(state) ? pos.above() : pos.below();
             if (level.getBlockState(other).is(this)) level.setBlock(other, Blocks.AIR.defaultBlockState(), 3);
         }

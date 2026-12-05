@@ -1,36 +1,36 @@
 package io.github.izakyl.folkways.vanilla.droppod;
 
 import io.github.izakyl.folkways.core.base.persist.Reader;
-import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.combat.api.ColonyDamage;
-
+import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
-
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
-
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.core.Direction;
-
 import net.minecraft.world.phys.Vec3;
 
 public final class DropPodEntity extends Entity {
@@ -55,6 +55,16 @@ public final class DropPodEntity extends Entity {
     private int landedTicks;
 
     private UUID colony;
+    private final SimpleContainer supplies = new SimpleContainer(27);
+
+    public void loadSupplies(CompoundTag tag, Direction facing) {
+        loadSupplies(tag);
+        entityData.set(FACING, facing.get3DDataValue());
+    }
+
+    private void loadSupplies(CompoundTag tag) {
+        PodBlockEntity.readItems(tag, supplies, registryAccess());
+    }
 
     public DropPodEntity(EntityType<?> type, Level level) {
         super(type, level);
@@ -252,7 +262,7 @@ public final class DropPodEntity extends Entity {
 
     @Override
     public boolean isPickable() {
-        return docked();
+        return docked() && kind() != PodBlock.Kind.SUPPLY;
     }
 
     @Override
@@ -311,9 +321,32 @@ public final class DropPodEntity extends Entity {
             server.playSound(null, blockPosition(), SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 1, 1);
         }
         disembark();
-        if (kind() != PodBlock.Kind.CREW && !cargo().isEmpty()) {
+        if (kind() == PodBlock.Kind.SUPPLY) {
+            landSupplies(server);
+        } else if (kind() == PodBlock.Kind.EMPLACEMENT && !cargo().isEmpty()) {
             io.github.izakyl.folkways.vanilla.droppod.liberate.LiberatePayload.deliver(server, position(), cargo(), colony);
         }
+    }
+
+    private void landSupplies(ServerLevel server) {
+        var item = DropPodContent.stack(PodBlock.Kind.SUPPLY, "");
+        var block = ((BlockItem) item.getItem()).getBlock();
+        var state = block.defaultBlockState().setValue(PodBlock.LANDED, true)
+            .setValue(DropPodLauncher.FACING, facing());
+        var landing = PodLanding.supplyCell(server, position());
+        if (landing.isPresent()) {
+            BlockPos pos = landing.get();
+            item.set(DataComponents.CONTAINER,
+                ItemContainerContents.fromItems(supplies.getItems()));
+            server.setBlockAndUpdate(pos, state);
+            block.setPlacedBy(server, pos, state, null, item);
+        } else {
+            for (ItemStack stack : supplies.getItems()) {
+                if (!stack.isEmpty()) spawnAtLocation(stack);
+            }
+            spawnAtLocation(item);
+        }
+        discard();
     }
 
     @Override
@@ -326,6 +359,7 @@ public final class DropPodEntity extends Entity {
         entityData.set(FACING, tag.contains("facing") ? tag.getInt("facing") : Direction.NORTH.get3DDataValue());
         colony = tag.hasUUID("colony") ? tag.getUUID("colony") : null;
         landedTicks = tag.getInt("landed_ticks");
+        if (kind() == PodBlock.Kind.SUPPLY) loadSupplies(tag);
         moving = tag.hasUUID("carrier") ? tag.getUUID("carrier") : null;
         movingCell = moving == null ? null : net.minecraft.core.BlockPos.of(tag.getLong("carrier_cell"));
 
@@ -341,6 +375,7 @@ public final class DropPodEntity extends Entity {
         tag.putInt("facing", entityData.get(FACING));
         if (colony != null) tag.putUUID("colony", colony);
         tag.putInt("landed_ticks", landedTicks);
+        if (kind() == PodBlock.Kind.SUPPLY) PodBlockEntity.writeItems(tag, supplies, registryAccess());
         if (moving != null && movingCell != null) {
             tag.putUUID("carrier", moving);
             tag.putLong("carrier_cell", movingCell.asLong());

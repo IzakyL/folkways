@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import java.util.EnumMap;
 import java.util.Map;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.world.entity.EntityType;
@@ -13,9 +14,13 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.items.wrapper.InvWrapper;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -69,12 +74,25 @@ public final class DropPodContent {
 
     public static void install(IEventBus bus) {
         for (PodBlock.Kind kind : PodBlock.Kind.values()) {
-            if (kind != PodBlock.Kind.CREW && !OptionalIntegrations.CREATE_LIBERATE.enabled()) continue;
-            var block = BLOCKS.register(kind.id, () -> new PodBlock(kind, BlockBehaviour.Properties.of()
-                .strength(3).noOcclusion().noLootTable()));
+            if (kind == PodBlock.Kind.EMPLACEMENT && !OptionalIntegrations.CREATE_LIBERATE.enabled()) continue;
+            var block = BLOCKS.register(kind.id, () -> {
+                var properties = BlockBehaviour.Properties.of().strength(3).noOcclusion().noLootTable();
+                return kind == PodBlock.Kind.SUPPLY ? new PodBlock.Supply(properties) : new PodBlock(kind, properties);
+            });
             POD_BLOCKS.put(kind, block);
-            PODS.put(kind, ITEMS.register(kind.id, () -> new PodItem(block.get(), new Item.Properties().stacksTo(1))));
+            PODS.put(kind, ITEMS.register(kind.id, () -> {
+                var properties = new Item.Properties().stacksTo(1);
+                if (kind == PodBlock.Kind.SUPPLY) {
+                    properties.component(DataComponents.CONTAINER,
+                        ItemContainerContents.EMPTY);
+                }
+                return new PodItem(block.get(), properties);
+            }));
         }
+        bus.addListener(RegisterCapabilitiesEvent.class, event ->
+            event.registerBlockEntity(Capabilities.ItemHandler.BLOCK,
+                POD_BLOCK_ENTITY.get(), (pod, side) -> pod.supplies()
+                    ? new InvWrapper(pod.inventory()) : null));
         BLOCKS.register(bus);
         ITEMS.register(bus);
         BLOCK_ENTITIES.register(bus);

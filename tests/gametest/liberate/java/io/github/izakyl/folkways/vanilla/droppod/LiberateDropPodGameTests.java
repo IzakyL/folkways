@@ -50,10 +50,14 @@ public final class LiberateDropPodGameTests {
             ResourceLocation.fromNamespaceAndPath("createliberate", "stratagem_gatling_sentry")));
         helper.assertTrue(!LiberatePayload.matching(card, PodBlock.Kind.EMPLACEMENT).isEmpty(), "defensive card is accepted");
         helper.assertTrue(LiberatePayload.matching(card, PodBlock.Kind.CREW).isEmpty(), "crew pod does not accept defensive cards");
+        helper.assertTrue(LiberatePayload.matching(card, PodBlock.Kind.SUPPLY).isEmpty(), "supply pod does not accept defensive cards");
+        ItemStack support = new ItemStack(BuiltInRegistries.ITEM.get(
+            ResourceLocation.fromNamespaceAndPath("createliberate", "stratagem_apw1")));
         ItemStack orbital = new ItemStack(BuiltInRegistries.ITEM.get(
             ResourceLocation.fromNamespaceAndPath("createliberate", "stratagem_orbital_120mm_he_barrage")));
         for (PodBlock.Kind kind : PodBlock.Kind.values()) {
             helper.assertTrue(LiberatePayload.matching(orbital, kind).isEmpty(), "no pod carries an orbital strike: " + kind);
+            helper.assertTrue(LiberatePayload.matching(support, kind).isEmpty(), "no pod carries support weapons: " + kind);
         }
         helper.assertTrue(!DropPodContent.stack(PodBlock.Kind.EMPLACEMENT, "").isEmpty(), "optional pod registered");
         helper.succeed();
