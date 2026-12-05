@@ -28,15 +28,15 @@ CLIENT_JAR = Path.home() / ".gradle/caches/neoformruntime/artifacts/minecraft_1.
 LIBERATE_JARS = sorted(ROOT.glob(".blockwright-store/cache/*/createliberate-*.jar"))
 PREVIEWS = Path(os.environ.get("DROP_POD_PREVIEWS", tempfile.gettempdir()))
 SIDES = ("north", "south", "west", "east", "up", "down")
-VANILLA_SOURCES = ("iron_block", "anvil")
+VANILLA_SOURCES = ("iron_block", "anvil", "spruce_planks")
 LIBERATE_SHEET = "createliberate:entity/stratagem_materials"
 KEY_BLUE = 0x5A  # a key texel is (x, y, KEY_BLUE); hand-picked colours never use this blue
 LEAF_PIVOT = (2, 2, 8)
-PODS = ("crew_pod", "emplacement_pod", "armory_pod")
+PODS = ("crew_pod", "supply_pod", "emplacement_pod")
 # The mod's own launcher and crew pod keep the industrial style; the stratagem pods exist only with
 # Create: Liberate and are drawn only in its style.
-BASE_PODS = ("crew_pod",)
-LIBERATE_PODS = ("emplacement_pod", "armory_pod")
+BASE_PODS = ("crew_pod", "supply_pod")
+LIBERATE_PODS = ("emplacement_pod",)
 
 
 # ---------------------------------------------------------------- pixels
@@ -87,6 +87,7 @@ def vanilla_style(v):
     steel_tint = (0.93, 0.98, 1.06)
     steel = lambda x, y: shade(v("anvil", x, y), 1.32, steel_tint)
     dark = lambda x, y: shade(v("anvil", x, y), 0.95, steel_tint)
+    spruce = lambda x, y: v("spruce_planks", x, y)
 
     def casing(rim, inner, rivets=True):
         """A plate inside a two-pixel bevelled rim, riveted at the corners."""
@@ -115,6 +116,14 @@ def vanilla_style(v):
             return shade(iron(x, y), 0.55)
         return shade(stripe, 1.0 if row == 1 else 0.86)
 
+    def crate(x, y):
+        # A spruce crate with a thin iron edge and one strap across its middle.
+        if x in (0, 15) or y in (0, 15):
+            return shade(iron(x, y), 0.62)
+        if y in (7, 8):
+            return shade(iron(x, y), 0.9 if y == 7 else 0.7)
+        return spruce(x, y)
+
     def tread(x, y):
         # Raised diamond plate, like a vanilla iron trapdoor seen from above.
         if (x + y) % 4 == 0 and (x - y) % 8 == 0:
@@ -142,6 +151,9 @@ def vanilla_style(v):
     return {
         "collar": casing(iron, iron),
         "crew_pod": casing(iron, steel),
+        "supply_pod": casing(iron, spruce),
+        "supply_pod_inner": casing(steel, dark, rivets=False),
+        "supply_crate": crate,
         "leaf": tread,
         "launcher_lower": wall((13, 14, 15)),
         "launcher_upper": wall((0, 1, 2)),
@@ -152,7 +164,7 @@ def vanilla_style(v):
 
 def liberate_style():
     grey, black = (1, 0), (2, 0)
-    olive, green = (6, 1), (2, 1)
+    olive = (6, 1)
     # Hand-picked accents in Liberate's own swatch colours (no key blue).
     amber, ink = hexrgb("ccad3b"), hexrgb("2c3233")
     plate = lambda swatch: liberate(*swatch, 0)
@@ -166,7 +178,6 @@ def liberate_style():
     return {
         "collar": plate(grey),
         "emplacement_pod": plate(olive),
-        "armory_pod": plate(green),
         "emplacement_pod_band": hazard,
     }
 
@@ -237,6 +248,34 @@ def framed_box(style, start, end, name, role):
     return part
 
 
+def supply_pod_landed(style, collar):
+    """The supply pod after landing: the front door split open, crates stacked inside."""
+    name, inner = "supply_pod", "supply_pod_inner"
+    parts = [collar(0)]
+    for bottom, top in ((1, 14), (14, 27)):
+        parts.extend([
+            framed_box(style, (2, bottom, 2), (3, top, 13), name, name),
+            framed_box(style, (13, bottom, 2), (14, top, 13), name, name),
+            framed_box(style, (2, bottom, 13), (14, top, 14), name, name),
+        ])
+    parts.append(framed_box(style, (2, 27, 2), (14, 29, 14), name, name))
+    parts.append(collar(29))
+    # A shelf halfway up, then crates on the floor and on the shelf.
+    parts.append(framed_box(style, (3, 13, 3), (13, 14, 13), "supply_pod_shelf", inner))
+    for start, end in (((4, 1, 5), (11, 8, 12)), ((11, 1, 7), (13, 5, 12)), ((5, 8, 7), (10, 12, 12)),
+                       ((4, 14, 6), (10, 20, 12)), ((10, 14, 8), (13, 18, 12)), ((5, 20, 8), (9, 23, 12))):
+        size = "x".join(str(b - a) for a, b in zip(start, end))
+        parts.append(framed_box(style, start, end, f"supply_crate_{size}", "supply_crate"))
+    # The front door, split across: the lower leaf lies flat as a ramp, the upper leaf props up as an awning.
+    for door in (framed_box(style, (2, 0, -11), (14, 1, 2), "supply_pod_door", name),
+                 framed_box(style, (2, 28, -11), (14, 29, 2), "supply_pod_door", name)):
+        open_side = "up" if door["from"][1] == 0 else "down"
+        door["faces"][open_side] = framed_box(style, door["from"], door["to"], "supply_pod_door_inner",
+                                              "leaf")["faces"][open_side]
+        parts.append(door)
+    return parts
+
+
 def build_models(style, particles, pods, launcher):
     def collar(y):
         return framed_box(style, (2, y, 2), (14, y + 1, 14), "drop_pod_collar", "collar")
@@ -262,6 +301,9 @@ def build_models(style, particles, pods, launcher):
                 parts.append(framed_box(style, (2, bottom, 2), (14, top, 14), name, name))
         parts.append(collar(29))
         style.models[name] = (particles(name, parts), parts)
+        if name == "supply_pod":
+            landed = supply_pod_landed(style, collar)
+            style.models["supply_pod_landed"] = (particles(name, landed), landed)
 
     if not launcher:
         return
@@ -331,7 +373,7 @@ def model_json(particle, parts):
             "elements": elements}
 
 
-GENERATED = ("crew_pod_", "emplacement_pod_", "armory_pod_", "drop_pod_")
+GENERATED = ("crew_pod_", "supply_pod_", "emplacement_pod_", "armory_pod_", "drop_pod_")
 
 
 def write_style(style):
@@ -519,9 +561,13 @@ def build_previews(previews, base, compat):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     owner = {**{name: base for name in BASE_PODS}, **{name: compat for name in LIBERATE_PODS}}
 
-    pods = scene_for("pods", (0, 0, 0.95), (3, -9, 3), 5.4, (1500, 750))
+    pods = scene_for("pods", (0.45, 0, 0.95), (3, -9, 3), 6.6, (1500, 750))
     for i, name in enumerate(PODS):
         previews.add_model(pods, owner[name], name, ((i - 1.5) * 1.25, 0, 0))
+    previews.add_model(pods, base, "supply_pod_landed", (2.4, 0, 0))
+
+    landed = scene_for("supply_pod_landed", (0, -0.3, 0.9), (3, -7, 3), 3.2, (1000, 1000))
+    previews.add_model(landed, base, "supply_pod_landed")
 
     loaded = scene_for("launchers", (2.25, 0, 1.4), (4, -6, 5), 6.4, (1500, 1000))
     for i, name in enumerate(PODS):
@@ -535,7 +581,7 @@ def build_previews(previews, base, compat):
     bottom = scene_for("launcher_bottom", (0, 0, 0.55), (4, -7, -4), 3.5, (900, 1000))
     previews.add_gate(bottom, base, True)
     previews.add_model(bottom, base, "crew_pod", (0, 0, -15 / 16))
-    scenes = [pods, loaded, gate, bottom]
+    scenes = [pods, landed, loaded, gate, bottom]
 
     bpy.context.window.scene = scenes[0]
     bpy.context.preferences.filepaths.save_version = 0
@@ -575,6 +621,9 @@ if __name__ == "__main__":
         build_models(compat, first_sprite, LIBERATE_PODS, launcher=False)
         for name in LIBERATE_PODS:
             (ASSETS / f"models/block/{name}.json").unlink(missing_ok=True)
+        for retired in ("armory_pod", "bombard_shell"):
+            (ASSETS / f"models/item/{retired}.json").unlink(missing_ok=True)
+            (ASSETS / f"models/block/{retired}.json").unlink(missing_ok=True)
         write_style(base)
         write_item_models()
         write_liberate_pack(compat)

@@ -1,11 +1,11 @@
 {
   "parent": "minecraft:block/block",
   "textures": {
-    "particle": "folkways_vanilla:droppod_liberate/drop_pod_collar_12x1_0_liberate",
-    "drop_pod_collar_12x1_0": "folkways_vanilla:droppod_liberate/drop_pod_collar_12x1_0_liberate",
-    "drop_pod_collar_12x12_2": "folkways_vanilla:droppod_liberate/drop_pod_collar_12x12_2_liberate",
-    "armory_pod_12x14_0": "folkways_vanilla:droppod_liberate/armory_pod_12x14_0_liberate",
-    "armory_pod_12x12_2": "folkways_vanilla:droppod_liberate/armory_pod_12x12_2_liberate"
+    "particle": "minecraft:block/anvil",
+    "drop_pod_collar_12x1_0": "folkways_vanilla:block/drop_pod_collar_12x1_0",
+    "drop_pod_collar_12x12_2": "folkways_vanilla:block/drop_pod_collar_12x12_2",
+    "supply_pod_12x14_0": "folkways_vanilla:block/supply_pod_12x14_0",
+    "supply_pod_12x12_2": "folkways_vanilla:block/supply_pod_12x12_2"
   },
   "elements": [
     {
@@ -95,7 +95,7 @@
             14,
             14
           ],
-          "texture": "#armory_pod_12x14_0"
+          "texture": "#supply_pod_12x14_0"
         },
         "south": {
           "uv": [
@@ -104,7 +104,7 @@
             14,
             14
           ],
-          "texture": "#armory_pod_12x14_0"
+          "texture": "#supply_pod_12x14_0"
         },
         "west": {
           "uv": [
@@ -113,7 +113,7 @@
             14,
             14
           ],
-          "texture": "#armory_pod_12x14_0"
+          "texture": "#supply_pod_12x14_0"
         },
         "east": {
           "uv": [
@@ -122,7 +122,7 @@
             14,
             14
           ],
-          "texture": "#armory_pod_12x14_0"
+          "texture": "#supply_pod_12x14_0"
         },
         "up": {
           "uv": [
@@ -131,7 +131,7 @@
             14,
             14
           ],
-          "texture": "#armory_pod_12x12_2"
+          "texture": "#supply_pod_12x12_2"
         },
         "down": {
           "uv": [
@@ -140,7 +140,7 @@
             14,
             14
           ],
-          "texture": "#armory_pod_12x12_2"
+          "texture": "#supply_pod_12x12_2"
         }
       }
     },
@@ -163,7 +163,7 @@
             14,
             14
           ],
-          "texture": "#armory_pod_12x14_0"
+          "texture": "#supply_pod_12x14_0"
         },
         "south": {
           "uv": [
@@ -172,7 +172,7 @@
             14,
             14
           ],
-          "texture": "#armory_pod_12x14_0"
+          "texture": "#supply_pod_12x14_0"
         },
         "west": {
           "uv": [
@@ -181,7 +181,7 @@
             14,
             14
           ],
-          "texture": "#armory_pod_12x14_0"
+          "texture": "#supply_pod_12x14_0"
         },
         "east": {
           "uv": [
@@ -190,7 +190,7 @@
             14,
             14
           ],
-          "texture": "#armory_pod_12x14_0"
+          "texture": "#supply_pod_12x14_0"
         },
         "up": {
           "uv": [
@@ -199,7 +199,7 @@
             14,
             14
           ],
-          "texture": "#armory_pod_12x12_2"
+          "texture": "#supply_pod_12x12_2"
         },
         "down": {
           "uv": [
@@ -208,7 +208,7 @@
             14,
             14
           ],
-          "texture": "#armory_pod_12x12_2"
+          "texture": "#supply_pod_12x12_2"
         }
       }
     },

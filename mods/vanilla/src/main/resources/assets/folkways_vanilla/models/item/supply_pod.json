@@ -1,5 +1,5 @@
 {
-  "parent": "folkways_vanilla:block/armory_pod",
+  "parent": "folkways_vanilla:block/supply_pod",
   "display": {
     "gui": {
       "rotation": [

@@ -8,9 +8,7 @@
         "folkways_vanilla:droppod_liberate/emplacement_pod_12x13_0",
         "folkways_vanilla:droppod_liberate/emplacement_pod_12x12_2",
         "folkways_vanilla:droppod_liberate/drop_pod_emplacement_pod_band",
-        "folkways_vanilla:droppod_liberate/emplacement_pod_12x12_0",
-        "folkways_vanilla:droppod_liberate/armory_pod_12x14_0",
-        "folkways_vanilla:droppod_liberate/armory_pod_12x12_2"
+        "folkways_vanilla:droppod_liberate/emplacement_pod_12x12_0"
       ],
       "palette_key": "folkways_vanilla:droppod_liberate/key",
       "permutations": {
