@@ -16,6 +16,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackSource;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
@@ -52,6 +54,7 @@ final class DropPodClient {
     }
 
     private static void renderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(DropPodContent.POD_BLOCK_ENTITY.get(), context -> new PlacedPodRenderer());
         event.registerBlockEntityRenderer(DropPodContent.LAUNCHER_ENTITY.get(), context -> new LauncherRenderer());
         event.registerEntityRenderer(DropPodContent.POD_ENTITY.get(), PodRenderer::new);
     }
@@ -65,6 +68,26 @@ final class DropPodClient {
             buffers.getBuffer(Sheets.cutoutBlockSheet()), null, baked, 1, 1, 1, light, overlay);
     }
 
+    private static final class PlacedPodRenderer implements BlockEntityRenderer<PodBlockEntity> {
+        @Override
+        public void render(PodBlockEntity pod, float partial, PoseStack pose, MultiBufferSource buffers,
+                           int light, int overlay) {
+            var state = pod.getBlockState();
+            if (!PodBlock.lower(state)) return;
+            pose.pushPose();
+            pose.translate(.5, 0, .5);
+            pose.mulPose(Axis.YP.rotationDegrees(180 - state.getValue(BlockStateProperties.HORIZONTAL_FACING).toYRot()));
+            pose.translate(-.5, 0, -.5);
+            PodLabel.draw(((PodBlock) state.getBlock()).kind(), pod.cargo(), pose, buffers, light, overlay);
+            pose.popPose();
+        }
+
+        @Override
+        public AABB getRenderBoundingBox(PodBlockEntity pod) {
+            return new AABB(pod.getBlockPos()).expandTowards(0, 1, 0);
+        }
+    }
+
     private static final class LauncherRenderer implements BlockEntityRenderer<LauncherBlockEntity> {
         @Override
         public void render(LauncherBlockEntity launcher, float partial, PoseStack pose, MultiBufferSource buffers,
@@ -74,9 +97,12 @@ final class DropPodClient {
                 pose.pushPose();
                 pose.translate(.5, .125, .5);
                 pose.mulPose(Axis.YP.rotationDegrees(180 - stored.state().getValue(
-                    net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING).toYRot()));
+                    BlockStateProperties.HORIZONTAL_FACING).toYRot()));
                 pose.translate(-.5, 0, -.5);
-                draw(((PodBlock) stored.state().getBlock()).kind().id, pose, buffers, light, overlay);
+                var kind = ((PodBlock) stored.state().getBlock()).kind();
+                draw(kind.id, pose, buffers, light, overlay);
+                PodLabel.draw(kind, stored.nbt() == null ? "" : stored.nbt().getString("cargo"),
+                    pose, buffers, light, overlay);
                 pose.popPose();
             }
             if (!DropPodLauncher.lower(launcher.getBlockState())) return;
@@ -110,6 +136,7 @@ final class DropPodClient {
                 pose.mulPose(Axis.YP.rotationDegrees(180 - pod.facing().toYRot()));
                 pose.translate(-.5, 0, -.5);
                 draw(pod.kind().id, pose, buffers, light, OverlayTexture.NO_OVERLAY);
+                PodLabel.draw(pod.kind(), pod.cargo(), pose, buffers, light, OverlayTexture.NO_OVERLAY);
                 pose.popPose();
             }
             super.render(pod, yaw, partial, pose, buffers, light);

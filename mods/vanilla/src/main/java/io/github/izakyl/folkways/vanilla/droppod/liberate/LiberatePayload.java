@@ -1,12 +1,17 @@
 package io.github.izakyl.folkways.vanilla.droppod.liberate;
 
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 public final class LiberatePayload {
+    private static final Map<String, Optional<ResourceLocation>> ICONS = new ConcurrentHashMap<>();
     private static final ThreadLocal<Vec3> LANDING = new ThreadLocal<>();
 
     private LiberatePayload() {
@@ -22,6 +27,26 @@ public final class LiberatePayload {
         Class<?> cls = Class.forName(TYPE);
         return Boolean.TRUE.equals(cls.getMethod("isValidId", String.class).invoke(null, id))
             ? cls.getMethod("byId", String.class).invoke(null, id) : null;
+    }
+
+    public static Optional<ResourceLocation> icon(String id) {
+        if (id.isEmpty()) return Optional.empty();
+        return ICONS.computeIfAbsent(id, LiberatePayload::resolveIcon);
+    }
+
+    private static Optional<ResourceLocation> resolveIcon(String id) {
+        try {
+            Object type = type(id);
+            if (type != null) {
+                String path = (String) type.getClass().getMethod("getCommandIconPath").invoke(type);
+                if (path != null && path.endsWith(".png")) {
+                    return Optional.ofNullable(ResourceLocation.tryBuild("createliberate",
+                        path.substring(0, path.length() - 4)));
+                }
+            }
+        } catch (ReflectiveOperationException ignored) {
+        }
+        return Optional.empty();
     }
 
     public static net.minecraft.network.chat.Component name(String id) {

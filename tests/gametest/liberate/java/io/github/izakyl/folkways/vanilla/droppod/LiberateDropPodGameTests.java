@@ -8,12 +8,14 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import io.github.izakyl.folkways.core.testing.Cleanup;
+import java.nio.file.Files;
 import java.util.List;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -26,6 +28,20 @@ public final class LiberateDropPodGameTests {
     @SubscribeEvent
     public static void register(RegisterGameTestsEvent event) {
         event.register(LiberateDropPodGameTests.class);
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void stratagemIconsResolve(GameTestHelper helper) {
+        var mod = ModList.get().getModFileById("createliberate").getFile();
+        for (String id : List.of("orbital_laser", "gatling_sentry", "apw1")) {
+            var expected = ResourceLocation.fromNamespaceAndPath("createliberate", "item/stratagem_" + id + "_icon");
+            helper.assertTrue(LiberatePayload.icon(id).filter(expected::equals).isPresent(),
+                "icon resolves for " + id);
+            helper.assertTrue(Files.isRegularFile(mod.findResource("assets", expected.getNamespace(),
+                "textures", expected.getPath() + ".png")), "icon exists for " + id);
+        }
+        helper.assertTrue(LiberatePayload.icon("not_a_stratagem").isEmpty(), "unknown stratagem has no icon");
+        helper.succeed();
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")

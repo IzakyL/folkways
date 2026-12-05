@@ -46,7 +46,8 @@ public final class DropPodEntity extends Entity {
         SynchedEntityData.defineId(DropPodEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> FACING =
         SynchedEntityData.defineId(DropPodEntity.class, EntityDataSerializers.INT);
-    private String cargo = "";
+    private static final EntityDataAccessor<String> CARGO =
+        SynchedEntityData.defineId(DropPodEntity.class, EntityDataSerializers.STRING);
     private UUID moving;
     private BlockPos movingCell;
     private int missingTicks;
@@ -66,6 +67,7 @@ public final class DropPodEntity extends Entity {
         builder.define(PHASE, 0);
         builder.define(KIND, 0);
         builder.define(FACING, Direction.NORTH.get3DDataValue());
+        builder.define(CARGO, "");
     }
 
     public boolean docked() {
@@ -89,7 +91,7 @@ public final class DropPodEntity extends Entity {
     }
 
     public String cargo() {
-        return cargo;
+        return entityData.get(CARGO);
     }
 
     public static Optional<DropPodEntity> at(ServerLevel level, BlockPos pos) {
@@ -116,7 +118,7 @@ public final class DropPodEntity extends Entity {
         if (pod == null) return null;
         pod.anchor = WorldSpaces.at(level, pos);
         pod.entityData.set(KIND, kind.ordinal());
-        pod.cargo = cargo;
+        pod.entityData.set(CARGO, cargo);
         if (PodBlock.lower(level.getBlockState(pos)) || DropPodLauncher.lower(level.getBlockState(pos))) {
             pod.entityData.set(FACING, level.getBlockState(pos).getValue(
                 net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING).get3DDataValue());
@@ -212,7 +214,7 @@ public final class DropPodEntity extends Entity {
     public void unpack(boolean creative) {
         if (!docked()) return;
         disembark();
-        ItemStack stack = DropPodContent.stack(kind(), cargo);
+        ItemStack stack = DropPodContent.stack(kind(), cargo());
         if (!creative && !stack.isEmpty()) level().addFreshEntity(new ItemEntity(level(), getX(), getY(), getZ(), stack));
         discard();
     }
@@ -309,8 +311,8 @@ public final class DropPodEntity extends Entity {
             server.playSound(null, blockPosition(), SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 1, 1);
         }
         disembark();
-        if (kind() != PodBlock.Kind.CREW && !cargo.isEmpty()) {
-            io.github.izakyl.folkways.vanilla.droppod.liberate.LiberatePayload.deliver(server, position(), cargo, colony);
+        if (kind() != PodBlock.Kind.CREW && !cargo().isEmpty()) {
+            io.github.izakyl.folkways.vanilla.droppod.liberate.LiberatePayload.deliver(server, position(), cargo(), colony);
             if (kind() == PodBlock.Kind.BOMBARD) discard();
         }
     }
@@ -321,7 +323,7 @@ public final class DropPodEntity extends Entity {
         anchor = WorldPos.load(Reader.of(tag.getCompound("anchor"))).orElse(null);
         launchGate = WorldPos.load(Reader.of(tag.getCompound("gate"))).orElse(null);
         entityData.set(KIND, tag.getInt("kind"));
-        cargo = tag.getString("cargo");
+        entityData.set(CARGO, tag.getString("cargo"));
         entityData.set(FACING, tag.contains("facing") ? tag.getInt("facing") : Direction.NORTH.get3DDataValue());
         colony = tag.hasUUID("colony") ? tag.getUUID("colony") : null;
         landedTicks = tag.getInt("landed_ticks");
@@ -336,7 +338,7 @@ public final class DropPodEntity extends Entity {
         if (anchor != null) tag.put("anchor", anchor.save());
         if (launchGate != null) tag.put("gate", launchGate.save());
         tag.putInt("kind", entityData.get(KIND));
-        tag.putString("cargo", cargo);
+        tag.putString("cargo", cargo());
         tag.putInt("facing", entityData.get(FACING));
         if (colony != null) tag.putUUID("colony", colony);
         tag.putInt("landed_ticks", landedTicks);
