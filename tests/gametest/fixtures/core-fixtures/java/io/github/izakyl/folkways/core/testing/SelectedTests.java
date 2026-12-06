@@ -40,7 +40,8 @@ public final class SelectedTests {
                     throw new IllegalArgumentException("Unclosed GameTest regex in " + selection);
                 }
                 Pattern pattern = Pattern.compile(selection.substring(start + 1, end), Pattern.CASE_INSENSITIVE);
-                selectors.add(test -> pattern.matcher(qualifiedName(test)).matches());
+                selectors.add(test -> pattern.matcher(qualifiedName(test)).matches()
+                    || pattern.matcher(test.testName()).matches());
                 end++;
                 while (end < selection.length() && Character.isWhitespace(selection.charAt(end))) {
                     end++;
@@ -69,9 +70,12 @@ public final class SelectedTests {
     }
 
     private static boolean matchesName(TestFunction test, String name) {
+        if (name.equals(test.testName())) {
+            return true;
+        }
         Method method = METHODS.get(test);
         if (method == null) {
-            return name.equals(test.testName());
+            return false;
         }
         Class<?> type = method.getDeclaringClass();
         return name.equals(type.getName()) || name.equals(type.getSimpleName()) || name.equals(qualifiedName(test))

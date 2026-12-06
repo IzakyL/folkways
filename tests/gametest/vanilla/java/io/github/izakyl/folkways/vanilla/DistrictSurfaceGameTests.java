@@ -47,6 +47,7 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -252,11 +253,33 @@ public final class DistrictSurfaceGameTests {
         printCottage(helper, Direction.SOUTH, false, true);
     }
 
+    private static void clearCliffFixture(ServerLevel level, BlockPos origin) {
+        for (BlockPos at : BlockPos.betweenClosed(origin.offset(-2, -25, -2), origin.offset(18, 25, 18))) {
+            if (!level.getBlockState(at).isAir()) {
+                level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
+            }
+        }
+    }
+
     private static void printCottage(GameTestHelper helper, Direction direction, boolean cut, boolean survival) {
         var level = helper.getLevel();
         BlockPos origin = helper.absolutePos(new BlockPos(5, 1, 5)).atY(80);
+        if (survival) {
+            // The high-altitude fixture is outside the structure that the GameTest runner clears.
+            // Unfinished orders can leave blocks behind even when the colony and completed buildings are removed.
+            clearCliffFixture(level, origin);
+        }
         Set<SurfaceCell> painted = new HashSet<>();
         var colony = Colonies.mint(level.getServer());
+        Runnable clear = () -> {
+            colony.raze();
+            painted.forEach(cell -> level.setBlockAndUpdate(cell.block(), Blocks.AIR.defaultBlockState()));
+            if (survival) {
+                clearCliffFixture(level, origin);
+            }
+        };
+        Runnable[] cleanup = {clear};
+        Cleanup.on(helper, () -> cleanup[0].run());
         for (int x = 0; x < 15; x++) {
             for (int z = 0; z < 15; z++) {
                 BlockPos at = direction == Direction.DOWN ? origin.offset(x, 0, z) : origin.offset(x, z, 0);
@@ -288,19 +311,22 @@ public final class DistrictSurfaceGameTests {
             false, false, false, survival ? "build" : "print");
         helper.assertTrue(result.applied(), "paint mounted district: " + result.reason());
         var district = Districts.all(colony).getFirst();
-        helper.assertTrue(district.atlas().roads().streets().containsKey(district.atlas().roads().streets().entrySet().stream()
-                    .filter(entry -> entry.getKey().equals(entry.getValue().parent()) && entry.getValue().pattern().isEmpty())
-                    .map(Map.Entry::getKey).findFirst().orElseThrow()),
-            "mounted lots leave a natural street connection clear");
+        var naturalStreet = district.atlas().roads().streets().entrySet().stream()
+            .filter(entry -> entry.getKey().equals(entry.getValue().parent()) && entry.getValue().pattern().isEmpty())
+            .map(Map.Entry::getKey).findFirst();
+        helper.assertTrue(naturalStreet.isPresent(),
+            "mounted lots leave a natural street connection clear: " + district.atlas().roads());
         var lots = district.plan().lots().stream().filter(lot -> lot.normal() == direction && !lot.role().isEmpty())
             .toList();
         helper.assertTrue(!lots.isEmpty(), "mounted lots have house roles");
         helper.assertTrue(lots.stream().noneMatch(lot -> Districts.mayStart(level, colony, district, lot, Set.of())),
             "survival construction waits for later street network");
-        BlockPos start = district.atlas().roads().streets().entrySet().stream()
-            .filter(entry -> entry.getKey().equals(entry.getValue().parent()) && entry.getValue().pattern().isEmpty())
-            .map(Map.Entry::getKey).findFirst().orElseThrow();
+        BlockPos start = naturalStreet.orElseThrow();
         var resident = PersonBody.RESIDENT.get().create(level);
+        cleanup[0] = () -> {
+            resident.discard();
+            clear.run();
+        };
         resident.setNoAi(true);
         resident.moveTo(start.getX() + 0.5, start.getY(), start.getZ() + 0.5);
         if (survival) {
@@ -331,7 +357,7 @@ public final class DistrictSurfaceGameTests {
         boolean[] ready = {!survival};
         Set<UUID> constructionTargets = new HashSet<>();
         Map<UUID, Set<UUID>> dependencies = new HashMap<>();
-        Cleanup.on(helper, () -> {
+        cleanup[0] = () -> {
             closed[0] = true;
             if (labor != null) {
                 labor.close();
@@ -339,14 +365,14 @@ public final class DistrictSurfaceGameTests {
             resident.discard();
             Buildings.all(colony).forEach(building -> building.cells().forEach(at ->
                 level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState())));
-            colony.raze();
-            painted.forEach(cell -> level.setBlockAndUpdate(cell.block(), Blocks.AIR.defaultBlockState()));
-        });
+            clear.run();
+        };
         helper.onEachTick(() -> {
             if (closed[0]) {
                 return;
             }
             if (labor != null && ready[0]) {
+                helper.assertTrue(resident.isAlive(), "resident survived cliff construction at " + resident.position());
                 var previousRoute = labor.route(resident);
                 labor.tick();
                 // Leisure walks between jobs may fail to find a way; only construction work is held to reachability.

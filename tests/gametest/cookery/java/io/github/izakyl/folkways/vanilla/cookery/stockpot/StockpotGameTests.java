@@ -934,8 +934,13 @@ public final class StockpotGameTests {
             helper.assertValueEqual(matching, (long) ready.plan.portions(), "every separately served native portion retains its exact components: " + recipe);
             NativeCookingMatrix.count(expected, actualProduct);
             NativeCookingMatrix.inventory(helper, ready.pack, expected, recipe);
-            helper.assertTrue(ready.level.getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(ready.cell).inflate(3)).isEmpty(),
-                "all native products and containers reach actual logistics without loose duplicates: " + recipe);
+            // Other fixtures share this GameTest world and can leave unrelated loose items.
+            var drops = ready.level.getEntitiesOfClass(ItemEntity.class,
+                new net.minecraft.world.phys.AABB(ready.cell).inflate(3),
+                drop -> expected.containsKey(drop.getItem().getItem()));
+            helper.assertTrue(drops.isEmpty(),
+                "all native products and containers reach actual logistics without loose duplicates: " + recipe + " "
+                    + drops.stream().map(drop -> drop.getItem() + " at " + drop.position()).toList());
         });
     }
     private static void afterCooking(Rig rig, Consumer<Rig> assertion) {

@@ -1,16 +1,18 @@
 package io.github.izakyl.folkways.core.shell.create.actuator;
 
-import com.simibubi.create.content.contraptions.gantry.GantryCarriageBlock;
+import static io.github.izakyl.folkways.core.shell.create.actuator.ActuatorFixture.create;
+import static io.github.izakyl.folkways.core.shell.create.actuator.ActuatorFixture.gantry;
+import static io.github.izakyl.folkways.core.shell.create.actuator.ActuatorFixture.lever;
+import static io.github.izakyl.folkways.core.shell.create.actuator.ActuatorFixture.sensor;
+
 import com.simibubi.create.content.contraptions.piston.MechanicalPistonBlockEntity;
 import com.simibubi.create.content.kinetics.base.DirectionalAxisKineticBlock;
-import com.simibubi.create.content.kinetics.gantry.GantryShaftBlock;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.internal.ColonyData;
 import io.github.izakyl.folkways.core.facility.api.Controls;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import io.github.izakyl.folkways.core.facility.api.DefinitionCodec;
 import io.github.izakyl.folkways.core.facility.api.FacilityExtent;
-import io.github.izakyl.folkways.core.facility.api.control.Motion;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
 import io.github.izakyl.folkways.core.testing.Cleanup;
@@ -26,15 +28,11 @@ import java.util.Map;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
@@ -119,8 +117,7 @@ public final class ComposedActuatorGameTests {
             "routines", Map.of("move", Map.of("source", ScriptedFacilityFixture.POSITION_SOURCE, "with", settings)),
             "triggers", Map.of("move", Map.of("kind", "manual", "routine", "move"))));
         if (staffed) {
-            level.setBlockAndUpdate(resident.blockPosition(), create("white_seat"));
-            data.put("posts", Map.of("desk", Map.of("stance", Map.of("seat_block", cells(resident.blockPosition().subtract(origin))),
+            data.put("posts", Map.of("desk", Map.of("stance", Map.of("footing", cells(fixture.body.mob().blockPosition().subtract(origin))),
                 "controls", List.of("goX", "goZ", "goY"), "staffing", "standing")));
         }
         var service = DefinedFacilities.of(colony).orElseThrow();
@@ -173,8 +170,7 @@ public final class ComposedActuatorGameTests {
                     helper.assertTrue(reading.position() >= 1 && reading.position() <= zGoal + 0.25,
                         "resume continues from the remaining Z travel: " + reading.position());
                     if (staffed && reading.moving() && restarted.count > 0) {
-                        // A seated rider sits below its seat's cell; the seat itself is the post.
-                        helper.assertTrue(resident.getVehicle() != null && resident.getVehicle().blockPosition().equals(desk),
+                        helper.assertTrue(resident.blockPosition().equals(desk),
                             "the restored resident drives Z from the staffed post");
                     }
                 });
@@ -326,40 +322,6 @@ public final class ComposedActuatorGameTests {
         }).thenSucceed();
     }
 
-    public static void gantry(ServerLevel level, BlockPos start, Direction axis, BlockPos input) {
-        for (int i = 0; i < 7; i++) {
-            level.setBlockAndUpdate(start.relative(axis, i), create("gantry_shaft")
-                .setValue(GantryShaftBlock.FACING, axis).setValue(GantryShaftBlock.PART, i == 0
-                    ? GantryShaftBlock.Part.START : i == 6 ? GantryShaftBlock.Part.END : GantryShaftBlock.Part.MIDDLE));
-        }
-        BlockState carriage = create("gantry_carriage").setValue(GantryCarriageBlock.FACING, Direction.UP);
-        if (GantryCarriageBlock.getValidGantryShaftAxis(carriage) != axis.getAxis()) {
-            carriage = carriage.cycle(DirectionalAxisKineticBlock.AXIS_ALONG_FIRST_COORDINATE);
-        }
-        level.setBlockAndUpdate(start.above(), carriage);
-        if (input != null) {
-            lever(level, input);
-        }
-        var clutch = start.relative(axis, 8);
-        level.setBlockAndUpdate(clutch, create("clutch").setValue(BlockStateProperties.AXIS, axis.getAxis())
-            .setValue(BlockStateProperties.POWERED, level.hasNeighborSignal(clutch)));
-        level.setBlockAndUpdate(start.relative(axis, 7), create("shaft")
-            .setValue(BlockStateProperties.AXIS, axis.getAxis()));
-        level.setBlockAndUpdate(start.relative(axis, 9), create("creative_motor")
-            .setValue(BlockStateProperties.FACING, axis.getOpposite()));
-    }
-
-    private static void lever(ServerLevel level, BlockPos pos) {
-        level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
-        level.setBlockAndUpdate(pos, Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR)
-            .setValue(LeverBlock.POWERED, true));
-    }
-
-    public static Motion sensor(ServerLevel level, BlockPos at) {
-        return Controls.motion(level, WorldPos.of(level, at)).stream()
-            .filter(sensor -> sensor.part().equals("motion")).findFirst().orElseThrow();
-    }
-
     private static Map<String, Object> rate(String channel) {
         return Map.of("channel", channel, "stop", true, "rates",
             List.of(Map.of("value", false, "velocity", 0.03125, "start_ticks", 2, "stop_ticks", 2)));
@@ -375,9 +337,5 @@ public final class ComposedActuatorGameTests {
 
     private static Value point(BlockPos pos) {
         return Value.of(pos.getX(), pos.getY(), pos.getZ());
-    }
-
-    private static BlockState create(String id) {
-        return BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:" + id)).defaultBlockState();
     }
 }
