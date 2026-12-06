@@ -206,7 +206,7 @@ Folkways also works with about thirty other mods, from Create and Create Aeronau
 storage networks, accessories and client tools. See [Integrations](docs/INTEGRATIONS.md) for what each one
 adds, how to use it in game and the versions it needs.
 
-With Create installed, an **Anonymous Typewriter** links **Control Terminals** to one resident duty seat.
+With Create and Create Simulated (bundled with Create Aeronautics) installed, an **Anonymous Typewriter** links **Control Terminals** to one resident duty seat.
 
 ## Building from source
 

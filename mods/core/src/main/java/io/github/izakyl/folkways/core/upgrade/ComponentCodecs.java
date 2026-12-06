@@ -13,7 +13,4 @@ public final class ComponentCodecs {
         return NamespaceIds.codec(current);
     }
 
-    public static <A> Codec<A> filterTag(Codec<A> current) {
-        return NamespaceIds.codec(current);
-    }
 }

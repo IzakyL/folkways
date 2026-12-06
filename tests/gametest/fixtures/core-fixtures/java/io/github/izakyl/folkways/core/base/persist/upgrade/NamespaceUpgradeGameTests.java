@@ -41,8 +41,8 @@ public final class NamespaceUpgradeGameTests {
                    keenness:{"folkways:farming":4}},"folkways:body_state":{Perks:{
                    vocations:{"folkways:crafting":{xp:123,level:0,labor_remainder:0,owned:[]}},
                    global:{xp:0,level:0,labor_remainder:0,owned:[]}}}},
-                 Inventory:[{id:"folkways:tag_filter",count:3,components:{
-                   "folkways:filter_tag":"folkways:resident_food","!folkways:book_gesture":{}}}],
+                 Inventory:[{id:"folkways:colony_book",count:3,components:{
+                   "!folkways:book_gesture":{}}}],
                  palette:[{Name:"folkways:creative_supply_box",Properties:{}}],
                  filters:["tfolkways:resident_food","ifolkways:colony_book"],
                  settings:{items:[{query:"#folkways:resident_food | folkways:colony_book"}]},
@@ -72,10 +72,8 @@ public final class NamespaceUpgradeGameTests {
                 .getCompound("Perks").getCompound("vocations")
                 .getCompound("folkways_vanilla:crafting").getInt("xp") == 123, surface + " perk track");
             var stack = raw.getList("Inventory", 10).getCompound(0);
-            helper.assertValueEqual(stack.getString("id"), "folkways_core:tag_filter", surface + " item id");
+            helper.assertValueEqual(stack.getString("id"), "folkways_core:colony_book", surface + " item id");
             helper.assertTrue(stack.getInt("count") == 3, surface + " stack count");
-            helper.assertValueEqual(stack.getCompound("components").getString("folkways_core:filter_tag"),
-                "folkways_vanilla:resident_food", surface + " component id and contents");
             helper.assertTrue(stack.getCompound("components").contains("!folkways_core:book_gesture"),
                 surface + " removed component key");
             helper.assertValueEqual(raw.getList("palette", 10).getCompound(0).getString("Name"),
@@ -189,8 +187,8 @@ public final class NamespaceUpgradeGameTests {
         CompoundTag raw = TagParser.parseTag("""
             {colonies:[{keeps:{"folkways:front":{drawn:{holding:{food:{items:[
               {query:"#folkways:resident_food | folkways:colony_book"}]} }},settings:{"folkways:farming":{
-              food:{items:[{query:"folkways:tag_filter | folkways:unknown_query_test | folkways:resident_*"}]}}}}}}],
-              query:"folkways:colony_book | folkways:tag_filter"}
+              food:{items:[{query:"folkways:colony_book | folkways:unknown_query_test | folkways:resident_*"}]}}}}}}],
+              query:"folkways:colony_book | minecraft:stone"}
             """);
         Upgrades.upgrade(Surface.COLONY_REGISTRY, raw, 2);
         var keeps = raw.getList("colonies", 10).getCompound(0).getCompound("keeps");
@@ -203,9 +201,9 @@ public final class NamespaceUpgradeGameTests {
             "#folkways_vanilla:resident_food | folkways_core:colony_book", "drawn settings query normalizes");
         helper.assertValueEqual(facilities.getCompound("colony").getCompound("folkways_vanilla:farming")
             .getCompound("food").getList("value", 8).getString(0),
-            "qfolkways_core:tag_filter | folkways:unknown_query_test | folkways:resident_*",
+            "qfolkways_core:colony_book | folkways:unknown_query_test | folkways:resident_*",
             "scoped settings use all installed mappings and preserve unknown/wildcard ids");
-        helper.assertValueEqual(raw.getString("query"), "folkways:colony_book | folkways:tag_filter",
+        helper.assertValueEqual(raw.getString("query"), "folkways:colony_book | minecraft:stone",
             "unrelated query text is not a ColonySettings payload");
         helper.succeed();
     }
@@ -260,14 +258,14 @@ public final class NamespaceUpgradeGameTests {
         BlockEntity restored = BlockEntity.loadStatic(BlockPos.ZERO, block.defaultBlockState(), be, registries);
         helper.assertTrue(restored != null, "old placed block entity survives static lookup and load");
         CompoundTag stack = TagParser.parseTag("""
-            {id:"folkways:tag_filter",count:2,components:{"folkways:filter_tag":"folkways:resident_food"}}
+            {id:"folkways:colony_book",count:1,components:{"folkways:book_gesture":"line"}}
             """);
         ItemStack parsed = ItemStack.parse(registries, stack).orElseThrow();
-        helper.assertTrue(parsed.getCount() == 2, "old component-bearing stack decodes");
+        helper.assertTrue(parsed.getCount() == 1, "old component-bearing stack decodes");
         CompoundTag saved = (CompoundTag) parsed.save(registries);
-        helper.assertValueEqual(saved.getString("id"), "folkways_core:tag_filter", "stack writes current id");
-        helper.assertValueEqual(saved.getCompound("components").getString("folkways_core:filter_tag"),
-            "folkways_vanilla:resident_food", "stack writes current component contents");
+        helper.assertValueEqual(saved.getString("id"), "folkways_core:colony_book", "stack writes current id");
+        helper.assertValueEqual(saved.getCompound("components").getString("folkways_core:book_gesture"),
+            "line", "stack writes current component contents");
         helper.succeed();
     }
 }

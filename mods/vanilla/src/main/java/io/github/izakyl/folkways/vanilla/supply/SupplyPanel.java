@@ -60,7 +60,7 @@ final class SupplyPanel {
                 pane.close();
             });
         Tokens.name(save, KEY + ".save");
-        page.addChildren(Rows.name(Component.translatable(KEY + ".help")), mode, pick, Rows.spacer(), Rows.actions(save));
+        page.addChildren(mode, pick, Rows.spacer(), Rows.actions(save));
         refresh();
         return page;
     }

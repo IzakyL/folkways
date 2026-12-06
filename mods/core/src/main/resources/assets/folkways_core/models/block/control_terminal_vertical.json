@@ -1,6 +1,17 @@
 {
-  "parent": "create:block/redstone_link/receiver_vertical",
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:composite",
+  "render_type": "minecraft:cutout",
   "textures": {
-    "redstone_bridge_side": "minecraft:block/lapis_block"
+    "particle": "create:block/redstone_bridge"
+  },
+  "children": {
+    "receiver": {
+      "parent": "create:block/redstone_link/receiver_vertical",
+      "render_type": "minecraft:cutout"
+    },
+    "cover": {
+      "parent": "folkways_core:block/control_terminal_cover"
+    }
   }
 }

@@ -4,7 +4,7 @@ import io.github.izakyl.folkways.core.item.api.ItemFilter;
 import java.util.Optional;
 import net.minecraft.world.item.ItemStack;
 
-// An item filter held as a stack: the item itself, or the colony's tag-filter item for a tag.
+// An icon for a rule, or a concrete item rule from a dropped stack.
 public final class FilterStacks {
 
     public interface Codec {
