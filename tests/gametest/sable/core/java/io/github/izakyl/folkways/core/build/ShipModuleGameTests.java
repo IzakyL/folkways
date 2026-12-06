@@ -239,6 +239,56 @@ public final class ShipModuleGameTests {
             }).thenSucceed();
     }
 
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 1000)
+    public static void routesPowerBetweenSeparatedRooms(GameTestHelper helper) {
+        var level = helper.getLevel();
+        Colony colony = Colonies.mint(level.getServer());
+        var presence = colony.service(BuildContent.ID, BuildPresence.class).orElseThrow();
+        var logic = new ShipAssemblies();
+        var power = room("power");
+        var engine = room("engine");
+        engine = new ShipAssembly.Room(engine.id(), engine.pattern(), engine.knobs(), new BlockPos(0, 0, -9), Rotation.NONE);
+        var assembly = new ShipAssembly(List.of(power, engine), List.of());
+        var built = logic.compile(assembly, "Routed power", level.getGameTime());
+        var routed = built.blueprint().assembly().orElseThrow().assembly();
+        var net = routed.nets().stream().filter(each -> each.type().equals("shaft")).findFirst().orElseThrow();
+        helper.assertTrue(!net.cells().isEmpty(), "shaft net routed");
+        var cabin = room("cabin");
+        cabin = new ShipAssembly.Room(cabin.id(), cabin.pattern(), cabin.knobs(), new BlockPos(20, 0, 0), Rotation.NONE);
+        var expanded = logic.route(new ShipAssembly(List.of(power, engine, cabin), List.of(), routed.nets()));
+        helper.assertValueEqual(expanded.nets(), routed.nets(), "unrelated room does not disturb the route");
+        BlockPos corner = new BlockPos(180, 100, 420);
+        forceAround(helper, corner);
+        BlockPos anchor = presence.lay(level, Hull.NEW, corner, built.blueprint()).orElseThrow();
+        var realm = (Realm.Frame) WorldPos.of(level, anchor).realm();
+        var frame = WorldSpaces.frame(level, realm.structure()).orElseThrow();
+        cleanupShip(helper, colony, realm);
+        var raised = BuildPackets.raised(level, presence, built.blueprint(), anchor, "blueprint:routed_power",
+            BuildPackets.maintenance(new CompoundTag(), false), Direction.NORTH, Marks.EMPTY, Optional.empty());
+        BlockPos[] drive = {null};
+        helper.startSequence()
+            .thenWaitUntil(AsyncWait.until(helper, raised::isDone, "routed ship printed"))
+            .thenExecute(() -> {
+                helper.assertTrue(raised.join().filed(), "routed ship printed");
+                presence.laid(anchor, level);
+                Building record = Buildings.all(colony).getFirst();
+                var drawing = record.assembly().orElseThrow();
+                BlockPos origin = record.anchor().cell().offset(drawing.origin());
+                for (var cell : net.cells()) {
+                    helper.assertValueEqual(level.getBlockState(frame.storage(origin.offset(cell.at()))), cell.state(),
+                        "routed block exists");
+                }
+                drive[0] = frame.storage(origin.offset(new BlockPos(0, 0, -9)));
+                var fuel = (net.minecraft.world.level.block.entity.HopperBlockEntity) level.getBlockEntity(
+                    frame.storage(mark(record, "engine").above()));
+                fuel.setItem(0, new ItemStack(Items.COAL_BLOCK, 4));
+            })
+            .thenWaitUntil(() -> helper.assertTrue(drive[0] != null && level.getBlockEntity(drive[0]) instanceof
+                com.simibubi.create.content.kinetics.base.KineticBlockEntity driven && driven.getSpeed() != 0,
+                "consumer drive turns"))
+            .thenSucceed();
+    }
+
     private static void forceAround(GameTestHelper helper, BlockPos corner) {
         for (int x = (corner.getX() - 8) >> 4; x <= (corner.getX() + 32) >> 4; x++) {
             for (int z = (corner.getZ() - 8) >> 4; z <= (corner.getZ() + 32) >> 4; z++) {

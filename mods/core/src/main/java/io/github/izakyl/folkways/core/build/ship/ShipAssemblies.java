@@ -60,10 +60,28 @@ public final class ShipAssemblies {
     public record Clash(UUID first, UUID second, BoundingBox where) {
     }
 
-    public record Check(List<String> problems, List<ShipAssembly.End> free, List<Unmet> unmet, List<Clash> clashes) {
+    public record Check(List<String> problems, List<ShipAssembly.End> free, List<Unmet> unmet,
+            List<Clash> clashes, List<NegotiatedRouter.Failure> routing) {
         public Check(List<String> problems, List<ShipAssembly.End> free, List<Unmet> unmet) {
-            this(problems, free, unmet, List.of());
+            this(problems, free, unmet, List.of(), List.of());
         }
+    }
+
+    public record Inspection(ShipAssembly assembly, Check check) {
+    }
+
+    private static boolean loaded(String mod) {
+        var mods = net.neoforged.fml.ModList.get();
+        return mods != null && mods.isLoaded(mod);
+    }
+
+    public ShipAssembly route(ShipAssembly assembly) {
+        return route(assembly, ShipAssemblies::loaded);
+    }
+
+    public ShipAssembly route(ShipAssembly assembly, Predicate<String> loadedMods) {
+        var rooms = geometries(assembly);
+        return ShipNets.route(assembly, rooms, merged(rooms.values()), loadedMods).assembly();
     }
 
     public record Compiled(Blueprint blueprint, BlockPos corner, Marks marks) {
@@ -175,8 +193,7 @@ public final class ShipAssemblies {
         if (target == null || existing.containsKey(candidate.id())) {
             return List.of();
         }
-        if (assembly.joins().stream().anyMatch(join -> join.first().equals(free) || join.second().equals(free))
-                || assembly.nets().stream().anyMatch(net -> net.ends().contains(free))) {
+        if (assembly.joins().stream().anyMatch(join -> join.first().equals(free) || join.second().equals(free))) {
             return List.of();
         }
         List<Snap> results = new ArrayList<>();
@@ -196,7 +213,7 @@ public final class ShipAssemblies {
             Map<UUID, Geometry> placed = new LinkedHashMap<>(existing);
             placed.put(room.id(), placed(room, shape));
             results.add(new Snap(room, join,
-                check(new ShipAssembly(rooms, joins, assembly.nets()), placed, null, mod -> true).problems()));
+                check(new ShipAssembly(rooms, joins), placed, null, mod -> true).problems()));
         }
         return List.copyOf(results);
     }
@@ -241,6 +258,11 @@ public final class ShipAssemblies {
     }
 
     public Check check(ShipAssembly assembly, ShipStyle style, Predicate<String> loadedMods) {
+        return inspect(assembly, style, loadedMods).check();
+    }
+
+    /** The routed assembly and its checks, from the same routing pass. */
+    public Inspection inspect(ShipAssembly assembly, ShipStyle style, Predicate<String> loadedMods) {
         Map<UUID, Geometry> rooms = new LinkedHashMap<>();
         List<String> failures = new ArrayList<>();
         for (ShipAssembly.Room room : assembly.rooms()) {
@@ -250,9 +272,11 @@ public final class ShipAssemblies {
                 failures.add("Room " + room.id() + ": " + invalid.getMessage());
             }
         }
-        Check checked = check(assembly, rooms, style, loadedMods);
+        var routed = ShipNets.route(assembly, rooms, merged(rooms.values()), loadedMods);
+        Check checked = check(routed.assembly(), rooms, style, loadedMods);
         failures.addAll(checked.problems());
-        return new Check(List.copyOf(failures), checked.free(), checked.unmet(), checked.clashes());
+        return new Inspection(failures.isEmpty() ? routed.assembly() : assembly,
+            new Check(List.copyOf(failures), checked.free(), checked.unmet(), checked.clashes(), routed.failures()));
     }
 
     private Check check(ShipAssembly assembly, Map<UUID, Geometry> rooms, ShipStyle style, Predicate<String> loadedMods) {
@@ -290,6 +314,9 @@ public final class ShipAssemblies {
                 problems.add("Invalid net " + net.id());
                 continue;
             }
+            if (net.cells().isEmpty()) {
+                continue;
+            }
             joined.addAll(ends);
             for (ShipAssembly.End end : ends) {
                 if (ends.stream().anyMatch(other -> !other.equals(end) && resolve(rooms, other).offers())) {
@@ -297,7 +324,8 @@ public final class ShipAssemblies {
                 }
             }
             for (ShipAssembly.RouteCell cell : net.cells()) {
-                if (!routed.add(cell.at()) || rooms.values().stream().anyMatch(room -> room.bounds().isInside(cell.at()))) {
+                if (!routed.add(cell.at()) || rooms.values().stream().anyMatch(room -> room.cells().containsKey(cell.at())
+                        && !room.cells().get(cell.at()).state().isAir())) {
                     problems.add("Route overlap at " + cell.at());
                 }
             }
@@ -339,7 +367,7 @@ public final class ShipAssemblies {
                 unmet.add(new Unmet(end, port.type()));
             }
         }));
-        return new Check(List.copyOf(problems), List.copyOf(free), List.copyOf(unmet), List.copyOf(clashes));
+        return new Check(List.copyOf(problems), List.copyOf(free), List.copyOf(unmet), List.copyOf(clashes), List.of());
     }
 
     private static BoundingBox common(BoundingBox a, BoundingBox b) {
@@ -402,6 +430,11 @@ public final class ShipAssemblies {
     }
 
     public Compiled compile(ShipAssembly assembly, String name, long gameTime) {
+        return compileStored(route(assembly), name, gameTime);
+    }
+
+    /** The recorded blocks of an already built ship, without rerouting its baseline. */
+    public Compiled compileStored(ShipAssembly assembly, String name, long gameTime) {
         Map<UUID, Geometry> rooms = geometries(assembly);
         Check check = check(assembly, rooms, null, ignored -> true);
         if (!check.problems().isEmpty()) {
@@ -417,7 +450,7 @@ public final class ShipAssemblies {
         Map<BlockPos, Draft.Cell> cells = merged(rooms.values());
         for (ShipAssembly.Net net : assembly.nets()) {
             for (ShipAssembly.RouteCell cell : net.cells()) {
-                cells.put(cell.at(), new Draft.Cell(cell.at(), cell.state()));
+                cells.put(cell.at(), ShipNets.cell(net, cell));
                 marks.computeIfAbsent("label:net:" + net.id(), ignored -> new ArrayList<>()).add(cell.at());
             }
         }

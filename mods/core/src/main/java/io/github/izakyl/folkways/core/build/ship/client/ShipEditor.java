@@ -231,7 +231,9 @@ public final class ShipEditor {
             }
         }
         drawn = geometries;
-        check = assemblies.check(assembly, style, loaded);
+        var inspection = assemblies.inspect(assembly, style, loaded);
+        assembly = inspection.assembly();
+        check = inspection.check();
         room = room.filter(drawn::containsKey);
         port = port.filter(check.free()::contains);
 
@@ -246,9 +248,11 @@ public final class ShipEditor {
         if (assembly.rooms().isEmpty()) {
             scene.unframe();
         }
-        scene.show(cells, marks);
+        scene.show(cells, marks, assembly.nets().stream().filter(net -> net.type().equals("ae2"))
+            .flatMap(net -> net.cells().stream()).map(ShipAssembly.RouteCell::at).toList());
         scene.picked(room.map(id -> drawn.get(id).bounds()), port);
-        scene.refused(refused);
+        scene.refused(Stream.concat(refused.stream(), check.routing().stream().flatMap(failure -> failure.cells().stream())
+            .map(at -> new BoundingBox(at.getX(), at.getY(), at.getZ(), at.getX(), at.getY(), at.getZ()))).toList());
 
         fillRooms();
         fillCard();
@@ -436,7 +440,7 @@ public final class ShipEditor {
         Tokens.name(remove, TOKEN + ".remove");
         remove.setOnClick(event -> {
             room = Optional.empty();
-            change(ShipEdits.remove(assembly, picked.id()));
+            change(ShipEdits.remove(assemblies, assembly, picked.id()));
         });
         card.addChildren(Rows.actions(turn, remove));
     }
@@ -528,7 +532,7 @@ public final class ShipEditor {
                 at = index;
             }
         }
-        change(ShipEdits.place(assembly, ways.get((at + 1) % ways.size())));
+        change(ShipEdits.place(assemblies, assembly, ways.get((at + 1) % ways.size())));
     }
 
     // ------------------------------------------------------------------------------------------------- checks
@@ -567,10 +571,10 @@ public final class ShipEditor {
                     ShipLook.title(each.pattern())), ShipLook.CLASH, () -> { }));
             }
         }
-        int waiting = ShipEdits.unrouted(assembly).size();
-        if (waiting > 0) {
-            checks.addChildren(line(Component.translatable(TOKEN + ".check.unrouted", waiting), ShipLook.PICKED,
-                () -> { }));
+        for (var failure : check.routing()) {
+            var net = assembly.nets().stream().filter(each -> each.id().equals(failure.net())).findFirst();
+            checks.addChildren(line(Component.translatable(TOKEN + ".check.routing." + failure.reason(),
+                net.map(each -> ShipLook.type(each.type())).orElse(Component.empty())), ShipLook.CLASH, () -> { }));
         }
         if (lacking().isEmpty() && check.problems().isEmpty()) {
             checks.addChildren(line(Component.translatable(TOKEN + ".check.ready"), ShipLook.GOOD, () -> { }));

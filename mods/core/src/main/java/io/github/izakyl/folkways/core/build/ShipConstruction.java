@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.core.build;
 import io.github.izakyl.folkways.core.build.ship.AssemblyDrawing;
 import io.github.izakyl.folkways.core.build.ship.ShipAssemblies;
 import io.github.izakyl.folkways.core.build.ship.ShipAssembly;
+import io.github.izakyl.folkways.core.build.ship.ShipEdits;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.front.api.operation.Commissioning;
 import io.github.izakyl.folkways.core.world.api.Realm;
@@ -43,8 +44,9 @@ public final class ShipConstruction {
         var previous = old.assembly().orElseThrow();
         BlockPos origin = old.anchor().cell().offset(previous.origin());
         var assemblies = new ShipAssemblies();
-        var before = assemblies.compile(previous.assembly(), old.name(), level.getGameTime());
-        var after = assemblies.compile(replacement, old.name(), level.getGameTime());
+        var before = assemblies.compileStored(previous.assembly(), old.name(), level.getGameTime());
+        var after = assemblies.compile(ShipEdits.carry(assemblies, previous.assembly(), replacement),
+            old.name(), level.getGameTime());
         var changes = assemblies.diff(before, after);
         if (changes.isEmpty()) {
             complete(colony, level, old, after.blueprint().assembly().orElseThrow(), origin.offset(after.corner()));
@@ -60,7 +62,7 @@ public final class ShipConstruction {
             return new BlueprintBlock(at.subtract(corner), target.state(), target.data());
         }).toList();
         BlueprintVolume volume = BlueprintVolume.around(blocks.stream().map(BlueprintBlock::offset).toList()).orElseThrow();
-        var drawing = new AssemblyDrawing(replacement, BlockPos.ZERO.subtract(corner),
+        var drawing = new AssemblyDrawing(after.blueprint().assembly().orElseThrow().assembly(), BlockPos.ZERO.subtract(corner),
             after.marks().moved(after.corner().subtract(corner)));
         Blueprint patch = new Blueprint(UUID.randomUUID(), old.name(), blocks, List.of(), List.of(), volume,
             level.getGameTime(), true)

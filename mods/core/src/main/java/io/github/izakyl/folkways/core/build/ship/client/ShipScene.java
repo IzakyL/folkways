@@ -54,6 +54,7 @@ final class ShipScene extends Scene {
     private Optional<ShipAssembly.End> port = Optional.empty();
     private List<BoundingBox> refused = List.of();
     private Optional<SableBalance.Balance> balance = Optional.empty();
+    private List<BlockPos> multipartCables = List.of();
     private boolean framed;
 
     ShipScene() {
@@ -63,7 +64,8 @@ final class ShipScene extends Scene {
     }
 
     /** Lays the ship's blocks and markers; the camera is set to it the first time there is something to see. */
-    void show(Map<BlockPos, BlockState> cells, List<Mark> free) {
+    void show(Map<BlockPos, BlockState> cells, List<Mark> free, List<BlockPos> multipartCables) {
+        this.multipartCables = List.copyOf(multipartCables);
         world.clear();
         marks.clear();
         Map<BlockPos, BlockInfo> laid = new LinkedHashMap<>();
@@ -210,6 +212,13 @@ final class ShipScene extends Scene {
         }
 
         VertexConsumer solid = buffers.getBuffer(RenderType.debugFilledBox());
+        // AE2 cable buses need a part entity to render; mark their routed cells in the block-only preview.
+        for (BlockPos at : multipartCables) {
+            int color = ShipLook.typeColor("ae2");
+            LevelRenderer.addChainedFilledBoxVertices(pose, solid, at.getX() + 0.3, at.getY() + 0.3,
+                at.getZ() + 0.3, at.getX() + 0.7, at.getY() + 0.7, at.getZ() + 0.7,
+                red(color), green(color), blue(color), 0.8f);
+        }
         for (Mark mark : marks.values()) {
             boolean lit = chosen(mark) || under.filter(mark::equals).isPresent();
             fill(pose, solid, plug(mark, lit), ShipLook.typeColor(mark.port().type()), lit ? 0.95f : 0.75f);

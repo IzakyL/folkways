@@ -63,6 +63,12 @@ public final class SchematicPlacement {
                 }
                 continue;
             }
+            var part = SchematicPrinter.simplePart(cell.state(), cell.data());
+            if (part.isPresent()) {
+                states.put(pos, cell.state());
+                data.put(pos, BlockData.of(part.get().data()));
+                continue;
+            }
             if (StructureCompat.of(cell.state()).isPresent()) {
                 StructureCompat.inspect(cell.state(), cell.data().payload(cell.state()));
                 states.put(pos, cell.state());
@@ -87,7 +93,8 @@ public final class SchematicPlacement {
         Set<BlockPos> kept = new LinkedHashSet<>();
         for (Map.Entry<BlockPos, BlockState> cell : states.entrySet()) {
             BlockState state = cell.getValue();
-            if (StructureCompat.of(state).isPresent()) {
+            if (StructureCompat.of(state).isPresent() || SchematicPrinter.simplePart(state,
+                    data.getOrDefault(cell.getKey(), BlockData.EMPTY)).isPresent()) {
                 kept.add(cell.getKey());
                 continue;
             }
@@ -245,6 +252,12 @@ public final class SchematicPlacement {
         Map<ItemSpec, Long> counted = new LinkedHashMap<>();
         for (BlockPos cell : launch.charged()) {
             BlockState state = states.apply(cell);
+            var part = SchematicPrinter.simplePart(state, data.apply(cell));
+            if (part.isPresent()) {
+                Need cable = part.get().material();
+                counted.merge(cable.spec(), cable.count(), Long::sum);
+                continue;
+            }
             var handler = StructureCompat.of(state);
             if (handler.isPresent()) {
                 var volume = handler.get().voxels(data.apply(cell).payload(state));
@@ -285,7 +298,8 @@ public final class SchematicPlacement {
             CompoundTag block = new CompoundTag();
             block.put("pos", ints(cell.offset().getX(), cell.offset().getY(), cell.offset().getZ()));
             block.putInt("state", index);
-            if (cell.data().present() && StructureCompat.of(cell.state()).isEmpty()) {
+            if (cell.data().present() && StructureCompat.of(cell.state()).isEmpty()
+                    && SchematicPrinter.simplePart(cell.state(), cell.data()).isEmpty()) {
                 block.put("nbt", cell.data().tag());
             }
             blocks.add(block);
