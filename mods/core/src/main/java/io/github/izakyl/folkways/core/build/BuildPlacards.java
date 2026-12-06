@@ -27,7 +27,6 @@ final class BuildPlacards {
         return switch (hint) {
             case Hint.Zone zone -> new Placard.Outline.Box(zone.min(), zone.max());
             case Hint.Path path -> new Placard.Outline.Path(path.points());
-            case Hint.Socket socket -> new Placard.Outline.Box(socket.at(), socket.at());
         };
     }
 

@@ -6,8 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.UUID;
-import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -16,8 +14,6 @@ public sealed interface Hint {
 
     String ZONE = "zone";
     String PATH = "path";
-    /** A docking point on a moving structure: a ship module is drawn out from it. */
-    String SOCKET = "socket";
 
     int MOST_POINTS = 4096;
 
@@ -25,10 +21,6 @@ public sealed interface Hint {
     String TAG_MIN = "min";
     String TAG_MAX = "max";
     String TAG_POINTS = "points";
-    String TAG_AT = "at";
-    String TAG_FACING = "facing";
-    String TAG_TYPE = "type";
-    String TAG_FRAME = "frame";
 
     BlockPos anchor();
 
@@ -50,9 +42,6 @@ public sealed interface Hint {
                 }
                 yield Writer.of().string(TAG_KIND, PATH).intArray(TAG_POINTS, cells).tag();
             }
-            case Socket socket -> Writer.of().string(TAG_KIND, SOCKET).blockPos(TAG_AT, socket.at())
-                .string(TAG_FACING, socket.facing().getName()).string(TAG_TYPE, socket.type())
-                .uuid(TAG_FRAME, socket.frame()).tag();
         };
     }
 
@@ -74,15 +63,6 @@ public sealed interface Hint {
                 points.add(new BlockPos(cells[at], cells[at + 1], cells[at + 2]));
             }
             return Optional.of(new Path(points));
-        }
-        if (kind.equals(SOCKET)) {
-            Optional<BlockPos> at = reader.blockPos(TAG_AT);
-            Direction facing = Direction.byName(reader.string(TAG_FACING).orElse(""));
-            Optional<UUID> frame = reader.uuid(TAG_FRAME);
-            String type = reader.string(TAG_TYPE).orElse("");
-            return at.isEmpty() || facing == null || facing.getAxis() == Direction.Axis.Y || frame.isEmpty()
-                || !HullSocket.valid(type) ? Optional.empty()
-                : Optional.of(new Socket(at.get(), facing, type, frame.get()));
         }
         return Optional.empty();
     }
@@ -145,37 +125,5 @@ public sealed interface Hint {
         }
     }
 
-    /**
-     * Where a module docks on a moving structure, in its stored cells: the module is drawn out from {@code at},
-     * the cell just outside the socket it was set against, toward {@code facing}. {@code type} names that socket's
-     * kind ({@code walk}, {@code shaft}...), or is empty when the module was set down freely on the hull.
-     */
-    record Socket(BlockPos at, Direction facing, String type, UUID frame) implements Hint {
 
-        public Socket {
-            at = at.immutable();
-            Objects.requireNonNull(frame, "frame");
-            if (facing.getAxis() == Direction.Axis.Y) {
-                throw new IllegalArgumentException("a socket faces across the deck");
-            }
-            if (!HullSocket.valid(type)) {
-                throw new IllegalArgumentException("unknown socket type " + type);
-            }
-        }
-
-        @Override
-        public BlockPos anchor() {
-            return at;
-        }
-
-        @Override
-        public String kind() {
-            return SOCKET;
-        }
-
-        @Override
-        public BoundingBox bounds() {
-            return new BoundingBox(0, 0, 0, 0, 0, 0);
-        }
-    }
 }

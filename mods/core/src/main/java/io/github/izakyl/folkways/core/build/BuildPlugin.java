@@ -26,7 +26,6 @@ public final class BuildPlugin {
 
     public static void install(IEventBus modBus) {
         Shelves.register(Patterns.SHELF, Templates.SHELF, Templates.BLUEPRINTS, DistrictKinds.SHELF, ShipStyles.SHELF);
-        ShipSockets.install();
         modBus.addListener(Declaring.class, BuildContent::declare);
         modBus.addListener(Registering.class, BuildContent::enroll);
         modBus.addListener(BuildPackets::registerPayloads);

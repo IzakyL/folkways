@@ -1,14 +1,16 @@
 load("folkways_vanilla:ship_kit.star", "LAMP", "across", "door", "doorway", "hull", "way")
 
-# A small living cabin for a ship: a bed, a chest and a lamp behind a door, lit by a window on either side. Set it
-# against a doorway aboard, or anywhere on the deck, and a corridor joins its door to the nearest one.
-accepts = ["socket"]
+# A living cabin: a bed, a chest and a lamp behind a door, lit by windows on either side.
+accepts = ["zone"]
 lang = {
     "en_us": {"title": "Ship cabin"},
     "zh_cn": {"title": "船舱居室"},
     "zh_hk": {"title": "船艙居室"},
     "zh_tw": {"title": "船艙居室"},
 }
+
+def ports(site):
+    return [port("door", "walk", "both", "south", point(0, 0, 0))]
 
 def draw(site):
     parts = hull(site, 3, 4, 3, keep = doorway(site), windows = {"left": [1], "right": [1]})

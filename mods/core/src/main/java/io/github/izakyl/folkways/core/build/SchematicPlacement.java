@@ -112,7 +112,7 @@ public final class SchematicPlacement {
             }
         });
         return new Blueprint(source.id(), source.name(), target, source.unloaded(), source.joints(), source.volume(),
-            source.createdGameTime(), true, source.missing());
+            source.createdGameTime(), true, source.missing(), source.assembly());
     }
 
     /** Raises an accepted blueprint through the same bounded printer used by creative placement. */

@@ -1,0 +1,381 @@
+package io.github.izakyl.folkways.core.build.ship;
+
+import io.github.izakyl.folkways.core.FolkwaysConfig;
+import io.github.izakyl.folkways.core.build.Blueprint;
+import io.github.izakyl.folkways.core.build.BlueprintBlock;
+import io.github.izakyl.folkways.core.build.BlueprintVolume;
+import io.github.izakyl.folkways.core.build.Marks;
+import io.github.izakyl.folkways.core.build.draft.Chosen;
+import io.github.izakyl.folkways.core.build.draft.Commission;
+import io.github.izakyl.folkways.core.build.draft.Draft;
+import io.github.izakyl.folkways.core.build.draft.Drawn;
+import io.github.izakyl.folkways.core.build.draft.DraftTemplate;
+import io.github.izakyl.folkways.core.build.draft.Extent;
+import io.github.izakyl.folkways.core.build.draft.Hint;
+import io.github.izakyl.folkways.core.build.draft.Pattern;
+import io.github.izakyl.folkways.core.build.draft.Patterns;
+import io.github.izakyl.folkways.core.work.api.BlockData;
+import io.github.izakyl.folkways.core.work.api.StructureCompat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+
+/** World-free room drawing, snapping, validation and compilation for the ship editor. */
+public final class ShipAssemblies {
+
+    private final Function<ResourceLocation, Pattern> patterns;
+
+    public ShipAssemblies() {
+        this(id -> Patterns.find(id).orElseThrow(() -> new IllegalArgumentException("Missing room pattern " + id)));
+    }
+
+    public ShipAssemblies(Function<ResourceLocation, Pattern> patterns) {
+        this.patterns = patterns;
+    }
+
+    public record Geometry(ShipAssembly.Room room, BoundingBox bounds, Map<String, RoomPort> ports,
+            Map<BlockPos, Draft.Cell> cells) {
+    }
+
+    public record Unmet(ShipAssembly.End end, String type) {
+    }
+
+    public record Check(List<String> problems, List<ShipAssembly.End> free, List<Unmet> unmet) {
+    }
+
+    public record Compiled(Blueprint blueprint, BlockPos corner, Marks marks) {
+        /** The existing structure-blueprint format, with assembly intent alongside the cells. */
+        public CompoundTag template(int dataVersion) {
+            List<Draft.Cell> cells = blueprint.blocks().stream().map(block ->
+                new Draft.Cell(block.offset(), block.state(), Draft.Source.NONE, block.data().payload(block.state())))
+                .toList();
+            CompoundTag file = DraftTemplate.of(new Draft(new Extent(blueprint.volume().size()), cells), dataVersion);
+            file.put(AssemblyDrawing.TAG, blueprint.assembly().orElseThrow().save());
+            return file;
+        }
+    }
+
+    public record Snap(ShipAssembly.Room room, ShipAssembly.Join join, List<String> problems) {
+        public boolean fits() {
+            return problems.isEmpty();
+        }
+    }
+
+    private record Shape(Drawn.Ready drawing, List<RoomPort> ports) {
+    }
+
+    private Shape shape(ShipAssembly.Room room) {
+        Pattern pattern = patterns.apply(room.pattern());
+        if (pattern.ports() == null) {
+            throw new IllegalArgumentException("Not a room pattern " + room.pattern());
+        }
+        Chosen knobs = Chosen.load(pattern.knobs(), room.knobs());
+        Drawn drawing = pattern.drawOn(new Commission(new Hint.Zone(BlockPos.ZERO, BlockPos.ZERO), knobs, 0));
+        if (!(drawing instanceof Drawn.Ready ready)) {
+            throw new IllegalArgumentException("Room drawing failed: " + drawing);
+        }
+        if (!ready.draft().unloaded().isEmpty() || !ready.draft().joints().isEmpty()) {
+            throw new IllegalArgumentException("Room contains unsupported missing blocks or joints");
+        }
+        return new Shape(ready, pattern.roomPorts(knobs));
+    }
+
+    public Geometry geometry(ShipAssembly.Room room) {
+        return placed(room, shape(room));
+    }
+
+    private static Geometry placed(ShipAssembly.Room room, Shape shape) {
+        Drawn.Ready ready = shape.drawing();
+        BlockPos near = ready.corner();
+        BlockPos far = near.offset(ready.draft().extent().size()).offset(-1, -1, -1);
+        BlockPos a = room.origin().offset(near.rotate(room.rotation()));
+        BlockPos b = room.origin().offset(far.rotate(room.rotation()));
+        BoundingBox bounds = BoundingBox.fromCorners(a, b);
+        Map<String, RoomPort> ports = new LinkedHashMap<>();
+        for (RoomPort local : shape.ports()) {
+            RoomPort placed = local.placed(room.origin(), room.rotation());
+            if (!bounds.isInside(placed.at()) || bounds.isInside(placed.at().relative(placed.face()))) {
+                throw new IllegalArgumentException("Port " + local.id() + " is not on its outward boundary");
+            }
+            ports.put(local.id(), placed);
+        }
+        Map<BlockPos, Draft.Cell> cells = new LinkedHashMap<>();
+        for (Draft.Cell cell : ready.draft().cells()) {
+            BlockPos at = room.origin().offset(near.offset(cell.offset()).rotate(room.rotation()));
+            cells.put(at, new Draft.Cell(at, cell.state().rotate(room.rotation()), cell.source(),
+                StructureCompat.transform(cell.state(), cell.payload(), Mirror.NONE, room.rotation())));
+        }
+        // A walk port may be an unfilled doorway rather than a door block.
+        for (RoomPort port : ports.values()) {
+            if (port.type().equals("walk")) {
+                for (BlockPos at : List.of(port.at(), port.at().above())) {
+                    if (!bounds.isInside(at)) {
+                        throw new IllegalArgumentException("Walk port " + port.id() + " has no headroom");
+                    }
+                    cells.putIfAbsent(at, new Draft.Cell(at, Blocks.AIR.defaultBlockState()));
+                }
+            }
+        }
+        return new Geometry(room, bounds, Collections.unmodifiableMap(ports),
+            Collections.unmodifiableMap(cells));
+    }
+
+    public List<Snap> snap(ShipAssembly assembly, ShipAssembly.End free, ShipAssembly.Room candidate, String port) {
+        return snap(assembly, geometries(assembly), free, candidate, shape(candidate), port);
+    }
+
+    private List<Snap> snap(ShipAssembly assembly, Map<UUID, Geometry> existing, ShipAssembly.End free,
+            ShipAssembly.Room candidate, Shape shape, String port) {
+        RoomPort target = resolve(existing, free);
+        if (target == null || existing.containsKey(candidate.id())) {
+            return List.of();
+        }
+        if (assembly.joins().stream().anyMatch(join -> join.first().equals(free) || join.second().equals(free))) {
+            return List.of();
+        }
+        List<Snap> results = new ArrayList<>();
+        for (Rotation rotation : Rotation.values()) {
+            RoomPort offered = shape.ports().stream().filter(local -> local.id().equals(port)).findFirst()
+                .map(local -> local.placed(BlockPos.ZERO, rotation)).orElse(null);
+            if (offered == null || !target.type().equals(offered.type()) || target.face() != offered.face().getOpposite()) {
+                continue;
+            }
+            var room = new ShipAssembly.Room(candidate.id(), candidate.pattern(), candidate.knobs(),
+                target.at().subtract(offered.at()), rotation);
+            var join = new ShipAssembly.Join(free, new ShipAssembly.End(room.id(), port));
+            List<ShipAssembly.Room> rooms = new ArrayList<>(assembly.rooms());
+            rooms.add(room);
+            List<ShipAssembly.Join> joins = new ArrayList<>(assembly.joins());
+            joins.add(join);
+            Map<UUID, Geometry> placed = new LinkedHashMap<>(existing);
+            placed.put(room.id(), placed(room, shape));
+            results.add(new Snap(room, join,
+                check(new ShipAssembly(rooms, joins), placed, null, mod -> true).problems()));
+        }
+        return List.copyOf(results);
+    }
+
+    public List<Snap> candidates(ShipAssembly assembly, ShipAssembly.End free, ShipStyle style, Predicate<String> loadedMods) {
+        List<Snap> candidates = new ArrayList<>();
+        Map<UUID, Geometry> existing = geometries(assembly);
+        for (ResourceLocation id : style.availableModules(loadedMods)) {
+            try {
+                Pattern pattern = patterns.apply(id);
+                Chosen knobs = Chosen.defaults(pattern.knobs());
+                var room = new ShipAssembly.Room(UUID.randomUUID(), id, knobs.save(), BlockPos.ZERO, Rotation.NONE);
+                Shape shape = shape(room);
+                for (RoomPort port : shape.ports()) {
+                    snap(assembly, existing, free, room, shape, port.id()).stream()
+                        .filter(Snap::fits).forEach(candidates::add);
+                }
+            } catch (RuntimeException unavailable) {
+                // Missing or malformed room patterns do not prevent the rest of the picker working.
+            }
+        }
+        return List.copyOf(candidates);
+    }
+
+    private Map<UUID, Geometry> geometries(ShipAssembly assembly) {
+        Map<UUID, Geometry> result = new LinkedHashMap<>();
+        long total = 0;
+        for (ShipAssembly.Room room : assembly.rooms()) {
+            Geometry drawn = geometry(room);
+            total += drawn.cells().size();
+            if (total > 2L * FolkwaysConfig.maxBuildCells()) {
+                throw new IllegalArgumentException("Ship exceeds the blueprint cell limit");
+            }
+            result.put(room.id(), drawn);
+        }
+        return result;
+    }
+
+    private static RoomPort resolve(Map<UUID, Geometry> rooms, ShipAssembly.End end) {
+        Geometry room = rooms.get(end.room());
+        return room == null ? null : room.ports().get(end.port());
+    }
+
+    public Check check(ShipAssembly assembly, ShipStyle style, Predicate<String> loadedMods) {
+        Map<UUID, Geometry> rooms = new LinkedHashMap<>();
+        List<String> failures = new ArrayList<>();
+        for (ShipAssembly.Room room : assembly.rooms()) {
+            try {
+                rooms.put(room.id(), geometry(room));
+            } catch (RuntimeException invalid) {
+                failures.add("Room " + room.id() + ": " + invalid.getMessage());
+            }
+        }
+        Check checked = check(assembly, rooms, style, loadedMods);
+        failures.addAll(checked.problems());
+        return new Check(List.copyOf(failures), checked.free(), checked.unmet());
+    }
+
+    private Check check(ShipAssembly assembly, Map<UUID, Geometry> rooms, ShipStyle style, Predicate<String> loadedMods) {
+        List<String> problems = new ArrayList<>();
+        Set<ShipAssembly.End> joined = new HashSet<>();
+        Set<ShipAssembly.End> supplied = new HashSet<>();
+        List<ShipAssembly.Join> valid = new ArrayList<>();
+        for (ShipAssembly.Join join : assembly.joins()) {
+            RoomPort a = resolve(rooms, join.first());
+            RoomPort b = resolve(rooms, join.second());
+            if (a == null || b == null || join.first().room().equals(join.second().room())
+                    || !a.meets(b) || joined.contains(join.first()) || joined.contains(join.second())) {
+                problems.add("Invalid join " + join);
+            } else {
+                joined.add(join.first());
+                joined.add(join.second());
+                valid.add(join);
+                if (b.offers()) {
+                    supplied.add(join.first());
+                }
+                if (a.offers()) {
+                    supplied.add(join.second());
+                }
+            }
+        }
+        List<Geometry> all = List.copyOf(rooms.values());
+        for (int i = 0; i < all.size(); i++) {
+            Geometry a = all.get(i);
+            for (int j = i + 1; j < all.size(); j++) {
+                Geometry b = all.get(j);
+                if (a.bounds().intersects(b.bounds()) && valid.stream().noneMatch(join -> sharesWall(a, b, join))) {
+                    problems.add("Room overlap: " + a.room().id() + " / " + b.room().id());
+                }
+            }
+        }
+        if (style != null) {
+            for (ShipAssembly.Room room : assembly.rooms()) {
+                List<String> required = style.moduleRequirements().get(room.pattern());
+                if (required == null) {
+                    problems.add("Room " + room.id() + " is not in ship style " + style.id());
+                } else {
+                    List<String> missing = java.util.stream.Stream.concat(style.requires().stream(), required.stream())
+                        .distinct().filter(mod -> !loadedMods.test(mod)).toList();
+                    if (!missing.isEmpty()) {
+                        problems.add("Room " + room.id() + " requires mods " + missing);
+                    }
+                }
+            }
+        }
+        List<ShipAssembly.End> free = new ArrayList<>();
+        List<Unmet> unmet = new ArrayList<>();
+        rooms.forEach((id, room) -> room.ports().forEach((name, port) -> {
+            var end = new ShipAssembly.End(id, name);
+            if (!joined.contains(end)) {
+                free.add(end);
+            }
+            if (port.needs() && !supplied.contains(end)) {
+                unmet.add(new Unmet(end, port.type()));
+            }
+        }));
+        return new Check(List.copyOf(problems), List.copyOf(free), List.copyOf(unmet));
+    }
+
+    private static boolean sharesWall(Geometry a, Geometry b, ShipAssembly.Join join) {
+        RoomPort port;
+        if (join.first().room().equals(a.room().id()) && join.second().room().equals(b.room().id())) {
+            port = a.ports().get(join.first().port());
+        } else if (join.second().room().equals(a.room().id()) && join.first().room().equals(b.room().id())) {
+            port = a.ports().get(join.second().port());
+        } else {
+            return false;
+        }
+        return switch (port.face().getAxis()) {
+            case X -> Math.max(a.bounds().minX(), b.bounds().minX()) == Math.min(a.bounds().maxX(), b.bounds().maxX());
+            case Y -> Math.max(a.bounds().minY(), b.bounds().minY()) == Math.min(a.bounds().maxY(), b.bounds().maxY());
+            case Z -> Math.max(a.bounds().minZ(), b.bounds().minZ()) == Math.min(a.bounds().maxZ(), b.bounds().maxZ());
+        };
+    }
+
+    private static int priority(Geometry room, Draft.Cell cell) {
+        if (cell.state().isAir()) {
+            return 3;
+        }
+        if (room.ports().values().stream().anyMatch(port -> !port.type().equals("mount")
+                && (port.at().equals(cell.offset())
+                    || port.type().equals("walk") && port.at().above().equals(cell.offset())))) {
+            return 2;
+        }
+        if (room.ports().values().stream().anyMatch(port -> port.type().equals("mount")
+                && port.needs() && port.at().equals(cell.offset()))) {
+            return 1;
+        }
+        return 0;
+    }
+
+    public Compiled compile(ShipAssembly assembly, String name, long gameTime) {
+        Map<UUID, Geometry> rooms = geometries(assembly);
+        Check check = check(assembly, rooms, null, ignored -> true);
+        if (!check.problems().isEmpty()) {
+            throw new IllegalArgumentException(String.join("; ", check.problems()));
+        }
+        Map<BlockPos, Draft.Cell> cells = new LinkedHashMap<>();
+        Map<BlockPos, Integer> priorities = new HashMap<>();
+        Map<String, List<BlockPos>> marks = new LinkedHashMap<>();
+        for (Geometry room : rooms.values()) {
+            for (Draft.Cell cell : room.cells().values()) {
+                BlockPos at = cell.offset();
+                marks.computeIfAbsent("label:room:" + room.room().id(), ignored -> new ArrayList<>()).add(at);
+                int priority = priority(room, cell);
+                if (priority > priorities.getOrDefault(at, -1)) {
+                    priorities.put(at, priority);
+                    cells.put(at, cell);
+                }
+            }
+        }
+        if (cells.size() > FolkwaysConfig.maxBuildCells()) {
+            throw new IllegalArgumentException("Ship exceeds the blueprint cell limit");
+        }
+        BoundingBox box = BoundingBox.encapsulatingPositions(cells.keySet()).orElseThrow();
+        BlockPos corner = new BlockPos(box.minX(), box.minY(), box.minZ());
+        List<BlueprintBlock> blocks = new ArrayList<>();
+        cells.forEach((at, cell) -> {
+            BlockPos offset = at.subtract(corner);
+            blocks.add(new BlueprintBlock(offset, cell.state(), BlockData.of(cell.payload().tag())));
+            if (!cell.source().role().isEmpty()) {
+                marks.computeIfAbsent("part:" + cell.source().role(), ignored -> new ArrayList<>()).add(at);
+            }
+            for (String label : cell.source().labels()) {
+                marks.computeIfAbsent("label:" + label, ignored -> new ArrayList<>()).add(at);
+            }
+        });
+        BlueprintVolume volume = BlueprintVolume.of(box.getXSpan(), box.getYSpan(), box.getZSpan()).orElseThrow();
+        var blueprint = new Blueprint(UUID.randomUUID(), name, blocks, volume, gameTime);
+        Marks relative = new Marks(marks).moved(BlockPos.ZERO.subtract(corner));
+        return new Compiled(blueprint.withAssembly(new AssemblyDrawing(assembly, BlockPos.ZERO.subtract(corner), relative)), corner, relative);
+    }
+
+    /** Changes in the common assembly frame; explicit air removes an old cell. */
+    public Map<BlockPos, BlueprintBlock> diff(Compiled before, Compiled after) {
+        Map<BlockPos, BlueprintBlock> old = new LinkedHashMap<>();
+        before.blueprint().blocks().forEach(block -> old.put(before.corner().offset(block.offset()), block));
+        Map<BlockPos, BlueprintBlock> changes = new LinkedHashMap<>();
+        for (BlueprintBlock block : after.blueprint().blocks()) {
+            BlockPos at = after.corner().offset(block.offset());
+            BlueprintBlock previous = old.remove(at);
+            if (previous == null || !previous.state().equals(block.state()) || !previous.data().equals(block.data())) {
+                changes.put(at, new BlueprintBlock(at, block.state(), block.data()));
+            }
+        }
+        old.forEach((at, block) -> {
+            if (!block.state().isAir()) {
+                changes.put(at, new BlueprintBlock(at, Blocks.AIR.defaultBlockState(), BlockData.EMPTY));
+            }
+        });
+        return Map.copyOf(changes);
+    }
+}

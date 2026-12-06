@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.build;
 
+import io.github.izakyl.folkways.core.build.ship.AssemblyDrawing;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import io.github.izakyl.folkways.core.base.persist.Reader;
@@ -34,6 +35,11 @@ public record Building(UUID id, String source, CompoundTag settings, String name
     public Building(UUID id, String source, CompoundTag settings, String name, WorldPos anchor,
             Direction facing, List<BlockPos> cells, Marks marks, long builtAt) {
         this(id, source, settings, name, anchor, facing, cells, marks, builtAt, List.of(), List.of(), Optional.empty());
+    }
+
+    public Optional<AssemblyDrawing> assembly() {
+        return Reader.of(settings).child(AssemblyDrawing.TAG)
+            .map(AssemblyDrawing::load);
     }
 
     public Building withLedger(List<Entry> entries, List<String> issues) {

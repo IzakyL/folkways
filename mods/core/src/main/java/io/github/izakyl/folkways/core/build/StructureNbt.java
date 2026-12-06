@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.build;
 
+import io.github.izakyl.folkways.core.build.ship.AssemblyDrawing;
 import io.github.izakyl.folkways.core.work.api.BlockData;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.work.api.Joint;
@@ -42,6 +43,12 @@ public final class StructureNbt {
                 || !tag.contains(TAG_BLOCKS, Tag.TAG_LIST)) {
             return Optional.empty();
         }
+        Optional<AssemblyDrawing> assembly;
+        try {
+            assembly = Reader.of(tag).child(AssemblyDrawing.TAG).map(AssemblyDrawing::load);
+        } catch (RuntimeException malformed) {
+            return Optional.empty();
+        }
         HolderGetter<Block> blocks = registries.lookupOrThrow(Registries.BLOCK);
         ListTag paletteTag = tag.contains(TAG_PALETTE, Tag.TAG_LIST)
             ? tag.getList(TAG_PALETTE, Tag.TAG_COMPOUND)
@@ -67,7 +74,7 @@ public final class StructureNbt {
             }
             Optional<BlockState> state = palette.get(index);
             if (state.isPresent() && (state.get().is(Blocks.STRUCTURE_VOID)
-                || state.get().isAir() && airMeaning == AirMeaning.UNCONSTRAINED)) {
+                || state.get().isAir() && airMeaning == AirMeaning.UNCONSTRAINED && assembly.isEmpty())) {
                 continue;
             }
             Optional<BlockPos> offset = readPos(cell);
@@ -103,7 +110,10 @@ public final class StructureNbt {
         }
         return readVolume(tag, offsets)
             .filter(volume -> volume.holdsAll(offsets))
-            .map(volume -> new Blueprint(id, name, cells, unloaded, joints, volume, createdGameTime, false, missing));
+            .filter(volume -> assembly.map(drawing -> drawing.marks().cells().values().stream()
+                .flatMap(List::stream).allMatch(offsets::contains)).orElse(true))
+            .map(volume -> new Blueprint(id, name, cells, unloaded, joints, volume, createdGameTime, false, missing,
+                assembly));
     }
 
     private static Optional<BlueprintVolume> readVolume(CompoundTag tag, List<BlockPos> cells) {

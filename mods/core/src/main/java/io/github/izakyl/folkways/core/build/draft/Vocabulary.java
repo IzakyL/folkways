@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.build.draft;
 
+import io.github.izakyl.folkways.core.build.ship.RoomPort;
 import com.google.common.collect.ImmutableMap;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.izakyl.folkways.core.front.api.Schema;
@@ -64,6 +65,19 @@ public final class Vocabulary implements StarlarkValue {
         ImmutableMap.Builder<String, Object> environment = ImmutableMap.builder();
         Starlark.addMethods(environment, INSTANCE);
         return environment.build();
+    }
+
+    @StarlarkMethod(name = "port", doc = "A named room connection at a boundary cell.",
+        parameters = {@Param(name = "id"), @Param(name = "type"), @Param(name = "role"),
+            @Param(name = "face"), @Param(name = "at")})
+    public RoomPort port(String id, String type, String role,
+            String face, Point at) throws EvalException {
+        try {
+            return new RoomPort(id, type, role,
+                Direction.byName(face), at.pos());
+        } catch (IllegalArgumentException invalid) {
+            throw Starlark.errorf("%s", invalid.getMessage());
+        }
     }
 
     public static String help() {

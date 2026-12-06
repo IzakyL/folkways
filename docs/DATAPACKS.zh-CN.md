@@ -40,7 +40,7 @@
 - 绘制时提示未注册的方块 ID，这些方块不会建造。
 - 样式需要定义 `draw(site)`。没有 `draw` 的文件视为共享库，供其他样式用 `load()` 引用，例如 `load("folkways_vanilla:materials.star", "NAME")`。
   样式也可加载标准模块 `@std//math` 和 `@std//text`。
-- 样式还可以设置 `knobs`、`lang`、`accepts`（例如 `["zone"]`、`["path"]` 或 `["socket"]`）、`phases`、`capture`、`detail` 和 `grain`。`detail = "bits"` 需要 Core 的 Chisels & Bits 联动。
+- 样式还可以设置 `knobs`、`lang`、`accepts`（例如 `["zone"]` 或 `["path"]`）、`phases`、`capture`、`detail` 和 `grain`。`detail = "bits"` 需要 Core 的 Chisels & Bits 联动。
   Vanilla 在内置数据包 `mod/folkways_vanilla:chiselsandbits` 中提供 `folkways_vanilla:pavilion` 等样式。
 - 路径样式可声明 `way_limits`（最短长度、坡度、桥头引道、涉水）供区划规划使用。
 - `mounts` 列出样式能挂在哪些表面上：`"floor"`（默认）、`"wall"`、`"ceiling"`。主体始终朝上绘制；`site.mount`、`site.anchors`
@@ -49,9 +49,11 @@
   服务器发给每名玩家的样式源码也有总量上限。
 - 样式自身文本的翻译方式见 [CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md#翻译与建筑样式)。
 
-- 舰船舱室接受 `"socket"`：它从所吸附接口前方的那一格向外绘制，`site.socket` 给出该接口的 `facing` 和 `type`（自由放置时为 `""`）。
-  在船上，`site.hull` 提供 `sockets(type = None)`、`has(point)` 和 `frame`，并以船体代替地面：船体覆盖不到的列视为比场地低一格的平整甲板。
-  舱室用标签 `socket:walk` 和 `socket:shaft` 标出自己的接口。带 `terminal` 标签的空频率红石链接接收器会无线连接到船上最近的带 `helm` 标签的不记名打字机。
+- 舰船舱室定义 `ports(site)`，返回 `port(id, type, role, face, at)` 的列表。ID 在舱室内唯一；
+  `type` 为 `walk`、`shaft`、`chain`、`ae2`、`rs2` 或 `mount`；`role` 为 `needs`、`offers` 或 `both`。
+  `face` 为向外的方向，`at` 为舱室边界的 `point(x, y, z)`，相对于与 `draw(site)` 相同的朝北原点。
+  两个函数均可读取参数。例如 `port("door", "walk", "both", "south", point(0, 0, 0))`。接通的墙壁共用一层。
+  带 `terminal` 标签的空频率红石链接接收器无线连接到同船最近的带 `helm` 标签的不记名打字机。
 
 **`district`（`.star`）**
 - 服务端的区划种类声明所属层（`base` 或 `right_of_way`）、参数、地块与街巷参数、角色对应的建筑样式模板、交叉样式及布局；
@@ -66,11 +68,10 @@
 - 建筑样式可静态声明 `footprint(width=(a,b), depth=(c,d), front="street")`，并以标签 `entry` 标记入口。
 
 **`ship`（`.star`）**
-- 舰船风格列出所含舱室 `modules`（接受接口的样式）、连接各类接口的 `connectors`（`walk`、`shaft`）、
-  舱室必须接通的接口类型 `required`，以及所需模组 `requires`。连接件是路径样式：首尾两点是两端接口，中间各点是船规划出的路线。
+- 舰船风格声明舱室样式 `modules` 与所需模组 `requires`。每个舱室的接口自行声明需求与提供项。
 - `modules` 可以是样式名称列表，也可以是字典，例如 `{"ship_cabin": [], "ship_workshop": ["create"]}`。
   字典中的舱室仅在其列出的所有模组均可用时提供。风格和舱室的模组要求均需对应模组已加载；对于 Core 的可选联动，还需启用对应联动。
-- Vanilla 的 `airship` 风格需要 Create、Sable 和 Create Simulated，使用 `ship_cockpit`、`ship_power`、`ship_cabin` 和 `ship_droppod`；加载 Create Aeronautics（`aeronautics`）时还有 `ship_engine` 和 `ship_lift`。它们由 `ship_corridor` 和 `ship_shaft` 连接。
+- Vanilla 的 `airship` 风格需要 Create、Sable 和 Create Simulated，使用 `ship_cockpit`、`ship_power`、`ship_cabin`、`ship_corridor` 和 `ship_droppod`；加载 Create Aeronautics（`aeronautics`）时还有 `ship_engine` 和 `ship_lift`。
 
 **`piece`（`.nbt`）**
 - 原版结构文件，压缩或未压缩均可，每个上限 8 MiB。

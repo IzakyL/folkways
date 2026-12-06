@@ -327,11 +327,6 @@ public final class BuildPackets {
 
     private static void raiseOnce(ServerLevel level, ServerPlayer player, BuildPresence site, Pattern pattern, Hint hint,
             Chosen settings, Direction facing, boolean autoDamageControl, Hull hull) {
-        if (hint instanceof Hint.Socket socket) {
-            Rounds.logged(ShipModules.raise(level, site, pattern, socket, settings, facing, autoDamageControl,
-                Optional.of(player.getUUID()), Optional.empty()).thenAccept(said -> refuse(player, said.message())));
-            return;
-        }
         Rounds.logged(Rounds.drawOnce(level, pattern, hint, settings, facing).thenAccept(once -> {
             if (!(once instanceof Rounds.Once.Drafted drafted)) {
                 refuse(player, ((Rounds.Once.Refused) once).why());

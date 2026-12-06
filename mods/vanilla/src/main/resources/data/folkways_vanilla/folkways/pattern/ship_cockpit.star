@@ -2,13 +2,17 @@ load("folkways_vanilla:ship_kit.star", "BACK", "BRASS", "COPPER", "LAMP", "acros
 
 # A bridge: windows wrap the front and sides, and a brass console stands before the glass. The typewriter at its
 # helm, faced from a seat, links the modules aboard wirelessly.
-accepts = ["socket"]
+accepts = ["zone"]
 lang = {
     "en_us": {"title": "Ship cockpit"},
     "zh_cn": {"title": "船只驾驶舱"},
     "zh_hk": {"title": "船隻駕駛艙"},
     "zh_tw": {"title": "船隻駕駛艙"},
 }
+
+def ports(site):
+    return [port("door", "walk", "both", "south", point(0, 0, 0)),
+            port("roof_mount", "mount", "offers", "up", point(0, 5, -2))]
 
 def draw(site):
     parts = hull(site, 5, 5, 3, keep = doorway(site),

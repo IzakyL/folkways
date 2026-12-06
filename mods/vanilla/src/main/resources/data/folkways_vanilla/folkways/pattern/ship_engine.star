@@ -5,13 +5,17 @@ load("folkways_vanilla:ship_kit.star", "CASING", "COPPER", "FRAME", "GLASS", "RI
 # climbs through two gearboxes to a propeller bearing, whose sails assemble into a spinning propeller as soon as the
 # drive turns. The drive end is the engine's shaft socket and the redstone link on the clutch its terminal: the helm
 # links it wirelessly, and powering it opens the clutch and stops the propeller.
-accepts = ["socket"]
+accepts = ["zone"]
 lang = {
     "en_us": {"title": "Propeller engine"},
     "zh_cn": {"title": "螺旋桨引擎"},
     "zh_hk": {"title": "螺旋槳引擎"},
     "zh_tw": {"title": "螺旋槳引擎"},
 }
+
+def ports(site):
+    return [port("drive", "shaft", "needs", "south", point(0, 0, 0)),
+            port("mount", "mount", "needs", "south", point(0, 0, 0))]
 
 def draw(site):
     forward = way(site)
@@ -52,7 +56,7 @@ def draw(site):
     return [
         blocks("nacelle", nacelle),
         blocks("bearing ring", ring),
-        blocks("drive", {across(site, 0, 0, 0): "create:shaft[axis=%s]" % along}, labels = ["socket:shaft"]),
+        blocks("drive", {across(site, 0, 0, 0): "create:shaft[axis=%s]" % along}, labels = ["drive"]),
         blocks("drive train", drive),
         blocks("terminal", {terminal: "create:redstone_link[facing=%s,receiver=true,powered=false]" % RIGHT[forward]},
                labels = ["terminal"]),

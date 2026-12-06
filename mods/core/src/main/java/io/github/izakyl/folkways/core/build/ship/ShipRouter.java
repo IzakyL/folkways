@@ -1,6 +1,5 @@
 package io.github.izakyl.folkways.core.build.ship;
 
-import io.github.izakyl.folkways.core.build.draft.HullSocket;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -12,8 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 
 /**
- * Finds where a connector runs inside a ship between a new module's socket and a compatible one already aboard. The
- * search is a shortest path over the ship's own cells, by what each kind of connector can do: a corridor walks
+ * Finds where a connector can run between two room ports through the allowed space. A corridor walks
  * level or one step up or down with headroom, and a shaft runs straight and turns through a gearbox.
  */
 public final class ShipRouter {
@@ -30,23 +28,41 @@ public final class ShipRouter {
         boolean solid(BlockPos at);
     }
 
+    /** A route starts just outside a port's cell. It does not discover endpoints from the world. */
+    public record Endpoint(BlockPos cell, Direction facing, String type) {
+        public static final String WALK = "walk";
+        public static final String SHAFT = "shaft";
+
+        public Endpoint {
+            cell = cell.immutable();
+        }
+
+        public BlockPos approach() {
+            return cell.relative(facing);
+        }
+
+        public static boolean compatible(String a, String b) {
+            return (a.equals(WALK) || a.equals(SHAFT)) && a.equals(b);
+        }
+    }
+
     public enum Mode {
         WALK, SHAFT;
 
         public static Optional<Mode> of(String type) {
             return switch (type) {
-                case HullSocket.WALK -> Optional.of(WALK);
-                case HullSocket.SHAFT -> Optional.of(SHAFT);
+                case Endpoint.WALK -> Optional.of(WALK);
+                case Endpoint.SHAFT -> Optional.of(SHAFT);
                 default -> Optional.empty();
             };
         }
     }
 
     /**
-     * The cells a connector takes, from the first socket's approach to the second's; empty when the two sockets
+     * The cells a connector takes, from the first port's approach to the second's; empty when the two ports
      * already meet.
      */
-    public record Route(Mode mode, HullSocket from, HullSocket to, List<BlockPos> cells) {
+    public record Route(Mode mode, Endpoint from, Endpoint to, List<BlockPos> cells) {
 
         public Route {
             cells = List.copyOf(cells);
@@ -66,27 +82,27 @@ public final class ShipRouter {
     private ShipRouter() {
     }
 
-    /** Whether two sockets already meet, each standing where the other's connector would begin. */
-    public static boolean meet(HullSocket a, HullSocket b) {
-        return HullSocket.compatible(a.type(), b.type()) && a.approach().equals(b.cell())
+    /** Whether two ports already meet, each standing where the other's connector would begin. */
+    public static boolean meet(Endpoint a, Endpoint b) {
+        return Endpoint.compatible(a.type(), b.type()) && a.approach().equals(b.cell())
             && b.approach().equals(a.cell());
     }
 
-    /** The cheapest connector from {@code from} to any compatible socket among {@code targets}. */
-    public static Optional<Route> route(Space space, HullSocket from, List<HullSocket> targets) {
+    /** The cheapest connector from {@code from} to any compatible port among {@code targets}. */
+    public static Optional<Route> route(Space space, Endpoint from, List<Endpoint> targets) {
         Optional<Mode> found = Mode.of(from.type());
         if (found.isEmpty()) {
             return Optional.empty();
         }
         Mode mode = found.get();
-        List<HullSocket> wanted = targets.stream().filter(target -> HullSocket.compatible(from.type(), target.type())
+        List<Endpoint> wanted = targets.stream().filter(target -> Endpoint.compatible(from.type(), target.type())
             && !target.cell().equals(from.cell())).toList();
-        for (HullSocket target : wanted) {
+        for (Endpoint target : wanted) {
             if (meet(from, target)) {
                 return Optional.of(new Route(mode, from, target, List.of()));
             }
         }
-        Map<BlockPos, List<HullSocket>> goals = new HashMap<>();
+        Map<BlockPos, List<Endpoint>> goals = new HashMap<>();
         wanted.forEach(target -> goals.computeIfAbsent(target.approach(), at -> new ArrayList<>()).add(target));
         if (goals.isEmpty()) {
             return Optional.empty();
@@ -107,7 +123,7 @@ public final class ShipRouter {
             if (step.cost() > best.getOrDefault(at, Double.MAX_VALUE)) {
                 continue;
             }
-            for (HullSocket target : goals.getOrDefault(at.cell(), List.of())) {
+            for (Endpoint target : goals.getOrDefault(at.cell(), List.of())) {
                 if (mode == Mode.WALK || at.heading() == target.facing().getOpposite()) {
                     return Optional.of(new Route(mode, from, target, cells(came, at)));
                 }

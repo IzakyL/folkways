@@ -106,9 +106,14 @@ public final class BlueprintBook {
     }
 
     BlueprintBuildOrder placeDistrict(Blueprint blueprint, String name, WorldPos anchor, long now) {
+        return placeOnce(blueprint, name, anchor, Optional.empty(), "", now);
+    }
+
+    BlueprintBuildOrder placeOnce(Blueprint blueprint, String name, WorldPos anchor, Optional<UUID> player,
+            String playerName, long now) {
         singleUse(blueprint.id());
         addConfirmed(blueprint);
-        return record(BlueprintBuildOrder.create(blueprint.id(), name, anchor, Optional.empty(), "", now));
+        return record(BlueprintBuildOrder.create(blueprint.id(), name, anchor, player, playerName, now));
     }
 
     BlueprintBuildOrder following(UUID id, Set<UUID> dependencies) {

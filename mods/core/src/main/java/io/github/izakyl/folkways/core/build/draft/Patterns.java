@@ -1,6 +1,5 @@
 package io.github.izakyl.folkways.core.build.draft;
 
-import io.github.izakyl.folkways.core.build.ship.ShipStyles;
 import io.github.izakyl.folkways.core.library.LooseFolder;
 import io.github.izakyl.folkways.core.library.Shelves;
 import java.io.IOException;
@@ -10,7 +9,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.packs.resources.Resource;
@@ -50,17 +48,10 @@ public final class Patterns {
         return pack != null && !pack.equals(LooseFolder.PACK_ID);
     }
 
-    private static volatile Set<ResourceLocation> unavailableModules = Set.of();
-
-    public static boolean socketOffered(ResourceLocation id) {
-        return !(sharingAJvmWithTheServer() ? ShipStyles.unavailable() : unavailableModules).contains(id);
-    }
-
-    public static void acceptFromServer(Map<ResourceLocation, String> offered, Set<ResourceLocation> unavailable) {
+    public static void acceptFromServer(Map<ResourceLocation, String> offered) {
         if (sharingAJvmWithTheServer()) {
             return;
         }
-        unavailableModules = Set.copyOf(unavailable);
         adopt(offered);
         LOGGER.info("{} pattern(s) offered by the server", library.size());
     }
@@ -138,7 +129,6 @@ public final class Patterns {
         long spot = switch (hint) {
             case Hint.Zone zone -> zone.min().hashCode();
             case Hint.Path path -> path.points().hashCode();
-            case Hint.Socket socket -> socket.at().hashCode();
         };
         return spot * 31L + pattern.id().hashCode();
     }

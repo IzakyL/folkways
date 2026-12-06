@@ -150,16 +150,13 @@ drawing over, **Build as a Sable ship** lays a new ship where it is placed inste
 assembler: the ship is held still while it is built and stays moored once complete, until it is launched with the
 building's `launch` action (state path `buildings/<id>/actions/<name>`, `{"do": "launch"}`).
 
-A ship can also grow from modules. Marking a box aboard offers the modules of a ship style, such as Vanilla's
-`airship` (with Create and Create Simulated): the module docks at the nearest socket it can join, and corridors and shafts
-are built to the sockets already aboard before it. Completed modules link their own terminals wirelessly to the helm.
+The airship room patterns define doors, drive ports and external mounts for a ship assembly. The visual assembly
+editor is planned for a later phase; marking a box aboard no longer docks a room automatically. Compiled ship
+blueprints retain their assembly so they can be edited, and completed terminals link wirelessly to their helm.
 With Create Aeronautics, the airship's flight modules are working machines: the **Ship power
 room**'s portable engine burns fuel fed through its hopper and drives the ship's shafts, a **Propeller engine**'s sails
 assemble into a spinning propeller while its clutch is closed, and a **Lift balloon**'s hot air burner fills its
 envelope. From the helm, the crew stops the propellers and sets the burners' heat.
-The ship's card says which modules cannot be walked to, which sockets are not joined, which terminals have no helm,
-and what the control linkage refuses, with the ship's mass and centre of mass; none of
-it stops a module being placed.
 
 ### Let it Walk!
 

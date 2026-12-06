@@ -59,7 +59,7 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
   `load("folkways_vanilla:materials.star", "NAME")`. Patterns can also load the standard modules
   `@std//math` and `@std//text`.
 - A pattern may also set `knobs`, `lang`, `accepts` (for example `["zone"]`,
-  `["path"]` or `["socket"]`), `phases`, `capture`, `detail` and `grain`. `detail = "bits"` needs
+  `["path"]`), `phases`, `capture`, `detail` and `grain`. `detail = "bits"` needs
   the Chisels & Bits integration in Core. Vanilla ships patterns such as
   `folkways_vanilla:pavilion` in the built-in `mod/folkways_vanilla:chiselsandbits` pack.
 - Path patterns can declare `way_limits` (minimum length, grade, bridge approaches, fords) to guide district planning.
@@ -71,12 +71,13 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
 - [CONTRIBUTING.md](CONTRIBUTING.md#translations-and-patterns) explains how patterns
   translate their own words.
 
-- A ship module accepts `"socket"`: it is drawn out from the cell in front of the socket it docks at, and
-  `site.socket` gives that socket's `facing` and `type` (`""` when set down freely). Aboard a ship
-  `site.hull` gives its `sockets(type = None)`, `has(point)` and `frame`, and the hull stands in for the
-  ground: a column off the hull reads as a level deck one cell under the site. A module marks its own
-  sockets with the labels `socket:walk` and `socket:shaft`. Empty-frequency redstone link receivers
-  labelled `terminal` are linked wirelessly to the ship's nearest Anonymous Typewriter labelled `helm`.
+- A ship room defines `ports(site)`, returning a list of `port(id, type, role, face, at)` values.
+  IDs are unique within the room; `type` is `walk`, `shaft`, `chain`, `ae2`, `rs2` or `mount`;
+  `role` is `needs`, `offers` or `both`. `face` is an outward direction and `at` is a `point(x, y, z)`
+  on the room boundary, relative to the same north-facing origin as `draw(site)`. Both functions may read knobs.
+  For example, `port("door", "walk", "both", "south", point(0, 0, 0))`. Joined walls share one layer.
+  Empty-frequency redstone link receivers labelled `terminal` link wirelessly to the ship's nearest
+  Anonymous Typewriter labelled `helm`.
 
 **`district`** (`.star`)
 - Server-side district kinds declare a layer (`base` or `right_of_way`), knobs, lot and street parameters,
@@ -97,16 +98,14 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
   and mark their entrance with the label `entry`.
 
 **`ship`** (`.star`)
-- A ship style lists its `modules` (patterns that accept a socket), the `connectors` that join each socket
-  kind (`walk`, `shaft`), the socket kinds a module must have `required` joined, and the mods it `requires`.
-  Connectors are path patterns: their first and last points are the two sockets and the points between are the
-  route the ship planned.
+- A ship style lists its room patterns in `modules` and the mods it `requires`. Needs and offers are declared
+  by each room's ports rather than by the style.
 - `modules` may be a list of pattern names, or a dictionary such as `{"ship_cabin": [], "ship_workshop": ["create"]}`.
   Each module in the dictionary is offered only when all its listed mods are available. Both style and module
   requirements need the mod to be loaded and, for Core's optional integrations, enabled.
 - Vanilla's `airship` style requires Create, Sable and Create Simulated, and uses `ship_cockpit`, `ship_power`,
-  `ship_cabin` and `ship_droppod`, with `ship_engine` and `ship_lift` when Create Aeronautics (`aeronautics`) is
-  loaded, joined by `ship_corridor` and `ship_shaft`.
+  `ship_cabin`, `ship_corridor` and `ship_droppod`, with `ship_engine` and `ship_lift` when Create Aeronautics (`aeronautics`) is
+  loaded.
 
 **`piece`** (`.nbt`)
 - Vanilla structure files, compressed or plain, up to 8 MiB each.

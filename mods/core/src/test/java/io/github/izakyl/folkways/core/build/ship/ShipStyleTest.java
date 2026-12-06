@@ -23,10 +23,10 @@ public final class ShipStyleTest {
             """);
         assertEquals(List.of(CABIN, ENGINE, WORKSHOP), style.modules());
         assertEquals(List.of(CABIN, ENGINE),
-            style.available(Set.of("sable", "simulated", "create")::contains).orElseThrow().modules());
+            style.availableModules(Set.of("sable", "simulated", "create")::contains));
         assertEquals(List.of(CABIN, ENGINE, WORKSHOP),
-            style.available(Set.of("sable", "simulated", "create", "other")::contains).orElseThrow().modules());
-        assertTrue(style.available(Set.of("sable", "create", "other")::contains).isEmpty());
+            style.availableModules(Set.of("sable", "simulated", "create", "other")::contains));
+        assertTrue(style.availableModules(Set.of("sable", "create", "other")::contains).isEmpty());
     }
 
     @Test
@@ -34,6 +34,6 @@ public final class ShipStyleTest {
         var style = ShipStyle.parse(STYLE, """
             modules = ["cabin", "engine", "other:workshop"]
             """);
-        assertEquals(List.of(CABIN, ENGINE, WORKSHOP), style.available(ignored -> false).orElseThrow().modules());
+        assertEquals(List.of(CABIN, ENGINE, WORKSHOP), style.availableModules(ignored -> false));
     }
 }

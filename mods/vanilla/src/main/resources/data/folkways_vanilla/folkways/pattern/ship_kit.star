@@ -1,5 +1,4 @@
-# Shared pieces for ship modules. A module is drawn out from the socket it docks at: across(r, u, f) counts r cells
-# to the right of the socket's way, u up and f forward along it, from the site's anchor.
+# Shared pieces for rooms. across(r, u, f) counts r cells to the right, u up and f forward from the room origin.
 
 WAYS = {"north": (0, -1), "east": (1, 0), "south": (0, 1), "west": (-1, 0)}
 RIGHT = {"north": "east", "east": "south", "south": "west", "west": "north"}
@@ -25,7 +24,7 @@ ENVELOPE = "aeronautics:white_envelope"
 ENVELOPE_BAND = "aeronautics:brown_envelope"
 
 def way(site):
-    return site.socket.facing if site.socket != None else site.facing
+    return site.facing
 
 def left(site):
     return BACK[RIGHT[way(site)]]
@@ -37,10 +36,6 @@ def across(site, r, u, f):
     fx, fz = WAYS[way(site)]
     rx, rz = WAYS[RIGHT[way(site)]]
     return point(r * rx + f * fx, u, r * rz + f * fz)
-
-def deck(site):
-    """The height of the deck under the site, from its anchor."""
-    return site.hull.deck if site.hull != None else -1
 
 def roof(site, low, high, back, front, base):
     """A hipped roof of dark oak stairs over the box from (low, back) to (high, front), its eaves at height base:
@@ -76,21 +71,22 @@ def roof(site, low, high, back, front, base):
     return laid
 
 def hull(site, width, depth, height, keep = [], windows = {}, plinth = TRIM):
-    """A closed room in the airship palette, `width` wide (centred on the socket), `depth` deep and `height` tall
-    inside, with a doorway in its back wall at the socket. Dark oak posts stand at the corners on a plinth course,
+    """A closed room in the airship palette, `width` wide (centred on the origin), `depth` deep and `height` tall
+    inside, with a doorway in its back wall at the origin. Dark oak posts stand at the corners on a plinth course,
     a dark oak beam runs under a hipped roof, and `windows` maps a wall ("left", "right", "front") to the heights
     its window band fills. Cells in keep are left for the module's own fittings."""
     half = width // 2
+    low, high = -half - 1, width - half
     laid = {}
     for f in range(0, depth + 1):
-        for r in range(-half - 1, half + 2):
-            border = r == -half - 1 or r == half + 1 or f == 0 or f == depth
+        for r in range(low, high + 1):
+            border = r == low or r == high or f == 0 or f == depth
             laid[across(site, r, -1, f)] = TRIM if border else PLANK
             if not border:
                 laid[across(site, r, height, f)] = PLANK
                 continue
-            corner = (r == -half - 1 or r == half + 1) and (f == 0 or f == depth)
-            side = "left" if r == -half - 1 else "right" if r == half + 1 else "front" if f == depth else "back"
+            corner = (r == low or r == high) and (f == 0 or f == depth)
+            side = "left" if r == low else "right" if r == high else "front" if f == depth else "back"
             for u in range(0, height):
                 if corner:
                     block = POST
@@ -104,7 +100,7 @@ def hull(site, width, depth, height, keep = [], windows = {}, plinth = TRIM):
                     block = PLANK
                 laid[across(site, r, u, f)] = block
     top = {at: state for at, state in laid.items() if at.y == height}
-    top.update(roof(site, -half - 1, half + 1, 0, depth, height))
+    top.update(roof(site, low, high, 0, depth, height))
     parts = []
     for role, cells in [("floor", {at: state for at, state in laid.items() if at.y < 0}),
                         ("wall", {at: state for at, state in laid.items() if at.y >= 0 and at.y < height}),
@@ -115,11 +111,11 @@ def hull(site, width, depth, height, keep = [], windows = {}, plinth = TRIM):
     return parts
 
 def door(site, block = DOOR):
-    """A door in the back wall at the socket, its lower half marked as the module's walk socket."""
+    """A door in the back wall at the origin, its lower half marked as the entrance."""
     facing = BACK[way(site)]
     return [
         blocks("door", {across(site, 0, 0, 0): "%s[facing=%s,half=lower]" % (block, facing)},
-               labels = ["socket:walk", "entry"]),
+               labels = ["entry"]),
         blocks("door_top", {across(site, 0, 1, 0): "%s[facing=%s,half=upper]" % (block, facing)}),
     ]
 

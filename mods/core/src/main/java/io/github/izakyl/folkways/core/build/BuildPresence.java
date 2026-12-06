@@ -34,6 +34,7 @@ import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.core.facility.api.ListedFacility;
 import io.github.izakyl.folkways.core.build.draft.Hint;
+import io.github.izakyl.folkways.core.build.ship.AssemblyDrawing;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Comparator;
@@ -107,6 +108,7 @@ public final class BuildPresence implements GhostSource {
     private final Set<UUID> moored = new LinkedHashSet<>();
     /** Ships laid this session whose drawing is still being filed or printed, so nothing stands in them yet. */
     private final Set<UUID> laying = new HashSet<>();
+    private final Set<UUID> printingAssemblyEdits = new HashSet<>();
     private final Map<UUID, TemporaryScaffolds> temporary = new LinkedHashMap<>();
     private final Set<UUID> cancelled = new LinkedHashSet<>();
     private final Map<UUID, Carving.Cache> caches = new LinkedHashMap<>();
@@ -280,6 +282,40 @@ public final class BuildPresence implements GhostSource {
         return kept.isEmpty() ? SiteNames.numbered(numbered + 1) : kept;
     }
 
+    boolean assemblyEditing(UUID building) {
+        return printingAssemblyEdits.contains(building) || book.allBuildOrders().stream()
+            .anyMatch(order -> order.source().equals(ShipConstruction.EDIT + building));
+    }
+
+    void printingAssemblyEdit(UUID building, boolean printing) {
+        if (printing) {
+            printingAssemblyEdits.add(building);
+        } else {
+            printingAssemblyEdits.remove(building);
+        }
+    }
+
+    boolean fileAssemblyEdit(ServerLevel level, Blueprint patch, WorldPos anchor, Building building,
+            Optional<UUID> player) {
+        if (book.full()) {
+            return false;
+        }
+        String playerName = player.map(server.getPlayerList()::getPlayer)
+            .map(owner -> owner.getGameProfile().getName()).orElse("");
+        BlueprintBuildOrder filed = book.placeOnce(patch, building.name(), anchor, player, playerName,
+            level.getGameTime());
+        book.source(filed.id(), ShipConstruction.EDIT + building.id(), Direction.NORTH);
+        book.maintaining(filed.id(), false);
+        keep();
+        return true;
+    }
+
+    private static CompoundTag placedSettings(CompoundTag settings, Blueprint blueprint) {
+        CompoundTag placed = DistrictDemolition.placed(settings, blueprint);
+        blueprint.assembly().ifPresent(drawing -> placed.put(AssemblyDrawing.TAG, drawing.save()));
+        return placed;
+    }
+
     void raised(ServerLevel level, Blueprint blueprint, BlockPos anchor, String source, CompoundTag settings,
             Direction facing, Marks marks, Optional<UUID> playerId) {
         // Raising the same filed blueprint fulfills its original order; do not register a second building.
@@ -296,11 +332,14 @@ public final class BuildPresence implements GhostSource {
             }
             return;
         }
+        if (ShipConstruction.completed(colony, level, source, blueprint, WorldPos.of(level, anchor).cell())) {
+            return;
+        }
         // A record keeps its cells as its realm has them: a ship's own cells, wherever the ship has gone.
         WorldPos at = WorldPos.of(level, anchor);
-        Building building = new Building(UUID.randomUUID(), source, DistrictDemolition.placed(settings, blueprint), siteName(""),
+        Building building = new Building(UUID.randomUUID(), source, placedSettings(settings, blueprint), siteName(""),
             at, facing, blueprint.blocks().stream().map(block -> at.cell().offset(block.offset())).toList(),
-            marks.moved(at.cell()), level.getGameTime());
+            blueprint.assembly().map(drawing -> drawing.marks()).orElse(marks).moved(at.cell()), level.getGameTime());
         spend("");
         Building completed = Buildings.completed(colony, building);
         if (!settings.contains("autoDamageControl") || settings.getBoolean("autoDamageControl")) {
@@ -949,16 +988,24 @@ public final class BuildPresence implements GhostSource {
     private void finish(UUID order) {
         book.allBuildOrders().stream().filter(filed -> filed.id().equals(order)).findFirst()
             .filter(filed -> !cancelled.contains(order)
-                && (!book.isSingleUse(filed.blueprintId()) || drafted.containsKey(order)))
+                && (!book.isSingleUse(filed.blueprintId()) || drafted.containsKey(order)
+                    || filed.source().startsWith(ShipConstruction.EDIT)))
             .ifPresent(filed -> {
+                if (filed.source().startsWith(ShipConstruction.EDIT)) {
+                    book.blueprint(filed.blueprintId()).ifPresent(blueprint -> ShipConstruction.completed(colony,
+                        filed.anchor().level(server).orElseThrow(), filed.source(), blueprint, filed.anchor().cell()));
+                    return;
+                }
                 Drafted recipe = drafted.get(order);
                 CompoundTag settings = recipe == null ? new CompoundTag() : recipe.settings();
                 CompoundTag placed = book.blueprint(filed.blueprintId())
-                    .map(blueprint -> DistrictDemolition.placed(settings, blueprint)).orElse(settings);
+                    .map(blueprint -> placedSettings(settings, blueprint)).orElse(settings);
                 Building building = new Building(order,
                     recipe == null ? filed.source() : "pattern:" + recipe.pattern(), placed, filed.name(), filed.anchor(),
                     recipe == null ? filed.facing() : recipe.facing(), List.copyOf(sites.get(order).met()),
-                    recipe == null ? Marks.EMPTY : recipe.marks().moved(filed.anchor().cell()),
+                    recipe == null ? book.blueprint(filed.blueprintId()).flatMap(Blueprint::assembly)
+                        .map(drawing -> drawing.marks().moved(filed.anchor().cell())).orElse(Marks.EMPTY)
+                        : recipe.marks().moved(filed.anchor().cell()),
                     filed.anchor().level(server).orElseThrow().getGameTime());
                 Building completed = Buildings.completed(colony, building,
                     recipe == null ? Optional.empty() : recipe.source());
@@ -1119,7 +1166,6 @@ public final class BuildPresence implements GhostSource {
                 level.registryAccess())));
         }
         // Each ship the colony has modules on carries a card of what its modules lack.
-        ShipChecks.all(colony, level).forEach(reading -> placards.add(ShipChecks.card(level, reading)));
         return List.copyOf(placards);
     }
 
@@ -1139,7 +1185,6 @@ public final class BuildPresence implements GhostSource {
             List<BlockPos> marks = drawing == null ? List.of() : switch (drawing.hint()) {
                 case Hint.Zone zone -> List.of(zone.min(), zone.max());
                 case Hint.Path path -> path.points();
-                case Hint.Socket socket -> List.of(socket.at());
             };
             String pattern = drawing == null ? "blueprint"
                 : drawing.source().isPresent() ? "inline" : drawing.pattern().toString();

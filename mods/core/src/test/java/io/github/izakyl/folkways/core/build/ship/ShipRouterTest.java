@@ -3,7 +3,7 @@ package io.github.izakyl.folkways.core.build.ship;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
-import io.github.izakyl.folkways.core.build.draft.HullSocket;
+import io.github.izakyl.folkways.core.build.ship.ShipRouter.Endpoint;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -43,8 +43,8 @@ public final class ShipRouterTest {
             deck.standing().add(new BlockPos(6, 0, z));
             deck.standing().add(new BlockPos(6, 1, z));
         }
-        HullSocket from = new HullSocket(new BlockPos(2, 0, 2), Direction.EAST, HullSocket.WALK);
-        HullSocket to = new HullSocket(new BlockPos(10, 0, 2), Direction.WEST, HullSocket.WALK);
+        Endpoint from = new Endpoint(new BlockPos(2, 0, 2), Direction.EAST, Endpoint.WALK);
+        Endpoint to = new Endpoint(new BlockPos(10, 0, 2), Direction.WEST, Endpoint.WALK);
         var route = ShipRouter.route(deck, from, List.of(to)).orElseThrow();
         assertEquals(from.approach(), route.cells().getFirst());
         assertEquals(to.approach(), route.cells().getLast());
@@ -60,22 +60,22 @@ public final class ShipRouterTest {
 
     @Test
     public void incompatibleSocketsAreNotJoined() {
-        HullSocket from = new HullSocket(new BlockPos(2, 0, 2), Direction.EAST, HullSocket.WALK);
-        HullSocket shaft = new HullSocket(new BlockPos(6, 0, 2), Direction.WEST, HullSocket.SHAFT);
+        Endpoint from = new Endpoint(new BlockPos(2, 0, 2), Direction.EAST, Endpoint.WALK);
+        Endpoint shaft = new Endpoint(new BlockPos(6, 0, 2), Direction.WEST, Endpoint.SHAFT);
         assertTrue(ShipRouter.route(new Deck(), from, List.of(shaft)).isEmpty());
     }
 
     @Test
     public void socketsThatAlreadyMeetNeedNoConnector() {
-        HullSocket a = new HullSocket(new BlockPos(2, 0, 2), Direction.EAST, HullSocket.WALK);
-        HullSocket b = new HullSocket(new BlockPos(3, 0, 2), Direction.WEST, HullSocket.WALK);
+        Endpoint a = new Endpoint(new BlockPos(2, 0, 2), Direction.EAST, Endpoint.WALK);
+        Endpoint b = new Endpoint(new BlockPos(3, 0, 2), Direction.WEST, Endpoint.WALK);
         assertTrue(ShipRouter.route(new Deck(), a, List.of(b)).orElseThrow().meets());
     }
 
     @Test
     public void aShaftTurnsOnceAndEntersItsSocketAlongItsAxis() {
-        HullSocket from = new HullSocket(new BlockPos(2, 0, 2), Direction.EAST, HullSocket.SHAFT);
-        HullSocket to = new HullSocket(new BlockPos(8, 0, 9), Direction.NORTH, HullSocket.SHAFT);
+        Endpoint from = new Endpoint(new BlockPos(2, 0, 2), Direction.EAST, Endpoint.SHAFT);
+        Endpoint to = new Endpoint(new BlockPos(8, 0, 9), Direction.NORTH, Endpoint.SHAFT);
         var route = ShipRouter.route(new Deck(), from, List.of(to)).orElseThrow();
         List<BlockPos> cells = route.cells();
         assertEquals(new BlockPos(3, 0, 2), cells.getFirst());

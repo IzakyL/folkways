@@ -258,32 +258,30 @@ record Lot(Rect rect, Direction facing, String role, long seed,     // facing it
 Kinds are defined in Starlark under the data pack's `folkways/district/`; see [Data packs](DATAPACKS.md) for the
 format. Districts are painted with the district tool of the overhead build mode.
 
-### Ship modules
+### Ship rooms
 
-`core/build/ship` and `ShipModules` build a ship out of modules the way a district builds a town out of lots:
-a ship style (`folkways/ship/`) names the module patterns and the connector pattern for each socket kind.
+`core/build/ship` assembles a ship out of rooms, directly joined at their ports. A ship style (`folkways/ship/`)
+names room patterns and their required mods.
 
 ```java
-record Hint.Socket(BlockPos at, Direction facing, String type, UUID frame)   // where a module docks
-record HullSocket(BlockPos cell, Direction facing, String type)              // walk, shaft
-sealed interface Hull permits Ground, New, Into                              // where a handed-over drawing goes
+record Room(UUID id, ResourceLocation pattern, CompoundTag knobs, BlockPos origin, Rotation rotation)
+record RoomPort(String id, String type, String role, Direction face, BlockPos at)
+record ShipAssembly(List<Room> rooms, List<Join> joins)  // joins name the two room/port ids
 ```
 
-- **Sockets**: a drawing aboard a ship reads a `HullWorld`, where the hull stands in for the ground and its
-  sockets come from doors and doorways, shaft ends, and the `socket:<type>`
-  labels of modules built aboard. A mark aboard a ship docks a module in front of the nearest socket it can
-  join; a drawing whose mark lies in a ship is built into it (`Hull.Into`).
-- **Joining**: once a module is drawn, `ShipRouter` routes each socket kind its style requires to a compatible
-  socket aboard through the ship's own cells: corridors walk with headroom and one-cell steps, shafts turn
-  through gearboxes. Each route is drawn by the style's connector and filed before the module,
-  which waits for it. A kind with nothing to join is said, never refused.
-- **Terminals**: when a module is completed, Core links its `terminal`-labelled receivers wirelessly to the
-  nearest `helm`-labelled Anonymous Typewriter aboard the same ship. Completing a helm also claims the colony's
-  unbound terminals aboard. Existing links are kept.
-- **Checks are derived** (`ShipChecks`): the ship's card shows which modules cannot be walked to, which sockets
-  nothing joins, which terminals have no helm, what the linkage from its terminals refuses, and the ship's mass
-  and centre of mass. Like a district's figures, they are an unsaved cache read again when the modules change
-  or a few hundred ticks pass.
+- **Snapping**: ports of the same type meet at the same cell, with opposing faces. Room bounds may intersect only
+  on the single shared wall layer of a joined pair. Candidate rotations are checked before attachment.
+- **Checks**: free ports, unmet needs, overlap, invalid joins and mod requirements are reported. A need is
+  satisfied by a joined port that offers the same type. An unmet need does not prevent compilation. Walk and shaft pathfinding remains in `ShipRouter` for future routing.
+- **Compilation**: room patterns are drawn in a world-free site, rotated and assembled into a blueprint. Port cells
+  and explicit openings win over ordinary walls; equal priorities keep the first room in assembly order. Marks
+  preserve room identities, helms and terminals. A blueprint carries the assembly and its origin relative to the
+  blueprint corner; the completed building retains it in the ship's frame.
+- **Construction and editing**: a compiled blueprint can build a new Sable ship (`Hull.New`). A server-side edit
+  compares the old and new compilations in the same frame, filing a drawing of changed cells (including air for
+  removal). The record is updated when work completes. The visual editor is a later phase.
+- **Terminals**: completed rooms' `terminal`-labelled receivers are linked wirelessly to the nearest
+  `helm`-labelled Anonymous Typewriter aboard the ship; existing links are kept.
 
 ### Spaces and environmental fields
 

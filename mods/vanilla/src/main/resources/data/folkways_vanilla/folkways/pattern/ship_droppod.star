@@ -1,6 +1,6 @@
 load("folkways_vanilla:ship_kit.star", "BACK", "PLANK", "RIGHT", "across", "door", "hull", "way")
 
-accepts = ["socket"]
+accepts = ["zone"]
 lang = {
     "en_us": {"title": "Drop pod bay"},
     "zh_cn": {"title": "空投舱室"},
@@ -12,6 +12,10 @@ def dust(sides):
     return "minecraft:redstone_wire[north=%s,east=%s,south=%s,west=%s]" % (
         sides.get("north", "none"), sides.get("east", "none"),
         sides.get("south", "none"), sides.get("west", "none"))
+
+def ports(site):
+    return [port("door", "walk", "both", "south", point(0, 0, 0)),
+            port("drive", "shaft", "needs", "west", point(-4, 3, -3))]
 
 def draw(site):
     keep = [across(site, 0, 0, 0), across(site, 0, 1, 0)]
@@ -59,5 +63,5 @@ def draw(site):
     parts.append(blocks("launch wiring", wire))
     parts.append(blocks("launch input", {terminal: "create:redstone_link[facing=up,receiver=true]"},
                         labels = ["terminal"]))
-    parts.append(blocks("loading drive", {shaft: "create:shaft[axis=%s]" % axis}, labels = ["socket:shaft"]))
+    parts.append(blocks("loading drive", {shaft: "create:shaft[axis=%s]" % axis}, labels = ["drive"]))
     return parts

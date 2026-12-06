@@ -1,10 +1,10 @@
-load("folkways_vanilla:ship_kit.star", "COPPER", "ENVELOPE", "ENVELOPE_BAND", "LAMP", "POST", "RIGHT", "across",
+load("folkways_vanilla:ship_kit.star", "COPPER", "ENVELOPE", "ENVELOPE_BAND", "LAMP", "POST", "TRIM", "RIGHT", "across",
      "way")
 
 # A hot air balloon for a ship: a rounded envelope, open at the bottom, stands on four dark oak posts over a hot air
 # burner. The redstone link beside the burner is the module's terminal; the helm links it wirelessly, and the signal
 # it sends sets how much hot air the burner gives, so the ship climbs as it rises and settles as it falls.
-accepts = ["socket"]
+accepts = ["zone"]
 lang = {
     "en_us": {"title": "Lift balloon"},
     "zh_cn": {"title": "升力气囊"},
@@ -30,6 +30,9 @@ def hot(r, u, f):
         return magnitude(r) <= 1 and magnitude(c) <= 1
     return False
 
+def ports(site):
+    return [port("mount", "mount", "needs", "down", point(0, -1, -3))]
+
 def draw(site):
     # The envelope holds every cell beside the hot air, save under it, where the burner blows in.
     envelope = {}
@@ -46,7 +49,10 @@ def draw(site):
             for u in range(0, LOW):
                 posts[across(site, r, u, f)] = POST
     lamps = {across(site, 0, LOW - 1, 0): LAMP, across(site, 0, LOW - 1, 2 * MIDDLE): LAMP}
+    # Its own mounting plate replaces the old deck; the burner and receiver stand above the shared layer.
+    base = {across(site, r, -1, f): TRIM for r in range(-3, 4) for f in range(1, 2 * MIDDLE)}
     return [
+        blocks("mounting plate", base),
         blocks("posts", posts),
         blocks("envelope", envelope, labels = ["balloon"]),
         blocks("lamps", lamps),

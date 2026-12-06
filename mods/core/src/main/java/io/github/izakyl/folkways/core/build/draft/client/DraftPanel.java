@@ -37,7 +37,6 @@ import io.github.izakyl.folkways.core.build.draft.Patterns;
 import io.github.izakyl.folkways.core.build.draft.World;
 import io.github.izakyl.folkways.core.build.Hull;
 import io.github.izakyl.folkways.core.build.HullToggle;
-import io.github.izakyl.folkways.core.build.draft.HullSocket;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -101,11 +100,7 @@ public final class DraftPanel {
     }
 
     private final Hint hint;
-    /** Where a module docks when the mark lies aboard a ship; null on the ground. */
-    private Hint.Socket socket;
-    /** Whether the docking has been fitted to the sockets the chosen module turned out to have. */
-    private boolean snapped;
-    private final Label docking = Rows.text(Component.empty());
+
     private final HandOff handOff;
     private final Taking taking;
     private final List<Pattern> patterns;
@@ -143,14 +138,8 @@ public final class DraftPanel {
         Minecraft minecraft = Minecraft.getInstance();
         this.front = resumed.map(Kept::front).orElseGet(() -> minecraft.player == null
             ? Direction.NORTH : minecraft.player.getDirection().getOpposite());
-        // A mark aboard a ship also offers the modules that dock at its sockets.
-        if (hint instanceof Hint.Zone zone && minecraft.level != null) {
-            this.socket = ShipSnap.snap(minecraft.level, zone.min(), zone.max(), front.getOpposite(), Set.of())
-                .orElse(null);
-        }
         this.patterns = LocalPatterns.available().stream()
-            .filter(pattern -> pattern.accepts(hint) || socket != null && pattern.accepts(socket)
-                && Patterns.socketOffered(pattern.id()))
+            .filter(pattern -> pattern.accepts(hint) && pattern.ports() == null)
             .sorted(Comparator.comparing(LocalPatterns::local).thenComparing(pattern -> pattern.id().toString()))
             .toList();
     }
@@ -173,7 +162,6 @@ public final class DraftPanel {
         patternRow.setDisplay(!patterns.isEmpty());
         empty.setText(Component.translatable(TOKEN + ".none"));
         empty.setDisplay(patterns.isEmpty());
-        docking.setDisplay(false);
 
         refusal.setDisplay(false);
         missing.textStyle(style -> style.textColor(Inks.BAD));
@@ -192,7 +180,7 @@ public final class DraftPanel {
         UIElement stack = new UIElement()
             .layout(layout -> layout.flexDirection(FlexDirection.COLUMN)
                 .widthPercent(100).gapAll(5))
-            .addChildren(empty, patternRow, docking, knobTable, refusal, missing);
+            .addChildren(empty, patternRow, knobTable, refusal, missing);
 
         ScrollerView scroller = Rows.fills(Rows.box());
         scroller.addScrollViewChild(stack);
@@ -282,8 +270,6 @@ public final class DraftPanel {
         missingTold = false;
         previewedWith = null;
         previewIn = 0;
-        snapped = false;
-        sayDocking();
         refresh();
     }
 
@@ -302,54 +288,9 @@ public final class DraftPanel {
         name.row().setDisplay(chosen != null);
     }
 
-    // The mark the chosen pattern is drawn over: the socket a module docks at, or what the player marked.
-    private Hint marked() {
-        return chosen != null && !chosen.accepts(hint) && socket != null ? socket : hint;
-    }
-
-    /**
-     * Once a module has been drawn, its docking is fitted to the sockets it turned out to have: it moves to the
-     * nearest socket aboard it can join, and is drawn again there. Said under the pattern either way.
-     */
-    private boolean resnap(Drawn.Ready ready) {
-        if (socket == null || snapped || !(hint instanceof Hint.Zone zone) || marked() != socket) {
-            return false;
-        }
-        snapped = true;
-        Set<String> types = ShipSnap.marked(ready.draft());
-        Level level = Minecraft.getInstance().level;
-        if (types.isEmpty() || level == null || types.stream()
-                .anyMatch(type -> HullSocket.compatible(type, socket.type()))) {
-            return false;
-        }
-        Hint.Socket fitted = ShipSnap.snap(level, zone.min(), zone.max(), front.getOpposite(), types)
-            .orElse(socket);
-        if (fitted.equals(socket)) {
-            return false;
-        }
-        socket = fitted;
-        return true;
-    }
-
-    private void sayDocking() {
-        boolean docks = socket != null && chosen != null && marked() == socket;
-        docking.setDisplay(docks);
-        if (docks) {
-            docking.setText(socket.type().isEmpty() ? Component.translatable("folkways.ship.dock.free")
-                : Component.translatable("folkways.ship.dock", Component.translatable("folkways.ship.socket."
-                    + socket.type())));
-        }
-    }
-
     private void preview() {
         previewedWith = values.save(chosen.knobs());
         draw(null, ready -> {
-            if (resnap(ready)) {
-                sayDocking();
-                previewIn = 0;
-                previewedWith = null;
-                return;
-            }
             kept = new Kept(hint, chosen.id(), values.save(chosen.knobs()), name.typed(), front);
             taking.preview(ghostsOf(ready));
         });
@@ -371,7 +312,7 @@ public final class DraftPanel {
                 if (LocalPatterns.local(chosen)) {
                     handOff.send(fileOf(ready), ready.corner(), typed, now, autoDamageControl, hull);
                 } else {
-                    DraftOffer.commission(chosen, marked(), settings, front, typed, now, autoDamageControl, hull);
+                    DraftOffer.commission(chosen, hint, settings, front, typed, now, autoDamageControl, hull);
                 }
                 RememberedPatternSettings.save("pattern/" + chosen.id(), values.save(chosen.knobs()));
                 kept = null;
@@ -396,7 +337,7 @@ public final class DraftPanel {
             return;
         }
         Level level = Minecraft.getInstance().level;
-        Hint drawn = marked();
+        Hint drawn = hint;
         World world = level == null ? World.NONE : chosen.capture(level, drawn);
         // The knobs are copied as they stand, as they may be turned while it is drawn.
         Commission commission = new Commission(drawn, Chosen.of(chosen.knobs(), values), world, front,

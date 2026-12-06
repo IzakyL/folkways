@@ -4,13 +4,22 @@ load("folkways_vanilla:ship_kit.star", "CASING", "COPPER", "LAMP", "RIGHT", "acr
 # The ship's power room: a portable engine burns fuel fed through the hopper above it and turns a gearbox that
 # sends the drive out through the room's three walls, each a shaft socket the ship's engines and bays join. The
 # crew walks in through the door to refuel it; a barrel beside it holds the fuel.
-accepts = ["socket"]
+accepts = ["zone"]
 lang = {
     "en_us": {"title": "Ship power room"},
     "zh_cn": {"title": "船只动力舱"},
     "zh_hk": {"title": "船隻動力艙"},
     "zh_tw": {"title": "船隻動力艙"},
 }
+
+def ports(site):
+    return [port("door", "walk", "both", "south", point(0, 0, 0)),
+            port("front_drive", "shaft", "offers", "north", point(0, 0, -5)),
+            port("left_drive", "shaft", "offers", "west", point(-2, 0, -4)),
+            port("right_drive", "shaft", "offers", "east", point(2, 0, -4)),
+            port("front_mount", "mount", "offers", "north", point(0, 0, -5)),
+            port("left_mount", "mount", "offers", "west", point(-2, 0, -4)),
+            port("right_mount", "mount", "offers", "east", point(2, 0, -4))]
 
 def draw(site):
     forward = way(site)
@@ -28,7 +37,7 @@ def draw(site):
     parts.append(blocks("gearbox", {across(site, 0, 0, 4): "create:gearbox[axis=y]"}))
     parts.append(blocks("shafts", {across(site, -1, 0, 4): "create:shaft[axis=%s]" % sideways,
                                    across(site, 1, 0, 4): "create:shaft[axis=%s]" % sideways}))
-    parts.append(blocks("drive", outlets, labels = ["socket:shaft"]))
+    parts.append(blocks("drive", outlets, labels = ["drive"]))
     parts.append(blocks("fuel store", {across(site, -1, 0, 3): "minecraft:barrel[facing=up,open=false]",
                                        across(site, 1, 0, 3): COPPER}))
     parts.append(blocks("lamp", {across(site, 0, 2, 2): LAMP}))

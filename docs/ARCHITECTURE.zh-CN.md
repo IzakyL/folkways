@@ -228,24 +228,22 @@ record Lot(Rect rect, Direction facing, String role, long seed,     // 正面朝
 
 ### 舰船舱室
 
-`core/build/ship` 与 `ShipModules` 用舱室拼出一艘船，正如区划用地块拼出城镇：舰船风格（`folkways/ship/`）指定舱室样式，
-以及每类接口所用的连接件样式。
+`core/build/ship` 将舱室通过接口直接拼成舰船。舰船风格（`folkways/ship/`）声明舱室样式及所需模组。
 
 ```java
-record Hint.Socket(BlockPos at, Direction facing, String type, UUID frame)   // 舱室吸附的位置
-record HullSocket(BlockPos cell, Direction facing, String type)              // walk、shaft
-sealed interface Hull permits Ground, New, Into                              // 交付的图纸建在哪里
+record Room(UUID id, ResourceLocation pattern, CompoundTag knobs, BlockPos origin, Rotation rotation)
+record RoomPort(String id, String type, String role, Direction face, BlockPos at)
+record ShipAssembly(List<Room> rooms, List<Join> joins)  // 连接记录两端舱室及接口的 ID
 ```
 
-- **接口**：在船上绘制的图纸读取 `HullWorld`，以船体代替地面；接口来自门和门洞、传动轴端，
-  以及船上已建舱室的 `socket:<type>` 标签。在船上标记时，舱室吸附到最近的可连接接口前方；标记落在船内的图纸会建进这艘船（`Hull.Into`）。
-- **接通**：舱室画好后，`ShipRouter` 在船自身的格子里为风格要求的每类接口找一个船上的兼容接口并布线：走廊保证净空、每次升降一格，
-  传动轴经齿轮箱转向。每条路线由风格的连接件绘制，
-  先于舱室下单，舱室等它建成。没有可接的接口时只提示，不拒绝放置。
-- **终端**：舱室建成时，Core 将带 `terminal` 标签的接收器无线连接到同一艘船上最近的带 `helm` 标签的不记名打字机。
-  驾驶舱建成时，打字机也会接管殖民地在本船上尚未绑定的终端，保留已有连接。
-- **检查是派生的**（`ShipChecks`）：船的卡片显示哪些舱室走不到、哪些接口没接上、哪些终端未绑定驾驶舱、终端出发的控制连接被拒绝的原因，以及船的质量与重心。
-  与区划的统计一样，这是不存档的缓存，舱室变化或过几百刻后重新读取。
+- **吸附**：同类接口的格子重合、朝向相反才可连接。已连接的两个舱室仅允许在一层共用墙壁上重合；吸附前检查候选旋转。
+- **检查**：报告空闲接口、未满足的需求、重叠、无效连接及模组要求。需求由连接的同类提供接口满足；未满足的需求不阻止编译。
+  `ShipRouter` 保留步行与传动轴寻路，供后续布线使用。
+- **编译**：在无世界场景中绘制舱室样式，旋转后拼成蓝图。接口格和显式开口优先于普通墙壁；优先级相同时按舱室顺序取第一个。
+  标记保留舱室身份、驾驶舱与终端。蓝图记录组装数据及相对蓝图角落的原点，完工记录将它保留在舰船自身坐标系中。
+- **建造与编辑**：编译的蓝图可以建成新的 Sable 船只（`Hull.New`）。服务端编辑在同一坐标系中比较新旧编译结果，
+  将变化的格子作为图纸下单（包括用于拆除的空气格）；完工后更新记录。可视化编辑器属于后续阶段。
+- **终端**：完工舱室带 `terminal` 标签的接收器无线连接到同一艘船上最近的带 `helm` 标签的不记名打字机，保留已有连接。
 
 ### 空间与环境场
 
