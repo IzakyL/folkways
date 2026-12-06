@@ -172,7 +172,7 @@ public final class HeldBlueprints {
 
         @Override
         public void place(BlockPos corner, Rotation rotation, Mirror mirror) {
-            BlueprintHandoffPanel.open(MissingBlocks.warning(blueprint.missing()),
+            BlueprintHandoffPanel.open(MissingBlocks.warning(blueprint.missing()), blueprint.assembly().isPresent(),
                 (excavate, siteName, raise, autoDamageControl, hull) -> {
                     if (send(corner, rotation, mirror, excavate, siteName, raise, autoDamageControl, hull)) {
                         Placing.drop();

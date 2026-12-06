@@ -30,6 +30,7 @@ public final class BlueprintHandoffPanel {
     private boolean excavate;
     private boolean autoDamageControl = true;
     private Hull hull = Hull.GROUND;
+    private boolean ship;
 
     private BlueprintHandoffPanel(Handing handOff) {
         this.handOff = handOff;
@@ -46,8 +47,14 @@ public final class BlueprintHandoffPanel {
     }
 
     public static void open(Component warning, Handing handOff) {
+        open(warning, false, handOff);
+    }
+
+    /** A blueprint that is a ship of its own, as an airship's is, starts with building it as a Sable ship. */
+    public static void open(Component warning, boolean ship, Handing handOff) {
         BlueprintHandoffPanel panel = new BlueprintHandoffPanel(handOff);
         panel.warning = warning;
+        panel.ship = ship;
         Inspector.open(ID, Component.translatable(TOKEN), WIDTH, HEIGHT, panel::build);
     }
 
@@ -84,13 +91,13 @@ public final class BlueprintHandoffPanel {
                 + (autoDamageControl ? "on" : "off")));
         });
         Tokens.name(maintain, "folkways.build.auto_damage_control");
-        Button ship = HullToggle.button(chosen -> hull = chosen);
+        Button hullToggle = HullToggle.button(ship, chosen -> hull = chosen);
         refresh();
         UIElement page = Rows.page().addChildren(
             name.row(),
             Rows.row().addChildren(Rows.name(Component.translatable(TOKEN + ".air.heading")), air),
             maintain,
-            ship,
+            hullToggle,
             Rows.text(warning),
             Rows.spacer(),
             Rows.actions(confirm, raise));

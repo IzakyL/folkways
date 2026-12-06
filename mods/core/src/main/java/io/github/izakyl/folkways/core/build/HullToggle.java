@@ -18,8 +18,14 @@ public final class HullToggle {
     }
 
     public static Button button(Consumer<Hull> chosen) {
-        boolean[] on = {false};
-        Button button = new Button().setText(Component.translatable(TOKEN + ".off"));
+        return button(false, chosen);
+    }
+
+    /** A switch that starts on, when the drawing is a ship of its own, and tells its first state at once. */
+    public static Button button(boolean ship, Consumer<Hull> chosen) {
+        boolean[] on = {ship && ModList.get().isLoaded("sable")};
+        Button button = new Button().setText(Component.translatable(TOKEN + (on[0] ? ".on" : ".off")));
+        chosen.accept(on[0] ? Hull.NEW : Hull.GROUND);
         button.setOnClick(event -> {
             on[0] = !on[0];
             button.setText(Component.translatable(TOKEN + (on[0] ? ".on" : ".off")));
