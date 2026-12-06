@@ -65,7 +65,7 @@ public final class DraftSite implements StarlarkValue {
         }).toList());
     }
 
-    @StarlarkMethod(name = "kind", doc = "What the player marked: 'zone' or 'path'.", structField = true)
+    @StarlarkMethod(name = "kind", doc = "What the player marked: 'zone', 'path' or 'socket'.", structField = true)
     public String kind() {
         return commission.hint().kind();
     }
@@ -80,6 +80,20 @@ public final class DraftSite implements StarlarkValue {
         structField = true, allowReturnNones = true)
     public PathLine path() {
         return commission.hint() instanceof Hint.Path path ? new PathLine(path.relative()) : null;
+    }
+
+    @StarlarkMethod(name = "socket", doc = "Where a module docks, when a socket was marked: its cell is the"
+        + " anchor, facing the way out of the socket it was set against. None for a zone or a path.",
+        structField = true, allowReturnNones = true)
+    public HullSite.Port socket() {
+        return commission.hint() instanceof Hint.Socket socket
+            ? new HullSite.Port(new Point(0, 0, 0), socket.facing().getName(), socket.type()) : null;
+    }
+
+    @StarlarkMethod(name = "hull", doc = "The ship the site stands on, or None on solid ground.",
+        structField = true, allowReturnNones = true)
+    public HullSite hull() {
+        return commission.world().hull().map(view -> new HullSite(drawing, view)).orElse(null);
     }
 
     @StarlarkMethod(name = "facing", doc = "Which way the drawing's front faces: north, east, south or west.",

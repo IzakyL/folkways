@@ -35,6 +35,9 @@ import io.github.izakyl.folkways.core.build.draft.Hint;
 import io.github.izakyl.folkways.core.build.draft.Pattern;
 import io.github.izakyl.folkways.core.build.draft.Patterns;
 import io.github.izakyl.folkways.core.build.draft.World;
+import io.github.izakyl.folkways.core.build.Hull;
+import io.github.izakyl.folkways.core.build.HullToggle;
+import io.github.izakyl.folkways.core.build.draft.HullSocket;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -77,7 +80,8 @@ public final class DraftPanel {
      */
     @FunctionalInterface
     interface HandOff {
-        void send(CompoundTag file, BlockPos corner, String siteName, boolean raise, boolean autoDamageControl);
+        void send(CompoundTag file, BlockPos corner, String siteName, boolean raise, boolean autoDamageControl,
+            Hull hull);
     }
 
     /**
@@ -97,6 +101,11 @@ public final class DraftPanel {
     }
 
     private final Hint hint;
+    /** Where a module docks when the mark lies aboard a ship; null on the ground. */
+    private Hint.Socket socket;
+    /** Whether the docking has been fitted to the sockets the chosen module turned out to have. */
+    private boolean snapped;
+    private final Label docking = Rows.text(Component.empty());
     private final HandOff handOff;
     private final Taking taking;
     private final List<Pattern> patterns;
@@ -113,6 +122,7 @@ public final class DraftPanel {
     private Button confirm;
     private Button raiseNow;
     private boolean autoDamageControl = true;
+    private Hull hull = Hull.GROUND;
     /** The knobs the last preview was drawn with, and how long until changed ones are drawn again. */
     private CompoundTag previewedWith;
     private int previewIn = -1;
@@ -127,15 +137,21 @@ public final class DraftPanel {
         this.hint = hint;
         this.handOff = handOff;
         this.taking = taking;
-        this.patterns = LocalPatterns.available().stream().filter(pattern -> pattern.accepts(hint))
-            .sorted(Comparator.comparing(LocalPatterns::local).thenComparing(pattern -> pattern.id().toString()))
-            .toList();
         this.resumed = Optional.ofNullable(kept).filter(held -> held.hint().equals(hint) && taking.previewed());
         // The way the player faced when the page first opened stands until it is built, wherever they have
         // walked off to look at the preview.
         Minecraft minecraft = Minecraft.getInstance();
         this.front = resumed.map(Kept::front).orElseGet(() -> minecraft.player == null
             ? Direction.NORTH : minecraft.player.getDirection().getOpposite());
+        // A mark aboard a ship also offers the modules that dock at its sockets.
+        if (hint instanceof Hint.Zone zone && minecraft.level != null) {
+            this.socket = ShipSnap.snap(minecraft.level, zone.min(), zone.max(), front.getOpposite(), Set.of())
+                .orElse(null);
+        }
+        this.patterns = LocalPatterns.available().stream()
+            .filter(pattern -> pattern.accepts(hint) || socket != null && pattern.accepts(socket))
+            .sorted(Comparator.comparing(LocalPatterns::local).thenComparing(pattern -> pattern.id().toString()))
+            .toList();
     }
 
     /**
@@ -156,6 +172,7 @@ public final class DraftPanel {
         patternRow.setDisplay(!patterns.isEmpty());
         empty.setText(Component.translatable(TOKEN + ".none"));
         empty.setDisplay(patterns.isEmpty());
+        docking.setDisplay(false);
 
         refusal.setDisplay(false);
         missing.textStyle(style -> style.textColor(Inks.BAD));
@@ -174,7 +191,7 @@ public final class DraftPanel {
         UIElement stack = new UIElement()
             .layout(layout -> layout.flexDirection(FlexDirection.COLUMN)
                 .widthPercent(100).gapAll(5))
-            .addChildren(empty, patternRow, knobTable, refusal, missing);
+            .addChildren(empty, patternRow, docking, knobTable, refusal, missing);
 
         ScrollerView scroller = Rows.fills(Rows.box());
         scroller.addScrollViewChild(stack);
@@ -186,7 +203,10 @@ public final class DraftPanel {
                 + (autoDamageControl ? "on" : "off")));
         });
         Tokens.name(maintain, "folkways.build.auto_damage_control");
-        UIElement page = Rows.page().addChildren(scroller, name.row(), maintain, Rows.actions(confirm, raiseNow));
+        Button ship = HullToggle.button(chosen -> hull = chosen);
+        // A mark already aboard a ship is built into it; only one on the ground can become a new ship.
+        ship.setDisplay(net.neoforged.fml.ModList.get().isLoaded("sable") && DraftOffer.onShip(hint.anchor(), Hull.GROUND) == Hull.GROUND);
+        UIElement page = Rows.page().addChildren(scroller, name.row(), maintain, ship, Rows.actions(confirm, raiseNow));
         page.layout(layout -> layout.flexGrow(1).flexShrink(1).minWidth(0).minHeight(0));
         // A drawing is taken up only while the page is open; one that comes back after it has closed is let go.
         page.addEventListener(UIEvents.TICK, event -> tick());
@@ -261,6 +281,8 @@ public final class DraftPanel {
         missingTold = false;
         previewedWith = null;
         previewIn = 0;
+        snapped = false;
+        sayDocking();
         refresh();
     }
 
@@ -279,9 +301,54 @@ public final class DraftPanel {
         name.row().setDisplay(chosen != null);
     }
 
+    // The mark the chosen pattern is drawn over: the socket a module docks at, or what the player marked.
+    private Hint marked() {
+        return chosen != null && !chosen.accepts(hint) && socket != null ? socket : hint;
+    }
+
+    /**
+     * Once a module has been drawn, its docking is fitted to the sockets it turned out to have: it moves to the
+     * nearest socket aboard it can join, and is drawn again there. Said under the pattern either way.
+     */
+    private boolean resnap(Drawn.Ready ready) {
+        if (socket == null || snapped || !(hint instanceof Hint.Zone zone) || marked() != socket) {
+            return false;
+        }
+        snapped = true;
+        Set<String> types = ShipSnap.marked(ready.draft());
+        Level level = Minecraft.getInstance().level;
+        if (types.isEmpty() || level == null || types.stream()
+                .anyMatch(type -> HullSocket.compatible(type, socket.type()))) {
+            return false;
+        }
+        Hint.Socket fitted = ShipSnap.snap(level, zone.min(), zone.max(), front.getOpposite(), types)
+            .orElse(socket);
+        if (fitted.equals(socket)) {
+            return false;
+        }
+        socket = fitted;
+        return true;
+    }
+
+    private void sayDocking() {
+        boolean docks = socket != null && chosen != null && marked() == socket;
+        docking.setDisplay(docks);
+        if (docks) {
+            docking.setText(socket.type().isEmpty() ? Component.translatable("folkways.ship.dock.free")
+                : Component.translatable("folkways.ship.dock", Component.translatable("folkways.ship.socket."
+                    + socket.type())));
+        }
+    }
+
     private void preview() {
         previewedWith = values.save(chosen.knobs());
         draw(null, ready -> {
+            if (resnap(ready)) {
+                sayDocking();
+                previewIn = 0;
+                previewedWith = null;
+                return;
+            }
             kept = new Kept(hint, chosen.id(), values.save(chosen.knobs()), name.typed(), front);
             taking.preview(ghostsOf(ready));
         });
@@ -301,9 +368,9 @@ public final class DraftPanel {
         draw(by, ready -> {
             Runnable file = () -> {
                 if (LocalPatterns.local(chosen)) {
-                    handOff.send(fileOf(ready), ready.corner(), typed, now, autoDamageControl);
+                    handOff.send(fileOf(ready), ready.corner(), typed, now, autoDamageControl, hull);
                 } else {
-                    DraftOffer.commission(chosen, hint, settings, front, typed, now, autoDamageControl);
+                    DraftOffer.commission(chosen, marked(), settings, front, typed, now, autoDamageControl, hull);
                 }
                 RememberedPatternSettings.save("pattern/" + chosen.id(), values.save(chosen.knobs()));
                 kept = null;
@@ -328,10 +395,11 @@ public final class DraftPanel {
             return;
         }
         Level level = Minecraft.getInstance().level;
-        World world = level == null ? World.NONE : chosen.capture(level, hint);
+        Hint drawn = marked();
+        World world = level == null ? World.NONE : chosen.capture(level, drawn);
         // The knobs are copied as they stand, as they may be turned while it is drawn.
-        Commission commission = new Commission(hint, Chosen.of(chosen.knobs(), values), world, front,
-            Patterns.seedOf(chosen, hint));
+        Commission commission = new Commission(drawn, Chosen.of(chosen.knobs(), values), world, front,
+            Patterns.seedOf(chosen, drawn));
         asked = new Asked(Drafting.draw(chosen, commission), by, then);
         refusal.setDisplay(false);
         missing.setText(Component.empty());

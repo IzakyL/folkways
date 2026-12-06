@@ -5,6 +5,7 @@ import io.github.izakyl.folkways.core.build.district.DistrictContent;
 import io.github.izakyl.folkways.core.build.district.DistrictKinds;
 import io.github.izakyl.folkways.core.build.draft.Patterns;
 import io.github.izakyl.folkways.core.build.draft.Templates;
+import io.github.izakyl.folkways.core.build.ship.ShipStyles;
 import io.github.izakyl.folkways.core.build.draft.client.DraftOffer;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.front.api.Registering;
@@ -24,7 +25,8 @@ public final class BuildPlugin {
     }
 
     public static void install(IEventBus modBus) {
-        Shelves.register(Patterns.SHELF, Templates.SHELF, Templates.BLUEPRINTS, DistrictKinds.SHELF);
+        Shelves.register(Patterns.SHELF, Templates.SHELF, Templates.BLUEPRINTS, DistrictKinds.SHELF, ShipStyles.SHELF);
+        ShipSockets.install();
         modBus.addListener(Declaring.class, BuildContent::declare);
         modBus.addListener(Registering.class, BuildContent::enroll);
         modBus.addListener(BuildPackets::registerPayloads);
@@ -35,6 +37,8 @@ public final class BuildPlugin {
             event.addListener((ResourceManagerReloadListener) Patterns::reload));
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event ->
             event.addListener((ResourceManagerReloadListener) DistrictKinds::reload));
+        NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event ->
+            event.addListener((ResourceManagerReloadListener) ShipStyles::reload));
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event ->
             event.addListener((ResourceManagerReloadListener) RoomUses::reload));
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event ->

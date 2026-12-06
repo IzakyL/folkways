@@ -11,6 +11,7 @@ import io.github.izakyl.folkways.core.facility.api.Routines;
 import io.github.izakyl.folkways.core.facility.api.WriteSequence;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.shell.neoforge.VanillaControls;
+import io.github.izakyl.folkways.core.shell.neoforge.VanillaLinkages;
 import io.github.izakyl.folkways.core.shell.neoforge.VanillaMechanisms;
 import net.neoforged.bus.api.IEventBus;
 
@@ -25,6 +26,7 @@ public final class FacilitySetup {
         Facilities.install();
         FacilityDefinition.installGateProjection(FacilityGates::project);
         VanillaControls.install();
+        VanillaLinkages.install();
         WorldProbes.install();
         VanillaMechanisms.install();
         CapabilityPorts.install();

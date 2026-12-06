@@ -74,6 +74,8 @@ blocks, capabilities and entities every time, and the highest-priority adapter w
 in `core/shell/neoforge` and integration adapters in their own `core/shell/<integration>`. A control is only a
 candidate until a facility refers to it by name.
 
+Control linkage analysis derives terminal-to-effect transfer tables from known elements and reports located rejections for unresolved paths.
+
 ### Facilities
 
 ```java
@@ -192,7 +194,11 @@ the graph to decide whether a lot can be reached.
   then fitted to the terrain. Built-in styles live under Vanilla's `folkways/pattern/`. `BlueprintShelf` records
   captured blueprints’ ownership and colony sharing with the structure file; the server filters its offers and checks edits;
 - **Orders and construction**: `BuildOrders` and `BuildSite` break a drawing into nodes for builders; in Creative
-  mode `CreativePrinting` places the blocks directly in batches;
+  mode `CreativePrinting` places the blocks directly in batches. An order anchored in a moving structure's frame
+  (a Sable ship) is built into that structure: sites work in its storage cells, and records keep cells as the realm
+  has them, so they follow the ship. A drawing handed over as a new ship has `Shipyards` lay one at its corner with
+  its keel block in place, moored until launched; `BuildPresence` keeps the moorings and holds them again after a
+  reload;
 - **Damage control**: `MaintenanceOrders` creates repair nodes from a recorded baseline, driven by Vanilla's damage
   control zone. `ChangeCauses` separates player edits, sanctioned work and plant growth, which update the baseline,
   from damage to repair;
@@ -252,6 +258,30 @@ record Lot(Rect rect, Direction facing, String role, long seed,     // facing it
 Kinds are defined in Starlark under the data pack's `folkways/district/`; see [Data packs](DATAPACKS.md) for the
 format. Districts are painted with the district tool of the overhead build mode.
 
+### Ship modules
+
+`core/build/ship` and `ShipModules` build a ship out of modules the way a district builds a town out of lots:
+a ship style (`folkways/ship/`) names the module patterns and the connector pattern for each socket kind.
+
+```java
+record Hint.Socket(BlockPos at, Direction facing, String type, UUID frame)   // where a module docks
+record HullSocket(BlockPos cell, Direction facing, String type)              // walk, shaft, redstone, control
+sealed interface Hull permits Ground, New, Into                              // where a handed-over drawing goes
+```
+
+- **Sockets**: a drawing aboard a ship reads a `HullWorld`, where the hull stands in for the ground and its
+  sockets come from doors and doorways, shaft ends, redstone links and terminals, and the `socket:<type>`
+  labels of modules built aboard. A mark aboard a ship docks a module in front of the nearest socket it can
+  join; a drawing whose mark lies in a ship is built into it (`Hull.Into`).
+- **Joining**: once a module is drawn, `ShipRouter` routes each socket kind its style requires to a compatible
+  socket aboard through the ship's own cells: corridors walk with headroom and one-cell steps, shafts turn
+  through gearboxes, and redstone lines keep one level, touch no other live redstone and run into their target,
+  so the control linkage accepts them. Each route is drawn by the style's connector and filed before the module,
+  which waits for it. A kind with nothing to join is said, never refused.
+- **Checks are derived** (`ShipChecks`): the ship's card shows which modules cannot be walked to, which sockets
+  nothing joins, what the linkage from its terminals refuses, and the ship's mass and centre of mass. Like a
+  district's figures, they are an unsaved cache read again when the modules change or a few hundred ticks pass.
+
 ### Spaces and environmental fields
 
 In `core/world/api`, `HousingRooms` floods out from anchors such as beds and workstations to find enclosed rooms, and
@@ -293,6 +323,10 @@ facilities/<name>   blocks/…   buildings/<id>   districts/<id>
 nodes/<name>        fields/<name>   residents/…   …
 ```
 
+A cell path `blocks/<realm>/<x>,<y>,<z>` names the cell in its realm's own coordinates: the realm is a dimension id,
+or `frame:<uuid>` for a moving structure, so a ship's cells keep their paths wherever it sails. A hub such as
+a typewriter exposes `blocks/<realm>/<cell>/links` through the `BlockLinks` port, limited to its own structure.
+
 Writes go into a draft for preview and run once confirmed; a `Scope` limits what may be written:
 
 ```java
@@ -309,3 +343,6 @@ The assistant's tools, buildings' `on_built` scripts and the Starlark runtime (`
 - **Core**: every mechanism and API above, with no specific gameplay content.
 - **Vanilla**: vocations on vanilla blocks, holding kinds, built-in patterns and district kinds.
 - **Extensions** (Airline, Assistant, Talk, Camps): build their gameplay on Core's APIs.
+
+Mods contribute assistant guidance under `assets/<modid>/folkways_guide/`; chapters can declare `requires` to
+be offered only when at least one of the listed mods is loaded and its optional integration is enabled.

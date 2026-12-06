@@ -29,6 +29,7 @@ public final class BlueprintHandoffPanel {
 
     private boolean excavate;
     private boolean autoDamageControl = true;
+    private Hull hull = Hull.GROUND;
 
     private BlueprintHandoffPanel(Handing handOff) {
         this.handOff = handOff;
@@ -37,7 +38,7 @@ public final class BlueprintHandoffPanel {
     // What becomes of the blueprint once the page is settled: filed with the colony, or in creative raised at once.
     @FunctionalInterface
     public interface Handing {
-        void hand(boolean excavate, String siteName, boolean raise, boolean autoDamageControl);
+        void hand(boolean excavate, String siteName, boolean raise, boolean autoDamageControl, Hull hull);
     }
 
     public static void open(Handing handOff) {
@@ -59,7 +60,7 @@ public final class BlueprintHandoffPanel {
         Tokens.name(air, TOKEN + ".air");
 
         Runnable file = () -> {
-            handOff.hand(excavate, name.typed(), false, autoDamageControl);
+            handOff.hand(excavate, name.typed(), false, autoDamageControl, hull);
             pane.close();
         };
         Button confirm = Confirms.mark(new Button().setText(Component.translatable(TOKEN + ".confirm")), file);
@@ -69,7 +70,7 @@ public final class BlueprintHandoffPanel {
         Button raise = new Button()
             .setText(Component.translatable("folkways.draft.raise"))
             .setOnClick(event -> {
-                handOff.hand(excavate, name.typed(), true, autoDamageControl);
+                handOff.hand(excavate, name.typed(), true, autoDamageControl, hull);
                 pane.close();
             });
         Tokens.name(raise, TOKEN + ".raise");
@@ -83,11 +84,13 @@ public final class BlueprintHandoffPanel {
                 + (autoDamageControl ? "on" : "off")));
         });
         Tokens.name(maintain, "folkways.build.auto_damage_control");
+        Button ship = HullToggle.button(chosen -> hull = chosen);
         refresh();
         UIElement page = Rows.page().addChildren(
             name.row(),
             Rows.row().addChildren(Rows.name(Component.translatable(TOKEN + ".air.heading")), air),
             maintain,
+            ship,
             Rows.text(warning),
             Rows.spacer(),
             Rows.actions(confirm, raise));

@@ -16,6 +16,7 @@ goes on its own *shelf*:
 |---|---|---|---|
 | `pattern` | `<game>/folkways/pattern/` | `data/<ns>/folkways/pattern/` | Starlark building patterns (`.star`) |
 | `district` | `<game>/folkways/district/` | `data/<ns>/folkways/district/` | Starlark district kinds (`.star`) |
+| `ship` | `<game>/folkways/ship/` | `data/<ns>/folkways/ship/` | Starlark ship styles (`.star`) |
 | `piece` | `<game>/folkways/piece/` | `data/<ns>/folkways/piece/` | Structure pieces that patterns stamp (`.nbt`) |
 | `blueprint` | `<game>/folkways/blueprint/` | `data/<ns>/folkways/blueprint/` | Whole buildings, placed from the **Blueprints** page (`.nbt`) |
 | `resident_model` | `<game>/folkways/resident_model/` | `data/<ns>/folkways/resident_model/` | Bedrock-format resident models |
@@ -57,8 +58,8 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
   patterns can `load()`, for example
   `load("folkways_vanilla:materials.star", "NAME")`. Patterns can also load the standard modules
   `@std//math` and `@std//text`.
-- A pattern may also set `knobs`, `lang`, `accepts` (for example `["zone"]` or
-  `["path"]`), `phases`, `capture`, `detail` and `grain`. `detail = "bits"` needs
+- A pattern may also set `knobs`, `lang`, `accepts` (for example `["zone"]`,
+  `["path"]` or `["socket"]`), `phases`, `capture`, `detail` and `grain`. `detail = "bits"` needs
   the Chisels & Bits integration in Core. Vanilla ships patterns such as
   `folkways_vanilla:pavilion` in the built-in `mod/folkways_vanilla:chiselsandbits` pack.
 - Path patterns can declare `way_limits` (minimum length, grade, bridge approaches, fords) to guide district planning.
@@ -69,6 +70,12 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
   (`blueprints.maxBuildCells`, `blueprints.maxBlueprintVolume`), and the pattern source sent to each player in size.
 - [CONTRIBUTING.md](CONTRIBUTING.md#translations-and-patterns) explains how patterns
   translate their own words.
+
+- A ship module accepts `"socket"`: it is drawn out from the cell in front of the socket it docks at, and
+  `site.socket` gives that socket's `facing` and `type` (`""` when set down freely). Aboard a ship
+  `site.hull` gives its `sockets(type = None)`, `has(point)` and `frame`, and the hull stands in for the
+  ground: a column off the hull reads as a level deck one cell under the site. A module marks its own
+  sockets with the labels `socket:walk`, `socket:shaft`, `socket:redstone` and `socket:control`.
 
 **`district`** (`.star`)
 - Server-side district kinds declare a layer (`base` or `right_of_way`), knobs, lot and street parameters,
@@ -87,6 +94,14 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
 - Vanilla provides residential, farm, forestry, road, wall, clearing and (with Create) railway kinds.
 - Building patterns can declare a static `footprint(width=(a,b), depth=(c,d), front="street")`
   and mark their entrance with the label `entry`.
+
+**`ship`** (`.star`)
+- A ship style lists its `modules` (patterns that accept a socket), the `connectors` that join each socket
+  kind (`walk`, `shaft`, `redstone`; a control output is joined by the redstone connector), the socket kinds
+  a module must have `required` joined, and the mods it `requires`. Connectors are path patterns: their
+  first and last points are the two sockets and the points between are the route the ship planned.
+- Vanilla's `airship` style uses `ship_cockpit`, `ship_engine` and `ship_cabin`, joined by `ship_corridor`,
+  `ship_shaft` and `ship_redstone`.
 
 **`piece`** (`.nbt`)
 - Vanilla structure files, compressed or plain, up to 8 MiB each.

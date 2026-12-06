@@ -111,7 +111,7 @@ final class SignalWrite implements Node {
                 return false;
             }
             if (prerequisite.commandFeedback().flatMap(reading -> reading.read(level))
-                    .filter(read -> expect.type().agrees(expect.target(), read)).isEmpty()) {
+                    .filter(read -> expect.type().agrees(prerequisite.commandTarget(level, expect.target()), read)).isEmpty()) {
                 settled = Signal.Write.BUSY;
                 return false;
             }

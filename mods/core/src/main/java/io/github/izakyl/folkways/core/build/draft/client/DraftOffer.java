@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.front.api.ui.BoxOffers;
 import io.github.izakyl.folkways.core.front.api.ui.PathOffers;
 import io.github.izakyl.folkways.core.build.BlueprintUploads;
 import io.github.izakyl.folkways.core.build.CommissionPacket;
+import io.github.izakyl.folkways.core.build.Hull;
 import io.github.izakyl.folkways.core.build.UploadBlueprintPacket;
 import io.github.izakyl.folkways.core.build.draft.Chosen;
 import io.github.izakyl.folkways.core.build.draft.Hint;
@@ -52,15 +53,16 @@ public final class DraftOffer {
     }
 
     private static void send(CompoundTag file, BlockPos anchor, String siteName, boolean raise,
-            boolean autoDamageControl) {
+            boolean autoDamageControl, Hull chosen) {
         Optional<UUID> colony = colonyInHand();
         if (colony.isEmpty()) {
             LOGGER.warn("no bound colony book in hand; the drawing was not sent");
             return;
         }
+        Hull hull = onShip(anchor, chosen);
         bytesOf(file).ifPresent(bytes -> BlueprintUploads.send(new UploadBlueprintPacket(
             colony.get(), ID.getPath(), siteName, bytes, anchor, true, Rotation.NONE, Mirror.NONE, raise,
-            autoDamageControl),
+            autoDamageControl, hull),
             PacketDistributor::sendToServer));
     }
 
@@ -69,14 +71,21 @@ public final class DraftOffer {
     }
 
     static void commission(Pattern pattern, Hint hint, Chosen settings, Direction facing, String siteName,
-            boolean raise, boolean autoDamageControl) {
+            boolean raise, boolean autoDamageControl, Hull chosen) {
         Optional<UUID> colony = colonyInHand();
         if (colony.isEmpty()) {
             LOGGER.warn("no bound colony book in hand; the drawing was not sent");
             return;
         }
+        Hull hull = onShip(hint.anchor(), chosen);
         PacketDistributor.sendToServer(new CommissionPacket(colony.get(), pattern.id(), hint.save(),
-            settings.save(), facing, siteName, raise, autoDamageControl));
+            settings.save(), facing, siteName, raise, autoDamageControl, hull));
+    }
+
+    // A drawing whose mark lies aboard a ship is built into that ship.
+    static Hull onShip(BlockPos at, Hull chosen) {
+        Minecraft minecraft = Minecraft.getInstance();
+        return minecraft.level == null ? chosen : Hull.at(minecraft.level, at, chosen);
     }
 
     private static Optional<UUID> colonyInHand() {

@@ -5,7 +5,9 @@ import com.google.gson.JsonParser;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.base.persist.Writer;
 import io.github.izakyl.folkways.core.state.api.Scope;
+import io.github.izakyl.folkways.core.world.api.Realm;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
+import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
@@ -15,6 +17,7 @@ import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.Level;
 
 public record Building(UUID id, String source, CompoundTag settings, String name, WorldPos anchor,
         Direction facing, List<BlockPos> cells, Marks marks, long builtAt, List<Entry> ledger, List<String> problems,
@@ -40,6 +43,12 @@ public record Building(UUID id, String source, CompoundTag settings, String name
     Building withScript(BuildingScriptSnapshot snapshot) {
         return new Building(id, source, settings, name, anchor, facing, cells, marks, builtAt, ledger, problems,
             Optional.of(snapshot));
+    }
+
+    /** The cells where the level keeps them: a ship's at its storage, empty when its realm is not in the level. */
+    public Optional<List<BlockPos>> stored(Level level) {
+        return WorldSpaces.storage(level, anchor.at(BlockPos.ZERO)).map(origin -> anchor.realm() instanceof Realm.Frame
+            ? cells.stream().map(origin::offset).toList() : cells);
     }
 
     @Override

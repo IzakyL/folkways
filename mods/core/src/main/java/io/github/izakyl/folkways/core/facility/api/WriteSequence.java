@@ -407,7 +407,7 @@ public final class WriteSequence implements Routine {
                     }
                 }
                 if (untilRead && signal.commandFeedback().flatMap(reading -> reading.read(level))
-                        .filter(value -> signal.type().agrees(write.value(), value)).isEmpty()) {
+                        .filter(value -> signal.type().agrees(signal.commandTarget(level, write.value()), value)).isEmpty()) {
                     if (now - start >= 200) {
                         return fail(FacilityRefusal.UNSETTLED);
                     }

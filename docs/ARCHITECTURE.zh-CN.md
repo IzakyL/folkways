@@ -69,6 +69,8 @@ interface Motion extends Control {                     // 可驱动的运动部�
 同一个位置由优先级高的适配器决定。原版方块的适配器在 `core/shell/neoforge`，集成的在各自的 `core/shell/<集成>`。
 控件只是候选，被某个设施按名字引用后才有意义。
 
+控制联动分析从已知元件推导终端到效果的传递表，并为无法解析的路径报告带位置的拒绝原因。
+
 ### 设施
 
 ```java
@@ -172,7 +174,9 @@ final class Published<T> {
   由 `core/build/draft` 解释：体块、切分、立面、构件、调色板，再贴合到地形上。内置风格在 Vanilla 的
   `folkways/pattern/` 下。`BlueprintShelf` 随结构文件记录采集蓝图的所有者和殖民地共享状态；服务器按权限提供蓝图并校验编辑；
 - **订单与施工**：`BuildOrders` 和 `BuildSite` 把图纸拆成节点交给建筑工；创造模式下 `CreativePrinting`
-  分批直接放方块；
+  分批直接放方块。锚点落在移动结构坐标系（Sable 船）里的建造单就建进这艘船：工地在它的存储坐标里施工，
+  记录按所在 realm 的坐标保存格子，因此随船移动。作为新船交付的图纸由 `Shipyards` 在落点铺设一艘船，先放好龙骨方块，
+  系泊直到下水；`BuildPresence` 保存系泊状态，重新加载后再次系住；
 - **损管**：`MaintenanceOrders` 按记录的基线生成修复节点，由 Vanilla 的损管区域驱动。`ChangeCauses` 把玩家的改动、
   居民获准进行的工作和植物生长（这些会更新基线）与需要修复的损坏区分开；
 - **建筑记录**：`Buildings` 为每次建成的施工留一条轻量记录，只为运行图纸的 `on_built` 脚本。记录没有卡片；定期巡查发现记录的格子均已加载且为空时，移除记录。
@@ -222,6 +226,25 @@ record Lot(Rect rect, Direction facing, String role, long seed,     // 正面朝
 种类用 Starlark 定义在数据包 `folkways/district/` 下，具体格式见[数据包](DATAPACKS.zh-CN.md)。
 区划在俯瞰视图建设模式的区划工具里涂抹。
 
+### 舰船舱室
+
+`core/build/ship` 与 `ShipModules` 用舱室拼出一艘船，正如区划用地块拼出城镇：舰船风格（`folkways/ship/`）指定舱室样式，
+以及每类接口所用的连接件样式。
+
+```java
+record Hint.Socket(BlockPos at, Direction facing, String type, UUID frame)   // 舱室吸附的位置
+record HullSocket(BlockPos cell, Direction facing, String type)              // walk、shaft、redstone、control
+sealed interface Hull permits Ground, New, Into                              // 交付的图纸建在哪里
+```
+
+- **接口**：在船上绘制的图纸读取 `HullWorld`，以船体代替地面；接口来自门和门洞、传动轴端、红石链接与终端，
+  以及船上已建舱室的 `socket:<type>` 标签。在船上标记时，舱室吸附到最近的可连接接口前方；标记落在船内的图纸会建进这艘船（`Hull.Into`）。
+- **接通**：舱室画好后，`ShipRouter` 在船自身的格子里为风格要求的每类接口找一个船上的兼容接口并布线：走廊保证净空、每次升降一格，
+  传动轴经齿轮箱转向，红石线保持同一层、不碰其他带电红石并正对目标接入，因此控制连接分析会接受它。每条路线由风格的连接件绘制，
+  先于舱室下单，舱室等它建成。没有可接的接口时只提示，不拒绝放置。
+- **检查是派生的**（`ShipChecks`）：船的卡片显示哪些舱室走不到、哪些接口没接上、终端出发的控制连接被拒绝的原因，以及船的质量与重心。
+  与区划的统计一样，这是不存档的缓存，舱室变化或过几百刻后重新读取。
+
 ### 空间与环境场
 
 `core/world/api` 的 `HousingRooms` 从床、工作站等锚点泛洪，找出封闭的房间，用途由 `RoomUses` 根据数据定义匹配；
@@ -255,6 +278,10 @@ facilities/<名>   blocks/…   buildings/<id>   districts/<id>
 nodes/<名>        fields/<名>   residents/…   …
 ```
 
+格子路径 `blocks/<realm>/<x>,<y>,<z>` 用所在 realm 自己的坐标表示格子：realm 是维度 ID，移动结构则写作
+`frame:<uuid>`，因此船上的格子无论船开到哪里，路径都不变。打字机这类中枢通过 `BlockLinks` 端口提供
+`blocks/<realm>/<cell>/links`，只能绑定同一结构内的方块。
+
 写入先进草稿预览，确认后执行；可写范围由 `Scope` 限制：
 
 ```java
@@ -271,3 +298,5 @@ interface Scope { boolean allows(Affected affected); }   // Scope.COLONY，或 S
 - **Core**：以上所有机制和 API，不包含具体玩法内容。
 - **Vanilla**：原版方块上的职业、持有物种类、内置 pattern 和区划种类。
 - **扩展**（Airline、Assistant、Talk、Camps）：在 Core 的 API 上实现各自的玩法。
+
+模组可在 `assets/<modid>/folkways_guide/` 下提供助手指南；章节可用 `requires` 声明仅当所列模组中至少一个已加载且其可选集成已启用时才提供。

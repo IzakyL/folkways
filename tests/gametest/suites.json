@@ -44,6 +44,7 @@
     "create": {"project": "vanilla", "owner": "vanilla", "sourceSet": "createTest", "directory": "create"},
     "firefighting": {"project": "vanilla", "owner": "vanilla", "sourceSet": "firefightingTest", "directory": "firefighting"},
     "sable": {"project": "vanilla", "owner": "vanilla", "sourceSet": "sableTest", "directory": "sable"},
+    "sable-core": {"project": "vanilla", "owner": "core", "sourceSet": "sableCoreTest", "directory": "sable/core"},
     "save-upgrade": {"project": "vanilla", "owner": "vanilla", "sourceSet": "saveUpgradeTest", "directory": "save-upgrade"},
     "epicfight": {"project": "vanilla", "owner": "vanilla", "sourceSet": "epicfightTest", "directory": "epicfight"},
     "tacz": {"project": "vanilla", "owner": "vanilla", "sourceSet": "taczTest", "directory": "tacz"},
@@ -208,7 +209,7 @@
     "sable": {
       "modules": ["core", "vanilla", "assistant"],
       "libs": ["create", "geckolib", "sable", "sable-companion"],
-      "sources": ["core-fixtures", "vanilla-fixtures", "sable"],
+      "sources": ["core-fixtures", "vanilla-fixtures", "sable", "sable-core"],
       "namespaces": ["folkways_core", "folkways_vanilla", "folkways_assistant"],
       "directory": "run/gametest/sable",
       "properties": {"folkways.core.integrationTests": "true"}

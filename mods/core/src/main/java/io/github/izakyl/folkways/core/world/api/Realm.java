@@ -29,6 +29,8 @@ public sealed interface Realm {
 
     String TAG_DIMENSION = "dim";
     String TAG_FRAME = "frame";
+    /** How a structure's realm is written as text, beside a dimension's own id: {@code frame:<uuid>}. */
+    String FRAME_KEY = "frame:";
 
     static Realm of(Level level) {
         return new Dimension(level.dimension());
@@ -40,6 +42,30 @@ public sealed interface Realm {
 
     default boolean isDimension(ResourceKey<Level> which) {
         return this instanceof Dimension(ResourceKey<Level> id) && id.equals(which);
+    }
+
+    /** The realm as text: a dimension's id, or {@code frame:<uuid>} for a moving structure. */
+    default String key() {
+        return switch (this) {
+            case Dimension(ResourceKey<Level> id) -> id.location().toString();
+            case Frame(UUID structure) -> FRAME_KEY + structure;
+        };
+    }
+
+    /** Reads {@link #key()} back; nothing for text that is not exactly one. */
+    static Optional<Realm> ofKey(String key) {
+        if (key.startsWith(FRAME_KEY)) {
+            String id = key.substring(FRAME_KEY.length());
+            try {
+                UUID structure = UUID.fromString(id);
+                return structure.toString().equals(id) ? Optional.of(new Frame(structure)) : Optional.empty();
+            } catch (IllegalArgumentException malformed) {
+                return Optional.empty();
+            }
+        }
+        ResourceLocation id = ResourceLocation.tryParse(key);
+        return id == null || !id.toString().equals(key) ? Optional.empty()
+            : Optional.of(new Dimension(ResourceKey.create(Registries.DIMENSION, id)));
     }
 
     default CompoundTag save() {

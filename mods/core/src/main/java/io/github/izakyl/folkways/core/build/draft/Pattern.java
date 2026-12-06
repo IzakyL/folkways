@@ -302,7 +302,7 @@ public record Pattern(ResourceLocation id, Schema knobs, Face face, Set<String> 
      * another thread; this runs on the level's own thread.
      */
     public World capture(Level level, Hint hint) {
-        return World.capture(level, area(hint));
+        return HullWorld.over(level, hint, World.capture(level, area(hint)));
     }
 
     public Drawn drawOn(Commission commission) {
@@ -519,12 +519,12 @@ public record Pattern(ResourceLocation id, Schema knobs, Face face, Set<String> 
         }
         Set<String> kinds = new LinkedHashSet<>(Rule.strings(declared));
         for (String kind : kinds) {
-            if (!kind.equals(Hint.ZONE) && !kind.equals(Hint.PATH)) {
-                throw Starlark.errorf("a pattern accepts 'zone' or 'path', not '%s'", kind);
+            if (!kind.equals(Hint.ZONE) && !kind.equals(Hint.PATH) && !kind.equals(Hint.SOCKET)) {
+                throw Starlark.errorf("a pattern accepts 'zone', 'path' or 'socket', not '%s'", kind);
             }
         }
         if (kinds.isEmpty()) {
-            throw Starlark.errorf("a pattern accepts at least one of 'zone' and 'path'");
+            throw Starlark.errorf("a pattern accepts at least one of 'zone', 'path' and 'socket'");
         }
         return kinds;
     }

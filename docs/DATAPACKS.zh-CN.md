@@ -12,6 +12,7 @@
 |---|---|---|---|
 | `pattern` | `<游戏目录>/folkways/pattern/` | `data/<ns>/folkways/pattern/` | Starlark 建筑样式（`.star`） |
 | `district` | `<游戏目录>/folkways/district/` | `data/<ns>/folkways/district/` | Starlark 区划种类（`.star`） |
+| `ship` | `<游戏目录>/folkways/ship/` | `data/<ns>/folkways/ship/` | Starlark 舰船风格（`.star`） |
 | `piece` | `<游戏目录>/folkways/piece/` | `data/<ns>/folkways/piece/` | 供样式拼接使用的结构构件（`.nbt`） |
 | `blueprint` | `<游戏目录>/folkways/blueprint/` | `data/<ns>/folkways/blueprint/` | 整栋建筑，在“蓝图”页放置（`.nbt`） |
 | `resident_model` | `<游戏目录>/folkways/resident_model/` | `data/<ns>/folkways/resident_model/` | 基岩版格式的居民模型 |
@@ -35,10 +36,11 @@
 **`pattern`（`.star`）**
 - 样式可在同一脚本中定义 `on_built(b)`，在建成后登记方块和设施，范围限于建筑及其周边（由区划建造时为整块地块或路段）。
   `b.lot` 提供标记的地面，标签为 `card` 的格子（例如门口）承载所建设施的卡片。它登记的都是普通设施；状态路径 `buildings/<id>` 可撤销或重跑记录的改动。
+  建在船上时，`b.cells`、`b.find`、`b.box` 和 `b.local` 给出船自身的格子，`b.structure` 给出船的 UUID，`b.block_path` 的 realm 写作 `frame:<uuid>`。
 - 绘制时提示未注册的方块 ID，这些方块不会建造。
 - 样式需要定义 `draw(site)`。没有 `draw` 的文件视为共享库，供其他样式用 `load()` 引用，例如 `load("folkways_vanilla:materials.star", "NAME")`。
   样式也可加载标准模块 `@std//math` 和 `@std//text`。
-- 样式还可以设置 `knobs`、`lang`、`accepts`（例如 `["zone"]` 或 `["path"]`）、`phases`、`capture`、`detail` 和 `grain`。`detail = "bits"` 需要 Core 的 Chisels & Bits 联动。
+- 样式还可以设置 `knobs`、`lang`、`accepts`（例如 `["zone"]`、`["path"]` 或 `["socket"]`）、`phases`、`capture`、`detail` 和 `grain`。`detail = "bits"` 需要 Core 的 Chisels & Bits 联动。
   Vanilla 在内置数据包 `mod/folkways_vanilla:chiselsandbits` 中提供 `folkways_vanilla:pavilion` 等样式。
 - 路径样式可声明 `way_limits`（最短长度、坡度、桥头引道、涉水）供区划规划使用。
 - `mounts` 列出样式能挂在哪些表面上：`"floor"`（默认）、`"wall"`、`"ceiling"`。主体始终朝上绘制；`site.mount`、`site.anchors`
@@ -46,6 +48,10 @@
 - 载入和绘制有步数、时间（`blueprints.drawSeconds`）和内存上限，草图有尺寸上限（`blueprints.maxBuildCells`、`blueprints.maxBlueprintVolume`），
   服务器发给每名玩家的样式源码也有总量上限。
 - 样式自身文本的翻译方式见 [CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md#翻译与建筑样式)。
+
+- 舰船舱室接受 `"socket"`：它从所吸附接口前方的那一格向外绘制，`site.socket` 给出该接口的 `facing` 和 `type`（自由放置时为 `""`）。
+  在船上，`site.hull` 提供 `sockets(type = None)`、`has(point)` 和 `frame`，并以船体代替地面：船体覆盖不到的列视为比场地低一格的平整甲板。
+  舱室用标签 `socket:walk`、`socket:shaft`、`socket:redstone` 和 `socket:control` 标出自己的接口。
 
 **`district`（`.star`）**
 - 服务端的区划种类声明所属层（`base` 或 `right_of_way`）、参数、地块与街巷参数、角色对应的建筑样式模板、交叉样式及布局；
@@ -58,6 +64,11 @@
 - 基础种类可改用 `field = "namespace:zone_kind"`：在涂抹的地面上建一个区域设施，同名参数传给设施，可选用 `fence` 样式和 `street` 栅栏门交叉围起来。
 - 原版模块提供居民区、农场、林场、道路、城墙、清场以及（安装 Create 时的）铁路种类。
 - 建筑样式可静态声明 `footprint(width=(a,b), depth=(c,d), front="street")`，并以标签 `entry` 标记入口。
+
+**`ship`（`.star`）**
+- 舰船风格列出所含舱室 `modules`（接受接口的样式）、连接各类接口的 `connectors`（`walk`、`shaft`、`redstone`；控制输出由红石连接件接入）、
+  舱室必须接通的接口类型 `required`，以及所需模组 `requires`。连接件是路径样式：首尾两点是两端接口，中间各点是船规划出的路线。
+- Vanilla 的 `airship` 风格使用 `ship_cockpit`、`ship_engine` 和 `ship_cabin`，由 `ship_corridor`、`ship_shaft` 和 `ship_redstone` 连接。
 
 **`piece`（`.nbt`）**
 - 原版结构文件，压缩或未压缩均可，每个上限 8 MiB。

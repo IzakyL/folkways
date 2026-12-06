@@ -11,6 +11,7 @@ import io.github.izakyl.folkways.core.build.draft.Patterns;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -59,13 +60,31 @@ public final class Commissions {
     static CompletableFuture<Said> file(ServerLevel level, BuildPresence site, Pattern pattern, Hint hint,
             Chosen settings, Direction facing, String siteName, Optional<UUID> playerId, String playerName,
             Optional<String> source, boolean autoDamageControl) {
+        return file(level, site, pattern, hint, settings, facing, siteName, playerId, playerName, source,
+            autoDamageControl, Hull.GROUND);
+    }
+
+    /** The hull says whether the drawing is set down where it was drawn, built as a new ship or into a ship. */
+    static CompletableFuture<Said> file(ServerLevel level, BuildPresence site, Pattern pattern, Hint hint,
+            Chosen settings, Direction facing, String siteName, Optional<UUID> playerId, String playerName,
+            Optional<String> source, boolean autoDamageControl, Hull hull) {
+        if (hint instanceof Hint.Socket socket) {
+            return ShipModules.file(level, site, pattern, socket, settings, facing, siteName, playerId, playerName,
+                source, autoDamageControl);
+        }
         return Rounds.drawOnce(level, pattern, hint, settings, facing).thenApply(once -> {
             if (!(once instanceof Rounds.Once.Drafted drafted)) {
                 return new Said(false, ((Rounds.Once.Refused) once).why());
             }
-            return site.file(level, drafted.blueprint(), drafted.corner(), siteName, playerId, playerName,
-                    pattern.id(), hint, BuildPackets.maintenance(settings.save(), autoDamageControl), facing, source,
-                    drafted.marks())
+            Optional<BlockPos> laid = site.lay(level, hull, drafted.corner(), drafted.blueprint());
+            if (laid.isEmpty()) {
+                return new Said(false, Component.translatable(BuildPackets.HULL_UNAVAILABLE));
+            }
+            Optional<BlueprintBuildOrder> filed = site.file(level, drafted.blueprint(), laid.get(), siteName,
+                playerId, playerName, pattern.id(), hint, BuildPackets.maintenance(settings.save(), autoDamageControl),
+                facing, source, drafted.marks());
+            site.laid(laid.get(), level);
+            return filed
                 .map(order -> new Said(true, Component.translatable("folkways.blueprint.placed", order.name())))
                 .orElseGet(() -> new Said(false,
                     Component.translatable("folkways.blueprint.too_many", BlueprintBook.MAX_BUILD_ORDERS)));

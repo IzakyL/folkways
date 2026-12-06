@@ -129,6 +129,7 @@ public final class Patterns {
         long spot = switch (hint) {
             case Hint.Zone zone -> zone.min().hashCode();
             case Hint.Path path -> path.points().hashCode();
+            case Hint.Socket socket -> socket.at().hashCode();
         };
         return spot * 31L + pattern.id().hashCode();
     }

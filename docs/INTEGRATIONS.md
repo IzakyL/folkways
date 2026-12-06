@@ -96,7 +96,9 @@ Core keeps residents from walking into moving contraptions. With Create installe
   empty-frequency Redstone Link receivers, then place it to bind the converted **Control Terminals**. Put a
   Create seat against the marked face. A facility run can call a resident to that seat to operate the terminals.
   Vacant terminals return to level 0, emitted as strength 15 beside an Adjustable Chain Gearshift or Analog
-  Transmission. Breaking the typewriter restores its receivers.
+  Transmission. Breaking the typewriter restores its receivers. Scripts, including a drawing's `on_built`, can
+  set the same links through the state path `blocks/<realm>/<x>,<y>,<z>/links`: a list of terminal cells in the
+  typewriter's own structure. Empty-frequency receivers are converted, and deleting the path restores them.
 - **Fan streams.** A facility can read what an encased fan's stream does at a depot or belt in its line and how
   many items held there it can still change, so a facility built around a fan can work with it.
 
@@ -129,6 +131,17 @@ Residents walk onto and off ships and other sub-levels, keep working aboard whil
 registered blocks travel with the ship. Residents can teleport between safe footholds within four blocks
 when crossing between structures or between a structure and the shore, even while the structures are moving.
 Projected gates on a deck offer walking routes only while their opening conditions hold.
+
+Blueprints and patterns placed on a ship are built into it, by residents or by creative printing. When handing a
+drawing over, **Build as a Sable ship** lays a new ship where it is placed instead, with no glue or physics
+assembler: the ship is held still while it is built and stays moored once complete, until it is launched with the
+building's `launch` action (state path `buildings/<id>/actions/<name>`, `{"do": "launch"}`).
+
+A ship can also grow from modules. Marking a box aboard offers the modules of a ship style, such as Vanilla's
+`airship` (with Create): the module docks at the nearest socket it can join, and corridors, shafts and redstone
+lines are built to the sockets already aboard before it. The ship's card says which modules cannot be walked to,
+which sockets are not joined and what the control line refuses, with the ship's mass and centre of mass; none of
+it stops a module being placed.
 
 ### Let it Walk!
 

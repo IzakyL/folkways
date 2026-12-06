@@ -9,6 +9,7 @@ import io.github.izakyl.folkways.core.shell.create.dispatch.PackageNetworks;
 import io.github.izakyl.folkways.core.shell.create.elevator.ElevatorShafts;
 import io.github.izakyl.folkways.core.shell.create.actuator.CreateActuators;
 import io.github.izakyl.folkways.core.shell.create.control.ControlHub;
+import io.github.izakyl.folkways.core.shell.create.control.CreateLinkages;
 import io.github.izakyl.folkways.core.shell.create.kinetic.CreateCranks;
 import io.github.izakyl.folkways.core.shell.create.kinetic.CreateFans;
 import io.github.izakyl.folkways.core.shell.create.kinetic.CreateMechanisms;
@@ -49,6 +50,7 @@ public final class CreateIntegration {
         CreateMechanisms.install();
         CreateFans.install();
         ControlHub.install(bus);
+        CreateLinkages.install();
         SchematicPrinter.install(new CreateSchematicPlacement());
         bus.addListener(Declaring.class, event -> event.passage(new RailPassage()));
         bus.addListener(FMLCommonSetupEvent.class, event ->
