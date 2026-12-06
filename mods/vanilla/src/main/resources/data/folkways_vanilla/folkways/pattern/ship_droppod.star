@@ -1,4 +1,4 @@
-load("folkways_vanilla:ship_kit.star", "BACK", "RIGHT", "across", "door", "room", "way")
+load("folkways_vanilla:ship_kit.star", "BACK", "PLANK", "RIGHT", "across", "door", "hull", "way")
 
 accepts = ["socket"]
 lang = {
@@ -16,7 +16,7 @@ def dust(sides):
 def draw(site):
     keep = [across(site, 0, 0, 0), across(site, 0, 1, 0)]
     fittings = {}
-    wall = "minecraft:spruce_planks"
+    wall = PLANK
     forward = way(site)
     right = RIGHT[forward]
     left = BACK[right]
@@ -53,8 +53,8 @@ def draw(site):
         fittings[across(site, r, -1, 2)] = wall
     terminal = across(site, 4, 0, 2)
     keep.append(terminal)
-    parts = room(site, 7, 5, 6, wall, wall, "minecraft:spruce_slab", keep = keep)
-    parts.extend(door(site, "minecraft:spruce_door"))
+    parts = hull(site, 7, 5, 6, keep = keep)
+    parts.extend(door(site))
     parts.append(blocks("launch tubes and loading platform", fittings))
     parts.append(blocks("launch wiring", wire))
     parts.append(blocks("launch input", {terminal: "create:redstone_link[facing=up,receiver=true]"},

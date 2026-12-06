@@ -104,8 +104,9 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
 - `modules` may be a list of pattern names, or a dictionary such as `{"ship_cabin": [], "ship_workshop": ["create"]}`.
   Each module in the dictionary is offered only when all its listed mods are available. Both style and module
   requirements need the mod to be loaded and, for Core's optional integrations, enabled.
-- Vanilla's `airship` style requires Create, Sable and Create Simulated, and uses `ship_cockpit`, `ship_engine`,
-  `ship_cabin` and `ship_droppod`, joined by `ship_corridor` and `ship_shaft`.
+- Vanilla's `airship` style requires Create, Sable and Create Simulated, and uses `ship_cockpit`, `ship_power`,
+  `ship_cabin` and `ship_droppod`, with `ship_engine` and `ship_lift` when Create Aeronautics (`aeronautics`) is
+  loaded and `ship_gear` when Offroad (`offroad`) is, joined by `ship_corridor` and `ship_shaft`.
 
 **`piece`** (`.nbt`)
 - Vanilla structure files, compressed or plain, up to 8 MiB each.
