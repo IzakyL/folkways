@@ -150,7 +150,16 @@ record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // join
   blueprint corner; the completed building retains it in the ship's frame.
 - **Construction and editing**: a compiled blueprint can build a new Sable ship (`Hull.New`). A server-side edit
   compares the old and new compilations in the same frame, filing a drawing of changed cells (including air for
-  removal). The record is updated when work completes. The visual editor is a later phase.
+  removal). The record is updated when work completes.
+- **Editing logic**: `ShipEdits` applies one editor step to an assembly and either returns the new assembly or a
+  refusal with the cells to mark. Adding a room also joins any other ports that now meet. Resizing a room shifts the
+  rooms on the far side of each of its moved ports; a step that would make rooms collide, take away a joined port or
+  pull one room two ways is refused. Nets keep their routed cells while their ends stay put, move with them when they
+  all shift together, and are otherwise left unrouted.
+- **Editor**: `core/build/ship/client` is a client-only editor. `ShipScene` draws the compiled ship in a dummy world
+  with ports and refusals overlaid; `ShipEditor` holds the room list, room card and live checks. The client runs
+  the same `ShipAssemblies` logic on the synced patterns and ship styles. `ShipEditorPackets` saves the result to the
+  player's blueprint shelf, or, for a built ship, hands it to `ShipConstruction.edit`.
 - **Terminals**: completed rooms' `terminal`-labelled receivers are linked wirelessly to the nearest
   `helm`-labelled Anonymous Typewriter aboard the ship; existing links are kept.
 
