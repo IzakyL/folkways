@@ -155,6 +155,11 @@ def main():
     if counts.keys() != LEGACY:
         raise SystemExit(f"Reference {args.ref} is missing published namespaces: {sorted(LEGACY - counts.keys())}")
     current = inventory(None, CURRENT)
+    # A later step that retires a V5 target still names it, so the target stays accounted for.
+    for step in Path("mods").glob("*/src/main/java/**/upgrade/V*_*.java"):
+        version = re.match(r"V(\d+)_", step.name)
+        if version and int(version[1]) > 5:
+            current.update(re.findall(r'"((?:folkways_core|folkways_vanilla):' + PATH + r')"', step.read_text()))
     expected = {old: "folkways_vanilla:" + old.split(":", 1)[1] for old in published
                 if old.startswith("folkways_carving:") and old.split(":", 1)[1] not in CORE_CARVING}
     core_network = {f"folkways_core:{path}" for path in CORE_NETWORK}

@@ -202,14 +202,15 @@ public final class HubPosts {
             return hub(level).isPresent();
         }
 
+        // Written only by the resident seated at the typewriter's post, which names this channel.
         @Override
-        public Optional<Stances> stance(ServerLevel level) {
-            return Optional.of(Stances.WHEREVER);
+        public boolean direct() {
+            return false;
         }
 
         @Override
-        public Optional<PostKey> requiredPost(ServerLevel level) {
-            return hub(level).map(hub -> key(level, hub));
+        public Optional<Stances> stance(ServerLevel level) {
+            return Optional.empty();
         }
 
         @Override

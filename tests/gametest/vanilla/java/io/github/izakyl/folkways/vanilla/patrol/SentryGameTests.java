@@ -262,9 +262,16 @@ public final class SentryGameTests {
             fixture.move(target, new BlockPos(11, 1, 2));
         }).thenWaitUntil(() -> helper.assertTrue(target.getHealth() < target.getMaxHealth(),
             "the real runner fires a carried bow at the hostile entering circular sight"))
-            .thenExecute(() -> helper.assertTrue(
-                fixture.sentry.getX() < helper.absolutePos(new BlockPos(4, 1, 2)).getX(),
-                "the sentry fires from its post rather than pursuing"))
+            .thenExecute(() -> {
+                helper.assertTrue(fixture.sentry.getX() < helper.absolutePos(new BlockPos(4, 1, 2)).getX(),
+                    "the sentry fires from its post rather than pursuing");
+                // A drawn zone is not a post: the sentry stands it as ordinary duty work.
+                helper.assertTrue(fixture.posts.posts(helper.getLevel()).isEmpty(), "a sentry zone offers no post");
+                var zone = fixture.posts.zone(helper.getLevel(), fixture.zone).orElseThrow();
+                helper.assertTrue(List.of("watching", "fighting").contains(
+                    fixture.posts.status(helper.getLevel(), fixture.sentry.getUUID(), zone)),
+                    "the sentry stands its zone as duty work");
+            })
             .thenSucceed();
     }
 

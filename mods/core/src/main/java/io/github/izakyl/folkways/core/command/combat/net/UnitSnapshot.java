@@ -24,7 +24,8 @@ public record UnitSnapshot(UUID colony, List<Unit> units, List<Resident> residen
                        List<UUID> members, List<Vehicles.Seat> seats, Vehicles.Capabilities capabilities,
                        Vehicles.Status status, Map<String, Component> weapons,
                        Map<String, WeaponRules.Rule> weaponRules, Optional<Vehicles.Readiness> vehicle,
-                       boolean releaseWhenIdle, Vehicles.Altitude altitude, Optional<FacilityUnit> facility) {
+                       boolean releaseWhenIdle, Vehicles.Altitude altitude, Optional<FacilityUnit> facility,
+                       boolean passengers) {
         public Unit {
             members = List.copyOf(members);
             seats = List.copyOf(seats);
@@ -38,16 +39,17 @@ public record UnitSnapshot(UUID colony, List<Unit> units, List<Resident> residen
                     Map<String, WeaponRules.Rule> weaponRules, Optional<Vehicles.Readiness> vehicle,
                     boolean releaseWhenIdle, Vehicles.Altitude altitude) {
             this(id, kind, name, position, owner, members, seats, capabilities, status, weapons, weaponRules,
-                vehicle, releaseWhenIdle, altitude, Optional.empty());
+                vehicle, releaseWhenIdle, altitude, Optional.empty(), false);
         }
     }
 
     /**
-     * What a client needs to pick and command a player facility: its bounds, its declared card and which
-     * background triggers are on. Readings, disabled buttons and runs follow separately, only while it is selected.
+     * What a client needs to pick and command a player facility: its bounds, its declared card, which background
+     * triggers are on, and how many posts serve it and are staffed. Readings, disabled buttons and runs follow
+     * separately, only while it is selected.
      */
     public record FacilityUnit(FacilityExtent extent, Card card, Map<String, Boolean> triggers,
-                             Map<String, Value> parameters) {
+                             Map<String, Value> parameters, int posts, int staffed) {
         public FacilityUnit {
             triggers = Map.copyOf(triggers);
             parameters = Map.copyOf(parameters);

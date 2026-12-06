@@ -175,7 +175,9 @@ facilities the assistant can send to a destination; select one in **Control** to
 Ask the **Colony assistant** to designate player-built facilities, such as an iron gate operated by a lever or a
 door raised by a valve handle; it works out which control does what without moving the machine. A machine that
 turns goods into others can become a workshop that residents supply for orders. The facility's card, from
-**Facilities** or **Control**, runs routines, shows readings and changes parameters. Residents walk through such a
+**Facilities** or **Control**, runs routines, shows readings and changes parameters. A facility with posts can
+**Board** its posts now, **Disembark** to send their residents back to work, and **Release posts when idle**.
+Residents walk through such a
 gate while it is open.
 
 For damage control, mark two corners with the book, right-click and choose **Damage control** to

@@ -64,10 +64,6 @@ public final class ClientUnits {
         return send(unit, UnitRequest.Operation.BOARD, residents, -1, -1, STOP, "", WeaponRules.DEFAULT);
     }
 
-    public static long assign(UUID unit, UUID resident, int seat) {
-        return send(unit, UnitRequest.Operation.ASSIGN, List.of(resident), seat, -1, STOP, "", WeaponRules.DEFAULT);
-    }
-
     /** Seat -1 means all seats. */
     public static long leave(UUID unit, int seat) {
         return send(unit, UnitRequest.Operation.LEAVE, List.of(), seat, -1, STOP, "", WeaponRules.DEFAULT);
@@ -136,6 +132,11 @@ public final class ClientUnits {
 
     public static long bindVehicleProfile(UUID unit, UUID profile) {
         return send(unit, UnitRequest.Operation.PROFILE_BIND, List.of(profile), -1, -1, STOP, "", WeaponRules.DEFAULT);
+    }
+
+    /** Embarked squads get down beside the vehicle and return to command. */
+    public static long unload(UUID unit) {
+        return send(unit, UnitRequest.Operation.UNLOAD, List.of(), -1, -1, STOP, "", WeaponRules.DEFAULT);
     }
 
     public static long releaseWhenIdle(UUID unit, boolean on) {

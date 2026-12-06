@@ -1,0 +1,16 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:boat",
+    "minecraft:chest_boat",
+    "minecraft:minecart",
+    {
+      "id": "create:seat",
+      "required": false
+    },
+    {
+      "id": "create:carriage_contraption",
+      "required": false
+    }
+  ]
+}

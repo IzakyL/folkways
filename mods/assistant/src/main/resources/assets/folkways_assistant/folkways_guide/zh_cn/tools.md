@@ -369,8 +369,8 @@ def check(args):
 
 ### 设施脚本
 
-设施可以用 `posts` 按名称声明值守岗位。`stance` 指定相对锚点的 `footing` 站位或
-`seat_block` 座位方块，也可用 `seat_entity` 指定座位实体的 UUID，并选填 `seat` 座位编号。
+设施可以用 `posts` 按名称声明值守岗位。`stance` 指定相对锚点的 `seat_block` 座位方块，
+也可用 `seat_entity` 指定座位实体的 UUID，并选填 `seat` 座位编号；方块或实体须带 `folkways_core:seats` 标签。
 触及范围内的信号和端口自动纳入覆盖范围，选填的 `controls` 列表可额外指定操作位。
 `staffing: "standing"` 表示常驻值守，`staffing: "on_demand"` 表示定时运行需要时才安排值守。
 卡片指示灯可读取 `posts.<name>.staffed`。值守居民使用自己的背包执行 `deliver` 和 `collect`。

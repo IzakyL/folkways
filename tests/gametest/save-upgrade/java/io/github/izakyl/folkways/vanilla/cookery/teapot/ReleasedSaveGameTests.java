@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.vanilla.cookery.teapot;
 
 import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.TeapotBlockEntity;
 import io.github.izakyl.folkways.core.FolkwaysConfig;
+import io.github.izakyl.folkways.core.base.persist.upgrade.DataVersion;
 import io.github.izakyl.folkways.core.base.persist.upgrade.RawUpgrades;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
@@ -107,7 +108,8 @@ public final class ReleasedSaveGameTests {
         assertPassengers(helper, colony);
         server.saveEverything(true, true, true);
         CompoundTag saved = NbtIo.readCompressed(colonies, NbtAccounter.unlimitedHeap()).getCompound("data");
-        helper.assertValueEqual(saved.getInt("schemaVersion"), 7, "colony registry was upgraded and saved");
+        helper.assertValueEqual(saved.getInt("schemaVersion"), DataVersion.CURRENT,
+            "colony registry was upgraded and saved");
         assertCurrent(helper, saved);
 
         assertRenamed(helper, Path.of("config"), "folkways_create-server.toml", "folkways_core-create-server.toml");
@@ -140,10 +142,11 @@ public final class ReleasedSaveGameTests {
             var crew = named(hull.getPassengers(), "Crew");
             var assignment = hull.getPersistentData().getCompound("folkways_core:vehicle_crew");
             helper.assertValueEqual(assignment.getUUID("owner"), colony.id(), "the hull retains its crew's colony");
-            helper.assertValueEqual(assignment.getUUID("seat0"), crew.getUUID(), "hull seat assignment");
-            var seat = crew.getPersistentData().getCompound("folkways_core:vehicle_seat");
-            helper.assertValueEqual(seat.getUUID("vehicle"), hull.getUUID(), "crew seat links back to hull");
-            helper.assertValueEqual(seat.getInt("seat"), 0, "crew seat index");
+            // Crews are no longer pinned to seats: the native seat keeps the crew aboard, the assignment goes.
+            helper.assertFalse(assignment.contains("seat0"), "hull seat assignment is dropped");
+            helper.assertFalse(crew.getPersistentData().contains("folkways_core:vehicle_seat"),
+                "crew seat loan is dropped");
+            helper.assertTrue(crew.getVehicle() == hull, "crew still rides the hull");
 
             var mortar = named(roots, "Station");
             var sentry = named(roots, "Sentry");
@@ -161,8 +164,8 @@ public final class ReleasedSaveGameTests {
             for (Entity resident : List.of(golem, cook, crew, sentry, rider)) {
                 helper.assertValueEqual(Bodies.of(resident).orElseThrow().colonyId().orElseThrow(), colony.id(),
                     "resident attachment retains membership for " + resident.getName().getString());
-                helper.assertValueEqual(resident.getPersistentData().getInt(RawUpgrades.VERSION), 7,
-                    "loaded resident has V7 data for " + resident.getName().getString());
+                helper.assertValueEqual(resident.getPersistentData().getInt(RawUpgrades.VERSION), DataVersion.CURRENT,
+                    "loaded resident has current data for " + resident.getName().getString());
             }
             for (Entity entity : List.of(cook, crew, sentry, rider)) {
                 if (entity instanceof ResidentEntity person) {
@@ -199,7 +202,7 @@ public final class ReleasedSaveGameTests {
     }
 
     private static void assertVersion(GameTestHelper helper, CompoundTag saved) {
-        helper.assertValueEqual(saved.getCompound("NeoForgeData").getInt(RawUpgrades.VERSION), 7,
+        helper.assertValueEqual(saved.getCompound("NeoForgeData").getInt(RawUpgrades.VERSION), DataVersion.CURRENT,
             "Folkways data version for " + saved.getString("id"));
         assertCurrent(helper, saved);
     }

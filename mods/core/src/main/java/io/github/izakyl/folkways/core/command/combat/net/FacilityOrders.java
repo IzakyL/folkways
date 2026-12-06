@@ -98,6 +98,24 @@ public final class FacilityOrders {
             : refused(key);
     }
 
+    /** Calls the facility's crew to its posts, lets it go, or sets whether it goes on its own when idle. */
+    static Vehicles.Result crew(ServerPlayer player, Colony colony, UnitRequest request) {
+        var crew = DefinedFacilities.of(colony).flatMap(service -> service.crew(request.unit())).orElse(null);
+        if (crew == null) {
+            return refused("missing");
+        }
+        ServerLevel level = player.serverLevel();
+        Optional<String> refusal = switch (request.operation()) {
+            case BOARD -> crew.board(level);
+            case LEAVE -> crew.leave(level);
+            default -> {
+                crew.releaseIdle(request.index() == 1);
+                yield Optional.empty();
+            }
+        };
+        return refusal.map(key -> new Vehicles.Result(false, key)).orElseGet(Vehicles.Result::success);
+    }
+
     private static int indexOf(List<Card.Element> card, java.util.function.Predicate<Card.Element> wanted) {
         for (int index = 0; index < card.size(); index++) {
             if (wanted.test(card.get(index))) {
@@ -162,6 +180,8 @@ public final class FacilityOrders {
                     continue;
                 }
                 var triggers = service.triggerStates(facility.name());
+                var crew = service.crew(facility.id()).orElseThrow();
+                ServerLevel level = player.serverLevel();
                 Map<String, Value> parameters = new LinkedHashMap<>();
                 for (var element : facility.card().elements()) {
                     if (element instanceof Card.Element.Parameter parameter) {
@@ -173,9 +193,10 @@ public final class FacilityOrders {
                     runtime.map(definition -> definition.title()).orElseGet(() -> Component.literal(facility.name())),
                     facility.anchor(), Optional.of(colony.id()), List.of(), List.of(),
                     new Vehicles.Capabilities(false, Vehicles.Airframe.GROUND, false, List.of()),
-                    new Vehicles.Status(0, 0, 0, 0, Map.of(), ""), Map.of(), Map.of(), Optional.empty(), false,
-                    Vehicles.Altitude.DEFAULT, Optional.of(new UnitSnapshot.FacilityUnit(facility.extent(), facility.card(),
-                        triggers, parameters))));
+                    new Vehicles.Status(0, 0, 0, 0, Map.of(), ""), Map.of(), Map.of(), Optional.empty(),
+                    crew.releaseIdle(), Vehicles.Altitude.DEFAULT, Optional.of(new UnitSnapshot.FacilityUnit(
+                        facility.extent(), facility.card(), triggers, parameters, crew.posts(level),
+                        crew.staffed(level))), false));
             }
         });
         return units;

@@ -20,9 +20,11 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 
 /** Colony-owned actual membership; player shortcut selections belong to the RTS client. */
 public final class UnitGroups {
@@ -71,6 +73,8 @@ public final class UnitGroups {
                             membership.put(member, group);
                         });
                     if (!group.members.isEmpty()) {
+                        group.aboard = saved.uuid("aboard").orElse(null);
+                        group.formation = formation(saved).orElse(null);
                         groups.put(id, group);
                     }
                 });
@@ -274,6 +278,60 @@ public final class UnitGroups {
         return true;
     }
 
+    /**
+     * The selection rides a vehicle as one squad: an exact existing squad keeps its identity, a partial one becomes a
+     * new squad in the formation its first member's squad held. Commands end; membership and the vehicle are kept.
+     */
+    public UnitGroup embark(List<Body> residents, UUID vehicle) {
+        requireServerThread();
+        List<Body> people = selection(residents);
+        Deployment.Formation formation = Optional.ofNullable(membership.get(people.getFirst().id()))
+            .map(UnitGroup::formation).orElseGet(() -> new Deployment.Formation(2));
+        UnitGroup group = exactSelection(people).orElseGet(() -> detachedSelection(people));
+        groups.putIfAbsent(group.id(), group);
+        group.embark(vehicle);
+        group.formation = formation;
+        transfer(people, group);
+        return group;
+    }
+
+    public List<UnitGroup> aboard(UUID vehicle) {
+        requireServerThread();
+        return groups.values().stream().filter(group -> vehicle.equals(group.aboard)).toList();
+    }
+
+    /** The squad is on its feet again: it holds a line around the centre in its kept formation, or waits if it can't. */
+    public void disembarked(UnitGroup group, WorldPos centre, Vec3 front) {
+        requireGroup(group);
+        Deployment.Formation formation = group.formation();
+        group.aboard = null;
+        group.formation = null;
+        Vec3 facing = new Vec3(front.x, 0, front.z);
+        facing = facing.lengthSqr() < 1.0E-6 ? new Vec3(0, 0, 1) : facing.normalize();
+        double half = Math.max(1, group.members.size() - 1) * formation.spacing() / 2;
+        Vec3 sideways = new Vec3(-facing.z, 0, facing.x).scale(half);
+        Vec3 mid = Vec3.atBottomCenterOf(centre.cell());
+        try {
+            group.hold(new Deployment(centre.at(BlockPos.containing(mid.subtract(sideways))),
+                centre.at(BlockPos.containing(mid.add(sideways))), facing, formation));
+        } catch (IllegalArgumentException | IllegalStateException crowded) {
+            group.release();
+        }
+        save();
+    }
+
+    private static Optional<Deployment.Formation> formation(Reader saved) {
+        if (saved.decimal("spacing").isEmpty()) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(new Deployment.Formation(saved.decimal("spacing").orElseThrow(),
+                saved.integer("columns").orElse(0)));
+        } catch (IllegalArgumentException invalid) {
+            return Optional.empty();
+        }
+    }
+
     /** Detach only selected members before an explicit individual order takes over. */
     public void releaseSelection(List<Body> residents) {
         requireServerThread();
@@ -369,8 +427,13 @@ public final class UnitGroups {
             "groups",
             groups.values(),
             group -> {
-                var row = Writer.of().uuid("id", group.id()).uuids("members", group.members).tag();
-                return row;
+                var row = Writer.of().uuid("id", group.id()).uuids("members", group.members)
+                    .uuid("aboard", Optional.ofNullable(group.aboard));
+                if (group.aboard != null && group.formation != null) {
+                    row.decimal("spacing", (float) group.formation.spacing())
+                        .integer("columns", group.formation.columns());
+                }
+                return row.tag();
             })
             .tag());
     }

@@ -2,7 +2,6 @@ package io.github.izakyl.folkways.core.facility.api;
 
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.control.PostKey;
-import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.work.api.Outcome;
 import io.github.izakyl.folkways.core.work.api.Recourse;
@@ -131,11 +130,11 @@ final class PostRuns {
         var ref = write.step().ref();
         // Later stages may name a carried control at its predicted position.
         var current = facility.resolve(level).get(write.partName());
-        var required = current instanceof Signal signal
-            ? signal.requiredPost(level) : WriteSequence.requiredPost(level, ref);
+        // A control without a direct stance waits for its covering post to be staffed; others use a staffed post or none.
+        boolean postOnly = current != null ? !current.direct() : WriteSequence.postOnly(level, ref);
         return resolved.stream().filter(post -> post.covers(level, ref)
                 || current != null && post.covers(level, current.ref()))
-            .filter(post -> required.map(post.key()::equals).orElseGet(() -> posts.staffed(level, post)))
+            .filter(post -> postOnly || posts.staffed(level, post))
             .findFirst()
             .map(post -> new Action(post.key(), write)).orElse(null);
     }

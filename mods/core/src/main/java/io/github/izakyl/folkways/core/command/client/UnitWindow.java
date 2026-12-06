@@ -278,7 +278,7 @@ final class UnitWindow {
         // (and close a picker opened from it).
         Object signature = List.of(selection, vehicles.stream().map(unit -> List.of(unit.id(), unit.name().getString(),
                 unit.capabilities(), unit.seats().stream().map(seat -> seat.occupant().map(Object::toString).orElse(""))
-                    .toList(), unit.releaseWhenIdle(), unit.altitude(),
+                    .toList(), unit.releaseWhenIdle(), unit.passengers(), unit.altitude(),
                 ClientUnits.vehicleProfile(unit.id()).map(profile -> profile.id().toString()).orElse(""))).toList(),
             focus.map(UnitSnapshot.Unit::id).map(Object::toString).orElse(""), host.armed(), host.attackMoveDefault(),
             ClientUnits.vehicleProfiles(), detailsWanted, host.orders().getString());

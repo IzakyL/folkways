@@ -10,7 +10,6 @@ import io.github.izakyl.folkways.core.facility.api.Controls;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import io.github.izakyl.folkways.core.facility.api.DefinitionCodec;
 import io.github.izakyl.folkways.core.facility.api.FacilityExtent;
-import io.github.izakyl.folkways.core.facility.api.control.ControlRef;
 import io.github.izakyl.folkways.core.facility.api.control.Motion;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
@@ -120,7 +119,8 @@ public final class ComposedActuatorGameTests {
             "routines", Map.of("move", Map.of("source", ScriptedFacilityFixture.POSITION_SOURCE, "with", settings)),
             "triggers", Map.of("move", Map.of("kind", "manual", "routine", "move"))));
         if (staffed) {
-            data.put("posts", Map.of("desk", Map.of("stance", Map.of("footing", cells(fixture.body.mob().blockPosition().subtract(origin))),
+            level.setBlockAndUpdate(resident.blockPosition(), create("white_seat"));
+            data.put("posts", Map.of("desk", Map.of("stance", Map.of("seat_block", cells(resident.blockPosition().subtract(origin))),
                 "controls", List.of("goX", "goZ", "goY"), "staffing", "standing")));
         }
         var service = DefinedFacilities.of(colony).orElseThrow();
@@ -173,7 +173,8 @@ public final class ComposedActuatorGameTests {
                     helper.assertTrue(reading.position() >= 1 && reading.position() <= zGoal + 0.25,
                         "resume continues from the remaining Z travel: " + reading.position());
                     if (staffed && reading.moving() && restarted.count > 0) {
-                        helper.assertTrue(resident.blockPosition().equals(desk),
+                        // A seated rider sits below its seat's cell; the seat itself is the post.
+                        helper.assertTrue(resident.getVehicle() != null && resident.getVehicle().blockPosition().equals(desk),
                             "the restored resident drives Z from the staffed post");
                     }
                 });
@@ -355,7 +356,8 @@ public final class ComposedActuatorGameTests {
     }
 
     public static Motion sensor(ServerLevel level, BlockPos at) {
-        return (Motion) Controls.resolve(level, new ControlRef(WorldPos.of(level, at), "motion")).orElseThrow();
+        return Controls.motion(level, WorldPos.of(level, at)).stream()
+            .filter(sensor -> sensor.part().equals("motion")).findFirst().orElseThrow();
     }
 
     private static Map<String, Object> rate(String channel) {

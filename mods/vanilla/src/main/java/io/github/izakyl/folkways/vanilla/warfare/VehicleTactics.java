@@ -35,7 +35,6 @@ final class VehicleTactics {
     private final VehicleController pilot;
     private final Map<Integer, Vehicles.Firing> firing = new HashMap<>();
     private Vehicles.Order firingOrder;
-    private int idleTicks;
 
     VehicleTactics(VehicleEntity vehicle, VehicleController pilot) {
         this.vehicle = vehicle;
@@ -44,7 +43,6 @@ final class VehicleTactics {
 
     void tick() {
         fire();
-        releaseIdleCrew();
     }
 
     static int nextPoint(Vehicles.Order order, int point, int size) {
@@ -117,12 +115,10 @@ final class VehicleTactics {
             return Vehicles.Result.refused("unsupported");
         }
         if (next.action() == Vehicles.Action.DECOY) {
-            idleTicks = 0;
             pilot.decoy();
             return Vehicles.Result.success();
         }
         if (next.action() == Vehicles.Action.SPRINT) {
-            idleTicks = 0;
             pilot.toggleSprint();
             return Vehicles.Result.success();
         }
@@ -163,25 +159,10 @@ final class VehicleTactics {
         }
         pilot.command(next, route, next.action() == Vehicles.Action.LAND ? assigned : null,
             departs ? assigned : null);
-        idleTicks = 0;
         if (moving && next.cycleStart() < 0 && !(vehicle.getEngineInfo() instanceof EngineInfo.Aircraft)) {
             pilot.reserve(route.getLast());
         }
         return Vehicles.Result.success();
-    }
-
-    private void releaseIdleCrew() {
-        boolean idle = pilot.currentOrder().action() == Vehicles.Action.STOP
-            || pilot.routeFinished() && pilot.holding() && pilot.target().isEmpty();
-        if (!vehicle.getPersistentData().getBoolean(Vehicles.RELEASE_IDLE) || !idle || !VehicleController.atRest(vehicle)
-            || pilot.inFlightManeuver()) {
-            idleTicks = 0;
-            return;
-        }
-        if (++idleTicks >= 200) {
-            WarfareVehicles.provider().leave(vehicle, -1);
-            idleTicks = 0;
-        }
     }
 
     private void fire() {

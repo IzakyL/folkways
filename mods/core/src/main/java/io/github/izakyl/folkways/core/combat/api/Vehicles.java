@@ -248,14 +248,17 @@ public final class Vehicles {
             return Result.refused("unsupported");
         }
 
-        Result board(Entity entity, Body body, int seat);
-
         default Result boardAvailable(Entity entity, Colony colony,
                                       List<Body> selected) {
             return Result.refused("unsupported");
         }
 
         Result leave(Entity entity, int seat);
+
+        /** Squads embarked as passengers get down beside the hull and return to command as squads. */
+        default Result unload(Entity entity, Colony colony) {
+            return Result.refused("unsupported");
+        }
 
         Result order(Entity entity, Order order);
 

@@ -25,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
@@ -63,9 +64,21 @@ public final class Posts {
         SOURCES.add(source);
     }
 
+    /**
+     * The facility's declared posts, then every source's post that covers at least one control the facility names.
+     * Posts of other facilities and integrations stay out of its routines.
+     */
     public List<Post> resolve(ServerLevel level, FacilityDefinition facility) {
         List<Post> posts = new ArrayList<>(declared(level, facility));
-        SOURCES.forEach(source -> posts.addAll(source.resolve(level, colony)));
+        if (SOURCES.isEmpty()) {
+            return List.copyOf(posts);
+        }
+        var refs = facility.resolve(level).values().stream().map(Control::ref).distinct().toList();
+        if (refs.isEmpty()) {
+            return List.copyOf(posts);
+        }
+        SOURCES.forEach(source -> source.resolve(level, colony).stream()
+            .filter(post -> refs.stream().anyMatch(ref -> post.covers(level, ref))).forEach(posts::add));
         return List.copyOf(posts);
     }
 
@@ -99,6 +112,11 @@ public final class Posts {
 
     public boolean staffed(ServerLevel level, Post post) {
         return occupant(level, post).isPresent();
+    }
+
+    /** The facility's posts that cover the control, staffed or not. */
+    public List<Post> covering(ServerLevel level, FacilityDefinition facility, ControlRef control) {
+        return resolve(level, facility).stream().filter(post -> post.covers(level, control)).toList();
     }
 
     public Optional<Post> coveringPost(ServerLevel level, FacilityDefinition facility, ControlRef control) {
@@ -148,14 +166,20 @@ public final class Posts {
         }
     }
 
-    void refresh(Collection<ServerLevel> levels, Map<ServerLevel, List<Post>> definitions) {
+    /**
+     * Offers every post that is wanted: a standing post unless its crew was let go, any post its crew was called to,
+     * and any post a run asks for.
+     */
+    void refresh(Collection<ServerLevel> levels, Map<ServerLevel, List<Post>> definitions, Set<PostKey> called,
+            Set<PostKey> dismissed) {
         Map<PostKey, Post> desired = new LinkedHashMap<>();
         Map<PostKey, ServerLevel> worlds = new HashMap<>();
         for (ServerLevel level : levels) {
             List<Post> found = new ArrayList<>(definitions.getOrDefault(level, List.of()));
             SOURCES.forEach(source -> found.addAll(source.resolve(level, colony)));
             for (Post post : found) {
-                if (post.demand().staffing() == Post.Staffing.STANDING || requests.containsKey(post.key())) {
+                if (post.demand().staffing() == Post.Staffing.STANDING && !dismissed.contains(post.key())
+                        || called.contains(post.key()) || requests.containsKey(post.key())) {
                     desired.putIfAbsent(post.key(), post);
                     worlds.putIfAbsent(post.key(), level);
                 }
@@ -163,8 +187,11 @@ public final class Posts {
         }
         for (Duty duty : List.copyOf(duties.values())) {
             var next = desired.get(duty.post.key());
-            if (next == null || !next.stance().equals(duty.post.stance())
-                    || worlds.get(next.key()) != duty.level) {
+            // An occupant keeps its place while the footings around it change, as a seat's do when a block beside
+            // it changes; a vacant duty is offered again so it approaches the current footings.
+            if (next == null || worlds.get(next.key()) != duty.level
+                    || !next.station().leaseKey(next).equals(duty.post.station().leaseKey(duty.post))
+                    || duty.occupant == null && !next.stance().equals(duty.post.stance())) {
                 withdraw(duty.post.key());
             } else {
                 duty.post = next;
@@ -190,6 +217,11 @@ public final class Posts {
         colony.submit(duty.spec.owner(), level.dimension(), Grown.of(duty).atFacility(duty.post.key().owner()), (id, ending) ->
             level.getServer().execute(() -> duties.remove(key, duty)));
         return duty.id();
+    }
+
+    /** The id of the duty currently offered for this post, if any. */
+    public Optional<UUID> offered(PostKey key) {
+        return Optional.ofNullable(duties.get(key)).map(Duty::id);
     }
 
     public void withdraw(PostKey key) {
@@ -223,7 +255,7 @@ public final class Posts {
             this.post = post;
             this.demanded = demanded;
             var builder = NodeSpec.of(UUID.randomUUID(), post.key().source(), post.site(), post.station().approach(post), this)
-                .effort(WorkEffort.NONE).facility(post.key().owner());
+                .effort(WorkEffort.NONE).facility(post.key().owner()).vocation(post.requirement());
             post.station().describe(builder);
             if (post.key().source().equals(DefinedFacilities.ID)) {
                 builder.doing(Doings.OPERATING, Optional.of(post.key().name()));

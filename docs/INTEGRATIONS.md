@@ -370,9 +370,11 @@ loop. Crew assignments, ownership and flight orders survive reloads; player-driv
 Ownership stays with the colony after crew dismount; use **Release ownership** on the command card to give it up.
 Only vehicles your client tracks can be claimed, and locked vehicles cannot be claimed or commanded.
 
-Enable **Vehicle crew** for residents who may board. Automatic boarding fills the seats the bound **Vehicle
-profile** requires, by default the driver and armed seats, and each staffed firing seat fights under its weapon
-rules. Selected squads board passenger seats and stay squads after **Disembark passengers**.
+A hull's crew seats are the seats its bound **Vehicle profile** requires, by default the driver and armed seats; every
+other seat is a passenger seat. Enable **Vehicle crew** for residents who may take a crew seat; passengers need no
+vocation. **Board** fills the empty crew seats, and each staffed firing seat fights under its weapon rules. Selected
+squads board only passenger seats and stay squads aboard; **Unload squads** or **Disembark** sets them down beside
+the hull. Who sits in which seat is not saved but settled again from the seats themselves.
 
 The Colony Book's **Vehicle profile** page edits named profiles for each vehicle type: required seats, crew
 equipment, inventory and energy targets, and seat weapon defaults. Parked vehicles at registered sites are supplied
@@ -439,9 +441,9 @@ back over the machine.
 
 A player-defined facility can offer rides between stops so residents can travel by a custom lift, platform, or ferry.
 
-A facility can declare duty posts at a footing or native seat. A staffed post writes signals and moves items
-between the ports in its reach and the resident's pack, including timed sequences; ordinary hauling brings distant
-stock to the post first.
+A facility can declare duty posts at a native seat block or seat entity tagged `folkways_core:seats`. A staffed
+post writes signals and moves items between the ports it covers and the resident's pack, including timed sequences;
+ordinary hauling brings distant stock to the post first.
 
 The assistant reads facility definitions at `facilities/<id>/definition`. Script routines use `{source, with}` and can
 load colony libraries from `//scripts/<name>` and standard modules from `@std//<module>`. Cancelling an active script run requires batch approval.

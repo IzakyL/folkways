@@ -13,6 +13,7 @@ import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.command.combat.control.CombatSelectionOwnership;
 import io.github.izakyl.folkways.core.command.combat.group.UnitGroups;
+import io.github.izakyl.folkways.core.command.api.CrewSelection;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -70,6 +71,10 @@ public final class UnitOrders {
             || request.operation() == UnitRequest.Operation.FACILITY_CHOICE) {
             return FacilityOrders.apply(player, colony, request);
         }
+        if (crewed(request) && player.serverLevel().getEntity(request.unit()) == null
+                && FacilityOrders.selectable(player, colony, request.unit())) {
+            return FacilityOrders.crew(player, colony, request);
+        }
         var group = UnitGroups.of(colony).group(request.unit());
         if (request.operation() == UnitRequest.Operation.RULE && group.isPresent()) {
             var squad = group.orElseThrow();
@@ -102,9 +107,8 @@ public final class UnitOrders {
         }).toList();
         return switch (request.operation()) {
             case BOARD -> provider.boardAvailable(unit, colony, selected);
-            case ASSIGN -> selected.size() == 1 ? provider.board(unit, selected.getFirst(), request.seat())
-                : Vehicles.Result.refused("no_crew");
             case LEAVE -> provider.leave(unit, request.seat());
+            case UNLOAD -> provider.unload(unit, colony);
             case RELEASE_OWNERSHIP -> provider.owner(unit).filter(colony.id()::equals).isPresent()
                 ? provider.releaseOwnership(unit) : Vehicles.Result.refused("unauthorized");
             case RELEASE_IDLE -> {
@@ -169,6 +173,15 @@ public final class UnitOrders {
             case PROFILE_SAVE, PROFILE_DELETE, PROFILE_BIND, FACILITY_RUN, FACILITY_TOGGLE, FACILITY_TARGET,
                 FACILITY_PARAMETER, FACILITY_CHOICE ->
                 Vehicles.Result.refused("unavailable");
+        };
+    }
+
+    /** Calling a crew, letting it go and its release when idle reach a facility's crew as they reach a hull's. */
+    private static boolean crewed(UnitRequest request) {
+        return switch (request.operation()) {
+            case BOARD -> request.residents().isEmpty();
+            case LEAVE, RELEASE_IDLE -> true;
+            default -> false;
         };
     }
 
@@ -238,7 +251,7 @@ public final class UnitOrders {
                 entity.getPersistentData().getBoolean(Vehicles.RELEASE_IDLE), Vehicles.altitude(entity),
                 DefinedFacilities.of(colony).flatMap(facilities -> facilities.facility(entity.getUUID()).map(facility ->
                     new UnitSnapshot.FacilityUnit(facility.extent(), facility.card(), facilities.triggerStates(facility.name()),
-                        Map.of())))));
+                        Map.of(), 0, 0))), !CrewSelection.aboard(colony, entity.getUUID()).isEmpty()));
         }
         units.addAll(FacilityOrders.units(player, colony));
         return new UnitSnapshot(colony.id(), units.stream().limit(512).toList(),

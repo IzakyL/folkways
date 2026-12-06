@@ -5,7 +5,6 @@ import io.github.izakyl.folkways.core.card.client.CommandButton;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Toggle;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
@@ -36,7 +35,7 @@ import net.minecraft.world.item.Items;
 
 /**
  * The rows of the selection's windows. The command card has a movement group fitted to the selection's airframes
- * (and, for aircraft, the altitude band), then a framed crew group (board, disembark, profile, release when idle);
+ * (and, for aircraft, the altitude band), then a framed crew group (board, disembark, unload squads, profile, release when idle);
  * health and energy are drawn in the world. The details window holds what is set once and rarely read: seats, weapon rules, stock and members.
  */
 final class UnitPanel implements UnitWindow.Panel {
@@ -150,12 +149,8 @@ final class UnitPanel implements UnitWindow.Panel {
         // and who rides.
 
         // Who rides: its own framed group, apart from the orders above.
-        UIElement crew = new UIElement().layout(layout -> layout.flexDirection(FlexDirection.COLUMN)
-            .widthPercent(100).paddingAll(3).gapAll(3).flexShrink(0));
-        crew.addClass("folkways_card");
-        Tokens.name(crew, KEY + "crew");
-        UIElement seats = Rows.strip();
-        seats.layout(layout -> layout.gapAll(GAP).flexWrap(FlexWrap.NO_WRAP));
+        UIElement crew = CrewGroup.frame(KEY + "crew");
+        UIElement seats = CrewGroup.row();
         CommandButton board = icon("board", Items.MINECART, Component.translatable(KEY + "board"),
             Component.translatable(people.isEmpty() ? KEY + "board.tip" : KEY + "board.pick.tip"));
         if (host.armed() == CombatController.Command.BOARD) {
@@ -177,6 +172,14 @@ final class UnitPanel implements UnitWindow.Panel {
             act(leave, "disembark", () -> vehicles.forEach(vehicle ->
                 owner.track(ClientUnits.leave(vehicle.id(), -1), vehicle.id())));
             seats.addChildren(leave);
+            // Squads that embarked as passengers get down as squads; crew stay at their posts.
+            if (vehicles.stream().anyMatch(UnitSnapshot.Unit::passengers)) {
+                CommandButton unload = icon("unload", Items.LADDER, Component.translatable(KEY + "unload"),
+                    Component.translatable(KEY + "unload.tip"));
+                act(unload, "unload", () -> vehicles.stream().filter(UnitSnapshot.Unit::passengers).forEach(vehicle ->
+                    owner.track(ClientUnits.unload(vehicle.id()), vehicle.id())));
+                seats.addChildren(unload);
+            }
             CommandButton giveUp = icon("release_ownership", Items.WHITE_BANNER,
                 Component.translatable(KEY + "release_ownership"),
                 Component.translatable(KEY + "release_ownership.tip"));
@@ -190,17 +193,13 @@ final class UnitPanel implements UnitWindow.Panel {
         }
         crew.addChildren(seats);
         buttons = Math.max(buttons, seats.getChildren().size());
-        // The framed group's padding and gap around its row.
-        grow(CommandButton.SIZE + 6 + 5);
+        grow(CrewGroup.ROW);
         if (anyVehicle) {
-            Toggle release = new Toggle().setText(Component.translatable(KEY + "release_idle"));
-            Tokens.name(release, KEY + "release_idle");
-            release.setOn(vehicles.stream().allMatch(UnitSnapshot.Unit::releaseWhenIdle), false);
-            release.style(style -> style.tooltips(Component.translatable(KEY + "release_idle.tip")));
-            release.setOnToggleChanged(on -> vehicles.forEach(vehicle ->
-                owner.track(ClientUnits.releaseWhenIdle(vehicle.id(), on), vehicle.id())));
-            crew.addChildren(release);
-            grow(18);
+            crew.addChildren(CrewGroup.releaseIdle(KEY + "release_idle", Component.translatable(KEY + "release_idle"),
+                Component.translatable(KEY + "release_idle.tip"),
+                vehicles.stream().allMatch(UnitSnapshot.Unit::releaseWhenIdle), on -> vehicles.forEach(vehicle ->
+                    owner.track(ClientUnits.releaseWhenIdle(vehicle.id(), on), vehicle.id()))));
+            grow(CrewGroup.TOGGLE);
         }
         page.addChildren(crew);
         // The page's own padding above and below.

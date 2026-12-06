@@ -193,6 +193,7 @@ Vanilla 提供 `founding`、`hamlet`、`village` 和 `town`。
 | `folkways_vanilla:kitchen/appliance_tops` | 方块 | 居民不会站在这些厨具顶部 |
 | `folkways_core:climbable` | 方块 | 居民像梯子一样攀爬这些方块 |
 | `folkways_core:fast_walk` | 方块 | 居民走在上面更快，因此偏爱这些方块；默认包含常见铺路方块 |
+| `folkways_core:seats` | 方块、实体类型 | 玩家定义设施的值守岗位可使用的座位；居民能否就座仍取决于座位联动，Create 的座椅已支持 |
 
 **食物与心情**
 
