@@ -52,7 +52,7 @@ npm run typecheck
 ./gradlew --offline -Psuite=core -Ptests=PlanLifecycleGameTests runGameTestServer
 ```
 
-每个模组有一个套件（`core`、`vanilla`、`assistant`、`airline`），每个集成有一个或多个以它命名的套件
+每个模组有一个套件（`core`、`vanilla`、`assistant`、`camps`、`airline`），每个集成有一个或多个以它命名的套件
 （`create`、`cookery`、`tacz`、`ae2`、`storage-drawers`……）；完整清单和各自加载的模组见 `tests/gametest/suites.json`。
 `save-upgrade` 重新加载一份发布版存档（见[存档兼容性](#存档兼容性)）。套件请逐个运行以控制内存，
 运行前在运行目录的 `eula.txt` 中接受 Minecraft EULA。`npm run test:airline:shards` 用多个服务器并行运行 Airline 套件。

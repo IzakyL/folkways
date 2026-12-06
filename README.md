@@ -69,7 +69,7 @@ versions. Back up your world before trying a nightly build.
 
 ## Mods
 
-This repository builds five mods, one per directory under `mods/`. Each ships as
+This repository builds six mods, one per directory under `mods/`. Each ships as
 `folkways-<directory>-*.jar`. Every extension requires Core; Airline also requires Vanilla.
 
 | Mod                                       | Directory            | Also requires                                                                       | What it does                                                                                                                    |
@@ -79,6 +79,7 @@ This repository builds five mods, one per directory under `mods/`. Each ships as
 | Folkways Airline                          | `mods/airline`       | Core, Vanilla, Create 6.0.10–6.0.x, Sable 2.0.6                                     | Airport patterns, surveys, towers, runways, helipads, taxiways and stands, including moving airports on Sable structures |
 | Folkways Assistant                        | `mods/assistant`     | Core; install on both client and server                                             | An in-game chat assistant that reads your colony and answers questions through a language model you configure                   |
 | Folkways Talk | `mods/talk` | Core; install on both client and server | Resident conversations grounded in colony life |
+| Folkways Camps | `mods/camps` | Core | Hostile camps near active colonies, with biome-specific patterns, three growth stages, spawners and loot |
 
 Assistant provides the tool registry for reading colony data and previewing and confirming changes. It uses
 Core’s colony and facility APIs. Configure a model in the assistant settings and add an API key if your
@@ -118,7 +119,7 @@ are listed separately from nightly builds.
 | [NeoForge](https://neoforged.net/)       | 21.1.233 or newer                   |
 | [LDLib2](https://modrinth.com/mod/ldlib) | 2.2.37 or newer; install separately |
 
-Install **Core and Vanilla**, then add Airline, Assistant or Talk if you want them.
+Install **Core and Vanilla**, then add Airline, Assistant, Talk or Camps if you want them.
 **All Folkways jars must come from the same build.**
 
 See [Mods](#mods) for what each jar adds and what it needs.
@@ -220,7 +221,7 @@ npm run setup
 ```
 
 Setup downloads the pinned integration dependencies and writes the manifest
-required by Gradle. The five mod jars are collected in `build/libs/`.
+required by Gradle. The six mod jars are collected in `build/libs/`.
 Windows support in the Blockwright test SDK is a candidate; see
 [development setup](docs/CONTRIBUTING.md#development-setup).
 

@@ -1,0 +1,16 @@
+plugins {
+    id "net.neoforged.moddev"
+    id "java-library"
+    id "maven-publish"
+}
+
+ext.modId = "folkways_camps"
+ext.modName = "folkways-camps"
+apply from: rootProject.file("gradle/mod.gradle")
+evaluationDependsOn(":core")
+evaluationDependsOn(":vanilla")
+
+dependencies {
+    api project(":core")
+    gametestImplementation project(":vanilla").sourceSets.gameTestFixtures.output
+}

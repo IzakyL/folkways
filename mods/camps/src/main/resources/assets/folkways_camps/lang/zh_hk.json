@@ -1,0 +1,21 @@
+{
+  "folkways.camps.list": "營地：%s",
+  "folkways.camps.unknown_colony": "未知殖民地：%s",
+  "folkways.camps.spawn_failed": "未找到合法選址，或不滿足營地出現條件。",
+  "folkways.camps.spawned": "已生成營地 %s。",
+  "folkways.camps.unknown_camp": "未知營地：%s",
+  "folkways.camps.unchanged": "營地 %s 無法改變狀態。",
+  "folkways.camps.grow": "已將營地 %s 推進到下一階段。",
+  "folkways.camps.clear": "已將營地 %s 標記為清除。",
+  "folkways.camps.status": "營地 %s | %s | 目標殖民地 %s | %s，座標 %s | 階段 %s | %s | 成長 %s tick | 模組 %s，待放置 %s，生怪磚 %s，箱子 %s | 建立 %s，清除 %s",
+  "folkways.camps.state.active": "活躍",
+  "folkways.camps.state.cleared": "已清除",
+  "folkways.camps.state.dormant": "休眠",
+  "folkways.camps.style.folkways_camps.bandit_camp": "強盜營地",
+  "folkways.camps.style.folkways_camps.snow_trapper": "雪地獵人營地",
+  "folkways.camps.style.folkways_camps.desert_nomad": "沙漠遊牧營地",
+  "folkways.camps.style.folkways_camps.swamp_stilts": "沼澤高腳棚",
+  "folkways.camps.style.folkways_camps.raider_dock": "掠奪者碼頭",
+  "folkways.camps.style.folkways_camps.undead_ruin": "亡靈廢墟",
+  "folkways.camps.style.folkways_camps.mountain_mine": "山地礦洞強盜"
+}

@@ -308,4 +308,4 @@ The assistant's tools, buildings' `on_built` scripts and the Starlark runtime (`
 
 - **Core**: every mechanism and API above, with no specific gameplay content.
 - **Vanilla**: vocations on vanilla blocks, holding kinds, built-in patterns and district kinds.
-- **Extensions** (Airline, Assistant, Talk): build their gameplay on Core's APIs.
+- **Extensions** (Airline, Assistant, Talk, Camps): build their gameplay on Core's APIs.
