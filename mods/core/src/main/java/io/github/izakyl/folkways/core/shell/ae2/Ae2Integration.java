@@ -42,6 +42,7 @@ public final class Ae2Integration {
 
     public static void install(IEventBus bus) {
         ITEMS.register(bus);
+        Ae2ShipCable.install();
         GridServices.register(AttachmentGridService.class, AttachmentGridService.class);
         BlockNames.picture(Ae2Devices::terminal);
         Ae2NetworkService.install(bus);

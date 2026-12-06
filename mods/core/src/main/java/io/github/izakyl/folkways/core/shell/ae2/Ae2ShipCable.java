@@ -1,12 +1,10 @@
 package io.github.izakyl.folkways.core.shell.ae2;
 
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
-import io.github.izakyl.folkways.core.work.api.BlockData;
 import io.github.izakyl.folkways.core.work.api.Need;
-import net.minecraft.core.registries.BuiltInRegistries;
+import io.github.izakyl.folkways.core.work.api.SchematicPrinter;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.block.state.BlockState;
 
 /** The one multipart block the ship router makes: an unconfigured central glass cable, with no side parts. */
 public final class Ae2ShipCable {
@@ -26,12 +24,8 @@ public final class Ae2ShipCable {
         return bus;
     }
 
-    /** Only this exact, inventory-free configuration may bypass the ordinary schematic NBT filtering. */
-    public static boolean matches(BlockState state, BlockData data) {
-        return BuiltInRegistries.BLOCK.getKey(state.getBlock()).equals(BUS) && data.tag().equals(data());
-    }
-
-    public static Need material() {
-        return new Need(ItemSpec.of(GLASS), 1);
+    static void install() {
+        SchematicPrinter.registerPart(BUS, new SchematicPrinter.SimplePart(data(),
+            new Need(ItemSpec.of(GLASS), 1)));
     }
 }
