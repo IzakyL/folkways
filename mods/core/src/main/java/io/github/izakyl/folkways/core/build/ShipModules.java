@@ -45,6 +45,7 @@ final class ShipModules {
 
     static final String UNCONNECTED = "folkways.ship.unconnected";
     static final String PLACED = "folkways.ship.placed";
+    static final String UNAVAILABLE = "folkways.ship.module_unavailable";
     static final String NOT_ABOARD = "folkways.ship.not_aboard";
     /** How far past the ship's own box a connector may run. */
     static final int REACH = 8;
@@ -106,6 +107,9 @@ final class ShipModules {
     /** Draws the module, routes each required socket kind and draws its connector; on the server's thread. */
     static CompletableFuture<Planned> plan(ServerLevel level, Pattern pattern, Hint.Socket hint, Chosen settings,
             Direction facing) {
+        if (ShipStyles.unavailable().contains(pattern.id())) {
+            return CompletableFuture.completedFuture(Planned.refused(Component.translatable(UNAVAILABLE)));
+        }
         if (WorldSpaces.frame(level, hint.frame()).filter(frame -> WorldSpaces.containing(level, hint.at())
                 .map(WorldSpaces.Frame::id).filter(hint.frame()::equals).isPresent()).isEmpty()) {
             return CompletableFuture.completedFuture(Planned.refused(Component.translatable(NOT_ABOARD)));

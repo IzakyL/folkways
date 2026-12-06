@@ -34,11 +34,11 @@ public final class BuildPlugin {
         DistrictContent.install(modBus);
         ChangeCauses.install();
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event ->
+            event.addListener((ResourceManagerReloadListener) ShipStyles::reload));
+        NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event ->
             event.addListener((ResourceManagerReloadListener) Patterns::reload));
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event ->
             event.addListener((ResourceManagerReloadListener) DistrictKinds::reload));
-        NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event ->
-            event.addListener((ResourceManagerReloadListener) ShipStyles::reload));
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event ->
             event.addListener((ResourceManagerReloadListener) RoomUses::reload));
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event ->

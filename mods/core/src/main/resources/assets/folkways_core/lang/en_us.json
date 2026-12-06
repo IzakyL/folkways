@@ -1617,6 +1617,7 @@
   "folkways.build.hull.unavailable": "No ship can be laid here without Sable",
   "folkways.ship.placed": "%s; %s connector(s) laid to join it to the ship",
   "folkways.ship.unconnected": "%s; nothing aboard to join its %s socket(s) to yet",
+  "folkways.ship.module_unavailable": "This ship module needs mods that are not enabled",
   "folkways.ship.not_aboard": "That socket is not on a ship here",
   "folkways.ship.dock": "Docks at the nearest %s aboard; connectors join its other sockets",
   "folkways.ship.dock.free": "Set down on the ship here; connectors join its sockets",

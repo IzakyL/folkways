@@ -149,7 +149,8 @@ public final class DraftPanel {
                 .orElse(null);
         }
         this.patterns = LocalPatterns.available().stream()
-            .filter(pattern -> pattern.accepts(hint) || socket != null && pattern.accepts(socket))
+            .filter(pattern -> pattern.accepts(hint) || socket != null && pattern.accepts(socket)
+                && Patterns.socketOffered(pattern.id()))
             .sorted(Comparator.comparing(LocalPatterns::local).thenComparing(pattern -> pattern.id().toString()))
             .toList();
     }

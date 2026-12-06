@@ -1617,6 +1617,7 @@
   "folkways.build.hull.unavailable": "未載入 Sable，無法在此鋪設船體",
   "folkways.ship.placed": "%s；已鋪設 %s 段連接件把它接入船體",
   "folkways.ship.unconnected": "%s；船上暫無可連接其 %s 接口的位置",
+  "folkways.ship.module_unavailable": "該艦船艙室需要尚未啟用的模組",
   "folkways.ship.not_aboard": "該接口不在此處的船上",
   "folkways.ship.dock": "吸附到船上最近的%s；其餘接口由連接件接入",
   "folkways.ship.dock.free": "放在船上此處；接口由連接件接入",

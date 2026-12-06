@@ -4,15 +4,18 @@ import io.github.izakyl.folkways.core.script.api.Profile;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import org.slf4j.Logger;
 
-public record PatternLibraryPacket(Map<ResourceLocation, String> sources) implements CustomPacketPayload {
+public record PatternLibraryPacket(Map<ResourceLocation, String> sources,
+        Set<ResourceLocation> unavailableModules) implements CustomPacketPayload {
 
     static final int MAX_PATTERNS = 256;
     static final int MAX_SOURCE = Profile.MAX_PATTERN_SOURCE;
@@ -26,6 +29,7 @@ public record PatternLibraryPacket(Map<ResourceLocation, String> sources) implem
 
     public PatternLibraryPacket {
         sources = Collections.unmodifiableMap(new LinkedHashMap<>(sources));
+        unavailableModules = Set.copyOf(unavailableModules);
     }
 
     static Map<ResourceLocation, String> sendable(Map<ResourceLocation, String> read, Logger logger) {
@@ -57,17 +61,22 @@ public record PatternLibraryPacket(Map<ResourceLocation, String> sources) implem
         for (Map.Entry<ResourceLocation, String> entry : fitting) {
             buffer.writeResourceLocation(entry.getKey());
             buffer.writeUtf(entry.getValue(), MAX_SOURCE);
+            buffer.writeBoolean(unavailableModules.contains(entry.getKey()));
         }
     }
 
     private static PatternLibraryPacket decode(RegistryFriendlyByteBuf buffer) {
         int count = Math.min(buffer.readVarInt(), MAX_PATTERNS);
         Map<ResourceLocation, String> sources = new LinkedHashMap<>();
+        Set<ResourceLocation> unavailable = new LinkedHashSet<>();
         for (int index = 0; index < count; index++) {
             ResourceLocation id = buffer.readResourceLocation();
             sources.put(id, buffer.readUtf(MAX_SOURCE));
+            if (buffer.readBoolean()) {
+                unavailable.add(id);
+            }
         }
-        return new PatternLibraryPacket(sources);
+        return new PatternLibraryPacket(sources, unavailable);
     }
 
     @Override

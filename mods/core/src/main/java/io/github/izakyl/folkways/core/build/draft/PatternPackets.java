@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.build.draft;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.build.BlueprintShelf;
+import io.github.izakyl.folkways.core.build.ship.ShipStyles;
 import io.github.izakyl.folkways.core.front.api.Books;
 import java.util.WeakHashMap;
 import java.util.Set;
@@ -76,7 +77,7 @@ public final class PatternPackets {
     private static void offerTo(ServerPlayer player) {
         offerPieces(player, offered(player));
         if (player.connection.hasChannel(PatternLibraryPacket.TYPE)) {
-            PacketDistributor.sendToPlayer(player, new PatternLibraryPacket(Patterns.sources()));
+            PacketDistributor.sendToPlayer(player, new PatternLibraryPacket(Patterns.sources(), ShipStyles.unavailable()));
         }
     }
 
@@ -85,6 +86,6 @@ public final class PatternPackets {
     }
 
     private static void handleLibrary(PatternLibraryPacket packet, IPayloadContext context) {
-        context.enqueueWork(() -> Patterns.acceptFromServer(packet.sources()));
+        context.enqueueWork(() -> Patterns.acceptFromServer(packet.sources(), packet.unavailableModules()));
     }
 }

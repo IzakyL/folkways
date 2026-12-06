@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.fml.loading.LoadingModList;
 import org.apache.maven.artifact.versioning.ArtifactVersion;
@@ -50,6 +51,12 @@ public enum OptionalIntegrations {
 
     public String modId() {
         return modId;
+    }
+
+    /** Whether a required mod is loaded and, if Core integrates with it, that integration is enabled. */
+    public static boolean modEnabled(String modId) {
+        return ModList.get().isLoaded(modId) && Arrays.stream(values())
+            .filter(integration -> integration.modId().equals(modId)).allMatch(OptionalIntegrations::enabled);
     }
 
     public boolean enabled() {
