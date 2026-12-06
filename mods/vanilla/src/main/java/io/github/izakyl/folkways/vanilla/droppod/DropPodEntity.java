@@ -10,7 +10,6 @@ import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -20,15 +19,18 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 import net.minecraft.world.phys.Vec3;
 
@@ -54,7 +56,16 @@ public final class DropPodEntity extends Entity {
     private int landedTicks;
 
     private UUID colony;
-    private final SimpleContainer supplies = new SimpleContainer(27);
+    private final SimpleContainer supplies = new SimpleContainer(27) {
+        @Override
+        public boolean stillValid(Player player) {
+            return isAlive() && landed() && player.distanceToSqr(DropPodEntity.this) <= 64;
+        }
+    };
+
+    public SimpleContainer supplies() {
+        return supplies;
+    }
 
     public void loadSupplies(CompoundTag tag, Direction facing) {
         loadSupplies(tag);
@@ -259,7 +270,30 @@ public final class DropPodEntity extends Entity {
 
     @Override
     public boolean isPickable() {
-        return docked() && kind() != PodBlock.Kind.SUPPLY;
+        return docked() && kind() != PodBlock.Kind.SUPPLY || landed() && kind() == PodBlock.Kind.SUPPLY;
+    }
+
+    @Override
+    public InteractionResult interact(Player player, InteractionHand hand) {
+        if (!landed() || kind() != PodBlock.Kind.SUPPLY) return super.interact(player, hand);
+        if (!level().isClientSide()) {
+            player.openMenu(new SimpleMenuProvider(
+                (id, inventory, viewer) -> ChestMenu.threeRows(id, inventory, supplies),
+                DropPodContent.stack(kind(), "").getHoverName()));
+        }
+        return InteractionResult.sidedSuccess(level().isClientSide());
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (level().isClientSide() || isRemoved() || !landed() || kind() != PodBlock.Kind.SUPPLY
+            || !(source.getEntity() instanceof Player)) return false;
+        for (ItemStack stack : supplies.getItems()) {
+            if (!stack.isEmpty()) spawnAtLocation(stack);
+        }
+        supplies.clearContent();
+        discard();
+        return true;
     }
 
     @Override
@@ -283,7 +317,7 @@ public final class DropPodEntity extends Entity {
         if (getFirstPassenger() != null) getFirstPassenger().fallDistance = 0;
         if (landed()) {
             if (getFirstPassenger() != null) disembark();
-            if (++landedTicks >= 600 && getFirstPassenger() == null) discard();
+            if (kind() != PodBlock.Kind.SUPPLY && ++landedTicks >= 600 && getFirstPassenger() == null) discard();
             return;
         }
         Vec3 velocity = getDeltaMovement();
@@ -318,32 +352,16 @@ public final class DropPodEntity extends Entity {
             server.playSound(null, blockPosition(), SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 1, 1);
         }
         disembark();
-        if (kind() == PodBlock.Kind.SUPPLY) {
-            landSupplies(server);
-        } else if (kind() == PodBlock.Kind.EMPLACEMENT && !cargo().isEmpty()) {
-            io.github.izakyl.folkways.vanilla.droppod.liberate.LiberatePayload.deliver(server, position(), cargo(), colony);
-        }
-    }
-
-    private void landSupplies(ServerLevel server) {
-        var item = DropPodContent.stack(PodBlock.Kind.SUPPLY, "");
-        var block = ((BlockItem) item.getItem()).getBlock();
-        var state = block.defaultBlockState().setValue(PodBlock.LANDED, true)
-            .setValue(DropPodLauncher.FACING, facing());
-        var landing = PodLanding.supplyCell(server, position());
-        if (landing.isPresent()) {
-            BlockPos pos = landing.get();
-            item.set(DataComponents.CONTAINER,
-                ItemContainerContents.fromItems(supplies.getItems()));
-            server.setBlockAndUpdate(pos, state);
-            block.setPlacedBy(server, pos, state, null, item);
-        } else {
-            for (ItemStack stack : supplies.getItems()) {
-                if (!stack.isEmpty()) spawnAtLocation(stack);
+        if (kind() == PodBlock.Kind.EMPLACEMENT) {
+            try {
+                if (!cargo().isEmpty()) {
+                    io.github.izakyl.folkways.vanilla.droppod.liberate.LiberatePayload.deliver(
+                        server, position(), cargo(), colony, facing().toYRot());
+                }
+            } finally {
+                discard();
             }
-            spawnAtLocation(item);
         }
-        discard();
     }
 
     @Override

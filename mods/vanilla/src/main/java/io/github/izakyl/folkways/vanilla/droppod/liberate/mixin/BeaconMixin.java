@@ -14,6 +14,6 @@ abstract class BeaconMixin {
     @Inject(method = "hellpodSpawnPoint", at = @At("HEAD"), cancellable = true)
     private static void release(Level level, Vec3 target, UUID entity, int height, double speed,
                                 CallbackInfoReturnable<Vec3> callback) {
-        if (LiberatePayload.landing() != null) callback.setReturnValue(LiberatePayload.landing().add(0, 1, 0));
+        if (LiberatePayload.landing() != null) callback.setReturnValue(LiberatePayload.landing());
     }
 }

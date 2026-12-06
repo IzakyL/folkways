@@ -3,22 +3,10 @@
     {
       "when": {
         "facing": "north",
-        "half": "lower",
-        "landed": "false"
+        "half": "lower"
       },
       "apply": {
         "model": "folkways_vanilla:block/supply_pod",
-        "y": 0
-      }
-    },
-    {
-      "when": {
-        "facing": "north",
-        "half": "lower",
-        "landed": "true"
-      },
-      "apply": {
-        "model": "folkways_vanilla:block/supply_pod_landed",
         "y": 0
       }
     },
@@ -34,22 +22,10 @@
     {
       "when": {
         "facing": "east",
-        "half": "lower",
-        "landed": "false"
+        "half": "lower"
       },
       "apply": {
         "model": "folkways_vanilla:block/supply_pod",
-        "y": 90
-      }
-    },
-    {
-      "when": {
-        "facing": "east",
-        "half": "lower",
-        "landed": "true"
-      },
-      "apply": {
-        "model": "folkways_vanilla:block/supply_pod_landed",
         "y": 90
       }
     },
@@ -65,22 +41,10 @@
     {
       "when": {
         "facing": "south",
-        "half": "lower",
-        "landed": "false"
+        "half": "lower"
       },
       "apply": {
         "model": "folkways_vanilla:block/supply_pod",
-        "y": 180
-      }
-    },
-    {
-      "when": {
-        "facing": "south",
-        "half": "lower",
-        "landed": "true"
-      },
-      "apply": {
-        "model": "folkways_vanilla:block/supply_pod_landed",
         "y": 180
       }
     },
@@ -96,22 +60,10 @@
     {
       "when": {
         "facing": "west",
-        "half": "lower",
-        "landed": "false"
+        "half": "lower"
       },
       "apply": {
         "model": "folkways_vanilla:block/supply_pod",
-        "y": 270
-      }
-    },
-    {
-      "when": {
-        "facing": "west",
-        "half": "lower",
-        "landed": "true"
-      },
-      "apply": {
-        "model": "folkways_vanilla:block/supply_pod_landed",
         "y": 270
       }
     },

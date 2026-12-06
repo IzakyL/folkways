@@ -16,7 +16,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -31,22 +30,6 @@ public class PodBlock extends Block implements net.minecraft.world.level.block.E
 
         Kind(String id) {
             this.id = id;
-        }
-    }
-
-    public static final BooleanProperty LANDED =
-        BooleanProperty.create("landed");
-
-    static final class Supply extends PodBlock {
-        Supply(Properties properties) {
-            super(Kind.SUPPLY, properties);
-            registerDefaultState(defaultBlockState().setValue(LANDED, false));
-        }
-
-        @Override
-        protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-            super.createBlockStateDefinition(builder);
-            builder.add(LANDED);
         }
     }
 

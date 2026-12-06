@@ -64,11 +64,10 @@ public final class LiberateDropPodGameTests {
     }
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 60)
     public static void defensiveEffectStartsAtThePod(GameTestHelper helper) {
-        launch(helper, PodBlock.Kind.EMPLACEMENT, "stratagem_gatling_sentry", "HellpodEntity", true);
+        launch(helper, PodBlock.Kind.EMPLACEMENT, "stratagem_gatling_sentry");
     }
 
-    private static void launch(GameTestHelper helper, PodBlock.Kind kind, String permission, String effect,
-                               boolean near) {
+    private static void launch(GameTestHelper helper, PodBlock.Kind kind, String permission) {
         var level = helper.getLevel();
         BlockPos position = helper.absolutePos(new BlockPos(2, 4, 2));
         level.setBlockAndUpdate(position.below(), Blocks.STONE.defaultBlockState());
@@ -103,8 +102,11 @@ public final class LiberateDropPodGameTests {
             Cleanup.on(helper, () -> effects.forEach(Entity::discard));
             helper.assertTrue(effects.stream().noneMatch(entity -> entity.getClass().getSimpleName().contains("Beacon")),
                 "no beacon was created");
-            helper.assertTrue(effects.stream().anyMatch(entity -> entity.getClass().getSimpleName().equals(effect)
-                && (!near || Math.abs(entity.getY() - pod.getY()) < 4)), "effect appears after landing: " + effects);
+            var hellpods = effects.stream().filter(entity -> entity.getClass().getSimpleName().equals("HellpodEntity")).toList();
+            helper.assertTrue(hellpods.size() == 1, "exactly one HellpodEntity: " + hellpods);
+            helper.assertTrue(hellpods.getFirst().position().subtract(pod.position()).horizontalDistance() <= .25,
+                "HellpodEntity is at the landing point");
+            helper.assertTrue(pod.isRemoved(), "original pod was discarded after handover");
             helper.succeed();
         });
     }

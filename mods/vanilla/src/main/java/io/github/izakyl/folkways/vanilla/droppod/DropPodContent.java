@@ -78,7 +78,7 @@ public final class DropPodContent {
             if (kind == PodBlock.Kind.EMPLACEMENT && !OptionalIntegrations.CREATE_LIBERATE.enabled()) continue;
             var block = BLOCKS.register(kind.id, () -> {
                 var properties = BlockBehaviour.Properties.of().strength(3).noOcclusion().noLootTable();
-                return kind == PodBlock.Kind.SUPPLY ? new PodBlock.Supply(properties) : new PodBlock(kind, properties);
+                return new PodBlock(kind, properties);
             });
             POD_BLOCKS.put(kind, block);
             PODS.put(kind, ITEMS.register(kind.id, () -> {

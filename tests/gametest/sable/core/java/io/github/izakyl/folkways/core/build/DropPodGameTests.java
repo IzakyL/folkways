@@ -135,6 +135,58 @@ public final class DropPodGameTests {
         });
     }
 
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 700)
+    public static void supplyPodLandsAndSpillsWithoutRecovery(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 4, 2));
+        BlockPos floor = pos.below();
+        level.setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState());
+        var gate = tube(level, pos);
+        var stack = DropPodContent.stack(PodBlock.Kind.SUPPLY, "");
+        stack.set(net.minecraft.core.component.DataComponents.CONTAINER,
+            net.minecraft.world.item.component.ItemContainerContents.fromItems(
+                List.of(new ItemStack(Items.APPLE, 3), new ItemStack(Items.IRON_INGOT, 5))));
+        var block = (PodBlock) ((BlockItem) stack.getItem()).getBlock();
+        level.setBlockAndUpdate(pos.above(2), block.defaultBlockState());
+        block.setPlacedBy(level, pos.above(2), block.defaultBlockState(), null, stack);
+        for (int i = 0; i < 2; i++) {
+            BlockPos source = pos.above(2 + i);
+            var data = (PodBlockEntity) level.getBlockEntity(source);
+            var slot = (LauncherBlockEntity) level.getBlockEntity(pos.above(i));
+            helper.assertTrue(slot.load(new StructureBlockInfo(source, level.getBlockState(source),
+                data.saveWithoutMetadata(level.registryAccess()))), "slot accepts supply pod half");
+            level.setBlockAndUpdate(source, Blocks.AIR.defaultBlockState());
+        }
+        Vec3 expected = Vec3.atBottomCenterOf(pos);
+        AABB region = new AABB(pos).inflate(5);
+        gate.fire();
+        helper.runAtTickTime(620, () -> {
+            var pods = level.getEntitiesOfClass(DropPodEntity.class, region);
+            helper.assertTrue(pods.size() == 1, "landed supply pod stays after 600 ticks");
+            var pod = pods.getFirst();
+            Cleanup.on(helper, pod::discard);
+            helper.assertTrue(pod.landed() && pod.kind() == PodBlock.Kind.SUPPLY && pod.isPickable(),
+                "landed supply pod is interactive");
+            helper.assertTrue(pod.position().subtract(expected).horizontalDistance() <= .25
+                && Math.abs(pod.getY() - expected.y) <= .25, "pod landed directly beneath the gate on the floor");
+            for (BlockPos cell : BlockPos.betweenClosed(pos.offset(-4, -2, -4), pos.offset(4, 4, 4))) {
+                helper.assertTrue(!(level.getBlockState(cell).getBlock() instanceof PodBlock), "no landed pod block");
+            }
+            helper.assertTrue(pod.supplies().countItem(Items.APPLE) == 3
+                && pod.supplies().countItem(Items.IRON_INGOT) == 5, "contents retained");
+            var player = helper.makeMockPlayer(net.minecraft.world.level.GameType.CREATIVE);
+            helper.assertTrue(pod.hurt(level.damageSources().playerAttack(player), 1), "player can break the supply pod");
+            helper.assertTrue(pod.isRemoved(), "broken pod removed");
+            var drops = level.getEntitiesOfClass(ItemEntity.class, region);
+            Cleanup.on(helper, () -> drops.forEach(Entity::discard));
+            helper.assertTrue(drops.stream().mapToInt(drop -> drop.getItem().getCount()).sum() == 8
+                && drops.stream().filter(drop -> drop.getItem().is(Items.APPLE)).mapToInt(drop -> drop.getItem().getCount()).sum() == 3
+                && drops.stream().filter(drop -> drop.getItem().is(Items.IRON_INGOT)).mapToInt(drop -> drop.getItem().getCount()).sum() == 5,
+                "only the original supplies spilled, with no supply pod item");
+            helper.succeed();
+        });
+    }
+
     private record LandingRig(SableShipyardGameTests.Deck deck, LauncherBlockEntity gate,
                               DropPodEntity pod, Signal fire, BlockPos floor) {
         ServerLevel level() {

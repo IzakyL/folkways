@@ -47,6 +47,7 @@ final class DropPodClient {
 
     private static void models(ModelEvent.RegisterAdditional event) {
         event.register(model("drop_pod_launcher_leaf"));
+        event.register(model("supply_pod_landed"));
         for (PodBlock.Kind kind : PodBlock.Kind.values()) {
             if (DropPodContent.stack(kind, "").isEmpty()) continue;
             event.register(model(kind.id));
@@ -135,7 +136,9 @@ final class DropPodClient {
                 pose.pushPose();
                 pose.mulPose(Axis.YP.rotationDegrees(180 - pod.facing().toYRot()));
                 pose.translate(-.5, 0, -.5);
-                draw(pod.kind().id, pose, buffers, light, OverlayTexture.NO_OVERLAY);
+                String model = pod.landed() && pod.kind() == PodBlock.Kind.SUPPLY
+                    ? "supply_pod_landed" : pod.kind().id;
+                draw(model, pose, buffers, light, OverlayTexture.NO_OVERLAY);
                 PodLabel.draw(pod.kind(), pod.cargo(), pose, buffers, light, OverlayTexture.NO_OVERLAY);
                 pose.popPose();
             }

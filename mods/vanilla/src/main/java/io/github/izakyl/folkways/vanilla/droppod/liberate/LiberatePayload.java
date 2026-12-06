@@ -82,9 +82,10 @@ public final class LiberatePayload {
         return "";
     }
 
-    public static void deliver(ServerLevel level, Vec3 point, String id, UUID colony) {
+    public static void deliver(ServerLevel level, Vec3 point, String id, UUID colony, float yaw) {
         CompoundTag arguments = new CompoundTag();
         arguments.putString("id", id);
+        arguments.putFloat("yaw", yaw);
         var owner = level.players().stream().filter(player -> colony != null
             && io.github.izakyl.folkways.core.colony.api.Colonies.of(level.getServer(), colony)
                 .filter(c -> io.github.izakyl.folkways.core.colony.charter.Charters.member(level.getServer(), c, player.getUUID()))
@@ -104,7 +105,7 @@ public final class LiberatePayload {
                 arguments.getFloat("x"), arguments.getFloat("z"), arguments.getFloat("yaw"),
                 arguments.contains("round") ? arguments.getString("round") : null, uuid(arguments, "entity"));
         } catch (ReflectiveOperationException failure) {
-            throw new IllegalStateException("Could not deliver payload", failure);
+            org.slf4j.LoggerFactory.getLogger("folkways-droppod").warn("Could not deliver payload", failure);
         } finally {
             LANDING.remove();
         }
