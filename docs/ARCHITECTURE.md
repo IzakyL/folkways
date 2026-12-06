@@ -141,9 +141,12 @@ record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // join
 - **Snapping**: ports of the same type meet at the same cell, with opposing faces. Room bounds may intersect only
   on the single shared wall layer of a joined pair. Candidate rotations are checked before attachment.
 - **Checks**: free ports, unmet needs, overlap, invalid joins and mod requirements are reported. A need is
-  satisfied by a joined port that offers the same type. An unmet need does not prevent compilation. Walk and shaft pathfinding remains in `ShipRouter` for future routing.
-- **Routing groundwork**: an assembly can retain multi-terminal typed nets and their routed blocks for compilation,
-  rotation and diffing. `ShipRouter` accepts a caller-supplied cell cost; negotiated-congestion routing is a later phase.
+  satisfied by a joined port that offers the same type. An unmet need does not prevent compilation.
+- **Routing**: free shaft, AE2 and RS2 ports of each type form one net when there are both suppliers and needs.
+  `NegotiatedRouter` grows multi-terminal trees in unoccupied space near rooms, negotiating cell and adjacency
+  conflicts by increasing their costs. Shaft turns use gearboxes; walk and mount ports join directly, while chain
+  connections are reported but not grid-routed. Existing routes are preserved where possible; failed nets are reported
+  with their reason and congested cells.
 - **Compilation**: room patterns are drawn in a world-free site, rotated and assembled into a blueprint. Port cells
   and explicit openings win over ordinary walls; equal priorities keep the first room in assembly order. Marks
   preserve room identities, helms and terminals. A blueprint carries the assembly and its origin relative to the
@@ -155,7 +158,7 @@ record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // join
   refusal with the cells to mark. Adding a room also joins any other ports that now meet. Resizing a room shifts the
   rooms on the far side of each of its moved ports; a step that would make rooms collide, take away a joined port or
   pull one room two ways is refused. Nets keep their routed cells while their ends stay put, move with them when they
-  all shift together, and are otherwise left unrouted.
+  all shift together, and are otherwise rerouted.
 - **Editor**: `core/build/ship/client` is a client-only editor. `ShipScene` draws the compiled ship in a dummy world
   with ports and refusals overlaid; `ShipEditor` holds the room list, room card and live checks. The client runs
   the same `ShipAssemblies` logic on the synced patterns and ship styles. `ShipEditorPackets` saves the result to the

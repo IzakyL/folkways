@@ -56,7 +56,6 @@ public final class ShipEdits {
             taken.add(join.first());
             taken.add(join.second());
         });
-        added.nets().forEach(net -> taken.addAll(net.ends()));
         Map<String, RoomPort> mine = assemblies.geometry(snap.room()).ports();
         List<ShipAssembly.Join> joins = new ArrayList<>(added.joins());
         for (ShipAssembly.Room other : assembly.rooms()) {
@@ -71,7 +70,7 @@ public final class ShipEdits {
                 }
             }));
         }
-        return new ShipAssembly(added.rooms(), joins, added.nets());
+        return assemblies.route(new ShipAssembly(added.rooms(), joins, added.nets()));
     }
 
     /** Takes out a room with its joins; a net that loses an end is kept unrouted while two ends remain. */
@@ -148,8 +147,8 @@ public final class ShipEdits {
         if (!fresh.isEmpty()) {
             return new Refused("overlap", fresh);
         }
-        return new Done(new ShipAssembly(rooms, assembly.joins(),
-            settle(assembly.nets(), ports(assemblies, assembly), ports(assemblies, moved))));
+        return new Done(assemblies.route(new ShipAssembly(rooms, assembly.joins(),
+            settle(assembly.nets(), ports(assemblies, assembly), ports(assemblies, moved)))));
     }
 
     private static boolean same(ShipAssemblies.Clash a, ShipAssemblies.Clash b) {
@@ -193,6 +192,19 @@ public final class ShipEdits {
         return settled;
     }
 
+    /** Preserve routes from the built baseline even if the replacement was submitted without route cells. */
+    public static ShipAssembly carry(ShipAssemblies assemblies, ShipAssembly before, ShipAssembly replacement) {
+        List<ShipAssembly.Net> carried = new ArrayList<>(settle(before.nets(), ports(assemblies, before),
+            ports(assemblies, replacement)));
+        for (ShipAssembly.Net net : replacement.nets()) {
+            if (carried.stream().noneMatch(old -> old.type().equals(net.type())
+                    && Set.copyOf(old.ends()).equals(Set.copyOf(net.ends())))) {
+                carried.add(net);
+            }
+        }
+        return new ShipAssembly(replacement.rooms(), replacement.joins(), carried);
+    }
+
     /** Nets that have lost their cells and wait for the router. */
     public static List<ShipAssembly.Net> unrouted(ShipAssembly assembly) {
         return assembly.nets().stream().filter(net -> net.cells().isEmpty()).toList();
@@ -205,8 +217,7 @@ public final class ShipEdits {
     public static List<ShipAssemblies.Snap> turns(ShipAssemblies assemblies, ShipAssembly assembly, UUID id) {
         List<ShipAssembly.Join> held = assembly.joins().stream().filter(join -> join.first().room().equals(id)
             || join.second().room().equals(id)).toList();
-        if (held.size() != 1 || assembly.nets().stream().anyMatch(net -> net.ends().stream()
-                .anyMatch(end -> end.room().equals(id)))) {
+        if (held.size() != 1) {
             return List.of();
         }
         ShipAssembly.Join join = held.getFirst();
@@ -228,6 +239,16 @@ public final class ShipEdits {
         List<ShipAssembly.Join> joins = assembly.joins().stream().map(join ->
             join.first().room().equals(id) || join.second().room().equals(id) ? way.join() : join).toList();
         return new ShipAssembly(rooms, joins, assembly.nets());
+    }
+
+    public static ShipAssembly remove(ShipAssemblies assemblies, ShipAssembly assembly, UUID room) {
+        return assemblies.route(remove(assembly, room));
+    }
+
+    public static ShipAssembly place(ShipAssemblies assemblies, ShipAssembly assembly, ShipAssemblies.Snap way) {
+        ShipAssembly moved = place(assembly, way);
+        return assemblies.route(new ShipAssembly(moved.rooms(), moved.joins(),
+            settle(assembly.nets(), ports(assemblies, assembly), ports(assemblies, moved))));
     }
 
     // The rooms reached from start without passing through the room being changed.

@@ -1,5 +1,7 @@
 package io.github.izakyl.folkways.core.work.api;
 
+import io.github.izakyl.folkways.core.shell.ae2.Ae2ShipCable;
+
 import io.github.izakyl.folkways.core.world.api.StructurePayload;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -93,7 +95,9 @@ public final class SchematicPrinter {
                 Function<BlockPos, BlockData> data, ItemStack stack) {
             BlockState state = states.apply(launch.anchor());
             BlockData kept = data.apply(launch.anchor());
-            if (StructureCompat.of(state).isPresent()) {
+            if (Ae2ShipCable.matches(state, kept)) {
+                place(level, launch.anchor(), state, stack, Ae2ShipCable.data());
+            } else if (StructureCompat.of(state).isPresent()) {
                 StructurePayload payload = kept.payload(state);
                 StructureCompat.inspect(state, payload);
                 CompoundTag nativeData = StructureCompat.of(state).orElseThrow()
