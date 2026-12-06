@@ -98,9 +98,9 @@ public class NegotiatedRouterTest {
         var roomB = new ShipAssembly.Room(b, id, new net.minecraft.nbt.CompoundTag(), at(4, 0),
             net.minecraft.world.level.block.Rotation.NONE);
         var geometryA = new ShipAssemblies.Geometry(roomA, net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(at(0, 0), at(0, 0)),
-            Map.of("out", new RoomPort("out", "rs2", "offers", Direction.EAST, at(0, 0))), Map.of());
+            Map.of("out", new RoomPort("out", "rs2", Direction.EAST, at(0, 0))), Map.of());
         var geometryB = new ShipAssemblies.Geometry(roomB, net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(at(4, 0), at(4, 0)),
-            Map.of("in", new RoomPort("in", "rs2", "needs", Direction.WEST, at(4, 0))), Map.of());
+            Map.of("in", new RoomPort("in", "rs2", Direction.WEST, at(4, 0))), Map.of());
         var result = ShipNets.route(new ShipAssembly(List.of(roomA, roomB), List.of()), Map.of(a, geometryA, b, geometryB),
             Map.of(), mod -> false);
         assertEquals("missing_mod", result.failures().getFirst().reason());

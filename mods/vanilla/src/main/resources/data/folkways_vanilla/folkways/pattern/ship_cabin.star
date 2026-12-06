@@ -10,7 +10,7 @@ lang = {
 }
 
 def ports(site):
-    return [port("door", "walk", "both", "south", point(0, 0, 0))]
+    return [port("door", "walk", "south", point(0, 0, 0))]
 
 def draw(site):
     parts = hull(site, 3, 4, 3, keep = doorway(site), windows = {"left": [1], "right": [1]})

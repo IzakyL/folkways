@@ -13,13 +13,13 @@ lang = {
 }
 
 def ports(site):
-    return [port("door", "walk", "both", "south", point(0, 0, 0)),
-            port("front_drive", "shaft", "offers", "north", point(0, 0, -5)),
-            port("left_drive", "shaft", "offers", "west", point(-2, 0, -4)),
-            port("right_drive", "shaft", "offers", "east", point(2, 0, -4)),
-            port("front_mount", "mount", "offers", "north", point(0, 0, -5)),
-            port("left_mount", "mount", "offers", "west", point(-2, 0, -4)),
-            port("right_mount", "mount", "offers", "east", point(2, 0, -4))]
+    return [port("door", "walk", "south", point(0, 0, 0)),
+            port("front_drive", "shaft", "north", point(0, 0, -5)),
+            port("left_drive", "shaft", "west", point(-2, 0, -4)),
+            port("right_drive", "shaft", "east", point(2, 0, -4)),
+            port("front_mount", "mount", "north", point(0, 0, -5)),
+            port("left_mount", "mount", "west", point(-2, 0, -4)),
+            port("right_mount", "mount", "east", point(2, 0, -4))]
 
 def draw(site):
     forward = way(site)
@@ -37,7 +37,7 @@ def draw(site):
     parts.append(blocks("gearbox", {across(site, 0, 0, 4): "create:gearbox[axis=y]"}))
     parts.append(blocks("shafts", {across(site, -1, 0, 4): "create:shaft[axis=%s]" % sideways,
                                    across(site, 1, 0, 4): "create:shaft[axis=%s]" % sideways}))
-    parts.append(blocks("drive", outlets, labels = ["drive"]))
+    parts.append(blocks("drive", outlets, labels = ["drive", "rotation_source"]))
     parts.append(blocks("fuel store", {across(site, -1, 0, 3): "minecraft:barrel[facing=up,open=false]",
                                        across(site, 1, 0, 3): COPPER}))
     parts.append(blocks("lamp", {across(site, 0, 2, 2): LAMP}))

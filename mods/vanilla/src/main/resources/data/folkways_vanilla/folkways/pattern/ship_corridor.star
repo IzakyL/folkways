@@ -17,11 +17,11 @@ def ports(site):
     length = site.count("length")
     width = site.count("width")
     left, right = -(width // 2) - 1, width - width // 2
-    found = [port("back", "walk", "both", "south", point(0, 0, 0)),
-             port("front", "walk", "both", "north", point(0, 0, -length))]
+    found = [port("back", "walk", "south", point(0, 0, 0)),
+             port("front", "walk", "north", point(0, 0, -length))]
     if site.flag("side_doors"):
-        found.extend([port("left", "walk", "both", "west", point(left, 0, -(length // 2))),
-                      port("right", "walk", "both", "east", point(right, 0, -(length // 2)))])
+        found.extend([port("left", "walk", "west", point(left, 0, -(length // 2))),
+                      port("right", "walk", "east", point(right, 0, -(length // 2)))])
     return found
 
 def draw(site):

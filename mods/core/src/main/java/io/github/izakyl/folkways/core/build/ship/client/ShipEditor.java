@@ -543,14 +543,11 @@ public final class ShipEditor {
             checks.addChildren(Rows.note(Component.translatable(TOKEN + ".check.empty")));
             return;
         }
-        for (var lack : lacking().entrySet()) {
-            ShipAssemblies.Unmet unmet = lack.getKey();
-            Component text = Component.translatable(TOKEN + ".check.unmet",
-                ShipLook.title(find(unmet.end().room()).pattern()), ShipLook.type(unmet.type()));
-            if (lack.getValue() > 1) {
-                text = Component.translatable(TOKEN + ".check.times", text, lack.getValue());
-            }
-            checks.addChildren(line(text, ShipLook.LACK, () -> focus(unmet.end().room())));
+        for (var hint : check.hints()) {
+            var port = drawn.get(hint.end().room()).ports().get(hint.end().port());
+            checks.addChildren(line(Component.translatable(TOKEN + ".check." + hint.reason(),
+                ShipLook.title(find(hint.end().room()).pattern()), ShipLook.type(port.type())),
+                ShipLook.LACK, () -> focus(hint.end().room())));
         }
         for (ShipAssemblies.Clash clash : check.clashes()) {
             checks.addChildren(line(Component.translatable(TOKEN + ".check.overlap",
@@ -576,7 +573,7 @@ public final class ShipEditor {
             checks.addChildren(line(Component.translatable(TOKEN + ".check.routing." + failure.reason(),
                 net.map(each -> ShipLook.type(each.type())).orElse(Component.empty())), ShipLook.CLASH, () -> { }));
         }
-        if (lacking().isEmpty() && check.problems().isEmpty()) {
+        if (check.hints().isEmpty() && check.routing().isEmpty() && check.problems().isEmpty()) {
             checks.addChildren(line(Component.translatable(TOKEN + ".check.ready"), ShipLook.GOOD, () -> { }));
         }
         checks.addChildren(Rows.note(Component.translatable(TOKEN + ".check.free", check.free().size())));
@@ -597,23 +594,6 @@ public final class ShipEditor {
                     String.format(java.util.Locale.ROOT, "%.1f", balance.centre().distanceTo(middle)))));
             });
         }
-    }
-
-    /**
-     * What the ship still lacks: ports that only need, by room and type. A free port that also offers, as a
-     * doorway does, is left among the free ports rather than told as a lack.
-     */
-    private Map<ShipAssemblies.Unmet, Integer> lacking() {
-        Map<ShipAssemblies.Unmet, Integer> lacks = new LinkedHashMap<>();
-        for (ShipAssemblies.Unmet unmet : check.unmet()) {
-            RoomPort port = Optional.ofNullable(drawn.get(unmet.end().room()))
-                .map(geometry -> geometry.ports().get(unmet.end().port())).orElse(null);
-            if (port != null && !port.offers()) {
-                lacks.merge(new ShipAssemblies.Unmet(new ShipAssembly.End(unmet.end().room(), ""), unmet.type()), 1,
-                    Integer::sum);
-            }
-        }
-        return lacks;
     }
 
     private Button line(Component text, int color, Runnable pressed) {

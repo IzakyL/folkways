@@ -14,8 +14,8 @@ def dust(sides):
         sides.get("south", "none"), sides.get("west", "none"))
 
 def ports(site):
-    return [port("door", "walk", "both", "south", point(0, 0, 0)),
-            port("drive", "shaft", "needs", "west", point(-4, 3, -3))]
+    return [port("door", "walk", "south", point(0, 0, 0)),
+            port("drive", "shaft", "west", point(-4, 3, -3))]
 
 def draw(site):
     keep = [across(site, 0, 0, 0), across(site, 0, 1, 0)]
@@ -63,5 +63,5 @@ def draw(site):
     parts.append(blocks("launch wiring", wire))
     parts.append(blocks("launch input", {terminal: "create:redstone_link[facing=up,receiver=true]"},
                         labels = ["terminal"]))
-    parts.append(blocks("loading drive", {shaft: "create:shaft[axis=%s]" % axis}, labels = ["drive"]))
+    parts.append(blocks("loading drive", {shaft: "create:shaft[axis=%s]" % axis}, labels = ["drive", "rotation_consumer"]))
     return parts

@@ -68,12 +68,12 @@ public final class Vocabulary implements StarlarkValue {
     }
 
     @StarlarkMethod(name = "port", doc = "A named room connection at a boundary cell.",
-        parameters = {@Param(name = "id"), @Param(name = "type"), @Param(name = "role"),
+        parameters = {@Param(name = "id"), @Param(name = "type"),
             @Param(name = "face"), @Param(name = "at")})
-    public RoomPort port(String id, String type, String role,
+    public RoomPort port(String id, String type,
             String face, Point at) throws EvalException {
         try {
-            return new RoomPort(id, type, role,
+            return new RoomPort(id, type,
                 Direction.byName(face), at.pos());
         } catch (IllegalArgumentException invalid) {
             throw Starlark.errorf("%s", invalid.getMessage());

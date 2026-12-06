@@ -134,18 +134,18 @@ names room patterns and their required mods.
 
 ```java
 record Room(UUID id, ResourceLocation pattern, CompoundTag knobs, BlockPos origin, Rotation rotation)
-record RoomPort(String id, String type, String role, Direction face, BlockPos at)
+record RoomPort(String id, String type, Direction face, BlockPos at)
 record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // joins name the two room/port ids
 ```
 
 - **Snapping**: ports of the same type meet at the same cell, with opposing faces. Room bounds may intersect only
   on the single shared wall layer of a joined pair. Candidate rotations are checked before attachment.
-- **Checks**: free ports, unmet needs, overlap, invalid joins and mod requirements are reported. A need is
-  satisfied by a joined port that offers the same type. An unmet need does not prevent compilation.
-- **Routing**: free shaft, AE2 and RS2 ports of each type form one net when there are both suppliers and needs.
+- **Checks**: free ports, overlap, invalid joins and mod requirements are reported. Networks reaching a rotation
+  consumer without a power source produce a hint, not a refusal.
+- **Routing**: free shaft and RS2 ports of each type form one net when there are at least two terminals.
   `NegotiatedRouter` grows multi-terminal trees in unoccupied space near rooms, negotiating cell and adjacency
-  conflicts by increasing their costs. Shaft turns use gearboxes; walk and mount ports join directly, while chain
-  connections are reported but not grid-routed. Existing routes are preserved where possible; failed nets are reported
+  conflicts by increasing their costs. Shaft turns use gearboxes; walk and mount ports join directly, while AE2 (channel limits deferred) and chain interfaces
+  are reported but not grid-routed. Existing routes are preserved where possible; failed nets are reported
   with their reason and congested cells.
 - **Compilation**: room patterns are drawn in a world-free site, rotated and assembled into a blueprint. Port cells
   and explicit openings win over ordinary walls; equal priorities keep the first room in assembly order. Marks

@@ -53,17 +53,17 @@ public final class ShipAssemblies {
             Map<BlockPos, Draft.Cell> cells) {
     }
 
-    public record Unmet(ShipAssembly.End end, String type) {
+    public record Hint(ShipAssembly.End end, String reason) {
     }
 
     /** Two rooms whose bounds meet beyond a shared wall, and the cells they both claim. */
     public record Clash(UUID first, UUID second, BoundingBox where) {
     }
 
-    public record Check(List<String> problems, List<ShipAssembly.End> free, List<Unmet> unmet,
+    public record Check(List<String> problems, List<ShipAssembly.End> free, List<Hint> hints,
             List<Clash> clashes, List<NegotiatedRouter.Failure> routing) {
-        public Check(List<String> problems, List<ShipAssembly.End> free, List<Unmet> unmet) {
-            this(problems, free, unmet, List.of(), List.of());
+        public Check(List<String> problems, List<ShipAssembly.End> free, List<Hint> hints) {
+            this(problems, free, hints, List.of(), List.of());
         }
     }
 
@@ -276,13 +276,12 @@ public final class ShipAssemblies {
         Check checked = check(routed.assembly(), rooms, style, loadedMods);
         failures.addAll(checked.problems());
         return new Inspection(failures.isEmpty() ? routed.assembly() : assembly,
-            new Check(List.copyOf(failures), checked.free(), checked.unmet(), checked.clashes(), routed.failures()));
+            new Check(List.copyOf(failures), checked.free(), checked.hints(), checked.clashes(), routed.failures()));
     }
 
     private Check check(ShipAssembly assembly, Map<UUID, Geometry> rooms, ShipStyle style, Predicate<String> loadedMods) {
         List<String> problems = new ArrayList<>();
         Set<ShipAssembly.End> joined = new HashSet<>();
-        Set<ShipAssembly.End> supplied = new HashSet<>();
         List<ShipAssembly.Join> valid = new ArrayList<>();
         for (ShipAssembly.Join join : assembly.joins()) {
             RoomPort a = resolve(rooms, join.first());
@@ -294,12 +293,6 @@ public final class ShipAssemblies {
                 joined.add(join.first());
                 joined.add(join.second());
                 valid.add(join);
-                if (b.offers()) {
-                    supplied.add(join.first());
-                }
-                if (a.offers()) {
-                    supplied.add(join.second());
-                }
             }
         }
         Set<BlockPos> routed = new HashSet<>();
@@ -318,11 +311,6 @@ public final class ShipAssemblies {
                 continue;
             }
             joined.addAll(ends);
-            for (ShipAssembly.End end : ends) {
-                if (ends.stream().anyMatch(other -> !other.equals(end) && resolve(rooms, other).offers())) {
-                    supplied.add(end);
-                }
-            }
             for (ShipAssembly.RouteCell cell : net.cells()) {
                 if (!routed.add(cell.at()) || rooms.values().stream().anyMatch(room -> room.cells().containsKey(cell.at())
                         && !room.cells().get(cell.at()).state().isAir())) {
@@ -357,17 +345,70 @@ public final class ShipAssemblies {
             }
         }
         List<ShipAssembly.End> free = new ArrayList<>();
-        List<Unmet> unmet = new ArrayList<>();
+        List<Hint> hints = new ArrayList<>();
         rooms.forEach((id, room) -> room.ports().forEach((name, port) -> {
             var end = new ShipAssembly.End(id, name);
             if (!joined.contains(end)) {
                 free.add(end);
             }
-            if (port.needs() && !supplied.contains(end)) {
-                unmet.add(new Unmet(end, port.type()));
+            if (!joined.contains(end) && (port.type().equals("ae2") || port.type().equals("chain"))) {
+                hints.add(new Hint(end, "not_routed"));
             }
         }));
-        return new Check(List.copyOf(problems), List.copyOf(free), List.copyOf(unmet), List.copyOf(clashes), List.of());
+        hints.addAll(shaftHints(assembly, rooms, valid));
+        return new Check(List.copyOf(problems), List.copyOf(free), List.copyOf(hints), List.copyOf(clashes), List.of());
+    }
+
+    private static List<Hint> shaftHints(ShipAssembly assembly, Map<UUID, Geometry> rooms,
+            List<ShipAssembly.Join> joins) {
+        Map<UUID, Set<UUID>> links = new LinkedHashMap<>();
+        rooms.forEach((id, room) -> {
+            if (room.ports().values().stream().anyMatch(port -> port.type().equals("shaft"))) {
+                links.put(id, new HashSet<>());
+            }
+        });
+        for (var join : joins) {
+            if (resolve(rooms, join.first()).type().equals("shaft")) {
+                links.get(join.first().room()).add(join.second().room());
+                links.get(join.second().room()).add(join.first().room());
+            }
+        }
+        for (var net : assembly.nets()) {
+            if (net.type().equals("shaft") && !net.cells().isEmpty()) {
+                var ids = net.ends().stream().map(ShipAssembly.End::room).filter(links::containsKey).distinct().toList();
+                for (UUID id : ids) {
+                    links.get(id).addAll(ids);
+                }
+            }
+        }
+        List<Hint> hints = new ArrayList<>();
+        Set<UUID> seen = new HashSet<>();
+        for (UUID root : links.keySet()) {
+            if (seen.contains(root)) {
+                continue;
+            }
+            List<Geometry> network = new ArrayList<>();
+            var queue = new java.util.ArrayDeque<UUID>();
+            queue.add(root);
+            while (!queue.isEmpty()) {
+                UUID id = queue.remove();
+                if (seen.add(id)) {
+                    network.add(rooms.get(id));
+                    queue.addAll(links.get(id));
+                }
+            }
+            if (network.stream().noneMatch(room -> labelled(room, "rotation_source"))) {
+                network.stream().filter(room -> labelled(room, "rotation_consumer")).findFirst().ifPresent(room -> {
+                    var port = room.ports().values().stream().filter(each -> each.type().equals("shaft")).findFirst().orElseThrow();
+                    hints.add(new Hint(new ShipAssembly.End(room.room().id(), port.id()), "unpowered"));
+                });
+            }
+        }
+        return hints;
+    }
+
+    private static boolean labelled(Geometry room, String label) {
+        return room.cells().values().stream().anyMatch(cell -> cell.source().labels().contains(label));
     }
 
     private static BoundingBox common(BoundingBox a, BoundingBox b) {
@@ -402,7 +443,7 @@ public final class ShipAssemblies {
             return 2;
         }
         if (room.ports().values().stream().anyMatch(port -> port.type().equals("mount")
-                && port.needs() && port.at().equals(cell.offset()))) {
+                && port.at().equals(cell.offset()))) {
             return 1;
         }
         return 0;

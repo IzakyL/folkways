@@ -67,11 +67,12 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
 - [CONTRIBUTING.md](CONTRIBUTING.md#translations-and-patterns) explains how patterns
   translate their own words.
 
-- A ship room defines `ports(site)`, returning a list of `port(id, type, role, face, at)` values.
+- A ship room defines `ports(site)`, returning a list of `port(id, type, face, at)` values.
   IDs are unique within the room; `type` is `walk`, `shaft`, `chain`, `ae2`, `rs2` or `mount`;
-  `role` is `needs`, `offers` or `both`. `face` is an outward direction and `at` is a `point(x, y, z)`
+  `face` is an outward direction and `at` is a `point(x, y, z)`
   on the room boundary, relative to the same north-facing origin as `draw(site)`. Both functions may read knobs.
-  For example, `port("door", "walk", "both", "south", point(0, 0, 0))`. Joined walls share one layer.
+  For example, `port("door", "walk", "south", point(0, 0, 0))`. Joined walls share one layer.
+  Use the labels `rotation_source` and `rotation_consumer` on room blocks to enable shaft network checks.
   Empty-frequency redstone link receivers labelled `terminal` link wirelessly to the ship's nearest
   Anonymous Typewriter labelled `helm`.
 
@@ -94,8 +95,7 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
   and mark their entrance with the label `entry`.
 
 **`ship`** (`.star`)
-- A ship style lists its room patterns in `modules` and the mods it `requires`. Needs and offers are declared
-  by each room's ports rather than by the style.
+- A ship style lists its room patterns in `modules` and the mods it `requires`.
 - `modules` may be a list of pattern names, or a dictionary such as `{"ship_cabin": [], "ship_workshop": ["create"]}`.
   Each module in the dictionary is offered only when all its listed mods are available. Both style and module
   requirements need the mod to be loaded and, for Core's optional integrations, enabled.

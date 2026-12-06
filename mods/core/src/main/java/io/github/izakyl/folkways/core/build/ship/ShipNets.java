@@ -1,8 +1,6 @@
 package io.github.izakyl.folkways.core.build.ship;
 
 import io.github.izakyl.folkways.core.build.draft.Draft;
-import io.github.izakyl.folkways.core.shell.ae2.Ae2ShipCable;
-import io.github.izakyl.folkways.core.world.api.StructurePayload;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -25,7 +23,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /** Forms one net per medium and translates between route geometry and block states. */
 final class ShipNets {
-    private static final Map<String, String> MODS = Map.of("shaft", "create", "ae2", "ae2", "rs2", "refinedstorage");
+    private static final Map<String, String> MODS = Map.of("shaft", "create", "rs2", "refinedstorage");
     private static final Comparator<ShipAssembly.End> ORDER = Comparator.comparing(ShipAssembly.End::room)
         .thenComparing(ShipAssembly.End::port);
 
@@ -48,11 +46,10 @@ final class ShipNets {
             .filter(net -> net.type().equals("walk")).toList());
         List<NegotiatedRouter.Net> requests = new ArrayList<>();
         List<NegotiatedRouter.Failure> failures = new ArrayList<>();
-        for (String type : List.of("ae2", "chain", "rs2", "shaft")) {
+        for (String type : List.of("rs2", "shaft")) {
             List<ShipAssembly.End> ends = ports.keySet().stream().filter(end -> !joined.contains(end)
                 && ports.get(end).type().equals(type)).sorted(ORDER).toList();
-            if (ends.size() < 2 || ends.stream().noneMatch(end -> ports.get(end).needs())
-                    || ends.stream().noneMatch(end -> ports.get(end).offers())) {
+            if (ends.size() < 2) {
                 continue;
             }
             UUID id = UUID.nameUUIDFromBytes((type + ends).getBytes(StandardCharsets.UTF_8));
@@ -60,10 +57,6 @@ final class ShipNets {
                 && Set.copyOf(net.ends()).equals(Set.copyOf(ends))).findFirst();
             var net = new ShipAssembly.Net(id, type, ends, List.of());
             formed.add(net);
-            if (type.equals("chain")) {
-                failures.add(new NegotiatedRouter.Failure(id, "unsupported", Set.of()));
-                continue;
-            }
             if (!loaded.test(MODS.get(type)) || block(type, 1) == null) {
                 failures.add(new NegotiatedRouter.Failure(id, "missing_mod", Set.of()));
                 continue;
@@ -145,7 +138,7 @@ final class ShipNets {
     private static int axes(String type, BlockState state) {
         String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
         if (!type.equals("shaft")) {
-            return id.equals(type.equals("ae2") ? "ae2:cable_bus" : "refinedstorage:cable") ? 7 : 0;
+            return id.equals("refinedstorage:cable") ? 7 : 0;
         }
         if (!(id.equals("create:shaft") || id.equals("create:gearbox")) || !state.hasProperty(BlockStateProperties.AXIS)) {
             return 0;
@@ -157,7 +150,6 @@ final class ShipNets {
     private static BlockState block(String type, int axes) {
         boolean gearbox = Integer.bitCount(axes) == 2;
         String id = switch (type) {
-            case "ae2" -> "ae2:cable_bus";
             case "rs2" -> "refinedstorage:cable";
             default -> gearbox ? "create:gearbox" : "create:shaft";
         };
@@ -178,9 +170,6 @@ final class ShipNets {
     }
 
     static Draft.Cell cell(ShipAssembly.Net net, ShipAssembly.RouteCell cell) {
-        if (!net.type().equals("ae2")) {
-            return new Draft.Cell(cell.at(), cell.state());
-        }
-        return new Draft.Cell(cell.at(), cell.state(), Draft.Source.NONE, new StructurePayload(Ae2ShipCable.data()));
+        return new Draft.Cell(cell.at(), cell.state());
     }
 }

@@ -119,15 +119,15 @@ sealed interface Contribution {
 
 ```java
 record Room(UUID id, ResourceLocation pattern, CompoundTag knobs, BlockPos origin, Rotation rotation)
-record RoomPort(String id, String type, String role, Direction face, BlockPos at)
+record RoomPort(String id, String type, Direction face, BlockPos at)
 record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // 连接记录两端舱室及接口的 ID
 ```
 
 - **吸附**：同类接口的格子重合、朝向相反才可连接。已连接的两个舱室仅允许在一层共用墙壁上重合；吸附前检查候选旋转。
-- **检查**：报告空闲接口、未满足的需求、重叠、无效连接及模组要求。需求由连接的同类提供接口满足；未满足的需求不阻止编译。
-- **布线**：传动轴、AE2 和 RS2 的空闲接口在同时有供给与需求时按类型组成网络。
+- **检查**：报告空闲接口、重叠、无效连接及模组要求。连接了旋转动力使用舱室但没有动力源的网络仅给出提示，不阻止编译。
+- **布线**：传动轴和 RS2 的空闲接口在至少有两个端点时按类型组成网络。
   `NegotiatedRouter` 在舱室附近的空闲格子中构建多端点树，提高拥塞格子与相邻冲突的成本来协商布线。
-  传动轴转弯使用齿轮箱；步行与安装接口直接连接，链式传动接口不参与网格布线。尽可能保留已有布线，
+  传动轴转弯使用齿轮箱；步行与安装接口直接连接，AE2（频道限制暂缓实现）和链式传动接口仅报告，不参与网格布线。尽可能保留已有布线，
   并报告失败原因及拥塞格子。
 - **编译**：在无世界场景中绘制舱室样式，旋转后拼成蓝图。接口格和显式开口优先于普通墙壁；优先级相同时按舱室顺序取第一个。
   标记保留舱室身份、驾驶舱与终端。蓝图记录组装数据及相对蓝图角落的原点，完工记录将它保留在舰船自身坐标系中。

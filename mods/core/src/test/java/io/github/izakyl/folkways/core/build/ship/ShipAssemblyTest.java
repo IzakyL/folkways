@@ -35,9 +35,8 @@ public class ShipAssemblyTest {
             knobs = [count("length", 2, 8, default = 3), flag("demand", default = False),
                      flag("brick", default = False)]
             def ports(site):
-                role = "needs" if site.flag("demand") else "both"
-                return [port("back", "walk", role, "south", point(0, 0, 0)),
-                        port("front", "walk", "both", "north", point(0, 0, -site.count("length")))]
+                return [port("back", "walk", "south", point(0, 0, 0)),
+                        port("front", "walk", "north", point(0, 0, -site.count("length")))]
             def draw(site):
                 material = "minecraft:bricks" if site.flag("brick") else "minecraft:stone"
                 laid = {point(x, y, -z): material for x in range(-1, 2)
@@ -68,13 +67,12 @@ public class ShipAssemblyTest {
         assertEquals(BlockPos.ZERO, snap.room().origin());
         var joined = new ShipAssembly(List.of(first, snap.room()), List.of(snap.join()));
         assertEquals(joined, ShipAssembly.load(joined.save()));
-        assertEquals(2, assemblies.check(joined, null, mod -> true).unmet().size());
+        assertTrue(assemblies.check(joined, null, mod -> true).hints().isEmpty());
         assertEquals(2, assemblies.check(joined, null, mod -> true).free().size());
         var compiled = assemblies.compile(joined, "ship", 0);
         var drawing = compiled.blueprint().assembly().orElseThrow();
         assertEquals(joined, drawing.assembly());
         assertEquals(drawing, AssemblyDrawing.load(Reader.of(drawing.save())));
-        assertEquals("walk", assemblies.check(joined, null, mod -> true).unmet().getFirst().type());
         assertTrue(compiled.blueprint().blocks().stream().anyMatch(block ->
             block.offset().offset(compiled.corner()).equals(BlockPos.ZERO) && block.state().isAir()));
         assertFalse(assemblies.check(new ShipAssembly(List.of(first, second), List.of()), null, mod -> true)
@@ -151,19 +149,21 @@ public class ShipAssemblyTest {
     }
 
     @Test
-    public void joiningTwoNeedsDoesNotSupplyEitherOne() {
-        var first = room(BlockPos.ZERO, Rotation.NONE, 3);
-        var knobs = first.knobs();
-        knobs.putBoolean("demand", true);
-        first = new ShipAssembly.Room(first.id(), ID, knobs, first.origin(), first.rotation());
-        var second = new ShipAssembly.Room(UUID.randomUUID(), ID, knobs, BlockPos.ZERO, Rotation.CLOCKWISE_180);
-        var a = new ShipAssembly.End(first.id(), "back");
-        var b = new ShipAssembly.End(second.id(), "back");
-        var joined = new ShipAssembly(List.of(first, second), List.of(new ShipAssembly.Join(a, b)));
-        var checked = assemblies.check(joined, null, mod -> true);
-        assertTrue(checked.problems().isEmpty());
-        assertEquals(2, checked.free().size());
-        assertTrue(checked.unmet().contains(new ShipAssemblies.Unmet(a, "walk")));
-        assertTrue(checked.unmet().contains(new ShipAssemblies.Unmet(b, "walk")));
+    public void hintsOnUnpoweredShaftAndDeferredAe2() {
+        var marked = Pattern.inline(ID, """
+            def ports(site):
+                return [port("drive", "shaft", "south", point(0, 0, 0)),
+                        port("cable", "ae2", "south", point(1, 0, 0))]
+            def draw(site):
+                return [blocks("drive", {point(0, 0, 0): "minecraft:stone"}, labels = ["rotation_consumer"]),
+                        blocks("cable", {point(1, 0, 0): "minecraft:stone"})]
+            """);
+        var logic = new ShipAssemblies(id -> marked);
+        var room = new ShipAssembly.Room(UUID.randomUUID(), ID, Chosen.defaults(marked.knobs()).save(),
+            BlockPos.ZERO, Rotation.NONE);
+        var check = logic.check(new ShipAssembly(List.of(room), List.of()), null, mod -> true);
+        assertTrue(check.problems().isEmpty());
+        assertTrue(check.hints().contains(new ShipAssemblies.Hint(new ShipAssembly.End(room.id(), "drive"), "unpowered")));
+        assertTrue(check.hints().contains(new ShipAssemblies.Hint(new ShipAssembly.End(room.id(), "cable"), "not_routed")));
     }
 }

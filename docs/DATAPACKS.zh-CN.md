@@ -47,10 +47,11 @@
   服务器发给每名玩家的样式源码也有总量上限。
 - 样式自身文本的翻译方式见 [CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md#翻译与建筑样式)。
 
-- 舰船舱室定义 `ports(site)`，返回 `port(id, type, role, face, at)` 的列表。ID 在舱室内唯一；
-  `type` 为 `walk`、`shaft`、`chain`、`ae2`、`rs2` 或 `mount`；`role` 为 `needs`、`offers` 或 `both`。
+- 舰船舱室定义 `ports(site)`，返回 `port(id, type, face, at)` 的列表。ID 在舱室内唯一；
+  `type` 为 `walk`、`shaft`、`chain`、`ae2`、`rs2` 或 `mount`。
   `face` 为向外的方向，`at` 为舱室边界的 `point(x, y, z)`，相对于与 `draw(site)` 相同的朝北原点。
-  两个函数均可读取参数。例如 `port("door", "walk", "both", "south", point(0, 0, 0))`。接通的墙壁共用一层。
+  两个函数均可读取参数。例如 `port("door", "walk", "south", point(0, 0, 0))`。接通的墙壁共用一层。
+  在舱室方块上使用 `rotation_source` 和 `rotation_consumer` 标签即可启用传动网络检查。
   带 `terminal` 标签的空频率红石链接接收器无线连接到同船最近的带 `helm` 标签的不记名打字机。
 
 **`district`（`.star`）**
@@ -66,7 +67,7 @@
 - 建筑样式可静态声明 `footprint(width=(a,b), depth=(c,d), front="street")`，并以标签 `entry` 标记入口。
 
 **`ship`（`.star`）**
-- 舰船风格声明舱室样式 `modules` 与所需模组 `requires`。每个舱室的接口自行声明需求与提供项。
+- 舰船风格声明舱室样式 `modules` 与所需模组 `requires`。
 - `modules` 可以是样式名称列表，也可以是字典，例如 `{"ship_cabin": [], "ship_workshop": ["create"]}`。
   字典中的舱室仅在其列出的所有模组均可用时提供。风格和舱室的模组要求均需对应模组已加载；对于 Core 的可选联动，还需启用对应联动。
 - Vanilla 的 `airship` 风格需要 Create、Sable 和 Create Simulated，使用 `ship_cockpit`、`ship_power`、`ship_cabin`、`ship_corridor` 和 `ship_droppod`；加载 Create Aeronautics（`aeronautics`）时还有 `ship_engine` 和 `ship_lift`。

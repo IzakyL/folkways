@@ -33,10 +33,10 @@ public class ShipEditsTest {
         pattern = Pattern.inline(ID, """
             knobs = [count("length", 2, 8, default = 3), flag("side", default = False)]
             def ports(site):
-                found = [port("back", "walk", "both", "south", point(0, 0, 0)),
-                         port("front", "walk", "both", "north", point(0, 0, -site.count("length")))]
+                found = [port("back", "walk", "south", point(0, 0, 0)),
+                         port("front", "walk", "north", point(0, 0, -site.count("length")))]
                 if site.flag("side"):
-                    found.append(port("side", "walk", "both", "east", point(1, 0, -1)))
+                    found.append(port("side", "walk", "east", point(1, 0, -1)))
                 return found
             def draw(site):
                 return [blocks("hall", {point(x, y, -z): "minecraft:stone" for x in range(-1, 2)
@@ -136,8 +136,8 @@ public class ShipEditsTest {
             List.of(new ShipAssembly.End(b.id(), "back"), new ShipAssembly.End(c.id(), "front")), List.of(cell));
         var apart = new ShipAssembly.Net(UUID.randomUUID(), "walk",
             List.of(new ShipAssembly.End(a.id(), "back"), new ShipAssembly.End(c.id(), "front")), List.of(cell));
-        RoomPort here = new RoomPort("p", "walk", "both", Direction.NORTH, BlockPos.ZERO);
-        RoomPort there = new RoomPort("p", "walk", "both", Direction.NORTH, new BlockPos(0, 0, -2));
+        RoomPort here = new RoomPort("p", "walk", Direction.NORTH, BlockPos.ZERO);
+        RoomPort there = new RoomPort("p", "walk", Direction.NORTH, new BlockPos(0, 0, -2));
         var settled = ShipEdits.settle(List.of(still, together, apart), end -> here,
             end -> end.room().equals(a.id()) ? here : end.room().equals(b.id()) || end.room().equals(c.id())
                 ? there : here);
@@ -196,9 +196,9 @@ public class ShipEditsTest {
         Pattern bay = Pattern.inline(id, """
             knobs = []
             def ports(site):
-                return [port("back", "walk", "both", "south", point(0, 0, 0)),
-                        port("left", "shaft", "offers", "south", point(1, 0, 0)),
-                        port("right", "shaft", "needs", "south", point(-1, 0, 0))]
+                return [port("back", "walk", "south", point(0, 0, 0)),
+                        port("left", "shaft", "south", point(1, 0, 0)),
+                        port("right", "shaft", "south", point(-1, 0, 0))]
             def draw(site):
                 return [blocks("bay", {point(x, y, -z): "minecraft:stone" for x in range(-2, 3)
                     for y in range(0, 3) for z in range(4)})]
@@ -216,6 +216,6 @@ public class ShipEditsTest {
         assertEquals(3, joined.joins().size());
         var check = bays.check(joined, null, mod -> true);
         assertTrue(check.problems().toString(), check.problems().isEmpty());
-        assertTrue(check.unmet().isEmpty());
+        assertTrue(check.hints().isEmpty());
     }
 }

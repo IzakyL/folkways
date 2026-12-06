@@ -14,8 +14,8 @@ lang = {
 }
 
 def ports(site):
-    return [port("drive", "shaft", "needs", "south", point(0, 0, 0)),
-            port("mount", "mount", "needs", "south", point(0, 0, 0))]
+    return [port("drive", "shaft", "south", point(0, 0, 0)),
+            port("mount", "mount", "south", point(0, 0, 0))]
 
 def draw(site):
     forward = way(site)
@@ -56,7 +56,7 @@ def draw(site):
     return [
         blocks("nacelle", nacelle),
         blocks("bearing ring", ring),
-        blocks("drive", {across(site, 0, 0, 0): "create:shaft[axis=%s]" % along}, labels = ["drive"]),
+        blocks("drive", {across(site, 0, 0, 0): "create:shaft[axis=%s]" % along}, labels = ["drive", "rotation_consumer"]),
         blocks("drive train", drive),
         blocks("terminal", {terminal: "create:redstone_link[facing=%s,receiver=true,powered=false]" % RIGHT[forward]},
                labels = ["terminal"]),

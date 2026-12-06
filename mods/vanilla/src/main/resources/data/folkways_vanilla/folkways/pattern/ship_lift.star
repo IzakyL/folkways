@@ -31,7 +31,7 @@ def hot(r, u, f):
     return False
 
 def ports(site):
-    return [port("mount", "mount", "needs", "down", point(0, -1, -3))]
+    return [port("mount", "mount", "down", point(0, -1, -3))]
 
 def draw(site):
     # The envelope holds every cell beside the hot air, save under it, where the burner blows in.
