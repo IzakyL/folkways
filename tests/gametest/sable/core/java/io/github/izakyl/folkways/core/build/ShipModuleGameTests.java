@@ -87,7 +87,7 @@ public final class ShipModuleGameTests {
             new ShipAssembly.End(engine.id(), "mount")));
         assembly = new ShipAssembly(assembly.rooms(), joints);
         var built = logic.compile(assembly, "Airship", level.getGameTime());
-        BlockPos corner = new BlockPos(180, 100, 200);
+        BlockPos corner = new BlockPos(180, 100, 320);
         forceAround(helper, corner);
         Blueprint blueprint = StructureNbt.toBlueprint(
             built.template(net.minecraft.SharedConstants.getCurrentVersion().getDataVersion().getVersion()),
@@ -166,7 +166,7 @@ public final class ShipModuleGameTests {
         var lift = room("lift");
         var assembly = attach(logic, new ShipAssembly(List.of(cockpit), List.of()), cockpit, "roof_mount", lift, "mount");
         var built = logic.compile(assembly, "Lift", level.getGameTime());
-        BlockPos corner = new BlockPos(235, 100, 200);
+        BlockPos corner = new BlockPos(240, 100, 320);
         forceAround(helper, corner);
         BlockPos anchor = presence.lay(level, Hull.NEW, corner, built.blueprint()).orElseThrow();
         var realm = (Realm.Frame) WorldPos.of(level, anchor).realm();
