@@ -211,7 +211,8 @@ adds, how to use it in game and the versions it needs.
 
 With Create installed, Vanilla adds the **Drop Launch Gate**, the **Crew Pod** and the **Supply Pod**. Pods are
 loaded into the gate by contraptions or the CBC Cannon Loader. The Supply Pod stays at its landing point with
-its 27-slot inventory. Right-click to open it, or break it to spill its contents without recovering the pod.
+its 27-slot inventory for 30 seconds. Right-click to open it. Breaking it, or letting it expire, spills its
+contents; the pod itself cannot be recovered.
 Create: Liberate 26.2.607-fix1 optionally adds the **Emplacement Pod**.
 
 With Create and Create Simulated (bundled with Create Aeronautics) installed, an **Anonymous Typewriter** links **Control Terminals** to one resident duty seat.

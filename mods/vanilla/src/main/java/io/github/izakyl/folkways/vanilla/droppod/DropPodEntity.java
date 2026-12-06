@@ -288,12 +288,17 @@ public final class DropPodEntity extends Entity {
     public boolean hurt(DamageSource source, float amount) {
         if (level().isClientSide() || isRemoved() || !landed() || kind() != PodBlock.Kind.SUPPLY
             || !(source.getEntity() instanceof Player)) return false;
+        spill();
+        return true;
+    }
+
+    /** A landed supply pod is spent: its supplies fall out where it stands and the pod itself is gone. */
+    private void spill() {
         for (ItemStack stack : supplies.getItems()) {
             if (!stack.isEmpty()) spawnAtLocation(stack);
         }
         supplies.clearContent();
         discard();
-        return true;
     }
 
     @Override
@@ -317,7 +322,10 @@ public final class DropPodEntity extends Entity {
         if (getFirstPassenger() != null) getFirstPassenger().fallDistance = 0;
         if (landed()) {
             if (getFirstPassenger() != null) disembark();
-            if (kind() != PodBlock.Kind.SUPPLY && ++landedTicks >= 600 && getFirstPassenger() == null) discard();
+            if (++landedTicks >= 600 && getFirstPassenger() == null) {
+                if (kind() == PodBlock.Kind.SUPPLY) spill();
+                else discard();
+            }
             return;
         }
         Vec3 velocity = getDeltaMovement();
