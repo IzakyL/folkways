@@ -85,23 +85,24 @@ public final class ShipModuleGameTests {
         helper.assertValueEqual(ShipEditorPackets.refusal(new ShipAssembly(List.of(), List.of())),
             Optional.of("empty"), "empty assembly refused");
 
-        var player = helper.makeMockServerPlayerInLevel();
+        var server = helper.getLevel().getServer();
+        UUID owner = UUID.randomUUID();
         String name = "gametest_ship_editor_" + UUID.randomUUID();
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath(Shelves.NAMESPACE, Templates.BLUEPRINT + name);
         try {
-            ShipEditorPackets.saveBlueprint(player, name, assembly, false);
+            ShipEditorPackets.saveBlueprint(server, owner, name, assembly, false);
             var file = Templates.blueprint(id).orElseThrow();
-            helper.assertValueEqual(BlueprintShelf.owner(file), Optional.of(player.getUUID()), "blueprint owner");
+            helper.assertValueEqual(BlueprintShelf.owner(file), Optional.of(owner), "blueprint owner");
             var drawing = AssemblyDrawing.load(Reader.of(file.getCompound(AssemblyDrawing.TAG)));
             helper.assertValueEqual(drawing.assembly(), assembly, "blueprint retains assembly");
 
             try {
-                ShipEditorPackets.saveBlueprint(player, name, assembly, false);
+                ShipEditorPackets.saveBlueprint(server, owner, name, assembly, false);
                 helper.fail("expected refusal: name_taken");
             } catch (BlueprintShelf.Refusal refusal) {
                 helper.assertValueEqual(refusal.key, "folkways.blueprints.name_taken", "duplicate name refused");
             }
-            ShipEditorPackets.saveBlueprint(player, name, assembly, true);
+            ShipEditorPackets.saveBlueprint(server, owner, name, assembly, true);
         } finally {
             if (Files.exists(BlueprintShelf.file(name, ".nbt"))) {
                 BlueprintShelf.delete(name, true);

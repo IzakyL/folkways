@@ -1,0 +1,641 @@
+package io.github.izakyl.folkways.core.build.ship.client;
+
+import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
+import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Toggle;
+import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
+import dev.vfyjxf.taffy.style.AlignItems;
+import dev.vfyjxf.taffy.style.FlexDirection;
+import io.github.izakyl.folkways.core.build.ShipEditorPackets;
+import io.github.izakyl.folkways.core.build.draft.Chosen;
+import io.github.izakyl.folkways.core.build.draft.Draft;
+import io.github.izakyl.folkways.core.build.draft.Pattern;
+import io.github.izakyl.folkways.core.build.draft.Patterns;
+import io.github.izakyl.folkways.core.build.ship.RoomPort;
+import io.github.izakyl.folkways.core.build.ship.ShipAssemblies;
+import io.github.izakyl.folkways.core.build.ship.ShipAssembly;
+import io.github.izakyl.folkways.core.build.ship.ShipEdits;
+import io.github.izakyl.folkways.core.build.ship.ShipStyle;
+import io.github.izakyl.folkways.core.build.ship.ShipStyles;
+import io.github.izakyl.folkways.core.front.api.Books;
+import io.github.izakyl.folkways.core.front.api.Schema;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
+import io.github.izakyl.folkways.core.front.api.ui.LonePanel;
+import io.github.izakyl.folkways.core.front.api.ui.Pane;
+import io.github.izakyl.folkways.core.front.api.ui.Rows;
+import io.github.izakyl.folkways.core.front.api.ui.Tokens;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/**
+ * The airship editor: the ship turns in a scene of its own between the rooms that fit where the player points and
+ * the room picked, with what the ship still lacks under it. Nothing is built until it is saved: as a blueprint, or
+ * as an order to change a ship already built.
+ */
+@OnlyIn(Dist.CLIENT)
+public final class ShipEditor {
+
+    static final String ID = "folkways_ship_editor";
+    static final String TOKEN = ShipLook.TOKEN;
+    private static final float SIDE = 132f;
+    private static final float CARD = 150f;
+    private static final int HISTORY = 40;
+
+    /** Where a saved ship goes. */
+    public sealed interface Target {
+        String name();
+    }
+
+    /** A new blueprint on the player's shelf. */
+    public record Fresh(String name) implements Target {
+    }
+
+    /** The player's own blueprint of that name, saved over. */
+    public record Shelved(String name) implements Target {
+    }
+
+    /** An order to change a built ship. */
+    public record Built(UUID building, String name) implements Target {
+    }
+
+    private final ShipAssemblies assemblies = new ShipAssemblies();
+    private final Predicate<String> loaded = ModList.get()::isLoaded;
+    private final Target target;
+    private final ShipStyle style;
+    private final Deque<ShipAssembly> undone = new ArrayDeque<>();
+    private ShipAssembly assembly;
+
+    private Optional<UUID> room = Optional.empty();
+    private Optional<ShipAssembly.End> port = Optional.empty();
+    private Component status = Component.empty();
+    private List<BoundingBox> refused = List.of();
+    private Map<UUID, ShipAssemblies.Geometry> drawn = Map.of();
+    private ShipAssemblies.Check check = new ShipAssemblies.Check(List.of(), List.of(), List.of());
+
+    private final ShipScene scene = new ShipScene();
+    private final UIElement rooms = Rows.page();
+    private final Label roomsSaying = Rows.note(Component.empty());
+    private final UIElement card = Rows.page();
+    private final UIElement checks = Rows.page();
+    private final Label told = Rows.text(Component.empty());
+    private final TextField name = new TextField();
+    private final Button undo = new Button();
+    private final Button save = new Button();
+    private Pane pane;
+
+    private ShipEditor(ShipAssembly assembly, Target target, ShipStyle style) {
+        this.assembly = assembly;
+        this.target = target;
+        this.style = style;
+    }
+
+    /** Opens the editor on an assembly; an empty one starts with the pick of a first room. */
+    public static void open(ShipAssembly assembly, Target target) {
+        Optional<ShipStyle> style = assembly.rooms().isEmpty()
+            ? ShipStyles.all().values().stream().findFirst()
+            : ShipStyles.of(assembly.rooms().getFirst().pattern());
+        Minecraft minecraft = Minecraft.getInstance();
+        if (style.isEmpty()) {
+            if (minecraft.player != null) {
+                minecraft.player.displayClientMessage(Component.translatable(TOKEN + ".no_style"), true);
+            }
+            return;
+        }
+        var window = minecraft.getWindow();
+        float width = Math.max(420f, window.getGuiScaledWidth() - 24f);
+        float height = Math.max(240f, window.getGuiScaledHeight() - 24f);
+        var editor = new ShipEditor(assembly, target, style.get());
+        Component title = Component.translatable(TOKEN + (target instanceof Built ? ".title.edit" : ".title"));
+        LonePanel.open(ID, title, width, height, editor::build);
+    }
+
+    // ------------------------------------------------------------------------------------------------- layout
+
+    private UIElement build(Pane opened) {
+        pane = opened;
+        UIElement body = new UIElement().layout(layout -> layout.flexDirection(FlexDirection.ROW)
+            .widthPercent(100).heightPercent(100).flexGrow(1).minHeight(0).gapAll(Rows.GAP));
+
+        UIElement left = column(SIDE);
+        ScrollerView roomList = Rows.fills(Rows.box());
+        rooms.layout(layout -> layout.gapAll(1));
+        roomList.addScrollViewChild(rooms);
+        left.addChildren(Rows.heading(Component.translatable(TOKEN + ".rooms")), roomsSaying, roomList, legend());
+
+        UIElement middle = new UIElement().layout(layout -> layout.flexDirection(FlexDirection.COLUMN)
+            .flexGrow(1).flexShrink(1).minWidth(0).minHeight(0).gapAll(2));
+        UIElement stage = new UIElement().layout(layout -> layout.flexGrow(1).minHeight(0).widthPercent(100))
+            .style(style -> style.background(new ColorRectTexture(0xF01B2228)));
+        stage.setOverflowVisible(false);
+        scene.layout(layout -> layout.widthPercent(100).heightPercent(100));
+        scene.setOnSelected((at, face) -> clicked(at));
+        Tokens.name(scene, TOKEN + ".scene");
+        stage.addChildren(scene);
+        Label how = Rows.note(Component.translatable(TOKEN + ".how"));
+        how.layout(layout -> layout.flexGrow(1).flexShrink(1).widthAuto());
+        Button fit = new Button().setText(Component.translatable(TOKEN + ".fit"));
+        Tokens.name(fit, TOKEN + ".fit");
+        fit.layout(layout -> layout.flexShrink(0));
+        fit.setOnClick(event -> fit());
+        told.layout(layout -> layout.flexShrink(0));
+        middle.addChildren(stage, told, Rows.strip().addChildren(how, fit));
+
+        UIElement right = column(CARD);
+        ScrollerView cardBox = Rows.fills(Rows.box());
+        UIElement inside = Rows.page();
+        card.layout(layout -> layout.gapAll(2));
+        checks.layout(layout -> layout.gapAll(1));
+        inside.addChildren(card, Rows.heading(Component.translatable(TOKEN + ".checks")), checks);
+        cardBox.addScrollViewChild(inside);
+        name.setValue(target.name(), false);
+        name.setTextRegexValidator("[^\\\\:*?\"<>|]{0,64}");
+        name.layout(layout -> layout.widthPercent(100).flexShrink(0));
+        name.textFieldStyle(style -> style.placeholder(Component.translatable(TOKEN + ".name")));
+        Tokens.name(name, TOKEN + ".name");
+        undo.setText(Component.translatable(TOKEN + ".undo"));
+        undo.setOnClick(event -> undo());
+        Tokens.name(undo, TOKEN + ".undo");
+        save.setText(Component.translatable(TOKEN + (target instanceof Built ? ".order" : ".save")));
+        save.setOnClick(event -> save());
+        Tokens.name(save, TOKEN + ".save");
+        right.addChildren(cardBox, name, Rows.actions(undo, save));
+
+        body.addChildren(left, middle, right);
+        body.addEventListener(UIEvents.TICK, event -> hover());
+        refresh();
+        return body;
+    }
+
+    // Side columns stand on a plate of their own, so the world behind the window does not show through the words.
+    private static UIElement column(float width) {
+        return new UIElement().layout(layout -> layout.flexDirection(FlexDirection.COLUMN)
+            .width(width).flexShrink(0).minHeight(0).gapAll(3).paddingAll(4))
+            .style(style -> style.background(new ColorRectTexture(0xD0141A1F)));
+    }
+
+    private static UIElement legend() {
+        UIElement legend = Rows.page();
+        legend.layout(layout -> layout.gapAll(1).flexShrink(0));
+        legend.addChildren(Rows.group(Component.translatable(TOKEN + ".legend")));
+        for (String role : List.of("needs", "offers", "both")) {
+            int color = switch (role) {
+                case "needs" -> ShipLook.NEEDS;
+                case "offers" -> ShipLook.OFFERS;
+                default -> ShipLook.BOTH;
+            };
+            legend.addChildren(swatch(color, Component.translatable(TOKEN + ".role." + role)));
+        }
+        return legend;
+    }
+
+    private static UIElement swatch(int color, Component text) {
+        UIElement chip = new UIElement().layout(layout -> layout.width(8).height(8).flexShrink(0))
+            .style(style -> style.background(new ColorRectTexture(0xFF000000 | color)));
+        Label label = Rows.value(text);
+        label.textStyle(style -> style.textColor(Inks.QUIET));
+        return Rows.strip().layout(layout -> layout.height(11).gapAll(4)).addChildren(chip, label);
+    }
+
+    // --------------------------------------------------------------------------------------------- refreshing
+
+    private void refresh() {
+        Map<UUID, ShipAssemblies.Geometry> geometries = new LinkedHashMap<>();
+        for (ShipAssembly.Room each : assembly.rooms()) {
+            try {
+                geometries.put(each.id(), assemblies.geometry(each));
+            } catch (RuntimeException unreadable) {
+                // Told among the checks.
+            }
+        }
+        drawn = geometries;
+        check = assemblies.check(assembly, style, loaded);
+        room = room.filter(drawn::containsKey);
+        port = port.filter(check.free()::contains);
+
+        Map<BlockPos, BlockState> cells = new LinkedHashMap<>();
+        assemblies.cells(drawn.values()).forEach((at, cell) -> cells.put(at, cell.state()));
+        assembly.nets().forEach(net -> net.cells().forEach(cell -> cells.put(cell.at(), cell.state())));
+        List<ShipScene.Mark> marks = new ArrayList<>();
+        for (ShipAssembly.End end : check.free()) {
+            RoomPort placed = drawn.get(end.room()).ports().get(end.port());
+            marks.add(new ShipScene.Mark(placed.at().relative(placed.face()), end, placed));
+        }
+        if (assembly.rooms().isEmpty()) {
+            scene.unframe();
+        }
+        scene.show(cells, marks);
+        scene.picked(room.map(id -> drawn.get(id).bounds()), port);
+        scene.refused(refused);
+
+        fillRooms();
+        fillCard();
+        fillChecks();
+        told.setText(status);
+        told.textStyle(style -> style.textColor(Inks.BAD));
+        told.setDisplay(!status.getString().isEmpty());
+        undo.setActive(!undone.isEmpty());
+        save.setActive(!assembly.rooms().isEmpty() && check.problems().isEmpty());
+    }
+
+    private void change(ShipAssembly next) {
+        boolean reshaped = next.rooms().size() != assembly.rooms().size();
+        undone.push(assembly);
+        while (undone.size() > HISTORY) {
+            undone.removeLast();
+        }
+        assembly = next;
+        status = Component.empty();
+        refused = List.of();
+        refresh();
+        if (reshaped) {
+            fit();
+        }
+    }
+
+    // The camera on the whole ship.
+    private void fit() {
+        BoundingBox.encapsulatingBoxes(drawn.values().stream().map(ShipAssemblies.Geometry::bounds).toList())
+            .ifPresent(scene::frame);
+    }
+
+    private void refuse(String reason, List<BoundingBox> where) {
+        status = Component.translatable(TOKEN + ".refused." + reason);
+        refused = where;
+        refresh();
+    }
+
+    private void undo() {
+        if (!undone.isEmpty()) {
+            assembly = undone.pop();
+            status = Component.empty();
+            refused = List.of();
+            refresh();
+            fit();
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------- the room list
+
+    private void fillRooms() {
+        rooms.clearAllChildren();
+        if (assembly.rooms().isEmpty()) {
+            roomsSaying.setText(Component.translatable(TOKEN + ".rooms.first"));
+            for (ResourceLocation id : style.availableModules(loaded)) {
+                rooms.addChildren(roomButton(id, () -> first(id)));
+            }
+            missingRooms();
+            return;
+        }
+        if (port.isEmpty()) {
+            roomsSaying.setText(Component.translatable(TOKEN + ".rooms.pick_port"));
+            missingRooms();
+            return;
+        }
+        RoomPort chosen = drawn.get(port.get().room()).ports().get(port.get().port());
+        roomsSaying.setText(Component.translatable(TOKEN + ".rooms.fits", ShipLook.type(chosen.type()),
+            ShipLook.role(chosen)));
+        Map<ResourceLocation, ShipAssemblies.Snap> fitting = new LinkedHashMap<>();
+        for (ShipAssemblies.Snap snap : assemblies.candidates(assembly, port.get(), style, loaded)) {
+            fitting.putIfAbsent(snap.room().pattern(), snap);
+        }
+        if (fitting.isEmpty()) {
+            rooms.addChildren(Rows.note(Component.translatable(TOKEN + ".rooms.none")));
+        }
+        fitting.forEach((id, snap) -> rooms.addChildren(roomButton(id, () -> {
+            port = Optional.empty();
+            room = Optional.of(snap.room().id());
+            change(ShipEdits.add(assemblies, assembly, snap));
+        })));
+    }
+
+    // Rooms of the style that wait on a mod this game lacks, shown dim with what they wait on.
+    private void missingRooms() {
+        style.moduleRequirements().forEach((id, mods) -> {
+            List<String> missing = Stream.concat(style.requires().stream(), mods.stream())
+                .filter(loaded.negate()).distinct().toList();
+            if (!missing.isEmpty()) {
+                Button row = roomButton(id, () -> { });
+                row.setActive(false);
+                row.style(style -> style.tooltips(Component.translatable(TOKEN + ".needs_mods",
+                    String.join(", ", missing.stream().map(mod -> ShipLook.mod(mod).getString()).toList()))));
+                rooms.addChildren(row);
+            }
+        });
+    }
+
+    private Button roomButton(ResourceLocation id, Runnable pressed) {
+        Button row = new Button().noText();
+        Tokens.name(row, TOKEN + ".room." + Tokens.of(id));
+        row.layout(layout -> layout.flexDirection(FlexDirection.ROW).widthPercent(100).height(Rows.ROW_HEIGHT)
+            .flexShrink(0).alignItems(AlignItems.CENTER).gapAll(Rows.GAP - 1).paddingAll(1));
+        row.addClass("folkways_nav");
+        row.setOverflowVisible(false);
+        row.addChildren(Rows.icon(ShipLook.icon(id)), Rows.name(ShipLook.title(id)));
+        row.setOnClick(event -> pressed.run());
+        return row;
+    }
+
+    private void first(ResourceLocation id) {
+        Pattern pattern = Patterns.find(id).orElse(null);
+        if (pattern == null) {
+            return;
+        }
+        var placed = new ShipAssembly.Room(UUID.randomUUID(), id, Chosen.defaults(pattern.knobs()).save(),
+            BlockPos.ZERO, Rotation.NONE);
+        room = Optional.of(placed.id());
+        change(new ShipAssembly(List.of(placed), List.of()));
+    }
+
+    // ------------------------------------------------------------------------------------------ the room card
+
+    private void fillCard() {
+        card.clearAllChildren();
+        if (room.isEmpty()) {
+            card.addChildren(Rows.note(Component.translatable(assembly.rooms().isEmpty()
+                ? TOKEN + ".card.empty" : TOKEN + ".card.pick")));
+            return;
+        }
+        ShipAssembly.Room picked = find(room.get());
+        ShipAssemblies.Geometry geometry = drawn.get(picked.id());
+        UIElement head = Rows.row();
+        head.addChildren(Rows.icon(ShipLook.icon(picked.pattern())),
+            Rows.name(ShipLook.title(picked.pattern()).copy().withStyle(net.minecraft.ChatFormatting.BOLD)));
+        card.addChildren(head, Rows.note(Component.translatable(TOKEN + ".size", geometry.bounds().getXSpan(),
+            geometry.bounds().getYSpan(), geometry.bounds().getZSpan())));
+        Pattern pattern = Patterns.find(picked.pattern()).orElse(null);
+        if (pattern != null) {
+            Chosen knobs = Chosen.load(pattern.knobs(), picked.knobs());
+            for (Schema.Setting setting : pattern.knobs().settings()) {
+                knobRow(picked, setting, knobs).ifPresent(card::addChildren);
+            }
+        }
+        Button turn = new Button().setText(Component.translatable(TOKEN + ".turn"));
+        Tokens.name(turn, TOKEN + ".turn");
+        List<ShipAssemblies.Snap> ways = ShipEdits.turns(assemblies, assembly, picked.id());
+        boolean alone = assembly.rooms().size() == 1;
+        turn.setActive(alone || ways.size() > 1);
+        turn.setOnClick(event -> turn(picked, ways));
+        Button remove = new Button().setText(Component.translatable(TOKEN + ".remove"));
+        Tokens.name(remove, TOKEN + ".remove");
+        remove.setOnClick(event -> {
+            room = Optional.empty();
+            change(ShipEdits.remove(assembly, picked.id()));
+        });
+        card.addChildren(Rows.actions(turn, remove));
+    }
+
+    private Optional<UIElement> knobRow(ShipAssembly.Room picked, Schema.Setting setting, Chosen knobs) {
+        UIElement row = Rows.row();
+        row.addChildren(Rows.name(ShipLook.knob(picked.pattern(), setting)));
+        switch (setting) {
+            case Schema.Setting.Count count -> {
+                int now = knobs.count(count.key());
+                Button less = step("-", now > count.min(), () -> retune(picked, tag ->
+                    tag.putInt(count.key(), now - 1)));
+                Button more = step("+", now < count.max(), () -> retune(picked, tag ->
+                    tag.putInt(count.key(), now + 1)));
+                Tokens.name(less, TOKEN + ".knob." + count.key() + ".less");
+                Tokens.name(more, TOKEN + ".knob." + count.key() + ".more");
+                Label value = Rows.value(Component.literal(Integer.toString(now)));
+                value.layout(layout -> layout.width(16).flexShrink(0));
+                value.textStyle(style -> style.textAlignHorizontal(
+                    com.lowdragmc.lowdraglib2.gui.ui.data.Horizontal.CENTER));
+                row.addChildren(less, value, more);
+            }
+            case Schema.Setting.Flag flag -> {
+                Toggle box = new Toggle().noText();
+                box.setOn(knobs.flag(flag.key()), false);
+                box.setOnToggleChanged(on -> retune(picked, tag -> tag.putBoolean(flag.key(), on)));
+                box.layout(layout -> layout.flexShrink(0));
+                Tokens.name(box, TOKEN + ".knob." + flag.key());
+                row.addChildren(box);
+            }
+            default -> {
+                return Optional.empty();
+            }
+        }
+        return Optional.of(row);
+    }
+
+    private static Button step(String sign, boolean active, Runnable pressed) {
+        Button press = new Button().setText(Component.literal(sign));
+        press.layout(layout -> layout.width(14).height(14).flexShrink(0).paddingAll(0));
+        press.setActive(active);
+        press.setOnClick(event -> pressed.run());
+        return press;
+    }
+
+    private void retune(ShipAssembly.Room picked, java.util.function.Consumer<CompoundTag> turned) {
+        CompoundTag knobs = picked.knobs();
+        turned.accept(knobs);
+        try {
+            switch (ShipEdits.retune(assemblies, assembly, picked.id(), knobs)) {
+                case ShipEdits.Done done -> change(done.assembly());
+                case ShipEdits.Refused why -> refuse(why.reason(), why.where());
+            }
+        } catch (RuntimeException failed) {
+            refuse("drawing", List.of());
+        }
+    }
+
+    // A room on one join cycles through the ways it fits there; a lone room turns where it stands.
+    private void turn(ShipAssembly.Room picked, List<ShipAssemblies.Snap> ways) {
+        if (assembly.rooms().size() == 1) {
+            change(new ShipAssembly(List.of(new ShipAssembly.Room(picked.id(), picked.pattern(), picked.knobs(),
+                picked.origin(), picked.rotation().getRotated(Rotation.CLOCKWISE_90))), List.of()));
+            return;
+        }
+        if (ways.size() < 2) {
+            return;
+        }
+        ShipAssembly.Join held = assembly.joins().stream().filter(join -> join.first().room().equals(picked.id())
+            || join.second().room().equals(picked.id())).findFirst().orElseThrow();
+        int at = 0;
+        for (int index = 0; index < ways.size(); index++) {
+            var way = ways.get(index);
+            if (way.room().rotation() == picked.rotation() && way.room().origin().equals(picked.origin())
+                    && way.join().equals(held)) {
+                at = index;
+            }
+        }
+        change(ShipEdits.place(assembly, ways.get((at + 1) % ways.size())));
+    }
+
+    // ------------------------------------------------------------------------------------------------- checks
+
+    private void fillChecks() {
+        checks.clearAllChildren();
+        if (assembly.rooms().isEmpty()) {
+            checks.addChildren(Rows.note(Component.translatable(TOKEN + ".check.empty")));
+            return;
+        }
+        for (var lack : lacking().entrySet()) {
+            ShipAssemblies.Unmet unmet = lack.getKey();
+            Component text = Component.translatable(TOKEN + ".check.unmet",
+                ShipLook.title(find(unmet.end().room()).pattern()), ShipLook.type(unmet.type()));
+            if (lack.getValue() > 1) {
+                text = Component.translatable(TOKEN + ".check.times", text, lack.getValue());
+            }
+            checks.addChildren(line(text, ShipLook.NEEDS, () -> focus(unmet.end().room())));
+        }
+        for (ShipAssemblies.Clash clash : check.clashes()) {
+            checks.addChildren(line(Component.translatable(TOKEN + ".check.overlap",
+                ShipLook.title(find(clash.first()).pattern()), ShipLook.title(find(clash.second()).pattern())),
+                ShipLook.CLASH, () -> focus(clash.first())));
+        }
+        for (ShipAssembly.Room each : assembly.rooms()) {
+            List<String> required = style.moduleRequirements().getOrDefault(each.pattern(), List.of());
+            List<String> missing = Stream.concat(style.requires().stream(), required.stream())
+                .filter(loaded.negate()).distinct().toList();
+            if (!missing.isEmpty()) {
+                checks.addChildren(line(Component.translatable(TOKEN + ".check.mods", ShipLook.title(each.pattern()),
+                    String.join(", ", missing.stream().map(mod -> ShipLook.mod(mod).getString()).toList())),
+                    ShipLook.CLASH, () -> focus(each.id())));
+            }
+            if (!drawn.containsKey(each.id())) {
+                checks.addChildren(line(Component.translatable(TOKEN + ".check.broken",
+                    ShipLook.title(each.pattern())), ShipLook.CLASH, () -> { }));
+            }
+        }
+        int waiting = ShipEdits.unrouted(assembly).size();
+        if (waiting > 0) {
+            checks.addChildren(line(Component.translatable(TOKEN + ".check.unrouted", waiting), ShipLook.PICKED,
+                () -> { }));
+        }
+        if (lacking().isEmpty() && check.problems().isEmpty()) {
+            checks.addChildren(line(Component.translatable(TOKEN + ".check.ready"), ShipLook.OFFERS, () -> { }));
+        }
+        checks.addChildren(Rows.note(Component.translatable(TOKEN + ".check.free", check.free().size())));
+        BoundingBox whole = BoundingBox.encapsulatingBoxes(drawn.values().stream()
+            .map(ShipAssemblies.Geometry::bounds).toList()).orElse(null);
+        if (whole != null) {
+            checks.addChildren(Rows.note(Component.translatable(TOKEN + ".check.whole", whole.getXSpan(),
+                whole.getYSpan(), whole.getZSpan(), assemblies.cells(drawn.values()).values().stream()
+                    .filter(cell -> !cell.state().isAir()).count())));
+        }
+    }
+
+    /**
+     * What the ship still lacks: ports that only need, by room and type. A free port that also offers, as a
+     * doorway does, is left among the free ports rather than told as a lack.
+     */
+    private Map<ShipAssemblies.Unmet, Integer> lacking() {
+        Map<ShipAssemblies.Unmet, Integer> lacks = new LinkedHashMap<>();
+        for (ShipAssemblies.Unmet unmet : check.unmet()) {
+            RoomPort port = Optional.ofNullable(drawn.get(unmet.end().room()))
+                .map(geometry -> geometry.ports().get(unmet.end().port())).orElse(null);
+            if (port != null && !port.offers()) {
+                lacks.merge(new ShipAssemblies.Unmet(new ShipAssembly.End(unmet.end().room(), ""), unmet.type()), 1,
+                    Integer::sum);
+            }
+        }
+        return lacks;
+    }
+
+    private Button line(Component text, int color, Runnable pressed) {
+        Button row = new Button().noText();
+        row.addClass("folkways_nav");
+        row.layout(layout -> layout.flexDirection(FlexDirection.ROW).widthPercent(100).heightAuto()
+            .minHeight(12).flexShrink(0).alignItems(AlignItems.CENTER).gapAll(4).paddingAll(1));
+        UIElement dot = new UIElement().layout(layout -> layout.width(4).height(4).flexShrink(0))
+            .style(style -> style.background(new ColorRectTexture(0xFF000000 | color)));
+        Label words = Rows.text(text);
+        words.layout(layout -> layout.flexGrow(1).flexShrink(1).widthAuto());
+        row.addChildren(dot, words);
+        row.setOnClick(event -> pressed.run());
+        return row;
+    }
+
+    private void focus(UUID id) {
+        room = Optional.of(id);
+        port = Optional.empty();
+        ShipAssemblies.Geometry geometry = drawn.get(id);
+        if (geometry != null) {
+            scene.frame(geometry.bounds());
+        }
+        refresh();
+    }
+
+    // ----------------------------------------------------------------------------------------------- the scene
+
+    private void clicked(BlockPos at) {
+        Optional<ShipScene.Mark> mark = scene.mark(at);
+        if (mark.isPresent()) {
+            port = port.equals(Optional.of(mark.get().end())) ? Optional.empty() : Optional.of(mark.get().end());
+            room = Optional.empty();
+        } else {
+            port = Optional.empty();
+            room = drawn.values().stream().filter(geometry -> geometry.cells().containsKey(at)
+                    && !geometry.cells().get(at).state().isAir())
+                .map(geometry -> geometry.room().id()).findFirst()
+                .or(() -> drawn.values().stream().filter(geometry -> geometry.bounds().isInside(at))
+                    .map(geometry -> geometry.room().id()).findFirst());
+        }
+        status = Component.empty();
+        refused = List.of();
+        refresh();
+    }
+
+    private Optional<ShipScene.Mark> shown = Optional.empty();
+
+    // The port under the pointer says what it is.
+    private void hover() {
+        Optional<ShipScene.Mark> now = scene.hovered();
+        if (now.equals(shown)) {
+            return;
+        }
+        shown = now;
+        scene.style(style -> style.tooltips(now.<Component>map(mark -> Component.translatable(TOKEN + ".port",
+            ShipLook.title(find(mark.end().room()).pattern()), ShipLook.type(mark.port().type()),
+            ShipLook.role(mark.port()))).orElse(Component.empty())));
+    }
+
+    // ----------------------------------------------------------------------------------------------- saving
+
+    private void save() {
+        var player = Minecraft.getInstance().player;
+        if (player == null) {
+            return;
+        }
+        Optional<UUID> colony = Books.heldColony(player);
+        if (colony.isEmpty()) {
+            status = Component.translatable(TOKEN + ".no_book");
+            refresh();
+            return;
+        }
+        String named = name.getValue().isBlank() ? target.name() : name.getValue().trim();
+        Optional<UUID> building = target instanceof Built built ? Optional.of(built.building()) : Optional.empty();
+        boolean replace = target instanceof Shelved shelved && shelved.name().equals(named);
+        PacketDistributor.sendToServer(new ShipEditorPackets.Save(colony.get(), named, assembly.save(), building,
+            replace));
+        pane.close();
+    }
+
+    private ShipAssembly.Room find(UUID id) {
+        return assembly.rooms().stream().filter(each -> each.id().equals(id)).findFirst().orElseThrow();
+    }
+}

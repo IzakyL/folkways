@@ -44,6 +44,36 @@ public final class ShipEdits {
         return new ShipAssembly(rooms, joins, assembly.nets());
     }
 
+    /**
+     * Adds a snapped room and joins any other of its ports that meet a free port face to face, as an engine's
+     * mount meets the power room it drives from.
+     */
+    public static ShipAssembly add(ShipAssemblies assemblies, ShipAssembly assembly, ShipAssemblies.Snap snap) {
+        ShipAssembly added = add(assembly, snap);
+        UUID id = snap.room().id();
+        Set<ShipAssembly.End> taken = new HashSet<>();
+        added.joins().forEach(join -> {
+            taken.add(join.first());
+            taken.add(join.second());
+        });
+        added.nets().forEach(net -> taken.addAll(net.ends()));
+        Map<String, RoomPort> mine = assemblies.geometry(snap.room()).ports();
+        List<ShipAssembly.Join> joins = new ArrayList<>(added.joins());
+        for (ShipAssembly.Room other : assembly.rooms()) {
+            Map<String, RoomPort> theirs = assemblies.geometry(other).ports();
+            mine.forEach((name, port) -> theirs.forEach((otherName, otherPort) -> {
+                var a = new ShipAssembly.End(id, name);
+                var b = new ShipAssembly.End(other.id(), otherName);
+                if (!taken.contains(a) && !taken.contains(b) && port.meets(otherPort)) {
+                    joins.add(new ShipAssembly.Join(b, a));
+                    taken.add(a);
+                    taken.add(b);
+                }
+            }));
+        }
+        return new ShipAssembly(added.rooms(), joins, added.nets());
+    }
+
     /** Takes out a room with its joins; a net that loses an end is kept unrouted while two ends remain. */
     public static ShipAssembly remove(ShipAssembly assembly, UUID room) {
         List<ShipAssembly.Net> nets = new ArrayList<>();

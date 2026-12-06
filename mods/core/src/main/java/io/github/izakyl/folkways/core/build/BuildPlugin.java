@@ -49,7 +49,10 @@ public final class BuildPlugin {
         if (FMLEnvironment.dist.isClient()) {
             modBus.addListener(DraftOffer::register);
             modBus.addListener(BlueprintCaptureOffer::register);
-            modBus.addListener(FMLClientSetupEvent.class, event -> event.enqueueWork(HeldBlueprints::install));
+            modBus.addListener(FMLClientSetupEvent.class, event -> event.enqueueWork(() -> {
+                HeldBlueprints.install();
+                io.github.izakyl.folkways.core.build.ship.client.ShipEditors.install();
+            }));
             modBus.addListener(BuildScene::declare);
         }
     }

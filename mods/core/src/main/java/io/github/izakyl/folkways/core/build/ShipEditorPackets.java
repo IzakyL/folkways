@@ -207,7 +207,7 @@ public final class ShipEditorPackets {
                 return;
             }
             try {
-                saveBlueprint(player, packet.name(), assembly, packet.replace());
+                saveBlueprint(player.server, player.getUUID(), packet.name(), assembly, packet.replace());
                 player.displayClientMessage(Component.translatable(TOKEN + ".saved", packet.name()), true);
             } catch (BlueprintShelf.Refusal failed) {
                 player.displayClientMessage(Component.translatable(failed.key), true);
@@ -251,26 +251,26 @@ public final class ShipEditorPackets {
     }
 
     /** Compiles the assembly into the player's own blueprint, over their own one of that name when asked to. */
-    static void saveBlueprint(ServerPlayer player, String name, ShipAssembly assembly, boolean replace)
-            throws IOException {
+    static void saveBlueprint(net.minecraft.server.MinecraftServer server, UUID owner, String name,
+            ShipAssembly assembly, boolean replace) throws IOException {
         Optional<LibraryPath> path = LibraryPath.of(name);
         if (path.isEmpty()) {
             throw new BlueprintShelf.Refusal("name_invalid");
         }
         String file = String.join("/", path.get().segments());
-        var compiled = new ShipAssemblies().compile(assembly, path.get().name(), player.level().getGameTime());
+        var compiled = new ShipAssemblies().compile(assembly, path.get().name(), server.overworld().getGameTime());
         CompoundTag template = compiled.template(SharedConstants.getCurrentVersion().getDataVersion().getVersion());
         if (replace && Files.exists(BlueprintShelf.file(file, ".nbt"))) {
             CompoundTag old = net.minecraft.nbt.NbtIo.readCompressed(BlueprintShelf.file(file, ".nbt"),
                 net.minecraft.nbt.NbtAccounter.unlimitedHeap());
-            if (BlueprintShelf.owner(old).filter(player.getUUID()::equals).isEmpty()) {
+            if (BlueprintShelf.owner(old).filter(owner::equals).isEmpty()) {
                 throw new BlueprintShelf.Refusal("not_owner");
             }
             BlueprintShelf.delete(file, true);
         }
-        BuildPackets.saveCapture(file, BlueprintShelf.owned(template, player.getUUID()), Optional.empty());
-        Templates.reload(player.server.getResourceManager());
-        PatternPackets.offerToEveryone(player.server);
+        BuildPackets.saveCapture(file, BlueprintShelf.owned(template, owner), Optional.empty());
+        Templates.reload(server.getResourceManager());
+        PatternPackets.offerToEveryone(server);
     }
 
     private static void tell(ServerPlayer player, String key) {
