@@ -209,7 +209,7 @@
     },
     "sable": {
       "modules": ["core", "vanilla", "assistant"],
-      "libs": ["create", "geckolib", "sable", "sable-companion"],
+      "libs": ["create", "geckolib", "sable", "sable-companion", "create-aeronautics"],
       "sources": ["core-fixtures", "vanilla-fixtures", "sable", "sable-core"],
       "namespaces": ["folkways_core", "folkways_vanilla", "folkways_assistant"],
       "directory": "run/gametest/sable",
