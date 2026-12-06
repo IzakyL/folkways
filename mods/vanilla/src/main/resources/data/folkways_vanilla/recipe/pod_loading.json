@@ -1,0 +1,10 @@
+{
+  "type": "folkways_vanilla:pod_loading",
+  "category": "misc",
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:item_exists",
+      "item": "folkways_vanilla:crew_pod"
+    }
+  ]
+}

@@ -103,3 +103,15 @@ modId = "createfirefightingadd"
 type = "optional"
 ordering = "AFTER"
 side = "BOTH"
+
+[[mixins]]
+config = "folkways-vanilla-liberate.mixins.json"
+
+[[dependencies.${mod_id}]]
+modId = "createliberate"
+type = "optional"
+ordering = "AFTER"
+side = "BOTH"
+
+[[mixins]]
+config = "folkways-vanilla-pod-create.mixins.json"

@@ -1,0 +1,354 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "folkways_vanilla:droppod_liberate/drop_pod_collar_12x1_0_liberate",
+    "drop_pod_collar_12x1_0": "folkways_vanilla:droppod_liberate/drop_pod_collar_12x1_0_liberate",
+    "drop_pod_collar_12x12_2": "folkways_vanilla:droppod_liberate/drop_pod_collar_12x12_2_liberate",
+    "emplacement_pod_12x13_0": "folkways_vanilla:droppod_liberate/emplacement_pod_12x13_0_liberate",
+    "emplacement_pod_12x12_2": "folkways_vanilla:droppod_liberate/emplacement_pod_12x12_2_liberate",
+    "drop_pod_emplacement_pod_band": "folkways_vanilla:droppod_liberate/drop_pod_emplacement_pod_band_liberate",
+    "emplacement_pod_12x12_0": "folkways_vanilla:droppod_liberate/emplacement_pod_12x12_0_liberate"
+  },
+  "elements": [
+    {
+      "from": [
+        2,
+        0,
+        2
+      ],
+      "to": [
+        14,
+        1,
+        14
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            0,
+            14,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "south": {
+          "uv": [
+            2,
+            0,
+            14,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "west": {
+          "uv": [
+            2,
+            0,
+            14,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "east": {
+          "uv": [
+            2,
+            0,
+            14,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#drop_pod_collar_12x12_2"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#drop_pod_collar_12x12_2"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        1,
+        2
+      ],
+      "to": [
+        14,
+        14,
+        14
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            0,
+            14,
+            13
+          ],
+          "texture": "#emplacement_pod_12x13_0"
+        },
+        "south": {
+          "uv": [
+            2,
+            0,
+            14,
+            13
+          ],
+          "texture": "#emplacement_pod_12x13_0"
+        },
+        "west": {
+          "uv": [
+            2,
+            0,
+            14,
+            13
+          ],
+          "texture": "#emplacement_pod_12x13_0"
+        },
+        "east": {
+          "uv": [
+            2,
+            0,
+            14,
+            13
+          ],
+          "texture": "#emplacement_pod_12x13_0"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#emplacement_pod_12x12_2"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#emplacement_pod_12x12_2"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        14,
+        2
+      ],
+      "to": [
+        14,
+        17,
+        14
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            12,
+            3
+          ],
+          "texture": "#drop_pod_emplacement_pod_band"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            12,
+            3
+          ],
+          "texture": "#drop_pod_emplacement_pod_band"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            12,
+            3
+          ],
+          "texture": "#drop_pod_emplacement_pod_band"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            12,
+            3
+          ],
+          "texture": "#drop_pod_emplacement_pod_band"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            12,
+            12
+          ],
+          "texture": "#drop_pod_emplacement_pod_band"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            12,
+            12
+          ],
+          "texture": "#drop_pod_emplacement_pod_band"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        17,
+        2
+      ],
+      "to": [
+        14,
+        29,
+        14
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            0,
+            14,
+            12
+          ],
+          "texture": "#emplacement_pod_12x12_0"
+        },
+        "south": {
+          "uv": [
+            2,
+            0,
+            14,
+            12
+          ],
+          "texture": "#emplacement_pod_12x12_0"
+        },
+        "west": {
+          "uv": [
+            2,
+            0,
+            14,
+            12
+          ],
+          "texture": "#emplacement_pod_12x12_0"
+        },
+        "east": {
+          "uv": [
+            2,
+            0,
+            14,
+            12
+          ],
+          "texture": "#emplacement_pod_12x12_0"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#emplacement_pod_12x12_2"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#emplacement_pod_12x12_2"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        29,
+        2
+      ],
+      "to": [
+        14,
+        30,
+        14
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            2,
+            0,
+            14,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "south": {
+          "uv": [
+            2,
+            0,
+            14,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "west": {
+          "uv": [
+            2,
+            0,
+            14,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "east": {
+          "uv": [
+            2,
+            0,
+            14,
+            1
+          ],
+          "texture": "#drop_pod_collar_12x1_0"
+        },
+        "up": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#drop_pod_collar_12x12_2"
+        },
+        "down": {
+          "uv": [
+            2,
+            2,
+            14,
+            14
+          ],
+          "texture": "#drop_pod_collar_12x12_2"
+        }
+      }
+    }
+  ]
+}

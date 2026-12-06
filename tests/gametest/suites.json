@@ -15,6 +15,7 @@
     "core-fixtures": {"project": "vanilla", "owner": "core", "sourceSet": "gameTestFixtures", "directory": "fixtures/core-fixtures"},
     "vanilla-fixtures": {"project": "vanilla", "owner": "vanilla", "sourceSet": "vanillaGameTestFixtures", "directory": "fixtures/vanilla-fixtures"},
     "ae2": {"project": "vanilla", "owner": "core", "sourceSet": "ae2Test", "directory": "ae2"},
+    "liberate": {"project": "vanilla", "owner": "vanilla", "sourceSet": "liberateTest", "directory": "liberate"},
     "cbc": {"project": "vanilla", "owner": "core", "sourceSet": "cbcTest", "directory": "cbc"},
     "curios": {"project": "vanilla", "owner": "core", "sourceSet": "curiosTest", "directory": "curios"},
     "accessories": {"project": "vanilla", "owner": "core", "sourceSet": "accessoriesTest", "directory": "accessories"},
@@ -228,6 +229,14 @@
       "sources": ["core-fixtures", "cbc"],
       "namespaces": ["folkways_core"],
       "directory": "run/gametest/cbc",
+      "properties": {"folkways.core.integrationTests": "true"}
+    },
+    "liberate": {
+      "modules": ["core", "vanilla", "assistant"],
+      "libs": ["create", "createbigcannons", "ritchiesprojectilelib", "geckolib", "curios-liberate", "createliberate"],
+      "sources": ["core-fixtures", "liberate"],
+      "namespaces": ["folkways_core", "folkways_vanilla"],
+      "directory": "run/gametest/liberate",
       "properties": {"folkways.core.integrationTests": "true"}
     },
     "cbc-sable": {

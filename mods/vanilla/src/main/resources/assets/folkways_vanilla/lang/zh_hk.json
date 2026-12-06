@@ -1077,5 +1077,15 @@
   "folkways.mood.memory.sawDie": "目睹親友離世: %s",
   "folkways.effect.source.social.friend": "朋友",
   "folkways.effect.source.social.rival": "對頭",
-  "folkways.effect.source.social.mentor": "導師"
+  "folkways.effect.source.social.mentor": "導師",
+  "folkways.drop_pod.liberate_pack": "Folkways 空投艙（Create: Liberate 風格）",
+  "block.folkways_vanilla.drop_pod_launcher": "空投發射閘",
+  "combat.vehicle.drop_pod_ready": "就緒",
+  "entity.folkways_vanilla.drop_pod": "空降艙",
+  "block.folkways_vanilla.crew_pod": "載人艙",
+  "block.folkways_vanilla.supply_pod": "補給艙",
+  "block.folkways_vanilla.emplacement_pod": "布防艙",
+  "folkways.drop_pod.named": "%s（%s）",
+  "folkways.drop_pod.blocked_below": "%s 的空投發射閘：下方受阻",
+  "folkways.drop_pod.blocked_above": "%s 的空投發射閘：管腔受阻"
 }

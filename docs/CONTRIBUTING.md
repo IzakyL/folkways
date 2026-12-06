@@ -64,7 +64,8 @@ Then run the GameTests of the mods you touched. Choose a suite with `-Psuite` (d
 
 There is a suite for each mod (`core`, `vanilla`, `assistant`, `camps`, `airline`) and one or more for each
 integration, named after it (`create`, `cookery`, `tacz`, `ae2`, `storage-drawers`…); `tests/gametest/suites.json`
-lists them all with the mods they load. `save-upgrade` reloads a released save (see
+lists them all with the mods they load.
+`save-upgrade` reloads a released save (see
 [Save compatibility](#save-compatibility)). Run suites one at a time to bound memory, and accept the Minecraft EULA
 in the run directory's `eula.txt` first. `npm run test:airline:shards` runs the Airline suite in parallel servers.
 

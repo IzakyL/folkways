@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "io.github.izakyl.folkways.vanilla.droppod.liberate.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["BeaconMixin"],
+  "injectors": {"defaultRequire": 1},
+  "plugin": "io.github.izakyl.folkways.vanilla.droppod.liberate.LiberateMixinPlugin"
+}

@@ -100,7 +100,7 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
   kind (`walk`, `shaft`, `redstone`; a control output is joined by the redstone connector), the socket kinds
   a module must have `required` joined, and the mods it `requires`. Connectors are path patterns: their
   first and last points are the two sockets and the points between are the route the ship planned.
-- Vanilla's `airship` style uses `ship_cockpit`, `ship_engine` and `ship_cabin`, joined by `ship_corridor`,
+- Vanilla's `airship` style uses `ship_cockpit`, `ship_engine`, `ship_cabin` and `ship_droppod`, joined by `ship_corridor`,
   `ship_shaft` and `ship_redstone`.
 
 **`piece`** (`.nbt`)

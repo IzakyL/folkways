@@ -68,7 +68,7 @@
 **`ship`（`.star`）**
 - 舰船风格列出所含舱室 `modules`（接受接口的样式）、连接各类接口的 `connectors`（`walk`、`shaft`、`redstone`；控制输出由红石连接件接入）、
   舱室必须接通的接口类型 `required`，以及所需模组 `requires`。连接件是路径样式：首尾两点是两端接口，中间各点是船规划出的路线。
-- Vanilla 的 `airship` 风格使用 `ship_cockpit`、`ship_engine` 和 `ship_cabin`，由 `ship_corridor`、`ship_shaft` 和 `ship_redstone` 连接。
+- Vanilla 的 `airship` 风格使用 `ship_cockpit`、`ship_engine`、`ship_cabin` 和 `ship_droppod`，由 `ship_corridor`、`ship_shaft` 和 `ship_redstone` 连接。
 
 **`piece`（`.nbt`）**
 - 原版结构文件，压缩或未压缩均可，每个上限 8 MiB。
