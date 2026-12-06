@@ -8,11 +8,11 @@ import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { tracePath } from "../shared/harness/out-paths";
 import { seededServer } from "../shared/harness/mod-settings";
 import { BUDGET } from "../shared/harness/budgets";
-import { commandPos, frames, safeScreen, screenName } from "../shared/harness/bw-helpers";
+import { commandPos } from "../shared/harness/bw-helpers";
 import { newRunId } from "../shared/harness/run-id";
 import { twins, type Vec } from "../shared/harness/stage";
 
-// No Cookery profile: the source and its lesson are useful even when that optional mod is absent.
+// No Cookery profile: the source is useful even when that optional mod is absent.
 for (const stage of twins()) test(stage.title("creative supplies: configure a real whitelist and make ordered bread from wheat"), async ({}, testInfo) => {
   test.setTimeout(BUDGET.heavy);
   const runId = newRunId();
@@ -66,11 +66,6 @@ for (const stage of twins()) test(stage.title("creative supplies: configure a re
     expect(settings.generated).toEqual({});
     evidence.configured = configured;
 
-    // The source's own item link opens its independent lesson on a server without Cookery installed.
-    await world.command(server, "ponder folkways_vanilla:creative_supply_box " + name);
-    await frames(client, 3);
-    expect(screenName(await safeScreen(client))).toMatch(/PonderUI/);
-    await screen.dismiss(client);
     await world.command(server, "give " + name + " folkways_core:colony_book");
     for (const cell of [source, table, target]) {
       await optInViaBook(server, client, name, cell, "worksite", stage);

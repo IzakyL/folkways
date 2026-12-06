@@ -48,15 +48,11 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
 ### Shelf rules and limits
 
 **`pattern`** (`.star`)
-- A pattern may define `on_built(b)` in the same script to register blocks and facilities after completion,
-  within the building and its surroundings (its whole lot or street segment when a district built it). `b.lot` gives
-  the marked ground, and a cell labelled `card` (for example the door) carries a created facility's card. What it
-  registers are ordinary facilities; the `buildings/<id>` state path undoes or reruns its recorded changes.
+- A pattern defines `draw(site)`. A file with no `draw` is a library that other patterns can `load()`, for example
+  `load("folkways_vanilla:materials.star", "NAME")`; the standard modules `@std//math` and `@std//text` load too.
+- A pattern may define `on_built(b)` to register ordinary blocks and facilities around the finished building
+  (`b.lot` gives the marked ground; a cell labelled `card` carries a created facility's card).
 - Missing block IDs are reported when drawing and are not built.
-- A pattern defines `draw(site)`. A file with no `draw` is a library that other
-  patterns can `load()`, for example
-  `load("folkways_vanilla:materials.star", "NAME")`. Patterns can also load the standard modules
-  `@std//math` and `@std//text`.
 - A pattern may also set `knobs`, `lang`, `accepts` (for example `["zone"]` or
   `["path"]`), `phases`, `capture`, `detail` and `grain`. `detail = "bits"` needs
   the Chisels & Bits integration in Core. Vanilla ships patterns such as
@@ -111,14 +107,9 @@ resident_model/<model>/
   folkways.json          optional
 ```
 
-- `folkways.json` can set:
-  - the clip names `idle_animation`, `walk_animation`, `work_animation` and
-    `seated_animation`;
-  - `leisure_animations`;
-  - `weight` (how often the look is drawn, default 1);
-  - a `fallback` skin.
-- Without `folkways.json`, the default clip names follow Yes Steve Model:
-  `idle`, `walk`, `swing_hand`, and `ride` or `sit`.
+- `folkways.json` can set the clip names `idle_animation`, `walk_animation`, `work_animation` and
+  `seated_animation`, `leisure_animations`, `weight` (how often the look is drawn, default 1) and a `fallback` skin.
+  Without it, clip names follow Yes Steve Model: `idle`, `walk`, `swing_hand`, and `ride` or `sit`.
 - The look id is `<ns>:model/<model>/<texture>`.
 - Models render through GeckoLib. A client without GeckoLib shows the fallback
   skin instead.
@@ -192,11 +183,9 @@ Vanilla ships `founding`, `hamlet`, `village` and `town`.
 
 ## Other data files
 
-Facility definitions declare card elements in a `ui.card` object such as
-`{"build": [{"flag": "enabled"}], "control": [{"button": "open"}]}`. The build side holds settings and
-construction information; the control side holds manual operations and their readings. Read-only and interactive
-elements are distinguished by their types on either side. Either side may be omitted and defaults to an empty list.
-Optional `ui.places` offsets move the cards from the top of the facility.
+Facility definitions declare their cards in `ui.card`, such as
+`{"build": [{"flag": "enabled"}], "control": [{"button": "open"}]}`: settings on the build side, manual operations
+and readings on the control side. Either side may be omitted; optional `ui.places` offsets move the cards.
 
 | File | What it does |
 |---|---|
@@ -307,7 +296,8 @@ Construction limits (`[blueprints]`), the builder's `perks.buildingHaste`, the p
 `folkways_core-server.toml`. `buildings.scripts` chooses which completed-building scripts run (`ALL`, `SERVER` or
 `OFF`), and `[scripts]` caps the memory each Starlark run may allocate.
 
-Startup switches for optional integrations live in `config/folkways_core-integrations.toml` on both sides.
+Startup switches for optional integrations live in `config/folkways_core-integrations.toml` on both sides
+([Integrations](INTEGRATIONS.md#switching-integrations-off)).
 
 Client settings live in `config/`: `folkways_core-client.toml`,
 `folkways-windows.properties` and `folkways-drawing-settings.properties`.

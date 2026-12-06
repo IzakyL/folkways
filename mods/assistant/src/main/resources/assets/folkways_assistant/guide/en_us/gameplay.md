@@ -433,7 +433,7 @@ Server settings under `damageControl` cap a zone at 32,768 cells by default, sha
 
 ## Control hubs
 
-With Create installed, use an **Anonymous Typewriter** on Redstone Link receivers with both frequencies
+With Create and Create Simulated (bundled with Create Aeronautics) installed, use an **Anonymous Typewriter** on Redstone Link receivers with both frequencies
 empty. Place the typewriter to bind the converted **Control Terminals** and put a Create seat against its
 marked face. A facility run calls a resident to operate the terminals. Vacant terminals return to level 0,
 and breaking the typewriter restores the receivers.

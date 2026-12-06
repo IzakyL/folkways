@@ -28,7 +28,7 @@ public final class ControlHub {
     private static final DeferredRegister<BlockEntityType<?>> ENTITIES = DeferredRegister.create(
         Registries.BLOCK_ENTITY_TYPE, FolkwaysCoreMod.MOD_ID);
     public static final DeferredBlock<TypewriterBlock> TYPEWRITER = BLOCKS.register("anonymous_typewriter",
-        () -> new TypewriterBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK)));
+        () -> new TypewriterBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
     public static final DeferredBlock<TerminalBlock> TERMINAL = BLOCKS.register("control_terminal",
         () -> new TerminalBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<Typewriter>> TYPEWRITER_ENTITY =

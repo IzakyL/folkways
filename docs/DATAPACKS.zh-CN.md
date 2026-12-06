@@ -33,11 +33,10 @@
 ### 各分类的规则与上限
 
 **`pattern`（`.star`）**
-- 样式可在同一脚本中定义 `on_built(b)`，在建成后登记方块和设施，范围限于建筑及其周边（由区划建造时为整块地块或路段）。
-  `b.lot` 提供标记的地面，标签为 `card` 的格子（例如门口）承载所建设施的卡片。它登记的都是普通设施；状态路径 `buildings/<id>` 可撤销或重跑记录的改动。
+- 样式需要定义 `draw(site)`。没有 `draw` 的文件视为共享库，供其他样式用 `load()` 引用，例如 `load("folkways_vanilla:materials.star", "NAME")`；
+  也可加载标准模块 `@std//math` 和 `@std//text`。
+- 样式可定义 `on_built(b)`，在建成后登记建筑周边的普通方块和设施（`b.lot` 提供标记的地面，标签为 `card` 的格子承载所建设施的卡片）。
 - 绘制时提示未注册的方块 ID，这些方块不会建造。
-- 样式需要定义 `draw(site)`。没有 `draw` 的文件视为共享库，供其他样式用 `load()` 引用，例如 `load("folkways_vanilla:materials.star", "NAME")`。
-  样式也可加载标准模块 `@std//math` 和 `@std//text`。
 - 样式还可以设置 `knobs`、`lang`、`accepts`（例如 `["zone"]` 或 `["path"]`）、`phases`、`capture`、`detail` 和 `grain`。`detail = "bits"` 需要 Core 的 Chisels & Bits 联动。
   Vanilla 在内置数据包 `mod/folkways_vanilla:chiselsandbits` 中提供 `folkways_vanilla:pavilion` 等样式。
 - 路径样式可声明 `way_limits`（最短长度、坡度、桥头引道、涉水）供区划规划使用。
@@ -79,12 +78,8 @@ resident_model/<模型>/
   folkways.json          可选
 ```
 
-- `folkways.json` 可以设置：
-  - 动画片段名 `idle_animation`、`walk_animation`、`work_animation` 和 `seated_animation`；
-  - `leisure_animations`；
-  - `weight`（被抽中的权重，默认 1）；
-  - `fallback` 备用皮肤。
-- 没有 `folkways.json` 时，默认片段名沿用 Yes Steve Model：`idle`、`walk`、`swing_hand`，以及 `ride` 或 `sit`。
+- `folkways.json` 可以设置动画片段名 `idle_animation`、`walk_animation`、`work_animation` 和 `seated_animation`，以及 `leisure_animations`、
+  `weight`（被抽中的权重，默认 1）和 `fallback` 备用皮肤。没有它时，片段名沿用 Yes Steve Model：`idle`、`walk`、`swing_hand`，以及 `ride` 或 `sit`。
 - 外观 ID 为 `<ns>:model/<模型>/<贴图名>`。
 - 模型通过 GeckoLib 渲染；客户端没有安装 GeckoLib 时显示备用皮肤。
 
@@ -149,10 +144,9 @@ Vanilla 提供 `founding`、`hamlet`、`village` 和 `town`。
 
 ## 其他数据文件
 
-设施定义通过 `ui.card` 对象声明卡片元素，例如
-`{"build": [{"flag": "enabled"}], "control": [{"button": "open"}]}`。建造侧容纳设置和建造信息，
-控制侧容纳手动操作及其读数。两侧均按元素类型区分只读信息与交互控件。任一侧均可省略，默认为空列表。
-可选的 `ui.places` 偏移可以把卡片从设施顶部移开。
+设施定义通过 `ui.card` 声明卡片，例如
+`{"build": [{"flag": "enabled"}], "control": [{"button": "open"}]}`：建造侧放设置，控制侧放手动操作和读数。
+任一侧均可省略；可选的 `ui.places` 偏移可以移动卡片。
 
 | 文件 | 作用 |
 |---|---|
@@ -258,7 +252,7 @@ Folkways 还会读取 `c:foods`、`c:tools` 和 `c:tools/melee_weapon`。
 施工限制（`[blueprints]`）、建造工的 `perks.buildingHaste`、铺装路面速度 `navigation.fastWalkMultiplier` 以及 `[districts]` 下的区划表面设置位于
 `folkways_core-server.toml`。`buildings.scripts` 选择执行哪些建筑建成后脚本（`ALL`、`SERVER` 或 `OFF`），`[scripts]` 限制每次 Starlark 运行可分配的内存。
 
-启动时的可选联动开关位于 `config/folkways_core-integrations.toml`，适用于客户端和服务器。
+启动时的可选联动开关位于 `config/folkways_core-integrations.toml`，适用于客户端和服务器（见[模组联动](INTEGRATIONS.zh-CN.md#关闭联动)）。
 
 客户端设置位于 `config/`：`folkways_core-client.toml`、`folkways-windows.properties` 和 `folkways-drawing-settings.properties`。
 

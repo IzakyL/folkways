@@ -34,6 +34,8 @@
     "rs2-labor": {"project": "vanilla", "owner": "core", "sourceSet": "rs2LaborTest", "directory": "rs2-labor"},
     "network-labor": {"project": "vanilla", "owner": "core", "sourceSet": "networkLaborTest", "directory": "fixtures/network-labor"},
     "storage-labor": {"project": "vanilla", "owner": "core", "sourceSet": "storageLaborTest", "directory": "fixtures/storage-labor"},
+    "create-actuators": {"project": "vanilla", "owner": "core", "sourceSet": "createActuatorFixtures", "directory": "fixtures/create-actuators"},
+    "create-aeronautics": {"project": "vanilla", "owner": "core", "sourceSet": "createAeronauticsTest", "directory": "create-aeronautics"},
     "create-adapters": {"project": "vanilla", "owner": "core", "sourceSet": "coreCreateTest", "directory": "fixtures/create-adapters"},
     "carving": {"project": "vanilla", "owner": "core", "sourceSet": "chiselsandbitsTest", "directory": "carving"},
     "cookery": {"project": "vanilla", "owner": "vanilla", "sourceSet": "cookeryIntegrationTest", "directory": "cookery"},
@@ -141,15 +143,23 @@
     "create": {
       "modules": ["core", "vanilla", "assistant"],
       "libs": ["create", "geckolib"],
-      "sources": ["core-fixtures", "vanilla-fixtures", "create-adapters", "create"],
+      "sources": ["core-fixtures", "vanilla-fixtures", "create-actuators", "create-adapters", "create"],
       "namespaces": ["folkways_core", "folkways_vanilla", "folkways_assistant"],
       "directory": "run/gametest/create",
+      "properties": {"folkways.core.integrationTests": "false"}
+    },
+    "create-aeronautics": {
+      "modules": ["core", "vanilla", "assistant"],
+      "libs": ["create", "geckolib", "sable", "sable-companion", "create-aeronautics"],
+      "sources": ["core-fixtures", "vanilla-fixtures", "create-actuators", "create-aeronautics"],
+      "namespaces": ["folkways_core", "folkways_vanilla", "folkways_assistant"],
+      "directory": "run/gametest/create-aeronautics",
       "properties": {"folkways.core.integrationTests": "false"}
     },
     "firefighting": {
       "modules": ["core", "vanilla", "assistant"],
       "libs": ["create", "geckolib", "createfirefightingadd"],
-      "sources": ["core-fixtures", "vanilla-fixtures", "create-adapters", "create", "firefighting"],
+      "sources": ["core-fixtures", "vanilla-fixtures", "create-actuators", "create-adapters", "create", "firefighting"],
       "namespaces": ["folkways_core", "folkways_vanilla", "folkways_assistant"],
       "directory": "run/gametest/firefighting",
       "properties": {"folkways.core.integrationTests": "false"}

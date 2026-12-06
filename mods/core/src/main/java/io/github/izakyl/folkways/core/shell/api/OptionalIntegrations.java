@@ -18,6 +18,8 @@ public enum OptionalIntegrations {
     CREATE("create", "[6.0.7,7.0)"),
     CBC("createbigcannons", "[5.11.7]"),
     FIREFIGHTING("createfirefightingadd", "[0.2.3-beta,)"),
+    // Create Simulated, standalone or bundled with Create Aeronautics.
+    SIMULATED("simulated", "[1.3.2,)"),
     MODULAR_GOLEMS("modulargolems", "[3.1.43]"),
     EPIC_FIGHT("epicfight", "[21.17.3.1]"),
     CHISELS_AND_BITS("chiselsandbits", "[21.1.33]"),
@@ -48,7 +50,7 @@ public enum OptionalIntegrations {
     public boolean enabled() {
         return Startup.DECISIONS.stream().anyMatch(decision -> decision.integration() == this && decision.reason() == null) && (this != TAVERN || COOKERY.enabled())
             && (this != ORCHARD || TAVERN.enabled())
-            && (this != FIREFIGHTING && this != CBC || CREATE.enabled());
+            && (this != FIREFIGHTING && this != CBC && this != SIMULATED || CREATE.enabled());
     }
 
     public enum Reason {

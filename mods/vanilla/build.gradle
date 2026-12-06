@@ -65,7 +65,8 @@ tasks.named("processGametestResources") {
 }
 
 // Native integration fixtures only join their selected GameTest profiles.
-["taczTest", "warfareTest", "sableTest", "createTest", "coreCreateTest", "firefightingTest", "saveUpgradeTest"].each { name ->
+["taczTest", "warfareTest", "sableTest", "createTest", "coreCreateTest",
+    "createActuatorFixtures", "createAeronauticsTest", "firefightingTest", "saveUpgradeTest"].each { name ->
     def suite = sourceSets.create(name)
     neoForge.addModdingDependenciesTo(suite)
     configurations[suite.compileOnlyConfigurationName].extendsFrom(configurations.gametestCompileOnly)
@@ -74,6 +75,8 @@ tasks.named("processGametestResources") {
 }
 dependencies {
     createTestImplementation sourceSets.gameTestFixtures.output
+    coreCreateTestImplementation sourceSets.createActuatorFixtures.output
+    createAeronauticsTestImplementation sourceSets.createActuatorFixtures.output
     saveUpgradeTestCompileOnly lib("kaleidoscope_cookery"), lib("chiselsandbits"),
         lib("chiselsandbits-api"), lib("chiselsandbits-core"), lib("scena-core")
     firefightingTestCompileOnly lib("createfirefightingadd")

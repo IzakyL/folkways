@@ -9,7 +9,6 @@ import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.plan.api.WorkshopRecipes;
-import io.github.izakyl.folkways.core.front.engine.registry.FolkwaysItems;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -29,13 +28,13 @@ public final class ColonyPattern implements IPatternDetails {
     public static final IPatternDetailsDecoder DECODER = new IPatternDetailsDecoder() {
         @Override
         public boolean isEncodedPattern(ItemStack stack) {
-            return stack.is(FolkwaysItems.NETWORK_PATTERN.get());
+            return stack.is(Ae2Integration.NETWORK_PATTERN.get());
         }
 
         @Override
         public IPatternDetails decodePattern(AEItemKey key, Level level) {
             try {
-                return key.is(FolkwaysItems.NETWORK_PATTERN.get()) ? new ColonyPattern(key, level) : null;
+                return key.is(Ae2Integration.NETWORK_PATTERN.get()) ? new ColonyPattern(key, level) : null;
             } catch (RuntimeException invalid) {
                 return null;
             }
@@ -64,7 +63,7 @@ public final class ColonyPattern implements IPatternDetails {
         ListTag outputs = new ListTag();
         recipe.outputs().forEach(output -> outputs.add(amount(output.spec(), output.count(), level)));
         data.put("outputs", outputs);
-        ItemStack stack = new ItemStack(FolkwaysItems.NETWORK_PATTERN.get());
+        ItemStack stack = new ItemStack(Ae2Integration.NETWORK_PATTERN.get());
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
         definition = AEItemKey.of(stack);
         this.inputs = readInputs(data, level);
@@ -147,7 +146,7 @@ public final class ColonyPattern implements IPatternDetails {
     }
 
     public static boolean isColonyPattern(IPatternDetails pattern) {
-        return pattern.getDefinition().is(FolkwaysItems.NETWORK_PATTERN.get());
+        return pattern.getDefinition().is(Ae2Integration.NETWORK_PATTERN.get());
     }
 
     @Override

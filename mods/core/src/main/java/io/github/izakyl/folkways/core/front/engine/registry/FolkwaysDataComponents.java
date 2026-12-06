@@ -7,7 +7,6 @@ import io.github.izakyl.folkways.core.front.engine.item.BookGestures;
 import io.github.izakyl.folkways.core.upgrade.ComponentCodecs;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -25,15 +24,6 @@ public final class FolkwaysDataComponents {
             () -> DataComponentType.<Shape.Gesture>builder()
                 .persistent(ComponentCodecs.bookGesture(BookGestures.CODEC))
                 .networkSynchronized(BookGestures.STREAM_CODEC)
-                .build()
-        );
-
-    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ResourceLocation>> FILTER_TAG =
-        COMPONENTS.register(
-            "filter_tag",
-            () -> DataComponentType.<ResourceLocation>builder()
-                .persistent(ComponentCodecs.filterTag(ResourceLocation.CODEC))
-                .networkSynchronized(ResourceLocation.STREAM_CODEC)
                 .build()
         );
 

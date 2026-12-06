@@ -591,7 +591,6 @@
   "folkways_core.ponder.colony_panel.text_7": "Lessons groups every lesson by topic. Watch one, or click Watch all.",
   "folkways_core.ponder.colony_panel.text_8": "Hover a page's tab and hold the ponder key to play that page's lesson.",
   "item.folkways_core.colony_book": "Colony Book",
-  "item.folkways_core.tag_filter": "Item Tag",
   "key.categories.folkways": "Folkways",
   "menu.folkways_core.colony": "Colony",
   "folkways.combat.error.rejected": "Cannot apply this order. Check that the squad, residents and positions are still valid.",

@@ -6,8 +6,9 @@ this file does not repeat their content.
 ## Layout
 
 `mods/<dir>` holds one mod each (Core, Vanilla and extensions). GameTests and their resources live in
-`tests/gametest/<suite>/`, with shared fixtures under `tests/gametest/fixtures/`. Playwright client suites also live under `tests/`. Locale catalogs live in
-`mods/*/src/main/resources/assets/*/lang/`. Documentation pages other than the root `README.md` live in `docs/`, including its Chinese counterpart.
+`tests/gametest/<suite>/`, with shared fixtures under `tests/gametest/fixtures/`. Playwright client suites also live
+under `tests/`. Locale catalogs live in `mods/*/src/main/resources/assets/*/lang/`. The root `README.md` is the only
+documentation page outside `docs/`; its Chinese counterpart is `docs/README.zh-CN.md`.
 
 ## Environment
 
@@ -31,15 +32,19 @@ Worktrees share the heavy dependencies of the main checkout. The reference setup
 
 - [README.md](README.md): what the mods do, the mods table, installation and in-game debugging.
   Consult for player-facing behavior and which mod owns a feature.
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the core mechanisms (nodes, controls, facilities) and the systems built on
-  them. Consult before adding a mechanism or deciding which one owns a behavior.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the core mechanisms (nodes, controls, facilities), the systems built on
+  them, the migration engine and which module owns what. Consult before adding a mechanism or gameplay, or deciding
+  which mechanism or module owns a behavior.
 - [docs/INTEGRATIONS.md](docs/INTEGRATIONS.md): each third-party integration from the player's side, with supported
   versions and limits. Consult when changing an integration's behavior or version range.
-- [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md): setup, checks, pull requests, save compatibility and code conventions.
+- [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md): bug reports, setup, checks, pull requests, save compatibility and
+  conventions.
   - Running checks or GameTests, choosing suites and selecting tests: [Validation](docs/CONTRIBUTING.md#validation).
-  - Naming, test placement, translations and patterns: [Conventions](docs/CONTRIBUTING.md#conventions).
-  - Versioning, the upgrade promise and the migration engine: [Save compatibility](docs/CONTRIBUTING.md#save-compatibility).
-    Consult before changing anything persisted (NBT, keeps bags, attachments, block entities, components).
+  - Code style, test placement, translations, patterns and documentation: [Conventions](docs/CONTRIBUTING.md#conventions).
+  - Versioning, the upgrade promise and the steps for changing a persisted format:
+    [Save compatibility](docs/CONTRIBUTING.md#save-compatibility); how migration steps run is in
+    [Persistence](docs/ARCHITECTURE.md#persistence). Consult both before changing anything persisted (NBT, keeps bags,
+    attachments, block entities, components).
 - [docs/DATAPACKS.md](docs/DATAPACKS.md): the `folkways/` library folder, data-pack registries, tags and config files.
   Consult when changing data-pack formats, shipped tags or config file names.
 - [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md): license inventory for bundled code and assets.

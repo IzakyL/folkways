@@ -66,6 +66,14 @@ public final class DistrictOverlapGameTests {
     public static void roadThroughCompletedHouse(GameTestHelper helper) {
         var town = town(helper);
         Fixture fixture = town.fixture;
+        // The elevated 60x40 town and its verges extend beyond the empty_large structure's forced chunks.
+        // Keep the whole fixture loaded for the asynchronous draws and the resident's path probes. The
+        // batch runner releases the forced chunks before spawning the next batch.
+        for (int x = (fixture.origin.getX() - 16) >> 4; x <= (fixture.origin.getX() + 76) >> 4; x++) {
+            for (int z = (fixture.origin.getZ() - 24) >> 4; z <= (fixture.origin.getZ() + 56) >> 4; z++) {
+                fixture.level.setChunkForced(x, z, true);
+            }
+        }
         UUID road = UUID.randomUUID();
         Map<UUID, Building> struck = new HashMap<>();
         Map<UUID, Building> spared = new HashMap<>();

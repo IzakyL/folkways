@@ -5,7 +5,6 @@ import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.plan.api.WorkshopRecipes;
 import io.github.izakyl.folkways.core.work.api.Amount;
 import io.github.izakyl.folkways.core.work.api.Need;
-import io.github.izakyl.folkways.core.front.engine.registry.FolkwaysItems;
 import java.util.List;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
@@ -55,7 +54,7 @@ public final class PatternGameTests {
             List.of(new Need(ItemSpec.anyOf(List.of(empty, normal)), 1)), valid.outputs());
         helper.assertTrue(ColonyPattern.of("test", mixed, helper.getLevel()).isPresent(), "empty individual choices are dropped");
         helper.assertTrue(ColonyPattern.DECODER.decodePattern(
-            AEItemKey.of(new ItemStack(FolkwaysItems.NETWORK_PATTERN.get())),
+            AEItemKey.of(new ItemStack(Ae2Integration.NETWORK_PATTERN.get())),
             helper.getLevel()) == null, "stored patterns without data are rejected");
         helper.succeed();
     }

@@ -56,7 +56,7 @@ jobs:
           - label: carts
             suites: carts
           - label: create
-            suites: create firefighting
+            suites: create firefighting create-aeronautics
           - label: golems
             suites: golems
           - label: firearms

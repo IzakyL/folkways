@@ -10,7 +10,7 @@ import io.github.izakyl.folkways.core.facility.api.FacilityExtent;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
-import io.github.izakyl.folkways.core.shell.create.actuator.ComposedActuatorGameTests;
+import io.github.izakyl.folkways.core.shell.create.actuator.ActuatorFixture;
 import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.fixture.facility.FacilityGateFixture;
@@ -165,7 +165,7 @@ public final class ControlHubGameTests {
                 hub[0].claim(outlet);
                 level.setBlockAndUpdate(clutch.south(), Blocks.REDSTONE_WALL_TORCH.defaultBlockState()
                     .setValue(RedstoneWallTorchBlock.FACING, Direction.NORTH));
-                ComposedActuatorGameTests.gantry(level, shaft, Direction.EAST, null);
+                ActuatorFixture.gantry(level, shaft, Direction.EAST, null);
                 var pulley = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:rope_pulley")).defaultBlockState();
                 level.setBlockAndUpdate(y, pulley);
                 level.setBlockAndUpdate(z, pulley);
@@ -196,11 +196,11 @@ public final class ControlHubGameTests {
                 helper.assertTrue(failures.isEmpty(), "start hub positioning: " + failures);
             }).thenWaitUntil(() -> helper.assertTrue(service.recent(NAME).filter(result ->
                 result.ending().equals("done")).isPresent(), "hub positioning: " + service.recent(NAME)
-                + ", position=" + ComposedActuatorGameTests.sensor(level, shaft).position()
+                + ", position=" + ActuatorFixture.sensor(level, shaft).position()
                 + ", level=" + level.getSignal(outlet, Direction.UP) + ", clutch=" + level.getBlockState(clutch)
                 + ", shaft=" + level.getBlockState(shaft) + ", staffed=" + site.staffed()))
             .thenExecute(() -> {
-                helper.assertTrue(Math.abs(ComposedActuatorGameTests.sensor(level, shaft).position() - 2) <= 0.25,
+                helper.assertTrue(Math.abs(ActuatorFixture.sensor(level, shaft).position() - 2) <= 0.25,
                     "native gantry reaches the picked column");
                 helper.assertTrue(level.getSignal(outlet, Direction.UP) == 0, "the hub restores its resting level");
             }).thenSucceed();

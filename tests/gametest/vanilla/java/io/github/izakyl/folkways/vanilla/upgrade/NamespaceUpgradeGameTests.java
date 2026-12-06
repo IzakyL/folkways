@@ -4,7 +4,6 @@ import io.github.izakyl.folkways.core.base.persist.upgrade.DataVersion;
 import io.github.izakyl.folkways.core.base.persist.upgrade.RawUpgrades;
 import io.github.izakyl.folkways.core.base.persist.upgrade.Surface;
 import io.github.izakyl.folkways.core.base.persist.upgrade.Upgrades;
-import io.github.izakyl.folkways.core.front.engine.registry.FolkwaysItems;
 import io.github.izakyl.folkways.vanilla.supply.SupplyBox;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -35,10 +34,8 @@ public final class NamespaceUpgradeGameTests {
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void publishedNetworkIdsStayInCore(GameTestHelper helper) throws Exception {
-        var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse("folkways_core:network_pattern"));
-        helper.assertTrue(item == FolkwaysItems.NETWORK_PATTERN.get(), "published ID resolves to the Core item");
-        helper.assertValueEqual(BuiltInRegistries.ITEM.getKey(item).toString(), "folkways_core:network_pattern",
-            "Core owns the registered item");
+        helper.assertFalse(BuiltInRegistries.ITEM.containsKey(ResourceLocation.parse("folkways_core:network_pattern")),
+            "the AE2 identity token is not registered without AE2");
 
         var raw = TagParser.parseTag("""
             {keeps:{"folkways_core:ae2_network_buffers":{jobs:1}},
@@ -66,14 +63,14 @@ public final class NamespaceUpgradeGameTests {
         CompoundTag raw = TagParser.parseTag("""
             {id:"folkways:creative_supply_box",all:false,revision:7L,
               whitelist:["ifolkways:colony_book","tfolkways:resident_food",
-                "qfolkways:tag_filter | #folkways:resident_food"],generated:{"folkways:colony_book":5L},
+                "qfolkways:colony_book | #folkways:resident_food"],generated:{"folkways:colony_book":5L},
               NeoForgeData:{"folkways:data_version":2}}
             """);
         var box = (SupplyBox) BlockEntity.loadStatic(BlockPos.ZERO, block.defaultBlockState(), raw, registries);
         helper.assertTrue(box != null, "legacy type alias loads the SupplyBox");
         helper.assertValueEqual(box.filters().stream().map(rule -> rule.write()).toList(), List.of(
             "ifolkways_core:colony_book", "tfolkways_vanilla:resident_food",
-            "qfolkways_core:tag_filter | #folkways_vanilla:resident_food"), "item, tag and query filters migrate");
+            "qfolkways_core:colony_book | #folkways_vanilla:resident_food"), "item, tag and query filters migrate");
         helper.assertTrue(box.revision() == 7 && !box.allItems(), "configuration preserved");
         helper.assertTrue(box.generated().get("folkways_core:colony_book") == 5, "generated counts preserved");
         CompoundTag saved = box.saveWithFullMetadata(registries);

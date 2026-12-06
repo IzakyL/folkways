@@ -42,6 +42,14 @@ ordering = "AFTER"
 side = "BOTH"
 
 [[dependencies.${mod_id}]]
+modId = "simulated"
+type = "optional"
+reason = "With Create, Create Simulated (also bundled with Create Aeronautics) adds the Anonymous Typewriter and Control Terminals."
+versionRange = "[1.3.2,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
 modId = "ponder"
 type = "required"
 reason = "Folkways' in-game tutorial scenes are Ponder scenes. Folkways ships Ponder inside its own jar, so installing Folkways satisfies this."

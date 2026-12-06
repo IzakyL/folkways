@@ -69,8 +69,8 @@ public final class DiskContainerUpgradeGameTests {
     private static CompoundTag legacyBox() throws Exception {
         return TagParser.parseTag("""
             {id:"minecraft:shulker_box",count:1,components:{"minecraft:container":[
-              {slot:0,item:{id:"folkways:tag_filter",count:1,
-                components:{"folkways:filter_tag":"folkways:resident_food"}}},
+              {slot:0,item:{id:"folkways:colony_book",count:1,
+                components:{"folkways:book_gesture":"box"}}},
               {slot:1,item:{id:"folkways:colony_book",count:1,components:{"folkways:book_gesture":"line"}}}]}}
             """);
     }
@@ -86,6 +86,11 @@ public final class DiskContainerUpgradeGameTests {
             item.putByte("Slot", (byte) (index + 1));
             inventory.add(item);
         }
+        inventory.add(TagParser.parseTag("""
+            {id:"minecraft:bundle",count:1,Slot:3b,components:{"minecraft:bundle_contents":[
+              {id:"folkways:colony_book",count:1,components:{"folkways:book_gesture":"box"}},
+              {id:"minecraft:stone",count:1}]}}
+            """));
         return inventory;
     }
 
@@ -96,33 +101,44 @@ public final class DiskContainerUpgradeGameTests {
             helper.assertTrue(ItemStack.isSameItemSameComponents(inventory.getItem(index + 1),
                 nested.getStackInSlot(index)), "direct and nested legacy components normalize identically");
         }
+        CompoundTag bundle = (CompoundTag) inventory.getItem(3).save(helper.getLevel().registryAccess());
+        var contents = bundle.getCompound("components").getList("minecraft:bundle_contents", Tag.TAG_COMPOUND);
+        helper.assertTrue(contents.size() == 2, "bundle retains both items");
+        helper.assertValueEqual(contents.getCompound(0).getString("id"),
+            "folkways_core:colony_book", "bundled book alias");
+        helper.assertValueEqual(contents.getCompound(0).getCompound("components").getString("folkways_core:book_gesture"),
+            "box", "bundled book gesture preserved");
+        helper.assertValueEqual(contents.getCompound(1).getString("id"), "minecraft:stone", "vanilla item preserved");
     }
 
     private static void assertBox(GameTestHelper helper, ItemStack box) throws Exception {
         var registries = helper.getLevel().registryAccess();
         var contents = box.get(DataComponents.CONTAINER);
         helper.assertTrue(contents != null, "nested inventory decodes");
-        ItemStack filter = contents.getStackInSlot(0);
-        helper.assertValueEqual(BuiltInRegistries.ITEM.getKey(filter.getItem()).toString(),
-            "folkways_core:tag_filter", "nested item alias");
-        helper.assertTrue(filter.getCount() == 1, "nested count preserved");
-        CompoundTag saved = (CompoundTag) filter.save(registries);
-        helper.assertValueEqual(saved.getCompound("components").getString("folkways_core:filter_tag"),
-            "folkways_vanilla:resident_food", "component codec normalizes its string payload");
+        ItemStack first = contents.getStackInSlot(0);
+        helper.assertValueEqual(BuiltInRegistries.ITEM.getKey(first.getItem()).toString(),
+            "folkways_core:colony_book", "first nested book alias");
+        helper.assertValueEqual(((CompoundTag) first.save(registries)).getCompound("components")
+            .getString("folkways_core:book_gesture"), "box", "first book gesture preserved");
         ItemStack book = contents.getStackInSlot(1);
         helper.assertValueEqual(BuiltInRegistries.ITEM.getKey(book.getItem()).toString(),
             "folkways_core:colony_book", "nested book alias");
         helper.assertValueEqual(((CompoundTag) book.save(registries)).getCompound("components")
             .getString("folkways_core:book_gesture"), "line", "book gesture preserved");
-        CompoundTag current = TagParser.parseTag(legacyBox().toString()
-            .replace("folkways:tag_filter", "folkways_core:tag_filter")
-            .replace("folkways:filter_tag", "folkways_core:filter_tag")
-            .replace("folkways:resident_food", "folkways_vanilla:resident_food")
-            .replace("folkways:colony_book", "folkways_core:colony_book")
-            .replace("folkways:book_gesture", "folkways_core:book_gesture"));
+        CompoundTag current = currentBox();
         ItemStack fresh = ItemStack.parse(registries, current).orElseThrow();
         helper.assertTrue(ItemStack.isSameItemSameComponents(box, fresh), "migration preserves stacking equality");
         helper.assertValueEqual(box.save(registries), fresh.save(registries), "encoding adds no migration metadata");
+    }
+
+    private static CompoundTag currentBox() throws Exception {
+        return TagParser.parseTag("""
+            {id:"minecraft:shulker_box",count:1,components:{"minecraft:container":[
+              {slot:0,item:{id:"folkways_core:colony_book",count:1,
+                components:{"folkways_core:book_gesture":"box"}}},
+              {slot:1,item:{id:"folkways_core:colony_book",count:1,
+                components:{"folkways_core:book_gesture":"line"}}}]}}
+            """);
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
@@ -275,7 +291,7 @@ public final class DiskContainerUpgradeGameTests {
             helper.assertValueEqual(raw, before, "decoding does not mutate the raw container");
             CompoundTag removal = TagParser.parseTag("""
                 {id:"minecraft:stone",count:1,components:{"!folkways:book_gesture":{},
-                  "folkways:filter_tag":"folkways:resident_food","minecraft:custom_data":{
+                  "minecraft:custom_data":{
                     opaque:{id:"folkways:colony_book"}}}}
                 """);
             ItemStack loaded = codec.parse(ops, removal).getOrThrow();
@@ -285,8 +301,6 @@ public final class DiskContainerUpgradeGameTests {
             helper.assertTrue(encoded.contains("!folkways_core:book_gesture"),
                 "registry alias resolves removed component keys before stack sanitization");
             helper.assertFalse(loaded.has(FolkwaysDataComponents.BOOK_GESTURE.get()), "removed gesture is absent");
-            helper.assertValueEqual(saved.getCompound("components").getString("folkways_core:filter_tag"),
-                "folkways_vanilla:resident_food", "direct codec normalizes the component payload");
             helper.assertValueEqual(saved.getCompound("components").getCompound("minecraft:custom_data")
                 .getCompound("opaque").getString("id"), "folkways:colony_book", "opaque component data preserved");
         }
@@ -294,14 +308,7 @@ public final class DiskContainerUpgradeGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void componentCodecsNormalizeJsonAndPreserveUnknownIds(GameTestHelper helper) {
-        var filter = FolkwaysDataComponents.FILTER_TAG.get().codec();
-        var normalized = filter.parse(JsonOps.INSTANCE, new JsonPrimitive("folkways:resident_food")).getOrThrow();
-        helper.assertValueEqual(normalized.toString(), "folkways_vanilla:resident_food", "JSON string id normalizes");
-        helper.assertValueEqual(filter.encodeStart(JsonOps.INSTANCE, normalized).getOrThrow(),
-            new JsonPrimitive("folkways_vanilla:resident_food"), "JSON encoder writes the current value unchanged");
-        var unknown = filter.parse(JsonOps.INSTANCE, new JsonPrimitive("folkways:unknown_component_test")).getOrThrow();
-        helper.assertValueEqual(unknown.toString(), "folkways:unknown_component_test", "unknown exact ids preserved");
+    public static void componentCodecsPreserveReleasedGestureValues(GameTestHelper helper) {
         var book = FolkwaysDataComponents.BOOK_GESTURE.get().codec();
         var gesture = book.parse(JsonOps.INSTANCE, new JsonPrimitive("box")).getOrThrow();
         helper.assertValueEqual(book.encodeStart(JsonOps.INSTANCE, gesture).getOrThrow(),

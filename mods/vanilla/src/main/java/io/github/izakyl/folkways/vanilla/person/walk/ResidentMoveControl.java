@@ -53,14 +53,61 @@ public class ResidentMoveControl extends MoveControl {
             if (mob.onGround() && !mob.isInWater()) {
                 speedModifier *= Gait.multiplier(mob.level(), mob.blockPosition());
             }
-            if (!tickGate()) {
-                tickWalking();
-            } else {
+            if (tickPathJump() || tickGate()) {
                 rightX = rightZ = 0;
+            } else {
+                tickWalking();
             }
         } finally {
             speedModifier = speed;
         }
+    }
+
+    // A native jump keeps its launch heading until landing, even if navigation supplies a new target.
+    // On cliff steps a turn of more than 90 degrees can therefore launch the body along the old edge.
+    // Face the actual step before jumping and keep steering towards it while airborne.
+    private boolean tickPathJump() {
+        Path path = mob.getNavigation().getPath();
+        if (path == null || path.isDone() || mob.isInWater() || mob.isPassenger()) {
+            return false;
+        }
+        boolean starting = operation == Operation.MOVE_TO && mob.onGround()
+            && wantedY - mob.getY() > mob.maxUpStep();
+        if (!starting && operation != Operation.JUMPING) {
+            return false;
+        }
+        double dx = wantedX - mob.getX();
+        double dz = wantedZ - mob.getZ();
+        double distance = Math.sqrt(dx * dx + dz * dz);
+        if (operation == Operation.JUMPING && mob.onGround()) {
+            operation = Operation.MOVE_TO;
+            if (wantedY - mob.getY() <= mob.maxUpStep()) {
+                return false;
+            }
+            starting = true;
+        }
+        if (starting && distance >= Math.sqrt(Math.max(1.0F, mob.getBbWidth()))) {
+            return false;
+        }
+        if (distance >= CENTRED) {
+            double x = dx / distance;
+            double z = dz / distance;
+            mob.setYRot((float)(Mth.atan2(z, x) * 180.0D / Math.PI) - 90.0F);
+            // Discard momentum across the intended step; it would carry the jump outside its landing.
+            Vec3 movement = mob.getDeltaMovement();
+            double forward = Mth.clamp(movement.x * x + movement.z * z, 0.0D, distance);
+            mob.setDeltaMovement(x * forward, movement.y, z * forward);
+            mob.setSpeed((float)(speedModifier * mob.getAttributeValue(Attributes.MOVEMENT_SPEED)));
+        } else {
+            Vec3 movement = mob.getDeltaMovement();
+            mob.setDeltaMovement(0.0D, movement.y, 0.0D);
+            mob.setSpeed(0.0F);
+        }
+        if (starting) {
+            mob.getJumpControl().jump();
+        }
+        operation = Operation.JUMPING;
+        return true;
     }
 
     private void tickWalking() {
@@ -162,6 +209,15 @@ public class ResidentMoveControl extends MoveControl {
         if (operation != Operation.MOVE_TO) {
             return false;
         }
+        // A scaffold has a floor when approached from above. A descending route must open that floor
+        // even when the next node is beside the column, rather than push sideways into the rung above.
+        if (mob.getY() - wantedY >= 1.0D && standingOnScaffolding()) {
+            operation = Operation.WAIT;
+            holdingSneak = true;
+            mob.setShiftKeyDown(true);
+            centreColumn();
+            return true;
+        }
         // Down a column toward a node beside it and lower: get down first. Pushing sideways on a climbable before
         // the body clears the opening bumps the block above it, and a body pushing against something while it
         // holds a climbable climbs, back up the way it came.
@@ -181,13 +237,6 @@ public class ResidentMoveControl extends MoveControl {
             releaseSneak();
             holdColumn();
             mob.getJumpControl().jump();
-            return true;
-        }
-        if (mob.getY() - wantedY >= 1.0 && standingOnScaffolding()) {
-            operation = Operation.WAIT;
-            holdingSneak = true;
-            mob.setShiftKeyDown(true);
-            holdColumn();
             return true;
         }
         if (mob.getY() - wantedY > AT_HEIGHT && inAFloorlessClimbable()) {
@@ -232,6 +281,20 @@ public class ResidentMoveControl extends MoveControl {
             float yaw = (float)(Mth.atan2(dz, dx) * 180.0F / (float)Math.PI) - 90.0F;
             mob.setYRot(rotlerp(mob.getYRot(), yaw, MAX_TURN));
         }
+        mob.setSpeed((float)(speedModifier * mob.getAttributeValue(Attributes.MOVEMENT_SPEED)));
+    }
+
+    private void centreColumn() {
+        double dx = mob.getBlockX() + 0.5D - mob.getX();
+        double dz = mob.getBlockZ() + 0.5D - mob.getZ();
+        if (dx * dx + dz * dz < CENTRED * CENTRED) {
+            mob.setSpeed(0.0F);
+            Vec3 movement = mob.getDeltaMovement();
+            mob.setDeltaMovement(0.0D, movement.y, 0.0D);
+            return;
+        }
+        float yaw = (float)(Mth.atan2(dz, dx) * 180.0F / (float)Math.PI) - 90.0F;
+        mob.setYRot(rotlerp(mob.getYRot(), yaw, MAX_TURN));
         mob.setSpeed((float)(speedModifier * mob.getAttributeValue(Attributes.MOVEMENT_SPEED)));
     }
 
