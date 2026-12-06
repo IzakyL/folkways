@@ -39,7 +39,7 @@ final class LauncherVehicles implements Vehicles.Provider {
         return ((DropPodEntity) entity).owner();
     }
 
-    // The pod's one seat takes a single resident, who leaves direct command and any squad to ride it.
+    // The pod's one seat takes a single resident, who leaves direct command and keeps its squad to ride it.
     Vehicles.Result board(Entity entity, Body body) {
         DropPodEntity pod = (DropPodEntity) entity;
         if (!(entity.level() instanceof ServerLevel level) || body.colonyId().isEmpty()
@@ -52,7 +52,7 @@ final class LauncherVehicles implements Vehicles.Provider {
         }
         UUID colony = body.colonyId().orElseThrow();
         pod.owner(colony);
-        Colonies.of(level.getServer(), colony).ifPresent(c -> CrewSelection.board(c, body.id()));
+        Colonies.of(level.getServer(), colony).ifPresent(c -> CrewSelection.ride(c, body.id()));
         body.mob().setTarget(null);
         return Vehicles.Result.success();
     }

@@ -34,6 +34,12 @@ public final class CrewSelection {
         UnitGroups.of(colony).ofResident(resident).ifPresent(group -> group.remove(resident));
     }
 
+    /** A resident riding a single-seat vehicle as a passenger leaves direct command; its squad stands down but keeps it. */
+    public static void ride(Colony colony, UUID resident) {
+        release(colony, resident);
+        UnitGroups.of(colony).ofResident(resident).ifPresent(UnitGroup::release);
+    }
+
     /** The selected residents ride as one squad, kept and remembered as aboard the vehicle. */
     public static void embark(Colony colony, List<Body> squad, Entity vehicle) {
         squad.forEach(body -> release(colony, body.id()));

@@ -220,7 +220,8 @@ public record FacilityDefinition(UUID id, WorldPos anchor, Map<String, Placed> c
 
     @Override
     public Optional<Component> invalidReason(ServerLevel level) {
-        var resolved = resolve(level);
+        // Every named fitting must be found, motion sensors included.
+        var resolved = fittings(level);
         var missing = controls.keySet().stream().filter(name -> !resolved.containsKey(name)).findFirst();
         if (missing.isPresent()) {
             return Optional.of(Component.translatable("folkways.facility.invalid.control", missing.get()));
