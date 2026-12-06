@@ -14,8 +14,7 @@ import net.minecraft.core.Direction;
 /**
  * Finds where a connector runs inside a ship between a new module's socket and a compatible one already aboard. The
  * search is a shortest path over the ship's own cells, by what each kind of connector can do: a corridor walks
- * level or one step up or down with headroom, a shaft runs straight and turns through a gearbox, and a redstone line
- * keeps to one level, away from any other live redstone so nothing else feeds or reads it.
+ * level or one step up or down with headroom, and a shaft runs straight and turns through a gearbox.
  */
 public final class ShipRouter {
 
@@ -29,21 +28,15 @@ public final class ShipRouter {
 
         /** A block a connector can stand or rest on. */
         boolean solid(BlockPos at);
-
-        /** A block that sends or reads redstone, which a new line must not touch. */
-        default boolean live(BlockPos at) {
-            return false;
-        }
     }
 
     public enum Mode {
-        WALK, SHAFT, REDSTONE;
+        WALK, SHAFT;
 
         public static Optional<Mode> of(String type) {
             return switch (type) {
                 case HullSocket.WALK -> Optional.of(WALK);
                 case HullSocket.SHAFT -> Optional.of(SHAFT);
-                case HullSocket.REDSTONE, HullSocket.CONTROL -> Optional.of(REDSTONE);
                 default -> Optional.empty();
             };
         }
@@ -98,10 +91,8 @@ public final class ShipRouter {
         if (goals.isEmpty()) {
             return Optional.empty();
         }
-        List<BlockPos> ends = new ArrayList<>(wanted.stream().map(HullSocket::cell).toList());
-        ends.add(from.cell());
         State start = new State(from.approach(), from.facing());
-        if (!enterable(space, mode, start.cell(), ends)) {
+        if (!enterable(space, mode, start.cell())) {
             return Optional.empty();
         }
         Map<State, Double> best = new HashMap<>();
@@ -127,7 +118,7 @@ public final class ShipRouter {
                 }
                 for (int rise : mode == Mode.WALK ? new int[] {0, 1, -1} : new int[] {0}) {
                     BlockPos next = at.cell().relative(way).above(rise);
-                    double cost = cost(space, mode, at, way, rise, next, ends);
+                    double cost = cost(space, mode, at, way, rise, next);
                     if (cost < 0) {
                         continue;
                     }
@@ -148,56 +139,39 @@ public final class ShipRouter {
         return mode == Mode.SHAFT ? Direction.values() : Direction.Plane.HORIZONTAL.stream().toArray(Direction[]::new);
     }
 
-    private static boolean enterable(Space space, Mode mode, BlockPos cell, List<BlockPos> ends) {
+    private static boolean enterable(Space space, Mode mode, BlockPos cell) {
         return switch (mode) {
             case WALK -> space.open(cell) && space.open(cell.above());
             case SHAFT -> space.open(cell);
-            case REDSTONE -> space.open(cell) && (space.open(cell.below()) || space.solid(cell.below()))
-                && quiet(space, cell, ends);
         };
     }
 
     // How much a move costs, or below zero when it cannot be made.
-    private static double cost(Space space, Mode mode, State at, Direction way, int rise, BlockPos next,
-            List<BlockPos> ends) {
+    private static double cost(Space space, Mode mode, State at, Direction way, int rise, BlockPos next) {
         boolean turn = way != at.heading();
-        switch (mode) {
+        return switch (mode) {
             case WALK -> {
                 if (!space.open(next) || !space.open(next.above())) {
-                    return -1;
+                    yield -1;
                 }
                 if (rise > 0) {
                     // The stair goes under the new cell; the walker's head needs room on the way up.
                     BlockPos stair = next.below();
                     if (!space.open(at.cell().above(2)) || !(space.open(stair) || space.solid(stair))) {
-                        return -1;
+                        yield -1;
                     }
-                    return 2.5;
+                    yield 2.5;
                 }
                 if (rise < 0) {
-                    return space.open(next.above(2)) ? 2.5 : -1;
+                    yield space.open(next.above(2)) ? 2.5 : -1;
                 }
                 // Walking an existing deck costs less than laying a new floor.
-                return space.solid(next.below()) ? 1 : 1.5;
+                yield space.solid(next.below()) ? 1 : 1.5;
             }
             case SHAFT -> {
-                return space.open(next) ? 1 + (turn ? 3 : 0) : -1;
+                yield space.open(next) ? 1 + (turn ? 3 : 0) : -1;
             }
-            default -> {
-                return enterable(space, mode, next, ends) ? 1 + (turn ? 0.5 : 0) : -1;
-            }
-        }
-    }
-
-    // A redstone line may touch no live block but the two it joins.
-    private static boolean quiet(Space space, BlockPos cell, List<BlockPos> ends) {
-        for (Direction side : Direction.values()) {
-            BlockPos next = cell.relative(side);
-            if (space.live(next) && !ends.contains(next)) {
-                return false;
-            }
-        }
-        return true;
+        };
     }
 
     private static List<BlockPos> cells(Map<State, State> came, State end) {

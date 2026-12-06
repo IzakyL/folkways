@@ -24,8 +24,8 @@ import net.starlark.java.eval.Starlark;
  *
  * <pre>
  * modules = ["ship_cockpit", "ship_engine"]
- * connectors = {"walk": "ship_corridor", "shaft": "ship_shaft", "redstone": "ship_redstone"}
- * required = ["walk", "shaft", "redstone", "control"]
+ * connectors = {"walk": "ship_corridor", "shaft": "ship_shaft"}
+ * required = ["walk", "shaft"]
  * requires = ["create"]
  * </pre>
  */
@@ -60,9 +60,9 @@ public record ShipStyle(ResourceLocation id, Map<ResourceLocation, List<String>>
         return Optional.of(new ShipStyle(id, offered, connectors, required, requires));
     }
 
-    /** The connector pattern for a socket kind; a control output is joined by the redstone connector. */
+    /** The connector pattern for a socket kind. */
     public Optional<ResourceLocation> connector(String type) {
-        return Optional.ofNullable(connectors.get(type.equals(HullSocket.CONTROL) ? HullSocket.REDSTONE : type));
+        return Optional.ofNullable(connectors.get(type));
     }
 
     public static ShipStyle parse(ResourceLocation id, String source) {
@@ -82,15 +82,15 @@ public record ShipStyle(ResourceLocation id, Map<ResourceLocation, List<String>>
                 }
                 for (var entry : map.entrySet()) {
                     if (!(entry.getKey() instanceof String type) || !(entry.getValue() instanceof String pattern)
-                            || !HullSocket.TYPES.contains(type) || type.equals(HullSocket.CONTROL)) {
-                        throw Starlark.errorf("connectors maps walk, shaft or redstone to a pattern");
+                            || !HullSocket.TYPES.contains(type)) {
+                        throw Starlark.errorf("connectors maps physical socket kinds %s to patterns", HullSocket.TYPES);
                     }
                     connectors.put(type, named(id, pattern));
                 }
             }
             List<String> required = strings(module.getGlobal("required"), "required");
             if (!HullSocket.TYPES.containsAll(required)) {
-                throw Starlark.errorf("required lists walk, shaft, redstone or control");
+                throw Starlark.errorf("required lists physical socket kinds %s", HullSocket.TYPES);
             }
             return new ShipStyle(id, modules(id, module.getGlobal("modules")), connectors,
                 module.getGlobal("required") == null ? HullSocket.TYPES : Set.copyOf(required),

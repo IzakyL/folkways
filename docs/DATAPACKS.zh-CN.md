@@ -51,7 +51,7 @@
 
 - 舰船舱室接受 `"socket"`：它从所吸附接口前方的那一格向外绘制，`site.socket` 给出该接口的 `facing` 和 `type`（自由放置时为 `""`）。
   在船上，`site.hull` 提供 `sockets(type = None)`、`has(point)` 和 `frame`，并以船体代替地面：船体覆盖不到的列视为比场地低一格的平整甲板。
-  舱室用标签 `socket:walk`、`socket:shaft`、`socket:redstone` 和 `socket:control` 标出自己的接口。
+  舱室用标签 `socket:walk` 和 `socket:shaft` 标出自己的接口。带 `terminal` 标签的空频率红石链接接收器会无线连接到船上最近的带 `helm` 标签的不记名打字机。
 
 **`district`（`.star`）**
 - 服务端的区划种类声明所属层（`base` 或 `right_of_way`）、参数、地块与街巷参数、角色对应的建筑样式模板、交叉样式及布局；
@@ -66,11 +66,11 @@
 - 建筑样式可静态声明 `footprint(width=(a,b), depth=(c,d), front="street")`，并以标签 `entry` 标记入口。
 
 **`ship`（`.star`）**
-- 舰船风格列出所含舱室 `modules`（接受接口的样式）、连接各类接口的 `connectors`（`walk`、`shaft`、`redstone`；控制输出由红石连接件接入）、
+- 舰船风格列出所含舱室 `modules`（接受接口的样式）、连接各类接口的 `connectors`（`walk`、`shaft`）、
   舱室必须接通的接口类型 `required`，以及所需模组 `requires`。连接件是路径样式：首尾两点是两端接口，中间各点是船规划出的路线。
 - `modules` 可以是样式名称列表，也可以是字典，例如 `{"ship_cabin": [], "ship_workshop": ["create"]}`。
   字典中的舱室仅在其列出的所有模组均可用时提供。风格和舱室的模组要求均需对应模组已加载；对于 Core 的可选联动，还需启用对应联动。
-- Vanilla 的 `airship` 风格需要 Create、Sable 和 Create Simulated，使用 `ship_cockpit`、`ship_engine`、`ship_cabin` 和 `ship_droppod`，由 `ship_corridor`、`ship_shaft` 和 `ship_redstone` 连接。
+- Vanilla 的 `airship` 风格需要 Create、Sable 和 Create Simulated，使用 `ship_cockpit`、`ship_engine`、`ship_cabin` 和 `ship_droppod`，由 `ship_corridor` 和 `ship_shaft` 连接。
 
 **`piece`（`.nbt`）**
 - 原版结构文件，压缩或未压缩均可，每个上限 8 MiB。

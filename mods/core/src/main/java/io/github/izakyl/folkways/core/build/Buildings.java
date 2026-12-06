@@ -30,6 +30,7 @@ import net.minecraft.server.level.ServerLevel;
 import java.util.function.Function;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 public final class Buildings {
 
@@ -88,7 +89,12 @@ public final class Buildings {
             new ColonyTopics.Content(ColonyTopics.ContentType.OTHER, ResourceLocation.fromNamespaceAndPath("folkways_core", "building"), 1),
             building.anchor(), Optional.of(building.id()), Optional.of(Component.literal(building.name())),
             building.builtAt(), Set.of(), 1));
-        return execute(colony, building, inline, true);
+        Building completed = execute(colony, building, inline, true);
+        if (completed.anchor().realm() instanceof Realm.Frame && ShipTerminals.hasMarks(completed)) {
+            completed.anchor().level(ServerLifecycleHooks.getCurrentServer())
+                .ifPresent(level -> ShipTerminals.completed(colony, level, completed));
+        }
+        return completed;
     }
 
     private static Building execute(Colony colony, Building building, Optional<String> inline, boolean capture) {

@@ -151,9 +151,10 @@ assembler: the ship is held still while it is built and stays moored once comple
 building's `launch` action (state path `buildings/<id>/actions/<name>`, `{"do": "launch"}`).
 
 A ship can also grow from modules. Marking a box aboard offers the modules of a ship style, such as Vanilla's
-`airship` (with Create and Create Simulated): the module docks at the nearest socket it can join, and corridors, shafts and redstone
-lines are built to the sockets already aboard before it. The ship's card says which modules cannot be walked to,
-which sockets are not joined and what the control line refuses, with the ship's mass and centre of mass; none of
+`airship` (with Create and Create Simulated): the module docks at the nearest socket it can join, and corridors and shafts
+are built to the sockets already aboard before it. Completed modules link their own terminals wirelessly to the helm.
+The ship's card says which modules cannot be walked to, which sockets are not joined, which terminals have no helm,
+and what the control linkage refuses, with the ship's mass and centre of mass; none of
 it stops a module being placed.
 
 ### Let it Walk!

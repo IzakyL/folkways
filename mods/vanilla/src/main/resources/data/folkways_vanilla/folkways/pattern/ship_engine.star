@@ -1,8 +1,8 @@
-load("folkways_vanilla:ship_kit.star", "across", "way")
+load("folkways_vanilla:ship_kit.star", "RIGHT", "across", "way")
 
 # An engine pod hung off a ship: a drive shaft runs through a clutch to the pod's far end, where a propeller bearing
-# goes. The drive end is the pod's shaft socket and the clutch, open on its right, its redstone socket: a shaft from
-# the ship's drive and a line from the helm are joined to them.
+# goes. The drive end is the pod's shaft socket and the clutch, open on its right, its terminal: the ship's drive
+# joins the shaft while the helm links the receiver wirelessly.
 accepts = ["socket"]
 lang = {
     "en_us": {"title": "Engine pod"},
@@ -23,7 +23,9 @@ def draw(site):
     return [
         blocks("casing", casing),
         blocks("drive", {across(site, 0, 0, 0): shaft}, labels = ["socket:shaft"]),
-        blocks("clutch", {across(site, 0, 0, 1): "create:clutch[axis=%s]" % axis}, labels = ["socket:redstone"]),
+        blocks("clutch", {across(site, 0, 0, 1): "create:clutch[axis=%s]" % axis}),
+        blocks("terminal", {across(site, 1, 0, 1): "create:redstone_link[facing=%s,receiver=true]" % RIGHT[way(site)]},
+               labels = ["terminal"]),
         blocks("shaft", {across(site, 0, 0, 2): shaft}),
         blocks("mount", {across(site, 0, 0, 3): shaft}, labels = ["propeller_mount"]),
     ]

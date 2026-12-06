@@ -51,12 +51,13 @@ def draw(site):
             sides[forward] = "side"
         wire[cell] = dust(sides)
         fittings[across(site, r, -1, 2)] = wall
-    socket = across(site, 4, 0, 2)
-    keep.append(socket)
+    terminal = across(site, 4, 0, 2)
+    keep.append(terminal)
     parts = room(site, 7, 5, 6, wall, wall, "minecraft:spruce_slab", keep = keep)
     parts.extend(door(site, "minecraft:spruce_door"))
     parts.append(blocks("launch tubes and loading platform", fittings))
     parts.append(blocks("launch wiring", wire))
-    parts.append(blocks("launch input", {socket: "minecraft:repeater[facing=%s]" % right}, labels = ["socket:redstone"]))
+    parts.append(blocks("launch input", {terminal: "create:redstone_link[facing=up,receiver=true]"},
+                        labels = ["terminal"]))
     parts.append(blocks("loading drive", {shaft: "create:shaft[axis=%s]" % axis}, labels = ["socket:shaft"]))
     return parts

@@ -75,7 +75,8 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
   `site.socket` gives that socket's `facing` and `type` (`""` when set down freely). Aboard a ship
   `site.hull` gives its `sockets(type = None)`, `has(point)` and `frame`, and the hull stands in for the
   ground: a column off the hull reads as a level deck one cell under the site. A module marks its own
-  sockets with the labels `socket:walk`, `socket:shaft`, `socket:redstone` and `socket:control`.
+  sockets with the labels `socket:walk` and `socket:shaft`. Empty-frequency redstone link receivers
+  labelled `terminal` are linked wirelessly to the ship's nearest Anonymous Typewriter labelled `helm`.
 
 **`district`** (`.star`)
 - Server-side district kinds declare a layer (`base` or `right_of_way`), knobs, lot and street parameters,
@@ -97,14 +98,14 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
 
 **`ship`** (`.star`)
 - A ship style lists its `modules` (patterns that accept a socket), the `connectors` that join each socket
-  kind (`walk`, `shaft`, `redstone`; a control output is joined by the redstone connector), the socket kinds
-  a module must have `required` joined, and the mods it `requires`. Connectors are path patterns: their
-  first and last points are the two sockets and the points between are the route the ship planned.
+  kind (`walk`, `shaft`), the socket kinds a module must have `required` joined, and the mods it `requires`.
+  Connectors are path patterns: their first and last points are the two sockets and the points between are the
+  route the ship planned.
 - `modules` may be a list of pattern names, or a dictionary such as `{"ship_cabin": [], "ship_workshop": ["create"]}`.
   Each module in the dictionary is offered only when all its listed mods are available. Both style and module
   requirements need the mod to be loaded and, for Core's optional integrations, enabled.
-- Vanilla's `airship` style requires Create, Sable and Create Simulated, and uses `ship_cockpit`, `ship_engine`, `ship_cabin` and `ship_droppod`, joined by `ship_corridor`,
-  `ship_shaft` and `ship_redstone`.
+- Vanilla's `airship` style requires Create, Sable and Create Simulated, and uses `ship_cockpit`, `ship_engine`,
+  `ship_cabin` and `ship_droppod`, joined by `ship_corridor` and `ship_shaft`.
 
 **`piece`** (`.nbt`)
 - Vanilla structure files, compressed or plain, up to 8 MiB each.

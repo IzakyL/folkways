@@ -265,22 +265,25 @@ a ship style (`folkways/ship/`) names the module patterns and the connector patt
 
 ```java
 record Hint.Socket(BlockPos at, Direction facing, String type, UUID frame)   // where a module docks
-record HullSocket(BlockPos cell, Direction facing, String type)              // walk, shaft, redstone, control
+record HullSocket(BlockPos cell, Direction facing, String type)              // walk, shaft
 sealed interface Hull permits Ground, New, Into                              // where a handed-over drawing goes
 ```
 
 - **Sockets**: a drawing aboard a ship reads a `HullWorld`, where the hull stands in for the ground and its
-  sockets come from doors and doorways, shaft ends, redstone links and terminals, and the `socket:<type>`
+  sockets come from doors and doorways, shaft ends, and the `socket:<type>`
   labels of modules built aboard. A mark aboard a ship docks a module in front of the nearest socket it can
   join; a drawing whose mark lies in a ship is built into it (`Hull.Into`).
 - **Joining**: once a module is drawn, `ShipRouter` routes each socket kind its style requires to a compatible
   socket aboard through the ship's own cells: corridors walk with headroom and one-cell steps, shafts turn
-  through gearboxes, and redstone lines keep one level, touch no other live redstone and run into their target,
-  so the control linkage accepts them. Each route is drawn by the style's connector and filed before the module,
+  through gearboxes. Each route is drawn by the style's connector and filed before the module,
   which waits for it. A kind with nothing to join is said, never refused.
+- **Terminals**: when a module is completed, Core links its `terminal`-labelled receivers wirelessly to the
+  nearest `helm`-labelled Anonymous Typewriter aboard the same ship. Completing a helm also claims the colony's
+  unbound terminals aboard. Existing links are kept.
 - **Checks are derived** (`ShipChecks`): the ship's card shows which modules cannot be walked to, which sockets
-  nothing joins, what the linkage from its terminals refuses, and the ship's mass and centre of mass. Like a
-  district's figures, they are an unsaved cache read again when the modules change or a few hundred ticks pass.
+  nothing joins, which terminals have no helm, what the linkage from its terminals refuses, and the ship's mass
+  and centre of mass. Like a district's figures, they are an unsaved cache read again when the modules change
+  or a few hundred ticks pass.
 
 ### Spaces and environmental fields
 

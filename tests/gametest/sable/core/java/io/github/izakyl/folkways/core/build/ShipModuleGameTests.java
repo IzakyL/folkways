@@ -39,12 +39,8 @@ public final class ShipModuleGameTests {
         "ship_cabin");
     private static final ResourceLocation COCKPIT = ResourceLocation.fromNamespaceAndPath("folkways_vanilla",
         "ship_cockpit");
-    private static final ResourceLocation LAMP = ResourceLocation.fromNamespaceAndPath("folkways_core",
-        "test/ship_lamp");
-    private static final String LAMP_SOURCE = """
-        def draw(site):
-            return [blocks("lamp", {point(0, 0, 0): "minecraft:redstone_lamp"}, labels = ["socket:redstone"])]
-        """;
+    private static final ResourceLocation ENGINE = ResourceLocation.fromNamespaceAndPath("folkways_vanilla",
+        "ship_engine");
 
     @SubscribeEvent
     public static void register(RegisterGameTestsEvent event) {
@@ -138,69 +134,57 @@ public final class ShipModuleGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 400)
-    public static void aCockpitIsWiredToItsShipAndLinkedToItsHelm(GameTestHelper helper) {
-        var deck = SableShipyardGameTests.deck(helper, new BlockPos(72, 100, 120), 6);
+    public static void aHelmClaimsTheEngineAlreadyAboard(GameTestHelper helper) {
+        engineAndHelm(helper, false, new BlockPos(72, 100, 120));
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 400)
+    public static void anEngineJoinsTheHelmAlreadyAboard(GameTestHelper helper) {
+        engineAndHelm(helper, true, new BlockPos(100, 100, 120));
+    }
+
+    private static void engineAndHelm(GameTestHelper helper, boolean helmFirst, BlockPos at) {
+        var deck = SableShipyardGameTests.deck(helper, at, 6);
         ServerLevel level = deck.level();
         Colony colony = Colonies.mint(level.getServer());
         Cleanup.on(helper, colony::raze);
-        BlockPos lamp = deck.deck().offset(3, 0, 0);
-        Pattern lampPattern = Pattern.inline(LAMP, LAMP_SOURCE);
-        Chosen settings = Chosen.load(lampPattern.knobs(), new CompoundTag());
-        CompletableFuture<Commissions.Said>[] cockpit = new CompletableFuture[1];
-        var engine = Rounds.drawOnce(level, lampPattern, new Hint.Zone(deck.stored(lamp), deck.stored(lamp)), settings,
-                Direction.NORTH)
-            .thenCompose(once -> {
-                var drafted = (Rounds.Once.Drafted) once;
-                CompoundTag saved = settings.save();
-                saved.putString(BuildingScripts.INLINE_SOURCE, LAMP_SOURCE);
-                return BuildPackets.raised(level, presence(colony), drafted.blueprint(), drafted.corner(),
-                    "pattern:" + LAMP, saved, Direction.NORTH, drafted.marks(), Optional.empty());
-            });
+        BlockPos cockpitAt = deck.deck().offset(-2, 0, -1);
+        BlockPos engineAt = deck.deck().offset(3, 0, 0);
+        var first = helmFirst ? module(deck, colony, COCKPIT, cockpitAt, Direction.NORTH)
+            : module(deck, colony, ENGINE, engineAt, Direction.SOUTH);
+        CompletableFuture<Commissions.Said>[] second = new CompletableFuture[1];
         helper.startSequence()
-            .thenWaitUntil(AsyncWait.until(helper, engine::isDone, "the engine's lamp raised"))
+            .thenWaitUntil(AsyncWait.until(helper, first::isDone, "first module raised"))
             .thenExecute(() -> {
-                helper.assertTrue(engine.join().filed(), "the lamp stands: " + engine.join().message());
-                cockpit[0] = module(deck, colony, COCKPIT, deck.deck().offset(-2, 0, -1), Direction.NORTH);
+                helper.assertTrue(first.join().filed(), "first module stands: " + first.join().message());
+                if (!helmFirst) {
+                    var reading = ShipChecks.all(colony, level).getFirst();
+                    helper.assertValueEqual(reading.modules().getFirst().unbound(),
+                        built(colony, ENGINE).marks().cells().get("label:terminal"), "unbound terminal is said");
+                }
+                second[0] = helmFirst ? module(deck, colony, ENGINE, engineAt, Direction.SOUTH)
+                    : module(deck, colony, COCKPIT, cockpitAt, Direction.NORTH);
             })
-            .thenWaitUntil(AsyncWait.until(helper, () -> cockpit[0] != null && cockpit[0].isDone(),
-                "cockpit raised"))
+            .thenWaitUntil(AsyncWait.until(helper, () -> second[0] != null && second[0].isDone(),
+                "second module raised"))
             .thenExecute(() -> {
-                helper.assertTrue(cockpit[0].join().filed(), "the cockpit stands: " + cockpit[0].join().message());
-                Building built = built(colony, COCKPIT);
-                helper.assertTrue(built.problems().isEmpty(), "on_built ran cleanly: " + built.problems());
-                var space = deck.space();
-                BlockPos helm = built.marks().cells().get("label:helm").getFirst();
-                BlockPos terminal = built.marks().cells().get("label:socket:control").getFirst();
-                Typewriter writer = (Typewriter) level.getBlockEntity(space.storage(helm));
-                helper.assertValueEqual(writer.points(), List.of(space.storage(terminal)),
-                    "the helm drives the cockpit's terminal: ledger " + built.ledger() + " helm " + helm
-                        + " terminal " + terminal + " cells " + built.marks().cells().keySet());
-                Building line = built(colony, ResourceLocation.fromNamespaceAndPath("folkways_vanilla",
-                    "ship_redstone"));
-                helper.assertTrue(!line.marks().cells().getOrDefault("label:redstone", List.of()).isEmpty(),
-                    "a redstone line was laid");
-                var result = Linkage.analyze(level, List.of(space.storage(terminal)));
-                helper.assertTrue(result.accepted().stream().anyMatch(mapping -> mapping.effect()
-                        == Linkage.Effect.redstone && mapping.effector().equals(deck.at(lamp))),
-                    "the terminal drives the engine's lamp: " + result.accepted().stream()
-                        .map(mapping -> mapping.effector() + " " + mapping.effect()).toList()
-                        + " rejected " + result.rejected());
-                helper.assertTrue(result.rejected().isEmpty(), "nothing on the line is rejected: "
-                    + result.rejected());
-                var reading = ShipChecks.all(colony, level).getFirst();
-                helper.assertTrue(reading.refused().isEmpty(), "the card shows no refused control: "
-                    + reading.refused());
-                var cockpitModule = reading.modules().stream().filter(module -> module.building().equals(built.id()))
-                    .findFirst().orElseThrow();
-                helper.assertTrue(cockpitModule.unjoined().stream().allMatch(socket -> socket.type().equals("walk")),
-                    "only the cockpit's door is left unjoined, with nothing aboard to walk to: "
-                        + cockpitModule.unjoined());
-                helper.assertTrue(cockpitModule.unjoined().stream().anyMatch(socket -> socket.type().equals("walk")),
-                    "the lone door is said: " + cockpitModule.unjoined());
+                helper.assertTrue(second[0].join().filed(), "second module stands: " + second[0].join().message());
+                Building cockpit = built(colony, COCKPIT);
+                Building engine = built(colony, ENGINE);
+                BlockPos helm = cockpit.marks().cells().get("label:helm").getFirst();
+                BlockPos terminal = engine.marks().cells().get("label:terminal").getFirst();
+                Typewriter writer = (Typewriter) level.getBlockEntity(deck.stored(helm));
+                helper.assertValueEqual(writer.points(), List.of(deck.stored(terminal)),
+                    "the helm drives the engine's own terminal");
+                helper.assertTrue(Buildings.all(colony).stream().noneMatch(building ->
+                    building.source().equals("pattern:folkways_vanilla:ship_redstone")), "no redstone line was laid");
+                helper.assertTrue(ShipChecks.all(colony, level).getFirst().modules().stream()
+                    .allMatch(module -> module.unbound().isEmpty()), "no terminal remains unbound");
             }).thenSucceed();
     }
+
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 400)
-    public static void aDropPodBayJoinsTheCockpitAndItsRedstoneTerminal(GameTestHelper helper) {
+    public static void aDropPodBayJoinsTheCockpitAndItsWirelessHelm(GameTestHelper helper) {
         ResourceLocation bayId = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "ship_droppod");
         var deck = SableShipyardGameTests.deck(helper, new BlockPos(132, 100, 140), 10);
         ServerLevel level = deck.level();
@@ -224,9 +208,12 @@ public final class ShipModuleGameTests {
                 helper.assertValueEqual(gates.size(), 2, "two launch gates");
                 helper.assertTrue(Buildings.all(colony).stream().anyMatch(building ->
                     building.source().equals("pattern:folkways_vanilla:ship_corridor")), "corridor connects the bay");
-                helper.assertTrue(Buildings.all(colony).stream().anyMatch(building ->
-                    building.source().equals("pattern:folkways_vanilla:ship_redstone")), "ship redstone joins the terminal");
-                BlockPos terminal = cockpit.marks().cells().get("label:socket:control").getFirst();
+                helper.assertTrue(Buildings.all(colony).stream().noneMatch(building ->
+                    building.source().equals("pattern:folkways_vanilla:ship_redstone")), "no redstone line was laid");
+                BlockPos terminal = room.marks().cells().get("label:terminal").getFirst();
+                BlockPos helmCell = cockpit.marks().cells().get("label:helm").getFirst();
+                Typewriter writer = (Typewriter) level.getBlockEntity(deck.stored(helmCell));
+                helper.assertValueEqual(writer.points(), List.of(deck.stored(terminal)), "helm links the launch terminal");
                 var result = Linkage.analyze(level, List.of(deck.stored(terminal)));
                 for (BlockPos gate : gates) {
                     helper.assertTrue(result.accepted().stream().anyMatch(mapping -> mapping.effect() == Linkage.Effect.pulse

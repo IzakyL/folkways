@@ -1,7 +1,6 @@
 package io.github.izakyl.folkways.core.build.ship;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import io.github.izakyl.folkways.core.build.draft.HullSocket;
@@ -15,10 +14,10 @@ import org.junit.Test;
 public final class ShipRouterTest {
 
     /** A flat deck at y = -1 over x, z in 0..12, with the given blocks standing on it. */
-    private record Deck(Set<BlockPos> standing, Set<BlockPos> live) implements ShipRouter.Space {
+    private record Deck(Set<BlockPos> standing) implements ShipRouter.Space {
 
         Deck() {
-            this(new HashSet<>(), new HashSet<>());
+            this(new HashSet<>());
         }
 
         boolean onDeck(BlockPos at) {
@@ -34,11 +33,6 @@ public final class ShipRouterTest {
         @Override
         public boolean solid(BlockPos at) {
             return at.getY() == -1 && onDeck(at) || standing.contains(at);
-        }
-
-        @Override
-        public boolean live(BlockPos at) {
-            return live.contains(at);
         }
     }
 
@@ -96,33 +90,8 @@ public final class ShipRouterTest {
     }
 
     @Test
-    public void aRedstoneLineKeepsAwayFromOtherRedstoneAndMeetsItsTargetHeadOn() {
-        Deck deck = new Deck();
-        HullSocket terminal = new HullSocket(new BlockPos(2, 0, 2), Direction.EAST, HullSocket.CONTROL);
-        HullSocket lamp = new HullSocket(new BlockPos(9, 0, 2), Direction.WEST, HullSocket.REDSTONE);
-        deck.live().add(terminal.cell());
-        deck.live().add(lamp.cell());
-        // Someone else's dust lies across the straight way.
-        deck.live().add(new BlockPos(5, 0, 2));
-        deck.standing().add(new BlockPos(5, 0, 2));
-        var route = ShipRouter.route(deck, terminal, List.of(lamp)).orElseThrow();
-        for (BlockPos cell : route.cells()) {
-            assertEquals("one level", 0, cell.getY());
-            for (Direction side : Direction.values()) {
-                assertFalse("never beside the other dust: " + cell, cell.relative(side).equals(new BlockPos(5, 0, 2)));
-            }
-        }
-        List<BlockPos> cells = route.cells();
-        assertEquals(lamp.approach(), cells.getLast());
-        assertEquals("the last stretch runs into the lamp", Direction.EAST,
-            Direction.getNearest(cells.getLast().getX() - cells.get(cells.size() - 2).getX(), 0,
-                cells.getLast().getZ() - cells.get(cells.size() - 2).getZ()));
-    }
-
-    @Test
-    public void aControlOutputDrivesARedstoneInputButNotAnotherOutput() {
-        HullSocket terminal = new HullSocket(new BlockPos(2, 0, 2), Direction.EAST, HullSocket.CONTROL);
-        HullSocket other = new HullSocket(new BlockPos(8, 0, 2), Direction.WEST, HullSocket.CONTROL);
-        assertTrue(ShipRouter.route(new Deck(), terminal, List.of(other)).isEmpty());
+    public void wirelessControlsAreNotSocketKinds() {
+        assertTrue(ShipRouter.Mode.of("control").isEmpty());
+        assertTrue(ShipRouter.Mode.of("redstone").isEmpty());
     }
 }

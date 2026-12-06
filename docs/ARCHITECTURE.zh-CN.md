@@ -233,16 +233,18 @@ record Lot(Rect rect, Direction facing, String role, long seed,     // 正面朝
 
 ```java
 record Hint.Socket(BlockPos at, Direction facing, String type, UUID frame)   // 舱室吸附的位置
-record HullSocket(BlockPos cell, Direction facing, String type)              // walk、shaft、redstone、control
+record HullSocket(BlockPos cell, Direction facing, String type)              // walk、shaft
 sealed interface Hull permits Ground, New, Into                              // 交付的图纸建在哪里
 ```
 
-- **接口**：在船上绘制的图纸读取 `HullWorld`，以船体代替地面；接口来自门和门洞、传动轴端、红石链接与终端，
+- **接口**：在船上绘制的图纸读取 `HullWorld`，以船体代替地面；接口来自门和门洞、传动轴端，
   以及船上已建舱室的 `socket:<type>` 标签。在船上标记时，舱室吸附到最近的可连接接口前方；标记落在船内的图纸会建进这艘船（`Hull.Into`）。
 - **接通**：舱室画好后，`ShipRouter` 在船自身的格子里为风格要求的每类接口找一个船上的兼容接口并布线：走廊保证净空、每次升降一格，
-  传动轴经齿轮箱转向，红石线保持同一层、不碰其他带电红石并正对目标接入，因此控制连接分析会接受它。每条路线由风格的连接件绘制，
+  传动轴经齿轮箱转向。每条路线由风格的连接件绘制，
   先于舱室下单，舱室等它建成。没有可接的接口时只提示，不拒绝放置。
-- **检查是派生的**（`ShipChecks`）：船的卡片显示哪些舱室走不到、哪些接口没接上、终端出发的控制连接被拒绝的原因，以及船的质量与重心。
+- **终端**：舱室建成时，Core 将带 `terminal` 标签的接收器无线连接到同一艘船上最近的带 `helm` 标签的不记名打字机。
+  驾驶舱建成时，打字机也会接管殖民地在本船上尚未绑定的终端，保留已有连接。
+- **检查是派生的**（`ShipChecks`）：船的卡片显示哪些舱室走不到、哪些接口没接上、哪些终端未绑定驾驶舱、终端出发的控制连接被拒绝的原因，以及船的质量与重心。
   与区划的统计一样，这是不存档的缓存，舱室变化或过几百刻后重新读取。
 
 ### 空间与环境场

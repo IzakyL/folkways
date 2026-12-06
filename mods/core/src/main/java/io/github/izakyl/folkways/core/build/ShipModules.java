@@ -13,7 +13,6 @@ import io.github.izakyl.folkways.core.front.api.operation.Commissioning;
 import io.github.izakyl.folkways.core.world.api.Shipyards;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -32,7 +31,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
@@ -177,8 +175,7 @@ final class ShipModules {
     }
 
     /**
-     * The connector is drawn along the route with the sockets at its ends. Redstone is drawn from its control
-     * output toward its input so that directional repeaters face the incoming signal.
+     * The connector is drawn along the route with the sockets at its ends.
      */
     private static CompletableFuture<Optional<Link>> drawLink(ServerLevel level, Pattern connector,
             ShipRouter.Route route) {
@@ -187,7 +184,7 @@ final class ShipModules {
             return CompletableFuture.completedFuture(Optional.empty());
         }
         Chosen defaults = Chosen.load(connector.knobs(), new CompoundTag());
-        Direction facing = reverseRedstone(route) ? route.to().facing() : route.from().facing();
+        Direction facing = route.from().facing();
         return Rounds.drawOnce(level, connector, path, defaults, facing).thenApply(once ->
             once instanceof Rounds.Once.Drafted drawn
                 ? Optional.of(new Link(route, connector.id(), drawn)) : Optional.empty());
@@ -234,12 +231,7 @@ final class ShipModules {
         points.add(route.from().cell());
         points.addAll(route.cells());
         points.add(route.to().cell());
-        if (reverseRedstone(route)) Collections.reverse(points);
         return points;
-    }
-
-    private static boolean reverseRedstone(ShipRouter.Route route) {
-        return route.mode() == ShipRouter.Mode.REDSTONE && route.to().type().equals(HullSocket.CONTROL);
     }
 
     // What was done, and which socket kinds were left unjoined.
@@ -264,7 +256,6 @@ final class ShipModules {
         private final BoundingBox module;
         private final Map<BlockPos, BlockState> laid;
         private final Set<BlockPos> taken = new HashSet<>();
-        private final Set<BlockPos> wired = new HashSet<>();
 
         private Routing(ServerLevel level, BoundingBox reach, BoundingBox module, Map<BlockPos, BlockState> laid,
                 List<HullSocket> own, List<HullSocket> aboard) {
@@ -310,9 +301,6 @@ final class ShipModules {
             if (route.mode() == ShipRouter.Mode.WALK) {
                 route.cells().forEach(cell -> taken.add(cell.above()));
             }
-            if (route.mode() == ShipRouter.Mode.REDSTONE) {
-                wired.addAll(route.cells());
-            }
         }
 
         private BlockState at(BlockPos cell) {
@@ -332,17 +320,6 @@ final class ShipModules {
         public boolean solid(BlockPos cell) {
             BlockState state = at(cell);
             return !state.isAir() && state.isCollisionShapeFullBlock(level, cell);
-        }
-
-        @Override
-        public boolean live(BlockPos cell) {
-            if (wired.contains(cell)) {
-                return true;
-            }
-            BlockState state = at(cell);
-            return state.isSignalSource() || state.is(Blocks.REDSTONE_WIRE)
-                || state.getBlock() instanceof io.github.izakyl.folkways.core.facility.api.linkage.RedstonePulseReceiver
-                || state.hasProperty(BlockStateProperties.POWERED) || state.hasProperty(BlockStateProperties.LIT);
         }
     }
 }

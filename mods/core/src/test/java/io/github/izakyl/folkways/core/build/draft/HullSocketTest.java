@@ -53,18 +53,19 @@ public final class HullSocketTest {
     @Test
     public void labelsNameTheirTypes() {
         assertEquals(Optional.of("walk"), HullSocket.ofLabel("label:socket:walk"));
-        assertEquals(Optional.of("control"), HullSocket.ofLabel("socket:control"));
+        assertEquals(Optional.empty(), HullSocket.ofLabel("socket:control"));
+        assertEquals(Optional.empty(), HullSocket.ofLabel("socket:redstone"));
         assertEquals(Optional.empty(), HullSocket.ofLabel("label:socket:teleport"));
         assertEquals(Optional.empty(), HullSocket.ofLabel("label:entry"));
     }
 
     @Test
-    public void likeMeetsLikeAndControlDrivesRedstone() {
+    public void likeMeetsLikeForPhysicalSockets() {
         assertTrue(HullSocket.compatible("walk", "walk"));
         assertTrue(HullSocket.compatible("shaft", "shaft"));
-        assertTrue(HullSocket.compatible("control", "redstone"));
-        assertTrue(HullSocket.compatible("redstone", "control"));
-        assertTrue(HullSocket.compatible("redstone", "redstone"));
+        assertFalse(HullSocket.compatible("control", "redstone"));
+        assertFalse(HullSocket.compatible("redstone", "control"));
+        assertFalse(HullSocket.compatible("redstone", "redstone"));
         assertFalse(HullSocket.compatible("control", "control"));
         assertFalse(HullSocket.compatible("walk", "shaft"));
     }
@@ -87,7 +88,7 @@ public final class HullSocketTest {
     }
 
     @Test
-    public void theHullShowsDoorsShaftsAndLinks() {
+    public void theHullShowsDoorsAndShafts() {
         Map<BlockPos, BlockState> blocks = new HashMap<>();
         for (BlockPos at : BlockPos.betweenClosed(0, 0, 0, 6, 0, 6)) {
             blocks.put(at.immutable(), Blocks.STONE.defaultBlockState());

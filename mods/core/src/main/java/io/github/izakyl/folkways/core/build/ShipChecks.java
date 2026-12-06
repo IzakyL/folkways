@@ -26,7 +26,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.DiodeBlock;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -34,10 +33,10 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
  * What a ship's modules need, read from the ship as it stands and never saved: whether each can be walked to from
- * the first module built aboard with a doorway, which of its sockets nothing joins, what the control linkage from
- * its terminals refuses, and how heavy it is and where its centre of mass lies. Nothing here stops a module being placed; the
- * ship's card only shows it. Like a district's figures, the reading is a cache, taken again when the modules
- * aboard change or a few hundred ticks pass.
+ * the first module built aboard with a doorway, which of its sockets nothing joins, which terminals have no helm,
+ * what the control linkage refuses, and how heavy it is and where its centre of mass lies. Nothing here stops a
+ * module being placed; the ship's card only shows it. Like a district's figures, the reading is a cache, taken again
+ * when the modules aboard change or a few hundred ticks pass.
  */
 public final class ShipChecks {
 
@@ -45,6 +44,7 @@ public final class ShipChecks {
     static final String MASS = "folkways.ship.card.mass";
     static final String UNREACHABLE = "folkways.ship.card.unreachable";
     static final String UNJOINED = "folkways.ship.card.unjoined";
+    static final String UNBOUND = "folkways.ship.card.unbound";
     static final String REFUSED = "folkways.ship.card.refused";
     static final String READY = "folkways.ship.card.ready";
     static final long STALE_TICKS = 300;
@@ -52,7 +52,7 @@ public final class ShipChecks {
     static final int MOST_WALKED = 1 << 15;
 
     /** One module aboard and what it lacks. */
-    public record Module(UUID building, String name, boolean reachable, List<HullSocket> unjoined) {
+    public record Module(UUID building, String name, boolean reachable, List<HullSocket> unjoined, List<BlockPos> unbound) {
     }
 
     /** The reading of one ship: its modules, the control refusals, its mass, and the stored box it spans. */
@@ -61,7 +61,7 @@ public final class ShipChecks {
 
         public boolean ready() {
             return refused.isEmpty() && modules.stream().allMatch(module -> module.reachable()
-                && module.unjoined().isEmpty());
+                && module.unjoined().isEmpty() && module.unbound().isEmpty());
         }
     }
 
@@ -74,8 +74,8 @@ public final class ShipChecks {
     static List<Reading> all(Colony colony, ServerLevel level) {
         Map<UUID, List<Building>> aboard = new LinkedHashMap<>();
         for (Building building : Buildings.all(colony)) {
-            if (building.anchor().realm() instanceof Realm.Frame(UUID frame) && !ShipSockets.of(level, building)
-                    .isEmpty()) {
+            if (building.anchor().realm() instanceof Realm.Frame(UUID frame)
+                    && (!ShipSockets.of(level, building).isEmpty() || ShipTerminals.hasMarks(building))) {
                 aboard.computeIfAbsent(frame, id -> new ArrayList<>()).add(building);
             }
         }
@@ -114,6 +114,7 @@ public final class ShipChecks {
                 .forEach(socket -> walk(level, box, socket.approach(), walked)));
         List<Module> read = new ArrayList<>();
         List<BlockPos> terminals = new ArrayList<>();
+        Set<BlockPos> bound = ShipTerminals.bound(level, space.get());
         for (Building building : sorted) {
             List<HullSocket> own = sockets.get(building.id());
             List<HullSocket> walks = own.stream().filter(socket -> socket.type().equals(HullSocket.WALK)).toList();
@@ -123,13 +124,12 @@ public final class ShipChecks {
                 if (!joined(level, box, socket, sockets, building.id(), walked)) {
                     unjoined.add(socket);
                 }
-                BlockState state = level.getBlockState(socket.cell());
-                if (socket.type().equals(HullSocket.CONTROL) && BuiltInRegistries.BLOCK.getKey(state.getBlock())
-                        .toString().equals("folkways_core:control_terminal")) {
-                    terminals.add(socket.cell());
-                }
             }
-            read.add(new Module(building.id(), building.name(), reachable, List.copyOf(unjoined)));
+            List<BlockPos> marked = ShipTerminals.marked(building, "terminal", space.get());
+            terminals.addAll(marked.stream().filter(bound::contains).toList());
+            List<BlockPos> unbound = marked.stream().filter(cell -> !bound.contains(cell))
+                .map(cell -> cell.subtract(origin)).toList();
+            read.add(new Module(building.id(), building.name(), reachable, List.copyOf(unjoined), unbound));
         }
         List<Linkage.Rejection> refused = terminals.isEmpty() ? List.of()
             : Linkage.analyze(level, terminals).rejected();
@@ -153,7 +153,7 @@ public final class ShipChecks {
             }
             case HullSocket.SHAFT -> state.hasProperty(BlockStateProperties.AXIS)
                 && BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace().equals("create");
-            default -> state.is(Blocks.REDSTONE_WIRE) || state.getBlock() instanceof DiodeBlock;
+            default -> false;
         };
     }
 
@@ -207,6 +207,10 @@ public final class ShipChecks {
         for (Module module : reading.modules()) {
             if (!module.reachable()) {
                 lines.add(Line.said(new Notice(UNREACHABLE, List.of(Notice.text(module.name())))));
+            }
+            for (BlockPos terminal : module.unbound()) {
+                lines.add(Line.said(new Notice(UNBOUND, List.of(Notice.text(module.name()),
+                    Notice.text(terminal.toShortString())))));
             }
             for (HullSocket socket : module.unjoined()) {
                 lines.add(Line.said(new Notice(UNJOINED, List.of(Notice.text(module.name()),
