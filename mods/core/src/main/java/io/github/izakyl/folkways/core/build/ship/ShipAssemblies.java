@@ -17,6 +17,7 @@ import io.github.izakyl.folkways.core.build.draft.Patterns;
 import io.github.izakyl.folkways.core.work.api.BlockData;
 import io.github.izakyl.folkways.core.work.api.StructureCompat;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -55,7 +56,14 @@ public final class ShipAssemblies {
     public record Unmet(ShipAssembly.End end, String type) {
     }
 
-    public record Check(List<String> problems, List<ShipAssembly.End> free, List<Unmet> unmet) {
+    /** Two rooms whose bounds meet beyond a shared wall, and the cells they both claim. */
+    public record Clash(UUID first, UUID second, BoundingBox where) {
+    }
+
+    public record Check(List<String> problems, List<ShipAssembly.End> free, List<Unmet> unmet, List<Clash> clashes) {
+        public Check(List<String> problems, List<ShipAssembly.End> free, List<Unmet> unmet) {
+            this(problems, free, unmet, List.of());
+        }
     }
 
     public record Compiled(Blueprint blueprint, BlockPos corner, Marks marks) {
@@ -79,7 +87,29 @@ public final class ShipAssemblies {
     private record Shape(Drawn.Ready drawing, List<RoomPort> ports) {
     }
 
+    private record Drawing(ResourceLocation pattern, CompoundTag knobs) {
+    }
+
+    // An editor asks for the same rooms again and again; a server instance lives for one call.
+    private final Map<Drawing, Shape> drawn = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Drawing, Shape> eldest) {
+            return size() > 64;
+        }
+    };
+
     private Shape shape(ShipAssembly.Room room) {
+        var key = new Drawing(room.pattern(), room.knobs());
+        Shape known = drawn.get(key);
+        if (known != null) {
+            return known;
+        }
+        Shape made = draw(room);
+        drawn.put(key, made);
+        return made;
+    }
+
+    private Shape draw(ShipAssembly.Room room) {
         Pattern pattern = patterns.apply(room.pattern());
         if (pattern.ports() == null) {
             throw new IllegalArgumentException("Not a room pattern " + room.pattern());
@@ -222,7 +252,7 @@ public final class ShipAssemblies {
         }
         Check checked = check(assembly, rooms, style, loadedMods);
         failures.addAll(checked.problems());
-        return new Check(List.copyOf(failures), checked.free(), checked.unmet());
+        return new Check(List.copyOf(failures), checked.free(), checked.unmet(), checked.clashes());
     }
 
     private Check check(ShipAssembly assembly, Map<UUID, Geometry> rooms, ShipStyle style, Predicate<String> loadedMods) {
@@ -272,6 +302,7 @@ public final class ShipAssemblies {
                 }
             }
         }
+        List<Clash> clashes = new ArrayList<>();
         List<Geometry> all = List.copyOf(rooms.values());
         for (int i = 0; i < all.size(); i++) {
             Geometry a = all.get(i);
@@ -279,6 +310,7 @@ public final class ShipAssemblies {
                 Geometry b = all.get(j);
                 if (a.bounds().intersects(b.bounds()) && valid.stream().noneMatch(join -> sharesWall(a, b, join))) {
                     problems.add("Room overlap: " + a.room().id() + " / " + b.room().id());
+                    clashes.add(new Clash(a.room().id(), b.room().id(), common(a.bounds(), b.bounds())));
                 }
             }
         }
@@ -307,7 +339,13 @@ public final class ShipAssemblies {
                 unmet.add(new Unmet(end, port.type()));
             }
         }));
-        return new Check(List.copyOf(problems), List.copyOf(free), List.copyOf(unmet));
+        return new Check(List.copyOf(problems), List.copyOf(free), List.copyOf(unmet), List.copyOf(clashes));
+    }
+
+    private static BoundingBox common(BoundingBox a, BoundingBox b) {
+        return new BoundingBox(Math.max(a.minX(), b.minX()), Math.max(a.minY(), b.minY()),
+            Math.max(a.minZ(), b.minZ()), Math.min(a.maxX(), b.maxX()), Math.min(a.maxY(), b.maxY()),
+            Math.min(a.maxZ(), b.maxZ()));
     }
 
     private static boolean sharesWall(Geometry a, Geometry b, ShipAssembly.Join join) {
@@ -342,19 +380,17 @@ public final class ShipAssemblies {
         return 0;
     }
 
-    public Compiled compile(ShipAssembly assembly, String name, long gameTime) {
-        Map<UUID, Geometry> rooms = geometries(assembly);
-        Check check = check(assembly, rooms, null, ignored -> true);
-        if (!check.problems().isEmpty()) {
-            throw new IllegalArgumentException(String.join("; ", check.problems()));
-        }
+    /** The rooms' cells as they would be compiled, without refusing an invalid assembly; for previews. */
+    public Map<BlockPos, Draft.Cell> cells(Collection<Geometry> rooms) {
+        return merged(rooms);
+    }
+
+    private static Map<BlockPos, Draft.Cell> merged(Collection<Geometry> rooms) {
         Map<BlockPos, Draft.Cell> cells = new LinkedHashMap<>();
         Map<BlockPos, Integer> priorities = new HashMap<>();
-        Map<String, List<BlockPos>> marks = new LinkedHashMap<>();
-        for (Geometry room : rooms.values()) {
+        for (Geometry room : rooms) {
             for (Draft.Cell cell : room.cells().values()) {
                 BlockPos at = cell.offset();
-                marks.computeIfAbsent("label:room:" + room.room().id(), ignored -> new ArrayList<>()).add(at);
                 int priority = priority(room, cell);
                 if (priority > priorities.getOrDefault(at, -1)) {
                     priorities.put(at, priority);
@@ -362,6 +398,23 @@ public final class ShipAssemblies {
                 }
             }
         }
+        return cells;
+    }
+
+    public Compiled compile(ShipAssembly assembly, String name, long gameTime) {
+        Map<UUID, Geometry> rooms = geometries(assembly);
+        Check check = check(assembly, rooms, null, ignored -> true);
+        if (!check.problems().isEmpty()) {
+            throw new IllegalArgumentException(String.join("; ", check.problems()));
+        }
+        Map<String, List<BlockPos>> marks = new LinkedHashMap<>();
+        for (Geometry room : rooms.values()) {
+            for (Draft.Cell cell : room.cells().values()) {
+                marks.computeIfAbsent("label:room:" + room.room().id(), ignored -> new ArrayList<>())
+                    .add(cell.offset());
+            }
+        }
+        Map<BlockPos, Draft.Cell> cells = merged(rooms.values());
         for (ShipAssembly.Net net : assembly.nets()) {
             for (ShipAssembly.RouteCell cell : net.cells()) {
                 cells.put(cell.at(), new Draft.Cell(cell.at(), cell.state()));
