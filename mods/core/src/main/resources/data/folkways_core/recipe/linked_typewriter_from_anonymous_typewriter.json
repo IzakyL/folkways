@@ -1,0 +1,16 @@
+{
+  "neoforge:conditions": [
+    { "type": "neoforge:mod_loaded", "modid": "create" },
+    { "type": "neoforge:mod_loaded", "modid": "simulated" }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "folkways_core:anonymous_typewriter"
+    }
+  ],
+  "result": {
+    "id": "simulated:linked_typewriter",
+    "count": 1
+  }
+}

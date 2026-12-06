@@ -213,7 +213,7 @@ With Create installed, Vanilla adds the **Drop Launch Gate**, the **Crew Pod** a
 loaded into the gate by contraptions or the CBC Cannon Loader. The Supply Pod lands as a 27-slot container,
 keeping its contents through flight. Create: Liberate 26.2.607-fix1 optionally adds the **Emplacement Pod**.
 
-With Create installed, an **Anonymous Typewriter** links **Control Terminals** to one resident duty seat.
+With Create and Create Simulated (bundled with Create Aeronautics) installed, an **Anonymous Typewriter** links **Control Terminals** to one resident duty seat.
 
 ## Building from source
 

@@ -1,12 +1,56 @@
 {
-  "parent": "minecraft:block/cube",
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:composite",
+  "render_type": "minecraft:cutout",
   "textures": {
-    "particle": "minecraft:block/iron_block",
-    "down": "minecraft:block/iron_block",
-    "up": "minecraft:block/iron_block",
-    "north": "minecraft:block/observer_front",
-    "south": "minecraft:block/iron_block",
-    "east": "minecraft:block/iron_block",
-    "west": "minecraft:block/iron_block"
+    "particle": "create:block/brass_casing"
+  },
+  "children": {
+    "typewriter": {
+      "parent": "simulated:block/linked_typewriter/item",
+      "render_type": "minecraft:cutout",
+      "textures": {
+        "2": "create:block/brass_block"
+      }
+    },
+    "carriage": {
+      "parent": "simulated:block/linked_typewriter/carriage",
+      "render_type": "minecraft:cutout"
+    },
+    "badge": {
+      "textures": {
+        "badge": "folkways_core:block/direct_link_plate"
+      },
+      "elements": [
+        {
+          "name": "DirectLinkBadge",
+          "from": [5, 0.5, -0.02],
+          "to": [11, 2.5, -0.02],
+          "faces": {
+            "north": { "uv": [0, 0, 16, 16], "texture": "#badge" }
+          }
+        }
+      ]
+    },
+    "sheet": {
+      "textures": {
+        "paper": "folkways_core:block/typewriter_paper"
+      },
+      "elements": [
+        {
+          "name": "BlankSheet",
+          "from": [3, 9.3, 9.65],
+          "to": [13, 14.5, 9.8],
+          "rotation": { "angle": 45, "axis": "x", "origin": [8, 9, 9.9] },
+          "faces": {
+            "north": { "uv": [0, 0, 16, 16], "texture": "#paper" },
+            "south": { "uv": [0, 0, 16, 16], "texture": "#paper" },
+            "up": { "uv": [3, 1, 13, 1.25], "texture": "#paper" },
+            "east": { "uv": [1, 1, 1.25, 6], "texture": "#paper" },
+            "west": { "uv": [1, 1, 1.25, 6], "texture": "#paper" }
+          }
+        }
+      ]
+    }
   }
 }

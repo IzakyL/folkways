@@ -12,6 +12,7 @@ server and every client.
 | Mod | Folkways jar | Adds |
 |---|---|---|
 | [Create](https://modrinth.com/mod/create) [6.0.7,7.0) | Core / Vanilla | Schematic building, trains, elevators, rail laying, ordering through package networks, fan stream readings for facilities, drop pods |
+| Create Simulated 1.3.2+ (also bundled with Create Aeronautics), with Create | Core | Control hubs: an Anonymous Typewriter linking Control Terminals to one resident seat |
 | [Create: FireFighting Additions](https://modrinth.com/mod/create-firefighting-additions) 0.2.3-beta+ | Core / Vanilla | Extinguishers and hydrant hoses for damage control |
 | [Create Big Cannons](https://modrinth.com/mod/create-big-cannons) 5.11.7 | Core | Facility controls and readings for cannon mounts, autocannons and drop mortars |
 | Create: Liberate 26.2.607-fix1 | Vanilla | Optional equipment and effect pods |
@@ -93,13 +94,14 @@ Core keeps residents from walking into moving contraptions. With Create installe
 - **Cranks and valve handles.** A Hand Crank or Valve Handle can be a facility control. A resident stands at it and
   turns it a set number of uses, forward or backward, so a routine can open a door or swing a bearing that the
   handle drives. A valve handle will not turn while another source drives its network.
-- **Control hubs.** Craft an **Anonymous Typewriter** with paper and an iron ingot. Hold it and right-click
-  empty-frequency Redstone Link receivers, then place it to bind the converted **Control Terminals**. Put a
+- **Control hubs.** Needs Create Simulated, which Create Aeronautics bundles. Craft an **Anonymous Typewriter**
+  from one Simulated **Linked Typewriter**, and craft it back the same way. Hold it and right-click empty-frequency Redstone Link receivers, then place it to bind the converted **Control Terminals**. Put a
   Create seat against the marked face. A facility run can call a resident to that seat to operate the terminals.
   Vacant terminals return to level 0, emitted as strength 15 beside an Adjustable Chain Gearshift or Analog
-  Transmission. Breaking the typewriter restores its receivers. Scripts, including a drawing's `on_built`, can
-  set the same links through the state path `blocks/<realm>/<x>,<y>,<z>/links`: a list of terminal cells in the
-  typewriter's own structure. Empty-frequency receivers are converted, and deleting the path restores them.
+  Transmission. Unlike Simulated's Linked Typewriter, each terminal is linked to its typewriter directly, with no
+  frequencies or bound keys. Breaking the typewriter restores its receivers. Scripts, including a drawing's
+  `on_built`, can set the same links through the state path `blocks/<realm>/<x>,<y>,<z>/links`: a list of terminal
+  cells in the typewriter's own structure. Empty-frequency receivers are converted, and deleting the path restores them.
 - **Fan streams.** A facility can read what an encased fan's stream does at a depot or belt in its line and how
   many items held there it can still change, so a facility built around a fan can work with it.
 

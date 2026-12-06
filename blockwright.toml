@@ -1052,6 +1052,21 @@ device = "auto"
 width = 1280
 height = 900
 
+# Every content registration together: Airline's mods plus Create Aeronautics, whose bundled Simulated adds the
+# control hub blocks.
+[profile.content.mods]
+folkways_airline = { target = ["server", "client"] }
+sable = { target = ["server", "client"] }
+create-aeronautics = { target = ["server", "client"] }
+
+[profile.content.neoforge.client]
+options = { guiScale = "2", overrideWidth = "1280", overrideHeight = "900", lang = "zh_cn", tutorialStep = "none", pauseOnLostFocus = "false" }
+
+[profile.content.neoforge.client.display]
+device = "auto"
+width = 1280
+height = 900
+
 # Diesel flight verification only; excluded from default instances.
 
 # The airport and Superb Warfare vehicle promo: Airline's patterns and tower, Vanilla's vehicle units, and Distant Horizons.

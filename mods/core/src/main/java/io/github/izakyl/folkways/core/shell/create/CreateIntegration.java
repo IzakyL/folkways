@@ -49,7 +49,9 @@ public final class CreateIntegration {
         CreateCranks.install();
         CreateMechanisms.install();
         CreateFans.install();
-        ControlHub.install(bus);
+        if (OptionalIntegrations.SIMULATED.enabled()) {
+            ControlHub.install(bus);
+        }
         CreateLinkages.install();
         SchematicPrinter.install(new CreateSchematicPlacement());
         bus.addListener(Declaring.class, event -> event.passage(new RailPassage()));

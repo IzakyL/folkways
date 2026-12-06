@@ -1,12 +1,8 @@
 {
-  "parent": "minecraft:block/cube",
+  "parent": "minecraft:block/cube_bottom_top",
   "textures": {
-    "particle": "minecraft:block/barrel_side",
-    "down": "minecraft:block/barrel_bottom",
-    "up": "minecraft:block/lodestone_top",
-    "north": "minecraft:block/barrel_top",
-    "south": "minecraft:block/barrel_side",
-    "east": "minecraft:block/barrel_side",
-    "west": "minecraft:block/barrel_side"
+    "side": "folkways_vanilla:block/creative_supply_box_side",
+    "top": "folkways_vanilla:block/creative_supply_box_top",
+    "bottom": "folkways_vanilla:block/creative_supply_box_bottom"
   }
 }
