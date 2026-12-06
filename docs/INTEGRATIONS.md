@@ -153,11 +153,10 @@ building's `launch` action (state path `buildings/<id>/actions/<name>`, `{"do": 
 A ship can also grow from modules. Marking a box aboard offers the modules of a ship style, such as Vanilla's
 `airship` (with Create and Create Simulated): the module docks at the nearest socket it can join, and corridors and shafts
 are built to the sockets already aboard before it. Completed modules link their own terminals wirelessly to the helm.
-With Create Aeronautics and its bundled Offroad, the airship's flight modules are working machines: the **Ship power
+With Create Aeronautics, the airship's flight modules are working machines: the **Ship power
 room**'s portable engine burns fuel fed through its hopper and drives the ship's shafts, a **Propeller engine**'s sails
-assemble into a spinning propeller while its clutch is closed, a **Lift balloon**'s hot air burner fills its envelope,
-and **Landing gear** hangs tyred wheel mounts under the deck. From the helm, the crew stops the propellers, sets the
-burners' heat, and brakes and steers the wheels.
+assemble into a spinning propeller while its clutch is closed, and a **Lift balloon**'s hot air burner fills its
+envelope. From the helm, the crew stops the propellers and sets the burners' heat.
 The ship's card says which modules cannot be walked to, which sockets are not joined, which terminals have no helm,
 and what the control linkage refuses, with the ship's mass and centre of mass; none of
 it stops a module being placed.

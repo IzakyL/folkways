@@ -336,35 +336,4 @@ public final class ShipModuleGameTests {
                 assertReaches(helper, deck, analyze(deck, lift), burner, Linkage.Effect.redstone);
             }).thenSucceed();
     }
-
-    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 400)
-    public static void theHelmBrakesAndSteersTheLandingGear(GameTestHelper helper) {
-        var deck = SableShipyardGameTests.deck(helper, new BlockPos(280, 100, 200), 8);
-        ServerLevel level = deck.level();
-        Colony colony = Colonies.mint(level.getServer());
-        Cleanup.on(helper, colony::raze);
-        var raised = raiseAll(deck, colony, List.of(
-            new Object[] {COCKPIT, new BlockPos(0, 0, -2), Direction.NORTH},
-            new Object[] {GEAR, new BlockPos(0, 0, 3), Direction.NORTH}));
-        helper.startSequence()
-            .thenWaitUntil(AsyncWait.until(helper, raised::isDone, "modules raised"))
-            .thenExecute(() -> {
-                assertRaised(helper, raised, 2);
-                Building gear = built(colony, GEAR);
-                helper.assertValueEqual(marked(gear, "terminal").size(), 6, "each wheel brakes and steers both ways");
-                assertHelmLinks(helper, deck, colony, gear);
-                List<BlockPos> wheels = marked(gear, "wheel");
-                helper.assertValueEqual(wheels.size(), 2, "two wheels");
-                var result = analyze(deck, gear);
-                for (BlockPos wheel : wheels) {
-                    var mount = level.getBlockEntity(deck.stored(wheel));
-                    helper.assertTrue(mount != null && mount.saveWithoutMetadata(level.registryAccess())
-                        .getCompound("CurrentStack").getString("id").equals("offroad:tire"), "the mount holds a tire");
-                    for (Linkage.Effect effect : List.of(Linkage.Effect.wheel_brake, Linkage.Effect.wheel_steer_left,
-                            Linkage.Effect.wheel_steer_right)) {
-                        assertReaches(helper, deck, result, wheel, effect);
-                    }
-                }
-            }).thenSucceed();
-    }
 }

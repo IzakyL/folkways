@@ -7,7 +7,6 @@ modules = {
     "ship_power": [],
     "ship_engine": ["aeronautics"],
     "ship_lift": ["aeronautics"],
-    "ship_gear": ["offroad"],
     "ship_cabin": [],
     "ship_droppod": [],
 }
