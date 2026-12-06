@@ -1,10 +1,13 @@
 package io.github.izakyl.folkways.core.build.ship.client;
 
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Scene;
+import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvent;
 import com.lowdragmc.lowdraglib2.utils.data.BlockInfo;
 import com.lowdragmc.lowdraglib2.utils.virtuallevel.TrackedDummyWorld;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import io.github.izakyl.folkways.core.build.ship.RoomPort;
 import io.github.izakyl.folkways.core.build.ship.ShipAssembly;
 import java.util.LinkedHashMap;
@@ -15,17 +18,20 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Vector3f;
 
 /**
- * The ship being drawn, in a world of its own: its rooms' blocks, a marker in front of each free port (coloured by
- * what it needs or offers, edged by its type), the room picked and any place an edit was refused.
+ * The ship being drawn, in a world of its own: its rooms' blocks, a plug on the wall face of each free port (coloured
+ * by the port's type), the room picked, the ship's centre of mass and any place an edit was refused.
  */
 @OnlyIn(Dist.CLIENT)
 final class ShipScene extends Scene {
@@ -36,13 +42,18 @@ final class ShipScene extends Scene {
 
     // Markers are barriers: unseen, but the pointer finds them as it finds any block.
     private static final BlockState MARKER = Blocks.BARRIER.defaultBlockState();
-    private static final float INSET = 0.22f;
+    // LDLib2's camera is perspective with this vertical field of view.
+    private static final double FOV = Math.toRadians(60);
+    // How much of the view the framed ship may take, edge to edge.
+    private static final double FILL = 0.86;
+    private static final float WHEEL = 1.15f;
 
     private final TrackedDummyWorld world = new TrackedDummyWorld();
     private final Map<BlockPos, Mark> marks = new LinkedHashMap<>();
     private Optional<BoundingBox> picked = Optional.empty();
     private Optional<ShipAssembly.End> port = Optional.empty();
     private List<BoundingBox> refused = List.of();
+    private Optional<SableBalance.Balance> balance = Optional.empty();
     private boolean framed;
 
     ShipScene() {
@@ -68,6 +79,8 @@ final class ShipScene extends Scene {
             }
         }
         world.addBlocks(laid);
+        balance = SableBalance.of(cells.entrySet().stream().filter(entry -> !entry.getValue().isAir())
+            .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)));
         // Laying the blocks turns LDLib2's camera on them afresh; the player's own view is kept.
         Vector3f center = getCenter() == null ? null : new Vector3f(getCenter());
         float zoom = getZoom();
@@ -75,22 +88,87 @@ final class ShipScene extends Scene {
         float pitch = getRotationPitch();
         setRenderedCore(laid.keySet());
         if (framed && center != null) {
+            setCameraYawAndPitch(yaw, pitch);
             setCenter(center);
             setZoom(zoom);
-            setCameraYawAndPitch(yaw, pitch);
         }
         if (!framed && !laid.isEmpty()) {
             framed = true;
-            frame(BoundingBox.encapsulatingPositions(laid.keySet()).orElseThrow());
             setCameraYawAndPitch(135, 30);
+            frame(BoundingBox.encapsulatingPositions(laid.keySet()).orElseThrow());
         }
     }
 
-    /** Turns the camera on a box, from far enough off to take it all in. */
+    Optional<SableBalance.Balance> balance() {
+        return balance;
+    }
+
+    /**
+     * Turns the camera on a box from where it fills most of the view: each corner is seen from the present angle and
+     * the camera stands just far enough off for all of them, then slides so the box sits in the middle.
+     */
     void frame(BoundingBox box) {
-        setCenter(new Vector3f((box.minX() + box.maxX() + 1) / 2f, (box.minY() + box.maxY() + 1) / 2f,
-            (box.minZ() + box.maxZ() + 1) / 2f));
-        setZoom(Math.max(box.getXSpan(), Math.max(box.getYSpan(), box.getZSpan())) * 1.1f + 5f);
+        Vec3 middle = new Vec3((box.minX() + box.maxX() + 1) / 2.0, (box.minY() + box.maxY() + 1) / 2.0,
+            (box.minZ() + box.maxZ() + 1) / 2.0);
+        double yaw = Math.toRadians(getRotationYaw());
+        double pitch = Math.toRadians(getRotationPitch());
+        Vec3 back = new Vec3(Math.cos(yaw), Math.tan(pitch), Math.sin(yaw)).normalize();
+        Vec3 right = back.scale(-1).cross(new Vec3(0, 1, 0)).normalize();
+        Vec3 up = right.cross(back.scale(-1)).normalize();
+        double width = getContentWidth();
+        double height = getContentHeight();
+        double aspect = width > 1 && height > 1 ? width / height : 1;
+        double tall = Math.tan(FOV / 2) * FILL;
+        double wide = tall * aspect;
+        double distance = 1;
+        for (int pass = 0; pass < 3; pass++) {
+            distance = 1;
+            for (Vec3 corner : corners(box)) {
+                Vec3 off = corner.subtract(middle);
+                double near = off.dot(back);
+                distance = Math.max(distance, near + Math.abs(off.dot(right)) / wide);
+                distance = Math.max(distance, near + Math.abs(off.dot(up)) / tall);
+            }
+            // Nearer corners look bigger; the middle of what is seen is moved back to the middle of the view.
+            double left = Double.MAX_VALUE;
+            double rightmost = -Double.MAX_VALUE;
+            double low = Double.MAX_VALUE;
+            double high = -Double.MAX_VALUE;
+            for (Vec3 corner : corners(box)) {
+                Vec3 off = corner.subtract(middle);
+                double depth = distance - off.dot(back);
+                left = Math.min(left, off.dot(right) / depth);
+                rightmost = Math.max(rightmost, off.dot(right) / depth);
+                low = Math.min(low, off.dot(up) / depth);
+                high = Math.max(high, off.dot(up) / depth);
+            }
+            middle = middle.add(right.scale((left + rightmost) / 2 * distance))
+                .add(up.scale((low + high) / 2 * distance));
+        }
+        setCenter(new Vector3f((float) middle.x, (float) middle.y, (float) middle.z));
+        setZoom((float) distance);
+    }
+
+    private static List<Vec3> corners(BoundingBox box) {
+        double x0 = box.minX();
+        double y0 = box.minY();
+        double z0 = box.minZ();
+        double x1 = box.maxX() + 1;
+        double y1 = box.maxY() + 1;
+        double z1 = box.maxZ() + 1;
+        return List.of(new Vec3(x0, y0, z0), new Vec3(x1, y0, z0), new Vec3(x0, y1, z0), new Vec3(x1, y1, z0),
+            new Vec3(x0, y0, z1), new Vec3(x1, y0, z1), new Vec3(x0, y1, z1), new Vec3(x1, y1, z1));
+    }
+
+    // LDLib2 steps the distance by half a block a notch, which a ship twenty blocks off hardly feels; a notch here
+    // moves the camera by a share of its distance, near or far.
+    @Override
+    protected void onMouseWheel(UIEvent event) {
+        if (event.target != this || event.deltaY == 0) {
+            return;
+        }
+        setZoom(Mth.clamp(getZoom() * (event.deltaY < 0 ? WHEEL : 1 / WHEEL), 2f, 400f));
+        event.stopPropagation();
     }
 
     void unframe() {
@@ -115,45 +193,83 @@ final class ShipScene extends Scene {
         refused = List.copyOf(where);
     }
 
-    static int roleColor(RoomPort port) {
-        return port.needs() && port.offers() ? ShipLook.BOTH : port.needs() ? ShipLook.NEEDS : ShipLook.OFFERS;
-    }
-
     @Override
     protected void renderBeforeBatchEnd(MultiBufferSource buffers, float partialTicks) {
         PoseStack pose = new PoseStack();
-        VertexConsumer fill = buffers.getBuffer(RenderType.debugFilledBox());
+        Optional<Mark> under = hovered();
+        // Through the walls first, faintly, so a port round the back is still to be found.
+        VertexConsumer through = buffers.getBuffer(Xray.FILL);
         for (Mark mark : marks.values()) {
-            boolean chosen = port.filter(mark.end()::equals).isPresent();
-            float inset = chosen ? INSET / 2 : INSET;
-            BlockPos at = mark.at();
-            int color = roleColor(mark.port());
-            LevelRenderer.addChainedFilledBoxVertices(pose, fill, at.getX() + inset, at.getY() + inset,
-                at.getZ() + inset, at.getX() + 1 - inset, at.getY() + 1 - inset, at.getZ() + 1 - inset,
-                red(color), green(color), blue(color), chosen ? 0.85f : 0.55f);
+            fill(pose, through, plug(mark, false), ShipLook.typeColor(mark.port().type()), 0.16f);
         }
+        balance.ifPresent(found -> fill(pose, through, new AABB(found.centre(), found.centre()).inflate(0.22),
+            ShipLook.BALANCE, 0.9f));
+        // A refused place is usually inside the ship, where the rooms would meet; it shows through the walls.
         for (BoundingBox box : refused) {
-            int color = ShipLook.CLASH;
-            LevelRenderer.addChainedFilledBoxVertices(pose, fill, box.minX() - 0.01, box.minY() - 0.01,
-                box.minZ() - 0.01, box.maxX() + 1.01, box.maxY() + 1.01, box.maxZ() + 1.01,
-                red(color), green(color), blue(color), 0.35f);
+            fill(pose, through, AABB.of(box).inflate(0.01), ShipLook.CLASH, 0.3f);
         }
+
+        VertexConsumer solid = buffers.getBuffer(RenderType.debugFilledBox());
+        for (Mark mark : marks.values()) {
+            boolean lit = chosen(mark) || under.filter(mark::equals).isPresent();
+            fill(pose, solid, plug(mark, lit), ShipLook.typeColor(mark.port().type()), lit ? 0.95f : 0.75f);
+        }
+
         VertexConsumer lines = buffers.getBuffer(RenderType.lines());
         for (Mark mark : marks.values()) {
-            int color = ShipLook.typeColor(mark.port().type());
-            LevelRenderer.renderLineBox(pose, lines, new AABB(mark.at()).deflate(0.04), red(color), green(color),
-                blue(color), 1f);
+            boolean over = under.filter(mark::equals).isPresent();
+            int edge = chosen(mark) ? ShipLook.PICKED : over ? 0xFFFFFF : 0x15181C;
+            outline(pose, lines, plug(mark, chosen(mark) || over).inflate(0.01), edge);
         }
-        picked.ifPresent(box -> {
-            int color = ShipLook.PICKED;
-            LevelRenderer.renderLineBox(pose, lines, AABB.of(box).inflate(0.03), red(color), green(color),
-                blue(color), 1f);
-        });
+        picked.ifPresent(box -> outline(pose, lines, AABB.of(box).inflate(0.03), ShipLook.PICKED));
+
+        VertexConsumer cross = buffers.getBuffer(Xray.LINES);
         for (BoundingBox box : refused) {
-            int color = ShipLook.CLASH;
-            LevelRenderer.renderLineBox(pose, lines, AABB.of(box).inflate(0.02), red(color), green(color),
-                blue(color), 1f);
+            outline(pose, cross, AABB.of(box).inflate(0.02), ShipLook.CLASH);
         }
+        balance.ifPresent(found -> {
+            Vec3 at = found.centre();
+            outline(pose, cross, new AABB(at.x - 1.2, at.y, at.z, at.x + 1.2, at.y, at.z), ShipLook.BALANCE);
+            outline(pose, cross, new AABB(at.x, at.y - 1.2, at.z, at.x, at.y + 1.2, at.z), ShipLook.BALANCE);
+            outline(pose, cross, new AABB(at.x, at.y, at.z - 1.2, at.x, at.y, at.z + 1.2), ShipLook.BALANCE);
+        });
+    }
+
+    private boolean chosen(Mark mark) {
+        return port.filter(mark.end()::equals).isPresent();
+    }
+
+    /**
+     * A port's marker: a square plug standing out from the wall face the port is on, filling most of the face, so it
+     * reads from the side as well as head on. One lit up stands out further and wider.
+     */
+    static AABB plug(Mark mark, boolean lit) {
+        Direction face = mark.port().face();
+        double margin = lit ? 0.02 : 0.1;
+        double depth = lit ? 0.8 : 0.62;
+        BlockPos at = mark.at();
+        double[] low = {at.getX() + margin, at.getY() + margin, at.getZ() + margin};
+        double[] high = {at.getX() + 1 - margin, at.getY() + 1 - margin, at.getZ() + 1 - margin};
+        int axis = face.getAxis().ordinal();
+        double wall = face.getAxisDirection() == Direction.AxisDirection.POSITIVE ? at.get(face.getAxis())
+            : at.get(face.getAxis()) + 1;
+        if (face.getAxisDirection() == Direction.AxisDirection.POSITIVE) {
+            low[axis] = wall;
+            high[axis] = wall + depth;
+        } else {
+            low[axis] = wall - depth;
+            high[axis] = wall;
+        }
+        return new AABB(low[0], low[1], low[2], high[0], high[1], high[2]);
+    }
+
+    private static void fill(PoseStack pose, VertexConsumer buffer, AABB box, int color, float alpha) {
+        LevelRenderer.addChainedFilledBoxVertices(pose, buffer, box.minX, box.minY, box.minZ, box.maxX, box.maxY,
+            box.maxZ, red(color), green(color), blue(color), alpha);
+    }
+
+    private static void outline(PoseStack pose, VertexConsumer buffer, AABB box, int color) {
+        LevelRenderer.renderLineBox(pose, buffer, box, red(color), green(color), blue(color), 1f);
     }
 
     private static float red(int color) {
@@ -166,5 +282,27 @@ final class ShipScene extends Scene {
 
     private static float blue(int color) {
         return (color & 0xFF) / 255f;
+    }
+
+    /** Render types that draw over the ship's blocks rather than behind them. */
+    private static final class Xray extends RenderType {
+
+        static final RenderType FILL = create("folkways_ship_xray_fill", DefaultVertexFormat.POSITION_COLOR,
+            VertexFormat.Mode.TRIANGLE_STRIP, 4096, false, true, CompositeState.builder()
+                .setShaderState(POSITION_COLOR_SHADER).setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                .setDepthTestState(NO_DEPTH_TEST).setWriteMaskState(COLOR_WRITE).setCullState(NO_CULL)
+                .createCompositeState(false));
+
+        static final RenderType LINES = create("folkways_ship_xray_lines", DefaultVertexFormat.POSITION_COLOR_NORMAL,
+            VertexFormat.Mode.LINES, 1024, false, false, CompositeState.builder()
+                .setShaderState(RENDERTYPE_LINES_SHADER).setLineState(new LineStateShard(java.util.OptionalDouble.of(2)))
+                .setLayeringState(VIEW_OFFSET_Z_LAYERING).setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                .setDepthTestState(NO_DEPTH_TEST).setWriteMaskState(COLOR_WRITE)
+                .setCullState(NO_CULL).createCompositeState(false));
+
+        private Xray(String name, VertexFormat format, VertexFormat.Mode mode, int size, boolean crumbling,
+                boolean sorted, Runnable setup, Runnable clear) {
+            super(name, format, mode, size, crumbling, sorted, setup, clear);
+        }
     }
 }

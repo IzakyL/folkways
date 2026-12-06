@@ -2,8 +2,8 @@ package io.github.izakyl.folkways.core.build.ship.client;
 
 import io.github.izakyl.folkways.core.build.draft.Face;
 import io.github.izakyl.folkways.core.build.draft.Patterns;
-import io.github.izakyl.folkways.core.build.ship.RoomPort;
 import io.github.izakyl.folkways.core.front.api.Schema;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -20,14 +20,17 @@ final class ShipLook {
 
     static final String TOKEN = "folkways.ship_editor";
 
-    static final int NEEDS = 0xFF8F7A;
-    static final int OFFERS = 0x9BDB7F;
-    static final int BOTH = 0x8CC8FF;
+    static final int LACK = 0xFF8F7A;
+    static final int GOOD = 0x9BDB7F;
     static final int PICKED = 0xF2C45A;
     static final int CLASH = 0xFF4A3A;
 
-    private static final Map<String, Integer> TYPES = Map.of("walk", 0xF0EEE6, "shaft", 0xD08A3A,
-        "chain", 0xB8B8C8, "ae2", 0xB57CFF, "rs2", 0xE04848, "mount", 0x5A5A5A);
+    static final int BALANCE = 0xFFD23C;
+
+    /** The port types in the order the legend lists them, each with the colour its markers wear. */
+    static final List<String> TYPE_ORDER = List.of("walk", "shaft", "chain", "ae2", "rs2", "mount");
+    private static final Map<String, Integer> TYPES = Map.of("walk", 0xF4F1E6, "shaft", 0xF08A2E,
+        "chain", 0x6FA8FF, "ae2", 0xC184FF, "rs2", 0xFF5A5A, "mount", 0x52D6C2);
 
     // Rooms of the stock style wear what they hold; any other wears paper.
     private static final Map<String, Item> ICONS = Map.of("ship_cockpit", Items.COMPASS,
@@ -43,11 +46,6 @@ final class ShipLook {
 
     static Component type(String type) {
         return Component.translatable(TOKEN + ".port." + type);
-    }
-
-    static Component role(RoomPort port) {
-        return Component.translatable(TOKEN + ".role." + (port.needs() && port.offers() ? "both"
-            : port.needs() ? "needs" : "offers"));
     }
 
     static ItemStack icon(ResourceLocation pattern) {

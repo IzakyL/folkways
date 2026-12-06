@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.core.build.ship.client;
 import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
@@ -15,6 +16,8 @@ import io.github.izakyl.folkways.core.build.draft.Chosen;
 import io.github.izakyl.folkways.core.build.draft.Draft;
 import io.github.izakyl.folkways.core.build.draft.Pattern;
 import io.github.izakyl.folkways.core.build.draft.Patterns;
+import io.github.izakyl.folkways.core.build.draft.client.KnobValues;
+import io.github.izakyl.folkways.core.build.district.client.DistrictKnobs;
 import io.github.izakyl.folkways.core.build.ship.RoomPort;
 import io.github.izakyl.folkways.core.build.ship.ShipAssemblies;
 import io.github.izakyl.folkways.core.build.ship.ShipAssembly;
@@ -106,6 +109,7 @@ public final class ShipEditor {
     private final Button undo = new Button();
     private final Button save = new Button();
     private Pane pane;
+    private Dialog picker;
 
     private ShipEditor(ShipAssembly assembly, Target target, ShipStyle style) {
         this.assembly = assembly;
@@ -201,13 +205,8 @@ public final class ShipEditor {
         UIElement legend = Rows.page();
         legend.layout(layout -> layout.gapAll(1).flexShrink(0));
         legend.addChildren(Rows.group(Component.translatable(TOKEN + ".legend")));
-        for (String role : List.of("needs", "offers", "both")) {
-            int color = switch (role) {
-                case "needs" -> ShipLook.NEEDS;
-                case "offers" -> ShipLook.OFFERS;
-                default -> ShipLook.BOTH;
-            };
-            legend.addChildren(swatch(color, Component.translatable(TOKEN + ".role." + role)));
+        for (String type : ShipLook.TYPE_ORDER) {
+            legend.addChildren(swatch(ShipLook.typeColor(type), ShipLook.type(type)));
         }
         return legend;
     }
@@ -310,14 +309,17 @@ public final class ShipEditor {
             missingRooms();
             return;
         }
+        if (port.isEmpty() && room.isPresent()) {
+            fillPorts(room.get());
+            return;
+        }
         if (port.isEmpty()) {
             roomsSaying.setText(Component.translatable(TOKEN + ".rooms.pick_port"));
             missingRooms();
             return;
         }
         RoomPort chosen = drawn.get(port.get().room()).ports().get(port.get().port());
-        roomsSaying.setText(Component.translatable(TOKEN + ".rooms.fits", ShipLook.type(chosen.type()),
-            ShipLook.role(chosen)));
+        roomsSaying.setText(Component.translatable(TOKEN + ".rooms.fits", ShipLook.type(chosen.type())));
         Map<ResourceLocation, ShipAssemblies.Snap> fitting = new LinkedHashMap<>();
         for (ShipAssemblies.Snap snap : assemblies.candidates(assembly, port.get(), style, loaded)) {
             fitting.putIfAbsent(snap.room().pattern(), snap);
@@ -330,6 +332,37 @@ public final class ShipEditor {
             room = Optional.of(snap.room().id());
             change(ShipEdits.add(assemblies, assembly, snap));
         })));
+    }
+
+    // The picked room's ports, free or joined and to what; a free one is picked as in the view.
+    private void fillPorts(UUID id) {
+        ShipAssembly.Room picked = find(id);
+        ShipAssemblies.Geometry geometry = drawn.get(id);
+        roomsSaying.setText(Component.translatable(TOKEN + ".ports", ShipLook.title(picked.pattern())));
+        for (var entry : geometry.ports().entrySet()) {
+            ShipAssembly.End end = new ShipAssembly.End(id, entry.getKey());
+            Optional<ShipAssembly.End> other = assembly.joins().stream()
+                .filter(join -> join.first().equals(end) || join.second().equals(end))
+                .map(join -> join.first().equals(end) ? join.second() : join.first()).findFirst();
+            boolean free = check.free().contains(end);
+            Component state = other.<Component>map(far -> Component.translatable(TOKEN + ".ports.joined",
+                    ShipLook.title(find(far.room()).pattern())))
+                .orElse(Component.translatable(TOKEN + ".ports.free"));
+            Component text = Component.translatable(TOKEN + ".port.state", ShipLook.type(entry.getValue().type()),
+                state);
+            Button row = line(text, ShipLook.typeColor(entry.getValue().type()), () -> {
+                if (free) {
+                    port = Optional.of(end);
+                    room = Optional.empty();
+                    refresh();
+                } else {
+                    other.ifPresent(far -> focus(far.room()));
+                }
+            });
+            Tokens.name(row, TOKEN + ".port." + entry.getKey());
+            rooms.addChildren(row);
+        }
+        rooms.addChildren(Rows.note(Component.translatable(TOKEN + ".ports.hint")));
     }
 
     // Rooms of the style that wait on a mod this game lacks, shown dim with what they wait on.
@@ -434,11 +467,24 @@ public final class ShipEditor {
                 Tokens.name(box, TOKEN + ".knob." + flag.key());
                 row.addChildren(box);
             }
-            default -> {
-                return Optional.empty();
-            }
+            case Schema.Setting.Choice choice -> row.addChildren(others(picked, choice));
+            case Schema.Setting.Items items -> row.addChildren(others(picked, items));
         }
         return Optional.of(row);
+    }
+
+    // A choice or a list of items, with the pickers the drawing page uses; each pick is tried on the ship at once.
+    private UIElement others(ShipAssembly.Room picked, Schema.Setting setting) {
+        Pattern pattern = Patterns.find(picked.pattern()).orElseThrow();
+        KnobValues values = KnobValues.restore(pattern.knobs(), picked.knobs());
+        UIElement control = DistrictKnobs.control(setting, pattern.face(), values,
+            () -> retune(picked, tag -> {
+                CompoundTag saved = values.save(pattern.knobs());
+                tag.getAllKeys().clear();
+                tag.merge(saved);
+            }), opened -> picker = opened);
+        Tokens.name(control, TOKEN + ".knob." + setting.key());
+        return control;
     }
 
     private static Button step(String sign, boolean active, Runnable pressed) {
@@ -450,7 +496,7 @@ public final class ShipEditor {
     }
 
     private void retune(ShipAssembly.Room picked, java.util.function.Consumer<CompoundTag> turned) {
-        CompoundTag knobs = picked.knobs();
+        CompoundTag knobs = picked.knobs().copy();
         turned.accept(knobs);
         try {
             switch (ShipEdits.retune(assemblies, assembly, picked.id(), knobs)) {
@@ -500,7 +546,7 @@ public final class ShipEditor {
             if (lack.getValue() > 1) {
                 text = Component.translatable(TOKEN + ".check.times", text, lack.getValue());
             }
-            checks.addChildren(line(text, ShipLook.NEEDS, () -> focus(unmet.end().room())));
+            checks.addChildren(line(text, ShipLook.LACK, () -> focus(unmet.end().room())));
         }
         for (ShipAssemblies.Clash clash : check.clashes()) {
             checks.addChildren(line(Component.translatable(TOKEN + ".check.overlap",
@@ -527,7 +573,7 @@ public final class ShipEditor {
                 () -> { }));
         }
         if (lacking().isEmpty() && check.problems().isEmpty()) {
-            checks.addChildren(line(Component.translatable(TOKEN + ".check.ready"), ShipLook.OFFERS, () -> { }));
+            checks.addChildren(line(Component.translatable(TOKEN + ".check.ready"), ShipLook.GOOD, () -> { }));
         }
         checks.addChildren(Rows.note(Component.translatable(TOKEN + ".check.free", check.free().size())));
         BoundingBox whole = BoundingBox.encapsulatingBoxes(drawn.values().stream()
@@ -536,6 +582,16 @@ public final class ShipEditor {
             checks.addChildren(Rows.note(Component.translatable(TOKEN + ".check.whole", whole.getXSpan(),
                 whole.getYSpan(), whole.getZSpan(), assemblies.cells(drawn.values()).values().stream()
                     .filter(cell -> !cell.state().isAir()).count())));
+            // Sable's own block masses; without Sable nothing is told rather than a guess.
+            scene.balance().ifPresent(balance -> {
+                net.minecraft.world.phys.Vec3 middle = new net.minecraft.world.phys.Vec3(
+                    (whole.minX() + whole.maxX() + 1) / 2.0, (whole.minY() + whole.maxY() + 1) / 2.0,
+                    (whole.minZ() + whole.maxZ() + 1) / 2.0);
+                checks.addChildren(Rows.note(Component.translatable(TOKEN + ".check.mass",
+                    String.format(java.util.Locale.ROOT, "%.0f", balance.mass()))));
+                checks.addChildren(Rows.note(Component.translatable(TOKEN + ".check.balance",
+                    String.format(java.util.Locale.ROOT, "%.1f", balance.centre().distanceTo(middle)))));
+            });
         }
     }
 
@@ -610,8 +666,8 @@ public final class ShipEditor {
         }
         shown = now;
         scene.style(style -> style.tooltips(now.<Component>map(mark -> Component.translatable(TOKEN + ".port",
-            ShipLook.title(find(mark.end().room()).pattern()), ShipLook.type(mark.port().type()),
-            ShipLook.role(mark.port()))).orElse(Component.empty())));
+            ShipLook.title(find(mark.end().room()).pattern()), ShipLook.type(mark.port().type())))
+            .orElse(Component.empty())));
     }
 
     // ----------------------------------------------------------------------------------------------- saving
