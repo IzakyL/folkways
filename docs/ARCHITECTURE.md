@@ -159,7 +159,8 @@ record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // join
 - **Editor**: `core/build/ship/client` is a client-only editor. `ShipScene` draws the compiled ship in a dummy world
   with ports and refusals overlaid; `ShipEditor` holds the room list, room card and live checks. The client runs
   the same `ShipAssemblies` logic on the synced patterns and ship styles. `ShipEditorPackets` saves the result to the
-  player's blueprint shelf, or, for a built ship, hands it to `ShipConstruction.edit`.
+  player's blueprint shelf, or, for a built ship, hands it to `ShipConstruction.edit`. When Sable is installed,
+  `SableBalance` sums Sable's own block masses for the mass and centre of mass shown among the checks.
 - **Terminals**: completed rooms' `terminal`-labelled receivers are linked wirelessly to the nearest
   `helm`-labelled Anonymous Typewriter aboard the ship; existing links are kept.
 

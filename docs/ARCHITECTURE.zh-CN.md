@@ -138,6 +138,7 @@ record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // 连�
 - **编辑器**：`core/build/ship/client` 是仅客户端的编辑器。`ShipScene` 在虚拟世界中绘制编译后的舰船，
   并叠加接口与拒绝标记；`ShipEditor` 提供舱室列表、舱室卡片和实时检查。客户端在已同步的样式与舰船风格上运行同一套
   `ShipAssemblies` 逻辑。`ShipEditorPackets` 把结果存到玩家的蓝图架；已建成的船则交给 `ShipConstruction.edit`。
+  安装 Sable 时，`SableBalance` 按 Sable 自己的方块质量求和，在检查中显示质量与质心。
 - **终端**：完工舱室带 `terminal` 标签的接收器无线连接到同一艘船上最近的带 `helm` 标签的不记名打字机，保留已有连接。
 
 ### 区划
