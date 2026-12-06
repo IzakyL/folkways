@@ -135,13 +135,15 @@ names room patterns and their required mods.
 ```java
 record Room(UUID id, ResourceLocation pattern, CompoundTag knobs, BlockPos origin, Rotation rotation)
 record RoomPort(String id, String type, String role, Direction face, BlockPos at)
-record ShipAssembly(List<Room> rooms, List<Join> joins)  // joins name the two room/port ids
+record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // joins name the two room/port ids
 ```
 
 - **Snapping**: ports of the same type meet at the same cell, with opposing faces. Room bounds may intersect only
   on the single shared wall layer of a joined pair. Candidate rotations are checked before attachment.
 - **Checks**: free ports, unmet needs, overlap, invalid joins and mod requirements are reported. A need is
   satisfied by a joined port that offers the same type. An unmet need does not prevent compilation. Walk and shaft pathfinding remains in `ShipRouter` for future routing.
+- **Routing groundwork**: an assembly can retain multi-terminal typed nets and their routed blocks for compilation,
+  rotation and diffing. `ShipRouter` accepts a caller-supplied cell cost; negotiated-congestion routing is a later phase.
 - **Compilation**: room patterns are drawn in a world-free site, rotated and assembled into a blueprint. Port cells
   and explicit openings win over ordinary walls; equal priorities keep the first room in assembly order. Marks
   preserve room identities, helms and terminals. A blueprint carries the assembly and its origin relative to the

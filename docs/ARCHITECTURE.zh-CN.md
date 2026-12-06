@@ -120,12 +120,14 @@ sealed interface Contribution {
 ```java
 record Room(UUID id, ResourceLocation pattern, CompoundTag knobs, BlockPos origin, Rotation rotation)
 record RoomPort(String id, String type, String role, Direction face, BlockPos at)
-record ShipAssembly(List<Room> rooms, List<Join> joins)  // 连接记录两端舱室及接口的 ID
+record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // 连接记录两端舱室及接口的 ID
 ```
 
 - **吸附**：同类接口的格子重合、朝向相反才可连接。已连接的两个舱室仅允许在一层共用墙壁上重合；吸附前检查候选旋转。
 - **检查**：报告空闲接口、未满足的需求、重叠、无效连接及模组要求。需求由连接的同类提供接口满足；未满足的需求不阻止编译。
   `ShipRouter` 保留步行与传动轴寻路，供后续布线使用。
+- **布线预留**：组装可保留按接口类型分组的多端点网络及其已布线方块，随蓝图编译、旋转和差分。
+  `ShipRouter` 接受调用方的格子成本函数；协商拥塞布线将在后续阶段实现。
 - **编译**：在无世界场景中绘制舱室样式，旋转后拼成蓝图。接口格和显式开口优先于普通墙壁；优先级相同时按舱室顺序取第一个。
   标记保留舱室身份、驾驶舱与终端。蓝图记录组装数据及相对蓝图角落的原点，完工记录将它保留在舰船自身坐标系中。
 - **建造与编辑**：编译的蓝图可以建成新的 Sable 船只（`Hull.New`）。服务端编辑在同一坐标系中比较新旧编译结果，

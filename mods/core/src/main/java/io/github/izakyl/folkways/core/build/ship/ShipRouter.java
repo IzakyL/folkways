@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.PriorityQueue;
+import java.util.function.ToDoubleFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 
@@ -90,6 +91,12 @@ public final class ShipRouter {
 
     /** The cheapest connector from {@code from} to any compatible port among {@code targets}. */
     public static Optional<Route> route(Space space, Endpoint from, List<Endpoint> targets) {
+        return route(space, from, targets, ignored -> 1.0);
+    }
+
+    /** Single-net search with a caller-supplied positive multiplier for each occupied cell. */
+    public static Optional<Route> route(Space space, Endpoint from, List<Endpoint> targets,
+            ToDoubleFunction<BlockPos> cellCost) {
         Optional<Mode> found = Mode.of(from.type());
         if (found.isEmpty()) {
             return Optional.empty();
@@ -138,6 +145,11 @@ public final class ShipRouter {
                     if (cost < 0) {
                         continue;
                     }
+                    double multiplier = cellCost.applyAsDouble(next);
+                    if (!Double.isFinite(multiplier) || multiplier <= 0) {
+                        continue;
+                    }
+                    cost *= multiplier;
                     State reached = new State(next, way);
                     double total = step.cost() + cost;
                     if (total < best.getOrDefault(reached, Double.MAX_VALUE)) {

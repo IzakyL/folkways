@@ -129,6 +129,28 @@ public class ShipAssemblyTest {
     }
 
     @Test
+    public void routedNetSurvivesRotationAndParticipatesInDiff() {
+        var first = room(BlockPos.ZERO, Rotation.NONE, 3);
+        var second = room(new BlockPos(0, 0, 3), Rotation.CLOCKWISE_180, 3);
+        var a = new ShipAssembly.End(first.id(), "back");
+        var b = new ShipAssembly.End(second.id(), "back");
+        var net = new ShipAssembly.Net(UUID.randomUUID(), "walk", List.of(a, b), List.of(
+            new ShipAssembly.RouteCell(new BlockPos(0, 0, 1), Blocks.STONE.defaultBlockState()),
+            new ShipAssembly.RouteCell(new BlockPos(0, 0, 2), Blocks.STONE.defaultBlockState())));
+        var before = new ShipAssembly(List.of(first, second), List.of());
+        var after = new ShipAssembly(before.rooms(), before.joins(), List.of(net));
+        assertEquals(after, ShipAssembly.load(after.save()));
+        assertTrue(assemblies.check(after, null, mod -> true).problems().isEmpty());
+        assertEquals(2, assemblies.check(after, null, mod -> true).free().size());
+        var compiled = assemblies.compile(after, "routed", 0);
+        var original = assemblies.compile(before, "unrouted", 0);
+        assertEquals(2, assemblies.diff(original, compiled).size());
+        assertTrue(assemblies.diff(compiled, original).values().stream().allMatch(block -> block.state().isAir()));
+        var rotated = compiled.blueprint().assembly().orElseThrow().rotated(Rotation.CLOCKWISE_90, BlockPos.ZERO);
+        assertEquals(new BlockPos(-1, 0, 0), rotated.assembly().nets().getFirst().cells().getFirst().at());
+    }
+
+    @Test
     public void joiningTwoNeedsDoesNotSupplyEitherOne() {
         var first = room(BlockPos.ZERO, Rotation.NONE, 3);
         var knobs = first.knobs();

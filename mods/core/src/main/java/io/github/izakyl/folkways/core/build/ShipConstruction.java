@@ -90,7 +90,7 @@ public final class ShipConstruction {
         CompoundTag settings = old.settings().copy();
         settings.put(AssemblyDrawing.TAG, relative.save());
         Marks marks = relative.marks().moved(old.anchor().cell());
-        List<BlockPos> cells = marks.cells().entrySet().stream().filter(entry -> entry.getKey().startsWith("label:room:"))
+        List<BlockPos> cells = marks.cells().entrySet().stream().filter(entry -> entry.getKey().startsWith("label:room:") || entry.getKey().startsWith("label:net:"))
             .flatMap(entry -> entry.getValue().stream()).distinct().toList();
         Building updated = new Building(old.id(), old.source(), settings, old.name(), old.anchor(), old.facing(),
             cells, marks, old.builtAt(), old.ledger(), old.problems(), old.script());

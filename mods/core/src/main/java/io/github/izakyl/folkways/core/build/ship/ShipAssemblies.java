@@ -145,7 +145,8 @@ public final class ShipAssemblies {
         if (target == null || existing.containsKey(candidate.id())) {
             return List.of();
         }
-        if (assembly.joins().stream().anyMatch(join -> join.first().equals(free) || join.second().equals(free))) {
+        if (assembly.joins().stream().anyMatch(join -> join.first().equals(free) || join.second().equals(free))
+                || assembly.nets().stream().anyMatch(net -> net.ends().contains(free))) {
             return List.of();
         }
         List<Snap> results = new ArrayList<>();
@@ -165,7 +166,7 @@ public final class ShipAssemblies {
             Map<UUID, Geometry> placed = new LinkedHashMap<>(existing);
             placed.put(room.id(), placed(room, shape));
             results.add(new Snap(room, join,
-                check(new ShipAssembly(rooms, joins), placed, null, mod -> true).problems()));
+                check(new ShipAssembly(rooms, joins, assembly.nets()), placed, null, mod -> true).problems()));
         }
         return List.copyOf(results);
     }
@@ -244,6 +245,30 @@ public final class ShipAssemblies {
                 }
                 if (a.offers()) {
                     supplied.add(join.second());
+                }
+            }
+        }
+        Set<BlockPos> routed = new HashSet<>();
+        Set<UUID> netIds = new HashSet<>();
+        for (ShipAssembly.Net net : assembly.nets()) {
+            Set<ShipAssembly.End> ends = new HashSet<>(net.ends());
+            if (!netIds.add(net.id()) || ends.size() < 2 || ends.size() != net.ends().size()
+                    || ends.stream().anyMatch(end -> {
+                        RoomPort port = resolve(rooms, end);
+                        return port == null || !port.type().equals(net.type()) || joined.contains(end);
+                    })) {
+                problems.add("Invalid net " + net.id());
+                continue;
+            }
+            joined.addAll(ends);
+            for (ShipAssembly.End end : ends) {
+                if (ends.stream().anyMatch(other -> !other.equals(end) && resolve(rooms, other).offers())) {
+                    supplied.add(end);
+                }
+            }
+            for (ShipAssembly.RouteCell cell : net.cells()) {
+                if (!routed.add(cell.at()) || rooms.values().stream().anyMatch(room -> room.bounds().isInside(cell.at()))) {
+                    problems.add("Route overlap at " + cell.at());
                 }
             }
         }
@@ -335,6 +360,12 @@ public final class ShipAssemblies {
                     priorities.put(at, priority);
                     cells.put(at, cell);
                 }
+            }
+        }
+        for (ShipAssembly.Net net : assembly.nets()) {
+            for (ShipAssembly.RouteCell cell : net.cells()) {
+                cells.put(cell.at(), new Draft.Cell(cell.at(), cell.state()));
+                marks.computeIfAbsent("label:net:" + net.id(), ignored -> new ArrayList<>()).add(cell.at());
             }
         }
         if (cells.size() > FolkwaysConfig.maxBuildCells()) {

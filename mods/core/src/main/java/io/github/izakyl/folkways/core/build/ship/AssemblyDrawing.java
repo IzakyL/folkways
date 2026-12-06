@@ -34,7 +34,8 @@ public record AssemblyDrawing(ShipAssembly assembly, BlockPos origin, Marks mark
         Map<String, List<BlockPos>> turned = new LinkedHashMap<>();
         marks.cells().forEach((label, cells) -> turned.put(label,
             cells.stream().map(at -> at.rotate(rotation).subtract(corner)).toList()));
-        return new AssemblyDrawing(new ShipAssembly(rooms, assembly.joins()),
+        return new AssemblyDrawing(new ShipAssembly(rooms, assembly.joins(),
+            assembly.nets().stream().map(net -> net.rotated(rotation)).toList()),
             origin.rotate(rotation).subtract(corner), new Marks(turned));
     }
 }
