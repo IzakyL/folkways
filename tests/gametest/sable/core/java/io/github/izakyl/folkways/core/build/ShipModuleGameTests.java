@@ -41,6 +41,12 @@ public final class ShipModuleGameTests {
         "ship_cockpit");
     private static final ResourceLocation ENGINE = ResourceLocation.fromNamespaceAndPath("folkways_vanilla",
         "ship_engine");
+    private static final ResourceLocation POWER = ResourceLocation.fromNamespaceAndPath("folkways_vanilla",
+        "ship_power");
+    private static final ResourceLocation LIFT = ResourceLocation.fromNamespaceAndPath("folkways_vanilla",
+        "ship_lift");
+    private static final ResourceLocation GEAR = ResourceLocation.fromNamespaceAndPath("folkways_vanilla",
+        "ship_gear");
 
     @SubscribeEvent
     public static void register(RegisterGameTestsEvent event) {
@@ -218,6 +224,146 @@ public final class ShipModuleGameTests {
                 for (BlockPos gate : gates) {
                     helper.assertTrue(result.accepted().stream().anyMatch(mapping -> mapping.effect() == Linkage.Effect.pulse
                         && mapping.effector().equals(deck.at(gate))), "terminal reaches gate " + gate + "; accepted: " + result.accepted() + "; rejected: " + result.rejected() + "; rejection states: " + result.rejected().stream().map(r -> { var cell = deck.stored(r.position().cell()); return cell + " " + level.getBlockState(cell); }).toList());
+                }
+            }).thenSucceed();
+    }
+
+    /** Raises the modules one after another, each where and facing as given, and says how each went. */
+    private static CompletableFuture<List<String>> raiseAll(SableShipyardGameTests.Deck deck, Colony colony,
+            List<Object[]> modules) {
+        CompletableFuture<List<String>> chain = CompletableFuture.completedFuture(new java.util.ArrayList<>());
+        for (Object[] module : modules) {
+            chain = chain.thenCompose(said -> module(deck, colony, (ResourceLocation) module[0],
+                deck.deck().offset((BlockPos) module[1]), (Direction) module[2]).thenApply(result -> {
+                    said.add(module[0] + ": " + result.filed() + " " + result.message().getString());
+                    return said;
+                }));
+        }
+        return chain;
+    }
+
+    private static void assertRaised(GameTestHelper helper, CompletableFuture<List<String>> raised, int count) {
+        List<String> said = raised.join();
+        helper.assertTrue(said.size() == count && said.stream().allMatch(line -> line.contains(": true")),
+            "every module stands: " + said);
+    }
+
+    private static List<BlockPos> marked(Building building, String label) {
+        return building.marks().cells().getOrDefault("label:" + label, List.of());
+    }
+
+    private static void assertHelmLinks(GameTestHelper helper, SableShipyardGameTests.Deck deck, Colony colony,
+            Building module) {
+        BlockPos helm = marked(built(colony, COCKPIT), "helm").getFirst();
+        Typewriter writer = (Typewriter) deck.level().getBlockEntity(deck.stored(helm));
+        for (BlockPos terminal : marked(module, "terminal")) {
+            helper.assertTrue(writer.points().contains(deck.stored(terminal)),
+                "the helm links terminal " + terminal + " of " + module.source() + ": " + writer.points());
+        }
+    }
+
+    private static Linkage.Result analyze(SableShipyardGameTests.Deck deck, Building module) {
+        return Linkage.analyze(deck.level(), marked(module, "terminal").stream().map(deck::stored).toList());
+    }
+
+    private static void assertReaches(GameTestHelper helper, SableShipyardGameTests.Deck deck, Linkage.Result result,
+            BlockPos effector, Linkage.Effect effect) {
+        helper.assertTrue(result.accepted().stream().anyMatch(mapping -> mapping.effect() == effect
+                && mapping.effector().equals(deck.at(effector))),
+            "a terminal reaches " + effect + " at " + effector + "; accepted: " + result.accepted() + "; rejected: "
+                + result.rejected());
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 800)
+    public static void aPowerRoomTurnsThePropellerTheHelmThrottles(GameTestHelper helper) {
+        var deck = SableShipyardGameTests.deck(helper, new BlockPos(180, 100, 200), 12);
+        ServerLevel level = deck.level();
+        Colony colony = Colonies.mint(level.getServer());
+        Cleanup.on(helper, colony::raze);
+        var raised = raiseAll(deck, colony, List.of(
+            new Object[] {COCKPIT, new BlockPos(0, 0, -5), Direction.NORTH},
+            new Object[] {POWER, new BlockPos(0, 0, 3), Direction.SOUTH},
+            new Object[] {ENGINE, new BlockPos(0, 0, 10), Direction.SOUTH}));
+        BlockPos[] bearing = new BlockPos[1];
+        helper.startSequence()
+            .thenWaitUntil(AsyncWait.until(helper, raised::isDone, "modules raised"))
+            .thenExecute(() -> {
+                assertRaised(helper, raised, 3);
+                Building power = built(colony, POWER);
+                Building engine = built(colony, ENGINE);
+                helper.assertValueEqual(marked(power, "socket:shaft").size(), 3, "the power room drives three walls");
+                helper.assertTrue(Buildings.all(colony).stream().anyMatch(building ->
+                    building.source().equals("pattern:folkways_vanilla:ship_shaft")), "a drive shaft joins the engine");
+                helper.assertTrue(Buildings.all(colony).stream().anyMatch(building ->
+                    building.source().equals("pattern:folkways_vanilla:ship_corridor")), "a corridor joins the rooms");
+                assertHelmLinks(helper, deck, colony, engine);
+                // Fuel through the hopper above the portable engine.
+                BlockPos hopper = marked(power, "engine").getFirst().above();
+                var fuel = (net.minecraft.world.level.block.entity.HopperBlockEntity) level.getBlockEntity(
+                    deck.stored(hopper));
+                fuel.setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COAL_BLOCK, 4));
+                bearing[0] = marked(engine, "propeller").getFirst();
+            })
+            .thenWaitUntil(() -> helper.assertTrue(bearing[0] != null
+                && level.getBlockEntity(deck.stored(bearing[0])) instanceof
+                    com.simibubi.create.content.contraptions.bearing.MechanicalBearingBlockEntity turning
+                && turning.isRunning(), "the propeller assembles and turns"))
+            .thenExecute(() -> assertReaches(helper, deck, analyze(deck, built(colony, ENGINE)), bearing[0],
+                Linkage.Effect.rpm_scale))
+            .thenSucceed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 400)
+    public static void theHelmFiresTheLiftBalloonsBurner(GameTestHelper helper) {
+        var deck = SableShipyardGameTests.deck(helper, new BlockPos(230, 100, 200), 8);
+        ServerLevel level = deck.level();
+        Colony colony = Colonies.mint(level.getServer());
+        Cleanup.on(helper, colony::raze);
+        var raised = raiseAll(deck, colony, List.of(
+            new Object[] {COCKPIT, new BlockPos(-3, 0, 0), Direction.NORTH},
+            new Object[] {LIFT, new BlockPos(4, 0, -3), Direction.NORTH}));
+        helper.startSequence()
+            .thenWaitUntil(AsyncWait.until(helper, raised::isDone, "modules raised"))
+            .thenExecute(() -> {
+                assertRaised(helper, raised, 2);
+                Building lift = built(colony, LIFT);
+                assertHelmLinks(helper, deck, colony, lift);
+                BlockPos burner = marked(lift, "burner").getFirst();
+                helper.assertValueEqual(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(
+                    level.getBlockState(deck.stored(burner)).getBlock()).toString(), "aeronautics:adjustable_burner",
+                    "a hot air burner stands");
+                helper.assertTrue(marked(lift, "balloon").size() > 40, "an envelope closes over the burner");
+                assertReaches(helper, deck, analyze(deck, lift), burner, Linkage.Effect.redstone);
+            }).thenSucceed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 400)
+    public static void theHelmBrakesAndSteersTheLandingGear(GameTestHelper helper) {
+        var deck = SableShipyardGameTests.deck(helper, new BlockPos(280, 100, 200), 8);
+        ServerLevel level = deck.level();
+        Colony colony = Colonies.mint(level.getServer());
+        Cleanup.on(helper, colony::raze);
+        var raised = raiseAll(deck, colony, List.of(
+            new Object[] {COCKPIT, new BlockPos(0, 0, -2), Direction.NORTH},
+            new Object[] {GEAR, new BlockPos(0, 0, 3), Direction.NORTH}));
+        helper.startSequence()
+            .thenWaitUntil(AsyncWait.until(helper, raised::isDone, "modules raised"))
+            .thenExecute(() -> {
+                assertRaised(helper, raised, 2);
+                Building gear = built(colony, GEAR);
+                helper.assertValueEqual(marked(gear, "terminal").size(), 6, "each wheel brakes and steers both ways");
+                assertHelmLinks(helper, deck, colony, gear);
+                List<BlockPos> wheels = marked(gear, "wheel");
+                helper.assertValueEqual(wheels.size(), 2, "two wheels");
+                var result = analyze(deck, gear);
+                for (BlockPos wheel : wheels) {
+                    var mount = level.getBlockEntity(deck.stored(wheel));
+                    helper.assertTrue(mount != null && mount.saveWithoutMetadata(level.registryAccess())
+                        .getCompound("CurrentStack").getString("id").equals("offroad:tire"), "the mount holds a tire");
+                    for (Linkage.Effect effect : List.of(Linkage.Effect.wheel_brake, Linkage.Effect.wheel_steer_left,
+                            Linkage.Effect.wheel_steer_right)) {
+                        assertReaches(helper, deck, result, wheel, effect);
+                    }
                 }
             }).thenSucceed();
     }
