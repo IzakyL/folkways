@@ -45,6 +45,8 @@ Folkways 是面向 **Minecraft 1.21.1 / NeoForge** 的殖民地模组。
 `folkways-golems-*.jar`、`folkways-epicfight-*.jar`、`folkways-carving-*.jar`、`folkways-chiselsandbits-*.jar`、
 `folkways-cookery-*.jar`、`folkways-carts-*.jar`、`folkways-firearms-*.jar` 和 `folkways-create-*.jar`。
 
+安装机械动力后，Vanilla 还提供空投舱；见[空投舱](INTEGRATIONS.zh-CN.md#空投舱)。
+
 ## 安装
 
 从上游的 [nightly 构建](https://github.com/IzakyL/folkways/releases/tag/nightly)下载预发布文件。

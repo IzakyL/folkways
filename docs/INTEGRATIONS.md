@@ -109,7 +109,8 @@ avoids colony entities and blocks.
 
 ### Drop pods
 
-With Create, Vanilla adds the **Drop Launch Gate**, **Crew Pod** and **Supply Pod**, usable aboard Sable ships.
+With Create, Vanilla adds the **Drop Launch Gate**, **Crew Pod** and **Supply Pod**, usable aboard Sable ships. The Supply Pod retains its inventory for 30 seconds after landing; it drops remaining items
+when broken or expired.
 Vanilla optionally supports Create: Liberate 26.2.607-fix1 for the **Emplacement Pod**.
 
 ### Sable
@@ -252,7 +253,8 @@ avoids colony entities and blocks.
   station**, or place it inside a sentry post; the operator keeps it supplied with carried shells.
 
 Colony-owned Superb Warfare vehicles are facilities. Enable **Vehicle crew** for residents who may board; the
-**Vehicle profile** page sets each vehicle type's required seats, crew equipment and supplies. In **Control** mode a
+**Vehicle profile** page sets each vehicle type's required seats, crew equipment and supplies. Driver and armed seats are crew posts by default; other seats are
+passenger berths needing no trade. **Board** fills empty crew posts. In **Control** mode a
 vehicle's command card fits its airframe (**Move**, **Attack**, **Stop**, **Loiter**, **Land**), and aircraft take off
 and land at colony airports. **Release ownership** on the command card gives a vehicle up.
 

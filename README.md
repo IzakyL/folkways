@@ -56,6 +56,8 @@ from builds that shipped them as separate jars, remove the old `folkways-golems-
 `folkways-carving-*.jar`, `folkways-chiselsandbits-*.jar`, `folkways-cookery-*.jar`, `folkways-carts-*.jar`,
 `folkways-firearms-*.jar` and `folkways-create-*.jar`.
 
+With Create, Vanilla also adds drop pods; see [Drop pods](docs/INTEGRATIONS.md#drop-pods).
+
 ## Installation
 
 Get pre-release jars from the upstream
