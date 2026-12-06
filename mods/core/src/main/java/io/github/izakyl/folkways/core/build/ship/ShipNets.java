@@ -48,7 +48,9 @@ final class ShipNets {
         List<NegotiatedRouter.Failure> failures = new ArrayList<>();
         for (String type : List.of("rs2", "shaft")) {
             List<ShipAssembly.End> ends = ports.keySet().stream().filter(end -> !joined.contains(end)
-                && ports.get(end).type().equals(type)).sorted(ORDER).toList();
+                && ports.get(end).type().equals(type)).sorted(Comparator
+                    .comparing((ShipAssembly.End end) -> !ShipAssemblies.labelled(rooms.get(end.room()), "rotation_source"))
+                    .thenComparing(ORDER)).toList();
             if (ends.size() < 2) {
                 continue;
             }
@@ -69,7 +71,7 @@ final class ShipNets {
                 }
             }));
             requests.add(new NegotiatedRouter.Net(id, type, ends.getFirst().toString(), ends.stream().map(ports::get)
-                .map(port -> new NegotiatedRouter.Terminal(port.at(), port.face())).toList(), locked));
+                .map(port -> new NegotiatedRouter.Terminal(port.at(), port.face(), port.spin())).toList(), locked));
         }
         if (!requests.isEmpty()) {
             Set<BlockPos> occupied = new HashSet<>();

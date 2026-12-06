@@ -69,12 +69,13 @@ public final class Vocabulary implements StarlarkValue {
 
     @StarlarkMethod(name = "port", doc = "A named room connection at a boundary cell.",
         parameters = {@Param(name = "id"), @Param(name = "type"),
-            @Param(name = "face"), @Param(name = "at")})
+            @Param(name = "face"), @Param(name = "at"),
+            @Param(name = "spin", defaultValue = "'any'", named = true, positional = false)})
     public RoomPort port(String id, String type,
-            String face, Point at) throws EvalException {
+            String face, Point at, String spin) throws EvalException {
         try {
             return new RoomPort(id, type,
-                Direction.byName(face), at.pos());
+                Direction.byName(face), at.pos(), RoomPort.Spin.parse(spin));
         } catch (IllegalArgumentException invalid) {
             throw Starlark.errorf("%s", invalid.getMessage());
         }

@@ -168,7 +168,7 @@ public final class ShipEdits {
             for (ShipAssembly.End end : net.ends()) {
                 RoomPort was = before.apply(end);
                 RoomPort now = after.apply(end);
-                if (was == null || now == null || was.face() != now.face()) {
+                if (was == null || now == null || was.face() != now.face() || was.spin() != now.spin()) {
                     together = false;
                     break;
                 }

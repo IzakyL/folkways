@@ -67,11 +67,13 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
 - [CONTRIBUTING.md](CONTRIBUTING.md#translations-and-patterns) explains how patterns
   translate their own words.
 
-- A ship room defines `ports(site)`, returning a list of `port(id, type, face, at)` values.
+- A ship room defines `ports(site)`, returning a list of `port(id, type, face, at, spin = "any")` values.
   IDs are unique within the room; `type` is `walk`, `shaft`, `chain`, `ae2`, `rs2` or `mount`;
   `face` is an outward direction and `at` is a `point(x, y, z)`
   on the room boundary, relative to the same north-facing origin as `draw(site)`. Both functions may read knobs.
   For example, `port("door", "walk", "south", point(0, 0, 0))`. Joined walls share one layer.
+  Shaft ports may declare `spin` as `clockwise` or `counter-clockwise` looking into the port
+  from outside; the default `any` imposes no direction constraint.
   Use the labels `rotation_source` and `rotation_consumer` on room blocks to enable shaft network checks.
   Empty-frequency redstone link receivers labelled `terminal` link wirelessly to the ship's nearest
   Anonymous Typewriter labelled `helm`.

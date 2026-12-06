@@ -134,17 +134,18 @@ names room patterns and their required mods.
 
 ```java
 record Room(UUID id, ResourceLocation pattern, CompoundTag knobs, BlockPos origin, Rotation rotation)
-record RoomPort(String id, String type, Direction face, BlockPos at)
+record RoomPort(String id, String type, Direction face, BlockPos at, Spin spin)
 record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // joins name the two room/port ids
 ```
 
 - **Snapping**: ports of the same type meet at the same cell, with opposing faces. Room bounds may intersect only
   on the single shared wall layer of a joined pair. Candidate rotations are checked before attachment.
 - **Checks**: free ports, overlap, invalid joins and mod requirements are reported. Networks reaching a rotation
-  consumer without a power source produce a hint, not a refusal.
+  consumer without a power source, or with incompatible spin declarations, produce hints, not refusals.
 - **Routing**: free shaft and RS2 ports of each type form one net when there are at least two terminals.
   `NegotiatedRouter` grows multi-terminal trees in unoccupied space near rooms, negotiating cell and adjacency
-  conflicts by increasing their costs. Shaft turns use gearboxes; walk and mount ports join directly, while AE2 (channel limits deferred) and chain interfaces
+  conflicts by increasing their costs. Shaft turns use gearboxes; routes track spin through each branch and may insert reversing gearboxes.
+  Walk and mount ports join directly, while AE2 (channel limits deferred) and chain interfaces
   are reported but not grid-routed. Existing routes are preserved where possible; failed nets are reported
   with their reason and congested cells.
 - **Compilation**: room patterns are drawn in a world-free site, rotated and assembled into a blueprint. Port cells

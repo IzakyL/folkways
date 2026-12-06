@@ -120,10 +120,10 @@ travel with the ship. Residents can hop between safe footholds within four block
 the shore.
 
 Drawings placed aboard are built into the ship. **Build as a Sable ship** creates a new, moored ship. Airship rooms have typed ports; compiled blueprints retain their assembly and completed terminals link to the helm. **New airship** on the **Blueprints** page opens the **Airship editor**: click a free port to see the rooms that fit
-there (ports are coloured by type), adjust the selected room's size, and follow the checks for unmet needs and
-overlaps; with Sable the checks also give the ship's mass and how far its centre of mass sits off the middle. A resize that would push
-rooms into each other is refused and the spot is marked in red. Free shaft, AE2 and RS2 ports are automatically
-routed between rooms when there is both supply and demand; routing failures are listed and congested cells shown in red. **Save blueprint** puts the ship on your shelf;
+there (ports are coloured by type), adjust the selected room's size, and follow the network hints and
+overlap checks; with Sable the checks also give the ship's mass and how far its centre of mass sits off the middle. A resize that would push
+rooms into each other is refused and the spot is marked in red. Free shaft and RS2 ports are automatically
+routed between rooms when at least two terminals are available; shaft routes can insert reversers to match spin. AE2 routing is deferred; routing failures are listed and congested cells shown in red. **Save blueprint** puts the ship on your shelf;
 **Edit** reopens a saved airship blueprint, and **Edit built airship** changes a ship already built: **Order changes** files the
 changed blocks as construction work. Placing an airship blueprint starts with **Build as a Sable ship** on.
 

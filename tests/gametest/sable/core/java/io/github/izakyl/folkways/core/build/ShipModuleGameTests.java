@@ -143,7 +143,7 @@ public final class ShipModuleGameTests {
         cleanupShip(helper, colony, realm);
         var raised = BuildPackets.raised(level, presence, blueprint, placed, "blueprint:airship",
             BuildPackets.maintenance(new CompoundTag(), false), Direction.NORTH, Marks.EMPTY, Optional.empty());
-        ShipAssembly before = assembly;
+        ShipAssembly before = built.blueprint().assembly().orElseThrow().assembly();
         CompletableFuture<io.github.izakyl.folkways.core.front.api.operation.Commissioning.Result>[] edited = new CompletableFuture[1];
         BlockPos[] bearing = {null};
         helper.startSequence()
@@ -284,8 +284,8 @@ public final class ShipModuleGameTests {
                 fuel.setItem(0, new ItemStack(Items.COAL_BLOCK, 4));
             })
             .thenWaitUntil(() -> helper.assertTrue(drive[0] != null && level.getBlockEntity(drive[0]) instanceof
-                com.simibubi.create.content.kinetics.base.KineticBlockEntity driven && driven.getSpeed() != 0,
-                "consumer drive turns"))
+                com.simibubi.create.content.kinetics.base.KineticBlockEntity driven && driven.getSpeed() < 0,
+                "consumer drive turns in the required direction"))
             .thenSucceed();
     }
 

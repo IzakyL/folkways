@@ -14,9 +14,9 @@ lang = {
 
 def ports(site):
     return [port("door", "walk", "south", point(0, 0, 0)),
-            port("front_drive", "shaft", "north", point(0, 0, -5)),
-            port("left_drive", "shaft", "west", point(-2, 0, -4)),
-            port("right_drive", "shaft", "east", point(2, 0, -4)),
+            port("front_drive", "shaft", "north", point(0, 0, -5), spin = "clockwise"),
+            port("left_drive", "shaft", "west", point(-2, 0, -4), spin = "counter-clockwise"),
+            port("right_drive", "shaft", "east", point(2, 0, -4), spin = "counter-clockwise"),
             port("front_mount", "mount", "north", point(0, 0, -5)),
             port("left_mount", "mount", "west", point(-2, 0, -4)),
             port("right_mount", "mount", "east", point(2, 0, -4))]

@@ -47,10 +47,12 @@
   服务器发给每名玩家的样式源码也有总量上限。
 - 样式自身文本的翻译方式见 [CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md#翻译与建筑样式)。
 
-- 舰船舱室定义 `ports(site)`，返回 `port(id, type, face, at)` 的列表。ID 在舱室内唯一；
+- 舰船舱室定义 `ports(site)`，返回 `port(id, type, face, at, spin = "any")` 的列表。ID 在舱室内唯一；
   `type` 为 `walk`、`shaft`、`chain`、`ae2`、`rs2` 或 `mount`。
   `face` 为向外的方向，`at` 为舱室边界的 `point(x, y, z)`，相对于与 `draw(site)` 相同的朝北原点。
   两个函数均可读取参数。例如 `port("door", "walk", "south", point(0, 0, 0))`。接通的墙壁共用一层。
+  传动接口可声明 `spin` 为 `clockwise`（顺时针）或 `counter-clockwise`（逆时针），以从舱外看向接口为准；
+  默认值 `any` 不限制方向。
   在舱室方块上使用 `rotation_source` 和 `rotation_consumer` 标签即可启用传动网络检查。
   带 `terminal` 标签的空频率红石链接接收器无线连接到同船最近的带 `helm` 标签的不记名打字机。
 

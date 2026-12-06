@@ -149,21 +149,69 @@ public class ShipAssemblyTest {
     }
 
     @Test
-    public void hintsOnUnpoweredShaftAndDeferredAe2() {
+    public void joinedConsumersWithoutPowerProduceOneHint() {
         var marked = Pattern.inline(ID, """
             def ports(site):
-                return [port("drive", "shaft", "south", point(0, 0, 0)),
-                        port("cable", "ae2", "south", point(1, 0, 0))]
+                return [port("drive", "shaft", "south", point(0, 0, 0))]
             def draw(site):
-                return [blocks("drive", {point(0, 0, 0): "minecraft:stone"}, labels = ["rotation_consumer"]),
-                        blocks("cable", {point(1, 0, 0): "minecraft:stone"})]
+                return [blocks("drive", {point(0, 0, 0): "minecraft:stone"},
+                               labels = ["rotation_consumer"])]
             """);
         var logic = new ShipAssemblies(id -> marked);
-        var room = new ShipAssembly.Room(UUID.randomUUID(), ID, Chosen.defaults(marked.knobs()).save(),
+        var first = new ShipAssembly.Room(UUID.randomUUID(), ID, Chosen.defaults(marked.knobs()).save(),
             BlockPos.ZERO, Rotation.NONE);
-        var check = logic.check(new ShipAssembly(List.of(room), List.of()), null, mod -> true);
+        var second = new ShipAssembly.Room(UUID.randomUUID(), ID, Chosen.defaults(marked.knobs()).save(),
+            BlockPos.ZERO, Rotation.CLOCKWISE_180);
+        var join = new ShipAssembly.Join(new ShipAssembly.End(first.id(), "drive"),
+            new ShipAssembly.End(second.id(), "drive"));
+        var check = logic.check(new ShipAssembly(List.of(first, second), List.of(join)), null, mod -> true);
         assertTrue(check.problems().isEmpty());
-        assertTrue(check.hints().contains(new ShipAssemblies.Hint(new ShipAssembly.End(room.id(), "drive"), "unpowered")));
-        assertTrue(check.hints().contains(new ShipAssemblies.Hint(new ShipAssembly.End(room.id(), "cable"), "not_routed")));
+        assertEquals(List.of(new ShipAssemblies.NetworkHint(join.first(), "unpowered")), check.hints());
+    }
+
+    @Test
+    public void conflictingSourcesAreOnlyAHint() {
+        var source = Pattern.inline(ID, """
+            def ports(site):
+                return [port("drive", "shaft", "south", point(0, 0, 0), spin = "clockwise")]
+            def draw(site):
+                return [blocks("drive", {point(0, 0, 0): "minecraft:stone"},
+                               labels = ["rotation_source"])]
+            """);
+        var logic = new ShipAssemblies(id -> source);
+        var first = new ShipAssembly.Room(UUID.randomUUID(), ID, Chosen.defaults(source.knobs()).save(),
+            BlockPos.ZERO, Rotation.NONE);
+        var second = new ShipAssembly.Room(UUID.randomUUID(), ID, Chosen.defaults(source.knobs()).save(),
+            BlockPos.ZERO, Rotation.CLOCKWISE_180);
+        var join = new ShipAssembly.Join(new ShipAssembly.End(first.id(), "drive"),
+            new ShipAssembly.End(second.id(), "drive"));
+        var check = logic.check(new ShipAssembly(List.of(first, second), List.of(join)), null, mod -> true);
+        assertTrue(check.problems().isEmpty());
+        assertEquals(List.of(new ShipAssemblies.NetworkHint(join.first(), "spin_conflict")), check.hints());
+    }
+
+    @Test
+    public void ae2CanJoinDirectlyButIsNotRoutedYet() {
+        var pattern = Pattern.inline(ID, """
+            def ports(site):
+                return [port("cable", "ae2", "south", point(0, 0, 0))]
+            def draw(site):
+                return [blocks("cable", {point(0, 0, 0): "minecraft:stone"})]
+            """);
+        var logic = new ShipAssemblies(id -> pattern);
+        var first = new ShipAssembly.Room(UUID.randomUUID(), ID, Chosen.defaults(pattern.knobs()).save(),
+            BlockPos.ZERO, Rotation.NONE);
+        var second = new ShipAssembly.Room(UUID.randomUUID(), ID, Chosen.defaults(pattern.knobs()).save(),
+            BlockPos.ZERO, Rotation.CLOCKWISE_180);
+        var a = new ShipAssembly.End(first.id(), "cable");
+        var b = new ShipAssembly.End(second.id(), "cable");
+        var separated = new ShipAssembly.Room(second.id(), ID, second.knobs(), new BlockPos(0, 0, 4), second.rotation());
+        var check = logic.inspect(new ShipAssembly(List.of(first, separated), List.of()), null, mod -> true);
+        assertTrue(check.check().problems().isEmpty());
+        assertTrue(check.assembly().nets().isEmpty());
+        assertTrue(check.check().hints().contains(new ShipAssemblies.NetworkHint(a, "not_routed")));
+        assertTrue(check.check().hints().contains(new ShipAssemblies.NetworkHint(b, "not_routed")));
+        assertTrue(logic.check(new ShipAssembly(List.of(first, second), List.of(new ShipAssembly.Join(a, b))),
+            null, mod -> true).hints().isEmpty());
     }
 }

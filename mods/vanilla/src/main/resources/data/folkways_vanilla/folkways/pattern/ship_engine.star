@@ -14,7 +14,7 @@ lang = {
 }
 
 def ports(site):
-    return [port("drive", "shaft", "south", point(0, 0, 0)),
+    return [port("drive", "shaft", "south", point(0, 0, 0), spin = "clockwise"),
             port("mount", "mount", "south", point(0, 0, 0))]
 
 def draw(site):

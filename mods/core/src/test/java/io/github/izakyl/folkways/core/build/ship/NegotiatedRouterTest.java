@@ -89,6 +89,38 @@ public class NegotiatedRouterTest {
     }
 
     @Test
+    public void gearboxTransfersSpinAndReversesStraightThrough() {
+        int x = NegotiatedRouter.axis(Direction.Axis.X);
+        int z = NegotiatedRouter.axis(Direction.Axis.Z);
+        assertEquals(1, NegotiatedRouter.spinThrough(1, Direction.WEST, Direction.EAST, x));
+        assertEquals(-1, NegotiatedRouter.spinThrough(1, Direction.WEST, Direction.EAST, x | z));
+        assertEquals(-1, NegotiatedRouter.spinThrough(1, Direction.WEST, Direction.NORTH, x | z));
+        assertEquals(1, NegotiatedRouter.spinThrough(1, Direction.WEST, Direction.SOUTH, x | z));
+        var source = new NegotiatedRouter.Terminal(at(-3, 0), Direction.EAST, RoomPort.Spin.CLOCKWISE);
+        var sink = new NegotiatedRouter.Terminal(at(3, 0), Direction.WEST, RoomPort.Spin.CLOCKWISE);
+        var a = net(1, "shaft", source, sink);
+        var result = NegotiatedRouter.route(space(Set.of(at(-2, 0), at(-1, 0), at(0, 0), at(1, 0), at(2, 0))), List.of(a));
+        assertTrue(result.failures().toString(), result.failures().isEmpty());
+        assertEquals(1, result.routes().get(a.id()).values().stream().filter(shape -> Integer.bitCount(shape) == 2).count());
+    }
+
+    @Test
+    public void reversesOnlyTheBranchThatNeedsIt() {
+        var source = new NegotiatedRouter.Terminal(at(-3, 0), Direction.EAST, RoomPort.Spin.CLOCKWISE);
+        var sibling = new NegotiatedRouter.Terminal(at(0, -4), Direction.SOUTH, RoomPort.Spin.COUNTER_CLOCKWISE);
+        var branch = new NegotiatedRouter.Terminal(at(4, 0), Direction.WEST, RoomPort.Spin.COUNTER_CLOCKWISE);
+        var a = net(1, "shaft", source, sibling, branch);
+        var open = Set.of(at(-2, 0), at(-1, 0), at(0, 0), at(1, 0), at(2, 0), at(3, 0),
+            at(0, -1), at(0, -2), at(0, -3));
+        var result = NegotiatedRouter.route(space(open), List.of(a));
+        assertTrue(result.failures().toString(), result.failures().isEmpty());
+        var tree = result.routes().get(a.id());
+        assertEquals(2, Integer.bitCount(tree.get(at(0, 0))));
+        assertTrue(tree.entrySet().stream().anyMatch(e -> e.getKey().getX() > 0 && Integer.bitCount(e.getValue()) == 2));
+        assertTrue(tree.entrySet().stream().noneMatch(e -> e.getKey().getZ() < 0 && Integer.bitCount(e.getValue()) == 2));
+    }
+
+    @Test
     public void unavailableMediumIsReportedByAssembly() {
         var a = new UUID(0, 1);
         var b = new UUID(0, 2);

@@ -53,16 +53,16 @@ public final class ShipAssemblies {
             Map<BlockPos, Draft.Cell> cells) {
     }
 
-    public record Hint(ShipAssembly.End end, String reason) {
+    public record NetworkHint(ShipAssembly.End end, String reason) {
     }
 
     /** Two rooms whose bounds meet beyond a shared wall, and the cells they both claim. */
     public record Clash(UUID first, UUID second, BoundingBox where) {
     }
 
-    public record Check(List<String> problems, List<ShipAssembly.End> free, List<Hint> hints,
+    public record Check(List<String> problems, List<ShipAssembly.End> free, List<NetworkHint> hints,
             List<Clash> clashes, List<NegotiatedRouter.Failure> routing) {
-        public Check(List<String> problems, List<ShipAssembly.End> free, List<Hint> hints) {
+        public Check(List<String> problems, List<ShipAssembly.End> free, List<NetworkHint> hints) {
             this(problems, free, hints, List.of(), List.of());
         }
     }
@@ -345,21 +345,21 @@ public final class ShipAssemblies {
             }
         }
         List<ShipAssembly.End> free = new ArrayList<>();
-        List<Hint> hints = new ArrayList<>();
+        List<NetworkHint> hints = new ArrayList<>();
         rooms.forEach((id, room) -> room.ports().forEach((name, port) -> {
             var end = new ShipAssembly.End(id, name);
             if (!joined.contains(end)) {
                 free.add(end);
             }
             if (!joined.contains(end) && (port.type().equals("ae2") || port.type().equals("chain"))) {
-                hints.add(new Hint(end, "not_routed"));
+                hints.add(new NetworkHint(end, "not_routed"));
             }
         }));
         hints.addAll(shaftHints(assembly, rooms, valid));
         return new Check(List.copyOf(problems), List.copyOf(free), List.copyOf(hints), List.copyOf(clashes), List.of());
     }
 
-    private static List<Hint> shaftHints(ShipAssembly assembly, Map<UUID, Geometry> rooms,
+    private static List<NetworkHint> shaftHints(ShipAssembly assembly, Map<UUID, Geometry> rooms,
             List<ShipAssembly.Join> joins) {
         Map<UUID, Set<UUID>> links = new LinkedHashMap<>();
         rooms.forEach((id, room) -> {
@@ -381,7 +381,7 @@ public final class ShipAssemblies {
                 }
             }
         }
-        List<Hint> hints = new ArrayList<>();
+        List<NetworkHint> hints = new ArrayList<>();
         Set<UUID> seen = new HashSet<>();
         for (UUID root : links.keySet()) {
             if (seen.contains(root)) {
@@ -397,17 +397,29 @@ public final class ShipAssemblies {
                     queue.addAll(links.get(id));
                 }
             }
+            // A direct join has no intervening reversing element. Report incompatible declarations.
+            for (var join : joins) {
+                if (!network.stream().anyMatch(room -> room.room().id().equals(join.first().room()))) {
+                    continue;
+                }
+                var a = resolve(rooms, join.first());
+                var b = resolve(rooms, join.second());
+                if (a.type().equals("shaft") && a.spin() != RoomPort.Spin.ANY && b.spin() != RoomPort.Spin.ANY
+                        && a.spin().sign(a.face()) != b.spin().sign(b.face())) {
+                    hints.add(new NetworkHint(join.first(), "spin_conflict"));
+                }
+            }
             if (network.stream().noneMatch(room -> labelled(room, "rotation_source"))) {
                 network.stream().filter(room -> labelled(room, "rotation_consumer")).findFirst().ifPresent(room -> {
                     var port = room.ports().values().stream().filter(each -> each.type().equals("shaft")).findFirst().orElseThrow();
-                    hints.add(new Hint(new ShipAssembly.End(room.room().id(), port.id()), "unpowered"));
+                    hints.add(new NetworkHint(new ShipAssembly.End(room.room().id(), port.id()), "unpowered"));
                 });
             }
         }
         return hints;
     }
 
-    private static boolean labelled(Geometry room, String label) {
+    static boolean labelled(Geometry room, String label) {
         return room.cells().values().stream().anyMatch(cell -> cell.source().labels().contains(label));
     }
 
