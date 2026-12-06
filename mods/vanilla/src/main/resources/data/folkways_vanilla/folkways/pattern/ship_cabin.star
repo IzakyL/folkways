@@ -1,7 +1,7 @@
-load("folkways_vanilla:ship_kit.star", "across", "door", "room", "way")
+load("folkways_vanilla:ship_kit.star", "LAMP", "across", "door", "doorway", "hull", "way")
 
-# A small living cabin for a ship: a bed and a lamp behind a door. Set it against a doorway aboard, or anywhere on
-# the deck, and a corridor joins its door to the nearest one.
+# A small living cabin for a ship: a bed, a chest and a lamp behind a door, lit by a window on either side. Set it
+# against a doorway aboard, or anywhere on the deck, and a corridor joins its door to the nearest one.
 accepts = ["socket"]
 lang = {
     "en_us": {"title": "Ship cabin"},
@@ -11,14 +11,13 @@ lang = {
 }
 
 def draw(site):
-    door_cell = across(site, 0, 0, 0)
-    parts = room(site, 3, 4, 3, "minecraft:spruce_planks", "minecraft:spruce_planks", "minecraft:spruce_slab",
-                 keep = [door_cell, across(site, 0, 1, 0)])
-    parts.extend(door(site, "minecraft:spruce_door"))
-    parts.append(blocks("lamp", {across(site, 0, 2, 2): "minecraft:lantern[hanging=true]"}))
-    # A bed along the left wall, its head toward the far end.
+    parts = hull(site, 3, 4, 3, keep = doorway(site), windows = {"left": [1], "right": [1]})
+    parts.extend(door(site))
+    parts.append(blocks("lamp", {across(site, 0, 2, 2): LAMP}))
+    # A bed along the left wall, its head toward the far end, and a chest at its foot across the cabin.
     ahead = way(site)
     parts.append(blocks("bed", {across(site, -1, 0, 2): "minecraft:red_bed[facing=%s,part=foot]" % ahead,
                                 across(site, -1, 0, 3): "minecraft:red_bed[facing=%s,part=head]" % ahead},
                         labels = ["bed"]))
+    parts.append(blocks("chest", {across(site, 1, 0, 3): "minecraft:chest[facing=%s]" % ahead}))
     return parts

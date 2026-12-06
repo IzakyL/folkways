@@ -1,6 +1,7 @@
-load("folkways_vanilla:ship_kit.star", "BACK", "across", "door", "room", "way")
+load("folkways_vanilla:ship_kit.star", "BACK", "BRASS", "COPPER", "LAMP", "across", "door", "doorway", "hull", "way")
 
-# A cockpit: the typewriter at its helm links the modules aboard wirelessly.
+# A bridge: windows wrap the front and sides, and a brass console stands before the glass. The typewriter at its
+# helm, faced from a seat, links the modules aboard wirelessly.
 accepts = ["socket"]
 lang = {
     "en_us": {"title": "Ship cockpit"},
@@ -10,10 +11,18 @@ lang = {
 }
 
 def draw(site):
-    door_cell = across(site, 0, 0, 0)
-    parts = room(site, 3, 4, 3, "minecraft:spruce_planks", "minecraft:spruce_planks", "minecraft:glass",
-                 keep = [door_cell, across(site, 0, 1, 0)])
-    parts.extend(door(site, "minecraft:spruce_door"))
-    parts.append(blocks("helm", {across(site, 0, 0, 3): "folkways_core:anonymous_typewriter[facing=%s]"
-                                 % BACK[way(site)]}, labels = ["helm"]))
+    parts = hull(site, 5, 5, 3, keep = doorway(site),
+                 windows = {"left": [1], "right": [1], "front": [1, 2]})
+    parts.extend(door(site))
+    facing = BACK[way(site)]
+    console = {}
+    for r in [-1, 1]:
+        console[across(site, r, 0, 4)] = BRASS
+    for r in [-2, 2]:
+        console[across(site, r, 0, 4)] = COPPER
+    parts.append(blocks("console", console))
+    parts.append(blocks("helm", {across(site, 0, 0, 4): "folkways_core:anonymous_typewriter[facing=%s]" % facing},
+                        labels = ["helm"]))
+    parts.append(blocks("seat", {across(site, 0, 0, 3): "create:brown_seat"}, labels = ["seat"]))
+    parts.append(blocks("lamps", {across(site, -1, 2, 2): LAMP, across(site, 1, 2, 2): LAMP}))
     return parts
