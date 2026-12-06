@@ -34,7 +34,7 @@ final class PodSeating implements Seating.Adapter {
     @Override
     public boolean sit(Entity seat, int index, Mob body) {
         return index == 0 && Bodies.of(body).filter(resident ->
-            new LauncherVehicles().board(seat, resident, 0).accepted()).isPresent();
+            new LauncherVehicles().board(seat, resident).accepted()).isPresent();
     }
 
     @Override

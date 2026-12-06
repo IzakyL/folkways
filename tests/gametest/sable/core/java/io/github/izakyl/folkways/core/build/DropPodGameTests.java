@@ -193,7 +193,8 @@ public final class DropPodGameTests {
 
     private static void board(GameTestHelper helper, DropPodEntity pod, ResidentEntity rider) {
         rider.setPos(pod.position());
-        var result = Vehicles.of(pod).orElseThrow().board(pod, rider, 0);
+        Colony colony = Colonies.of(helper.getLevel().getServer(), rider.colonyId().orElseThrow()).orElseThrow();
+        var result = Vehicles.of(pod).orElseThrow().boardAvailable(pod, colony, List.of(rider));
         helper.assertTrue(result.accepted(), "resident boarded: " + result.key()
             + ", resident=" + rider.position() + ", pod=" + pod.position()
             + ", vehicle=" + rider.getVehicle() + ", owner=" + pod.owner());

@@ -39,10 +39,10 @@ final class LauncherVehicles implements Vehicles.Provider {
         return ((DropPodEntity) entity).owner();
     }
 
-    @Override
-    public Vehicles.Result board(Entity entity, Body body, int seat) {
+    // The pod's one seat takes a single resident, who leaves direct command and any squad to ride it.
+    Vehicles.Result board(Entity entity, Body body) {
         DropPodEntity pod = (DropPodEntity) entity;
-        if (seat != 0 || !(entity.level() instanceof ServerLevel level) || body.colonyId().isEmpty()
+        if (!(entity.level() instanceof ServerLevel level) || body.colonyId().isEmpty()
             || owner(entity).filter(id -> !body.colonyId().orElseThrow().equals(id)).isPresent()
             || pod.kind() != PodBlock.Kind.CREW || !pod.docked() || pod.getFirstPassenger() != null) {
             return Vehicles.Result.refused("unavailable");
@@ -52,14 +52,14 @@ final class LauncherVehicles implements Vehicles.Provider {
         }
         UUID colony = body.colonyId().orElseThrow();
         pod.owner(colony);
-        Colonies.of(level.getServer(), colony).ifPresent(c -> CrewSelection.board(c, body.id(), true));
+        Colonies.of(level.getServer(), colony).ifPresent(c -> CrewSelection.board(c, body.id()));
         body.mob().setTarget(null);
         return Vehicles.Result.success();
     }
 
     @Override
     public Vehicles.Result boardAvailable(Entity entity, Colony colony, List<Body> selected) {
-        return selected.size() == 1 ? board(entity, selected.getFirst(), 0) : Vehicles.Result.refused("no_passenger_seats");
+        return selected.size() == 1 ? board(entity, selected.getFirst()) : Vehicles.Result.refused("no_passenger_seats");
     }
 
     @Override

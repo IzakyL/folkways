@@ -242,7 +242,7 @@ public final class ControlHubGameTests {
             var motor = BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:creative_motor"));
             level.setBlockAndUpdate(source.east(), motor.defaultBlockState()
                 .setValue(BlockStateProperties.FACING, Direction.WEST));
-            release[0] = service.posts().request(site.signal().requiredPost(level).orElseThrow());
+            release[0] = service.posts().request(HubPosts.key(level, hub));
         }).thenWaitUntil(() -> helper.assertTrue(site.staffed()
                 && level.getBlockEntity(gearshift) instanceof KineticBlockEntity driven && source.equals(driven.source),
                 "wait for the control hub resident and chain-side drive"))

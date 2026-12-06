@@ -108,14 +108,15 @@ public final class HubPosts {
             return throttle(level, anchor).isPresent();
         }
 
+        // Written only from the typewriter's post, which covers the throttle with the channel it drives.
         @Override
-        public Optional<Stances> stance(ServerLevel level) {
-            return Optional.of(Stances.WHEREVER);
+        public boolean direct() {
+            return false;
         }
 
         @Override
-        public Optional<PostKey> requiredPost(ServerLevel level) {
-            return new Channel(anchor).requiredPost(level);
+        public Optional<Stances> stance(ServerLevel level) {
+            return Optional.empty();
         }
 
         @Override
