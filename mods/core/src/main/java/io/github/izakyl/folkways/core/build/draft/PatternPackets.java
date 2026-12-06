@@ -78,6 +78,7 @@ public final class PatternPackets {
         if (player.connection.hasChannel(PatternLibraryPacket.TYPE)) {
             PacketDistributor.sendToPlayer(player, new PatternLibraryPacket(Patterns.sources()));
         }
+        io.github.izakyl.folkways.core.build.ShipEditorPackets.offerStyles(player);
     }
 
     private static void handlePieces(TemplateLibraryPacket packet, IPayloadContext context) {

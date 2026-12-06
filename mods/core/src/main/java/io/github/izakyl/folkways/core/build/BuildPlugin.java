@@ -30,6 +30,7 @@ public final class BuildPlugin {
         modBus.addListener(Registering.class, BuildContent::enroll);
         modBus.addListener(BuildPackets::registerPayloads);
         modBus.addListener(PatternPackets::registerPayloads);
+        modBus.addListener(ShipEditorPackets::registerPayloads);
         DistrictContent.install(modBus);
         ChangeCauses.install();
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event ->
