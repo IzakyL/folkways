@@ -90,7 +90,7 @@ final class ShipScene extends Scene {
     void frame(BoundingBox box) {
         setCenter(new Vector3f((box.minX() + box.maxX() + 1) / 2f, (box.minY() + box.maxY() + 1) / 2f,
             (box.minZ() + box.maxZ() + 1) / 2f));
-        setZoom(Math.max(box.getXSpan(), Math.max(box.getYSpan(), box.getZSpan())) * 2.0f + 6f);
+        setZoom(Math.max(box.getXSpan(), Math.max(box.getYSpan(), box.getZSpan())) * 1.1f + 5f);
     }
 
     void unframe() {
