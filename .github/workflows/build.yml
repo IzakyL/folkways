@@ -4,6 +4,12 @@ on:
   pull_request:
 permissions:
   contents: read
+env:
+  # Every job shares one Gradle cache entry per commit. The build job writes it after resolving what the GameTest runs
+  # need too; the other jobs only read it. One ~1 GB entry per matrix job overflowed the repository's 10 GB cache,
+  # evicted the dependency cache and sent every job to Maven Central at once, which answers 429.
+  GRADLE_BUILD_ACTION_CACHE_KEY_JOB: ci
+  GRADLE_BUILD_ACTION_CACHE_KEY_JOB_INSTANCE: shared
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -31,7 +37,7 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/master ]]; then
             args+=("-Pversion_suffix=nightly.${GITHUB_SHA::7}")
           fi
-          ./gradlew build "${args[@]}"
+          ./gradlew build prepareGameTestServerRun "${args[@]}"
       - run: npm run typecheck
       - run: npm run test:unit
       - uses: actions/upload-artifact@v6
@@ -81,6 +87,8 @@ jobs:
           node-version: '22'
           cache: npm
       - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: true
       - uses: actions/cache@v5
         with:
           path: .blockwright-store
@@ -148,6 +156,8 @@ jobs:
           node-version: '22'
           cache: npm
       - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: true
       - uses: actions/cache@v5
         with:
           path: .blockwright-store
