@@ -204,6 +204,7 @@ Vanilla 提供 `founding`、`hamlet`、`village` 和 `town`。
 | 标签 | 类型 | 作用 |
 |---|---|---|
 | `folkways_vanilla:weeds` | 方块 | 农田开启清除杂草时清除 |
+| `folkways_vanilla:compostable_seeds` | 物品 | 只有带此标签且可播种的物品（默认种子和树苗）才可堆肥 |
 | `folkways_vanilla:flowers` | 方块 | 农田开启清除花朵时清除 |
 | `folkways_vanilla:tillable_under_weeds` | 方块 | 清除杂草后可以耕地的地面 |
 | `folkways_vanilla:soil_to_prepare` | 方块 | 即使原版锄头无法耕作，居民也会将其整理为耕地的天然土壤 |

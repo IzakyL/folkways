@@ -5,9 +5,6 @@ import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.internal.ColonyData;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
-import io.github.izakyl.folkways.core.front.api.Schema;
-import io.github.izakyl.folkways.core.front.api.Shape;
-import io.github.izakyl.folkways.core.front.engine.Enrollments;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
 import io.github.izakyl.folkways.core.front.engine.colony.HeldFacilities;
@@ -59,34 +56,26 @@ public final class SeedSupportGameTests {
     public static void register(RegisterGameTestsEvent event) { event.register(SeedSupportGameTests.class); }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void mintingAColonyRegistersOneSeedServiceAndCompostDoesNotRequireAHat(GameTestHelper helper) {
+    public static void registeredCompostDoesNotRequireAHat(GameTestHelper helper) {
         try (var rig = new Fixture(helper)) {
-            var delegation = Enrollments.of(CookeryContent.ID).delegations().stream()
-                .filter(choice -> choice.id().equals(SeedPresence.GRASS)).findFirst().orElseThrow();
-            helper.assertTrue(delegation.shape() instanceof Shape.Volume, "seed grassland is a real book volume delegation");
-            helper.assertTrue(delegation.schema().settings().stream().anyMatch(setting -> setting instanceof Schema.Setting.Flag flag
-                && flag.key().equals(SeedPresence.RESTORE_GRASS) && flag.byDefault()), "native grass restoration is a zone setting");
-            var seeds = rig.colony.service(SeedPresence.ID, SeedPresence.class).orElseThrow();
-            helper.assertTrue(rig.colony.service(SeedPresence.ID, SeedSupport.class).isEmpty(),
-                "one owner shares exactly its one complete seed service");
             rig.body.pack().setItem(0, new ItemStack(Items.WHEAT_SEEDS, 64));
             rig.body.pack().setItem(1, new ItemStack(Items.WHEAT_SEEDS, 64));
             rig.body.pack().setItem(2, new ItemStack(Items.WHEAT_SEEDS, 2));
+            // Without a plot growing wheat its seeds are kept whole; a reserve of its own lets the surplus go.
+            CompostSettings.reserve(rig.colony, Items.WHEAT_SEEDS, 0);
             BlockPos at = helper.absolutePos(new BlockPos(4, 1, 4));
             rig.level.setBlock(at, Blocks.COMPOSTER.defaultBlockState(), Block.UPDATE_ALL);
-            var station = rig.colony.service(CompostContent.ID, CompostPresence.class).orElseThrow().station();
+            var compost = rig.colony.service(CompostContent.ID, CompostPresence.class).orElseThrow();
+            var station = compost.station();
             var bookings = new CompostBookings();
-            ColonyFront.of(rig.colony).setSetting(CookeryContent.ID, "wear_hat", new ColonySettings.Value.Flag(false));
-            helper.assertTrue(!seeds.enabled(), "disabling task hat borrowing disables autonomous seed support");
             helper.assertTrue(!station.recovery(rig.colony.id(), rig.level, WorldPos.of(rig.level, at), Stances.WHEREVER,
-                bookings, () -> {}).isEmpty(), "the registered composter offers a batch with hat borrowing disabled and no hat owned");
+                bookings, () -> {}).isEmpty(), "the registered composter offers a batch without any hat owned");
             CompostSettings.enabled(rig.colony, false);
             helper.assertTrue(station.recovery(rig.colony.id(), rig.level, WorldPos.of(rig.level, at), Stances.WHEREVER,
                 bookings, () -> {}).isEmpty(), "the dedicated automatic-compost setting disables new feed tasks");
             CompostSettings.enabled(rig.colony, true);
-            ColonyFront.of(rig.colony).setSetting(CookeryContent.ID, "wear_hat", new ColonySettings.Value.Flag(true));
-            helper.assertValueEqual(seeds.budget(rig.level).tally(Items.WHEAT_SEEDS).physical(), 130L,
-                "the single registered seed service exposes its actual physical stock budget");
+            helper.assertValueEqual(compost.budget(rig.level).tally(Items.WHEAT_SEEDS).physical(), 130L,
+                "the seed budget exposes actual physical stock");
             helper.assertTrue(!station.recovery(rig.colony.id(), rig.level, WorldPos.of(rig.level, at), Stances.WHEREVER,
                 bookings, () -> {}).isEmpty(), "the real provider sees surplus without requiring ineffective permanent armor for composting");
         }
@@ -99,19 +88,18 @@ public final class SeedSupportGameTests {
             rig.body.pack().setItem(0, new ItemStack(Items.WHEAT_SEEDS, 64));
             rig.body.pack().setItem(1, new ItemStack(Items.WHEAT_SEEDS, 36));
             helper.assertTrue(CompostSettings.enabled(rig.colony), "a new colony enables automatic compost by default");
-            helper.assertValueEqual(CompostSettings.defaultReserve(rig.colony), 64, "a new colony keeps sixty-four seeds by default");
+            helper.assertValueEqual(CompostSettings.reserve(rig.colony, Items.WHEAT_SEEDS), 0, "a colony without plots has no default reserve");
+            helper.assertTrue(CompostSettings.keepsAll(rig.colony, Items.WHEAT_SEEDS),
+                "a colony without plots keeps every wheat seed");
             var budget = rig.support.budget(rig.level);
-            helper.assertValueEqual(budget.tally(Items.WHEAT_SEEDS).compostable(), 36L,
-                "the actual fresh service budget preserves its sixty-four-seed default");
-            CompostSettings.defaultReserve(rig.colony, 32);
+            helper.assertValueEqual(budget.tally(Items.WHEAT_SEEDS).compostable(), 0L,
+                "the fresh service budget composts nothing no plot grows");
+            CompostSettings.reserve(rig.colony, Items.WHEAT_SEEDS, 32);
             helper.assertValueEqual(budget.tally(Items.WHEAT_SEEDS).compostable(), 68L,
-                "an existing service budget observes a changed colony default");
+                "an existing service budget observes a changed manual reserve");
             CompostSettings.reserve(rig.colony, Items.WHEAT_SEEDS, 80);
             helper.assertValueEqual(budget.tally(Items.WHEAT_SEEDS).compostable(), 20L,
                 "an individual setting replaces the default in the actual service");
-            CompostSettings.defaultReserve(rig.colony, 16);
-            helper.assertValueEqual(budget.tally(Items.WHEAT_SEEDS).compostable(), 20L,
-                "changing the default leaves an explicit individual setting intact");
             CompostSettings.enabled(rig.colony, false);
             var data = io.github.izakyl.folkways.core.colony.internal.ColonyData.find(rig.level.getServer(), rig.colony.id()).orElseThrow();
             var keeps = data.save(new net.minecraft.nbt.CompoundTag()).getCompound("keeps");
@@ -125,13 +113,12 @@ public final class SeedSupportGameTests {
                 restored.keep(CompostSettings.ID, saved);
                 restored.keep(ColonyFront.KEEP, facilities);
                 helper.assertTrue(!CompostSettings.enabled(restored), "the serialized automatic toggle survives preference restoration");
-                helper.assertValueEqual(CompostSettings.defaultReserve(restored), 16, "the serialized default reserve survives restoration");
                 helper.assertValueEqual(CompostSettings.reserve(restored, Items.WHEAT_SEEDS), 80,
                     "the serialized individual reserve survives restoration");
                 CompostSettings.reset(restored, Items.WHEAT_SEEDS);
                 helper.assertTrue(!CompostSettings.overridden(restored, Items.WHEAT_SEEDS), "reset removes the individual setting");
-                helper.assertValueEqual(CompostSettings.reserve(restored, Items.WHEAT_SEEDS), 16,
-                    "reset uses the restored current default");
+                helper.assertTrue(CompostSettings.keepsAll(restored, Items.WHEAT_SEEDS),
+                    "reset keeps every seed again when no plot grows it");
                 helper.assertValueEqual(CompostSettings.reserve(rig.colony, Items.WHEAT_SEEDS), 80,
                     "another colony's reset cannot change the original preference");
             } finally { restored.raze(); }
@@ -161,9 +148,9 @@ public final class SeedSupportGameTests {
             var data = ColonyData.find(rig.level.getServer(), rig.colony.id()).orElseThrow();
             data.inventory().advance(rig.level, data.works(), Map.of(rig.body.id(), rig.body));
             var found = CompostSettings.discovered(rig.colony, rig.level.getServer());
-            helper.assertTrue(found.containsAll(List.of(Items.WHEAT_SEEDS, Items.CARROT, Items.BEETROOT_SEEDS)),
-                "carried seeds, edible stored seeds and the configured crop each receive an individual row");
-            helper.assertTrue(!found.contains(Items.BONE_MEAL) && !found.contains(Items.PUMPKIN_SEEDS),
+            helper.assertTrue(found.containsAll(List.of(Items.WHEAT_SEEDS, Items.BEETROOT_SEEDS)),
+                "carried seeds and the configured crop each receive an individual row");
+            helper.assertTrue(!found.contains(Items.CARROT) && !found.contains(Items.BONE_MEAL) && !found.contains(Items.PUMPKIN_SEEDS),
                 "output and unowned unconfigured seed kinds do not appear");
             rig.body.pack().setItem(0, ItemStack.EMPTY);
             helper.assertTrue(!CompostSettings.discovered(rig.colony, rig.level.getServer()).contains(Items.WHEAT_SEEDS),
@@ -187,7 +174,7 @@ public final class SeedSupportGameTests {
             helper.assertValueEqual(CompostSettings.reserve(rig.colony, wild), 20, "editing rice updates the shared reserve");
             CompostSettings.reset(rig.colony, wild);
             helper.assertTrue(!CompostSettings.overridden(rig.colony, rice), "resetting wild rice clears the shared override");
-            helper.assertValueEqual(CompostSettings.reserve(rig.colony, rice), 64, "both alternatives inherit the default again");
+            helper.assertValueEqual(CompostSettings.reserve(rig.colony, rice), 0, "both alternatives inherit the default again");
         }
         helper.succeed();
     }
@@ -195,6 +182,7 @@ public final class SeedSupportGameTests {
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void realDoubleChestAliasesAndPlayerSlotsCountOnlyPhysicalAccessibleSeeds(GameTestHelper helper) {
         try (var rig = new Fixture(helper)) {
+            CompostSettings.reserve(rig.colony, Items.WHEAT_SEEDS, 64);
             BlockPos left = helper.absolutePos(new BlockPos(2, 1, 2));
             var state = Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, Direction.NORTH).setValue(ChestBlock.TYPE, ChestType.LEFT);
             BlockPos right = left.relative(ChestBlock.getConnectedDirection(state));
@@ -224,6 +212,7 @@ public final class SeedSupportGameTests {
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void playerFiledStandingTargetsProtectTheirHighWaterCountsAcrossBoxes(GameTestHelper helper) {
         try (var rig = new Fixture(helper)) {
+            CompostSettings.reserve(rig.colony, Items.WHEAT_SEEDS, 64);
             BlockPos first = helper.absolutePos(new BlockPos(1, 1, 1));
             BlockPos second = helper.absolutePos(new BlockPos(3, 1, 1));
             rig.level.setBlock(first, Blocks.BARREL.defaultBlockState(), Block.UPDATE_ALL);
@@ -263,6 +252,7 @@ public final class SeedSupportGameTests {
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void inventoriesFromOtherDimensionsJoinOneGlobalPhysicalReserve(GameTestHelper helper) {
         try (var rig = new Fixture(helper)) {
+            CompostSettings.reserve(rig.colony, Items.WHEAT_SEEDS, 64);
             ServerLevel nether = rig.level.getServer().getLevel(Level.NETHER);
             helper.assertTrue(nether != null, "the real server has its Nether dimension");
             BlockPos at = new BlockPos(helper.absolutePos(new BlockPos(2, 1, 2)).getX(), 180,
@@ -297,7 +287,6 @@ public final class SeedSupportGameTests {
             helper.assertTrue(!rig.support.snapshot().complete(), "a held resident without a loaded entity has unknown physical stock");
             helper.assertValueEqual(rig.support.budget(rig.level).tally(Items.WHEAT_SEEDS).physical(), 100L, "known physical seeds are still reported faithfully");
             helper.assertValueEqual(rig.support.budget(rig.level).tally(Items.WHEAT_SEEDS).compostable(), 0L, "unknown carried claims pause destructive work");
-            helper.assertTrue(rig.support.budget(rig.level).reserves().isEmpty(), "no duplicate reserve is requested while stock is unknown");
         }
         helper.succeed();
     }
@@ -321,6 +310,7 @@ public final class SeedSupportGameTests {
                 stores.add(WorldPos.of(level, at));
             }
             colony.stores(CookeryContent.ID, level.dimension(), stores);
+            CompostSettings.reserve(colony, Items.WHEAT_SEEDS, 64);
             var support = new SeedSupport(colony, level.getServer()); var budget = support.budget(level);
             long expected = 24L * 64 + 64;
             for (int warm = 0; warm < 5; warm++) support.snapshot();
@@ -333,14 +323,14 @@ public final class SeedSupportGameTests {
                     .filter(stack -> stack.is(Items.WHEAT_SEEDS)).mapToLong(ItemStack::getCount).sum();
                 helper.assertValueEqual(actual, expected, "a large snapshot preserves actual physical seed ownership");
             }
-            long reserveBegan = System.nanoTime(); var reserves = budget.reserves(); long reserveNanos = System.nanoTime() - reserveBegan;
-            helper.assertTrue(!reserves.isEmpty(), "the real crop catalogue supplies purposes at scale");
+            long reserveBegan = System.nanoTime(); var allocation = budget.planning(); long reserveNanos = System.nanoTime() - reserveBegan;
+            helper.assertTrue(allocation.complete(), "the real crop catalogue is allocated at scale");
             helper.assertValueEqual(budget.tally(Items.WHEAT_SEEDS).physical(), expected, "budget agrees with all real inventories");
             helper.assertValueEqual(budget.tally(Items.WHEAT_SEEDS).retained(), 64L, "resident count does not multiply the one-purpose seed reserve");
             helper.assertValueEqual(budget.tally(Items.WHEAT_SEEDS).compostable(), expected - 64, "only true surplus is eligible at scale");
             java.nio.file.Files.writeString(java.nio.file.Path.of("seed-scale-check.json"), new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(java.util.Map.of(
                 "residents", 64, "warehouses", 24, "physical_seeds", expected, "snapshot_samples_nanos", durations,
-                "catalogue_purposes", reserves.size(), "reserve_scan_nanos", reserveNanos,
+                "catalogue_purposes", support.catalogue().size(), "reserve_scan_nanos", reserveNanos,
                 "item_registry_size", BuiltInRegistries.ITEM.size(), "timing_note", "local observation only, no cross-machine performance assertion")));
         } finally { bodies.forEach(ResidentEntity::discard); colony.raze(); }
         helper.succeed();

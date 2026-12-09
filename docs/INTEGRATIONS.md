@@ -20,7 +20,7 @@ server and every client.
 | Sable 2.0.6 / Create [6.0.10,6.1) | Folkways Airline (required) | Airport patterns, surveys, towers and moving landing facilities |
 | [AstikorCarts Redux](https://modrinth.com/mod/astikorcarts-redux) 1.2.2+ | Core + Vanilla | Cart lines between stations |
 | [Chisels & Bits](https://www.curseforge.com/minecraft/mc-mods/chisels-bits) 21.1.33 | Core | Carved builds and voxel-detail patterns |
-| [Kaleidoscope Cookery](https://github.com/KaleidoscopeMods/KaleidoscopeCookery) 1.6.0+ | Core + Vanilla | A working colony kitchen, rice paddies and seed gathering |
+| [Kaleidoscope Cookery](https://github.com/KaleidoscopeMods/KaleidoscopeCookery) 1.6.0+ | Core + Vanilla | A working colony kitchen and rice paddies |
 | [Kaleidoscope Tavern](https://github.com/KaleidoscopeMods/KaleidoscopeTavern) 1.2.0+ | Core + Vanilla | Vineyards, winemaking and bar counters |
 | [Kaleidoscope Orchard](https://modrinth.com/mod/kaleidoscope-orchard) 0.0.2+ | Vanilla | Fruit trees picked or felled, blueberry and strawberry fields |
 | [Modular Golems](https://modrinth.com/mod/modular-golems) 3.1.43 | Core | Golems join the colony as workers |
@@ -195,11 +195,10 @@ stores and return surplus.
 ### Kaleidoscope Cookery
 
 Register appliances as **Kitchen stations** and keep the **Kitchen** page in view. Order the finished dish you want;
-residents with the **Craft** trade plan every step in between. Residents also farm flooded rice plots, gather grass
-seeds and share kitchen tools. Heat sources must be lit and sheltered, and stir-fries burn if left too long. Residents
-serve dishes on native dining tables, shared by every chair around adjacent tables.
+residents with the **Craft** trade plan every step in between. Residents also farm flooded rice plots and share kitchen
+tools. Heat sources must be lit and sheltered, and stir-fries burn if left too long. Residents serve dishes on native dining tables, shared by every chair around adjacent tables.
 
-Lessons: thirteen lessons in the **Kitchen** folder.
+Lessons: twelve lessons in the **Kitchen** folder.
 
 ### Kaleidoscope Tavern
 

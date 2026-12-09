@@ -18,7 +18,7 @@ Folkways 可以与不少模组配合使用。本页介绍各联动为殖民地�
 | Sable 2.0.6 / Create [6.0.10,6.1) | Folkways Airline（必需） | 机场图纸、勘测、塔台和移动着陆设施 |
 | [AstikorCarts Redux](https://modrinth.com/mod/astikorcarts-redux) 1.2.2+ | Core + Vanilla | 车站之间的马车线路 |
 | [Chisels & Bits](https://www.curseforge.com/minecraft/mc-mods/chisels-bits) 21.1.33 | Core | 雕刻建筑与体素细节样式 |
-| [森罗厨房 Kaleidoscope Cookery](https://github.com/KaleidoscopeMods/KaleidoscopeCookery) 1.6.0+ | Core + Vanilla | 完整运作的殖民地厨房、水田和采种 |
+| [森罗厨房 Kaleidoscope Cookery](https://github.com/KaleidoscopeMods/KaleidoscopeCookery) 1.6.0+ | Core + Vanilla | 完整运作的殖民地厨房和水田 |
 | [森罗酒馆 Kaleidoscope Tavern](https://github.com/KaleidoscopeMods/KaleidoscopeTavern) 1.2.0+ | Core + Vanilla | 葡萄园、酿酒与吧台 |
 | [森罗物语：果园 Kaleidoscope Orchard](https://modrinth.com/mod/kaleidoscope-orchard) 0.0.2+ | Vanilla | 果树摘果或砍伐，蓝莓和草莓田 |
 | [模块化傀儡 Modular Golems](https://modrinth.com/mod/modular-golems) 3.1.43 | Core | 傀儡作为劳动力加入殖民地 |
@@ -161,9 +161,9 @@ Airline 提供机场图纸、勘测、塔台、跑道、直升机坪、滑行道
 ### 森罗厨房
 
 把厨具登记为 **厨房工作站**，在 **厨房** 页查看状态。只需为想要的成品菜下订单，拥有 **制作** 工种的居民会规划中间所有步骤。
-居民还会耕种水田、割草采种并共用厨具。热源须点燃并遮雨，炒菜放太久会烧焦。居民把菜摆上原生餐桌，相连餐桌周围的所有座位共享这些食物。
+居民还会耕种水田并共用厨具。热源须点燃并遮雨，炒菜放太久会烧焦。居民把菜摆上原生餐桌，相连餐桌周围的所有座位共享这些食物。
 
-教程：**厨房** 目录下共十三节。
+教程：**厨房** 目录下共十二节。
 
 ### 森罗酒馆
 

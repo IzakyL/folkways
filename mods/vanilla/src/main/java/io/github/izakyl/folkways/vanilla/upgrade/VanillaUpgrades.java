@@ -13,5 +13,7 @@ public final class VanillaUpgrades {
         Upgrades.part("vanilla/equipment", new V4_EquipmentProfiles());
         // After core/facilities, which writes the facility parameters this adds to.
         Upgrades.part("vanilla/compost_settings", new V5_CompostSettings());
+        Upgrades.part("vanilla/plot_seed_reserves", new V8_PlotSeedReserves());
+        Upgrades.part("vanilla/seed_grassland", new V8_SeedGrassland());
     }
 }

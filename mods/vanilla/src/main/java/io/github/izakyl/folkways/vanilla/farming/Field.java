@@ -34,7 +34,7 @@ final class Field {
     // How far a body stands from the cell it works: as far as its hands reach, a level up or down.
     private static final int REACH = (int) Math.floor(Reach.PLAYER_BLOCK_REACH);
 
-    private static final Comparator<BlockPos> SCAN_ORDER =
+    static final Comparator<BlockPos> SCAN_ORDER =
         Comparator.comparingInt((BlockPos cell) -> cell.getY())
             .thenComparingInt(BlockPos::getX)
             .thenComparingInt(BlockPos::getZ);
@@ -44,6 +44,7 @@ final class Field {
     private final FieldChores tilling;
     private final FieldChores sowing;
     private final FieldChores framing;
+    private final List<FieldChores> fertilizing = new ArrayList<>();
 
     private final Tillage.Clearing clearing;
 
@@ -93,10 +94,16 @@ final class Field {
     }
 
     List<FieldChores> chores() {
-        return List.of(harvesting, tilling, sowing, framing);
+        List<FieldChores> all = new ArrayList<>(List.of(harvesting, tilling, sowing, framing));
+        all.addAll(fertilizing);
+        return all;
     }
 
     Tally scan(ServerLevel level, ZoneView zone, Crop parsed, long stamp) {
+        return scan(level, zone, parsed, stamp, null);
+    }
+
+    Tally scan(ServerLevel level, ZoneView zone, Crop parsed, long stamp, BonemealBudget budget) {
         begin(stamp);
         crop = parsed;
         int ripeBefore = harvest.size();
@@ -110,6 +117,9 @@ final class Field {
         Map<BlockPos, Boolean> footed = new HashMap<>();
         Plot plot = Plot.of(zone.cells());
         int protectedCells = 0;
+        List<Job> feeding = new ArrayList<>();
+        Set<BlockPos> feedable = new LinkedHashSet<>();
+        List<FieldChores> otherChores = List.of(harvesting, tilling, sowing, framing);
         for (BlockPos cell : ground) {
             if (!Loaded.around(level, cell, crop.reach())) {
                 continue;
@@ -129,6 +139,15 @@ final class Field {
             boolean hoe = tillable(level, cell, state);
             stake(level, plot, cell, sown, footed).ifPresent(plant::add);
             WorldPos at = WorldPos.of(level, cell);
+            if (budget != null && budget.enabled() && cut.roots().isEmpty() && !hoe
+                    && BonemealNode.valid(level, crop, cell)
+                    && otherChores.stream().noneMatch(chore -> chore.busyAt(cell))) {
+                feedable.add(cell);
+                if (budget.canFeed(level, cell) && !budget.chores().busyAt(cell)) {
+                    Stances.of(level, footings(level, cell.above(), footed)).ifPresent(from ->
+                        feeding.add(new Job(at, List.of(cell.above()), from, cell)));
+                }
+            }
             if (ripe.isEmpty() && !hoe) {
                 continue;
             }
@@ -160,6 +179,14 @@ final class Field {
             }
         }
         stakeFrame(level, plot, zone.id());
+        if (budget != null) {
+            // A partly sown stand or a frame that is about to change takes precedence over fertilizing.
+            feedable.removeAll(sown.stream().map(BlockPos::below).toList());
+            frame.forEach(job -> feedable.remove(job.cell()));
+            feeding.removeIf(job -> !feedable.contains(job.cell()));
+            budget.plan(level, crop, feeding, feedable);
+            fertilizing.add(budget.chores());
+        }
         return new Tally(harvest.size() - ripeBefore, till.size() - tillBefore, plant.size() + frame.size() - sowBefore,
             protectedCells);
     }
@@ -194,7 +221,7 @@ final class Field {
         emptyPlant.close();
         room.close();
         frames.close();
-        chores().forEach(FieldChores::close);
+        List.of(harvesting, tilling, sowing, framing).forEach(FieldChores::close);
     }
 
     private void begin(long stamp) {
@@ -214,6 +241,7 @@ final class Field {
         till.clear();
         plant.clear();
         frame.clear();
+        fertilizing.clear();
     }
 
     // Every footing in reach of the cell, so the work can be done from wherever the way there is easiest. Whether a
@@ -365,8 +393,8 @@ final class Field {
     // is a stand of one.
     private Optional<Job> stake(ServerLevel level, Plot plot, BlockPos cell, Set<BlockPos> sown,
             Map<BlockPos, Boolean> footed) {
-        List<BlockPos> stand = crop.standAt(cell);
-        if (!plot.containsAll(stand) || !crop.sowsAt(level, plot, cell)) {
+        List<BlockPos> stand = plot.standAt(level, crop, cell);
+        if (stand.isEmpty()) {
             return Optional.empty();
         }
         for (BlockPos ground : stand) {

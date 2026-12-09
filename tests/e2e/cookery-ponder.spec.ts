@@ -13,7 +13,7 @@ import { newRunId } from "../shared/harness/run-id";
 import { waitForResourceReload } from "../shared/harness/resource-reload";
 
 const SCENES = ["cookery_orders", "cookery_tools", "cookery_heat", "cookery_millstone", "cookery_spit", "cookery_steamer",
-  "cookery_pots", "cookery_rice", "cookery_equipment", "cookery_seeds", "cookery_tray", "cookery_teapot", "cookery_chain"];
+  "cookery_pots", "cookery_rice", "cookery_equipment", "cookery_tray", "cookery_teapot", "cookery_chain"];
 
 // Presentation seeking replays Ponder's own schedule only. Real production is tested separately.
 const READ_SCENE = defineTask<{ seek: number }, { id: string; title: string; time: number; total: number; keyframes: number[]; scenes: string[]; devices: any[]; residents: any[]; mills: any[] }>({

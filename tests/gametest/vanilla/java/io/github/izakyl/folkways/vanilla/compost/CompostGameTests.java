@@ -51,6 +51,94 @@ public final class CompostGameTests {
     public static void register(RegisterGameTestsEvent event) { event.register(CompostGameTests.class); }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void onlyTaggedPlantingMaterialsAreComposted(GameTestHelper helper) {
+        try (Fixture fixture = new Fixture(helper)) {
+            Set<net.minecraft.world.item.Item> catalogue = SeedSupport.catalogue(fixture.level.getServer());
+            helper.assertTrue(catalogue.containsAll(Set.of(Items.WHEAT_SEEDS, Items.OAK_SAPLING)),
+                "pure planting materials are in the compost catalogue");
+            helper.assertTrue(!catalogue.contains(Items.CARROT) && !catalogue.contains(Items.SUGAR_CANE),
+                "food and crafting crops never enter the compost catalogue");
+            fixture.pack.clearContent();
+            fixture.pack.setItem(0, new ItemStack(Items.CARROT, 64));
+            fixture.pack.setItem(1, new ItemStack(Items.SUGAR_CANE, 64));
+            fixture.retained = 0;
+            helper.assertTrue(fixture.goals().isEmpty(), "other crops cannot be composted even above reserve");
+            helper.assertValueEqual(fixture.station.status(fixture.colony, fixture.level, fixture.at).getContents(),
+                net.minecraft.network.chat.Component.translatable("folkways.compost.status.idle").getContents(),
+                "the idle status reflects the absence of eligible surplus");
+            fixture.pack.setItem(2, new ItemStack(Items.OAK_SAPLING, 64));
+            fixture.step(fixture.node());
+            helper.assertValueEqual(fixture.fill(), 7, "surplus saplings fill the composter");
+            helper.assertValueEqual(fixture.pack.getItem(0).getCount(), 64, "carrots remain untouched");
+            helper.assertValueEqual(fixture.pack.getItem(1).getCount(), 64, "cane remains untouched");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void bookedComposterSaysItIsInUse(GameTestHelper helper) {
+        try (Fixture fixture = new Fixture(helper)) {
+            fixture.retained = 0;
+            helper.assertTrue(!fixture.goals().isEmpty(), "a free composter with surplus seeds is planned");
+            fixture.bookings.withdraw(fixture.at);
+            helper.assertTrue(fixture.goals().isEmpty(), "a composter held by other work is not planned");
+            helper.assertValueEqual(fixture.station.status(fixture.colony, fixture.level, fixture.at).getContents(),
+                net.minecraft.network.chat.Component.translatable("folkways.compost.status.busy").getContents(),
+                "a composter held by other work says so instead of waiting on observed stores");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void defaultReserveFollowsPlotCapacity(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = io.github.izakyl.folkways.core.colony.api.Colonies.mint(level.getServer());
+        try {
+            helper.assertTrue(CompostSettings.keepsAll(colony, Items.WHEAT_SEEDS), "a seed no farm plot grows is kept whole");
+            helper.assertValueEqual(CompostSettings.reserve(colony, Items.WHEAT_SEEDS), 0,
+                "keeping it whole sets no stock target to gather towards");
+            var front = io.github.izakyl.folkways.core.front.engine.colony.ColonyFront.of(colony);
+            var wheat = Set.of(helper.absolutePos(new BlockPos(1, 1, 1)),
+                helper.absolutePos(new BlockPos(2, 1, 1)), helper.absolutePos(new BlockPos(3, 1, 1)));
+            wheat.forEach(cell -> level.setBlockAndUpdate(cell, Blocks.FARMLAND.defaultBlockState()));
+            level.setBlockAndUpdate(wheat.iterator().next().above(), Blocks.WHEAT.defaultBlockState());
+            UUID zone = UUID.randomUUID();
+            var empty = io.github.izakyl.folkways.core.front.engine.colony.ColonySettings.empty();
+            var plot = io.github.izakyl.folkways.vanilla.farming.FarmingContent.PLOT;
+            front.putZone(level, zone, plot, wheat, empty);
+            helper.assertValueEqual(CompostSettings.reserve(colony, Items.WHEAT_SEEDS), 3,
+                "every wheat stand counts, including the one already planted");
+            wheat.forEach(cell -> level.setBlockAndUpdate(cell.above(), Blocks.WHEAT.defaultBlockState()));
+            front.putZone(level, zone, plot, Set.copyOf(wheat), empty);
+            helper.assertValueEqual(CompostSettings.reserve(colony, Items.WHEAT_SEEDS), 3,
+                "a fully sown plot still keeps enough to sow it in full again");
+            var trees = empty.with("crop", new io.github.izakyl.folkways.core.front.engine.colony.ColonySettings.Value.Choice(
+                net.minecraft.resources.ResourceLocation.withDefaultNamespace("oak_sapling")));
+            front.putZone(level, zone, plot, wheat, trees);
+            helper.assertTrue(CompostSettings.keepsAll(colony, Items.WHEAT_SEEDS),
+                "once no plot grows wheat, its seeds are kept whole");
+            var panel = new SeedReservePanel(colony);
+            var wheatSeeds = java.util.Map.<String, io.github.izakyl.folkways.core.facility.api.control.Value>of("item",
+                new io.github.izakyl.folkways.core.facility.api.control.Value.Text("minecraft:wheat_seeds"));
+            panel.act(null, SeedReservePanel.MORE, wheatSeeds);
+            panel.act(null, SeedReservePanel.FEWER, wheatSeeds);
+            helper.assertTrue(CompostSettings.keepsAll(colony, Items.WHEAT_SEEDS)
+                    && !CompostSettings.overridden(colony, Items.WHEAT_SEEDS),
+                "stepping the reserve of a kind kept whole does not start composting it");
+            helper.assertTrue(!CompostSettings.keepsAll(colony, Items.OAK_SAPLING), "a grown seed follows its plots");
+            helper.assertValueEqual(CompostSettings.reserve(colony, Items.OAK_SAPLING), 1,
+                "the three adjacent cells fit just one spaced tree");
+            CompostSettings.reserve(colony, Items.OAK_SAPLING, 16);
+            helper.assertValueEqual(CompostSettings.reserve(colony, Items.OAK_SAPLING), 16, "manual reserve wins");
+            CompostSettings.reset(colony, Items.OAK_SAPLING);
+            helper.assertValueEqual(CompostSettings.reserve(colony, Items.OAK_SAPLING), 1, "reset uses plot capacity");
+        } finally {
+            colony.raze();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void averageBatchFillsSevenAndConsumesExactlyItsCalculatedInputs(GameTestHelper helper) {
         try (Fixture fixture = new Fixture(helper)) {
             helper.assertValueEqual(CompostStation.averageInputs(Items.WHEAT_SEEDS.getDefaultInstance(), 0), 21,
@@ -399,9 +487,9 @@ public final class CompostGameTests {
             }
             budget = new SeedBudget(() -> new SeedBudget.Snapshot(List.of(new SeedBudget.Stock("real resident pack",
                 SeedBudget.Location.pack(body.id()), IntStream.range(0, pack.getContainerSize()).mapToObj(pack::getItem).toList())),
-                claims, List.of(), Map.of()), () -> Set.of(Items.WHEAT_SEEDS), ignored -> retained);
+                claims, List.of(), Map.of()), () -> Set.of(Items.WHEAT_SEEDS, Items.OAK_SAPLING, Items.CARROT, Items.SUGAR_CANE), ignored -> retained);
             station = new CompostStation(ignored -> budgetAvailable ? Optional.of(budget) : Optional.empty(),
-                () -> Set.of(Items.WHEAT_SEEDS), ignored -> enabled);
+                () -> Set.of(Items.WHEAT_SEEDS, Items.OAK_SAPLING, Items.CARROT, Items.SUGAR_CANE), ignored -> enabled);
             bookings.admit(at);
             worker = TestWorker.of(body).pack(pack).effects(Effects.NONE);
         }

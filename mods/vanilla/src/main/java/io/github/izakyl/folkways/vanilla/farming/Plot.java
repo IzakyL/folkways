@@ -1,8 +1,10 @@
 package io.github.izakyl.folkways.vanilla.farming;
 
+import java.util.List;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.LevelReader;
 
 // The cells a field covers, with the box around them for where a cell sits in its rows.
 record Plot(Set<BlockPos> cells, int minX, int minZ, int width, int depth) {
@@ -26,6 +28,11 @@ record Plot(Set<BlockPos> cells, int minX, int minZ, int width, int depth) {
         return cells.isEmpty()
             ? new Plot(cells, 0, 0, 0, 0)
             : new Plot(cells, minX, minZ, maxX - minX + 1, maxZ - minZ + 1);
+    }
+
+    List<BlockPos> standAt(LevelReader level, Crop crop, BlockPos ground) {
+        List<BlockPos> stand = crop.standAt(ground);
+        return containsAll(stand) && crop.sowsAt(level, this, ground) ? stand : List.of();
     }
 
     boolean containsAll(Iterable<BlockPos> stand) {

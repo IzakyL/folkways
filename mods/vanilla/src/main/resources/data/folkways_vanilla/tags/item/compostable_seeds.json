@@ -1,0 +1,7 @@
+{
+  "values": [
+    "#minecraft:saplings",
+    {"id": "#c:seeds", "required": false},
+    "minecraft:pitcher_pod"
+  ]
+}

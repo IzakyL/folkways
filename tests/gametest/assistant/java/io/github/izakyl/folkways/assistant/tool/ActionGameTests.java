@@ -191,9 +191,9 @@ public final class ActionGameTests {
             helper.assertTrue(defaultRule.equals(WorkDefaults.of(fixture.colony, PersonBody.ID).of(trade.id())),
                     "defaults match the defaults page operation");
             var compost = ResourceLocation.parse("folkways_vanilla:composting");
-            SettingChanges.set(fixture.colony, compost, Optional.empty(), "default_reserve", new ColonySettings.Value.Count(7));
+            SettingChanges.set(fixture.colony, compost, Optional.empty(), "enabled", new ColonySettings.Value.Flag(false));
             var settings = ColonyFront.of(fixture.colony).settings(compost);
-            SettingChanges.set(fixture.colony, compost, Optional.empty(), "default_reserve", new ColonySettings.Value.Count(1));
+            SettingChanges.set(fixture.colony, compost, Optional.empty(), "enabled", new ColonySettings.Value.Flag(true));
             apply(helper, registry, fixture, "set_setting", queries.get("set_setting"));
             helper.assertTrue(settings.equals(ColonyFront.of(fixture.colony).settings(compost)),
                     "settings match the settings page operation");
@@ -336,8 +336,8 @@ public final class ActionGameTests {
                 .findFirst().orElseThrow().id();
         JsonObject setting = new JsonObject();
         setting.addProperty("scope", "folkways_vanilla:composting");
-        setting.addProperty("key", "default_reserve");
-        setting.addProperty("value", 7);
+        setting.addProperty("key", "enabled");
+        setting.addProperty("value", false);
         queries.put("set_setting", setting);
         JsonObject work = new JsonObject();
         work.addProperty("resident_id", fixture.person.getUUID().toString());

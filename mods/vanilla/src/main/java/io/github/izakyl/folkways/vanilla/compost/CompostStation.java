@@ -50,6 +50,9 @@ public final class CompostStation {
     private final Supplier<Set<Item>> seeds;
     private final Predicate<UUID> enabled;
     private record Site(UUID colony, WorldPos at) { }
+    private enum Supply { WAITING, BUSY, NONE, AVAILABLE }
+
+    private final Map<Site, Supply> supply = new LinkedHashMap<>();
     private final Map<Site, Work> active = new LinkedHashMap<>();
 
     public CompostStation(Function<UUID, Optional<SeedBudget>> budgets, Supplier<Set<Item>> seeds) {
@@ -76,7 +79,7 @@ public final class CompostStation {
             return source;
         }
         private List<Item> items() {
-            if (items == null) items = seeds.get().stream()
+            if (items == null) items = seeds.get().stream().filter(SeedSupport::tagged)
                 .sorted(Comparator.comparing(item -> BuiltInRegistries.ITEM.getKey(item).toString())).toList();
             return items;
         }
@@ -113,16 +116,24 @@ public final class CompostStation {
         Site site = new Site(colony, at);
         List<Grown> running = activeRecovery(colony, level, at, bookings);
         if (!running.isEmpty()) return running;
-        if (!bookings.free(at)) return List.of();
+        if (!bookings.free(at)) {
+            supply.put(site, Supply.BUSY);
+            return List.of();
+        }
         int fill = state.getValue(ComposterBlock.LEVEL);
         if (fill == 8) return List.of(Grown.of(new Work(site, stances, bookings, changed, Optional.empty(), 0)));
         if (fill >= 7 || !enabled.test(colony)) return List.of();
-        if (planning.source().isEmpty()) return List.of();
-        return planning.items().stream()
+        if (planning.source().isEmpty() || !planning.allowance().complete()) {
+            supply.put(site, Supply.WAITING);
+            return List.of();
+        }
+        Optional<Item> chosen = planning.items().stream()
             .filter(item -> averageInputs(item.getDefaultInstance(), fill) > 0
                 && planning.allowance().tally(item).compostable() >= averageInputs(item.getDefaultInstance(), fill))
-            .findFirst().map(item -> List.of(Grown.of(new Work(site, stances, bookings, changed,
-                Optional.of(item), averageInputs(item.getDefaultInstance(), fill))))).orElseGet(List::of);
+            .findFirst();
+        supply.put(site, chosen.isPresent() ? Supply.AVAILABLE : Supply.NONE);
+        return chosen.map(item -> List.of(Grown.of(new Work(site, stances, bookings, changed,
+            Optional.of(item), averageInputs(item.getDefaultInstance(), fill))))).orElseGet(List::of);
     }
 
     public List<Grown> activeRecovery(UUID colony, ServerLevel level, WorldPos at, CompostBookings bookings) {
@@ -132,11 +143,13 @@ public final class CompostStation {
     }
 
     public void release(UUID colony, ServerLevel level, WorldPos at) {
+        supply.remove(new Site(colony, at));
         Work work = active.remove(new Site(colony, at));
         if (work != null) work.hold.release(Ending.REVOKED);
     }
 
     public void stop(UUID colony, Closing why) {
+        supply.keySet().removeIf(site -> site.colony().equals(colony));
         for (Site site : List.copyOf(active.keySet())) {
             if (site.colony().equals(colony)) {
                 Work work = active.remove(site);
@@ -145,13 +158,24 @@ public final class CompostStation {
         }
     }
 
-    public Component status(ServerLevel level, WorldPos at) {
-        if (!at.in(level) || !level.isLoaded(at.block(level))) {
-            return Component.empty();
-        }
+    public Component status(UUID colony, ServerLevel level, WorldPos at) {
+        if (!at.in(level) || !level.isLoaded(at.block(level))) return Component.empty();
         BlockState state = level.getBlockState(at.block(level));
-        return Component.translatable(matches(state) && state.getValue(ComposterBlock.LEVEL) == 7
-            ? "folkways.compost.status.maturing" : "folkways.compost.status.active");
+        if (!matches(state)) return Component.empty();
+        Site site = new Site(colony, at);
+        int fill = state.getValue(ComposterBlock.LEVEL);
+        String status;
+        if (fill == 8) status = "ready";
+        else if (fill == 7) status = "maturing";
+        else if (!enabled.test(colony)) status = "disabled";
+        else if (active.containsKey(site)) status = "active";
+        else status = switch (supply.getOrDefault(site, Supply.WAITING)) {
+            case WAITING -> "observing";
+            case BUSY -> "busy";
+            case NONE -> "idle";
+            case AVAILABLE -> "available";
+        };
+        return Component.translatable("folkways.compost.status." + status);
     }
 
     private final class Work implements Node {
@@ -217,7 +241,7 @@ public final class CompostStation {
             List<ItemStack> supplied = who.supplied().stream().map(ItemStack::copy).toList();
             int required = averageInputs(seed.get().getDefaultInstance(), before.getValue(ComposterBlock.LEVEL));
             long provided = supplied.stream().filter(stack -> stack.is(seed.get())).mapToLong(ItemStack::getCount).sum();
-            if (!enabled.test(site.colony()) || provided != inputs || required <= 0 || required > inputs) {
+            if (!enabled.test(site.colony()) || !SeedSupport.tagged(seed.get()) || provided != inputs || required <= 0 || required > inputs) {
                 return new Outcome.Done(List.of(), List.of(), Optional.empty(), supplied);
             }
             BlockState filled = before.setValue(ComposterBlock.LEVEL, 7);

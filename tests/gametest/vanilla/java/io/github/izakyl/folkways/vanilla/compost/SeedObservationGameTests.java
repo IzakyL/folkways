@@ -48,8 +48,8 @@ public final class SeedObservationGameTests {
             var after = fixture.budget.planning();
             helper.assertValueEqual(after.tally(Items.WHEAT_SEEDS).physical(), 64L,
                 "a native setChanged notification publishes newly inserted seeds in the same tick");
-            helper.assertValueEqual(after.tally(Items.WHEAT_SEEDS).missing(), 0L,
-                "a cached empty store cannot leave a false seed shortage");
+            helper.assertValueEqual(after.tally(Items.WHEAT_SEEDS).retained(), 64L,
+                "newly arrived stock is retained");
             helper.assertValueEqual(before.tally(Items.WHEAT_SEEDS).physical(), 0L,
                 "the old allocation remains immutable");
         }
@@ -61,12 +61,13 @@ public final class SeedObservationGameTests {
         try (Fixture fixture = new Fixture(helper)) {
             fixture.store.setItem(0, new ItemStack(Items.WHEAT_SEEDS, 64));
             fixture.store.setItem(1, new ItemStack(Items.WHEAT_SEEDS, 36));
+            CompostSettings.reserve(fixture.colony, Items.WHEAT_SEEDS, 0);
             var before = fixture.budget.planning();
             int reads = fixture.store.reads;
             CompostSettings.reserve(fixture.colony, Items.WHEAT_SEEDS, 80);
             var after = fixture.budget.planning();
-            helper.assertValueEqual(before.tally(Items.WHEAT_SEEDS).compostable(), 36L,
-                "the original allocation uses the default reserve");
+            helper.assertValueEqual(before.tally(Items.WHEAT_SEEDS).compostable(), 100L,
+                "the original allocation uses a reserve of zero");
             helper.assertValueEqual(after.tally(Items.WHEAT_SEEDS).compostable(), 20L,
                 "a settings edit immediately reallocates the same observations");
             helper.assertValueEqual(fixture.store.reads, reads, "settings changes do not reopen inventory");
@@ -83,7 +84,6 @@ public final class SeedObservationGameTests {
             for (int pass = 0; pass < 32; pass++) {
                 helper.assertTrue(fixture.budget.planning() == before,
                     "unchanged inventory, claims, sowing, targets and settings reuse their allocation");
-                fixture.budget.reserves();
                 fixture.budget.complete();
             }
             helper.assertValueEqual(fixture.store.reads, reads, "planning passes perform zero container reads");

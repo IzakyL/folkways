@@ -164,7 +164,7 @@ public final class CompostPresence implements HoldingKind, Claim.Watch {
         WorldPos at = WorldPos.of(view.level(), cell);
         if (!sites.containsKey(at)) { return List.of(); }
         Component status = sites.get(at).isEmpty()
-            ? Component.translatable("folkways.compost.status.unreachable") : station.status(view.level(), at);
+            ? Component.translatable("folkways.compost.status.unreachable") : station.status(colony.id(), view.level(), at);
         return List.of(Line.text(status));
     }
 }

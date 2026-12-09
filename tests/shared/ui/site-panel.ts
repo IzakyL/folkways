@@ -392,9 +392,27 @@ export async function scrollCellIntoView(
     width: trackElement.contentWidth,
   };
   evidence.track = track;
+  const finish = async () => {
+    if (trackClipped) {
+      await revealVertically(client, anchor);
+    }
+    evidence.settled = true;
+    return evidence;
+  };
+  // Keep a successful endpoint instead of searching for a midpoint. With little overflow, the
+  // thumb covers most of the track: clicking inside it does not move the scrollbar.
   const atRight = await clickTrackAt(server, client, track, 1, token);
+  evidence.calibration = { at_right: atRight };
+  if (inside(atRight)) {
+    evidence.landed = atRight;
+    return finish();
+  }
   const atLeft = await clickTrackAt(server, client, track, 0, token);
   evidence.calibration = { at_left: atLeft, at_right: atRight };
+  if (inside(atLeft)) {
+    evidence.landed = atLeft;
+    return finish();
+  }
   const span = atRight - atLeft;
   if (span === 0) {
     throw new Error(`panel: clicking both ends of the track leaves ${token} at ${atLeft} (viewport ${JSON.stringify(view)}): `
@@ -417,9 +435,5 @@ export async function scrollCellIntoView(
   if (!inside(landed)) {
     throw new Error(`panel: ${token} scrolled to ${landed} outside the accepted range [${left}, ${right}] (${JSON.stringify(evidence)})`);
   }
-  if (trackClipped) {
-    await revealVertically(client, anchor);
-  }
-  evidence.settled = true;
-  return evidence;
+  return finish();
 }

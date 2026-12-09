@@ -99,6 +99,8 @@ public final class SeedReservationGameTests {
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void anUnboundFutureHandoffDoesNotReserveAnUnrelatedPackAgain(GameTestHelper helper) {
         try (var rig = new Rig(helper)) {
+            // No plot grows wheat here, which would keep every seed: a reserve of its own makes the surplus measurable.
+            io.github.izakyl.folkways.vanilla.compost.CompostSettings.reserve(rig.colony, Items.WHEAT_SEEDS, 64);
             rig.body.pack().setItem(0, new ItemStack(Items.WHEAT_SEEDS, 64));
             rig.body.pack().setItem(1, new ItemStack(Items.WHEAT_SEEDS, 64));
             rig.body.pack().setItem(2, new ItemStack(Items.WHEAT_SEEDS, 64));

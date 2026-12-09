@@ -246,6 +246,7 @@ smithy, farm, pasture and mine spaces.
 | Tag | Kind | Purpose |
 |---|---|---|
 | `folkways_vanilla:weeds` | block | Cleared when a field clears grass |
+| `folkways_vanilla:compostable_seeds` | item | Only tagged sowable items (seeds and saplings by default) can be composted |
 | `folkways_vanilla:flowers` | block | Cleared when a field clears flowers |
 | `folkways_vanilla:tillable_under_weeds` | block | Ground that can be tilled once weeds are gone |
 | `folkways_vanilla:soil_to_prepare` | block | Natural soils residents prepare as farmland even when a vanilla hoe cannot till them |

@@ -10,8 +10,7 @@ import { BOOK_TABS, closeCard, waitForPresent } from "../shared/ui/book-cards";
 import { clickTab } from "../shared/ui/colony-pages";
 import { settlePanel } from "../shared/ui/site-panel";
 import {
-  applyZoneSetting, chooseBookTool, colonyRegistry, createMarkedZone, handShapeTo, holdZoneAndOpen,
-  zoneCellsAt, zoneCount, zoneFlagSettingAt, zoneKindAt, zoneKindKey,
+  applyZoneSetting, chooseBookTool, createMarkedZone, holdZoneAndOpen, zoneKindKey,
 } from "../shared/ui/zone-tools";
 import { aimAndWorldLeftClick } from "../shared/ui/world-ui";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
@@ -31,18 +30,17 @@ const WHEAT_SEED = "minecraft:wheat_seeds";
 const BONE_MEAL = "minecraft:bone_meal";
 const RESIDENT = "folkways_vanilla:resident";
 const ITEM = "minecraft:item";
-const GRASS_SEEDS = ["tomato_seed", "lettuce_seed", "chili_seed", "tea_seed"].map((id) => KCC + id);
 const PROTECTED_WHEAT = 128;
 const PRODUCTION_TICKS = 8_000;
 
 type Layout = ReturnType<typeof farming>;
 type Stack = { id?: string; count?: number; Slot?: number };
 type Inventory = { totals: Record<string, number>; chests: unknown[]; residents: unknown[]; drops: unknown[] };
-type FarmState = { soil: string; root: string; middle: string; top: string; grass: number; compost: number;
-  wearHat: boolean; wearArmor: boolean; hatShared: number; hatResidents: Array<{ uuid: string; x: number; y: number; z: number }>;
-  complete: boolean; wheatPhysical: number; wheatCompostable: number; rareCompostable: number };
+type FarmState = { soil: string; root: string; middle: string; top: string; compost: number;
+  wearArmor: boolean; hatResidents: Array<{ uuid: string; x: number; y: number; z: number }>;
+  complete: boolean; wheatPhysical: number; wheatCompostable: number };
 
-for (const stage of twins()) test(stage.title("cookery farming: native rice, owned hats, protected seeds and a compost-to-grass loop"), async ({}, testInfo) => {
+for (const stage of twins()) test(stage.title("cookery farming: native rice, farming clothes and protected compost reserves"), async ({}, testInfo) => {
   test.setTimeout(BUDGET.heavy);
   ensureOut("e2e");
   const runId = newRunId();
@@ -62,7 +60,6 @@ for (const stage of twins()) test(stage.title("cookery farming: native rice, own
     const { server, client } = pair;
     const grounded = await waitForGroundedPlayer(server);
     const player = grounded.name;
-    // The grass loop also needs a soil layer two below the standing floor, above the flat world's minimum height.
     const origin = { x: Math.round(grounded.pos.x) + 4, y: Math.round(grounded.pos.y) + 2, z: Math.round(grounded.pos.z) + 4 };
     const box = foundingBox(origin);
     await stage.lay(server, box);
@@ -90,10 +87,8 @@ for (const stage of twins()) test(stage.title("cookery farming: native rice, own
     await world.command(server, `setblock ${block(layout.composter)} minecraft:composter`);
     evidence.composterMark = await optInViaBook(server, client, player, layout.composter, "worksite", stage);
 
-    evidence.hatOff = await editClothing(server, client, player, founded.standBlock, stage, "wear_hat");
-    expect((await state(server, stage, layout)).wearHat, "the real book action disables task hat borrowing").toBe(false);
     expect((await state(server, stage, layout)).wearArmor, "a full farmer outfit is opt-in").toBe(false);
-    evidence.clothingPicker = await editClothing(server, client, player, founded.standBlock, stage, "clothing", HAT);
+    evidence.clothingPicker = await editClothing(server, client, player, founded.standBlock, stage, HAT);
     expect((await inventory(server, stage, containers)).totals[HAT] ?? 0, "the clothing selector is a sample, not a physical free hat").toBe(0);
 
     // Start from ordinary dirt, not pre-tilled farmland. The resident must prepare the flooded soil.
@@ -155,23 +150,14 @@ for (const stage of twins()) test(stage.title("cookery farming: native rice, own
     evidence.replanted = await waitFor(server, stage, layout, "the same wet plot must receive its next real seed", (sample) => threeParts(sample) && sample.root.includes("age=0"));
     expect((await inventory(server, stage, containers)).totals[PANICLE]).toBe(panicles);
 
-    await world.command(server, `fill ${block({ ...layout.grass.min, y: layout.grass.min.y - 1 })} ${block({ ...layout.grass.max, y: layout.grass.max.y - 1 })} minecraft:dirt`);
-    await world.command(server, `fill ${block(layout.grass.min)} ${block(layout.grass.max)} minecraft:grass_block`);
-    evidence.grassMark = await markSeedGrass(server, client, player, layout, stage);
-    expect((await state(server, stage, layout)).grass, "no short grass is pre-generated to bypass the bone-meal loop").toBe(0);
     evidence.seedOrder = await setMaintainDemandViaUI(server, client, player, layout.seedTarget, WHEAT_SEED, PROTECTED_WHEAT, stage);
     for (let stack = 0; stack < 4; stack++) await putStock(server, stage, layout.supply, WHEAT_SEED, 64);
     await putStock(server, stage, layout.supply, HAT, 1);
     const initial = await inventory(server, stage, containers);
     evidence.beforeSeedLoop = initial;
     expect(initial.totals[BONE_MEAL] ?? 0, "all bone meal must come from the real composter").toBe(0);
-    for (const seed of GRASS_SEEDS) expect(initial.totals[seed] ?? 0, "there are no unstated rare seeds").toBe(0);
-
-    evidence.hatOn = await editClothing(server, client, player, founded.standBlock, stage, "wear_hat");
-    expect((await state(server, stage, layout)).wearHat).toBe(true);
-    let hatSeen = false, hatReturnedToStore = false;
-    let level7Seen = false, level8Seen = false, collectedSeen = false, grewGrass = false, harvestedGrass = false, newSeedSeen = false;
-    let previousGrass = 0;
+    await server.run(SET_WHEAT_RESERVE, { count: PROTECTED_WHEAT });
+    let level7Seen = false, level8Seen = false, collectedSeen = false;
     const observations: unknown[] = [];
     for (let elapsed = 0; elapsed <= PRODUCTION_TICKS;) {
       const sample = await state(server, stage, layout);
@@ -179,35 +165,22 @@ for (const stage of twins()) test(stage.title("cookery farming: native rice, own
       expect(sample.complete, "all fixture inventory must stay loaded").toBe(true);
       expect(sample.wheatPhysical, "standing orders protect their full high-water count before any seed enters compost").toBeGreaterThanOrEqual(PROTECTED_WHEAT);
       expect(stock.totals[WHEAT_SEED] ?? 0, "physical chest, pack and drop accounting also retains the protected wheat").toBeGreaterThanOrEqual(PROTECTED_WHEAT);
-      expect(sample.rareCompostable, "first-batch rare grass seeds remain protected for expansion").toBe(0);
-      expect(stock.totals[HAT], "equipment is never copied while grass and compost tasks run").toBe(1);
-      if (sample.hatResidents.length > 0) {
-        hatSeen = true;
-        expect(sample.hatResidents, "only the single shared hat can occupy a native HEAD").toHaveLength(1);
-      }
-      hatReturnedToStore ||= hatSeen && sample.hatResidents.length === 0 && sample.hatShared === 1;
+      expect(stock.totals[HAT], "composting never consumes or copies the shared hat").toBe(1);
+      expect(sample.hatResidents, "composting and dry-bank rice work need no borrowed clothes").toHaveLength(0);
       level7Seen ||= sample.compost === 7;
       level8Seen ||= sample.compost === 8;
       collectedSeen ||= level8Seen && sample.compost < 7;
-      grewGrass ||= sample.grass > 0;
-      harvestedGrass ||= grewGrass && sample.grass < previousGrass;
-      newSeedSeen ||= GRASS_SEEDS.some((seed) => (stock.totals[seed] ?? 0) > 0);
       observations.push({ elapsed, ...sample, totals: stock.totals });
-      previousGrass = sample.grass;
-      if (level7Seen && level8Seen && collectedSeen && grewGrass && harvestedGrass && newSeedSeen && hatSeen && hatReturnedToStore) break;
-      const step = hatSeen && !hatReturnedToStore ? 2 : sample.compost >= 6 ? 5 : 10;
+      if (level7Seen && level8Seen && collectedSeen && (stock.totals[BONE_MEAL] ?? 0) > 0) break;
+      const step = sample.compost >= 6 ? 5 : 10;
       await tick.sprint(server, step);
       elapsed += step;
     }
-    evidence.seedLoop = { level7Seen, level8Seen, collectedSeen, grewGrass, harvestedGrass, newSeedSeen, hatSeen, hatReturnedToStore, observations };
+    evidence.compostCycle = { level7Seen, level8Seen, collectedSeen, observations };
     expect(level7Seen, "native compost reaches the scheduled maturing stage").toBe(true);
     expect(level8Seen, "the native scheduled tick reaches collectable compost").toBe(true);
     expect(collectedSeen, "a resident extracts the real bone meal and empties the composter").toBe(true);
-    expect(grewGrass, "that physical bone meal restores native short grass inside the marked area").toBe(true);
-    expect(harvestedGrass, "the hatted farmer harvests the newly grown real grass").toBe(true);
-    expect(newSeedSeen, "native grass loot supplies actual previously missing Cookery seeds").toBe(true);
-    expect(hatSeen, "the actual native grass task borrows the supplied hat into HEAD").toBe(true);
-    expect(hatReturnedToStore, "a completed task returns its one real hat to shared storage before another use").toBe(true);
+    expect((await inventory(server, stage, containers)).totals[BONE_MEAL] ?? 0, "compost produces physical bone meal").toBeGreaterThan(0);
     evidence.final = await inventory(server, stage, containers);
   } catch (error) {
     pair?.failing(error);
@@ -228,12 +201,11 @@ for (const stage of twins()) test(stage.title("cookery farming: native rice, own
 
 function farming(origin: Vec) {
   const at = (x: number, z: number, y = 0): Vec => ({ x: origin.x + x, y: origin.y + y, z: origin.z + z });
-  return { supply: at(-8, 4), seedTarget: at(-8, 7), composter: at(-4, 12), riceGround: at(-10, 11, -1), riceRoot: at(-10, 11),
-    grass: { min: at(3, 3, -1), max: at(17, 17, -1) } };
+  return { supply: at(-8, 4), seedTarget: at(-8, 7), composter: at(-4, 12), riceGround: at(-10, 11, -1), riceRoot: at(-10, 11) };
 }
 
 async function editClothing(server: MinecraftServer, client: MinecraftClient, player: string, stand: Vec, stage: Stage,
-  setting: "wear_hat" | "clothing", item?: string) {
+  item: string) {
   await openColonyPanelViaBook(server, client, player, stand, stage);
   await clickTab(client, BOOK_TABS.settings);
   const hash = createHash("md5").update("folkways_core:colony_settings/folkways_vanilla:cookery").digest();
@@ -241,7 +213,7 @@ async function editClothing(server: MinecraftServer, client: MinecraftClient, pl
   hash[8] = (hash[8] & 0x3f) | 0x80;
   const id = hash.toString("hex").replace(/^(........)(....)(....)(....)/, "$1-$2-$3-$4-");
   const head = `folkways.book.scope.${id}`;
-  const edit = setting === "wear_hat" ? "folkways.card.flag.wear_hat" : "folkways.card.items.clothing";
+  const edit = "folkways.card.items.clothing";
   await waitForPresent(server, client, head);
   const scope = `folkways.book.scope.card.${id}`;
   if (!(await panelElements(client)).some(element => element.id === scope && element.displayed)) {
@@ -257,22 +229,7 @@ async function editClothing(server: MinecraftServer, client: MinecraftClient, pl
   await settlePanel(server, client);
   await screen.dismiss(client);
   await tick.sprint(server, 10);
-  return { setting, edit, opened, picked };
-}
-
-async function markSeedGrass(server: MinecraftServer, client: MinecraftClient, player: string, layout: Layout, stage: Stage) {
-  const registry = await colonyRegistry(server);
-  const before = await zoneCount(server, registry);
-  await chooseBookTool(server, client, "kind:folkways_vanilla:seed_grass");
-  await aimAndWorldLeftClick(server, client, player, layout.grass.min, stage);
-  await aimAndWorldLeftClick(server, client, player, layout.grass.max, stage);
-  await handShapeTo(server, client, "kind:folkways_vanilla:seed_grass");
-  await expect.poll(async () => { await tick.sprint(server, 3); return zoneCount(server, registry); }, { timeout: 8_000 }).toBe(before + 1);
-  await screen.dismiss(client);
-  expect(await zoneKindAt(server, registry, before)).toBe("folkways_vanilla:seed_grass");
-  expect(await zoneCellsAt(server, registry, before)).toBe(225);
-  expect(await zoneFlagSettingAt(server, registry, "restore_grass", before)).toBe(true);
-  return { index: before, cells: 225, restoreGrass: true };
+  return { edit, opened, picked };
 }
 
 function threeParts(sample: FarmState) {
@@ -292,19 +249,29 @@ async function waitFor(server: MinecraftServer, stage: Stage, layout: Layout, re
 }
 
 async function state(server: MinecraftServer, stage: Stage, layout: Layout): Promise<FarmState> {
-  return server.run(READ_FARM, { rice: stage.at(layout.riceRoot), composter: stage.at(layout.composter),
-    min: stage.at(layout.grass.min), max: stage.at(layout.grass.max) });
+  return server.run(READ_FARM, { rice: stage.at(layout.riceRoot), composter: stage.at(layout.composter) });
 }
 
+// A seed kind without a farm plot is kept whole unless the player sets a reserve.
+// Set the fixture's explicit reserve while leaving all production to the real colony.
+const SET_WHEAT_RESERVE = defineTask<{ count: number }, number>({
+  name: "folkways.cookery.farming-reserve", side: "server",
+  source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.colony.api.Colonies",
+      "io.github.izakyl.folkways.vanilla.compost.CompostSettings", "net.minecraft.world.item.Items"],
+    body: `var colony=Colonies.all(ctx.server()).getFirst(); CompostSettings.reserve(colony, Items.WHEAT_SEEDS, (int)Args.of(ctx).integer("count")); return CompostSettings.reserve(colony, Items.WHEAT_SEEDS);`,
+  }),
+});
+
 // Observation only: all production, membership, orders and clothes mutations above use the game and book UI.
-const READ_FARM = defineTask<{ rice: Vec; composter: Vec; min: Vec; max: Vec }, FarmState>({
+const READ_FARM = defineTask<{ rice: Vec; composter: Vec }, FarmState>({
   name: "folkways.cookery.farming-observation", side: "server", timeoutMs: 20_000,
   source: javaTask({
     imports: ["net.minecraft.core.BlockPos", "net.minecraft.world.level.block.Blocks", "net.minecraft.world.level.block.ComposterBlock",
       "net.minecraft.world.entity.EquipmentSlot", "net.minecraft.world.item.Items", "io.github.izakyl.folkways.core.colony.api.Colonies",
       "io.github.izakyl.folkways.core.resident.api.Bodies", "io.github.izakyl.folkways.core.front.api.Fronts",
-      "io.github.izakyl.folkways.vanilla.cookery.CookeryContent", "io.github.izakyl.folkways.vanilla.cookery.seeds.SeedPresence",
-      "com.github.ysbbbbbb.kaleidoscopecookery.init.ModItems", "com.github.ysbbbbbb.kaleidoscopecookery.init.tag.TagMod"],
+      "io.github.izakyl.folkways.vanilla.cookery.CookeryContent", "io.github.izakyl.folkways.vanilla.compost.CompostContent", "io.github.izakyl.folkways.vanilla.compost.CompostPresence",
+      "com.github.ysbbbbbb.kaleidoscopecookery.init.tag.TagMod"],
     members: `private static BlockPos pos(Object raw) {
       var at = (Map<?, ?>) raw;
       return new BlockPos(((Number)at.get("x")).intValue(), ((Number)at.get("y")).intValue(), ((Number)at.get("z")).intValue());
@@ -312,25 +279,18 @@ const READ_FARM = defineTask<{ rice: Vec; composter: Vec; min: Vec; max: Vec }, 
     body: `
 var args=Args.of(ctx); var level=ctx.server().overworld(); var root=pos(args.value("rice"));
 var compost=level.getBlockState(pos(args.value("composter")));
-int grass=0; for(var at:BlockPos.betweenClosed(pos(args.value("min")),pos(args.value("max"))))
-  if(level.isLoaded(at.above())&&level.getBlockState(at.above()).is(Blocks.SHORT_GRASS))grass++;
 var colony=Colonies.all(ctx.server()).getFirst(); var settings=Fronts.of(colony).settings(CookeryContent.ID);
-var seeds=colony.service(SeedPresence.ID,SeedPresence.class).orElseThrow(); var budget=seeds.budget(level);
+var budget=colony.service(CompostContent.ID,CompostPresence.class).orElseThrow().budget(level);
 var hats=new ArrayList<Object>(); for(var resident:colony.residents()) {
   var entity=level.getEntity(resident.id()); if(entity==null)continue;
   var body=Bodies.of(entity).orElseThrow(); if(body.mob().getItemBySlot(EquipmentSlot.HEAD).is(TagMod.STRAW_HAT))
     hats.add(Map.of("uuid",resident.id().toString(),"x",entity.getX(),"y",entity.getY(),"z",entity.getZ()));
 }
-long rare=0; for(var item:List.of(ModItems.TOMATO_SEED.get(),ModItems.LETTUCE_SEED.get(),ModItems.CHILI_SEED.get(),ModItems.TEA_SEED.get()))rare+=budget.tally(item).compostable();
 var wheat=budget.tally(Items.WHEAT_SEEDS); var out=new LinkedHashMap<String,Object>();
 out.put("soil",level.getBlockState(root.below()).toString());out.put("root",level.getBlockState(root).toString());out.put("middle",level.getBlockState(root.above()).toString());out.put("top",level.getBlockState(root.above(2)).toString());
-out.put("grass",grass);out.put("compost",compost.is(Blocks.COMPOSTER)?compost.getValue(ComposterBlock.LEVEL):-1);
-long sharedHats=0;for(var at:colony.storesIn(level.dimension())){
-  var store=colony.store(level,at);if(store.isPresent())sharedHats+=io.github.izakyl.folkways.core.item.api.Goods.countIn(store.get(),
-    io.github.izakyl.folkways.core.item.api.ItemSpec.of(TagMod.STRAW_HAT));
-}
-out.put("wearHat",settings.flag("wear_hat"));out.put("wearArmor",settings.flag("wear_farmer_armor"));out.put("hatResidents",hats);out.put("hatShared",sharedHats);
-out.put("complete",budget.complete());out.put("wheatPhysical",wheat.physical());out.put("wheatCompostable",wheat.compostable());out.put("rareCompostable",rare);
+out.put("compost",compost.is(Blocks.COMPOSTER)?compost.getValue(ComposterBlock.LEVEL):-1);
+out.put("wearArmor",settings.flag("wear_farmer_armor"));out.put("hatResidents",hats);
+out.put("complete",budget.complete());out.put("wheatPhysical",wheat.physical());out.put("wheatCompostable",wheat.compostable());
 return out;`,
   }),
 });
