@@ -1,5 +1,14 @@
 package io.github.izakyl.folkways.core.build.ship.client;
 
+import com.lowdragmc.lowdraglib2.gui.holder.ModularUIScreen;
+import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
+import com.lowdragmc.lowdraglib2.gui.ui.UI;
+import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
+import com.mojang.blaze3d.platform.InputConstants;
+import dev.vfyjxf.taffy.style.TaffyPosition;
+import io.github.izakyl.folkways.core.front.client.Overhead;
+import io.github.izakyl.folkways.core.front.ui.screen.DeskTextures;
+import net.minecraft.client.gui.screens.Screen;
 import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
@@ -27,8 +36,6 @@ import io.github.izakyl.folkways.core.build.ship.ShipStyles;
 import io.github.izakyl.folkways.core.front.api.Books;
 import io.github.izakyl.folkways.core.front.api.Schema;
 import io.github.izakyl.folkways.core.front.api.ui.Inks;
-import io.github.izakyl.folkways.core.front.api.ui.LonePanel;
-import io.github.izakyl.folkways.core.front.api.ui.Pane;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import java.util.ArrayDeque;
@@ -66,6 +73,13 @@ public final class ShipEditor {
     static final String TOKEN = ShipLook.TOKEN;
     private static final float SIDE = 132f;
     private static final float CARD = 150f;
+    private static final float EDGE = 6f;
+    /** How far down the game's toasts (a tutorial's, an advancement's) reach from the top right. */
+    private static final float TOASTS = 36f;
+    // How close to the window's edge, in screen pixels, the pointer pans the camera.
+    private static final double EDGE_PAN = 3.0;
+    // The ship's space: a dusk sky, so the blocks and the port plugs read against it.
+    private static final int SKY = 0xFF2A3540;
     private static final int HISTORY = 40;
 
     /** Where a saved ship goes. */
@@ -108,7 +122,7 @@ public final class ShipEditor {
     private final TextField name = new TextField();
     private final Button undo = new Button();
     private final Button save = new Button();
-    private Pane pane;
+    private UIElement toldPlate;
     private Dialog picker;
 
     private ShipEditor(ShipAssembly assembly, Target target, ShipStyle style) {
@@ -129,76 +143,226 @@ public final class ShipEditor {
             }
             return;
         }
-        var window = minecraft.getWindow();
-        float width = Math.max(420f, window.getGuiScaledWidth() - 24f);
-        float height = Math.max(240f, window.getGuiScaledHeight() - 24f);
         var editor = new ShipEditor(assembly, target, style.get());
         Component title = Component.translatable(TOKEN + (target instanceof Built ? ".title.edit" : ".title"));
-        LonePanel.open(ID, title, width, height, editor::build);
+        UIElement root = editor.build(title);
+        ModularUI ui = new ModularUI(UI.of(root, List.of(
+            StylesheetManager.INSTANCE.getStylesheetSafe(StylesheetManager.MC),
+            StylesheetManager.INSTANCE.getStylesheetSafe(
+                ResourceLocation.fromNamespaceAndPath("folkways_core", "lss/desk.lss"))),
+            screen -> screen), minecraft.player);
+        minecraft.setScreen(new Space(ui, title, minecraft.screen, editor));
     }
 
     // ------------------------------------------------------------------------------------------------- layout
 
-    private UIElement build(Pane opened) {
-        pane = opened;
-        UIElement body = new UIElement().layout(layout -> layout.flexDirection(FlexDirection.ROW)
-            .widthPercent(100).heightPercent(100).flexGrow(1).minHeight(0).gapAll(Rows.GAP));
+    /**
+     * The whole screen is the ship's own space, flown over as the view from above is; what the editor holds keeps
+     * to the edges on plates of their own: the rooms down the left, the room picked and the checks down the right,
+     * the name and what to do with the ship along the top, and what was refused and the keys along the bottom.
+     */
+    private UIElement build(Component title) {
+        UIElement root = new UIElement().layout(layout -> layout.widthPercent(100).heightPercent(100));
+        root.addClass("folkways_desk");
+        DeskTextures.installPopups(root);
+        Tokens.name(root, ID);
 
-        UIElement left = column(SIDE);
-        ScrollerView roomList = Rows.fills(Rows.box());
-        rooms.layout(layout -> layout.gapAll(1));
-        roomList.addScrollViewChild(rooms);
-        left.addChildren(Rows.heading(Component.translatable(TOKEN + ".rooms")), roomsSaying, roomList, legend());
-
-        UIElement middle = new UIElement().layout(layout -> layout.flexDirection(FlexDirection.COLUMN)
-            .flexGrow(1).flexShrink(1).minWidth(0).minHeight(0).gapAll(2));
-        UIElement stage = new UIElement().layout(layout -> layout.flexGrow(1).minHeight(0).widthPercent(100))
-            .style(style -> style.background(new ColorRectTexture(0xF01B2228)));
-        stage.setOverflowVisible(false);
-        scene.layout(layout -> layout.widthPercent(100).heightPercent(100));
+        scene.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).left(0).top(0)
+            .widthPercent(100).heightPercent(100));
+        scene.style(style -> style.background(new ColorRectTexture(SKY)));
         scene.setOnSelected((at, face) -> clicked(at));
+        scene.onEmpty(this::unpick);
         Tokens.name(scene, TOKEN + ".scene");
-        stage.addChildren(scene);
-        Label how = Rows.note(Component.translatable(TOKEN + ".how"));
-        how.layout(layout -> layout.flexGrow(1).flexShrink(1).widthAuto());
-        Button fit = new Button().setText(Component.translatable(TOKEN + ".fit"));
-        Tokens.name(fit, TOKEN + ".fit");
-        fit.layout(layout -> layout.flexShrink(0));
-        fit.setOnClick(event -> fit());
-        told.layout(layout -> layout.flexShrink(0));
-        middle.addChildren(stage, told, Rows.strip().addChildren(how, fit));
 
-        UIElement right = column(CARD);
-        ScrollerView cardBox = Rows.fills(Rows.box());
-        UIElement inside = Rows.page();
-        card.layout(layout -> layout.gapAll(2));
-        checks.layout(layout -> layout.gapAll(1));
-        inside.addChildren(card, Rows.heading(Component.translatable(TOKEN + ".checks")), checks);
-        cardBox.addScrollViewChild(inside);
+        Label named = Rows.name(title.copy().withStyle(net.minecraft.ChatFormatting.BOLD));
+        named.layout(layout -> layout.flexGrow(0).flexShrink(0).heightAuto());
         name.setValue(target.name(), false);
         name.setTextRegexValidator("[^\\\\:*?\"<>|]{0,64}");
         name.layout(layout -> layout.widthPercent(100).flexShrink(0));
         name.textFieldStyle(style -> style.placeholder(Component.translatable(TOKEN + ".name")));
         Tokens.name(name, TOKEN + ".name");
+        Button fit = new Button().setText(Component.translatable(TOKEN + ".fit"));
+        Tokens.name(fit, TOKEN + ".fit");
+        fit.setOnClick(event -> fit());
         undo.setText(Component.translatable(TOKEN + ".undo"));
         undo.setOnClick(event -> undo());
         Tokens.name(undo, TOKEN + ".undo");
         save.setText(Component.translatable(TOKEN + (target instanceof Built ? ".order" : ".save")));
         save.setOnClick(event -> save());
         Tokens.name(save, TOKEN + ".save");
-        right.addChildren(cardBox, name, Rows.actions(undo, save));
+        Button leave = new Button().setText(Component.translatable(TOKEN + ".leave"));
+        Tokens.name(leave, TOKEN + ".leave");
+        leave.setOnClick(event -> close());
 
-        body.addChildren(left, middle, right);
-        body.addEventListener(UIEvents.TICK, event -> hover());
+        UIElement left = side().layout(layout -> layout.left(EDGE).top(EDGE).width(SIDE));
+        ScrollerView roomList = Rows.fills(Rows.box());
+        rooms.layout(layout -> layout.gapAll(1));
+        roomList.addScrollViewChild(rooms);
+        left.addChildren(named, Rows.heading(Component.translatable(TOKEN + ".rooms")), roomsSaying, roomList, legend());
+
+        // Clear of the game's toasts, which show at the top right.
+        UIElement right = side().layout(layout -> layout.right(EDGE).top(TOASTS).width(CARD));
+        ScrollerView cardBox = Rows.fills(Rows.box());
+        UIElement inside = Rows.page();
+        card.layout(layout -> layout.gapAll(2));
+        checks.layout(layout -> layout.gapAll(1));
+        inside.addChildren(card, Rows.heading(Component.translatable(TOKEN + ".checks")), checks);
+        cardBox.addScrollViewChild(inside);
+        right.addChildren(cardBox, name, Rows.actions(fit, undo), Rows.actions(leave, save));
+
+        UIElement foot = new UIElement().layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE)
+            .left(SIDE + 2 * EDGE).right(CARD + 2 * EDGE).bottom(EDGE).flexDirection(FlexDirection.COLUMN)
+            .gapAll(2));
+        foot.setAllowHitTest(false);
+        toldPlate = bar();
+        toldPlate.addChildren(told);
+        Label how = Rows.note(Component.translatable(TOKEN + ".how"));
+        how.textStyle(style -> style.textAlignHorizontal(com.lowdragmc.lowdraglib2.gui.ui.data.Horizontal.CENTER));
+        UIElement keys = bar();
+        keys.addChildren(how);
+        foot.addChildren(toldPlate, keys);
+
+        root.addChildren(scene, left, right, foot);
+        root.addEventListener(UIEvents.TICK, event -> hover());
         refresh();
-        return body;
+        return root;
     }
 
-    // Side columns stand on a plate of their own, so the world behind the window does not show through the words.
-    private static UIElement column(float width) {
-        return new UIElement().layout(layout -> layout.flexDirection(FlexDirection.COLUMN)
-            .width(width).flexShrink(0).minHeight(0).gapAll(3).paddingAll(4))
-            .style(style -> style.background(new ColorRectTexture(0xD0141A1F)));
+    // Something of the editor's, standing on its own plate over the ship's space.
+    private static UIElement plate() {
+        return new UIElement().layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).paddingAll(4))
+            .style(style -> style.background(new ColorRectTexture(Inks.PLATE)));
+    }
+
+    // A column down a side, from the top to the bottom of the screen.
+    private static UIElement side() {
+        return plate().layout(layout -> layout.bottom(EDGE).flexDirection(FlexDirection.COLUMN).minHeight(0)
+            .gapAll(3));
+    }
+
+    // A line along the bottom, between the two sides.
+    private static UIElement bar() {
+        return new UIElement().layout(layout -> layout.widthPercent(100).paddingAll(3))
+            .style(style -> style.background(new ColorRectTexture(Inks.PLATE)));
+    }
+
+    private void close() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.screen instanceof Space space && space.editor == this) {
+            space.onClose();
+        }
+    }
+
+    private void unpick() {
+        if (room.isEmpty() && port.isEmpty()) {
+            return;
+        }
+        room = Optional.empty();
+        port = Optional.empty();
+        status = Component.empty();
+        refused = List.of();
+        refresh();
+    }
+
+    /** Whether the name is being typed in, when the keys are the field's rather than the camera's. */
+    private boolean typing(ModularUI ui) {
+        return ui.getFocusedElement() instanceof TextField;
+    }
+
+    /**
+     * The screen the ship's space is: the game's own keys fly its camera, as they fly the view from above, unless the
+     * name is being typed; Escape goes back to where the editor was opened from.
+     */
+    private static final class Space extends ModularUIScreen {
+
+        private final Screen parent;
+        private final ShipEditor editor;
+        private long last = -1;
+
+        private Space(ModularUI ui, Component title, Screen parent, ShipEditor editor) {
+            super(ui, title);
+            this.parent = parent;
+            this.editor = editor;
+        }
+
+        @Override
+        public void render(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            long now = System.nanoTime();
+            double seconds = last < 0 ? 0 : Math.min(0.1, (now - last) / 1e9);
+            last = now;
+            if (!editor.typing(modularUI)) {
+                fly(seconds);
+            }
+            super.render(graphics, mouseX, mouseY, partialTick);
+        }
+
+        private void fly(double seconds) {
+            var options = minecraft.options;
+            long handle = minecraft.getWindow().getWindow();
+            double ahead;
+            double aside;
+            if (Overhead.edgeScroll()) {
+                var window = minecraft.getWindow();
+                double x = minecraft.mouseHandler.xpos();
+                double y = minecraft.mouseHandler.ypos();
+                boolean inside = minecraft.isWindowActive() && x >= 0 && y >= 0
+                    && x < window.getScreenWidth() && y < window.getScreenHeight();
+                ahead = (key(handle, InputConstants.KEY_UP) || inside && y < EDGE_PAN ? 1 : 0)
+                    - (key(handle, InputConstants.KEY_DOWN) || inside && y >= window.getScreenHeight() - EDGE_PAN
+                    ? 1 : 0);
+                aside = (key(handle, InputConstants.KEY_RIGHT) || inside && x >= window.getScreenWidth() - EDGE_PAN
+                    ? 1 : 0) - (key(handle, InputConstants.KEY_LEFT) || inside && x < EDGE_PAN ? 1 : 0);
+            } else {
+                ahead = (held(handle, options.keyUp) ? 1 : 0) - (held(handle, options.keyDown) ? 1 : 0);
+                aside = (held(handle, options.keyRight) ? 1 : 0) - (held(handle, options.keyLeft) ? 1 : 0);
+            }
+            double climb = (held(handle, options.keyJump) ? 1 : 0) - (held(handle, options.keyShift) ? 1 : 0);
+            editor.scene.fly(ahead, aside, climb, seconds);
+        }
+
+        private static boolean held(long handle, net.minecraft.client.KeyMapping mapping) {
+            return Overhead.held(mapping);
+        }
+
+        private static boolean key(long handle, int code) {
+            return code > 0 && InputConstants.isKeyDown(handle, code);
+        }
+
+        @Override
+        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+            if (!editor.typing(modularUI)) {
+                if (keyCode == InputConstants.KEY_F) {
+                    editor.fit();
+                    return true;
+                }
+                if (keyCode == InputConstants.KEY_Z && hasControlDown()) {
+                    editor.undo();
+                    return true;
+                }
+            }
+            return super.keyPressed(keyCode, scanCode, modifiers);
+        }
+
+        @Override
+        public void tick() {
+            modularUI.tick();
+        }
+
+        @Override
+        public boolean isPauseScreen() {
+            return false;
+        }
+
+        @Override
+        public void renderBackground(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY,
+                float partialTick) {
+            // The ship's space covers the whole screen; the world behind it is not dimmed for nothing.
+        }
+
+        @Override
+        public void onClose() {
+            minecraft.setScreen(parent);
+        }
     }
 
     private static UIElement legend() {
@@ -259,7 +423,9 @@ public final class ShipEditor {
         fillChecks();
         told.setText(status);
         told.textStyle(style -> style.textColor(Inks.BAD));
-        told.setDisplay(!status.getString().isEmpty());
+        if (toldPlate != null) {
+            toldPlate.setDisplay(!status.getString().isEmpty());
+        }
         undo.setActive(!undone.isEmpty());
         save.setActive(!assembly.rooms().isEmpty() && check.problems().isEmpty());
     }
@@ -672,7 +838,7 @@ public final class ShipEditor {
         boolean replace = target instanceof Shelved shelved && shelved.name().equals(named);
         PacketDistributor.sendToServer(new ShipEditorPackets.Save(colony.get(), named, assembly.save(), building,
             replace));
-        pane.close();
+        close();
     }
 
     private ShipAssembly.Room find(UUID id) {

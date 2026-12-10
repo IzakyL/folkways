@@ -31,7 +31,9 @@ import org.joml.Vector3f;
 
 /**
  * The ship being drawn, in a world of its own: its rooms' blocks, a plug on the wall face of each free port (coloured
- * by the port's type), the room picked, the ship's centre of mass and any place an edit was refused.
+ * by the port's type), the room picked, the ship's centre of mass and any place an edit was refused, over a ground
+ * grid. Its camera is steered as the view from above steers its own: the middle button turns it where it stands, or
+ * with tactical controls pans it, and with Alt orbits; the walking keys fly it, jump and sneak climb and sink.
  */
 @OnlyIn(Dist.CLIENT)
 final class ShipScene extends Scene {
@@ -47,6 +49,19 @@ final class ShipScene extends Scene {
     // How much of the view the framed ship may take, edge to edge.
     private static final double FILL = 0.86;
     private static final float WHEEL = 1.15f;
+    private static final float DEGREES_A_PIXEL = 0.3f;
+    private static final double CLIMB_A_SECOND = 8.0;
+    // The ground grid's reach beyond the ship, and its colour.
+    private static final int GRID_REACH = 24;
+    private static final int GRID = 0x5C7A88;
+    private static final Object CAMERA_DRAG = new Object();
+
+    /** What a middle-button drag does, decided when the button goes down. */
+    enum Drag { TURN, PAN, ORBIT }
+
+    private Drag drag = Drag.TURN;
+    private boolean steering;
+    private Runnable emptied = () -> { };
 
     private final TrackedDummyWorld world = new TrackedDummyWorld();
     private final Map<BlockPos, Mark> marks = new LinkedHashMap<>();
@@ -56,10 +71,12 @@ final class ShipScene extends Scene {
     private Optional<SableBalance.Balance> balance = Optional.empty();
     private List<BlockPos> multipartCables = List.of();
     private boolean framed;
+    private Optional<BoundingBox> extent = Optional.empty();
 
     ShipScene() {
         createScene(world);
-        useOrtho(false).setDraggable(true).setScalable(true).setIntractable(true)
+        // The left button picks; the camera is the middle button's, the wheel's and the keys'.
+        useOrtho(false).setDraggable(false).setScalable(true).setIntractable(true)
             .setRenderFacing(true).setRenderSelect(false).setShowHoverBlockTips(false);
     }
 
@@ -81,6 +98,7 @@ final class ShipScene extends Scene {
             }
         }
         world.addBlocks(laid);
+        extent = BoundingBox.encapsulatingPositions(laid.keySet());
         balance = SableBalance.of(cells.entrySet().stream().filter(entry -> !entry.getValue().isAir())
             .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)));
         // Laying the blocks turns LDLib2's camera on them afresh; the player's own view is kept.
@@ -173,6 +191,120 @@ final class ShipScene extends Scene {
         event.stopPropagation();
     }
 
+    // ------------------------------------------------------------------------------------------- the camera
+
+    /** Where the camera stands: off the centre it turns about, by the zoom, along the yaw and pitch. */
+    private Vec3 back() {
+        double yaw = Math.toRadians(getRotationYaw());
+        double pitch = Math.toRadians(getRotationPitch());
+        return new Vec3(Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch), Math.cos(pitch) * Math.sin(yaw));
+    }
+
+    private Vec3 centre() {
+        Vector3f at = getCenter();
+        return at == null ? Vec3.ZERO : new Vec3(at.x, at.y, at.z);
+    }
+
+    private void centre(Vec3 at) {
+        setCenter(new Vector3f((float) at.x, (float) at.y, (float) at.z));
+    }
+
+    // Ahead, flat on the ground, and to the right of it, as the camera faces.
+    private Vec3 ahead() {
+        double yaw = Math.toRadians(getRotationYaw());
+        return new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
+    }
+
+    private Vec3 right() {
+        Vec3 ahead = ahead();
+        return new Vec3(-ahead.z, 0, ahead.x);
+    }
+
+    /** Flies the camera over the ground and up or down, for the time one frame took; faster the farther off it is. */
+    void fly(double ahead, double aside, double climb, double seconds) {
+        if (ahead == 0 && aside == 0 && climb == 0) {
+            return;
+        }
+        Vec3 moved = new Vec3(0, climb * CLIMB_A_SECOND * seconds, 0);
+        if (ahead != 0 || aside != 0) {
+            double speed = Math.max(6.0, getZoom() * 0.9);
+            moved = moved.add(ahead().scale(ahead).add(right().scale(aside)).normalize().scale(speed * seconds));
+        }
+        centre(centre().add(moved));
+    }
+
+    // Turns where the camera stands: what it looks at swings round it.
+    private void turn(double dragX, double dragY) {
+        Vec3 eye = centre().add(back().scale(getZoom()));
+        setCameraYawAndPitch(getRotationYaw() + (float) dragX * DEGREES_A_PIXEL,
+            Mth.clamp(getRotationPitch() + (float) dragY * DEGREES_A_PIXEL, -89.9f, 89.9f));
+        centre(eye.subtract(back().scale(getZoom())));
+    }
+
+    // Swings the camera round what it looks at.
+    private void orbit(double dragX, double dragY) {
+        setCameraYawAndPitch(getRotationYaw() + (float) dragX * DEGREES_A_PIXEL,
+            Mth.clamp(getRotationPitch() + (float) dragY * DEGREES_A_PIXEL, -89.9f, 89.9f));
+    }
+
+    // Slides the camera so the point under the pointer stays under it, as the ground does in the view from above.
+    private void pan(double dragX, double dragY) {
+        double perPixel = 2 * getZoom() * Math.tan(FOV / 2) / Math.max(1, getContentHeight());
+        double slope = Math.max(0.25, Math.abs(Math.sin(Math.toRadians(getRotationPitch()))));
+        centre(centre().add(right().scale(-dragX * perPixel)).add(ahead().scale(dragY * perPixel / slope)));
+    }
+
+    /** What a click on no block does: leave what was picked. */
+    void onEmpty(Runnable pressed) {
+        emptied = pressed;
+    }
+
+    /** Whether the middle button is steering the camera now. */
+    boolean steering() {
+        return steering;
+    }
+
+    @Override
+    protected void onMouseDown(UIEvent event) {
+        if (event.button == 2 && isHover()) {
+            boolean tactical = io.github.izakyl.folkways.core.front.client.PersonalCameraControls
+                .globalTacticalControls();
+            drag = !tactical ? Drag.TURN
+                : net.minecraft.client.gui.screens.Screen.hasAltDown() ? Drag.ORBIT : Drag.PAN;
+            steering = true;
+            startDrag(CAMERA_DRAG, null);
+            event.stopPropagation();
+            return;
+        }
+        super.onMouseDown(event);
+    }
+
+    @Override
+    protected void onDragSourceUpdate(UIEvent event) {
+        if (event.target == this && event.dragHandler != null
+                && event.dragHandler.getDraggingObject() == CAMERA_DRAG) {
+            switch (drag) {
+                case TURN -> turn(event.deltaX, event.deltaY);
+                case PAN -> pan(event.deltaX, event.deltaY);
+                case ORBIT -> orbit(event.deltaX, event.deltaY);
+            }
+            return;
+        }
+        super.onDragSourceUpdate(event);
+    }
+
+    @Override
+    protected void onMouseUp(UIEvent event) {
+        if (event.button == 2) {
+            steering = false;
+            return;
+        }
+        if (event.button == 0 && isHover() && getLastHoverPosFace() == null && getLastClickPosFace() == null) {
+            emptied.run();
+        }
+        super.onMouseUp(event);
+    }
+
     void unframe() {
         framed = false;
     }
@@ -225,6 +357,7 @@ final class ShipScene extends Scene {
         }
 
         VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        ground(pose, lines);
         for (Mark mark : marks.values()) {
             boolean over = under.filter(mark::equals).isPresent();
             int edge = chosen(mark) ? ShipLook.PICKED : over ? 0xFFFFFF : 0x15181C;
@@ -242,6 +375,30 @@ final class ShipScene extends Scene {
             outline(pose, cross, new AABB(at.x, at.y - 1.2, at.z, at.x, at.y + 1.2, at.z), ShipLook.BALANCE);
             outline(pose, cross, new AABB(at.x, at.y, at.z - 1.2, at.x, at.y, at.z + 1.2), ShipLook.BALANCE);
         });
+    }
+
+    // A grid a block under the ship, so the view has a ground to fly over and to tell up from down by.
+    private void ground(PoseStack pose, VertexConsumer lines) {
+        Optional<BoundingBox> ship = extent;
+        int y = ship.map(box -> box.minY() - 1).orElse(-1);
+        int x0 = ship.map(BoundingBox::minX).orElse(0) - GRID_REACH;
+        int x1 = ship.map(BoundingBox::maxX).orElse(0) + 1 + GRID_REACH;
+        int z0 = ship.map(BoundingBox::minZ).orElse(0) - GRID_REACH;
+        int z1 = ship.map(BoundingBox::maxZ).orElse(0) + 1 + GRID_REACH;
+        float r = red(GRID);
+        float g = green(GRID);
+        float b = blue(GRID);
+        var at = pose.last();
+        for (int x = x0; x <= x1; x++) {
+            float alpha = Math.floorMod(x, 8) == 0 ? 0.55f : 0.22f;
+            lines.addVertex(at, x, y, z0).setColor(r, g, b, alpha).setNormal(at, 0, 0, 1);
+            lines.addVertex(at, x, y, z1).setColor(r, g, b, alpha).setNormal(at, 0, 0, 1);
+        }
+        for (int z = z0; z <= z1; z++) {
+            float alpha = Math.floorMod(z, 8) == 0 ? 0.55f : 0.22f;
+            lines.addVertex(at, x0, y, z).setColor(r, g, b, alpha).setNormal(at, 1, 0, 0);
+            lines.addVertex(at, x1, y, z).setColor(r, g, b, alpha).setNormal(at, 1, 0, 0);
+        }
     }
 
     private boolean chosen(Mark mark) {

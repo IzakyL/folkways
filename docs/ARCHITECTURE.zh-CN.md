@@ -137,7 +137,7 @@ record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // 连�
   其他恰好相接的接口也一并连接。调整舱室尺寸时，被移动接口另一侧的舱室随之平移；若会导致舱室相撞、拿走已连接的接口，
   或同一舱室被往两个方向拉，则拒绝这一步。网络的端点不动时保留已布线格子，端点一起平移时随之平移，否则重新布线。
 - **编辑器**：`core/build/ship/client` 是仅客户端的编辑器。`ShipScene` 在虚拟世界中绘制编译后的舰船，
-  并叠加接口与拒绝标记；`ShipEditor` 提供舱室列表、舱室卡片和实时检查。客户端在已同步的样式与舰船风格上运行同一套
+  并叠加接口与拒绝标记，相机操作与 `Overhead` 一致；`ShipEditor` 让它铺满全屏，舱室列表、舱室卡片和实时检查贴边浮于其上。客户端在已同步的样式与舰船风格上运行同一套
   `ShipAssemblies` 逻辑。`ShipEditorPackets` 把结果存到玩家的蓝图架；已建成的船则交给 `ShipConstruction.edit`。
   安装 Sable 时，`SableBalance` 按 Sable 自己的方块质量求和，在检查中显示质量与质心。
 - **终端**：完工舱室带 `terminal` 标签的接收器无线连接到同一艘船上最近的带 `helm` 标签的不记名打字机，保留已有连接。

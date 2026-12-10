@@ -119,7 +119,7 @@ Residents walk onto and off ships and other sub-levels and keep working aboard w
 travel with the ship. Residents can hop between safe footholds within four blocks to cross between structures or to
 the shore.
 
-Drawings placed aboard are built into the ship. **Build as a Sable ship** creates a new, moored ship. Airship rooms have typed ports; compiled blueprints retain their assembly and completed terminals link to the helm. **New airship** on the **Blueprints** page opens the **Airship editor**: click a free port to see the rooms that fit
+Drawings placed aboard are built into the ship. **Build as a Sable ship** creates a new, moored ship. Airship rooms have typed ports; compiled blueprints retain their assembly and completed terminals link to the helm. **New airship** on the **Blueprints** page opens the **Airship editor**, a full-screen view of the ship alone over a ground grid, flown as the overhead view is (the walking keys, jump and sneak, the middle button and the wheel): click a free port to see the rooms that fit
 there (ports are coloured by type), adjust the selected room's size, and follow the network hints and
 overlap checks; with Sable the checks also give the ship's mass and how far its centre of mass sits off the middle. A resize that would push
 rooms into each other is refused and the spot is marked in red. Free shaft and RS2 ports are automatically

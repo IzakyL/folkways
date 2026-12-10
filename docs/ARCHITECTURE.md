@@ -161,7 +161,8 @@ record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // join
   pull one room two ways is refused. Nets keep their routed cells while their ends stay put, move with them when they
   all shift together, and are otherwise rerouted.
 - **Editor**: `core/build/ship/client` is a client-only editor. `ShipScene` draws the compiled ship in a dummy world
-  with ports and refusals overlaid; `ShipEditor` holds the room list, room card and live checks. The client runs
+  with ports and refusals overlaid, and steers its camera as `Overhead` does; `ShipEditor` fills the screen with it
+  and keeps the room list, room card and live checks on plates at its edges. The client runs
   the same `ShipAssemblies` logic on the synced patterns and ship styles. `ShipEditorPackets` saves the result to the
   player's blueprint shelf, or, for a built ship, hands it to `ShipConstruction.edit`. When Sable is installed,
   `SableBalance` sums Sable's own block masses for the mass and centre of mass shown among the checks.

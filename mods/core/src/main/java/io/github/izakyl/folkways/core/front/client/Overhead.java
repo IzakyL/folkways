@@ -277,6 +277,14 @@ public final class Overhead {
         return io.github.izakyl.folkways.core.FolkwaysClientConfig.edgeScrollCamera();
     }
 
+    /**
+     * Whether a key is held now, told from the keys' own events as well as asked of the window, as the view from
+     * above tells it: for another view that flies its camera with the same keys while a screen has the keyboard.
+     */
+    public static boolean held(KeyMapping mapping) {
+        return Pressed.held(mapping);
+    }
+
     private static boolean arrow(long window, int key) {
         return com.mojang.blaze3d.platform.InputConstants.isKeyDown(window, key);
     }
