@@ -1,8 +1,5 @@
 package io.github.izakyl.folkways.core;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.UUID;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 public final class FolkwaysClientConfig {
@@ -13,7 +10,6 @@ public final class FolkwaysClientConfig {
     private static final ModConfigSpec.BooleanValue REMEMBER_DRAWING_SETTINGS;
     private static final ModConfigSpec.BooleanValue OVERLAYS_WITHOUT_BOOK;
     private static final ModConfigSpec.BooleanValue EDGE_SCROLL_CAMERA;
-    private static final ModConfigSpec.ConfigValue<List<? extends String>> GLOBAL_TACTICAL_CONTROL_USERS;
 
     public static final ModConfigSpec SPEC;
 
@@ -51,18 +47,6 @@ public final class FolkwaysClientConfig {
             + " frees become the RTS",
             "facility card's grid (Q W E R / A S D F).")
             .define("edgeScrollCamera", false);
-        GLOBAL_TACTICAL_CONTROL_USERS =
-            BUILDER.translation("folkways.settings.global_tactical_controls")
-            .comment(
-            "Account UUIDs using tactical camera controls for every overhead"
-            + " tool. An absent account uses",
-            "tactical controls only for tools that request them. This"
-            + " preference belongs to the local account, not a colony.")
-            .defineListAllowEmpty(
-            "globalTacticalControlUsers",
-            List.<String>of(),
-            null,
-            FolkwaysClientConfig::accountUUID);
         BUILDER.pop();
 
         SPEC = BUILDER.build();
@@ -107,44 +91,6 @@ public final class FolkwaysClientConfig {
     public static void edgeScrollCamera(boolean on) {
         EDGE_SCROLL_CAMERA.set(on);
         SPEC.save();
-    }
-
-    /** Account-specific local camera preference; accounts not listed retain the tool's own controls. */
-    public static boolean globalTacticalControls(UUID account) {
-        return account != null
-            && SPEC.isLoaded()
-            && GLOBAL_TACTICAL_CONTROL_USERS.get().stream().anyMatch(account.toString()::equalsIgnoreCase);
-    }
-
-    public static void globalTacticalControls(UUID account, boolean on) {
-        if (stageGlobalTacticalControls(account, on)) {
-            SPEC.save();
-        }
-    }
-
-    /** The native config screen owns saving and undoing its in-memory edits. */
-    public static boolean stageGlobalTacticalControls(UUID account, boolean on) {
-        if (account == null || !SPEC.isLoaded() || globalTacticalControls(account) == on) {
-            return false;
-        }
-        List<String> accounts = new ArrayList<>(GLOBAL_TACTICAL_CONTROL_USERS.get());
-        accounts.removeIf(account.toString()::equalsIgnoreCase);
-        if (on) {
-            accounts.add(account.toString());
-        }
-        GLOBAL_TACTICAL_CONTROL_USERS.set(List.copyOf(accounts));
-        return true;
-    }
-
-    private static boolean accountUUID(Object value) {
-        if (!(value instanceof String text)) {
-            return false;
-        }
-        try {
-            return UUID.fromString(text).toString().equalsIgnoreCase(text);
-        } catch (IllegalArgumentException invalid) {
-            return false;
-        }
     }
 
     /** A turn of the wheel as a step away from the player: up pushes, unless the player turned the wheel around. */

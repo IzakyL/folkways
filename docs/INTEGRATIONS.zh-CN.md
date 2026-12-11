@@ -42,6 +42,7 @@ Folkways 可以与不少模组配合使用。本页介绍各联动为殖民地�
 | [JEI](https://modrinth.com/mod/jei) / [EMI](https://modrinth.com/mod/emi) | Core，仅客户端 | 把物品拖进 Folkways 的筛选格 |
 | [Just Enough Characters（JEC）](https://www.curseforge.com/minecraft/mc-mods/just-enough-characters) 4.5+ | Core，仅客户端 | 拼音搜索 |
 | [Shoulder Surfing Reloaded](https://modrinth.com/mod/shoulder-surfing-reloaded) 5.0.1+ | Core，仅客户端 | 殖民书沿其准星瞄准 |
+| [Diorama](https://modrinth.com/mod/diorama) [0.13.0,0.14) | Core，*仅客户端* | 俯瞰模式的远景地图 |
 | [AppleSkin](https://modrinth.com/mod/appleskin) 3.0+ | Core，仅客户端 | 俯瞰时隐藏其叠加层 |
 | [Iris](https://modrinth.com/mod/iris) | Core，仅客户端 | 区域和路线标记不投射光影阴影 |
 
@@ -218,6 +219,13 @@ GeckoLib 让居民可以在 **模型池** 页使用基岩版格式模型；未�
 - **Shoulder Surfing Reloaded：** 殖民书沿第三人称准星瞄准。
 - **AppleSkin：** 俯瞰时，其叠加层随生命条和饥饿条一起隐藏。
 - **Iris：** 使用光影包时，Folkways 的区域与路线标记不会投射阴影。
+
+### Diorama
+
+在俯瞰模式下向外滚动滚轮，透视逐渐变平，随后淡入 Diorama 地图。可以继续缩放和平移地图，
+也可以向内滚动回到地形视图。未安装 Diorama 时，拉远到渲染范围边缘后停止。屏幕右侧的缩放条标出视图所处的阶段
+（**3D**、**沙盘**、**地图**），也可以拖动或点击它代替滚轮。
+此联动使用 Diorama 的实验性 MapView API。
 
 ## 聚落助手
 

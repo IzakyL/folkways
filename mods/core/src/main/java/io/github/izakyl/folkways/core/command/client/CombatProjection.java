@@ -1,8 +1,9 @@
 package io.github.izakyl.folkways.core.command.client;
 
+import io.github.izakyl.folkways.core.front.client.Overhead;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
-import net.minecraft.client.Camera;
+import io.github.izakyl.folkways.core.front.client.OverheadProjection;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -34,40 +35,18 @@ final class CombatProjection {
         }
     }
 
-    private final Vec3 origin;
-    private final Vec3 look;
-    private final Vec3 left;
-    private final Vec3 up;
+    private final OverheadProjection projection;
     private final double halfWidth;
     private final double halfHeight;
-    private final double scaleX;
-    private final double scaleY;
 
     CombatProjection(Minecraft minecraft) {
-        Camera camera = minecraft.gameRenderer.getMainCamera();
-        origin = camera.getPosition();
-        look = new Vec3(camera.getLookVector());
-        left = new Vec3(camera.getLeftVector());
-        up = new Vec3(camera.getUpVector());
+        projection = Overhead.projection(minecraft);
         halfWidth = minecraft.getWindow().getGuiScaledWidth() / 2.0;
         halfHeight = minecraft.getWindow().getGuiScaledHeight() / 2.0;
-        double tangent = Math.tan(Math.toRadians(minecraft.options.fov().get()) / 2.0);
-        double aspect = minecraft.getWindow().getScreenWidth() / (double) minecraft.getWindow().getScreenHeight();
-        scaleX = halfWidth / (tangent * aspect);
-        scaleY = halfHeight / tangent;
     }
 
     Optional<Pixel> point(Vec3 world) {
-        Vec3 relative = world.subtract(origin);
-        double depth = relative.dot(look);
-        if (depth <= 0.05) {
-            return Optional.empty();
-        }
-        return Optional.of(
-            new Pixel(
-            halfWidth - relative.dot(left) * scaleX / depth,
-            halfHeight - relative.dot(up) * scaleY / depth,
-            depth));
+        return projection.point(world).map(pixel -> new Pixel(pixel.x(), pixel.y(), pixel.depth()));
     }
 
     Optional<Rect> bounds(AABB box) {

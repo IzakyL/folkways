@@ -44,6 +44,7 @@ server and every client.
 | [JEI](https://modrinth.com/mod/jei) / [EMI](https://modrinth.com/mod/emi) | Core, *client only* | Drag items into Folkways filters |
 | [Just Enough Characters](https://www.curseforge.com/minecraft/mc-mods/just-enough-characters) 4.5+ | Core, *client only* | Pinyin search |
 | [Shoulder Surfing Reloaded](https://modrinth.com/mod/shoulder-surfing-reloaded) 5.0.1+ | Core, *client only* | Colony Book aims along its crosshair |
+| [Diorama](https://modrinth.com/mod/diorama) [0.13.0,0.14) | Core, *client only* | Distant map in the view from above |
 | [AppleSkin](https://modrinth.com/mod/appleskin) 3.0+ | Core, *client only* | Its overlays hide in the View from above |
 | [Iris](https://modrinth.com/mod/iris) | Core, *client only* | Zone and path overlays cast no shader shadows |
 
@@ -269,6 +270,14 @@ motions.
 - **Shoulder Surfing Reloaded:** the Colony Book aims along its third-person crosshair.
 - **AppleSkin:** its overlays are hidden with the health and food bars in the View from above.
 - **Iris:** with a shader pack, Folkways zone and path overlays do not cast shadows.
+
+### Diorama
+
+Scroll out in the view from above to flatten the perspective and then fade into Diorama’s map.
+Continue zooming and panning the map, or scroll back in to return to the terrain. Without Diorama,
+the view stops at the edge of the rendered terrain. The zoom bar at the right edge shows which stretch the view is in
+(**3D**, **Tabletop**, **Map**) and can be dragged or clicked instead of scrolling. The integration uses Diorama’s
+experimental MapView API.
 
 ## Colony assistant
 

@@ -23,11 +23,6 @@ import net.minecraft.world.item.ItemStack;
 
 /** Optional tools for the book's overhead view; selecting a tool grants no server authority. */
 public final class OverheadTools {
-    public enum Camera {
-        STANDARD,
-        TACTICAL
-    }
-
     /**
     * Optional client interaction for a selected tool. Coordinates are GUI pixels, as in Screen. A consumed
     * press owns its drag and release; returning true prevents the book's ordinary click or use action.
@@ -136,28 +131,27 @@ public final class OverheadTools {
         ResourceLocation mode,
         String nameKey,
         ResourceLocation icon,
-        Camera camera,
         String actionKey,
         Runnable open,
         ResourceLocation category) {
-        public Tool(ResourceLocation id, ResourceLocation mode, String nameKey, ResourceLocation icon, Camera camera,
+        public Tool(ResourceLocation id, ResourceLocation mode, String nameKey, ResourceLocation icon,
                 String actionKey, Runnable open) {
-            this(id, mode, nameKey, icon, camera, actionKey, open, Category.OTHER.id());
+            this(id, mode, nameKey, icon, actionKey, open, Category.OTHER.id());
         }
 
-        public Tool(ResourceLocation id, String nameKey, ResourceLocation icon, Camera camera,
+        public Tool(ResourceLocation id, String nameKey, ResourceLocation icon,
                 String actionKey, Runnable open) {
-            this(id, BUILD, nameKey, icon, camera, actionKey, open);
+            this(id, BUILD, nameKey, icon, actionKey, open);
         }
 
         /** A tool whose handler supplies all controls, without a separate action button. */
-        public Tool(ResourceLocation id, ResourceLocation mode, String nameKey, ResourceLocation icon, Camera camera) {
-            this(id, mode, nameKey, icon, camera, "", () -> {});
+        public Tool(ResourceLocation id, ResourceLocation mode, String nameKey, ResourceLocation icon) {
+            this(id, mode, nameKey, icon, "", () -> {});
         }
 
         /** The same tool, offered among the build mode's tools of that category. */
         public Tool in(Category category) {
-            return new Tool(id, mode, nameKey, icon, camera, actionKey, open, category.id());
+            return new Tool(id, mode, nameKey, icon, actionKey, open, category.id());
         }
 
         public Tool {
@@ -165,7 +159,6 @@ public final class OverheadTools {
             Objects.requireNonNull(mode);
             Objects.requireNonNull(nameKey);
             Objects.requireNonNull(icon);
-            Objects.requireNonNull(camera);
             Objects.requireNonNull(actionKey);
             Objects.requireNonNull(open);
             Objects.requireNonNull(category);
@@ -367,7 +360,7 @@ public final class OverheadTools {
         return List.copyOf(marks);
     }
 
-    /** Leaving the overhead view keeps a tactical selection, as it always has. */
+    /** Leaving the overhead view keeps a combat selection, as it always has. */
     public static void leave() {
     }
 

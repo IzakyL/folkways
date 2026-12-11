@@ -1111,3 +1111,11 @@ kotlinforforge = { target = ["server", "client"] }
 
 [profile.talk.mods]
 folkways_talk = { target = ["server", "client"] }
+
+[mods.diorama]
+url = "https://cdn.modrinth.com/data/kwpTgbCk/versions/z0hfNJpM/diorama-0.13.0%2Bneoforge-1.21.1.jar"
+sha512 = "ace5743727a3840adcc6b796a8efc7f0d0be0ae6ec739ad4e1f4f7260bdb7544419e23547bc8ca9a701d033f476b5f08e65e295735343040c7e800284b6400b6"
+target = []
+
+[profile.diorama.mods]
+diorama = { target = ["client"] }

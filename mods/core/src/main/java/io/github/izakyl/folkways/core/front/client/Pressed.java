@@ -44,7 +44,9 @@ final class Pressed {
         return switch (key) {
             case CLICK -> button(InputConstants.MOUSE_BUTTON_LEFT);
             case ALT_CLICK -> button(InputConstants.MOUSE_BUTTON_RIGHT);
-            case DRAG -> button(InputConstants.MOUSE_BUTTON_MIDDLE);
+            case MIDDLE -> button(InputConstants.MOUSE_BUTTON_MIDDLE);
+            // Whichever button the drag is made with, it is under way while one is held.
+            case DRAG -> !BUTTONS.isEmpty();
             case WHEEL -> lit(BUTTON_AT, WHEEL);
             case USE -> bound(minecraft.options.keyUse);
             case SNEAK -> bound(minecraft.options.keyShift);

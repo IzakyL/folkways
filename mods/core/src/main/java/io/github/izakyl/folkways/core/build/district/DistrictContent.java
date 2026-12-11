@@ -17,7 +17,6 @@ public final class DistrictContent {
     public static void install(IEventBus modBus) {
         modBus.addListener(DistrictPackets::register);
         modBus.addListener(RegisteringUi.class, event -> event.tool(new OverheadTools.Tool(TOOL,
-            OverheadTools.BUILD, "folkways.district.tool", ResourceLocation.withDefaultNamespace("filled_map"),
-            OverheadTools.Camera.STANDARD).in(Category.DISTRICTS)));
+            OverheadTools.BUILD, "folkways.district.tool", ResourceLocation.withDefaultNamespace("filled_map")).in(Category.DISTRICTS)));
     }
 }

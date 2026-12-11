@@ -10,7 +10,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Toggle;
-import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import io.github.izakyl.folkways.core.FolkwaysClientConfig;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.item.api.Goods;
@@ -27,7 +26,6 @@ import io.github.izakyl.folkways.core.front.api.ui.Pages;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Segments;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
-import io.github.izakyl.folkways.core.front.client.PersonalCameraControls;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyZone;
@@ -133,22 +131,6 @@ public final class SettingsPage implements Draw {
         UIElement edgeName = Rows.name(Component.translatable("folkways.settings.edge_scroll_camera"));
         edgeName.style(style -> style.tooltips(edgeTip));
         table.addChildren(Rows.row().addChildren(Rows.icon(ItemStack.EMPTY), edgeName, edgeScrollCamera));
-
-        Toggle globalTacticalControls = ScreenControls.tick();
-        if (LDLib2.isRemote()) {
-            globalTacticalControls.setOn(PersonalCameraControls.globalTacticalControls(), false);
-            globalTacticalControls.setOnToggleChanged(PersonalCameraControls::globalTacticalControls);
-            globalTacticalControls.addEventListener(
-                UIEvents.TICK,
-                event -> globalTacticalControls.setOn(PersonalCameraControls.globalTacticalControls(), false));
-        }
-        Tokens.name(globalTacticalControls, "folkways.settings.global_tactical_controls");
-        table.addChildren(
-            Rows.row()
-            .addChildren(
-            Rows.icon(ItemStack.EMPTY),
-            Rows.name(Component.translatable("folkways.settings.global_tactical_controls")),
-            globalTacticalControls));
 
         Razing razing = new Razing();
         UIElement advanced = Rows.table();

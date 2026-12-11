@@ -27,7 +27,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 
 @EventBusSubscriber(modid = FolkwaysCoreMod.CORE_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class FolkwaysClientRegistry {
@@ -38,7 +37,6 @@ public final class FolkwaysClientRegistry {
     public static void registerKeys(RegisterKeyMappingsEvent event) {
         event.register(Overhead.KEY);
         event.register(FolkwaysClientGameEvents.FIELD_KEY);
-        event.register(PersonalCameraKeyEvents.KEY);
     }
 
     @SubscribeEvent
@@ -51,8 +49,6 @@ public final class FolkwaysClientRegistry {
     @SubscribeEvent
     public static void registerPonder(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
-            ModList.get().getModContainerById(FolkwaysCoreMod.CORE_ID).ifPresent(container ->
-                container.registerExtensionPoint(IConfigScreenFactory.class, PersonalCameraConfigScreen::open));
             if (ModList.get().isLoaded("jecharacters")) {
                 JechSearch.install();
             }

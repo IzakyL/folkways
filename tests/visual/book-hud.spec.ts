@@ -28,46 +28,6 @@ return true;
   }),
 });
 
-const OPEN_CAMERA_CONFIG = defineTask<void, boolean>({
-  name: "folkways.visual.camera-config", side: "client",
-  source: javaTask({
-    imports: ["io.github.izakyl.folkways.core.front.client.PersonalCameraConfigScreen",
-      "net.minecraft.client.Minecraft", "net.neoforged.fml.ModList"],
-    body: `
-var mc = Minecraft.getInstance();
-var mod = ModList.get().getModContainerById("folkways_core").orElseThrow();
-mc.setScreen(PersonalCameraConfigScreen.open(mod, mc.screen));
-return true;
-`,
-  }),
-});
-
-// NeoForge's configuration buttons live inside native list entries.
-const CONFIG_BUTTON = defineTask<{ label: string }, { x: number; y: number }>({
-  name: "folkways.visual.config-button", side: "client",
-  source: javaTask({
-    imports: ["net.minecraft.client.Minecraft", "net.minecraft.client.gui.components.Button",
-      "net.minecraft.client.gui.components.events.ContainerEventHandler",
-      "net.minecraft.client.gui.components.events.GuiEventListener"],
-    body: `
-String label = Args.of(ctx).string("label");
-var pending = new ArrayDeque<GuiEventListener>();
-pending.add(Minecraft.getInstance().screen);
-while (!pending.isEmpty()) {
-    var widget = pending.removeFirst();
-    if (widget instanceof Button button && button.active && button.visible
-            && button.getMessage().getString().equals(label)) {
-        return Map.of("x", button.getX() + button.getWidth() / 2, "y", button.getY() + button.getHeight() / 2);
-    }
-    if (widget instanceof ContainerEventHandler container) {
-        pending.addAll(container.children());
-    }
-}
-throw Fail.notFound("No active configuration button " + label);
-`,
-  }),
-});
-
 // Supply the marked bounds directly so the takes depend only on what the box can become and real blocks in it:
 // with an offer the box goes straight to it, without one the book asks what the box becomes.
 const MARK_AND_USE = defineTask<Vec & { offer: string }, boolean>({
@@ -135,13 +95,6 @@ test("book hints, Members invitation, sweep and personal camera settings", async
     await shot("sweep-offer", "Block sweep with store, station and composter options");
     await screen.dismiss(client);
 
-    await client.run(OPEN_CAMERA_CONFIG);
-    await frames(client, 5);
-    await input.click(client, await client.run(CONFIG_BUTTON, { label: "Client Settings..." }), { button: "left" });
-    await screen.waitFor(client, "PersonalCameraConfigScreen");
-    await input.click(client, await client.run(CONFIG_BUTTON, { label: "Personal settings" }), { button: "left" });
-    await frames(client, 5);
-    await shot("personal-camera-config", "Personal tactical camera control");
   } catch (error) {
     pair?.failing(error);
     throw error;
