@@ -117,7 +117,11 @@ def vanilla_style(v):
         return shade(stripe, 1.0 if row == 1 else 0.86)
 
     def crate(x, y):
-        # A spruce crate with a thin iron edge and one strap across its middle.
+        # A paper seal survives the crop on the larger parcels.
+        if 4 <= x <= 11 and 3 <= y <= 6:
+            return colours["I" if y < 5 or x > 8 else "+"]
+        if 3 <= x <= 12 and 9 <= y <= 12:
+            return shade(spruce(x, y), 1.17)
         if x in (0, 15) or y in (0, 15):
             return shade(iron(x, y), 0.62)
         if y in (7, 8):
@@ -132,31 +136,150 @@ def vanilla_style(v):
             return shade(dark(x, y), 0.7)
         return dark(x, y)
 
-    def wall(rim_rows):
+    # Draw at the final face resolution. Dots sample the underlying block material.
+    palette = {
+        "#": "222632", "-": "383e49", "=": "545d66", "+": "80878a",
+        "i": "b4b2a6", "I": "dad6c4", "*": "fff3d1",
+        "o": "984925", "a": "de792c", "A": "ffbc51",
+        "t": "16404b", "g": "226572", "G": "449f9e", "L": "94ebd6",
+    }
+    colours = {key: hexrgb(value) for key, value in palette.items()}
+
+    def panel(material, *rows):
+        assert len(rows) <= 16 and all(len(row) == len(rows[0]) <= 16 for row in rows)
+        left = (16 - len(rows[0])) // 2
+
         def pixel(x, y):
-            if y in rim_rows:
-                return shade(iron(x, y), 0.6 if y in (0, 15) else 0.95)
-            if x in (0, 15):
-                return shade(steel(x, y), 0.7)
-            if x in (5, 10):
-                return shade(steel(x, y), 0.8)
-            seam = rim_rows[0] - 2 if rim_rows[0] > 8 else rim_rows[-1] + 2
-            if y == seam and x % 3 == 1:
-                return shade(iron(x, y), 0.9)
-            if y == seam + 1 and x % 3 == 2:
-                return shade(steel(x, y), 0.65)
-            return steel(x, y)
+            key = rows[min(y, len(rows) - 1)][max(0, min(x - left, len(rows[0]) - 1))]
+            return material(x, y) if key == "." else colours[key]
         return pixel
+
+    shell = lambda x, y: shade(iron(x, y), 1.03, (1.04, 1.0, 0.92))
+    window = panel(shell,
+        "+iiiiiiiii=",
+        "I.........+",
+        "i..+++++..+",
+        "i.+#####=.+",
+        "i.#GLGgt#.+",
+        "i.#LGggt#.+",
+        "i.#gggtt#.+",
+        "i.#ttttt#.+",
+        "i.=#####-.+",
+        "i..IIIII..+",
+        "i.........+",
+        "GGGGGGGGGGG",
+        "ggggggggggg")
+    hatch = panel(shell,
+        "ttttttttttt",
+        "i..IIIII..+",
+        "i.+-----=.+",
+        "i.+.....-.+",
+        "i.+.....-.+",
+        "i.+...#=-.+",
+        "i.+...#I-.+",
+        "i.+.....-.+",
+        "i.+=====#.+",
+        "i..iiiii..+",
+        "+iiiiiiiii=",
+        "-=+====+=-#",
+        "#--------##")
+    seat = panel(dark,
+        "############",
+        "#-========-#",
+        "#-+......=-#",
+        "#-========-#",
+        "##--------##",
+        "#=+======+=#",
+        "#=a......a=#",
+        "#=o......o=#",
+        "#=o......o=#",
+        "#=o......o=#",
+        "#=-......-=#",
+        "#==========#",
+        "############")
+    cargo = panel(spruce,
+        "============",
+        "I.#i....#i.+",
+        "i.-=....-=.+",
+        "i.-=....-=.+",
+        "i.-=....-=.+",
+        "i.-=....-=.+",
+        "i.-=....-=.+",
+        "i.-=....-=.+",
+        "i.-=....-=.+",
+        "i.-=....-=.+",
+        "i.-=....-=.+",
+        "i.-=....-=.+",
+        "i.#i....#i.+",
+        "============")
+    label = panel(spruce,
+        "============",
+        "I.#i....#i.+",
+        "i.-=....-=.+",
+        "i.-=....-=.+",
+        "i.-=IIII-=.+",
+        "i.-=I--I-=.+",
+        "i.-=IIII-=.+",
+        "i.-=I+II-=.+",
+        "i.-=....-=.+",
+        "i.-=....-=.+",
+        "i.I+....I+.+",
+        "i.##....##.+",
+        "aaAAAIIAAAaa",
+        "oooaa==aaooo")
+    upper = panel(shell,
+        "----------------",
+        "+IIIIIIIIIIIIII=",
+        "=i............i=",
+        "-+............+-",
+        "-+...++++++...+-",
+        "-+..+######=..+-",
+        "-+..+GGGGGG-..+-",
+        "-+..+gggggg-..+-",
+        "-+..+######-..+-",
+        "-+...IIIIII...+-",
+        "-+............+-",
+        "-+............+-",
+        "-+............+-",
+        "-+..=......=..+-",
+        "=iiiiiiiiiiiiii=",
+        "#--------------#")
+    lower = panel(steel,
+        "=++++++++++++++=",
+        "+i............i-",
+        "+=............=-",
+        "+=..--------..=-",
+        "+=..++++++++..=-",
+        "+=..########..=-",
+        "+=..========..=-",
+        "+=..########..=-",
+        "+=..========..=-",
+        "+=..########..=-",
+        "+=..========..=-",
+        "+=............=-",
+        "##------------##",
+        "=II==========II-",
+        "-++----------++#",
+        "################")
 
     return {
         "collar": casing(iron, iron),
-        "crew_pod": casing(iron, steel),
+        "crew_pod": casing(shell, steel),
+        "crew_pod_window": window,
+        "crew_pod_hatch": hatch,
+        "crew_pod_seat": seat,
+        "supply_pod_cargo": cargo,
+        "supply_pod_label": label,
+        # Landed walls are one pixel shorter. The awning uses UV rows 1..13,
+        # with its free edge at the north end and the hinge at the south end.
+        "supply_pod_side": lambda x, y: label(x, y + 1 if y >= 10 else y),
+        "supply_pod_awning": lambda x, y: label(x, max(0, 14 - y)),
         "supply_pod": casing(iron, spruce),
         "supply_pod_inner": casing(steel, dark, rivets=False),
         "supply_crate": crate,
         "leaf": tread,
-        "launcher_lower": wall((13, 14, 15)),
-        "launcher_upper": wall((0, 1, 2)),
+        "launcher_lower": lower,
+        "launcher_upper": upper,
         "launcher_rim": hazard,
         "launcher_base": lambda x, y: shade(iron(x, y), 0.6),
     }
@@ -205,7 +328,7 @@ class Style:
         return (PACK_ASSETS if self.liberate else ASSETS) / "models/block"
 
     def plain(self, role):
-        stem = f"drop_pod_{role}"
+        stem = role if role.startswith(("crew_pod_", "supply_pod_")) else f"drop_pod_{role}"
         self.textures[stem] = self.roles[role]
         return self.ref(stem)
 
@@ -248,18 +371,39 @@ def framed_box(style, start, end, name, role):
     return part
 
 
+def paint_faces(style, part, sides, role):
+    texture = style.plain(role)
+    for side in sides:
+        part["faces"][side]["texture"] = texture
+
+
+def open_shell(style, name):
+    """Three walls and a roof, leaving the north face open for entry."""
+    parts = []
+    for bottom, top in ((1, 14), (14, 27)):
+        left = framed_box(style, (2, bottom, 2), (3, top, 13), name, name)
+        right = framed_box(style, (13, bottom, 2), (14, top, 13), name, name)
+        back = framed_box(style, (2, bottom, 13), (14, top, 14), name, name)
+        if name == "crew_pod":
+            detail = "crew_pod_hatch" if bottom == 1 else "crew_pod_window"
+            if bottom == 14:
+                paint_faces(style, back, ("north",), "crew_pod_seat")
+                paint_faces(style, left, ("east",), detail)
+                paint_faces(style, right, ("west",), detail)
+        else:
+            detail = "supply_pod_cargo" if bottom == 1 else "supply_pod_side"
+            paint_faces(style, back, ("south",), detail)
+        paint_faces(style, left, ("west",), detail)
+        paint_faces(style, right, ("east",), detail)
+        parts.extend([left, right, back])
+    parts.append(framed_box(style, (2, 27, 2), (14, 29, 14), name, name))
+    return parts
+
+
 def supply_pod_landed(style, collar):
     """The supply pod after landing: the front door split open, crates stacked inside."""
     name, inner = "supply_pod", "supply_pod_inner"
-    parts = [collar(0)]
-    for bottom, top in ((1, 14), (14, 27)):
-        parts.extend([
-            framed_box(style, (2, bottom, 2), (3, top, 13), name, name),
-            framed_box(style, (13, bottom, 2), (14, top, 13), name, name),
-            framed_box(style, (2, bottom, 13), (14, top, 14), name, name),
-        ])
-    parts.append(framed_box(style, (2, 27, 2), (14, 29, 14), name, name))
-    parts.append(collar(29))
+    parts = [collar(0), *open_shell(style, name), collar(29)]
     # A shelf halfway up, then crates on the floor and on the shelf.
     parts.append(framed_box(style, (3, 13, 3), (13, 14, 13), "supply_pod_shelf", inner))
     for start, end in (((4, 1, 5), (11, 8, 12)), ((11, 1, 7), (13, 5, 12)), ((5, 8, 7), (10, 12, 12)),
@@ -272,6 +416,10 @@ def supply_pod_landed(style, collar):
         open_side = "up" if door["from"][1] == 0 else "down"
         door["faces"][open_side] = framed_box(style, door["from"], door["to"], "supply_pod_door_inner",
                                               "leaf")["faces"][open_side]
+        if open_side == "down":
+            paint_faces(style, door, ("up",), "supply_pod_awning")
+        else:
+            paint_faces(style, door, ("down",), "supply_pod_cargo")
         parts.append(door)
     return parts
 
@@ -283,13 +431,7 @@ def build_models(style, particles, pods, launcher):
     for name in pods:
         parts = [collar(0)]
         if name == "crew_pod":
-            for bottom, top in ((1, 14), (14, 27)):
-                parts.extend([
-                    framed_box(style, (2, bottom, 2), (3, top, 13), name, name),
-                    framed_box(style, (13, bottom, 2), (14, top, 13), name, name),
-                    framed_box(style, (2, bottom, 13), (14, top, 14), name, name),
-                ])
-            parts.append(framed_box(style, (2, 27, 2), (14, 29, 14), name, name))
+            parts.extend(open_shell(style, name))
         elif f"{name}_band" in style.roles:
             parts.extend([
                 framed_box(style, (2, 1, 2), (14, 14, 14), name, name),
@@ -298,7 +440,10 @@ def build_models(style, particles, pods, launcher):
             ])
         else:
             for bottom, top in ((1, 15), (15, 29)):
-                parts.append(framed_box(style, (2, bottom, 2), (14, top, 14), name, name))
+                part = framed_box(style, (2, bottom, 2), (14, top, 14), name, name)
+                paint_faces(style, part, ("north", "south", "west", "east"),
+                            "supply_pod_label" if bottom == 15 else "supply_pod_cargo")
+                parts.append(part)
         parts.append(collar(29))
         style.models[name] = (particles(name, parts), parts)
         if name == "supply_pod":

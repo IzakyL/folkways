@@ -5,10 +5,12 @@
     "drop_pod_collar_12x1_0": "folkways_vanilla:block/drop_pod_collar_12x1_0",
     "drop_pod_collar_12x12_2": "folkways_vanilla:block/drop_pod_collar_12x12_2",
     "supply_pod_1x13_0": "folkways_vanilla:block/supply_pod_1x13_0",
+    "supply_pod_cargo": "folkways_vanilla:block/supply_pod_cargo",
     "supply_pod_11x13_0": "folkways_vanilla:block/supply_pod_11x13_0",
     "supply_pod_1x11_2": "folkways_vanilla:block/supply_pod_1x11_2",
     "supply_pod_12x13_0": "folkways_vanilla:block/supply_pod_12x13_0",
     "supply_pod_12x1_7": "folkways_vanilla:block/supply_pod_12x1_7",
+    "supply_pod_side": "folkways_vanilla:block/supply_pod_side",
     "supply_pod_12x2_0": "folkways_vanilla:block/supply_pod_12x2_0",
     "supply_pod_12x12_2": "folkways_vanilla:block/supply_pod_12x12_2",
     "supply_pod_shelf_10x1_0": "folkways_vanilla:block/supply_pod_shelf_10x1_0",
@@ -30,7 +32,7 @@
     "supply_pod_door_12x1_0": "folkways_vanilla:block/supply_pod_door_12x1_0",
     "supply_pod_door_13x1_0": "folkways_vanilla:block/supply_pod_door_13x1_0",
     "supply_pod_door_inner_12x13_1": "folkways_vanilla:block/supply_pod_door_inner_12x13_1",
-    "supply_pod_door_12x13_1": "folkways_vanilla:block/supply_pod_door_12x13_1"
+    "supply_pod_awning": "folkways_vanilla:block/supply_pod_awning"
   },
   "elements": [
     {
@@ -138,7 +140,7 @@
             13,
             13
           ],
-          "texture": "#supply_pod_11x13_0"
+          "texture": "#supply_pod_cargo"
         },
         "east": {
           "uv": [
@@ -215,7 +217,7 @@
             13,
             13
           ],
-          "texture": "#supply_pod_11x13_0"
+          "texture": "#supply_pod_cargo"
         },
         "up": {
           "uv": [
@@ -265,7 +267,7 @@
             14,
             13
           ],
-          "texture": "#supply_pod_12x13_0"
+          "texture": "#supply_pod_cargo"
         },
         "west": {
           "uv": [
@@ -342,7 +344,7 @@
             13,
             13
           ],
-          "texture": "#supply_pod_11x13_0"
+          "texture": "#supply_pod_side"
         },
         "east": {
           "uv": [
@@ -419,7 +421,7 @@
             13,
             13
           ],
-          "texture": "#supply_pod_11x13_0"
+          "texture": "#supply_pod_side"
         },
         "up": {
           "uv": [
@@ -469,7 +471,7 @@
             14,
             13
           ],
-          "texture": "#supply_pod_12x13_0"
+          "texture": "#supply_pod_side"
         },
         "west": {
           "uv": [
@@ -1185,7 +1187,7 @@
             14,
             14
           ],
-          "texture": "#supply_pod_door_12x13_1"
+          "texture": "#supply_pod_cargo"
         }
       }
     },
@@ -1244,7 +1246,7 @@
             14,
             14
           ],
-          "texture": "#supply_pod_door_12x13_1"
+          "texture": "#supply_pod_awning"
         },
         "down": {
           "uv": [
