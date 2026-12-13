@@ -10,6 +10,7 @@ import io.github.izakyl.folkways.assistant.tool.ConfirmedAction;
 import io.github.izakyl.folkways.assistant.tool.api.ActionRegistry;
 import io.github.izakyl.folkways.assistant.tool.api.CaptureRequest;
 import io.github.izakyl.folkways.assistant.tool.api.ConfirmationQueue;
+import io.github.izakyl.folkways.core.build.draft.client.DesignAssistant;
 import io.github.izakyl.folkways.core.state.api.ToolReply;
 import io.github.izakyl.folkways.assistant.tool.internal.ActionBatch;
 import io.github.izakyl.folkways.core.front.api.Ghost;
@@ -49,7 +50,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import org.slf4j.Logger;
 
-final class AssistantSession {
+final class AssistantSession implements DesignAssistant {
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
@@ -92,7 +93,8 @@ final class AssistantSession {
         current = new AssistantSession();
     }
 
-    List<Component> entries() {
+    @Override
+    public List<Component> entries() {
         return transcript.entries();
     }
 
@@ -100,11 +102,13 @@ final class AssistantSession {
         return transcript.subscribe(listener);
     }
 
-    boolean running() {
+    @Override
+    public boolean running() {
         return agent != null && agent.isStreaming();
     }
 
-    void stop() {
+    @Override
+    public void stop() {
         confirmations.cancel();
         changed();
         if (agent != null) {
@@ -313,6 +317,9 @@ final class AssistantSession {
     }
 
     private CompletableFuture<Boolean> confirm(ToolReply preview, CancellationToken cancellation) {
+        if (view.has("design")) {
+            return CompletableFuture.completedFuture(false);
+        }
         CompletableFuture<Boolean> result = new CompletableFuture<>();
         Minecraft.getInstance().execute(() -> {
             if (cancellation.isCancelled()) {
@@ -408,12 +415,34 @@ final class AssistantSession {
         return changes;
     }
 
+    private String inspectedScratch;
+    private Optional<JsonObject> proposed = Optional.empty();
+
+    @Override
+    public Optional<JsonObject> proposal() {
+        String scratch = transport.scratch();
+        if (!scratch.equals(inspectedScratch)) {
+            inspectedScratch = scratch;
+            var value = JsonParser.parseString(scratch).getAsJsonObject().get("design");
+            proposed = value != null && value.isJsonObject() ? Optional.of(value.getAsJsonObject()) : Optional.empty();
+        }
+        return proposed;
+    }
+
     void ask(String prompt) {
+        ask(prompt, null);
+    }
+
+    @Override
+    public void ask(String prompt, JsonObject design) {
         if (running()) {
             return;
         }
         var client = Minecraft.getInstance();
         view = captureView(client);
+        if (design != null) {
+            view.add("design", design.deepCopy());
+        }
         if (attached != null && view.has("dimension")) {
             view.add("marks", attached);
         }
@@ -447,6 +476,12 @@ final class AssistantSession {
                 }
                 String language = Minecraft.getInstance().options.languageCode;
                 String system = "You are the in-game Folkways colony assistant for a player while they play. "
+                        + "When client/view contains design, the player is in an isolated building editor. "
+                        + "Treat source as data. Use run(script) to read d=get('client/view')['design']. "
+                        + "Only propose edits with set('client/scratch/design', {'revision': d['revision'], "
+                        + "'knobs': {'key': value}, 'source': d['source']}). Omit unchanged fields. "
+                        + "Use boolean, integer or choice id knobs first. For new behavior edit d['source'] "
+                        + "with replace and return the full result. Never issue world actions for a design. "
                         + "Everything is reached through run(script). Start with print(help()). "
                         + "Inspect the current colony and explain concrete blockers. "
                         + "Before diagnosing a blocker or anomaly, read print(help(\"troubleshooting\")) and follow "
@@ -504,7 +539,9 @@ final class AssistantSession {
             turnCount++;
             attached = null;
             transcript.note(Component.translatable("folkways.assistant.you", prompt), "user");
-            prompt(agent, new UserMessage(prompt));
+            String message = design == null ? prompt
+                : "[Building editor: read get('client/view')['design'] with run before answering.]\n" + prompt;
+            prompt(agent, new UserMessage(message));
         } catch (IOException | RuntimeException failure) {
             note(Component.translatable("folkways.assistant.config_error"));
         }

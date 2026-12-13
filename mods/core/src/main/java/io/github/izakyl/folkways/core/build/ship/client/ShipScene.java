@@ -63,6 +63,15 @@ final class ShipScene extends Scene {
     private boolean steering;
     private Runnable emptied = () -> { };
 
+    private static final Object RESIZE = new Object();
+    private Map<BlockPos, java.util.function.IntConsumer> handles = Map.of();
+    private java.util.function.IntConsumer resizing;
+    private double distance;
+
+    void handles(Map<BlockPos, java.util.function.IntConsumer> controls) {
+        handles = Map.copyOf(controls);
+    }
+
     private final TrackedDummyWorld world = new TrackedDummyWorld();
     private final Map<BlockPos, Mark> marks = new LinkedHashMap<>();
     private Optional<BoundingBox> picked = Optional.empty();
@@ -73,7 +82,14 @@ final class ShipScene extends Scene {
     private boolean framed;
     private Optional<BoundingBox> extent = Optional.empty();
 
+    private final boolean weigh;
+
     ShipScene() {
+        this(true);
+    }
+
+    ShipScene(boolean weigh) {
+        this.weigh = weigh;
         createScene(world);
         // The left button picks; the camera is the middle button's, the wheel's and the keys'.
         useOrtho(false).setDraggable(false).setScalable(true).setIntractable(true)
@@ -97,9 +113,12 @@ final class ShipScene extends Scene {
                 laid.put(mark.at(), BlockInfo.fromBlockState(MARKER));
             }
         }
+        for (BlockPos at : handles.keySet()) {
+            laid.putIfAbsent(at, BlockInfo.fromBlockState(MARKER));
+        }
         world.addBlocks(laid);
         extent = BoundingBox.encapsulatingPositions(laid.keySet());
-        balance = SableBalance.of(cells.entrySet().stream().filter(entry -> !entry.getValue().isAir())
+        balance = !weigh ? Optional.empty() : SableBalance.of(cells.entrySet().stream().filter(entry -> !entry.getValue().isAir())
             .collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)));
         // Laying the blocks turns LDLib2's camera on them afresh; the player's own view is kept.
         Vector3f center = getCenter() == null ? null : new Vector3f(getCenter());
@@ -266,6 +285,14 @@ final class ShipScene extends Scene {
 
     @Override
     protected void onMouseDown(UIEvent event) {
+        var hover = getLastHoverPosFace();
+        if (event.button == 0 && isHover() && hover != null && handles.containsKey(hover.pos())) {
+            resizing = handles.get(hover.pos());
+            distance = 0;
+            startDrag(RESIZE, null);
+            event.stopPropagation();
+            return;
+        }
         if (event.button == 2 && isHover()) {
             boolean tactical = io.github.izakyl.folkways.core.front.client.PersonalCameraControls
                 .globalTacticalControls();
@@ -281,6 +308,10 @@ final class ShipScene extends Scene {
 
     @Override
     protected void onDragSourceUpdate(UIEvent event) {
+        if (resizing != null && event.dragHandler != null && event.dragHandler.getDraggingObject() == RESIZE) {
+            distance -= event.deltaY;
+            return;
+        }
         if (event.target == this && event.dragHandler != null
                 && event.dragHandler.getDraggingObject() == CAMERA_DRAG) {
             switch (drag) {
@@ -295,6 +326,15 @@ final class ShipScene extends Scene {
 
     @Override
     protected void onMouseUp(UIEvent event) {
+        if (event.button == 0 && resizing != null) {
+            var release = resizing;
+            resizing = null;
+            int steps = (int) Math.round(distance / 6);
+            if (steps != 0) {
+                release.accept(steps);
+            }
+            return;
+        }
         if (event.button == 2) {
             steering = false;
             return;
@@ -335,6 +375,9 @@ final class ShipScene extends Scene {
         VertexConsumer through = buffers.getBuffer(Xray.FILL);
         for (Mark mark : marks.values()) {
             fill(pose, through, plug(mark, false), ShipLook.typeColor(mark.port().type()), 0.16f);
+        }
+        for (BlockPos at : handles.keySet()) {
+            fill(pose, through, new AABB(at).deflate(0.09), ShipLook.PICKED, 0.85f);
         }
         balance.ifPresent(found -> fill(pose, through, new AABB(found.centre(), found.centre()).inflate(0.22),
             ShipLook.BALANCE, 0.9f));

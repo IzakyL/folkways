@@ -1,14 +1,10 @@
 package io.github.izakyl.folkways.core.build.ship.client;
 
-import com.lowdragmc.lowdraglib2.gui.holder.ModularUIScreen;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
-import com.mojang.blaze3d.platform.InputConstants;
 import dev.vfyjxf.taffy.style.TaffyPosition;
-import io.github.izakyl.folkways.core.front.client.Overhead;
 import io.github.izakyl.folkways.core.front.ui.screen.DeskTextures;
-import net.minecraft.client.gui.screens.Screen;
 import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
@@ -76,8 +72,6 @@ public final class ShipEditor {
     private static final float EDGE = 6f;
     /** How far down the game's toasts (a tutorial's, an advancement's) reach from the top right. */
     private static final float TOASTS = 36f;
-    // How close to the window's edge, in screen pixels, the pointer pans the camera.
-    private static final double EDGE_PAN = 3.0;
     // The ship's space: a dusk sky, so the blocks and the port plugs read against it.
     private static final int SKY = 0xFF2A3540;
     private static final int HISTORY = 40;
@@ -151,7 +145,7 @@ public final class ShipEditor {
             StylesheetManager.INSTANCE.getStylesheetSafe(
                 ResourceLocation.fromNamespaceAndPath("folkways_core", "lss/desk.lss"))),
             screen -> screen), minecraft.player);
-        minecraft.setScreen(new Space(ui, title, minecraft.screen, editor));
+        minecraft.setScreen(new EditorSpace(ui, title, minecraft.screen, editor.scene, editor::fit, editor::undo));
     }
 
     // ------------------------------------------------------------------------------------------------- layout
@@ -248,7 +242,7 @@ public final class ShipEditor {
 
     private void close() {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.screen instanceof Space space && space.editor == this) {
+        if (minecraft.screen instanceof EditorSpace space && space.scene == scene) {
             space.onClose();
         }
     }
@@ -262,107 +256,6 @@ public final class ShipEditor {
         status = Component.empty();
         refused = List.of();
         refresh();
-    }
-
-    /** Whether the name is being typed in, when the keys are the field's rather than the camera's. */
-    private boolean typing(ModularUI ui) {
-        return ui.getFocusedElement() instanceof TextField;
-    }
-
-    /**
-     * The screen the ship's space is: the game's own keys fly its camera, as they fly the view from above, unless the
-     * name is being typed; Escape goes back to where the editor was opened from.
-     */
-    private static final class Space extends ModularUIScreen {
-
-        private final Screen parent;
-        private final ShipEditor editor;
-        private long last = -1;
-
-        private Space(ModularUI ui, Component title, Screen parent, ShipEditor editor) {
-            super(ui, title);
-            this.parent = parent;
-            this.editor = editor;
-        }
-
-        @Override
-        public void render(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-            long now = System.nanoTime();
-            double seconds = last < 0 ? 0 : Math.min(0.1, (now - last) / 1e9);
-            last = now;
-            if (!editor.typing(modularUI)) {
-                fly(seconds);
-            }
-            super.render(graphics, mouseX, mouseY, partialTick);
-        }
-
-        private void fly(double seconds) {
-            var options = minecraft.options;
-            long handle = minecraft.getWindow().getWindow();
-            double ahead;
-            double aside;
-            if (Overhead.edgeScroll()) {
-                var window = minecraft.getWindow();
-                double x = minecraft.mouseHandler.xpos();
-                double y = minecraft.mouseHandler.ypos();
-                boolean inside = minecraft.isWindowActive() && x >= 0 && y >= 0
-                    && x < window.getScreenWidth() && y < window.getScreenHeight();
-                ahead = (key(handle, InputConstants.KEY_UP) || inside && y < EDGE_PAN ? 1 : 0)
-                    - (key(handle, InputConstants.KEY_DOWN) || inside && y >= window.getScreenHeight() - EDGE_PAN
-                    ? 1 : 0);
-                aside = (key(handle, InputConstants.KEY_RIGHT) || inside && x >= window.getScreenWidth() - EDGE_PAN
-                    ? 1 : 0) - (key(handle, InputConstants.KEY_LEFT) || inside && x < EDGE_PAN ? 1 : 0);
-            } else {
-                ahead = (held(handle, options.keyUp) ? 1 : 0) - (held(handle, options.keyDown) ? 1 : 0);
-                aside = (held(handle, options.keyRight) ? 1 : 0) - (held(handle, options.keyLeft) ? 1 : 0);
-            }
-            double climb = (held(handle, options.keyJump) ? 1 : 0) - (held(handle, options.keyShift) ? 1 : 0);
-            editor.scene.fly(ahead, aside, climb, seconds);
-        }
-
-        private static boolean held(long handle, net.minecraft.client.KeyMapping mapping) {
-            return Overhead.held(mapping);
-        }
-
-        private static boolean key(long handle, int code) {
-            return code > 0 && InputConstants.isKeyDown(handle, code);
-        }
-
-        @Override
-        public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-            if (!editor.typing(modularUI)) {
-                if (keyCode == InputConstants.KEY_F) {
-                    editor.fit();
-                    return true;
-                }
-                if (keyCode == InputConstants.KEY_Z && hasControlDown()) {
-                    editor.undo();
-                    return true;
-                }
-            }
-            return super.keyPressed(keyCode, scanCode, modifiers);
-        }
-
-        @Override
-        public void tick() {
-            modularUI.tick();
-        }
-
-        @Override
-        public boolean isPauseScreen() {
-            return false;
-        }
-
-        @Override
-        public void renderBackground(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY,
-                float partialTick) {
-            // The ship's space covers the whole screen; the world behind it is not dimmed for nothing.
-        }
-
-        @Override
-        public void onClose() {
-            minecraft.setScreen(parent);
-        }
     }
 
     private static UIElement legend() {

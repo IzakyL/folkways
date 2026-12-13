@@ -36,6 +36,11 @@ public final class ShipEditors {
     public static void install() {
         BlueprintsPage.installShips(new BlueprintsPage.Ships() {
             @Override
+            public void design(List<BlueprintsPage.Entry> entries) {
+                BuildingEditor.open(entries);
+            }
+
+            @Override
             public void fresh() {
                 ShipEditor.open(new ShipAssembly(List.of(), List.of()),
                     new ShipEditor.Fresh(Component.translatable(TOKEN + ".default_name").getString()));

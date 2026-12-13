@@ -32,7 +32,7 @@ public record DistrictKind(ResourceLocation id, Layer layer, Schema knobs, Face 
         boolean network, String streetPattern, Map<String, String> mountedRoles,
         Parameters mountedLots, String gradingPattern, Map<String, String> mountedStreets,
         ResourceLocation field, String fence, String bridge, String breadth, List<String> requires,
-        net.minecraft.nbt.CompoundTag fixed, Map<String, String> bridgeKnobs) {
+        net.minecraft.nbt.CompoundTag fixed, Map<String, String> bridgeKnobs, String patternNamespace) {
 
     /** A crossing drawn by the right of way itself, as part of its own path: the other side keeps its road. */
     public static final String SELF = "self";
@@ -58,6 +58,9 @@ public record DistrictKind(ResourceLocation id, Layer layer, Schema knobs, Face 
     }
 
     public DistrictKind {
+        if (ResourceLocation.tryBuild(patternNamespace, "pattern") == null || patternNamespace.isEmpty()) {
+            throw new IllegalArgumentException("Invalid pattern_namespace");
+        }
         roles = Map.copyOf(roles);
         mountedRoles = Map.copyOf(mountedRoles);
         mountedStreets = Map.copyOf(mountedStreets);
@@ -105,7 +108,7 @@ public record DistrictKind(ResourceLocation id, Layer layer, Schema knobs, Face 
         return parse(id, source, wanted -> Optional.ofNullable(Patterns.sources().get(wanted)));
     }
 
-    static DistrictKind parse(ResourceLocation id, String source,
+    public static DistrictKind parse(ResourceLocation id, String source,
             Function<ResourceLocation, Optional<String>> libraries) {
         Map<String, Object> vocabulary = new LinkedHashMap<>(Pattern.postVocabulary());
         vocabulary.put("place", new StarlarkCallable() {
@@ -181,7 +184,8 @@ public record DistrictKind(ResourceLocation id, Layer layer, Schema knobs, Face 
                 module.getGlobal("breadth") instanceof String breadth ? breadth : "width",
                 sequence(module.getGlobal("requires"), String.class, "requires"),
                 fixed(module.getGlobal("fixed")),
-                strings(module.getGlobal("bridge_knobs")));
+                strings(module.getGlobal("bridge_knobs")),
+                module.getGlobal("pattern_namespace") instanceof String ns ? ns : id.getNamespace());
         } catch (EvalException | RuntimeException invalid) {
             throw new IllegalArgumentException("Invalid district kind " + id + ": " + invalid.getMessage(), invalid);
         }

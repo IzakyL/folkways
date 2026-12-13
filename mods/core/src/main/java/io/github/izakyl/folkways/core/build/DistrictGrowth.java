@@ -944,7 +944,7 @@ public final class DistrictGrowth {
             return null;
         }
         var id = written.contains(":") ? ResourceLocation.tryParse(written)
-            : ResourceLocation.fromNamespaceAndPath(kind.id().getNamespace(), written);
+            : ResourceLocation.fromNamespaceAndPath(kind.patternNamespace(), written);
         return id == null ? null : Patterns.find(id).orElse(null);
     }
 

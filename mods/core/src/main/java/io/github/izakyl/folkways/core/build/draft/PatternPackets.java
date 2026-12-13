@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.build.draft;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.build.BlueprintShelf;
+import io.github.izakyl.folkways.core.build.district.DistrictKinds;
 import io.github.izakyl.folkways.core.front.api.Books;
 import java.util.WeakHashMap;
 import java.util.Set;
@@ -20,6 +21,13 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 public final class PatternPackets {
 
     private static final Map<ServerPlayer, Set<ResourceLocation>> TOLD = new WeakHashMap<>();
+
+    // A separate client snapshot keeps editor changes out of the integrated server's registry.
+    private static volatile Map<ResourceLocation, String> districts = Map.of();
+
+    public static Map<ResourceLocation, String> districts() {
+        return districts;
+    }
 
     private PatternPackets() {
     }
@@ -76,7 +84,8 @@ public final class PatternPackets {
     private static void offerTo(ServerPlayer player) {
         offerPieces(player, offered(player));
         if (player.connection.hasChannel(PatternLibraryPacket.TYPE)) {
-            PacketDistributor.sendToPlayer(player, new PatternLibraryPacket(Patterns.sources()));
+            PacketDistributor.sendToPlayer(player, new PatternLibraryPacket(Patterns.sources(),
+                PatternLibraryPacket.sendable(DistrictKinds.sources(), com.mojang.logging.LogUtils.getLogger())));
         }
         io.github.izakyl.folkways.core.build.ShipEditorPackets.offerStyles(player);
     }
@@ -86,6 +95,9 @@ public final class PatternPackets {
     }
 
     private static void handleLibrary(PatternLibraryPacket packet, IPayloadContext context) {
-        context.enqueueWork(() -> Patterns.acceptFromServer(packet.sources()));
+        context.enqueueWork(() -> {
+            districts = packet.districts();
+            Patterns.acceptFromServer(packet.sources());
+        });
     }
 }

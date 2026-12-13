@@ -862,6 +862,29 @@ public final class ScriptGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = AsyncWait.TIMEOUT_TICKS)
+    public static void designProposalsUseOnlyViewAndScratch(GameTestHelper helper) {
+        ReadFixture fixture = new ReadFixture(helper);
+        JsonObject view = new JsonObject();
+        JsonObject design = new JsonObject();
+        design.addProperty("source", "height = 4");
+        design.addProperty("revision", "sample");
+        view.add("design", design);
+        var check = new ScriptHost().run(fixture.player, """
+                d = get("client/view")["design"]
+                set("client/scratch/design", {"revision": d["revision"], "source": d["source"].replace("4", "6")})
+                """, view, "{}").thenAccept(run -> {
+            ok(helper, run.reply());
+            var proposal = com.google.gson.JsonParser.parseString(run.scratch()).getAsJsonObject()
+                    .getAsJsonObject("design");
+            helper.assertTrue("height = 6".equals(proposal.get("source").getAsString())
+                    && "sample".equals(proposal.get("revision").getAsString())
+                    && "height = 4".equals(design.get("source").getAsString())
+                    && !run.reply().data().has("revision"), "a suggestion changes neither view nor world");
+        });
+        finish(helper, fixture, check);
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = AsyncWait.TIMEOUT_TICKS)
     public static void clientScratchPersistsWithoutApproval(GameTestHelper helper) {
         ReadFixture fixture = new ReadFixture(helper);
         ScriptHost host = new ScriptHost();

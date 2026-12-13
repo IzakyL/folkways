@@ -20,7 +20,7 @@ public final class DistrictLayout {
 
     public static Pattern pattern(DistrictKind kind, String written) {
         var id = written.contains(":") ? ResourceLocation.tryParse(written)
-            : written.isEmpty() ? null : ResourceLocation.fromNamespaceAndPath(kind.id().getNamespace(), written);
+            : written.isEmpty() ? null : ResourceLocation.fromNamespaceAndPath(kind.patternNamespace(), written);
         return id == null ? null : Patterns.find(id).orElse(null);
     }
 

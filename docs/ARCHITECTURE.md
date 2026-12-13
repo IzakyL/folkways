@@ -127,6 +127,15 @@ live under Vanilla's `folkways/pattern/`. `BuildOrders` and `BuildSite` break a 
 recorded baseline, and a finished construction gets a damage control zone by default. `Buildings` keeps a light record
 of each finished construction for its drawing's `on_built` script, whose changes can be undone and rerun.
 
+The **Building editor** and airship editor share a full-screen overhead camera in an isolated scene.
+`DesignPreview` composes local drafts and samples district layouts on flat ground. Only the current drawing
+request can replace the preview. Temporary parts, control points and masks live in the editor session.
+Export writes an ordinary blueprint or a script copy. Actual construction and district growth still read the level.
+
+When the player asks the assistant, its existing `run(script)` reads a snapshot under `client/view` and can leave
+a proposal in `client/scratch/design`. The editor checks the revision before trying the suggestion. World changes
+cannot be confirmed from a design request.
+
 ### Ship rooms
 
 `core/build/ship` assembles a ship out of rooms, directly joined at their ports. A ship style (`folkways/ship/`)

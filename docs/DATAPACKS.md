@@ -46,6 +46,19 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
   the server sent in `<game>/folkways/.cache/resident_models/`. Do not edit that
   cache.
 
+### Building editor
+
+Open **Building editor** on **Blueprints**. Fly as in Overhead, press F to frame the drawing and drag gold
+handles vertically to adjust dimensions or path elevation. Choose a pattern, change its inputs or open **Edit
+Starlark** and **Preview**. **Add copy** holds the current part in place. Select the next part and adjust its
+position. Free shaft and RS2 ports use the same routing as airship rooms. **Save as blueprint** exports the
+blocks to the local blueprint folder. **Save script copy** writes a new local file. Both require a fresh name.
+
+A pattern can define `handles(site)` returning a dictionary from count keys to distinct points relative to the
+mark anchor. A district preview shows a sample area. Click cells to exclude or restore them. Lot-based kinds
+also show streets and parcels. District copies may set `pattern_namespace` to resolve relative pattern names
+in the original pack. Install the file on the server and reload it for use by live districts.
+
 ### Shelf rules and limits
 
 **`pattern`** (`.star`)

@@ -1,0 +1,133 @@
+package io.github.izakyl.folkways.core.build.draft;
+
+import io.github.izakyl.folkways.core.build.Blueprint;
+import io.github.izakyl.folkways.core.build.district.DistrictKind;
+import io.github.izakyl.folkways.core.build.district.DistrictLayout;
+import io.github.izakyl.folkways.core.build.district.DistrictPlan;
+import io.github.izakyl.folkways.core.build.district.DistrictPlanner;
+import io.github.izakyl.folkways.core.build.ship.RoomPort;
+import io.github.izakyl.folkways.core.build.ship.ShipAssembly;
+import io.github.izakyl.folkways.core.work.api.Joint;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.Set;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+
+/** The editor's floor is at y = -1. No lookup can reach the player's level. */
+public final class DesignPreview {
+    public static final World FLOOR = new World() {
+        @Override
+        public Optional<BlockState> block(BlockPos at) {
+            return Optional.of((at.getY() < 0 ? Blocks.STONE : Blocks.AIR).defaultBlockState());
+        }
+
+        @Override
+        public OptionalInt top(int x, int z) {
+            return OptionalInt.of(0);
+        }
+
+        @Override
+        public int floor() {
+            return -64;
+        }
+    };
+
+    private DesignPreview() {
+    }
+
+    public record Part(Draft draft, BlockPos origin, List<RoomPort> ports) {
+        public Part(Draft draft, BlockPos origin) {
+            this(draft, origin, List.of());
+        }
+    }
+
+    public static Draft blueprint(Blueprint blueprint) {
+        if (!blueprint.unloaded().isEmpty() || !blueprint.missing().isEmpty()) {
+            throw new IllegalArgumentException("Missing blocks");
+        }
+        return new Draft(new Extent(blueprint.volume().size()), blueprint.blocks().stream()
+            .map(block -> new Draft.Cell(block.offset(), block.state(), Draft.Source.NONE,
+                block.data().payload(block.state()))).toList(), blueprint.joints());
+    }
+
+    public static Optional<Part> wiring(List<ShipAssembly.Net> nets) {
+        var routed = nets.stream().flatMap(net -> net.cells().stream()).toList();
+        if (routed.isEmpty()) {
+            return Optional.empty();
+        }
+        var bounds = BoundingBox.encapsulatingPositions(routed.stream().map(ShipAssembly.RouteCell::at)
+            .toList()).orElseThrow();
+        var corner = new BlockPos(bounds.minX(), bounds.minY(), bounds.minZ());
+        var extent = Extent.of(bounds.getXSpan(), bounds.getYSpan(), bounds.getZSpan()).orElseThrow();
+        var cells = routed.stream().map(cell -> new Draft.Cell(cell.at().subtract(corner), cell.state())).toList();
+        return Optional.of(new Part(new Draft(extent, cells), corner));
+    }
+
+    /** Turn the temporary pieces into a single ordinary structure, including configured blocks and glue. */
+    public static Draft combine(List<Part> parts) {
+        var cells = new LinkedHashMap<BlockPos, Draft.Cell>();
+        List<Joint> joints = new ArrayList<>();
+        for (Part part : parts) {
+            if (!part.draft().unloaded().isEmpty()) {
+                throw new IllegalArgumentException("Missing blocks");
+            }
+            for (Draft.Cell cell : part.draft().cells()) {
+                BlockPos at = cell.offset().offset(part.origin());
+                Draft.Cell previous = cells.get(at);
+                if (previous == null || previous.state().isAir()) {
+                    cells.put(at, cell);
+                } else if (!cell.state().isAir()) {
+                    throw new IllegalArgumentException(at.toShortString());
+                }
+            }
+            for (Joint joint : part.draft().joints()) {
+                joints.add(joint.moved(part.origin()));
+            }
+        }
+        BoundingBox box = BoundingBox.encapsulatingPositions(cells.keySet()).orElseThrow();
+        BlockPos corner = new BlockPos(box.minX(), box.minY(), box.minZ());
+        Extent extent = Extent.of(box.getXSpan(), box.getYSpan(), box.getZSpan()).orElseThrow();
+        List<Draft.Cell> shifted = new ArrayList<>();
+        cells.forEach((at, cell) -> shifted.add(new Draft.Cell(at.subtract(corner), cell.state(),
+            cell.source(), cell.payload())));
+        return new Draft(extent, shifted, joints.stream().map(joint -> joint.moved(BlockPos.ZERO.subtract(corner)))
+            .toList());
+    }
+
+    public static Draft district(DistrictKind kind, CompoundTag knobs, int width, int depth,
+            Set<DistrictPlan.Cell> excluded) {
+        Set<DistrictPlan.Cell> land = new HashSet<>();
+        new DistrictPlan.Rect(0, 0, width, depth).cells().filter(cell -> !excluded.contains(cell))
+            .forEach(land::add);
+        DistrictPlan plan = kind.roles().isEmpty() || land.isEmpty() ? DistrictPlan.EMPTY
+            : DistrictPlanner.plan(land, DistrictPlan.EMPTY, DistrictLayout.parameters(kind, knobs), 0,
+                List.of(), rect -> true);
+        var lots = DistrictLayout.assign(kind, knobs, DistrictPlan.EMPTY, plan.lots());
+        var roles = new LinkedHashMap<DistrictPlan.Cell, String>();
+        lots.forEach(lot -> lot.rect().cells().forEach(cell -> roles.put(cell, lot.role())));
+        var roads = plan.roads();
+        var colors = List.of(Blocks.OAK_PLANKS, Blocks.TERRACOTTA, Blocks.BRICKS, Blocks.SANDSTONE,
+            Blocks.WARPED_PLANKS, Blocks.MUD_BRICKS);
+        List<Draft.Cell> cells = new ArrayList<>();
+        for (int x = 0; x < width; x++) {
+            for (int z = 0; z < depth; z++) {
+                var cell = new DistrictPlan.Cell(x, z);
+                String role = roles.getOrDefault(cell, "");
+                var block = excluded.contains(cell) ? Blocks.GRAY_CONCRETE
+                    : roads.contains(cell) ? Blocks.STONE_BRICKS
+                    : role.isEmpty() ? Blocks.GRASS_BLOCK : colors.get(Math.floorMod(role.hashCode(), colors.size()));
+                cells.add(new Draft.Cell(new BlockPos(x, 0, z), block.defaultBlockState(),
+                    new Draft.Source(kind.id().toString(), role, List.of())));
+            }
+        }
+        return new Draft(Extent.of(width, 1, depth).orElseThrow(), cells);
+    }
+}

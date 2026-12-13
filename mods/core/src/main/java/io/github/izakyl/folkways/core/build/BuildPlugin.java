@@ -36,9 +36,14 @@ public final class BuildPlugin {
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event ->
             event.addListener((ResourceManagerReloadListener) ShipStyles::reload));
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event ->
-            event.addListener((ResourceManagerReloadListener) Patterns::reload));
-        NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event ->
-            event.addListener((ResourceManagerReloadListener) DistrictKinds::reload));
+            event.addListener((ResourceManagerReloadListener) resources -> {
+                Patterns.reload(resources);
+                DistrictKinds.reload(resources);
+                var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+                if (server != null) {
+                    PatternPackets.offerToEveryone(server);
+                }
+            }));
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event ->
             event.addListener((ResourceManagerReloadListener) RoomUses::reload));
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event ->

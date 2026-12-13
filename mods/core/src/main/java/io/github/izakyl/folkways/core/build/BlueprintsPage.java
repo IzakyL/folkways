@@ -72,6 +72,8 @@ public final class BlueprintsPage implements Draw {
 
     /** What the page offers for airships, once the client has installed the editor. */
     public interface Ships {
+        void design(List<Entry> entries);
+
         void fresh();
 
         void built();
@@ -140,6 +142,10 @@ public final class BlueprintsPage implements Draw {
         UIElement list = Rows.page();
         list.layout(layout -> layout.width(0).flexGrow(1).flexShrink(1).minWidth(0).minHeight(0));
         if (ships != null) {
+            Button design = new Button().setText(Component.translatable("folkways.design.title"));
+            Tokens.name(design, "folkways.design.open");
+            design.setOnClick(event -> ships.design(shelf.get()));
+            list.addChildren(design);
             Button fresh = new Button().setText(Component.translatable(TOKEN + ".new_ship"));
             Tokens.name(fresh, TOKEN + ".new_ship");
             fresh.setOnClick(event -> ships.fresh());
