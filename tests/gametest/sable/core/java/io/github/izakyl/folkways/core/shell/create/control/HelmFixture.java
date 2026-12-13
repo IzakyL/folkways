@@ -1,9 +1,97 @@
 package io.github.izakyl.folkways.core.shell.create.control;
 
+import io.github.izakyl.folkways.core.card.api.Card;
+import io.github.izakyl.folkways.core.card.net.CardOrders;
+import io.github.izakyl.folkways.core.colony.api.Claimed;
+import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
+import io.github.izakyl.folkways.core.facility.api.Operations;
+import io.github.izakyl.folkways.core.facility.api.control.Signal;
+import io.github.izakyl.folkways.core.facility.api.control.Value;
+import io.github.izakyl.folkways.core.runtime.LaborFixture;
+import io.github.izakyl.folkways.core.testing.Cleanup;
+import io.github.izakyl.folkways.core.world.api.WorldSpaces;
+import io.github.izakyl.folkways.vanilla.person.PersonBody;
+import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 
 public final class HelmFixture {
     private HelmFixture() {
+    }
+
+    public static void checkOrders(GameTestHelper helper, Colony colony, Typewriter helm) {
+        var level = helper.getLevel();
+        var service = DefinedFacilities.of(colony).orElseThrow();
+        var runtime = service.runtime(helm.id());
+        helper.assertTrue(runtime.isPresent(), "completed ship has a control card");
+        var facility = runtime.orElseThrow().facility();
+        helper.assertTrue(runtime.orElseThrow().selection().isPresent(), "the entire hull can be selected");
+        helper.assertTrue(facility.card().control().stream().anyMatch(element ->
+            element instanceof Card.Element.Target target && target.defaultCommand() && target.pick() == Card.Pick.GROUND),
+            "right click gives a destination");
+        helper.assertTrue(service.crew(helm.id()).orElseThrow().posts(level) == 1, "one resident post");
+        var drive = (Signal) facility.resolve(level).get("fly");
+        Value goal = Value.of(10, 80, 10);
+        helper.assertTrue(!drive.direct() && drive.write(level, null, goal) == Signal.Write.REFUSED,
+            "the player cannot drive the helm remotely");
+        var body = PersonBody.RESIDENT.get().create(level);
+        var feet = helm.seat().offset(helm.seat().subtract(helm.getBlockPos()));
+        body.setPos(WorldSpaces.world(level, WorldSpaces.at(level, feet)).orElseThrow().add(0, .02, 0));
+        body.setOnGround(true);
+        helper.assertTrue(level.addFreshEntity(body), "resident aboard");
+        colony.hold(PersonContent.ID, Claimed.Entity.of(body)).orElseThrow();
+        body.joinColony(colony.id());
+        colony.entered(body);
+        var labor = new LaborFixture(colony, level);
+        Cleanup.on(helper, () -> {
+            labor.close();
+            body.discard();
+        });
+        helper.onEachTick(labor::tick);
+        helper.assertTrue(drive.write(level, body, goal) == Signal.Write.REFUSED, "resident must be seated");
+        helper.assertTrue(service.crew(helm.id()).orElseThrow().board(level).isEmpty(), "call the helm crew");
+        var operating = Operations.find(colony, helm.id()).orElseThrow();
+        var problems = CardOrders.apply(FakePlayerFactory.getMinecraft(level), operating,
+            new CardOrders.Press.Pick(0, "fly", goal));
+        helper.assertTrue(problems.isEmpty(), "dispatch to the helm post: " + problems);
+        helper.assertTrue(((Terminal) level.getBlockEntity(helm.points().getFirst())).signal() == 0,
+            "an unstaffed helm produces no signal");
+    }
+
+    public static void checkStaffed(GameTestHelper helper, Colony colony, Typewriter helm) {
+        var level = helper.getLevel();
+        var service = DefinedFacilities.of(colony).orElseThrow();
+        helper.assertTrue(service.crew(helm.id()).orElseThrow().staffed(level) == 1, "resident takes the helm");
+        var operating = Operations.find(colony, helm.id()).orElseThrow();
+        var result = service.recent(service.facility(helm.id()).orElseThrow().name());
+        helper.assertTrue(result.filter(r -> r.routine().equals("fly") && r.ending().equals("failed")).isPresent(),
+            "the resident rejects flight without directional thrust: " + result);
+        var index = operating.card().elements().size() - 1;
+        var refusal = CardOrders.apply(FakePlayerFactory.getMinecraft(level), operating,
+            new CardOrders.Press.Run(index, "stop"));
+        helper.assertTrue(refusal.isEmpty(), "end flight through the control card: " + refusal);
+    }
+
+    public static void checkRelease(GameTestHelper helper, Colony colony, Typewriter helm) {
+        var level = helper.getLevel();
+        var service = DefinedFacilities.of(colony).orElseThrow();
+        var result = service.recent(service.facility(helm.id()).orElseThrow().name());
+        helper.assertTrue(result.filter(r -> r.routine().equals("stop") && r.ending().equals("done")).isPresent(),
+            "the seated resident executes the card button: " + result);
+        var operator = service.posts().occupant(level, HubPosts.post(level, helm).orElseThrow()).orElseThrow();
+        var terminal = (Terminal) level.getBlockEntity(helm.points().getFirst());
+        helper.assertTrue(terminal.staffedBy(operator.body()), "pilot holds the typewriter seat");
+        var flight = HelmFlight.survey(level, helm);
+        helper.assertTrue(flight != null && flight.take(level, operator), "pilot leases the linked burner");
+        try {
+            terminal.output(operator.body(), 9);
+            helper.assertTrue(terminal.signal() == 9, "seated resident controls the terminal");
+            operator.body().stopRiding();
+            helper.assertTrue(!flight.tick() && terminal.signal() == 0, "leaving the seat stops control immediately");
+        } finally {
+            flight.release();
+        }
     }
 
     public static void checkSingleDrive(GameTestHelper helper, Typewriter helm) {

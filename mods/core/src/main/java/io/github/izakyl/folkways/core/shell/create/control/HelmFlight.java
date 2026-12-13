@@ -10,7 +10,10 @@ import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
 import dev.ryanhcode.sable.physics.config.dimension_physics.DimensionPhysicsData;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import io.github.izakyl.folkways.core.facility.api.Controls;
+import io.github.izakyl.folkways.core.facility.api.Lease;
 import io.github.izakyl.folkways.core.facility.api.linkage.Linkage;
+import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.solve.control.AirshipPilot;
 import io.github.izakyl.folkways.core.solve.control.CraftModel;
 import io.github.izakyl.folkways.core.solve.control.CraftModel.Wrench;
@@ -19,6 +22,7 @@ import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -37,6 +41,8 @@ final class HelmFlight {
     private final Typewriter helm;
     private AirshipPilot.Target target;
     private int ticks;
+    private final List<Lease> leases = new ArrayList<>();
+    private Worker operator;
 
     private HelmFlight(Typewriter helm, ServerSubLevel ship, List<Drive> drives) {
         this.helm = helm;
@@ -140,14 +146,39 @@ final class HelmFlight {
         this.target = target;
     }
 
+    Optional<Vec3> destination() {
+        return target == null || target.velocity() ? Optional.empty() : Optional.of(target.value());
+    }
+
+    boolean take(ServerLevel level, Worker resident) {
+        operator = resident;
+        for (Drive drive : drives) {
+            var point = WorldPos.of(level, drive.terminal.getBlockPos());
+            var signal = Controls.signal(level, point, HubPosts.PART).orElse(null);
+            if (signal == null || !signal.admits(resident.body()) || !drive.terminal.staffedBy(resident.body())
+                    || Lease.held(signal).isPresent()) {
+                release();
+                return false;
+            }
+            var lease = Lease.take(signal, resident);
+            if (lease.isEmpty()) {
+                release();
+                return false;
+            }
+            leases.add(lease.get());
+        }
+        return true;
+    }
+
     boolean tick() {
-        if (ship.isRemoved() || ship.getMassTracker().isInvalid() || !RigidBodyHandle.of(ship).isValid()
+        if (operator == null || leases.stream().anyMatch(lease -> !lease.open())
+                || ship.isRemoved() || ship.getMassTracker().isInvalid() || !RigidBodyHandle.of(ship).isValid()
                 || Math.abs(ship.getMassTracker().getMass() - mass) > 1e-6 || helm.isRemoved()
                 || Sable.HELPER.getContaining(helm.getLevel(), helm.getBlockPos()) != ship) {
             return false;
         }
         for (Drive drive : drives) {
-            if (!drive.valid(helm)) {
+            if (!drive.valid(helm) || !drive.terminal.staffedBy(operator.body())) {
                 return false;
             }
         }
@@ -159,18 +190,23 @@ final class HelmFlight {
             }
         }
         for (int i = 0; i < drives.size(); i++) {
-            drives.get(i).apply(output[i], ticks);
+            drives.get(i).apply(operator, output[i], ticks);
         }
         ticks++;
         return true;
     }
 
     void release() {
-        for (Drive drive : drives) {
-            if (!drive.terminal.isRemoved() && drive.terminal.belongsTo(helm)) {
-                drive.terminal.automatic(null);
+        for (int i = 0; i < leases.size(); i++) {
+            Lease lease = leases.get(i);
+            Terminal terminal = drives.get(i).terminal;
+            if (lease.open() && !terminal.isRemoved() && terminal.belongsTo(helm)) {
+                terminal.output(null, 0);
             }
+            lease.close();
         }
+        leases.clear();
+        operator = null;
     }
 
     private static final class Drive {
@@ -200,7 +236,7 @@ final class HelmFlight {
             return ((HotAirBurnerBlockEntity) part).getBalloon() instanceof ServerBalloon;
         }
 
-        void apply(double fraction, int tick) {
+        void apply(Worker resident, double fraction, int tick) {
             // A clutch has only two states. Carry the quantization error over successive four-tick windows.
             if (part instanceof PropellerBearingBlockEntity && tick % 4 != 0) {
                 return;
@@ -216,7 +252,7 @@ final class HelmFlight {
                 }
             }
             remainder = error;
-            terminal.automatic(best);
+            terminal.output(resident.body(), best);
         }
     }
 }

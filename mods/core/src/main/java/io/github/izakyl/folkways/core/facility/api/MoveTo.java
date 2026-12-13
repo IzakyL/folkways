@@ -46,6 +46,11 @@ public final class MoveTo implements Routine {
     }
 
     @Override
+    public boolean runsAtPosts() {
+        return true;
+    }
+
+    @Override
     public Optional<Refinement.Change> expand(Call call) {
         if (check(call).isPresent()) {
             return Optional.empty();

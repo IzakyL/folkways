@@ -32,7 +32,6 @@ public final class Terminal extends BlockEntity {
     private UUID hubId;
     private Mob writer;
     private Integer sandboxOutput;
-    private Integer automaticOutput;
     private int levelSet;
     private int published = -1;
 
@@ -76,15 +75,7 @@ public final class Terminal extends BlockEntity {
                 .isPresent();
     }
 
-    void automatic(Integer value) {
-        automaticOutput = value;
-        publish();
-    }
-
     int output() {
-        if (automaticOutput != null) {
-            return automaticOutput;
-        }
         if (sandboxOutput != null) {
             return sandboxOutput;
         }

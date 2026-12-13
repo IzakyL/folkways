@@ -127,14 +127,16 @@ routed between rooms when at least two terminals are available; shaft routes can
 **Edit** reopens a saved airship blueprint, and **Edit built airship** changes a ship already built: **Order changes** files the
 changed blocks as construction work. Placing an airship blueprint starts with **Build as a Sable ship** on.
 
-With Create Aeronautics, sit in the **Ship cockpit** and use `/folkways autopilot`. Use `hold` to hover,
-`altitude y` to change height, or `heading degrees` to turn in place (Minecraft yaw). `velocity x y z` sets a
-world velocity up to 8 blocks per second. `goto x y z` brakes and holds the ship's centre of mass at the world
-coordinates. Choose a clear path since there is no obstacle avoidance. `manual` returns the terminals to normal control.
+With Create Aeronautics, switch to **Control** in the overhead view. Select the colony's airship and right-click
+a ground point to fly there at the current altitude and hover. The card also offers **Hover**, **Climb 5 blocks**,
+**Descend 5 blocks** and **Face point**. Pick a direction for cruise at 4 or 8 blocks per second. Use **Hover**
+to brake. **End flight** releases the flight controls, so secure the ship first.
 
-Start with powered propellers and individual lift balloons linked to the helm. The ship needs spare lift, balanced
-thrust in both directions along both horizontal axes and the ability to turn both ways. A single engine is insufficient.
-The pilot does not release moorings. Unloading, changes to mass or loss of a drive can end automatic control.
+A resident operates the Anonymous Typewriter from its seat. The order calls a resident to the post, or you can
+call the crew in advance. Leaving the seat cuts the signals. Link powered propellers and individual lift balloons
+to the helm. The ship needs spare lift, balanced thrust in both directions along both horizontal axes and the
+ability to turn both ways. The pilot does not release moorings or avoid obstacles. Unloading, changes to mass or
+loss of a drive can end automatic control.
 
 ### Let it Walk!
 

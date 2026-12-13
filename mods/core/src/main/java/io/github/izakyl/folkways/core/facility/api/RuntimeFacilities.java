@@ -15,10 +15,16 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 
-/** Definitions anchored on loaded entities, supplied by the owners of their controls. */
+/** Definitions anchored on loaded entities or structures, supplied by the owners of their controls. */
 public final class RuntimeFacilities {
 
     private static final List<BiFunction<Colony, Entity, Optional<RuntimeFacility>>> SOURCES = new ArrayList<>();
+
+    private static final List<BiFunction<MinecraftServer, Colony, List<RuntimeFacility>>> STRUCTURES = new ArrayList<>();
+
+    public static void registerStructures(BiFunction<MinecraftServer, Colony, List<RuntimeFacility>> source) {
+        STRUCTURES.add(source);
+    }
 
     private RuntimeFacilities() {
     }
@@ -28,9 +34,18 @@ public final class RuntimeFacilities {
         void run(ServerPlayer player, String routine);
     }
 
-    /** A runtime facility; {@code crew} is how its posts are called and let go, when it has posts of its own. */
+    /**
+     * A runtime facility can have its own crew and a selection outline larger than the blocks it owns.
+     * Continuous operation keeps the crew on duty after the routine that started it has finished.
+     */
     public record RuntimeFacility(FacilityDefinition facility, Component title, Visibility visibility, List<Stances.Seat> seats,
-                                Optional<Accepted> accepted, Optional<Crew> crew) {
+                                Optional<Accepted> accepted, Optional<Crew> crew,
+                                Optional<FacilityExtent> selection, boolean operating) {
+
+        public RuntimeFacility(FacilityDefinition facility, Component title, Visibility visibility, List<Stances.Seat> seats,
+                Optional<Accepted> accepted, Optional<Crew> crew) {
+            this(facility, title, visibility, seats, accepted, crew, Optional.empty(), false);
+        }
 
         public RuntimeFacility {
             facility = facility.withVisibility(visibility);
@@ -48,11 +63,16 @@ public final class RuntimeFacilities {
     }
 
     static boolean hasSources() {
-        return !SOURCES.isEmpty();
+        return !SOURCES.isEmpty() || !STRUCTURES.isEmpty();
     }
 
     static Map<String, RuntimeFacility> loaded(MinecraftServer server, Colony colony) {
         Map<String, RuntimeFacility> facilities = new LinkedHashMap<>();
+        for (var source : STRUCTURES) {
+            for (var definition : source.apply(server, colony)) {
+                facilities.putIfAbsent(definition.facility().name(), definition);
+            }
+        }
         if (SOURCES.isEmpty()) {
             return facilities;
         }

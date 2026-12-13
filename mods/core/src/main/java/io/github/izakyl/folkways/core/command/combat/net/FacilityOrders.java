@@ -195,7 +195,8 @@ public final class FacilityOrders {
                     new Vehicles.Capabilities(false, Vehicles.Airframe.GROUND, false, List.of()),
                     new Vehicles.Status(0, 0, 0, 0, Map.of(), ""), Map.of(), Map.of(), Optional.empty(),
                     crew.releaseIdle(), Vehicles.Altitude.DEFAULT, Optional.of(new UnitSnapshot.FacilityUnit(
-                        facility.extent(), facility.card(), triggers, parameters, crew.posts(level),
+                        runtime.flatMap(definition -> definition.selection()).orElse(facility.extent()),
+                        facility.card(), triggers, parameters, crew.posts(level),
                         crew.staffed(level))), false));
             }
         });

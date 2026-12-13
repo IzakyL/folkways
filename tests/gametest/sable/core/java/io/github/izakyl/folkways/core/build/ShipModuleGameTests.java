@@ -240,7 +240,17 @@ public final class ShipModuleGameTests {
                     && mapping.effector().equals(new WorldPos(realm, burner))), "linkage reaches burner: " + result);
             }).thenWaitUntil(() -> {
                 Building record = Buildings.all(colony).getFirst();
-                HelmFixture.checkSingleDrive(helper, (Typewriter) level.getBlockEntity(frame.storage(mark(record, "helm"))));
+                var helm = (Typewriter) level.getBlockEntity(frame.storage(mark(record, "helm")));
+                HelmFixture.checkSingleDrive(helper, helm);
+                HelmFixture.checkOrders(helper, colony, helm);
+            }).thenWaitUntil(() -> {
+                Building record = Buildings.all(colony).getFirst();
+                var helm = (Typewriter) level.getBlockEntity(frame.storage(mark(record, "helm")));
+                HelmFixture.checkStaffed(helper, colony, helm);
+            }).thenWaitUntil(() -> {
+                Building record = Buildings.all(colony).getFirst();
+                var helm = (Typewriter) level.getBlockEntity(frame.storage(mark(record, "helm")));
+                HelmFixture.checkRelease(helper, colony, helm);
             }).thenSucceed();
     }
 

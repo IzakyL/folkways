@@ -170,13 +170,14 @@ public final class HubPosts {
         return new PostKey(ID, hub.id(), level.dimension().location() + "/" + hub.getBlockPos().asLong());
     }
 
-    private static Optional<Post> post(ServerLevel level, Typewriter hub) {
+    static Optional<Post> post(ServerLevel level, Typewriter hub) {
         if (hub.points().isEmpty()) {
             return Optional.empty();
         }
         return PostDefinition.atSeatBlock(level, WorldSpaces.at(level, hub.seat()), key(level, hub), ref ->
-            ref.part().equals(PART)
-                && Optional.ofNullable(terminal(level, ref.at())).flatMap(Terminal::hub).orElse(null) == hub,
+            ref.part().startsWith("flight/") && ref.at().equals(WorldSpaces.at(level, hub.getBlockPos()))
+                || ref.part().equals(PART)
+                    && Optional.ofNullable(terminal(level, ref.at())).flatMap(Terminal::hub).orElse(null) == hub,
             new Post.Demand(Post.Staffing.ON_DEMAND));
     }
 

@@ -177,9 +177,11 @@ record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // join
   `SableBalance` sums Sable's own block masses for the mass and centre of mass shown among the checks.
 - **Terminals**: completed rooms' `terminal`-labelled receivers are linked wirelessly to the nearest
   `helm`-labelled Anonymous Typewriter aboard the ship; existing links are kept.
-- **Autopilot** uses `HelmFlight` to survey the linked burners and propeller bearings on a Sable ship.
-  `AirshipPilot` computes discrete LQR corrections for position and attitude. `PriorityFit` allocates force and
-  torque across terminals, and the helm carries redstone rounding errors into subsequent updates. Sessions are transient.
+- **Autopilot** publishes the colony's marked helms as runtime facilities in **Control**. The hull is selectable
+  while the facility owns only the helm and seat. Orders use the existing typewriter duty post. The seated resident
+  holds the propulsion terminal leases until flight ends or the post is vacated. `HelmFlight` surveys linked burners
+  and propeller bearings. `AirshipPilot` computes discrete LQR corrections and `PriorityFit` allocates force and
+  torque across terminals. Flight sessions are transient.
 
 ### Districts
 
