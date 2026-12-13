@@ -1,4 +1,10 @@
 {
+  "folkways.autopilot.seat": "请先坐在飞艇驾驶座上。",
+  "folkways.autopilot.manual": "已交还手动控制。",
+  "folkways.autopilot.refused": "无法开启自动驾驶。请检查升力、动力、配平、反向推力及其他驾驶台。",
+  "folkways.autopilot.range": "目标须在世界范围内，速度上限为每秒 8 格。",
+  "folkways.autopilot.engaged": "已开启自动驾驶。",
+  "folkways.autopilot.lost": "自动驾驶已中断。请检查动力和船体变化。",
   "folkways.design.new": "新建样式",
   "folkways.design.materials": "方块统计",
   "folkways.design.title": "建筑编辑器",

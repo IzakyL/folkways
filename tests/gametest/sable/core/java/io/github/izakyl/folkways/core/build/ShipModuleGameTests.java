@@ -12,6 +12,7 @@ import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.linkage.Linkage;
 import io.github.izakyl.folkways.core.library.Shelves;
+import io.github.izakyl.folkways.core.shell.create.control.HelmFixture;
 import io.github.izakyl.folkways.core.shell.create.control.Typewriter;
 import io.github.izakyl.folkways.core.testing.AsyncWait;
 import io.github.izakyl.folkways.core.testing.Cleanup;
@@ -172,6 +173,7 @@ public final class ShipModuleGameTests {
                 var linkage = Linkage.analyze(level, List.of(frame.storage(mark(record, "terminal"))));
                 helper.assertTrue(linkage.accepted().stream().anyMatch(mapping -> mapping.effect() == Linkage.Effect.rpm_scale
                     && mapping.effector().equals(new WorldPos(realm, bearing[0]))), "linkage reaches propeller: " + linkage);
+                HelmFixture.checkSingleDrive(helper, (Typewriter) level.getBlockEntity(frame.storage(mark(record, "helm"))));
                 var oldCorridor = before.rooms().stream().filter(r -> r.id().equals(corridor.id())).findFirst().orElseThrow();
                 CompoundTag knobs = oldCorridor.knobs();
                 knobs.putInt("length", 10);
@@ -236,6 +238,9 @@ public final class ShipModuleGameTests {
                 var result = Linkage.analyze(level, List.of(terminal));
                 helper.assertTrue(result.accepted().stream().anyMatch(mapping -> mapping.effect() == Linkage.Effect.redstone
                     && mapping.effector().equals(new WorldPos(realm, burner))), "linkage reaches burner: " + result);
+            }).thenWaitUntil(() -> {
+                Building record = Buildings.all(colony).getFirst();
+                HelmFixture.checkSingleDrive(helper, (Typewriter) level.getBlockEntity(frame.storage(mark(record, "helm"))));
             }).thenSucceed();
     }
 

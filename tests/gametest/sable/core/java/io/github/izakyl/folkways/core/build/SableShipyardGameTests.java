@@ -1,5 +1,11 @@
 package io.github.izakyl.folkways.core.build;
 
+import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
+import dev.ryanhcode.sable.physics.config.dimension_physics.DimensionPhysicsData;
+import io.github.izakyl.folkways.core.solve.control.AirshipPilot;
+import io.github.izakyl.folkways.core.solve.control.CraftModel;
+import io.github.izakyl.folkways.core.solve.control.CraftModel.Wrench;
+import org.joml.Matrix3d;
 import com.simibubi.create.content.redstone.link.RedstoneLinkBlock;
 import com.simibubi.create.content.redstone.link.RedstoneLinkBlockEntity;
 import io.github.izakyl.folkways.core.shell.create.control.Terminal;
@@ -96,7 +102,8 @@ public final class SableShipyardGameTests {
     }
 
     /** A stone deck held still in the air, as a moored ship would be. */
-    record Deck(ServerLevel level, ServerSubLevel ship, WorldSpaces.Frame space, Realm.Frame realm, BlockPos deck) {
+    record Deck(ServerLevel level, ServerSubLevel ship, WorldSpaces.Frame space, Realm.Frame realm, BlockPos deck,
+                Runnable castOff) {
 
         /** The storage cell of a cell in the deck's own frame. */
         BlockPos stored(BlockPos local) {
@@ -137,13 +144,48 @@ public final class SableShipyardGameTests {
         Cleanup.on(helper, () -> {
             var container = SubLevelContainer.getContainer(level);
             if (container.getSubLevel(ship.getUniqueId()) == ship) {
-                fixed.remove();
+                if (fixed.isValid()) {
+                    fixed.remove();
+                }
                 container.removeSubLevel(ship, SubLevelRemovalReason.REMOVED);
             }
         });
         var space = WorldSpaces.frame(level, ship.getUniqueId()).orElseThrow();
         BlockPos deck = BlockPos.containing(space.toLocal(Vec3.atCenterOf(centre)));
-        return new Deck(level, ship, space, new Realm.Frame(ship.getUniqueId()), deck);
+        return new Deck(level, ship, space, new Realm.Frame(ship.getUniqueId()), deck, fixed::remove);
+    }
+
+    /** Isolate guidance from engine spool and redstone by applying the allocated forces to a free Sable body. */
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 400)
+    public static void autopilotBrakesAndHovers(GameTestHelper helper) {
+        Deck deck = deck(helper, new BlockPos(380, 140, 320), 1);
+        var ship = deck.ship();
+        var pose = ship.logicalPose();
+        var mass = ship.getMassTracker();
+        double weight = mass.getMass() * DimensionPhysicsData.getGravity(deck.level(), pose.position()).length();
+        List<Wrench> drives = List.of(new Wrench(new Vec3(0, weight * 1.5, 0), Vec3.ZERO),
+            new Wrench(new Vec3(weight, 0, 0), Vec3.ZERO), new Wrench(new Vec3(-weight, 0, 0), Vec3.ZERO));
+        var pilot = new AirshipPilot(mass.getMass(), new Matrix3d(mass.getInertiaTensor()), new Vec3(0, 0, 1), drives);
+        Vec3 destination = CraftModel.vector(pose.position()).add(4, 1, 0);
+        var target = new AirshipPilot.Target(destination, false, 0);
+        Vec3[] last = {CraftModel.vector(pose.position())};
+        helper.startSequence().thenExecute(deck.castOff()).thenExecuteFor(300, () -> {
+            var body = RigidBodyHandle.of(ship);
+            var state = new CraftModel.State(CraftModel.vector(pose.position()), new Quaterniond(pose.orientation()),
+                CraftModel.vector(body.getLinearVelocity()), Vec3.ZERO);
+            Vec3 gravity = CraftModel.vector(DimensionPhysicsData.getGravity(deck.level(), pose.position()));
+            last[0] = state.position();
+            double[] fractions = pilot.step(state, target, gravity);
+            Vec3 force = Vec3.ZERO;
+            for (int i = 0; i < fractions.length; i++) {
+                force = force.add(drives.get(i).force().scale(fractions[i]));
+            }
+            body.applyLinearImpulse(CraftModel.joml(force.scale(.05)));
+        }).thenExecute(() -> {
+            Vec3 actual = CraftModel.vector(pose.position());
+            helper.assertTrue(actual.distanceTo(destination) < .25, "near " + destination + " at " + actual);
+            helper.assertTrue(actual.distanceTo(last[0]) * 20 < .2, "settled at target");
+        }).thenSucceed();
     }
 
     private static Set<BlockPos> cells(BlockPos anchor) {

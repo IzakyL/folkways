@@ -92,6 +92,23 @@ public final class ControlHubGameTests {
     }
 
     @GameTest(template = "empty")
+    public static void autopilotReleasesControl(GameTestHelper helper) {
+        var site = new Site(helper);
+        helper.startSequence().thenWaitUntil(site::assertReceiverReady).thenExecute(() -> {
+            var hub = site.connect();
+            var level = site.fixture.level;
+            helper.assertTrue(level.getServer().getCommands().getDispatcher().getRoot().getChild("folkways")
+                .getChild("autopilot") != null, "flight commands installed");
+            helper.assertTrue(HelmFlight.survey(level, hub) == null, "a stationary hub cannot fly");
+            var terminal = (Terminal) level.getBlockEntity(site.channel);
+            terminal.automatic(9);
+            site.assertOutput(9);
+            terminal.automatic(null);
+            site.assertOutput(0);
+        }).thenSucceed();
+    }
+
+    @GameTest(template = "empty")
     public static void unstaffedOutputIsSafe(GameTestHelper helper) {
         var site = new Site(helper);
         helper.startSequence().thenWaitUntil(site::assertReceiverReady).thenExecute(() -> {

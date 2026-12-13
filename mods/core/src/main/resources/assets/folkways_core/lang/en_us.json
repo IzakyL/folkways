@@ -1,4 +1,10 @@
 {
+  "folkways.autopilot.seat": "Sit at the ship’s helm first.",
+  "folkways.autopilot.manual": "Manual control restored.",
+  "folkways.autopilot.refused": "Autopilot unavailable. Check lift, engine power, balance, opposing thrust and other helms.",
+  "folkways.autopilot.range": "Choose a point inside the world or a speed up to 8 blocks per second.",
+  "folkways.autopilot.engaged": "Autopilot engaged.",
+  "folkways.autopilot.lost": "Autopilot disengaged. Check propulsion and hull changes.",
   "folkways.design.new": "New pattern",
   "folkways.design.materials": "Block counts",
   "folkways.design.title": "Building editor",

@@ -1,4 +1,10 @@
 {
+  "folkways.autopilot.seat": "請先坐在飛艇駕駛座上。",
+  "folkways.autopilot.manual": "已恢復手動控制。",
+  "folkways.autopilot.refused": "未能啟動自動駕駛。請檢查升力、動力、配平、反向推力及其他駕駛台。",
+  "folkways.autopilot.range": "目標須在世界範圍內，速度上限為每秒 8 格。",
+  "folkways.autopilot.engaged": "已啟動自動駕駛。",
+  "folkways.autopilot.lost": "自動駕駛已中斷。請檢查動力及船體變化。",
   "folkways.design.new": "新增樣式",
   "folkways.design.materials": "方塊統計",
   "folkways.design.title": "建築編輯器",

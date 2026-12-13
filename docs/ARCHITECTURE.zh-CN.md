@@ -148,6 +148,8 @@ record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // 连�
   `ShipAssemblies` 逻辑。`ShipEditorPackets` 把结果存到玩家的蓝图架；已建成的船则交给 `ShipConstruction.edit`。
   安装 Sable 时，`SableBalance` 按 Sable 自己的方块质量求和，在检查中显示质量与质心。
 - **终端**：完工舱室带 `terminal` 标签的接收器无线连接到同一艘船上最近的带 `helm` 标签的不记名打字机，保留已有连接。
+- **自动驾驶**由 `HelmFlight` 检查 Sable 船上已连接的燃烧器和螺旋桨轴承。`AirshipPilot` 用离散 LQR 计算位置和姿态修正量，
+  `PriorityFit` 将力和力矩分配给各终端，驾驶台将红石信号的取整误差带到后续更新中。驾驶任务不存档。
 
 ### 区划
 
