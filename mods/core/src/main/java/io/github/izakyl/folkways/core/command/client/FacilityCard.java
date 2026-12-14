@@ -13,6 +13,7 @@ import io.github.izakyl.folkways.core.card.client.CommandButton;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.front.client.Overhead;
+import io.github.izakyl.folkways.core.front.ui.screen.Window;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Toggle;
 import java.util.List;
@@ -203,7 +204,11 @@ final class FacilityCard implements UnitWindow.Panel, CardView.Host {
     @Override
     public float preferredWidth() {
         float width = view == null ? 130 : view.width();
-        return (posts(unit) > 0 ? Math.max(width, CREW_WIDTH) : width) + FRAME_WIDTH;
+        if (posts(unit) > 0) {
+            width = Math.max(width, CREW_WIDTH);
+        }
+        // A single icon is often narrower than the name distinguishing adjacent facilities.
+        return Math.max(width, Window.compactTitleWidth(title())) + FRAME_WIDTH;
     }
 
     @Override

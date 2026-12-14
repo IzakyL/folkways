@@ -166,6 +166,12 @@ public final class Window implements Pane {
     /** How tall a compact window's title bar is, and its close button. */
     public static final float COMPACT_TITLE_HEIGHT = 12f;
     private static final float COMPACT_CLOSE_SIZE = 11f;
+    private static final float COMPACT_TITLE_PADDING = 1f;
+
+    /** The compact title bar with just its caption and close button, before the frame's padding. */
+    public static float compactTitleWidth(Component title) {
+        return Minecraft.getInstance().font.width(title) + 2 * COMPACT_TITLE_PADDING + Rows.GAP + COMPACT_CLOSE_SIZE;
+    }
 
     /**
      * Gives the window a slim title bar, as a card standing small in the world has, or the usual one back: its title
@@ -174,7 +180,7 @@ public final class Window implements Pane {
     public void compactTitle(boolean compact) {
         float height = compact ? COMPACT_TITLE_HEIGHT : TITLE_HEIGHT;
         float close = compact ? COMPACT_CLOSE_SIZE : CLOSE_SIZE;
-        titleBar.layout(layout -> layout.height(height).paddingHorizontal(compact ? 1 : 4));
+        titleBar.layout(layout -> layout.height(height).paddingHorizontal(compact ? COMPACT_TITLE_PADDING : 4));
         closeButton.layout(layout -> layout.width(close).height(close));
         body.layout(layout -> layout.gapAll(compact ? 2 : 5));
     }

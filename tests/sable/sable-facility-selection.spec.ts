@@ -12,7 +12,7 @@ import { newRunId } from "../shared/harness/run-id";
 import { aboard } from "../shared/harness/stage";
 import { mustCommand } from "../shared/ui/world-ui";
 
-const BUTTON = { id: "folkways.card.choice.ready" };
+const BUTTON = { id: "folkways.card.button.ready" };
 
 test("RTS zooms aboard and selects a facility before and after its Sable deck moves", async ({}, testInfo) => {
   test.setTimeout(BUDGET.standard);
@@ -60,6 +60,9 @@ test("RTS zooms aboard and selects a facility before and after its Sable deck mo
     const at = await client.run(PROJECT, { ...deck, entity: "" });
     await input.click(client, { x: at.x, y: at.y }, { button: "left" });
     await waitForElement(client, BUTTON);
+    // A single icon must not squeeze the number off a facility's title.
+    const caption = await waitForElement(client, { text: "载人舱 01" });
+    expect(caption?.contentWidth).toBeGreaterThanOrEqual(await client.run(TITLE_WIDTH));
     await input.key(client, { keyCode: 256 });
 
     const move = await driveShip(server, structure, { x: 6, y: 1, z: 0 }, ticks => tick.sprint(server, ticks));
@@ -89,6 +92,14 @@ test("RTS zooms aboard and selects a facility before and after its Sable deck mo
   }
 });
 
+const TITLE_WIDTH = defineTask<void, number>({
+  name: "folkways.sable-facility-selection.title-width", side: "client",
+  source: javaTask({
+    imports: ["net.minecraft.client.Minecraft"],
+    body: `return Minecraft.getInstance().font.width("载人舱 01");`,
+  }),
+});
+
 const CAMERA = defineTask<void, {
   x: number; y: number; distance: number; focus: { x: number; y: number; z: number };
 }>({
@@ -113,6 +124,10 @@ const SET_UP_FACILITY = defineTask<{ colony: string; structure: string }, boolea
       "io.github.izakyl.folkways.core.facility.api.DefinitionCodec",
       "io.github.izakyl.folkways.core.facility.api.FacilityExtent",
       "io.github.izakyl.folkways.core.facility.api.DefinedFacilities",
+      "io.github.izakyl.folkways.core.facility.api.Routines",
+      "io.github.izakyl.folkways.core.facility.api.Routine",
+      "io.github.izakyl.folkways.core.plan.api.Refinement",
+      "net.minecraft.resources.ResourceLocation",
     ],
     body: `
 var args = Args.of(ctx);
@@ -120,10 +135,16 @@ var server = ctx.server();
 var colony = Colonies.of(server, UUID.fromString(args.string("colony"))).orElseThrow();
 var facilities = DefinedFacilities.of(colony).orElseThrow();
 var extent = FacilityExtent.structure(server.overworld(), UUID.fromString(args.string("structure"))).orElseThrow();
-String name = "Survey deck";
+String name = "载人舱 01";
+var ready = ResourceLocation.parse("folkways_core:e2e_deck_ready");
+Routines.register(new Routine() {
+    public ResourceLocation id() { return ready; }
+    public Optional<Refinement.Change> expand(Call call) { return Optional.empty(); }
+});
 var data = Map.of("name", name, "extent", DefinitionCodec.extent(extent),
-  "parameters", Map.of("ready", "yes"),
-  "ui", Map.of("card", Map.of("control", List.of(Map.of("choice", "ready", "options", List.of("yes", "no"))))));
+  "routines", Map.of("ready", Map.of("use", ready.toString())),
+  "triggers", Map.of("ready", Map.of("kind", "manual", "routine", "ready")),
+  "ui", Map.of("card", Map.of("control", List.of(Map.of("button", "ready", "icon", "minecraft:oak_boat")))));
 var problems = facilities.apply(facilities.preview(name, Optional.of(data)));
 if (!problems.isEmpty()) {
     throw new IllegalStateException(problems.toString());
