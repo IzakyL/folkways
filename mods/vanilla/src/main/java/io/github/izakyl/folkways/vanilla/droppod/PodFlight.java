@@ -10,8 +10,12 @@ import net.minecraft.world.phys.Vec3;
 
 /** Minecraft tick motion shared by the falling entity and the gate reading. */
 final class PodFlight {
-    static final double EJECTION_SPEED = .8;
-    private static final Ballistics.Model MODEL = new Ballistics.Model(EJECTION_SPEED, .08, .98);
+    // A level, stationary gate matches Create: Liberate's default Hellpod descent. Only the
+    // additional motion from the moving or tilted deck decays over the course of the fall.
+    static final double EJECTION_SPEED = 3;
+    private static final double RETENTION = .98;
+    private static final Ballistics.Model MODEL =
+        new Ballistics.Model(EJECTION_SPEED, EJECTION_SPEED * (1 - RETENTION), RETENTION);
 
     private PodFlight() {
     }

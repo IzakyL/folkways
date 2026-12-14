@@ -405,7 +405,13 @@ public final class DropPodGameTests {
             board(helper, rig.pod(), rider);
             Vec3 estimate = rig.estimate();
             rig.launch(helper);
-            helper.runAtTickTime(18, () -> {
+            double startY = rig.pod().getY();
+            int started = rig.pod().tickCount;
+            helper.runAtTickTime(15, () -> {
+                int elapsed = rig.pod().tickCount - started;
+                double distance = startY - rig.pod().getY();
+                helper.assertTrue(elapsed > 0 && Math.abs(distance - elapsed * 3) < .01,
+                    "level crew pod drops three blocks per tick, matching Liberate: " + distance + " in " + elapsed);
                 helper.assertTrue(!rig.pod().docked() && !rig.pod().landed(), "saved in flight");
                 var position = rig.pod().position();
                 var velocity = rig.pod().getDeltaMovement();
