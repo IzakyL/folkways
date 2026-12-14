@@ -26,6 +26,7 @@ import io.github.izakyl.folkways.core.build.draft.Chosen;
 import io.github.izakyl.folkways.core.build.draft.Commission;
 import io.github.izakyl.folkways.core.build.draft.DesignPreview;
 import io.github.izakyl.folkways.core.build.draft.DesignPreview.Part;
+import io.github.izakyl.folkways.core.build.draft.DesignPreview.Samples;
 import io.github.izakyl.folkways.core.build.draft.Draft;
 import io.github.izakyl.folkways.core.build.draft.DraftTemplate;
 import io.github.izakyl.folkways.core.build.draft.Drafting;
@@ -85,6 +86,9 @@ final class BuildingEditor {
     private final ArrayDeque<State> undo = new ArrayDeque<>();
     private final Map<BlockPos, Draft.Source> sources = new HashMap<>();
     private final Set<DistrictPlan.Cell> excluded = new HashSet<>();
+    private final Map<ResourceLocation, Pattern> templates = library.patterns().stream()
+        .collect(java.util.stream.Collectors.toUnmodifiableMap(Pattern::id, pattern -> pattern));
+    private Samples samples = Samples.DEFAULT;
     private final List<Part> parts = new ArrayList<>();
     private final List<BlockPos> points = new ArrayList<>();
     private final UIElement drafts = Rows.page();
@@ -118,7 +122,7 @@ final class BuildingEditor {
 
     private record State(CompoundTag knobs, int width, int depth, int height, BlockPos origin,
             List<BlockPos> points, boolean path, Set<DistrictPlan.Cell> excluded, Blueprint blueprint,
-            List<Part> parts, String source) {
+            List<Part> parts, String source, Samples samples) {
     }
 
     static void open(List<BlueprintsPage.Entry> entries) {
@@ -332,6 +336,7 @@ final class BuildingEditor {
         point = 1;
         path = pattern != null && !pattern.accepts().contains(Hint.ZONE);
         excluded.clear();
+        samples = Samples.DEFAULT;
         origin = new BlockPos(parts.stream().mapToInt(p -> p.origin().getX() + p.draft().extent().size().getX())
             .max().orElse(0), 0, 0);
         editing = false;
@@ -346,7 +351,7 @@ final class BuildingEditor {
 
     private State state() {
         return new State(values.save(schema), width, depth, height, origin, List.copyOf(points), path,
-            Set.copyOf(excluded), blueprint, List.copyOf(parts), compiled);
+            Set.copyOf(excluded), blueprint, List.copyOf(parts), compiled, samples);
     }
 
     private void undo() {
@@ -368,6 +373,7 @@ final class BuildingEditor {
         path = saved.path();
         excluded.clear();
         excluded.addAll(saved.excluded());
+        samples = saved.samples();
         blueprint = saved.blueprint();
         parts.clear();
         parts.addAll(saved.parts());
@@ -412,7 +418,8 @@ final class BuildingEditor {
             } else if (district != null) {
                 var kind = district;
                 drawing = Drafting.prepare(() -> new Drawn.Ready(BlockPos.ZERO, DesignPreview.district(kind,
-                    snapshot.knobs(), snapshot.width(), snapshot.depth(), snapshot.excluded())));
+                    snapshot.knobs(), snapshot.width(), snapshot.depth(), snapshot.excluded(),
+                    snapshot.samples(), templates)));
             } else {
                 drawing = CompletableFuture.completedFuture(new Drawn.Ready(BlockPos.ZERO,
                     DesignPreview.blueprint(blueprint)));
@@ -511,7 +518,7 @@ final class BuildingEditor {
         scene.show(blocks, List.of(), List.of());
         try {
             combined = DesignPreview.combine(placed);
-            status.setText(text(district == null ? "blocks" : "area", blocks.size()));
+            status.setText(district == null ? text("blocks", blocks.size()) : text("area", width * depth));
         } catch (RuntimeException clash) {
             status.setText(text("overlap", clash.getMessage()));
         }
@@ -528,7 +535,7 @@ final class BuildingEditor {
         picked = at;
         scene.picked(Optional.of(BoundingBox.fromCorners(at, at)), Optional.empty());
         var source = sources.get(at);
-        if (district != null && !net.minecraft.client.gui.screens.Screen.hasShiftDown()) {
+        if (district != null && at.getY() == origin.getY() && !net.minecraft.client.gui.screens.Screen.hasShiftDown()) {
             BlockPos local = at.subtract(origin);
             var cell = new DistrictPlan.Cell(local.getX(), local.getZ());
             if (!excluded.remove(cell)) {
@@ -561,6 +568,9 @@ final class BuildingEditor {
             var box = Rows.fills(Rows.box());
             tools.clearAllChildren();
             geometry();
+            if (district != null) {
+                DistrictSamples.controls(tools, district, templates, samples, next -> change(() -> samples = next));
+            }
             Draft.Source selection = sources.getOrDefault(picked, Draft.Source.NONE);
             var ordered = schema.settings().stream().sorted(java.util.Comparator.comparing(setting ->
                 !selection.labels().contains(setting.key()) && !selection.role().equals(setting.key()))).toList();

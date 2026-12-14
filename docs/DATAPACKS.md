@@ -59,7 +59,8 @@ blocks to the local blueprint folder. **Save script copy** writes a new local fi
 
 A pattern can define `handles(site)` returning a dictionary from count keys to distinct points relative to the
 mark anchor. A district preview shows a sample area. Click cells to exclude or restore them. Lot-based kinds
-also show streets and parcels. District copies may set `pattern_namespace` to resolve relative pattern names
+also show streets and parcels. Under **Sample buildings**, choose a building for each role or hide the
+buildings to edit covered cells. These choices apply only to the preview. District copies may set `pattern_namespace` to resolve relative pattern names
 in the original pack. Install the file on the server and reload it for use by live districts.
 
 ### Shelf rules and limits
