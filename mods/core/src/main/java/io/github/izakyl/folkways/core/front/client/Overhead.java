@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.Window;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
 import io.github.izakyl.folkways.core.front.engine.item.HeldBook;
+import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.client.Camera;
@@ -384,8 +385,14 @@ public final class Overhead {
             ClipContext.Block.COLLIDER,
             ClipContext.Fluid.NONE,
             minecraft.player));
-        if (hit.getType() == HitResult.Type.BLOCK && hit.getLocation().distanceToSqr(from) >= .25) {
-            return hit.getLocation();
+        if (hit.getType() == HitResult.Type.BLOCK) {
+            // A ship hit is in storage coordinates. Orbit and zoom both pivot in the visible world.
+            Vec3 point = WorldSpaces.containing(minecraft.level, hit.getBlockPos())
+                .map(frame -> frame.toWorld(hit.getLocation().subtract(Vec3.atLowerCornerOf(frame.storageOrigin()))))
+                .orElse(hit.getLocation());
+            if (point.distanceToSqr(from) >= .25) {
+                return point;
+            }
         }
         // Empty sky or unloaded terrain has no surface hit. Use the player's ground plane when it
         // lies in front of this view, otherwise a finite point along the current centre ray.

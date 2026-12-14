@@ -14,7 +14,7 @@ import { mustCommand } from "../shared/ui/world-ui";
 
 const BUTTON = { id: "folkways.card.choice.ready" };
 
-test("RTS clicks and box-selects a facility after its Sable deck moves", async ({}, testInfo) => {
+test("RTS zooms aboard and selects a facility before and after its Sable deck moves", async ({}, testInfo) => {
   test.setTimeout(BUDGET.standard);
   const stage = aboard();
   let pair: E2EPair | undefined;
@@ -37,12 +37,25 @@ test("RTS clicks and box-selects a facility after its Sable deck moves", async (
     });
     const structure = stage.structure!;
     await server.run(SET_UP_FACILITY, { colony, structure });
-    await mustCommand(server, `tp ${player.name} ${origin.x + 0.5} ${origin.y} ${origin.z + 3.5} 0 0`);
+    // Stand along the rear edge so the initial 45 degree centre ray meets the deck beyond the player.
+    const stand = stage.stand({ x: deck.x + 1.5, y: deck.y + 1, z: deck.z - 0.5 });
+    await mustCommand(server, `tp ${player.name} ${stand.x} ${stand.y} ${stand.z} 0 0`);
     await tick.sprint(server, 10);
     await frames(client, 10);
     await openRtsTool(client);
     await tick.sprint(server, 20);
     await frames(client, 5);
+
+    // Orbit and wheel zoom must keep the pivot on the visible deck, even though the blocks live in a remote plot.
+    const before = await client.run(CAMERA);
+    await input.scroll(client, { at: { x: before.x, y: before.y }, yOffset: 1 });
+    await frames(client, 5);
+    const zoomed = await client.run(CAMERA);
+    expect(zoomed.focus.x).toBeCloseTo(stand.x, 1);
+    expect(zoomed.focus.y).toBeCloseTo(deck.y + 1, 1);
+    expect(zoomed.focus.z).toBeGreaterThan(deck.z - 1);
+    expect(zoomed.focus.z).toBeLessThan(deck.z + 2);
+    expect(zoomed.distance).toBeCloseTo(before.distance - 4, 1);
 
     const at = await client.run(PROJECT, { ...deck, entity: "" });
     await input.click(client, { x: at.x, y: at.y }, { button: "left" });
@@ -76,6 +89,22 @@ test("RTS clicks and box-selects a facility after its Sable deck moves", async (
   }
 });
 
+const CAMERA = defineTask<void, {
+  x: number; y: number; distance: number; focus: { x: number; y: number; z: number };
+}>({
+  name: "folkways.sable-facility-selection.camera", side: "client",
+  source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.front.client.Overhead", "net.minecraft.client.Minecraft"],
+    body: `
+var mc = Minecraft.getInstance();
+var camera = Overhead.camera().orElseThrow();
+var focus = Overhead.looksAt(mc).orElseThrow();
+return Map.of("x", mc.getWindow().getGuiScaledWidth() / 2, "y", mc.getWindow().getGuiScaledHeight() / 2,
+    "distance", camera.position().distanceTo(focus), "focus", Map.of("x", focus.x, "y", focus.y, "z", focus.z));
+`,
+  }),
+});
+
 const SET_UP_FACILITY = defineTask<{ colony: string; structure: string }, boolean>({
   name: "folkways.sable-facility-selection.install", side: "server",
   source: javaTask({
@@ -94,7 +123,7 @@ var extent = FacilityExtent.structure(server.overworld(), UUID.fromString(args.s
 String name = "Survey deck";
 var data = Map.of("name", name, "extent", DefinitionCodec.extent(extent),
   "parameters", Map.of("ready", "yes"),
-  "ui", Map.of("card", Map.of("build", List.of(Map.of("choice", "ready", "options", List.of("yes", "no"))))));
+  "ui", Map.of("card", Map.of("control", List.of(Map.of("choice", "ready", "options", List.of("yes", "no"))))));
 var problems = facilities.apply(facilities.preview(name, Optional.of(data)));
 if (!problems.isEmpty()) {
     throw new IllegalStateException(problems.toString());
