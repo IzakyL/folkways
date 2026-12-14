@@ -53,7 +53,7 @@ for (int x = -10; x <= 10; x++) {
         level.setBlockAndUpdate(sill.north().above(2), Blocks.BARREL.defaultBlockState());
     }
 }
-for (int x : new int[] {2, -2}) {
+for (int x : new int[] {2, -2, -8}) {
     var gate = new BlockPos(x, 200, 0);
     var tube = DropPodContent.LAUNCHER.get().defaultBlockState();
     level.setBlockAndUpdate(gate.below(), Blocks.AIR.defaultBlockState());
@@ -166,6 +166,13 @@ test("two Create pistons seat a crew pod and an emplacement pod", async ({}, tes
     await tick.sprint(server, 50);
     await safeAction(() => screen.dismiss(client));
     await hideHud(client);
+    // Run a stroke off camera first. The initial contraption render can stall while Flywheel compiles.
+    await camera.set(client, { ...trackingShot(-8).at(0), fov: 48 });
+    await tick.freeze(server, false);
+    await sleepMs(2500);
+    await server.run(DRIVE, { x: -8, action: "start" });
+    await sleepMs(3000);
+    await tick.freeze(server, true);
     for (const bay of BAYS) {
       const path = trackingShot(bay.x);
       const poses = Array.from({ length: path.end * 10 + 1 }, (_, i) => path.at(i / 10));
