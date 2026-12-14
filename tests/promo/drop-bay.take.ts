@@ -6,9 +6,9 @@ import { safeAction, tryCommand } from "../shared/harness/bw-helpers";
 import { shaderEvidence } from "../shared/capture/shaders";
 import { cinematicWorld, hideHud, launchPromoPair, promoClip, sleepMs, take, type PromoPair } from "./promo-kit";
 
-// East to west as seen from the camera. The crew bay has a raised boarding step.
+// Track the two bays from opposite sides, keeping the whole loading stroke visible.
 const BAYS = [
-  { x: 2, name: "01-crew", subject: "A seated resident rides the crew pod down into its gate" },
+  { x: 2, name: "01-crew", subject: "A standing resident rides the crew pod straight into its gate" },
   { x: -2, name: "02-emplacement", subject: "The Liberate emblem on the second pod descends past the collar" },
 ];
 
@@ -94,21 +94,8 @@ for (int x : new int[] {2, -2}) {
         level.setBlockAndUpdate(edge.above(3).south(), Blocks.CHAIN.defaultBlockState());
         level.setBlockAndUpdate(edge.north(), Blocks.POLISHED_DEEPSLATE_STAIRS.defaultBlockState()
             .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH));
-    }
-    if (x > 0) {
-        // A full-height boarding step masks the rider's extended boots as the seat descends.
-        var step = gate.north();
-        level.setBlockAndUpdate(step, Blocks.POLISHED_DEEPSLATE.defaultBlockState());
-        level.setBlockAndUpdate(step.above(), AllBlocks.BRASS_CASING.getDefaultState());
-        level.setBlockAndUpdate(step.above(2), Blocks.WAXED_COPPER_TRAPDOOR.defaultBlockState());
-        for (int side : new int[] {-1, 1}) {
-            var corner = step.offset(side, 0, 0);
-            level.setBlockAndUpdate(corner, Blocks.POLISHED_DEEPSLATE.defaultBlockState());
-            level.setBlockAndUpdate(corner.above(), Blocks.WAXED_CUT_COPPER_STAIRS.defaultBlockState()
-                .setValue(BlockStateProperties.HORIZONTAL_FACING, side < 0 ? Direction.EAST : Direction.WEST));
-            level.setBlockAndUpdate(corner.above(3), Blocks.LANTERN.defaultBlockState()
-                .setValue(BlockStateProperties.HANGING, true));
-        }
+        level.setBlockAndUpdate(edge.north().above(3), Blocks.LANTERN.defaultBlockState()
+            .setValue(BlockStateProperties.HANGING, true));
     }
     level.setBlockAndUpdate(piston.east(), AllBlocks.COGWHEEL.getDefaultState()
         .setValue(BlockStateProperties.AXIS, Direction.Axis.X));
@@ -137,7 +124,8 @@ if (args.string("action").equals("start")) {
     var motor = pos.above(4).west();
     level.setBlockAndUpdate(motor, AllBlocks.CREATIVE_MOTOR.getDefaultState()
         .setValue(BlockStateProperties.FACING, Direction.EAST));
-    ((CreativeMotorBlockEntity) level.getBlockEntity(motor)).generatedSpeed.setValue(16);
+    // Two blocks in eight ticks at Create's 128 RPM setting.
+    ((CreativeMotorBlockEntity) level.getBlockEntity(motor)).generatedSpeed.setValue(128);
 }
 var gate = (LauncherBlockEntity) level.getBlockEntity(pos);
 var pod = gate.loaded() ? gate.pod().orElse(null) : null;
@@ -152,19 +140,13 @@ function trackingShot(bay: number) {
   const key = (at: number, offset: number, y: number, z: number, target: number): Keyframe => ({
     at, position: { x: center + side * offset, y, z }, target: { x: center, y: target, z: .5 },
   });
-  if (bay > 0) {
-    return cameraPath([
-      key(0, 1.05, 203.4, -2.4, 203.15),
-      key(1.6, .4, 203.45, -2.9, 203.1),
-      key(3.1, -.35, 203.5, -3.45, 202.8),
-      key(5, -1.45, 204, -4.15, 202.9),
-    ]);
-  }
+  // Pull back just before the piston starts so the top and the socket share the frame.
   return cameraPath([
-    key(0, 1.25, 203.5, -2.6, 203),
-    key(1.6, .45, 203.2, -3.25, 202.8),
-    key(3.1, -.4, 202.5, -3.8, 201.7),
-    key(5, -1.5, 202.4, -4, 201.4),
+    key(0, 1.08, 203.45, -2.55, 203.08),
+    key(1, .57, 203.3, -3.25, 202.85),
+    key(1.4, .29, 203, -3.9, 202.35),
+    key(2.1, -.24, 202.35, -4.2, 201.6),
+    key(3.4, -1.28, 202.05, -3.6, 201.18),
   ]);
 }
 
@@ -190,13 +172,17 @@ test("two Create pistons seat a crew pod and an emplacement pod", async ({}, tes
       const fov = 48;
       await camera.set(client, { ...poses[0], fov });
       await sleepMs(3000);
-      await server.run(DRIVE, { x: bay.x, action: "probe" });
+      const before = await server.run(DRIVE, { x: bay.x, action: "probe" });
+      expect(before.loaded).toBe(false);
       const gates = await promoClip(run, client, server, bay.name, {
-        subject: bay.subject, worldState: { bay: bay.x }, seconds: 5.5,
+        subject: bay.subject, worldState: { bay: bay.x }, seconds: 3.7,
         during: async () => {
           await camera.fly(client, { poses, durationMs: path.end * 1000, fov });
-          await sleepMs(1600);
+          await sleepMs(1350);
           await server.run(DRIVE, { x: bay.x, action: "start" });
+          await sleepMs(800);
+          const seated = await server.run(DRIVE, { x: bay.x, action: "probe" });
+          expect(seated.loaded, "the stroke must finish before the camera settles").toBe(true);
         },
       });
       const state = await server.run(DRIVE, { x: bay.x, action: "probe" });
