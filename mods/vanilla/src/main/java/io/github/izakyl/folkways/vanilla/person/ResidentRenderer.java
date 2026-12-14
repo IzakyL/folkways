@@ -73,7 +73,7 @@ public final class ResidentRenderer extends LivingEntityRenderer<ResidentEntity,
         Vec3 cabin = pod.movingCabin(partialTick).orElseGet(() ->
             new Vec3(pod.xOld, pod.yOld, pod.zOld).lerp(pod.position(), partialTick));
         Vec3 origin = new Vec3(resident.xOld, resident.yOld, resident.zOld).lerp(resident.position(), partialTick);
-        return offset.add(cabin.add(0, 1.0 / 16, 0).subtract(origin));
+        return offset.add(cabin.add(0, 1.0 / 16 + pod.liftOffset(partialTick), 0).subtract(origin));
     }
 
     @Override

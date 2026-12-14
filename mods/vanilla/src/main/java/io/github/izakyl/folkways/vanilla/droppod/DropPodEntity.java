@@ -57,6 +57,11 @@ public final class DropPodEntity extends Entity {
     private BlockPos movingCell;
     private int missingTicks;
 
+    private static final EntityDataAccessor<Integer> DEPLOYMENT =
+        SynchedEntityData.defineId(DropPodEntity.class, EntityDataSerializers.INT);
+    private static final int OPEN_AT = 2;
+    private static final int LIFT_AT = OPEN_AT + 4;
+    private static final int RELEASE_AT = LIFT_AT + 10;
     private int landedTicks;
 
     private UUID colony;
@@ -89,6 +94,7 @@ public final class DropPodEntity extends Entity {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(PHASE, 0);
+        builder.define(DEPLOYMENT, 0);
         builder.define(KIND, 0);
         builder.define(FACING, Direction.NORTH.get3DDataValue());
         builder.define(CARGO, "");
@@ -108,6 +114,24 @@ public final class DropPodEntity extends Entity {
 
     public boolean landed() {
         return entityData.get(PHASE) == 2;
+    }
+
+    private float progress(float partial, int start, int end) {
+        float t = net.minecraft.util.Mth.clamp((entityData.get(DEPLOYMENT) + partial - start) / (end - start), 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
+    float shellOffset(float partial) {
+        // Bury the walls up to the underside of the roof, leaving the collision point untouched.
+        return -27 / 16f * progress(partial, 0, OPEN_AT);
+    }
+
+    float roofOpening(float partial) {
+        return progress(partial, OPEN_AT, LIFT_AT);
+    }
+
+    public float liftOffset(float partial) {
+        return shellOffset(partial) * (1 - progress(partial, LIFT_AT, RELEASE_AT));
     }
 
     public PodBlock.Kind kind() {
@@ -326,10 +350,7 @@ public final class DropPodEntity extends Entity {
     @Override
     public void tick() {
         super.tick();
-        if (!(level() instanceof ServerLevel server)) {
-            if (landed()) landedTicks++;
-            return;
-        }
+        if (!(level() instanceof ServerLevel server)) return;
         if (docked()) {
             if (anchor == null || !anchor.in(server)) return;
             BlockPos cell = anchor.block(server);
@@ -343,8 +364,16 @@ public final class DropPodEntity extends Entity {
         }
         if (getFirstPassenger() != null) getFirstPassenger().fallDistance = 0;
         if (landed()) {
+            landedTicks++;
+            if (kind() == PodBlock.Kind.CREW && landedTicks <= RELEASE_AT) {
+                entityData.set(DEPLOYMENT, landedTicks);
+                if (landedTicks == OPEN_AT) {
+                    server.playSound(null, blockPosition(), SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 1, 1);
+                }
+                if (landedTicks < RELEASE_AT) return;
+            }
             if (getFirstPassenger() != null) disembark();
-            if (++landedTicks >= 600 && getFirstPassenger() == null) {
+            if (landedTicks >= 600 && getFirstPassenger() == null) {
                 if (kind() == PodBlock.Kind.SUPPLY) spill();
                 else discard();
             }
@@ -379,7 +408,8 @@ public final class DropPodEntity extends Entity {
                 Vec3 offset = other.position().subtract(position());
                 other.knockback(1, -offset.x, -offset.z);
             }
-            server.playSound(null, blockPosition(), SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 1, 1);
+            server.playSound(null, blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, .6f, .8f);
+            return;
         }
         disembark();
         if (kind() == PodBlock.Kind.EMPLACEMENT) {
@@ -404,6 +434,7 @@ public final class DropPodEntity extends Entity {
         entityData.set(FACING, tag.contains("facing") ? tag.getInt("facing") : Direction.NORTH.get3DDataValue());
         colony = tag.hasUUID("colony") ? tag.getUUID("colony") : null;
         landedTicks = tag.getInt("landed_ticks");
+        entityData.set(DEPLOYMENT, Math.min(landedTicks, RELEASE_AT));
         if (kind() == PodBlock.Kind.SUPPLY) loadSupplies(tag);
         moving = tag.hasUUID("carrier") ? tag.getUUID("carrier") : null;
         movingCell = moving == null ? null : net.minecraft.core.BlockPos.of(tag.getLong("carrier_cell"));

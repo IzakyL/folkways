@@ -446,6 +446,10 @@ def build_models(style, particles, pods, launcher):
                 parts.append(part)
         parts.append(collar(29))
         style.models[name] = (particles(name, parts), parts)
+        if name == "crew_pod":
+            # The floor rises independently and the roof slides apart in two leaves.
+            for suffix, pieces in (("walls", parts[1:-2]), ("lift", parts[:1]), ("roof", parts[-2:])):
+                style.models[f"{name}_{suffix}"] = (particles(name, pieces), pieces)
         if name == "supply_pod":
             landed = supply_pod_landed(style, collar)
             style.models["supply_pod_landed"] = (particles(name, landed), landed)

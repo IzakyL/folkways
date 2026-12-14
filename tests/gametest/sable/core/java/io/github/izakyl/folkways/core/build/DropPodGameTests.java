@@ -327,6 +327,13 @@ public final class DropPodGameTests {
             rig.launch(helper);
             helper.startSequence().thenWaitUntil(() -> assertLanding(helper, rig, rig.pod(), estimate))
                 .thenExecuteAfter(5, () -> {
+                    assertInCabin(helper, rig.pod(), rider);
+                    helper.assertTrue(rig.pod().liftOffset(0) < -1.5, "platform buried while the roof opens");
+                }).thenExecuteAfter(6, () -> {
+                    float offset = rig.pod().liftOffset(0);
+                    helper.assertTrue(offset > -1.5 && offset < 0, "platform raises the resident");
+                }).thenExecuteAfter(7, () -> {
+                    helper.assertTrue(rig.pod().liftOffset(0) == 0, "platform returns to ground level");
                     assertStanding(helper, rig.pod(), rider);
                     helper.assertTrue(groups.ofResident(rider.getUUID()).orElseThrow() == squad, "original squad retained");
                 }).thenSucceed();
@@ -396,8 +403,8 @@ public final class DropPodGameTests {
             Vec3 estimate = rig.estimate();
             rig.launch(helper);
             helper.startSequence().thenWaitUntil(() -> assertLanding(helper, rig, rig.pod(), estimate))
-                .thenExecuteAfter(5, () -> assertStanding(helper, rig.pod(), rider))
-                .thenExecuteAfter(570, () -> helper.assertTrue(!rig.pod().isRemoved(), "pod remains temporarily after landing"))
+                .thenExecuteAfter(18, () -> assertStanding(helper, rig.pod(), rider))
+                .thenExecuteAfter(557, () -> helper.assertTrue(!rig.pod().isRemoved(), "pod remains temporarily after landing"))
                 .thenExecuteAfter(30, () -> {
                     helper.assertTrue(rig.pod().isRemoved(), "pod expires about 600 ticks after landing");
                     helper.assertTrue(rig.level().getEntitiesOfClass(ItemEntity.class,
@@ -443,7 +450,7 @@ public final class DropPodGameTests {
                 helper.assertTrue(restored.position().distanceTo(position) < .01
                     && restored.getDeltaMovement().distanceTo(velocity) < .01, "position and velocity persisted");
                 helper.startSequence().thenWaitUntil(() -> assertLanding(helper, rig, restored, estimate))
-                    .thenExecuteAfter(5, () -> {
+                    .thenExecuteAfter(18, () -> {
                         assertStanding(helper, restored, passenger);
                         helper.assertTrue(passenger.colonyId().orElseThrow().equals(colony.id()), "colony retained across reload");
                     }).thenSucceed();

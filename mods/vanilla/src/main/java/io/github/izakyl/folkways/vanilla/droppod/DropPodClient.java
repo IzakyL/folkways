@@ -48,6 +48,9 @@ final class DropPodClient {
     private static void models(ModelEvent.RegisterAdditional event) {
         event.register(model("drop_pod_launcher_leaf"));
         event.register(model("supply_pod_landed"));
+        event.register(model("crew_pod_walls"));
+        event.register(model("crew_pod_roof"));
+        event.register(model("crew_pod_lift"));
         for (PodBlock.Kind kind : PodBlock.Kind.values()) {
             if (DropPodContent.stack(kind, "").isEmpty()) continue;
             event.register(model(kind.id));
@@ -136,13 +139,35 @@ final class DropPodClient {
                 pose.pushPose();
                 pose.mulPose(Axis.YP.rotationDegrees(180 - pod.facing().toYRot()));
                 pose.translate(-.5, 0, -.5);
-                String model = pod.landed() && pod.kind() == PodBlock.Kind.SUPPLY
-                    ? "supply_pod_landed" : pod.kind().id;
-                draw(model, pose, buffers, light, OverlayTexture.NO_OVERLAY);
-                PodLabel.draw(pod.kind(), pod.cargo(), pose, buffers, light, OverlayTexture.NO_OVERLAY);
+                if (pod.landed() && pod.kind() == PodBlock.Kind.CREW) {
+                    deploy(pod, partial, pose, buffers, light);
+                } else {
+                    String model = pod.landed() && pod.kind() == PodBlock.Kind.SUPPLY
+                        ? "supply_pod_landed" : pod.kind().id;
+                    draw(model, pose, buffers, light, OverlayTexture.NO_OVERLAY);
+                    PodLabel.draw(pod.kind(), pod.cargo(), pose, buffers, light, OverlayTexture.NO_OVERLAY);
+                }
                 pose.popPose();
             }
             super.render(pod, yaw, partial, pose, buffers, light);
+        }
+
+        private void deploy(DropPodEntity pod, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
+            pose.pushPose();
+            pose.translate(0, pod.liftOffset(partial), 0);
+            draw("crew_pod_lift", pose, buffers, light, OverlayTexture.NO_OVERLAY);
+            pose.popPose();
+
+            pose.translate(0, pod.shellOffset(partial), 0);
+            draw("crew_pod_walls", pose, buffers, light, OverlayTexture.NO_OVERLAY);
+            float slide = .375f * pod.roofOpening(partial);
+            for (int side = -1; side <= 1; side += 2) {
+                pose.pushPose();
+                pose.translate(.25 + side * (.1875 + slide), 0, 0);
+                pose.scale(.5f, 1, 1);
+                draw("crew_pod_roof", pose, buffers, light, OverlayTexture.NO_OVERLAY);
+                pose.popPose();
+            }
         }
 
         @Override
