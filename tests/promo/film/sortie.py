@@ -8,13 +8,15 @@ FILM = ROOT / "film"
 SHOTS = [
     ("drop-bay/01-crew", .55, 2.5, 2.5, "FOLKWAYS    /    载人舱", "居民登舱，活塞推入发射门"),
     ("drop-bay/02-emplacement", .55, 2.5, 2.5, "CREATE · LIBERATE    /    布防舱", "把战备送上云帆号"),
-    ("sortie/deck", .12, 5, 5, "FOLKWAYS    /    甲板工坊", "居民随船作业"),
+    ("sortie/deck", .12, 4.9, 3.5, "FOLKWAYS    /    甲板工坊", "居民随船作业"),
     ("sortie/arrival", .2, 5.7, 4, "CREATE · AERONAUTICS", "云帆号出航"),
     ("sortie/order", .1, 15.7, 6, "01    /    俯瞰控制", "选中飞艇，右键指定目的地"),
+    ("sortie/bow", .17, 1.65, 1.5, "", ""),
+    ("sortie/wall", .65, 2.25, 2, "", ""),
     ("sortie/control", .45, 6.3, 4, "02    /    五座发射门", "点击舱位，分别下令投送"),
     ("sortie/salvo", .35, 2.5, 2.5, "03    /    载人舱", "居民空降"),
     ("sortie/impact", .32, 5, 5, "CREATE · LIBERATE", "布防舱落地展开"),
-    ("sortie/courtyard", .25, 3.5, 3.5, "", ""),
+    ("sortie/courtyard", .25, 2.1, 1.5, "", ""),
     ("sortie/reveal", .4, 5.6, 5, "FOLKWAYS    /    COLONY BUNDLE", "云帆号 · 空降行动"),
 ]
 

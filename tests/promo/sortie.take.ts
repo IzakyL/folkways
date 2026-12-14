@@ -7,13 +7,13 @@ import { runColonyTask } from "../shared/colony/colony-tasks";
 import { driveShip, shipPose } from "../shared/colony/sable-probe";
 import { openRtsTool, tapV } from "../shared/combat/overhead";
 import { safeAction, tryCommand } from "../shared/harness/bw-helpers";
-import { admitPromoSettlersFast, foundPromoColonyFast } from "./fast-setup";
+import { foundPromoColonyFast } from "./fast-setup";
 import { cinematicWorld, launchPromoPair, promoClip, sleepMs, take, type PromoPair } from "./promo-kit";
 import { FOLLOW_POD } from "./sky-follow";
 import { stageCamp } from "./sky-camp";
 import { inspectHelm, stageHelm } from "./sky-helm";
 import { dropPods, stagePods } from "./sky-pods";
-import { FLIGHT, SCENE } from "./sky-ship";
+import { FLIGHT, SORTIE_SCENE as SCENE, stageDeckHands } from "./sky-ship";
 
 const ORIGIN = { x: -40, y: 128, z: 40 };
 
@@ -28,6 +28,24 @@ var args = Args.of(ctx);
 eye.moveTo(args.number("x"), args.number("y"), args.number("z"), 180, (float) args.number("pitch"));
 eye.setOldPosAndRot();
 return true;` }),
+});
+
+// Locate each reading in the current frame. Sable can settle a few degrees either way, and
+// the resident inside a bay is separately selectable just below its label.
+const READINGS = defineTask<{ ids: string[] }, Record<string, { x: number; y: number }>>({
+  name: "folkways.promo.readings", side: "client",
+  source: javaTask({ body: `
+var ids = Args.of(ctx).list("ids");
+var window = net.minecraft.client.Minecraft.getInstance().getWindow();
+var points = new HashMap<String, Map<String, Integer>>();
+for (int y = 4; y < window.getGuiScaledHeight(); y += 6) {
+    for (int x = 4; x < window.getGuiScaledWidth(); x += 8) {
+        var id = io.github.izakyl.folkways.core.front.client.ColonyHighlightState.controlCardAt(x, y);
+        if (id.isEmpty() || !ids.contains(id.get().toString())) continue;
+        points.putIfAbsent(id.get().toString(), Map.of("x", x + 4, "y", y + 6));
+    }
+}
+return points;` }),
 });
 
 const STEER = defineTask<{ structure: string; enabled: boolean }, boolean>({
@@ -51,7 +69,7 @@ test("a resident pilots the airship above a bandit camp and the five bays deploy
     const advance = (ticks: number) => tick.sprint(server, ticks);
     const click = (x: number, y: number, button: "left" | "right" = "left") =>
       input.click(client, { x, y }, { button });
-    const fly = async (name: string, seconds: number, fov: number, keys: number[][]) => {
+    const fly = async (name: string, seconds: number, fov: number, keys: number[][], effect?: () => Promise<void>) => {
       const path = cameraPath(keys.map(([at, x, y, z, a, b, c]) => ({
         at, position: { x, y, z }, target: { x: a, y: b, z: c },
       })));
@@ -62,7 +80,7 @@ test("a resident pilots the airship above a bandit camp and the five bays deploy
         subject: name, seconds: seconds + .35,
         during: async () => {
           await camera.fly(client, { poses, durationMs: seconds * 1000, fov });
-          await sleepMs(seconds * 1000);
+          await Promise.all([sleepMs(seconds * 1000), effect?.()]);
         },
       });
       await camera.reset(client);
@@ -83,7 +101,7 @@ test("a resident pilots the airship above a bandit camp and the five bays deploy
     await command(`tp ${player} -40 129 41`);
     await command(`item replace entity ${player} weapon.mainhand with folkways_core:colony_book`);
     const { colony_id } = await foundPromoColonyFast(server, player, scene.members);
-    await admitPromoSettlersFast(server, player, colony_id, 3);
+    await stageDeckHands(server, player, colony_id, ORIGIN);
     await command("gamemode spectator " + player);
     await command("sable assemble area -65 118 30 -4 137 50");
     const { structure } = await runColonyTask(server, FLIGHT, { colony_id, speed: 0 });
@@ -139,15 +157,23 @@ test("a resident pilots the airship above a bandit camp and the five bays deploy
     await openRtsTool(client);
     await advance(6);
     await client.run(FRAME, { x: 12, y: 142, z: 66, pitch: 48 });
+    await sleepMs(650);
+    const readings = await client.run(READINGS, { ids: bays.map(bay => bay.facility) });
+    run.note("readings", readings);
+    expect(Object.keys(readings)).toHaveLength(5);
+    const selectBay = (number: number) => {
+      const point = readings[bays.find(bay => bay.number === number)!.facility];
+      return click(point.x, point.y);
+    };
     await promoClip(run, client, server, "control", {
       subject: "Switch from the first crew bay to the emplacement bay", seconds: 7,
       during: async () => {
         await sleepMs(850);
-        await click(352, 250);
+        await selectBay(1);
         await sleepMs(1050);
         await clickElement(client, { id: "folkways.card.button.drop_1" });
         await sleepMs(1750);
-        await click(603, 246);
+        await selectBay(5);
         await sleepMs(1150);
         await clickElement(client, { id: "folkways.card.button.drop_5" });
       },
@@ -157,6 +183,20 @@ test("a resident pilots the airship above a bandit camp and the five bays deploy
     await camera.hud(client, false);
     await command(`item replace entity ${player} weapon.mainhand with air`);
     await command(`tp ${player} 17 119 63`);
+    // Two staged inserts, with no change to the ship, camp or simulation.
+    const burst = async (at: string) => {
+      await sleepMs(1150);
+      await command(`particle minecraft:poof ${at} 0 0 0 0 1 force`);
+      await command(`particle minecraft:explosion_emitter ${at} 0 0 0 0 1 force`);
+      await command(`playsound minecraft:entity.generic.explode master @a ${at} 3 0.8 0.8`);
+      await command(`particle minecraft:campfire_cosy_smoke ${at} 1 1 1 0.04 50 force`);
+    };
+    await fly("bow", 3, 55, [
+      [0, 42, 137, 55, 31, 133, 45], [3, 42, 135, 51, 31, 133, 46],
+    ], () => burst("32 133 50"));
+    await fly("wall", 3, 62, [
+      [0, 26, 85, 79, 12, 74, 53], [3, 22, 83, 75, 12, 74, 53],
+    ], () => burst("12 74 59"));
     const follow = async (name: string, numbers: number[], tracked: number, seconds: number) => {
       const bay = bays.find(bay => bay.number === tracked)!;
       await client.run(FOLLOW_POD, { pod: bay.pod, close: name === "impact" });

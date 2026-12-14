@@ -159,6 +159,23 @@ class Refit {
         }
     }
 
+    // Non-interactive miniature for the match cut. Only coloured building blocks.
+    void sculpture() {
+        for (int x = 19; x <= 23; x++) {
+            for (int z = -2; z <= 2; z++) {
+                if (z == 2 || Math.abs(x - 21) + Math.abs(z) > 3) continue;
+                place(x, 3, z, iron);
+                place(x, 4, z, blue);
+                place(x, 5, z, Math.abs(z) == 2 ? trim : ivory);
+                if (Math.abs(x - 21) + Math.abs(z) < 3) place(x, 6, z, blue);
+            }
+        }
+        for (int x : new int[]{20, 22}) {
+            for (int z = 2; z <= 8; z++) place(x, 5, z, z == 3 || z == 7 ? bronze : iron);
+            place(x, 6, 1, lamp);
+        }
+    }
+
     void bow() {
         for (int side : new int[]{-1, 1}) {
             for (int x = 18; x <= 26; x++) {
@@ -200,4 +217,5 @@ refit.hull();
 refit.bridge();
 refit.workshop();
 refit.bow();
+refit.sculpture();
 `;
