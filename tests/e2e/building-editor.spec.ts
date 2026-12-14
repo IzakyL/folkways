@@ -31,11 +31,37 @@ test("building editor previews a scripted cottage and exports a local blueprint"
       await frames(client, 4);
     };
     await press("open");
+    await press("search");
+    await input.key(client, { text: "WALL" });
+    await frames(client, 4);
+    const matches = (await panelElements(client)).filter(e => e.displayed).map(e => e.id);
+    expect(matches).toContain(PREFIX + "pattern.folkways_vanilla.city_wall");
+    expect(matches).not.toContain(PREFIX + "district.folkways_vanilla.residential");
+    const backspace = 259;
+    for (const _ of "WALL") {
+      await input.key(client, { keyCode: backspace });
+    }
+    await frames(client, 4);
     const status = async () => (await panelElements(client)).find(e => e.id === PREFIX + "status")?.text;
     await press("district.folkways_vanilla.residential");
     await expect.poll(status).toContain("4096");
     await press("pattern.folkways_vanilla.city_wall");
     await expect.poll(status).toMatch(/\d+ blocks/);
+    await press("source");
+    await expect.poll(status).toMatch(/\d+ blocks/);
+    await press("code");
+    await input.key(client, { text: "$" });
+    await press("preview");
+    await expect.poll(status).toContain("Cannot complete edit");
+    await press("pattern.folkways_vanilla.city_wall");
+    await expect.poll(status).toMatch(/\d+ blocks/);
+    await press("source");
+    await press("preview");
+    await expect.poll(status).toMatch(/\d+ blocks/);
+    await press("draft.1");
+    await expect.poll(status).toMatch(/\d+ blocks/);
+    await press("preview");
+    await expect.poll(status).toContain("Cannot complete edit");
     await press("new");
     await expect.poll(status).toBe("5 blocks");
     await press("source");

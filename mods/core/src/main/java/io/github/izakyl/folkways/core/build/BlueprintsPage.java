@@ -168,7 +168,8 @@ public final class BlueprintsPage implements Draw {
         pick.setOnClick(event -> taking.accept(entry));
         Optional<Runnable> editing = ships == null ? Optional.empty() : ships.edit(entry);
         Button[] edit = editing.map(open -> {
-            Button press = new Button().setText(Component.translatable(TOKEN + ".edit_ship"));
+            String label = entry.own() && !entry.local() ? TOKEN + ".edit_ship" : "folkways.design.fork";
+            Button press = new Button().setText(Component.translatable(label));
             Tokens.name(press, TOKEN + ".edit_ship");
             press.setOnClick(event -> open.run());
             return new Button[] {press};

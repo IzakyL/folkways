@@ -53,8 +53,14 @@ public final class BlueprintShelf {
         return Templates.BLUEPRINTS.path().resolve(name + suffix);
     }
 
+    static boolean fromPack(String name) {
+        String path = FileNames.encodePath(name);
+        return Templates.fromPack(ResourceLocation.fromNamespaceAndPath(Shelves.NAMESPACE, Templates.BLUEPRINT + path))
+            || Templates.fromPack(ResourceLocation.fromNamespaceAndPath(Shelves.NAMESPACE, path));
+    }
+
     static boolean occupied(String name) {
-        return Files.exists(file(name, ".nbt")) || Files.exists(file(name, ".star"))
+        return fromPack(name) || Files.exists(file(name, ".nbt")) || Files.exists(file(name, ".star"))
             || Files.exists(Templates.SHELF.path().resolve(name + ".nbt"));
     }
 
@@ -67,7 +73,7 @@ public final class BlueprintShelf {
 
     static void edit(ResourceLocation id, CompoundTag file, UUID player, UUID colony, Action action, String name)
             throws IOException {
-        if (!loose(id) || owner(file).filter(player::equals).isEmpty()) {
+        if (!loose(id) || fromPack(path(id)) || owner(file).filter(player::equals).isEmpty()) {
             throw new Refusal("not_owner");
         }
         String old = path(id);

@@ -38,6 +38,8 @@ import org.joml.Vector3f;
 @OnlyIn(Dist.CLIENT)
 final class ShipScene extends Scene {
 
+    final WiringOverlay wiring = new WiringOverlay();
+
     /** A free port's marker: the cell in front of it, where a room joined there would begin. */
     record Mark(BlockPos at, ShipAssembly.End end, RoomPort port) {
     }
@@ -82,6 +84,11 @@ final class ShipScene extends Scene {
     private boolean framed;
     private Optional<BoundingBox> extent = Optional.empty();
 
+    private final EditMotion motion = new EditMotion();
+    private record Reframe(Vec3 from, Vec3 to, float startZoom, float endZoom) { }
+    private Reframe reframe;
+    private double frameTime;
+
     private final boolean weigh;
 
     ShipScene() {
@@ -99,6 +106,7 @@ final class ShipScene extends Scene {
     /** Lays the ship's blocks and markers; the camera is set to it the first time there is something to see. */
     void show(Map<BlockPos, BlockState> cells, List<Mark> free, List<BlockPos> multipartCables) {
         this.multipartCables = List.copyOf(multipartCables);
+        motion.show(cells, framed || weigh);
         world.clear();
         marks.clear();
         Map<BlockPos, BlockInfo> laid = new LinkedHashMap<>();
@@ -125,16 +133,16 @@ final class ShipScene extends Scene {
         float zoom = getZoom();
         float yaw = getRotationYaw();
         float pitch = getRotationPitch();
-        setRenderedCore(laid.keySet());
-        if (framed && center != null) {
+        setRenderedCore(laid.keySet(), motion);
+        if ((framed || laid.isEmpty()) && center != null) {
             setCameraYawAndPitch(yaw, pitch);
             setCenter(center);
             setZoom(zoom);
         }
         if (!framed && !laid.isEmpty()) {
-            framed = true;
             setCameraYawAndPitch(135, 30);
-            frame(BoundingBox.encapsulatingPositions(laid.keySet()).orElseThrow());
+            frame(extent.orElseThrow());
+            framed = true;
         }
     }
 
@@ -184,8 +192,35 @@ final class ShipScene extends Scene {
             middle = middle.add(right.scale((left + rightmost) / 2 * distance))
                 .add(up.scale((low + high) / 2 * distance));
         }
-        setCenter(new Vector3f((float) middle.x, (float) middle.y, (float) middle.z));
-        setZoom((float) distance);
+        if (!framed) {
+            centre(middle);
+            setZoom((float) distance);
+        } else {
+            reframe = new Reframe(centre(), middle, getZoom(), (float) distance);
+            frameTime = 0;
+        }
+    }
+
+    void advance(double seconds) {
+        motion.advance(seconds);
+        if (reframe != null) {
+            frameTime += seconds;
+            double t = Math.min(1, frameTime / .32);
+            double ease = t * t * (3 - 2 * t);
+            centre(reframe.from().lerp(reframe.to(), ease));
+            setZoom(Mth.lerp((float) ease, reframe.startZoom(), reframe.endZoom()));
+            if (t >= 1) {
+                reframe = null;
+            }
+        }
+    }
+
+    int resizeSteps() {
+        return (int) Math.round(distance / 6);
+    }
+
+    boolean resizing() {
+        return resizing != null;
     }
 
     private static List<Vec3> corners(BoundingBox box) {
@@ -206,6 +241,7 @@ final class ShipScene extends Scene {
         if (event.target != this || event.deltaY == 0) {
             return;
         }
+        reframe = null;
         setZoom(Mth.clamp(getZoom() * (event.deltaY < 0 ? WHEEL : 1 / WHEEL), 2f, 400f));
         event.stopPropagation();
     }
@@ -244,6 +280,7 @@ final class ShipScene extends Scene {
         if (ahead == 0 && aside == 0 && climb == 0) {
             return;
         }
+        reframe = null;
         Vec3 moved = new Vec3(0, climb * CLIMB_A_SECOND * seconds, 0);
         if (ahead != 0 || aside != 0) {
             double speed = Math.max(6.0, getZoom() * 0.9);
@@ -287,6 +324,7 @@ final class ShipScene extends Scene {
     protected void onMouseDown(UIEvent event) {
         var hover = getLastHoverPosFace();
         if (event.button == 0 && isHover() && hover != null && handles.containsKey(hover.pos())) {
+            reframe = null;
             resizing = handles.get(hover.pos());
             distance = 0;
             startDrag(RESIZE, null);
@@ -294,6 +332,7 @@ final class ShipScene extends Scene {
             return;
         }
         if (event.button == 2 && isHover()) {
+            reframe = null;
             boolean tactical = io.github.izakyl.folkways.core.front.client.PersonalCameraControls
                 .globalTacticalControls();
             drag = !tactical ? Drag.TURN
@@ -329,7 +368,7 @@ final class ShipScene extends Scene {
         if (event.button == 0 && resizing != null) {
             var release = resizing;
             resizing = null;
-            int steps = (int) Math.round(distance / 6);
+            int steps = resizeSteps();
             if (steps != 0) {
                 release.accept(steps);
             }
@@ -346,6 +385,7 @@ final class ShipScene extends Scene {
     }
 
     void unframe() {
+        reframe = null;
         framed = false;
     }
 
@@ -373,6 +413,7 @@ final class ShipScene extends Scene {
         Optional<Mark> under = hovered();
         // Through the walls first, faintly, so a port round the back is still to be found.
         VertexConsumer through = buffers.getBuffer(Xray.FILL);
+        wiring.render(pose, through);
         for (Mark mark : marks.values()) {
             fill(pose, through, plug(mark, false), ShipLook.typeColor(mark.port().type()), 0.16f);
         }
@@ -387,6 +428,7 @@ final class ShipScene extends Scene {
         }
 
         VertexConsumer solid = buffers.getBuffer(RenderType.debugFilledBox());
+        motion.draw(pose, solid);
         // AE2 cable buses need a part entity to render; mark their routed cells in the block-only preview.
         for (BlockPos at : multipartCables) {
             int color = ShipLook.typeColor("ae2");
@@ -472,7 +514,7 @@ final class ShipScene extends Scene {
         return new AABB(low[0], low[1], low[2], high[0], high[1], high[2]);
     }
 
-    private static void fill(PoseStack pose, VertexConsumer buffer, AABB box, int color, float alpha) {
+    static void fill(PoseStack pose, VertexConsumer buffer, AABB box, int color, float alpha) {
         LevelRenderer.addChainedFilledBoxVertices(pose, buffer, box.minX, box.minY, box.minZ, box.maxX, box.maxY,
             box.maxZ, red(color), green(color), blue(color), alpha);
     }

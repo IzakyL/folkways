@@ -5,6 +5,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import com.google.gson.JsonObject;
+import io.github.izakyl.folkways.core.build.district.DistrictKind;
 import io.github.izakyl.folkways.core.build.draft.DesignPreview.Part;
 import io.github.izakyl.folkways.core.build.draft.client.DesignAssistant;
 import io.github.izakyl.folkways.core.build.draft.client.KnobValues;
@@ -12,9 +13,11 @@ import io.github.izakyl.folkways.core.front.api.Schema;
 import io.github.izakyl.folkways.core.work.api.Joint;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Blocks;
@@ -30,6 +33,38 @@ public final class DesignPreviewTest {
         SharedConstants.tryDetectVersion();
         LoadingModList.of(List.of(), List.of(), List.of(), List.of(), Map.of());
         Bootstrap.bootStrap();
+    }
+
+    @Test
+    public void districtShowsStyleOrSampleOverrideAboveParcels() {
+        var kind = DistrictKind.parse(ResourceLocation.parse("local:sample"), """
+            layer = "base"
+            lots = {"lotWidth": (8, 16), "lotDepth": (8, 16), "lotAreaMax": 256,
+                    "streetWidth": 3, "streetSpacing": 32}
+            roles = {"home": "{style}/house"}
+            layout = [fill({"home": 1})]
+            """);
+        String script = """
+            accepts = ["zone"]
+            footprint = footprint(width = (8, 16), depth = (8, 16), front = "street")
+            def draw(site):
+                return [blocks("piece", {point(0, 0, 0): "minecraft:stone"})]
+            """;
+        var house = Pattern.inline(ResourceLocation.parse("local:timber/house"), script);
+        var other = Pattern.inline(ResourceLocation.parse("custom:cottage"), script.replace("stone", "gold_block"));
+        var library = Map.of(house.id(), house, other.id(), other);
+        var knobs = new CompoundTag();
+        knobs.putString("style", "minecraft:timber");
+        var samples = DesignPreview.Samples.DEFAULT;
+        var draft = DesignPreview.district(kind, knobs, 48, 48, Set.of(), samples, library);
+        assertTrue(draft.cells().stream().anyMatch(c -> c.offset().getY() == 1 && c.state().is(Blocks.STONE)));
+        var custom = samples.choose("home", other.id());
+        var changed = DesignPreview.district(kind, knobs, 48, 48, Set.of(), custom, library);
+        assertTrue(changed.cells().stream().anyMatch(c -> c.state().is(Blocks.GOLD_BLOCK)));
+        var hidden = DesignPreview.district(kind, knobs, 48, 48, Set.of(),
+            new DesignPreview.Samples(false, custom.choices()), library);
+        assertEquals(48 * 48, hidden.cells().size());
+        assertEquals(1, hidden.extent().size().getY());
     }
 
     @Test

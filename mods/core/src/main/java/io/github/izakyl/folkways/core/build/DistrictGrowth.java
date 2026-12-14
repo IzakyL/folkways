@@ -434,7 +434,7 @@ public final class DistrictGrowth {
      * The part of a lot its building is drawn on. Where the district asks for irregularity, the building keeps to
      * a seeded share of its lot's spare room, so neighbours do not all stand at the same setback and spacing.
      */
-    static Rect site(Lot lot, Pattern pattern, DistrictPlanner.Parameters parameters) {
+    public static Rect site(Lot lot, Pattern pattern, DistrictPlanner.Parameters parameters) {
         Rect rect = lot.rect();
         double irregularity = parameters.irregularity();
         if (irregularity <= 0 || pattern.footprint().isEmpty()) {
@@ -948,11 +948,11 @@ public final class DistrictGrowth {
         return id == null ? null : Patterns.find(id).orElse(null);
     }
 
-    private static Chosen settings(District district, Pattern pattern, CompoundTag given) {
+    public static Chosen settings(CompoundTag knobs, Pattern pattern, CompoundTag given) {
         CompoundTag settings = Chosen.defaults(pattern.knobs()).save();
         for (var knob : pattern.knobs().settings()) {
-            if (district.knobs().contains(knob.key())) {
-                settings.put(knob.key(), district.knobs().get(knob.key()).copy());
+            if (knobs.contains(knob.key())) {
+                settings.put(knob.key(), knobs.get(knob.key()).copy());
             } else if (knob instanceof Schema.Setting.Items items && !items.byDefault().isEmpty()
                     && items.byDefault().stream().allMatch(filter -> filter.kind() == ItemFilter.Kind.ITEM
                         && !BuiltInRegistries.ITEM.containsKey(filter.id()))) {
@@ -991,7 +991,7 @@ public final class DistrictGrowth {
             return false;
         }
         try {
-            Chosen chosen = settings(district, pattern, given);
+            Chosen chosen = settings(district.knobs(), pattern, given);
             Rounds.logged(Rounds.drawDistrict(level, pattern, hint, chosen, facing, ground, normal, anchors, graded,
                 district.terrain()).thenCompose(result -> {
                 // A strand's pieces never share cells; where one crosses another district's way, both are meant.

@@ -6,9 +6,11 @@ import io.github.izakyl.folkways.core.build.draft.Pattern;
 import io.github.izakyl.folkways.core.build.draft.PatternPackets;
 import io.github.izakyl.folkways.core.build.draft.Patterns;
 import io.github.izakyl.folkways.core.build.draft.Templates;
+import io.github.izakyl.folkways.core.library.FileNames;
 import io.github.izakyl.folkways.core.library.Shelves;
 import io.github.izakyl.folkways.core.script.api.Profile;
 import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -52,6 +54,13 @@ public record DesignLibrary(List<Pattern> patterns, Map<ResourceLocation, String
         if (stem.isEmpty() || stem.length() > 64 || stem.startsWith(".") || stem.endsWith(".")
                 || stem.chars().anyMatch(c -> Character.isISOControl(c) || "/\\:*?\"<>|".indexOf(c) >= 0)) {
             throw new IllegalArgumentException(stem);
+        }
+        String prefix = shelf == Templates.BLUEPRINTS ? Templates.BLUEPRINT : "";
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(Shelves.NAMESPACE, prefix + FileNames.encodePath(stem));
+        if ((shelf == Templates.BLUEPRINTS && Templates.offeredFiles().containsKey(id))
+                || (shelf == Patterns.SHELF && Patterns.sources().containsKey(id))
+                || (shelf == DistrictKinds.SHELF && PatternPackets.districts().containsKey(id))) {
+            throw new FileAlreadyExistsException(stem + suffix);
         }
         return Files.createDirectories(shelf.path()).resolve(stem + suffix);
     }
