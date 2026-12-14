@@ -3,7 +3,7 @@ import { defineTask, input, javaTask, media, tick } from "@izakyl/blockwright-mi
 import { clickElement, panelElements, selectElement, waitForElement } from "../ldlib2";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { foundBookColony, layFloor, openRtsTool, pickBuildMode, pickRtsTool } from "../shared/combat/overhead";
-import { PREPARE_RESIDENTS, PROJECT, type Vec } from "../shared/combat/rts-fixtures";
+import { PREPARE_RESIDENTS, PROJECT, PROJECT_POINT, type Vec } from "../shared/combat/rts-fixtures";
 import { BUDGET } from "../shared/harness/budgets";
 import { frames } from "../shared/harness/bw-helpers";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
@@ -65,7 +65,31 @@ test("RTS facility card choices save a parameter and run a routine with the chos
         await clickElement(client, { text: "Confirm" });
       }
     };
-    await pickFacility();
+
+    // Neighbouring facilities place their readings away from their bodies. A click follows the visible
+    // reading and switches the single dock to the right facility, even while another card is open.
+    const reading = async (offset: number, title: string) => {
+      const at = { x: site.x + offset + 0.5, y: site.y + 2, z: site.z + 0.5 };
+      const { x, y } = await client.run(PROJECT_POINT, { at });
+      return client.run(READING, { x, y, title });
+    };
+    // The three central labels are less than a block apart, so their text must stack.
+    const labels = [[-5, "Port"], [-0.5, "Left"], [0, "Gearbox"], [0.5, "Right"], [5, "Starboard"]] as const;
+    await expect.poll(async () => {
+      const hits = [];
+      for (const [offset, title] of labels) {
+        hits.push(await reading(offset, title));
+      }
+      return hits.every(hit => hit.y >= 0);
+    }, { timeout: 12_000 }).toBe(true);
+    await shoot(client, testInfo, "choice-dense", 1);
+    for (const [offset, title] of [labels[0], labels[4], labels[2]]) {
+      const pixel = await reading(offset, title);
+      expect(pixel.y, title).toBeGreaterThanOrEqual(0);
+      await input.click(client, pixel, { button: "left" });
+      await waitForElement(client, { text: title });
+      expect((await card()).filter(element => element.id === "folkways.window.folkways_dock")).toHaveLength(1);
+    }
     await expect.poll(() => chosen("gear", "low", "Low")).toBe(true);
     expect(selectElement(await card(), { id: FACILITY + "choice.shell" }), "the shell is a build setting").toBeUndefined();
 
@@ -170,7 +194,6 @@ const SET_UP_GEARBOX = defineTask<Vec & { colony: string }, boolean>({
       "io.github.izakyl.folkways.core.facility.api.control.Value", "io.github.izakyl.folkways.core.plan.api.Refinement",
       "net.minecraft.world.level.block.state.properties.AttachFace"],
     body: SCENE + `
-level.setBlockAndUpdate(lever, Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR));
 var shift = ResourceLocation.parse("folkways_core:e2e_choice_shift");
 Routines.register(new Routine() {
   public ResourceLocation id() { return shift; }
@@ -184,24 +207,32 @@ Routines.register(new Routine() {
       call.rig()));
   }
 });
-var data = Map.of(
-  "name", name,
-  "extent", Map.of("elements", List.of(Map.of("space", Map.of("dimension", level.dimension().location().toString()),
-    "min", List.of(x, y, z), "max", List.of(x, y, z)))),
-  "controls", Map.of("lever", Map.of("part", "lever", "offset", List.of(0, 0, 0))),
-  "parameters", Map.of("gear", "low"),
-  "routines", Map.of("shift", Map.of("use", shift.toString())),
-  "triggers", Map.of("shift", Map.of("kind", "manual", "routine", "shift")),
-  "ui", Map.of("card", Map.of("build", List.of(Map.of("choice", "shell", "label", "Shell", "options", List.of("solid", "he", "shrapnel"),
-      "labels", List.of("Solid", "Explosive", "Shrapnel"),
-      "icons", List.of("minecraft:iron_ingot", "minecraft:tnt", "minecraft:flint"),
-      "default", "he", "enabled_when", Map.of("lever", false))),
-    "control", List.of(Map.of("choice", "gear", "label", "Gear", "icon", "minecraft:repeater", "options", List.of("low", "high"),
-      "labels", List.of("Low", "High"), "run", "shift"),
-    Map.of("readout", "lever", "as", "light", "label", "High gear")))));
-var problems = facilities.apply(facilities.preview(name, Optional.of(data)));
-if (!problems.isEmpty()) {
-  throw new IllegalStateException(problems.toString());
+for (int side = -2; side <= 2; side++) {
+  int column = x + side;
+  String title = List.of("Port", "Left", name, "Right", "Starboard").get(side + 2);
+  double offset = Math.abs(side) == 2 ? side * 1.5 : -side * 0.5;
+  level.setBlockAndUpdate(new BlockPos(column, y, z), Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR));
+  var data = Map.of(
+    "name", title,
+    "extent", Map.of("elements", List.of(Map.of("space", Map.of("dimension", level.dimension().location().toString()),
+      "min", List.of(column, y, z), "max", List.of(column, y, z)))),
+    "controls", Map.of("lever", Map.of("part", "lever", "offset", List.of(0, 0, 0))),
+    "parameters", Map.of("gear", "low"),
+    "routines", Map.of("shift", Map.of("use", shift.toString())),
+    "triggers", Map.of("shift", Map.of("kind", "manual", "routine", "shift")),
+    "ui", Map.of("places", Map.of("control_info", List.of(offset + 0.5, 2, 0.5),
+        "control_control", List.of(offset + 0.5, 2, 0.5)),
+      "card", Map.of("build", List.of(Map.of("choice", "shell", "label", "Shell", "options", List.of("solid", "he", "shrapnel"),
+        "labels", List.of("Solid", "Explosive", "Shrapnel"),
+        "icons", List.of("minecraft:iron_ingot", "minecraft:tnt", "minecraft:flint"),
+        "default", "he", "enabled_when", Map.of("lever", false))),
+      "control", List.of(Map.of("choice", "gear", "label", "Gear", "icon", "minecraft:repeater", "options", List.of("low", "high"),
+        "labels", List.of("Low", "High"), "run", "shift"),
+      Map.of("readout", "lever", "as", "light", "label", "High gear")))));
+  var problems = facilities.apply(facilities.preview(title, Optional.of(data)));
+  if (!problems.isEmpty()) {
+    throw new IllegalStateException(problems.toString());
+  }
 }
 return true;`,
   }),
@@ -215,4 +246,24 @@ var parameters = (Map<?, ?>) view.data().get("parameters");
 return Map.of("shell", parameters.get("shell"), "gear", parameters.get("gear"),
   "lever", level.getBlockState(lever).getValue(LeverBlock.POWERED));
 ` }),
+});
+
+// Follow a raised reading up the column above its declared point. Only visible cards take a click.
+const READING = defineTask<{ x: number; y: number; title: string }, { x: number; y: number }>({
+  name: "folkways.rts-facility-choice.reading", side: "client",
+  source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.front.client.ColonyHighlightState",
+      "io.github.izakyl.folkways.core.command.combat.net.ClientUnits"],
+    body: `
+var a = Args.of(ctx);
+double x = a.number("x");
+for (double y = a.number("y") - 6; y >= 0; y -= 4) {
+  var unit = ColonyHighlightState.controlCardAt(x, y).flatMap(ClientUnits::unit);
+  if (unit.isPresent() && unit.get().name().getString().equals(a.string("title"))) {
+    return Map.of("x", x, "y", y);
+  }
+}
+return Map.of("x", x, "y", -1);
+`,
+  }),
 });
