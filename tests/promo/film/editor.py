@@ -8,7 +8,6 @@ import json
 from math import exp, pi, sin
 from pathlib import Path
 from random import Random
-import re
 import subprocess
 import wave
 
@@ -96,26 +95,21 @@ def score(output, seconds):
 
 # Chapter, take, title, playback speed. The copy sits in the strip just inside the left toolbar.
 SHOTS = [
-    ("buildings", "dock", "FOLKWAYS    /    建筑编辑器", "从系泊塔到飞艇", 1.14),
-    ("buildings", "cottage", "01    /    材料", "换上深板岩瓦", 1.28),
-    ("buildings", "wall", "02    /    尺寸", "拖动手柄，加高城墙", 1.10),
-    ("buildings", "district", "03    /    地块", "划出地块间的空地", 1.08),
-    ("buildings", "script", "04    /    Starlark", "用脚本建一座塔", 1.24),
+    ("buildings", "workshops", "FOLKWAYS    /    自动布线", "让两座工坊共用传动轴和线缆", 1.04),
+    ("buildings", "xray", "01    /    布线透视    ·    RS2", "沿着红线找到仓储接口", 1.0),
+    ("buildings", "reroute", "02    /    机械动力", "抬高风扇，传动轴自动改道", 1.0),
+    ("buildings", "branch", "03    /    扩建", "第三座工坊接入两套网络", 1.05),
+    ("buildings", "dock", "FOLKWAYS    /    建筑编辑器", "为系泊塔换上蓝色气囊", 1.14),
+    ("buildings", "cottage", "04    /    材料", "换上深板岩瓦", 1.2),
+    ("buildings", "wall", "05    /    尺寸", "拖动手柄，加高城墙", 1.04),
+    ("buildings", "district", "06    /    街区", "在地块上试放不同的住宅", 1.24),
+    ("buildings", "script", "07    /    Starlark", "用脚本建一座塔", 1.16),
     ("ship", "bridge", "FOLKWAYS    /    飞艇编辑器", "挂上升力气囊", 1.16),
-    ("ship", "gardens", "05    /    通道", "两翼接入空中花房", 1.24),
-    ("ship", "fins", "06    /    挂载", "尾翼与反转齿轮舱", 1.22),
+    ("ship", "gardens", "08    /    通道", "两翼接入空中花房", 1.2),
+    ("ship", "drive", "09    /    舱室布线", "透视动力舱的传动轴", 1.0),
+    ("ship", "fins", "10    /    挂载", "尾翼与反转齿轮舱", 1.18),
     ("ship", "flight", "", "", 1.0),
 ]
-
-
-def jumps(path):
-    """Skip the moment before Fit reframes a regenerated drawing or a newly focused room."""
-    result = subprocess.run([
-        "ffmpeg", "-i", str(path), "-vf", "scale=320:180,select='gt(scene,0.03)',showinfo",
-        "-an", "-f", "null", "-",
-    ], capture_output=True, text=True, check=True)
-    cuts = [float(value) for value in re.findall(r"pts_time:([\d.]+)", result.stderr)]
-    return [(a - .02, b + .02) for a, b in zip(cuts, cuts[1:]) if .04 < b - a < .48]
 
 
 def title(tag, words, font, seconds):
@@ -140,16 +134,14 @@ def main():
         index = json.loads((folder / "index.json").read_text())
         entry = next(e for e in index["entries"] if e["name"] == name)
         duration = entry["gates"]["duration_s"]
-        skip = jumps(path) if name in ["script", "bridge", "gardens", "fins"] else []
-        cuts = "+".join(f"between(t,{a},{b})" for a, b in skip) or "0"
-        seconds = round((duration - sum(b - a for a, b in skip)) * 60 / speed) / 60
+        seconds = round(duration * 60 / speed) / 60
         total += seconds
-        print(name, round(seconds, 2), skip, flush=True)
+        print(name, round(seconds, 2), flush=True)
         inputs += ["-threads", "2", "-i", str(path)]
-        graph.append(f"[{i}:v]select='not({cuts})',setpts=N/(60*TB*{speed}),fps=60,"
+        graph.append(f"[{i}:v]setpts=N/(60*TB*{speed}),fps=60,"
                      f"tpad=stop_mode=clone:stop_duration=0.25,trim=duration={seconds}"
                      f"{title(tag, words, font, seconds)}[v{i}]")
-        graph.append(f"[{i}:a]aselect='not({cuts})',asetpts=N/SR/TB,aresample=48000,atempo={speed},"
+        graph.append(f"[{i}:a]asetpts=N/SR/TB,aresample=48000,atempo={speed},"
                      f"apad,atrim=duration={seconds},volume=0.45[a{i}]")
         pairs.append(f"[v{i}][a{i}]")
     music = WORK / "score.wav"

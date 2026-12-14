@@ -14,7 +14,7 @@ for (const subject of ["buildings", "ship"]) {
     const run = take(scope);
     let pair: PromoPair | undefined;
     try {
-      pair = await launchPromoPair(scope, { config: "blockwright.toml#promo-assistant", shaders: false });
+      pair = await launchPromoPair(scope, { config: "blockwright.toml#promo-editor", shaders: false });
       const { server, client } = pair;
       const grounded = await waitForGroundedPlayer(server);
       const origin = { x: Math.round(grounded.pos.x) + 4, y: Math.round(grounded.pos.y), z: Math.round(grounded.pos.z) + 4 };
@@ -41,6 +41,8 @@ for (const subject of ["buildings", "ship"]) {
           },
         });
       }
+      const design = (key: string, hold?: number) => press("folkways.design." + key, hold);
+      const wiring = async () => (await panelElements(client)).find(e => e.id === "folkways.design.wiring.legend")?.text;
       if (subject === "ship") {
         await press("folkways.blueprints.new_ship");
         await orbit(0, 0, 0);
@@ -49,8 +51,8 @@ for (const subject of ["buildings", "ship"]) {
         const port = (key: string) => ship("port." + key);
         // Clicking an occupied port focuses the adjoining room. Return to the whole hull before the next cut.
         async function follow(key: string) {
-          await ship("port." + key, 0);
-          await ship("fit", 150);
+          await ship("port." + key, 380);
+          await ship("fit", 450);
         }
         await shot("bridge", "A raised mount supports the lift balloon over the bridge and corridor", async () => {
           await room("cockpit");
@@ -72,6 +74,12 @@ for (const subject of ["buildings", "ship"]) {
           }
           await port("front");
           await room("power");
+        });
+        await shot("drive", "Inspect the three shaft ports on the power room through the hull", async () => {
+          await design("wiring");
+          await orbit(3.6, 40, 13, 0.86);
+          await design("wiring");
+          await ship("fit");
         });
         await shot("fins", "Paired signal fins and the propeller engine", async () => {
           for (const side of ["left", "right"]) {
@@ -97,7 +105,6 @@ for (const subject of ["buildings", "ship"]) {
         return;
       }
 
-      const design = (key: string, hold?: number) => press("folkways.design." + key, hold);
       const pattern = (key: string) => design("pattern.folkways_vanilla." + key, 700);
       const status = async () => (await panelElements(client)).find(e => e.id === "folkways.design.status")?.text;
       const choose = async (setting: string, option: string, remove?: string) => {
@@ -148,23 +155,21 @@ for (const subject of ["buildings", "ship"]) {
         await sleepMs(800);
         await input.move(client, { x: 180, y: 200 });
         await expect.poll(status).not.toBe(before);
-        await design("fit", 100);
+        await design("fit", 450);
         await orbit(2.8, -24, -12, 1.34);
       });
 
       await design("district.folkways_vanilla.residential");
       await expect.poll(status).toContain("4096");
-      await orbit(0, -29, 32, 1.25);
-      await shot("district", "Mask a residential parcel and restore the sample", async () => {
-        await input.move(client, { x: 460, y: 260 });
-        await sleepMs(250);
-        await input.click(client, { x: 460, y: 260 });
-        await sleepMs(1400);
-        // Excluded cells still appear as grey concrete, so the displayed area stays 64 × 64.
+      await design("sample.toggle", 800);
+      await orbit(0, -29, 24, 1.15);
+      await shot("district", "Grow sample buildings over the lots and swap the residential template", async () => {
+        await design("sample.toggle", 1400);
+        await design("sample.home", 650);
+        await press("folkways.choice.option.folkways_vanilla.jp.house", 680);
+        await press("folkways.choice.confirm", 1200);
         await expect.poll(status).toContain("4096");
-        await design("reset", 700);
-        await expect.poll(status).toContain("4096");
-        await orbit(2.4, -30, -18);
+        await orbit(3.8, -37, -22);
       });
 
       await design("new");
@@ -187,6 +192,37 @@ for (const subject of ["buildings", "ship"]) {
         await design("fit");
         await design("back", 120);
         await orbit(3.2, 65, -14, 1.04);
+      });
+
+      await pattern("workshop");
+      await shot("workshops", "Connect a pair of workshops with shafts and RS2 cables", async () => {
+        await orbit(1.9, -20, -8);
+        await design("knob.drive", 850);
+        await design("knob.storage", 850);
+        await design("pin", 680);
+        await design("fit", 800);
+        await orbit(2.4, -20, -6);
+      });
+      await shot("xray", "Trace both routes through the workshops to the storage network at the rear", async () => {
+        await design("wiring", 850);
+        await expect.poll(wiring).toMatch(/× [1-9]\d*.*× [1-9]/);
+        await orbit(6, -138, 21);
+        await sleepMs(900);
+      });
+      await shot("reroute", "Lift a fan and watch the solver recompute its shaft path", async () => {
+        const before = await wiring();
+        await design("knob.high", 1400);
+        await expect.poll(wiring).not.toBe(before);
+        await orbit(4, -90, -16);
+        await design("knob.reverse", 1100);
+      });
+      await shot("branch", "Extend both networks into a third workshop", async () => {
+        await design("pin", 720);
+        await design("fit", 750);
+        await design("knob.high", 1300);
+        await expect.poll(wiring).toMatch(/× [1-9]\d*.*× [1-9]/);
+        await orbit(4, -44, 5);
+        await design("wiring", 900);
       });
     } catch (error) {
       pair?.failing(error);
