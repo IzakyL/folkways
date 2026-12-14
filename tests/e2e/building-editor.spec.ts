@@ -50,6 +50,7 @@ test("building editor previews a scripted cottage and exports a local blueprint"
     await press("source");
     await expect.poll(status).toMatch(/\d+ blocks/);
     await press("code");
+    await input.key(client, { keyCode: 65, modifiers: ["ctrl"] });
     await input.key(client, { text: "$" });
     await press("preview");
     await expect.poll(status).toContain("Cannot complete edit");
@@ -72,6 +73,7 @@ test("building editor previews a scripted cottage and exports a local blueprint"
     await expect.poll(() => existsSync(script)).toBe(true);
     expect(existsSync(path.join(server.instance.instanceDir, "folkways", "pattern", "sample.star"))).toBe(false);
     await press("code");
+    await input.key(client, { keyCode: 65, modifiers: ["ctrl"] });
     await input.key(client, { text: "$" });
     await press("preview");
     await expect.poll(status).toContain("Cannot complete edit");
