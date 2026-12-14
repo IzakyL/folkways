@@ -12,6 +12,8 @@
   "folkways.design.materials": "方塊統計",
   "folkways.design.title": "建築編輯器",
   "folkways.design.blueprints": "藍圖",
+  "folkways.design.wiring.show": "佈線透視  [X]",
+  "folkways.design.wiring.hide": "關閉透視  [X]",
   "folkways.design.fit": "全景",
   "folkways.design.undo": "復原",
   "folkways.design.name": "新檔案名稱",

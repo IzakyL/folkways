@@ -34,17 +34,26 @@ public final class ShipNets {
     private ShipNets() {
     }
 
+    /** Resolve the transient room ids used when routing building parts. */
+    public static Map<ShipAssembly.End, RoomPort> ports(List<Part> parts) {
+        Map<ShipAssembly.End, RoomPort> ports = new LinkedHashMap<>();
+        for (int index = 0; index < parts.size(); index++) {
+            UUID id = new UUID(0, index);
+            for (RoomPort port : parts.get(index).ports()) {
+                ports.put(new ShipAssembly.End(id, port.id()), port);
+            }
+        }
+        return ports;
+    }
+
     /** Route already placed building parts without creating or persisting a ship. */
     public static List<ShipAssembly.Net> connect(List<Part> parts, Predicate<String> loaded) {
-        Map<ShipAssembly.End, RoomPort> ports = new LinkedHashMap<>();
+        Map<ShipAssembly.End, RoomPort> ports = ports(parts);
         Map<BlockPos, Draft.Cell> cells = new LinkedHashMap<>();
         Set<UUID> sources = new HashSet<>();
         for (int index = 0; index < parts.size(); index++) {
             UUID id = new UUID(0, index);
             Part part = parts.get(index);
-            for (RoomPort port : part.ports()) {
-                ports.put(new ShipAssembly.End(id, port.id()), port);
-            }
             for (Draft.Cell cell : part.draft().cells()) {
                 if (!cell.state().isAir()) {
                     cells.put(part.origin().offset(cell.offset()), cell);
@@ -180,7 +189,8 @@ public final class ShipNets {
         return new Routed(new ShipAssembly(assembly.rooms(), assembly.joins(), formed), List.copyOf(failures));
     }
 
-    private static int axes(String type, BlockState state) {
+    /** Axis mask of a routed block, shared with the editor trace. */
+    public static int axes(String type, BlockState state) {
         String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
         if (!type.equals("shaft")) {
             return id.equals("refinedstorage:cable") ? 7 : 0;

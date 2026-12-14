@@ -38,6 +38,8 @@ import org.joml.Vector3f;
 @OnlyIn(Dist.CLIENT)
 final class ShipScene extends Scene {
 
+    final WiringOverlay wiring = new WiringOverlay();
+
     /** A free port's marker: the cell in front of it, where a room joined there would begin. */
     record Mark(BlockPos at, ShipAssembly.End end, RoomPort port) {
     }
@@ -411,6 +413,7 @@ final class ShipScene extends Scene {
         Optional<Mark> under = hovered();
         // Through the walls first, faintly, so a port round the back is still to be found.
         VertexConsumer through = buffers.getBuffer(Xray.FILL);
+        wiring.render(pose, through);
         for (Mark mark : marks.values()) {
             fill(pose, through, plug(mark, false), ShipLook.typeColor(mark.port().type()), 0.16f);
         }

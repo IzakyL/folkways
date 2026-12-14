@@ -216,7 +216,7 @@ public final class ShipEditor {
         keys.addChildren(how);
         foot.addChildren(toldPlate, keys);
 
-        root.addChildren(scene, left, right, foot);
+        root.addChildren(scene, left, right, foot, scene.wiring.controls);
         root.addEventListener(UIEvents.TICK, event -> hover());
         refresh();
         return root;
@@ -307,6 +307,10 @@ public final class ShipEditor {
         }
         scene.show(cells, marks, assembly.nets().stream().filter(net -> net.type().equals("ae2"))
             .flatMap(net -> net.cells().stream()).map(ShipAssembly.RouteCell::at).toList());
+        Map<ShipAssembly.End, RoomPort> terminals = new LinkedHashMap<>();
+        drawn.forEach((id, geometry) -> geometry.ports().forEach((key, value) ->
+            terminals.put(new ShipAssembly.End(id, key), value)));
+        scene.wiring.update(assembly.nets(), terminals);
         scene.picked(room.map(id -> drawn.get(id).bounds()), port);
         scene.refused(Stream.concat(refused.stream(), check.routing().stream().flatMap(failure -> failure.cells().stream())
             .map(at -> new BoundingBox(at.getX(), at.getY(), at.getZ(), at.getX(), at.getY(), at.getZ()))).toList());

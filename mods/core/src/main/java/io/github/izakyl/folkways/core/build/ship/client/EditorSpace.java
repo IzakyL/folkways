@@ -4,6 +4,7 @@ import com.lowdragmc.lowdraglib2.gui.holder.ModularUIScreen;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextArea;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.codeeditor.CodeEditor;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.izakyl.folkways.core.front.client.Overhead;
 import net.minecraft.client.gui.screens.Screen;
@@ -49,8 +50,12 @@ final class EditorSpace extends ModularUIScreen {
     }
 
     private boolean typing() {
-        var focus = modularUI.getFocusedElement();
-        return focus instanceof TextField || focus instanceof TextArea;
+        for (var focus = modularUI.getFocusedElement(); focus != null; focus = focus.getParent()) {
+            if (focus instanceof TextField || focus instanceof TextArea || focus instanceof CodeEditor) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void fly(double seconds) {
@@ -88,6 +93,9 @@ final class EditorSpace extends ModularUIScreen {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (!typing()) {
+            if (keyCode == InputConstants.KEY_X && modifiers == 0 && scene.wiring.toggle()) {
+                return true;
+            }
             if (keyCode == InputConstants.KEY_F) {
                 fit.run();
                 return true;

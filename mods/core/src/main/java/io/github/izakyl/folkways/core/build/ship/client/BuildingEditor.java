@@ -203,7 +203,7 @@ final class BuildingEditor {
             }
         });
         side.addChildren(Rows.note(text("help")), status);
-        root.addChildren(scene, left, side);
+        root.addChildren(scene, left, side, scene.wiring.controls);
         return root;
     }
 
@@ -400,6 +400,7 @@ final class BuildingEditor {
             if (error != null) {
                 failure(error);
             } else if (result instanceof Drawn.Refused refused) {
+                scene.wiring.update(List.of(), Map.of());
                 scene.show(Map.of(), List.of(), List.of());
                 status.setText(refused.component());
             } else if (result instanceof Drawn.Ready ready) {
@@ -463,7 +464,10 @@ final class BuildingEditor {
         placed.add(new Part(current, origin, ports));
         if (district == null && placed.stream().anyMatch(part -> !part.ports().isEmpty())) {
             var nets = ShipNets.connect(placed, net.neoforged.fml.ModList.get()::isLoaded);
+            scene.wiring.update(nets, ShipNets.ports(placed));
             DesignPreview.wiring(nets).ifPresent(placed::add);
+        } else {
+            scene.wiring.update(List.of(), Map.of());
         }
         Map<BlockPos, BlockState> blocks = new HashMap<>();
         for (Part part : placed) {

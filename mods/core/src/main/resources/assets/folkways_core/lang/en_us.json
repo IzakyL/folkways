@@ -12,6 +12,8 @@
   "folkways.design.materials": "Block counts",
   "folkways.design.title": "Building editor",
   "folkways.design.blueprints": "Blueprints",
+  "folkways.design.wiring.show": "Wiring X-ray  [X]",
+  "folkways.design.wiring.hide": "Hide X-ray  [X]",
   "folkways.design.fit": "Frame",
   "folkways.design.undo": "Undo",
   "folkways.design.name": "New file name",
