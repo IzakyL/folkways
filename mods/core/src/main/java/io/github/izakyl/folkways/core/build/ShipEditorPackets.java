@@ -260,6 +260,9 @@ public final class ShipEditorPackets {
         String file = String.join("/", path.get().segments());
         var compiled = new ShipAssemblies().compile(assembly, path.get().name(), server.overworld().getGameTime());
         CompoundTag template = compiled.template(SharedConstants.getCurrentVersion().getDataVersion().getVersion());
+        if (replace && BlueprintShelf.fromPack(file)) {
+            throw new BlueprintShelf.Refusal("not_owner");
+        }
         if (replace && Files.exists(BlueprintShelf.file(file, ".nbt"))) {
             CompoundTag old = net.minecraft.nbt.NbtIo.readCompressed(BlueprintShelf.file(file, ".nbt"),
                 net.minecraft.nbt.NbtAccounter.unlimitedHeap());

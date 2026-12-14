@@ -87,8 +87,12 @@ final class BuildingEditor {
     private final Set<DistrictPlan.Cell> excluded = new HashSet<>();
     private final List<Part> parts = new ArrayList<>();
     private final List<BlockPos> points = new ArrayList<>();
-    private final Map<ResourceLocation, String> buffers = new HashMap<>();
-    private final Map<ResourceLocation, String> districtBuffers = new HashMap<>();
+    private final UIElement drafts = Rows.page();
+    private final Map<ResourceLocation, Script> scripts = new HashMap<>();
+
+    private record Script(boolean region, String valid, String buffer) {
+    }
+
     private ResourceLocation id;
     private Pattern pattern;
     private DistrictKind district;
@@ -163,6 +167,7 @@ final class BuildingEditor {
         var left = plate().layout(l -> l.left(5).width(116));
         var box = Rows.fills(Rows.box());
         var list = Rows.page();
+        list.addChildren(drafts);
         list.addChildren(Rows.heading(text("blueprints")));
         for (var entry : entries) {
             if (entry.file() != null) {
@@ -197,8 +202,9 @@ final class BuildingEditor {
             Set.of(":", "(", "[", "{")).compileTokenPattern());
         code.layout(l -> l.widthPercent(100).flexGrow(1).minHeight(0));
         code.setLinesResponder(lines -> {
-            if (id != null && blueprint == null) {
-                buffers().put(id, String.join("\n", lines));
+            Script draft = scripts.get(id);
+            if (draft != null) {
+                scripts.put(id, new Script(draft.region(), compiled, String.join("\n", lines)));
                 revision = null;
             }
         });
@@ -209,10 +215,6 @@ final class BuildingEditor {
 
     private Component word(Face dictionary, String key, Component fallback) {
         return dictionary.word(client.options.languageCode, key).<Component>map(Component::literal).orElse(fallback);
-    }
-
-    private Map<ResourceLocation, String> buffers() {
-        return district == null ? buffers : districtBuffers;
     }
 
     private void create() {
@@ -226,23 +228,50 @@ final class BuildingEditor {
                 return [blocks("pillar", {point(0, y, 0): "minecraft:stone_bricks"
                     for y in range(site.count("height"))})]
             """;
-        compile(ResourceLocation.fromNamespaceAndPath("local", "draft_" + UUID.randomUUID()), false, source);
+        startDraft(false, source, new CompoundTag());
         reset();
     }
 
-    private void load(ResourceLocation key, boolean region) {
-        var edits = region ? districtBuffers : buffers;
-        String source = edits.getOrDefault(key, (region ? library.districts() : library.sources()).get(key));
-        try {
-            String original = (region ? library.districts() : library.sources()).get(key);
-            compile(key, region, original);
-            reset();
-            if (!original.equals(source)) {
-                buffers().put(key, source);
-                code.setValue(source.split("\\R", -1), false);
-                editing = true;
-                panel();
+    private void startDraft(boolean region, String source, CompoundTag saved) {
+        ResourceLocation key = ResourceLocation.fromNamespaceAndPath("local", "draft_" + UUID.randomUUID());
+        compile(key, region, source, saved, new JsonObject());
+        scripts.put(key, new Script(region, source, source));
+        int number = scripts.size();
+        Button pick = button(text("draft", number), () -> openDraft(key));
+        Tokens.name(pick, KEY + "draft." + number);
+        drafts.addChildren(pick);
+    }
+
+    private void openDraft(ResourceLocation key) {
+        Script draft = scripts.get(key);
+        compile(key, draft.region(), draft.valid());
+        reset();
+        scripts.put(key, draft);
+        code.setValue(draft.buffer().split("\\R", -1), false);
+        editing = true;
+        panel();
+    }
+
+    private void editSource() {
+        if (!scripts.containsKey(id)) {
+            try {
+                startDraft(district != null, copySource(), values.save(schema));
+            } catch (RuntimeException error) {
+                failure(error);
+                return;
             }
+            undo.clear();
+            previous = null;
+            redraw();
+        }
+        editing = true;
+        panel();
+    }
+
+    private void load(ResourceLocation key, boolean region) {
+        try {
+            compile(key, region, (region ? library.districts() : library.sources()).get(key));
+            reset();
         } catch (RuntimeException error) {
             failure(error);
         }
@@ -266,7 +295,7 @@ final class BuildingEditor {
         values = nextValues;
         face = region ? district.face() : pattern.face();
         compiled = source;
-        buffers().put(key, source);
+        scripts.replace(key, new Script(region, source, source));
         code.setValue(source.split("\\R", -1), false);
     }
 
@@ -518,8 +547,11 @@ final class BuildingEditor {
     private void panel() {
         side.clearAllChildren();
         side.layout(l -> l.width(editing ? Math.min(340, client.getWindow().getGuiScaledWidth() * 0.48f) : 146));
-        var title = id.getPath().startsWith("draft_") ? text("new") : Component.literal(id.getPath());
+        var title = scripts.containsKey(id) ? text("new") : Component.literal(id.getPath());
         side.addChildren(Rows.heading(word(face, Face.TITLE, title)));
+        if (!scripts.containsKey(id)) {
+            side.addChildren(Rows.note(text("readonly")));
+        }
         if (editing) {
             side.addChildren(code, Rows.actions(action("preview", () -> apply(null)), action("back", () -> {
                 editing = false;
@@ -540,10 +572,11 @@ final class BuildingEditor {
                 tools.addChildren(row);
             }
             if (blueprint == null) {
-                tools.addChildren(action("source", () -> {
-                    editing = true;
-                    panel();
-                }));
+                Button source = action("source", this::editSource);
+                if (!scripts.containsKey(id)) {
+                    source.setText(text("fork"));
+                }
+                tools.addChildren(source);
             }
             if (district == null) {
                 tools.addChildren(Rows.actions(action("pin", this::pin), action("remove", () -> {
@@ -564,7 +597,7 @@ final class BuildingEditor {
         } else {
             side.addChildren(action("save", this::save));
         }
-        if (blueprint == null) {
+        if (scripts.containsKey(id)) {
             assistant.ifPresent(chat -> side.addChildren(action("assistant", () -> chat(chat))));
         }
     }
@@ -684,18 +717,22 @@ final class BuildingEditor {
         return String.join("\n", code.getValue());
     }
 
+    private String copySource() {
+        String copy = compiled;
+        if (district != null && !district.patternNamespace().equals("local")
+                && !compiled.matches("(?s).*\\bpattern_namespace\\s*=.*")) {
+            copy += "\npattern_namespace = \"" + district.patternNamespace() + "\"\n";
+        }
+        return copy;
+    }
+
     private void saveSource() {
         if (!source().equals(compiled)) {
             status.setText(text("validate"));
             return;
         }
         try {
-            String copy = compiled;
-            if (district != null && !district.patternNamespace().equals("local")
-                    && !compiled.matches("(?s).*\\bpattern_namespace\\s*=.*")) {
-                copy += "\npattern_namespace = \"" + district.patternNamespace() + "\"\n";
-            }
-            var file = DesignLibrary.save(name.getValue(), district != null, copy);
+            var file = DesignLibrary.save(name.getValue(), district != null, copySource());
             status.setText(text("saved", file.getFileName().toString()));
         } catch (IOException | RuntimeException error) {
             failure(error);

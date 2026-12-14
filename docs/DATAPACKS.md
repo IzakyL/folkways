@@ -49,8 +49,10 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
 ### Building editor
 
 Open **Building editor** on **Blueprints**. Fly as in Overhead, press F to frame the drawing and drag gold
-handles vertically to adjust dimensions or path elevation. Choose a pattern, change its inputs or open **Edit
-Starlark** and **Preview**. **Add copy** holds the current part in place. Select the next part and adjust its
+handles vertically to adjust dimensions or path elevation. The library contains read-only templates, including
+those from data packs. Adjust inputs to preview a pattern or district. Choose **Create from template** to
+edit its Starlark in a separate draft, then select **Preview**. The list keeps drafts until you close the editor.
+Reopening the template always loads the original. **Add copy** holds the current part in place. Select the next part and adjust its
 position. Free shaft and RS2 ports use the same routing as airship rooms. In either editor, press X or click **Wiring X-ray** to
 trace those connections through walls. **Save as blueprint** exports the
 blocks to the local blueprint folder. **Save script copy** writes a new local file. Both require a fresh name.
