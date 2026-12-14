@@ -77,6 +77,28 @@ public final class ShipModuleGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void raisedLiftClearsTheCorridorAndItsGardens(GameTestHelper helper) {
+        var logic = new ShipAssemblies();
+        var base = room("cockpit");
+        var knobs = base.knobs();
+        knobs.putBoolean("gantry", true);
+        var cockpit = new ShipAssembly.Room(base.id(), base.pattern(), knobs, base.origin(), base.rotation());
+        var corridor = room("corridor");
+        var power = room("power");
+        var assembly = attach(logic, new ShipAssembly(List.of(cockpit), List.of()), cockpit, "roof_mount",
+            room("lift"), "mount");
+        assembly = attach(logic, assembly, cockpit, "door", corridor, "back");
+        assembly = attach(logic, assembly, corridor, "front", power, "door");
+        for (String side : List.of("left", "right")) {
+            assembly = attach(logic, assembly, corridor, side, room("conservatory"), "door");
+            assembly = attach(logic, assembly, power, side + "_mount", room("fin"), "mount");
+        }
+        assembly = attach(logic, assembly, power, "front_drive", room("engine"), "drive");
+        helper.assertTrue(ShipEditorPackets.refusal(assembly).isEmpty(), "airship accepted");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void theEditorSavesAnAssemblyAsTheOwnersBlueprint(GameTestHelper helper) throws IOException {
         var logic = new ShipAssemblies();
         var cockpit = room("cockpit");

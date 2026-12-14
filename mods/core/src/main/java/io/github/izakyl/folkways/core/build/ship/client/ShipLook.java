@@ -35,7 +35,8 @@ final class ShipLook {
     // Rooms of the stock style wear what they hold; any other wears paper.
     private static final Map<String, Item> ICONS = Map.of("ship_cockpit", Items.COMPASS,
         "ship_corridor", Items.SPRUCE_DOOR, "ship_power", Items.BLAST_FURNACE, "ship_engine", Items.PISTON,
-        "ship_lift", Items.ELYTRA, "ship_cabin", Items.RED_BED, "ship_droppod", Items.TNT_MINECART);
+        "ship_lift", Items.ELYTRA, "ship_cabin", Items.RED_BED, "ship_droppod", Items.TNT_MINECART,
+        "ship_conservatory", Items.FLOWERING_AZALEA, "ship_fin", Items.CYAN_BANNER);
 
     private ShipLook() {
     }

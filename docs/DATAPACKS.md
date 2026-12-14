@@ -115,8 +115,8 @@ in the original pack. Install the file on the server and reload it for use by li
   Each module in the dictionary is offered only when all its listed mods are available. Both style and module
   requirements need the mod to be loaded and, for Core's optional integrations, enabled.
 - Vanilla's `airship` style requires Create, Sable and Create Simulated, and uses `ship_cockpit`, `ship_power`,
-  `ship_cabin`, `ship_corridor` and `ship_droppod`, with `ship_engine` and `ship_lift` when Create Aeronautics (`aeronautics`) is
-  loaded.
+  `ship_cabin`, `ship_corridor`, `ship_conservatory`, `ship_fin` and `ship_droppod`. Create Aeronautics
+  (`aeronautics`) adds `ship_engine` and `ship_lift`.
 
 **`piece`** (`.nbt`)
 - Vanilla structure files, compressed or plain, up to 8 MiB each.

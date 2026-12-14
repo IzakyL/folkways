@@ -83,7 +83,7 @@
 - 舰船风格声明舱室样式 `modules` 与所需模组 `requires`。
 - `modules` 可以是样式名称列表，也可以是字典，例如 `{"ship_cabin": [], "ship_workshop": ["create"]}`。
   字典中的舱室仅在其列出的所有模组均可用时提供。风格和舱室的模组要求均需对应模组已加载；对于 Core 的可选联动，还需启用对应联动。
-- Vanilla 的 `airship` 风格需要 Create、Sable 和 Create Simulated，使用 `ship_cockpit`、`ship_power`、`ship_cabin`、`ship_corridor` 和 `ship_droppod`；加载 Create Aeronautics（`aeronautics`）时还有 `ship_engine` 和 `ship_lift`。
+- Vanilla 的 `airship` 风格需要 Create、Sable 和 Create Simulated，使用 `ship_cockpit`、`ship_power`、`ship_cabin`、`ship_corridor`、`ship_conservatory`、`ship_fin` 和 `ship_droppod`；加载 Create Aeronautics（`aeronautics`）时还有 `ship_engine` 和 `ship_lift`。
 
 **`piece`（`.nbt`）**
 - 原版结构文件，压缩或未压缩均可，每个上限 8 MiB。
