@@ -290,6 +290,8 @@ public final class DropPodGameTests {
 
     private static void assertInCabin(GameTestHelper helper, DropPodEntity pod, ResidentEntity rider) {
         helper.assertTrue(rider.getVehicle() == pod && !pod.shouldRiderSit(), "resident rides upright");
+        // Sample the attachment even if this ship has not yet ticked its passenger.
+        pod.positionRider(rider);
         Vec3 floor = pod.position().add(0, 1.0 / 16, 0);
         helper.assertTrue(rider.position().distanceTo(floor) < .001,
             "feet rest on the cabin floor: " + rider.position() + " vs " + floor);
@@ -488,7 +490,6 @@ public final class DropPodGameTests {
             var pose = deck.ship().logicalPose();
             pose.position().add(2, 0, 0);
             pod.tick();
-            pod.positionRider(rider);
             helper.assertTrue(pod.position().distanceTo(before) > 1, "seat followed ship motion");
             assertInCabin(helper, pod, rider);
         });
@@ -513,7 +514,16 @@ public final class DropPodGameTests {
                 .setValue(BlockStateProperties.FACING, Direction.DOWN));
         }
         level.setBlockAndUpdate(piston.west(), create("creative_motor").setValue(BlockStateProperties.FACING, Direction.EAST));
-        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(gate.loaded(), "sticky piston loaded pod"))
+        helper.startSequence().thenWaitUntil(() -> {
+            Vec3 from = pod.movingCabin(0).orElse(Vec3.ZERO);
+            Vec3 to = pod.movingCabin(1).orElse(Vec3.ZERO);
+            helper.assertTrue(from.y > to.y, "piston carries the seat down");
+            helper.assertTrue(pod.movingCabin(.5F).orElseThrow().distanceTo(from.lerp(to, .5)) < .001,
+                "the occupant follows the moving cabin between ticks");
+        }).thenWaitUntil(() -> {
+            helper.assertTrue(gate.loaded(), "sticky piston loaded pod");
+            helper.assertTrue(pod.movingCabin(.5F).isEmpty(), "loaded pod released the piston");
+        })
             .thenExecute(() -> ((com.simibubi.create.content.kinetics.motor.CreativeMotorBlockEntity)
                 level.getBlockEntity(piston.west())).generatedSpeed.setValue(-16))
             .thenWaitUntil(() -> {
