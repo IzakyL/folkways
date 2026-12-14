@@ -49,6 +49,10 @@ public final class DropPodEntity extends Entity {
         SynchedEntityData.defineId(DropPodEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<String> CARGO =
         SynchedEntityData.defineId(DropPodEntity.class, EntityDataSerializers.STRING);
+    private static final EntityDataAccessor<Integer> CARRIER_ID =
+        SynchedEntityData.defineId(DropPodEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<BlockPos> CARRIER_CELL =
+        SynchedEntityData.defineId(DropPodEntity.class, EntityDataSerializers.BLOCK_POS);
     private UUID moving;
     private BlockPos movingCell;
     private int missingTicks;
@@ -88,6 +92,14 @@ public final class DropPodEntity extends Entity {
         builder.define(KIND, 0);
         builder.define(FACING, Direction.NORTH.get3DDataValue());
         builder.define(CARGO, "");
+        builder.define(CARRIER_ID, -1);
+        builder.define(CARRIER_CELL, BlockPos.ZERO);
+    }
+
+    public Optional<Vec3> movingCabin(float partialTick) {
+        int id = entityData.get(CARRIER_ID);
+        if (!docked() || id == -1) return Optional.empty();
+        return CreatePodMotion.renderPosition(level().getEntity(id), entityData.get(CARRIER_CELL), partialTick);
     }
 
     public boolean docked() {
@@ -175,6 +187,7 @@ public final class DropPodEntity extends Entity {
         anchor = WorldSpaces.at(level, cell);
         moving = null;
         movingCell = null;
+        entityData.set(CARRIER_ID, -1);
         setPos(storedWorld(level, cell, level.getBlockEntity(cell) instanceof LauncherBlockEntity
             ? new Vec3(0, .125, 0) : Vec3.ZERO));
     }
@@ -196,7 +209,9 @@ public final class DropPodEntity extends Entity {
         }
         var carried = CreatePodMotion.find(level, getUUID());
         if (carried.isPresent()) {
-            moving = carried.get().entity();
+            moving = carried.get().entity().getUUID();
+            entityData.set(CARRIER_ID, carried.get().entity().getId());
+            entityData.set(CARRIER_CELL, carried.get().cell());
             movingCell = carried.get().cell();
             setPos(carried.get().world());
             return true;
@@ -247,6 +262,7 @@ public final class DropPodEntity extends Entity {
         anchor = null;
         moving = null;
         movingCell = null;
+        entityData.set(CARRIER_ID, -1);
     }
 
     public Optional<UUID> owner() {
