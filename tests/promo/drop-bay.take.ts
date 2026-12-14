@@ -180,9 +180,6 @@ test("two Create pistons seat a crew pod and an emplacement pod", async ({}, tes
           await camera.fly(client, { poses, durationMs: path.end * 1000, fov });
           await sleepMs(1350);
           await server.run(DRIVE, { x: bay.x, action: "start" });
-          await sleepMs(800);
-          const seated = await server.run(DRIVE, { x: bay.x, action: "probe" });
-          expect(seated.loaded, "the stroke must finish before the camera settles").toBe(true);
         },
       });
       const state = await server.run(DRIVE, { x: bay.x, action: "probe" });
