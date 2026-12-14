@@ -6,13 +6,15 @@ ROOT = Path(__file__).resolve().parents[2] / "out" / "promo"
 FILM = ROOT / "film"
 # Source, in point, source length, cut length, chapter, caption.
 SHOTS = [
-    ("drop-bay/01-crew", .16, 5, 5, "FOLKWAYS    /    载人舱", "居民登舱，活塞推入发射门"),
-    ("drop-bay/02-emplacement", .24, 5, 5, "CREATE · LIBERATE    /    布防舱", "把战备送上云帆号"),
+    ("drop-bay/01-crew", .55, 2.5, 2.5, "FOLKWAYS    /    载人舱", "居民登舱，活塞推入发射门"),
+    ("drop-bay/02-emplacement", .55, 2.5, 2.5, "CREATE · LIBERATE    /    布防舱", "把战备送上云帆号"),
+    ("sortie/deck", .12, 5, 5, "FOLKWAYS    /    甲板工坊", "居民随船作业"),
     ("sortie/arrival", .2, 5.7, 4, "CREATE · AERONAUTICS", "云帆号出航"),
     ("sortie/order", .1, 15.7, 6, "01    /    俯瞰控制", "选中飞艇，右键指定目的地"),
     ("sortie/control", .45, 6.3, 4, "02    /    五座发射门", "点击舱位，分别下令投送"),
-    ("sortie/salvo", .1, 5.5, 5, "", ""),
-    ("sortie/impact", 3.35, 5.2, 6, "03    /    营地突袭", "居民落地，布防舱展开"),
+    ("sortie/salvo", .35, 2.5, 2.5, "03    /    载人舱", "居民空降"),
+    ("sortie/impact", .32, 5, 5, "CREATE · LIBERATE", "布防舱落地展开"),
+    ("sortie/courtyard", .25, 3.5, 3.5, "", ""),
     ("sortie/reveal", .4, 5.6, 5, "FOLKWAYS    /    COLONY BUNDLE", "云帆号 · 空降行动"),
 ]
 

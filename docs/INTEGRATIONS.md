@@ -111,6 +111,7 @@ avoids colony entities and blocks.
 
 With Create, Vanilla adds the **Drop Launch Gate**, **Crew Pod** and **Supply Pod**, usable aboard Sable ships. The Supply Pod retains its inventory for 30 seconds after landing; it drops remaining items
 when broken or expired.
+Residents stand in the Crew Pod. From a hovering ship, pods descend at three blocks per tick, matching the default Liberate speed.
 Vanilla optionally supports Create: Liberate 26.2.607-fix1 for the **Emplacement Pod**.
 
 ### Sable

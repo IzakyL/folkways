@@ -78,7 +78,7 @@ for (int x = -7; x <= 8; x++) {
 var bays = new ArrayList<Object>();
 for (int number = 1; number <= 5; number++) {
     int x = 3 * number - 8;
-    boolean crew = number < 5;
+    boolean crew = number <= 3;
     var local = origin.offset(x, 0, 13);
     var pos = ship.storage(local);
     var launcher = DropPodContent.LAUNCHER.get();

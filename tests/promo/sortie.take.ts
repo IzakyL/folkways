@@ -9,6 +9,7 @@ import { openRtsTool, tapV } from "../shared/combat/overhead";
 import { safeAction, tryCommand } from "../shared/harness/bw-helpers";
 import { admitPromoSettlersFast, foundPromoColonyFast } from "./fast-setup";
 import { cinematicWorld, launchPromoPair, promoClip, sleepMs, take, type PromoPair } from "./promo-kit";
+import { FOLLOW_POD } from "./sky-follow";
 import { stageCamp } from "./sky-camp";
 import { inspectHelm, stageHelm } from "./sky-helm";
 import { dropPods, stagePods } from "./sky-pods";
@@ -50,7 +51,7 @@ test("a resident pilots the airship above a bandit camp and the five bays deploy
     const advance = (ticks: number) => tick.sprint(server, ticks);
     const click = (x: number, y: number, button: "left" | "right" = "left") =>
       input.click(client, { x, y }, { button });
-    const fly = async (name: string, seconds: number, fov: number, keys: number[][], action?: () => Promise<void>) => {
+    const fly = async (name: string, seconds: number, fov: number, keys: number[][]) => {
       const path = cameraPath(keys.map(([at, x, y, z, a, b, c]) => ({
         at, position: { x, y, z }, target: { x: a, y: b, z: c },
       })));
@@ -61,7 +62,7 @@ test("a resident pilots the airship above a bandit camp and the five bays deploy
         subject: name, seconds: seconds + .35,
         during: async () => {
           await camera.fly(client, { poses, durationMs: seconds * 1000, fov });
-          await action?.();
+          await sleepMs(seconds * 1000);
         },
       });
       await camera.reset(client);
@@ -70,6 +71,7 @@ test("a resident pilots the airship above a bandit camp and the five bays deploy
     await tryCommand(server, "op " + player);
     await cinematicWorld(server);
     await command("difficulty normal");
+    await command("gamerule showDeathMessages false");
     await command("time set 9000");
     await command("gamemode creative " + player);
     await command("forceload add -96 -48 80 80");
@@ -85,13 +87,17 @@ test("a resident pilots the airship above a bandit camp and the five bays deploy
     await command("gamemode spectator " + player);
     await command("sable assemble area -65 118 30 -4 137 50");
     const { structure } = await runColonyTask(server, FLIGHT, { colony_id, speed: 0 });
-    await command("fill -5 72 36 29 91 70 air");
-    await command("fill -5 63 36 29 70 70 dirt");
-    await command("fill -5 71 36 29 71 70 grass_block");
     run.note("camp", await stageCamp(server, 12, 71, 53));
-    run.note("bays", await stagePods(server, colony_id, ORIGIN, structure));
+    const { bays } = await stagePods(server, colony_id, ORIGIN, structure);
+    run.note("bays", bays);
     await advance(15);
     run.note("drives", await stageHelm(server, colony_id, ORIGIN, structure));
+    await camera.hud(client, false);
+    await fly("deck", 5, 68, [
+      [0, -29, 132, 47, -44, 130, 40], [2.5, -34, 131.8, 47, -46, 130, 40],
+      [5, -40, 131.5, 47, -49, 130, 40],
+    ]);
+    await camera.hud(client, true);
     await command("gamemode creative " + player);
     await command(`tp ${player} -39 129 51 180 0`);
     await advance(8);
@@ -151,27 +157,33 @@ test("a resident pilots the airship above a bandit camp and the five bays deploy
     await camera.hud(client, false);
     await command(`item replace entity ${player} weapon.mainhand with air`);
     await command(`tp ${player} 17 119 63`);
-    await command("tick rate 6");
-    await fly("salvo", 6, 55, [
-      [0, 18, 119, 63, 12, 125, 53], [2, 15, 118, 64, 12, 120, 53], [3.5, 12, 114, 65, 12, 105, 53],
-      [5, 9, 108, 67, 12, 88, 53], [6, 9, 104, 68, 12, 75, 53],
-    ], async () => {
-      await sleepMs(620);
-      run.note("salvo", await dropPods(server, structure, [1, 2, 3]));
-    });
-    await command("tick rate 10");
+    const follow = async (name: string, numbers: number[], tracked: number, seconds: number) => {
+      const bay = bays.find(bay => bay.number === tracked)!;
+      await client.run(FOLLOW_POD, { pod: bay.pod, close: name === "impact" });
+      await sleepMs(650);
+      try {
+        await promoClip(run, client, server, name, {
+          subject: "Uninterrupted descent at normal game speed", seconds,
+          during: async () => {
+            await sleepMs(720);
+            const result = await dropPods(server, structure, numbers);
+            expect(result.released).toContain(tracked);
+            run.note(name, result);
+          },
+        });
+      } finally {
+        await camera.reset(client);
+      }
+    };
+    // Compile the cutaway task before the shutter opens. The other two gates already have orders.
+    await dropPods(server, structure, []);
+    await follow("salvo", [1, 2, 3], 2, 3.4);
     await command(`tp ${player} 17 77 58`);
     for (const x of [11, 15, 18]) await command(`summon minecraft:vindicator ${x} 72 55 {PersistenceRequired:1b}`);
-    await fly("impact", 9, 62, [
-      [0, 24, 121, 63, 17, 123, 53], [1, 23, 116, 63, 17, 117, 53], [2, 22, 103, 62, 17, 101, 52],
-      [3, 21, 82, 61, 17, 80, 51], [3.65, 20, 76, 60, 16, 74, 51], [6, 14, 75, 60, 15, 74, 51],
-      [9, 9, 77, 61, 14, 74, 51],
-    ], async () => {
-      await sleepMs(340);
-      run.note("impact", await dropPods(server, structure, [4, 5]));
-    });
-    await command("gamerule showDeathMessages false");
-    await command("tick rate 20");
+    await follow("impact", [4, 5], 4, 5.8);
+    await fly("courtyard", 4, 63, [
+      [0, 18, 75, 58, 15, 73, 51], [2, 13, 76, 59, 14, 73, 51], [4, 8, 78, 60, 14, 73, 51],
+    ]);
     await advance(140);
     await fly("reveal", 6, 64, [
       [0, 14, 80, 58, 14, 73, 51], [2, 12, 89, 67, 13, 74, 52],

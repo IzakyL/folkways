@@ -94,6 +94,7 @@ AE2、Refined Storage 与 Tom’s Simple Storage 支持到下一个大版本之�
 ### 空投舱
 
 安装机械动力后，Vanilla 提供**空投发射闸**、**载人舱**和**补给舱**，也可装在 Sable 船上。补给舱落地后停留 30 秒，物品可在此期间取出；到期或被击破后物品掉落。
+居民在载人舱内保持站姿。飞艇悬停时，投送舱每刻下降 3 格，与 Liberate 的默认速度一致。
 Vanilla 可选支持 Create: Liberate 26.2.607-fix1，提供**布防舱**。
 
 ### Sable
