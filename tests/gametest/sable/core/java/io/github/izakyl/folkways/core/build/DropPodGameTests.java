@@ -417,7 +417,10 @@ public final class DropPodGameTests {
             rig.launch(helper);
             double startY = rig.pod().getY();
             int started = rig.pod().tickCount;
-            helper.runAtTickTime(15, () -> {
+            // A newly loaded chunk may start ticking entities after the test clock advances.
+            helper.startSequence().thenWaitUntil(() ->
+                helper.assertTrue(rig.pod().tickCount - started >= 3, "pod has advanced in flight")
+            ).thenExecute(() -> {
                 int elapsed = rig.pod().tickCount - started;
                 double distance = startY - rig.pod().getY();
                 helper.assertTrue(elapsed > 0 && Math.abs(distance - elapsed * 3) < .01,
