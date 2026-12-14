@@ -136,7 +136,10 @@ static BlockPos drive(ServerLevel level, BlockPos at, Direction axis, int radius
     for (int i = -radius; i <= radius; i++) for (int j = -radius; j <= radius; j++) {
         int r2 = i * i + j * j;
         if (r2 == 0 || r2 > radius * (radius + 1)) continue;
-        String sail = r2 >= radius * radius ? "create:red_sail" : "create:white_sail";
+        // Alternating sweeps make the rotors readable while spinning, even from directly above.
+        boolean vane = Math.abs(i) > Math.abs(j) ? i * j >= 0 : i * j < 0;
+        String sail = r2 >= radius * radius ? "create:red_sail"
+            : r2 <= 2 ? "create:yellow_sail" : vane ? "create:cyan_sail" : "create:white_sail";
         level.setBlockAndUpdate(hub.relative(out, i).relative(across, j),
             state(sail).setValue(BlockStateProperties.FACING, axis));
     }

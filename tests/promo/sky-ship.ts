@@ -1,7 +1,10 @@
-import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
+import { defineTask, javaTask, type MinecraftServer } from "@izakyl/blockwright-minecraft";
+import type { Vec } from "../shared/colony/colony-founding";
+import { admitPromoSettlersFast, setMaintainDemandsFast } from "./fast-setup";
+import { REFIT } from "./sky-refit";
 
-export const SCENE = defineTask<Record<string, any>, Record<string, any>>({
-  name: "folkways.promo.airship-scene",
+const hull = (sortie: boolean) => defineTask<Record<string, any>, Record<string, any>>({
+  name: sortie ? "folkways.promo.sortie-hull" : "folkways.promo.airship-scene",
   side: "server",
   timeoutMs: 20_000,
   source: javaTask({
@@ -150,34 +153,38 @@ put.accept(base.offset(6,1,-6),facing(Blocks.ANVIL,Direction.EAST));
 set.accept(base.offset(7,1,-6),Blocks.LOOM);
 set.accept(base.offset(8,1,-6),Blocks.BARREL);
 for(int x=-10;x<=8;x+=3)set.accept(base.offset(x,1,-7),Blocks.BARREL);
-// wheat plot on the camera side, framed in pale wood, with bread and hay beside it
-for(int x=-11;x<=-4;x++)for(int z=1;z<=6;z++) {
-  boolean frame=x==-11||x==-4||z==1||z==6;
-  if(frame)set.accept(base.offset(x,0,z),Blocks.STRIPPED_OAK_WOOD);
-  else {
-    put.accept(base.offset(x,0,z),Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE,7));
-    put.accept(base.offset(x,1,z),Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE,Math.floorMod(x+z,2)==0?7:2));
+var breadAt=base.offset(-12,1,3);
+if (!${sortie}) {
+  // wheat plot on the camera side, framed in pale wood, with bread and hay beside it
+  for(int x=-11;x<=-4;x++)for(int z=1;z<=6;z++) {
+    boolean frame=x==-11||x==-4||z==1||z==6;
+    if(frame)set.accept(base.offset(x,0,z),Blocks.STRIPPED_OAK_WOOD);
+    else {
+      put.accept(base.offset(x,0,z),Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE,7));
+      put.accept(base.offset(x,1,z),Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE,Math.floorMod(x+z,2)==0?7:2));
+    }
   }
+  set.accept(base.offset(-11,1,1),Blocks.COMPOSTER);
+  set.accept(base.offset(-12,1,6),Blocks.HAY_BLOCK);set.accept(base.offset(-12,2,6),Blocks.HAY_BLOCK);
+
+  // chicken pen before the bow, fenced against the rail with a gap for the herders
+  for(int x=3;x<=10;x++)for(int z=1;z<=6;z++) {
+    boolean edge=x==3||x==10||z==1;
+    if(edge&&!(x==6&&z==1))set.accept(base.offset(x,1,z),Blocks.OAK_FENCE);
+  }
+  for(int x=4;x<=9;x++)for(int z=2;z<=7;z++)set.accept(base.offset(x,0,z),Blocks.GRASS_BLOCK);
+  set.accept(base.offset(9,1,6),Blocks.HAY_BLOCK);
+  put.accept(base.offset(4,1,6),Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL,3));
+  // a fishing pond midships on the camera side, sunk into the deck on a plank floor
+  for(int x=-3;x<=2;x++)for(int z=3;z<=7;z++) {
+    boolean rim=x==-3||x==2||z==3||z==7;
+    if(rim)set.accept(base.offset(x,0,z),Blocks.STRIPPED_OAK_WOOD);
+    else {set.accept(base.offset(x,-1,z),Blocks.SPRUCE_PLANKS);set.accept(base.offset(x,0,z),Blocks.WATER);}
+  }
+  set.accept(base.offset(-1,1,5),Blocks.LILY_PAD);
+  set.accept(base.offset(2,1,7),Blocks.BARREL);
 }
-set.accept(base.offset(-11,1,1),Blocks.COMPOSTER);
-set.accept(base.offset(-12,1,6),Blocks.HAY_BLOCK);set.accept(base.offset(-12,2,6),Blocks.HAY_BLOCK);
-var breadAt=base.offset(-12,1,3);put.accept(breadAt,facing(Blocks.CHEST,Direction.SOUTH));member.accept(breadAt);
-// chicken pen before the bow, fenced against the rail with a gap for the herders
-for(int x=3;x<=10;x++)for(int z=1;z<=6;z++) {
-  boolean edge=x==3||x==10||z==1;
-  if(edge&&!(x==6&&z==1))set.accept(base.offset(x,1,z),Blocks.OAK_FENCE);
-}
-for(int x=4;x<=9;x++)for(int z=2;z<=7;z++)set.accept(base.offset(x,0,z),Blocks.GRASS_BLOCK);
-set.accept(base.offset(9,1,6),Blocks.HAY_BLOCK);
-put.accept(base.offset(4,1,6),Blocks.WATER_CAULDRON.defaultBlockState().setValue(LayeredCauldronBlock.LEVEL,3));
-// a fishing pond midships on the camera side, sunk into the deck on a plank floor
-for(int x=-3;x<=2;x++)for(int z=3;z<=7;z++) {
-  boolean rim=x==-3||x==2||z==3||z==7;
-  if(rim)set.accept(base.offset(x,0,z),Blocks.STRIPPED_OAK_WOOD);
-  else {set.accept(base.offset(x,-1,z),Blocks.SPRUCE_PLANKS);set.accept(base.offset(x,0,z),Blocks.WATER);}
-}
-set.accept(base.offset(-1,1,5),Blocks.LILY_PAD);
-set.accept(base.offset(2,1,7),Blocks.BARREL);
+put.accept(breadAt,facing(Blocks.CHEST,Direction.SOUTH));member.accept(breadAt);
 // finished goods on the forecastle, the far end from the supply chest at the stern
 var planksAt=base.offset(21,3,2);put.accept(planksAt,facing(Blocks.CHEST,Direction.WEST));member.accept(planksAt);
 var partsAt=base.offset(21,3,3);put.accept(partsAt,facing(Blocks.CHEST,Direction.WEST));member.accept(partsAt);
@@ -191,6 +198,7 @@ for(int x=12;x<=16;x++) {
   int w=hw.applyAsInt(x,0)-1;
   set.accept(base.offset(x,1,w),Blocks.MOSS_BLOCK);set.accept(base.offset(x,2,w),flowers[Math.floorMod(x,flowers.length)]);
 }
+${sortie ? REFIT : ""}
 for(var p:placed) {
   var state=level.getBlockState(p);
   if(state.getBlock() instanceof FenceBlock||state.getBlock() instanceof StairBlock) {
@@ -206,7 +214,7 @@ supply.setItem(10,new ItemStack(Items.WHEAT_SEEDS,64));supply.setItem(11,new Ite
 for(int i=0;i<6;i++)((Container)level.getBlockEntity(breadAt)).setItem(i,new ItemStack(Items.BREAD,64));
 int sheep=0;
 DyeColor[] fleeces={DyeColor.WHITE,DyeColor.BROWN,DyeColor.LIGHT_GRAY,DyeColor.WHITE};
-for(int i=0;i<fleeces.length;i++) {
+for(int i=0;!${sortie} && i<fleeces.length;i++) {
   var one=EntityType.SHEEP.spawn(level,base.offset(5+(i%2)*3,1,3+(i/2)*3),MobSpawnType.COMMAND);
   if(one!=null){one.setColor(fleeces[i]);sheep++;}
 }
@@ -241,6 +249,47 @@ static Block modded(String id,Block fallback) {
   }),
 });
 
+export const SCENE = hull(false);
+export const SORTIE_SCENE = hull(true);
+
+// The two lockers on the bow are stocked by the crew in the workshop. Both orders follow the hull on assembly.
+export async function stageDeckHands(server: MinecraftServer, player: string, colony_id: string, origin: Vec) {
+  await admitPromoSettlersFast(server, player, colony_id, 6);
+  await server.run(POSTS, { colony_id, origin });
+  await setMaintainDemandsFast(server, player, [
+    { at: { x: origin.x + 21, y: origin.y + 3, z: origin.z + 2 }, item: "minecraft:oak_planks", count: 192 },
+    { at: { x: origin.x + 21, y: origin.y + 3, z: origin.z + 3 }, item: "minecraft:stick", count: 128 },
+    { at: { x: origin.x + 1, y: origin.y + 1, z: origin.z - 6 }, item: "minecraft:cooked_beef", count: 64 },
+  ]);
+}
+
+const POSTS = defineTask<{ colony_id: string; origin: Vec }, number>({
+  name: "folkways.promo.sortie-posts", side: "server",
+  source: javaTask({
+    imports: [
+      "io.github.izakyl.folkways.core.colony.api.Colonies",
+      "io.github.izakyl.folkways.core.resident.api.Bodies",
+      "net.minecraft.world.item.ItemStack",
+      "net.minecraft.world.item.Items",
+    ],
+    body: `
+var args = Args.of(ctx);
+var colony = Colonies.of(ctx.server(), UUID.fromString(args.string("colony_id"))).orElseThrow();
+var origin = args.vec3("origin");
+int[][] posts = {{-10,-3}, {-6,-3}, {-1,-3}, {3,1}, {9,0}, {15,-1}};
+int index = 0;
+for (var resident : colony.residents()) {
+    var entity = ctx.server().overworld().getEntity(resident.id());
+    var body = Bodies.of(entity).orElseThrow();
+    body.pack().setItem(0, new ItemStack(Items.BREAD, 8));
+    var post = posts[index++ % posts.length];
+    var at = origin.add(post[0] + .5, 1.05, post[1] + .5);
+    entity.teleportTo(at.x, at.y, at.z);
+}
+return index;
+`,
+  }),
+});
 
 export const FLIGHT = defineTask<Record<string, any>, Record<string, any>>({
   name: "folkways.promo.airship-flight",
