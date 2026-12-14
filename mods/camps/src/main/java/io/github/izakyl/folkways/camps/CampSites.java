@@ -143,6 +143,11 @@ public final class CampSites {
                 most = height.getValue();
             }
         }
+        // groundY is the first free cell. Set dry floors into the turf, leaving at most a one-block
+        // step to either bank on a slope. Piers instead start above the water and descend through it.
+        if (!module.shallowWater()) {
+            floorY = Math.clamp(floorY - 1, high - 2, low);
+        }
         BlockPos origin = new BlockPos(at.getX(), floorY, at.getZ());
         BoundingBox box = module.bounds(origin, rotation, mirror);
         box = new BoundingBox(box.minX(), floorY, box.minZ(), box.maxX(),

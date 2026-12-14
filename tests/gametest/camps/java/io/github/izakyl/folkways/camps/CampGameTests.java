@@ -50,8 +50,8 @@ public final class CampGameTests {
         helper.assertTrue(module.size().equals(new BlockPos(7, 5, 7)) && module.clearance() == 2,
             "module dimensions come from the drawing and clearance defaults to two");
         var site = find(helper, module, 0);
-        helper.assertTrue(site.floorY() == helper.absolutePos(CENTER).getY(), "flat terrain keeps its surface height");
-        helper.assertTrue(helper.getLevel().getBlockState(site.origin().below()).is(Blocks.GRASS_BLOCK),
+        helper.assertTrue(site.floorY() == helper.absolutePos(CENTER.below()).getY(), "a flat floor is flush with the grass");
+        helper.assertTrue(helper.getLevel().getBlockState(site.origin()).is(Blocks.GRASS_BLOCK),
             "finding a site does not change the terrain");
         var placed = CampPlacer.place(helper.getLevel(), module, site);
         helper.assertTrue(helper.getLevel().getBlockState(site.origin()).is(Blocks.COBBLESTONE),
@@ -81,10 +81,10 @@ public final class CampGameTests {
                 }
             }
         }
-        set(helper, CENTER.offset(0, 8, 0), Blocks.OAK_LEAVES);
+        set(helper, CENTER.offset(0, 6, 0), Blocks.OAK_LEAVES);
         var site = find(helper, module, 0);
-        helper.assertTrue(site.floorY() == helper.absolutePos(CENTER).getY() + 2,
-            "the most frequent terrain height sets the floor");
+        helper.assertTrue(site.floorY() == helper.absolutePos(CENTER).getY(),
+            "the floor splits the two-block rise, with a single step at each bank");
         var placed = CampPlacer.place(helper.getLevel(), module, site);
         BoundingBox box = site.boundingBox();
         for (int x = box.minX(); x <= box.maxX(); x++) {
@@ -108,7 +108,23 @@ public final class CampGameTests {
             }
         }
         helper.assertTrue(find(helper, module, 0).floorY() == helper.absolutePos(CENTER).getY(),
-            "equally frequent heights select the lower floor");
+            "even a single high column is within a step of the floor");
+        helper.succeed();
+    }
+
+    @GameTest(template = "platform", skyAccess = true)
+    public static void singleStepFollowsTheLargerBank(GameTestHelper helper) {
+        for (int raised : List.of(2, 5)) {
+            terrain(helper);
+            for (int x = 0; x < raised; x++) {
+                for (int z = 0; z < 7; z++) {
+                    set(helper, CENTER.offset(x, 0, z), Blocks.DIRT);
+                }
+            }
+            var site = find(helper, module(helper, "spawner_hut"), 0);
+            int bankY = helper.absolutePos(raised == 2 ? CENTER.below() : CENTER).getY();
+            helper.assertTrue(site.floorY() == bankY, "the larger bank stays flush with the floor");
+        }
         helper.succeed();
     }
 
@@ -150,7 +166,7 @@ public final class CampGameTests {
         }
         var module = module(helper, "spawner_hut");
         var site = find(helper, module, 0);
-        helper.assertTrue(site.floorY() == helper.absolutePos(CENTER).getY(),
+        helper.assertTrue(site.floorY() == helper.absolutePos(CENTER.below()).getY(),
             "a tree trunk does not raise the ground it stands on");
         CampPlacer.place(helper.getLevel(), module, site);
         BoundingBox box = site.boundingBox();
@@ -196,7 +212,7 @@ public final class CampGameTests {
         terrain(helper);
         var colony = ColonyGround.found(helper.getLevel());
         Cleanup.on(helper, colony::raze);
-        BlockPos claimed = helper.absolutePos(CENTER.offset(3, 6, 3));
+        BlockPos claimed = helper.absolutePos(CENTER.offset(3, 5, 3));
         helper.assertTrue(colony.hold(ResourceLocation.fromNamespaceAndPath(FolkwaysCampsMod.ID, "test/claim"),
             new Claimed.Area(Set.of(WorldPos.of(helper.getLevel(), claimed)))).isPresent(),
             "fixture owns one air cell in the overhead clearance");
@@ -270,27 +286,28 @@ public final class CampGameTests {
     public static void foundationDepthLimitAndBuriedObstaclesAreEnforced(GameTestHelper helper) {
         terrain(helper);
         // A removable cap keeps the sampled surface level above a nonsolid foundation column.
-        for (int y = 3; y <= 8; y++) {
+        for (int y = 2; y <= 7; y++) {
             set(helper, new BlockPos(10, y, 10), Blocks.OAK_LEAVES);
         }
-        set(helper, new BlockPos(10, 9, 10), Blocks.DIRT);
+        set(helper, new BlockPos(10, 8, 10), Blocks.DIRT);
         var module = module(helper, "spawner_hut");
         var site = find(helper, module, 0);
         CampPlacer.place(helper.getLevel(), module, site);
-        for (int y = 3; y <= 8; y++) {
+        for (int y = 2; y <= 7; y++) {
             helper.assertTrue(helper.getLevel().getBlockState(helper.absolutePos(new BlockPos(10, y, 10)))
                 .is(Blocks.COBBLESTONE), "six nonsolid foundation cells are filled");
         }
         terrain(helper);
-        for (int y = 2; y <= 8; y++) {
+        for (int y = 1; y <= 7; y++) {
             set(helper, new BlockPos(10, y, 10), Blocks.OAK_LEAVES);
         }
-        set(helper, new BlockPos(10, 9, 10), Blocks.DIRT);
+        set(helper, new BlockPos(10, 8, 10), Blocks.DIRT);
         helper.assertTrue(search(helper, module, 0).isEmpty(), "seven foundation cells exceed the limit");
         terrain(helper);
         set(helper, CENTER.below(), Blocks.OAK_PLANKS);
         helper.assertTrue(search(helper, module, 0).isEmpty(), "player blocks in the foundation are protected");
-        set(helper, CENTER.below(), Blocks.IRON_ORE);
+        set(helper, CENTER.below(), Blocks.GRASS_BLOCK);
+        set(helper, CENTER.below(2), Blocks.IRON_ORE);
         rejected(helper, "ores are not replaceable foundation ground");
     }
 
@@ -339,6 +356,9 @@ public final class CampGameTests {
                                 + " expected " + helper.absolutePos(CENTER).getY());
                     }
                     var placed = CampPlacer.place(helper.getLevel(), module, site, definition);
+                    boolean weathered = BlockPos.betweenClosedStream(placed.boundingBox())
+                        .anyMatch(pos -> helper.getLevel().getBlockState(pos).is(Blocks.COBWEB));
+                    helper.assertTrue(weathered, id + " retains signs of disrepair at stage " + stage);
                     if (onWater) {
                         int wet = 0;
                         for (int x = 0; x < 7; x++) {

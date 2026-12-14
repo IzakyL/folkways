@@ -336,6 +336,10 @@ public final class CampDirectorGameTests {
             Cleanup.on(helper, () -> rule.set(spawning, helper.getLevel().getServer()));
             colony = ColonyGround.found(helper.getLevel());
             Cleanup.on(helper, colony::raze);
+            // director_platform provides only a floating grass layer. Support the inlaid floors.
+            for (BlockPos pos : BlockPos.betweenClosed(1, 7, 1, 62, 7, 62)) {
+                helper.getLevel().setBlock(helper.absolutePos(pos), Blocks.DIRT.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
             anchor = helper.absolutePos(new BlockPos(32, 9, 32));
             helper.assertTrue(colony.hold(id("test/territory"), new Claimed.Area(Set.of(
                 WorldPos.of(helper.getLevel(), anchor), WorldPos.of(helper.getLevel(), anchor.offset(-1, 0, 0)),
