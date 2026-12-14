@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.vanilla.person;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import io.github.izakyl.folkways.vanilla.droppod.DropPodEntity;
 import io.github.izakyl.folkways.vanilla.person.look.ResidentLook;
 import io.github.izakyl.folkways.vanilla.person.look.ResidentLooks;
 import net.minecraft.client.model.HumanoidModel;
@@ -40,7 +41,15 @@ public final class ResidentRenderer extends LivingEntityRenderer<ResidentEntity,
             MultiBufferSource buffers, int light) {
         drawing = backendFor(resident);
         castLine.begin(resident, pose);
-        drawing.render(resident, yaw, partialTick, pose, buffers, light);
+        if (resident.getVehicle() instanceof DropPodEntity) {
+            // The cabin is 10 pixels across and 26 high. Fit the standing skin or custom rig around its feet.
+            pose.pushPose();
+            pose.scale(.6F, .75F, .6F);
+            drawing.render(resident, yaw, partialTick, pose, buffers, light);
+            pose.popPose();
+        } else {
+            drawing.render(resident, yaw, partialTick, pose, buffers, light);
+        }
         castLine.render(resident, partialTick, pose, buffers, light, entityRenderDispatcher,
             drawing.getRenderOffset(resident, partialTick));
     }

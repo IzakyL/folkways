@@ -258,9 +258,15 @@ public final class DropPodEntity extends Entity {
     }
 
     @Override
+    public boolean shouldRiderSit() {
+        return false;
+    }
+
+    @Override
     protected Vec3 getPassengerAttachmentPoint(Entity passenger, net.minecraft.world.entity.EntityDimensions dimensions,
                                                float partialTick) {
-        return new Vec3(0, .2, 0);
+        // Entity.positionRider subtracts the passenger's hip attachment. Keep the feet on the one-pixel floor.
+        return passenger.getVehicleAttachmentPoint(this).add(0, 1.0 / 16, 0);
     }
 
     @Override
