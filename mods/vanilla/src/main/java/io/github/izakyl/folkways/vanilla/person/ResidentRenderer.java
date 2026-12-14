@@ -68,11 +68,12 @@ public final class ResidentRenderer extends LivingEntityRenderer<ResidentEntity,
     public Vec3 getRenderOffset(ResidentEntity resident, float partialTick) {
         Vec3 offset = backendFor(resident).getRenderOffset(resident, partialTick);
         if (!(resident.getVehicle() instanceof DropPodEntity pod)) return offset;
-        // While a piston carries the cabin its local animation leads the seat's network updates.
-        return pod.movingCabin(partialTick).map(cabin -> {
-            Vec3 origin = new Vec3(resident.xOld, resident.yOld, resident.zOld).lerp(resident.position(), partialTick);
-            return offset.add(cabin.add(0, 1.0 / 16, 0).subtract(origin));
-        }).orElse(offset);
+        // The piston animation and the free-falling cabin both lead the passenger's network updates.
+        // Use the render dispatcher's old positions so both models share one interpolated origin.
+        Vec3 cabin = pod.movingCabin(partialTick).orElseGet(() ->
+            new Vec3(pod.xOld, pod.yOld, pod.zOld).lerp(pod.position(), partialTick));
+        Vec3 origin = new Vec3(resident.xOld, resident.yOld, resident.zOld).lerp(resident.position(), partialTick);
+        return offset.add(cabin.add(0, 1.0 / 16, 0).subtract(origin));
     }
 
     @Override
