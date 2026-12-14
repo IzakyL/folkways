@@ -32,10 +32,20 @@ final class EditorSpace extends ModularUIScreen {
         long now = System.nanoTime();
         double seconds = last < 0 ? 0 : Math.min(0.1, (now - last) / 1e9);
         last = now;
+        scene.advance(seconds);
         if (!typing()) {
             fly(seconds);
         }
         super.render(graphics, mouseX, mouseY, partialTick);
+        if (scene.resizing()) {
+            int steps = scene.resizeSteps();
+            String value = (steps > 0 ? "+" : "") + steps;
+            int wide = font.width(value) + 8;
+            int x = Math.min(mouseX + 12, width - wide - 2);
+            int y = Math.clamp(mouseY - 7, 2, height - 16);
+            graphics.fill(x, y, x + wide, y + 14, 0xE018242D);
+            graphics.drawString(font, value, x + 4, y + 3, 0xFF000000 | ShipLook.PICKED);
+        }
     }
 
     private boolean typing() {
