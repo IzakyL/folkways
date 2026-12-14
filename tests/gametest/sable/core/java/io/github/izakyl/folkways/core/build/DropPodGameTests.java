@@ -288,6 +288,13 @@ public final class DropPodGameTests {
             "actual landing " + pod.position() + " matches estimate " + estimate);
     }
 
+    private static void assertInCabin(GameTestHelper helper, DropPodEntity pod, ResidentEntity rider) {
+        helper.assertTrue(rider.getVehicle() == pod && !pod.shouldRiderSit(), "resident rides upright");
+        Vec3 floor = pod.position().add(0, 1.0 / 16, 0);
+        helper.assertTrue(rider.position().distanceTo(floor) < .001,
+            "feet rest on the cabin floor: " + rider.position() + " vs " + floor);
+    }
+
     private static void assertStanding(GameTestHelper helper, DropPodEntity pod, ResidentEntity rider) {
         var level = helper.getLevel();
         BlockPos feet = rider.blockPosition();
@@ -311,6 +318,7 @@ public final class DropPodGameTests {
         helper.onEachTick(() -> helper.assertTrue(rider.getHealth() == health, "resident took no damage"));
         helper.runAtTickTime(20, () -> {
             helper.assertTrue(rig.pod().docked() && rig.pod().getFirstPassenger() == rider, "passenger stays in loaded pod");
+            assertInCabin(helper, rig.pod(), rider);
             Vec3 estimate = rig.estimate();
             helper.assertTrue(horizontal(estimate, rig.pod().position()) < 1.5
                 && Math.abs(estimate.y - rig.floor().getY() - 1) < .2, "level ship predicts ground directly below");
@@ -413,6 +421,7 @@ public final class DropPodGameTests {
                 helper.assertTrue(elapsed > 0 && Math.abs(distance - elapsed * 3) < .01,
                     "level crew pod drops three blocks per tick, matching Liberate: " + distance + " in " + elapsed);
                 helper.assertTrue(!rig.pod().docked() && !rig.pod().landed(), "saved in flight");
+                assertInCabin(helper, rig.pod(), rider);
                 var position = rig.pod().position();
                 var velocity = rig.pod().getDeltaMovement();
                 var saved = new CompoundTag();
@@ -481,8 +490,7 @@ public final class DropPodGameTests {
             pod.tick();
             pod.positionRider(rider);
             helper.assertTrue(pod.position().distanceTo(before) > 1, "seat followed ship motion");
-            helper.assertTrue(rider.getVehicle() == pod && rider.position().distanceTo(pod.position()) < 2,
-                "resident followed the same seat");
+            assertInCabin(helper, pod, rider);
         });
     }
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 200)
@@ -510,7 +518,7 @@ public final class DropPodGameTests {
                 level.getBlockEntity(piston.west())).generatedSpeed.setValue(-16))
             .thenWaitUntil(() -> {
                 helper.assertTrue(!gate.loaded() && PodBlock.lower(level.getBlockState(pos.above(2))), "pod pulled out");
-                helper.assertTrue(rider.getVehicle() == pod, "the same rider remains seated");
+                helper.assertTrue(rider.getVehicle() == pod, "the same rider stays aboard");
             }).thenSucceed();
     }
 
