@@ -10,4 +10,5 @@ modules = {
     "ship_droppod": [],
     "ship_conservatory": [],
     "ship_fin": [],
+    "ship_reverser": [],
 }

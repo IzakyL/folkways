@@ -36,7 +36,8 @@ final class ShipLook {
     private static final Map<String, Item> ICONS = Map.of("ship_cockpit", Items.COMPASS,
         "ship_corridor", Items.SPRUCE_DOOR, "ship_power", Items.BLAST_FURNACE, "ship_engine", Items.PISTON,
         "ship_lift", Items.ELYTRA, "ship_cabin", Items.RED_BED, "ship_droppod", Items.TNT_MINECART,
-        "ship_conservatory", Items.FLOWERING_AZALEA, "ship_fin", Items.CYAN_BANNER);
+        "ship_conservatory", Items.FLOWERING_AZALEA, "ship_fin", Items.CYAN_BANNER,
+        "ship_reverser", Items.COPPER_INGOT);
 
     private ShipLook() {
     }

@@ -81,6 +81,8 @@ for (const subject of ["buildings", "ship"]) {
             await follow("mount");
           }
           await port("front_drive");
+          await room("reverser");
+          await port("output");
           await room("engine");
           await input.move(client, { x: 230, y: 100 });
           await sleepMs(300);

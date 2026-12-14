@@ -8,6 +8,8 @@ import io.github.izakyl.folkways.core.build.draft.Templates;
 import io.github.izakyl.folkways.core.build.ship.AssemblyDrawing;
 import io.github.izakyl.folkways.core.build.ship.ShipAssemblies;
 import io.github.izakyl.folkways.core.build.ship.ShipAssembly;
+import io.github.izakyl.folkways.core.build.ship.ShipEdits;
+import io.github.izakyl.folkways.core.build.ship.ShipStyles;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.linkage.Linkage;
@@ -76,6 +78,13 @@ public final class ShipModuleGameTests {
         return marked.getFirst();
     }
 
+    private static ShipAssembly dock(ShipAssemblies logic, ShipAssembly assembly, ShipAssembly.Room existing,
+            String port, String pattern, String newPort) {
+        var snap = logic.snap(assembly, new ShipAssembly.End(existing.id(), port), room(pattern), newPort).stream()
+            .filter(ShipAssemblies.Snap::fits).findFirst().orElseThrow();
+        return ShipEdits.add(logic, assembly, snap);
+    }
+
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void raisedLiftClearsTheCorridorAndItsGardens(GameTestHelper helper) {
         var logic = new ShipAssemblies();
@@ -91,9 +100,14 @@ public final class ShipModuleGameTests {
         assembly = attach(logic, assembly, corridor, "front", power, "door");
         for (String side : List.of("left", "right")) {
             assembly = attach(logic, assembly, corridor, side, room("conservatory"), "door");
-            assembly = attach(logic, assembly, power, side + "_mount", room("fin"), "mount");
+            assembly = dock(logic, assembly, power, side + "_mount", "fin", "mount");
         }
-        assembly = attach(logic, assembly, power, "front_drive", room("engine"), "drive");
+        assembly = dock(logic, assembly, power, "front_drive", "reverser", "input");
+        var reverser = assembly.rooms().getLast();
+        assembly = dock(logic, assembly, reverser, "output", "engine", "drive");
+        var check = logic.check(assembly, ShipStyles.of(cockpit.pattern()).orElseThrow(), mod -> true);
+        helper.assertTrue(check.free().isEmpty(), "mounts and shafts join together");
+        helper.assertTrue(check.hints().isEmpty(), "shaft spins agree");
         helper.assertTrue(ShipEditorPackets.refusal(assembly).isEmpty(), "airship accepted");
         helper.succeed();
     }
