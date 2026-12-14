@@ -65,6 +65,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
@@ -77,6 +79,7 @@ final class BuildingEditor {
     private final Minecraft client = Minecraft.getInstance();
     private final ShipScene scene = new ShipScene(false);
     private final DesignLibrary library = DesignLibrary.read();
+    private final DesignCatalogue catalogue = new DesignCatalogue();
     private final UIElement tools = Rows.page();
     private final UIElement side = plate();
     private final Label status = Rows.text(Component.empty());
@@ -170,30 +173,33 @@ final class BuildingEditor {
         Tokens.name(status, KEY + "status");
         var left = plate().layout(l -> l.left(5).width(116));
         var box = Rows.fills(Rows.box());
-        var list = Rows.page();
+        var list = Rows.page().layout(l -> l.gapAll(1));
         list.addChildren(drafts);
-        list.addChildren(Rows.heading(text("blueprints")));
         for (var entry : entries) {
             if (entry.file() != null) {
-                list.addChildren(button(entry.name(), () -> load(entry)));
+                catalogue.add(text("blueprints"), entry.id(), new ItemStack(Items.PAPER), entry.name(),
+                    () -> load(entry), () -> blueprint != null && entry.id().equals(id));
             }
         }
-        list.addChildren(Rows.heading(Component.literal("District")));
         library.districts().keySet().stream().sorted().forEach(key -> {
-            Button pick = button(Component.literal(key.getPath()), () -> load(key, true));
+            Component label = Component.translatableWithFallback("folkways.district.kind." + Tokens.of(key), key.getPath());
+            Button pick = catalogue.add(text("districts"), key, new ItemStack(Items.MAP), label,
+                () -> load(key, true), () -> district != null && key.equals(id));
             Tokens.name(pick, KEY + "district." + Tokens.of(key));
-            list.addChildren(pick);
         });
-        list.addChildren(Rows.heading(Component.literal("Pattern")), action("new", this::create));
         for (Pattern item : library.patterns()) {
-            Button pick = button(word(item.face(), Face.TITLE, Component.literal(item.id().getPath())),
-                () -> load(item.id(), false));
-            Tokens.name(pick, KEY + "pattern." + Tokens.of(item.id()));
-            list.addChildren(pick);
+            var key = item.id();
+            ItemStack icon = key.getPath().startsWith("ship_") ? ShipLook.icon(key)
+                : new ItemStack(item.accepts().contains(Hint.PATH) ? Items.RAIL : Items.BRICKS);
+            Button pick = catalogue.add(category(key), key, icon,
+                word(item.face(), Face.TITLE, Component.literal(key.getPath())), () -> load(key, false),
+                () -> district == null && blueprint == null && key.equals(id));
+            Tokens.name(pick, KEY + "pattern." + Tokens.of(key));
         }
+        TextField search = catalogue.populate(list);
         box.addScrollViewChild(list);
-        left.addChildren(Rows.heading(text("title")), box, Rows.actions(action("fit", this::fit),
-            action("undo", this::undo)));
+        left.addChildren(EditorRail.title(text("title")), action("new", this::create), search, box,
+            Rows.actions(action("fit", this::fit), action("undo", this::undo)));
         side.layout(l -> l.right(5).width(146));
         name.textFieldStyle(s -> s.placeholder(text("name")));
         Tokens.name(name, KEY + "name");
@@ -219,6 +225,19 @@ final class BuildingEditor {
 
     private Component word(Face dictionary, String key, Component fallback) {
         return dictionary.word(client.options.languageCode, key).<Component>map(Component::literal).orElse(fallback);
+    }
+
+    private static Component category(ResourceLocation id) {
+        String path = id.getPath();
+        int slash = path.indexOf('/');
+        if (slash > 0) {
+            String folder = path.substring(0, slash);
+            return Component.translatableWithFallback("folkways.district.choice.style." + folder, folder);
+        }
+        if (path.startsWith("ship_")) {
+            return Component.translatable("folkways.ship_editor.rooms");
+        }
+        return text(path.startsWith("district_") ? "district_parts" : "patterns");
     }
 
     private void create() {
@@ -552,10 +571,11 @@ final class BuildingEditor {
     }
 
     private void panel() {
+        catalogue.highlight();
         side.clearAllChildren();
         side.layout(l -> l.width(editing ? Math.min(340, client.getWindow().getGuiScaledWidth() * 0.48f) : 146));
         var title = scripts.containsKey(id) ? text("new") : Component.literal(id.getPath());
-        side.addChildren(Rows.heading(word(face, Face.TITLE, title)));
+        side.addChildren(EditorRail.title(word(face, Face.TITLE, title)));
         if (!scripts.containsKey(id)) {
             side.addChildren(Rows.note(text("readonly")));
         }
@@ -574,7 +594,15 @@ final class BuildingEditor {
             Draft.Source selection = sources.getOrDefault(picked, Draft.Source.NONE);
             var ordered = schema.settings().stream().sorted(java.util.Comparator.comparing(setting ->
                 !selection.labels().contains(setting.key()) && !selection.role().equals(setting.key()))).toList();
+            boolean inSelection = false;
+            boolean first = true;
             for (Schema.Setting setting : ordered) {
+                boolean matched = selection.labels().contains(setting.key()) || selection.role().equals(setting.key());
+                if (first || inSelection != matched) {
+                    tools.addChildren(EditorRail.section(text(matched ? "selection" : "settings")));
+                    inSelection = matched;
+                    first = false;
+                }
                 var row = Rows.row();
                 var control = DistrictKnobs.control(setting, face, values, this::redraw, opened -> { });
                 Tokens.name(control, KEY + "knob." + setting.key());
@@ -589,6 +617,7 @@ final class BuildingEditor {
                 tools.addChildren(source);
             }
             if (district == null) {
+                tools.addChildren(EditorRail.section(text("assembly")));
                 tools.addChildren(Rows.actions(action("pin", this::pin), action("remove", () -> {
                     if (!parts.isEmpty()) {
                         change(parts::removeLast);
@@ -621,12 +650,17 @@ final class BuildingEditor {
             .forEach(cell -> counts.merge(cell.state().getBlock(), 1, Integer::sum));
         side.clearAllChildren();
         var box = Rows.fills(Rows.box());
-        counts.entrySet().stream().sorted(Map.Entry.<Block, Integer>comparingByValue().reversed()).forEach(entry -> box.addScrollViewChild(
-                Rows.text(entry.getKey().getName().copy().append(" × " + entry.getValue()))));
-        side.addChildren(Rows.heading(text("materials")), box, action("back", this::panel));
+        counts.entrySet().stream().sorted(Map.Entry.<Block, Integer>comparingByValue().reversed()).forEach(entry -> {
+            var row = Rows.row();
+            row.addChildren(Rows.icon(new ItemStack(entry.getKey())), Rows.name(entry.getKey().getName()),
+                Rows.value(Component.literal("× " + entry.getValue())));
+            box.addScrollViewChild(row);
+        });
+        side.addChildren(EditorRail.title(text("materials")), box, action("back", this::panel));
     }
 
     private void geometry() {
+        tools.addChildren(EditorRail.section(text("geometry")));
         if (pattern != null && pattern.accepts().containsAll(Set.of(Hint.ZONE, Hint.PATH))) {
             tools.addChildren(action(path ? "zone" : "path", () -> change(() -> path = !path)));
         }
@@ -666,7 +700,7 @@ final class BuildingEditor {
             }
         }
         if (district == null) {
-            tools.addChildren(Rows.note(text("position")));
+            tools.addChildren(EditorRail.section(text("position")));
             axes(origin, pos -> origin = pos);
         }
     }

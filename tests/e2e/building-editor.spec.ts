@@ -31,6 +31,17 @@ test("building editor previews a scripted cottage and exports a local blueprint"
       await frames(client, 4);
     };
     await press("open");
+    await press("search");
+    await input.key(client, { text: "WALL" });
+    await frames(client, 4);
+    const matches = (await panelElements(client)).filter(e => e.displayed).map(e => e.id);
+    expect(matches).toContain(PREFIX + "pattern.folkways_vanilla.city_wall");
+    expect(matches).not.toContain(PREFIX + "district.folkways_vanilla.residential");
+    const backspace = 259;
+    for (const _ of "WALL") {
+      await input.key(client, { keyCode: backspace });
+    }
+    await frames(client, 4);
     const status = async () => (await panelElements(client)).find(e => e.id === PREFIX + "status")?.text;
     await press("district.folkways_vanilla.residential");
     await expect.poll(status).toContain("4096");

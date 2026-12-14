@@ -168,8 +168,7 @@ public final class ShipEditor {
         scene.onEmpty(this::unpick);
         Tokens.name(scene, TOKEN + ".scene");
 
-        Label named = Rows.name(title.copy().withStyle(net.minecraft.ChatFormatting.BOLD));
-        named.layout(layout -> layout.flexGrow(0).flexShrink(0).heightAuto());
+        UIElement named = EditorRail.title(title);
         name.setValue(target.name(), false);
         name.setTextRegexValidator("[^\\\\:*?\"<>|]{0,64}");
         name.layout(layout -> layout.widthPercent(100).flexShrink(0));
@@ -192,7 +191,7 @@ public final class ShipEditor {
         ScrollerView roomList = Rows.fills(Rows.box());
         rooms.layout(layout -> layout.gapAll(1));
         roomList.addScrollViewChild(rooms);
-        left.addChildren(named, Rows.heading(Component.translatable(TOKEN + ".rooms")), roomsSaying, roomList, legend());
+        left.addChildren(named, EditorRail.section(Component.translatable(TOKEN + ".rooms")), roomsSaying, roomList, legend());
 
         // Clear of the game's toasts, which show at the top right.
         UIElement right = side().layout(layout -> layout.right(EDGE).top(TOASTS).width(CARD));
@@ -200,7 +199,7 @@ public final class ShipEditor {
         UIElement inside = Rows.page();
         card.layout(layout -> layout.gapAll(2));
         checks.layout(layout -> layout.gapAll(1));
-        inside.addChildren(card, Rows.heading(Component.translatable(TOKEN + ".checks")), checks);
+        inside.addChildren(card, EditorRail.section(Component.translatable(TOKEN + ".checks")), checks);
         cardBox.addScrollViewChild(inside);
         right.addChildren(cardBox, name, Rows.actions(fit, undo), Rows.actions(leave, save));
 
@@ -261,7 +260,7 @@ public final class ShipEditor {
     private static UIElement legend() {
         UIElement legend = Rows.page();
         legend.layout(layout -> layout.gapAll(1).flexShrink(0));
-        legend.addChildren(Rows.group(Component.translatable(TOKEN + ".legend")));
+        legend.addChildren(EditorRail.section(Component.translatable(TOKEN + ".legend")));
         for (String type : ShipLook.TYPE_ORDER) {
             legend.addChildren(swatch(ShipLook.typeColor(type), ShipLook.type(type)));
         }
@@ -316,6 +315,9 @@ public final class ShipEditor {
             .map(at -> new BoundingBox(at.getX(), at.getY(), at.getZ(), at.getX(), at.getY(), at.getZ()))).toList());
 
         fillRooms();
+        if (!assembly.rooms().isEmpty() && port.isEmpty()) {
+            outline();
+        }
         fillCard();
         fillChecks();
         told.setText(status);
@@ -401,6 +403,22 @@ public final class ShipEditor {
         })));
     }
 
+    private void outline() {
+        rooms.addChildren(EditorRail.section(Component.translatable(TOKEN + ".onboard", assembly.rooms().size())));
+        int number = 0;
+        for (ShipAssembly.Room placed : assembly.rooms()) {
+            number++;
+            Component label = Component.literal(number + "  ").append(ShipLook.title(placed.pattern()));
+            Button row = EditorRail.entry(ShipLook.icon(placed.pattern()), label, () -> focus(placed.id()));
+            Tokens.name(row, TOKEN + ".placed." + number);
+            row.setActive(drawn.containsKey(placed.id()));
+            if (room.filter(placed.id()::equals).isPresent()) {
+                row.addClass("folkways_selected");
+            }
+            rooms.addChildren(row);
+        }
+    }
+
     // The picked room's ports, free or joined and to what; a free one is picked as in the view.
     private void fillPorts(UUID id) {
         ShipAssembly.Room picked = find(id);
@@ -448,14 +466,8 @@ public final class ShipEditor {
     }
 
     private Button roomButton(ResourceLocation id, Runnable pressed) {
-        Button row = new Button().noText();
+        Button row = EditorRail.entry(ShipLook.icon(id), ShipLook.title(id), pressed);
         Tokens.name(row, TOKEN + ".room." + Tokens.of(id));
-        row.layout(layout -> layout.flexDirection(FlexDirection.ROW).widthPercent(100).height(Rows.ROW_HEIGHT)
-            .flexShrink(0).alignItems(AlignItems.CENTER).gapAll(Rows.GAP - 1).paddingAll(1));
-        row.addClass("folkways_nav");
-        row.setOverflowVisible(false);
-        row.addChildren(Rows.icon(ShipLook.icon(id)), Rows.name(ShipLook.title(id)));
-        row.setOnClick(event -> pressed.run());
         return row;
     }
 
@@ -482,6 +494,7 @@ public final class ShipEditor {
         ShipAssembly.Room picked = find(room.get());
         ShipAssemblies.Geometry geometry = drawn.get(picked.id());
         UIElement head = Rows.row();
+        head.style(s -> s.background(new ColorRectTexture(0x32F2C45A)));
         head.addChildren(Rows.icon(ShipLook.icon(picked.pattern())),
             Rows.name(ShipLook.title(picked.pattern()).copy().withStyle(net.minecraft.ChatFormatting.BOLD)));
         card.addChildren(head, Rows.note(Component.translatable(TOKEN + ".size", geometry.bounds().getXSpan(),
@@ -639,6 +652,7 @@ public final class ShipEditor {
         if (check.hints().isEmpty() && check.routing().isEmpty() && check.problems().isEmpty()) {
             checks.addChildren(line(Component.translatable(TOKEN + ".check.ready"), ShipLook.GOOD, () -> { }));
         }
+        checks.addChildren(EditorRail.section(Component.translatable(TOKEN + ".summary")));
         checks.addChildren(Rows.note(Component.translatable(TOKEN + ".check.free", check.free().size())));
         BoundingBox whole = BoundingBox.encapsulatingBoxes(drawn.values().stream()
             .map(ShipAssemblies.Geometry::bounds).toList()).orElse(null);
