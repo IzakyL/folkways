@@ -8,4 +8,6 @@ modules = {
     "ship_lift": ["aeronautics"],
     "ship_cabin": [],
     "ship_droppod": [],
+    "ship_conservatory": [],
+    "ship_fin": [],
 }
