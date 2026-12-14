@@ -13,6 +13,7 @@ import io.github.izakyl.folkways.core.command.combat.ui.CombatContent;
 import io.github.izakyl.folkways.core.front.api.ui.Cue;
 import io.github.izakyl.folkways.core.front.api.ui.ModeOverlays;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
+import io.github.izakyl.folkways.core.front.client.ColonyHighlightState;
 import io.github.izakyl.folkways.core.front.client.Overhead;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
@@ -1211,7 +1212,12 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         Set<UUID> nextFacilities = new LinkedHashSet<>();
         CombatProjection.Rect area = CombatProjection.Rect.between(startX, startY, endX, endY);
         boolean click = Math.hypot(endX - startX, endY - startY) < 4;
+        // A visible reading belongs to the facility that drew it, even over a different part of the ship.
         if (click) {
+            ColonyHighlightState.controlCardAt(endX, endY).flatMap(CombatController::unit)
+                .filter(unit -> unit.facility().isPresent()).ifPresent(unit -> nextFacilities.add(unit.id()));
+        }
+        if (click && nextFacilities.isEmpty()) {
             double nearest = Double.POSITIVE_INFINITY;
             UUID pointed = null;
             for (LivingEntity resident : residents.values()) {
@@ -1236,7 +1242,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 vehicleAt(endX, endY).ifPresentOrElse(nextVehicles::add,
                     () -> facilityAt(endX, endY).ifPresent(nextFacilities::add));
             }
-        } else {
+        } else if (!click) {
             for (LivingEntity resident : residents.values()) {
                 projection
                     .bounds(resident.getBoundingBox())

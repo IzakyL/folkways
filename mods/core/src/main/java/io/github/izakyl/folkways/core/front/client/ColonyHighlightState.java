@@ -564,7 +564,7 @@ public final class ColonyHighlightState {
             if (site != null && (Overhead.on() || OverheadTools.zoneCardInFirstPerson(zone.delegation()))) {
                 card(Placed.at(minecraft.level, site, partialTick).point(stands.getOrDefault(zone.id(),
                     new Vec3(.5, 1 + CARD_HEAD_ROOM, .5))),
-                    told(zone.delegation(), zone.id(), controlling), camera, look);
+                    told(zone.delegation(), zone.id(), controlling), camera, look, Optional.of(zone.id()));
             }
         }
         for (ColonyPath path : Layer.PATHS.cards() ? PathSelection.paths() : List.<ColonyPath>of()) {
@@ -572,7 +572,7 @@ public final class ColonyHighlightState {
             if (site != null) {
                 card(Placed.at(minecraft.level, site, partialTick).point(stands.getOrDefault(path.id(),
                     new Vec3(.5, PATH_HEAD_ROOM, .5))),
-                    told(path.delegation(), path.id(), controlling), camera, look);
+                    told(path.delegation(), path.id(), controlling), camera, look, Optional.of(path.id()));
             }
         }
         if (Layer.WORKS.cards()) {
@@ -587,7 +587,7 @@ public final class ColonyHighlightState {
                         && PathSelection.paths().stream().noneMatch(path -> path.id().equals(id))
                         && (Overhead.on() || WARNS.contains(id)) && !placarded.contains(id)) {
                     card(Placed.at(minecraft.level, site, partialTick).point(stands.getOrDefault(id,
-                        new Vec3(.5, 1 + CARD_HEAD_ROOM, .5))), lines, camera, WorldCards.Look.INFO);
+                        new Vec3(.5, 1 + CARD_HEAD_ROOM, .5))), lines, camera, WorldCards.Look.INFO, Optional.of(id));
                 }
             });
         }
@@ -662,10 +662,16 @@ public final class ColonyHighlightState {
     }
 
     private static void card(Vec3 anchor, List<Line> lines, Vec3 camera) {
-        card(anchor, lines, camera, WorldCards.Look.PLACARD);
+        card(anchor, lines, camera, WorldCards.Look.PLACARD, Optional.empty());
     }
 
-    private static void card(Vec3 anchor, List<Line> lines, Vec3 camera, WorldCards.Look look) {
+    /** The facility whose control-side reading was visible at this point in the last world frame. */
+    public static Optional<UUID> controlCardAt(double x, double y) {
+        return controlling() ? WorldCards.controlCardAt(x, y) : Optional.empty();
+    }
+
+    private static void card(Vec3 anchor, List<Line> lines, Vec3 camera, WorldCards.Look look,
+            Optional<UUID> facility) {
         if (lines == null || lines.isEmpty() || anchor.distanceTo(camera) > CARD_RANGE) {
             return;
         }
@@ -673,7 +679,7 @@ public final class ColonyHighlightState {
         if (!rows.isEmpty()) {
             float scale = Overhead.on() ? Math.max(CARD_SCALE, (float) anchor.distanceTo(camera) * SCALE_PER_BLOCK)
                 : CARD_SCALE;
-            WorldCards.queue(anchor, rows, scale, look, camera);
+            WorldCards.queue(anchor, rows, scale, look, camera, controlling() ? facility : Optional.empty());
         }
     }
 

@@ -17,6 +17,8 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -71,6 +73,9 @@ final class WorldCards {
     private static final float ITEM_DEPTH = 1.0F;
     private static final float ITEM_LIFT = 0.5F;
     private static final float COUNT_SCALE = 0.5F;
+    // Limit a cluster to the declared row and four above it, and never lift it by more than a quarter screen.
+    private static final int READING_ROWS = 5;
+    private static final float MOST_LIFT = 0.25F;
     // The most of the screen's height and width one card may take, however near it stands: closer, it draws smaller.
     private static final float MOST_HEIGHT = 0.4F;
     private static final float MOST_WIDTH = 0.5F;
@@ -83,6 +88,7 @@ final class WorldCards {
 
     private static final List<Queued> QUEUE = new ArrayList<>();
 
+    private static final List<Reading> READINGS = new ArrayList<>();
     private static final Map<String, CardBackdrop.Ink> INKS = new HashMap<>();
 
     private WorldCards() {
@@ -90,7 +96,21 @@ final class WorldCards {
 
     /** Holds a card for this frame's {@link #flush}, which decides whether it is drawn at all. */
     static void queue(Vec3 anchor, List<Row> rows, float scale, Look look, Vec3 camera) {
-        QUEUE.add(new Queued(anchor, rows, scale, look, anchor.distanceToSqr(camera)));
+        queue(anchor, rows, scale, look, camera, Optional.empty());
+    }
+
+    static void queue(Vec3 anchor, List<Row> rows, float scale, Look look, Vec3 camera, Optional<UUID> facility) {
+        QUEUE.add(new Queued(anchor, rows, scale, look, anchor.distanceToSqr(camera), facility));
+    }
+
+    private record Reading(UUID facility, float left, float top, float right, float bottom) {
+        boolean contains(double x, double y) {
+            return left <= x && x < right && top <= y && y < bottom;
+        }
+    }
+
+    static Optional<UUID> controlCardAt(double x, double y) {
+        return READINGS.stream().filter(reading -> reading.contains(x, y)).map(Reading::facility).findFirst();
     }
 
     /**
@@ -102,6 +122,7 @@ final class WorldCards {
      * ({@link ActionBarRoom}). Each card is flushed on its own.
      */
     static void flush(Minecraft minecraft, PoseStack poseStack, Vec3 camera) {
+        READINGS.clear();
         if (QUEUE.isEmpty()) {
             // Nothing on screen this frame: no card's ink is carried over to ease from when one comes back.
             INKS.clear();
@@ -137,7 +158,18 @@ final class WorldCards {
         poseStack.translate(-camera.x, -camera.y, -camera.z);
         float[] screen = viewPlane(minecraft, new ScreenRectangle(0, 0, minecraft.getWindow().getGuiScaledWidth(),
             minecraft.getWindow().getGuiScaledHeight()));
+        float pixelsX = minecraft.getWindow().getGuiScaledWidth() / (screen[2] - screen[0]);
+        float pixelsY = minecraft.getWindow().getGuiScaledHeight() / (screen[3] - screen[1]);
         for (Queued queuedCard : queued) {
+            // A facility outside the view must not acquire a label clamped over another one at the edge.
+            if (queuedCard.facility().isPresent()) {
+                Vector3f point = toView.transform(queuedCard.anchor().subtract(camera).toVector3f());
+                float depth = -point.z();
+                if (depth <= 0 || point.x() < screen[0] * depth || point.x() > screen[2] * depth
+                        || point.y() < screen[1] * depth || point.y() > screen[3] * depth) {
+                    continue;
+                }
+            }
             LookCardLayout.Laid laid = LookCardLayout.of(minecraft.font, queuedCard.rows());
             Queued card = fitted(queuedCard, laid, view, camera, toView, screen);
             Vec3[] spots = spots(view, card, laid);
@@ -145,12 +177,27 @@ final class WorldCards {
             if (hidden == spots.length) {
                 continue;
             }
+            // Check visibility at the declared place before making room, so a hidden label stays hidden.
+            if (card.facility().isPresent()) {
+                Queued placed = arrange(card, laid, view, camera, toView, screen, shown, 2 / pixelsX);
+                if (placed != card) {
+                    card = placed;
+                    spots = spots(view, card, laid);
+                    hidden = hidden(minecraft.level, view.getPosition(), spots);
+                    if (hidden == spots.length) {
+                        continue;
+                    }
+                }
+            }
             float[] rect = screenRect(card, laid, camera, toView);
             if (rect != null && shown.stream().anyMatch(other -> overlaps(rect, other))) {
                 continue;
             }
             if (rect != null) {
                 shown.add(rect);
+                card.facility().ifPresent(id -> READINGS.add(new Reading(id,
+                    (rect[0] - screen[0]) * pixelsX, (screen[3] - rect[3]) * pixelsY,
+                    (rect[2] - screen[0]) * pixelsX, (screen[3] - rect[1]) * pixelsY)));
             }
             // Known by where it was queued, not where it was lowered to, so its ink eases on as it moves.
             String key = key(queuedCard);
@@ -291,17 +338,63 @@ final class WorldCards {
             .subtract(new Vec3(view.getLeftVector()).scale(right * depth)));
     }
 
+    // First slide a reading a little, keeping its declared point underneath. When there is no such gap,
+    // try the row above its neighbours. Give up where a card would drift too far from its facility.
+    private static Queued arrange(Queued card, LookCardLayout.Laid laid, Camera view, Vec3 camera,
+            Quaternionf toView, float[] screen, List<float[]> shown, float gap) {
+        float[] rect = screenRect(card, laid, camera, toView);
+        float width = rect[2] - rect[0];
+        float centre = (rect[0] + rect[2]) / 2;
+        float base = rect[1];
+        float margin = TOP_MARGIN * (screen[3] - screen[1]);
+        float limit = Math.min(screen[3] - margin - rect[3], MOST_LIFT * (screen[3] - screen[1]));
+        for (int row = 0; row < READING_ROWS; row++) {
+            float left = screen[0] + margin;
+            float right = screen[2] - margin;
+            float next = rect[1];
+            for (float[] other : shown) {
+                if (other[1] >= rect[3] || other[3] <= rect[1]) {
+                    continue;
+                }
+                if (other[2] <= centre) {
+                    left = Math.max(left, other[2] + gap);
+                } else {
+                    right = Math.min(right, other[0] - gap);
+                }
+                if (overlaps(rect, other)) {
+                    next = Math.max(next, other[3] + gap);
+                }
+            }
+            float slide = Mth.clamp(rect[0], left, right - width) - rect[0];
+            if (right - left >= width && Math.abs(slide) <= width / 3) {
+                if (row == 0 && slide == 0) {
+                    return card;
+                }
+                float depth = -toView.transform(card.anchor().subtract(camera).toVector3f()).z();
+                return card.withAnchor(card.anchor().add(new Vec3(view.getUpVector()).scale((rect[1] - base) * depth))
+                    .subtract(new Vec3(view.getLeftVector()).scale(slide * depth)));
+            }
+            if (next <= rect[1] || next - base > limit) {
+                break;
+            }
+            rect[3] += next - rect[1];
+            rect[1] = next;
+        }
+        return card;
+    }
+
     private static boolean overlaps(float[] a, float[] b) {
         return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
     }
 
-    private record Queued(Vec3 anchor, List<Row> rows, float scale, Look look, double distanceSqr) {
+    private record Queued(Vec3 anchor, List<Row> rows, float scale, Look look, double distanceSqr,
+            Optional<UUID> facility) {
         Queued withScale(float scale) {
-            return new Queued(anchor, rows, scale, look, distanceSqr);
+            return new Queued(anchor, rows, scale, look, distanceSqr, facility);
         }
 
         Queued withAnchor(Vec3 anchor) {
-            return new Queued(anchor, rows, scale, look, distanceSqr);
+            return new Queued(anchor, rows, scale, look, distanceSqr, facility);
         }
     }
 
