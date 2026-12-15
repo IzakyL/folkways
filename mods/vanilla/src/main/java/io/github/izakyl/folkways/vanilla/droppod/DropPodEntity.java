@@ -382,7 +382,10 @@ public final class DropPodEntity extends Entity implements SupplyCrate {
                 if (landedTicks < RELEASE_AT) return;
             }
             if (getFirstPassenger() != null) disembark();
-            if (landedTicks >= 600 && getFirstPassenger() == null && supplies.isEmpty()) discard();
+            if (landedTicks >= 600 && getFirstPassenger() == null) {
+                if (kind() == PodBlock.Kind.SUPPLY) spill();
+                else discard();
+            }
             return;
         }
         Vec3 velocity = getDeltaMovement();
@@ -419,10 +422,7 @@ public final class DropPodEntity extends Entity implements SupplyCrate {
             return;
         }
         disembark();
-        if (kind() == PodBlock.Kind.SUPPLY) {
-            owner().flatMap(id -> Colonies.of(server.getServer(), id))
-                .ifPresent(owner -> PodSupplies.restock(server, owner, this));
-        } else if (kind() == PodBlock.Kind.EMPLACEMENT) {
+        if (kind() == PodBlock.Kind.EMPLACEMENT) {
             try {
                 if (!cargo().isEmpty()) {
                     io.github.izakyl.folkways.vanilla.droppod.liberate.LiberatePayload.deliver(
