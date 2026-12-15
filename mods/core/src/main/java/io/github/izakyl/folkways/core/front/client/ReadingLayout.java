@@ -255,32 +255,59 @@ final class ReadingLayout {
                 }
             }
         }
-        // Nowhere to stand: counted on the nearest card shown, or, with none to count it on, shown where it is.
-        int nearest = -1;
-        double best = Double.POSITIVE_INFINITY;
-        for (int index = 0; index < placed.size(); index++) {
-            Rect rect = placed.get(index).rect();
-            double dx = Math.max(0, Math.max(rect.left() - x, x - rect.right()));
-            double dy = Math.max(0, Math.max(rect.top() - y, y - rect.bottom()));
-            double distance = dx * dx + dy * dy;
-            if (distance < best && !(placed.get(index).unit() instanceof Unit.Edge) == !(unit instanceof Unit.Edge)) {
-                best = distance;
-                nearest = index;
-            }
-        }
+        // Nowhere to stand: counted on the nearest card shown, or, with none to count it on, shown where it is. A "+N"
+        // makes its card bigger, so the card grows in place and the count goes to the nearest one with room to grow.
         int count = unit instanceof Unit.Folded || unit instanceof Unit.Edge ? unit.entries().size() : 1;
         if (unit instanceof Unit.Header) {
             count = 0;
         }
-        if (nearest >= 0) {
-            Placed host = placed.get(nearest);
-            placed.set(nearest, host.withMore(host.more() + count));
+        List<Integer> hosts = new ArrayList<>();
+        for (int index = 0; index < placed.size(); index++) {
+            if (!(placed.get(index).unit() instanceof Unit.Edge) == !(unit instanceof Unit.Edge)) {
+                hosts.add(index);
+            }
+        }
+        float fromX = x;
+        float fromY = y;
+        hosts.sort(Comparator.comparingDouble(index -> {
+            Rect rect = placed.get(index).rect();
+            double dx = Math.max(0, Math.max(rect.left() - fromX, fromX - rect.right()));
+            double dy = Math.max(0, Math.max(rect.top() - fromY, fromY - rect.bottom()));
+            return dx * dx + dy * dy;
+        }));
+        if (!hosts.isEmpty()) {
+            for (int index : hosts) {
+                Placed host = placed.get(index);
+                Rect grown = grown(host, host.more() + count, measure, screen);
+                if (grown.equals(host.rect()) || grid.near(grown).stream()
+                        .noneMatch(other -> !other.equals(host.rect()) && other.overlaps(grown))) {
+                    grid.add(grown);
+                    placed.set(index, new Placed(host.unit(), host.tier(), grown, host.more() + count, host.dimmed()));
+                    return;
+                }
+            }
+            // No card has room to grow: the nearest counts it anyway, rather than dropping it.
+            Placed host = placed.get(hosts.getFirst());
+            placed.set(hosts.getFirst(), host.withMore(host.more() + count));
             return;
         }
         Size size = measure.size(unit, Tier.DOT, 0);
         Rect rect = new Rect(x - size.width() / 2, y - size.height(), x + size.width() / 2, y);
         grid.add(rect);
         placed.add(new Placed(unit, Tier.DOT, rect, 0, dimmed));
+    }
+
+    // A placed card measured again with its "+N": as wide about the same middle and as tall up from the same foot,
+    // kept on the screen.
+    private static Rect grown(Placed host, int more, Measure measure, Rect screen) {
+        Rect rect = host.rect();
+        Size size = measure.size(host.unit(), host.tier(), more);
+        float width = Math.max(rect.width(), size.width());
+        float height = Math.max(rect.height(), size.height());
+        float middle = (rect.left() + rect.right()) / 2;
+        float left = clamp(middle - width / 2, screen.left(), Math.max(screen.left(), screen.right() - width));
+        float top = clamp(rect.bottom() - height, screen.top(), Math.max(screen.top(), screen.bottom() - height));
+        return new Rect(left, top, left + width, top + height);
     }
 
     /**

@@ -112,6 +112,32 @@ public class ReadingLayoutTest {
     }
 
     @Test
+    public void aCardCountingTheRestGrowsWithoutCoveringItsNeighbours() {
+        // As the real cards do, a "+N" adds a row to a whole card and a word to a line.
+        ReadingLayout.Measure measure = (unit, tier, more) -> switch (tier) {
+            case FULL -> new Size(80, more > 0 ? 52 : 40);
+            case LINE -> new Size(more > 0 ? 76 : 60, 12);
+            case DOT -> new Size(more > 0 ? 14 : 6, 6);
+        };
+        List<Entry> entries = new ArrayList<>();
+        for (int at = 0; at < 16; at++) {
+            entries.add(entry(230 + at % 4 * 6, 120 + at / 4 * 6, 20));
+        }
+        List<Placed> placed = ReadingLayout.lay(entries, Set.of(), List.of(), WIDTH, HEIGHT, measure, RULES);
+        assertEquals(entries.size(), accounted(placed));
+        assertTrue(placed.stream().anyMatch(each -> each.more() > 0));
+        for (Placed each : placed) {
+            Size size = measure.size(each.unit(), each.tier(), each.more());
+            assertEquals("a card's rectangle holds its +N", size.height(), each.rect().height(), 0.01);
+        }
+        for (int one = 0; one < placed.size(); one++) {
+            for (int other = one + 1; other < placed.size(); other++) {
+                assertFalse("cards overlap", placed.get(one).rect().overlaps(placed.get(other).rect()));
+            }
+        }
+    }
+
+    @Test
     public void warningsComeFirstAndAreNeverLessThanALine() {
         Entry near = entry(240, 135, 10);
         Entry warning = with(entry(240, 135, 120), Optional.empty(), true, false, false);
