@@ -1753,5 +1753,6 @@
   "folkways.ship_editor.ports.hint": "Click a free port to add a room there",
   "folkways.ship_editor.check.mass": "Mass: about %s",
   "folkways.ship_editor.check.balance": "Centre of mass: %s blocks off the middle (gold cross)",
-  "folkways.ship_editor.port.state": "%s — %s"
+  "folkways.ship_editor.port.state": "%s — %s",
+  "folkways.ship_editor.port.hoist": "ammunition hoist"
 }

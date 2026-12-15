@@ -1753,5 +1753,6 @@
   "folkways.ship_editor.ports.hint": "點擊空閒接口，在此加入艙室",
   "folkways.ship_editor.check.mass": "質量：約 %s",
   "folkways.ship_editor.check.balance": "質心：偏離中心 %s 格（金色十字）",
-  "folkways.ship_editor.port.state": "%s——%s"
+  "folkways.ship_editor.port.state": "%s——%s",
+  "folkways.ship_editor.port.hoist": "彈藥提升井"
 }

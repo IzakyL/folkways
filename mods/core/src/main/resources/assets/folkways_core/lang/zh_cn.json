@@ -1753,5 +1753,6 @@
   "folkways.ship_editor.ports.hint": "点击空闲接口，在此添加舱室",
   "folkways.ship_editor.check.mass": "质量：约 %s",
   "folkways.ship_editor.check.balance": "质心：偏离中心 %s 格（金色十字）",
-  "folkways.ship_editor.port.state": "%s——%s"
+  "folkways.ship_editor.port.state": "%s——%s",
+  "folkways.ship_editor.port.hoist": "弹药提升井"
 }

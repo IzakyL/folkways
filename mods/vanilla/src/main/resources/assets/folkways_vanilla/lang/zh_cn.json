@@ -1075,5 +1075,9 @@
   "block.folkways_vanilla.emplacement_pod": "布防舱",
   "folkways.drop_pod.named": "%s（%s）",
   "folkways.drop_pod.blocked_below": "%s 的空投发射闸：下方被阻挡",
-  "folkways.drop_pod.blocked_above": "%s 的空投发射闸：管腔被阻挡"
+  "folkways.drop_pod.blocked_above": "%s 的空投发射闸：管腔被阻挡",
+  "block.folkways_vanilla.gun_director": "火炮指挥仪",
+  "block.folkways_vanilla.bomb_rack": "炸弹挂架",
+  "block.folkways_vanilla.winch_drum": "绞车卷筒",
+  "block.folkways_vanilla.spotting_scope": "观测镜"
 }
