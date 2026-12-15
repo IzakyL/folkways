@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
@@ -75,6 +76,10 @@ public final class Patterns {
         sourcePacks = Map.copyOf(packs);
         report(packs, refused);
         LOGGER.info("{} pattern(s) loaded", library.size());
+        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+        if (server != null) {
+            PatternPackets.offerToEveryone(server);
+        }
     }
 
     // A file that defines no draw is a library the others load, and is neither an entry nor turned away.

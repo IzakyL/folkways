@@ -30,7 +30,7 @@ import net.minecraft.world.item.ItemStack;
  * A district's settings as rows, using the same controls and pickers as the drawing page.
  * A pattern or kind's own words take precedence over the locale catalogs.
  */
-public final class DistrictKnobs {
+final class DistrictKnobs {
 
     static final String TOKEN = "folkways.district.knob";
     private static final int CONTROL_MIN = 28;
@@ -46,7 +46,12 @@ public final class DistrictKnobs {
         for (Schema.Setting setting : settings.schema().settings()) {
             Face face = settings.faces().getOrDefault(setting.key(), Face.plain());
             UIElement row = Rows.row();
-            UIElement control = control(setting, face, values, changed, opened);
+            UIElement control = switch (setting) {
+                case Schema.Setting.Flag flag -> flag(flag, values, changed);
+                case Schema.Setting.Count count -> count(count, values, changed);
+                case Schema.Setting.Choice choice -> choice(choice, face, values, changed, opened);
+                case Schema.Setting.Items items -> items(items, face, values, changed, opened);
+            };
             Tokens.name(control, token + "." + setting.key());
             ItemStack icon = stackOf(setting.icon());
             if (!icon.isEmpty() && !setting.icon().getPath().equals("paper")) {
@@ -60,17 +65,6 @@ public final class DistrictKnobs {
             rows.add(row);
         }
         return rows;
-    }
-
-    /** The control alone for one knob, as the rows use it; other windows lay it in rows of their own. */
-    public static UIElement control(Schema.Setting setting, Face face, KnobValues values, Runnable changed,
-            Consumer<Dialog> opened) {
-        return switch (setting) {
-            case Schema.Setting.Flag flag -> flag(flag, values, changed);
-            case Schema.Setting.Count count -> count(count, values, changed);
-            case Schema.Setting.Choice choice -> choice(choice, face, values, changed, opened);
-            case Schema.Setting.Items items -> items(items, face, values, changed, opened);
-        };
     }
 
     private static Component word(Face face, String key, Component fallback) {

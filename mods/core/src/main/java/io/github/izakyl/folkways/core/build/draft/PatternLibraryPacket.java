@@ -12,8 +12,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import org.slf4j.Logger;
 
-public record PatternLibraryPacket(Map<ResourceLocation, String> sources,
-        Map<ResourceLocation, String> districts) implements CustomPacketPayload {
+public record PatternLibraryPacket(Map<ResourceLocation, String> sources) implements CustomPacketPayload {
 
     static final int MAX_PATTERNS = 256;
     static final int MAX_SOURCE = Profile.MAX_PATTERN_SOURCE;
@@ -26,7 +25,6 @@ public record PatternLibraryPacket(Map<ResourceLocation, String> sources,
         StreamCodec.ofMember(PatternLibraryPacket::encode, PatternLibraryPacket::decode);
 
     public PatternLibraryPacket {
-        districts = Map.copyOf(districts);
         sources = Collections.unmodifiableMap(new LinkedHashMap<>(sources));
     }
 
@@ -51,12 +49,7 @@ public record PatternLibraryPacket(Map<ResourceLocation, String> sources,
     }
 
     private void encode(RegistryFriendlyByteBuf buffer) {
-        write(buffer, sources);
-        write(buffer, districts);
-    }
-
-    private static void write(RegistryFriendlyByteBuf buffer, Map<ResourceLocation, String> library) {
-        List<Map.Entry<ResourceLocation, String>> fitting = library.entrySet().stream()
+        List<Map.Entry<ResourceLocation, String>> fitting = sources.entrySet().stream()
             .filter(entry -> entry.getValue().length() <= MAX_SOURCE)
             .limit(MAX_PATTERNS)
             .toList();
@@ -68,17 +61,13 @@ public record PatternLibraryPacket(Map<ResourceLocation, String> sources,
     }
 
     private static PatternLibraryPacket decode(RegistryFriendlyByteBuf buffer) {
-        return new PatternLibraryPacket(read(buffer), read(buffer));
-    }
-
-    private static Map<ResourceLocation, String> read(RegistryFriendlyByteBuf buffer) {
         int count = Math.min(buffer.readVarInt(), MAX_PATTERNS);
         Map<ResourceLocation, String> sources = new LinkedHashMap<>();
         for (int index = 0; index < count; index++) {
             ResourceLocation id = buffer.readResourceLocation();
             sources.put(id, buffer.readUtf(MAX_SOURCE));
         }
-        return sources;
+        return new PatternLibraryPacket(sources);
     }
 
     @Override

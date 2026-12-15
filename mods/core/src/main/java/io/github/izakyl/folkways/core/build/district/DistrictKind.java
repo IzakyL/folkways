@@ -129,7 +129,7 @@ public record DistrictKind(ResourceLocation id, Layer layer, Schema knobs, Face 
         return parse(id, source, wanted -> Optional.ofNullable(Patterns.sources().get(wanted)));
     }
 
-    public static DistrictKind parse(ResourceLocation id, String source,
+    static DistrictKind parse(ResourceLocation id, String source,
             Function<ResourceLocation, Optional<String>> libraries) {
         Map<String, Object> vocabulary = new LinkedHashMap<>(Pattern.postVocabulary());
         vocabulary.put("variant", new StarlarkCallable() {

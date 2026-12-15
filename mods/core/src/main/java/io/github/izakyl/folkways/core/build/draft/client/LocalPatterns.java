@@ -55,12 +55,6 @@ public final class LocalPatterns {
         return mine != null && !Objects.equals(mine, Patterns.sources().get(pattern.id()));
     }
 
-    public static Map<ResourceLocation, String> sources() {
-        Map<ResourceLocation, String> result = new LinkedHashMap<>(Patterns.sources());
-        result.putAll(own);
-        return Map.copyOf(result);
-    }
-
     public static List<Pattern> available() {
         Map<ResourceLocation, Pattern> byId = new LinkedHashMap<>();
         for (Pattern offered : Patterns.all()) {
