@@ -115,8 +115,8 @@ In **Control**, select a gate in a built drop pod bay to see the predicted landi
 When squad members are in ready gates aboard an airship, **Launch** on the squad card fires just those gates.
 Riders keep their squad and resume its orders after landing.
 
-A Supply Pod restocks residents of the launcher's colony within eight blocks on impact. It supplies ammunition
-for their weapons and food for their rations. Leftovers stay in the pod until taken or dropped by breaking it.
+After landing, a Supply Pod serves as a temporary store for the launcher's colony. Residents can collect supplies
+there until the pod expires. Breaking the pod or letting it expire drops the remaining items.
 
 Residents stand in the Crew Pod. On impact, the pod sinks into the ground, its roof slides open and a platform lifts the resident to the surface. From a hovering ship, pods descend at three blocks per tick, matching the default Liberate speed.
 Vanilla optionally supports Create: Liberate 26.2.607-fix1 for the **Emplacement Pod**.
