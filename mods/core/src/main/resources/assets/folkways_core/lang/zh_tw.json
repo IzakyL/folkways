@@ -234,6 +234,8 @@
   "folkways.book.settings.colony": "殖民地",
   "folkways.book.settings.modules": "產業",
   "folkways.book.settings.trades": "職業工具",
+  "folkways.cards.group.building": "建築",
+  "folkways.cards.group.ship": "飛船 %s",
   "folkways.card.made": "過去一天產出",
   "folkways.card.made.none": "過去一天暫無產出",
   "folkways.card.made.dash": "-",
