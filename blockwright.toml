@@ -358,6 +358,9 @@ sodium = { target = ["client"] }
 iris = { target = ["client"] }
 sable = { target = ["server", "client"] }
 create-aeronautics = { target = ["server", "client"] }
+# The gun deck and magazine wait on Create Big Cannons.
+createbigcannons = { target = ["server", "client"] }
+ritchiesprojectilelib = { target = ["server", "client"] }
 
 # The assistant promo: the usual light, camera and sound, a Chinese client with the assistant on K, and Create Big
 # Cannons and Let it Walk! for the machines it calibrates.

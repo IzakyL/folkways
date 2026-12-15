@@ -95,19 +95,20 @@ def score(output, seconds):
 
 # Chapter, take, title, playback speed. The copy sits in the strip just inside the left toolbar.
 SHOTS = [
+    ("buildings", "hold", "FOLKWAYS    /    建筑编辑器", "从目录拿起部件，跟手吸附到墙面", 1.08),
+    ("buildings", "handles", "01    /    手柄", "拖箭头移动，拖面手柄改尺寸", 1.0),
+    ("buildings", "windows", "02    /    窗口", "顶栏只留常用功能，方块统计和源码按需打开", 1.1),
+    ("ship", "hold", "FOLKWAYS    /    飞艇编辑器", "拿起舱室，吸附到能接上的接口", 1.08),
+    ("ship", "combat", "03    /    战斗舱室", "炮甲板、弹药库、炸弹舱、空投舱室", 1.3),
+    ("ship", "refuse", "04    /    接不上", "救援绞盘放不下：标红，并说明原因", 1.25),
+    ("ship", "layers", "05    /    图层", "接口、重心分别开关", 1.2),
+    ("buildings", "district", "06    /    区划", "打开即铺满，重掷换一批建筑", 1.8),
+    ("buildings", "lock", "07    /    锁定", "锁住满意的地块，旁边的逐个换", 3.2),
+    ("buildings", "brush", "08    /    排除格", "用画笔圈出不建的地", 3.0),
     ("buildings", "workshops", "FOLKWAYS    /    自动布线", "让两座工坊共用传动轴和线缆", 1.04),
-    ("buildings", "xray", "01    /    布线透视    ·    RS2", "沿着红线找到仓储接口", 1.0),
-    ("buildings", "reroute", "02    /    机械动力", "抬高风扇，传动轴自动改道", 1.0),
-    ("buildings", "branch", "03    /    扩建", "第三座工坊接入两套网络", 1.05),
-    ("buildings", "dock", "FOLKWAYS    /    建筑编辑器", "为系泊塔换上蓝色气囊", 1.14),
-    ("buildings", "cottage", "04    /    材料", "换上深板岩瓦", 1.2),
-    ("buildings", "wall", "05    /    尺寸", "拖动手柄，加高城墙", 1.04),
-    ("buildings", "district", "06    /    街区", "在地块上试放不同的住宅", 1.24),
-    ("buildings", "script", "07    /    Starlark", "用脚本建一座塔", 1.16),
-    ("ship", "bridge", "FOLKWAYS    /    飞艇编辑器", "挂上升力气囊", 1.16),
-    ("ship", "gardens", "08    /    通道", "两翼接入空中花房", 1.2),
-    ("ship", "drive", "09    /    舱室布线", "透视动力舱的传动轴", 1.0),
-    ("ship", "fins", "10    /    挂载", "尾翼与反转齿轮舱", 1.18),
+    ("buildings", "xray", "09    /    管线图层", "其余方块压暗，管线穿墙可见", 1.0),
+    ("buildings", "reroute", "10    /    机械动力", "抬高风扇，传动轴自动改道", 1.0),
+    ("buildings", "branch", "11    /    扩建", "第三座工坊接入两套网络", 1.05),
     ("ship", "flight", "", "", 1.0),
 ]
 
