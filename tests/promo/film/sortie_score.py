@@ -1,7 +1,8 @@
 # /// script
 # dependencies = ["numpy>=2.0"]
 # ///
-"""Skyward, an original 23-bar cue for the pod film: three bars over the map, then the cue proper.
+"""Skyward, an original 42-bar cue for the sortie film: three bars over the map, then the cue proper in two
+passes, the raid and the extraction.
 
 Render with uv run sortie_score.py output.wav.
 """
@@ -14,7 +15,7 @@ import numpy as np
 RATE = 48000
 BEAT = 60 / 120
 INTRO = 3
-BARS = INTRO + 20
+BARS = INTRO + 39
 LENGTH = round(BARS * 4 * BEAT * RATE)
 TAU = math.tau
 rng = np.random.default_rng(607)
@@ -126,7 +127,14 @@ F = (29, 53, 57, 60, 69)
 C = (36, 52, 55, 62, 72)
 G = (31, 50, 58, 62, 67)
 A = (33, 52, 57, 61, 67)
-CHORDS = [DM, DM, BB, G, A, DM, BB, F, C, G, BB, A, BB, DM, F, C, BB, C, DM]
+# The raid, then the extraction: the second pass climbs once more before it settles on D minor.
+CHORDS = [DM, DM, BB, G, A, DM, BB, F, C, G, BB, A, BB, DM, F, C, BB, C,
+          DM, BB, G, A, DM, BB, F, C, G, BB, A, BB, DM, F, C, BB, C, G, A, DM]
+FINAL = len(CHORDS) - 1
+BREAKS = (4, 11, 22, 29)
+FILLS = (4, 11, 17, 22, 29, 36)
+# The second pass repeats the theme a whole statement later.
+REPEAT = 18 * 4
 
 
 def opening():
@@ -143,13 +151,14 @@ def opening():
 def score():
     for bar, (root, *chord) in enumerate(CHORDS):
         start = bar * 4
-        lift = 1 if bar < 5 else 1.24 if bar < 12 else 1.54
-        length = 7 if bar == 18 else 2.6 if bar in (4, 11) else 4
+        lift = (1 if bar < 5 else 1.24 if bar < 12 else 1.54 if bar < 18 else 1.12 if bar < 23
+                else 1.36 if bar < 30 else 1.6)
+        length = 7 if bar == FINAL else 2.6 if bar in BREAKS else 4
         for key, pan in zip(chord, [-.28, .45, -.52, .24]):
             section(start, key, length, .064 * lift, pan)
         bass(start, root, length - .12, .24 * lift)
         drum(start, .57 * lift)
-        if bar == 18:
+        if bar == FINAL:
             break
         # The machine pulse opens out from muted eighths to a full broken chord.
         for step, degree in enumerate([0, 1, 0, 2, 1, 0, 2, 1]):
@@ -168,17 +177,18 @@ def score():
         if bar >= 5:
             snare(start + 2, .31 * lift)
             drum(start + 2.02, .32 * lift, 110, -.18)
-        if 12 <= bar <= 17:
+        if 12 <= bar <= 17 or 30 <= bar <= 36:
             drum(start + .75, .28, 98, .36)
             drum(start + 2.5, .42, 63)
             snare(start + 3.75, .12)
-        if bar in (4, 11, 17):
+        if bar in FILLS:
             for index in range(6):
                 snare(start + 2 + index * .25, .08 + index * .042)
 
     # A high signal before departure, then its answer in horns over the flight.
     for at, key in [(0, 81), (1.5, 76), (3, 77), (6, 74), (8, 81), (9.5, 77),
-                    (11, 74), (14, 79), (16, 76), (18, 73), (72, 81), (73.5, 76), (75, 74)]:
+                    (11, 74), (14, 79), (16, 76), (18, 73), (72, 81), (73.5, 76), (75, 74),
+                    (FINAL * 4, 81), (FINAL * 4 + 1.5, 76), (FINAL * 4 + 3, 74)]:
         pluck(at, key, .135, -.26 if at % 2 else .29, bell=True)
     theme = [
         (20, 62, 2.8), (23, 65, .9), (24, 69, 2.4), (26.5, 67, .46), (27, 65, .9),
@@ -189,11 +199,14 @@ def score():
         (64, 77, 2.83), (67, 74, .88), (68, 72, 1.44), (69.5, 67, 1.2), (71, 76, .77),
         (72, 74, 4.7),
     ]
-    for at, key, length in theme:
-        section(at, key - 12, length, .186, -.08, brass=True)
-        section(at, key, length, .148 if at >= 48 else .098, .14)
-    for at in (20, 36, 48, 64, 72):
-        swell(at, .054 if at == 48 else .037)
+    for again in (0, REPEAT):
+        for at, key, length in theme:
+            if again and at == 72:
+                length = 7.4
+            section(at + again, key - 12, length, .186, -.08, brass=True)
+            section(at + again, key, length, .148 if at >= 48 or again else .098, .14)
+        for at in (20, 36, 48, 64, 72):
+            swell(at + again, .054 if at == 48 else .037)
 
 
 def render(path):
