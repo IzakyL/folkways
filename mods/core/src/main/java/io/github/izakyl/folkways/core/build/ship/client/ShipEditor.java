@@ -989,7 +989,7 @@ public final class ShipEditor {
                 : aim().fitting().isEmpty() ? reason(held.get(), aim()) : Component.empty();
             if (!why.equals(said)) {
                 said = why;
-                scene.style(style -> style.tooltips(why));
+                ShipScene.tip(scene, why);
             }
             return;
         }
@@ -999,9 +999,9 @@ public final class ShipEditor {
         }
         shown = now;
         said = Component.empty();
-        scene.style(style -> style.tooltips(now.<Component>map(mark -> Component.translatable(TOKEN + ".port",
+        ShipScene.tip(scene, now.<Component>map(mark -> Component.translatable(TOKEN + ".port",
             ShipLook.title(find(mark.end().room()).pattern()), ShipLook.type(mark.port().type())))
-            .orElse(Component.empty())));
+            .orElse(Component.empty()));
     }
 
     // ----------------------------------------------------------------------------------------------- the keys

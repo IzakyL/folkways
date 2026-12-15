@@ -1278,7 +1278,7 @@ final class BuildingEditor {
         }
         if (!java.util.Objects.equals(now, said)) {
             said = now;
-            scene.style(s -> s.tooltips(tip));
+            ShipScene.tip(scene, tip);
         }
     }
 

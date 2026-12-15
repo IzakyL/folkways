@@ -23,6 +23,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
@@ -141,6 +142,17 @@ final class ShipScene extends Scene {
         // The left button picks; the camera is the middle button's, the wheel's and the keys'.
         useOrtho(false).setDraggable(false).setScalable(true).setIntractable(true)
             .setRenderFacing(true).setRenderSelect(false).setShowHoverBlockTips(false);
+    }
+
+    /** Sets what the pointer over the scene is told; nothing to say leaves no tooltip, not an empty box. */
+    static void tip(ShipScene scene, Component text) {
+        scene.style(style -> {
+            if (text.getString().isEmpty()) {
+                style.tooltips();
+            } else {
+                style.tooltips(text);
+            }
+        });
     }
 
     void handles(Map<BlockPos, Handle> controls) {
@@ -733,7 +745,7 @@ final class ShipScene extends Scene {
     // place is refused; tops lit, sides shaded, so the shape reads.
     private void drawGhost(PoseStack pose, VertexConsumer quads) {
         var last = pose.last();
-        float alpha = ghostFits ? 0.42f : 0.5f;
+        float alpha = ghostFits ? 0.58f : 0.55f;
         ghost.forEach((at, state) -> {
             int color = ghostFits ? lift(state.getMapColor(EmptyBlockGetter.INSTANCE, at).col) : ShipLook.CLASH;
             for (Direction face : Direction.values()) {
@@ -755,9 +767,9 @@ final class ShipScene extends Scene {
 
     // A map colour moved towards white, so a dark block's ghost is still seen against the sky.
     private static int lift(int color) {
-        int r = (color >> 16 & 0xFF) + (255 - (color >> 16 & 0xFF)) * 2 / 5;
-        int g = (color >> 8 & 0xFF) + (255 - (color >> 8 & 0xFF)) * 2 / 5;
-        int b = (color & 0xFF) + (255 - (color & 0xFF)) * 2 / 5;
+        int r = (color >> 16 & 0xFF) + (255 - (color >> 16 & 0xFF)) / 4;
+        int g = (color >> 8 & 0xFF) + (255 - (color >> 8 & 0xFF)) / 4;
+        int b = (color & 0xFF) + (255 - (color & 0xFF)) / 4;
         return r << 16 | g << 8 | b;
     }
 
