@@ -438,7 +438,7 @@ final class BuildingEditor {
                 var kind = district;
                 drawing = Drafting.prepare(() -> new Drawn.Ready(BlockPos.ZERO, DesignPreview.district(kind,
                     snapshot.knobs(), snapshot.width(), snapshot.depth(), snapshot.excluded(),
-                    snapshot.samples(), templates)));
+                    snapshot.samples(), templates, 0L).draft()));
             } else {
                 drawing = CompletableFuture.completedFuture(new Drawn.Ready(BlockPos.ZERO,
                     DesignPreview.blueprint(blueprint)));

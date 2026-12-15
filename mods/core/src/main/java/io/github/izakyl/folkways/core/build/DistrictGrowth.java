@@ -217,11 +217,12 @@ public final class DistrictGrowth {
             BlockPos frontage = frontage(level, district, lot);
             Set<UUID> after = print ? Set.of() : streetOrders(colony, district, frontage);
             String style = style(district);
-            var pattern = DistrictLayout.role(kind, lot, lot.role(), style);
-            if (pattern == null) {
+            var variant = DistrictLayout.role(kind, lot, lot.role(), style);
+            if (variant == null) {
                 blocked(lotKey(lot), "pattern_does_not_fit");
                 continue;
             }
+            var pattern = Patterns.find(variant.template()).orElseThrow();
             if (lot.normal() != Direction.UP) {
                 var box = lot.box();
                 BlockPos low = new BlockPos(box.minX(), box.minY(), box.minZ());
@@ -235,7 +236,7 @@ public final class DistrictGrowth {
                     : lot.facing().getOpposite();
                 if (submit(level, colony, presence, district, pattern, new Hint.Zone(low, high), facing,
                         ground, lot.role(), () -> suitable(level, district, lot), lot.normal(), lot.anchors(), lotKey(lot),
-                        frontage, after)) {
+                        frontage, after, variant.knobs(), Map.of())) {
                     return;
                 }
                 continue;
@@ -274,7 +275,7 @@ public final class DistrictGrowth {
                     ground, lot.role(), () -> suitable(level, district, lot)
                         && style.equals(style(district)),
                     Direction.UP, lot.anchors(), lotKey(lot), frontage,
-                    withTerrace(district, lot, after), new CompoundTag(),
+                    withTerrace(district, lot, after), variant.knobs(),
                     grade == null ? Map.of() : grade.columns())) {
                 return;
             }
@@ -964,6 +965,11 @@ public final class DistrictGrowth {
             }
         }
         for (String key : given.getAllKeys()) {
+            // Scalar variant ranges cannot override a material selector.
+            if (pattern.knobs().find(key).orElse(null) instanceof Schema.Setting.Items
+                    && !(given.get(key) instanceof CompoundTag)) {
+                continue;
+            }
             settings.put(key, given.get(key).copy());
         }
         return Chosen.normalize(pattern.knobs(), settings);
