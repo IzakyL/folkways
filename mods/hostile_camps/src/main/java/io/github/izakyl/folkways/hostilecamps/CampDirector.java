@@ -6,7 +6,6 @@ import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.front.engine.authority.ColonyAuthority;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -21,11 +20,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.GameRules;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,8 +30,6 @@ import org.slf4j.LoggerFactory;
 final class CampDirector {
     private static final Logger LOGGER = LoggerFactory.getLogger(CampDirector.class);
     private static final int REINFORCEMENT_INTERVAL = 20 * 10;
-    private static final int LOOT_TIMEOUT = 20 * 60 * 10;
-    private static final int DECAY_BATCH = 64;
     private final MinecraftServer server;
     private final CampsData data;
     private final CampsConfig.Settings config;
@@ -85,17 +80,13 @@ final class CampDirector {
             if (camp.watch == null) {
                 data.watch(level, camp);
             }
-            if (camp.status == CampsData.Status.CLEARED) {
-                decay(level, camp);
-                continue;
-            }
             if (Colonies.razed(server, camp.colony) && camp.status != CampsData.Status.DORMANT) {
                 camp.status = CampsData.Status.DORMANT;
                 data.setDirty();
             }
             boolean gone = !camp.spawners.isEmpty() && camp.spawners.stream().allMatch(pos ->
                 environment.loaded(level, pos) && level.hasChunkAt(pos)
-                    && (!camp.blocks.containsKey(pos) || !level.getBlockState(pos).is(Blocks.SPAWNER)));
+                    && (!camp.blocks.contains(pos) || !level.getBlockState(pos).is(Blocks.SPAWNER)));
             if (gone) {
                 clear(camp);
                 continue;
@@ -195,8 +186,8 @@ final class CampDirector {
 
     boolean grow(CampsData.Camp camp) {
         CampDefinitions.Definition definition = definitions.get(camp.definition);
-        if (camp.status != CampsData.Status.ACTIVE || definition == null
-            || camp.stage >= definition.stages().size() - 1) {
+        if (data.camps.get(camp.id) != camp || camp.status != CampsData.Status.ACTIVE
+            || definition == null || camp.stage >= definition.stages().size() - 1) {
             return false;
         }
         ServerLevel level = server.getLevel(camp.dimension);
@@ -213,55 +204,15 @@ final class CampDirector {
     }
 
     boolean clear(CampsData.Camp camp) {
-        if (camp.status == CampsData.Status.CLEARED) {
+        if (!data.camps.remove(camp.id, camp)) {
             return false;
         }
-        camp.status = CampsData.Status.CLEARED;
-        camp.cleared = environment.time(server);
-        data.cooldowns.merge(camp.colony, camp.cleared + config.cooldownTicks(), Math::max);
+        if (camp.watch != null) {
+            camp.watch.close();
+        }
+        data.cooldowns.merge(camp.colony, environment.time(server) + config.cooldownTicks(), Math::max);
         data.setDirty();
         return true;
-    }
-
-    private void decay(ServerLevel level, CampsData.Camp camp) {
-        if (environment.time(server) - camp.cleared < LOOT_TIMEOUT) {
-            for (var pos : camp.chests) {
-                if (!camp.blocks.containsKey(pos)) {
-                    continue;
-                }
-                if (!environment.loaded(level, pos) || !level.hasChunkAt(pos)) {
-                    return;
-                }
-                if (level.getBlockEntity(pos) instanceof RandomizableContainerBlockEntity container
-                        && (container.getLootTable() != null || !container.isEmpty())) {
-                    return;
-                }
-            }
-        }
-        // Take containers first, then dismantle from the roof down. Defer unloaded cells.
-        var batch = camp.blocks.keySet().stream()
-            .filter(pos -> environment.loaded(level, pos) && level.hasChunkAt(pos))
-            .sorted(Comparator.comparing((BlockPos pos) -> camp.chests.contains(pos))
-                .thenComparingInt(BlockPos::getY).reversed())
-            .limit(DECAY_BATCH).toList();
-        for (var pos : batch) {
-            var cell = camp.blocks.remove(pos);
-            if (cell == null || !level.getBlockState(pos).is(cell.block())) {
-                continue;
-            }
-            if (level.getBlockEntity(pos) instanceof RandomizableContainerBlockEntity container) {
-                container.setLootTable(null);
-                container.clearContent();
-            }
-            level.setBlock(pos, cell.terrain(), Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS);
-        }
-        if (camp.blocks.isEmpty()) {
-            camp.watch.close();
-            data.camps.remove(camp.id);
-        }
-        if (!batch.isEmpty() || camp.blocks.isEmpty()) {
-            data.setDirty();
-        }
     }
 
     private void placePending(ServerLevel level, CampsData.Camp camp, CampDefinitions.Definition definition) {

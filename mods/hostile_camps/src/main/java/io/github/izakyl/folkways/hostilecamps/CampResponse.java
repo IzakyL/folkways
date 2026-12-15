@@ -62,14 +62,14 @@ final class CampResponse implements CampSites.Provider {
         return CampsData.of(level.getServer()).camps.values().stream()
             .filter(camp -> camp.dimension.equals(level.dimension()) && distanceSquared(camp, pos) <= 48 * 48)
             .min(Comparator.comparingDouble(camp -> distanceSquared(camp, pos)))
-            .map(camp -> camp.chests.stream().filter(camp.blocks::containsKey).filter(level::hasChunkAt)
+            .map(camp -> camp.chests.stream().filter(camp.blocks::contains).filter(level::hasChunkAt)
                 .filter(at -> level.getBlockEntity(at) instanceof RandomizableContainerBlockEntity).toList())
             .orElse(List.of());
     }
 
     static boolean reinforce(ServerLevel level, CampsData.Camp camp, CampDefinitions.Definition definition,
             RandomSource random) {
-        var spawners = camp.spawners.stream().filter(camp.blocks::containsKey).filter(level::hasChunkAt)
+        var spawners = camp.spawners.stream().filter(camp.blocks::contains).filter(level::hasChunkAt)
             .filter(pos -> level.getBlockState(pos).is(Blocks.SPAWNER)).toList();
         if (spawners.isEmpty()) {
             return false;

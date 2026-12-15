@@ -52,10 +52,10 @@ Every extension requires Core; Airline also requires Vanilla.
 | Folkways Talk      | `mods/talk`      | Core; install on both client and server         | Resident conversations grounded in colony life                                                                                                                 |
 | Folkways: Hostile Camps | `mods/hostile_camps` | Core | Hostile camps near active colonies, with biome-specific patterns, three growth stages, spawners and loot |
 
-Damage, nearby blasts and crew landings put a camp on alert. Reinforcements keep arriving until you destroy its
-spawners. Select a squad near the camp and choose **Loot camp** to carry loot to a nearby colony store, cargo hold
-or landed Supply Pod. Once cleared, the camp decays when its chests are empty or after ten minutes, taking any
-remaining loot with it.
+Damage, nearby blasts and crew landings put a camp on alert and bring in reinforcements. While at least one
+spawner remains, select a squad near the camp and choose **Loot camp** to carry loot to a nearby colony store,
+cargo hold or landed Supply Pod. Destroying the last spawner clears the camp and stops reinforcements.
+Ruins and blast craters remain, and you can open the chests yourself to collect any remaining loot.
 
 Third-party integrations are built into Core and Vanilla; see [Integrations](docs/INTEGRATIONS.md). When upgrading
 from builds that shipped them as separate jars, remove the old `folkways-golems-*.jar`, `folkways-epicfight-*.jar`,

@@ -72,7 +72,9 @@ final class CampCommands {
             return 0;
         }
         source.sendSuccess(() -> Component.translatable("folkways.hostile_camps." + action, id), true);
-        status(source, camp);
+        if (action.equals("grow")) {
+            status(source, camp);
+        }
         return 1;
     }
 
@@ -83,6 +85,6 @@ final class CampCommands {
             camp.colony, camp.dimension.location().toString(), camp.core.toShortString(), camp.stage,
             Component.translatable("folkways.hostile_camps.state." + camp.status.name().toLowerCase(Locale.ROOT)),
             camp.growth, camp.modules.size(), camp.pending.size(), camp.spawners.size(), camp.chests.size(),
-            camp.created, camp.cleared), false);
+            camp.created), false);
     }
 }

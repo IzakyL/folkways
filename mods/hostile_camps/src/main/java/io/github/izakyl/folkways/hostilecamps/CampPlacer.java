@@ -1,9 +1,9 @@
 package io.github.izakyl.folkways.hostilecamps;
 
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -33,22 +33,12 @@ public final class CampPlacer {
 
     static Placed place(ServerLevel level, CampModule module, CampSites.Site site,
             CampDefinitions.Definition definition) {
-        return place(level, module, site, definition, new HashMap<>());
+        return place(level, module, site, definition, new HashSet<>());
     }
 
     static Placed place(ServerLevel level, CampModule module, CampSites.Site site,
-            CampDefinitions.Definition definition, Map<BlockPos, CampsData.Cell> blocks) {
+            CampDefinitions.Definition definition, Set<BlockPos> blocks) {
         var drawing = module.at(level, site);
-        // Record only drawn cells, including footings, before clearing vegetation and inlaid floors.
-        for (var cell : drawing.draft().cells()) {
-            if (cell.state().isAir()) {
-                continue;
-            }
-            BlockPos pos = CampModule.transform(drawing.corner().offset(cell.offset()), site);
-            var before = level.getBlockState(pos);
-            var terrain = CampSites.vegetation(before) ? Blocks.AIR.defaultBlockState() : before;
-            blocks.put(pos, new CampsData.Cell(cell.state().getBlock(), terrain));
-        }
         BoundingBox box = site.boundingBox();
         for (BlockPos pos : BlockPos.betweenClosed(box.minX(), site.floorY(), box.minZ(),
             box.maxX(), box.maxY(), box.maxZ())) {
@@ -69,6 +59,9 @@ public final class CampPlacer {
         }
         for (var cell : drawing.draft().cells()) {
             BlockPos pos = CampModule.transform(drawing.corner().offset(cell.offset()), site);
+            if (!cell.state().isAir()) {
+                blocks.add(pos);
+            }
             level.setBlock(pos, cell.state().mirror(site.mirror()).rotate(site.rotation()), Block.UPDATE_CLIENTS);
         }
         BoundingBox placed = module.bounds(site.origin(), site.rotation(), site.mirror());

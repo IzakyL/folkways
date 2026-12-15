@@ -12,7 +12,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -39,7 +38,7 @@ public final class CampsSortieTests {
     }
 
     @GameTest(template = "director_platform", skyAccess = true)
-    public static void landingCallsReinforcementsUntilClearedAndLooted(GameTestHelper helper) {
+    public static void landingCallsReinforcementsUntilCleared(GameTestHelper helper) {
         Fixture fixture = new Fixture(helper);
         var level = helper.getLevel();
         var camp = fixture.camp;
@@ -56,45 +55,42 @@ public final class CampsSortieTests {
         helper.assertTrue(level.getEntitiesOfClass(Zombie.class, area).size() == 2,
             "the alarm continues to bring reinforcements");
 
-        level.setBlock(camp.spawners.getFirst(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-        fixture.director.check(1);
-        fixture.now += 200;
-        fixture.director.check(200);
-        helper.assertTrue(camp.status == CampsData.Status.CLEARED
-            && level.getEntitiesOfClass(Zombie.class, area).size() == 2, "clearing stops reinforcements");
         BlockPos loot = camp.chests.getFirst();
         helper.assertTrue(io.github.izakyl.folkways.core.combat.api.CampSites.chests(level, landing)
-            .equals(List.of(loot)), "the cleared camp still offers its loot to the squad");
+            .equals(List.of(loot)), "the squad can loot the camp before it is cleared");
         var chest = (RandomizableContainerBlockEntity) level.getBlockEntity(loot);
-        helper.assertTrue(chest.getLootTable() != null, "checking for loot leaves unopened chests alone");
+        var floor = level.getBlockState(camp.core);
+        fixture.destroySpawnerAndWait(helper);
+        helper.assertTrue(level.getEntitiesOfClass(Zombie.class, area).size() == 2, "clearing stops reinforcements");
+        helper.assertFalse(io.github.izakyl.folkways.core.combat.api.CampSites.chests(level, landing)
+            .contains(loot), "the chest is no longer a squad loot target");
+        helper.assertTrue(level.getBlockEntity(loot) == chest && chest.getLootTable() != null,
+            "the unopened chest keeps its loot table after ten minutes");
         chest.unpackLootTable(null);
         chest.clearContent();
-        fixture.finish(helper);
-        helper.assertTrue(level.getBlockState(camp.core).is(Blocks.GRASS_BLOCK),
-            "the shelter's inlaid floor returns to turf");
+        fixture.director.check(1);
+        helper.assertTrue(level.getBlockState(camp.core).equals(floor) && level.getBlockEntity(loot) == chest,
+            "the shelter's inlaid floor and empty chest stay in place");
         helper.succeed();
     }
 
     @GameTest(template = "director_platform", skyAccess = true)
-    public static void damageRaisesAlarmAndExpiredLootDoesNotSpill(GameTestHelper helper) {
+    public static void damageRaisesAlarmAndClearingPreservesBlocksAndLoot(GameTestHelper helper) {
         Fixture fixture = new Fixture(helper);
         var level = helper.getLevel();
         var camp = fixture.camp;
         level.setBlock(camp.core, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
         helper.assertTrue(camp.status == CampsData.Status.ALERT, "a damaged structure alerts the camp");
         level.setBlock(camp.core, Blocks.COBBLESTONE.defaultBlockState(), Block.UPDATE_CLIENTS);
-        var chest = (RandomizableContainerBlockEntity) level.getBlockEntity(camp.chests.getFirst());
+        BlockPos loot = camp.chests.getFirst();
+        var chest = (RandomizableContainerBlockEntity) level.getBlockEntity(loot);
         chest.setLootTable(null);
         chest.setItem(0, new ItemStack(Items.DIAMOND));
-        fixture.director.clear(camp);
-        fixture.director.check(1);
-        helper.assertTrue(!chest.isEmpty(), "remaining loot holds off decay");
-        fixture.now += 12000;
-        fixture.finish(helper);
+        fixture.destroySpawnerAndWait(helper);
         helper.assertTrue(level.getBlockState(camp.core).is(Blocks.COBBLESTONE),
-            "a player's replacement block survives decay");
-        helper.assertTrue(level.getEntitiesOfClass(ItemEntity.class, new AABB(camp.core).inflate(12),
-            item -> item.getItem().is(Items.DIAMOND)).isEmpty(), "expired loot does not spill");
+            "a player's replacement block survives clearing");
+        helper.assertTrue(level.getBlockEntity(loot) == chest && chest.getItem(0).is(Items.DIAMOND),
+            "the chest and its contents stay in place after ten minutes");
         helper.succeed();
     }
 
@@ -134,13 +130,12 @@ public final class CampsSortieTests {
             });
         }
 
-        void finish(GameTestHelper helper) {
-            for (int i = 0; i < 5 && data.camps.containsKey(camp.id); i++) {
-                director.check(1);
-            }
-            helper.assertTrue(!data.camps.containsKey(camp.id)
-                && helper.getLevel().getBlockState(camp.chests.getFirst()).isAir(),
-                "decay removes both the camp and its chest");
+        void destroySpawnerAndWait(GameTestHelper helper) {
+            helper.getLevel().setBlock(camp.spawners.getFirst(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            director.check(1);
+            helper.assertFalse(data.camps.containsKey(camp.id), "the last spawner's removal ends camp tracking");
+            now += 12001;
+            director.check(12001);
         }
 
         @Override

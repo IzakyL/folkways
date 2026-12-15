@@ -150,22 +150,22 @@ public final class CampDirectorGameTests {
         }
         fixture.environment.time = 500;
         fixture.director.check(100);
-        helper.assertTrue(camp.status == CampsData.Status.CLEARED && camp.cleared == 500
+        helper.assertTrue(fixture.data.camps.isEmpty()
             && fixture.data.cooldowns.get(fixture.colony.id()) == 1500, "last removed spawner starts colony cooldown");
         int modules = camp.modules.size();
         for (int i = 0; i < 20; i++) {
             fixture.director.check(100);
         }
-        helper.assertTrue(camp.modules.size() == modules && fixture.data.camps.size() == 1,
+        helper.assertTrue(camp.modules.size() == modules && fixture.data.camps.isEmpty(),
             "cleared camps never grow or place queued modules, and cooldown prevents respawning");
         helper.assertTrue(helper.getLevel().getBlockState(camp.chests.getFirst()).is(Blocks.CHEST),
             "clearing leaves loot chests for the player");
         helper.assertFalse(fixture.director.grow(camp), "administrative grow cannot revive cleared camps");
         fixture.environment.time = 1500;
-        for (int i = 0; i < 30 && fixture.data.camps.size() == 1; i++) {
+        for (int i = 0; i < 30 && fixture.data.camps.isEmpty(); i++) {
             fixture.director.check(1);
         }
-        helper.assertTrue(fixture.data.camps.size() == 2, "cooldown expiry permits another camp");
+        helper.assertTrue(fixture.data.camps.size() == 1, "cooldown expiry permits another camp");
         helper.succeed();
     }
 
@@ -225,9 +225,14 @@ public final class CampDirectorGameTests {
             camp = director.spawn(fixture.colony, helper.getLevel(), true).orElse(null);
         }
         helper.assertTrue(camp != null, "forced spawn bypasses population and cooldown");
-        director.clear(camp);
+        helper.assertTrue(director.clear(camp) && fixture.data.camps.isEmpty()
+            && fixture.data.cooldowns.get(camp.colony) == 9999L,
+            "clear forgets the camp and preserves a longer cooldown");
+        helper.assertFalse(director.grow(camp), "a forgotten camp cannot grow");
         helper.assertTrue(helper.getLevel().getBlockState(camp.spawners.getFirst()).is(Blocks.SPAWNER),
             "administrative clear only changes the ledger");
+        helper.getLevel().setBlock(camp.spawners.getFirst(), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        helper.assertTrue(camp.status == CampsData.Status.ACTIVE, "the former camp no longer watches block changes");
         helper.succeed();
     }
 
