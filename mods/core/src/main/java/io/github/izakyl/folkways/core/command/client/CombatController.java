@@ -1271,6 +1271,10 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             for (UnitSnapshot.Unit unit : ClientUnits.units()) {
                 Entity vehicle = SEEN.get(unit.id());
                 if (vehicle != null && ownVehicle(unit)) {
+                    // Keep a box around selectable riders focused on their squad.
+                    if (unit.seats().stream().anyMatch(seat -> seat.occupant().filter(next::contains).isPresent())) {
+                        continue;
+                    }
                     projection.bounds(vehicle.getBoundingBox()).filter(area::intersects)
                         .ifPresent(bounds -> nextVehicles.add(unit.id()));
                 }

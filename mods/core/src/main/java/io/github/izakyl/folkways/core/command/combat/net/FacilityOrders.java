@@ -197,7 +197,7 @@ public final class FacilityOrders {
                     crew.releaseIdle(), Vehicles.Altitude.DEFAULT, Optional.of(new UnitSnapshot.FacilityUnit(
                         runtime.flatMap(definition -> definition.selection()).orElse(facility.extent()),
                         facility.card(), triggers, parameters, crew.posts(level),
-                        crew.staffed(level))), false));
+                        crew.staffed(level))), false, false));
             }
         });
         return units;

@@ -18,7 +18,7 @@ public record UnitRequest(long request, UUID colony, UUID unit, Operation operat
                           int seat, int index, Vehicles.Order order, String weapon, WeaponRules.Rule rule, Optional<VehicleProfile> profile)
     implements CustomPacketPayload {
     public enum Operation { ROSTER, BOARD, LEAVE, ORDER, APPEND, CYCLE, WEAPON, RULE, PROFILE_SAVE, PROFILE_DELETE, PROFILE_BIND, RELEASE_IDLE,
-        ALTITUDE, RELEASE_OWNERSHIP, FACILITY_RUN, FACILITY_TOGGLE, FACILITY_TARGET, FACILITY_PARAMETER, FACILITY_CHOICE, UNLOAD }
+        ALTITUDE, RELEASE_OWNERSHIP, FACILITY_RUN, FACILITY_TOGGLE, FACILITY_TARGET, FACILITY_PARAMETER, FACILITY_CHOICE, UNLOAD, LOOT, LAUNCH }
 
     public static final Type<UnitRequest> TYPE =
         new Type<>(ResourceLocation.fromNamespaceAndPath("folkways_core", "unit_request"));

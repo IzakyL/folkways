@@ -165,6 +165,18 @@ public final class UnitGroups {
         return startSelectionPoints(people, route);
     }
 
+    /** Validate a camp approach before taking over the selected residents' commands. */
+    public UnitGroup lootSelection(List<Body> residents) {
+        requireServerThread();
+        var people = selection(residents);
+        var task = new CampLoot(this, people.getFirst());
+        PointRoute route = task.pickup(people).orElseThrow(() -> new IllegalArgumentException("no nearby camp loot"));
+        UnitGroup group = exactSelection(people).orElseThrow(() -> new IllegalArgumentException("select one squad"));
+        group.startPoints(route);
+        group.loot = task;
+        return group;
+    }
+
     /** Each Ctrl click is committed immediately; only the exact actual squad can extend its queue. */
     public boolean appendSelectionPoint(List<Body> residents, WorldPos point, boolean attackMove) {
         requireServerThread();

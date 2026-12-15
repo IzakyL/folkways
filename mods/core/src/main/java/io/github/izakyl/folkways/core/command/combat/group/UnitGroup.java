@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.command.combat.group;
 
+import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.combat.api.WeaponRules;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.command.combat.command.ResidentCommands;
@@ -93,6 +94,7 @@ public final class UnitGroup {
     private long assembledSince = Long.MIN_VALUE;
     private ResidentCommands.Mode mode = ResidentCommands.Mode.HOLD;
     private PointRoute points;
+    CampLoot loot;
     private UUID commandId;
     private CommandKind commandKind = CommandKind.NONE;
     private EndReason endReason = EndReason.NONE;
@@ -406,6 +408,7 @@ public final class UnitGroup {
     }
 
     private void authored(CommandKind kind, UUID generation) {
+        loot = null;
         commandId = generation;
         commandKind = kind;
         endReason = EndReason.NONE;
@@ -617,6 +620,7 @@ public final class UnitGroup {
         mode = ResidentCommands.Mode.HOLD;
         adjustedColumn = false;
         phase = Phase.IDLE;
+        loot = null;
         commandId = null;
         commandKind = CommandKind.NONE;
         attacking = false;
@@ -650,7 +654,7 @@ public final class UnitGroup {
     }
 
     boolean hasPointQueue() {
-        return points != null && (points.appendable || points.points.size() == 1);
+        return loot == null && points != null && (points.appendable || points.points.size() == 1);
     }
 
     void appendPoint(List<Body> bodies, WorldPos point) {
@@ -698,8 +702,14 @@ public final class UnitGroup {
             || phase == Phase.FAILED_WAITING) {
             return;
         }
-        List<Body> bodies = loaded();
-        for (Body body : List.copyOf(bodies)) {
+        // A passenger may cross realms and cannot make progress on foot until the vehicle lets them out.
+        List<Body> membersHere = loaded(null);
+        if (membersHere.stream().anyMatch(Vehicles::carried)) {
+            if (attacking) attackStarted++;
+            return;
+        }
+        for (Body body : membersHere) {
+            if (deployment != null && !deployment.left().sameRealm(WorldSpaces.at(body.mob()))) continue;
             ResidentCommands.Order order = orders.get(body.id());
             if (order != null && owner.commands.current(body.id()).filter(current -> current != order).isPresent()) {
                 // A direct individual order takes the member out of formation without touching its
@@ -715,7 +725,7 @@ public final class UnitGroup {
                 owner.remove(this, body.id());
             }
         }
-        bodies = loaded();
+        List<Body> bodies = loaded();
         if (attacking) {
             tickAttack(bodies);
             return;
@@ -906,6 +916,17 @@ public final class UnitGroup {
                 }
                 if (!points.hasNext()) {
                     points.completed();
+                    if (loot != null) {
+                        CampLoot task = loot;
+                        loot = null;
+                        // The selection owns the whole trip, across changes of destination.
+                        UUID generation = commandId;
+                        task.arrived(bodies).ifPresent(route -> {
+                            startPoints(route);
+                            commandId = generation;
+                            loot = task;
+                        });
+                    }
                     return;
                 }
                 points.nextStop();

@@ -446,7 +446,7 @@ public final class CombatSelectionOwnership {
             .filter(
             body ->
                 Commands.commandable(body)
-                    && (!body.mob().isPassenger()
+                    && (!body.mob().isPassenger() || Vehicles.carried(body)
                         || Vehicles.of(body.mob().getVehicle()).isEmpty())
                     && colony.claimOf(id).isPresent()
                     && body.colonyId().filter(colony.id()::equals).isPresent()
@@ -552,6 +552,15 @@ public final class CombatSelectionOwnership {
         context.groups.forEach(group -> group.remove(facility));
         context.facilities.remove(facility);
         changed(context.player.getUUID());
+    }
+
+    /** Following a passenger into the vehicle window must not disband their squad on deselection. */
+    public void passenger(UUID resident) {
+        requireThread();
+        Context context = contexts.get(owners.get(resident));
+        if (context != null && context.controls.get(resident) instanceof GroupControl) {
+            context.controls.remove(resident);
+        }
     }
 
     /** Transfer a resident out of individual selection, including shortcut and old command reservations. */

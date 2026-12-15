@@ -32,6 +32,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.neoforged.fml.ModList;
 
 /**
  * The rows of the selection's windows. The command card has a movement group fitted to the selection's airframes
@@ -129,6 +130,12 @@ final class UnitPanel implements UnitWindow.Panel {
         }
         // A squad keeps settings of its own; a vehicle's come from its profile, picked in the crew group.
         if (unit != null && unit.kind() == UnitSnapshot.Kind.SQUAD) {
+            if (ModList.get().isLoaded("folkways_camps")) {
+                CommandButton loot = icon("loot", Items.CHEST, Component.translatable(KEY + "loot"),
+                    Component.translatable(KEY + "loot.tip"));
+                act(loot, "loot", () -> owner.track(ClientUnits.loot(unit.id(), List.copyOf(people)), unit.id()));
+                movement.addChildren(loot);
+            }
             CommandButton more = icon("details", Items.BOOK, Component.translatable(KEY + "details"),
                 Component.translatable(KEY + "details.tip"));
             if (owner.detailsOpen()) {
@@ -164,6 +171,12 @@ final class UnitPanel implements UnitWindow.Panel {
             }
         });
         seats.addChildren(board);
+        if (unit != null && unit.kind() == UnitSnapshot.Kind.SQUAD && unit.launchable()) {
+            CommandButton launch = icon("launch", Items.FIREWORK_ROCKET, Component.translatable(KEY + "launch"),
+                Component.translatable(KEY + "launch.tip"));
+            act(launch, "launch", () -> owner.track(ClientUnits.launch(unit.id()), unit.id()));
+            seats.addChildren(launch);
+        }
         if (anyVehicle) {
             CommandButton leave = icon("disembark", Items.OAK_DOOR, Component.translatable(KEY + "disembark"),
                 Component.translatable(KEY + "disembark.tip"));
