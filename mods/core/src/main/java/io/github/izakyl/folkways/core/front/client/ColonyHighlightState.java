@@ -54,7 +54,7 @@ public final class ColonyHighlightState {
      * From above, how much a card grows for each block it stands from the camera at the least, so its words stay as
      * tall as a resident's card's near the camera, about eight pixels of the interface, however far it is pulled back.
      */
-    private static final float SCALE_PER_BLOCK = 0.0029F;
+    static final float SCALE_PER_BLOCK = 0.0029F;
     private static final double CARD_HEAD_ROOM = 0.6D;
     private static final double PATH_HEAD_ROOM = 1.8D;
     private static final double PLACARD_RANGE = 160.0D;

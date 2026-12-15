@@ -46,7 +46,7 @@ public final class ControlReadings {
     /** A dot's side, in the font's pixels. */
     private static final int DOT = 4;
     /** How faint a dimmed reading is. */
-    private static final float DIM = 0.5F;
+    private static final float DIM = 0.6F;
     /** How far in front of the camera an edge marker is drawn, in blocks; any distance draws it the same. */
     private static final float EDGE_DEPTH = 8.0F;
     private static final int GROUP_COLOR = 0xFFE8D8A8;
@@ -258,8 +258,10 @@ public final class ControlReadings {
                 onScreen = x >= 0 && x <= width && y >= 0 && y <= height;
                 float each = card.scale() / depth * pixelsX;
                 pixels.put(tag.id(), each);
-                typical += each;
-                counted++;
+                if (onScreen) {
+                    typical += each;
+                    counted++;
+                }
             } else {
                 // Behind the camera: toward the side it is on, far past the edge.
                 x = width / 2.0F + point.x() * width;
@@ -270,7 +272,8 @@ public final class ControlReadings {
                 Math.sqrt(card.anchor().distanceToSqr(camera)), tag.alarm(), chosen, pinned));
             byId.put(tag.id(), card);
         }
-        float fallback = counted > 0 ? typical / counted : 1.0F;
+        // An edge marker is as big as the readings on the screen, or, with none there, as one far off from above is.
+        float fallback = counted > 0 ? typical / counted : ColonyHighlightState.SCALE_PER_BLOCK * pixelsX;
         Map<UUID, String> groups = new HashMap<>();
         queued.forEach(card -> card.tag().group().ifPresent(group -> groups.put(group.id(), group.name().getString())));
 
@@ -287,7 +290,7 @@ public final class ControlReadings {
         };
         List<ReadingLayout.Rect> avoid = taken.stream().map(rect -> new ReadingLayout.Rect(rect.left(), rect.top(),
             rect.right(), rect.bottom())).toList();
-        List<Placed> placed = ReadingLayout.lay(entries, UNFOLDED, avoid, width, height, measure,
+        List<Placed> placed = ReadingLayout.lay(entries, !selected.isEmpty(), UNFOLDED, avoid, width, height, measure,
             ReadingLayout.Rules.DEFAULT);
 
         List<ScreenRectangle> shown = new ArrayList<>();
@@ -412,7 +415,7 @@ public final class ControlReadings {
                     yield dot(font, folded.alarm(), Integer.toString(folded.entries().size() + more));
                 }
                 List<Sign> signs = new ArrayList<>();
-                signs.add(new Sign.Word("▸ " + name, GROUP_COLOR));
+                signs.add(new Sign.Word("+ " + name, GROUP_COLOR));
                 signs.add(new Sign.Word(" · " + Component.translatable(KEY + "group.count",
                     folded.entries().size()).getString(), ColonyLookCard.TEXT_COLOR));
                 if (folded.alarm()) {
@@ -422,7 +425,7 @@ public final class ControlReadings {
             }
             case Unit.Header header -> {
                 List<Sign> signs = new ArrayList<>();
-                signs.add(new Sign.Word("▾ " + groups.getOrDefault(header.group(), ""), GROUP_COLOR));
+                signs.add(new Sign.Word("- " + groups.getOrDefault(header.group(), ""), GROUP_COLOR));
                 yield LookCardLayout.line(font, signs, LINE_ROOM);
             }
             case Unit.Edge edge -> {

@@ -171,19 +171,19 @@ public class ReadingLayoutTest {
     public void offTheScreenIsMarkedAtTheEdgeTowardIt() {
         Entry left = new Entry(UUID.randomUUID(), Optional.empty(), -300, 135, false, 40, false, false, false);
         Entry right = new Entry(UUID.randomUUID(), Optional.empty(), 900, 140, false, 40, true, false, false);
-        Entry rightToo = new Entry(UUID.randomUUID(), Optional.empty(), 900, 138, false, 40, false, false, false);
+        Entry rightToo = new Entry(UUID.randomUUID(), Optional.empty(), 900, 138, false, 40, false, false, true);
         List<Placed> placed = lay(List.of(left, right, rightToo), Set.of(), List.of());
         List<Unit.Edge> edges = placed.stream().map(Placed::unit).filter(Unit.Edge.class::isInstance)
             .map(Unit.Edge.class::cast).toList();
-        assertEquals(2, edges.size());
+        assertEquals("an ordinary reading off the screen is not marked", 1, edges.size());
         Unit.Edge east = edges.stream().filter(edge -> edge.side() == ReadingLayout.Side.RIGHT).findFirst()
             .orElseThrow();
         assertEquals(2, east.entries().size());
         assertEquals("the warning speaks for its stretch of edge", right.id(), east.lead().id());
         Placed marker = placed.stream().filter(each -> each.unit() == east).findFirst().orElseThrow();
-        assertEquals(WIDTH - RULES.margin(), marker.rect().right(), 0.01);
+        assertEquals(WIDTH - RULES.edge(), marker.rect().right(), 0.01);
         assertEquals(Tier.LINE, marker.tier());
-        assertEquals(3, accounted(placed));
+        assertEquals(2, accounted(placed));
     }
 
     @Test

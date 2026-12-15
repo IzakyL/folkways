@@ -21,10 +21,10 @@ import java.util.UUID;
  *   <li>Folding: the facilities of one building or ship fold into one card that says how many there are and how many
  *   warn, until it is unfolded or one of them is selected.</li>
  *   <li>Order: what warns, then what is selected, pinned, in a group, then nearest. Each takes the most it wants that
- *   fits, sliding a little or rising in rows above its anchor and then sinking below it, and otherwise less. What
- *   fits nowhere is counted on the nearest card shown as "+N", never dropped.</li>
- *   <li>Off screen: a reading whose anchor is off the screen is a marker at the edge toward it, one per stretch of
- *   edge, counting the rest.</li>
+ *   fits, sliding a little or rising in rows above its anchor, and otherwise less; only what finds no room above at all
+ *   sinks below it. What fits nowhere is counted on the nearest card shown as "+N", never dropped.</li>
+ *   <li>Off screen: a reading that warns, is selected or is pinned whose anchor is off the screen is a marker at the
+ *   edge toward it, one per stretch of edge, counting the rest; other readings off the screen are not shown.</li>
  * </ul>
  * Overlap is asked of a grid of what is placed, so a crowded frame costs about as much per card as a sparse one.
  */
@@ -37,12 +37,14 @@ final class ReadingLayout {
     enum Side { LEFT, TOP, RIGHT, BOTTOM }
 
     /**
-     * The layout's numbers. Ranges are in blocks from the camera; lift and sink are shares of the screen's height;
-     * the rest are GUI pixels.
+     * The layout's numbers. Ranges are in blocks from the camera; lift and sink are shares of the screen's height, a
+     * whole card's lift smaller, so a crowd of them reads as lines rather than climbing away from their anchors; the
+     * rest are GUI pixels; {@code edge} is how far in from the screen's edges a marker stands, clear of the view's
+     * own bars along them.
      */
-    record Rules(double fullRange, double lineRange, float slide, float lift, float sink, float gap, float margin,
-            float stretch, float cell) {
-        static final Rules DEFAULT = new Rules(28, 72, 1 / 3F, 0.25F, 0.12F, 2, 4, 40, 48);
+    record Rules(double fullRange, double lineRange, float slide, float lift, float fullLift, float sink, float gap,
+            float margin, float edge, float stretch, float cell) {
+        static final Rules DEFAULT = new Rules(28, 72, 1 / 3F, 0.25F, 0.06F, 0.12F, 2, 4, 16, 40, 48);
     }
 
     /**
@@ -137,16 +139,24 @@ final class ReadingLayout {
      */
     static List<Placed> lay(List<Entry> entries, Set<UUID> unfolded, List<Rect> taken, float width, float height,
             Measure measure, Rules rules) {
+        return lay(entries, false, unfolded, taken, width, height, measure, rules);
+    }
+
+    /** As above; {@code selecting} says something is selected even when its own reading is not among the entries. */
+    static List<Placed> lay(List<Entry> entries, boolean selecting, Set<UUID> unfolded, List<Rect> taken, float width,
+            float height, Measure measure, Rules rules) {
         Grid grid = new Grid(rules.cell());
         taken.forEach(grid::add);
         Rect screen = new Rect(rules.margin(), rules.margin(), width - rules.margin(), height - rules.margin());
-        boolean anySelected = entries.stream().anyMatch(Entry::selected);
+        boolean anySelected = selecting || entries.stream().anyMatch(Entry::selected);
         List<Placed> placed = new ArrayList<>();
 
-        // Markers first: they keep to the edges, where nothing on the screen wants to be.
-        List<Entry> off = entries.stream().filter(entry -> !entry.onScreen()).toList();
+        // Markers first: they keep to the edges, where nothing on the screen wants to be. Only what warns, is selected
+        // or is pinned is marked; the rest off the screen is simply out of view.
+        List<Entry> off = entries.stream().filter(entry -> !entry.onScreen() && entry.important()).toList();
+        Rect inside = new Rect(rules.edge(), rules.edge(), width - rules.edge(), height - rules.edge());
         for (Unit.Edge edge : edges(off, width, height, rules)) {
-            place(edge, edge.alarm() || edge.lead().selected() || edge.lead().pinned() ? Tier.LINE : Tier.DOT,
+            place(edge, inside, edge.alarm() || edge.lead().selected() || edge.lead().pinned() ? Tier.LINE : Tier.DOT,
                 anySelected && !edge.lead().important(), grid, placed, screen, measure, rules);
         }
 
@@ -154,7 +164,7 @@ final class ReadingLayout {
         units.sort(priority());
         for (Unit unit : units) {
             boolean dimmed = anySelected && unit.entries().stream().noneMatch(Entry::important);
-            place(unit, wanted(unit, dimmed, rules), dimmed, grid, placed, screen, measure, rules);
+            place(unit, screen, wanted(unit, dimmed, rules), dimmed, grid, placed, screen, measure, rules);
         }
         return placed;
     }
@@ -218,8 +228,8 @@ final class ReadingLayout {
         return lead.alarm() ? max(tier, Tier.LINE) : tier;
     }
 
-    private static void place(Unit unit, Tier wanted, boolean dimmed, Grid grid, List<Placed> placed, Rect screen,
-            Measure measure, Rules rules) {
+    private static void place(Unit unit, Rect edges, Tier wanted, boolean dimmed, Grid grid, List<Placed> placed,
+            Rect screen, Measure measure, Rules rules) {
         Entry lead = unit.lead();
         float x = unit instanceof Unit.Single ? lead.x() : (float) unit.entries().stream()
             .mapToDouble(Entry::x).average().orElse(lead.x());
@@ -229,15 +239,20 @@ final class ReadingLayout {
             x = lead.x();
             y = lead.y();
         }
-        for (int tier = wanted.ordinal(); tier >= 0; tier--) {
-            Tier at = Tier.values()[tier];
-            Size size = measure.size(unit, at, 0);
-            Optional<Rect> rect = unit instanceof Unit.Edge edge ? along(edge.side(), x, y, size, grid, screen, rules)
-                : room(x, y, size, grid, screen, rules);
-            if (rect.isPresent()) {
-                grid.add(rect.get());
-                placed.add(new Placed(unit, at, rect.get(), 0, dimmed));
-                return;
+        // Over its anchor at the most it wants, then less; only when even a dot finds no room over it, under it.
+        for (int way = -1; way <= 1; way += 2) {
+            for (int tier = wanted.ordinal(); tier >= 0; tier--) {
+                Tier at = Tier.values()[tier];
+                Size size = measure.size(unit, at, 0);
+                Optional<Rect> rect = unit instanceof Unit.Edge edge
+                    ? way < 0 ? along(edge.side(), x, y, size, grid, edges, rules) : Optional.empty()
+                    : way < 0 ? above(x, y, size, at == Tier.FULL, grid, screen, rules)
+                    : below(x, y, size, at == Tier.FULL, grid, screen, rules);
+                if (rect.isPresent()) {
+                    grid.add(rect.get());
+                    placed.add(new Placed(unit, at, rect.get(), 0, dimmed));
+                    return;
+                }
             }
         }
         // Nowhere to stand: counted on the nearest card shown, or, with none to count it on, shown where it is.
@@ -270,25 +285,30 @@ final class ReadingLayout {
 
     /**
      * Where a card of this size stands over its anchor: its bottom edge centred on it, slid at most a share of its
-     * width, then raised row by row over what it meets, then lowered under the anchor in the same way.
+     * width, then raised row by row over what it meets, a whole card less far than a line.
      */
-    static Optional<Rect> room(float x, float y, Size size, Grid grid, Rect screen, Rules rules) {
-        float width = size.width();
-        float height = size.height();
-        if (width > screen.width() || height > screen.height()) {
+    static Optional<Rect> above(float x, float y, Size size, boolean whole, Grid grid, Rect screen, Rules rules) {
+        if (size.width() > screen.width() || size.height() > screen.height()) {
             return Optional.empty();
         }
-        float slide = width * rules.slide();
+        // The margins are even, so their sum is the screen's height.
         float screenHeight = screen.bottom() + screen.top();
-        float bottom = Math.min(Math.max(y, screen.top() + height), screen.bottom());
-        Optional<Rect> above = rows(x, bottom, -1, width, height, slide, y - rules.lift() * screenHeight,
-            grid, screen, rules);
-        if (above.isPresent()) {
-            return above;
-        }
-        float top = Math.max(Math.min(y + rules.gap(), screen.bottom() - height), screen.top());
-        return rows(x, top + height, 1, width, height, slide, y + rules.sink() * screenHeight + height, grid, screen,
+        float bottom = Math.min(Math.max(y, screen.top() + size.height()), screen.bottom());
+        float lift = (whole ? rules.fullLift() : rules.lift()) * screenHeight;
+        return rows(x, bottom, -1, size.width(), size.height(), size.width() * rules.slide(), y - lift, grid, screen,
             rules);
+    }
+
+    /** Where a card of this size hangs under its anchor, lowered row by row in the same way. */
+    static Optional<Rect> below(float x, float y, Size size, boolean whole, Grid grid, Rect screen, Rules rules) {
+        if (size.width() > screen.width() || size.height() > screen.height()) {
+            return Optional.empty();
+        }
+        float screenHeight = screen.bottom() + screen.top();
+        float top = Math.max(Math.min(y + rules.gap(), screen.bottom() - size.height()), screen.top());
+        float sink = (whole ? rules.fullLift() : rules.sink()) * screenHeight;
+        return rows(x, top + size.height(), 1, size.width(), size.height(), size.width() * rules.slide(),
+            y + sink + size.height(), grid, screen, rules);
     }
 
     // Tries the row whose bottom is at {@code bottom}, then the next one up ({@code way} -1) or down (+1), until the

@@ -91,9 +91,9 @@ Core.
    (or the selected subject), and continue scrolling out into the zoom bar's **Tabletop** and **Map** views.
    Middle-drag pans the view and Alt-middle-drag orbits the focus in 3D.
    In **Control**, each facility wears a reading: a dot far off, one line nearer, its whole card up close or once
-   pinned, and warnings first. The facilities of one building or ship fold into one card until clicked open, one off
-   the screen is marked at its edge, and selecting one dims the rest. Shift-click adds facilities to the selection;
-   each is a tab of the card standing beside them.
+   pinned, and warnings first. The facilities of one building or ship fold into one card until clicked open; one that
+   warns, is selected or is pinned is marked at the screen's edge when off it; and selecting one dims the rest.
+   Shift-click adds facilities to the selection; each is a tab of the card standing beside them.
 
 The panel's **Lessons** tab holds in-game tutorials for each system.
 
