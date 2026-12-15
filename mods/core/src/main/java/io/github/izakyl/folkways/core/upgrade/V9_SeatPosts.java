@@ -10,12 +10,12 @@ import net.minecraft.nbt.Tag;
  * definition (`folkways_core:defined_facilities`: each facility's `data.posts`); the controls it covered are left to
  * be operated directly.
  */
-public final class V8_SeatPosts implements Step {
+public final class V9_SeatPosts implements Step {
     private static final String DEFINED = "folkways_core:defined_facilities";
 
     @Override
     public int target() {
-        return 8;
+        return 9;
     }
 
     @Override
