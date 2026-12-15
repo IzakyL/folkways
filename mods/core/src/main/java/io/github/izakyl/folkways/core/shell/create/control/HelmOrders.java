@@ -233,7 +233,8 @@ final class HelmOrders {
     }
 
     private static void tick(LevelTickEvent.Post event) {
-        if (event.getLevel() instanceof ServerLevel level) {
+        // A frozen level stops its machines, which a flight would read as drives that have failed.
+        if (event.getLevel() instanceof ServerLevel level && level.tickRateManager().runsNormally()) {
             update(level, false);
         }
     }
