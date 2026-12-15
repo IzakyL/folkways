@@ -1,11 +1,8 @@
 package io.github.izakyl.folkways.core.build;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
-import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.build.draft.Chosen;
 import io.github.izakyl.folkways.core.build.draft.Patterns;
-import io.github.izakyl.folkways.core.build.draft.Templates;
-import io.github.izakyl.folkways.core.build.ship.AssemblyDrawing;
 import io.github.izakyl.folkways.core.build.ship.ShipAssemblies;
 import io.github.izakyl.folkways.core.build.ship.ShipAssembly;
 import io.github.izakyl.folkways.core.build.ship.ShipEdits;
@@ -13,7 +10,6 @@ import io.github.izakyl.folkways.core.build.ship.ShipStyles;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.linkage.Linkage;
-import io.github.izakyl.folkways.core.library.Shelves;
 import io.github.izakyl.folkways.core.shell.create.control.HelmFixture;
 import io.github.izakyl.folkways.core.shell.create.control.Typewriter;
 import io.github.izakyl.folkways.core.testing.AsyncWait;
@@ -21,8 +17,6 @@ import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.world.api.Realm;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
-import java.io.IOException;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -108,44 +102,7 @@ public final class ShipModuleGameTests {
         var check = logic.check(assembly, ShipStyles.of(cockpit.pattern()).orElseThrow(), mod -> true);
         helper.assertTrue(check.free().isEmpty(), "mounts and shafts join together");
         helper.assertTrue(check.hints().isEmpty(), "shaft spins agree");
-        helper.assertTrue(ShipEditorPackets.refusal(assembly).isEmpty(), "airship accepted");
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void theEditorSavesAnAssemblyAsTheOwnersBlueprint(GameTestHelper helper) throws IOException {
-        var logic = new ShipAssemblies();
-        var cockpit = room("cockpit");
-        var assembly = attach(logic, new ShipAssembly(List.of(cockpit), List.of()), cockpit, "door",
-            room("corridor"), "back");
-        helper.assertTrue(ShipEditorPackets.refusal(assembly).isEmpty(), "assembly accepted");
-        helper.assertValueEqual(ShipEditorPackets.refusal(new ShipAssembly(List.of(), List.of())),
-            Optional.of("empty"), "empty assembly refused");
-
-        var server = helper.getLevel().getServer();
-        UUID owner = UUID.randomUUID();
-        String name = "gametest_ship_editor_" + UUID.randomUUID();
-        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(Shelves.NAMESPACE, Templates.BLUEPRINT + name);
-        try {
-            ShipEditorPackets.saveBlueprint(server, owner, name, assembly, false);
-            var file = Templates.blueprint(id).orElseThrow();
-            helper.assertValueEqual(BlueprintShelf.owner(file), Optional.of(owner), "blueprint owner");
-            var drawing = AssemblyDrawing.load(Reader.of(file.getCompound(AssemblyDrawing.TAG)));
-            helper.assertValueEqual(drawing.assembly(), assembly, "blueprint retains assembly");
-
-            try {
-                ShipEditorPackets.saveBlueprint(server, owner, name, assembly, false);
-                helper.fail("expected refusal: name_taken");
-            } catch (BlueprintShelf.Refusal refusal) {
-                helper.assertValueEqual(refusal.key, "folkways.blueprints.name_taken", "duplicate name refused");
-            }
-            ShipEditorPackets.saveBlueprint(server, owner, name, assembly, true);
-        } finally {
-            if (Files.exists(BlueprintShelf.file(name, ".nbt"))) {
-                BlueprintShelf.delete(name, true);
-            }
-            Templates.reload(helper.getLevel().getServer().getResourceManager());
-        }
+        helper.assertTrue(check.problems().isEmpty(), check.problems().toString());
         helper.succeed();
     }
 

@@ -70,29 +70,12 @@ public final class BlueprintsPage implements Draw {
         }
     }
 
-    /** What the page offers for airships, once the client has installed the editor. */
-    public interface Ships {
-        void design(List<Entry> entries);
-
-        void fresh();
-
-        void built();
-
-        // How to open a ship blueprint in the editor; empty when the entry is not one.
-        Optional<Runnable> edit(Entry entry);
-    }
-
-    private static Ships ships;
     private static Supplier<List<Entry>> shelf = List::of;
     private static Consumer<Entry> taking = entry -> { };
 
     public static void install(Supplier<List<Entry>> shelved, Consumer<Entry> takes) {
         shelf = shelved;
         taking = takes;
-    }
-
-    public static void installShips(Ships offered) {
-        ships = offered;
     }
 
     @Override
@@ -141,19 +124,6 @@ public final class BlueprintsPage implements Draw {
         preview.addScrollViewChild(side.element);
         UIElement list = Rows.page();
         list.layout(layout -> layout.width(0).flexGrow(1).flexShrink(1).minWidth(0).minHeight(0));
-        if (ships != null) {
-            Button design = new Button().setText(Component.translatable("folkways.design.title"));
-            Tokens.name(design, "folkways.design.open");
-            design.setOnClick(event -> ships.design(shelf.get()));
-            list.addChildren(design);
-            Button fresh = new Button().setText(Component.translatable(TOKEN + ".new_ship"));
-            Tokens.name(fresh, TOKEN + ".new_ship");
-            fresh.setOnClick(event -> ships.fresh());
-            Button built = new Button().setText(Component.translatable(TOKEN + ".edit_built"));
-            Tokens.name(built, TOKEN + ".edit_built");
-            built.setOnClick(event -> ships.built());
-            list.addChildren(Rows.strip().addChildren(fresh, built));
-        }
         list.addChildren(picker.list(), actions);
         return body.addChildren(list, preview);
     }
@@ -166,16 +136,8 @@ public final class BlueprintsPage implements Draw {
         Button pick = new Button().setText(Component.translatable(TOKEN + ".pick_up"));
         Tokens.name(pick, TOKEN + ".pick_up");
         pick.setOnClick(event -> taking.accept(entry));
-        Optional<Runnable> editing = ships == null ? Optional.empty() : ships.edit(entry);
-        Button[] edit = editing.map(open -> {
-            String label = entry.own() && !entry.local() ? TOKEN + ".edit_ship" : "folkways.design.fork";
-            Button press = new Button().setText(Component.translatable(label));
-            Tokens.name(press, TOKEN + ".edit_ship");
-            press.setOnClick(event -> open.run());
-            return new Button[] {press};
-        }).orElse(new Button[0]);
         if (!entry.own()) {
-            actions.addChildren(Rows.actions(edit).addChildren(pick));
+            actions.addChildren(Rows.actions(pick));
             return;
         }
         TextField name = new TextField();
@@ -199,7 +161,7 @@ public final class BlueprintsPage implements Draw {
         Tokens.name(share, TOKEN + (shared ? ".unshare" : ".share"));
         share.setOnClick(event -> HeldBlueprints.edit(entry,
             shared ? BlueprintShelf.Action.UNSHARE : BlueprintShelf.Action.SHARE, ""));
-        actions.addChildren(Rows.row().addChildren(name, rename), Rows.actions(edit).addChildren(pick, share, delete));
+        actions.addChildren(Rows.row().addChildren(name, rename), Rows.actions(pick, share, delete));
     }
 
     private static List<Picker.Leaf> leaves(List<Entry> entries) {
