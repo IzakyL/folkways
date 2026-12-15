@@ -43,7 +43,7 @@ final class DistrictSamples {
         tools.addChildren(Rows.heading(Component.translatable(KEY + "title")));
         var toggle = Rows.wearing();
         toggle.addChildren(Rows.worn(Component.translatable(KEY + (samples.visible() ? "hide" : "show"))));
-        toggle.setOnClick(event -> changed.accept(new Samples(!samples.visible(), samples.choices())));
+        toggle.setOnClick(event -> changed.accept(new Samples(!samples.visible(), samples.choices(), samples.locked(), samples.swaps())));
         Tokens.name(toggle, KEY + "toggle");
         tools.addChildren(toggle);
         if (!samples.visible()) {

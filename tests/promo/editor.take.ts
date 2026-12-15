@@ -42,6 +42,12 @@ for (const subject of ["buildings", "ship"]) {
         });
       }
       const design = (key: string, hold?: number) => press("folkways.design." + key, hold);
+      // Layers are switched in the top bar's menu, which is closed again so it stays out of frame.
+      async function layer(key: string) {
+        await press("folkways.editor.layers", 200);
+        await press(key === "wiring" ? "folkways.design.wiring" : "folkways.editor.layer." + key, 300);
+        await press("folkways.editor.layers", 150);
+      }
       const wiring = async () => (await panelElements(client)).find(e => e.id === "folkways.design.wiring.legend")?.text;
       if (subject === "ship") {
         await press("folkways.blueprints.new_ship");
@@ -76,9 +82,9 @@ for (const subject of ["buildings", "ship"]) {
           await room("power");
         });
         await shot("drive", "Inspect the three shaft ports on the power room through the hull", async () => {
-          await design("wiring");
+          await layer("wiring");
           await orbit(3.6, 40, 13, 0.86);
-          await design("wiring");
+          await layer("wiring");
           await ship("fit");
         });
         await shot("fins", "Paired signal fins and the propeller engine", async () => {
@@ -134,7 +140,7 @@ for (const subject of ["buildings", "ship"]) {
       await shot("cottage", "Choose a slate roof for the timber cottage and review its bill of materials", async () => {
         await choose("roof", "minecraft.deepslate_tiles", "minecraft.bricks");
         await design("materials", 1500);
-        await design("back", 150);
+        await design("materials", 150);
         await orbit(2, -36, -8, 0.98);
       });
 
@@ -160,7 +166,7 @@ for (const subject of ["buildings", "ship"]) {
       });
 
       await design("district.folkways_vanilla.residential");
-      await expect.poll(status).toContain("4096");
+      await expect.poll(status).toMatch(/\d+ × \d+/);
       await design("sample.toggle", 800);
       await orbit(0, -29, 24, 1.15);
       await shot("district", "Grow sample buildings over the lots and swap the residential template", async () => {
@@ -168,7 +174,7 @@ for (const subject of ["buildings", "ship"]) {
         await design("sample.home", 650);
         await press("folkways.choice.option.folkways_vanilla.jp.house", 680);
         await press("folkways.choice.confirm", 1200);
-        await expect.poll(status).toContain("4096");
+        await design("reroll", 1200);
         await orbit(3.8, -37, -22);
       });
 
@@ -199,12 +205,12 @@ for (const subject of ["buildings", "ship"]) {
         await orbit(1.9, -20, -8);
         await design("knob.drive", 850);
         await design("knob.storage", 850);
-        await design("pin", 680);
+        await design("duplicate", 300);
         await design("fit", 800);
         await orbit(2.4, -20, -6);
       });
       await shot("xray", "Trace both routes through the workshops to the storage network at the rear", async () => {
-        await design("wiring", 850);
+        await layer("wiring");
         await expect.poll(wiring).toMatch(/× [1-9]\d*.*× [1-9]/);
         await orbit(6, -138, 21);
         await sleepMs(900);
@@ -217,12 +223,12 @@ for (const subject of ["buildings", "ship"]) {
         await design("knob.reverse", 1100);
       });
       await shot("branch", "Extend both networks into a third workshop", async () => {
-        await design("pin", 720);
+        await design("duplicate", 300);
         await design("fit", 750);
         await design("knob.high", 1300);
         await expect.poll(wiring).toMatch(/× [1-9]\d*.*× [1-9]/);
         await orbit(4, -44, 5);
-        await design("wiring", 900);
+        await layer("wiring");
       });
     } catch (error) {
       pair?.failing(error);

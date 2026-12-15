@@ -15,17 +15,32 @@ final class EditorSpace extends ModularUIScreen {
 
     private final Screen parent;
     final ShipScene scene;
-    private final Runnable fit;
-    private final Runnable undo;
+    private final EditorChrome chrome;
+    private final Keys keys;
     private static final double EDGE_PAN = 3.0;
     private long last = -1;
 
-    EditorSpace(ModularUI ui, Component title, Screen parent, ShipScene scene, Runnable fit, Runnable undo) {
+    /** What an editor does with the keys the space leaves to it. */
+    interface Keys {
+        void fit();
+
+        void undo();
+
+        /** A key not taken by the camera, the layers or the key card; true when the editor used it. */
+        boolean pressed(int keyCode, int modifiers);
+
+        /** Whether something is held, so Shift places again rather than sinking the camera. */
+        default boolean holding() {
+            return false;
+        }
+    }
+
+    EditorSpace(ModularUI ui, Component title, Screen parent, ShipScene scene, EditorChrome chrome, Keys keys) {
         super(ui, title);
         this.parent = parent;
         this.scene = scene;
-        this.fit = fit;
-        this.undo = undo;
+        this.chrome = chrome;
+        this.keys = keys;
     }
 
     @Override
@@ -34,6 +49,7 @@ final class EditorSpace extends ModularUIScreen {
         double seconds = last < 0 ? 0 : Math.min(0.1, (now - last) / 1e9);
         last = now;
         scene.advance(seconds);
+        scene.pointer(mouseX, mouseY);
         if (!typing()) {
             fly(seconds);
         }
@@ -78,7 +94,8 @@ final class EditorSpace extends ModularUIScreen {
             ahead = (held(handle, options.keyUp) ? 1 : 0) - (held(handle, options.keyDown) ? 1 : 0);
             aside = (held(handle, options.keyRight) ? 1 : 0) - (held(handle, options.keyLeft) ? 1 : 0);
         }
-        double climb = (held(handle, options.keyJump) ? 1 : 0) - (held(handle, options.keyShift) ? 1 : 0);
+        double climb = (held(handle, options.keyJump) ? 1 : 0)
+            - (!keys.holding() && held(handle, options.keyShift) ? 1 : 0);
         scene.fly(ahead, aside, climb, seconds);
     }
 
@@ -93,15 +110,33 @@ final class EditorSpace extends ModularUIScreen {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (!typing()) {
-            if (keyCode == InputConstants.KEY_X && modifiers == 0 && scene.wiring.toggle()) {
+            if (keyCode == InputConstants.KEY_ESCAPE) {
+                if (chrome.helpShown()) {
+                    chrome.hideHelp();
+                    return true;
+                }
+                if (keys.pressed(keyCode, modifiers)) {
+                    return true;
+                }
+                return super.keyPressed(keyCode, scanCode, modifiers);
+            }
+            if (keyCode == InputConstants.KEY_SLASH && hasShiftDown() || keyCode == InputConstants.KEY_F1) {
+                chrome.toggleHelp();
                 return true;
             }
-            if (keyCode == InputConstants.KEY_F) {
-                fit.run();
+            if (keyCode == InputConstants.KEY_X && modifiers == 0) {
+                scene.layers.toggle(EditorLayers.Layer.WIRING);
+                return true;
+            }
+            if (keyCode == InputConstants.KEY_F && modifiers == 0) {
+                keys.fit();
                 return true;
             }
             if (keyCode == InputConstants.KEY_Z && hasControlDown()) {
-                undo.run();
+                keys.undo();
+                return true;
+            }
+            if (keys.pressed(keyCode, modifiers)) {
                 return true;
             }
         }

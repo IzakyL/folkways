@@ -3,6 +3,8 @@ package io.github.izakyl.folkways.core.build.district;
 import io.github.izakyl.folkways.core.build.draft.Pattern;
 import io.github.izakyl.folkways.core.build.draft.Patterns;
 import io.github.izakyl.folkways.core.build.district.DistrictPlan.Lot;
+import io.github.izakyl.folkways.core.build.district.DistrictKind.Template;
+import it.unimi.dsi.fastutil.HashCommon;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -11,6 +13,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -30,47 +33,91 @@ public final class DistrictLayout {
             : written.isEmpty() ? null : ResourceLocation.fromNamespaceAndPath(kind.patternNamespace(), written);
     }
 
-    public static ResourceLocation template(DistrictKind kind, String role, String style) {
-        var id = ResourceLocation.tryParse(style);
-        return patternId(kind, kind.roles().getOrDefault(role, "").replace("{style}", id == null ? style : id.getPath()));
+    public record Variant(ResourceLocation template, CompoundTag knobs) {
     }
 
-    public static Pattern role(DistrictKind kind, Lot lot, String role, String style) {
+    private static ResourceLocation resolve(DistrictKind kind, String name, String style) {
         var id = ResourceLocation.tryParse(style);
-        var template = template(kind, role, style);
-        Pattern pattern = template == null ? null : Patterns.find(template).orElse(null);
-        if (lot.normal() != Direction.UP) {
-            if (pattern == null || !pattern.mounts().contains(lot.mount())) {
-                pattern = pattern(kind, kind.mountedRoles().getOrDefault(role, "").replace("{style}",
-                    id == null ? style : id.getPath()));
+        return patternId(kind, name.replace("{style}", id == null ? style : id.getPath()));
+    }
+
+    public static boolean anyFits(DistrictKind kind, String role, String style, Predicate<ResourceLocation> fits) {
+        for (Template template : kind.roles().getOrDefault(role, List.of())) {
+            var id = resolve(kind, template.name(), style);
+            if (id != null && fits.test(id)) {
+                return true;
             }
-            if (pattern == null || !pattern.mounts().contains(lot.mount())) {
-                return null;
+        }
+        return false;
+    }
+
+    public static ResourceLocation template(DistrictKind kind, String role, String style) {
+        return kind.roles().getOrDefault(role, List.of()).stream().max(Comparator.comparingInt(Template::weight))
+            .map(template -> resolve(kind, template.name(), style)).orElse(null);
+    }
+
+    public static Variant variant(DistrictKind kind, String role, String style, long seed) {
+        return variant(kind, role, style, seed, null, id -> true);
+    }
+
+    /** Draw once, then try the remaining templates in script order if the lot cannot host the draw. */
+    public static Variant variant(DistrictKind kind, String role, String style, long seed,
+            ResourceLocation choice, Predicate<ResourceLocation> fits) {
+        var table = kind.roles().getOrDefault(role, List.of());
+        if (table.isEmpty()) {
+            return null;
+        }
+        // Nearby parcels often differ in just the low bits of the seed.
+        var random = new Random(HashCommon.murmurHash3(seed));
+        long ticket = random.nextLong(table.stream().mapToLong(Template::weight).sum());
+        Template selected = null;
+        for (Template template : table) {
+            ticket -= template.weight();
+            if (choice == null ? ticket < 0 : choice.equals(resolve(kind, template.name(), style))) {
+                selected = template;
+                break;
             }
-            var box = lot.box();
-            int width = lot.normal().getAxis() == Direction.Axis.X ? box.getZSpan() : box.getXSpan();
-            int depth = lot.normal().getAxis() == Direction.Axis.X ? box.getXSpan() : box.getZSpan();
-            return pattern.footprint().filter(foot -> width >= foot.width().min() && width <= foot.width().max()
-                && depth >= foot.depth().min() && depth <= foot.depth().max()).isPresent() ? pattern : null;
         }
-        if (fits(pattern, lot)) {
-            return pattern;
+        var id = choice == null ? resolve(kind, selected.name(), style) : choice;
+        if (id != null && fits.test(id)) {
+            return new Variant(id, selected == null ? new CompoundTag() : selected.draw(random));
         }
-        if (lot.local()) {
-            Pattern compact = pattern(kind, kind.mountedRoles().getOrDefault(role, "").replace("{style}",
-                id == null ? style : id.getPath()));
-            if (fits(compact, lot)) {
-                return compact;
+        for (Template template : table) {
+            if (template != selected) {
+                var other = resolve(kind, template.name(), style);
+                if (other != null && fits.test(other)) {
+                    return new Variant(other, template.draw(random));
+                }
             }
         }
         return null;
     }
 
+    public static Variant role(DistrictKind kind, Lot lot, String role, String style) {
+        Predicate<ResourceLocation> accepts = id -> Patterns.find(id).filter(pattern -> fits(pattern, lot)).isPresent();
+        var drawn = variant(kind, role, style, lot.seed(), null, accepts);
+        if (drawn != null || lot.normal() == Direction.UP && !lot.local()) {
+            return drawn;
+        }
+        var compact = resolve(kind, kind.mountedRoles().getOrDefault(role, ""), style);
+        return compact != null && accepts.test(compact) ? new Variant(compact, new CompoundTag()) : null;
+    }
+
     public static boolean fits(Pattern pattern, Lot lot) {
+        if (pattern == null || !pattern.mounts().contains(lot.mount())) {
+            return false;
+        }
+        if (lot.normal() != Direction.UP) {
+            var box = lot.box();
+            boolean sideways = lot.normal().getAxis() == Direction.Axis.X;
+            int width = sideways ? box.getZSpan() : box.getXSpan();
+            int depth = sideways ? box.getXSpan() : box.getZSpan();
+            return pattern.footprint().filter(foot -> fits(foot.width(), width) && fits(foot.depth(), depth)).isPresent();
+        }
         boolean sideways = lot.facing().getAxis() == Direction.Axis.X;
         int width = sideways ? lot.rect().depth() : lot.rect().width();
         int depth = sideways ? lot.rect().width() : lot.rect().depth();
-        return pattern != null && pattern.mounts().contains(lot.mount()) && pattern.footprint().filter(foot ->
+        return pattern.footprint().filter(foot ->
             fits(foot.width(), foot.turns() % 2 == 0 ? width : depth)
                 && fits(foot.depth(), foot.turns() % 2 == 0 ? depth : width)).isPresent();
     }

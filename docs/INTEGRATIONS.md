@@ -127,9 +127,12 @@ Residents walk onto and off ships and other sub-levels and keep working aboard w
 travel with the ship. Residents can hop between safe footholds within four blocks to cross between structures or to
 the shore.
 
-Drawings placed aboard are built into the ship. **Build as a Sable ship** creates a new, moored ship. Airship rooms have typed ports; compiled blueprints retain their assembly and completed terminals link to the helm. **New airship** on the **Blueprints** page opens the **Airship editor**, a full-screen view of the ship alone over a ground grid, flown as the overhead view is (the walking keys, jump and sneak, the middle button and the wheel): click a free port to see the rooms that fit
-there (ports are coloured by type), adjust the selected room's size, and follow the network hints and
-overlap checks; with Sable the checks also give the ship's mass and how far its centre of mass sits off the middle. A resize that would push
+Drawings placed aboard are built into the ship. **Build as a Sable ship** creates a new, moored ship. Airship rooms have typed ports; compiled blueprints retain their assembly and completed terminals link to the helm. **New airship** on the **Blueprints** page opens the **Airship editor**, a full-screen view of the ship alone over a ground grid, flown as the overhead view is (the walking keys, jump and sneak, the middle button and the wheel). Pick a room from
+**Rooms** and it follows the pointer, snapping to a free port it fits (ports are coloured by type) or showing in red
+why it cannot go there; R tries the next way it fits, a click puts it down and Esc drops it. Click a placed room to
+adjust its size, **Move** it or **Remove** it. **Layers** switches the ports, wiring, refused places and centre of mass
+on and off; **Checks** and **Mass** open in their own windows, and with Sable they give the ship's mass and how far its
+centre of mass sits off the middle. A resize that would push
 rooms into each other is refused and the spot is marked in red. Free shaft and RS2 ports are automatically
 routed between rooms when at least two terminals are available; shaft routes can insert reversers to match spin. AE2 routing is deferred; routing failures are listed and congested cells shown in red. **Save blueprint** puts the ship on your shelf;
 **Edit** reopens a saved airship blueprint, and **Edit built airship** changes a ship already built: **Order changes** files the

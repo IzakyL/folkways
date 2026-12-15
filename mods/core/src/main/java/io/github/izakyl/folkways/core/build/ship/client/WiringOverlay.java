@@ -2,7 +2,6 @@ package io.github.izakyl.folkways.core.build.ship.client;
 
 import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -39,45 +38,48 @@ final class WiringOverlay {
     }
 
     final UIElement controls = new UIElement();
-    private final Button button = new Button();
+    private final EditorLayers layers;
     private final Label legend = Rows.value(Component.empty());
     private final List<Piece> pieces = new ArrayList<>();
-    private boolean enabled;
+    private final java.util.Set<BlockPos> routed = new java.util.HashSet<>();
     private long start;
     private int length;
 
-    WiringOverlay() {
-        controls.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).left(0).right(0).top(5)
-            .flexDirection(FlexDirection.COLUMN).alignItems(AlignItems.CENTER).gapAll(2));
+    WiringOverlay(EditorLayers layers) {
+        this.layers = layers;
+        // Under the top bar, in the middle: what the layer traces, while it is on.
+        controls.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).left(0).right(0).top(24)
+            .flexDirection(FlexDirection.COLUMN).alignItems(AlignItems.CENTER));
         controls.setAllowHitTest(false);
-        Tokens.name(button, TOKEN);
-        button.layout(layout -> layout.width(110).height(19));
-        button.setOnClick(event -> toggle());
         Tokens.name(legend, TOKEN + ".legend");
+        legend.layout(layout -> layout.paddingHorizontal(6).paddingVertical(2));
         legend.style(style -> style.background(new ColorRectTexture(Inks.PLATE)));
         legend.setAllowHitTest(false);
-        controls.addChildren(button, legend);
+        controls.addChildren(legend);
+        layers.listen(() -> {
+            start = Util.getMillis();
+            refresh();
+        });
         refresh();
     }
 
-    boolean toggle() {
-        if (pieces.isEmpty()) {
-            return false;
-        }
-        enabled = !enabled;
-        start = Util.getMillis();
-        refresh();
-        return true;
+    private boolean enabled() {
+        return layers.on(EditorLayers.Layer.WIRING);
     }
 
     private void refresh() {
-        controls.setDisplay(!pieces.isEmpty());
-        button.setText(Component.translatable(TOKEN + (enabled ? ".hide" : ".show")));
-        legend.setDisplay(enabled);
+        legend.setDisplay(enabled());
+    }
+
+    /** The cells the routes run through, left lit while the layer dims the rest. */
+    java.util.Set<BlockPos> routed() {
+        return java.util.Set.copyOf(routed);
     }
 
     void update(List<ShipAssembly.Net> nets, Map<ShipAssembly.End, RoomPort> ports) {
         pieces.clear();
+        routed.clear();
+        nets.forEach(net -> net.cells().forEach(cell -> routed.add(cell.at())));
         var caption = Component.empty();
         for (String type : TYPES) {
             int color = ShipLook.typeColor(type);
@@ -95,11 +97,14 @@ final class WiringOverlay {
                     count += net.cells().size();
                 }
             }
-            caption.append(ShipLook.type(type).copy().append(" × " + count).withStyle(s -> s.withColor(color))
-                .append("  "));
+            if (!caption.getSiblings().isEmpty()) {
+                caption.append("   ");
+            }
+            caption.append(Component.literal("■ ").withStyle(s -> s.withColor(color)))
+                .append(ShipLook.type(type).copy().append(" × " + count));
         }
         length = pieces.stream().mapToInt(Piece::step).max().orElse(0);
-        legend.setText(caption);
+        legend.setText(caption.getSiblings().isEmpty() ? Component.translatable(TOKEN + ".none") : caption);
         refresh();
     }
 
@@ -151,15 +156,15 @@ final class WiringOverlay {
         pieces.add(new Piece(new AABB(Vec3.atCenterOf(from), Vec3.atCenterOf(to)).inflate(0.14), color, step));
     }
 
-    void render(PoseStack pose, VertexConsumer through) {
-        if (!enabled || pieces.isEmpty()) {
+    void render(PoseStack pose, VertexConsumer through, float alpha) {
+        if (!enabled() || pieces.isEmpty()) {
             return;
         }
         double pulse = (Util.getMillis() - start) % 2400 / 1900.0 * (length + 1);
         for (Piece piece : pieces) {
-            ShipScene.fill(pose, through, piece.box(), piece.color(), 0.68f);
+            ShipScene.fill(pose, through, piece.box(), piece.color(), alpha);
             if (piece.step() > 0 && Math.abs(pulse - piece.step()) < 0.6) {
-                ShipScene.fill(pose, through, piece.box(), 0xFFF7CB, 0.55f);
+                ShipScene.fill(pose, through, piece.box(), 0xFFF7CB, alpha * 0.8f);
             }
         }
     }

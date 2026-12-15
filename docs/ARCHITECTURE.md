@@ -134,7 +134,9 @@ of each finished construction for its drawing's `on_built` script, whose changes
 
 The **Building editor** and airship editor share a full-screen overhead camera in an isolated scene.
 `DesignPreview` composes local drafts and samples district layouts on flat ground. Only the current drawing
-request can replace the preview. Temporary parts, control points and masks live in the editor session.
+request can replace the preview. Temporary parts, control points, masks and the district seed live in the editor
+session's undoable state. `EditorChrome` gives both editors the top bar, notes and key card, and `EditorLayers` the
+overlays that can be switched on one at a time over the scene.
 Export writes an ordinary blueprint or a script copy. Actual construction and district growth still read the level.
 
 When the player asks the assistant, its existing `run(script)` reads a snapshot under `client/view` and can leave
@@ -175,8 +177,9 @@ record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // join
   pull one room two ways is refused. Nets keep their routed cells while their ends stay put, move with them when they
   all shift together, and are otherwise rerouted.
 - **Editor**: `core/build/ship/client` is a client-only editor. `ShipScene` draws the compiled ship in a dummy world
-  with ports and refusals overlaid, and steers its camera as `Overhead` does; `ShipEditor` fills the screen with it
-  and keeps the room list, room card and live checks on plates at its edges. The client runs
+  with ports, refusals, wiring and balance as switchable layers, handles on the picked room and a ghost of the room
+  in hand, and steers its camera as `Overhead` does; `ShipEditor` fills the screen with it and keeps the room tray,
+  the room card, the checks and the mass in draggable windows. The client runs
   the same `ShipAssemblies` logic on the synced patterns and ship styles. `ShipEditorPackets` saves the result to the
   player's blueprint shelf, or, for a built ship, hands it to `ShipConstruction.edit`. When Sable is installed,
   `SableBalance` sums Sable's own block masses for the mass and centre of mass shown among the checks.

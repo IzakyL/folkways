@@ -9,6 +9,7 @@ import io.github.izakyl.folkways.core.build.district.DistrictPlanner;
 import io.github.izakyl.folkways.core.build.ship.RoomPort;
 import io.github.izakyl.folkways.core.build.ship.ShipAssembly;
 import io.github.izakyl.folkways.core.work.api.Joint;
+import it.unimi.dsi.fastutil.HashCommon;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -105,12 +106,40 @@ public final class DesignPreview {
             .toList());
     }
 
+    public record Pick(ResourceLocation template, CompoundTag knobs) {
+        public Pick {
+            knobs = knobs.copy();
+        }
+
+        @Override
+        public CompoundTag knobs() {
+            return knobs.copy();
+        }
+    }
+
+    public record LotView(DistrictPlan.Cell key, DistrictPlan.Rect rect, String role, Optional<Pick> pick,
+            boolean locked) {
+    }
+
+    public record District(Draft draft, List<LotView> lots) {
+        public District {
+            lots = List.copyOf(lots);
+        }
+    }
+
     /** The sample palette is private to the preview. It never edits a kind or the server's library. */
-    public record Samples(boolean visible, Map<String, ResourceLocation> choices) {
+    public record Samples(boolean visible, Map<String, ResourceLocation> choices, Map<DistrictPlan.Cell, Pick> locked,
+            Map<DistrictPlan.Cell, Integer> swaps) {
         public static final Samples DEFAULT = new Samples(true, Map.of());
+
+        public Samples(boolean visible, Map<String, ResourceLocation> choices) {
+            this(visible, choices, Map.of(), Map.of());
+        }
 
         public Samples {
             choices = Map.copyOf(choices);
+            locked = Map.copyOf(locked);
+            swaps = Map.copyOf(swaps);
         }
 
         public Samples choose(String role, ResourceLocation pattern) {
@@ -120,15 +149,34 @@ public final class DesignPreview {
             } else {
                 changed.put(role, pattern);
             }
-            return new Samples(visible, changed);
+            return new Samples(visible, changed, locked, swaps);
+        }
+
+        public Samples lock(DistrictPlan.Cell key, Pick pick) {
+            var changed = new LinkedHashMap<>(locked);
+            changed.put(key, pick);
+            return new Samples(visible, choices, changed, swaps);
+        }
+
+        public Samples unlock(DistrictPlan.Cell key) {
+            var changed = new LinkedHashMap<>(locked);
+            changed.remove(key);
+            return new Samples(visible, choices, changed, swaps);
+        }
+
+        public Samples swap(DistrictPlan.Cell key) {
+            var changed = new LinkedHashMap<>(swaps);
+            changed.merge(key, 1, Integer::sum);
+            return new Samples(visible, choices, locked, changed);
         }
     }
 
-    public static Draft district(DistrictKind kind, CompoundTag knobs, int width, int depth,
-            Set<DistrictPlan.Cell> excluded, Samples samples, Map<ResourceLocation, Pattern> library) {
+    public static District district(DistrictKind kind, CompoundTag knobs, int width, int depth,
+            Set<DistrictPlan.Cell> excluded, Samples samples, Map<ResourceLocation, Pattern> library, long seed) {
+        String style = knobs.getString("style");
         Map<String, Pattern> patterns = new LinkedHashMap<>();
         for (String role : kind.roles().keySet()) {
-            var id = samples.choices().getOrDefault(role, DistrictLayout.template(kind, role, knobs.getString("style")));
+            var id = samples.choices().getOrDefault(role, DistrictLayout.template(kind, role, style));
             if (id != null && library.containsKey(id)) {
                 patterns.put(role, library.get(id));
             }
@@ -137,10 +185,18 @@ public final class DesignPreview {
         new DistrictPlan.Rect(0, 0, width, depth).cells().filter(cell -> !excluded.contains(cell))
             .forEach(land::add);
         DistrictPlan plan = kind.roles().isEmpty() || land.isEmpty() ? DistrictPlan.EMPTY
-            : DistrictPlanner.plan(land, DistrictPlan.EMPTY, DistrictLayout.parameters(kind, patterns::get), 0,
+            : DistrictPlanner.plan(land, DistrictPlan.EMPTY, DistrictLayout.parameters(kind, patterns::get), seed,
                 List.of(), rect -> true);
         var lots = DistrictLayout.assign(kind, DistrictPlan.EMPTY, plan.lots(),
-            (lot, role) -> DistrictLayout.fits(patterns.get(role), lot));
+            (lot, role) -> {
+                var choice = samples.choices().get(role);
+                return choice != null && DistrictLayout.fits(library.get(choice), lot)
+                    || DistrictLayout.anyFits(kind, role, style, id -> DistrictLayout.fits(library.get(id), lot));
+            });
+        // A parcel still shows its role when none of the available samples can illustrate it.
+        if (lots.stream().anyMatch(lot -> lot.role().isEmpty())) {
+            lots = DistrictLayout.assign(kind, DistrictPlan.EMPTY, lots, (lot, role) -> true);
+        }
         var roles = new LinkedHashMap<DistrictPlan.Cell, String>();
         lots.forEach(lot -> lot.rect().cells().forEach(cell -> roles.put(cell, lot.role())));
         var roads = plan.roads();
@@ -158,19 +214,44 @@ public final class DesignPreview {
                     new Draft.Source(kind.id().toString(), role, List.of())));
             }
         }
-        if (samples.visible()) {
-            for (var lot : lots) {
-                if (!lot.role().isEmpty()) {
-                    illustrate(cells, lot, patterns.get(lot.role()), kind, knobs);
-                }
+        List<LotView> views = new ArrayList<>();
+        for (var lot : lots) {
+            var view = sample(kind, style, lot, samples, library, seed);
+            views.add(view);
+            if (samples.visible()) {
+                view.pick().ifPresent(pick -> illustrate(cells, lot, library.get(pick.template()), kind, knobs,
+                    pick.knobs()));
             }
         }
         int height = cells.stream().mapToInt(cell -> cell.offset().getY()).max().orElse(0) + 1;
-        return new Draft(Extent.of(width, height, depth).orElseThrow(), cells);
+        return new District(new Draft(Extent.of(width, height, depth).orElseThrow(), cells), views);
+    }
+
+    private static LotView sample(DistrictKind kind, String style, DistrictPlan.Lot lot, Samples samples,
+            Map<ResourceLocation, Pattern> library, long seed) {
+        var rect = lot.rect();
+        var key = new DistrictPlan.Cell(rect.x(), rect.z());
+        String role = lot.role();
+        if (role.isEmpty()) {
+            return new LotView(key, rect, role, Optional.empty(), false);
+        }
+        if (!samples.locked().isEmpty()) {
+            var locked = rect.cells().filter(samples.locked()::containsKey).map(samples.locked()::get)
+                .filter(pick -> DistrictLayout.fits(library.get(pick.template()), lot)).findFirst();
+            if (locked.isPresent()) {
+                return new LotView(key, rect, role, locked, true);
+            }
+        }
+        long salt = samples.swaps().getOrDefault(key, 0);
+        long local = seed ^ ((long) key.x() << 32) ^ key.z() ^ HashCommon.mix(salt);
+        var variant = DistrictLayout.variant(kind, role, style, local, samples.choices().get(role),
+            id -> DistrictLayout.fits(library.get(id), lot));
+        var pick = Optional.ofNullable(variant).map(draw -> new Pick(draw.template(), draw.knobs()));
+        return new LotView(key, rect, role, pick, false);
     }
 
     private static void illustrate(List<Draft.Cell> cells, DistrictPlan.Lot lot, Pattern pattern, DistrictKind kind,
-            CompoundTag knobs) {
+            CompoundTag knobs, CompoundTag overrides) {
         var rect = DistrictGrowth.site(lot, pattern, kind.lots());
         var min = new BlockPos(rect.x(), 0, rect.z());
         var zone = new Hint.Zone(min, min.offset(rect.width() - 1, 0, rect.depth() - 1));
@@ -178,7 +259,7 @@ public final class DesignPreview {
         for (int turn = 0; turn < pattern.footprint().orElseThrow().turns(); turn++) {
             facing = facing.getClockWise();
         }
-        var settings = DistrictGrowth.settings(knobs, pattern, new CompoundTag());
+        var settings = DistrictGrowth.settings(knobs, pattern, overrides);
         var site = new Commission(zone, settings, FLOOR, facing, Patterns.seedOf(pattern, zone));
         // Leave the colour of a parcel visible when its template refuses this shape or lacks a dependency.
         if (!(pattern.drawOn(site) instanceof Drawn.Ready ready) || !ready.missing().isEmpty()
