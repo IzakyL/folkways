@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 // Whether one resident can do a piece of work alone: the trade and the tools every step of it asks for, whoever it
 // is bound to, and a pack big enough for the most it holds at once. The plan grows work only for someone fit for it,
@@ -15,6 +16,7 @@ final class Fitness {
 
     enum Unfit {
         BOUND_ELSEWHERE,
+        NO_WAY,
         NO_LICENCE,
         NOT_ASSIGNED,
         NO_TOOL,
@@ -23,7 +25,11 @@ final class Fitness {
 
     // `bound` is everyone some step is bound to: more than one, and no one is fit. `cells` is the room the work
     // needs in the pack at once, none when that is not asked.
-    record Work(List<NodeSpec> steps, Set<UUID> bound, long cells) {
+    record Work(List<NodeSpec> steps, Set<UUID> bound, long cells, Predicate<Crew.Hand> local) {
+
+        Work(List<NodeSpec> steps, Set<UUID> bound, long cells) {
+            this(steps, bound, cells, hand -> true);
+        }
 
         Work {
             steps = List.copyOf(steps);
@@ -37,6 +43,9 @@ final class Fitness {
     static Optional<Unfit> of(Crew.Hand hand, Work work) {
         if (!work.bound().isEmpty() && !work.bound().equals(Set.of(hand.id()))) {
             return Optional.of(Unfit.BOUND_ELSEWHERE);
+        }
+        if (!work.local().test(hand)) {
+            return Optional.of(Unfit.NO_WAY);
         }
         for (NodeSpec step : work.steps()) {
             if (step.facility().filter(facility -> !hand.operators().allows(facility)).isPresent()) {

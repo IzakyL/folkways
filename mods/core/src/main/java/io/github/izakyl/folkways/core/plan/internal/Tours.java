@@ -82,6 +82,7 @@ final class Tours {
     private WeaveView weave = new WeaveView();
     private Set<UUID> fresh = Set.of();
     private Ways ways;
+    private Islands islands;
     private int now;
     private final TourFitness fitness = new TourFitness();
     // Work left past the horizon, and the time it would come within it if the routes before it kept their pace: it
@@ -220,7 +221,8 @@ final class Tours {
         limited = false;
         improvementWork = 0;
         this.retry = retry;
-        fitness.know(weave, crew);
+        islands = new Islands(ways);
+        fitness.know(weave, crew, islands);
 
         moved = seat(crew);
         moved |= cut();
@@ -582,6 +584,9 @@ final class Tours {
 
     private boolean holds(Seat seat, UUID id, int at, Placed placed) {
         Vertex node = weave.vertex(id);
+        if (!islands.local(seat.hand.at(), placed.at().cell())) {
+            return false;
+        }
         if (readinessChanged.contains(id) && !seat.hand.id().equals(fitness.heldBy.get(id))) {
             return false;
         }
@@ -1053,6 +1058,9 @@ final class Tours {
         // A journey to a set only promises a way to one member. The stand reserved, its time and the next
         // journey's origin must all follow the same, individually known way.
         for (WorldPos goal : goals.isEmpty() ? List.of(seat.cursor) : goals) {
+            if (!islands.local(seat.hand.at(), goal)) {
+                continue;
+            }
             Faring exact = goals.size() <= 1 ? fare : travel(seat, node, List.of(goal));
             if (!(exact instanceof Faring.Yes(Journey by))) {
                 if (exact instanceof Faring.Later) {

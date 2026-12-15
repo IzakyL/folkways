@@ -45,6 +45,7 @@ import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.core.work.internal.HaulWork;
 import io.github.izakyl.folkways.core.work.internal.TransferNode;
 import io.github.izakyl.folkways.core.work.support.WorkStances;
+import io.github.izakyl.folkways.core.travel.api.Island;
 import io.github.izakyl.folkways.core.world.api.Stand;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.ArrayList;
@@ -149,9 +150,12 @@ public final class Weaver {
     private final Set<UUID> grownNow = new LinkedHashSet<>();
     private final List<Expansion> madeNow = new ArrayList<>();
     private Situation now;
+    private Islands islands;
+    private long islandRevision;
     private TransportPublication publication;
     private Crew crew = new Crew(List.of());
-    private Costs costs;
+    private final Map<Set<Island>, Costs> costsByIsland = new LinkedHashMap<>();
+    private final Map<Set<Island>, PackSizing> sizes = new HashMap<>();
     private Map<UUID, PlanTask> attempted = Map.of();
     private boolean wanted;
     private long taskSummaries;
@@ -287,6 +291,9 @@ public final class Weaver {
                     public TransportSnapshot snapshot(ItemSpec goods) {
                         List<TransportSnapshot.Carrier> carriers = new ArrayList<>();
                         for (Crew.Hand hand : crew.hands()) {
+                            if (hand.personalOnly()) {
+                                continue;
+                            }
                             long room = hand.capacity(goods);
                             if (hand.takes(Vocations.of(Vocations.HAULING)) && room > 0) {
                                 carriers.add(DirectTransport.carrier(hand.who(), hand.at(), goods, room,
@@ -315,7 +322,7 @@ public final class Weaver {
     }
 
     List<PlanInputs.Process> processes() {
-        return costs == null ? List.of() : costs.processes();
+        return costsByIsland.values().stream().flatMap(costs -> costs.processes().stream()).distinct().toList();
     }
 
     public void know(Situation now, Crew crew) {
@@ -325,6 +332,10 @@ public final class Weaver {
     void know(Situation now, Crew crew, boolean wanted) {
         this.wanted = wanted;
         this.now = now;
+        islands = new Islands(now.ways());
+        long revision = now.ways().islandRevision();
+        refitting |= revision != islandRevision;
+        islandRevision = revision;
         // A hand can disappear from the crew without releasing its work.
         for (Crew.Hand hand : this.crew.hands()) {
             hand.holding().filter(node -> !hand.id().equals(holderOf(crew, node))).ifPresent(dirty::add);
@@ -333,8 +344,9 @@ public final class Weaver {
             hand.holding().filter(node -> !hand.id().equals(holderOf(this.crew, node))).ifPresent(dirty::add);
         }
         this.crew = crew;
-        this.sizing = new PackSizing(crew);
-        List<Able> able = crew.hands().stream().map(hand -> Able.of(hand, now.workshops())).toList();
+        sizes.clear();
+        this.sizing = sizing(Set.of());
+        List<Able> able = crew.hands().stream().map(hand -> Able.of(hand, now)).toList();
         boolean changedAbility = !able.equals(fitFor);
         refitting |= changedAbility;
         fitFor = able;
@@ -342,15 +354,14 @@ public final class Weaver {
         walkIns.clear();
         // What workshops offer is learned once for as long as the same workshops stand; the stock it is priced
         // against is read again every round.
-        if (costs == null || changedAbility || !now.workshops().equals(costedFor)) {
+        if (refitting || !now.workshops().equals(costedFor)) {
             costedFor = now.workshops();
-            costs = new Costs(costedFor.stream().filter(workshop -> workshop.bearer().isEmpty()
-                || crew.hands().stream().anyMatch(hand -> workshop.bearer().filter(hand.id()::equals).isPresent()))
-                .toList(), this::drawableAnywhere, claims::revision);
-        } else {
-            costs.restock();
+            costsByIsland.clear();
         }
-        costs.wanted(wanted);
+        for (Costs costs : costsByIsland.values()) {
+            costs.restock();
+            costs.wanted(wanted);
+        }
         occupied.clear();
         for (Crew.Hand hand : crew.hands()) {
             hand.holding().ifPresent(held -> occupied.add(hand.id()));
@@ -362,7 +373,7 @@ public final class Weaver {
 
     public WeaveDelta grow(boolean retry) {
         publication = now.transports().get();
-        transport.begin(publication);
+        transport.begin(publication, islands);
         if (weaving) {
             rollBack();
         }
@@ -858,6 +869,8 @@ public final class Weaver {
         pools.clear();
         weaving = false;
         sizing = new PackSizing(new Crew(List.of()));
+        costsByIsland.clear();
+        sizes.clear();
         fitFor = List.of();
         refitting = false;
         refitDue.clear();
@@ -942,17 +955,18 @@ public final class Weaver {
     // ---- growing ----
 
     // What one resident could do, as far as fitness reads it: whom, which trades and tools, how big a pack.
-    private record Able(UUID id, ResourceLocation kind, int pack, Set<ResourceLocation> trades,
+    private record Able(UUID id, Island island, boolean personalOnly, ResourceLocation kind, int pack, Set<ResourceLocation> trades,
                         List<ResourceLocation> tools,
                         ToolPolicy toolRules, Set<UUID> carried,
                         Operators.Permissions operators) {
 
-        static Able of(Crew.Hand hand, List<Workshop> workshops) {
+        static Able of(Crew.Hand hand, Situation now) {
             Set<ResourceLocation> trades = new LinkedHashSet<>();
             hand.licences().forEach(licence -> trades.add(licence.vocation().id()));
-            return new Able(hand.id(), hand.who().kind(), hand.packCapacity(), trades,
+            return new Able(hand.id(), now.ways().island(hand.at()), hand.personalOnly(),
+                hand.who().kind(), hand.packCapacity(), trades,
                 hand.tools().stream().map(tool -> BuiltInRegistries.ITEM.getKey(tool.getItem())).toList(),
-                hand.toolRules(), workshops.stream()
+                hand.toolRules(), now.workshops().stream()
                     .filter(workshop -> workshop.bearer().filter(hand.id()::equals).isPresent())
                     .map(Workshop::key).collect(java.util.stream.Collectors.toSet()), hand.operators());
         }
@@ -1293,6 +1307,29 @@ public final class Weaver {
         return false;
     }
 
+    private Set<Island> scope(UUID node) {
+        return islands.at(standsOf(node), nodes.get(node).spec().site().where());
+    }
+
+    private PackSizing sizing(Set<Island> scope) {
+        return sizes.computeIfAbsent(scope, area -> new PackSizing(new Crew(crew.hands().stream()
+            .filter(hand -> !hand.personalOnly() && islands.local(hand.at(), area)).toList())));
+    }
+
+    // The same recipe can be affordable on one island and short of an input on another.
+    private Costs costs(Set<Island> scope) {
+        return costsByIsland.computeIfAbsent(scope, area -> {
+            List<Workshop> workshops = costedFor.stream()
+                .filter(workshop -> islands.local(workshop.site().where(), area))
+                .filter(workshop -> workshop.bearer().isEmpty() || crew.hands().stream().anyMatch(hand ->
+                    !hand.personalOnly() && workshop.bearer().filter(hand.id()::equals).isPresent()))
+                .toList();
+            Costs costs = new Costs(workshops, spec -> drawableIn(area, spec), claims::revision);
+            costs.wanted(wanted);
+            return costs;
+        });
+    }
+
     // Every way the edge could be fed, cheapest first: lots in stock cost the walk to the consumer, workshop offers
     // their work and inputs besides, the walk bringing those inputs to the workshop, and the walk on to the consumer. Offers are asked for again with what is left each time round.
     // A workshop's alike offers stand together, at the cost of the cheapest of them, and among themselves the one
@@ -1319,9 +1356,11 @@ public final class Weaver {
         Map<UUID, Integer> groups = new HashMap<>();
         Map<UUID, Long> cheapest = new HashMap<>();
         List<WorldPos> hands = null;
+        Set<Island> area = scope(edge.consumer());
+        Costs costs = costs(area);
         if (consumer.permitsProduction(edge.spec()) && costs.reachable(edge.spec(), near, edge.trail())) {
             for (Costs.Offer offer : costs.offers(Produce.of(OWNER, near, edge.spec(), left,
-                    sizing.batching(whole)))) {
+                    sizing(area).batching(whole)))) {
                 Grown made = offer.change().replacement();
                 if (yieldOf(made, edge.spec()) <= 0) {
                     continue;
@@ -1360,7 +1399,7 @@ public final class Weaver {
 
     private long priced(Edge edge, WorkSite near, Costs.Offer offer, long waiting) {
         Grown made = offer.change().replacement();
-        long cost = costs.of(made, near, edge.upstream());
+        long cost = costs(scope(edge.consumer())).of(made, near, edge.upstream());
         return cost == Costs.UNREACHABLE ? cost
             : Costs.plus(Costs.plus(Costs.plus(cost, waiting), walkIn(made)), deliveredFrom(made, edge, near));
     }
@@ -1410,7 +1449,7 @@ public final class Weaver {
         nodes.get(consumer).worker().ifPresent(bound::add);
         List<WorldPos> at = new ArrayList<>();
         for (Crew.Hand hand : crew.hands()) {
-            if (bound.isEmpty() || bound.contains(hand.id())) {
+            if ((bound.isEmpty() || bound.contains(hand.id())) && local(hand, consumer)) {
                 at.add(hand.at());
             }
         }
@@ -1452,8 +1491,9 @@ public final class Weaver {
             Grown taken = grown.making.offer().change().replacement();
             long current = Costs.plus(priced(edge, near, grown.making.offer()), walkTo(hands, taken));
             long best = Costs.UNREACHABLE;
-            for (Costs.Offer offer : costs.offers(Produce.of(OWNER, near, edge.spec(), Math.max(1, grown.covers),
-                    sizing.batching(edge.count())))) {
+            Set<Island> area = scope(edge.consumer());
+            for (Costs.Offer offer : costs(area).offers(Produce.of(OWNER, near, edge.spec(), Math.max(1, grown.covers),
+                    sizing(area).batching(edge.count())))) {
                 Grown made = offer.change().replacement();
                 if (offer.from().key().equals(from.key()) && yieldOf(made, edge.spec()) > 0) {
                     best = Math.min(best, Costs.plus(priced(edge, near, offer), walkTo(hands, made)));
@@ -1488,7 +1528,8 @@ public final class Weaver {
         // The goods are in the pack already: what it takes is fitness for all of the consumer's group.
         Fitness.Work work = work(together(edge.consumer()), 0);
         for (Crew.Hand hand : crew.hands()) {
-            if (occupied.contains(hand.id()) || !routed && Fitness.of(hand, work).isPresent()) {
+            if (hand.personalOnly() || !local(hand, edge.consumer())
+                    || occupied.contains(hand.id()) || !routed && Fitness.of(hand, work).isPresent()) {
                 continue;
             }
             Map<ItemSpec, Long> skipped = new LinkedHashMap<>();
@@ -1538,6 +1579,9 @@ public final class Weaver {
             Need need = needs.get(index);
             long left = need.count();
             for (Stock.Lot lot : now.stock().lotsOf(need.spec())) {
+                if (!local(lot.where(), boundary.id())) {
+                    continue;
+                }
                 long count = Math.min(left, drawable(lot.where(), lot.concrete()));
                 pool.adjust(claims, new PoolClaims.Input(index, new Resource.Lot(lot.where(), lot.concrete())), count);
                 left -= count;
@@ -1659,6 +1703,7 @@ public final class Weaver {
         for (Stash store : now.stock().stashes()) {
             Set<Stand> at = now.stands().around(store, Operation.PUT);
             if (now.stock().stores(store) && now.stock().direct(store) && !at.isEmpty()
+                    && islands.local(hand.at(), at, store.pos())
                     && roomFor(store, cargo.spec()) >= cargo.count() && !cutOff(store, at)) {
                 stores.add(new RecoveryStore(store, at, walkAtLeast(hand.at(), store.pos())));
             }
@@ -1788,7 +1833,7 @@ public final class Weaver {
                 }
                 var goods = draw.goods();
                 long stocked = now.stock().stockForWorkshop(draw.source(), goods.spec());
-                if (unclaimed(draw.source(), goods.spec(), stocked) < goods.count()) {
+                if (!local(draw.source(), node.id()) || unclaimed(draw.source(), goods.spec(), stocked) < goods.count()) {
                     undo(grown, Ending.DROPPED);
                     madeShort = "source stock already spoken for";
                     return 0;
@@ -1916,6 +1961,9 @@ public final class Weaver {
                 joinsWent.merge("skipped: " + skip, 1, Integer::sum);
                 continue;
             }
+            if (!Islands.overlap(scope(edge.consumer()), scope(into.serves.consumer()))) {
+                continue;
+            }
             if (++tried > MOST_JOINS_TRIED) {
                 break;
             }
@@ -1938,7 +1986,7 @@ public final class Weaver {
             long apart = apart(priced(fed.getFirst(), near, making.offer(), beforeWait), beforeIdle,
                 priced(edge, wants, cheapest, otherWait), otherIdle);
             boolean waits = beforeIdle > 0 || !making.offer().change().holds().isEmpty();
-            Costs.Offer bigger = waits ? null : bigger(near, made, total, making.offer().from());
+            Costs.Offer bigger = waits ? null : bigger(into.serves.consumer(), near, made, total, making.offer().from());
             if (!waits && bigger == null) {
                 into.full = true;
                 List<Expansion> same = makings.get(made);
@@ -1952,7 +2000,7 @@ public final class Weaver {
             int waiting = reopened.size();
             undo(into, Ending.DROPPED);
             if (waits) {
-                bigger = bigger(near, made, total, making.offer().from());
+                bigger = bigger(into.serves.consumer(), near, made, total, making.offer().from());
             }
             String refused = bigger == null ? "workshop makes too few at once"
                 : priced(fed.getFirst(), near, bigger) > apart
@@ -1970,7 +2018,7 @@ public final class Weaver {
                 restoring = true;
                 try {
                     long original = fed.stream().mapToLong(Edge::count).sum();
-                    Costs.Offer restore = bigger(near, made, original, making.offer().from());
+                    Costs.Offer restore = bigger(into.serves.consumer(), near, made, original, making.offer().from());
                     if (restore == null || make(fed.getFirst(), fed.getFirst().count(), fed.subList(1, fed.size()), restore) <= 0) {
                         reopened.addAll(fed);
                     }
@@ -2004,8 +2052,9 @@ public final class Weaver {
     }
 
     // The workshop's way to make all of `total` in one go, if it has one.
-    private Costs.Offer bigger(WorkSite near, ItemSpec made, long total, Workshop from) {
-        for (Costs.Offer offer : costs.offers(Produce.of(OWNER, near, made, total, sizing.batching(total)))) {
+    private Costs.Offer bigger(UUID consumer, WorkSite near, ItemSpec made, long total, Workshop from) {
+        Set<Island> area = scope(consumer);
+        for (Costs.Offer offer : costs(area).offers(Produce.of(OWNER, near, made, total, sizing(area).batching(total)))) {
             if (offer.from().key().equals(from.key()) && yieldOf(offer.change().replacement(), made) >= total) {
                 return offer;
             }
@@ -2227,7 +2276,8 @@ public final class Weaver {
 
         @Override
         public long perTrip(ItemSpec concrete) {
-            return sizing.perTrip(concrete);
+            var source = transfer.intent().from();
+            return Weaver.this.sizing(islands.at(source.stands(), source.at())).perTrip(concrete);
         }
 
         @Override
@@ -2328,7 +2378,7 @@ public final class Weaver {
     // unloading it waits on, but work already in hand keeps its pack until settlement.
     private void recover(boolean retry) {
         for (Crew.Hand hand : crew.hands()) {
-            if (!stowing.contains(hand.id()) || !(retry || stowFresh.contains(hand.id()))) {
+            if (hand.personalOnly() || !stowing.contains(hand.id()) || !(retry || stowFresh.contains(hand.id()))) {
                 continue;
             }
             if (hand.cargo().isEmpty() || standing(hand.id())) {
@@ -2345,7 +2395,7 @@ public final class Weaver {
             for (Stash stash : now.stock().stashes()) {
                 if (!now.stock().stores(stash)) continue;
                 Set<Stand> at = now.stands().around(stash, Operation.PUT);
-                if (at.isEmpty()) {
+                if (at.isEmpty() || !islands.local(hand.at(), at, stash.pos())) {
                     continue;
                 }
                 Faring fare = now.ways().journey(hand.who(), hand.at(), cells(at), Urgency.BACKGROUND);
@@ -2953,9 +3003,10 @@ public final class Weaver {
             - claims.taken(new Resource.Transit(where, concrete)));
     }
 
-    private boolean drawableAnywhere(ItemSpec spec) {
+    private boolean drawableIn(Set<Island> area, ItemSpec spec) {
         for (Stock.Lot lot : now.stock().lotsOf(spec)) {
-            if (drawable(lot.where(), lot.concrete()) > 0) {
+            Set<Stand> at = now.stands().around(lot.where(), Operation.TAKE);
+            if (Islands.overlap(area, islands.at(at, lot.where().pos())) && drawable(lot.where(), lot.concrete()) > 0) {
                 return true;
             }
         }
@@ -2985,11 +3036,24 @@ public final class Weaver {
     // A reserve is never filled from another reserve of the same goods: the two would only empty into each other.
     private boolean feeds(Stash from, UUID consumer, ItemSpec concrete) {
         Node eats = nodes.get(consumer);
-        if (!now.stock().takes(from) || !eats.acceptsInput(from)) {
+        if (!now.stock().takes(from) || !eats.acceptsInput(from) || !local(from, consumer)) {
             return false;
         }
         return !now.stock().reserves(from, concrete) || !(eats instanceof TransferNode put)
             || put.delivers().filter(into -> now.stock().reserves(into, concrete)).isEmpty();
+    }
+
+    private boolean local(Stash from, UUID consumer) {
+        return islands.connected(now.stands().around(from, Operation.TAKE), from.pos(),
+            standsOf(consumer), nodes.get(consumer).spec().site().where());
+    }
+
+    private boolean local(Crew.Hand hand, UUID id) {
+        Node node = nodes.get(id);
+        if (hand.personalOnly() && node.worker().filter(hand.id()::equals).isEmpty()) {
+            return false;
+        }
+        return islands.local(hand.at(), standsOf(id), node.spec().site().where());
     }
 
     private boolean cutOff(Stash where, Set<Stand> around) {
@@ -3031,7 +3095,14 @@ public final class Weaver {
                 steps.add(specOf(node));
             }
         }
-        return new Fitness.Work(steps, bound, cells);
+        return new Fitness.Work(steps, bound, cells, hand -> {
+            for (UUID id : group) {
+                if (nodes.containsKey(id) && !local(hand, id)) {
+                    return false;
+                }
+            }
+            return true;
+        });
     }
 
     // Whether someone is fit for every piece of `work` just placed, with whatever each must be done together with.
@@ -3151,12 +3222,14 @@ public final class Weaver {
     private long nearestHeld(ItemSpec input, WorkSite site) {
         long nearest = Long.MAX_VALUE;
         for (Stock.Lot lot : now.stock().lotsOf(input)) {
-            if (drawable(lot.where(), lot.concrete()) > 0) {
+            if (islands.local(site.where(), now.stands().around(lot.where(), Operation.TAKE), lot.where().pos())
+                    && drawable(lot.where(), lot.concrete()) > 0) {
                 nearest = Math.min(nearest, Transfer.walk(lot.where().pos(), site));
             }
         }
         for (Crew.Hand hand : crew.hands()) {
-            if (hand.cargo().stream().anyMatch(stack -> Goods.matches(stack, input))) {
+            if (!hand.personalOnly() && islands.local(hand.at(), site.where())
+                    && hand.cargo().stream().anyMatch(stack -> Goods.matches(stack, input))) {
                 nearest = Math.min(nearest, Transfer.walk(hand.at(), site));
             }
         }

@@ -14,8 +14,10 @@ final class TourFitness {
     final Map<UUID, UUID> heldBy = new HashMap<>();
     private final Map<UUID, byte[]> fits = new HashMap<>();
     private WeaveView weave;
+    private Islands islands;
 
-    void know(WeaveView weave, Crew crew) {
+    void know(WeaveView weave, Crew crew, Islands islands) {
+        this.islands = islands;
         this.weave = weave;
         fits.clear();
         heldBy.clear();
@@ -74,6 +76,10 @@ final class TourFitness {
             if (hand.personalOnly() && weave.vertex(member).node().worker().filter(hand.id()::equals).isEmpty()) {
                 return Unassigned.Reason.NO_FREE_HAND;
             }
+            Vertex vertex = weave.vertex(member);
+            if (!islands.local(hand.at(), vertex.plan().stands(), vertex.spec().site().where())) {
+                return Unassigned.Reason.NO_WAY;
+            }
             UUID pinned = requiredWorker(member);
             if (pinned != null) {
                 bound.add(pinned);
@@ -82,6 +88,7 @@ final class TourFitness {
         }
         return Fitness.of(hand, new Fitness.Work(steps, bound, 0)).map(unfit -> switch (unfit) {
             case BOUND_ELSEWHERE -> Unassigned.Reason.SAME_WORKER_SPLIT;
+            case NO_WAY -> Unassigned.Reason.NO_WAY;
             case NO_LICENCE -> Unassigned.Reason.NO_LICENCE;
             case NOT_ASSIGNED -> Unassigned.Reason.NOT_ASSIGNED;
             case NO_TOOL -> Unassigned.Reason.NO_TOOL;

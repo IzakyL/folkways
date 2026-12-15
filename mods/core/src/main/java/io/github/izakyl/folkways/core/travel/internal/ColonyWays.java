@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.Resident;
 import io.github.izakyl.folkways.core.transport.api.TransportTravel;
 import io.github.izakyl.folkways.core.travel.api.Hop;
+import io.github.izakyl.folkways.core.travel.api.Island;
 import io.github.izakyl.folkways.core.travel.api.Passages;
 import io.github.izakyl.folkways.core.travel.api.TrafficFeedback;
 import io.github.izakyl.folkways.core.travel.api.TravelSources;
@@ -72,10 +73,25 @@ public final class ColonyWays {
             return new Answering(colony, level);
         }
         Roaming known = GRAPHS.get(new Track(level.getServer(), level.dimension(), colony.colonyId()));
-        return new Requesting(colony, level, known == null ? TransportTravel.UNKNOWN : known.ways().estimates());
+        return new Requesting(colony, level, known == null ? WayGraph.UNBUILT : known.ways());
     }
 
-    private record Requesting(TravelSources colony, ServerLevel level, TransportTravel estimates) implements Ways {
+    private record Requesting(TravelSources colony, ServerLevel level, Ways snapshot) implements Ways {
+        @Override
+        public Island island(WorldPos where) {
+            return snapshot.island(where);
+        }
+
+        @Override
+        public long islandRevision() {
+            return snapshot.islandRevision();
+        }
+
+        @Override
+        public TransportTravel estimates() {
+            return snapshot.estimates();
+        }
+
         @Override
         public Faring reckon(Resident who, WorldPos from, Set<WorldPos> goals) {
             Roaming known = GRAPHS.get(new Track(level.getServer(), level.dimension(), colony.colonyId()));
@@ -108,6 +124,15 @@ public final class ColonyWays {
     }
 
     private record Answering(TravelSources colony, ServerLevel level) implements Ways {
+        @Override
+        public Island island(WorldPos where) {
+            return graph(colony, level).ways().island(where);
+        }
+
+        @Override
+        public long islandRevision() {
+            return graph(colony, level).ways().islandRevision();
+        }
 
         @Override
         public Faring reckon(Resident who, WorldPos from, Set<WorldPos> goals) {
