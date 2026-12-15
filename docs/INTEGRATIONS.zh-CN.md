@@ -14,6 +14,9 @@ Folkways 可以与不少模组配合使用。本页介绍各联动为殖民地�
 | [机械动力：消防附加](https://modrinth.com/mod/create-firefighting-additions) 0.2.3-beta+ | Core / Vanilla | 损害管制使用灭火器和消防栓水带 |
 | [Create Big Cannons](https://modrinth.com/mod/create-big-cannons) 5.11.7 | Core | 炮架、自动炮和投弹迫击炮的设施控件和读数 |
 | Create: Liberate 26.2.607-fix1 | Vanilla | 战备弹体 |
+| [Create: Warnautics](https://modrinth.com/mod/create-warnautics) 1.1（NeoForge 21.1.234+） | Vanilla | 其航空炸弹可作为炸弹挂架的载荷 |
+| [Lootr](https://modrinth.com/mod/lootr) 1.11.38 | — | 营地箱子按玩家分别掉落战利品；不涉及 Folkways 代码 |
+| [Create: Radars](https://modrinth.com/mod/create-radars) 5.1.3、[CBC: Firepower Components](https://modrinth.com/mod/cbc-firepower-components) 0.4.4 | — | 已测试可与炮甲板同装；不涉及 Folkways 代码 |
 | [Sable](https://modrinth.com/mod/sable) | Core | 居民在 Create Aeronautics 飞船等子世界结构上生活和工作 |
 | [Let it Walk!](https://www.curseforge.com/minecraft/mc-mods/let-it-walk) [0.1.5,0.2) | Core | 步行机成为设施，居民把它开到指定地点 |
 | Sable 2.0.6 / Create [6.0.10,6.1) | Folkways Airline（必需） | 机场图纸、勘测、塔台和移动着陆设施 |
@@ -97,6 +100,25 @@ AE2、Refined Storage 与 Tom’s Simple Storage 支持到下一个大版本之�
 安装机械动力后，Vanilla 提供**空投发射闸**、**载人舱**和**补给舱**，也可装在 Sable 船上。补给舱落地后停留 30 秒，物品可在此期间取出；到期或被击破后物品掉落。
 居民在载人舱内保持站姿。触地后，载人舱插入地面，顶盖向两侧滑开，升降台将居民托出地面。飞艇悬停时，投送舱每刻下降 3 格，与 Liberate 的默认速度一致。
 Vanilla 可选支持 Create: Liberate 26.2.607-fix1，提供**布防舱**。
+每个发射闸都通过自己的 `fire` 控件单独发射。发射闸空了以后，会在两秒内从船上四格内任意容器里的空投舱物品自动装填，
+例如舱室里的空投舱木桶或旁边的货舱。
+
+### 飞艇作战舱室
+
+安装机械动力后，**飞艇编辑器**还提供用于突袭的舱室。每个舱室的工位方块本身就是一个设施控件，像其他控件一样在设施卡片上操作；
+打击、空投和撤离都没有单独的指令。用驾驶指令开船，再操作这些舱室即可。
+
+| 舱室 | 内部设施 | 控件与读数 |
+|---|---|---|
+| 炮甲板（Create Big Cannons） | 由手摇曲柄转动的炮架上一门青铜速射炮，旁边是带炮手座位的**火炮指挥仪**，炮闩旁有备弹架 | `aim` 接受一个世界坐标；`fire` 在需要时从备弹架装入炮弹和发射药再开火；`loaded`、`ammo`、`aim`、`reach`、`busy` |
+| 弹药库（Create Big Cannons） | 一个炮弹桶和一台鼓风机，把弹药沿溜槽提升井吹进炮甲板的备弹架；通过弹药提升井接口接在炮甲板下方，需要动力 | — |
+| 弹仓 | 一到两个**炸弹挂架**，下方是铁活板门。挂架装 TNT，装有 Create: Warnautics 时也可装它的炸弹；投弹时舱门打开，投下下一枚 | `release`；`loaded`、`bombs`、`impact`（预测落点） |
+| 货舱 | 一个机械动力物品保险库，整体作为一个仓库 | `items`、`capacity` |
+| 救援绞盘 | **绞车卷筒**通过离合器和换挡器驱动绳索滑轮；吊篮停在船下方的地面，再把站在里面的船员拉回船上；需要动力 | `lower`、`raise`；`state`、`basket`、`riders`、`length` |
+| 瞭望台 | 带座位和**观测镜**的高台 | `reach`：96 米加观测镜离地高度，最多 192 米 |
+| 医务室 | 床、酿造台和补给桶 | — |
+
+Create: Warnautics 采用 GPL 许可，需要单独安装；Folkways 只按 ID 识别它的炸弹。
 
 ### Sable
 

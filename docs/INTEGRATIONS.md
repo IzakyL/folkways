@@ -16,6 +16,9 @@ server and every client.
 | [Create: FireFighting Additions](https://modrinth.com/mod/create-firefighting-additions) 0.2.3-beta+ | Core / Vanilla | Extinguishers and hydrant hoses for damage control |
 | [Create Big Cannons](https://modrinth.com/mod/create-big-cannons) 5.11.7 | Core | Facility controls and readings for cannon mounts, autocannons and drop mortars |
 | Create: Liberate 26.2.607-fix1 | Vanilla | Optional equipment and effect pods |
+| [Create: Warnautics](https://modrinth.com/mod/create-warnautics) 1.1 (NeoForge 21.1.234+) | Vanilla | Its aerial bombs as Bomb Rack payloads |
+| [Lootr](https://modrinth.com/mod/lootr) 1.11.38 | — | Per-player loot in camp chests; no Folkways code involved |
+| [Create: Radars](https://modrinth.com/mod/create-radars) 5.1.3, [CBC: Firepower Components](https://modrinth.com/mod/cbc-firepower-components) 0.4.4 | — | Tested companions for gun decks; no Folkways code involved |
 | [Sable](https://modrinth.com/mod/sable) | Core | Residents live and work aboard sub-levels such as Create Aeronautics ships |
 | [Let it Walk!](https://www.curseforge.com/minecraft/mc-mods/let-it-walk) [0.1.5,0.2) | Core | Walkers as facilities that residents drive to a picked spot |
 | Sable 2.0.6 / Create [6.0.10,6.1) | Folkways Airline (required) | Airport patterns, surveys, towers and moving landing facilities |
@@ -114,6 +117,26 @@ With Create, Vanilla adds the **Drop Launch Gate**, **Crew Pod** and **Supply Po
 when broken or expired.
 Residents stand in the Crew Pod. On impact, the pod sinks into the ground, its roof slides open and a platform lifts the resident to the surface. From a hovering ship, pods descend at three blocks per tick, matching the default Liberate speed.
 Vanilla optionally supports Create: Liberate 26.2.607-fix1 for the **Emplacement Pod**.
+Each gate fires on its own through its `fire` control. An empty gate reloads itself within two seconds from a pod
+item in any container within four blocks aboard, such as the bay's pod barrels or a nearby cargo hold.
+
+### Airship combat rooms
+
+With Create, the **Airship editor** also offers rooms for raids. Each room's station block is a facility control of
+its own, so you work it from its facility card like any other control: there is no separate order for strikes, drops
+or extraction. Fly the ship with the helm orders, then operate the rooms.
+
+| Room | What is in it | Controls and readings |
+|---|---|---|
+| Gun deck (Create Big Cannons) | A bronze quick-firing cannon on a mount turned by hand cranks, the **Gun Director** with the gunner's seat beside it, and a ready rack by the breech | `aim` takes a world point, `fire` loads shell and charge from the ready rack if needed and fires; `loaded`, `ammo`, `aim`, `reach`, `busy` |
+| Magazine (Create Big Cannons) | A shell barrel and an encased fan that blows rounds up a chute hoist into the gun deck's ready rack; joins under a gun deck at its ammunition hoist port and needs rotation | — |
+| Bomb bay | One or two **Bomb Racks** over iron trapdoors. A rack holds TNT, or with Create: Warnautics its bombs; release opens the doors and drops the next one | `release`; `loaded`, `bombs`, `impact` (predicted landing point) |
+| Cargo hold | A Create item vault, used as one store | `items`, `capacity` |
+| Rescue winch | A **Winch Drum** driving a rope pulley through a clutch and gearshift; the basket stops at the ground below the ship and carries the crew standing in it back up; needs rotation | `lower`, `raise`; `state`, `basket`, `riders`, `length` |
+| Lookout | A raised platform with a seat and a **Spotting Scope** | `reach`: 96 m plus the scope's height above the ground, at most 192 m |
+| Medbay | Beds, a brewing stand and a supply barrel | — |
+
+Create: Warnautics is GPL-licensed and stays a separate install; Folkways finds its bombs by id only.
 
 ### Sable
 
