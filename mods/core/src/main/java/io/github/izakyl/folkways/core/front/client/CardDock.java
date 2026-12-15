@@ -260,7 +260,9 @@ final class CardDock implements Dock.Host {
      * centred over the spot, under whatever of the view's controls along the top it would meet, or under the
      * facility's foot where there is no room over it. It is never taller than {@link #STANDING_TALL} of the screen,
      * nor wider than {@link #STANDING_WIDE} of it (its body scrolls), and keeps above what the tool holds along the
-     * bottom, such as the squad strip. While the spot is unknown or behind the camera it is hidden.
+     * bottom, such as the squad strip. While the spot is unknown or behind the camera it is hidden, and so is a
+     * facility's card while its facility is off the screen, which its reading marks at the edge instead
+     * ({@link ControlReadings}).
      */
     void stand(Minecraft minecraft, Vec3 camera, Matrix4f view, Matrix4f projection, float partialTick) {
         stood = null;
@@ -289,6 +291,9 @@ final class CardDock implements Dock.Host {
         Optional<Dock.Spot> spot = content.stands();
         Optional<Vector2f> over = spot.flatMap(at -> onScreen(minecraft, at.site(), at.at(), camera, view, projection,
             partialTick));
+        if (ControlReadings.marksDocked()) {
+            over = over.filter(at -> at.x() >= 0 && at.x() <= width && at.y() >= 0 && at.y() <= height);
+        }
         window.frame().setDisplay(over.isPresent());
         if (over.isEmpty()) {
             return;

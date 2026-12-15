@@ -254,6 +254,27 @@ final class LookCardLayout {
         }
     }
 
+    /**
+     * One line of signs no wider than {@code room}, an ellipsis for what is left off: as short as a line of words
+     * when it is only words, as tall as an item when it holds one.
+     */
+    static Laid line(Font font, List<Signs.Sign> signs, int room) {
+        Signs.Laid laid = Signs.lay(font, signs, room);
+        boolean words = laid.placed().stream().allMatch(Signs.Placed.Text.class::isInstance);
+        int lift = words ? (ITEM_SIZE - TEXT_INK) / 2 : 0;
+        List<Piece> pieces = new ArrayList<>();
+        for (Signs.Placed placed : laid.placed()) {
+            pieces.add(switch (placed) {
+                case Signs.Placed.Glyph glyph ->
+                    new Piece.Icon(glyph.x(), glyph.y(), glyph.width(), glyph.height(), Signs.onDark(glyph.sprite()));
+                case Signs.Placed.Item item -> new Piece.Item(item.x(), item.y(), ITEM_SIZE, item.stack());
+                case Signs.Placed.Text text -> new Piece.Text(text.x(), text.y() - lift, text.text(), text.color());
+                case Signs.Placed.Count count -> new Piece.Count(count.x(), count.y(), count.text(), count.color());
+            });
+        }
+        return new Laid(laid.width(), words ? TEXT_INK : ITEM_SIZE, List.copyOf(pieces));
+    }
+
     /** The filled part and the track beside it, never overlapping, so neither depends on draw order. */
     private static void bar(List<Piece> pieces, int x, int y, int width, int height, float fill, int color, int track) {
         int split = x + Math.round(width * Math.clamp(fill, 0.0F, 1.0F));

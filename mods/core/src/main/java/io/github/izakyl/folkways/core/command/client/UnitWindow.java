@@ -12,9 +12,15 @@ import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
 import io.github.izakyl.folkways.core.command.combat.net.ClientUnits;
 import io.github.izakyl.folkways.core.command.combat.net.UnitSnapshot;
 import io.github.izakyl.folkways.core.facility.api.FacilityDefinition;
+import io.github.izakyl.folkways.core.front.api.ui.Rows;
+import io.github.izakyl.folkways.core.front.client.ControlReadings;
 import io.github.izakyl.folkways.core.front.client.Overhead;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
+import dev.vfyjxf.taffy.style.FlexDirection;
+import dev.vfyjxf.taffy.style.FlexWrap;
 import io.github.izakyl.folkways.core.front.ui.screen.DeskTextures;
 import io.github.izakyl.folkways.core.front.ui.screen.Window;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -47,6 +53,10 @@ final class UnitWindow {
     private static final float RIGHT = 2;
     private static final float BOTTOM = 2;
     private static final float GAP = 4;
+    /** A tab of the selected facilities: its height, and the most of a facility's name it shows, in pixels. */
+    private static final float TAB_HEIGHT = 12;
+    private static final int TAB_NAME = 64;
+    private static final String DOCK = "folkways.dock.";
 
     /** What a selection's command card is drawn from. */
     interface Panel {
@@ -116,8 +126,15 @@ final class UnitWindow {
     private UIElement desk;
     private com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog popup;
     private final UIElement facilityBody = new UIElement()
-        .layout(layout -> layout.widthPercent(100).flexGrow(1).flexShrink(1).minHeight(0));
+        .layout(layout -> layout.flexDirection(FlexDirection.COLUMN).gapAll(2).widthPercent(100).flexGrow(1)
+            .flexShrink(1).minHeight(0));
     private final Dock.Content docked = new Docked();
+    /** The selected facilities in the order they were picked, each a tab of the dock; one shows its card. */
+    private final List<UUID> tabs = new ArrayList<>();
+    private UUID tab;
+    private final UIElement tabStrip = Rows.strip();
+    private Object tabsDrawn;
+    private final Button pin = new Button().setText(Component.literal("⚑"));
 
     /** The selected facility's card, as the dock shows it: standing beside the facility. */
     private final class Docked implements Dock.Content {
@@ -133,8 +150,13 @@ final class UnitWindow {
 
         @Override
         public float height() {
-            return panel instanceof FacilityCard card ? card.preferredHeight() - FacilityCard.TITLE_AND_FRAME + 4
-                : 60;
+            return (panel instanceof FacilityCard card ? card.preferredHeight() - FacilityCard.TITLE_AND_FRAME + 4
+                : 60) + (tabStrip.isDisplayed() ? TAB_HEIGHT + 2 : 0);
+        }
+
+        @Override
+        public List<UIElement> titleActions() {
+            return List.of(pin);
         }
 
         @Override
@@ -169,6 +191,32 @@ final class UnitWindow {
 
     UnitWindow(Host host) {
         this.host = host;
+        tabStrip.layout(layout -> layout.gapAll(2).height(TAB_HEIGHT).flexWrap(FlexWrap.NO_WRAP).flexShrink(0));
+        Tokens.name(tabStrip, DOCK + "tabs");
+        tabStrip.setDisplay(false);
+        pin.layout(layout -> layout.width(11).height(11).paddingAll(0).flexShrink(0));
+        pin.style(style -> style.tooltips(Component.translatable(DOCK + "pin"),
+            Component.translatable(DOCK + "pin.tip")));
+        Tokens.name(pin, DOCK + "pin");
+        pin.setOnClick(event -> {
+            if (event.button == 0 && tab != null) {
+                ControlReadings.pin(tab, !ControlReadings.pinned(tab));
+                pinned();
+            }
+        });
+    }
+
+    /** The facility whose card the dock shows, of those selected. */
+    Optional<UUID> activeFacility() {
+        return Optional.ofNullable(tab);
+    }
+
+    private void pinned() {
+        if (tab != null && ControlReadings.pinned(tab)) {
+            pin.addClass("folkways_chosen");
+        } else {
+            pin.removeClass("folkways_chosen");
+        }
     }
 
     /** Called for every (re)initialisation of the overhead screen; the widget must be re-added each time. */
@@ -256,6 +304,8 @@ final class UnitWindow {
         }
         ui.tick();
         Set<UUID> selection = selection();
+        ControlReadings.selected(host.selectedFacilities(),
+            Dock.shown().orElse(null) == docked ? Optional.ofNullable(tab) : Optional.empty());
         if (selection.isEmpty() || selection.equals(dismissed)) {
             if (selection.isEmpty()) {
                 dismissed = null;
@@ -325,27 +375,42 @@ final class UnitWindow {
         place();
     }
 
-    /** The card of selected facilities, rebuilt when the facility or what the server last told changes. */
+    /**
+     * The card of selected facilities, rebuilt when the facility or what the server last told changes. Each selected
+     * facility is a tab over the card, in the order they were picked; the last picked shows until another tab is.
+     */
     private void facilities(Set<UUID> selection) {
-        List<UnitSnapshot.Unit> facilities = host.selectedFacilities().stream().map(ClientUnits::unit)
+        Set<UUID> chosen = host.selectedFacilities();
+        tabs.removeIf(id -> !chosen.contains(id));
+        chosen.stream().filter(id -> !tabs.contains(id)).sorted().forEach(id -> {
+            tabs.add(id);
+            tab = id;
+        });
+        List<UnitSnapshot.Unit> facilities = tabs.stream().map(ClientUnits::unit)
             .flatMap(Optional::stream).filter(unit -> unit.kind() == UnitSnapshot.Kind.FACILITY).toList();
-        var live = facilities.size() == 1 ? ClientUnits.facilityStatus(facilities.getFirst().id()) : Optional.empty();
-        Object signature = Arrays.asList("facility", selection, facilities, live, Overhead.edgeScroll());
+        if (facilities.stream().noneMatch(unit -> unit.id().equals(tab))) {
+            tab = facilities.isEmpty() ? null : facilities.getLast().id();
+        }
+        List<UnitSnapshot.Unit> shown = facilities.stream().filter(unit -> unit.id().equals(tab)).toList();
+        var live = shown.size() == 1 ? ClientUnits.facilityStatus(shown.getFirst().id()) : Optional.empty();
+        Object signature = Arrays.asList("facility", selection, shown, live, Overhead.edgeScroll());
         if (!Objects.equals(signature, drawn)) {
             drawn = signature;
-            if (!(panel instanceof FacilityCard card) || !card.refresh(facilities)) {
-                panel = new FacilityCard(this, facilities);
+            if (!(panel instanceof FacilityCard card) || !card.refresh(shown)) {
+                panel = new FacilityCard(this, shown);
                 facilityBody.clearAllChildren();
-                facilityBody.addChildren(panel.commands());
+                facilityBody.addChildren(tabStrip, panel.commands());
             }
         }
+        tabs(facilities);
+        pinned();
         if (window.isOpen()) {
             hiding = true;
             window.close();
             hiding = false;
         }
         // A facility with nothing to work on its control side has no card standing beside it.
-        if (panel instanceof FacilityCard card && card.empty()) {
+        if (panel instanceof FacilityCard card && card.empty() && facilities.size() < 2) {
             if (Dock.shown().orElse(null) == docked) {
                 hiding = true;
                 Dock.close(docked);
@@ -353,6 +418,40 @@ final class UnitWindow {
             }
         } else if (Dock.shown().orElse(null) != docked) {
             Dock.show(docked);
+        }
+    }
+
+    /** The tabs over the card: one for each selected facility, the one shown marked; hidden for one facility. */
+    private void tabs(List<UnitSnapshot.Unit> facilities) {
+        Object signature = Arrays.asList(facilities.stream().map(unit -> List.of(unit.id(), unit.name().getString()))
+            .toList(), tab);
+        if (Objects.equals(signature, tabsDrawn)) {
+            return;
+        }
+        tabsDrawn = signature;
+        tabStrip.clearAllChildren();
+        tabStrip.setDisplay(facilities.size() > 1);
+        var font = Minecraft.getInstance().font;
+        for (int index = 0; index < facilities.size(); index++) {
+            UnitSnapshot.Unit unit = facilities.get(index);
+            String name = unit.name().getString();
+            Component label = Component.literal(font.width(name) > TAB_NAME
+                ? font.plainSubstrByWidth(name, TAB_NAME - font.width("…")) + "…" : name);
+            Button press = new Button().setText(label);
+            press.layout(layout -> layout.height(TAB_HEIGHT).paddingHorizontal(3).flexShrink(0));
+            press.style(style -> style.tooltips(unit.name()));
+            Tokens.name(press, DOCK + "tab." + (index + 1));
+            if (unit.id().equals(tab)) {
+                press.addClass("folkways_chosen");
+            }
+            UUID id = unit.id();
+            press.setOnClick(event -> {
+                if (event.button == 0 && !id.equals(tab)) {
+                    tab = id;
+                    drawn = null;
+                }
+            });
+            tabStrip.addChildren(press);
         }
     }
 

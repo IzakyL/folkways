@@ -900,7 +900,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     }
 
     private void defaultFacilityTarget(double x, double y) {
-        UUID id = facilities.iterator().next();
+        UUID id = window.activeFacility().filter(facilities::contains).orElse(facilities.iterator().next());
         var card = unit(id).flatMap(UnitSnapshot.Unit::facility).map(facility -> facility.card().elements()).orElse(List.of());
         var minecraft = Minecraft.getInstance();
         var entity = aimedEntity(x, y, candidate -> candidate != minecraft.player, true);
@@ -1212,6 +1212,10 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         Set<UUID> nextFacilities = new LinkedHashSet<>();
         CombatProjection.Rect area = CombatProjection.Rect.between(startX, startY, endX, endY);
         boolean click = Math.hypot(endX - startX, endY - startY) < 4;
+        // A group's card opens or folds, and an edge marker brings the camera to what it points at, selecting nothing.
+        if (click && ColonyHighlightState.pressControlCard(endX, endY)) {
+            return true;
+        }
         // A visible reading belongs to the facility that drew it, even over a different part of the ship.
         if (click) {
             ColonyHighlightState.controlCardAt(endX, endY).flatMap(CombatController::unit)
@@ -1261,14 +1265,19 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 boxedFacility(projection, area).ifPresent(nextFacilities::add);
             }
         }
-        // At most one facility, and never with residents or vehicles: a facility picked replaces the selection, a unit
-        // picked drops the facility.
+        // Facilities are never selected with residents or vehicles: a facility picked replaces the selection, a unit
+        // picked drops the facilities. A shift-click adds a facility to those selected, or takes it out again; the
+        // dock shows each as a tab.
         if (!nextFacilities.isEmpty()) {
             UUID picked = nextFacilities.iterator().next();
             boolean again = additiveSelection && click && facilities.contains(picked);
-            facilities.clear();
+            if (!additiveSelection || !click) {
+                facilities.clear();
+            }
             vehicles.clear();
-            if (!again) {
+            if (again) {
+                facilities.remove(picked);
+            } else {
                 facilities.add(picked);
             }
             replaceSelection(Set.of());
