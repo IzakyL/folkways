@@ -99,8 +99,7 @@ Core.
    pinned, and warnings first. The facilities of one building or ship fold into one card until clicked open; one that
    warns, is selected or is pinned is marked at the screen's edge when off it; and selecting one dims the rest.
    Shift-click adds facilities to the selection; each is a tab of the card standing beside them.
-   In **Control**, select a facility to see its world markers. For a position input, pick a point in the world
-   from the facility card.
+   A selected facility also shows its world markers, and a position input on its card is picked in the world.
 
 The panel's **Lessons** tab holds in-game tutorials for each system.
 
