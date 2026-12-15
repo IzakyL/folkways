@@ -122,6 +122,11 @@ public final class ResidentCommands {
         }
 
         @Override
+        public boolean squadOrder() {
+            return !guarding() || deliberateGuard;
+        }
+
+        @Override
         public boolean mayResupply() {
             return (mode == Mode.HOLD || guarding()) && !engaged() && !yieldingToDanger()
                 && !Combatant.get().engaged(body) && !Combatant.get().fleeing(body);
@@ -392,7 +397,7 @@ public final class ResidentCommands {
         if (order == null || Vehicles.carried(order.body) || !active(order)) {
             return List.of();
         }
-        // The guard can yield this runner while a previous supply route is being withdrawn.
+        // The planner borrows an ordinary guard's runner for its supply route.
         if (order.guarding() && Supplies.of(colony).underway(order.resident())) {
             return List.of();
         }

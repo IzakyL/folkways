@@ -160,7 +160,7 @@ public final class Weaver {
     private boolean wanted;
     private long taskSummaries;
     private List<Workshop> costedFor = List.of();
-    private PackSizing sizing = new PackSizing(new Crew(List.of()));
+    private Sizing sizing = new PackSizing(new Crew(List.of()));
     // What the crew could do when the plan was last checked against it, and whether it can do something else now.
     private List<Able> fitFor = List.of();
     private boolean refitting;
@@ -267,7 +267,7 @@ public final class Weaver {
 
     // What a rule refining an intent this round is lent, without exposing the live graph.
     private Refinement.Context lent() {
-        PackSizing sized = sizing;
+        Sizing sized = sizing;
         return new Refinement.Context() {
             @Override
             public Sizing sizing() {
@@ -345,7 +345,11 @@ public final class Weaver {
         }
         this.crew = crew;
         sizes.clear();
-        this.sizing = sizing(Set.of());
+        // A personal delivery uses its recipient's pack even while the resident cannot haul for others.
+        PackSizing recipients = new PackSizing(crew);
+        PackSizing haulers = sizing(Set.of());
+        this.sizing = (site, needs, trade, limit) ->
+            (site instanceof WorkSite.AtEntity ? recipients : haulers).runs(site, needs, trade, limit);
         List<Able> able = crew.hands().stream().map(hand -> Able.of(hand, now)).toList();
         boolean changedAbility = !able.equals(fitFor);
         refitting |= changedAbility;
@@ -3053,7 +3057,7 @@ public final class Weaver {
         if (hand.personalOnly() && node.worker().filter(hand.id()::equals).isEmpty()) {
             return false;
         }
-        return islands.local(hand.at(), standsOf(id), node.spec().site().where());
+        return islands.mayReach(hand.at(), standsOf(id), node.spec().site().where());
     }
 
     private boolean cutOff(Stash where, Set<Stand> around) {

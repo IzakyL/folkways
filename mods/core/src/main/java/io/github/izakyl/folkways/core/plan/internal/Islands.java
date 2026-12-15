@@ -15,8 +15,11 @@ import java.util.Set;
 // destination must still reach the journey query: that query is what asks roaming to explore it.
 final class Islands {
 
+    private record Footings(Set<Island> known, boolean pending) {
+    }
+
     private final Ways ways;
-    private final Map<Collection<Stand>, Set<Island>> tags = new HashMap<>();
+    private final Map<Collection<Stand>, Footings> tags = new HashMap<>();
 
     Islands(Ways ways) {
         this.ways = ways;
@@ -34,16 +37,33 @@ final class Islands {
             Island island = ways.island(fallback);
             return island == null ? Set.of() : Set.of(island);
         }
+        return footings(stands).known();
+    }
+
+    private Footings footings(Collection<Stand> stands) {
         return tags.computeIfAbsent(stands, cells -> {
             Set<Island> found = new HashSet<>();
+            boolean pending = false;
             for (Stand stand : cells) {
                 Island island = ways.island(stand.cell());
                 if (island != null) {
                     found.add(island);
+                } else {
+                    pending = true;
                 }
             }
-            return Set.copyOf(found);
+            return new Footings(Set.copyOf(found), pending);
         });
+    }
+
+    // One known stand on another island does not rule out the rest of a job's footings.
+    // Tours checks the individual stand before placing work. Stock still uses the known islands.
+    boolean mayReach(WorldPos at, Collection<Stand> stands, WorldPos fallback) {
+        if (stands == null || stands.isEmpty()) {
+            return local(at, fallback);
+        }
+        Footings options = footings(stands);
+        return options.pending() || local(at, options.known());
     }
 
     boolean local(WorldPos at, Collection<Stand> stands, WorldPos fallback) {

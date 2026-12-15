@@ -100,7 +100,8 @@ final class SquadSupply {
 
     private boolean controlled(UUID resident) {
         var control = DefenseControl.of(colony.works());
-        return control.reserved(resident) || control.current(resident).isPresent();
+        return control.reserved(resident)
+            || control.current(resident).filter(DefenseControl.Order::squadOrder).isPresent();
     }
 
     // Withdraw through the owning sweep on a change of control. It will read the actual deficit afresh,

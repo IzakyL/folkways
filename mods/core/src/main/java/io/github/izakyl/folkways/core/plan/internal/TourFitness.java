@@ -77,7 +77,7 @@ final class TourFitness {
                 return Unassigned.Reason.NO_FREE_HAND;
             }
             Vertex vertex = weave.vertex(member);
-            if (!islands.local(hand.at(), vertex.plan().stands(), vertex.spec().site().where())) {
+            if (!islands.mayReach(hand.at(), vertex.plan().stands(), vertex.spec().site().where())) {
                 return Unassigned.Reason.NO_WAY;
             }
             UUID pinned = requiredWorker(member);

@@ -293,6 +293,11 @@ public final class PatrolSupplies {
             .toList();
     }
 
+    // An ordinary guard keeps its planner request even while its weapon is drawn.
+    private static boolean authorized(DefenseControl.Order order) {
+        return order.squadOrder() ? order.mayResupply() : order.guarding();
+    }
+
     // Withdraw outstanding requests when the resident may no longer resupply.
     public void resupply(Worker who, Optional<? extends DefenseControl.Order> order, long duty, long until) {
         if (!(who.body() instanceof ResidentEntity body) || !(body.level() instanceof ServerLevel level)) {
@@ -309,7 +314,7 @@ public final class PatrolSupplies {
             duty = 0;
             until = Long.MAX_VALUE;
         }
-        boolean authorized = order.map(DefenseControl.Order::mayResupply).orElse(level.getGameTime() <= until);
+        boolean authorized = order.map(PatrolSupplies::authorized).orElse(level.getGameTime() <= until);
         if (!authorized) {
             duties.remove(body.id());
             if (withdraw(body.id())) {
@@ -477,7 +482,7 @@ public final class PatrolSupplies {
         }
         var current = DefenseControl.of(colony).current(body.id());
         return authority.order() != null
-            ? current.orElse(null) == authority.order() && authority.order().mayResupply()
+            ? current.orElse(null) == authority.order() && authorized(authority.order())
             : current.isEmpty()
             && !DefenseControl.of(colony).failedWaiting(body.id())
             && duties.getOrDefault(body.id(), Long.MIN_VALUE) == authority.duty()
