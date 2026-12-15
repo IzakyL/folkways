@@ -1,4 +1,4 @@
-"""Cut the two bay closeups and the overhead sortie to the 20-bar score."""
+"""Cut the map opening, the two bay closeups and the overhead sortie to the 23-bar score."""
 from pathlib import Path
 import subprocess
 
@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parents[2] / "out" / "promo"
 FILM = ROOT / "film"
 # Source, in point, source length, cut length, chapter, caption.
 SHOTS = [
+    ("sortie/overview", .6, 8.4, 6, "FOLKWAYS · DIORAMA    /    俯瞰", "从地图一路拉近到云帆号"),
     ("drop-bay/01-crew", .55, 2.5, 2.5, "FOLKWAYS    /    载人舱", "居民登舱，活塞推入发射门"),
     ("drop-bay/02-emplacement", .55, 2.5, 2.5, "CREATE · LIBERATE    /    布防舱", "把战备送上云帆号"),
     ("sortie/deck", .12, 4.9, 3.5, "FOLKWAYS    /    甲板工坊", "居民随船作业"),
@@ -48,7 +49,8 @@ def main():
                      f"atrim=duration={seconds},afade=in:d=0.05,afade=out:st={seconds-.1}:d=0.1,volume=.55[a{i}]")
         pairs.append(f"[v{i}][a{i}]")
     graph.append("".join(pairs) + f"concat=n={len(pairs)}:v=1:a=1[cut][fx]")
-    graph.append("[cut]fade=in:d=0.35,fade=out:st=39:d=1[film]")
+    total = sum(shot[3] for shot in SHOTS)
+    graph.append(f"[cut]fade=in:d=0.35,fade=out:st={total - 1}:d=1[film]")
     graph.append(f"[{len(pairs)}:a]volume=.7[score]")
     graph.append("[fx][score]amix=inputs=2:duration=first:normalize=0,alimiter=limit=.94:latency=true[mix]")
     subprocess.run([

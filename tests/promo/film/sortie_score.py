@@ -1,7 +1,10 @@
 # /// script
 # dependencies = ["numpy>=2.0"]
 # ///
-"""Skyward, an original 20-bar cue for the pod film. Render with uv run sortie_score.py output.wav."""
+"""Skyward, an original 23-bar cue for the pod film: three bars over the map, then the cue proper.
+
+Render with uv run sortie_score.py output.wav.
+"""
 import math
 import sys
 import wave
@@ -10,12 +13,15 @@ import numpy as np
 
 RATE = 48000
 BEAT = 60 / 120
-BARS = 20
+INTRO = 3
+BARS = INTRO + 20
 LENGTH = round(BARS * 4 * BEAT * RATE)
 TAU = math.tau
 rng = np.random.default_rng(607)
 dry = np.zeros((2, LENGTH), dtype=np.float32)
 room = np.zeros(LENGTH, dtype=np.float32)
+# Beats the cue proper is laid after: the opening writes at zero, the cue at the opening's length.
+shift = 0
 
 
 def time(seconds):
@@ -27,7 +33,7 @@ def note_hz(key):
 
 
 def place(beat, voice, level, pan=0, send=.2):
-    start = round(beat * BEAT * RATE)
+    start = round((beat + shift) * BEAT * RATE)
     voice = voice[:LENGTH - start] * level
     span = slice(start, start + len(voice))
     angle = (pan + 1) * TAU / 8
@@ -123,6 +129,17 @@ A = (33, 52, 57, 61, 67)
 CHORDS = [DM, DM, BB, G, A, DM, BB, F, C, G, BB, A, BB, DM, F, C, BB, C, DM]
 
 
+def opening():
+    # High and still over the map: a soft pad through Bb and C to A, which the cue's D minor answers, under bells.
+    for bar, (root, *chord) in enumerate([BB, C, A]):
+        for key, pan in zip(chord, [-.32, .4, -.5, .26]):
+            section(bar * 4, key, 4.2, .034 + .01 * bar, pan)
+        bass(bar * 4, root, 3.88, .1 + .03 * bar)
+    for at, key in [(0, 74), (2, 77), (4, 76), (6, 79), (8, 73), (9.5, 76), (11, 81)]:
+        pluck(at, key, .1, -.3 if at % 4 else .3, bell=True)
+    swell(INTRO * 4, .03)
+
+
 def score():
     for bar, (root, *chord) in enumerate(CHORDS):
         start = bar * 4
@@ -180,6 +197,9 @@ def score():
 
 
 def render(path):
+    global shift
+    opening()
+    shift = INTRO * 4
     score()
     # A different hall response per ear, with a 24 ms pre-delay and a dark late tail.
     t = time(2.25)

@@ -6,9 +6,10 @@ import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { runColonyTask } from "../shared/colony/colony-tasks";
 import { driveShip, shipPose } from "../shared/colony/sable-probe";
 import { openRtsTool, tapV } from "../shared/combat/overhead";
-import { safeAction, tryCommand } from "../shared/harness/bw-helpers";
+import { frames, safeAction, tryCommand } from "../shared/harness/bw-helpers";
 import { foundPromoColonyFast } from "./fast-setup";
 import { cinematicWorld, launchPromoPair, promoClip, sleepMs, take, type PromoPair } from "./promo-kit";
+import { LABELS, LOOK_AT, ZOOM_BAR, ZOOM_BAR_ONLY, ZOOM_GLIDE, openOverheadMapped } from "./overhead-diorama";
 import { FOLLOW_POD } from "./sky-follow";
 import { stageCamp } from "./sky-camp";
 import { inspectHelm, stageHelm } from "./sky-helm";
@@ -110,6 +111,41 @@ test("a resident pilots the airship above a bandit camp and the five bays deploy
     run.note("bays", bays);
     await advance(15);
     run.note("drives", await stageHelm(server, colony_id, ORIGIN, structure));
+
+    // Opening: Diorama's map of the region, then down the zoom bar through the tabletop into the round, past the camp
+    // to rest on the airship's deck. Only the zoom bar stays on screen.
+    await command("gamemode creative " + player);
+    await command(`tp ${player} -12 140 46 180 0`);
+    await camera.hud(client, false);
+    await openOverheadMapped(server, client, 20);
+    // The lens change lays the screen out afresh, so the chips are put away after it.
+    await client.run(LABELS, { shown: false });
+    await frames(client, 5);
+    await client.run(ZOOM_BAR_ONLY);
+    // The map opens over the ship and the camp together, then the view drifts onto the deck as it comes down.
+    await client.run(LOOK_AT, { x: -12, y: 100, z: 46 });
+    const stops = await client.run(ZOOM_BAR, {});
+    const far = stops.map + (1 - stops.map) * .26;
+    const near = stops.flat * .985;
+    const ship = await shipPose(server, structure);
+    run.note("zoom", { stops, far, near, ship });
+    await client.run(ZOOM_BAR, { to: far });
+    // In the corner, clear of the edge that pans the view and of anything with a hover card.
+    await input.move(client, { x: 2, y: 2 });
+    await sleepMs(1500);
+    await promoClip(run, client, server, "overview", {
+      subject: "Diorama's map zooms down the bar into the view from above", seconds: 10,
+      during: async () => {
+        await sleepMs(1000);
+        await client.run(ZOOM_GLIDE, { from: far, to: near, seconds: 7,
+          toward: { x: Math.round(ship.x), y: 129, z: Math.round(ship.z) } });
+      },
+    });
+    run.note("overview", await client.run(ZOOM_BAR, {}));
+    await client.run(LABELS, { shown: true });
+    await tapV(client);
+    await command("gamemode spectator " + player);
+    await command(`tp ${player} -40 129 41`);
     await camera.hud(client, false);
     await fly("deck", 5, 68, [
       [0, -29, 132, 47, -44, 130, 40], [2.5, -34, 131.8, 47, -46, 130, 40],

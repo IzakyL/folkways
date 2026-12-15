@@ -1180,6 +1180,7 @@ curios-liberate = { target = ["server", "client"] }
 geckolib = { target = ["server", "client"] }
 createbigcannons = { target = ["server", "client"] }
 ritchiesprojectilelib = { target = ["server", "client"] }
+diorama = { target = ["client"] }
 
 [mods.diorama]
 url = "https://cdn.modrinth.com/data/kwpTgbCk/versions/z0hfNJpM/diorama-0.13.0%2Bneoforge-1.21.1.jar"
