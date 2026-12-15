@@ -570,10 +570,11 @@ public final class CardView {
         Optional<Operating.Recent> recent = status.recent();
         if (!status.running().isEmpty()) {
             color = BUSY;
-            text = Component.translatable(KEY + "running", Component.literal(String.join(", ", status.running())));
+            List<Component> names = status.running().stream().map(this::routineName).toList();
+            text = Component.translatable(KEY + "running", net.minecraft.network.chat.ComponentUtils.formatList(names, Component.literal(", ")));
         } else if (recent.isPresent()) {
             color = recent.get().ending().equals("done") ? GOOD : BAD;
-            text = Component.translatable(KEY + "last", Component.literal(recent.get().routine()), ending(recent.get()));
+            text = Component.translatable(KEY + "last", routineName(recent.get().routine()), ending(recent.get()));
         } else {
             color = Rows.QUIET;
             text = Component.translatable(KEY + "idle");
@@ -583,6 +584,19 @@ public final class CardView {
         line.addChildren(new Lamp(color), label);
         grow(12 + 5);
         return line;
+    }
+
+    /** A routine as its button or target is labelled, rather than by its id. */
+    private Component routineName(String routine) {
+        for (Card.Element element : status.card().elements()) {
+            if (element instanceof Card.Element.Button button && button.routine().equals(routine)) {
+                return label(button.label(), routine);
+            }
+            if (element instanceof Card.Element.Target target && target.routine().equals(routine)) {
+                return label(target.label(), routine);
+            }
+        }
+        return Component.literal(routine);
     }
 
     /** Why the last press on this card was refused, for a few seconds after. */

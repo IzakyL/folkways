@@ -1,0 +1,8 @@
+# Camps for the sortie take: the take seats its own camp, so none spawn on their own. A short check interval lets
+# alerts, reinforcements and decay play out within a shot.
+enabled = true
+minResidents = 0
+checkIntervalTicks = 20
+stageTicks = 2000000
+campsPerColony = 0
+cooldownTicks = 72000

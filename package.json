@@ -38,7 +38,7 @@
     "promo:airport:film": "python3 tests/promo/film/airport.py",
     "promo:assistant": "npm run promo:take -- assistant-rail.take.ts assistant-door.take.ts assistant-smelter.take.ts assistant-walker.take.ts assistant-drill.take.ts --workers=1",
     "promo:assistant:film": "python3 tests/promo/film/assistant.py",
-    "promo:sortie": "npm run promo:take -- drop-bay.take.ts sortie.take.ts --workers=1",
+    "promo:sortie": "npm run promo:take -- sortie.take.ts --workers=1",
     "promo:sortie:film": "python3 tests/promo/film/sortie.py",
     "promo:editor": "npm run promo:take -- editor.take.ts",
     "promo:editor:film": "python3 tests/promo/film/editor.py",

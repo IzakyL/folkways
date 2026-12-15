@@ -252,13 +252,12 @@ static Block modded(String id,Block fallback) {
 export const SCENE = hull(false);
 export const SORTIE_SCENE = hull(true);
 
-// The two lockers on the bow are stocked by the crew in the workshop. Both orders follow the hull on assembly.
+// The galley is stocked by the crew in the workshop. The order follows the hull on assembly.
 export async function stageDeckHands(server: MinecraftServer, player: string, colony_id: string, origin: Vec) {
   await admitPromoSettlersFast(server, player, colony_id, 6);
   await server.run(POSTS, { colony_id, origin });
+  // The forecastle lockers give way to the gun deck, so the workshop only keeps the galley stocked.
   await setMaintainDemandsFast(server, player, [
-    { at: { x: origin.x + 21, y: origin.y + 3, z: origin.z + 2 }, item: "minecraft:oak_planks", count: 192 },
-    { at: { x: origin.x + 21, y: origin.y + 3, z: origin.z + 3 }, item: "minecraft:stick", count: 128 },
     { at: { x: origin.x + 1, y: origin.y + 1, z: origin.z - 6 }, item: "minecraft:cooked_beef", count: 64 },
   ]);
 }
@@ -313,25 +312,38 @@ for(var candidate:SubLevelContainer.getContainer(level).getAllSubLevels()){
   if(size>biggest){biggest=size;sub=(ServerSubLevel)candidate;}
 }
 final ServerSubLevel ship=sub;
-double height=sub.logicalPose().position().y();
 double speed=Args.of(ctx).number("speed");
+// The cinematic altitude: where the hull was assembled, unless the take asks for another.
 if(sub.getUserDataTag()==null)sub.setUserDataTag(new net.minecraft.nbt.CompoundTag());
+sub.getUserDataTag().putDouble("filmHeight",Args.of(ctx).value("height")!=null?Args.of(ctx).number("height"):sub.logicalPose().position().y());
 sub.getUserDataTag().putBoolean("filmActor",true);
 NeoForge.EVENT_BUS.addListener((ForgeSablePrePhysicsTickEvent event)->{
   if(event.getPhysicsSystem().getLevel()!=level||ship.isRemoved())return;
   var handle=event.getPhysicsSystem().getPhysicsHandle(ship);if(handle==null||!handle.isValid())return;
   double vx=ship.getUserDataTag().getBoolean("filmMoving")?speed:0.0;
-  var velocity=new Vector3d(vx,Math.clamp((height-ship.logicalPose().position().y())*4.0,-5,5),0);
+  var velocity=new Vector3d(vx,Math.clamp((ship.getUserDataTag().getDouble("filmHeight")-ship.logicalPose().position().y())*.8,-3,3),0);
   velocity.sub(handle.getLinearVelocity());
   // For the overhead take the helm drives both horizontal axes. Keep the cinematic height and attitude lock.
   if (ship.getUserDataTag().getBoolean("helmFlight")) {
     velocity.x = 0;
     velocity.z = 0;
+  } else if (ship.getUserDataTag().contains("filmGoX")) {
+    // Between shots the take may move the hull to its next station, easing in at up to six blocks a second.
+    var at=ship.logicalPose().position();
+    var want=new Vector3d(ship.getUserDataTag().getDouble("filmGoX")-at.x(),0,ship.getUserDataTag().getDouble("filmGoZ")-at.z());
+    double gap=want.length();
+    if(gap>1e-3)want.mul(Math.min(6,gap*.6)/gap);
+    velocity.x=want.x-handle.getLinearVelocity().x();
+    velocity.z=want.z-handle.getLinearVelocity().z();
   }
-  handle.addLinearAndAngularVelocity(velocity,new Vector3d(handle.getAngularVelocity()).negate());
+  // Level the hull: recoil, bomb release and the winch load would otherwise leave it tilted.
+  var q=ship.logicalPose().orientation();
+  double sign=q.w()<0?-2.0:2.0;
+  var upright=new Vector3d(-q.x()*sign,-q.y()*sign,-q.z()*sign).mul(1.5);
+  handle.addLinearAndAngularVelocity(velocity,upright.sub(new Vector3d(handle.getAngularVelocity())));
 });
 SubLevelPhysicsSystem.require(level).setPaused(false);
-return Sync.stamp(Map.of("ok",true,"structure",sub.getUniqueId().toString(),"height",height,"physics_paused",false));
+return Sync.stamp(Map.of("ok",true,"structure",sub.getUniqueId().toString(),"height",sub.getUserDataTag().getDouble("filmHeight"),"physics_paused",false));
 `,
   }),
 });

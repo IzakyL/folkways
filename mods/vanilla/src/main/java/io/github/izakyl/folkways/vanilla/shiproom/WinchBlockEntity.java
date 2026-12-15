@@ -123,8 +123,10 @@ public final class WinchBlockEntity extends BlockEntity {
 
     private boolean atGround() {
         // On a ship the pulley sees only empty plot space. Check beneath the underside in world coordinates.
+        // A short ray: a ray that starts inside a block reports its hit a thousandth of its length further on, so one
+        // reaching down to the bottom of the world never came within the tolerance high above it.
         Vec3 bottom = world(1);
-        Vec3 end = new Vec3(bottom.x, level.getMinBuildHeight(), bottom.z);
+        Vec3 end = bottom.subtract(0, 1, 0);
         var hit = level.clip(new ClipContext(bottom, end, ClipContext.Block.COLLIDER,
             ClipContext.Fluid.NONE, CollisionContext.empty()));
         return bottom.y - hit.getLocation().y <= .05;
