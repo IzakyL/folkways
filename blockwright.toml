@@ -556,6 +556,11 @@ jecharacters = { target = ["client"] }
 [profile.sable.mods]
 sable = { target = ["server", "client"] }
 
+# The ship editor's checks: airship rooms need Sable and Create Aeronautics, nothing more.
+[profile.ship-editor.mods]
+sable = { target = ["server", "client"] }
+create-aeronautics = { target = ["server", "client"] }
+
 # The cookery integration runs against the real kitchen mod, on the ground and aboard a ship.
 [profile.cookery.mods]
 kaleidoscope_cookery = { target = ["server", "client"] }

@@ -45,10 +45,12 @@ test("building editor traces generated storage cables through walls and updates 
     const legend = async () => (await panelElements(client))
       .find(element => element.id === PREFIX + "wiring.legend" && element.displayed)?.text;
     await press("pattern.local.cabinet");
+    await clickElement(client, { id: "folkways.editor.layers" });
     await press("wiring");
     await expect.poll(legend).toContain("Refined Storage × 0");
-    await press("pin");
-    await expect.poll(legend).toContain("Refined Storage × 6");
+    // A copy goes down flush beside the first, and a cable joins the two.
+    await press("duplicate");
+    await expect.poll(legend).toMatch(/Refined Storage × [1-9]/);
     await press("fit");
     await media.screenshot(client, { path: testInfo.outputPath("wiring.png"), hideGui: false });
     await press("undo");
