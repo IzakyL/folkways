@@ -1844,5 +1844,6 @@
   "folkways.design.duplicate": "复制",
   "folkways.design.key.duplicate": "在选中部件旁放一份副本",
   "folkways.design.held.overlap": "这里会与已有部件重叠",
-  "folkways.design.wiring.failed": "这里有端口无法接线，图纸暂不接线"
+  "folkways.design.wiring.failed": "这里有端口无法接线，图纸暂不接线",
+  "folkways.ship_editor.port.hoist": "弹药提升井"
 }

@@ -1075,5 +1075,10 @@
   "block.folkways_vanilla.emplacement_pod": "Emplacement Pod",
   "folkways.drop_pod.named": "%s (%s)",
   "folkways.drop_pod.blocked_below": "Drop Launch Gate at %s: obstructed below",
-  "folkways.drop_pod.blocked_above": "Drop Launch Gate at %s: obstructed chamber"
+  "folkways.drop_pod.blocked_above": "Drop Launch Gate at %s: obstructed chamber",
+  "block.folkways_vanilla.gun_director": "Gun Director",
+  "block.folkways_vanilla.bomb_rack": "Bomb Rack",
+  "block.folkways_vanilla.winch_drum": "Winch Drum",
+  "block.folkways_vanilla.spotting_scope": "Spotting Scope",
+  "folkways.facility.invalid.gun_mount": "No assembled cannon mount nearby"
 }

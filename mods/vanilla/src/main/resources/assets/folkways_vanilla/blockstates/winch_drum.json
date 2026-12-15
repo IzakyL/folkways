@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "folkways_vanilla:block/winch_drum"
+    },
+    "facing=east": {
+      "model": "folkways_vanilla:block/winch_drum",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "folkways_vanilla:block/winch_drum",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "folkways_vanilla:block/winch_drum",
+      "y": 270
+    }
+  }
+}

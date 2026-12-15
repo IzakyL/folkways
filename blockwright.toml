@@ -1194,3 +1194,53 @@ target = []
 
 [profile.diorama.mods]
 diorama = { target = ["client"] }
+
+# Ship combat rooms: Create: Warnautics bombs for the bomb bay (GPL-3.0, never bundled). It needs NeoForge 21.1.234+,
+# CBC and the Sable / Aeronautics stack.
+[mods.warnautics]
+url = "https://cdn.modrinth.com/data/DtRY2QQN/versions/jpF6JTEp/Create_Warnautics-1.1%2Bmc.1.21.1.jar"
+sha512 = "7a25804a369fd68119e99fd270e49886e0cc4325f36186c1a43197222830bf86c5d76c4c2369fe8d7c189eddb00eafb840e01976f8f08d2c844f704f2459ae6f"
+target = []
+
+[profile.warnautics.neoforge]
+loader_version = "21.1.234"
+
+[profile.warnautics.mods]
+warnautics = { target = ["server", "client"] }
+createbigcannons = { target = ["server", "client"] }
+ritchiesprojectilelib = { target = ["server", "client"] }
+sable = { target = ["server", "client"] }
+create-aeronautics = { target = ["server", "client"] }
+
+# Per-player loot in camp chests (MIT).
+[mods.lootr]
+url = "https://cdn.modrinth.com/data/EltpO5cN/versions/SPOrIzX8/lootr-neoforge-1.21.1-1.11.38.127.jar"
+sha512 = "7496051c1ba98f8801b8eb81773d1baec16166c3d2c5682476bd6f9433f794095099cea609fd5610525edb7c450b1bacd0011a31763e91c77c9a0034c8245ca3"
+target = []
+
+[profile.lootr.mods]
+lootr = { target = ["server", "client"] }
+
+# Create: Radars with its built-in Sable support (source-available licence, never bundled); it requires CBC.
+[mods.create_radar]
+url = "https://cdn.modrinth.com/data/BLu2Yqfq/versions/ayKJWhGv/create_radar-5.1.3-1.21.1.jar"
+sha512 = "ec7901d75bf16ca6c1f0507840a0d8e65629e67940b4959401d776b68e45ef3c4e07c329a2507cb9ec70eb1ea4e1bbaf84435585e28e04acc40ce08f0313802a"
+target = []
+
+[profile.radars.mods]
+create_radar = { target = ["server", "client"] }
+createbigcannons = { target = ["server", "client"] }
+ritchiesprojectilelib = { target = ["server", "client"] }
+sable = { target = ["server", "client"] }
+create-aeronautics = { target = ["server", "client"] }
+
+# CBC: Firepower Components (MIT): compact mounts and external magazines for the gun deck.
+[mods.cbc_firepower_components]
+url = "https://cdn.modrinth.com/data/fRWr6eJq/versions/ib0YOkuc/cbc_firepower_components-neoforge-1.21.1-0.4.4%2Bmc.1.21.1-neoforge.jar"
+sha512 = "f3a2e56e390e128a824fc3933eee3b3eecbad28894182341b5e42f4a599e40dc56884d227219247d42ba875aeff390c645b3ebf1563ca30b5125f6d394aef7c7"
+target = []
+
+[profile.firepower.mods]
+cbc_firepower_components = { target = ["server", "client"] }
+createbigcannons = { target = ["server", "client"] }
+ritchiesprojectilelib = { target = ["server", "client"] }

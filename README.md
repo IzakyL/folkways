@@ -61,7 +61,9 @@ from builds that shipped them as separate jars, remove the old `folkways-golems-
 `folkways-carving-*.jar`, `folkways-chiselsandbits-*.jar`, `folkways-cookery-*.jar`, `folkways-carts-*.jar`,
 `folkways-firearms-*.jar` and `folkways-create-*.jar`.
 
-With Create, Vanilla also adds drop pods; see [Drop pods](docs/INTEGRATIONS.md#drop-pods).
+With Create, Vanilla also adds drop pods; see [Drop pods](docs/INTEGRATIONS.md#drop-pods). Its airship rooms include
+combat rooms whose stations are facility controls: a gun deck and magazine (with Create Big Cannons), a bomb bay,
+a cargo hold, a rescue winch, a lookout and a medbay; see [Airship combat rooms](docs/INTEGRATIONS.md#airship-combat-rooms).
 
 ## Installation
 

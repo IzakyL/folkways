@@ -68,7 +68,8 @@ Esc 或右键取消。单击已放下的部件即可选中：箭头沿各轴移�
 - 样式自身文本的翻译方式见 [CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md#翻译与建筑样式)。
 
 - 舰船舱室定义 `ports(site)`，返回 `port(id, type, face, at, spin = "any")` 的列表。ID 在舱室内唯一；
-  `type` 为 `walk`、`shaft`、`chain`、`ae2`、`rs2` 或 `mount`。
+  `type` 为 `walk`、`shaft`、`chain`、`ae2`、`rs2`、`mount` 或 `hoist`
+  （弹药提升井，与 `mount` 一样直接接通，不参与布线）。
   `face` 为向外的方向，`at` 为舱室边界的 `point(x, y, z)`，相对于与 `draw(site)` 相同的朝北原点。
   两个函数均可读取参数。例如 `port("door", "walk", "south", point(0, 0, 0))`。接通的墙壁共用一层。
   传动接口可声明 `spin` 为 `clockwise`（顺时针）或 `counter-clockwise`（逆时针），以从舱外看向接口为准；

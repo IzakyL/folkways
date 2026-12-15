@@ -1844,5 +1844,6 @@
   "folkways.design.duplicate": "複製",
   "folkways.design.key.duplicate": "在選中部件旁放一份副本",
   "folkways.design.held.overlap": "這裡會與已有部件重疊",
-  "folkways.design.wiring.failed": "這裡有埠無法接線，圖紙暫不接線"
+  "folkways.design.wiring.failed": "這裡有埠無法接線，圖紙暫不接線",
+  "folkways.ship_editor.port.hoist": "彈藥提升井"
 }

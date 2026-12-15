@@ -1844,5 +1844,6 @@
   "folkways.design.duplicate": "Duplicate",
   "folkways.design.key.duplicate": "Put a copy beside the picked part",
   "folkways.design.held.overlap": "It would overlap a part already there",
-  "folkways.design.wiring.failed": "Some ports could not be wired here; the drawing is left unwired"
+  "folkways.design.wiring.failed": "Some ports could not be wired here; the drawing is left unwired",
+  "folkways.ship_editor.port.hoist": "ammunition hoist"
 }

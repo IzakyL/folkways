@@ -28,16 +28,20 @@ final class ShipLook {
     static final int BALANCE = 0xFFD23C;
 
     /** The port types in the order the legend lists them, each with the colour its markers wear. */
-    static final List<String> TYPE_ORDER = List.of("walk", "shaft", "chain", "ae2", "rs2", "mount");
+    static final List<String> TYPE_ORDER = List.of("walk", "shaft", "chain", "ae2", "rs2", "mount", "hoist");
     private static final Map<String, Integer> TYPES = Map.of("walk", 0xF4F1E6, "shaft", 0xF08A2E,
-        "chain", 0x6FA8FF, "ae2", 0xC184FF, "rs2", 0xFF5A5A, "mount", 0x52D6C2);
+        "chain", 0x6FA8FF, "ae2", 0xC184FF, "rs2", 0xFF5A5A, "mount", 0x52D6C2, "hoist", 0xEBC65B);
 
     // Rooms of the stock style wear what they hold; any other wears paper.
-    private static final Map<String, Item> ICONS = Map.of("ship_cockpit", Items.COMPASS,
-        "ship_corridor", Items.SPRUCE_DOOR, "ship_power", Items.BLAST_FURNACE, "ship_engine", Items.PISTON,
-        "ship_lift", Items.ELYTRA, "ship_cabin", Items.RED_BED, "ship_droppod", Items.TNT_MINECART,
-        "ship_conservatory", Items.FLOWERING_AZALEA, "ship_fin", Items.CYAN_BANNER,
-        "ship_reverser", Items.COPPER_INGOT);
+    private static final Map<String, Item> ICONS = Map.ofEntries(Map.entry("ship_cockpit", Items.COMPASS),
+        Map.entry("ship_corridor", Items.SPRUCE_DOOR), Map.entry("ship_power", Items.BLAST_FURNACE),
+        Map.entry("ship_engine", Items.PISTON), Map.entry("ship_lift", Items.ELYTRA),
+        Map.entry("ship_cabin", Items.RED_BED), Map.entry("ship_droppod", Items.TNT_MINECART),
+        Map.entry("ship_conservatory", Items.FLOWERING_AZALEA), Map.entry("ship_fin", Items.CYAN_BANNER),
+        Map.entry("ship_reverser", Items.COPPER_INGOT), Map.entry("ship_gun_deck", Items.FIRE_CHARGE),
+        Map.entry("ship_magazine", Items.GUNPOWDER), Map.entry("ship_bomb_bay", Items.TNT),
+        Map.entry("ship_cargo_hold", Items.CHEST), Map.entry("ship_winch", Items.LEAD),
+        Map.entry("ship_lookout", Items.SPYGLASS), Map.entry("ship_medbay", Items.BREWING_STAND));
 
     private ShipLook() {
     }

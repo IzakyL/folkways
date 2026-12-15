@@ -214,4 +214,27 @@ public class ShipAssemblyTest {
         assertTrue(logic.check(new ShipAssembly(List.of(first, second), List.of(new ShipAssembly.Join(a, b))),
             null, mod -> true).hints().isEmpty());
     }
+
+    @Test
+    public void hoistJoinsVerticallyWithoutRouting() {
+        var lift = Pattern.inline(ID, """
+            def ports(site):
+                return [port("top", "hoist", "up", point(0, 2, 0)),
+                        port("bottom", "hoist", "down", point(0, 0, 0))]
+            def draw(site):
+                return [blocks("lift", {point(0, y, 0): "minecraft:stone" for y in range(3)})]
+            """);
+        var logic = new ShipAssemblies(id -> lift);
+        var knobs = Chosen.defaults(lift.knobs()).save();
+        var lower = new ShipAssembly.Room(UUID.randomUUID(), ID, knobs, BlockPos.ZERO, Rotation.NONE);
+        var upper = new ShipAssembly.Room(UUID.randomUUID(), ID, knobs, BlockPos.ZERO, Rotation.NONE);
+        var end = new ShipAssembly.End(lower.id(), "top");
+        var snap = logic.snap(new ShipAssembly(List.of(lower), List.of()), end, upper, "bottom").getFirst();
+        assertTrue(snap.problems().toString(), snap.fits());
+        assertEquals(BlockPos.ZERO.above(2), snap.room().origin());
+        var joined = new ShipAssembly(List.of(lower, snap.room()), List.of(snap.join()));
+        var result = logic.inspect(joined, null, mod -> true);
+        assertTrue(result.check().problems().isEmpty());
+        assertTrue(result.assembly().nets().isEmpty());
+    }
 }

@@ -1075,5 +1075,10 @@
   "block.folkways_vanilla.emplacement_pod": "布防艙",
   "folkways.drop_pod.named": "%s（%s）",
   "folkways.drop_pod.blocked_below": "%s 的空投發射閘：下方受阻",
-  "folkways.drop_pod.blocked_above": "%s 的空投發射閘：管腔受阻"
+  "folkways.drop_pod.blocked_above": "%s 的空投發射閘：管腔受阻",
+  "block.folkways_vanilla.gun_director": "火炮指揮儀",
+  "block.folkways_vanilla.bomb_rack": "炸彈掛架",
+  "block.folkways_vanilla.winch_drum": "絞車捲筒",
+  "block.folkways_vanilla.spotting_scope": "觀測鏡",
+  "folkways.facility.invalid.gun_mount": "附近沒有已組裝的火炮炮架"
 }
