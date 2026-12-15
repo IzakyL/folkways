@@ -12,10 +12,12 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -31,6 +33,48 @@ public final class ShipRoomGameTests {
     @SubscribeEvent
     public static void register(RegisterGameTestsEvent event) {
         event.register(ShipRoomGameTests.class);
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void bombBayReleasesOnePayload(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var ground = helper.absolutePos(new BlockPos(3, 1, 3));
+        var rack = ground.above(7);
+        var hatch = rack.below(2);
+        level.setBlockAndUpdate(ground, Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(hatch, Blocks.IRON_TRAPDOOR.defaultBlockState());
+        level.setBlockAndUpdate(rack, ShipRoomContent.BOMB_RACK.get().defaultBlockState());
+        var inventory = level.getCapability(Capabilities.ItemHandler.BLOCK, rack, null);
+        helper.assertTrue(inventory.getSlots() == 9 && !inventory.isItemValid(0, new ItemStack(Items.STONE)),
+            "nine slots for payloads only");
+        inventory.insertItem(0, new ItemStack(Items.TNT), false);
+        inventory.insertItem(8, new ItemStack(Items.TNT), false);
+
+        var owner = ResourceLocation.parse("folkways_vanilla:bomb_bay");
+        var anchor = WorldPos.of(level, rack);
+        var release = Controls.signals(level, anchor, owner).getFirst();
+        var readings = release.readings();
+        helper.assertTrue(readings.get("loaded").read(level).orElseThrow().equals(Value.of(true))
+            && readings.get("bombs").read(level).orElseThrow().equals(Value.of(2)), "both payloads counted");
+        var impact = readings.get("impact").read(level).orElseThrow();
+        helper.assertTrue(impact instanceof Value.Vector point && point.values().size() == 3
+            && Math.abs(point.values().get(0) - ground.getX() - .5) < .01
+            && Math.abs(point.values().get(1) - ground.getY() - 1) < .2
+            && Math.abs(point.values().get(2) - ground.getZ() - .5) < .01,
+            "impact on the stone below the closed hatch: " + impact);
+        helper.assertTrue(release.part().equals("release") && release.type().equals(SignalType.PULSE)
+            && release.write(level, null, Value.PULSE) == Signal.Write.WRITTEN, "remote release accepted");
+        var dropped = level.getEntitiesOfClass(PrimedTnt.class, new AABB(hatch.below()));
+        dropped.forEach(PrimedTnt::discard);
+        helper.assertTrue(dropped.size() == 1 && dropped.getFirst().getFuse() >= 10, "one primed TNT below hatch");
+        var after = Controls.signals(level, anchor, owner).getFirst();
+        helper.assertTrue(after.readings().get("bombs").read(level).orElseThrow().equals(Value.of(1)),
+            "one payload remains");
+        helper.assertTrue(level.getBlockState(hatch).getValue(BlockStateProperties.OPEN), "hatch opened");
+        helper.runAfterDelay(35, () -> {
+            helper.assertTrue(!level.getBlockState(hatch).getValue(BlockStateProperties.OPEN), "hatch closed");
+            helper.succeed();
+        });
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 500)
@@ -87,7 +131,7 @@ public final class ShipRoomGameTests {
             helper.assertTrue(hold.readings().get("items").read(level).orElseThrow().equals(Value.of(12)),
                 "count includes both ends of the vault");
             helper.assertTrue(hold.readings().get("capacity").read(level).orElseThrow()
-                .equals(Value.of(inventory.getSlots() * 64)), "capacity covers all slots");
+                .equals(Value.of(inventory.getSlots() * inventory.getSlotLimit(0))), "capacity covers all slots");
         }).thenSucceed();
     }
 

@@ -48,6 +48,7 @@ public final class ShipRoomAssemblyGameTests {
         assembly = attach(logic, assembly, forward, "left", room("lookout"), "door");
         assembly = attach(logic, assembly, forward, "right", room("medbay"), "door");
         assembly = attach(logic, assembly, midship, "left", room("cargo_hold"), "door");
+        assembly = attach(logic, assembly, midship, "right", room("bomb_bay"), "door");
         assembly = attach(logic, assembly, aft, "left", room("winch"), "door");
         assembly = attach(logic, assembly, aft, "right", room("droppod"), "door");
 
