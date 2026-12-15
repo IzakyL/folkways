@@ -1079,5 +1079,6 @@
   "block.folkways_vanilla.gun_director": "Gun Director",
   "block.folkways_vanilla.bomb_rack": "Bomb Rack",
   "block.folkways_vanilla.winch_drum": "Winch Drum",
-  "block.folkways_vanilla.spotting_scope": "Spotting Scope"
+  "block.folkways_vanilla.spotting_scope": "Spotting Scope",
+  "folkways.facility.invalid.gun_mount": "No assembled cannon mount nearby"
 }

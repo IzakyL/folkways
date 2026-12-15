@@ -1079,5 +1079,6 @@
   "block.folkways_vanilla.gun_director": "火炮指挥仪",
   "block.folkways_vanilla.bomb_rack": "炸弹挂架",
   "block.folkways_vanilla.winch_drum": "绞车卷筒",
-  "block.folkways_vanilla.spotting_scope": "观测镜"
+  "block.folkways_vanilla.spotting_scope": "观测镜",
+  "folkways.facility.invalid.gun_mount": "附近没有已组装的火炮炮架"
 }
