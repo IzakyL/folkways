@@ -165,18 +165,21 @@ public final class DropPodGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 700)
-    public static void landedSupplyPodExpiresAndSpills(GameTestHelper helper) {
+    public static void landedSupplyPodKeepsLeftoversUntilEmptied(GameTestHelper helper) {
         BlockPos pos = helper.absolutePos(new BlockPos(2, 4, 2));
         fireSupplyPod(helper, pos);
         var level = helper.getLevel();
         AABB region = new AABB(pos).inflate(5);
-        helper.runAtTickTime(40, () -> helper.assertTrue(level.getEntitiesOfClass(DropPodEntity.class, region).size() == 1,
-            "landed supply pod waits before expiring"));
         helper.runAtTickTime(660, () -> {
             var pods = level.getEntitiesOfClass(DropPodEntity.class, region);
             Cleanup.on(helper, () -> pods.forEach(Entity::discard));
-            helper.assertTrue(pods.isEmpty(), "landed supply pod expires");
-            assertSuppliesSpilled(helper, region);
+            helper.assertTrue(pods.size() == 1 && pods.getFirst().supplies().countItem(Items.APPLE) == 3
+                && pods.getFirst().supplies().countItem(Items.IRON_INGOT) == 5, "unclaimed cargo stays in the pod");
+            pods.getFirst().supplies().clearContent();
+        });
+        helper.runAtTickTime(665, () -> {
+            helper.assertTrue(level.getEntitiesOfClass(DropPodEntity.class, region).isEmpty(),
+                "empty supply pod expires");
             helper.succeed();
         });
     }

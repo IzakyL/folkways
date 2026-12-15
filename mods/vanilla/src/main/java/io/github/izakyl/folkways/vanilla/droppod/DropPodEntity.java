@@ -2,7 +2,9 @@ package io.github.izakyl.folkways.vanilla.droppod;
 
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
+import io.github.izakyl.folkways.core.combat.api.CampSites;
 import io.github.izakyl.folkways.core.combat.api.ColonyDamage;
+import io.github.izakyl.folkways.core.combat.api.SupplyCrate;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
@@ -18,6 +20,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.InteractionHand;
@@ -34,7 +37,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 import net.minecraft.world.phys.Vec3;
 
-public final class DropPodEntity extends Entity {
+public final class DropPodEntity extends Entity implements SupplyCrate {
 
     private static final EntityDataAccessor<Integer> PHASE =
         SynchedEntityData.defineId(DropPodEntity.class, EntityDataSerializers.INT);
@@ -71,6 +74,12 @@ public final class DropPodEntity extends Entity {
             return isAlive() && landed() && player.distanceToSqr(DropPodEntity.this) <= 64;
         }
     };
+
+    @Override
+    public Optional<Container> crate(UUID owner) {
+        return landed() && kind() == PodBlock.Kind.SUPPLY && owner.equals(colony)
+            ? Optional.of(supplies) : Optional.empty();
+    }
 
     public SimpleContainer supplies() {
         return supplies;
@@ -373,10 +382,7 @@ public final class DropPodEntity extends Entity {
                 if (landedTicks < RELEASE_AT) return;
             }
             if (getFirstPassenger() != null) disembark();
-            if (landedTicks >= 600 && getFirstPassenger() == null) {
-                if (kind() == PodBlock.Kind.SUPPLY) spill();
-                else discard();
-            }
+            if (landedTicks >= 600 && getFirstPassenger() == null && supplies.isEmpty()) discard();
             return;
         }
         Vec3 velocity = getDeltaMovement();
@@ -397,6 +403,7 @@ public final class DropPodEntity extends Entity {
         setDeltaMovement(Vec3.ZERO);
         Entity rider = getFirstPassenger();
         if (kind() == PodBlock.Kind.CREW) {
+            if (rider != null) CampSites.landed(server, blockPosition());
             var owner = colony == null ? java.util.Optional.<io.github.izakyl.folkways.core.colony.api.Colony>empty()
                 : Colonies.of(server.getServer(), colony);
             for (LivingEntity other : server.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(4),
@@ -412,7 +419,10 @@ public final class DropPodEntity extends Entity {
             return;
         }
         disembark();
-        if (kind() == PodBlock.Kind.EMPLACEMENT) {
+        if (kind() == PodBlock.Kind.SUPPLY) {
+            owner().flatMap(id -> Colonies.of(server.getServer(), id))
+                .ifPresent(owner -> PodSupplies.restock(server, owner, this));
+        } else if (kind() == PodBlock.Kind.EMPLACEMENT) {
             try {
                 if (!cargo().isEmpty()) {
                     io.github.izakyl.folkways.vanilla.droppod.liberate.LiberatePayload.deliver(
