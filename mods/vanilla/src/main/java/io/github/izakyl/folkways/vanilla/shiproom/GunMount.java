@@ -1,6 +1,5 @@
 package io.github.izakyl.folkways.vanilla.shiproom;
 
-import com.simibubi.create.content.logistics.chute.ChuteBlock;
 import io.github.izakyl.folkways.core.combat.api.Gunnery;
 import io.github.izakyl.folkways.core.facility.api.Controls;
 import io.github.izakyl.folkways.core.facility.api.DefinitionCodec;
@@ -14,6 +13,7 @@ import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -24,6 +24,7 @@ import net.minecraft.world.phys.Vec3;
 record GunMount(ServerLevel level, WorldPos at, Signal aim, Map<?, ?> data) {
     private static final ResourceLocation ASSEMBLED = ResourceLocation.parse("folkways_core:cbc/assembled");
     private static final ResourceLocation LOADED = ResourceLocation.parse("folkways_core:cbc/loaded");
+    private static final ResourceLocation CHUTE = ResourceLocation.parse("create:chute");
     // CBC solid shot with one powder charge, before the mount has a flight reading.
     private static final Ballistics.Model DEFAULT = new Ballistics.Model(2, .05, .99);
 
@@ -74,8 +75,12 @@ record GunMount(ServerLevel level, WorldPos at, Signal aim, Map<?, ?> data) {
         return "";
     }
 
+    private boolean chute(BlockPos pos) {
+        return BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).equals(CHUTE);
+    }
+
     Optional<ItemPort> readyRack() {
-        return GunDirectorBlockEntity.nearest(level, at, pos -> !(level.getBlockState(pos.block(level)).getBlock() instanceof ChuteBlock)
+        return GunDirectorBlockEntity.nearest(level, at, pos -> !chute(pos.block(level))
             && Ports.itemAt(level, pos).isPresent()).flatMap(pos -> Ports.itemAt(level, pos));
     }
 
@@ -88,7 +93,7 @@ record GunMount(ServerLevel level, WorldPos at, Signal aim, Map<?, ?> data) {
         for (int depth = 0; depth <= 16 && level.isLoaded(cell); depth++, cell = cell.below()) {
             var pos = WorldPos.of(level, cell);
             if (!pos.sameRealm(at)) break;
-            if (level.getBlockState(cell).getBlock() instanceof ChuteBlock) continue;
+            if (chute(cell)) continue;
             if (depth > 0) count += Ports.itemAt(level, pos).map(this::projectiles).orElse(0);
             break;
         }

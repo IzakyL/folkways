@@ -27,6 +27,17 @@ public final class ShipRoomContent {
         BLOCK_ENTITIES.register("winch_drum", () -> BlockEntityType.Builder.of(
             WinchBlockEntity::new, WINCH_DRUM.get()).build(null));
 
+    public static final DeferredBlock<GunDirectorBlock> GUN_DIRECTOR =
+        BLOCKS.register("gun_director", GunDirectorBlock::new);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<GunDirectorBlockEntity>> GUN_DIRECTOR_ENTITY =
+        BLOCK_ENTITIES.register("gun_director", () -> BlockEntityType.Builder.of(
+            GunDirectorBlockEntity::new, GUN_DIRECTOR.get()).build(null));
+
+    public static final DeferredBlock<BombRackBlock> BOMB_RACK = BLOCKS.register("bomb_rack", BombRackBlock::new);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BombRackBlockEntity>> BOMB_RACK_ENTITY =
+        BLOCK_ENTITIES.register("bomb_rack", () -> BlockEntityType.Builder.of(
+            BombRackBlockEntity::new, BOMB_RACK.get()).build(null));
+
     private ShipRoomContent() {
     }
 
@@ -40,6 +51,8 @@ public final class ShipRoomContent {
         BLOCK_ENTITIES.register(bus);
         RoomReadings.install();
         WinchControl.install();
+        GunDeckControl.install();
+        BombBayControl.install(bus);
         bus.addListener(BuildCreativeModeTabContentsEvent.class, event -> {
             if (event.getTabKey().equals(CreativeModeTabs.REDSTONE_BLOCKS)) {
                 ITEMS.getEntries().forEach(item -> event.accept(item.get()));
