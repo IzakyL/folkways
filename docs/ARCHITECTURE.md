@@ -154,7 +154,7 @@ record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // join
 - **Routing**: free shaft and RS2 ports of each type form one net when there are at least two terminals.
   `NegotiatedRouter` grows multi-terminal trees in unoccupied space near rooms, negotiating cell and adjacency
   conflicts by increasing their costs. Shaft turns use gearboxes; routes track spin through each branch and may insert reversing gearboxes.
-  Walk and mount ports join directly, while AE2 (channel limits deferred) and chain interfaces
+  Walk, mount and ammunition hoist ports join directly, while AE2 (channel limits deferred) and chain interfaces
   are reported but not grid-routed. Existing routes are preserved where possible; failed nets are reported
   with their reason and congested cells.
 - **Compilation**: room patterns are drawn in a world-free site, rotated and assembled into a blueprint. Port cells
