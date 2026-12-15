@@ -88,6 +88,15 @@ public final class Controls {
         return pos.in(level) && level.isLoaded(pos.block(level));
     }
 
+    /** Only the signals supplied by the named adapter, before parts compete by priority. */
+    public static List<Signal> signals(ServerLevel level, WorldPos pos, ResourceLocation owner) {
+        if (!loaded(level, pos)) return List.of();
+        for (Entry entry : adapters) {
+            if (entry.owner().equals(owner)) return List.copyOf(entry.adapter().at(level, pos));
+        }
+        return List.of();
+    }
+
     public static List<Signal> signals(ServerLevel level, WorldPos pos) {
         if (!loaded(level, pos)) {
             return List.of();

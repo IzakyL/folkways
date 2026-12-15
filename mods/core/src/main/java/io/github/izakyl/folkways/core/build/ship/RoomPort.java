@@ -9,7 +9,7 @@ import net.starlark.java.eval.StarlarkValue;
 /** A named connection on the boundary of a room, in its unrotated drawing coordinates. */
 public record RoomPort(String id, String type, Direction face, BlockPos at, Spin spin) implements StarlarkValue {
 
-    public static final Set<String> TYPES = Set.of("walk", "shaft", "chain", "ae2", "rs2", "mount");
+    public static final Set<String> TYPES = Set.of("walk", "shaft", "chain", "ae2", "rs2", "mount", "hoist");
 
     public RoomPort {
         if (id.isBlank() || !TYPES.contains(type) || face == null || spin == null || !type.equals("shaft") && spin != Spin.ANY) {
