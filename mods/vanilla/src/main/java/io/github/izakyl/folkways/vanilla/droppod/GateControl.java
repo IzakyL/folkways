@@ -52,9 +52,9 @@ record GateControl(WorldPos anchor, LauncherBlockEntity gate) implements Signal 
             "kind", level -> Optional.of(new Value.Text(gate.pod().map(pod -> pod.kind().id).orElse(""))),
             "payload", level -> Optional.of(new Value.Text(gate.pod().map(pod -> pod.getFirstPassenger() == null
                 ? pod.cargo() : pod.getFirstPassenger().getUUID().toString()).orElse(""))),
-            "landing", level -> {
+            "landing", Reading.worldPoint(level -> {
                 var point = gate.landing();
                 return Optional.of(Value.of(point.x, point.y, point.z));
-            });
+            }));
     }
 }

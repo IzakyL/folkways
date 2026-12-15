@@ -110,8 +110,18 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
         Map<String, io.github.izakyl.folkways.core.facility.api.control.Reading> sources =
             level == null ? Map.of() : operating.readings(level);
         Map<String, Value> taken = new LinkedHashMap<>();
+        List<Operating.Overlay> overlays = new ArrayList<>();
         if (level != null) {
-            sources.forEach((name, reading) -> reading.read(level).ifPresent(value -> taken.put(name, value)));
+            overlays.addAll(operating.overlays(level));
+            sources.forEach((name, reading) -> reading.read(level).ifPresent(value -> {
+                taken.put(name, value);
+                if (overlays.size() < MAX && reading.isWorldPoint()
+                        && value instanceof Value.Vector(List<Double> xyz) && xyz.size() == 3) {
+                    // A one-point path draws only its end marker.
+                    Vec3 point = new Vec3(xyz.get(0), xyz.get(1), xyz.get(2));
+                    overlays.add(new Operating.Overlay.Path(List.of(point), true));
+                }
+            }));
         }
         for (int at = 0; at < card.elements().size(); at++) {
             final int index = at;
@@ -162,8 +172,7 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
             ? Optional.empty() : Optional.of(GlobalPos.of(level.dimension(), at.block(level)));
         return new CardStatus(colony.id(), operating.id(), operating.title(), card, operating.parameters(),
             operating.switches(), readings, disabled, operating.running(), operating.recent(),
-            lines.subList(0, Math.min(lines.size(), MOST_LINES)), rows,
-            level == null ? List.of() : operating.overlays(level), site,
+            lines.subList(0, Math.min(lines.size(), MOST_LINES)), rows, overlays, site,
             site.isEmpty() ? Optional.empty() : CardPlaces.at(level, operating.facility(), Card.Side.CONTROL, Card.Face.CONTROL),
             site.isEmpty() ? Optional.empty() : CardPlaces.at(level, operating.facility(), Card.Side.BUILD, Card.Face.CONTROL));
     }
