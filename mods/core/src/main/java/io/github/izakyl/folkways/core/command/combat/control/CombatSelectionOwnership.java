@@ -162,14 +162,14 @@ public final class CombatSelectionOwnership {
         }
         Context context = context(player);
         Set<UUID> accepted = new LinkedHashSet<>();
-        UUID facility = null;
+        Set<UUID> facilities = new LinkedHashSet<>();
         for (UUID id : members) {
             vehicle(player, id).filter(candidate -> available(player, id)).ifPresent(candidate -> {
                 accepted.add(id);
                 context.vehicles.put(id, candidate);
             });
-            if (facility == null && FacilityOrders.selectable(player, colony, id)) {
-                facility = id;
+            if (FacilityOrders.selectable(player, colony, id)) {
+                facilities.add(id);
             }
             body(player, id)
                 .filter(candidate -> claimable(player, candidate))
@@ -179,10 +179,11 @@ public final class CombatSelectionOwnership {
                     context.bodies.put(id, candidate);
                 });
         }
-        // One facility at most, and only on its own: a selection with residents or vehicles drops it.
-        if (facility != null && accepted.isEmpty()) {
-            accepted.add(facility);
-            context.facilities.add(facility);
+        // Facilities only on their own, each a tab of the card from above: a selection with residents or vehicles drops
+        // them.
+        if (!facilities.isEmpty() && accepted.isEmpty()) {
+            accepted.addAll(facilities);
+            context.facilities.addAll(facilities);
         }
         if (!context.selection.equals(accepted)) {
             context.selection.clear();

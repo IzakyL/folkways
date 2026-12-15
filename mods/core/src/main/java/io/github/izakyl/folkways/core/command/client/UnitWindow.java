@@ -16,6 +16,7 @@ import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.client.ControlReadings;
 import io.github.izakyl.folkways.core.front.client.Overhead;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
+import dev.vfyjxf.taffy.style.FlexDirection;
 import dev.vfyjxf.taffy.style.FlexWrap;
 import io.github.izakyl.folkways.core.front.ui.screen.DeskTextures;
 import io.github.izakyl.folkways.core.front.ui.screen.Window;
@@ -125,7 +126,8 @@ final class UnitWindow {
     private UIElement desk;
     private com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog popup;
     private final UIElement facilityBody = new UIElement()
-        .layout(layout -> layout.widthPercent(100).flexGrow(1).flexShrink(1).minHeight(0));
+        .layout(layout -> layout.flexDirection(FlexDirection.COLUMN).gapAll(2).widthPercent(100).flexGrow(1)
+            .flexShrink(1).minHeight(0));
     private final Dock.Content docked = new Docked();
     /** The selected facilities in the order they were picked, each a tab of the dock; one shows its card. */
     private final List<UUID> tabs = new ArrayList<>();
@@ -189,7 +191,7 @@ final class UnitWindow {
 
     UnitWindow(Host host) {
         this.host = host;
-        tabStrip.layout(layout -> layout.gapAll(2).flexWrap(FlexWrap.WRAP).flexShrink(0));
+        tabStrip.layout(layout -> layout.gapAll(2).height(TAB_HEIGHT).flexWrap(FlexWrap.NO_WRAP).flexShrink(0));
         Tokens.name(tabStrip, DOCK + "tabs");
         tabStrip.setDisplay(false);
         pin.layout(layout -> layout.width(11).height(11).paddingAll(0).flexShrink(0));
