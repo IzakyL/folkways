@@ -85,7 +85,8 @@ in the original pack. Install the file on the server and reload it for use by li
   translate their own words.
 
 - A ship room defines `ports(site)`, returning a list of `port(id, type, face, at, spin = "any")` values.
-  IDs are unique within the room; `type` is `walk`, `shaft`, `chain`, `ae2`, `rs2` or `mount`;
+  IDs are unique within the room; `type` is `walk`, `shaft`, `chain`, `ae2`, `rs2`, `mount` or `hoist`
+  (an ammunition hoist that, like `mount`, joins directly and is never routed);
   `face` is an outward direction and `at` is a `point(x, y, z)`
   on the room boundary, relative to the same north-facing origin as `draw(site)`. Both functions may read knobs.
   For example, `port("door", "walk", "south", point(0, 0, 0))`. Joined walls share one layer.
