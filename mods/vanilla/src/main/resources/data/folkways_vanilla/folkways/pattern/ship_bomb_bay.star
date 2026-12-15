@@ -17,7 +17,7 @@ def draw(site):
     sides = [-1, 1] if site.count("racks") == 2 else [-1]
     racks = {across(site, r, 1, 3): "folkways_vanilla:bomb_rack[facing=%s]" % BACK[way(site)] for r in sides}
     doors = {across(site, r, -1, 3): "minecraft:iron_trapdoor[facing=%s,half=bottom]" % way(site) for r in sides}
-    parts = hull(site, 3, 5, 3, keep = doorway(site) + list(doors.keys()))
+    parts = hull(site, 3, 5, 3, keep = doorway(site) + list(doors.keys()), windows = {"front": [1]})
     parts.extend(door(site))
     parts.append(blocks("racks", racks, labels = ["bomb_bay"]))
     parts.append(blocks("hatches", doors))

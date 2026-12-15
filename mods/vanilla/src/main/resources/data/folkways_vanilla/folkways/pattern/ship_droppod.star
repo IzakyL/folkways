@@ -25,7 +25,7 @@ def draw(site):
         tubes.append(blocks("tube top", {across(site, r, 0, 3): tube % (facing, "upper")}))
         racks[across(site, r, 0, 4)] = "minecraft:barrel[facing=up]"
 
-    parts = hull(site, 7, 5, 4, keep = keep)
+    parts = hull(site, 7, 5, 4, keep = keep, windows = {"front": [1, 2]})
     parts.extend(door(site))
     parts.extend(tubes)
     parts.append(blocks("pod racks", racks))
