@@ -123,7 +123,7 @@ public final class CookeryRegistrationGameTests {
                     "the station card keeps translated status components until the client");
             }
             var settings = Operations.find(rig.colony, ColonyScopes.id(CookeryContent.ID)).orElseThrow();
-            helper.assertTrue(settings.parameters().keySet().containsAll(List.of("wear_hat", "wear_farmer_armor", "clothing")),
+            helper.assertTrue(settings.parameters().keySet().containsAll(List.of("wear_farmer_armor", "clothing")),
                 "the kitchen's clothing controls are available in its settings");
             rig.mark(rig.boardCell);
             rig.mark(rig.potCell);

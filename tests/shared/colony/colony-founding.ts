@@ -186,6 +186,26 @@ export async function foundColonyWithResidents(
   return { origin, bedFeet, foodChest, standBlock, residents, evidence };
 }
 
+/** Beds in the open yard suffice for a tiny colony, but the hamlet tier requires graded bedrooms. */
+async function shelterFoundingBeds(server: MinecraftServer, origin: Vec, count: number, stage: Stage) {
+  const block = (x: number, y: number, z: number) =>
+    commandPos(stage.at({ x: origin.x + x, y: origin.y + y, z: origin.z + z }));
+  const fill = (x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, material: string) =>
+    world.command(server, `fill ${block(x1, y1, z1)} ${block(x2, y2, z2)} ${material}`);
+  const end = count * 2;
+  // Keep the existing row of bed feet, with two walking aisles, a lit roof and a usable entrance.
+  await fill(-1, 0, -2, end, 2, -2, "minecraft:smooth_stone");
+  await fill(-1, 0, 3, end, 2, 3, "minecraft:smooth_stone");
+  await fill(-1, 0, -1, -1, 2, 2, "minecraft:smooth_stone");
+  await fill(end, 0, -1, end, 2, 2, "minecraft:smooth_stone");
+  await fill(-1, 3, -2, end, 3, 3, "minecraft:glowstone");
+  await world.command(server, `setblock ${block(0, 0, 3)} minecraft:oak_door[facing=south,half=lower]`);
+  await world.command(server, `setblock ${block(0, 1, 3)} minecraft:oak_door[facing=south,half=upper]`);
+  await world.command(server, `setblock ${block(0, 0, -1)} minecraft:barrel`);
+  // Give the light engine time to propagate before the beds are registered and surveyed.
+  await tick.sprint(server, 20);
+}
+
 export async function foundColonyFast(
   server: MinecraftServer,
   client: MinecraftClient,
@@ -230,6 +250,10 @@ export async function foundColonyFast(
         + `(task receipt ${JSON.stringify(bind)})`);
   }
   evidence.colonyId = colonyId;
+
+  if (n > 5 && !(await probe(server, `if entity @a[name=${playerName},gamemode=creative]`))) {
+    await shelterFoundingBeds(server, origin, n, stage);
+  }
 
   for (const foot of bedFeet) {
     await tryCommand(server, `setblock ${commandPos(stage.at(foot))} minecraft:red_bed[part=foot,facing=east]`);

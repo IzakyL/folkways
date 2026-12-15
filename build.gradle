@@ -184,7 +184,7 @@ tasks.register("lintScaffold") {
         include "**/*.java", "**/*.md", "**/*.gradle", "**/*.properties", "**/*.json", "**/*.toml"
         exclude "**/.gradle/**", "**/build/**", "**/run/**",
                 "**/node_modules/**", "**/.blockwright/**", "**/.blockwright-store/**",
-                "tests/out/**",
+                "tests/out/**", ".worktrees/**",
                 "**/.claude/**", "tests/shared/assets/resident-models/**",
                 "tests/promo/models/*/**",
                 // Released saves are kept byte for byte as the game wrote them.

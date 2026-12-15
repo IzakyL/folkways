@@ -97,8 +97,8 @@ public enum ResidentMotion {
         // machine show only the arm swing each action sends; a bespoke clip is kept for work that has its own.
         return switch (path) {
             case "walking" -> NONE;
-            case "tilling", "planting", "weeding", "restoring_grass" -> HOEING;
-            case "harvesting", "foraging", "gleaning", "gathering_seeds" -> HARVESTING;
+            case "tilling", "planting", "weeding" -> HOEING;
+            case "harvesting", "foraging", "gleaning" -> HARVESTING;
             case "felling", "clearing" -> CHOPPING_WOOD;
             case "feeding", "shearing", "milking", "culling", "harvesting_honey" -> HERDING;
             case "fishing" -> FISHING;

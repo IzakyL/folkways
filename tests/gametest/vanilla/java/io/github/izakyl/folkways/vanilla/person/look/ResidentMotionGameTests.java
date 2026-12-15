@@ -35,8 +35,8 @@ public final class ResidentMotionGameTests {
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void actualDoingAndLifeMotions(GameTestHelper helper) {
         Map<ResidentMotion, String> paths = Map.ofEntries(
-            Map.entry(ResidentMotion.HOEING, "tilling planting weeding restoring_grass"),
-            Map.entry(ResidentMotion.HARVESTING, "harvesting gathering_seeds foraging gleaning"),
+            Map.entry(ResidentMotion.HOEING, "tilling planting weeding"),
+            Map.entry(ResidentMotion.HARVESTING, "harvesting foraging gleaning"),
             Map.entry(ResidentMotion.CHOPPING_WOOD, "felling folkways_core:clearing"),
             Map.entry(ResidentMotion.HERDING, "feeding shearing milking harvesting_honey culling"),
             Map.entry(ResidentMotion.FISHING, "fishing"),
@@ -63,7 +63,7 @@ public final class ResidentMotionGameTests {
         // only the arm swing each action sends.
         for (String plain : ("folkways_core:fetching folkways_core:stowing folkways_core:picking_up picking_up "
                 + "collecting loading unloading fueling folkways_core:operating composting packing tidying "
-                + "refilling clearing_station taking_supplies keeping_seeds patrol_resupplying brewing "
+                + "refilling clearing_station taking_supplies patrol_resupplying brewing "
                 + "folkways_core:building folkways_core:mending repairing breathing").split(" ")) {
             ResourceLocation id = ResourceLocation.parse(plain.contains(":") ? plain : "folkways_vanilla:" + plain);
             helper.assertValueEqual(ResidentMotion.from(Doing.open(id), WorkGesture.NONE, "", false, false),

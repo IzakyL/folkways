@@ -85,7 +85,7 @@ final class ClothingWork implements Node {
     }
 
     private int loanRoom(io.github.izakyl.folkways.core.resident.api.Body body) {
-        if (blocked(body) && !request.required()) {
+        if (blocked(body)) {
             return 0;
         }
         return (int) garments.keySet().stream()
@@ -282,10 +282,6 @@ final class ClothingWork implements Node {
                 || !CookeryGear.allowed(service.colony, existing));
         });
         if (blocked) {
-            if (request.required()) {
-                failure = CookeryRefusal.NOTHING_TO_WORK_WITH;
-                workDone = true;
-            }
             garments.clear();
         }
         families = garments.entrySet().stream().filter(entry -> (service.stock.equipment(body.id(),

@@ -23,6 +23,30 @@ public final class KeyBadge {
      * them left dark. One more pixel is left after it, as after a letter.
      */
     private static final int MOUSE_WIDTH = 7;
+    /** The arrows beside a rolled wheel in the badge, up and down. */
+    private static final String[] ROLLED = {
+        ".#.",
+        "###",
+        ".#.",
+        ".#.",
+        ".#.",
+        ".#.",
+        ".#.",
+        "###",
+        ".#."
+    };
+    /** The four ways of a drag, as tall as the tab. */
+    private static final String[] MOVED = {
+        "...#...",
+        "..###..",
+        "...#...",
+        ".#.#.#.",
+        "#######",
+        ".#.#.#.",
+        "...#...",
+        "..###..",
+        "...#..."
+    };
 
     private KeyBadge() {
     }
@@ -64,7 +88,11 @@ public final class KeyBadge {
         Font font = Minecraft.getInstance().font;
         int width = 0;
         for (KeyGlyph glyph : glyphs) {
-            width += glyph.kind() == KeyGlyph.Kind.CAP ? font.width(glyph.name()) : MOUSE_WIDTH + 1;
+            width += switch (glyph.kind()) {
+                case CAP -> font.width(glyph.name());
+                case WHEEL -> MOUSE_WIDTH + 1 + ROLLED[0].length() + 1;
+                default -> MOUSE_WIDTH + 1;
+            };
         }
         return width;
     }
@@ -82,15 +110,24 @@ public final class KeyBadge {
                 at += font.width(glyph.name());
                 continue;
             }
+            if (glyph.kind() == KeyGlyph.Kind.DRAG) {
+                KeyGlyph.pixels(graphics, MOVED, at, -1, INK);
+                at += MOUSE_WIDTH + 1;
+                continue;
+            }
             // A mouse as the key hints draw it: the part to use lit, the rest pale.
             graphics.fill(at, -1, at + 3, 3, glyph.kind() == KeyGlyph.Kind.LEFT ? LIT : INK);
             graphics.fill(at + 4, -1, at + MOUSE_WIDTH, 3, glyph.kind() == KeyGlyph.Kind.RIGHT ? LIT : INK);
             graphics.fill(at, 4, at + MOUSE_WIDTH, 8, INK);
-            if (glyph.kind() == KeyGlyph.Kind.WHEEL) {
+            if (glyph.kind() == KeyGlyph.Kind.MIDDLE || glyph.kind() == KeyGlyph.Kind.WHEEL) {
                 // The wheel runs on past the buttons, so it is not taken for either.
                 graphics.fill(at + 3, -1, at + 4, 5, LIT);
             }
             at += MOUSE_WIDTH + 1;
+            if (glyph.kind() == KeyGlyph.Kind.WHEEL) {
+                KeyGlyph.pixels(graphics, ROLLED, at, -1, LIT);
+                at += ROLLED[0].length() + 1;
+            }
         }
         graphics.pose().popPose();
     }

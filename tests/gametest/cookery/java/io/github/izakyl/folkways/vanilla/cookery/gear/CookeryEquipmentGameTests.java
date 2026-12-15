@@ -29,7 +29,6 @@ import io.github.izakyl.folkways.core.work.support.Tools;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryContent;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryPresence;
-import io.github.izakyl.folkways.vanilla.cookery.seeds.GrassSources;
 import io.github.izakyl.folkways.vanilla.cookery.tools.TaskTools;
 import io.github.izakyl.folkways.vanilla.farming.FarmingContent;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
@@ -37,7 +36,6 @@ import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -72,7 +70,7 @@ public final class CookeryEquipmentGameTests {
     public static void hardUrgesAndSoftControllerEndConserveTheWornGarment(GameTestHelper helper) {
         try (Rig rig = new Rig(helper)) {
             ItemStack original = rig.stockHat();
-            Node task = rig.gather(rig.body);
+            Node task = rig.wetWork(rig.body);
             HoldingFixture holding = rig.prepare(task, rig.body);
             holding.hardUrge();
             helper.assertTrue(
@@ -83,7 +81,7 @@ public final class CookeryEquipmentGameTests {
             helper.assertTrue(
                 holding.tick()
                 instanceof io.github.izakyl.folkways.core.work.api.HoldingStep.Yielded,
-                "controller cleanup yields without harvesting");
+                "controller cleanup yields without executing the work");
             holding.finish(Ending.DROPPED);
             holding.finish(Ending.DROPPED);
             helper.assertTrue(
@@ -97,8 +95,8 @@ public final class CookeryEquipmentGameTests {
             helper.assertValueEqual(rig.hats(), 1L, "suspension and repeated end preserve one physical garment");
             helper.assertValueEqual(Goods.countIn(rig.store, HATS), 1L, "the original garment returns to storage");
             helper.assertTrue(
-                rig.level.getBlockState(rig.grass.above()).is(Blocks.SHORT_GRASS),
-                "controller cleanup never starts the cancelled harvest");
+                rig.level.getBlockState(rig.paddy.above()).is(Blocks.WATER),
+                "controller cleanup never starts the cancelled work");
         }
         helper.succeed(); }
 
@@ -110,10 +108,10 @@ public final class CookeryEquipmentGameTests {
             helper.assertTrue(Equipment.wanted(rig.colony.works(), rig.body).isEmpty(), "licensed idle farmers have no standing clothing kit");
             Equipment.reconcile(rig.colony.works(), rig.body);
             helper.assertTrue(rig.body.getItemBySlot(EquipmentSlot.HEAD).isEmpty(), "an idle real hat is not automatically worn");
-            Node ordinary = rig.plain(FarmingContent.ID, rig.grass, Stances.at(rig.level, rig.grass.south().above()));
+            Node ordinary = rig.plain(FarmingContent.ID, rig.dry, Stances.at(rig.level, rig.dry.south().above()));
             helper.assertTrue(rig.tools.decorate(Grown.of(ordinary)).nodes().getFirst() == ordinary,
                 "ordinary dry vanilla farming is not wrapped in a clothing loan");
-            Node kitchen = rig.plain(CookeryContent.ID, rig.grass, Stances.at(rig.level, rig.grass.south().above()));
+            Node kitchen = rig.plain(CookeryContent.ID, rig.dry, Stances.at(rig.level, rig.dry.south().above()));
             helper.assertTrue(rig.tools.decorate(Grown.of(kitchen)).nodes().getFirst() == kitchen,
                 "ordinary kitchen tasks have no hat benefit and request no outfit");
         }
@@ -125,7 +123,7 @@ public final class CookeryEquipmentGameTests {
         try (var rig = new Rig(helper)) {
             rig.body.setItemSlot(EquipmentSlot.HEAD, new ItemStack(ModItems.STRAW_HAT.get()));
             rig.colony.inventory().changedResident(rig.body.id());
-            Node task = rig.tools.decorate(Grown.of(rig.seed(rig.body))).nodes().getFirst();
+            Node task = rig.tools.decorate(Grown.of(rig.wetTask(rig.body))).nodes().getFirst();
             helper.assertTrue(task.planned(rig.level).isEmpty(), "the clothing task is adopted");
             helper.assertFalse(task.readiness(rig.level).isReady(), "unknown equipment cannot be treated as an empty slot");
             rig.observe();
@@ -142,8 +140,8 @@ public final class CookeryEquipmentGameTests {
         try (var rig = new Rig(helper)) {
             ItemStack expected = rig.stockHat();
             ResidentEntity other = rig.addBody();
-            Node first = rig.gather(rig.body);
-            Node second = rig.gather(other);
+            Node first = rig.wetWork(rig.body);
+            Node second = rig.wetWork(other);
             helper.assertTrue(rig.ready(first), "the first task can borrow the one real store hat");
             HoldingFixture action = rig.prepare(first, rig.body);
             helper.assertTrue(ItemStack.matches(expected, rig.body.getItemBySlot(EquipmentSlot.HEAD)), "the named physical hat occupies the first native HEAD");
@@ -151,9 +149,9 @@ public final class CookeryEquipmentGameTests {
             helper.assertFalse(rig.ready(second), "a second farmer cannot reserve the already borrowed real hat");
             rig.execute(first, action, rig.body);
             rig.finish(first, rig.body);
-            helper.assertTrue(rig.level.getBlockState(rig.grass.above()).isAir(), "the original native grass task actually ran");
+            helper.assertTrue(rig.level.getBlockState(rig.paddy.above()).isAir(), "the original wet task actually ran");
             helper.assertTrue(rig.body.getItemBySlot(EquipmentSlot.HEAD).isEmpty(), "the first task returns its hat rather than keeping a permanent kit");
-            rig.level.setBlockAndUpdate(rig.grass.above(), Blocks.SHORT_GRASS.defaultBlockState());
+            rig.level.setBlockAndUpdate(rig.paddy.above(), Blocks.WATER.defaultBlockState());
             helper.assertTrue(rig.ready(second), "the same one returned hat becomes available to the other farmer");
             rig.finish(second, other);
             helper.assertTrue(other.getItemBySlot(EquipmentSlot.HEAD).isEmpty(), "the second task also leaves its resident bare-headed");
@@ -164,10 +162,10 @@ public final class CookeryEquipmentGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void cancellationUnwearsOnlyItsLoanAndRealRecoveryReturnsItWithoutHarvesting(GameTestHelper helper) {
+    public static void cancellationUnwearsOnlyItsLoanAndRealRecoveryReturnsItWithoutWorking(GameTestHelper helper) {
         try (var rig = new Rig(helper)) {
             rig.stockHat();
-            Node task = rig.gather(rig.body);
+            Node task = rig.wetWork(rig.body);
             rig.prepare(task, rig.body);
             rig.observe();
             task.ended(rig.level, Ending.REVOKED);
@@ -175,7 +173,7 @@ public final class CookeryEquipmentGameTests {
             var returns = rig.tools.goals(rig.colony.works().view(rig.level));
             helper.assertValueEqual(returns.size(), 1, "one cancelled physical hat has one ordinary storage return");
             rig.finish(returns.getFirst().nodes().getFirst(), rig.body);
-            helper.assertTrue(rig.level.getBlockState(rig.grass.above()).is(Blocks.SHORT_GRASS), "recovery never replays cancelled seed gathering");
+            helper.assertTrue(rig.level.getBlockState(rig.paddy.above()).is(Blocks.WATER), "recovery never replays cancelled wet work");
             helper.assertValueEqual(Goods.countIn(rig.store, HATS), 1L, "the one original hat returns to actual storage");
         }
         helper.succeed();
@@ -186,12 +184,12 @@ public final class CookeryEquipmentGameTests {
         for (boolean licence : List.of(false, true)) {
             try (var rig = new Rig(helper)) {
                 rig.stockHat();
-                Node task = rig.gather(rig.body);
+                Node task = rig.wetWork(rig.body);
                 HoldingFixture action = rig.prepare(task, rig.body);
                 if (licence) {
                     rig.body.licences().allow(rig.body.licences().trade(FarmingContent.trade()).orElseThrow(), false);
                 }
-                else rig.flag("wear_hat", false);
+                else rig.flag("wear_farmer_armor", false);
                 helper.assertTrue(task.refusal(rig.level).isPresent(), "a prepared task rechecks its real clothing permission");
                 helper.assertTrue(
                     action.step() instanceof Outcome.Failed,
@@ -214,7 +212,7 @@ public final class CookeryEquipmentGameTests {
             playerHat.set(DataComponents.CUSTOM_NAME, Component.literal("player property"));
             rig.body.setItemSlot(EquipmentSlot.HEAD, playerHat);
             rig.colony.inventory().changedResident(rig.body.id());
-            rig.finish(rig.gather(rig.body), rig.body);
+            rig.finish(rig.wetWork(rig.body), rig.body);
             helper.assertTrue(ItemStack.matches(playerHat, rig.body.getItemBySlot(EquipmentSlot.HEAD)), "native task may use the player's suitable hat but never unwears it");
             helper.assertTrue(rig.tools.goals(rig.colony.works().view(rig.level)).isEmpty(), "player equipment does not become shared return inventory");
             helper.assertValueEqual(Goods.countIn(rig.store, HATS), 0L, "the task did not move player property into a colony store");
@@ -224,13 +222,13 @@ public final class CookeryEquipmentGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void anUnrelatedPlayerHelmetIsNeverOverwrittenBySeedOrPaddyClothing(GameTestHelper helper) {
+    public static void anUnrelatedPlayerHelmetIsNeverOverwrittenByPaddyClothing(GameTestHelper helper) {
         try (var rig = new Rig(helper)) {
             rig.stockHat();
             rig.body.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
             rig.colony.inventory().changedResident(rig.body.id());
-            Node seed = rig.decorate(rig.seed(rig.body));
-            helper.assertTrue(seed.planned(rig.level).isPresent(), "native hat loot cannot be assigned over a player's unrelated helmet");
+            Node task = rig.decorate(rig.wetTask(rig.body));
+            helper.assertTrue(task.planned(rig.level).isEmpty(), "wet work can proceed without borrowing over a player's unrelated helmet");
             helper.assertTrue(rig.body.getItemBySlot(EquipmentSlot.HEAD).is(Items.DIAMOND_HELMET), "the unrelated helmet remains physical native equipment");
             helper.assertValueEqual(Goods.countIn(rig.store, HATS), 1L, "no unnecessary shared hat is borrowed");
             helper.assertFalse(Equipment.managed(rig.body, EquipmentSlot.HEAD), "player gear is not reclassified as a managed permanent kit");
@@ -293,7 +291,7 @@ public final class CookeryEquipmentGameTests {
     public static void nativeBodyAndLoanReloadRecoverTheWornHatWithoutResumingItsTask(GameTestHelper helper) {
         try (var rig = new Rig(helper)) {
             ItemStack expected = rig.stockHat();
-            Node task = rig.gather(rig.body);
+            Node task = rig.wetWork(rig.body);
             rig.prepare(task, rig.body);
             CompoundTag saved = new CompoundTag(); rig.body.saveWithoutId(saved);
             rig.body.remove(net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_TO_CHUNK);
@@ -304,11 +302,11 @@ public final class CookeryEquipmentGameTests {
             try {
                 helper.assertTrue(ItemStack.matches(expected, restoredBody.getItemBySlot(EquipmentSlot.HEAD)), "native NBT retained the physical worn loan and its components");
                 var returns = restored.goals(rig.colony.works().view(rig.level));
-                helper.assertValueEqual(returns.size(), 1, "reload has one return and no resumed seed task");
+                helper.assertValueEqual(returns.size(), 1, "reload has one return and no resumed wet task");
                 rig.finish(returns.getFirst().nodes().getFirst(), restoredBody);
                 helper.assertTrue(restoredBody.getItemBySlot(EquipmentSlot.HEAD).isEmpty(), "reload recovery unwears its own saved native slot");
                 helper.assertTrue(ItemStack.matches(expected, rig.store.getItem(0)), "the one saved loan physically returns unchanged");
-                helper.assertTrue(rig.level.getBlockState(rig.grass.above()).is(Blocks.SHORT_GRASS), "reloading never harvests an abandoned task");
+                helper.assertTrue(rig.level.getBlockState(rig.paddy.above()).is(Blocks.WATER), "reloading never executes an abandoned task");
             } finally { restored.closed(Closing.SHUTDOWN); }
         }
         helper.succeed();
@@ -318,7 +316,7 @@ public final class CookeryEquipmentGameTests {
     public static void aPlayerReplacementFromTheSameHatFamilyNeverBecomesTheOldLoan(GameTestHelper helper) {
         try (var rig = new Rig(helper)) {
             ItemStack original = rig.stockHat();
-            Node task = rig.gather(rig.body);
+            Node task = rig.wetWork(rig.body);
             HoldingFixture action = rig.prepare(task, rig.body);
             var playerInventory = new net.minecraft.world.SimpleContainer(1);
             playerInventory.setItem(0, rig.body.getItemBySlot(EquipmentSlot.HEAD));
@@ -347,7 +345,7 @@ public final class CookeryEquipmentGameTests {
         try (var rig = new Rig(helper)) {
             rig.body.setItemSlot(EquipmentSlot.HEAD, new ItemStack(ModItems.STRAW_HAT_FLOWER.get()));
             rig.colony.inventory().changedResident(rig.body.id());
-            Node task = rig.gather(rig.body);
+            Node task = rig.wetWork(rig.body);
             helper.assertTrue(task.spec().leaves().isEmpty() && task.planningLeaves(List.of()).isEmpty(),
                 "a task using a pre-existing player hat adds zero borrowed-item cargo cells before and after adoption");
             helper.assertTrue(rig.ready(task), "the task can start without a shared-store hat or phantom pack room");
@@ -361,7 +359,7 @@ public final class CookeryEquipmentGameTests {
     public static void aFullCargoPackKeepsTheOwnedLoanSafeUntilRealReturnRoomExists(GameTestHelper helper) {
         try (var rig = new Rig(helper)) {
             ItemStack expected = rig.stockHat();
-            Node task = rig.gather(rig.body); rig.prepare(task, rig.body);
+            Node task = rig.wetWork(rig.body); rig.prepare(task, rig.body);
             for (int slot = 0; slot < rig.body.pack().getContainerSize(); slot++) {
                 rig.body.pack().setItem(slot, new ItemStack(Items.DIRT, 64));
             }
@@ -384,10 +382,13 @@ public final class CookeryEquipmentGameTests {
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void changingTheClothingSelectionCancelsItsActiveLoanButStillReturnsTheOldPhysicalHat(GameTestHelper helper) {
         try (var rig = new Rig(helper)) {
-            ItemStack expected = rig.stockHat(); Node task = rig.gather(rig.body);
+            ItemStack expected = rig.stockHat(); Node task = rig.wetWork(rig.body);
             HoldingFixture action = rig.prepare(task, rig.body);
             ColonyFront.of(rig.colony.works()).setSetting(CookeryContent.ID, "clothing", new ColonySettings.Value.Items(List.of(
-                io.github.izakyl.folkways.core.item.api.ItemFilter.item(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(ModItems.STRAW_HAT_FLOWER.get())))));
+                io.github.izakyl.folkways.core.item.api.ItemFilter.item(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(ModItems.STRAW_HAT_FLOWER.get())),
+                io.github.izakyl.folkways.core.item.api.ItemFilter.item(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(ModItems.FARMER_CHEST_PLATE.get())),
+                io.github.izakyl.folkways.core.item.api.ItemFilter.item(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(ModItems.FARMER_LEGGINGS.get())),
+                io.github.izakyl.folkways.core.item.api.ItemFilter.item(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(ModItems.FARMER_BOOTS.get())))));
             helper.assertTrue(task.refusal(rig.level).isPresent(), "narrowing the real clothing selector invalidates the old active request");
             helper.assertTrue(
                 action.step() instanceof Outcome.Failed,
@@ -397,7 +398,7 @@ public final class CookeryEquipmentGameTests {
                 rig.finish(returning.nodes().getFirst(), rig.body);
             }
             helper.assertTrue(ItemStack.matches(expected, rig.store.getItem(0)), "a disallowed old hat is returned unchanged, never destroyed or replaced");
-            Node next = rig.gather(rig.body);
+            Node next = rig.wetWork(rig.body);
             helper.assertFalse(rig.ready(next),
                 "new work does not borrow the old store hat outside the new clothing selector");
             helper.assertTrue(rig.body.getItemBySlot(EquipmentSlot.HEAD).isEmpty(), "no unselected physical hat is worn");
@@ -410,7 +411,7 @@ public final class CookeryEquipmentGameTests {
     public static void razingWithFullCargoDropsTheRealBorrowedHatBeforeItsResidentLeaves(GameTestHelper helper) {
         try (var rig = new Rig(helper, true)) {
             ItemStack expected = rig.stockHat();
-            Node task = rig.gather(rig.body); rig.prepare(task, rig.body);
+            Node task = rig.wetWork(rig.body); rig.prepare(task, rig.body);
             for (int slot = 0; slot < rig.body.pack().getContainerSize(); slot++) {
                 rig.body.pack().setItem(slot, new ItemStack(Items.DIRT, 64));
             }
@@ -437,7 +438,7 @@ public final class CookeryEquipmentGameTests {
     public static void anUnloadedBorrowerReloadsAfterRazingAndPreservesItsHatThroughTheRealLeaveTick(GameTestHelper helper) {
         try (var rig = new Rig(helper, true)) {
             ItemStack expected = rig.stockHat();
-            Node task = rig.gather(rig.body); rig.prepare(task, rig.body);
+            Node task = rig.wetWork(rig.body); rig.prepare(task, rig.body);
             for (int slot = 0; slot < rig.body.pack().getContainerSize(); slot++) {
                 rig.body.pack().setItem(slot, new ItemStack(Items.DIRT, 64));
             }
@@ -459,7 +460,7 @@ public final class CookeryEquipmentGameTests {
     public static void aRazedReloadNeverReleasesAPlayersSameFamilyReplacementFromItsNativeSlot(GameTestHelper helper) {
         try (var rig = new Rig(helper, true)) {
             ItemStack expected = rig.stockHat();
-            Node task = rig.gather(rig.body); rig.prepare(task, rig.body);
+            Node task = rig.wetWork(rig.body); rig.prepare(task, rig.body);
             var playerInventory = new net.minecraft.world.SimpleContainer(1);
             playerInventory.setItem(0, rig.body.getItemBySlot(EquipmentSlot.HEAD));
             ItemStack replacement = new ItemStack(ModItems.STRAW_HAT.get());
@@ -489,7 +490,7 @@ public final class CookeryEquipmentGameTests {
         final TaskTools tools;
         final Container store;
         final WorldPos storeAt;
-        final BlockPos grass;
+        final BlockPos dry;
         final BlockPos paddy;
         final ResidentEntity body;
         final List<ResidentEntity> bodies = new ArrayList<>();
@@ -506,16 +507,14 @@ public final class CookeryEquipmentGameTests {
             BlockPos chest = base.offset(1, 0, 2);
             level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
             store = Containers.at(level, chest).orElseThrow(); storeAt = WorldPos.of(level, chest);
-            grass = base.offset(4, -1, 2);
-            level.setBlockAndUpdate(grass, Blocks.GRASS_BLOCK.defaultBlockState());
-            level.setBlockAndUpdate(grass.above(), Blocks.SHORT_GRASS.defaultBlockState());
+            dry = base.offset(4, -1, 2);
+            level.setBlockAndUpdate(dry, Blocks.FARMLAND.defaultBlockState());
             paddy = base.offset(6, -1, 4);
             level.setBlockAndUpdate(paddy, Blocks.FARMLAND.defaultBlockState());
             level.setBlockAndUpdate(paddy.above(), Blocks.WATER.defaultBlockState());
             colony = ColonyRegistry.get(level.getServer()).mint(level.getServer());
             colony.works().stores(CookeryContent.ID, level.dimension(), List.of(storeAt));
             body = addBody();
-            flag("wear_hat", true);
             tools = nativeService ? colony.works().service(CookeryContent.ID, CookeryPresence.class).orElseThrow().tools()
                 : new TaskTools(colony.works(), level.getServer());
         }
@@ -531,7 +530,7 @@ public final class CookeryEquipmentGameTests {
 
         ResidentEntity addBody() {
             var actor = PersonBody.RESIDENT.get().create(level); actor.setNoAi(true);
-            actor.moveTo(grass.getX() + 0.5, grass.getY() + 1, grass.getZ() + 1.5);
+            actor.moveTo(dry.getX() + 0.5, dry.getY() + 1, dry.getZ() + 1.5);
             level.addFreshEntity(actor); bodies.add(actor);
             colony.works().hold(PersonBody.ID, Claimed.Entity.of(actor)).orElseThrow();
             return actor;
@@ -563,23 +562,31 @@ public final class CookeryEquipmentGameTests {
                 public Outcome commit(ServerLevel level, Worker who) { return Outcome.done(); }
             };
         }
-        CookeryGear.SeedGathering seed(Body actor) {
-            NodeSpec spec = NodeSpec.of(UUID.randomUUID(), io.github.izakyl.folkways.vanilla.cookery.seeds.SeedPresence.ID,
-                WorkSite.at(level, grass), Stances.at(level, grass.south().above()), Workload.Once.of(1))
+        Node wetTask(Body actor) {
+            flag("wear_farmer_armor", true);
+            actor.mob().setItemSlot(EquipmentSlot.CHEST, new ItemStack(ModItems.FARMER_CHEST_PLATE.get()));
+            actor.mob().setItemSlot(EquipmentSlot.LEGS, new ItemStack(ModItems.FARMER_LEGGINGS.get()));
+            actor.mob().setItemSlot(EquipmentSlot.FEET, new ItemStack(ModItems.FARMER_BOOTS.get()));
+            colony.inventory().changedResident(actor.id());
+            NodeSpec spec = NodeSpec.of(UUID.randomUUID(), FarmingContent.ID,
+                WorkSite.at(level, paddy), Stances.at(level, paddy.above()), Workload.Once.of(1))
                 .vocation(FarmingContent.trade()).done();
-            return new CookeryGear.SeedGathering() {
-                public boolean gathersGrass() { return true; }
+            return new Node() {
                 public NodeSpec spec() { return spec; }
                 public Optional<UUID> worker() { return Optional.of(actor.id()); }
-                public Outcome commit(ServerLevel level, Worker who) { return GrassSources.gather(level, who, grass.above(), Set.of(grass)); }
+                public Outcome commit(ServerLevel level, Worker who) {
+                    level.setBlockAndUpdate(paddy.above(), Blocks.AIR.defaultBlockState());
+                    return Outcome.done();
+                }
             };
         }
 
         Node decorate(Node node) { observe(); return tools.decorate(Grown.of(node)).nodes().getFirst(); }
-        Node gather(Body actor) {
-            Node node = decorate(seed(actor));
+
+        Node wetWork(Body actor) {
+            Node node = decorate(wetTask(actor));
             helper.assertTrue(node.spec().workload() instanceof Workload.Custom,
-                "real Cookery task is wrapped in task-scoped borrowing");
+                "wet work requests the missing garment for its full outfit");
             var refused = node.planned(level);
             helper.assertTrue(refused.isEmpty(), "the real task adopts its shared equipment demand: " + refused
                 + "; residents=" + colony.works().residents() + "; licence=" + actor.licences().of(FarmingContent.trade()));

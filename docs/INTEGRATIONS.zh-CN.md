@@ -19,7 +19,7 @@ Folkways 可以与不少模组配合使用。本页介绍各联动为殖民地�
 | Sable 2.0.6 / Create [6.0.10,6.1) | Folkways Airline（必需） | 机场图纸、勘测、塔台和移动着陆设施 |
 | [AstikorCarts Redux](https://modrinth.com/mod/astikorcarts-redux) 1.2.2+ | Core + Vanilla | 车站之间的马车线路 |
 | [Chisels & Bits](https://www.curseforge.com/minecraft/mc-mods/chisels-bits) 21.1.33 | Core | 雕刻建筑与体素细节样式 |
-| [森罗厨房 Kaleidoscope Cookery](https://github.com/KaleidoscopeMods/KaleidoscopeCookery) 1.6.0+ | Core + Vanilla | 完整运作的殖民地厨房、水田和采种 |
+| [森罗厨房 Kaleidoscope Cookery](https://github.com/KaleidoscopeMods/KaleidoscopeCookery) 1.6.0+ | Core + Vanilla | 完整运作的殖民地厨房和水田 |
 | [森罗酒馆 Kaleidoscope Tavern](https://github.com/KaleidoscopeMods/KaleidoscopeTavern) 1.2.0+ | Core + Vanilla | 葡萄园、酿酒与吧台 |
 | [森罗物语：果园 Kaleidoscope Orchard](https://modrinth.com/mod/kaleidoscope-orchard) 0.0.2+ | Vanilla | 果树摘果或砍伐，蓝莓和草莓田 |
 | [模块化傀儡 Modular Golems](https://modrinth.com/mod/modular-golems) 3.1.43 | Core | 傀儡作为劳动力加入殖民地 |
@@ -43,6 +43,7 @@ Folkways 可以与不少模组配合使用。本页介绍各联动为殖民地�
 | [JEI](https://modrinth.com/mod/jei) / [EMI](https://modrinth.com/mod/emi) | Core，仅客户端 | 把物品拖进 Folkways 的筛选格 |
 | [Just Enough Characters（JEC）](https://www.curseforge.com/minecraft/mc-mods/just-enough-characters) 4.5+ | Core，仅客户端 | 拼音搜索 |
 | [Shoulder Surfing Reloaded](https://modrinth.com/mod/shoulder-surfing-reloaded) 5.0.1+ | Core，仅客户端 | 殖民书沿其准星瞄准 |
+| [Diorama](https://modrinth.com/mod/diorama) [0.13.0,0.14) | Core，*仅客户端* | 俯瞰模式的远景地图 |
 | [AppleSkin](https://modrinth.com/mod/appleskin) 3.0+ | Core，仅客户端 | 俯瞰时隐藏其叠加层 |
 | [Iris](https://modrinth.com/mod/iris) | Core，仅客户端 | 区域和路线标记不投射光影阴影 |
 
@@ -182,9 +183,9 @@ Airline 提供机场图纸、勘测、塔台、跑道、直升机坪、滑行道
 ### 森罗厨房
 
 把厨具登记为 **厨房工作站**，在 **厨房** 页查看状态。只需为想要的成品菜下订单，拥有 **制作** 工种的居民会规划中间所有步骤。
-居民还会耕种水田、割草采种并共用厨具。热源须点燃并遮雨，炒菜放太久会烧焦。居民把菜摆上原生餐桌，相连餐桌周围的所有座位共享这些食物。
+居民还会耕种水田并共用厨具。热源须点燃并遮雨，炒菜放太久会烧焦。居民把菜摆上原生餐桌，相连餐桌周围的所有座位共享这些食物。
 
-教程：**厨房** 目录下共十三节。
+教程：**厨房** 目录下共十二节。
 
 ### 森罗酒馆
 
@@ -239,6 +240,13 @@ GeckoLib 让居民可以在 **模型池** 页使用基岩版格式模型；未�
 - **Shoulder Surfing Reloaded：** 殖民书沿第三人称准星瞄准。
 - **AppleSkin：** 俯瞰时，其叠加层随生命条和饥饿条一起隐藏。
 - **Iris：** 使用光影包时，Folkways 的区域与路线标记不会投射阴影。
+
+### Diorama
+
+在俯瞰模式下向外滚动滚轮，透视逐渐变平，随后淡入 Diorama 地图。可以继续缩放和平移地图，
+也可以向内滚动回到地形视图。未安装 Diorama 时，拉远到渲染范围边缘后停止。屏幕右侧的缩放条标出视图所处的阶段
+（**3D**、**沙盘**、**地图**），也可以拖动或点击它代替滚轮。
+此联动使用 Diorama 的实验性 MapView API。
 
 ## 聚落助手
 

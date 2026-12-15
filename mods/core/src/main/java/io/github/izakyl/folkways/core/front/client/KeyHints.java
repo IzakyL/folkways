@@ -195,15 +195,15 @@ public final class KeyHints {
                 : Cue.of("folkways.keys.overhead.fly", Cue.Key.WALK));
             cues.add(Cue.of("folkways.keys.overhead.up", Cue.Key.JUMP));
             cues.add(Cue.of("folkways.keys.overhead.down", Cue.Key.SNEAK));
-            if (Overhead.tacticalControls()) {
-                cues.add(Cue.of("folkways.keys.overhead.pan", Cue.Key.DRAG));
-                cues.add(Cue.of("folkways.keys.overhead.orbit", Cue.Key.ALTERNATE, Cue.Key.DRAG));
-            } else {
-                cues.add(Cue.of("folkways.keys.overhead.turn", Cue.Key.DRAG));
-            }
-            cues.add(Cue.of("folkways.keys.overhead.near", Cue.Key.WHEEL));
+            // The wheel's nearer and farther is told by the zoom bar, which stays when a tool's hints replace these.
             cues.add(Cue.of("folkways.keys.overhead.leave", Cue.Key.OVERHEAD));
-        } else if (!Overhead.on() && book.colonyId() != null) {
+        }
+        if (Overhead.on()) {
+            cues.add(Cue.of("folkways.keys.overhead.pan", Cue.Key.MIDDLE, Cue.Key.DRAG));
+            if (!Overhead.aligning()) {
+                cues.add(Cue.of("folkways.keys.overhead.orbit", Cue.Key.ALTERNATE, Cue.Key.MIDDLE, Cue.Key.DRAG));
+            }
+        } else if (book.colonyId() != null) {
             cues.add(Cue.of("folkways.keys.overhead", Cue.Key.OVERHEAD));
         }
         return cues;

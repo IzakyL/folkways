@@ -104,9 +104,8 @@ public final class ColonyLookState {
     private static int reach(Minecraft minecraft, net.minecraft.world.phys.Vec3 at) {
         double distance = minecraft.gameRenderer.getMainCamera().getPosition().distanceTo(at);
         var window = minecraft.getWindow();
-        double half = Math.tan(Math.toRadians(minecraft.options.fov().get()) / 2.0D);
         double aspect = window.getScreenWidth() / (double) Math.max(1, window.getScreenHeight());
-        return (int) Math.ceil(distance * half * Math.max(1.0D, aspect));
+        return (int) Math.ceil(Overhead.span(minecraft, distance) * Math.max(1.0D, aspect));
     }
 
     private static boolean fresh() {

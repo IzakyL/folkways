@@ -350,3 +350,11 @@ config = "folkways-core-create-actuator.mixins.json"
 
 [[mixins]]
 config = "folkways-core-build.mixins.json"
+
+[[dependencies.${mod_id}]]
+modId = "diorama"
+type = "optional"
+reason = "The view from above fades into Diorama's map when zooming beyond the rendered terrain."
+versionRange = "[0.13.0,0.14)"
+ordering = "AFTER"
+side = "CLIENT"

@@ -333,10 +333,8 @@ final class ShipScene extends Scene {
         }
         if (event.button == 2 && isHover()) {
             reframe = null;
-            boolean tactical = io.github.izakyl.folkways.core.front.client.PersonalCameraControls
-                .globalTacticalControls();
-            drag = !tactical ? Drag.TURN
-                : net.minecraft.client.gui.screens.Screen.hasAltDown() ? Drag.ORBIT : Drag.PAN;
+            // Overhead's controls: middle-drag pans, Alt-middle-drag orbits.
+            drag = net.minecraft.client.gui.screens.Screen.hasAltDown() ? Drag.ORBIT : Drag.PAN;
             steering = true;
             startDrag(CAMERA_DRAG, null);
             event.stopPropagation();

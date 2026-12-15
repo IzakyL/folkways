@@ -42,8 +42,6 @@ public final class CookeryScenes {
                     item("rice"), item("wild_rice"), item("rice_panicle")),
                 Scenes.scene("folkways_vanilla", "cookery_equipment", io.github.izakyl.folkways.vanilla.cookery.gear.EquipmentScene::program,
                     item("straw_hat"), item("sickle"), item("farmer_chest_plate")),
-                Scenes.scene("folkways_vanilla", "cookery_seeds", io.github.izakyl.folkways.vanilla.cookery.seeds.SeedScene::program,
-                    item("straw_hat"), ResourceLocation.withDefaultNamespace("composter")),
                 Scenes.scene("folkways_vanilla", "cookery_tray", io.github.izakyl.folkways.vanilla.cookery.tray.TrayScene::program, item("bamboo_tray")),
                 Scenes.scene("folkways_vanilla", "cookery_teapot", io.github.izakyl.folkways.vanilla.cookery.teapot.TeaScene::program, item("teapot"), item("empty_cup")),
                 Scenes.scene("folkways_vanilla", "cookery_chain", io.github.izakyl.folkways.vanilla.cookery.pot.CookingChainScene::program,

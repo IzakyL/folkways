@@ -141,8 +141,9 @@ public final class CookeryEquipmentSurveyGameTests {
             body.moveTo(chest.getX() + 1.5, chest.getY(), chest.getZ() + 1.5); body.setOnGround(true);
         }
         void flag(boolean enabled) {
-            helper.assertTrue(ColonyFront.of(colony).setSetting(CookeryContent.ID, "wear_hat", new ColonySettings.Value.Flag(enabled)),
-                "the real setting changes the wearing flag");
+            ColonyFront.of(colony).setSetting(CookeryContent.ID, "wear_farmer_armor", new ColonySettings.Value.Flag(enabled));
+            helper.assertTrue(io.github.izakyl.folkways.core.front.api.Fronts.of(colony).settings(CookeryContent.ID)
+                .flag("wear_farmer_armor") == enabled, "the real setting holds the wearing flag");
         }
         void allow(Item item) {
             ColonyFront.of(colony).setSetting(CookeryContent.ID, "clothing", new ColonySettings.Value.Items(List.of(ItemFilter.item(BuiltInRegistries.ITEM.getKey(item)))));

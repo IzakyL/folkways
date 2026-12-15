@@ -21,7 +21,7 @@ import net.minecraft.world.item.Items;
 
 /**
  * The seeds kept back from composting, one row per kind the colony has come across, on the card of composting's
- * settings: how many are kept, whether by the default or a reserve of the kind's own, and buttons that move it.
+ * settings: how many are kept, whether by farm plot capacity or a reserve of the kind's own, and buttons that move it.
  */
 final class SeedReservePanel implements ColonyPanel {
     static final String MORE = "compost_reserve_more";
@@ -51,11 +51,17 @@ final class SeedReservePanel implements ColonyPanel {
             int count = CompostSettings.reserve(colony, item);
             boolean own = CompostSettings.overridden(colony, item);
             Map<String, Value> which = Map.of(ITEM, new Value.Text(BuiltInRegistries.ITEM.getKey(item).toString()));
-            Card.Row row = Card.Row.of(item.getDefaultInstance(), Line.text(named(item)), List.of(Line.text(
-                    Component.translatable(KEY + "reserve", count,
-                        Component.translatable(KEY + (own ? "custom" : "inherited"))))))
-                .with(new Card.Act.Run(FEWER, which, new Card.Label("−" + STEP, false), Optional.empty()))
-                .with(new Card.Act.Run(MORE, which, new Card.Label("+" + STEP, false), Optional.empty()));
+            boolean keepsAll = CompostSettings.keepsAll(colony, item);
+            Component reserve = keepsAll
+                ? Component.translatable(KEY + "keep_all")
+                : Component.translatable(KEY + "reserve", count,
+                    Component.translatable(KEY + (own ? "custom" : "inherited")));
+            Card.Row row = Card.Row.of(item.getDefaultInstance(), Line.text(named(item)), List.of(Line.text(reserve)));
+            // A kind no plot grows is kept whole; a step from its zero reserve would compost it instead.
+            if (!keepsAll) {
+                row = row.with(new Card.Act.Run(FEWER, which, new Card.Label("−" + STEP, false), Optional.empty()))
+                    .with(new Card.Act.Run(MORE, which, new Card.Label("+" + STEP, false), Optional.empty()));
+            }
             rows.add(own ? row.with(new Card.Act.Run(RESET, which, new Card.Label(KEY + "use_default", true),
                 Optional.empty())) : row);
         }
@@ -74,6 +80,9 @@ final class SeedReservePanel implements ColonyPanel {
         if (item == Items.AIR) {
             return Optional.of(List.of(new DefinedFacilities.Problem(ITEM, "invalid", String.valueOf(id))));
         }
+        if (!routine.equals(RESET) && CompostSettings.keepsAll(colony, item)) {
+            return Optional.of(List.of());
+        }
         switch (routine) {
             case MORE -> CompostSettings.reserve(colony, item, CompostSettings.reserve(colony, item) + STEP);
             case FEWER -> CompostSettings.reserve(colony, item, Math.max(0, CompostSettings.reserve(colony, item) - STEP));
@@ -86,6 +95,7 @@ final class SeedReservePanel implements ColonyPanel {
     private static Component named(Item item) {
         MutableComponent name = Component.empty();
         for (Item alternative : SeedReserves.alternatives(item)) {
+            if (!SeedSupport.tagged(alternative)) continue;
             if (!name.getSiblings().isEmpty()) {
                 name.append(" / ");
             }

@@ -35,6 +35,8 @@ public final class FarmingContent {
 
     public static final ResourceLocation HARVESTING = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "harvesting");
 
+    public static final ResourceLocation FERTILIZING = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "fertilizing");
+
     public static final ResourceLocation FELLING = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "felling");
 
     public static final ResourceLocation ID =
@@ -84,6 +86,9 @@ public final class FarmingContent {
     public static final Schema.Setting CLEAR_FLOWERS = new Schema.Setting.Flag("clear_flowers",
         "folkways.settings.farm.clear_flowers", ResourceLocation.withDefaultNamespace("poppy"), true);
 
+    public static final Schema.Setting.Count BONE_MEAL_PER_DAY = new Schema.Setting.Count("bone_meal_per_day",
+        "folkways.settings.farm.bone_meal_per_day", ResourceLocation.withDefaultNamespace("bone_meal"), 0, 256, 0);
+
     // Work done in one go takes longer the more of it there is, but less and less so: one unit of it takes the
     // unit's ticks, and every doubling after that as many again.
     static int ticksFor(int unit, double amount) {
@@ -118,7 +123,7 @@ public final class FarmingContent {
         declaring.vocation(SPEC.ordered(100).grouped(VocationGroup.GATHERING));
         declaring.colony(ID, scope -> {
             scope.activeWhileHeld(PLOT);
-            FarmPresence state = new FarmPresence(scope.colony());
+            FarmPresence state = new FarmPresence(scope.colony(), scope.server());
             scope.share(state);
             scope.tick(state::tick);
             scope.closed(state::closed);
@@ -130,7 +135,7 @@ public final class FarmingContent {
             colony -> colony.service(ID, FarmPresence.class).map(HoldingKind.class::cast));
         registering.enrollment(ID, new Enrollment(
             List.of(new Delegation(PLOT, new Shape.Volume(FolkwaysVanillaConfig.maxFarmCells()),
-                new Schema(List.of(crop(), harvestMode(), CLEAR_GRASS, CLEAR_FLOWERS)),
+                new Schema(List.of(crop(), harvestMode(), CLEAR_GRASS, CLEAR_FLOWERS, BONE_MEAL_PER_DAY)),
                 ResourceLocation.withDefaultNamespace("wheat")).in(Category.FOOD)),
             Schema.none()));
     }

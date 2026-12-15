@@ -748,7 +748,7 @@ public final class FieldChoresGameTests {
         return goals;
     }
 
-    private static ZoneView zone(ServerLevel level, Set<BlockPos> cells) {
+    static ZoneView zone(ServerLevel level, Set<BlockPos> cells) {
         UUID id = UUID.randomUUID();
         return new ZoneView() {
             @Override

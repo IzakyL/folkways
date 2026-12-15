@@ -144,7 +144,7 @@ public final class ClientRooms {
         }
         refreshIn = REFRESH_TICKS;
         double distance = minecraft.gameRenderer.getMainCamera().getPosition().distanceTo(looked.get());
-        int reach = (int) Math.ceil(distance * Math.tan(Math.toRadians(minecraft.options.fov().get()) / 2.0D)
+        int reach = (int) Math.ceil(Overhead.span(minecraft, distance)
             * Math.max(1.0D, minecraft.getWindow().getScreenWidth()
                 / (double) Math.max(1, minecraft.getWindow().getScreenHeight())));
         PacketDistributor.sendToServer(new RequestRoomsPacket(colony, BlockPos.containing(looked.get()), reach));

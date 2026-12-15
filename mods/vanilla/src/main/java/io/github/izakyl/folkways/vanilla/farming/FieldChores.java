@@ -95,6 +95,15 @@ final class FieldChores {
         }
     }
 
+    boolean busyAt(BlockPos ground) {
+        return busy.values().stream().anyMatch(work -> work.job().cell().equals(ground)
+            || work.job().cells().contains(ground) || work.job().cells().contains(ground.above()));
+    }
+
+    int busyCells() {
+        return busy.values().stream().mapToInt(work -> work.job().cells().size()).sum();
+    }
+
     List<BlockPos> neighbors(Job origin, int extra) {
         java.util.LinkedHashSet<BlockPos> found = new java.util.LinkedHashSet<>(origin.cells());
         int added = 0;

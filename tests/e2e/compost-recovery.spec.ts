@@ -17,7 +17,7 @@ const SEED = "minecraft:wheat_seeds";
 type Stack = { id: string; count: number };
 type State = { tick: number; fill: number; activeFeed: boolean; activeId: string; awaitingSeed: boolean; stores: Stack[]; packs: Stack[]; drops: Stack[]; withdrawn: Stack[];
   residents: Array<{ id: string; hat: boolean }>;
-  automatic: boolean; defaultReserve: number; wheatReserve: number; discovered: string[];
+  automatic: boolean; wheatReserve: number; discovered: string[];
   seedBudget: { complete: boolean; physical: number; compostable: number } };
 type Cells = { supply: Vec; compost: Vec; withdrawn: Vec };
 
@@ -74,7 +74,7 @@ for (const stage of twins()) test(stage.title("compost recovery: discover player
     expect((await read(server, stage, cells)).automatic).toBe(false);
 
     // A second batch starts at zero and receives only warehouse seeds, without any hat.
-    // There is no grass zone, so the product must reach storage rather than disappear into grass restoration.
+    // The harvested bone meal must reach storage.
     for (let slot = 20; slot < 24; slot++) await world.command(server, "item replace block " + block(cells.supply) + " container." + slot + " with " + SEED + " 64");
     evidence.residentInput = await read(server, stage, cells);
     expect(evidence.residentInput.fill).toBe(0); expect(total(evidence.residentInput, SEED)).toBe(256);
@@ -82,18 +82,12 @@ for (const stage of twins()) test(stage.title("compost recovery: discover player
       await tick.sprint(server, 5);
       return (await read(server, stage, cells)).discovered;
     }).toEqual([SEED]);
-    expect(evidence.residentInput.defaultReserve, "new colonies retain a stack by default").toBe(64);
-    expect(evidence.residentInput.wheatReserve).toBe(64);
-
-    await server.run(SET_COMPOST, { action: "default", count: 80 });
-    expect((await read(server, stage, cells)).wheatReserve, "an untouched seed inherits the default").toBe(80);
+    expect(evidence.residentInput.wheatReserve, "no farm plots need no default reserve").toBe(0);
     await server.run(SET_COMPOST, { action: "wheat", count: 106 });
-    await server.run(SET_COMPOST, { action: "default", count: 96 });
-    expect(await read(server, stage, cells)).toMatchObject({ defaultReserve: 96, wheatReserve: 106 });
+    expect((await read(server, stage, cells)).wheatReserve).toBe(106);
     await server.run(SET_COMPOST, { action: "reset" });
-    expect((await read(server, stage, cells)).wheatReserve, "reset restores inheritance").toBe(96);
-    await server.run(SET_COMPOST, { action: "default", count: 64 });
-    expect(await read(server, stage, cells)).toMatchObject({ defaultReserve: 64, wheatReserve: 64 });
+    expect((await read(server, stage, cells)).wheatReserve, "reset restores plot capacity").toBe(0);
+    await server.run(SET_COMPOST, { action: "wheat", count: 64 });
     await tick.sprint(server, 200);
     const disabled = await read(server, stage, cells); evidence.automaticDisabled = disabled;
     expect(disabled.fill, "the colony switch prevents automatic input even with surplus seeds").toBe(0);
@@ -149,7 +143,7 @@ for (const stage of twins()) test(stage.title("compost recovery: discover player
 
 type CompostEdit =
   | { action: "enable" | "disable" | "reset" }
-  | { action: "default" | "wheat"; count: number };
+  | { action: "wheat"; count: number };
 
 const SET_COMPOST = defineTask<CompostEdit, boolean>({
   name: "folkways.e2e.compost-settings-fixture", side: "server",
@@ -163,7 +157,6 @@ var args=Args.of(ctx);
 switch(args.string("action")) {
  case "enable" -> CompostSettings.enabled(colony,true);
  case "disable" -> CompostSettings.enabled(colony,false);
- case "default" -> CompostSettings.defaultReserve(colony,(int)args.integer("count"));
  case "wheat" -> CompostSettings.reserve(colony,Items.WHEAT_SEEDS,(int)args.integer("count"));
  case "reset" -> CompostSettings.reset(colony,Items.WHEAT_SEEDS);
  default -> throw new IllegalArgumentException("Unknown compost edit");
@@ -279,7 +272,7 @@ var activeField=provider.getClass().getDeclaredField("active");activeField.setAc
 for(var value:((Map<?,?>)activeField.get(provider)).values())if(value instanceof Node node&&node.spec().site().where().equals(WorldPos.of(level,cell))){activeFeed=!node.spec().needs().isEmpty();activeId=node.id().toString();}
 var out=new LinkedHashMap<String,Object>();out.put("tick",level.getGameTime());out.put("fill",level.getBlockState(cell).getValue(ComposterBlock.LEVEL));
 out.put("stores",stores);out.put("packs",packs);out.put("drops",drops);out.put("residents",residents);out.put("withdrawn",withdrawn);out.put("activeFeed",activeFeed);out.put("activeId",activeId);boolean awaitingSeed=false;for(var claim:colony.reservedInputs(level))if(claim.node().toString().equals(activeId))awaitingSeed=true;out.put("awaitingSeed",awaitingSeed);
-out.put("automatic",CompostSettings.enabled(colony));out.put("defaultReserve",CompostSettings.defaultReserve(colony));out.put("wheatReserve",CompostSettings.reserve(colony,Items.WHEAT_SEEDS));out.put("discovered",CompostSettings.discovered(colony,ctx.server()).stream().map(item->BuiltInRegistries.ITEM.getKey(item).toString()).toList());
+out.put("automatic",CompostSettings.enabled(colony));out.put("wheatReserve",CompostSettings.reserve(colony,Items.WHEAT_SEEDS));out.put("discovered",CompostSettings.discovered(colony,ctx.server()).stream().map(item->BuiltInRegistries.ITEM.getKey(item).toString()).toList());
 out.put("seedBudget",Map.of("complete",budget.complete(),"physical",wheat.physical(),"compostable",wheat.compostable()));return out;
 ` }),
 });

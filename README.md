@@ -84,8 +84,12 @@ Core.
    **Let one in** on **Workforce** to admit one. **Workforce** shows any requirement still missing.
 5. Sneak and scroll to turn the book to its next gesture: taking in, marking out a box or drawing a line. Mark out
    two opposite corners of a plot, right-click and choose **Farm**; the farm's card opens to set it up.
+   Set **Bone meal per day** to let farmers fertilize growing crops, up to a daily limit for that plot.
 6. Press **V** for the view from above, where the book's tools are grouped by purpose. **Tab** switches between
-   **Build** (settings and construction) and **Control** (commanding residents and facilities).
+   **Build** (settings and construction) and **Control** (commanding residents and facilities). Selecting a world
+   object centres the camera on its card's subject. Scroll to move the camera toward or away from the pointer
+   (or the selected subject), and continue scrolling out into the zoom bar's **Tabletop** and **Map** views.
+   Middle-drag pans the view and Alt-middle-drag orbits the focus in 3D.
 
 The panel's **Lessons** tab holds in-game tutorials for each system.
 
