@@ -95,6 +95,8 @@ final class ShipScene extends Scene {
     private boolean steering;
     private Runnable emptied = () -> { };
     private Tool tool;
+    private Tool pressedBy;
+    private boolean pressedEmpty;
 
     private Map<BlockPos, Handle> handles = Map.of();
     private Handle dragging;
@@ -469,6 +471,7 @@ final class ShipScene extends Scene {
     @Override
     protected void onMouseDown(UIEvent event) {
         var hover = getLastHoverPosFace();
+        pressedEmpty = false;
         if (event.button == 0 && tool == null && isHover() && hover != null && handles.containsKey(hover.pos())) {
             reframe = null;
             dragging = handles.get(hover.pos());
@@ -487,7 +490,10 @@ final class ShipScene extends Scene {
             event.stopPropagation();
             return;
         }
+        pressedEmpty = event.button == 0 && isHover() && hover == null;
         if (tool != null && isHover() && tool.down(event.button)) {
+            pressedEmpty = false;
+            pressedBy = tool;
             event.stopPropagation();
             return;
         }
@@ -527,11 +533,16 @@ final class ShipScene extends Scene {
             steering = false;
             return;
         }
-        if (tool != null) {
-            tool.up(event.button);
+        // The press a tool took is its own to the end, even when the tool has put itself away meanwhile.
+        if (pressedBy != null) {
+            Tool taking = pressedBy;
+            pressedBy = null;
+            taking.up(event.button);
             return;
         }
-        if (event.button == 0 && isHover() && getLastHoverPosFace() == null && getLastClickPosFace() == null) {
+        // Only a press that began on empty space and ends there leaves what was picked.
+        if (event.button == 0 && pressedEmpty && isHover() && getLastHoverPosFace() == null) {
+            pressedEmpty = false;
             emptied.run();
         }
         super.onMouseUp(event);
@@ -694,23 +705,26 @@ final class ShipScene extends Scene {
         var normal = handle.way().getNormal();
         Vec3 way = new Vec3(normal.getX(), normal.getY(), normal.getZ());
         if (handle.grip() == Grip.SIZE) {
-            double thin = 0.12;
-            double wide = lit ? 0.42 : 0.34;
+            // Bigger on a big box, so a district's edge knob is still seen from where the whole district is.
+            BoundingBox box = handle.box();
+            double scale = Mth.clamp(Math.max(box.getXSpan(), box.getZSpan()) / 24.0, 1, 3);
+            double thin = 0.14 * scale;
+            double wide = (lit ? 0.46 : 0.38) * scale;
             Vec3 half = new Vec3(way.x != 0 ? thin : wide, way.y != 0 ? thin : wide, way.z != 0 ? thin : wide);
             Vec3 knob = tip.subtract(way.scale(0.3));
+            fill(pose, through, new AABB(knob.subtract(half), knob.add(half)).inflate(0.06 * scale), 0x101418, 0.7f);
             fill(pose, through, new AABB(knob.subtract(half), knob.add(half)), color, 0.95f);
-            fill(pose, through, new AABB(knob.subtract(half), knob.add(half)).inflate(0.05), 0x101418, 0.5f);
             return;
         }
-        Vec3 base = tip.subtract(way.scale(1.35));
-        double shaft = lit ? 0.08 : 0.06;
+        Vec3 base = tip.subtract(way.scale(2.2));
+        double shaft = lit ? 0.11 : 0.08;
         Vec3 thick = new Vec3(way.x != 0 ? 0 : shaft, way.y != 0 ? 0 : shaft, way.z != 0 ? 0 : shaft);
         fill(pose, through, new AABB(base.subtract(thick), tip.subtract(way.scale(0.2)).add(thick)), color, 0.95f);
-        double head = lit ? 0.26 : 0.2;
-        for (int step = 0; step < 4; step++) {
-            double size = head * (1 - step / 4.0);
-            Vec3 middle = tip.subtract(way.scale(0.3 - step * 0.12));
-            Vec3 cross = new Vec3(way.x != 0 ? 0.06 : size, way.y != 0 ? 0.06 : size, way.z != 0 ? 0.06 : size);
+        double head = lit ? 0.4 : 0.32;
+        for (int step = 0; step < 5; step++) {
+            double size = head * (1 - step / 5.0);
+            Vec3 middle = tip.subtract(way.scale(0.4 - step * 0.14));
+            Vec3 cross = new Vec3(way.x != 0 ? 0.08 : size, way.y != 0 ? 0.08 : size, way.z != 0 ? 0.08 : size);
             fill(pose, through, new AABB(middle.subtract(cross), middle.add(cross)), color, 0.95f);
         }
     }

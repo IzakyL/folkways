@@ -1780,7 +1780,7 @@
   "folkways.design.held": "點擊放下 · 按住 Shift 連續放 · R 旋轉 · Esc 取消",
   "folkways.design.held.tip": "點擊放在這裡",
   "folkways.design.held.note": "拿在手上：會吸附到指針所指方塊的面。",
-  "folkways.design.area.size": "%s × %s · %s 格",
+  "folkways.design.area.size": "%s × %s · %s 格 · 種子 %s",
   "folkways.design.area.title": "範圍",
   "folkways.design.empty": "還沒有內容",
   "folkways.design.brush": "畫排除格",
@@ -1824,5 +1824,9 @@
   "folkways.ship_editor.checks.ready": "檢查：可以儲存",
   "folkways.ship_editor.checks.count": "檢查：%s 項",
   "folkways.ship_editor.more": "更多",
-  "folkways.ship_editor.ports.title": "接口"
+  "folkways.ship_editor.ports.title": "接口",
+  "folkways.design.duplicate": "複製",
+  "folkways.design.key.duplicate": "在選中部件旁放一份副本",
+  "folkways.design.held.overlap": "這裡會與已有部件重疊",
+  "folkways.design.wiring.failed": "這裡有埠無法接線，圖紙暫不接線"
 }

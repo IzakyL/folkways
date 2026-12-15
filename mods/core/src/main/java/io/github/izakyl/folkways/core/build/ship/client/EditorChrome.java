@@ -255,8 +255,9 @@ final class EditorChrome {
         if (tone == Tone.BAD) {
             trouble = true;
         }
-        UIElement plate = Rows.strip().layout(layout -> layout.heightAuto().minHeight(16).maxWidth(220)
-            .widthAuto().paddingRight(6).gapAll(5).alignItems(AlignItems.STRETCH));
+        float wide = Math.min(220, net.minecraft.client.Minecraft.getInstance().font.width(text) + 16);
+        UIElement plate = Rows.strip().layout(layout -> layout.heightAuto().minHeight(16).width(wide)
+            .paddingRight(6).gapAll(5).alignItems(AlignItems.STRETCH));
         plate.style(style -> style.background(new ColorRectTexture(0xE60B1013)));
         int ink = switch (tone) {
             case INFO -> 0xFF8CC8FF;
@@ -266,7 +267,7 @@ final class EditorChrome {
         UIElement marker = new UIElement().layout(layout -> layout.width(2).flexShrink(0));
         marker.style(style -> style.background(new ColorRectTexture(ink)));
         Label words = Rows.text(text);
-        words.layout(layout -> layout.widthAuto().flexShrink(1).maxWidth(206).paddingVertical(3));
+        words.layout(layout -> layout.flexGrow(1).flexShrink(1).minWidth(0).paddingVertical(3));
         words.textStyle(style -> style.textColor(tone == Tone.BAD ? 0xFFFFC9BF : Inks.TEXT));
         for (Toast older : shown) {
             older.plate().getChildren().stream().filter(Label.class::isInstance)

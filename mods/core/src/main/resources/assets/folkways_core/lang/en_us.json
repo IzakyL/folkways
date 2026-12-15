@@ -1780,7 +1780,7 @@
   "folkways.design.held": "Click to put it down · Shift keeps it in hand · R turns · Esc drops",
   "folkways.design.held.tip": "Click to put down here",
   "folkways.design.held.note": "In hand: it snaps to the face under the pointer.",
-  "folkways.design.area.size": "%s × %s · %s cells",
+  "folkways.design.area.size": "%s × %s · %s cells · seed %s",
   "folkways.design.area.title": "Area",
   "folkways.design.empty": "Nothing drawn yet",
   "folkways.design.brush": "Exclude cells",
@@ -1824,5 +1824,9 @@
   "folkways.ship_editor.checks.ready": "Checks: ready",
   "folkways.ship_editor.checks.count": "Checks: %s",
   "folkways.ship_editor.more": "More",
-  "folkways.ship_editor.ports.title": "Ports"
+  "folkways.ship_editor.ports.title": "Ports",
+  "folkways.design.duplicate": "Duplicate",
+  "folkways.design.key.duplicate": "Put a copy beside the picked part",
+  "folkways.design.held.overlap": "It would overlap a part already there",
+  "folkways.design.wiring.failed": "Some ports could not be wired here; the drawing is left unwired"
 }

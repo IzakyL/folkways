@@ -66,6 +66,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -108,6 +109,7 @@ final class BuildingEditor {
     private final Map<BlockPos, Draft.Source> sources = new HashMap<>();
     // Which part each block belongs to: the picked one, a standing one by its index, or the routes.
     private final Map<BlockPos, Integer> owners = new HashMap<>();
+    private final Map<Integer, BoundingBox> ownerBounds = new HashMap<>();
     private static final int PICKED = -1;
     private static final int ROUTES = -2;
     private final Set<DistrictPlan.Cell> excluded = new HashSet<>();
@@ -172,6 +174,10 @@ final class BuildingEditor {
     private State settled;
     private boolean holding;
     private BlockPos aimed;
+    private boolean aimFits;
+    private String unrouted;
+    // The drawing as it was before the part in hand was taken up; dropping it goes back there without a trace.
+    private State tookUp;
     private Set<BlockPos> occupied = Set.of();
     private boolean brush;
     private final Set<DistrictPlan.Cell> stroke = new HashSet<>();
@@ -185,7 +191,7 @@ final class BuildingEditor {
         float screenHeight = window.getGuiScaledHeight();
         float top = EditorChrome.BAR + EDGE;
         tray = Window.of("editor.design.tray", text("library"), EDGE, top, TRAY,
-            Math.min(320, screenHeight - top - EDGE), 100, 90).anchored();
+            Math.min(420, screenHeight - top - 40), 100, 90).anchored();
         inspector = Window.of("editor.design.inspector", text("inspector"), screenWidth - EDGE - CARD, top, CARD,
             Math.min(300, screenHeight - top - 64), 120, 80).anchored();
         float wide = Math.min(340, screenWidth * 0.46f);
@@ -258,6 +264,7 @@ final class BuildingEditor {
             new EditorChrome.Shortcut("Shift+LMB", Component.translatable(EditorChrome.KEY + "key.again")),
             new EditorChrome.Shortcut("R", text("key.turn")),
             new EditorChrome.Shortcut(text("key.drag").getString(), text("key.handles")),
+            new EditorChrome.Shortcut("Ctrl+D", text("key.duplicate")),
             new EditorChrome.Shortcut("Del", Component.translatable(EditorChrome.KEY + "key.delete")),
             new EditorChrome.Shortcut("Esc / RMB", Component.translatable(EditorChrome.KEY + "key.cancel")),
             new EditorChrome.Shortcut("B", text("key.brush")),
@@ -326,6 +333,8 @@ final class BuildingEditor {
         root.addEventListener(UIEvents.TICK, event -> tick());
         layers.listen(this::display);
         tray.open();
+        scene.frameFresh(new BoundingBox(-8, 0, -8, 8, 4, 8));
+        display();
         panel();
         return root;
     }
@@ -421,6 +430,7 @@ final class BuildingEditor {
         origin = BlockPos.ZERO;
         aimed = null;
         record(before);
+        tookUp = holding ? before : null;
         if (!holding) {
             scene.unframe();
         }
@@ -428,6 +438,8 @@ final class BuildingEditor {
         panel();
         if (holding) {
             chrome.toast(text("held"), EditorChrome.Tone.INFO);
+        } else {
+            inspector.open();
         }
     }
 
@@ -594,6 +606,7 @@ final class BuildingEditor {
     }
 
     private void record(State before) {
+
         undo.push(before);
         while (undo.size() > HISTORY) {
             undo.removeLast();
@@ -763,18 +776,30 @@ final class BuildingEditor {
         }
         Set<BlockPos> lit = Set.of();
         if (district == null && placed.stream().anyMatch(part -> !part.ports().isEmpty())) {
-            var nets = ShipNets.connect(placed, net.neoforged.fml.ModList.get()::isLoaded);
-            scene.wiring.update(nets, ShipNets.ports(placed));
-            var routed = DesignPreview.wiring(nets);
-            routed.ifPresent(placed::add);
-            lit = scene.wiring.routed();
+            try {
+                var nets = ShipNets.connect(placed, net.neoforged.fml.ModList.get()::isLoaded);
+                scene.wiring.update(nets, ShipNets.ports(placed));
+                DesignPreview.wiring(nets).ifPresent(placed::add);
+                lit = scene.wiring.routed();
+                unrouted = null;
+            } catch (IllegalArgumentException failed) {
+                // Ports that cannot be joined leave the drawing as it is, and are told once, not on every redraw.
+                scene.wiring.update(List.of(), ShipNets.ports(placed));
+                if (!failed.getMessage().equals(unrouted)) {
+                    unrouted = failed.getMessage();
+                    chrome.toast(text("wiring.failed"), EditorChrome.Tone.BAD);
+                }
+            }
         } else {
             scene.wiring.update(List.of(), Map.of());
         }
         Map<BlockPos, BlockState> blocks = new HashMap<>();
+        ownerBounds.clear();
         for (int index = 0; index < placed.size(); index++) {
             Part part = placed.get(index);
             int owner = index < parts.size() ? index : shown && index == parts.size() ? PICKED : ROUTES;
+            var size = part.draft().extent().size();
+            ownerBounds.put(owner, BoundingBox.fromCorners(part.origin(), part.origin().offset(size).offset(-1, -1, -1)));
             for (var cell : part.draft().cells()) {
                 if (!cell.state().isAir()) {
                     BlockPos at = cell.offset().offset(part.origin());
@@ -812,7 +837,7 @@ final class BuildingEditor {
 
     private void summary() {
         if (district != null) {
-            chrome.summary(text("area.size", width, depth, width * depth));
+            chrome.summary(text("area.size", width, depth, width * depth, seed));
         } else if (total == 0) {
             chrome.summary(text("empty"));
         } else {
@@ -929,6 +954,7 @@ final class BuildingEditor {
         var hover = scene.getLastHoverPosFace();
         BlockPos at;
         if (hover != null && occupied.contains(hover.pos())) {
+            // Beside the face pointed at, standing on the hovered block's level; clear() then lifts it off any block.
             Direction side = hover.facing();
             BlockPos next = hover.pos().relative(side);
             at = switch (side) {
@@ -941,6 +967,17 @@ final class BuildingEditor {
                 case NORTH -> new BlockPos(next.getX() - size.getX() / 2, hover.pos().getY(),
                     next.getZ() - size.getZ() + 1);
             };
+            // Beside a part, it lines up with that part's footing and row, the way a street of houses stands.
+            BoundingBox beside = ownerBounds.get(owners.get(hover.pos()));
+            // On top or below, a part as wide or as deep as the one under it stacks square on it along that side.
+            if (beside != null && side.getAxis() == Direction.Axis.X) {
+                at = new BlockPos(at.getX(), beside.minY(), beside.minZ());
+            } else if (beside != null && side.getAxis() == Direction.Axis.Z) {
+                at = new BlockPos(beside.minX(), beside.minY(), at.getZ());
+            } else if (beside != null) {
+                at = new BlockPos(size.getX() == beside.getXSpan() ? beside.minX() : at.getX(), at.getY(),
+                    size.getZ() == beside.getZSpan() ? beside.minZ() : at.getZ());
+            }
         } else {
             Optional<BlockPos> ground = scene.groundUnderPointer();
             if (ground.isEmpty()) {
@@ -948,6 +985,7 @@ final class BuildingEditor {
             }
             at = ground.get().offset(-size.getX() / 2, 0, -size.getZ() / 2);
         }
+        at = clear(at, size);
         if (at.equals(aimed)) {
             return;
         }
@@ -961,7 +999,34 @@ final class BuildingEditor {
                 fits &= !occupied.contains(placed);
             }
         }
+        aimFits = fits;
         scene.ghost(cells, fits);
+    }
+
+    // Slides a part whose blocks would land on another part's out the shortest way past that part, until no block
+    // collides or it gives up; boxes alone may overlap, since many parts are mostly air.
+    private BlockPos clear(BlockPos at, Vec3i size) {
+        List<BlockPos> solid = current.cells().stream().filter(cell -> !cell.state().isAir())
+            .map(Draft.Cell::offset).toList();
+        for (int round = 0; round < 6; round++) {
+            BlockPos from = at;
+            Optional<BoundingBox> hit = solid.stream().map(cell -> cell.offset(from))
+                .map(owners::get).filter(owner -> owner != null && owner != ROUTES)
+                .map(ownerBounds::get).filter(java.util.Objects::nonNull).findFirst();
+            if (hit.isEmpty()) {
+                return at;
+            }
+            BoundingBox box = BoundingBox.fromCorners(at, at.offset(size).offset(-1, -1, -1));
+            BoundingBox other = hit.get();
+            int east = other.maxX() + 1 - box.minX();
+            int west = other.minX() - 1 - box.maxX();
+            int south = other.maxZ() + 1 - box.minZ();
+            int north = other.minZ() - 1 - box.maxZ();
+            int alongX = Math.abs(east) < Math.abs(west) ? east : west;
+            int alongZ = Math.abs(south) < Math.abs(north) ? south : north;
+            at = Math.abs(alongX) <= Math.abs(alongZ) ? at.offset(alongX, 0, 0) : at.offset(0, 0, alongZ);
+        }
+        return at;
     }
 
     private final class Placing implements ShipScene.Tool {
@@ -975,6 +1040,10 @@ final class BuildingEditor {
                 return button == 0;
             }
             BlockPos at = aimed;
+            if (!aimFits) {
+                chrome.toast(text("held.overlap"), EditorChrome.Tone.BAD);
+                return true;
+            }
             if (Screen.hasShiftDown()) {
                 move(() -> parts.add(new Placed(new Part(current, at, placedPorts(at)),
                     new Spec(id, false, compiled, blueprint, values.save(schema), width, depth, height, at, facing,
@@ -994,7 +1063,16 @@ final class BuildingEditor {
         if (!holding) {
             return;
         }
-        change(this::clearCurrent);
+        if (tookUp != null && undo.peek() == tookUp) {
+            undo.pop();
+            restore(tookUp);
+            tookUp = null;
+            redraw();
+        } else {
+            clearCurrent();
+            display();
+        }
+        panel();
     }
 
     // ------------------------------------------------------------------------------------------- picking
@@ -1065,6 +1143,18 @@ final class BuildingEditor {
             return;
         }
         change(this::clearCurrent);
+    }
+
+    // A copy of the picked part in hand, set as it is; the part itself stays where it stands.
+    private void duplicate() {
+        if (district != null || current == null || holding) {
+            return;
+        }
+        // The copy goes down flush to the east and is picked, so a row is laid by pressing it again.
+        change(() -> {
+            parts.add(new Placed(new Part(current, origin, placedPorts(origin)), spec()));
+            origin = origin.east(current.extent().size().getX());
+        });
     }
 
     private void turn() {
@@ -1256,6 +1346,9 @@ final class BuildingEditor {
 
     // A knob's control has already changed the values; the state before it is the one last laid.
     private void retuned() {
+        if (settled != null && settled.spec() != null && settled.spec().knobs().equals(values.save(schema))) {
+            return;
+        }
         record(settled == null ? state() : settled);
         redraw();
     }
@@ -1264,15 +1357,17 @@ final class BuildingEditor {
     // part away.
     private void deeper() {
         tools.addChildren(EditorRail.section(text("more")));
-        var row = Rows.actions();
         if (blueprint == null) {
             Button script = action("source", this::editSource);
             if (!scripts.containsKey(id)) {
                 script.setText(text("fork"));
             }
-            row.addChildren(script);
+            tools.addChildren(Rows.actions(script));
         }
-        row.addChildren(action("materials", () -> {
+        var row = Rows.actions();
+        Button copy = action("duplicate", this::duplicate);
+        copy.style(s -> s.tooltips(Component.literal("Ctrl+D")));
+        row.addChildren(copy, action("materials", () -> {
             fillMaterials();
             toggle(materials);
         }));
@@ -1652,6 +1747,13 @@ final class BuildingEditor {
                 case InputConstants.KEY_R -> {
                     turn();
                     return true;
+                }
+                case InputConstants.KEY_D -> {
+                    if (Screen.hasControlDown()) {
+                        duplicate();
+                        return true;
+                    }
+                    return false;
                 }
                 case InputConstants.KEY_B -> {
                     if (district != null) {

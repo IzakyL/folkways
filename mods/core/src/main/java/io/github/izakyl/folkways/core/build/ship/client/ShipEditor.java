@@ -301,7 +301,9 @@ public final class ShipEditor {
             .style(style -> style.background(new ColorRectTexture(0xFF000000 | color)));
         Label label = Rows.value(text);
         label.textStyle(style -> style.textColor(Inks.QUIET));
-        return Rows.strip().layout(layout -> layout.height(10).widthPercent(48).gapAll(3)).addChildren(chip, label);
+        label.layout(layout -> layout.flexShrink(1).minWidth(0));
+        label.setOverflowVisible(false);
+        return Rows.strip().layout(layout -> layout.height(10).widthPercent(100).gapAll(3)).addChildren(chip, label);
     }
 
     // --------------------------------------------------------------------------------------------- refreshing
