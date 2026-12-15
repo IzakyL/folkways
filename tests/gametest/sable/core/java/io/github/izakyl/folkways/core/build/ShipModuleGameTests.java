@@ -53,13 +53,13 @@ public final class ShipModuleGameTests {
         event.register(ShipModuleGameTests.class);
     }
 
-    private static ShipAssembly.Room room(String pattern) {
+    static ShipAssembly.Room room(String pattern) {
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "ship_" + pattern);
         var schema = Patterns.find(id).orElseThrow().knobs();
         return new ShipAssembly.Room(UUID.randomUUID(), id, Chosen.defaults(schema).save(), BlockPos.ZERO, Rotation.NONE);
     }
 
-    private static ShipAssembly attach(ShipAssemblies logic, ShipAssembly assembly, ShipAssembly.Room existing,
+    static ShipAssembly attach(ShipAssemblies logic, ShipAssembly assembly, ShipAssembly.Room existing,
             String port, ShipAssembly.Room room, String newPort) {
         var snap = logic.snap(assembly, new ShipAssembly.End(existing.id(), port), room, newPort).stream()
             .filter(ShipAssemblies.Snap::fits).findFirst().orElseThrow();
