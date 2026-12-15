@@ -69,14 +69,33 @@ public final class Task {
             for (var at : cells) {
                 level.updateNeighborsAt(at, level.getBlockState(at).getBlock());
             }
+            // A cannon's blocks join one another as each is placed beside the last, and the gun's mount assembles as
+            // its redstone comes on with the cannon in place: the order a builder keeps and a stamp does not.
+            var join = cannonJoin();
+            for (var cell : compiled.marks().cells().getOrDefault("part:cannon", List.of())) {
+                if (join != null) {
+                    try {
+                        join.invoke(null, level, base.offset(cell));
+                    } catch (ReflectiveOperationException error) {
+                        throw new IllegalStateException(error);
+                    }
+                }
+            }
+            for (var cell : compiled.marks().cells().getOrDefault("part:assembly", List.of())) {
+                var at = base.offset(cell);
+                var state = level.getBlockState(at);
+                level.setBlock(at, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2 | 16);
+                level.setBlockAndUpdate(at, state);
+            }
         }
         String colony = args.string("colony");
         String building = "";
         if (stamp && !colony.isEmpty()) {
             var owner = Colonies.of(ctx.server(), UUID.fromString(colony)).orElseThrow();
             var id = UUID.randomUUID();
+            // A building's marks stand in the world's cells, as a finished blueprint's do.
             Buildings.completed(owner, new Building(id, "blueprint:combat_airship", new CompoundTag(), "Combat airship",
-                WorldPos.of(level, base), Direction.NORTH, cells, compiled.marks(), level.getGameTime()));
+                WorldPos.of(level, base), Direction.NORTH, cells, compiled.marks().moved(base), level.getGameTime()));
             building = id.toString();
         }
 
@@ -114,6 +133,22 @@ public final class Task {
             }
         }
         return Map.of("rooms", rooms, "labels", labels, "blocks", cells.size(), "building", building);
+    }
+
+    // Create Big Cannons' own joining of a cannon block to its neighbours, when it is installed.
+    private static java.lang.reflect.Method cannonJoin() {
+        try {
+            var type = Class.forName("rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonBlock");
+            for (var method : type.getMethods()) {
+                if (method.getName().equals("onPlace") && java.lang.reflect.Modifier.isStatic(method.getModifiers())
+                        && method.getParameterCount() == 2) {
+                    return method;
+                }
+            }
+        } catch (ClassNotFoundException missing) {
+            return null;
+        }
+        return null;
     }
 
     private static Map<String, Integer> vec(int[] xyz) {
