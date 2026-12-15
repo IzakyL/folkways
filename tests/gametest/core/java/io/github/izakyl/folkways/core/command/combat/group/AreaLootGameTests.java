@@ -1,0 +1,103 @@
+package io.github.izakyl.folkways.core.command.combat.group;
+
+import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.colony.api.Claimed;
+import io.github.izakyl.folkways.core.colony.api.Colonies;
+import io.github.izakyl.folkways.core.item.api.Containers;
+import io.github.izakyl.folkways.core.resident.api.Body;
+import io.github.izakyl.folkways.core.runtime.LaborFixture;
+import io.github.izakyl.folkways.core.testing.Cleanup;
+import io.github.izakyl.folkways.core.world.api.WorldPos;
+import io.github.izakyl.folkways.vanilla.droppod.DropPodEntity;
+import io.github.izakyl.folkways.vanilla.droppod.PodBlock;
+import io.github.izakyl.folkways.vanilla.person.PersonBody;
+import io.github.izakyl.folkways.vanilla.person.PersonContent;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+@EventBusSubscriber(modid = FolkwaysCoreMod.CORE_ID, bus = EventBusSubscriber.Bus.MOD)
+@GameTestHolder("folkways_core")
+@PrefixGameTestTemplate(false)
+public final class AreaLootGameTests {
+    @SubscribeEvent
+    public static void register(RegisterGameTestsEvent event) {
+        event.register(AreaLootGameTests.class);
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 550)
+    public static void squadRescansTheBoxAndLeavesColonyStockAlone(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        var labor = new LaborFixture(colony, level);
+        for (var pos : BlockPos.betweenClosed(0, 0, 0, 15, 0, 15)) {
+            helper.setBlock(pos, Blocks.STONE);
+        }
+        var member = PersonBody.RESIDENT.get().create(level);
+        member.moveTo(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(4, 1, 7))));
+        helper.assertTrue(level.addFreshEntity(member), "resident spawned");
+        colony.hold(PersonContent.ID, Claimed.Entity.of(member)).orElseThrow();
+        member.joinColony(colony.id());
+        colony.entered(member);
+
+        var start = helper.absolutePos(new BlockPos(7, 3, 7));
+        var pod = DropPodEntity.createDocked(level, start, PodBlock.Kind.SUPPLY, "");
+        Cleanup.on(helper, () -> {
+            labor.close();
+            pod.discard();
+            member.discard();
+            colony.raze();
+        });
+        pod.owner(colony.id());
+        pod.launch(Vec3.atBottomCenterOf(start), new Vec3(0, -3, 0), WorldPos.of(level, start));
+        pod.tick();
+        helper.assertTrue(pod.landed() && pod.supplies().isEmpty(), "empty supply crate landed");
+
+        // Both decoys are closer to the resident than the first pickup.
+        var home = helper.absolutePos(new BlockPos(4, 1, 4));
+        var outside = helper.absolutePos(new BlockPos(3, 1, 7));
+        var inside = helper.absolutePos(new BlockPos(10, 1, 7));
+        for (var pos : List.of(home, outside, inside)) {
+            level.setBlockAndUpdate(pos, Blocks.CHEST.defaultBlockState());
+        }
+        var store = Containers.at(level, home).orElseThrow();
+        store.setItem(0, new ItemStack(Items.GOLD_INGOT, 3));
+        colony.stores(PersonContent.ID, level.dimension(), List.of(WorldPos.of(level, home)));
+        var neighbor = Containers.at(level, outside).orElseThrow();
+        neighbor.setItem(0, new ItemStack(Items.EMERALD, 2));
+        var chest = Containers.at(level, inside).orElseThrow();
+        chest.setItem(0, new ItemStack(Items.DIAMOND, 5));
+
+        var groups = UnitGroups.of(colony);
+        List<Body> squad = List.of(member);
+        groups.stopSelection(squad);
+        var farCorner = helper.absolutePos(new BlockPos(10, 1, 11));
+        var group = groups.lootSelection(squad, farCorner, home);
+
+        // This container did not exist when the player issued the order.
+        level.setBlockAndUpdate(farCorner, Blocks.BARREL.defaultBlockState());
+        var barrel = Containers.at(level, farCorner).orElseThrow();
+        barrel.setItem(0, new ItemStack(Items.QUARTZ, 4));
+        helper.onEachTick(labor::tick);
+        helper.startSequence()
+            .thenWaitUntil(() -> helper.assertTrue(group.routeComplete(), "the squad finishes its trips"))
+            .thenExecute(() -> {
+                helper.assertTrue(chest.isEmpty() && barrel.isEmpty(), "both containers in the box were emptied");
+                helper.assertValueEqual(pod.supplies().countItem(Items.DIAMOND), 5, "chest loot reached the crate");
+                helper.assertValueEqual(pod.supplies().countItem(Items.QUARTZ), 4, "new barrel loot reached the crate");
+                helper.assertValueEqual(neighbor.countItem(Items.EMERALD), 2, "chest outside the box was untouched");
+                helper.assertValueEqual(store.countItem(Items.GOLD_INGOT), 3, "colony store inside the box was untouched");
+            })
+            .thenSucceed();
+    }
+}

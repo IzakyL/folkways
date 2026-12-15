@@ -28,6 +28,8 @@ import net.minecraft.world.phys.Vec3;
 
 /** Colony-owned actual membership; player shortcut selections belong to the RTS client. */
 public final class UnitGroups {
+    public static final int MAX_LOOT_SIDE = 128;
+
     final Colony colony;
     final MinecraftServer server;
     final ResidentCommands commands;
@@ -165,13 +167,13 @@ public final class UnitGroups {
         return startSelectionPoints(people, route);
     }
 
-    /** Validate a camp approach before taking over the selected residents' commands. */
-    public UnitGroup lootSelection(List<Body> residents) {
+    /** Validate the first pickup before taking over the selected residents' commands. */
+    public UnitGroup lootSelection(List<Body> residents, BlockPos first, BlockPos second) {
         requireServerThread();
         var people = selection(residents);
-        var task = new CampLoot(this, people.getFirst());
-        PointRoute route = task.pickup(people).orElseThrow(() -> new IllegalArgumentException("no nearby camp loot"));
         UnitGroup group = exactSelection(people).orElseThrow(() -> new IllegalArgumentException("select one squad"));
+        var task = new AreaLoot(this, people.getFirst(), first, second);
+        PointRoute route = task.pickup(people).orElseThrow(() -> new IllegalArgumentException("no accessible loot in area"));
         group.startPoints(route);
         group.loot = task;
         return group;

@@ -90,12 +90,15 @@ public final class UnitOrders {
             return Vehicles.Result.success();
         }
         if (request.operation() == UnitRequest.Operation.LOOT) {
-            if (group.isEmpty() || !group.get().members().containsAll(request.residents())) {
+            var corners = request.order().points();
+            if (group.isEmpty() || !group.get().members().containsAll(request.residents())
+                    || request.order().target().isPresent() || corners.size() != 2
+                    || corners.stream().anyMatch(point -> !FacilityOrders.loaded(player.serverLevel(), point))) {
                 return Vehicles.Result.refused("unavailable");
             }
             var people = request.residents().stream().distinct()
                 .map(id -> SelectionOrders.selectedBody(player, colony, id)).toList();
-            var squad = UnitGroups.of(colony).lootSelection(people);
+            var squad = UnitGroups.of(colony).lootSelection(people, corners.getFirst().cell(), corners.getLast().cell());
             CombatSelectionOwnership.of(colony).trackGroup(player, squad);
             return Vehicles.Result.success();
         }

@@ -94,7 +94,7 @@ public final class UnitGroup {
     private long assembledSince = Long.MIN_VALUE;
     private ResidentCommands.Mode mode = ResidentCommands.Mode.HOLD;
     private PointRoute points;
-    CampLoot loot;
+    AreaLoot loot;
     private UUID commandId;
     private CommandKind commandKind = CommandKind.NONE;
     private EndReason endReason = EndReason.NONE;
@@ -917,7 +917,7 @@ public final class UnitGroup {
                 if (!points.hasNext()) {
                     points.completed();
                     if (loot != null) {
-                        CampLoot task = loot;
+                        AreaLoot task = loot;
                         loot = null;
                         // The selection owns the whole trip, across changes of destination.
                         UUID generation = commandId;

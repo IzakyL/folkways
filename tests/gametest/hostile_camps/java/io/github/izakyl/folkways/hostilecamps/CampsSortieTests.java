@@ -2,7 +2,6 @@ package io.github.izakyl.folkways.hostilecamps;
 
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyGround;
 import io.github.izakyl.folkways.core.testing.Cleanup;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -56,14 +55,10 @@ public final class CampsSortieTests {
             "the alarm continues to bring reinforcements");
 
         BlockPos loot = camp.chests.getFirst();
-        helper.assertTrue(io.github.izakyl.folkways.core.combat.api.CampSites.chests(level, landing)
-            .equals(List.of(loot)), "the squad can loot the camp before it is cleared");
         var chest = (RandomizableContainerBlockEntity) level.getBlockEntity(loot);
         var floor = level.getBlockState(camp.core);
         fixture.destroySpawnerAndWait(helper);
         helper.assertTrue(level.getEntitiesOfClass(Zombie.class, area).size() == 2, "clearing stops reinforcements");
-        helper.assertFalse(io.github.izakyl.folkways.core.combat.api.CampSites.chests(level, landing)
-            .contains(loot), "the chest is no longer a squad loot target");
         helper.assertTrue(level.getBlockEntity(loot) == chest && chest.getLootTable() != null,
             "the unopened chest keeps its loot table after ten minutes");
         chest.unpackLootTable(null);

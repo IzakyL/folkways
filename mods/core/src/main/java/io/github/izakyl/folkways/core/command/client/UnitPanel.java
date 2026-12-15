@@ -16,6 +16,7 @@ import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Picker;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
+import io.github.izakyl.folkways.core.command.combat.group.UnitGroups;
 import io.github.izakyl.folkways.core.command.combat.net.ClientUnits;
 import io.github.izakyl.folkways.core.command.combat.net.UnitSnapshot;
 import java.util.ArrayList;
@@ -32,7 +33,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.fml.ModList;
 
 /**
  * The rows of the selection's windows. The command card has a movement group fitted to the selection's airframes
@@ -130,12 +130,13 @@ final class UnitPanel implements UnitWindow.Panel {
         }
         // A squad keeps settings of its own; a vehicle's come from its profile, picked in the crew group.
         if (unit != null && unit.kind() == UnitSnapshot.Kind.SQUAD) {
-            if (ModList.get().isLoaded("folkways_hostile_camps")) {
-                CommandButton loot = icon("loot", Items.CHEST, Component.translatable(KEY + "loot"),
-                    Component.translatable(KEY + "loot.tip"));
-                act(loot, "loot", () -> owner.track(ClientUnits.loot(unit.id(), List.copyOf(people)), unit.id()));
-                movement.addChildren(loot);
+            CommandButton loot = icon("loot", Items.CHEST, Component.translatable(KEY + "loot"),
+                Component.translatable(KEY + "loot.tip", UnitGroups.MAX_LOOT_SIDE));
+            if (host.armed() == CombatController.Command.LOOT) {
+                loot.addClass("folkways_chosen");
             }
+            act(loot, "loot", () -> host.arm(CombatController.Command.LOOT));
+            movement.addChildren(loot);
             CommandButton more = icon("details", Items.BOOK, Component.translatable(KEY + "details"),
                 Component.translatable(KEY + "details.tip"));
             if (owner.detailsOpen()) {

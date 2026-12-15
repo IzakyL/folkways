@@ -116,12 +116,13 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     private record Context(UUID player, UUID colony, Realm realm) {
     }
 
-    /** A command button waiting for its target: the next left click in the world completes it. */
+    /** A command button waiting for a target in the world. */
     enum Command {
         NONE,
         MOVE,
         ATTACK,
         BOARD,
+        LOOT,
         LOITER
     }
 
@@ -348,6 +349,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     @Override
     public void arm(Command command) {
         facilityPick = null;
+        boxCorner = null;
         armed = command;
     }
 
@@ -855,7 +857,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     }
 
     /** A box is two clicked blocks, its opposite corners; true once the second is clicked and the box sent. */
-    private boolean pickBoxCorner(FacilityPick pick, double x, double y) {
+    private boolean pickBoxCorner(double x, double y) {
         Minecraft minecraft = Minecraft.getInstance();
         Optional<BlockPos> hit = blockHit(x, y).map(CombatController::worldCell);
         if (hit.isEmpty()) {
@@ -866,9 +868,16 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             boxCorner = hit.get();
             return false;
         }
-        window.track(ClientUnits.targetFacility(pick.facility(), pick.index(), pick.target().routine(),
-            Optional.empty(), List.of(WorldPos.of(minecraft.level, boxCorner), WorldPos.of(minecraft.level, hit.get()))),
-            pick.facility());
+        var corners = List.of(WorldPos.of(minecraft.level, boxCorner), WorldPos.of(minecraft.level, hit.get()));
+        if (armed == Command.LOOT) {
+            focus().filter(unit -> unit.kind() == UnitSnapshot.Kind.SQUAD).ifPresentOrElse(
+                squad -> window.track(ClientUnits.loot(squad.id(), List.copyOf(selected), corners), squad.id()),
+                () -> fail("folkways.rts.select_first"));
+        } else {
+            var pick = facilityPick;
+            window.track(ClientUnits.targetFacility(pick.facility(), pick.index(), pick.target().routine(),
+                Optional.empty(), corners), pick.facility());
+        }
         boxCorner = null;
         return true;
     }
@@ -970,12 +979,12 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             }
             return true;
         }
-        if (pickingFacilityTarget()) {
-            boolean box = facilityPick.target().pick() == Card.Pick.BOX;
+        if (armed == Command.LOOT || pickingFacilityTarget()) {
+            boolean box = armed == Command.LOOT || facilityPick.target().pick() == Card.Pick.BOX;
             if (button == InputConstants.MOUSE_BUTTON_RIGHT
                 || button == InputConstants.MOUSE_BUTTON_LEFT && ready()
-                    && (box ? pickBoxCorner(facilityPick, x, y) : sendFacilityTarget(facilityPick, x, y))) {
-                facilityPick = null;
+                    && (box ? pickBoxCorner(x, y) : sendFacilityTarget(facilityPick, x, y))) {
+                arm(Command.NONE);
             }
             return true;
         }
@@ -1373,7 +1382,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_ESCAPE && armed != Command.NONE) {
-            armed = Command.NONE;
+            arm(Command.NONE);
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_ESCAPE
@@ -1629,7 +1638,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         cards.render(graphics, mouseX, mouseY, chosen, residents, listedFacilities().stream().map(UnitSnapshot.Unit::id)
             .collect(java.util.stream.Collectors.toSet()), shortcuts, visibleFailure(), limit, floor);
         boolean picking = pickingFacilityTarget();
-        boolean cornered = picking && facilityPick.target().pick() == Card.Pick.BOX && boxCorner != null;
+        boolean cornered = boxCorner != null && (armed == Command.LOOT || picking);
         if (cornered) {
             BlockPos to = blockHit(mouseX, mouseY).map(CombatController::worldCell).orElse(boxCorner);
             drawPickedBox(graphics, projection, to);

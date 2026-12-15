@@ -1,10 +1,12 @@
 package io.github.izakyl.folkways.core.command.combat.group;
 
 import io.github.izakyl.folkways.core.build.Buildings;
-import io.github.izakyl.folkways.core.combat.api.CampSites;
+import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.combat.api.SupplyCrate;
 import io.github.izakyl.folkways.core.facility.api.Controls;
+import io.github.izakyl.folkways.core.facility.api.Facilities;
 import io.github.izakyl.folkways.core.facility.api.Ports;
+import io.github.izakyl.folkways.core.inventory.api.StoreRule;
 import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.world.api.Reach;
@@ -12,18 +14,23 @@ import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 
 /** A transient sequence of guard moves. Loot lives in real packs even if the order is interrupted. */
-final class CampLoot {
+final class AreaLoot {
     private record Load(UUID resident, int slot, ItemStack stack) {
     }
 
@@ -32,23 +39,38 @@ final class CampLoot {
 
     private final UnitGroups owner;
     private final ServerLevel level;
-    private final BlockPos origin;
+    private final BoundingBox area;
     private final List<Load> loads = new ArrayList<>();
     private BlockPos chest;
     private Store destination;
 
-    CampLoot(UnitGroups owner, Body leader) {
+    AreaLoot(UnitGroups owner, Body leader, BlockPos first, BlockPos second) {
         this.owner = owner;
         level = (ServerLevel) leader.mob().level();
-        origin = leader.mob().blockPosition();
+        area = BoundingBox.fromCorners(first, second);
+        if (area.getXSpan() > UnitGroups.MAX_LOOT_SIDE || area.getYSpan() > UnitGroups.MAX_LOOT_SIDE
+                || area.getZSpan() > UnitGroups.MAX_LOOT_SIDE) {
+            throw new IllegalArgumentException("loot area too large");
+        }
     }
 
     Optional<PointRoute> pickup(List<Body> squad) {
         var here = squad.getFirst().mob().blockPosition();
-        var chests = CampSites.chests(level, origin).stream().sorted(Comparator.comparingDouble(here::distSqr));
-        for (var pos : chests.toList()) {
-            var source = source(pos);
-            if (source.isEmpty() || Containers.known(source.get()) && source.get().isEmpty()) continue;
+        var candidates = new ArrayList<BlockPos>();
+        for (int x = area.minX() >> 4; x <= area.maxX() >> 4; x++) {
+            for (int z = area.minZ() >> 4; z <= area.maxZ() >> 4; z++) {
+                var chunk = level.getChunkSource().getChunkNow(x, z);
+                if (chunk == null) continue;
+                chunk.getBlockEntities().forEach((pos, entity) -> {
+                    if (area.isInside(pos) && entity instanceof Container) candidates.add(pos);
+                });
+            }
+        }
+        if (candidates.isEmpty()) return Optional.empty();
+        candidates.sort(Comparator.comparingDouble(here::distSqr));
+        var excluded = excluded();
+        for (var pos : candidates) {
+            if (source(pos, excluded).isEmpty()) continue;
             var route = approach(squad, pos);
             if (route.isPresent()) {
                 chest = pos;
@@ -58,21 +80,58 @@ final class CampLoot {
         return Optional.empty();
     }
 
-    /** Only the camp's own slots, even if a player has paired another chest with this one. */
-    private Optional<Container> source(BlockPos pos) {
-        return Containers.blockEntity(level, pos).filter(Container.class::isInstance).map(Container.class::cast);
+    /** Refresh ownership on each pass and again before taking anything. */
+    private Set<WorldPos> excluded() {
+        // Include a possible double-chest partner just across the boundary.
+        var bounds = area.inflatedBy(1);
+        var cells = new HashSet<WorldPos>();
+        for (var colony : Colonies.all(level.getServer())) {
+            cells.addAll(colony.storesIn(level.dimension()));
+            cells.addAll(Facilities.extentCells(level, colony.id()));
+            colony.claims().forEach(claim -> cells.addAll(claim.what().cells()));
+            for (var building : Buildings.all(colony)) {
+                if (!building.anchor().in(level.dimension())) continue;
+                building.cells().stream().filter(bounds::isInside).map(building.anchor()::at).forEach(cells::add);
+                building.marks().cells().getOrDefault("label:cargo_hold", List.of())
+                    .forEach(pos -> cells.add(building.anchor().at(pos)));
+            }
+        }
+        return cells;
+    }
+
+    private boolean protectedAt(BlockPos pos, Set<WorldPos> excluded) {
+        var at = WorldPos.of(level, pos);
+        return excluded.contains(at) || Facilities.protectedAt(level, pos)
+            || !StoreRule.takes(owner.colony.storeRules(at));
+    }
+
+    /** Protect both halves of colony chests, but only take slots from the selected block. */
+    private Optional<Container> source(BlockPos pos, Set<WorldPos> excluded) {
+        var entity = Containers.blockEntity(level, pos).orElse(null);
+        if (!(entity instanceof Container box) || entity instanceof SupplyCrate || protectedAt(pos, excluded)) {
+            return Optional.empty();
+        }
+        var state = entity.getBlockState();
+        if (state.getBlock() instanceof ChestBlock && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE
+                && protectedAt(pos.relative(ChestBlock.getConnectedDirection(state)), excluded)) {
+            return Optional.empty();
+        }
+        // Do not roll an unopened loot table just to plan a route.
+        return Containers.known(box) && box.isEmpty() ? Optional.empty() : Optional.of(box);
     }
 
     Optional<PointRoute> arrived(List<Body> squad) {
         if (destination == null) {
-            var source = source(chest);
-            if (source.isEmpty() || !CampSites.chests(level, origin).contains(chest)) return Optional.empty();
+            var source = source(chest, excluded());
+            if (source.isEmpty()) return pickup(squad);
             var next = delivery(squad);
             if (next.isEmpty()) return Optional.empty();
             for (Body carrier : squad) {
                 if (near(carrier, chest)) collect(carrier, source.get());
             }
-            return loads.isEmpty() ? Optional.empty() : next;
+            if (!loads.isEmpty()) return next;
+            destination = null;
+            return source.get().isEmpty() ? pickup(squad) : Optional.empty();
         }
         unload(squad);
         if (!loads.isEmpty()) return Optional.empty();
@@ -90,7 +149,6 @@ final class CampLoot {
 
     private Optional<PointRoute> delivery(List<Body> squad) {
         var stores = new ArrayList<Store>();
-        var sources = CampSites.chests(level, origin);
         var registered = owner.colony.storesIn(level.dimension());
         for (var hold : cargoHolds()) {
             if (registered.contains(hold)) continue;
@@ -100,8 +158,7 @@ final class CampLoot {
         }
         for (var hold : registered) {
             WorldSpaces.world(level, hold).map(BlockPos::containing)
-                .filter(pos -> !sources.contains(pos) && pos.closerThan(chest, 96)
-                    && owner.colony.store(level, hold).isPresent())
+                .filter(pos -> pos.closerThan(chest, 96) && owner.colony.store(level, hold).isPresent())
                 .ifPresent(pos -> stores.add(new Store(pos, hold, null)));
         }
         for (var entity : level.getEntities((Entity) null, new AABB(chest).inflate(96),

@@ -222,7 +222,10 @@ test("the airship raids a growing bandit camp near the settlement with its rooms
         [...text.matchAll(/(min|max)([XYZ])=(-?\d+)/g)].map(([, end, axis, value]) => [end + axis, Number(value)])));
       const min = (key: string) => Math.min(...boxes.map(b => b[key]));
       const max = (key: string) => Math.max(...boxes.map(b => b[key]));
-      const box = { minX: min("minX"), maxX: max("maxX"), minZ: min("minZ"), maxZ: max("maxZ") };
+      const box = {
+        minX: min("minX"), minY: min("minY"), minZ: min("minZ"),
+        maxX: max("maxX"), maxY: max("maxY"), maxZ: max("maxZ"),
+      };
       return { ...box, x: (box.minX + box.maxX) / 2, z: (box.minZ + box.maxZ) / 2 };
     };
     const strike = () => ({ x: keep()[0] - 60 - GUN.x, z: keep()[2] - GUN.z });
@@ -414,7 +417,7 @@ test("the airship raids a growing bandit camp near the settlement with its rooms
       run.note("resupplied", await members());
     });
 
-    // Loot: an empty crate lands, the squad empties the camp's chests into it, and the cleared camp falls away.
+    // Loot: an empty crate lands and the squad empties the containers in the ruins into it.
     shot("loot", async () => {
       // The crate lands in the middle of the camp, a short carry from every chest, as it only lasts half a minute.
       const area = footprint();
@@ -422,7 +425,9 @@ test("the airship raids a growing bandit camp near the settlement with its rooms
       await moveTo(area.x - TUBES[3], area.z - TUBE_Z);
       run.note("crate-fire", await signal("drop_pod_launcher", 3, "fire"));
       await advance(70);
-      run.note("loot", await order("loot"));
+      run.note("loot", await order("loot", [
+        [area.minX, area.minY, area.minZ], [area.maxX, area.maxY, area.maxZ],
+      ]));
       // The ship stands off to the north while the squad works, out of the shot and its shadow off the camp.
       await steer({ x: area.x - 8, z: area.minZ - 40, helm: false });
       const floor = await ground([area.x, area.z]);

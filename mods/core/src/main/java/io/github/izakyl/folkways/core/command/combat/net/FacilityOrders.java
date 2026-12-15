@@ -155,7 +155,7 @@ public final class FacilityOrders {
         return Optional.empty();
     }
 
-    private static boolean loaded(ServerLevel level, io.github.izakyl.folkways.core.world.api.WorldPos point) {
+    static boolean loaded(ServerLevel level, io.github.izakyl.folkways.core.world.api.WorldPos point) {
         return point.realm().equals(new Realm.Dimension(level.dimension()))
             && level.isInWorldBounds(point.cell()) && level.hasChunkAt(point.cell());
     }

@@ -104,7 +104,7 @@ return out;`,
   }),
 });
 
-/** Orders the squad as its card does: hold, loot the camp, or move (or attack-move) to ground points given as x, z. */
+/** Loot takes two opposite XYZ corners. Move and attack-move take XZ ground points. */
 export const SQUAD_ORDER = defineTask<{ colony: string; op: "stop" | "loot" | "move" | "attack"; points?: number[][] }, boolean>({
   name: "folkways.promo.sortie-squad-order", side: "server",
   source: javaTask({
@@ -124,7 +124,15 @@ for (var resident : colony.residents()) {
 }
 var op = args.string("op");
 if (op.equals("stop")) return groups.stopSelection(bodies) != null;
-if (op.equals("loot")) return groups.lootSelection(bodies) != null;
+if (op.equals("loot")) {
+    var corners = new ArrayList<BlockPos>();
+    for (var raw : args.list("points")) {
+        var p = (List<?>) raw;
+        corners.add(new BlockPos(((Number) p.get(0)).intValue(), ((Number) p.get(1)).intValue(),
+            ((Number) p.get(2)).intValue()));
+    }
+    return groups.lootSelection(bodies, corners.get(0), corners.get(1)) != null;
+}
 var points = new ArrayList<WorldPos>();
 for (var raw : args.list("points")) {
     var p = (List<?>) raw;

@@ -1,8 +1,6 @@
 package io.github.izakyl.folkways.hostilecamps;
 
 import io.github.izakyl.folkways.core.combat.api.CampSites;
-import java.util.Comparator;
-import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -10,7 +8,6 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
@@ -55,16 +52,6 @@ final class CampResponse implements CampSites.Provider {
     private static double distanceSquared(CampsData.Camp camp, BlockPos pos) {
         return camp.modules.stream().mapToDouble(module -> module.box().getCenter().distSqr(pos))
             .min().orElse(camp.core.distSqr(pos));
-    }
-
-    @Override
-    public List<BlockPos> chests(ServerLevel level, BlockPos pos) {
-        return CampsData.of(level.getServer()).camps.values().stream()
-            .filter(camp -> camp.dimension.equals(level.dimension()) && distanceSquared(camp, pos) <= 48 * 48)
-            .min(Comparator.comparingDouble(camp -> distanceSquared(camp, pos)))
-            .map(camp -> camp.chests.stream().filter(camp.blocks::contains).filter(level::hasChunkAt)
-                .filter(at -> level.getBlockEntity(at) instanceof RandomizableContainerBlockEntity).toList())
-            .orElse(List.of());
     }
 
     static boolean reinforce(ServerLevel level, CampsData.Camp camp, CampDefinitions.Definition definition,

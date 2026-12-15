@@ -68,8 +68,9 @@ public final class ClientUnits {
         return send(squad, UnitRequest.Operation.LAUNCH, List.of(), -1, -1, STOP, "", WeaponRules.DEFAULT);
     }
 
-    public static long loot(UUID squad, List<UUID> residents) {
-        return send(squad, UnitRequest.Operation.LOOT, residents, -1, -1, STOP, "", WeaponRules.DEFAULT);
+    public static long loot(UUID squad, List<UUID> residents, List<WorldPos> corners) {
+        var order = new Vehicles.Order(Vehicles.Action.STOP, corners, -1, Optional.empty(), Optional.empty());
+        return send(squad, UnitRequest.Operation.LOOT, residents, -1, -1, order, "", WeaponRules.DEFAULT);
     }
 
     /** Seat -1 means all seats. */
