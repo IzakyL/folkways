@@ -1,18 +1,20 @@
 import { defineTask, javaTask, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import type { Vec } from "../shared/colony/colony-founding";
 
-/** Where each airship room stands on the sortie hull, in deck coordinates. Doors face the hull. */
+/**
+ * Where each airship room stands in the zeppelin's gondola, in deck coordinates. Doors open onto the keel corridor
+ * between z=0 and z=2; the bays drop their pods and bombs through the gondola floor.
+ */
 export const ROOM_LAYOUT = [
-  // Starboard sponson, toward the camera: the two drop pod bays.
-  { room: "droppod", x: -5, y: 1, z: 9, rotation: "CLOCKWISE_180" },
-  { room: "droppod", x: 5, y: 1, z: 9, rotation: "CLOCKWISE_180" },
-  // Port sponson: bomb bay, rescue winch and cargo hold. The winch's drive comes from a motor between the first two.
-  { room: "bomb_bay", x: -7, y: 1, z: -9, rotation: "NONE" },
-  { room: "winch", x: 1, y: 1, z: -9, rotation: "NONE" },
-  { room: "cargo_hold", x: 8, y: 1, z: -9, rotation: "NONE" },
-  // The lookout fills the starboard deck ahead of the workshop; the gun deck crowns the forecastle.
-  { room: "lookout", x: 14, y: 1, z: 4, rotation: "COUNTERCLOCKWISE_90" },
-  { room: "gun_deck", x: 19, y: 3, z: 0, rotation: "CLOCKWISE_90" },
+  // Starboard: the two drop pod bays.
+  { room: "droppod", x: -6, y: 1, z: 3, rotation: "CLOCKWISE_180" },
+  { room: "droppod", x: 2, y: 1, z: 3, rotation: "CLOCKWISE_180" },
+  // Port: rescue winch, bomb bay and cargo hold. The winch's drive comes from a motor in the crew deck's bulkhead.
+  { room: "winch", x: -6, y: 1, z: -1, rotation: "NONE" },
+  { room: "bomb_bay", x: 0, y: 1, z: -1, rotation: "NONE" },
+  { room: "cargo_hold", x: 4, y: 1, z: -1, rotation: "NONE" },
+  // The gun deck is the gondola's nose, ahead of the bridge.
+  { room: "gun_deck", x: 14, y: 1, z: 1, rotation: "CLOCKWISE_90" },
 ];
 
 export type Rooms = {
@@ -66,37 +68,6 @@ var world = new BlockPos(((Number) coords.get(0)).intValue(), ((Number) coords.g
     ((Number) coords.get(2)).intValue());
 var origin = BlockPos.containing(ship.toLocal(Vec3.atCenterOf(world)));
 java.util.function.Function<BlockPos, BlockPos> at = local -> ship.storage(origin.offset(local));
-java.util.function.BiConsumer<BlockPos, BlockState> put = (local, state) -> level.setBlock(at.apply(local), state, 3);
-
-// Sponsons along both sides between the rotors, on dark timber braces.
-for (int side : new int[] {-1, 1}) {
-    for (int x = -10; x <= 10; x++) {
-        for (int z = 9; z <= 17; z++) {
-            boolean rim = z == 17 || Math.abs(x) == 10;
-            var block = rim ? Blocks.STRIPPED_DARK_OAK_WOOD : Math.floorMod(x, 4) == 0 ? Blocks.DARK_OAK_PLANKS
-                : Blocks.SPRUCE_PLANKS;
-            put.accept(new BlockPos(x, 0, side * z), block.defaultBlockState());
-            if (rim) put.accept(new BlockPos(x, 1, side * z), Blocks.DARK_OAK_FENCE.defaultBlockState());
-            if (Math.abs(x) == 10 || Math.floorMod(x, 5) == 0) {
-                for (int y = -1; y >= -2 && z < 9 + 3 + y; y--) {
-                    put.accept(new BlockPos(x, y, side * z), Blocks.STRIPPED_DARK_OAK_WOOD.defaultBlockState());
-                }
-            }
-        }
-        // Open the rail onto the sponson.
-        put.accept(new BlockPos(x, 1, side * 8), Blocks.AIR.defaultBlockState());
-    }
-    put.accept(new BlockPos(-10, 2, side * 17), Blocks.LANTERN.defaultBlockState());
-    put.accept(new BlockPos(10, 2, side * 17), Blocks.LANTERN.defaultBlockState());
-}
-// The forecastle's sculpture gives way to the gun deck, and the bow ornaments and bowsprit ahead of the muzzle
-// go too, or the first shell would strike the ship's own figurehead.
-for (int x = 19; x <= 37; x++) for (int y = 1; y <= 12; y++) for (int z = -4; z <= 4; z++) {
-    if (x <= 25 ? y < 3 && (x < 25 || Math.abs(z) > 2) : x > 36 && Math.abs(z) > 2 || y < 3 && Math.abs(z) > 2) continue;
-    var cell = new BlockPos(x, y, z);
-    var state = level.getBlockState(at.apply(cell));
-    if (!state.isAir() && !state.is(Blocks.SPRUCE_FENCE)) level.setBlock(at.apply(cell), Blocks.AIR.defaultBlockState(), 2);
-}
 
 var logic = new ShipAssemblies();
 var marks = new HashMap<String, List<BlockPos>>();
@@ -146,7 +117,7 @@ for (var raw : args.list("layout")) {
     placed.add(Map.of("room", spec.get("room"), "bounds", geometry.bounds().moved(base.getX(), base.getY(), base.getZ()).toString()));
 }
 
-// A creative motor drives the winch's shaft from the gap beside the bomb bay.
+// A creative motor in the crew deck's bulkhead drives the winch's shaft.
 var drive = marks.getOrDefault("label:drive", List.of());
 for (var local : drive) {
     var storage = ship.storage(local);
