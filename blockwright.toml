@@ -27,8 +27,8 @@ target = []
 path = "build/libs/folkways-assistant-*.jar"
 target = []
 
-[mods.folkways_camps]
-path = "build/libs/folkways-camps-*.jar"
+[mods.folkways_hostile_camps]
+path = "build/libs/folkways-hostile-camps-*.jar"
 target = []
 
 [mods.kaleidoscope_cookery]
@@ -1192,7 +1192,7 @@ curios-liberate = { target = ["server", "client"] }
 geckolib = { target = ["server", "client"] }
 createbigcannons = { target = ["server", "client"] }
 ritchiesprojectilelib = { target = ["server", "client"] }
-folkways_camps = { target = ["server", "client"] }
+folkways_hostile_camps = { target = ["server", "client"] }
 diorama = { target = ["client"] }
 
 [mods.diorama]

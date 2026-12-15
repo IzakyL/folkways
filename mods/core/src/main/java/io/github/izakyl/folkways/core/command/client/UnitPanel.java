@@ -130,7 +130,7 @@ final class UnitPanel implements UnitWindow.Panel {
         }
         // A squad keeps settings of its own; a vehicle's come from its profile, picked in the crew group.
         if (unit != null && unit.kind() == UnitSnapshot.Kind.SQUAD) {
-            if (ModList.get().isLoaded("folkways_camps")) {
+            if (ModList.get().isLoaded("folkways_hostile_camps")) {
                 CommandButton loot = icon("loot", Items.CHEST, Component.translatable(KEY + "loot"),
                     Component.translatable(KEY + "loot.tip"));
                 act(loot, "loot", () -> owner.track(ClientUnits.loot(unit.id(), List.copyOf(people)), unit.id()));

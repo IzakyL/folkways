@@ -128,7 +128,7 @@ function mineViews(value: any): View[] {
   return views;
 }
 
-const CAMPS = "mods/camps/src/main/resources/data/folkways_camps/folkways";
+const CAMPS = "mods/hostile_camps/src/main/resources/data/folkways_hostile_camps/folkways";
 const CAMP_STYLES = ["bandit_camp", "snow_trapper", "desert_nomad", "swamp_stilts",
   "raider_dock", "undead_ruin", "mountain_mine"];
 

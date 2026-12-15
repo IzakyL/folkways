@@ -69,8 +69,8 @@ jobs:
             suites: tacz warfare
           - label: carving
             suites: carving create-placement
-          - label: camps
-            suites: camps
+          - label: hostile-camps
+            suites: hostile-camps
           - label: assistant
             suites: assistant
           - label: talk

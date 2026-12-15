@@ -237,7 +237,7 @@ and readings on the control side. Either side may be omitted; optional `ui.place
 |---|---|
 | `data/<recipe ns>/crafting_perks/<recipe path>.json` | Refund or byproduct for one recipe when a resident crafter has the matching perk, e.g. `{"refund": true, "byproduct": "minecraft:wheat_seeds", "count": 1}`. Recipes without a file get nothing. |
 | `folkways_vanilla:gameplay/fishing_discoveries` (loot table) | Treasure finds while fishing. The uncommon-fish perk samples `minecraft:gameplay/fishing`, so edits to that table carry through. |
-| `data/<ns>/folkways/camp/<id>.json` | Camps module definitions: stages draw weighted pools of building `pattern` ids. `biomes` selects biome ids or tags, `mobs` and `loot` set spawner and chest contents, and `shallowWater` permits sites in shallow water. |
+| `data/<ns>/folkways/camp/<id>.json` | Hostile Camps module definitions: stages draw weighted pools of building `pattern` ids. `biomes` selects biome ids or tags, `mobs` and `loot` set spawner and chest contents, and `shallowWater` permits sites in shallow water. |
 | `folkways_core:colony_book` (recipe) | The colony book recipe. |
 
 ## Tags
@@ -334,6 +334,7 @@ Server settings live in each world's `serverconfig/`:
 
 - `folkways_core-server.toml`
 - `folkways_vanilla-server.toml`
+- `folkways_hostile_camps-server.toml`
 - `folkways_core-create-server.toml`
 - `folkways_vanilla-create-server.toml`
 - `folkways_core-tacz-server.toml`

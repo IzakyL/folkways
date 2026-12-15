@@ -89,7 +89,7 @@ public final class Task {
                 int index = row * 4 + column;
                 ResourceLocation id = ResourceLocation.parse(args.string("id" + index));
                 var pattern = Pattern.parse(id, args.string("source" + index),
-                    wanted -> wanted.equals(ResourceLocation.parse("folkways_camps:camp/kit"))
+                    wanted -> wanted.equals(ResourceLocation.parse("folkways_hostile_camps:camp/kit"))
                         ? Optional.of(kit) : Optional.empty()).orElseThrow();
                 var hint = new Hint.Zone(new BlockPos(x, surface, z), new BlockPos(x + 6, surface, z + 6));
                 Drawn drawn = pattern.drawOn(new Commission(hint, new Knobs(pattern.knobs(), Map.of()),

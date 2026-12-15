@@ -40,7 +40,8 @@ versions. Back up your world before trying a nightly build.
 ## Mods
 
 This repository builds six mods, one per directory under `mods/`. Each ships as
-`folkways-<directory>-*.jar`. Every extension requires Core; Airline also requires Vanilla.
+`folkways-<directory>-*.jar`, with underscores replaced by hyphens as in `folkways-hostile-camps-*.jar`.
+Every extension requires Core; Airline also requires Vanilla.
 
 | Mod                | Directory        | Also requires                                   | What it does                                                                                                                                                   |
 | ------------------ | ---------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -49,7 +50,7 @@ This repository builds six mods, one per directory under `mods/`. Each ships as
 | Folkways Airline   | `mods/airline`   | Core, Vanilla, Create 6.0.10–6.0.x, Sable 2.0.6 | Airport patterns, surveys, towers, runways, helipads, taxiways and stands, including moving airports on Sable structures                                      |
 | Folkways Assistant | `mods/assistant` | Core; install on both client and server         | An in-game chat assistant that reads your colony and answers questions through a language model you configure                                                 |
 | Folkways Talk      | `mods/talk`      | Core; install on both client and server         | Resident conversations grounded in colony life                                                                                                                 |
-| Folkways Camps | `mods/camps` | Core | Hostile camps near active colonies, with biome-specific patterns, three growth stages, spawners and loot |
+| Folkways: Hostile Camps | `mods/hostile_camps` | Core | Hostile camps near active colonies, with biome-specific patterns, three growth stages, spawners and loot |
 
 Damage, nearby blasts and crew landings put a camp on alert. Reinforcements keep arriving until you destroy its
 spawners. Select a squad near the camp and choose **Loot camp** to carry loot to a nearby colony store, cargo hold
@@ -78,7 +79,7 @@ are listed separately from nightly builds.
 | [NeoForge](https://neoforged.net/)       | 21.1.233 or newer                   |
 | [LDLib2](https://modrinth.com/mod/ldlib) | 2.2.37 or newer; install separately |
 
-Install **Core and Vanilla**, then add Airline, Assistant, Talk or Camps if you want them.
+Install **Core and Vanilla**, then add Airline, Assistant, Talk or Hostile Camps if you want them.
 **All Folkways jars must come from the same build.** Ponder, Flywheel and the Starlark interpreter are bundled in
 Core.
 

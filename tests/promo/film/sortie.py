@@ -7,7 +7,7 @@ FILM = ROOT / "film"
 # Source, in point, source length, cut length, chapter, caption.
 SHOTS = [
     ("sortie/overview", .6, 8.4, 6, "FOLKWAYS · DIORAMA    /    俯瞰", "从地图一路拉近到云帆号"),
-    ("sortie/camp", .3, 7, 4.5, "FOLKWAYS · CAMPS    /    营地", "聚落附近冒出一座匪营，慢慢扩建"),
+    ("sortie/camp", .3, 7, 4.5, "FOLKWAYS · HOSTILE CAMPS    /    敌对营地", "聚落附近冒出一座匪营，慢慢扩建"),
     ("sortie/order", .6, 6.3, 4.5, "01    /    舵令", "选中飞艇，右键指定目的地"),
     ("sortie/arrival", .2, 7, 4, "CREATE · AERONAUTICS", "云帆号压低高度，驶向营地"),
     ("sortie/aim", .6, 7.4, 6, "02    /    炮甲板", "在设施卡上点地面瞄准"),

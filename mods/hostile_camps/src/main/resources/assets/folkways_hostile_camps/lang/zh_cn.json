@@ -1,0 +1,23 @@
+{
+  "mod.folkways_hostile_camps.name": "Folkways：敌对营地",
+  "folkways.hostile_camps.list": "营地：%s",
+  "folkways.hostile_camps.unknown_colony": "未知殖民地：%s",
+  "folkways.hostile_camps.spawn_failed": "未找到合法选址，或不满足营地出现条件。",
+  "folkways.hostile_camps.spawned": "已生成营地 %s。",
+  "folkways.hostile_camps.unknown_camp": "未知营地：%s",
+  "folkways.hostile_camps.unchanged": "营地 %s 无法改变状态。",
+  "folkways.hostile_camps.grow": "已将营地 %s 推进到下一阶段。",
+  "folkways.hostile_camps.clear": "已将营地 %s 标记为清除。",
+  "folkways.hostile_camps.status": "营地 %s | %s | 目标殖民地 %s | %s，坐标 %s | 阶段 %s | %s | 成长 %s tick | 模块 %s，待放置 %s，刷怪笼 %s，箱子 %s | 创建 %s，清除 %s",
+  "folkways.hostile_camps.state.active": "活跃",
+  "folkways.hostile_camps.state.alert": "警戒",
+  "folkways.hostile_camps.state.cleared": "已清除",
+  "folkways.hostile_camps.state.dormant": "休眠",
+  "folkways.hostile_camps.style.folkways_hostile_camps.bandit_camp": "强盗营地",
+  "folkways.hostile_camps.style.folkways_hostile_camps.snow_trapper": "雪地猎人营地",
+  "folkways.hostile_camps.style.folkways_hostile_camps.desert_nomad": "沙漠游牧营地",
+  "folkways.hostile_camps.style.folkways_hostile_camps.swamp_stilts": "沼泽高脚棚",
+  "folkways.hostile_camps.style.folkways_hostile_camps.raider_dock": "掠夺者码头",
+  "folkways.hostile_camps.style.folkways_hostile_camps.undead_ruin": "亡灵废墟",
+  "folkways.hostile_camps.style.folkways_hostile_camps.mountain_mine": "山地矿洞强盗"
+}

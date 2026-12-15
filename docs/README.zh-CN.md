@@ -30,7 +30,8 @@ Folkways 是面向 **Minecraft 1.21.1 / NeoForge** 的殖民地模组。
 
 ## 模组一览
 
-本仓库构建六个模组，`mods/` 下每个目录对应一个，产物为 `folkways-<目录名>-*.jar`。所有扩展都需要 Core；Airline 还需要 Vanilla。
+本仓库构建六个模组，`mods/` 下每个目录对应一个，产物为 `folkways-<目录名>-*.jar`。
+文件名中用连字符替换目录名中的下划线，如 `folkways-hostile-camps-*.jar`。所有扩展都需要 Core；Airline 还需要 Vanilla。
 
 | 模组               | 目录             | 额外依赖                                          | 作用                                                                                       |
 | ------------------ | ---------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------ |
@@ -39,7 +40,7 @@ Folkways 是面向 **Minecraft 1.21.1 / NeoForge** 的殖民地模组。
 | Folkways Airline   | `mods/airline`   | Core、Vanilla、机械动力 6.0.10–6.0.x、Sable 2.0.6 | 机场图纸、勘测、塔台、跑道、直升机坪、滑行道和停机位，机场可建在 Sable 结构上随之移动      |
 | Folkways Assistant | `mods/assistant` | Core；客户端和服务器都需安装                      | 游戏内聊天助手，通过你配置的语言模型读取殖民地并回答问题                                   |
 | Folkways Talk      | `mods/talk`      | Core；客户端和服务器都需安装                      | 反映殖民地生活的居民对话                                                                   |
-| Folkways Camps | `mods/camps` | Core | 活跃殖民地附近的敌对营地，按生物群系使用不同图纸，分三阶段扩建，含刷怪笼与战利品 |
+| Folkways: Hostile Camps | `mods/hostile_camps` | Core | 活跃殖民地附近的敌对营地，按生物群系使用不同图纸，分三阶段扩建，含刷怪笼与战利品 |
 
 营地受损、附近发生爆炸或乘员在附近空降时，营地会进入警戒状态，持续派出援军。摧毁所有刷怪笼即可清除营地。
 选中附近的小队，点击**搜刮营地**，小队会把箱中的战利品搬到附近的聚落仓库、货舱或已落地的补给舱。
@@ -64,7 +65,7 @@ Folkways 是面向 **Minecraft 1.21.1 / NeoForge** 的殖民地模组。
 | [NeoForge](https://neoforged.net/)       | 21.1.233 或更新版本           |
 | [LDLib2](https://modrinth.com/mod/ldlib) | 2.2.37 或更新版本，需单独安装 |
 
-**Core 和 Vanilla 必装**，Airline、助手、Talk 和 Camps 按需安装。**所有 Folkways jar 必须来自同一次构建。**
+**Core 和 Vanilla 必装**，Airline、助手、Talk 和敌对营地按需安装。**所有 Folkways jar 必须来自同一次构建。**
 Core 已内置 Ponder、Flywheel 和 Starlark 解释器。
 
 ## 快速上手

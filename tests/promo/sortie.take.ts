@@ -39,7 +39,7 @@ test("the airship raids a growing bandit camp near the settlement with its rooms
   try {
     pair = await launchPromoPair("sortie", {
       config: "blockwright.toml#promo-sortie",
-      files: { server: { "config/folkways_camps-server.toml": fileURLToPath(new URL("sortie-camps.toml", import.meta.url)) } },
+      files: { server: { "config/folkways_hostile_camps-server.toml": fileURLToPath(new URL("sortie-hostile-camps.toml", import.meta.url)) } },
     });
     const { server, client } = pair;
     const player = (await waitForGroundedPlayer(server)).name;
