@@ -88,7 +88,7 @@ record GunDeckControl(WorldPos anchor, String part, GunDirectorBlockEntity direc
         return Map.of(
             "loaded", level -> director.mount(level).map(at -> Value.of(GunMount.loaded(level, at))),
             "ammo", level -> director.gun(level).map(gun -> Value.of(gun.ammo())),
-            "aim", level -> director.gun(level).map(gun -> director.target(gun)),
+            "aim", Reading.worldPoint(level -> director.gun(level).map(director::target)),
             "reach", level -> director.gun(level).map(gun -> Value.of(gun.reach())),
             "busy", level -> Optional.of(Value.of(director.busy())));
     }

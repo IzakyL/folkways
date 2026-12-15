@@ -53,9 +53,9 @@ record BombBayControl(WorldPos anchor, BombRackBlockEntity rack) implements Sign
         return Map.of(
             "loaded", level -> Optional.of(Value.of(rack.bombs() > 0)),
             "bombs", level -> Optional.of(Value.of(rack.bombs())),
-            "impact", level -> {
+            "impact", Reading.worldPoint(level -> {
                 var point = rack.impact(level);
                 return Optional.of(Value.of(point.x, point.y, point.z));
-            });
+            }));
     }
 }

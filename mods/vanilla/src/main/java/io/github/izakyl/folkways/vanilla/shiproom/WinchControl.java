@@ -43,9 +43,9 @@ record WinchControl(WorldPos anchor, String part, WinchBlockEntity drum) impleme
             "state", level -> Optional.of(new Value.Text(drum.state())),
             "length", level -> Optional.of(Value.of(drum.length())),
             "riders", level -> Optional.of(Value.of(drum.riders().size())),
-            "basket", level -> {
+            "basket", Reading.worldPoint(level -> {
                 var floor = drum.floor();
                 return Optional.of(Value.of(floor.x, floor.y, floor.z));
-            });
+            }));
     }
 }
