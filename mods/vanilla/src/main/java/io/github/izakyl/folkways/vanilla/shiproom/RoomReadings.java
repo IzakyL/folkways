@@ -2,28 +2,21 @@ package io.github.izakyl.folkways.vanilla.shiproom;
 
 import com.simibubi.create.content.logistics.vault.ItemVaultBlockEntity;
 import io.github.izakyl.folkways.core.facility.api.Controls;
-import io.github.izakyl.folkways.core.facility.api.Ports;
-import io.github.izakyl.folkways.core.facility.api.control.PortIdentity;
 import io.github.izakyl.folkways.core.facility.api.control.Reading;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.SignalType;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
-import io.github.izakyl.folkways.core.shell.storage.CellPort;
-import io.github.izakyl.folkways.core.shell.storage.NativeCells;
-import io.github.izakyl.folkways.core.shell.storage.StorageTraits;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.IntStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.items.IItemHandlerModifiable;
 
 record RoomReadings(WorldPos anchor, String part, Map<String, Reading> readings) implements Signal {
     private static final int BASE_REACH = 96;
@@ -31,16 +24,6 @@ record RoomReadings(WorldPos anchor, String part, Map<String, Reading> readings)
 
     static void install() {
         var cargo = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "cargo_hold");
-        // Sided capability ports have no default item part. Expose the combined inventory once,
-        // retaining the normal store policy for residents trying to access a vault by hand.
-        Ports.registerItem(cargo, Ports.SPECIFIC, (level, cell) -> {
-            if (!controller(level, cell) || !(level.getCapability(Capabilities.ItemHandler.BLOCK, cell, null)
-                instanceof IItemHandlerModifiable inventory)) return Optional.empty();
-            var slots = IntStream.range(0, inventory.getSlots())
-                .mapToObj(slot -> NativeCells.handler(inventory, slot, 1)).toList();
-            return Optional.of(new CellPort(PortIdentity.block(WorldPos.of(level, cell)), slots,
-                () -> StorageTraits.PLAIN, true));
-        });
         Controls.register(cargo, Controls.SPECIFIC, (level, pos) -> controller(level, pos.block(level))
             ? List.of(new RoomReadings(pos, "hold", Map.of(
                     "items", world -> total(world, pos, false),

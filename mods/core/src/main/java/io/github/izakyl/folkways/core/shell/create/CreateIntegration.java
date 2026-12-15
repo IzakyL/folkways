@@ -48,6 +48,7 @@ public final class CreateIntegration {
         CreateActuators.install();
         CreateCranks.install();
         CreateMechanisms.install();
+        CreateVaults.install();
         CreateFans.install();
         if (OptionalIntegrations.SIMULATED.enabled()) {
             ControlHub.install(bus);
