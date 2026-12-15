@@ -18,6 +18,11 @@ public interface DefenseControl {
 
         boolean defensiveOnly();
 
+        /** Whether the order can lend its runner to a personal supply trip or meal. */
+        default boolean mayResupply() {
+            return guarding();
+        }
+
         WorldPos destination();
 
         void engaging();
