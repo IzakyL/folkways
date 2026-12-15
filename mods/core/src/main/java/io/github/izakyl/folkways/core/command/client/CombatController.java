@@ -448,25 +448,44 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             && facilityBox(unit, minecraft.getTimer().getGameTimeDeltaPartialTick(false)).isPresent()).toList();
     }
 
-    /** The facility whose extent the pointer is on, nearest first; any block in front hides it. */
+    /** A visible block facility takes precedence over the selection box of its enclosing hull. */
     private Optional<UUID> facilityAt(double x, double y) {
         Minecraft minecraft = Minecraft.getInstance();
         return Overhead.screenRay(x, y).flatMap(ray -> {
             Vec3 end = ray.origin().add(ray.direction().scale(512));
             BlockHitResult obstruction = minecraft.level.clip(new ClipContext(ray.origin(), end,
                 ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, minecraft.player));
-            double nearest = obstruction.getLocation().distanceToSqr(ray.origin()) + .05;
+            double limit = obstruction.getLocation().distanceToSqr(ray.origin()) + .05;
+            double nearest = limit;
             UUID found = null;
+            FacilityBox selected = null;
             float partialTick = minecraft.getTimer().getGameTimeDeltaPartialTick(false);
             for (UnitSnapshot.Unit unit : listedFacilities()) {
-                Optional<Vec3> hit = facilityBox(unit, partialTick).flatMap(box -> box.clip(ray.origin(), end));
-                if (hit.isPresent() && hit.get().distanceToSqr(ray.origin()) <= nearest) {
-                    nearest = hit.get().distanceToSqr(ray.origin());
-                    found = unit.id();
+                var candidate = facilityBox(unit, partialTick);
+                if (candidate.isEmpty()) continue;
+                var box = candidate.get();
+                var hit = box.clip(ray.origin(), end);
+                if (hit.isEmpty()) continue;
+                double distance = hit.get().distanceToSqr(ray.origin());
+                if (distance > limit) continue;
+                if (selected != null && selected.frame().isPresent()
+                        && selected.frame().map(WorldSpaces.Frame::id).equals(box.frame().map(WorldSpaces.Frame::id))) {
+                    if (encloses(box.local(), selected.local())) continue;
+                    if (!encloses(selected.local(), box.local()) && distance > nearest) continue;
+                } else if (distance > nearest) {
+                    continue;
                 }
+                nearest = distance;
+                found = unit.id();
+                selected = box;
             }
             return Optional.ofNullable(found);
         });
+    }
+
+    private static boolean encloses(AABB outer, AABB inner) {
+        return outer.minX <= inner.minX && outer.minY <= inner.minY && outer.minZ <= inner.minZ
+            && outer.maxX >= inner.maxX && outer.maxY >= inner.maxY && outer.maxZ >= inner.maxZ;
     }
 
     /**
@@ -825,7 +844,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         Optional<UUID> entity = aimedEntity(x, y, candidate -> candidate != minecraft.player
             && kind.acceptsEntity(candidate instanceof ItemEntity), true).map(Entity::getUUID);
         Optional<WorldPos> position = !kind.acceptsPosition() || entity.isPresent() ? Optional.empty()
-            : kind == Card.Pick.GROUND ? ground(x, y)
+            : kind == Card.Pick.GROUND ? facilityGround(x, y)
                 : blockHit(x, y).map(hit -> WorldPos.of(minecraft.level, hit.getBlockPos()));
         if (entity.isEmpty() && position.isEmpty()) {
             fail("folkways.rts.facility.error.pick");
@@ -920,7 +939,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 continue;
             }
             Optional<WorldPos> point = switch (target.pick()) {
-                case GROUND -> ground(x, y);
+                case GROUND -> facilityGround(x, y);
                 case BLOCK, POS, ENTITY_OR_POS -> block.map(hit -> WorldPos.of(minecraft.level, hit.getBlockPos()));
                 case ENTITY_OR_BLOCK -> block.filter(hit -> attachment)
                     .map(hit -> WorldPos.of(minecraft.level, hit.getBlockPos()));
@@ -1502,33 +1521,20 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     }
 
     private Optional<WorldPos> ground(double x, double y) {
-        Minecraft minecraft = Minecraft.getInstance();
-        return Overhead.screenRay(x, y)
-            .flatMap(
-            ray -> {
-                BlockHitResult hit =
-                    minecraft.level.clip(
-                    new ClipContext(
-                    ray.origin(),
-                    ray.origin().add(ray.direction().scale(512)),
-                    ClipContext.Block.COLLIDER,
-                    ClipContext.Fluid.NONE,
-                    minecraft.player));
-                if (hit.getType() != HitResult.Type.BLOCK) {
-                    return Optional.empty();
-                }
-                BlockPos feet = hit.getBlockPos().above();
-                if (!minecraft.level.hasChunkAt(feet)
-                    || !Footing.withFeetAt(minecraft.level, feet)
-                    || !minecraft.level.getFluidState(feet).isEmpty()
-                    || !minecraft.level.getFluidState(feet.above()).isEmpty()) {
-                    return Optional.empty();
-                }
-                WorldPos point = WorldPos.of(minecraft.level, feet);
-                return context != null && point.realm().equals(context.realm())
-                    ? Optional.of(point)
-                    : Optional.empty();
-            });
+        return footing(x, y).filter(point -> context != null && point.realm().equals(context.realm()));
+    }
+
+    // Facility target requests carry world coordinates, even when the player stands on a moving structure.
+    private Optional<WorldPos> facilityGround(double x, double y) {
+        return footing(x, y).filter(point -> point.realm() instanceof Realm.Dimension);
+    }
+
+    private Optional<WorldPos> footing(double x, double y) {
+        var level = Minecraft.getInstance().level;
+        return blockHit(x, y).map(hit -> hit.getBlockPos().above())
+            .filter(feet -> level.hasChunkAt(feet) && Footing.withFeetAt(level, feet)
+                && level.getFluidState(feet).isEmpty() && level.getFluidState(feet.above()).isEmpty())
+            .map(feet -> WorldPos.of(level, feet));
     }
 
     private int nearWaypoint(double x, double y, List<WorldPos> points, boolean open) {

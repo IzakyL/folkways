@@ -2,6 +2,8 @@ package io.github.izakyl.folkways.core.facility.api;
 
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.facility.api.control.Control;
+import io.github.izakyl.folkways.core.facility.api.control.Signal;
+import io.github.izakyl.folkways.core.facility.api.control.SignalType;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.ArrayList;
@@ -11,12 +13,50 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 
-/** A card for sending a destination and depositing a nearby item stack. */
+/** Cards for operating controls on runtime facilities. */
 public final class RoutineCards {
 
     private RoutineCards() {
+    }
+
+    /**
+     * A block whose pulse signals are buttons and whose three-axis signals take a picked world point.
+     * MoveTo passes its target to the named signal, including its native validation and remote write path.
+     */
+    public static Optional<FacilityDefinition> signals(ServerLevel level, WorldPos anchor, UUID id, String name) {
+        Map<String, FacilityDefinition.Placed> parts = new LinkedHashMap<>();
+        Map<String, Routine.Use> routines = new LinkedHashMap<>();
+        Map<String, FacilityDefinition.Switch> switches = new LinkedHashMap<>();
+        List<Card.Element> card = new ArrayList<>();
+        boolean firstPoint = true;
+        for (Signal signal : Controls.signals(level, anchor)) {
+            String key = signal.part();
+            var label = Optional.of(new Card.Label("folkways.rts.facility.signal." + key, true));
+            Value drive = new Value.Text(key);
+            if (signal.type() instanceof SignalType.Vector vector && vector.axes().size() == 3) {
+                card.add(new Card.Element.Target(key, Card.Pick.GROUND,
+                    Optional.of(ResourceLocation.withDefaultNamespace("compass")), label, firstPoint, Map.of()));
+                firstPoint = false;
+                routines.put(key, new Routine.Use(Routines.MOVE_TO, Map.of("drive", drive)));
+            } else if (signal.type() instanceof SignalType.Pulse) {
+                card.add(new Card.Element.Button(key, Optional.empty(), Map.of(), label));
+                routines.put(key, new Routine.Use(Routines.MOVE_TO, Map.of("drive", drive, "target", Value.PULSE)));
+            } else {
+                continue;
+            }
+            parts.put(key, new FacilityDefinition.Placed(BlockPos.ZERO, key));
+            switches.put(key, new FacilityDefinition.Switch(new Trigger.Manual(key), true));
+        }
+        if (card.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(new FacilityDefinition(id, anchor, parts, routines, Map.of(), Map.of(), name,
+            FacilityExtent.blocks(List.of(anchor)), new Card(List.of(), card, List.of(), Card.Places.ON_TOP),
+            List.of(), switches, Optional.empty(), List.of()));
     }
 
     public static FacilityDefinition destinationAndDeposit(UUID id, String name, WorldPos anchor,

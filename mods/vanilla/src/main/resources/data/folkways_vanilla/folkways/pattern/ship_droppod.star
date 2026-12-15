@@ -20,6 +20,7 @@ def ports(site):
 def draw(site):
     keep = [across(site, 0, 0, 0), across(site, 0, 1, 0)]
     fittings = {}
+    gates = {}
     wall = PLANK
     forward = way(site)
     right = RIGHT[forward]
@@ -29,8 +30,8 @@ def draw(site):
     for r in [-2, 2]:
         gate = across(site, r, -1, 3)
         keep.append(gate)
-        for u, half in [(-1, "lower"), (0, "upper")]:
-            fittings[across(site, r, u, 3)] = "folkways_vanilla:drop_pod_launcher[facing=%s,half=%s]" % (BACK[forward], half)
+        gates[gate] = "folkways_vanilla:drop_pod_launcher[facing=%s,half=lower]" % BACK[forward]
+        fittings[across(site, r, 0, 3)] = "folkways_vanilla:drop_pod_launcher[facing=%s,half=upper]" % BACK[forward]
         fittings[across(site, r, 3, 3)] = "create:mechanical_piston[facing=down,axis_along_first=%s]" % first
         for u in [4, 5]:
             fittings[across(site, r, u, 3)] = "create:piston_extension_pole[facing=down]"
@@ -59,6 +60,7 @@ def draw(site):
     keep.append(terminal)
     parts = hull(site, 7, 5, 6, keep = keep)
     parts.extend(door(site))
+    parts.append(blocks("launch gates", gates, labels = ["drop_pod_launcher"]))
     parts.append(blocks("launch tubes and loading platform", fittings))
     parts.append(blocks("launch wiring", wire))
     parts.append(blocks("launch input", {terminal: "create:redstone_link[facing=up,receiver=true]"},
