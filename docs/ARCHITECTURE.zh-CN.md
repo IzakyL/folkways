@@ -148,6 +148,8 @@ record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // 连�
   `ShipAssemblies` 逻辑。`ShipEditorPackets` 把结果存到玩家的蓝图架；已建成的船则交给 `ShipConstruction.edit`。
   安装 Sable 时，`SableBalance` 按 Sable 自己的方块质量求和，在检查中显示质量与质心。
 - **终端**：完工舱室带 `terminal` 标签的接收器无线连接到同一艘船上最近的带 `helm` 标签的不记名打字机，保留已有连接。
+- **设施控制**。图案中标有信号适配器路径或 `facility` 的方块通过 `RoutineCards.signals` 提供操作卡。
+  脉冲信号对应按钮，三轴向量信号可在地面选点。`Reading.worldPoint` 将 XYZ 读数标为世界坐标，选中设施时显示对应标记。
 - **自动驾驶**将聚落标记的驾驶台作为运行时设施显示在**控制**模式中。可选中整个船体，设施只占用驾驶台和座位。
   飞行命令沿用不记名打字机的值守岗位。就座居民持有动力终端租约，直到飞行结束或离座。`HelmFlight` 检查已连接的
   燃烧器和螺旋桨轴承，`AirshipPilot` 用离散 LQR 计算修正量，`PriorityFit` 将力和力矩分配给各终端。飞行任务不存档。

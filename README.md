@@ -52,8 +52,9 @@ This repository builds six mods, one per directory under `mods/`. Each ships as
 | Folkways Camps | `mods/camps` | Core | Hostile camps near active colonies, with biome-specific patterns, three growth stages, spawners and loot |
 
 Damage, nearby blasts and crew landings put a camp on alert. Reinforcements keep arriving until you destroy its
-spawners. Once cleared, the camp decays when its chests are empty or after ten minutes, taking any remaining loot
-with it.
+spawners. Select a squad near the camp and choose **Loot camp** to carry loot to a nearby colony store, cargo hold
+or landed Supply Pod. Once cleared, the camp decays when its chests are empty or after ten minutes, taking any
+remaining loot with it.
 
 Third-party integrations are built into Core and Vanilla; see [Integrations](docs/INTEGRATIONS.md). When upgrading
 from builds that shipped them as separate jars, remove the old `folkways-golems-*.jar`, `folkways-epicfight-*.jar`,
@@ -94,6 +95,8 @@ Core.
    object centres the camera on its card's subject. Scroll to move the camera toward or away from the pointer
    (or the selected subject), and continue scrolling out into the zoom bar's **Tabletop** and **Map** views.
    Middle-drag pans the view and Alt-middle-drag orbits the focus in 3D.
+   In **Control**, select a facility to see its world markers. For a position input, pick a point in the world
+   from the facility card.
 
 The panel's **Lessons** tab holds in-game tutorials for each system.
 

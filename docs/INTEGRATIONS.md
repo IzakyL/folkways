@@ -110,8 +110,14 @@ avoids colony entities and blocks.
 
 ### Drop pods
 
-With Create, Vanilla adds the **Drop Launch Gate**, **Crew Pod** and **Supply Pod**, usable aboard Sable ships. The Supply Pod retains its inventory for 30 seconds after landing; it drops remaining items
-when broken or expired.
+With Create, Vanilla adds the **Drop Launch Gate**, **Crew Pod** and **Supply Pod**, usable aboard Sable ships.
+In **Control**, select a gate in a built drop pod bay to see the predicted landing point and launch the pod.
+When squad members are in ready gates aboard an airship, **Launch** on the squad card fires just those gates.
+Riders keep their squad and resume its orders after landing.
+
+A Supply Pod restocks residents of the launcher's colony within eight blocks on impact. It supplies ammunition
+for their weapons and food for their rations. Leftovers stay in the pod until taken or dropped by breaking it.
+
 Residents stand in the Crew Pod. On impact, the pod sinks into the ground, its roof slides open and a platform lifts the resident to the surface. From a hovering ship, pods descend at three blocks per tick, matching the default Liberate speed.
 Vanilla optionally supports Create: Liberate 26.2.607-fix1 for the **Emplacement Pod**.
 
