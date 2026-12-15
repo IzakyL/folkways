@@ -16,6 +16,8 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 import net.minecraft.world.phys.Vec3;
 
 public final class LauncherBlockEntity extends BlockEntity {
+    private static final int RELOAD_INTERVAL = 40;
+
     private boolean powered;
     private int opening;
     private StructureBlockInfo contained;
@@ -119,12 +121,16 @@ public final class LauncherBlockEntity extends BlockEntity {
     void tick() {
         if (level == null || !DropPodLauncher.lower(getBlockState())) return;
         if (opening > 0) opening--;
-        if (level.isClientSide()) return;
+        if (!(level instanceof ServerLevel server)) return;
         boolean signal = level.hasNeighborSignal(worldPosition) || level.hasNeighborSignal(worldPosition.above());
         if (signal && !powered) fire();
         if (powered != signal) {
             powered = signal;
             setChanged();
+        }
+        if (contained == null && opening == 0
+            && (server.getGameTime() + worldPosition.hashCode()) % RELOAD_INTERVAL == 0 && !blocked()) {
+            PodReload.tryLoad(server, this);
         }
     }
 
