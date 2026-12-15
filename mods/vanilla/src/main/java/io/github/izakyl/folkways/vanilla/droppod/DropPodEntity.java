@@ -5,6 +5,7 @@ import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.combat.api.CampSites;
 import io.github.izakyl.folkways.core.combat.api.ColonyDamage;
 import io.github.izakyl.folkways.core.combat.api.SupplyCrate;
+import io.github.izakyl.folkways.core.inventory.api.InventoryFeedback;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
@@ -77,7 +78,7 @@ public final class DropPodEntity extends Entity implements SupplyCrate {
 
     @Override
     public Optional<Container> crate(UUID owner) {
-        return landed() && kind() == PodBlock.Kind.SUPPLY && owner.equals(colony)
+        return isAlive() && landed() && kind() == PodBlock.Kind.SUPPLY && owner.equals(colony)
             ? Optional.of(supplies) : Optional.empty();
     }
 
@@ -98,6 +99,11 @@ public final class DropPodEntity extends Entity implements SupplyCrate {
         super(type, level);
         noPhysics = true;
         setNoGravity(true);
+        supplies.addListener(ignored -> {
+            if (level() instanceof ServerLevel server && landed() && isAddedToLevel()) {
+                InventoryFeedback.store(server, WorldPos.of(server, blockPosition()));
+            }
+        });
     }
 
     @Override
@@ -422,7 +428,9 @@ public final class DropPodEntity extends Entity implements SupplyCrate {
             return;
         }
         disembark();
-        if (kind() == PodBlock.Kind.EMPLACEMENT) {
+        if (kind() == PodBlock.Kind.SUPPLY) {
+            PodInventory.landed(server, this);
+        } else if (kind() == PodBlock.Kind.EMPLACEMENT) {
             try {
                 if (!cargo().isEmpty()) {
                     io.github.izakyl.folkways.vanilla.droppod.liberate.LiberatePayload.deliver(
