@@ -211,6 +211,11 @@ final class FacilityCard implements UnitWindow.Panel, CardView.Host {
         return Math.max(width, Window.compactTitleWidth(title())) + FRAME_WIDTH;
     }
 
+    /** As wide as {@link #preferredWidth()}, and wide enough for the whole name beside this many title actions. */
+    public float preferredWidth(int titleActions) {
+        return Math.max(preferredWidth(), Window.compactTitleWidth(title(), titleActions) + FRAME_WIDTH);
+    }
+
     @Override
     public boolean press(String token) {
         if (view == null || !token.startsWith("facility.")) {

@@ -161,7 +161,8 @@ final class UnitWindow {
 
         @Override
         public float width() {
-            return panel instanceof FacilityCard card ? card.preferredWidth() : Dock.WIDTH;
+            // Its pin stands in the title bar beside the name, which must not be cut short for it.
+            return panel instanceof FacilityCard card ? card.preferredWidth(titleActions().size()) : Dock.WIDTH;
         }
 
         @Override
