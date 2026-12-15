@@ -1,6 +1,6 @@
 import { defineTask, javaTask, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 
-// A real Folkways Camps camp, filed against the colony like any spawned one so it alerts, offers its loot and
+// A camp from Hostile Camps, filed against the colony like any spawned one so it alerts, offers its loot and
 // decays once cleared. The director picks a random spot on its spawn ring; reflection seats it where the
 // cameras are, through the same placement the director uses.
 export type Camp = { camp: string; core: number[]; stage: number; modules: string[]; chests: number[][];
@@ -40,7 +40,7 @@ export const CAMP = defineTask<Record<string, unknown>, Camp>({
 var args = Args.of(ctx);
 var level = ctx.server().overworld();
 var server = ctx.server();
-var pkg = "io.github.izakyl.folkways.camps.";
+var pkg = "io.github.izakyl.folkways.hostilecamps.";
 var dataClass = Class.forName(pkg + "CampsData");
 var data = method(dataClass, "of").invoke(null, server);
 var camps = (Map<UUID, Object>) field(dataClass, "camps").get(data);
@@ -52,7 +52,7 @@ var random = RandomSource.create(73);
 Object camp;
 String op = args.string("op");
 if (op.equals("spawn")) {
-    var id = ResourceLocation.parse("folkways_camps:bandit_camp");
+    var id = ResourceLocation.parse("folkways_hostile_camps:bandit_camp");
     var def = defs.get(id);
     var modules = (List<ResourceLocation>) method(def.getClass(), "draw").invoke(def, 0, random);
     var moduleClass = Class.forName(pkg + "CampModule");

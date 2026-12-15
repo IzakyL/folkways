@@ -4,7 +4,7 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 
-/** Server-side landing and loot hooks for the optional Camps module. */
+/** Server-side landing and loot hooks for the optional Hostile Camps module. */
 public final class CampSites {
     private static Provider provider;
 

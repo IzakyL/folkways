@@ -7,7 +7,7 @@ FILM = ROOT / "film"
 # Source, in point, source length, cut length, chapter, caption.
 SHOTS = [
     ("sortie/overview", .6, 8.4, 6, "FOLKWAYS · DIORAMA    /    俯瞰", "从地图一路拉近到云帆号"),
-    ("sortie/camp", .3, 7, 4.5, "FOLKWAYS · CAMPS    /    营地", "聚落附近冒出一座匪营，慢慢扩建"),
+    ("sortie/camp", .3, 7, 4.5, "FOLKWAYS · HOSTILE CAMPS    /    敌对营地", "聚落附近冒出一座匪营，慢慢扩建"),
     ("sortie/order", .6, 6.3, 4.5, "01    /    舵令", "选中飞艇，右键指定目的地"),
     ("sortie/arrival", .2, 7, 4, "CREATE · AERONAUTICS", "云帆号压低高度，驶向营地"),
     ("sortie/aim", .6, 7.4, 6, "02    /    炮甲板", "在设施卡上点地面瞄准"),
@@ -19,7 +19,7 @@ SHOTS = [
     ("sortie/assault", .3, 7, 5.5, "", "出舱仍是同一支小队，按指令进攻"),
     ("sortie/supply", .4, 8.9, 5.5, "05    /    补给舱", "落地即是容器，队员就近自取"),
     ("sortie/loot", .2, 10, 6.5, "06    /    搜刮", "把营地箱子搬进空补给舱"),
-    ("sortie/cleared", .2, 4, 3, "", "搬空之后，营地随之消失"),
+    ("sortie/cleared", .2, 4, 3, "", "刷怪笼全毁，营地就此清剿"),
     ("sortie/return", .6, 6.3, 3.5, "07    /    撤离", "再下舵令，飞回小队上空"),
     ("sortie/lower", .5, 4, 3, "", "救援绞车：放下"),
     ("sortie/basket", .3, 6, 3.5, "", ""),
