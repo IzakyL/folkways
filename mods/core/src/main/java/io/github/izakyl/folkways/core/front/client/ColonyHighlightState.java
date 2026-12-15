@@ -13,6 +13,7 @@ import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyPath;
 import io.github.izakyl.folkways.core.front.engine.item.HeldBook;
 import io.github.izakyl.folkways.core.front.engine.net.ColonyOverviewPacket;
+import io.github.izakyl.folkways.core.front.engine.net.Placards;
 import io.github.izakyl.folkways.core.front.engine.net.RequestColonyOverviewPacket;
 import io.github.izakyl.folkways.core.front.engine.net.ZoneSnapshot;
 import io.github.izakyl.folkways.core.front.ui.UiRegistrations;
@@ -80,6 +81,8 @@ public final class ColonyHighlightState {
     /** Where a facility's card stands from its site's lower corner, when the facility says so. */
     private static final Map<UUID, Vec3> STANDS = new HashMap<>();
     private static final Map<UUID, Vec3> CONTROL_STANDS = new HashMap<>();
+    /** The building or ship each facility stands in, whose readings fold into one card from above. */
+    private static final Map<UUID, Placards.Group> GROUPS = new HashMap<>();
     private static final List<Placard> PLACARDS = new ArrayList<>();
     // How many zone outlines the last world frame drew, read by what checks the overlays reach the screen.
     private static int outlinesDrawn;
@@ -118,7 +121,9 @@ public final class ColonyHighlightState {
         SITES.clear();
         STANDS.clear();
         CONTROL_STANDS.clear();
+        GROUPS.clear();
         packet.notes().forEach(note -> {
+            note.group().ifPresent(group -> GROUPS.put(note.id(), group));
             NOTES.put(note.id(), note.build());
             CONTROL_NOTES.put(note.id(), note.control());
             if (note.warns()) {
@@ -665,9 +670,18 @@ public final class ColonyHighlightState {
         card(anchor, lines, camera, WorldCards.Look.PLACARD, Optional.empty());
     }
 
-    /** The facility whose control-side reading was visible at this point in the last world frame. */
+    /**
+     * The facility whose control-side reading shows at this point, in the layout last drawn as the camera stands now;
+     * a group's card or an edge marker is no facility's.
+     */
     public static Optional<UUID> controlCardAt(double x, double y) {
-        return controlling() ? WorldCards.controlCardAt(x, y) : Optional.empty();
+        return controlling() ? ControlReadings.at(x, y).flatMap(hit -> hit instanceof ControlReadings.Hit.Facility
+            facility ? Optional.of(facility.id()) : Optional.empty()) : Optional.empty();
+    }
+
+    /** Opens or folds a group's card, or follows an edge marker, clicked from above; false when it is neither. */
+    public static boolean pressControlCard(double x, double y) {
+        return controlling() && ControlReadings.press(x, y);
     }
 
     private static void card(Vec3 anchor, List<Line> lines, Vec3 camera, WorldCards.Look look,
@@ -679,7 +693,10 @@ public final class ColonyHighlightState {
         if (!rows.isEmpty()) {
             float scale = Overhead.on() ? Math.max(CARD_SCALE, (float) anchor.distanceTo(camera) * SCALE_PER_BLOCK)
                 : CARD_SCALE;
-            WorldCards.queue(anchor, rows, scale, look, camera, controlling() ? facility : Optional.empty());
+            // In control mode, a reading warns when the facility is wrong or its card says what stands in the way.
+            WorldCards.queue(anchor, rows, scale, look, camera, controlling() ? facility.map(id ->
+                new ControlReadings.Tag(id, Optional.ofNullable(GROUPS.get(id)), WARNS.contains(id)
+                    || lines.stream().anyMatch(Line.Blocked.class::isInstance))) : Optional.empty());
         }
     }
 
@@ -725,6 +742,7 @@ public final class ColonyHighlightState {
         SITES.clear();
         STANDS.clear();
         CONTROL_STANDS.clear();
+        GROUPS.clear();
         PLACARDS.clear();
         activeColonyId = null;
         requestCooldown = 0;
