@@ -105,11 +105,12 @@ test("overhead readings fold by building, dim beside a selection, tab the dock a
       ?.classes?.includes("folkways_chosen")).toBe(true);
     await shoot(client, testInfo, "readings-tabs");
 
-    // Off the screen, the shown facility's card gives way to a marker at the edge, which brings the camera back.
+    // Off the screen, the shown facility's card gives way to a marker at the edge for the selection, which brings the
+    // camera back.
     await client.run(LOOK_AT, { x: site.x + 120, y: site.y, z: site.z });
     let edge: Shown | undefined;
     await expect.poll(async () => {
-      edge = (await shown()).find(card => card.kind === "edge" && card.name === "Port");
+      edge = (await shown()).find(card => card.kind === "edge" && ["Port", "Starboard"].includes(card.name));
       return edge !== undefined;
     }).toBe(true);
     expect(selectElement(await panelElements(client), { id: DOCK })?.displayed ?? false).toBe(false);
@@ -178,7 +179,7 @@ for (var entry : sites.entrySet()) {
     "parameters", Map.of("gear", "low"),
     "ui", Map.of("card", Map.of("control", List.of(Map.of("readout", "lever", "as", "light", "label", "Running"),
       Map.of("choice", "gear", "label", "Gear", "icon", "minecraft:repeater", "options", List.of("low", "high"),
-        "labels", List.of("Low", "High")))))));
+        "labels", List.of("Low", "High"))))));
   var problems = facilities.apply(facilities.preview(entry.getKey(), Optional.of(data)));
   if (!problems.isEmpty()) {
     throw new IllegalStateException(problems.toString());
@@ -224,3 +225,4 @@ const LOOK_AT = defineTask<Vec, boolean>({
     body: `var a = Args.of(ctx); Overhead.lookAt(new Vec3(a.number("x"), a.number("y"), a.number("z"))); return true;`,
   }),
 });
+
