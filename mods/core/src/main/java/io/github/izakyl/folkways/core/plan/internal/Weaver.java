@@ -1001,6 +1001,13 @@ public final class Weaver {
                     continue;
                 }
             }
+            // Undoing the consumer would cancel its booked run and free partial output. If only
+            // reachability changed, keep the booking. deliverBooked checks locality on completion.
+            if (pools.values().stream().anyMatch(pool -> !Collections.disjoint(pool.consumers, group))
+                    && Fitness.anyone(crew, new Fitness.Work(work.steps(), work.bound(), work.cells(),
+                        hand -> !hand.personalOnly()))) {
+                continue;
+            }
             Set<Expansion> grown = new LinkedHashSet<>();
             for (UUID member : group) {
                 grown.add(grownBy.get(member));
