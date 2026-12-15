@@ -1,4 +1,4 @@
-load("folkways_vanilla:ship_kit.star", "CASING", "COPPER", "LAMP", "RIGHT", "across", "axis_of", "door", "doorway",
+load("folkways_vanilla:ship_kit.star", "BRASS", "COPPER", "LAMP", "RIGHT", "across", "axis_of", "door", "doorway",
      "hull", "way")
 
 # The ship's power room: a portable engine burns fuel fed through the hopper above it and turns a gearbox that
@@ -29,7 +29,7 @@ def draw(site):
                across(site, -2, 0, 4): "create:shaft[axis=%s]" % sideways,
                across(site, 2, 0, 4): "create:shaft[axis=%s]" % sideways}
     parts = hull(site, 3, 5, 3, keep = doorway(site) + list(outlets.keys()),
-                 windows = {"left": [1], "right": [1]}, plinth = CASING)
+                 windows = {"left": [1], "right": [1]}, plinth = BRASS)
     parts.extend(door(site))
     parts.append(blocks("engine", {across(site, 0, 0, 3): "simulated:orange_portable_engine[facing=%s,lit=false]"
                                    % forward}, labels = ["engine"]))

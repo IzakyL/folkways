@@ -4,15 +4,13 @@ WAYS = {"north": (0, -1), "east": (1, 0), "south": (0, 1), "west": (-1, 0)}
 RIGHT = {"north": "east", "east": "south", "south": "west", "west": "north"}
 BACK = {"north": "south", "east": "west", "south": "north", "west": "east"}
 
-# The airship palette every module is drawn in: a spruce hull framed in dark oak, machinery in Create casings with
-# copper and brass accents, framed windows and hanging lanterns.
+# The airship palette every module is drawn in: a gondola of dark oak panels and iron-framed window bands between a
+# riveted iron sill and a copper cornice, on a copper-edged floor, with machinery in Create casings and brass accents.
 PLANK = "minecraft:spruce_planks"
 TRIM = "minecraft:dark_oak_planks"
-POST = "minecraft:stripped_dark_oak_log[axis=y]"
-WINDOW = "create:spruce_window"
+POST = "create:industrial_iron_block"
+WINDOW = "create:industrial_iron_window"
 GLASS = "create:framed_glass"
-EAVE = "minecraft:dark_oak_stairs"
-RIDGE = "minecraft:dark_oak_slab[type=bottom]"
 DOOR = "minecraft:spruce_door"
 CASING = "create:andesite_casing"
 BRASS = "create:brass_casing"
@@ -37,53 +35,20 @@ def across(site, r, u, f):
     rx, rz = WAYS[RIGHT[way(site)]]
     return point(r * rx + f * fx, u, r * rz + f * fz)
 
-def roof(site, low, high, back, front, base):
-    """A hipped roof of dark oak stairs over the box from (low, back) to (high, front), its eaves at height base:
-    each course steps in by one cell, and a slab ridge closes the top."""
-    laid = {}
-    k = 0
-    for _ in range(0, 8):
-        l, h, b, t = low + k, high - k, back + k, front - k
-        if l > h or b > t:
-            break
-        u = base + k
-        if l == h or b == t:
-            for r in range(l, h + 1):
-                for f in range(b, t + 1):
-                    laid[across(site, r, u, f)] = RIDGE
-            break
-        for r in range(l, h + 1):
-            for f in range(b, t + 1):
-                if r != l and r != h and f != b and f != t:
-                    continue
-                ends = (r == l or r == h) and (f == b or f == t)
-                if ends:
-                    laid[across(site, r, u, f)] = TRIM
-                    continue
-                if r == l:
-                    inward = RIGHT[way(site)]
-                elif r == h:
-                    inward = left(site)
-                else:
-                    inward = way(site) if f == b else BACK[way(site)]
-                laid[across(site, r, u, f)] = "%s[facing=%s,half=bottom]" % (EAVE, inward)
-        k += 1
-    return laid
-
-def hull(site, width, depth, height, keep = [], windows = {}, plinth = TRIM):
-    """A closed room in the airship palette, `width` wide (centred on the origin), `depth` deep and `height` tall
-    inside, with a doorway in its back wall at the origin. Dark oak posts stand at the corners on a plinth course,
-    a dark oak beam runs under a hipped roof, and `windows` maps a wall ("left", "right", "front") to the heights
-    its window band fills. Cells in keep are left for the module's own fittings."""
+def hull(site, width, depth, height, keep = [], windows = {}, plinth = POST):
+    """A closed compartment in the airship palette, `width` wide (centred on the origin), `depth` deep and `height`
+    tall inside, with a doorway in its back wall at the origin. Iron frames stand at the corners on an iron sill and
+    a copper-edged floor, a copper cornice runs under a flat ceiling framed in iron, and `windows` maps a wall ("left", "right", "front")
+    to the heights its window band fills. Cells in keep are left for the module's own fittings."""
     half = width // 2
     low, high = -half - 1, width - half
     laid = {}
     for f in range(0, depth + 1):
         for r in range(low, high + 1):
             border = r == low or r == high or f == 0 or f == depth
-            laid[across(site, r, -1, f)] = TRIM if border else PLANK
+            laid[across(site, r, -1, f)] = COPPER if border else PLANK
+            laid[across(site, r, height, f)] = POST if border else TRIM
             if not border:
-                laid[across(site, r, height, f)] = PLANK
                 continue
             corner = (r == low or r == high) and (f == 0 or f == depth)
             side = "left" if r == low else "right" if r == high else "front" if f == depth else "back"
@@ -91,20 +56,18 @@ def hull(site, width, depth, height, keep = [], windows = {}, plinth = TRIM):
                 if corner:
                     block = POST
                 elif u in windows.get(side, []):
-                    block = GLASS if side == "front" else WINDOW
+                    block = WINDOW
                 elif u == 0:
                     block = plinth
                 elif u == height - 1 and height > 2:
-                    block = TRIM
+                    block = COPPER
                 else:
-                    block = PLANK
+                    block = TRIM
                 laid[across(site, r, u, f)] = block
-    top = {at: state for at, state in laid.items() if at.y == height}
-    top.update(roof(site, low, high, 0, depth, height))
     parts = []
     for role, cells in [("floor", {at: state for at, state in laid.items() if at.y < 0}),
                         ("wall", {at: state for at, state in laid.items() if at.y >= 0 and at.y < height}),
-                        ("roof", top)]:
+                        ("ceiling", {at: state for at, state in laid.items() if at.y == height})]:
         cells = {at: state for at, state in cells.items() if at not in keep}
         if cells:
             parts.append(blocks(role, cells))

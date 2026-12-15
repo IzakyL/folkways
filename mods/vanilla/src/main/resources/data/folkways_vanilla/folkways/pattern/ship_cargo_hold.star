@@ -14,7 +14,7 @@ def ports(site):
 
 def draw(site):
     length = site.count("length")
-    parts = hull(site, 3, length + 2, 3, keep = doorway(site))
+    parts = hull(site, 3, length + 2, 3, keep = doorway(site), windows = {"front": [1]})
     parts.extend(door(site))
     # A single-wide vault can be three blocks long. Rotation can put its controller at either end.
     vault = "create:item_vault[axis=%s]" % axis_of(way(site))

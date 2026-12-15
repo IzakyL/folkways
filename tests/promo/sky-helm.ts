@@ -6,7 +6,7 @@ type Ship = { colony: string; structure: string };
 /** Fit the drives while the hull is held at its assembly pose. Give the bearings time to assemble their sails. */
 export async function stageHelm(server: MinecraftServer, colony: string, origin: Vec, structure: string) {
   const linked = await server.run(INSTALL, { colony, structure, origin: [origin.x, origin.y, origin.z] });
-  if (linked !== 12) throw new Error(`Expected twelve helm terminals, found ${linked}`);
+  if (linked !== 18) throw new Error(`Expected eighteen helm terminals, found ${linked}`);
   await tick.sprint(server, 30);
   return server.run(INSPECT, { colony, structure, board: true });
 }
@@ -37,6 +37,8 @@ const INSTALL = defineTask<Ship & { origin: number[] }, number>({
       "io.github.izakyl.folkways.vanilla.person.PersonBody",
       "io.github.izakyl.folkways.vanilla.person.PersonContent",
       "com.simibubi.create.content.kinetics.motor.CreativeMotorBlockEntity",
+      "com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollValueBehaviour",
+      "dev.eriksonn.aeronautics.content.blocks.hot_air.hot_air_burner.HotAirBurnerBlockEntity",
       "net.minecraft.core.Direction",
       "net.minecraft.core.registries.BuiltInRegistries",
       "net.minecraft.nbt.CompoundTag",
@@ -56,41 +58,38 @@ var coords = args.list("origin");
 var world = new BlockPos(((Number) coords.get(0)).intValue(), ((Number) coords.get(1)).intValue(),
     ((Number) coords.get(2)).intValue());
 var deck = ship.storage(BlockPos.containing(ship.toLocal(world.getCenter())));
-if (!Shipyards.reserve(level, ship.id(), deck.offset(-22, -8, -22), new BlockPos(45, 16, 45))) {
-    throw new IllegalStateException("No room for the outboard drives");
+if (!Shipyards.reserve(level, ship.id(), deck.offset(-46, -4, -18), new BlockPos(92, 42, 36))) {
+    throw new IllegalStateException("No room for the drives");
 }
 var terminals = new ArrayList<BlockPos>();
 
-// The pilot models gravity and thrust. Remove passive lift and the free-running stern screws.
-var levitite = state("aeronautics:levitite").getBlock();
-for (int x = -20; x <= 20; x++) for (int z = -4; z <= 4; z++) for (int y = -8; y <= -7; y++) {
-    var at = deck.offset(x, y, z);
-    if (level.getBlockState(at).is(levitite)) {
-        level.setBlockAndUpdate(at, Blocks.DARK_OAK_PLANKS.defaultBlockState());
-    }
+// A burner under each gas cell, standing in the envelope's floor. They straddle the hull's centre of mass along and
+// across it, so the helm can trim the hull level by throttling them. The terminal hangs under each burner, on the
+// gondola roof or in the keel girder.
+for (int[] cell : new int[][] {{-31, 1}, {-22, 0}, {-13, 1}, {-4, -2}, {-4, 2}, {4, -2}, {4, 2}, {13, 0}, {22, 1}, {31, 0}}) {
+    int x = cell[0], z = cell[1], y = 6;
+    while (y < 28 && !BuiltInRegistries.BLOCK.getKey(level.getBlockState(deck.offset(x, y, z)).getBlock()).getPath().endsWith("_envelope")) y++;
+    var burner = deck.offset(x, y, z);
+    level.setBlockAndUpdate(burner, state("aeronautics:adjustable_burner"));
+    // Each burner fills as much of its cell as the burner allows, so the cells carry the hull.
+    var hot = (HotAirBurnerBlockEntity) level.getBlockEntity(burner);
+    hot.getBehaviour(ScrollValueBehaviour.TYPE).setValue(Integer.MAX_VALUE);
+    var terminal = burner.below();
+    level.setBlockAndUpdate(terminal, ControlHub.TERMINAL.get().defaultBlockState()
+        .setValue(BlockStateProperties.FACING, Direction.DOWN));
+    terminals.add(terminal);
 }
-for (int sign : new int[] {-1, 1}) {
-    level.removeBlock(deck.offset(-23, -3, 4 * sign), false);
-    level.setBlockAndUpdate(deck.offset(-22, -3, 4 * sign), Blocks.STRIPPED_BIRCH_WOOD.defaultBlockState());
+// Fore nacelles pull and aft nacelles push. Thruster pods at bow and stern turn the hull and slide it sideways.
+for (int side : new int[] {-1, 1}) {
+    terminals.add(drive(level, deck.offset(6, 8, 13 * side), Direction.EAST, 3, 96));
+    terminals.add(drive(level, deck.offset(-10, 8, 13 * side), Direction.WEST, 3, 96));
 }
-
-// Four timber booms with a vertical lift rotor and two independent steering propellers on each.
-for (int fore : new int[] {-1, 1}) for (int side : new int[] {-1, 1}) {
-    for (int x = 11; x <= 18; x++) for (int z = 5; z <= 16; z++) {
-        if ((z < 11 && (x < 14 || x > 16)) || (z >= 14 && x != 15)) continue;
-        boolean band = z == 9 || z == 13 || z == 16;
-        var beam = band ? Blocks.WAXED_CUT_COPPER : Blocks.STRIPPED_DARK_OAK_WOOD;
-        level.setBlockAndUpdate(deck.offset(fore * x, -2, side * z), beam.defaultBlockState());
-    }
-    var lift = deck.offset(15 * fore, -1, 16 * side);
-    terminals.add(drive(level, lift, Direction.UP, 5, -90));
-    terminals.add(drive(level, deck.offset(17 * fore, -3, side * 12),
-        fore > 0 ? Direction.EAST : Direction.WEST, 2, 96));
-    terminals.add(drive(level, deck.offset(12 * fore, -3, side * 12),
-        side > 0 ? Direction.SOUTH : Direction.NORTH, 2, 96));
+for (int[] pod : new int[][] {{34, 6}, {-27, 4}}) {
+    terminals.add(drive(level, deck.offset(pod[0], pod[1], 1), Direction.SOUTH, 2, 96));
+    terminals.add(drive(level, deck.offset(pod[0], pod[1], -1), Direction.NORTH, 2, 96));
 }
 
-var helm = deck.offset(-14, 6, 0);
+var helm = deck.offset(11, 1, -4);
 level.setBlockAndUpdate(helm, ControlHub.TYPEWRITER.get().defaultBlockState()
     .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST));
 level.setBlockAndUpdate(helm.west(), state("create:brown_seat"));
@@ -139,7 +138,7 @@ static BlockPos drive(ServerLevel level, BlockPos at, Direction axis, int radius
         // Alternating sweeps make the rotors readable while spinning, even from directly above.
         boolean vane = Math.abs(i) > Math.abs(j) ? i * j >= 0 : i * j < 0;
         String sail = r2 >= radius * radius ? "create:red_sail"
-            : r2 <= 2 ? "create:yellow_sail" : vane ? "create:cyan_sail" : "create:white_sail";
+            : r2 <= 2 ? "create:gray_sail" : vane ? "create:brown_sail" : "create:light_gray_sail";
         level.setBlockAndUpdate(hub.relative(out, i).relative(across, j),
             state(sail).setValue(BlockStateProperties.FACING, axis));
     }

@@ -20,7 +20,8 @@ def draw(site):
     chassis = "create:linear_chassis[axis=%s]" % axis
     floor = {across(site, r, -1, f): chassis for r in range(-1, 2) for f in range(3, 6)}
     drive = {across(site, -4, 3, 4): "create:shaft[axis=%s]" % axis}
-    parts = hull(site, 7, 7, 4, keep = doorway(site) + list(floor.keys()) + list(drive.keys()))
+    parts = hull(site, 7, 7, 4, keep = doorway(site) + list(floor.keys()) + list(drive.keys()),
+                 windows = {"front": [1, 2]})
     parts.extend(door(site))
     parts.append(blocks("drive", drive, labels = ["drive", "rotation_consumer"]))
     parts.append(blocks("basket", floor))

@@ -13,7 +13,7 @@ lang = {
 
 def ports(site):
     return [port("door", "walk", "south", point(0, 0, 0)),
-            port("roof_mount", "mount", "up", point(0, 6 if site.flag("gantry") else 5, -2))]
+            port("roof_mount", "mount", "up", point(0, 6 if site.flag("gantry") else 4, -2))]
 
 def draw(site):
     parts = hull(site, 5, 5, 3, keep = doorway(site),
@@ -30,8 +30,9 @@ def draw(site):
                         labels = ["helm"]))
     parts.append(blocks("seat", {across(site, 0, 0, 3): "create:brown_seat"}, labels = ["seat"]))
     parts.append(blocks("lamps", {across(site, -1, 2, 2): LAMP, across(site, 1, 2, 2): LAMP}))
-    # Lift the mounting plane clear of a neighbouring corridor's roof so the balloon can overhang it.
-    if site.flag("gantry"):
-        parts.append(blocks("gantry", {across(site, r, 6, f): BRASS if r in [-1, 1] else COPPER
-                                        for r in [-1, 0, 1] for f in [2, 3]}))
+    # A brass pedestal on the flat ceiling carries the balloon's plate clear of the neighbouring rooms' ceilings. The
+    # gantry raises it two courses more, so the balloon also clears a conservatory's dome.
+    top = 6 if site.flag("gantry") else 4
+    parts.append(blocks("pedestal", {across(site, r, u, f): BRASS if r in [-1, 1] else COPPER
+                                      for r in [-1, 0, 1] for f in [2, 3] for u in range(4, top + 1)}))
     return parts

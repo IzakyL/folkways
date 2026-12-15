@@ -15,20 +15,24 @@ import { cinematicWorld, launchPromoPair, promoClip, sleepMs, take, type PromoPa
 import { campStatus, growCamp, postGuards, stageCamp, type Camp } from "./sky-camp";
 import { inspectHelm, stageHelm } from "./sky-helm";
 import { seatSquad, stageRooms, stations, stockRooms } from "./sky-rooms";
-import { FLIGHT, SORTIE_SCENE as SCENE, stageDeckHands } from "./sky-ship";
+import { FLIGHT, stageDeckHands } from "./sky-ship";
+import { BOUNDS, SORTIE_SCENE as SCENE } from "./sky-zeppelin";
 import { BLOCKS, COMMAND, FRAME, GROUND, LAND, PICK, PODS, READ, SIGNAL, SQUAD_ORDER, SQUAD_STATE, STEER } from "./sky-sortie";
 
 const ORIGIN = { x: -40, y: 128, z: 40 };
 // Open plains south of the lake, a short flight from the settlement.
 const CAMP = { x: 0, z: 96 };
-// Low enough for the winch and the pods, high enough for the gun to reach down at the camp.
-const CRUISE = 108;
+// Low enough for the winch and the pods, high enough for the gun to reach down at the camp. This is the hull's centre of
+// mass, which the envelope lifts well above the gondola floor.
+const CRUISE = 119;
 // Where each station stands relative to the hull's pose, measured on the level hull.
-const GUN = { x: 22.4, z: 0.7 };
-const RACK = { x: -7.2, z: -11.8 };
-const TUBES = [-6.0, -2.0, 3.9, 7.9];
-const TUBE_Z = 12.3;
-const WINCH = { x: -0.5, z: -12.1 };
+const GUN = { x: 17.6, z: 1.9 };
+const RACK = { x: -0.4, z: -4.1 };
+const TUBES = [-7.4, -3.4, 0.6, 4.6];
+const TUBE_Z = 5.9;
+const WINCH = { x: -7.4, z: -4.1 };
+// The middle of the keel corridor's floor in the gondola, relative to the hull's pose.
+const DECK = { x: 0.1, y: -9.8, z: 0.9 };
 
 type Vec = { x: number; y: number; z: number };
 
@@ -90,7 +94,9 @@ test("the airship raids a growing bandit camp near the settlement with its rooms
     const { colony_id } = await foundPromoColonyFast(server, player, scene.members);
     await stageDeckHands(server, player, colony_id, ORIGIN);
     await command("gamemode spectator " + player);
-    await command("sable assemble area -65 118 30 -4 137 50");
+    const corner = (at: number[]) => at.map((v, i) => v + [ORIGIN.x, ORIGIN.y, ORIGIN.z][i]).join(" ");
+    // The envelope makes this a large assembly, which outlasts a command's default timeout.
+    await world.command(server, `sable assemble area ${corner(BOUNDS.min)} ${corner(BOUNDS.max)}`, { timeoutMs: 120_000 });
     const { structure } = await runColonyTask(server, FLIGHT, { colony_id, speed: 0 });
     const camp = await stageCamp(server, colony_id, CAMP.x, CAMP.z);
     run.note("camp", camp);
@@ -190,7 +196,7 @@ test("the airship raids a growing bandit camp near the settlement with its rooms
     const helmOrder = async (name: string, target: { x: number; z: number }, frame: Vec & { yaw: number; pitch: number }) => {
       const at = await pose();
       await command("gamemode creative " + player);
-      await command(`tp ${player} ${at.x - 3} ${at.y + 2} ${at.z + 9}`);
+      await command(`tp ${player} ${at.x - 3} ${at.y + 2} ${at.z + 20}`);
       await advance(10);
       await camera.hud(client, true);
       await openRtsTool(client);
@@ -250,7 +256,7 @@ test("the airship raids a growing bandit camp near the settlement with its rooms
       const at = await pose();
       const target = keep();
       await command("gamemode creative " + player);
-      await command(`tp ${player} ${at.x - 2} ${at.y + 2} ${at.z + 9}`);
+      await command(`tp ${player} ${at.x - 2} ${at.y + 2} ${at.z + 20}`);
       await advance(10);
       await camera.hud(client, true);
       await openRtsTool(client);
@@ -338,7 +344,7 @@ test("the airship raids a growing bandit camp near the settlement with its rooms
       tracked = pods[1];
       // Launch is offered only to a commander standing aboard: on the deck, not hovering over it.
       await command("gamemode creative " + player);
-      await command(`tp ${player} ${at.x - 3} ${at.y + 1.5} ${at.z}`);
+      await command(`tp ${player} ${at.x + DECK.x - 3} ${at.y + DECK.y + 1.1} ${at.z + DECK.z}`);
       await server.run(LAND, { player });
       await tick.freeze(server, false);
       await sleepMs(2000);
@@ -486,7 +492,7 @@ test("the airship raids a growing bandit camp near the settlement with its rooms
       const drop = (await read("winch", 0, "lower")).basket?.match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [basket[0], 0, basket[1]];
       basket = [drop[0], drop[2]];
       await command("gamemode creative " + player);
-      await command(`tp ${player} ${at.x - 2} ${at.y + 2} ${at.z + 9}`);
+      await command(`tp ${player} ${at.x - 2} ${at.y + 2} ${at.z + 20}`);
       await advance(10);
       await camera.hud(client, true);
       await openRtsTool(client);
