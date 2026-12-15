@@ -34,10 +34,13 @@ public final class CrewSelection {
         UnitGroups.of(colony).ofResident(resident).ifPresent(group -> group.remove(resident));
     }
 
-    /** A resident riding a single-seat vehicle as a passenger leaves direct command; its squad stands down but keeps it. */
+    /** Boarding redirects selection to the vehicle. Leave squad orders in place for disembarkation. */
     public static void ride(Colony colony, UUID resident) {
-        release(colony, resident);
-        UnitGroups.of(colony).ofResident(resident).ifPresent(UnitGroup::release);
+        if (UnitGroups.of(colony).ofResident(resident).isPresent()) {
+            CombatSelectionOwnership.of(colony).passenger(resident);
+        } else {
+            release(colony, resident);
+        }
     }
 
     /** The selected residents ride as one squad, kept and remembered as aboard the vehicle. */

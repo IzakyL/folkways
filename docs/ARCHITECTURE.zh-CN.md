@@ -105,6 +105,10 @@ sealed interface Contribution {
 设施的贡献加入跳跃边、改变边能不能走。边按真实步行速度计时，在 `folkways_core:fast_walk` 标签的方块上更快，
 所以居民偏爱走铺过的路；方块变化会撤销受影响的边。
 
+规划器按路网的连通区域分配工作，居民只在自己所在的区域内干活和搬运物资。跨区域通道一旦接通，两地就合为一区。
+通道中断后，规划器会等待一小段时间再拆分区域，以免短暂的中断打乱计划。受小队指挥的居民需要个人补给时，
+会自行前往本区域内最近的有货仓库取用。区域内没有存货时，需求会保持未满足状态。
+
 ### 施工与图纸
 
 `core/build` 把图纸变成世界里的方块。图纸包括蓝图（截取或上传的结构）和 pattern：用 Starlark 写的 CGA 风格形状文法，
@@ -148,6 +152,8 @@ record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // 连�
   `ShipAssemblies` 逻辑。`ShipEditorPackets` 把结果存到玩家的蓝图架；已建成的船则交给 `ShipConstruction.edit`。
   安装 Sable 时，`SableBalance` 按 Sable 自己的方块质量求和，在检查中显示质量与质心。
 - **终端**：完工舱室带 `terminal` 标签的接收器无线连接到同一艘船上最近的带 `helm` 标签的不记名打字机，保留已有连接。
+- **设施控制**。图案中标有信号适配器路径或 `facility` 的方块通过 `RoutineCards.signals` 提供操作卡。
+  脉冲信号对应按钮，三轴向量信号可在地面选点。`Reading.worldPoint` 将 XYZ 读数标为世界坐标，选中设施时显示对应标记。
 - **自动驾驶**将聚落标记的驾驶台作为运行时设施显示在**控制**模式中。可选中整个船体，设施只占用驾驶台和座位。
   飞行命令沿用不记名打字机的值守岗位。就座居民持有动力终端租约，直到飞行结束或离座。`HelmFlight` 检查已连接的
   燃烧器和螺旋桨轴承，`AirshipPilot` 用离散 LQR 计算修正量，`PriorityFit` 将力和力矩分配给各终端。飞行任务不存档。

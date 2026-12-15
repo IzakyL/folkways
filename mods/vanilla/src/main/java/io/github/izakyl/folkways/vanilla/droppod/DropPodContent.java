@@ -102,6 +102,7 @@ public final class DropPodContent {
         RECIPES.register(bus);
         Vehicles.register(new LauncherVehicles());
         GateControl.install();
+        PodInventory.install(bus);
         io.github.izakyl.folkways.core.work.api.Seating.register(
             net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "crew_pod"),
             io.github.izakyl.folkways.core.work.api.Seating.SPECIFIC, new PodSeating());

@@ -84,6 +84,11 @@ public final class Controls {
         adapters = List.copyOf(next);
     }
 
+    /** A pattern can mark a station with the path of the adapter supplying its signals. */
+    public static boolean signalLabel(String label) {
+        return adapters.stream().anyMatch(entry -> entry.owner().getPath().equals(label));
+    }
+
     static boolean loaded(ServerLevel level, WorldPos pos) {
         return pos.in(level) && level.isLoaded(pos.block(level));
     }

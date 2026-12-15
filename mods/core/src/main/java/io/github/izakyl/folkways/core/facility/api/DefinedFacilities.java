@@ -260,6 +260,15 @@ public final class DefinedFacilities {
         return facilities.get(fare.facility().name()).rides.queue(fare, hop, body, level.getGameTime());
     }
 
+    // Runtime definitions own their cells without installing a persistent facility's projections.
+    static Optional<UUID> runtimeOwner(ServerLevel level, Facility facility) {
+        if (!(facility instanceof FacilityDefinition definition)) return Optional.empty();
+        return all(level.getServer()).filter(service -> {
+            var entry = service.runtimeEntries.get(definition.name());
+            return entry != null && entry.facility.id().equals(definition.id());
+        }).map(service -> service.colony.id()).findFirst();
+    }
+
     static Stream<FacilityDefinition> forOwnership(ServerLevel level) {
         return all(level.getServer()).flatMap(service ->
             Stream.concat(service.facilities.values().stream(), service.runtimeEntries.values().stream()))

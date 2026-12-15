@@ -41,6 +41,10 @@ Folkways 是面向 **Minecraft 1.21.1 / NeoForge** 的殖民地模组。
 | Folkways Talk      | `mods/talk`      | Core；客户端和服务器都需安装                      | 反映殖民地生活的居民对话                                                                   |
 | Folkways Camps | `mods/camps` | Core | 活跃殖民地附近的敌对营地，按生物群系使用不同图纸，分三阶段扩建，含刷怪笼与战利品 |
 
+营地受损、附近发生爆炸或乘员在附近空降时，营地会进入警戒状态，持续派出援军。摧毁所有刷怪笼即可清除营地。
+选中附近的小队，点击**搜刮营地**，小队会把箱中的战利品搬到附近的聚落仓库、货舱或已落地的补给舱。
+清除后，箱子被搬空或经过十分钟，营地便会逐步消失，剩余战利品也会随之消失。
+
 第三方模组联动内置于 Core 和 Vanilla，见[模组联动](INTEGRATIONS.zh-CN.md)。从以前以独立 jar 发布联动的构建升级时，请移除旧的
 `folkways-golems-*.jar`、`folkways-epicfight-*.jar`、`folkways-carving-*.jar`、`folkways-chiselsandbits-*.jar`、
 `folkways-cookery-*.jar`、`folkways-carts-*.jar`、`folkways-firearms-*.jar` 和 `folkways-create-*.jar`。
@@ -75,6 +79,7 @@ Core 已内置 Ponder、Flywheel 和 Starlark 解释器。
    在**控制**中，每个设施都带一张读数：远处是一个点，近一些是一行，靠近或**置顶**后是完整卡片，告警排在最前。
    同一建筑或飞艇的设施合成一张卡，点击后展开；告警、选中或置顶的设施在屏幕外时会在屏幕边缘标出；选中一个设施时其余读数压暗。
    按住 Shift 点击可加选设施，每个设施是旁边卡片上的一个标签页。
+   在**控制**模式下选中设施，即可在世界中看到它的位置标记。设施卡上的位置输入可直接在世界中选点。
 
 面板的**教程**页提供各个系统的游戏内教程。
 

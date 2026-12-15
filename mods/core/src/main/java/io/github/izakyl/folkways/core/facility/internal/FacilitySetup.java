@@ -8,6 +8,7 @@ import io.github.izakyl.folkways.core.facility.api.Lease;
 import io.github.izakyl.folkways.core.facility.api.Deposit;
 import io.github.izakyl.folkways.core.facility.api.MoveTo;
 import io.github.izakyl.folkways.core.facility.api.Routines;
+import io.github.izakyl.folkways.core.facility.api.RuntimeFacilities;
 import io.github.izakyl.folkways.core.facility.api.WriteSequence;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.shell.neoforge.VanillaControls;
@@ -24,6 +25,7 @@ public final class FacilitySetup {
     public static void install(IEventBus modBus) {
         Lease.install();
         Facilities.install();
+        RuntimeFacilities.registerStructures(SignalFacilities::loaded);
         FacilityDefinition.installGateProjection(FacilityGates::project);
         VanillaControls.install();
         VanillaLinkages.install();

@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.combat.api;
 
 import io.github.izakyl.folkways.core.card.api.notice.Notice;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.LinkedHashMap;
@@ -213,6 +214,16 @@ public final class Vehicles {
             stock = List.copyOf(stock);
             missingSeats = List.copyOf(missingSeats);
         }
+    }
+
+    /** A passenger stays with their squad while this vehicle carries them to the ground. */
+    public interface Launchable extends Provider {
+        /** A remote pulse, only while the occupied vehicle is ready for launch. */
+        Optional<Signal> launcher(Entity vehicle, Colony colony);
+    }
+
+    public static boolean carried(Body body) {
+        return body.mob().isPassenger() && of(body.mob().getVehicle()).orElse(null) instanceof Launchable;
     }
 
     public interface Provider {

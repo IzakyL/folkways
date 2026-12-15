@@ -4,7 +4,11 @@ import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.command.api.CrewSelection;
+import io.github.izakyl.folkways.core.facility.api.Controls;
+import io.github.izakyl.folkways.core.facility.api.Facilities;
+import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.resident.api.Body;
+import io.github.izakyl.folkways.core.world.api.Realm;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -12,10 +16,24 @@ import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 
-final class LauncherVehicles implements Vehicles.Provider {
+final class LauncherVehicles implements Vehicles.Launchable {
     @Override
     public boolean accepts(Entity entity) {
-        return entity instanceof DropPodEntity pod && pod.docked() && pod.kind() == PodBlock.Kind.CREW;
+        return entity instanceof DropPodEntity pod && pod.kind() == PodBlock.Kind.CREW
+            && (pod.docked() || pod.isVehicle());
+    }
+
+    @Override
+    public Optional<Signal> launcher(Entity vehicle, Colony colony) {
+        DropPodEntity pod = (DropPodEntity) vehicle;
+        if (!(vehicle.level() instanceof ServerLevel level) || !pod.docked() || !pod.isVehicle()
+            || pod.owner().filter(colony.id()::equals).isEmpty()) return Optional.empty();
+        return pod.anchor().filter(at -> at.realm() instanceof Realm.Frame && at.in(level))
+            .filter(at -> level.hasChunkAt(at.block(level)))
+            .filter(at -> Facilities.colonyAt(level, at).map(colony.id()::equals).orElse(true))
+            .flatMap(at -> Controls.signal(level, at, "fire"))
+            .filter(signal -> signal instanceof GateControl fire && fire.gate().loaded()
+                && !fire.gate().blocked() && fire.gate().pod().orElse(null) == pod);
     }
 
     @Override
@@ -39,10 +57,10 @@ final class LauncherVehicles implements Vehicles.Provider {
         return ((DropPodEntity) entity).owner();
     }
 
-    // The pod's one seat takes a single resident, who leaves direct command and keeps its squad to ride it.
+    // The pod carries a single resident without replacing the squad's orders.
     Vehicles.Result board(Entity entity, Body body) {
         DropPodEntity pod = (DropPodEntity) entity;
-        if (!(entity.level() instanceof ServerLevel level) || body.colonyId().isEmpty()
+        if (!(entity.level() instanceof ServerLevel level) || body.colonyId().isEmpty() || body.mob().isPassenger()
             || owner(entity).filter(id -> !body.colonyId().orElseThrow().equals(id)).isPresent()
             || pod.kind() != PodBlock.Kind.CREW || !pod.docked() || pod.getFirstPassenger() != null) {
             return Vehicles.Result.refused("unavailable");

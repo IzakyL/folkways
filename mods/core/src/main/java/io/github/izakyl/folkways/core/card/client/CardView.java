@@ -1303,7 +1303,9 @@ public final class CardView {
     // ---------------------------------------------------------------- shared
 
     private static Component label(Optional<Card.Label> label, String fallback) {
-        return label.map(Card.Label::component).orElseGet(() -> Component.literal(fallback));
+        return label.filter(Card.Label::translated)
+            .<Component>map(value -> Component.translatableWithFallback(value.text(), fallback))
+            .orElseGet(() -> Component.literal(label.map(Card.Label::text).orElse(fallback)));
     }
 
     private static Component nameOf(Card.Element element) {

@@ -122,6 +122,7 @@ public final class ColonyLabor implements WorkListener {
     final DebugHistory history = new DebugHistory();
     private final Salvage salvage = new Salvage();
     private final Kits kits = new Kits();
+    private final SquadSupply squadSupply;
     private final Survey survey = new Survey();
     private final Readout readout = new Readout();
     private final Stalls stalls = new Stalls();
@@ -162,6 +163,7 @@ public final class ColonyLabor implements WorkListener {
         pipeline = new Pipeline(inbox, new Planner(new Claims(), new Cooldowns(), colony.colonyId()), new Scheduler(),
             this::planningProblem);
         this.works = colony.works();
+        squadSupply = new SquadSupply(colony, id -> ending(id, Ending.DONE));
         this.dimension = dimension;
         execution = new WorkExecution(works, phases, personal, holdings, this::hands,
             new HoldingActions(level -> Optional.of(ColonyWays.of(colony, level)), (resident, item) -> {
@@ -203,12 +205,18 @@ public final class ColonyLabor implements WorkListener {
 
     @Override
     public void submitted(ResourceLocation owner, Grown work) {
-        inbox.raise(new Message.Submitted(owner, work));
+        if (!squadSupply.submitted(owner, work)) {
+            inbox.raise(new Message.Submitted(owner, work));
+        }
     }
 
     @Override
     public void withdrawn(ResourceLocation owner, UUID node) {
-        inbox.raise(new Message.Withdrawn(owner, node));
+        if (squadSupply.remove(node)) {
+            withdrawnGone.add(node);
+        } else {
+            inbox.raise(new Message.Withdrawn(owner, node));
+        }
     }
 
     @Override
@@ -290,6 +298,7 @@ public final class ColonyLabor implements WorkListener {
             phases.observeRefusals(this::failed);
             personal.observeRefusals((id, why) -> { });
             settle(level);
+            squadSupply.reconcile();
             advanceRuns(level);
             Set<UUID> roster = enrolled();
             runners.reconcile(this, roster);
@@ -351,6 +360,9 @@ public final class ColonyLabor implements WorkListener {
                 pipeline.applyReady(level);
             }
             tellEndings();
+            if (squadSupply.changed()) {
+                diagnose(diagnosis.unassigned());
+            }
             var facilityStalls = DefinedFacilities.of(colony()).map(facilities -> facilities.stalls(dimension)).orElseGet(List::of);
             stalls.changed(level.getGameTime(), facilityStalls).ifPresent(told -> works.stalled(dimension, told));
         }
@@ -467,6 +479,7 @@ public final class ColonyLabor implements WorkListener {
             endings.clear();
             withdrawnGone.clear();
             for (Ended one : ended) {
+                squadSupply.remove(one.node());
                 kits.ended(one.node());
                 salvage.ended(one.node());
                 works.ended(dimension, one.node(), one.how());
@@ -570,7 +583,7 @@ public final class ColonyLabor implements WorkListener {
     private boolean interrupt(ServerLevel level, ColonyView view, Body body, BodyRunner runner) {
         Worker who = hands(body, Placement.NOWHERE);
         history.observe(body);
-        List<Urge> offered = urges.offered(colony, view, body, who);
+        List<Urge> offered = squadSupply.offer(level, body, urges.offered(colony, view, body, who));
         offeredUrges.put(body.id(), offered);
         runner.cancelMissingUrges(level, body, offered);
         boolean reserved = offered.stream().anyMatch(Urge::reservation);
@@ -767,8 +780,7 @@ public final class ColonyLabor implements WorkListener {
         shortfalls = woven.shortfalls();
         refused = woven.refused();
         stalls.planned(woven.stalls(), level.getGameTime());
-        diagnosis = new Diagnosis(shortfalls, diagnosis.unassigned(), refused);
-        planView.diagnosed(diagnosis);
+        diagnose(diagnosis.unassigned());
         survey.asked(new Asks(weaveAsks.survey(), weaveAsks.looks(), weaveAsks.hands() || scheduleHands,
             weaveAsks.handsOf(), weaveAsks.wakeAt()));
         wakeAt = weaveAsks.wakeAt();
@@ -824,9 +836,8 @@ public final class ColonyLabor implements WorkListener {
         });
         runners.follow(tours);
         schedule = new Schedule(tours, laid.unassigned());
-        diagnosis = new Diagnosis(shortfalls, laid.unassigned(), refused);
         planView.laid(schedule, laid.tick());
-        planView.diagnosed(diagnosis);
+        diagnose(laid.unassigned());
         if (laid.hands() != scheduleHands) {
             scheduleHands = laid.hands();
             survey.asked(new Asks(weaveAsks.survey(), Set.of(), weaveAsks.hands() || scheduleHands, Set.of(),
@@ -836,6 +847,11 @@ public final class ColonyLabor implements WorkListener {
         for (UUID resident : laid.stow()) {
             inbox.raise(new Message.PackBusy(resident));
         }
+    }
+
+    private void diagnose(List<Unassigned> unassigned) {
+        diagnosis = new Diagnosis(squadSupply.including(shortfalls), unassigned, refused);
+        planView.diagnosed(diagnosis);
     }
 
     private static UUID about(Message message) {

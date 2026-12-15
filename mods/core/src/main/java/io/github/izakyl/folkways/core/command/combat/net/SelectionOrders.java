@@ -3,7 +3,6 @@ package io.github.izakyl.folkways.core.command.combat.net;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.combat.api.Commands;
 import io.github.izakyl.folkways.core.combat.api.Targets;
-import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.front.api.Books;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
@@ -187,15 +186,13 @@ public final class SelectionOrders {
         Set<UUID> result = new LinkedHashSet<>();
         for (var resident : colony.residents()) {
             body(player, colony, resident.id())
-                .filter(body -> !body.mob().isPassenger()
-                    || Vehicles.of(body.mob().getVehicle()).isEmpty())
                 .filter(body -> CombatSelectionOwnership.of(colony).canSelect(player, body))
                 .ifPresent(body -> result.add(body.id()));
         }
         return Set.copyOf(result);
     }
 
-    private static Body selectedBody(ServerPlayer player, Colony colony, UUID id) {
+    static Body selectedBody(ServerPlayer player, Colony colony, UUID id) {
         return body(player, colony, id)
             .filter(body -> CombatSelectionOwnership.of(colony).selected(player, body))
             .orElseThrow(() -> new IllegalArgumentException("resident is not selected by this player"));

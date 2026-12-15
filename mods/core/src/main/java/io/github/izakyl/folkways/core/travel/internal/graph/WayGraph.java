@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.resident.api.Resident;
 import io.github.izakyl.folkways.core.resident.api.Stake;
 import io.github.izakyl.folkways.core.transport.api.TransportTravel;
 import io.github.izakyl.folkways.core.travel.api.Hop;
+import io.github.izakyl.folkways.core.travel.api.Island;
 import io.github.izakyl.folkways.core.travel.internal.Faring;
 import io.github.izakyl.folkways.core.travel.internal.Journey;
 import io.github.izakyl.folkways.core.travel.internal.Leg;
@@ -52,12 +53,19 @@ public final class WayGraph implements Ways {
     private final List<Closures.Closed> closed;
 
     private final long at;
+    private final Islands islands;
 
     private final Map<Sort, Web> webs = new ConcurrentHashMap<>();
 
     WayGraph(Map<ResourceLocation, Sort> sorts, Map<Tract, Waypoints.Net> nets,
              List<Crossing> crossings, Map<Sort, List<WorldPos>> feet, Asked asked,
              Trodden trodden, List<Closures.Closed> closed, long at) {
+        this(sorts, nets, crossings, feet, asked, trodden, closed, at, null);
+    }
+
+    WayGraph(Map<ResourceLocation, Sort> sorts, Map<Tract, Waypoints.Net> nets,
+             List<Crossing> crossings, Map<Sort, List<WorldPos>> feet, Asked asked,
+             Trodden trodden, List<Closures.Closed> closed, long at, WayGraph previous) {
         this.sorts = Map.copyOf(sorts);
         this.nets = Map.copyOf(nets);
         this.crossings = List.copyOf(crossings);
@@ -66,6 +74,39 @@ public final class WayGraph implements Ways {
         this.trodden = trodden;
         this.closed = List.copyOf(closed);
         this.at = at;
+        this.islands = previous != null && unchanged(previous) && at < previous.islands.expires()
+            ? previous.islands : new Islands(this.nets, this.crossings,
+                previous == null ? null : previous.islands, at);
+    }
+
+    // A new publication can change feet and fares without changing connectivity.
+    private boolean unchanged(WayGraph previous) {
+        if (nets.size() != previous.nets.size() || crossings.size() != previous.crossings.size()) {
+            return false;
+        }
+        for (var entry : nets.entrySet()) {
+            if (entry.getValue() != previous.nets.get(entry.getKey())) {
+                return false;
+            }
+        }
+        for (int i = 0; i < crossings.size(); i++) {
+            Hop one = crossings.get(i).hop();
+            Hop other = previous.crossings.get(i).hop();
+            if (!one.boarding().equals(other.boarding()) || !one.landing().equals(other.landing())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public Island island(WorldPos where) {
+        return islands.at(where);
+    }
+
+    @Override
+    public long islandRevision() {
+        return islands.revision();
     }
 
     Map<Tract, Waypoints.Net> debugNets() {

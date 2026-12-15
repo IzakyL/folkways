@@ -9,6 +9,7 @@
   "folkways.camps.clear": "Marked camp %s as cleared.",
   "folkways.camps.status": "Camp %s | %s | colony %s | %s at %s | stage %s | %s | growth %s ticks | modules %s, pending %s, spawners %s, chests %s | created %s, cleared %s",
   "folkways.camps.state.active": "Active",
+  "folkways.camps.state.alert": "Alert",
   "folkways.camps.state.cleared": "Cleared",
   "folkways.camps.state.dormant": "Dormant",
   "folkways.camps.style.folkways_camps.bandit_camp": "Bandit camp",

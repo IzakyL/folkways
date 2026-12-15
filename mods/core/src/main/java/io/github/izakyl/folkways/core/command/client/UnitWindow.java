@@ -330,7 +330,8 @@ final class UnitWindow {
                 unit.capabilities(), unit.seats().stream().map(seat -> seat.occupant().map(Object::toString).orElse(""))
                     .toList(), unit.releaseWhenIdle(), unit.passengers(), unit.altitude(),
                 ClientUnits.vehicleProfile(unit.id()).map(profile -> profile.id().toString()).orElse(""))).toList(),
-            focus.map(UnitSnapshot.Unit::id).map(Object::toString).orElse(""), host.armed(), host.attackMoveDefault(),
+            focus.map(UnitSnapshot.Unit::id).map(Object::toString).orElse(""),
+            focus.map(UnitSnapshot.Unit::launchable).orElse(false), host.armed(), host.attackMoveDefault(),
             ClientUnits.vehicleProfiles(), detailsWanted, host.orders().getString());
         if (Dock.shown().orElse(null) == docked) {
             hiding = true;

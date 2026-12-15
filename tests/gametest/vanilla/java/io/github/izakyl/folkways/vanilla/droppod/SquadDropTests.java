@@ -1,0 +1,173 @@
+package io.github.izakyl.folkways.vanilla.droppod;
+
+import com.mojang.authlib.GameProfile;
+import io.github.izakyl.folkways.core.colony.api.Claimed;
+import io.github.izakyl.folkways.core.colony.api.Colonies;
+import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.colony.charter.Charter;
+import io.github.izakyl.folkways.core.colony.charter.Charters;
+import io.github.izakyl.folkways.core.combat.api.Vehicles;
+import io.github.izakyl.folkways.core.combat.api.WeaponRules;
+import io.github.izakyl.folkways.core.command.combat.command.ResidentCommands;
+import io.github.izakyl.folkways.core.command.combat.control.CombatSelectionOwnership;
+import io.github.izakyl.folkways.core.command.combat.group.Deployment;
+import io.github.izakyl.folkways.core.command.combat.group.UnitGroups;
+import io.github.izakyl.folkways.core.command.combat.net.UnitOrders;
+import io.github.izakyl.folkways.core.command.combat.net.UnitRequest;
+import io.github.izakyl.folkways.core.front.engine.registry.FolkwaysItems;
+import io.github.izakyl.folkways.core.front.engine.registry.FolkwaysPlayerAttachments;
+import io.github.izakyl.folkways.core.testing.Cleanup;
+import io.github.izakyl.folkways.core.testing.TestFrame;
+import io.github.izakyl.folkways.core.world.api.WorldPos;
+import io.github.izakyl.folkways.vanilla.person.PersonBody;
+import io.github.izakyl.folkways.vanilla.person.PersonContent;
+import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.event.RegisterGameTestsEvent;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+@EventBusSubscriber(modid = "folkways_vanilla", bus = EventBusSubscriber.Bus.MOD)
+@GameTestHolder("folkways_vanilla")
+@PrefixGameTestTemplate(false)
+public final class SquadDropTests {
+    @SubscribeEvent
+    public static void register(RegisterGameTestsEvent event) {
+        event.register(SquadDropTests.class);
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 80)
+    public static void squadAndHoldOrderSurviveLaunchAndLanding(GameTestHelper helper) {
+        var colony = colony(helper);
+        var player = keeper(helper, colony);
+        var rider = resident(helper, colony, 2);
+        var groups = UnitGroups.of(colony);
+        var squad = groups.stopSelection(List.of(rider));
+        var slot = WorldPos.of(helper.getLevel(), rider.blockPosition());
+        squad.hold(new Deployment(slot, slot, new Vec3(0, 0, 1), new Deployment.Formation(2)));
+        var orders = ResidentCommands.of(colony);
+        var hold = orders.current(rider.id()).orElseThrow();
+        var ownership = CombatSelectionOwnership.of(colony);
+        ownership.select(player, List.of(rider.id()));
+        ownership.trackGroup(player, squad);
+        var launcher = board(helper, colony, rider, 2);
+        var pod = launcher.pod().orElseThrow();
+        ownership.select(player, List.of(pod.getUUID()));
+        helper.assertTrue(groups.ofResident(rider.id()).orElseThrow() == squad, "boarding retains the squad");
+        helper.runAtTickTime(4, () -> {
+            launcher.fire();
+            helper.assertTrue(!pod.docked() && rider.getVehicle() == pod, "rider in flight");
+            helper.assertTrue(groups.ofResident(rider.id()).orElseThrow() == squad, "squad in flight");
+        });
+        helper.runAtTickTime(40, () -> {
+            helper.assertTrue(pod.landed() && rider.isAlive() && !rider.isPassenger(), "rider disembarked");
+            helper.assertTrue(groups.ofResident(rider.id()).orElseThrow() == squad, "same squad on the ground");
+            helper.assertTrue(orders.current(rider.id()).orElseThrow() == hold && hold.destination().equals(slot),
+                "the original hold remains active");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void squadCardLaunchesOnlyItsOwnReadyPods(GameTestHelper helper) {
+        var colony = colony(helper);
+        var player = keeper(helper, colony);
+        var first = resident(helper, colony, 1);
+        var second = resident(helper, colony, 2);
+        var other = resident(helper, colony, 3);
+        var groups = UnitGroups.of(colony);
+        var squad = groups.stopSelection(List.of(first, second));
+        groups.stopSelection(List.of(other));
+        var left = board(helper, colony, first, 1);
+        var right = board(helper, colony, second, 2);
+        var unrelated = board(helper, colony, other, 3);
+        var ownership = CombatSelectionOwnership.of(colony);
+        ownership.select(player, List.of(first.id(), second.id()));
+        helper.assertTrue(ownership.selected(player, first) && ownership.selected(player, second),
+            "the seated squad can be selected");
+        var card = UnitOrders.snapshot(player, colony).units().stream()
+            .filter(unit -> unit.id().equals(squad.id())).findFirst().orElseThrow();
+        helper.assertTrue(card.launchable(), "the squad offers launch");
+        var stop = new Vehicles.Order(Vehicles.Action.STOP, List.of(), -1, Optional.empty(), Optional.empty());
+        var reply = UnitOrders.handle(player, new UnitRequest(1, colony.id(), squad.id(), UnitRequest.Operation.LAUNCH,
+            List.of(), -1, -1, stop, "", WeaponRules.DEFAULT, Optional.empty()));
+        helper.assertTrue(reply.result().accepted(), "launch accepted");
+        helper.assertTrue(!left.loaded() && !right.loaded() && unrelated.loaded(), "only this squad launched");
+        helper.assertTrue(reply.snapshot().orElseThrow().units().stream()
+            .noneMatch(unit -> unit.id().equals(squad.id()) && unit.launchable()), "launch is no longer offered");
+        helper.succeed();
+    }
+
+    private static Colony colony(GameTestHelper helper) {
+        var colony = Colonies.mint(helper.getLevel().getServer());
+        Cleanup.on(helper, colony::raze);
+        for (int x = 0; x <= 4; x++) {
+            for (int z = 0; z <= 4; z++) helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
+        }
+        return colony;
+    }
+
+    private static ServerPlayer keeper(GameTestHelper helper, Colony colony) {
+        var player = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "squad_keeper"));
+        player.moveTo(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(1, 2, 1))));
+        player.setData(FolkwaysPlayerAttachments.CURRENT_COLONY, Optional.of(colony.id()));
+        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(FolkwaysItems.COLONY_BOOK.get()));
+        Charters.keep(colony, Charter.founded("Pod squad", player.getUUID()));
+        return player;
+    }
+
+    private static ResidentEntity resident(GameTestHelper helper, Colony colony, int x) {
+        var level = helper.getLevel();
+        var rider = PersonBody.RESIDENT.get().create(level);
+        rider.setNoAi(true);
+        rider.setPos(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(x, 2, 2))));
+        helper.assertTrue(level.addFreshEntity(rider), "resident spawned");
+        Cleanup.on(helper, rider::discard);
+        colony.hold(PersonContent.ID, Claimed.Entity.of(rider)).orElseThrow();
+        rider.joinColony(colony.id());
+        colony.entered(rider);
+        return rider;
+    }
+
+    private static LauncherBlockEntity board(GameTestHelper helper, Colony colony, ResidentEntity rider, int x) {
+        var level = helper.getLevel();
+        var at = helper.absolutePos(new BlockPos(x, 5, 1));
+        var frame = TestFrame.stored(level, at);
+        frame.moveBy(new Vec3(0, 6, 1));
+        Cleanup.on(helper, frame.install(true));
+        var gate = DropPodContent.LAUNCHER.get().defaultBlockState();
+        level.setBlockAndUpdate(at, gate);
+        level.setBlockAndUpdate(at.above(), gate.setValue(DropPodLauncher.HALF, DoubleBlockHalf.UPPER));
+        var pod = DropPodEntity.createDocked(level, at, PodBlock.Kind.CREW, "");
+        Cleanup.on(helper, pod::discard);
+        var data = new CompoundTag();
+        data.putUUID("seat", pod.getUUID());
+        var block = ((BlockItem) DropPodContent.stack(PodBlock.Kind.CREW, "").getItem()).getBlock();
+        var lower = (LauncherBlockEntity) level.getBlockEntity(at);
+        var upper = (LauncherBlockEntity) level.getBlockEntity(at.above());
+        lower.load(new StructureBlockInfo(at, block.defaultBlockState(), data));
+        upper.load(new StructureBlockInfo(at.above(),
+            block.defaultBlockState().setValue(DropPodLauncher.HALF, DoubleBlockHalf.UPPER), null));
+        rider.setPos(pod.position());
+        var boarded = Vehicles.of(pod).orElseThrow().boardAvailable(pod, colony, List.of(rider));
+        helper.assertTrue(boarded.accepted() && lower.loaded(), "resident aboard a loaded pod");
+        return lower;
+    }
+}

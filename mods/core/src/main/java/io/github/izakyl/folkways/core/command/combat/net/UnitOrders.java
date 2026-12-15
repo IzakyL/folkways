@@ -9,9 +9,12 @@ import io.github.izakyl.folkways.core.combat.api.VehicleProfiles;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.combat.api.WeaponRules;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
+import io.github.izakyl.folkways.core.facility.api.control.Signal;
+import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.command.combat.control.CombatSelectionOwnership;
+import io.github.izakyl.folkways.core.command.combat.group.UnitGroup;
 import io.github.izakyl.folkways.core.command.combat.group.UnitGroups;
 import io.github.izakyl.folkways.core.command.api.CrewSelection;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
@@ -76,6 +79,26 @@ public final class UnitOrders {
             return FacilityOrders.crew(player, colony, request);
         }
         var group = UnitGroups.of(colony).group(request.unit());
+        if (request.operation() == UnitRequest.Operation.LAUNCH) {
+            var ready = launchers(player, colony, group.orElseThrow());
+            if (ready.isEmpty()) return Vehicles.Result.refused("unavailable");
+            for (Signal signal : ready) {
+                if (signal.write(player.serverLevel(), null, Value.PULSE) != Signal.Write.WRITTEN) {
+                    return Vehicles.Result.refused("unavailable");
+                }
+            }
+            return Vehicles.Result.success();
+        }
+        if (request.operation() == UnitRequest.Operation.LOOT) {
+            if (group.isEmpty() || !group.get().members().containsAll(request.residents())) {
+                return Vehicles.Result.refused("unavailable");
+            }
+            var people = request.residents().stream().distinct()
+                .map(id -> SelectionOrders.selectedBody(player, colony, id)).toList();
+            var squad = UnitGroups.of(colony).lootSelection(people);
+            CombatSelectionOwnership.of(colony).trackGroup(player, squad);
+            return Vehicles.Result.success();
+        }
         if (request.operation() == UnitRequest.Operation.RULE && group.isPresent()) {
             var squad = group.orElseThrow();
             if (squad.members().stream().anyMatch(id -> !CombatSelectionOwnership.of(colony).available(player, id))) {
@@ -170,7 +193,7 @@ public final class UnitOrders {
                 yield Vehicles.Result.success();
             }
             case ROSTER -> Vehicles.Result.success();
-            case PROFILE_SAVE, PROFILE_DELETE, PROFILE_BIND, FACILITY_RUN, FACILITY_TOGGLE, FACILITY_TARGET,
+            case LAUNCH, LOOT, PROFILE_SAVE, PROFILE_DELETE, PROFILE_BIND, FACILITY_RUN, FACILITY_TOGGLE, FACILITY_TARGET,
                 FACILITY_PARAMETER, FACILITY_CHOICE ->
                 Vehicles.Result.refused("unavailable");
         };
@@ -195,6 +218,21 @@ public final class UnitOrders {
                     && CombatSelectionOwnership.of(colony).available(player, body.id())).isPresent());
     }
 
+    /** Resolve actual seats again on every press. The client never chooses a launcher or its passengers. */
+    private static List<Signal> launchers(ServerPlayer player, Colony colony, UnitGroup group) {
+        List<Signal> ready = new ArrayList<>();
+        for (var id : group.members()) {
+            Entity rider = player.serverLevel().getEntity(id);
+            if (rider == null || !rider.isAlive() || !rider.isPassenger() || colony.claimOf(id).isEmpty()) continue;
+            Entity vehicle = rider.getVehicle();
+            if (Vehicles.of(vehicle).orElse(null) instanceof Vehicles.Launchable provider
+                && available(player, colony, vehicle)) {
+                provider.launcher(vehicle, colony).ifPresent(ready::add);
+            }
+        }
+        return ready;
+    }
+
     private static Map<String, WeaponRules.Rule> vehicleRules(Vehicles.Provider provider, Entity entity) {
         var rules = new LinkedHashMap<String, WeaponRules.Rule>();
         provider.weapons(entity).keySet().forEach(weapon -> rules.put(weapon, WeaponRules.DEFAULT));
@@ -216,8 +254,7 @@ public final class UnitOrders {
         }
         residents.stream().map(resident -> UnitGroups.of(colony).ofResident(resident.id()))
             .flatMap(Optional::stream).distinct()
-            .filter(group -> group.members().stream().anyMatch(id -> residents.stream()
-                .anyMatch(resident -> resident.id().equals(id) && resident.vehicle().isEmpty())))
+            .filter(group -> group.aboard().isEmpty())
             .forEach(group -> {
                 var people = group.members().stream().map(id -> player.serverLevel().getEntity(id))
                     .filter(Objects::nonNull).flatMap(entity -> Bodies.of(entity).stream()).toList();
@@ -236,7 +273,7 @@ public final class UnitOrders {
                         people.stream().mapToDouble(body -> body.mob().getMaxHealth()).sum(),
                         0, 0, Map.of(), "folkways.rts.phase."
                             + group.phase().name().toLowerCase(java.util.Locale.ROOT)), weapons, rules, Optional.empty(), false,
-                        Vehicles.Altitude.DEFAULT));
+                        Vehicles.Altitude.DEFAULT, Optional.empty(), false, !launchers(player, colony, group).isEmpty()));
             });
         // Owned hulls remain available at distance; unowned hulls are restricted to actual entity tracking.
         for (Entity entity : player.serverLevel().getAllEntities()) {
@@ -251,7 +288,7 @@ public final class UnitOrders {
                 entity.getPersistentData().getBoolean(Vehicles.RELEASE_IDLE), Vehicles.altitude(entity),
                 DefinedFacilities.of(colony).flatMap(facilities -> facilities.facility(entity.getUUID()).map(facility ->
                     new UnitSnapshot.FacilityUnit(facility.extent(), facility.card(), facilities.triggerStates(facility.name()),
-                        Map.of(), 0, 0))), !CrewSelection.aboard(colony, entity.getUUID()).isEmpty()));
+                        Map.of(), 0, 0))), !CrewSelection.aboard(colony, entity.getUUID()).isEmpty(), false));
         }
         units.addAll(FacilityOrders.units(player, colony));
         return new UnitSnapshot(colony.id(), units.stream().limit(512).toList(),

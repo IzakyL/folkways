@@ -1129,11 +1129,12 @@ public final class InventoryIndex implements ColonyInventory, InventoryFeedback 
         }
 
         void eligibility() {
-            boolean nextStorage = provider == null && aliases.stream().anyMatch(alias ->
-                members.values().stream().anyMatch(offered -> offered.contains(alias)));
-            boolean stock = nextStorage || provider != null && provider.suppliesStock();
-            if (labor != nextStorage || storage != stock) {
-                labor = nextStorage;
+            boolean ordinary = provider instanceof InventoryProviders.Store
+                || provider == null && aliases.stream().anyMatch(alias ->
+                    members.values().stream().anyMatch(offered -> offered.contains(alias)));
+            boolean stock = ordinary || provider != null && provider.suppliesStock();
+            if (labor != ordinary || storage != stock) {
+                labor = ordinary;
                 storage = stock;
                 policy++;
                 InventoryIndex.this.policy++;

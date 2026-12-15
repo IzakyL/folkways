@@ -118,6 +118,11 @@ and `Roaming` explores and prunes. Facility contributions add hop edges and chan
 timed at real walking speed, faster on blocks in the `folkways_core:fast_walk` tag, so residents prefer paving; block
 changes retire the edges they affect.
 
+The planner groups work by connected regions of the way graph. Residents work and move goods only within their
+region. A crossing joins regions as soon as it appears. A short grace period keeps a temporary gap from disrupting
+plans. Under squad control, residents fetch personal supplies themselves from the nearest suitable store in their
+region. If none has what they need, the need stays unmet.
+
 ### Construction and drawings
 
 `core/build` turns a drawing into blocks. Drawings are blueprints (captured or uploaded structures) and patterns:
@@ -177,6 +182,9 @@ record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // join
   `SableBalance` sums Sable's own block masses for the mass and centre of mass shown among the checks.
 - **Terminals**: completed rooms' `terminal`-labelled receivers are linked wirelessly to the nearest
   `helm`-labelled Anonymous Typewriter aboard the ship; existing links are kept.
+- **Facility controls**. A pattern label matching a signal adapter’s path (or `facility`) exposes a station
+  through `RoutineCards.signals`. Pulses become buttons and three-axis vectors take ground picks.
+  `Reading.worldPoint` marks an XYZ reading for the selected facility’s overlay.
 - **Autopilot** publishes the colony's marked helms as runtime facilities in **Control**. The hull is selectable
   while the facility owns only the helm and seat. Orders use the existing typewriter duty post. The seated resident
   holds the propulsion terminal leases until flight ends or the post is vacated. `HelmFlight` surveys linked burners

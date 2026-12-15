@@ -51,6 +51,11 @@ This repository builds six mods, one per directory under `mods/`. Each ships as
 | Folkways Talk      | `mods/talk`      | Core; install on both client and server         | Resident conversations grounded in colony life                                                                                                                 |
 | Folkways Camps | `mods/camps` | Core | Hostile camps near active colonies, with biome-specific patterns, three growth stages, spawners and loot |
 
+Damage, nearby blasts and crew landings put a camp on alert. Reinforcements keep arriving until you destroy its
+spawners. Select a squad near the camp and choose **Loot camp** to carry loot to a nearby colony store, cargo hold
+or landed Supply Pod. Once cleared, the camp decays when its chests are empty or after ten minutes, taking any
+remaining loot with it.
+
 Third-party integrations are built into Core and Vanilla; see [Integrations](docs/INTEGRATIONS.md). When upgrading
 from builds that shipped them as separate jars, remove the old `folkways-golems-*.jar`, `folkways-epicfight-*.jar`,
 `folkways-carving-*.jar`, `folkways-chiselsandbits-*.jar`, `folkways-cookery-*.jar`, `folkways-carts-*.jar`,
@@ -94,6 +99,8 @@ Core.
    pinned, and warnings first. The facilities of one building or ship fold into one card until clicked open; one that
    warns, is selected or is pinned is marked at the screen's edge when off it; and selecting one dims the rest.
    Shift-click adds facilities to the selection; each is a tab of the card standing beside them.
+   In **Control**, select a facility to see its world markers. For a position input, pick a point in the world
+   from the facility card.
 
 The panel's **Lessons** tab holds in-game tutorials for each system.
 
