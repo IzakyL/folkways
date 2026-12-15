@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.front.engine.authority.ColonyAuthority;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -20,15 +21,20 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 final class CampDirector {
     private static final Logger LOGGER = LoggerFactory.getLogger(CampDirector.class);
+    private static final int REINFORCEMENT_INTERVAL = 20 * 10;
+    private static final int LOOT_TIMEOUT = 20 * 60 * 10;
+    private static final int DECAY_BATCH = 64;
     private final MinecraftServer server;
     private final CampsData data;
     private final CampsConfig.Settings config;
@@ -72,29 +78,42 @@ final class CampDirector {
 
     void check(int elapsedTicks) {
         for (CampsData.Camp camp : new ArrayList<>(data.camps.values())) {
-            if (camp.status == CampsData.Status.CLEARED) {
-                continue;
-            }
-            if (Colonies.razed(server, camp.colony) && camp.status == CampsData.Status.ACTIVE) {
-                camp.status = CampsData.Status.DORMANT;
-                data.setDirty();
-            }
             ServerLevel level = server.getLevel(camp.dimension);
             if (level == null) {
                 continue;
             }
+            if (camp.watch == null) {
+                data.watch(level, camp);
+            }
+            if (camp.status == CampsData.Status.CLEARED) {
+                decay(level, camp);
+                continue;
+            }
+            if (Colonies.razed(server, camp.colony) && camp.status != CampsData.Status.DORMANT) {
+                camp.status = CampsData.Status.DORMANT;
+                data.setDirty();
+            }
             boolean gone = !camp.spawners.isEmpty() && camp.spawners.stream().allMatch(pos ->
                 environment.loaded(level, pos) && level.hasChunkAt(pos)
-                    && !level.getBlockState(pos).is(Blocks.SPAWNER));
+                    && (!camp.blocks.containsKey(pos) || !level.getBlockState(pos).is(Blocks.SPAWNER)));
             if (gone) {
                 clear(camp);
                 continue;
             }
-            if (camp.status != CampsData.Status.ACTIVE || !permitted(level)) {
+            if (camp.status == CampsData.Status.DORMANT || !permitted(level)) {
                 continue;
             }
             CampDefinitions.Definition definition = definitions.get(camp.definition);
             if (definition == null) {
+                continue;
+            }
+            if (camp.status == CampsData.Status.ALERT) {
+                long now = environment.time(server);
+                if (now >= camp.nextReinforcement && environment.active(level, camp.colony)
+                        && CampResponse.reinforce(level, camp, definition, environment.random(level))) {
+                    camp.nextReinforcement = now + REINFORCEMENT_INTERVAL;
+                    data.setDirty();
+                }
                 continue;
             }
             if (environment.active(level, camp.colony) && camp.stage < definition.stages().size() - 1) {
@@ -125,7 +144,8 @@ final class CampDirector {
             || (!forced && (colony.residents().size() < config.minResidents()
                 || data.cooldowns.getOrDefault(colony.id(), 0L) > environment.time(server)))
             || data.camps.values().stream().filter(camp -> camp.colony.equals(colony.id())
-                && camp.status == CampsData.Status.ACTIVE).count() >= config.campsPerColony()
+                && (camp.status == CampsData.Status.ACTIVE || camp.status == CampsData.Status.ALERT))
+                .count() >= config.campsPerColony()
             || definitions.isEmpty() || config.spawnDistanceMax() < config.spawnDistanceMin()) {
             return Optional.empty();
         }
@@ -203,6 +223,47 @@ final class CampDirector {
         return true;
     }
 
+    private void decay(ServerLevel level, CampsData.Camp camp) {
+        if (environment.time(server) - camp.cleared < LOOT_TIMEOUT) {
+            for (var pos : camp.chests) {
+                if (!camp.blocks.containsKey(pos)) {
+                    continue;
+                }
+                if (!environment.loaded(level, pos) || !level.hasChunkAt(pos)) {
+                    return;
+                }
+                if (level.getBlockEntity(pos) instanceof RandomizableContainerBlockEntity container
+                        && (container.getLootTable() != null || !container.isEmpty())) {
+                    return;
+                }
+            }
+        }
+        // Take containers first, then dismantle from the roof down. Defer unloaded cells.
+        var batch = camp.blocks.keySet().stream()
+            .filter(pos -> environment.loaded(level, pos) && level.hasChunkAt(pos))
+            .sorted(Comparator.comparing((BlockPos pos) -> camp.chests.contains(pos))
+                .thenComparingInt(BlockPos::getY).reversed())
+            .limit(DECAY_BATCH).toList();
+        for (var pos : batch) {
+            var cell = camp.blocks.remove(pos);
+            if (cell == null || !level.getBlockState(pos).is(cell.block())) {
+                continue;
+            }
+            if (level.getBlockEntity(pos) instanceof RandomizableContainerBlockEntity container) {
+                container.setLootTable(null);
+                container.clearContent();
+            }
+            level.setBlock(pos, cell.terrain(), Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS);
+        }
+        if (camp.blocks.isEmpty()) {
+            camp.watch.close();
+            data.camps.remove(camp.id);
+        }
+        if (!batch.isEmpty() || camp.blocks.isEmpty()) {
+            data.setDirty();
+        }
+    }
+
     private void placePending(ServerLevel level, CampsData.Camp camp, CampDefinitions.Definition definition) {
         if (camp.pending.isEmpty()) {
             return;
@@ -247,13 +308,14 @@ final class CampDirector {
         data.setDirty();
     }
 
-    private void place(ServerLevel level, CampsData.Camp camp, CampModule module, CampSites.Site site,
+    void place(ServerLevel level, CampsData.Camp camp, CampModule module, CampSites.Site site,
             CampDefinitions.Definition definition) {
-        CampPlacer.Placed placed = CampPlacer.place(level, module, site, definition);
+        CampPlacer.Placed placed = CampPlacer.place(level, module, site, definition, camp.blocks);
         camp.modules.add(new CampsData.Module(module.pattern(), site.origin(), site.rotation(), site.mirror(),
             placed.boundingBox()));
         camp.spawners.addAll(placed.spawners());
         camp.chests.addAll(placed.lootContainers());
+        data.watch(level, camp);
     }
 
     private List<BoundingBox> boxes(ServerLevel level) {

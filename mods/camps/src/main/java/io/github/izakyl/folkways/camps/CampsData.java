@@ -1,5 +1,7 @@
 package io.github.izakyl.folkways.camps;
 
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.Interests;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -8,16 +10,21 @@ import java.util.UUID;
 import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.saveddata.SavedData;
 
@@ -25,7 +32,10 @@ final class CampsData extends SavedData {
     final Map<UUID, Camp> camps = new LinkedHashMap<>();
     final Map<UUID, Long> cooldowns = new LinkedHashMap<>();
 
-    enum Status { ACTIVE, CLEARED, DORMANT }
+    enum Status { ACTIVE, ALERT, CLEARED, DORMANT }
+
+    record Cell(Block block, BlockState terrain) {
+    }
 
     record Module(ResourceLocation pattern, BlockPos origin, Rotation rotation, Mirror mirror, BoundingBox box) {
     }
@@ -43,6 +53,9 @@ final class CampsData extends SavedData {
         int stage;
         long growth;
         long cleared;
+        long nextReinforcement;
+        final Map<BlockPos, Cell> blocks = new LinkedHashMap<>();
+        BlockWatch.Handle watch;
         Status status = Status.ACTIVE;
         final List<Module> modules = new ArrayList<>();
         final List<Pending> pending = new ArrayList<>();
@@ -58,6 +71,30 @@ final class CampsData extends SavedData {
             this.core = core.immutable();
             this.created = created;
         }
+    }
+
+    void alert(Camp camp) {
+        if (camp.status == Status.ACTIVE) {
+            camp.status = Status.ALERT;
+            setDirty();
+        }
+    }
+
+    void watch(ServerLevel level, Camp camp) {
+        var shape = BlockWatch.Shape.cells(camp.blocks.keySet());
+        if (camp.watch != null) {
+            camp.watch.reshape(shape);
+            return;
+        }
+        camp.watch = BlockWatch.immediate(level, shape, Interests.BLOCK_TYPE, changes -> {
+            for (var change : changes) {
+                // Even an identical replacement belongs to the player once the original is broken.
+                if (!change.rebuild() && camp.blocks.remove(change.cell()) != null) {
+                    alert(camp);
+                    setDirty();
+                }
+            }
+        });
     }
 
     static CampsData of(MinecraftServer server) {
@@ -106,6 +143,16 @@ final class CampsData extends SavedData {
         tag.putString("status", camp.status.name());
         tag.putLong("created", camp.created);
         tag.putLong("cleared", camp.cleared);
+        tag.putLong("nextReinforcement", camp.nextReinforcement);
+        Map<Cell, List<Long>> groups = new LinkedHashMap<>();
+        camp.blocks.forEach((pos, cell) -> groups.computeIfAbsent(cell, ignored -> new ArrayList<>()).add(pos.asLong()));
+        tag.put("blocks", list(groups.entrySet(), group -> {
+            CompoundTag entry = new CompoundTag();
+            entry.putString("block", BuiltInRegistries.BLOCK.getKey(group.getKey().block()).toString());
+            entry.put("terrain", NbtUtils.writeBlockState(group.getKey().terrain()));
+            entry.putLongArray("positions", group.getValue());
+            return entry;
+        }));
         tag.put("modules", list(camp.modules, module -> {
             CompoundTag entry = new CompoundTag();
             entry.putString("pattern", module.pattern().toString());
@@ -137,6 +184,15 @@ final class CampsData extends SavedData {
         camp.growth = tag.getLong("growth");
         camp.status = Status.valueOf(tag.getString("status"));
         camp.cleared = tag.getLong("cleared");
+        camp.nextReinforcement = tag.getLong("nextReinforcement");
+        for (Tag value : tag.getList("blocks", Tag.TAG_COMPOUND)) {
+            CompoundTag entry = (CompoundTag) value;
+            Cell cell = new Cell(BuiltInRegistries.BLOCK.get(ResourceLocation.parse(entry.getString("block"))),
+                NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), entry.getCompound("terrain")));
+            for (long pos : entry.getLongArray("positions")) {
+                camp.blocks.put(BlockPos.of(pos), cell);
+            }
+        }
         for (Tag value : tag.getList("modules", Tag.TAG_COMPOUND)) {
             CompoundTag entry = (CompoundTag) value;
             int[] box = entry.getIntArray("box");

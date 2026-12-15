@@ -41,6 +41,9 @@ Folkways 是面向 **Minecraft 1.21.1 / NeoForge** 的殖民地模组。
 | Folkways Talk      | `mods/talk`      | Core；客户端和服务器都需安装                      | 反映殖民地生活的居民对话                                                                   |
 | Folkways Camps | `mods/camps` | Core | 活跃殖民地附近的敌对营地，按生物群系使用不同图纸，分三阶段扩建，含刷怪笼与战利品 |
 
+营地受损、附近发生爆炸或乘员在附近空降时，营地会进入警戒状态，持续派出援军。摧毁所有刷怪笼即可清除营地。
+清除后，箱子被搬空或经过十分钟，营地便会逐步消失，剩余战利品也会随之消失。
+
 第三方模组联动内置于 Core 和 Vanilla，见[模组联动](INTEGRATIONS.zh-CN.md)。从以前以独立 jar 发布联动的构建升级时，请移除旧的
 `folkways-golems-*.jar`、`folkways-epicfight-*.jar`、`folkways-carving-*.jar`、`folkways-chiselsandbits-*.jar`、
 `folkways-cookery-*.jar`、`folkways-carts-*.jar`、`folkways-firearms-*.jar` 和 `folkways-create-*.jar`。

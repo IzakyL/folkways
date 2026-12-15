@@ -51,6 +51,10 @@ This repository builds six mods, one per directory under `mods/`. Each ships as
 | Folkways Talk      | `mods/talk`      | Core; install on both client and server         | Resident conversations grounded in colony life                                                                                                                 |
 | Folkways Camps | `mods/camps` | Core | Hostile camps near active colonies, with biome-specific patterns, three growth stages, spawners and loot |
 
+Damage, nearby blasts and crew landings put a camp on alert. Reinforcements keep arriving until you destroy its
+spawners. Once cleared, the camp decays when its chests are empty or after ten minutes, taking any remaining loot
+with it.
+
 Third-party integrations are built into Core and Vanilla; see [Integrations](docs/INTEGRATIONS.md). When upgrading
 from builds that shipped them as separate jars, remove the old `folkways-golems-*.jar`, `folkways-epicfight-*.jar`,
 `folkways-carving-*.jar`, `folkways-chiselsandbits-*.jar`, `folkways-cookery-*.jar`, `folkways-carts-*.jar`,

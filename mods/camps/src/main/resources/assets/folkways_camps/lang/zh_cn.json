@@ -9,6 +9,7 @@
   "folkways.camps.clear": "已将营地 %s 标记为清除。",
   "folkways.camps.status": "营地 %s | %s | 目标殖民地 %s | %s，坐标 %s | 阶段 %s | %s | 成长 %s tick | 模块 %s，待放置 %s，刷怪笼 %s，箱子 %s | 创建 %s，清除 %s",
   "folkways.camps.state.active": "活跃",
+  "folkways.camps.state.alert": "警戒",
   "folkways.camps.state.cleared": "已清除",
   "folkways.camps.state.dormant": "休眠",
   "folkways.camps.style.folkways_camps.bandit_camp": "强盗营地",
