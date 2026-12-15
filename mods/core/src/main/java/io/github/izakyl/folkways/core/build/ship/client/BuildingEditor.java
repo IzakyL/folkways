@@ -14,6 +14,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.codeeditor.language.TokenType;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.codeeditor.language.TokenTypes;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import io.github.izakyl.folkways.core.FolkwaysConfig;
 import io.github.izakyl.folkways.core.build.Blueprint;
@@ -41,25 +42,28 @@ import io.github.izakyl.folkways.core.build.draft.client.DesignAssistant;
 import io.github.izakyl.folkways.core.build.draft.client.DesignLibrary;
 import io.github.izakyl.folkways.core.build.draft.client.KnobValues;
 import io.github.izakyl.folkways.core.front.api.Schema;
-import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.front.ui.screen.DeskTextures;
+import io.github.izakyl.folkways.core.front.ui.screen.Window;
 import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntConsumer;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -73,31 +77,71 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
-/** A scratch world. Only the local Save buttons write files. */
+/**
+ * A scratch world. Parts are taken from the tray and put down with the pointer; the one picked is set in the
+ * inspector and moved or sized by its handles, the rest stand as they were drawn. A district fills the view and
+ * varies with its seed. Only the local Save buttons write files.
+ */
 final class BuildingEditor {
     private static final String KEY = "folkways.design.";
+    private static final float TRAY = 128f;
+    private static final float CARD = 168f;
+    private static final float EDGE = 6f;
+    private static final int HISTORY = 40;
+    // The camera a district is first seen from, and how much of the view it is laid to fill.
+    private static final float DISTRICT_YAW = 90f;
+    private static final float DISTRICT_PITCH = 52f;
+    private static final int DISTRICT_DEPTH = 64;
+
     private final Minecraft client = Minecraft.getInstance();
-    private final ShipScene scene = new ShipScene(false);
+    private final EditorLayers layers = new EditorLayers(EnumSet.of(EditorLayers.Layer.WIRING,
+        EditorLayers.Layer.EXCLUDED), EnumSet.of(EditorLayers.Layer.EXCLUDED));
+    private final ShipScene scene = new ShipScene(false, layers);
+    private final EditorChrome chrome = new EditorChrome("folkways.design", text("title"), layers);
     private final DesignLibrary library = DesignLibrary.read();
     private final DesignCatalogue catalogue = new DesignCatalogue();
     private final UIElement tools = Rows.page();
-    private final UIElement side = plate();
-    private final Label status = Rows.text(Component.empty());
-    private final TextField name = new TextField();
+    private final UIElement materialList = Rows.page();
     private final CodeEditor code = new CodeEditor();
     private final Optional<DesignAssistant> assistant = DesignAssistant.Panel.open();
     private final ArrayDeque<State> undo = new ArrayDeque<>();
     private final Map<BlockPos, Draft.Source> sources = new HashMap<>();
+    // Which part each block belongs to: the picked one, a standing one by its index, or the routes.
+    private final Map<BlockPos, Integer> owners = new HashMap<>();
+    private static final int PICKED = -1;
+    private static final int ROUTES = -2;
     private final Set<DistrictPlan.Cell> excluded = new HashSet<>();
     private final Map<ResourceLocation, Pattern> templates = library.patterns().stream()
         .collect(java.util.stream.Collectors.toUnmodifiableMap(Pattern::id, pattern -> pattern));
     private Samples samples = Samples.DEFAULT;
-    private final List<Part> parts = new ArrayList<>();
+    private long seed;
+    private final List<Placed> parts = new ArrayList<>();
     private final List<BlockPos> points = new ArrayList<>();
     private final UIElement drafts = Rows.page();
     private final Map<ResourceLocation, Script> scripts = new HashMap<>();
+    private final Window tray;
+    private final Window inspector;
+    private final Window source;
+    private final Window materials;
+    private final Window chat;
+    private Button reroll;
+    private TextField name;
 
     private record Script(boolean region, String valid, String buffer) {
+    }
+
+    /** How the picked part is set: enough to draw it again. */
+    private record Spec(ResourceLocation id, boolean region, String source, Blueprint blueprint, CompoundTag knobs,
+            int width, int depth, int height, BlockPos origin, Direction facing, List<BlockPos> points,
+            boolean path) {
+    }
+
+    /** A part standing in the drawing as it was drawn, with how to take it up again. */
+    private record Placed(Part part, Spec spec) {
+    }
+
+    private record State(Spec spec, boolean holding, List<Placed> parts, Set<DistrictPlan.Cell> excluded,
+            Samples samples, long seed) {
     }
 
     private ResourceLocation id;
@@ -111,21 +155,46 @@ final class BuildingEditor {
     private int depth;
     private int height;
     private BlockPos origin = BlockPos.ZERO;
+    private Direction facing = Direction.NORTH;
     private List<RoomPort> ports = List.of();
+    private Map<BlockPos, Schema.Setting.Count> controls = Map.of();
+    private BlockPos anchor = BlockPos.ZERO;
     private Draft current;
     private Draft combined;
-    private BlockPos picked;
+    private int total;
+    private List<DesignPreview.LotView> lots = List.of();
+    private Optional<DistrictPlan.Cell> lot = Optional.empty();
     private int request;
     private String revision;
     private String compiled;
-    private boolean editing;
     private boolean path;
     private int point;
-    private State previous;
+    private State settled;
+    private boolean holding;
+    private BlockPos aimed;
+    private Set<BlockPos> occupied = Set.of();
+    private boolean brush;
+    private final Set<DistrictPlan.Cell> stroke = new HashSet<>();
+    private boolean strokeAdds;
+    private boolean painting;
+    private Object said;
 
-    private record State(CompoundTag knobs, int width, int depth, int height, BlockPos origin,
-            List<BlockPos> points, boolean path, Set<DistrictPlan.Cell> excluded, Blueprint blueprint,
-            List<Part> parts, String source, Samples samples) {
+    private BuildingEditor() {
+        var window = client.getWindow();
+        float screenWidth = window.getGuiScaledWidth();
+        float screenHeight = window.getGuiScaledHeight();
+        float top = EditorChrome.BAR + EDGE;
+        tray = Window.of("editor.design.tray", text("library"), EDGE, top, TRAY,
+            Math.min(320, screenHeight - top - EDGE), 100, 90).anchored();
+        inspector = Window.of("editor.design.inspector", text("inspector"), screenWidth - EDGE - CARD, top, CARD,
+            Math.min(300, screenHeight - top - 64), 120, 80).anchored();
+        float wide = Math.min(340, screenWidth * 0.46f);
+        source = Window.of("editor.design.source", text("source"), screenWidth - 2 * EDGE - CARD - wide, top, wide,
+            screenHeight - top - EDGE - 30, 180, 120).anchored();
+        materials = Window.of("editor.design.materials", text("materials"), screenWidth - 2 * EDGE - CARD - 170,
+            top, 170, 200, 110, 70).anchored();
+        chat = Window.of("editor.design.assistant", text("assistant"), screenWidth - 2 * EDGE - CARD - 260, top,
+            260, screenHeight - top - EDGE - 30, 160, 120).anchored();
     }
 
     static void open(List<BlueprintsPage.Entry> entries) {
@@ -136,16 +205,11 @@ final class BuildingEditor {
             StylesheetManager.INSTANCE.getStylesheetSafe(
                 ResourceLocation.fromNamespaceAndPath("folkways_core", "lss/desk.lss"))),
             screen -> screen), mc.player);
-        mc.setScreen(new EditorSpace(ui, text("title"), mc.screen, editor.scene, editor::fit, editor::undo));
+        mc.setScreen(new EditorSpace(ui, text("title"), mc.screen, editor.scene, editor.chrome, editor.new Keys()));
     }
 
     private static Component text(String key, Object... args) {
         return Component.translatable(KEY + key, args);
-    }
-
-    private static UIElement plate() {
-        return new UIElement().layout(l -> l.positionType(TaffyPosition.ABSOLUTE).top(5).bottom(5)
-            .paddingAll(4).gapAll(3).minHeight(0)).style(s -> s.background(new ColorRectTexture(Inks.PLATE)));
     }
 
     private static Button button(Component title, Runnable action) {
@@ -169,22 +233,52 @@ final class BuildingEditor {
             .widthPercent(100).heightPercent(100));
         scene.style(s -> s.background(new ColorRectTexture(0xFF2A3540)));
         scene.setOnSelected((at, direction) -> select(at));
+        scene.onEmpty(this::deselect);
+        scene.ground(0);
         Tokens.name(scene, KEY + "scene");
-        Tokens.name(status, KEY + "status");
-        var left = plate().layout(l -> l.left(5).width(116));
+
+        chrome.lead("leave", text("leave"), this::close);
+        chrome.lead("tray", text("library"), () -> toggle(tray));
+        chrome.gap();
+        chrome.lead("undo", text("undo"), this::undo);
+        chrome.lead("fit", text("fit"), this::fit);
+        chrome.layersButton();
+        reroll = chrome.trail("reroll", text("reroll"), this::reroll);
+        reroll.style(s -> s.tooltips(text("reroll.tip")));
+        reroll.setDisplay(false);
+        name = chrome.name(KEY + "name");
+        chrome.trail("save", text("save"), this::save);
+        chrome.helpButton();
+        chrome.shortcuts(List.of(
+            new EditorChrome.Shortcut("WASD", Component.translatable(EditorChrome.KEY + "key.fly")),
+            new EditorChrome.Shortcut("Space / Shift", Component.translatable(EditorChrome.KEY + "key.climb")),
+            new EditorChrome.Shortcut("MMB / Alt+MMB", Component.translatable(EditorChrome.KEY + "key.pan")),
+            new EditorChrome.Shortcut("Wheel", Component.translatable(EditorChrome.KEY + "key.zoom")),
+            new EditorChrome.Shortcut("LMB", text("key.place")),
+            new EditorChrome.Shortcut("Shift+LMB", Component.translatable(EditorChrome.KEY + "key.again")),
+            new EditorChrome.Shortcut("R", text("key.turn")),
+            new EditorChrome.Shortcut(text("key.drag").getString(), text("key.handles")),
+            new EditorChrome.Shortcut("Del", Component.translatable(EditorChrome.KEY + "key.delete")),
+            new EditorChrome.Shortcut("Esc / RMB", Component.translatable(EditorChrome.KEY + "key.cancel")),
+            new EditorChrome.Shortcut("B", text("key.brush")),
+            new EditorChrome.Shortcut("X", Component.translatable(EditorChrome.KEY + "key.wiring")),
+            new EditorChrome.Shortcut("F", Component.translatable(EditorChrome.KEY + "key.fit")),
+            new EditorChrome.Shortcut("Ctrl+Z", Component.translatable(EditorChrome.KEY + "key.undo")),
+            new EditorChrome.Shortcut("?", Component.translatable(EditorChrome.KEY + "key.help"))));
+
         var box = Rows.fills(Rows.box());
         var list = Rows.page().layout(l -> l.gapAll(1));
         list.addChildren(drafts);
         for (var entry : entries) {
             if (entry.file() != null) {
                 catalogue.add(text("blueprints"), entry.id(), new ItemStack(Items.PAPER), entry.name(),
-                    () -> load(entry), () -> blueprint != null && entry.id().equals(id));
+                    () -> pick(() -> load(entry)), () -> blueprint != null && entry.id().equals(id));
             }
         }
         library.districts().keySet().stream().sorted().forEach(key -> {
             Component label = Component.translatableWithFallback("folkways.district.kind." + Tokens.of(key), key.getPath());
             Button pick = catalogue.add(text("districts"), key, new ItemStack(Items.MAP), label,
-                () -> load(key, true), () -> district != null && key.equals(id));
+                () -> openDistrict(key), () -> district != null && key.equals(id));
             Tokens.name(pick, KEY + "district." + Tokens.of(key));
         });
         for (Pattern item : library.patterns()) {
@@ -192,17 +286,19 @@ final class BuildingEditor {
             ItemStack icon = key.getPath().startsWith("ship_") ? ShipLook.icon(key)
                 : new ItemStack(item.accepts().contains(Hint.PATH) ? Items.RAIL : Items.BRICKS);
             Button pick = catalogue.add(category(key), key, icon,
-                word(item.face(), Face.TITLE, Component.literal(key.getPath())), () -> load(key, false),
+                word(item.face(), Face.TITLE, Component.literal(key.getPath())),
+                () -> pick(() -> compile(key, false, library.sources().get(key))),
                 () -> district == null && blueprint == null && key.equals(id));
             Tokens.name(pick, KEY + "pattern." + Tokens.of(key));
         }
         TextField search = catalogue.populate(list);
         box.addScrollViewChild(list);
-        left.addChildren(EditorRail.title(text("title")), action("new", this::create), search, box,
-            Rows.actions(action("fit", this::fit), action("undo", this::undo)));
-        side.layout(l -> l.right(5).width(146));
-        name.textFieldStyle(s -> s.placeholder(text("name")));
-        Tokens.name(name, KEY + "name");
+        tray.body().addChildren(action("new", this::create), search, box);
+
+        var inside = Rows.fills(Rows.box());
+        inside.addScrollViewChild(tools);
+        inspector.body().addChildren(inside);
+
         Tokens.name(code, KEY + "code");
         code.setLanguage(new LanguageDefinition("Starlark", List.of(
             TokenTypes.KEYWORD.createTokenType(List.of("def", "return", "for", "in", "if", "else", "elif",
@@ -218,9 +314,34 @@ final class BuildingEditor {
                 revision = null;
             }
         });
-        side.addChildren(Rows.note(text("help")), status);
-        root.addChildren(scene, left, side, scene.wiring.controls);
+        source.body().addChildren(code, Rows.actions(action("preview", () -> apply(null)),
+            action("save_source", this::saveSource), action("back", source::close)));
+
+        var counted = Rows.fills(Rows.box());
+        counted.addScrollViewChild(materialList);
+        materials.body().addChildren(counted);
+
+        root.addChildren(scene, tray.frame(), inspector.frame(), source.frame(), materials.frame(), chat.frame(),
+            scene.wiring.controls, chrome.root);
+        root.addEventListener(UIEvents.TICK, event -> tick());
+        layers.listen(this::display);
+        tray.open();
+        panel();
         return root;
+    }
+
+    private static void toggle(Window window) {
+        if (window.isOpen()) {
+            window.close();
+        } else {
+            window.open();
+        }
+    }
+
+    private void close() {
+        if (client.screen instanceof EditorSpace space && space.scene == scene) {
+            space.onClose();
+        }
     }
 
     private Component word(Face dictionary, String key, Component fallback) {
@@ -240,8 +361,10 @@ final class BuildingEditor {
         return text(path.startsWith("district_") ? "district_parts" : "patterns");
     }
 
+    // ------------------------------------------------------------------------------------------- the library
+
     private void create() {
-        String source = """
+        String template = """
             knobs = [count("height", 1, 32, default = 5)]
 
             def handles(site):
@@ -251,16 +374,16 @@ final class BuildingEditor {
                 return [blocks("pillar", {point(0, y, 0): "minecraft:stone_bricks"
                     for y in range(site.count("height"))})]
             """;
-        startDraft(false, source, new CompoundTag());
-        reset();
+        pick(() -> startDraft(false, template, new CompoundTag()));
     }
 
-    private void startDraft(boolean region, String source, CompoundTag saved) {
+    private void startDraft(boolean region, String text, CompoundTag saved) {
         ResourceLocation key = ResourceLocation.fromNamespaceAndPath("local", "draft_" + UUID.randomUUID());
-        compile(key, region, source, saved, new JsonObject());
-        scripts.put(key, new Script(region, source, source));
+        compile(key, region, text, saved, new JsonObject());
+        scripts.put(key, new Script(region, text, text));
         int number = scripts.size();
-        Button pick = button(text("draft", number), () -> openDraft(key));
+        Button pick = EditorRail.entry(new ItemStack(Items.WRITABLE_BOOK), text("draft", number),
+            () -> pick(() -> openDraft(key)));
         Tokens.name(pick, KEY + "draft." + number);
         drafts.addChildren(pick);
     }
@@ -268,45 +391,82 @@ final class BuildingEditor {
     private void openDraft(ResourceLocation key) {
         Script draft = scripts.get(key);
         compile(key, draft.region(), draft.valid());
-        reset();
         scripts.put(key, draft);
         code.setValue(draft.buffer().split("\\R", -1), false);
-        editing = true;
-        panel();
     }
 
-    private void editSource() {
-        if (!scripts.containsKey(id)) {
-            try {
-                startDraft(district != null, copySource(), values.save(schema));
-            } catch (RuntimeException error) {
-                failure(error);
-                return;
-            }
-            undo.clear();
-            previous = null;
-            redraw();
+    /**
+     * Takes a part from the tray: into the hand when the drawing has others, straight onto the ground when it is
+     * empty. Whatever was picked before stays where it stood.
+     */
+    private void pick(Runnable load) {
+        State before = state();
+        if (district != null) {
+            parts.clear();
+            clearCurrent();
+        } else if (holding) {
+            clearCurrent();
+        } else {
+            freeze();
         }
-        editing = true;
-        panel();
-    }
-
-    private void load(ResourceLocation key, boolean region) {
         try {
-            compile(key, region, (region ? library.districts() : library.sources()).get(key));
-            reset();
+            load.run();
         } catch (RuntimeException error) {
+            restore(before);
             failure(error);
+            return;
+        }
+        defaults();
+        holding = !parts.isEmpty();
+        origin = BlockPos.ZERO;
+        aimed = null;
+        record(before);
+        if (!holding) {
+            scene.unframe();
+        }
+        redraw();
+        panel();
+        if (holding) {
+            chrome.toast(text("held"), EditorChrome.Tone.INFO);
         }
     }
 
-    private void compile(ResourceLocation key, boolean region, String source) {
-        compile(key, region, source, new CompoundTag(), new JsonObject());
+    private void openDistrict(ResourceLocation key) {
+        State before = state();
+        try {
+            String text = library.districts().get(key);
+            parts.clear();
+            clearCurrent();
+            compile(key, true, text);
+        } catch (RuntimeException error) {
+            restore(before);
+            failure(error);
+            return;
+        }
+        defaults();
+        holding = false;
+        origin = BlockPos.ZERO;
+        fill();
+        record(before);
+        redraw();
+        panel();
     }
 
-    private void compile(ResourceLocation key, boolean region, String source, CompoundTag saved, JsonObject changes) {
-        DistrictKind nextDistrict = region ? library.district(key, source) : null;
-        Pattern nextPattern = region ? null : library.pattern(key, source);
+    // A district is laid to fill the view as it first opens; after that only its handles size it.
+    private void fill() {
+        double aspect = scene.aspect();
+        depth = DISTRICT_DEPTH;
+        width = Math.clamp(Math.round(DISTRICT_DEPTH * aspect * 0.86), 32, 160);
+        scene.frameAlong(new BoundingBox(0, 0, 0, width - 1, 6, depth - 1), DISTRICT_YAW, DISTRICT_PITCH);
+    }
+
+    private void compile(ResourceLocation key, boolean region, String text) {
+        compile(key, region, text, new CompoundTag(), new JsonObject());
+    }
+
+    private void compile(ResourceLocation key, boolean region, String text, CompoundTag saved, JsonObject changes) {
+        DistrictKind nextDistrict = region ? library.district(key, text) : null;
+        Pattern nextPattern = region ? null : library.pattern(key, text);
         Schema nextSchema = region ? nextDistrict.knobs() : nextPattern.knobs();
         KnobValues nextValues = KnobValues.restore(nextSchema, saved);
         DesignAssistant.adjust(nextSchema, nextValues, changes);
@@ -317,32 +477,46 @@ final class BuildingEditor {
         schema = nextSchema;
         values = nextValues;
         face = region ? district.face() : pattern.face();
-        compiled = source;
-        scripts.replace(key, new Script(region, source, source));
-        code.setValue(source.split("\\R", -1), false);
+        compiled = text;
+        scripts.replace(key, new Script(region, text, text));
+        code.setValue(text.split("\\R", -1), false);
     }
 
     private void load(BlueprintsPage.Entry entry) {
-        try {
-            blueprint = StructureNbt.toBlueprint(entry.file(), client.level.registryAccess(), UUID.randomUUID(),
-                entry.name().getString(), 0, StructureNbt.AirMeaning.UNCONSTRAINED,
-                FolkwaysConfig.maxBuildCells()).orElseThrow();
-            id = entry.id();
-            pattern = null;
-            district = null;
-            compiled = "";
-            schema = Schema.none();
-            face = Face.plain();
-            reset();
-        } catch (RuntimeException error) {
-            failure(error);
-        }
+        blueprint = StructureNbt.toBlueprint(entry.file(), client.level.registryAccess(), UUID.randomUUID(),
+            entry.name().getString(), 0, StructureNbt.AirMeaning.UNCONSTRAINED,
+            FolkwaysConfig.maxBuildCells()).orElseThrow();
+        id = entry.id();
+        pattern = null;
+        district = null;
+        compiled = "";
+        schema = Schema.none();
+        values = KnobValues.of(schema);
+        face = Face.plain();
     }
 
-    private void reset() {
+    private void clearCurrent() {
+        id = null;
+        pattern = null;
+        district = null;
+        blueprint = null;
+        schema = Schema.none();
         values = KnobValues.of(schema);
-        width = depth = district == null ? 24 : 64;
+        face = Face.plain();
+        compiled = "";
+        current = null;
+        ports = List.of();
+        controls = Map.of();
+        holding = false;
+        lot = Optional.empty();
+        brush(false);
+    }
+
+    private void defaults() {
+        values = KnobValues.restore(schema, values.save(schema));
+        width = depth = 24;
         height = 16;
+        facing = Direction.NORTH;
         if (pattern != null) {
             pattern.footprint().ifPresent(foot -> {
                 width = foot.width().min();
@@ -356,21 +530,74 @@ final class BuildingEditor {
         path = pattern != null && !pattern.accepts().contains(Hint.ZONE);
         excluded.clear();
         samples = Samples.DEFAULT;
-        origin = new BlockPos(parts.stream().mapToInt(p -> p.origin().getX() + p.draft().extent().size().getX())
-            .max().orElse(0), 0, 0);
-        editing = false;
-        undo.clear();
-        previous = null;
-        picked = null;
-        scene.picked(Optional.empty(), Optional.empty());
-        scene.unframe();
-        redraw();
-        panel();
+        seed = 0;
+        lot = Optional.empty();
+    }
+
+    // ------------------------------------------------------------------------------------------- the state
+
+    private boolean active() {
+        return id != null || blueprint != null;
+    }
+
+    private Spec spec() {
+        if (!active()) {
+            return null;
+        }
+        return new Spec(id, district != null, compiled, blueprint, values.save(schema), width, depth, height, origin,
+            facing, List.copyOf(points), path);
     }
 
     private State state() {
-        return new State(values.save(schema), width, depth, height, origin, List.copyOf(points), path,
-            Set.copyOf(excluded), blueprint, List.copyOf(parts), compiled, samples);
+        return new State(spec(), holding, List.copyOf(parts), Set.copyOf(excluded), samples, seed);
+    }
+
+    private void restore(State saved) {
+        parts.clear();
+        parts.addAll(saved.parts());
+        excluded.clear();
+        excluded.addAll(saved.excluded());
+        samples = saved.samples();
+        seed = saved.seed();
+        holding = saved.holding();
+        restore(saved.spec());
+    }
+
+    private void restore(Spec spec) {
+        if (spec == null) {
+            clearCurrent();
+            return;
+        }
+        if (spec.blueprint() != null) {
+            blueprint = spec.blueprint();
+            id = spec.id();
+            pattern = null;
+            district = null;
+            compiled = "";
+            schema = Schema.none();
+            values = KnobValues.of(schema);
+            face = Face.plain();
+        } else if (!spec.id().equals(id) || !spec.source().equals(compiled)) {
+            compile(spec.id(), spec.region(), spec.source(), spec.knobs(), new JsonObject());
+        } else {
+            values = KnobValues.restore(schema, spec.knobs());
+        }
+        width = spec.width();
+        depth = spec.depth();
+        height = spec.height();
+        origin = spec.origin();
+        facing = spec.facing();
+        points.clear();
+        points.addAll(spec.points());
+        point = Math.min(point, points.size() - 1);
+        path = spec.path();
+    }
+
+    private void record(State before) {
+        undo.push(before);
+        while (undo.size() > HISTORY) {
+            undo.removeLast();
+        }
     }
 
     private void undo() {
@@ -378,67 +605,89 @@ final class BuildingEditor {
             return;
         }
         State saved = undo.pop();
-        if (!saved.source().equals(compiled)) {
-            compile(id, district != null, saved.source());
+        try {
+            restore(saved);
+        } catch (RuntimeException error) {
+            failure(error);
+            return;
         }
-        values = KnobValues.restore(schema, saved.knobs());
-        width = saved.width();
-        depth = saved.depth();
-        height = saved.height();
-        origin = saved.origin();
-        points.clear();
-        points.addAll(saved.points());
-        point = points.size() - 1;
-        path = saved.path();
-        excluded.clear();
-        excluded.addAll(saved.excluded());
-        samples = saved.samples();
-        blueprint = saved.blueprint();
-        parts.clear();
-        parts.addAll(saved.parts());
-        previous = null;
+        chrome.settled();
+        reroll.setDisplay(district != null);
         redraw();
         panel();
     }
 
     private void change(Runnable edit) {
+        State before = state();
         edit.run();
+        record(before);
         redraw();
         panel();
     }
 
-    private void redraw() {
-        if (previous != null) {
-            undo.push(previous);
-            if (undo.size() > 40) {
-                undo.removeLast();
-            }
+    // An edit that only moves what is already drawn: nothing is drawn again.
+    private void move(Runnable edit) {
+        State before = state();
+        edit.run();
+        record(before);
+        display();
+        panel();
+    }
+
+    // The picked part stands among the others as drawn, and nothing is picked.
+    private void freeze() {
+        if (!active() || district != null || holding) {
+            return;
         }
-        State snapshot = state();
-        previous = snapshot;
+        if (current != null) {
+            parts.add(new Placed(new Part(current, origin, placedPorts(origin)), spec()));
+        }
+        clearCurrent();
+    }
+
+    private List<RoomPort> placedPorts(BlockPos at) {
+        return ports.stream().map(port -> port.placed(at, Rotation.NONE)).toList();
+    }
+
+    // ------------------------------------------------------------------------------------------- drawing
+
+    private void redraw() {
         int ticket = ++request;
         revision = null;
         current = null;
         combined = null;
-        sources.clear();
-        status.setText(text("drawing"));
-        scene.handles(Map.of());
-        scene.picked(Optional.empty(), Optional.empty());
         ports = List.of();
+        controls = Map.of();
+        reroll.setDisplay(district != null);
+        if (!active()) {
+            chrome.busy(false);
+            display();
+            return;
+        }
+        chrome.busy(true);
         CompletableFuture<Drawn> drawing;
         Commission site = null;
+        AtomicReference<List<DesignPreview.LotView>> drawnLots = new AtomicReference<>(List.of());
         try {
             if (pattern != null) {
                 Hint hint = path ? new Hint.Path(points)
                     : new Hint.Zone(BlockPos.ZERO, new BlockPos(width - 1, height - 1, depth - 1));
-                site = new Commission(hint, Chosen.of(schema, values), DesignPreview.FLOOR, Direction.NORTH,
+                site = new Commission(hint, Chosen.of(schema, values), DesignPreview.FLOOR, facing,
                     Patterns.seedOf(pattern, hint));
                 drawing = Drafting.draw(pattern, site);
             } else if (district != null) {
                 var kind = district;
-                drawing = Drafting.prepare(() -> new Drawn.Ready(BlockPos.ZERO, DesignPreview.district(kind,
-                    snapshot.knobs(), snapshot.width(), snapshot.depth(), snapshot.excluded(),
-                    snapshot.samples(), templates, 0L).draft()));
+                var knobs = values.save(schema);
+                int w = width;
+                int d = depth;
+                var cells = Set.copyOf(excluded);
+                var chosen = samples;
+                long rolled = seed;
+                drawing = Drafting.prepare(() -> {
+                    var laid = DesignPreview.district(kind, knobs, w, d, cells, chosen, templates, rolled);
+                    drawnLots.set(laid.lots());
+                    return new Drawn.Ready(BlockPos.ZERO, laid.draft());
+                });
             } else {
                 drawing = CompletableFuture.completedFuture(new Drawn.Ready(BlockPos.ZERO,
                     DesignPreview.blueprint(blueprint)));
@@ -452,23 +701,25 @@ final class BuildingEditor {
             if (ticket != request || !(client.screen instanceof EditorSpace space && space.scene == scene)) {
                 return;
             }
+            chrome.busy(false);
             if (error != null) {
                 failure(error);
             } else if (result instanceof Drawn.Refused refused) {
-                scene.wiring.update(List.of(), Map.of());
-                scene.show(Map.of(), List.of(), List.of());
-                status.setText(refused.component());
+                chrome.toast(refused.component(), EditorChrome.Tone.BAD);
+                display();
             } else if (result instanceof Drawn.Ready ready) {
                 if (!ready.missing().isEmpty()) {
-                    status.setText(text("error", ready.missing().toString()));
+                    chrome.toast(text("error", ready.missing().toString()), EditorChrome.Tone.BAD);
                     return;
                 }
                 try {
                     current = ready.draft();
+                    lots = drawnLots.get();
                     if (captured != null) {
                         controls(captured, ready);
                     }
                     display();
+                    panel();
                 } catch (RuntimeException failure) {
                     current = null;
                     failure(failure);
@@ -478,185 +729,655 @@ final class BuildingEditor {
     }
 
     private void controls(Commission site, Drawn.Ready ready) {
-        BlockPos anchor = origin.offset(site.hint().anchor()).subtract(ready.corner());
+        anchor = site.hint().anchor().subtract(ready.corner());
         var size = current.extent().size();
-        BoundingBox bounds = BoundingBox.fromCorners(origin, origin.offset(size).offset(-1, -1, -1));
+        BoundingBox bounds = BoundingBox.fromCorners(BlockPos.ZERO, BlockPos.ZERO.offset(size).offset(-1, -1, -1));
         ports = pattern.portsAt(site).stream().map(port -> port.placed(anchor, Rotation.NONE)).toList();
         for (var port : ports) {
             if (!bounds.isInside(port.at()) || bounds.isInside(port.at().relative(port.face()))) {
                 throw new IllegalArgumentException(port.id());
             }
         }
-        Map<BlockPos, IntConsumer> handles = new HashMap<>();
-        if (path) {
-            for (int i = 0; i < points.size(); i++) {
-                int index = i;
-                BlockPos pos = points.get(i);
-                handles.put(origin.offset(pos).subtract(ready.corner()).above(size.getY()), delta ->
-                    change(() -> points.set(index, pos.above(delta))));
-            }
-        } else {
-            handles.put(origin.offset(size.getX(), 0, size.getZ() / 2),
-                delta -> change(() -> width = Math.clamp(width + delta, 1, 128)));
-            handles.put(origin.offset(size.getX() / 2, 0, size.getZ()),
-                delta -> change(() -> depth = Math.clamp(depth + delta, 1, 128)));
-        }
+        Map<BlockPos, Schema.Setting.Count> found = new HashMap<>();
         pattern.controls(site).forEach((pos, setting) -> {
             BlockPos at = anchor.offset(pos);
             if (!bounds.inflatedBy(16).isInside(at)) {
                 throw new IllegalArgumentException(setting.key());
             }
-            handles.put(at, delta -> change(() -> values.set(setting, values.count(setting.key()) + delta)));
+            found.put(at, setting);
         });
-        scene.handles(handles);
+        controls = found;
     }
 
+    // Lays every part's blocks, the routes between their ports, and the picked part's handles.
     private void display() {
         var placed = new ArrayList<Part>();
-        if (district == null) {
-            placed.addAll(parts);
+        owners.clear();
+        sources.clear();
+        for (Placed part : parts) {
+            placed.add(part.part());
         }
-        placed.add(new Part(current, origin, ports));
+        boolean shown = current != null && !holding;
+        if (shown) {
+            placed.add(new Part(current, origin, district == null ? placedPorts(origin) : List.of()));
+        }
+        Set<BlockPos> lit = Set.of();
         if (district == null && placed.stream().anyMatch(part -> !part.ports().isEmpty())) {
             var nets = ShipNets.connect(placed, net.neoforged.fml.ModList.get()::isLoaded);
             scene.wiring.update(nets, ShipNets.ports(placed));
-            DesignPreview.wiring(nets).ifPresent(placed::add);
+            var routed = DesignPreview.wiring(nets);
+            routed.ifPresent(placed::add);
+            lit = scene.wiring.routed();
         } else {
             scene.wiring.update(List.of(), Map.of());
         }
         Map<BlockPos, BlockState> blocks = new HashMap<>();
-        for (Part part : placed) {
+        for (int index = 0; index < placed.size(); index++) {
+            Part part = placed.get(index);
+            int owner = index < parts.size() ? index : shown && index == parts.size() ? PICKED : ROUTES;
             for (var cell : part.draft().cells()) {
                 if (!cell.state().isAir()) {
                     BlockPos at = cell.offset().offset(part.origin());
                     blocks.put(at, cell.state());
                     sources.put(at, cell.source());
+                    owners.putIfAbsent(at, owner);
                 }
             }
         }
+        occupied = Set.copyOf(blocks.keySet());
+        total = blocks.size();
+        scene.focus(lit);
+        scene.ground(district != null ? 1 : 0);
+        scene.handles(handles());
         scene.show(blocks, List.of(), List.of());
+        zones();
+        pickedBox();
         try {
-            combined = DesignPreview.combine(placed);
-            status.setText(district == null ? text("blocks", blocks.size()) : text("area", width * depth));
+            combined = placed.isEmpty() ? null : DesignPreview.combine(placed);
+            summary();
         } catch (RuntimeException clash) {
-            status.setText(text("overlap", clash.getMessage()));
+            combined = null;
+            chrome.summary(text("overlap", clash.getMessage()));
         }
+        if (holding) {
+            aimed = null;
+            aim();
+        } else {
+            scene.noGhost();
+        }
+        scene.tool(holding ? new Placing() : brush ? new Brush() : null);
+        fillMaterials();
+        settled = state();
+    }
+
+    private void summary() {
+        if (district != null) {
+            chrome.summary(text("area.size", width, depth, width * depth));
+        } else if (total == 0) {
+            chrome.summary(text("empty"));
+        } else {
+            chrome.summary(text("blocks", total));
+        }
+    }
+
+    private void pickedBox() {
+        if (district != null) {
+            scene.picked(lot.flatMap(this::lotView).map(view -> new BoundingBox(view.rect().x(), 0, view.rect().z(),
+                view.rect().x() + view.rect().width() - 1, 1, view.rect().z() + view.rect().depth() - 1)),
+                Optional.empty());
+        } else if (current != null && !holding) {
+            scene.picked(Optional.of(bounds()), Optional.empty());
+        } else {
+            scene.picked(Optional.empty(), Optional.empty());
+        }
+    }
+
+    private BoundingBox bounds() {
+        var size = current.extent().size();
+        return BoundingBox.fromCorners(origin, origin.offset(size).offset(-1, -1, -1));
+    }
+
+    // The picked part's arrows, one along each axis it moves on, and knobs on the faces it grows from; a district's
+    // two far edges; a pattern's own controls.
+    private Map<BlockPos, ShipScene.Handle> handles() {
+        Map<BlockPos, ShipScene.Handle> handles = new HashMap<>();
+        if (district != null) {
+            BoundingBox area = new BoundingBox(0, 0, 0, width - 1, 0, depth - 1);
+            handles.put(new BlockPos(width + 1, 0, depth / 2), new ShipScene.Handle(Direction.EAST,
+                ShipScene.Grip.SIZE, area, steps -> change(() -> width = Math.clamp(width + steps, 8, 256))));
+            handles.put(new BlockPos(width / 2, 0, depth + 1), new ShipScene.Handle(Direction.SOUTH,
+                ShipScene.Grip.SIZE, area, steps -> change(() -> depth = Math.clamp(depth + steps, 8, 256))));
+            return handles;
+        }
+        if (current == null || holding) {
+            return handles;
+        }
+        BoundingBox box = bounds();
+        int midX = (box.minX() + box.maxX()) / 2;
+        int midY = (box.minY() + box.maxY()) / 2;
+        int midZ = (box.minZ() + box.maxZ()) / 2;
+        if (path) {
+            BlockPos at = points.get(point).offset(origin).subtract(points.getFirst());
+            BoundingBox spot = BoundingBox.fromCorners(at, at);
+            handles.put(at.east(3), new ShipScene.Handle(Direction.EAST, ShipScene.Grip.MOVE, spot,
+                steps -> movePoint(new BlockPos(steps, 0, 0))));
+            handles.put(at.above(3), new ShipScene.Handle(Direction.UP, ShipScene.Grip.MOVE, spot,
+                steps -> movePoint(new BlockPos(0, steps, 0))));
+            handles.put(at.south(3), new ShipScene.Handle(Direction.SOUTH, ShipScene.Grip.MOVE, spot,
+                steps -> movePoint(new BlockPos(0, 0, steps))));
+        } else {
+            handles.put(new BlockPos(box.maxX() + 3, midY, midZ), new ShipScene.Handle(Direction.EAST,
+                ShipScene.Grip.MOVE, box, steps -> move(() -> origin = origin.east(steps))));
+            handles.put(new BlockPos(midX, box.maxY() + 3, midZ), new ShipScene.Handle(Direction.UP,
+                ShipScene.Grip.MOVE, box, steps -> move(() -> origin = origin.above(steps))));
+            handles.put(new BlockPos(midX, midY, box.maxZ() + 3), new ShipScene.Handle(Direction.SOUTH,
+                ShipScene.Grip.MOVE, box, steps -> move(() -> origin = origin.south(steps))));
+            if (pattern != null) {
+                handles.put(new BlockPos(box.maxX() + 1, box.minY(), midZ), new ShipScene.Handle(Direction.EAST,
+                    ShipScene.Grip.SIZE, box, steps -> change(() -> width = Math.clamp(width + steps, 1, 128))));
+                handles.put(new BlockPos(midX, box.minY(), box.maxZ() + 1), new ShipScene.Handle(Direction.SOUTH,
+                    ShipScene.Grip.SIZE, box, steps -> change(() -> depth = Math.clamp(depth + steps, 1, 128))));
+                handles.put(new BlockPos(midX, box.maxY() + 1, box.minZ()), new ShipScene.Handle(Direction.UP,
+                    ShipScene.Grip.SIZE, box, steps -> change(() -> height = Math.clamp(height + steps, 1, 128))));
+            }
+        }
+        controls.forEach((at, setting) -> {
+            BlockPos placed = at.offset(origin);
+            handles.putIfAbsent(placed, new ShipScene.Handle(Direction.UP, ShipScene.Grip.SIZE,
+                BoundingBox.fromCorners(placed, placed), steps -> change(() ->
+                    values.set(setting, values.count(setting.key()) + steps))));
+        });
+        return handles;
+    }
+
+    private void movePoint(BlockPos by) {
+        change(() -> points.set(point, points.get(point).offset(by)));
+    }
+
+    private void zones() {
+        List<ShipScene.Zone> marked = new ArrayList<>();
+        if (district != null && layers.on(EditorLayers.Layer.EXCLUDED)) {
+            for (var cell : excluded) {
+                marked.add(new ShipScene.Zone(new BoundingBox(cell.x(), 0, cell.z(), cell.x(), 0, cell.z()),
+                    ShipLook.CLASH, 0.38f));
+            }
+        }
+        for (var cell : stroke) {
+            marked.add(new ShipScene.Zone(new BoundingBox(cell.x(), 0, cell.z(), cell.x(), 0, cell.z()),
+                strokeAdds ? ShipLook.PICKED : ShipLook.GOOD, 0.6f));
+        }
+        scene.zones(marked);
     }
 
     private void fit() {
+        if (district != null) {
+            scene.frame(new BoundingBox(0, 0, 0, width - 1, 6, depth - 1));
+            return;
+        }
         BoundingBox.encapsulatingPositions(sources.keySet()).ifPresent(scene::frame);
     }
 
-    private void select(BlockPos at) {
-        if (!sources.containsKey(at)) {
+    // ----------------------------------------------------------------------------------------------- holding
+
+    // Where the held part would stand: against the face of the block under the pointer, or on the ground.
+    private void aim() {
+        if (!holding || current == null) {
+            scene.noGhost();
             return;
         }
-        picked = at;
-        scene.picked(Optional.of(BoundingBox.fromCorners(at, at)), Optional.empty());
-        var source = sources.get(at);
-        if (district != null && at.getY() == origin.getY() && !net.minecraft.client.gui.screens.Screen.hasShiftDown()) {
-            BlockPos local = at.subtract(origin);
-            var cell = new DistrictPlan.Cell(local.getX(), local.getZ());
-            if (!excluded.remove(cell)) {
-                excluded.add(cell);
+        var size = current.extent().size();
+        var hover = scene.getLastHoverPosFace();
+        BlockPos at;
+        if (hover != null && occupied.contains(hover.pos())) {
+            Direction side = hover.facing();
+            BlockPos next = hover.pos().relative(side);
+            at = switch (side) {
+                case UP -> next.offset(-size.getX() / 2, 0, -size.getZ() / 2);
+                case DOWN -> next.offset(-size.getX() / 2, -size.getY() + 1, -size.getZ() / 2);
+                case EAST -> new BlockPos(next.getX(), hover.pos().getY(), next.getZ() - size.getZ() / 2);
+                case WEST -> new BlockPos(next.getX() - size.getX() + 1, hover.pos().getY(),
+                    next.getZ() - size.getZ() / 2);
+                case SOUTH -> new BlockPos(next.getX() - size.getX() / 2, hover.pos().getY(), next.getZ());
+                case NORTH -> new BlockPos(next.getX() - size.getX() / 2, hover.pos().getY(),
+                    next.getZ() - size.getZ() + 1);
+            };
+        } else {
+            Optional<BlockPos> ground = scene.groundUnderPointer();
+            if (ground.isEmpty()) {
+                return;
             }
-            redraw();
+            at = ground.get().offset(-size.getX() / 2, 0, -size.getZ() / 2);
+        }
+        if (at.equals(aimed)) {
             return;
         }
-        status.setText(Component.literal(at.toShortString() + "  " + source.path() + "  "
-            + source.role() + " " + String.join(", ", source.labels())));
-        if (!editing && tools.getParent() != null) {
-            panel();
+        aimed = at;
+        Map<BlockPos, BlockState> cells = new HashMap<>();
+        boolean fits = true;
+        for (var cell : current.cells()) {
+            if (!cell.state().isAir()) {
+                BlockPos placed = cell.offset().offset(at);
+                cells.put(placed, cell.state());
+                fits &= !occupied.contains(placed);
+            }
+        }
+        scene.ghost(cells, fits);
+    }
+
+    private final class Placing implements ShipScene.Tool {
+        @Override
+        public boolean down(int button) {
+            if (button == 1) {
+                cancelHeld();
+                return true;
+            }
+            if (button != 0 || current == null || aimed == null) {
+                return button == 0;
+            }
+            BlockPos at = aimed;
+            if (Screen.hasShiftDown()) {
+                move(() -> parts.add(new Placed(new Part(current, at, placedPorts(at)),
+                    new Spec(id, false, compiled, blueprint, values.save(schema), width, depth, height, at, facing,
+                        List.copyOf(points), path))));
+            } else {
+                move(() -> {
+                    origin = at;
+                    holding = false;
+                });
+                inspector.open();
+            }
+            return true;
         }
     }
+
+    private void cancelHeld() {
+        if (!holding) {
+            return;
+        }
+        change(this::clearCurrent);
+    }
+
+    // ------------------------------------------------------------------------------------------- picking
+
+    private void select(BlockPos at) {
+        if (district != null) {
+            lot = lots.stream().filter(view -> inside(view.rect(), at.getX(), at.getZ()))
+                .map(DesignPreview.LotView::key).findFirst();
+            pickedBox();
+            panel();
+            if (lot.isPresent()) {
+                inspector.open();
+            }
+            return;
+        }
+        Integer owner = owners.get(at);
+        if (owner == null || owner == ROUTES) {
+            return;
+        }
+        if (owner >= 0 && current == null && active()) {
+            return;
+        }
+        if (owner >= 0) {
+            State before = state();
+            Placed taken = parts.get(owner);
+            if (current != null) {
+                parts.set(owner, new Placed(new Part(current, origin, placedPorts(origin)), spec()));
+            } else {
+                parts.remove((int) owner);
+            }
+            try {
+                restore(taken.spec());
+            } catch (RuntimeException error) {
+                restore(before);
+                failure(error);
+                return;
+            }
+            record(before);
+            redraw();
+        }
+        inspector.open();
+        panel();
+    }
+
+    private static boolean inside(DistrictPlan.Rect rect, int x, int z) {
+        return x >= rect.x() && x < rect.x() + rect.width() && z >= rect.z() && z < rect.z() + rect.depth();
+    }
+
+    private void deselect() {
+        if (district != null) {
+            lot = Optional.empty();
+            pickedBox();
+            panel();
+            return;
+        }
+        if (current == null || holding) {
+            return;
+        }
+        State before = state();
+        freeze();
+        record(before);
+        display();
+        panel();
+    }
+
+    private void delete() {
+        if (district != null || !active() || holding) {
+            return;
+        }
+        change(this::clearCurrent);
+    }
+
+    private void turn() {
+        if (district != null || !active()) {
+            return;
+        }
+        if (blueprint != null) {
+            transform(Rotation.CLOCKWISE_90, Mirror.NONE);
+            return;
+        }
+        change(() -> facing = facing.getClockWise());
+        aimed = null;
+    }
+
+    private Optional<DesignPreview.LotView> lotView(DistrictPlan.Cell key) {
+        return lots.stream().filter(view -> view.key().equals(key)).findFirst();
+    }
+
+    // ----------------------------------------------------------------------------------------- districts
+
+    private void reroll() {
+        if (district != null) {
+            change(() -> seed = new java.util.Random().nextLong());
+        }
+    }
+
+    private void brush(boolean on) {
+        brush = on;
+        stroke.clear();
+        painting = false;
+        scene.tool(holding ? new Placing() : brush ? new Brush() : null);
+    }
+
+    // Paints excluded cells while held down; the stroke is applied at once when the button comes up.
+    private final class Brush implements ShipScene.Tool {
+        @Override
+        public boolean down(int button) {
+            if (button == 1) {
+                brush(false);
+                panel();
+                return true;
+            }
+            Optional<DistrictPlan.Cell> cell = cellUnderPointer();
+            if (button != 0 || cell.isEmpty()) {
+                return button == 0;
+            }
+            painting = true;
+            strokeAdds = !excluded.contains(cell.get());
+            stroke.clear();
+            stroke.add(cell.get());
+            zones();
+            return true;
+        }
+
+        @Override
+        public void up(int button) {
+            if (button != 0 || !painting) {
+                return;
+            }
+            painting = false;
+            var cells = Set.copyOf(stroke);
+            stroke.clear();
+            boolean adds = strokeAdds;
+            change(() -> {
+                if (adds) {
+                    excluded.addAll(cells);
+                } else {
+                    excluded.removeAll(cells);
+                }
+            });
+        }
+    }
+
+    private Optional<DistrictPlan.Cell> cellUnderPointer() {
+        var hover = scene.getLastHoverPosFace();
+        BlockPos at = hover != null ? hover.pos() : scene.groundUnderPointer().orElse(null);
+        if (at == null || at.getX() < 0 || at.getZ() < 0 || at.getX() >= width || at.getZ() >= depth) {
+            return Optional.empty();
+        }
+        return Optional.of(new DistrictPlan.Cell(at.getX(), at.getZ()));
+    }
+
+    private void tick() {
+        if (holding) {
+            aim();
+        }
+        if (painting) {
+            cellUnderPointer().ifPresent(cell -> {
+                if (stroke.add(cell)) {
+                    zones();
+                }
+            });
+        }
+        tip();
+    }
+
+    // What the pointer is over: the part a block belongs to, a lot, or what a click would do.
+    private void tip() {
+        Object now;
+        Component tip;
+        var hover = scene.getLastHoverPosFace();
+        if (brush) {
+            now = "brush";
+            tip = text("brush.tip");
+        } else if (holding) {
+            now = "holding";
+            tip = text("held.tip");
+        } else if (district != null && hover != null) {
+            var view = lots.stream().filter(each -> inside(each.rect(), hover.pos().getX(), hover.pos().getZ()))
+                .findFirst();
+            now = view.map(DesignPreview.LotView::key).orElse(null);
+            tip = view.map(this::lotLine).orElse(Component.empty());
+        } else if (hover != null && sources.containsKey(hover.pos())) {
+            var part = sources.get(hover.pos());
+            now = part;
+            tip = part.path().isEmpty() ? Component.empty() : Component.literal(part.path()
+                + (part.role().isEmpty() ? "" : "  · " + part.role()));
+        } else {
+            now = null;
+            tip = Component.empty();
+        }
+        if (!java.util.Objects.equals(now, said)) {
+            said = now;
+            scene.style(s -> s.tooltips(tip));
+        }
+    }
+
+    private Component lotLine(DesignPreview.LotView view) {
+        Component role = roleName(view.role());
+        return view.pick().<Component>map(pick -> Component.translatable(KEY + "lot.line", role,
+                templateName(pick.template())))
+            .orElse(role);
+    }
+
+    private Component roleName(String role) {
+        if (district == null || role.isEmpty()) {
+            return text("lot.street");
+        }
+        return district.face().word(client.options.languageCode, role).<Component>map(Component::literal)
+            .orElseGet(() -> Component.translatableWithFallback(KEY + "sample.role." + role, role));
+    }
+
+    private Component templateName(ResourceLocation template) {
+        Pattern found = templates.get(template);
+        return found == null ? Component.literal(template.getPath())
+            : word(found.face(), Face.TITLE, Component.literal(template.getPath()));
+    }
+
+    // --------------------------------------------------------------------------------------- the inspector
 
     private void panel() {
         catalogue.highlight();
-        side.clearAllChildren();
-        side.layout(l -> l.width(editing ? Math.min(340, client.getWindow().getGuiScaledWidth() * 0.48f) : 146));
+        tools.clearAllChildren();
+        if (district != null) {
+            inspector.title(word(face, Face.TITLE, Component.literal(id.getPath())));
+            districtPanel();
+            return;
+        }
+        if (!active()) {
+            inspector.title(text("inspector"));
+            tools.addChildren(Rows.note(text(parts.isEmpty() ? "inspector.empty" : "inspector.none")));
+            return;
+        }
         var title = scripts.containsKey(id) ? text("new") : Component.literal(id.getPath());
-        side.addChildren(EditorRail.title(word(face, Face.TITLE, title)));
-        if (!scripts.containsKey(id)) {
-            side.addChildren(Rows.note(text("readonly")));
+        inspector.title(word(face, Face.TITLE, title));
+        if (holding) {
+            tools.addChildren(Rows.note(text("held.note")));
         }
-        if (editing) {
-            side.addChildren(code, Rows.actions(action("preview", () -> apply(null)), action("back", () -> {
-                editing = false;
-                panel();
-            })));
-        } else {
-            var box = Rows.fills(Rows.box());
-            tools.clearAllChildren();
-            geometry();
-            if (district != null) {
-                DistrictSamples.controls(tools, district, templates, samples, next -> change(() -> samples = next));
-            }
-            Draft.Source selection = sources.getOrDefault(picked, Draft.Source.NONE);
-            var ordered = schema.settings().stream().sorted(java.util.Comparator.comparing(setting ->
-                !selection.labels().contains(setting.key()) && !selection.role().equals(setting.key()))).toList();
-            boolean inSelection = false;
-            boolean first = true;
-            for (Schema.Setting setting : ordered) {
-                boolean matched = selection.labels().contains(setting.key()) || selection.role().equals(setting.key());
-                if (first || inSelection != matched) {
-                    tools.addChildren(EditorRail.section(text(matched ? "selection" : "settings")));
-                    inSelection = matched;
-                    first = false;
-                }
-                var row = Rows.row();
-                var control = DistrictKnobs.control(setting, face, values, this::redraw, opened -> { });
-                Tokens.name(control, KEY + "knob." + setting.key());
-                row.addChildren(Rows.name(word(face, setting.key(), setting.name())), control);
-                tools.addChildren(row);
-            }
-            if (blueprint == null) {
-                Button source = action("source", this::editSource);
-                if (!scripts.containsKey(id)) {
-                    source.setText(text("fork"));
-                }
-                tools.addChildren(source);
-            }
-            if (district == null) {
-                tools.addChildren(EditorRail.section(text("assembly")));
-                tools.addChildren(Rows.actions(action("pin", this::pin), action("remove", () -> {
-                    if (!parts.isEmpty()) {
-                        change(parts::removeLast);
-                    }
-                })));
-            }
-            if (district == null) {
-                tools.addChildren(action("materials", this::materials));
-            }
-            box.addScrollViewChild(tools);
-            side.addChildren(box);
+        if (!scripts.containsKey(id) && blueprint == null) {
+            tools.addChildren(Rows.note(text("readonly")));
         }
-        side.addChildren(status, name);
-        if (editing || district != null) {
-            side.addChildren(action("save_source", this::saveSource));
-        } else {
-            side.addChildren(action("save", this::save));
+        geometry();
+        Draft.Source selection = Draft.Source.NONE;
+        var ordered = schema.settings().stream().sorted(java.util.Comparator.comparing(setting ->
+            !selection.labels().contains(setting.key()) && !selection.role().equals(setting.key()))).toList();
+        if (!ordered.isEmpty()) {
+            tools.addChildren(EditorRail.section(text("settings")));
         }
-        if (scripts.containsKey(id)) {
-            assistant.ifPresent(chat -> side.addChildren(action("assistant", () -> chat(chat))));
+        for (Schema.Setting setting : ordered) {
+            var row = Rows.row();
+            row.layout(l -> l.height(18));
+            var control = DistrictKnobs.control(setting, face, values, this::retuned, opened -> { });
+            Tokens.name(control, KEY + "knob." + setting.key());
+            row.addChildren(Rows.name(word(face, setting.key(), setting.name())), control);
+            tools.addChildren(row);
         }
+        deeper();
     }
 
-    private void materials() {
+    // A knob's control has already changed the values; the state before it is the one last laid.
+    private void retuned() {
+        record(settled == null ? state() : settled);
+        redraw();
+    }
+
+    // What fewer need, each in a window of its own: the script, the block counts, the assistant; and taking the
+    // part away.
+    private void deeper() {
+        tools.addChildren(EditorRail.section(text("more")));
+        var row = Rows.actions();
+        if (blueprint == null) {
+            Button script = action("source", this::editSource);
+            if (!scripts.containsKey(id)) {
+                script.setText(text("fork"));
+            }
+            row.addChildren(script);
+        }
+        row.addChildren(action("materials", () -> {
+            fillMaterials();
+            toggle(materials);
+        }));
+        tools.addChildren(row);
+        var second = Rows.actions();
+        if (scripts.containsKey(id)) {
+            assistant.ifPresent(talk -> second.addChildren(action("assistant", () -> chat(talk))));
+        }
+        Button remove = action("remove", this::delete);
+        remove.addClass("folkways_danger");
+        remove.style(s -> s.tooltips(Component.literal("Del")));
+        second.addChildren(remove);
+        tools.addChildren(second);
+    }
+
+    private void districtPanel() {
+        tools.addChildren(EditorRail.section(text("area.title")));
+        number(text("width"), width, 8, 256, n -> width = n);
+        number(text("depth"), depth, 8, 256, n -> depth = n);
+        Button paint = action("brush", () -> {
+            brush(!brush);
+            panel();
+        });
+        paint.setText(text(brush ? "brush.stop" : "brush"));
+        if (brush) {
+            paint.addClass("folkways_selected");
+        }
+        paint.style(s -> s.tooltips(text("brush.tip")));
+        tools.addChildren(Rows.actions(paint, action("reset", () -> change(excluded::clear))));
+
+        tools.addChildren(EditorRail.section(text("variation")));
+        var seedRow = Rows.row();
+        seedRow.layout(l -> l.height(18));
+        TextField typed = new TextField();
+        typed.setValue(Long.toString(seed), false);
+        typed.setTextRegexValidator("-?\\d{0,19}");
+        typed.layout(l -> l.flexGrow(1).flexShrink(1).height(14));
+        Tokens.name(typed, KEY + "seed");
+        typed.setTextResponder(value -> {
+            try {
+                long next = Long.parseLong(value);
+                if (next != seed) {
+                    State before = state();
+                    seed = next;
+                    record(before);
+                    redraw();
+                }
+            } catch (NumberFormatException ignored) {
+                // Still being typed.
+            }
+        });
+        seedRow.addChildren(Rows.name(text("seed")), typed);
+        tools.addChildren(seedRow);
+        lot.flatMap(this::lotView).ifPresentOrElse(this::lotPanel,
+            () -> tools.addChildren(Rows.note(text("lot.hint"))));
+
+        if (!schema.settings().isEmpty()) {
+            tools.addChildren(EditorRail.section(text("settings")));
+        }
+        for (Schema.Setting setting : schema.settings()) {
+            var row = Rows.row();
+            row.layout(l -> l.height(18));
+            var control = DistrictKnobs.control(setting, face, values, this::retuned, opened -> { });
+            Tokens.name(control, KEY + "knob." + setting.key());
+            row.addChildren(Rows.name(word(face, setting.key(), setting.name())), control);
+            tools.addChildren(row);
+        }
+        DistrictSamples.controls(tools, district, templates, samples, next -> change(() -> samples = next));
+        tools.addChildren(EditorRail.section(text("more")));
+        tools.addChildren(Rows.actions(action("source", this::editSource)));
+    }
+
+    private void lotPanel(DesignPreview.LotView view) {
+        tools.addChildren(EditorRail.section(text("lot")));
+        tools.addChildren(Rows.text(lotLine(view)));
+        tools.addChildren(Rows.note(text("lot.size", view.rect().width(), view.rect().depth())));
+        if (view.pick().isEmpty()) {
+            return;
+        }
+        Button lock = action("lot.lock", () -> change(() -> samples = view.locked()
+            ? samples.unlock(view.key()) : samples.lock(view.key(), view.pick().get())));
+        lock.setText(text(view.locked() ? "lot.unlock" : "lot.lock"));
+        if (view.locked()) {
+            lock.addClass("folkways_selected");
+        }
+        Button swap = action("lot.swap", () -> change(() -> samples = samples.unlock(view.key()).swap(view.key())));
+        swap.style(s -> s.tooltips(text("lot.swap.tip")));
+        tools.addChildren(Rows.actions(lock, swap));
+    }
+
+    private void fillMaterials() {
+        materialList.clearAllChildren();
         if (combined == null) {
+            materialList.addChildren(Rows.note(text("empty")));
             return;
         }
         var counts = new LinkedHashMap<Block, Integer>();
         combined.cells().stream().filter(cell -> !cell.state().isAir())
             .forEach(cell -> counts.merge(cell.state().getBlock(), 1, Integer::sum));
-        side.clearAllChildren();
-        var box = Rows.fills(Rows.box());
         counts.entrySet().stream().sorted(Map.Entry.<Block, Integer>comparingByValue().reversed()).forEach(entry -> {
             var row = Rows.row();
             row.addChildren(Rows.icon(new ItemStack(entry.getKey())), Rows.name(entry.getKey().getName()),
                 Rows.value(Component.literal("× " + entry.getValue())));
-            box.addScrollViewChild(row);
+            materialList.addChildren(row);
         });
-        side.addChildren(EditorRail.title(text("materials")), box, action("back", this::panel));
     }
 
     private void geometry() {
@@ -668,16 +1389,18 @@ final class BuildingEditor {
             tools.addChildren(Rows.actions(action("rotate", () -> transform(Rotation.CLOCKWISE_90, Mirror.NONE)),
                 action("mirror", () -> transform(Rotation.NONE, Mirror.LEFT_RIGHT))));
         } else if (path) {
-            BlockPos at = points.get(point);
             tools.addChildren(Rows.actions(button(Component.literal("‹"), () -> {
                 point = Math.floorMod(point - 1, points.size());
+                display();
                 panel();
-            }), Rows.value(Component.literal((point + 1) + "/" + points.size())),
+            }), Rows.value(text("point", point + 1, points.size())),
                 button(Component.literal("›"), () -> {
                     point = (point + 1) % points.size();
+                    display();
                     panel();
                 })));
-            axes(at, pos -> points.set(point, pos));
+            BlockPos at = points.get(point);
+            tools.addChildren(Rows.note(Component.literal(at.toShortString())));
             tools.addChildren(Rows.actions(action("insert", () -> {
                 if (points.size() < Hint.MOST_POINTS) {
                     change(() -> points.add(++point, at.south(4)));
@@ -693,65 +1416,72 @@ final class BuildingEditor {
         } else {
             number(text("width"), width, 1, 128, n -> width = n);
             number(text("depth"), depth, 1, 128, n -> depth = n);
-            if (district == null) {
-                number(text("height"), height, 1, 128, n -> height = n);
-            } else {
-                tools.addChildren(Rows.note(text("paint")), action("reset", () -> change(excluded::clear)));
-            }
+            number(text("height"), height, 1, 128, n -> height = n);
+            tools.addChildren(Rows.actions(action("rotate", this::turn)));
         }
-        if (district == null) {
-            tools.addChildren(EditorRail.section(text("position")));
-            axes(origin, pos -> origin = pos);
-        }
-    }
-
-    private void axes(BlockPos at, java.util.function.Consumer<BlockPos> moved) {
-        number(Component.literal("X"), at.getX(), -512, 512, n -> moved.accept(new BlockPos(n, at.getY(), at.getZ())));
-        number(Component.literal("Y"), at.getY(), -512, 512, n -> moved.accept(new BlockPos(at.getX(), n, at.getZ())));
-        number(Component.literal("Z"), at.getZ(), -512, 512, n -> moved.accept(new BlockPos(at.getX(), at.getY(), n)));
     }
 
     private void number(Component label, int value, int min, int max, IntConsumer set) {
         var row = Rows.row();
-        row.addChildren(Rows.name(label), step(-1, value, min, max, set), Rows.value(Component.literal("" + value)),
-            step(1, value, min, max, set));
+        row.layout(l -> l.height(18));
+        Label shown = Rows.value(Component.literal("" + value));
+        shown.layout(l -> l.width(22).flexShrink(0));
+        shown.textStyle(s -> s.textAlignHorizontal(com.lowdragmc.lowdraglib2.gui.ui.data.Horizontal.CENTER));
+        row.addChildren(Rows.name(label), step(-1, value, min, max, set), shown, step(1, value, min, max, set));
         tools.addChildren(row);
     }
 
     private Button step(int by, int value, int min, int max, IntConsumer set) {
         var button = button(Component.literal(by < 0 ? "−" : "+"), () -> change(() ->
-            set.accept(Math.clamp(value + by * (net.minecraft.client.gui.screens.Screen.hasShiftDown() ? 8 : 1),
-                min, max))));
-        button.layout(l -> l.width(18).flexShrink(0));
+            set.accept(Math.clamp(value + by * (Screen.hasShiftDown() ? 8 : 1), min, max))));
+        button.layout(l -> l.width(14).height(14).flexShrink(0).paddingAll(0));
         return button;
     }
 
     private void transform(Rotation rotation, Mirror mirror) {
         blueprint.transformed(rotation, mirror).ifPresentOrElse(next -> change(() -> blueprint = next),
-            () -> status.setText(text("unsupported")));
+            () -> chrome.toast(text("unsupported"), EditorChrome.Tone.BAD));
     }
 
-    private void pin() {
-        if (combined == null || current == null) {
+    // --------------------------------------------------------------------------------------- the script
+
+    private void editSource() {
+        if (!active() || blueprint != null) {
             return;
         }
-        change(() -> {
-            parts.add(new Part(current, origin, ports));
-            origin = origin.east(current.extent().size().getX());
-        });
+        if (!scripts.containsKey(id)) {
+            State before = state();
+            try {
+                startDraft(district != null, copySource(), values.save(schema));
+            } catch (RuntimeException error) {
+                failure(error);
+                return;
+            }
+            record(before);
+            redraw();
+            panel();
+        }
+        source.title(text("source.of", word(face, Face.TITLE, Component.literal(id.getPath()))));
+        source.open();
     }
 
     private void save() {
-        if (combined == null || district != null) {
+        if (district != null) {
+            saveSource();
             return;
         }
-        if (blueprint == null && !source().equals(compiled)) {
-            status.setText(text("validate"));
+        if (combined == null) {
+            chrome.toast(text("empty"), EditorChrome.Tone.BAD);
+            return;
+        }
+        if (blueprint == null && active() && !source().equals(compiled)) {
+            chrome.toast(text("validate"), EditorChrome.Tone.BAD);
             return;
         }
         try {
             var file = DraftTemplate.of(combined, SharedConstants.getCurrentVersion().getDataVersion().getVersion());
-            status.setText(text("saved", DesignLibrary.save(name.getValue(), file).getFileName().toString()));
+            chrome.toast(text("saved", DesignLibrary.save(name.getValue(), file).getFileName().toString()),
+                EditorChrome.Tone.GOOD);
         } catch (IOException | RuntimeException error) {
             failure(error);
         }
@@ -771,42 +1501,53 @@ final class BuildingEditor {
     }
 
     private void saveSource() {
+        if (!active() || blueprint != null) {
+            return;
+        }
         if (!source().equals(compiled)) {
-            status.setText(text("validate"));
+            chrome.toast(text("validate"), EditorChrome.Tone.BAD);
             return;
         }
         try {
             var file = DesignLibrary.save(name.getValue(), district != null, copySource());
-            status.setText(text("saved", file.getFileName().toString()));
+            chrome.toast(text("saved", file.getFileName().toString()), EditorChrome.Tone.GOOD);
         } catch (IOException | RuntimeException error) {
             failure(error);
         }
     }
 
     private void failure(Throwable error) {
+        chrome.busy(false);
         var message = error.getMessage();
-        status.setText(text("error", message == null ? error.getClass().getSimpleName() : message));
+        chrome.toast(text("error", message == null ? error.getClass().getSimpleName() : message),
+            EditorChrome.Tone.BAD);
     }
 
     private void apply(JsonObject suggestion) {
+        if (!active() || blueprint != null) {
+            return;
+        }
         try {
-            String source = source();
+            String text = source();
             CompoundTag saved = values.save(schema);
             if (suggestion != null) {
                 if (!DesignAssistant.matches(suggestion, revision)) {
-                    status.setText(text("stale"));
+                    chrome.toast(text("stale"), EditorChrome.Tone.BAD);
                     return;
                 }
                 if (suggestion.has("source")) {
-                    source = suggestion.get("source").getAsString();
+                    text = suggestion.get("source").getAsString();
                 }
             }
             JsonObject changes = suggestion != null && suggestion.has("knobs")
                 ? suggestion.getAsJsonObject("knobs") : new JsonObject();
-            compile(id, district != null, source, saved, changes);
+            State before = state();
+            compile(id, district != null, text, saved, changes);
             if (pattern != null && !pattern.accepts().contains(path ? Hint.PATH : Hint.ZONE)) {
                 path = !path;
             }
+            record(before);
+            chrome.settled();
             redraw();
             panel();
         } catch (RuntimeException error) {
@@ -814,15 +1555,14 @@ final class BuildingEditor {
         }
     }
 
-    private void chat(DesignAssistant chat) {
-        side.clearAllChildren();
-        side.layout(l -> l.width(Math.min(300, client.getWindow().getGuiScaledWidth() * 0.48f)));
+    private void chat(DesignAssistant talk) {
+        chat.body().clearAllChildren();
         var box = Rows.fills(Rows.box());
         var answer = Rows.text(Component.empty());
         box.addScrollViewChild(answer);
         var prompt = new TextField();
         var send = action("send", () -> {
-            if (chat.running() || prompt.getValue().isBlank()) {
+            if (talk.running() || prompt.getValue().isBlank()) {
                 return;
             }
             JsonObject snapshot = new JsonObject();
@@ -848,34 +1588,90 @@ final class BuildingEditor {
             if (path) {
                 snapshot.addProperty("path", points.toString());
             }
-            snapshot.addProperty("diagnostic", status.getText().getString());
-            if (picked != null && sources.containsKey(picked)) {
-                var part = sources.get(picked);
-                snapshot.addProperty("selection", picked.toShortString());
-                snapshot.addProperty("role", part.role());
-                snapshot.addProperty("part", part.path());
-                snapshot.addProperty("labels", String.join(", ", part.labels()));
-            }
+            snapshot.addProperty("diagnostic", chrome.summary().getString());
             if (snapshot.toString().length() > 192 * 1024) {
-                status.setText(text("too_large"));
+                chrome.toast(text("too_large"), EditorChrome.Tone.BAD);
                 return;
             }
-            chat.ask(prompt.getValue(), snapshot);
+            talk.ask(prompt.getValue(), snapshot);
             prompt.setValue("", false);
         });
-        var accept = action("accept", () -> chat.proposal().ifPresent(this::apply));
-        var stop = action("stop", chat::stop);
+        var accept = action("accept", () -> talk.proposal().ifPresent(this::apply));
+        var stop = action("stop", talk::stop);
         box.addEventListener(UIEvents.TICK, event -> {
-            var entries = chat.entries();
+            var entries = talk.entries();
             if (!entries.isEmpty()) {
                 answer.setText(entries.getLast());
             }
-            send.setDisplay(!chat.running());
-            stop.setDisplay(chat.running());
-            accept.setActive(!chat.running() && revision != null
-                && chat.proposal().filter(edit -> DesignAssistant.matches(edit, revision)).isPresent());
+            send.setDisplay(!talk.running());
+            stop.setDisplay(talk.running());
+            accept.setActive(!talk.running() && revision != null
+                && talk.proposal().filter(edit -> DesignAssistant.matches(edit, revision)).isPresent());
         });
-        side.addChildren(Rows.heading(text("assistant")), Rows.note(text("share")), box, status, prompt,
-            Rows.actions(send, stop, accept), action("back", this::panel));
+        chat.body().addChildren(Rows.note(text("share")), box, prompt, Rows.actions(send, stop, accept));
+        chat.open();
+    }
+
+    // ----------------------------------------------------------------------------------------------- the keys
+
+    private final class Keys implements EditorSpace.Keys {
+        @Override
+        public void fit() {
+            BuildingEditor.this.fit();
+        }
+
+        @Override
+        public void undo() {
+            BuildingEditor.this.undo();
+        }
+
+        @Override
+        public boolean holding() {
+            return holding;
+        }
+
+        @Override
+        public boolean pressed(int keyCode, int modifiers) {
+            switch (keyCode) {
+                case InputConstants.KEY_ESCAPE -> {
+                    if (holding) {
+                        cancelHeld();
+                        return true;
+                    }
+                    if (brush) {
+                        brush(false);
+                        panel();
+                        return true;
+                    }
+                    if (district != null ? lot.isPresent() : current != null) {
+                        deselect();
+                        return true;
+                    }
+                    return false;
+                }
+                case InputConstants.KEY_R -> {
+                    turn();
+                    return true;
+                }
+                case InputConstants.KEY_B -> {
+                    if (district != null) {
+                        brush(!brush);
+                        panel();
+                    }
+                    return district != null;
+                }
+                case InputConstants.KEY_DELETE, InputConstants.KEY_BACKSPACE -> {
+                    delete();
+                    return true;
+                }
+                case InputConstants.KEY_TAB -> {
+                    toggle(tray);
+                    return true;
+                }
+                default -> {
+                    return false;
+                }
+            }
+        }
     }
 }
