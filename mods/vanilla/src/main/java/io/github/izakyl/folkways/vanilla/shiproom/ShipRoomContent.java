@@ -51,7 +51,9 @@ public final class ShipRoomContent {
         BLOCK_ENTITIES.register(bus);
         RoomReadings.install();
         WinchControl.install();
-        GunDeckControl.install();
+        if (OptionalIntegrations.CBC.enabled()) {
+            GunDeckControl.install();
+        }
         BombBayControl.install(bus);
         bus.addListener(BuildCreativeModeTabContentsEvent.class, event -> {
             if (event.getTabKey().equals(CreativeModeTabs.REDSTONE_BLOCKS)) {
