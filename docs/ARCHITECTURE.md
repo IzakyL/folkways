@@ -132,17 +132,6 @@ live under Vanilla's `folkways/pattern/`. `BuildOrders` and `BuildSite` break a 
 recorded baseline, and a finished construction gets a damage control zone by default. `Buildings` keeps a light record
 of each finished construction for its drawing's `on_built` script, whose changes can be undone and rerun.
 
-The **Building editor** and airship editor share a full-screen overhead camera in an isolated scene.
-`DesignPreview` composes local drafts and samples district layouts on flat ground. Only the current drawing
-request can replace the preview. Temporary parts, control points, masks and the district seed live in the editor
-session's undoable state. `EditorChrome` gives both editors the top bar, notes and key card, and `EditorLayers` the
-overlays that can be switched on one at a time over the scene.
-Export writes an ordinary blueprint or a script copy. Actual construction and district growth still read the level.
-
-When the player asks the assistant, its existing `run(script)` reads a snapshot under `client/view` and can leave
-a proposal in `client/scratch/design`. The editor checks the revision before trying the suggestion. World changes
-cannot be confirmed from a design request.
-
 ### Ship rooms
 
 `core/build/ship` assembles a ship out of rooms, directly joined at their ports. A ship style (`folkways/ship/`)
@@ -171,18 +160,6 @@ record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // join
 - **Construction and editing**: a compiled blueprint can build a new Sable ship (`Hull.New`). A server-side edit
   compares the old and new compilations in the same frame, filing a drawing of changed cells (including air for
   removal). The record is updated when work completes.
-- **Editing logic**: `ShipEdits` applies one editor step to an assembly and either returns the new assembly or a
-  refusal with the cells to mark. Adding a room also joins any other ports that now meet. Resizing a room shifts the
-  rooms on the far side of each of its moved ports; a step that would make rooms collide, take away a joined port or
-  pull one room two ways is refused. Nets keep their routed cells while their ends stay put, move with them when they
-  all shift together, and are otherwise rerouted.
-- **Editor**: `core/build/ship/client` is a client-only editor. `ShipScene` draws the compiled ship in a dummy world
-  with ports, refusals, wiring and balance as switchable layers, handles on the picked room and a ghost of the room
-  in hand, and steers its camera as `Overhead` does; `ShipEditor` fills the screen with it and keeps the room tray,
-  the room card, the checks and the mass in draggable windows. The client runs
-  the same `ShipAssemblies` logic on the synced patterns and ship styles. `ShipEditorPackets` saves the result to the
-  player's blueprint shelf, or, for a built ship, hands it to `ShipConstruction.edit`. When Sable is installed,
-  `SableBalance` sums Sable's own block masses for the mass and centre of mass shown among the checks.
 - **Terminals**: completed rooms' `terminal`-labelled receivers are linked wirelessly to the nearest
   `helm`-labelled Anonymous Typewriter aboard the ship; existing links are kept.
 - **Facility controls**. A pattern label matching a signal adapter’s path (or `facility`) exposes a station

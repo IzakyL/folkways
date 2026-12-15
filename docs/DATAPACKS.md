@@ -46,30 +46,6 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
   the server sent in `<game>/folkways/.cache/resident_models/`. Do not edit that
   cache.
 
-### Building editor
-
-Open **Building editor** on **Blueprints**. Fly as in Overhead and press F to frame the drawing. A thin bar at the
-top holds **Leave**, **Library**, **Undo**, **Frame**, **Layers** and **Save**; the **Library** and the picked part's
-settings are windows you can drag or close, and messages pass as short notes in a corner. Press ? for the keys.
-The library contains read-only templates, including those from data packs. Clicking a template puts the first part
-down at once; once something is drawn, the next one follows the pointer and snaps beside the face under it or onto
-the ground. R turns it, a click puts it down, Shift keeps it in hand, and Esc or the right button drops it. Click a
-placed part to pick it: arrows move it along each axis, knobs on its faces resize it, Del deletes it and
-**Duplicate** (Ctrl+D) puts a copy beside it. Choose **Create from template** to edit its Starlark in a separate
-draft, then select **Preview**. The list keeps drafts until you close the editor. Reopening the template always
-loads the original. **Block counts** and the **Assistant** open in windows of their own. Free shaft and RS2 ports use
-the same routing as airship rooms. In either editor, the **Wiring** layer under **Layers** (or X) traces those
-connections through walls and dims the rest. **Save** exports the blocks to the local blueprint folder; **Save script
-copy** writes a new local file. Both require a fresh name.
-
-A pattern can define `handles(site)` returning a dictionary from count keys to distinct points relative to the
-mark anchor. A district preview fills the view once with a sample area whose edges have size knobs. **Exclude
-cells** is a brush: drag over the ground to exclude or restore cells. The **Seed** lays the district out, can be
-undone, and **Reroll** draws a new one. Lot-based kinds also show streets and parcels, and each role picks its
-building from a weighted table. Click a lot to **Lock** its building or try **Another**. Under **Sample buildings**,
-choose a building for each role or hide the buildings to edit covered cells. These choices apply only to the preview. District copies may set `pattern_namespace` to resolve relative pattern names
-in the original pack. Install the file on the server and reload it for use by live districts.
-
 ### Shelf rules and limits
 
 **`pattern`** (`.star`)
@@ -107,6 +83,7 @@ in the original pack. Install the file on the server and reload it for use by li
 - Server-side district kinds declare a layer (`base` or `right_of_way`), knobs, lot and street parameters,
   role-to-pattern templates, crossing patterns and a layout, which assigns roles with `place(role, per = N)` and
   weighted `fill(weights)`.
+- District copies may set `pattern_namespace` to resolve relative pattern names in the original pack.
 - A right of way whose `pattern` accepts a path is drawn along the centre lines of its painted band, with the band's
   width passed to the knob named by `breadth`. `bridge` and `bridge_knobs` choose the pattern over water or gaps,
   `fixed` passes constant knob values and `requires` lists the mods the kind needs. Linear kinds may set
