@@ -245,6 +245,76 @@ return top;` }),
 
 export type View = { focus: { x: number; y: number; z: number }; distance: number; yaw: number; pitch: number };
 
+type Point = { x: number; y: number; z: number };
+
+/** The view from above's vertical field of view in the take, and its 1920 by 1080 frame. */
+const FOV = 58;
+const ASPECT = 16 / 9;
+
+/**
+ * The view at `yaw` and `pitch` that holds every point inside the frame, the points' projected box centred in
+ * `window` (screen fractions, 0..1 from the top left) with the projection the game uses, so a shot can be framed
+ * on what it is about rather than on a guess at a focus and a distance.
+ */
+export function fitView(points: Point[], yaw: number, pitch: number,
+  window = { left: .08, right: .92, top: .1, bottom: .9 }): View {
+  const rad = (d: number) => d * Math.PI / 180;
+  const f = [-Math.sin(rad(yaw)) * Math.cos(rad(pitch)), -Math.sin(rad(pitch)), Math.cos(rad(yaw)) * Math.cos(rad(pitch))];
+  const r = [-Math.cos(rad(yaw)), 0, -Math.sin(rad(yaw))];
+  const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+  const dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const t = Math.tan(rad(FOV / 2));
+  const pts = points.map(p => [p.x, p.y, p.z]);
+  const centroid = [0, 1, 2].map(i => pts.reduce((s, p) => s + p[i], 0) / pts.length);
+  let focus = centroid;
+  let distance = 60;
+  // Screen coordinates in -1..1, x to the right and y up, of every point for a focus and distance; null when a point
+  // is too close or behind the eye.
+  const screen = () => {
+    const out: number[][] = [];
+    for (const p of pts) {
+      const v = p.map((c, i) => c - (focus[i] - f[i] * distance));
+      const depth = dot(v, f);
+      if (depth < 2) return null;
+      out.push([dot(v, r) / (depth * t * ASPECT), dot(v, u) / (depth * t)]);
+    }
+    return out;
+  };
+  const want = { x: (window.left + window.right) - 1, y: 1 - (window.top + window.bottom),
+    w: window.right - window.left, h: window.bottom - window.top };
+  // Centres the points' box from the centroid for a distance and answers how much of the wanted window it fills.
+  const fill = () => {
+    focus = centroid;
+    let span = Infinity;
+    for (let i = 0; i < 40; i++) {
+      const s = screen();
+      if (!s) return Infinity;
+      const xs = s.map(p => p[0]), ys = s.map(p => p[1]);
+      const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+      span = Math.max((Math.max(...xs) - Math.min(...xs)) / want.w, (Math.max(...ys) - Math.min(...ys)) / want.h) / 2;
+      const dx = Math.max(-1, Math.min(1, cx - want.x)), dy = Math.max(-1, Math.min(1, cy - want.y));
+      focus = focus.map((c, k) => c + (r[k] * dx * ASPECT + u[k] * dy) * t * distance * .7);
+    }
+    return span;
+  };
+  let near = 10, far = 400;
+  for (let i = 0; i < 30; i++) {
+    distance = (near + far) / 2;
+    if (fill() > 1) near = distance;
+    else far = distance;
+  }
+  distance = far;
+  if (!Number.isFinite(fill())) throw new Error("No view holds the points");
+  return { focus: { x: focus[0], y: focus[1], z: focus[2] }, distance, yaw, pitch };
+}
+
+/** The hull's corners about its pose: 90 blocks bow to stern, the gondola's keel to the envelope's crown. */
+export function hullBox(at: Point): Point[] {
+  const out: Point[] = [];
+  for (const x of [-45, 45]) for (const y of [-13, 26]) for (const z of [-17, 17]) out.push({ x: at.x + x, y: at.y + y, z: at.z + z });
+  return out;
+}
+
 /**
  * Eases the view from above to look at `focus` from `distance` blocks at the given angles over `seconds`, as a player
  * panning, wheeling and turning it would, set again each frame on the render thread. Returns at once. With no

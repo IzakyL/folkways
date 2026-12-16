@@ -17,7 +17,7 @@ import { QUIET_TOASTS } from "../shared/capture/ponder";
 import { seatSquad, stageRooms, stations, stockRooms } from "./sky-rooms";
 import { FLIGHT, stageDeckHands } from "./sky-ship";
 import { BOUNDS, SORTIE_SCENE as SCENE } from "./sky-zeppelin";
-import { BLOCKS, COMMAND, GROUND, GUI_SCALE, SEAT, PICK, PODS, READ, REALMS, SIGNAL, SQUAD_STATE, STEER, RIDERS, CRATES, HOARD, SQUAD_ORDER, STAND, UNITS, VIEW_GLIDE, type View } from "./sky-sortie";
+import { BLOCKS, COMMAND, GROUND, GUI_SCALE, SEAT, PICK, PODS, READ, REALMS, SIGNAL, SQUAD_STATE, STEER, RIDERS, CRATES, HOARD, SQUAD_ORDER, STAND, UNITS, VIEW_GLIDE, fitView, hullBox, type View } from "./sky-sortie";
 
 // The sortie's body, all of it from the player's own view from above: Diorama's map of the region zooms down onto the
 // zeppelin, and from there every order goes through the view's own cards and clicks. The helm takes the ship to the
@@ -197,11 +197,9 @@ test("the airship raids a hostile camp, every order given from the view from abo
       const at = await pose();
       await click(await project({ x: at.x, y: at.y + 6, z: at.z }));
       await sleepMs(900);
-      // Pan out over both the hull and where it should go.
+      // Pan out over both the whole hull and where it should go.
       const floor = await ground([target.x, target.z]);
-      const span = Math.hypot(target.x - at.x, target.z - at.z);
-      await view({ focus: { x: (at.x + target.x) / 2, y: (at.y - 10 + floor) / 2, z: (at.z + target.z) / 2 + 6 },
-        distance: Math.min(95, 45 + span * .9), yaw: YAW, pitch: 50 }, 1.3);
+      await view(orderView(at, { x: target.x, y: floor, z: target.z }), 1.3);
       await sleepMs(1500);
       const spot = await project({ x: target.x, y: floor, z: target.z });
       run.note("helm-click", { spot, inside: inside(spot) });
@@ -230,10 +228,29 @@ test("the airship raids a hostile camp, every order given from the view from abo
       await steer({ helm: false });
       return moveTo(target.x, target.z);
     };
-    const shipView = (at: Vec, distance: number, toward?: { x: number; z: number }): View => ({
-      focus: toward ? { x: (at.x + toward.x) / 2, y: 80, z: (at.z + toward.z) / 2 } : { x: at.x, y: at.y - 10, z: at.z },
-      distance, yaw: YAW, pitch: PITCH,
+    const shipView = (at: Vec, distance: number): View => ({
+      focus: { x: at.x, y: at.y - 10, z: at.z }, distance, yaw: YAW, pitch: PITCH,
     });
+    // The whole hull and a spot on the ground under its order in one frame: turned toward square on to the line between
+    // them, and low enough to stay under the clouds.
+    const orderView = (at: Vec, spot: Vec): View => {
+      const across = Math.atan2(spot.z - at.z, spot.x - at.x) * 180 / Math.PI;
+      // Turned at most 30 degrees off north: further round, the hull shows its end rather than its side.
+      const off = (a: number) => ((a - YAW) % 360 + 540) % 360 - 180;
+      const square = [across, across + 180].reduce((a, b) => Math.abs(off(a)) <= Math.abs(off(b)) ? a : b);
+      const yaw = YAW + Math.max(-30, Math.min(30, off(square)));
+      const points = [...hullBox(at), { ...spot, y: spot.y - 2 }, { ...spot, y: spot.y + 4 }];
+      let fitted = fitView(points, yaw, 42, { left: .08, right: .92, top: .12, bottom: .9 });
+      for (let pitch = 38; pitch >= 26 && fitted.focus.y + Math.sin(pitch * Math.PI / 180) * fitted.distance > 165; pitch -= 4) {
+        fitted = fitView(points, yaw, pitch, { left: .08, right: .92, top: .12, bottom: .9 });
+      }
+      return fitted;
+    };
+    const landing = async (index: number) => {
+      const text = (await read("drop_pod_launcher", index, "fire")).landing ?? "";
+      const [x, y, z] = text.match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [];
+      return { x, y, z };
+    };
 
     // The player sits aboard, in a seat in the keel corridor, and commands from there: Launch needs a commander
     // aboard, and a seat keeps them there however the hull moves.
@@ -289,7 +306,7 @@ test("the airship raids a hostile camp, every order given from the view from abo
     const target = strike();
     run.note("staffed", await staff());
     await clip("helm", "Select the zeppelin, right-click where the helm should take it", 8, async () => {
-      await view(shipView(await pose(), 85, target), 2.2);
+      await view(fitView(hullBox(await pose()), YAW, 40, { left: .12, right: .88, top: .2, bottom: .85 }), 2.2);
       await sleepMs(2600);
       run.note("helm-order", await helmOrder(target));
       await sleepMs(2400);
@@ -336,7 +353,7 @@ test("the airship raids a hostile camp, every order given from the view from abo
       const over = { x: h[0] - RACK.x, z: h[2] - RACK.z };
       run.note("staffed", await staff());
       await clip("bomb-helm", "A helm order over the spawner hut", 6, async () => {
-        await view(shipView(await pose(), 85, over), 1.2);
+        await view(fitView(hullBox(await pose()), YAW, 40, { left: .12, right: .88, top: .2, bottom: .85 }), 1.2);
         await sleepMs(1400);
         run.note("bomb-order", await helmOrder(over));
         await sleepMs(3500);
@@ -399,9 +416,14 @@ test("the airship raids a hostile camp, every order given from the view from abo
         await client.run(PICK, { residents: squad.riders });
         run.note("launch-pick-fallback", await offered("folkways.rts.unit.launch"));
       }
+      const drops = await Promise.all([0, 1, 2].map(landing));
+      run.note("landings", drops);
+      // The bay and the ground under it in one picture, so the pods fall the whole way in sight.
+      const drop = fitView([...bay, ...drops.flatMap(d => [{ ...d, x: d.x - 3 }, { ...d, x: d.x + 3 }])], YAW, 34,
+        { left: .12, right: .88, top: .1, bottom: .88 });
       // Put the pick away, so the shot shows it made.
       await click({ x: 40, y: 300 });
-      await view({ focus: { x: at.x, y: at.y + DECK.y, z: at.z + 6 }, distance: 62, yaw: YAW, pitch: 56 });
+      await view(drop);
       await advance(5);
       await clip("launch", "Box the riders in the pod bay; their squad card offers Launch, and the pods drop", 9, async () => {
         await sleepMs(700);
@@ -409,11 +431,10 @@ test("the airship raids a hostile camp, every order given from the view from abo
         await sleepMs(1200);
         if (!(await offered("folkways.rts.unit.launch"))) await client.run(PICK, { residents: squad.riders });
         await press("folkways.rts.unit.launch");
-        // Down under the gondola after the pods.
-        await sleepMs(400);
-        const floor = await ground([land.x, land.z]);
-        await view({ focus: { x: land.x, y: floor + 8, z: land.z }, distance: 44, yaw: YAW, pitch: 24 }, 1.8);
-        await sleepMs(6000);
+        // The view follows the selected squad down; once the pods are down it settles back on the whole drop.
+        await sleepMs(2200);
+        await view(drop, 1.4);
+        await sleepMs(4200);
       });
       run.note("landed", await people_());
       // The view orders only units in the commander's own realm: aboard, the riders; on the ground, the squad. The
@@ -427,13 +448,15 @@ test("the airship raids a hostile camp, every order given from the view from abo
       run.note("grounded", await server.run(REALMS, { player, colony: colony_id }));
     }
 
-    // 05 Attack: the squad, out of its pods, takes the camp.
+    // 05 Attack: the squad, out of its pods, takes the camp. The hull stands off to the north first, so its shadow
+    // leaves the camp.
     {
-      await advance(20);
+      run.note("clear", await moveTo(area.x - 6, area.minZ - 40));
       const people = await people_();
-      const middle = { x: people.reduce((s, p) => s + p.x, 0) / people.length, z: people.reduce((s, p) => s + p.z, 0) / people.length };
       const floor = await ground([area.x, area.z]);
-      await view({ focus: { x: (middle.x + area.x) / 2, y: floor, z: (middle.z + area.z) / 2 }, distance: 58, yaw: YAW, pitch: 58 });
+      await view(fitView([...people.map(p => ({ x: p.x, y: p.y, z: p.z })),
+        { x: area.minX, y: floor, z: area.minZ }, { x: area.maxX, y: floor, z: area.maxZ }], YAW, 52,
+        { left: .1, right: .7, top: .12, bottom: .88 }));
       await clip("attack", "Attack with the squad's card, on the camp", 10, async () => {
         await sleepMs(800);
         if (!(await offered("folkways.rts.unit.attack"))) {
@@ -462,12 +485,18 @@ test("the airship raids a hostile camp, every order given from the view from abo
       const floor = await ground([area.x, area.z]);
       await view({ focus: { x: area.x, y: floor + 10, z: area.z + 4 }, distance: 72, yaw: YAW, pitch: 56 });
       await advance(10);
+      const drop = await landing(3);
+      run.note("crate-landing", drop);
+      const tube = { x: at.x + TUBES[3], y: at.y + DECK.y + 1.5, z: at.z + TUBE_Z };
       await clip("crate", "Fire the supply pod from its tube's card", 7, async () => {
         await sleepMs(700);
         run.note("crate-select", await selectStation("drop_pod_launcher", 3, "folkways.card.button.fire"));
         await sleepMs(600);
         await press("folkways.card.button.fire");
-        await sleepMs(5000);
+        // Down after the crate, the tube kept in the top of the picture.
+        await view(fitView([tube, { ...drop, x: drop.x - 4 }, { ...drop, x: drop.x + 4 }], YAW, 34,
+          { left: .2, right: .8, top: .12, bottom: .85 }), 2.4);
+        await sleepMs(4600);
       });
       run.note("crate-at", at);
       run.note("tube-3-after", await server.run(READ, { colony: colony_id, structure, label: "drop_pod_launcher", index: 3, part: "fire" }));
@@ -564,7 +593,7 @@ test("the airship raids a hostile camp, every order given from the view from abo
       await click({ x: GUI.width * .3, y: GUI.height * .72 });
       run.note("staffed", await staff());
       await clip("return", "A helm order brings the winch over the squad", 7, async () => {
-        await view({ focus: { x: drop.x, y: floor + 20, z: drop.z }, distance: 85, yaw: YAW, pitch: 48 }, 1.2);
+        await view(orderView(await pose(), { x: drop.x, y: floor, z: drop.z }), 1.2);
         await sleepMs(1400);
         run.note("return-order", await helmOrder(over));
         await sleepMs(3500);
@@ -604,7 +633,7 @@ test("the airship raids a hostile camp, every order given from the view from abo
       });
       for (let i = 0; i < 20 && (await read("winch", 0, "raise")).riders !== "Real[value=3.0]"; i++) await advance(10);
       run.note("by-basket", { basket, people: await people_(), winch: await read("winch", 0, "raise") });
-      await clip("raise", "The winch card: raise the basket with the squad aboard", 11, async () => {
+      await clip("raise", "The winch card: raise the basket with the squad aboard, all the way into the hull", 16, async () => {
         await view(hoist, .9);
         await sleepMs(1100);
         run.note("winch-select-raise", await selectStation("winch", 0, "folkways.card.button.raise"));
@@ -613,7 +642,7 @@ test("the airship raids a hostile camp, every order given from the view from abo
         await sleepMs(1500);
         run.note("raising", await read("winch", 0, "raise"));
         await view({ focus: { x: basket[0], y: basket[1] + 14, z: basket[2] }, distance: 48, yaw: YAW, pitch: 22 }, 4);
-        await sleepMs(8000);
+        await sleepMs(13000);
       });
       run.note("raised", await read("winch", 0, "raise"));
       run.note("squad-end", await people_());
