@@ -1,4 +1,4 @@
-"""Cut the sortie to its 44-bar score: the cold open in the drop pod bay cut away, then the whole raid from the
+"""Cut the sortie to its 45-bar score: the cold open in two drop pod bays cut away, then the whole raid from the
 player's view from above, every order given through its cards."""
 from pathlib import Path
 import subprocess
@@ -7,9 +7,10 @@ ROOT = Path(__file__).resolve().parents[2] / "out" / "promo"
 FILM = ROOT / "film"
 # Source, in point, source length, cut length, chapter, caption. A cut shorter than its source runs faster.
 SHOTS = [
-    # Cold open, the score's five-bar opening: the bays cut away, then down with a crew pod.
-    ("sortie-section/section", .3, 6.5, 6.5, "空投舱室", "活塞把舱体压进发射管，从舱底投下"),
-    ("sortie-section/section", 6.8, 3.5, 3.5, "", ""),
+    # Cold open, the score's six-bar opening, one unbroken move split only for its words: the bays cut away while the
+    # pistons load at full speed, then back until the plain is in frame for the firing, and down to the pods on it.
+    ("sortie-section/section", .3, 5, 5, "空投舱室", "活塞全速把舱体压进发射管"),
+    ("sortie-section/section", 5.3, 7, 7, "空投舱室  /  发射", "从舱底射出，落到地面"),
     # The body: one view from above, every order through its cards.
     ("sortie/map", .8, 8.8, 6, "FOLKWAYS · DIORAMA", "从地图一路拉近到云帆号"),
     ("sortie/helm", .3, 7.7, 5, "飞艇 · 云帆号  /  飞往", "选中飞艇，右键指定目的地"),
