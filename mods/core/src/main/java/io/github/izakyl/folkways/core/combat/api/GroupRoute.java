@@ -203,6 +203,16 @@ public class GroupRoute {
             WorldSpaces.relative(level, goal.realm(), leader.mob().position()).orElseThrow(), goal.cell())) {
             return Optional.of(goal);
         }
+        if (formation == Formation.COMPACT) {
+            // A loot trip has no line to keep: each member walks its own way to the stop. Assembling at the leader's
+            // path nodes would gather the squad wherever that path climbs, such as the top of a yard's palisade.
+            try {
+                slots(bodies, goal);
+                return Optional.of(goal);
+            } catch (IllegalArgumentException crowded) {
+                /* Fall back to assembling along the leader's path. */
+            }
+        }
         var path = leader.mob().getNavigation().createPath(Set.of(goal.block(level)), 0);
         // A temporary airborne body cannot update its ground navigator. A distant target may
         // also have a useful partial path inside FOLLOW_RANGE; neither means permanent failure.
