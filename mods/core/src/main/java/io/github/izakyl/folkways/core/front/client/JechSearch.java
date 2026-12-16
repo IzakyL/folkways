@@ -1,29 +1,41 @@
 package io.github.izakyl.folkways.core.front.client;
 
 import io.github.izakyl.folkways.core.front.api.ui.TextSearch;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BiPredicate;
 import me.towdium.jecharacters.utils.Match;
-import me.towdium.pinin.PinIn;
+import org.apache.maven.artifact.versioning.ArtifactVersion;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-// Loaded only by client setup when JEC is present; its context owns the dictionary and spelling settings.
 final class JechSearch {
-
-    // JEC's accelerated matcher retains a thread-local spelling cache when its settings change. Renew a
-    // ticket on that same thread, clearing the cache once per change instead of rebuilding the dictionary
-    // or discarding the accelerator on every candidate.
-    private static final ThreadLocal<PinIn.Ticket> settings = ThreadLocal.withInitial(() -> {
-        Match.contains("", "");
-        return Match.context.ticket(() -> Match.contains("", ""));
-    });
+    private static final Logger LOGGER = LoggerFactory.getLogger("folkways-integrations");
 
     private JechSearch() {
     }
 
-    static void install() {
-        TextSearch.install(JechSearch::contains);
+    static void install(ArtifactVersion version) {
+        // Defer linking either provider until the first search, inside the error boundary.
+        boolean legacy = version.getMajorVersion() == 4;
+        TextSearch.install(guarded(version, (text, query) -> legacy
+            ? LegacyJechSearch.contains(text, query)
+            : Match.contains(text, query)));
     }
 
-    private static boolean contains(String text, String query) {
-        settings.get().renew();
-        return Match.contains(text, query);
+    static BiPredicate<String, String> guarded(ArtifactVersion version, BiPredicate<String, String> matcher) {
+        var disabled = new AtomicBoolean();
+        return (text, query) -> {
+            if (disabled.get()) {
+                return false;
+            }
+            try {
+                return matcher.test(text, query);
+            } catch (LinkageError error) {
+                if (disabled.compareAndSet(false, true)) {
+                    LOGGER.warn("Disabled pinyin search for jecharacters {}. Literal search remains available.", version, error);
+                }
+                return false;
+            }
+        };
     }
 }

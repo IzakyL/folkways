@@ -40,7 +40,7 @@ Folkways 可以与不少模组配合使用。本页介绍各联动为殖民地�
 | [车万女仆 Touhou Little Maid](https://modrinth.com/mod/touhou-little-maid) 1.5+ | Vanilla | 女仆模型用作居民外观 |
 | [FTB Teams](https://www.curseforge.com/minecraft/mc-mods/ftb-teams-forge) 2101.1+ | Core | 把殖民地交给队伍 |
 | [JEI](https://modrinth.com/mod/jei) / [EMI](https://modrinth.com/mod/emi) | Core，仅客户端 | 把物品拖进 Folkways 的筛选格 |
-| [Just Enough Characters（JEC）](https://www.curseforge.com/minecraft/mc-mods/just-enough-characters) 4.5+ | Core，仅客户端 | 拼音搜索 |
+| [Just Enough Characters（JEC）](https://www.curseforge.com/minecraft/mc-mods/just-enough-characters) [4.5,6) | Core，仅客户端 | 拼音搜索 |
 | [Shoulder Surfing Reloaded](https://modrinth.com/mod/shoulder-surfing-reloaded) 5.0.1+ | Core，仅客户端 | 殖民书沿其准星瞄准 |
 | [Diorama](https://modrinth.com/mod/diorama) [0.13.0,0.14) | Core，*仅客户端* | 俯瞰模式的远景地图 |
 | [AppleSkin](https://modrinth.com/mod/appleskin) 3.0+ | Core，仅客户端 | 俯瞰时隐藏其叠加层 |
@@ -49,7 +49,7 @@ Folkways 可以与不少模组配合使用。本页介绍各联动为殖民地�
 ### 关闭联动
 
 有验证版本范围的联动在装有受支持版本时自动启用；已安装的版本不在范围内时，该联动会被关闭，并在日志中记录警告。
-`config/folkways_core-integrations.toml` 为这些联动各提供一个以模组 ID 命名的开关：`create`、`createbigcannons`、`createfirefightingadd`、`simulated`、`modulargolems`、`epicfight`、`chiselsandbits`、`kaleidoscope_cookery`、`kaleidoscope_tavern`、`kaleidoscope_orchard`、`astikorcartsredux`、`tacz`、`superbwarfare`、`let_it_walk`；
+`config/folkways_core-integrations.toml` 为这些联动各提供一个以模组 ID 命名的开关：`create`、`createbigcannons`、`createfirefightingadd`、`simulated`、`modulargolems`、`epicfight`、`chiselsandbits`、`kaleidoscope_cookery`、`kaleidoscope_tavern`、`kaleidoscope_orchard`、`astikorcartsredux`、`tacz`、`superbwarfare`、`jecharacters`、`let_it_walk`；
 设为 `false` 并重启即可关闭该联动。
 
 Sophisticated Storage 与 Backpacks 还需 Sophisticated Core 1.5.33+；Functional Storage 需 Titanium 4.0.52+。
@@ -215,7 +215,7 @@ GeckoLib 让居民可以在 **模型池** 页使用基岩版格式模型；未�
 
 - **FTB Teams：** 创始人可在 **成员** 页选择 **交由 FTB 队伍管理**。之后成员由队伍管理，队长持有创始人权限，并可收回殖民地。
 - **JEI / EMI：** 把配方查看器中的物品拖进 Folkways 的筛选格和选择格。
-- **Just Enough Characters：** 在物品与目录选择器、居民分工和库存页支持拼音搜索。
+- **Just Enough Characters：** 在物品与目录选择器、居民分工和库存页支持拼音搜索。联动关闭或不兼容时，仍可按原文搜索。
 - **Shoulder Surfing Reloaded：** 殖民书沿第三人称准星瞄准。
 - **AppleSkin：** 俯瞰时，其叠加层随生命条和饥饿条一起隐藏。
 - **Iris：** 使用光影包时，Folkways 的区域与路线标记不会投射阴影。

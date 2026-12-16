@@ -42,7 +42,7 @@ server and every client.
 | [Touhou Little Maid](https://modrinth.com/mod/touhou-little-maid) 1.5+ | Vanilla | Maid models as resident looks |
 | [FTB Teams](https://www.curseforge.com/minecraft/mc-mods/ftb-teams-forge) 2101.1+ | Core | Hand a colony to a party |
 | [JEI](https://modrinth.com/mod/jei) / [EMI](https://modrinth.com/mod/emi) | Core, *client only* | Drag items into Folkways filters |
-| [Just Enough Characters](https://www.curseforge.com/minecraft/mc-mods/just-enough-characters) 4.5+ | Core, *client only* | Pinyin search |
+| [Just Enough Characters](https://www.curseforge.com/minecraft/mc-mods/just-enough-characters) [4.5,6) | Core, *client only* | Pinyin search |
 | [Shoulder Surfing Reloaded](https://modrinth.com/mod/shoulder-surfing-reloaded) 5.0.1+ | Core, *client only* | Colony Book aims along its crosshair |
 | [Diorama](https://modrinth.com/mod/diorama) [0.13.0,0.14) | Core, *client only* | Distant map in the view from above |
 | [AppleSkin](https://modrinth.com/mod/appleskin) 3.0+ | Core, *client only* | Its overlays hide in the View from above |
@@ -52,7 +52,7 @@ server and every client.
 
 Integrations with a verified version range turn on when their mod is installed at a verified version; an installed
 version outside the range is disabled, with a warning in the log. `config/folkways_core-integrations.toml` has a
-switch for each of them, named by mod id: `create`, `createbigcannons`, `createfirefightingadd`, `simulated`, `modulargolems`, `epicfight`, `chiselsandbits`, `kaleidoscope_cookery`, `kaleidoscope_tavern`, `kaleidoscope_orchard`, `astikorcartsredux`, `tacz`, `superbwarfare` and `let_it_walk`. Set one to `false` and restart to disable
+switch for each of them, named by mod id: `create`, `createbigcannons`, `createfirefightingadd`, `simulated`, `modulargolems`, `epicfight`, `chiselsandbits`, `kaleidoscope_cookery`, `kaleidoscope_tavern`, `kaleidoscope_orchard`, `astikorcartsredux`, `tacz`, `superbwarfare`, `jecharacters` and `let_it_walk`. Set one to `false` and restart to disable
 that integration.
 
 Sophisticated Storage and Backpacks also need Sophisticated Core 1.5.33+; Functional Storage needs
@@ -267,6 +267,7 @@ motions.
   colony back.
 - **JEI / EMI:** drag items from the recipe viewer into Folkways filter and picker slots.
 - **Just Enough Characters:** pinyin search in item and folder pickers, Workforce and Storage.
+  If the integration is disabled or incompatible, literal text search still works.
 - **Shoulder Surfing Reloaded:** the Colony Book aims along its third-person crosshair.
 - **AppleSkin:** its overlays are hidden with the health and food bars in the View from above.
 - **Iris:** with a shader pack, Folkways zone and path overlays do not cast shadows.

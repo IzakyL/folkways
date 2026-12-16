@@ -85,7 +85,7 @@ side = "CLIENT"
 modId = "jecharacters"
 type = "optional"
 reason = "Display-name searches follow Just Enough Characters' spelling settings. Without it they use literal text matching; saved item rules keep their registry-based meaning."
-versionRange = "[4.5,)"
+# OptionalIntegrations checks compatibility so unsupported versions can still launch.
 ordering = "AFTER"
 side = "CLIENT"
 

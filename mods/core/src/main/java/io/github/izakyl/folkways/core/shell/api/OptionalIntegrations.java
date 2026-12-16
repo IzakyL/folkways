@@ -30,6 +30,7 @@ public enum OptionalIntegrations {
     CARTS("astikorcartsredux", "[1.2.2,)"),
     TACZ("tacz", "[1.1.8,)"),
     SUPERB_WARFARE("superbwarfare", "[0.8.9.2,0.8.9.3)"),
+    JECHARACTERS("jecharacters", "[4.5,6)"),
     LET_IT_WALK("let_it_walk", "[0.1.5,0.2)");
 
     private static final Logger LOGGER = LoggerFactory.getLogger("folkways-integrations");

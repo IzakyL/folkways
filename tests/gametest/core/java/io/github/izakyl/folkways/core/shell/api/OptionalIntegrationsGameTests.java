@@ -26,6 +26,22 @@ public final class OptionalIntegrationsGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void pinyinSearchRespectsVersionAndSwitch(GameTestHelper helper) {
+        for (String version : List.of("4.4", "4.5", "4.5.30", "5.0.1", "6.0")) {
+            var decisions = OptionalIntegrations.decide(integration -> integration == OptionalIntegrations.JECHARACTERS
+                ? installed("Just Enough Characters", version, true) : null);
+            boolean supported = List.of("4.5", "4.5.30", "5.0.1").contains(version);
+            helper.assertTrue(decisions.size() == 1 && OptionalIntegrations.disabled(decisions).isEmpty() == supported,
+                "Unexpected pinyin search decision for " + version);
+        }
+        var disabled = OptionalIntegrations.decide(integration -> integration == OptionalIntegrations.JECHARACTERS
+            ? installed("Just Enough Characters", "5.0.1", false) : null);
+        helper.assertTrue(disabled.getFirst().reason() == OptionalIntegrations.Reason.MANUAL,
+            "The client can turn off pinyin search");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void reportsOnlyInstalledDisabledIntegrations(GameTestHelper helper) {
         var decisions = OptionalIntegrations.decide(integration -> switch (integration) {
             case CREATE -> installed("Create", "6.0.7", true);

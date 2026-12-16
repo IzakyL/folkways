@@ -15,6 +15,7 @@ import io.github.izakyl.folkways.core.front.engine.registry.FolkwaysItems;
 import io.github.izakyl.folkways.core.front.ui.screen.Desk;
 import io.github.izakyl.folkways.core.front.ui.screen.LonePanels;
 import io.github.izakyl.folkways.core.front.ui.screen.Window;
+import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.resources.ResourceLocation;
@@ -49,8 +50,9 @@ public final class FolkwaysClientRegistry {
     @SubscribeEvent
     public static void registerPonder(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
-            if (ModList.get().isLoaded("jecharacters")) {
-                JechSearch.install();
+            if (OptionalIntegrations.JECHARACTERS.enabled()) {
+                var version = ModList.get().getModContainerById("jecharacters").orElseThrow().getModInfo().getVersion();
+                JechSearch.install(version);
             }
             PonderIntegration.install();
             Pages.installOpening(BookPages::open);

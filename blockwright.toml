@@ -108,7 +108,7 @@ url = "https://cdn.modrinth.com/data/u6dRKJwZ/versions/zHNxmOqp/jei-1.21.1-neofo
 sha512 = "27ce1556b304ecfa828f1440b6142d0672f285c860436182328e9dd3e7f8011d0f962109553a59b1944494af70f784b9b16ce626fd011cc9ee54cda39650a0f5"
 target = ["client"]
 
-# Optional display-text matching; compiled against, and installed only by the jech profile.
+# Compile against JEC 4 and its embedded PinIn. JEC 5 uses PhonIn instead.
 [mods.jecharacters]
 url = "https://mediafilez.forgecdn.net/files/9163/765/jecharacters-1.21.1-neoforge-4.5.30.jar"
 sha512 = "e30efe9687d36db5815d5aed7bbe8a143f15e8113310668985d0f26f279096606555e2c58765be56d8af2daa5a324c6db38696ea5933c78f6e29280aab6db3cc"
@@ -117,6 +117,11 @@ target = []
 [mods.pinin]
 from = "jecharacters"
 entry = "META-INF/jarjar/PinIn-*.jar"
+target = []
+
+[mods.jecharacters5]
+url = "https://mediafilez.forgecdn.net/files/10273/962/jecharacters-1.21.1-neoforge-5.0.1.jar"
+sha512 = "d6ea4900dcbd6f3364a0b35e5d01f2ee75adbdd7757d06051e509474c34423ae0a1c0cd1b794706a4ca96a2cc5871153077dea8c015a9cec326806867debf6c0"
 target = []
 
 [mods.modulargolems]
@@ -527,6 +532,9 @@ appleskin = { target = ["server", "client"] }
 
 [profile.jech.mods]
 jecharacters = { target = ["client"] }
+
+[profile.jech5.mods]
+jecharacters5 = { target = ["client"] }
 
 # The e2e pair with Sable on both sides, for the aboard twin of each spec and the Sable-only specs.
 [profile.sable.mods]
