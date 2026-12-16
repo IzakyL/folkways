@@ -56,8 +56,9 @@ Damage, nearby blasts and crew landings put a camp on alert and bring in reinfor
 spawner clears the camp and stops reinforcements. The ruins, blast craters and remaining loot stay in the world.
 
 With Core, you can loot a cleared camp or any other area. In the overhead view, select a squad, choose **Loot area**
-and click two opposite corners of the box. The squad checks loaded containers again after each delivery to a nearby
-colony store, cargo hold or landed Supply Pod. It skips colony storage and containers residents cannot access.
+and click two opposite corners of the box. Squad members take items from loaded containers and keep them in empty
+slots in their own packs. They skip colony storage and containers they cannot access. The order ends when all packs
+are full or there is nothing left to take.
 
 Third-party integrations are built into Core and Vanilla; see [Integrations](docs/INTEGRATIONS.md). When upgrading
 from builds that shipped them as separate jars, remove the old `folkways-golems-*.jar`, `folkways-epicfight-*.jar`,

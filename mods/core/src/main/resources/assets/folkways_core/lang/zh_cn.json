@@ -1182,7 +1182,7 @@
   "folkways.rts.unit.launch": "发射",
   "folkways.rts.unit.launch.tip": "仅发射载有本小队成员且已就绪的飞艇空投舱",
   "folkways.rts.unit.loot": "搜刮区域",
-  "folkways.rts.unit.loot.tip": "点击区域的两个对角（每边最多 %s 格），把容器里的物品搬到聚落仓库、货舱或已落地的补给舱。",
+  "folkways.rts.unit.loot.tip": "点击区域的两个对角（每边最多 %s 格），队员会把容器里的物品装进各自的背包。",
   "folkways.rts.unit.details": "详情",
   "folkways.rts.unit.details.tip": "成员与武器规则",
   "folkways.rts.unit.profile.button": "编制",
