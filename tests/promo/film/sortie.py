@@ -1,5 +1,6 @@
-"""Cut the sortie to its 45-bar score: the cold open in two drop pod bays cut away, then the whole raid from the
-player's view from above, every order given through its cards."""
+"""Cut the sortie to its score: the cold open in two drop pod bays cut away, then the whole raid on a When Dungeons
+Arise bandit village from the player's view from above, every order given through the marks' menus and the squad's
+card."""
 from pathlib import Path
 import subprocess
 
@@ -11,25 +12,24 @@ SHOTS = [
     # pistons load at full speed, then back until the plain is in frame for the firing, and down to the pods on it.
     ("sortie-section/section", .3, 5, 5, "空投舱室", "活塞全速把舱体压进发射管"),
     ("sortie-section/section", 5.3, 7, 7, "空投舱室  /  发射", "从舱底射出，落到地面"),
-    # The body: one view from above, every order through its cards.
-    ("sortie/map", .8, 8.8, 6, "FOLKWAYS · DIORAMA", "从地图一路拉近到云帆号"),
-    ("sortie/helm", .3, 7.7, 5, "飞艇 · 云帆号  /  飞往", "选中飞艇，右键指定目的地"),
-    ("sortie/flight", .3, 15.5, 3, "飞艇  /  航行", "舵手驾驶飞艇，直奔目标区域"),
-    ("sortie/aim", .5, 7.2, 4.5, "炮甲板  /  瞄准", "框选炮甲板，点选地面目标"),
-    ("sortie/fire", .6, 6.2, 4.5, "炮甲板  /  发射", "真炮弹落在目标处"),
-    ("sortie/bomb-helm", .3, 5.5, 3, "", "再下舵令，飞到目标上空"),
-    ("sortie/bomb", .5, 7.5, 5, "炸弹舱  /  投放", "两组挂弹架依次投放"),
-    ("sortie/launch", .5, 8.3, 5.5, "小队  /  发射", "框选舱里的小队，空投舱落向目标区域"),
-    ("sortie/attack", .5, 9.3, 5, "小队  /  攻击", "出舱仍是同一支小队"),
-    ("sortie/fight", .2, 7.6, 3.5, "", ""),
-    ("sortie/loot", .5, 6.3, 5, "搜刮区域", "点两个对角，框住整个目标区域"),
-    ("sortie/carry", .2, 11.5, 5, "", "小队逐箱搜刮，把战利品装进背包"),
-    ("sortie/crate", .5, 6.3, 3.5, "空投舱室  /  发射", "投下补给舱，给小队补充口粮"),
+    # The body: one view from above, every order through the marks' menus and the squad's card.
+    ("sortie/map", .8, 8.8, 6, "FOLKWAYS · DIORAMA", "从地图拉近到云帆号，旁边就是强盗村落"),
+    ("sortie/helm", .3, 7.7, 5, "飞艇 · 云帆号  /  飞往", "点选飞艇，右键指定目的地"),
+    ("sortie/flight", .3, 15.5, 3.5, "WHEN DUNGEONS ARISE", "舵手驾驶飞艇，直奔强盗村落"),
+    ("sortie/aim", .5, 7.4, 4.5, "火炮指挥仪  /  瞄准", "点炮甲板的标记，菜单里瞄准弓手站的屋顶"),
+    ("sortie/fire", .4, 11.5, 5, "火炮指挥仪  /  发射", "一轮齐射，炮弹砸进村子"),
+    ("sortie/bomb-helm", .3, 5.5, 3, "", "再下舵令，飞到村子上空"),
+    ("sortie/bomb", .5, 8, 5, "炸弹挂架  /  投放", "两组挂弹架依次投放"),
+    ("sortie/launch", .5, 8.3, 5.5, "小队  /  发射", "框选舱里的小队，空投舱落在村外"),
+    ("sortie/attack", .5, 9.3, 4.5, "小队  /  攻击", "出舱仍是同一支小队，攻进村子"),
+    ("sortie/fight", .2, 11.6, 4, "", "清剿残敌"),
+    ("sortie/loot", .5, 7.5, 5.5, "搜刮区域", "点两个对角：村口地面，东北角的屋顶"),
+    ("sortie/carry", .2, 17.6, 7, "", "清空箱子、挖掉刷怪笼；Lootr 箱领取下令玩家那份"),
     ("sortie/return", .3, 6.5, 3, "飞艇 · 云帆号  /  飞往", "飞回小队上空"),
-    ("sortie/lower", .5, 8.3, 3.5, "救援绞盘  /  放下", ""),
+    ("sortie/lower", .3, 3.2, 3.5, "救援绞盘  /  放下", ""),
     ("sortie/board", .4, 8.4, 3.5, "移动", "小队走到吊篮边"),
-    ("sortie/raise", .4, 15.2, 4.5, "救援绞盘  /  升起", "绞盘把小队吊回船上"),
-    ("sortie/end", .3, 8.5, 5, "FOLKWAYS    /    COLONY BUNDLE", "小队返回飞艇"),
+    ("sortie/raise", .4, 15.2, 4.5, "救援绞盘  /  升起", "绞盘把小队连同战利品吊回船上"),
+    ("sortie/end", .3, 8.5, 5, "FOLKWAYS    /    COLONY BUNDLE", "强盗村落搜刮一空"),
 ]
 
 
