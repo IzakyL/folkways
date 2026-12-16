@@ -27,6 +27,7 @@ dependencies {
     compileOnly files(bundledIntegrations).asFileTree.matching { include "*.jar" }
     compileOnly lib("curios"), lib("accessories")
     compileOnly lib("emi")
+    compileOnly lib("lootr")
     compileOnly lib("jei")
     compileOnly lib("jecharacters")
     // JEC supplies this at runtime; only its configuration ticket is used, and nothing is bundled here.

@@ -20,6 +20,7 @@
     "curios": {"project": "vanilla", "owner": "core", "sourceSet": "curiosTest", "directory": "curios"},
     "accessories": {"project": "vanilla", "owner": "core", "sourceSet": "accessoriesTest", "directory": "accessories"},
     "letitwalk": {"project": "vanilla", "owner": "core", "sourceSet": "letItWalkTest", "directory": "letitwalk"},
+    "lootr": {"project": "vanilla", "owner": "core", "sourceSet": "lootrTest", "directory": "lootr"},
     "rs2": {"project": "vanilla", "owner": "core", "sourceSet": "rs2Test", "directory": "rs2"},
     "storage-common": {"project": "vanilla", "owner": "core", "sourceSet": "storageTest", "directory": "fixtures/storage-common"},
     "storage-sophisticated-storage": {"project": "vanilla", "owner": "core", "sourceSet": "sophisticatedStorageTest", "directory": "storage-sophisticated-storage"},
@@ -263,6 +264,14 @@
       "sources": ["core-fixtures", "letitwalk"],
       "namespaces": ["folkways_core"],
       "directory": "run/gametest/letitwalk",
+      "properties": {"folkways.core.integrationTests": "true"}
+    },
+    "lootr": {
+      "modules": ["core", "vanilla"],
+      "libs": ["lootr"],
+      "sources": ["core-fixtures", "lootr"],
+      "namespaces": ["folkways_core"],
+      "directory": "run/gametest/lootr",
       "properties": {"folkways.core.integrationTests": "true"}
     },
     "storage-sophisticated-storage": {

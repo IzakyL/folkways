@@ -7,6 +7,8 @@ import io.github.izakyl.folkways.core.facility.api.Facilities;
 import io.github.izakyl.folkways.core.inventory.api.StoreRule;
 import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.resident.api.Body;
+import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
+import io.github.izakyl.folkways.core.shell.lootr.LootrContainers;
 import io.github.izakyl.folkways.core.work.api.WorkNoise;
 import io.github.izakyl.folkways.core.world.api.Reach;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -19,8 +21,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
+import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
@@ -63,11 +69,13 @@ final class AreaLoot {
     private final UnitGroups owner;
     private final ServerLevel level;
     private final BoundingBox area;
+    @Nullable private final UUID issuer;
     private final Set<BlockPos> skipped = new HashSet<>();
     private BlockPos stop;
 
-    AreaLoot(UnitGroups owner, Body leader, BlockPos first, BlockPos second) {
+    AreaLoot(UnitGroups owner, Body leader, BlockPos first, BlockPos second, @Nullable UUID issuer) {
         this.owner = owner;
+        this.issuer = issuer;
         level = (ServerLevel) leader.mob().level();
         area = BoundingBox.fromCorners(first, second);
         if (area.getXSpan() > UnitGroups.MAX_LOOT_SIDE || area.getYSpan() > UnitGroups.MAX_LOOT_SIDE
@@ -139,12 +147,26 @@ final class AreaLoot {
             return state.getDestroySpeed(level, pos) < 0 ? Optional.empty() : Optional.of(entity);
         }
         if (!(entity instanceof Container box)) return Optional.empty();
-        if (state.getBlock() instanceof ChestBlock && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE
+        if (state.getBlock() instanceof ChestBlock && state.hasProperty(ChestBlock.TYPE)
+                && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE
                 && protectedAt(pos.relative(ChestBlock.getConnectedDirection(state)), excluded)) {
             return Optional.empty();
         }
+        // A personal container must never fall back to its ordinary block inventory.
+        if (personal(entity)) {
+            return commander().isPresent() ? Optional.of(entity) : Optional.empty();
+        }
         // Do not roll an unopened loot table just to plan a route.
         return Containers.known(box) && box.isEmpty() ? Optional.empty() : Optional.of(entity);
+    }
+
+    private static boolean personal(BlockEntity entity) {
+        return BuiltInRegistries.BLOCK.getKey(entity.getBlockState().getBlock()).getNamespace().equals("lootr");
+    }
+
+    private Optional<ServerPlayer> commander() {
+        if (issuer == null || !OptionalIntegrations.modEnabled("lootr")) return Optional.empty();
+        return Optional.ofNullable(owner.server.getPlayerList().getPlayer(issuer));
     }
 
     Optional<PointRoute> arrived(List<Body> squad) {
@@ -154,13 +176,25 @@ final class AreaLoot {
             skipped.add(stop);
         } else if (target != null && spawner(target)) {
             mine(nearby, target);
-        } else if (target instanceof Container box) {
-            boolean collected = false;
-            for (Body carrier : nearby) collected |= collect(carrier, box);
-            // An assembled formation can leave the only carrier with room out of reach.
-            if (!collected) skipped.add(stop);
+        } else if (target instanceof Container box && nearby.stream().anyMatch(this::hasSpace)) {
+            if (personal(target)) {
+                // Planning cannot see when the personal inventory has been emptied.
+                skipped.add(stop);
+                commander().flatMap(player -> LootrContainers.open(target, player))
+                    .ifPresent(loot -> collect(nearby, loot));
+            } else if (!collect(nearby, box)) {
+                skipped.add(stop);
+            }
+        } else {
+            skipped.add(stop);
         }
         return pickup(squad);
+    }
+
+    private boolean collect(List<Body> nearby, Container box) {
+        boolean collected = false;
+        for (Body carrier : nearby) collected |= collect(carrier, box);
+        return collected;
     }
 
     private void mine(List<Body> nearby, BlockEntity target) {
@@ -170,7 +204,7 @@ final class AreaLoot {
             Map.of(stop, state.getFluidState().createLegacyBlock()), miner.getMainHandItem());
         WorkNoise.broke(stop, state).sound(level, miner);
         var loot = new SimpleContainer(drops.toArray(ItemStack[]::new));
-        for (Body carrier : nearby) collect(carrier, loot);
+        collect(nearby, loot);
         loot.removeAllItems().forEach(stack -> Block.popResource(level, stop, stack));
     }
 

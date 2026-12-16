@@ -29,6 +29,7 @@ public enum OptionalIntegrations {
     TAVERN("kaleidoscope_tavern", "[1.2.0-neoforge+mc1.21.1,)"),
     // Orchard 0.0.2 reports itself as 1.0.0, and loads only beside Cookery and Tavern.
     ORCHARD("kaleidoscope_orchard", "[1.0.0,)"),
+    LOOTR("lootr", "[1.21.1-1.11.38.127]"),
     CARTS("astikorcartsredux", "[1.2.2,)"),
     TACZ("tacz", "[1.1.8,)"),
     SUPERB_WARFARE("superbwarfare", "[0.8.9.2,0.8.9.3)"),

@@ -98,7 +98,8 @@ public final class UnitOrders {
             }
             var people = request.residents().stream().distinct()
                 .map(id -> SelectionOrders.selectedBody(player, colony, id)).toList();
-            var squad = UnitGroups.of(colony).lootSelection(people, corners.getFirst().cell(), corners.getLast().cell());
+            var squad = UnitGroups.of(colony).lootSelection(people, corners.getFirst().cell(),
+                corners.getLast().cell(), player.getUUID());
             CombatSelectionOwnership.of(colony).trackGroup(player, squad);
             return Vehicles.Result.success();
         }
