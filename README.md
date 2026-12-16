@@ -55,10 +55,11 @@ Every extension requires Core; Airline also requires Vanilla.
 Damage, nearby blasts and crew landings put a camp on alert and bring in reinforcements. Destroying the last
 spawner clears the camp and stops reinforcements. The ruins, blast craters and remaining loot stay in the world.
 
-With Core, you can loot a cleared camp or any other area. In the overhead view, select a squad, choose **Loot area**
-and click two opposite corners of the box. Squad members take items from loaded containers and keep them in empty
-slots in their own packs. They skip colony storage and containers they cannot access. The order ends when all packs
-are full or there is nothing left to take.
+With Core, you can loot a camp or any other area. In the overhead view, select a squad, choose **Loot area**
+and click two opposite corners of the box. In loaded chunks, squad members loot containers and mine monster
+spawners, keeping the loot in empty slots in their own packs. They skip trial spawners, colony property,
+protected blocks and containers they cannot access. Once all packs are full, the squad stops collecting items
+but still mines the remaining spawners.
 
 Third-party integrations are built into Core and Vanilla; see [Integrations](docs/INTEGRATIONS.md). When upgrading
 from builds that shipped them as separate jars, remove the old `folkways-golems-*.jar`, `folkways-epicfight-*.jar`,
