@@ -13,7 +13,7 @@ import com.lowdragmc.lowdraglib2.gui.util.WindowDragHelper;
 import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
 import dev.vfyjxf.taffy.style.TaffyPosition;
-import io.github.izakyl.folkways.core.front.api.ui.Inks;
+import io.github.izakyl.folkways.core.front.api.ui.Plates;
 import io.github.izakyl.folkways.core.front.api.ui.Pane;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
@@ -165,6 +165,11 @@ public final class Window implements Pane {
 
     /** How tall a compact window's title bar is, and its close button. */
     public static final float COMPACT_TITLE_HEIGHT = 12f;
+    /**
+     * How much of a compact window's height is not its body: the slim title bar, the plate's padding about it and the
+     * body ({@link Plates#PAD_X}, the stylesheet's {@code panel_bg} padding), and the gap between them.
+     */
+    public static final float COMPACT_CHROME = COMPACT_TITLE_HEIGHT + 2 * Plates.PAD_X + 2;
     private static final float COMPACT_CLOSE_SIZE = 11f;
     private static final float COMPACT_TITLE_PADDING = 1f;
 
@@ -188,21 +193,16 @@ public final class Window implements Pane {
     /** Style class of a window's frame, the dark see-through plate the world's own cards stand on. */
     public static final String PLATE = "folkways_plate";
 
-    /** A plate's opacity before the player's text background setting, and the least it hides of the world. */
-    private static final float PLATE_OPACITY = 0.8F;
-    private static final float PLATE_FLOOR = 0.80F;
-
     /**
      * How much of the world a plate hides: the player's text background opacity where they set one, never so little
-     * that bright ground washes out its words.
+     * that bright ground washes out its words ({@link Plates}).
      */
     public static float plateOpacity() {
-        return LDLib2.isRemote() ? Math.max(PLATE_FLOOR, Minecraft.getInstance().options
-            .getBackgroundOpacity(PLATE_OPACITY)) : PLATE_OPACITY;
+        return LDLib2.isRemote() ? Plates.opacity() : Plates.OPACITY;
     }
 
     private static IGuiTexture plateTexture(float opacity) {
-        return new ColorRectTexture((Math.round(opacity * 255.0F) << 24) | (Inks.PLATE & 0xFFFFFF));
+        return new ColorRectTexture(Plates.color(opacity));
     }
 
     /** Sets how much of the world the window's plate hides, as the world's cards beside it do. */

@@ -118,6 +118,24 @@ const LOOK_AT = defineTask<{ at: Vec }, boolean>({
 });
 
 
+// Opens the card window of the unit of this name the command view knows.
+const OPEN_CARD_WINDOW = defineTask<{ name: string }, boolean>({
+  name: "folkways.visual.overhead-cards.open-card-window", side: "client",
+  source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.card.client.CardWindow",
+      "io.github.izakyl.folkways.core.command.combat.net.ClientUnits"],
+    body: `
+var name = Args.of(ctx).string("name");
+for (var unit : ClientUnits.units()) {
+  if (unit.name().getString().equals(name) && unit.owner().isPresent()) {
+    CardWindow.open(unit.owner().get(), unit.id());
+    return true;
+  }
+}
+return false;`,
+  }),
+});
+
 // Where control mode's marks stand, in GUI pixels.
 const MARKS = defineTask<void, { edge: boolean; controls: boolean; x: number; y: number }[]>({
   name: "folkways.visual.overhead-cards.marks", side: "client",
@@ -254,7 +272,7 @@ test("view from above: each mode wears its info cards, and a facility picked sta
       expect(has(stood.elements, "folkways.card.readout.lever"), "what it tells is worn, not stood").toBe(false);
       // Selecting a facility centres the camera on it, turned as it was.
       const after = await client.run(PROJECT_POINT, leaf);
-      expect(Math.abs(after.x - 320), "the camera centres on the facility picked").toBeLessThan(48);
+      expect(Math.abs(after.x - after.width / 2), "the camera centres on the facility picked").toBeLessThan(48);
       await input.move(client, { x: 2, y: 2 });
       await frames(client, 3);
       await run.shot(client, "build-control", { subject: "Build mode: the gate's settings stand beside it",
@@ -313,6 +331,19 @@ test("view from above: each mode wears its info cards, and a facility picked sta
       await frames(client, 3);
       await run.shot(client, "control-card-hidden", { subject: "Control mode: a gate hidden behind a wall keeps its menu on top",
         worldState: { mode: "control", facility: "gate", hidden: true }, hard: true });
+
+      // The gate's whole card in a window of its own over the view, on the same plate as its menu.
+      await input.key(client, { keyCode: KEY_ESCAPE });
+      await frames(client, 4);
+      expect(await client.run(OPEN_CARD_WINDOW, { name: "North gate" }), "the gate's card window opens").toBe(true);
+      await waitForPresent(server, client, "folkways.card.window");
+      await waitForPresent(server, client, CARD_BODY);
+      await tick.sprint(server, 10);
+      await frames(client, 6);
+      await input.move(client, { x: 2, y: 2 });
+      await frames(client, 3);
+      await run.shot(client, "card-window", { subject: "The gate's card in a window of its own over the view",
+        worldState: { mode: "control", facility: "gate", window: true }, hard: true });
     } catch (error) {
       pair?.failing(error);
       throw error;

@@ -7,6 +7,7 @@ import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.card.client.CardLines;
 import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
+import io.github.izakyl.folkways.core.front.api.ui.Plates;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.front.ui.screen.Window;
 import java.util.ArrayList;
@@ -42,9 +43,8 @@ public final class ControlMenus {
     private static final float BESIDE = 9;
     private static final float RAISE = 7;
     private static final float EDGE = 2;
-    /** The slim title bar, the plate's padding about it and the body, and the gap between them. */
-    private static final float TITLE_AND_PLATE = Window.COMPACT_TITLE_HEIGHT + 8 + 2;
-    private static final float LINE_HEIGHT = 10;
+    private static final float TITLE_AND_PLATE = Window.COMPACT_CHROME;
+    private static final float LINE_HEIGHT = Plates.LINE;
     private static final float NARROWEST = 110;
     private static final float WIDEST = 240;
     /** A menu's most of the screen's height; its body scrolls past it. */

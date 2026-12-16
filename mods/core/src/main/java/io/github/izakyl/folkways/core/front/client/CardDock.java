@@ -51,7 +51,7 @@ final class CardDock implements Dock.Host {
     private static final float FOOTER = 30;
     /** The title bar, the plate's padding about it and the body, and the gap between them. */
     private static final float TITLE_AND_PLATE = 22 + 8 + 4;
-    private static final float COMPACT_TITLE_AND_PLATE = Window.COMPACT_TITLE_HEIGHT + 8 + 2;
+    private static final float COMPACT_TITLE_AND_PLATE = Window.COMPACT_CHROME;
     /** How far above its spot a standing card's bottom edge is, so the spot itself stays in sight. */
     private static final float LIFT = 4;
     /** A standing card's most of the screen's height and width, and the least it is shortened or narrowed to. */
