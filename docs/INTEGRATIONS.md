@@ -17,7 +17,7 @@ server and every client.
 | [Create Big Cannons](https://modrinth.com/mod/create-big-cannons) 5.11.7 | Core | Facility controls and readings for cannon mounts, autocannons and drop mortars |
 | Create: Liberate 26.2.607-fix1 | Vanilla | Optional equipment and effect pods |
 | [Create: Warnautics](https://modrinth.com/mod/create-warnautics) 1.1 (NeoForge 21.1.234+) | Vanilla | Its aerial bombs as Bomb Rack payloads |
-| [Lootr](https://modrinth.com/mod/lootr) 1.11.38 | — | Per-player loot in camp chests; no Folkways code involved |
+| [Lootr](https://modrinth.com/mod/lootr) 1.21.1-1.11.38.127 | Core | **Loot area** collects the ordering player’s personal loot |
 | [Create: Radars](https://modrinth.com/mod/create-radars) 5.1.3, [CBC: Firepower Components](https://modrinth.com/mod/cbc-firepower-components) 0.4.4 | — | Tested companions for gun decks; no Folkways code involved |
 | [Sable](https://modrinth.com/mod/sable) | Core | Residents live and work aboard sub-levels such as Create Aeronautics ships |
 | [Let it Walk!](https://www.curseforge.com/minecraft/mc-mods/let-it-walk) [0.1.5,0.2) | Core | Walkers as facilities that residents drive to a picked spot |
@@ -56,7 +56,7 @@ server and every client.
 
 Integrations with a verified version range turn on when their mod is installed at a verified version; an installed
 version outside the range is disabled, with a warning in the log. `config/folkways_core-integrations.toml` has a
-switch for each of them, named by mod id: `create`, `createbigcannons`, `createfirefightingadd`, `simulated`, `modulargolems`, `epicfight`, `chiselsandbits`, `kaleidoscope_cookery`, `kaleidoscope_tavern`, `kaleidoscope_orchard`, `astikorcartsredux`, `tacz`, `superbwarfare` and `let_it_walk`. Set one to `false` and restart to disable
+switch for each of them, named by mod id: `create`, `createbigcannons`, `createfirefightingadd`, `simulated`, `modulargolems`, `epicfight`, `chiselsandbits`, `kaleidoscope_cookery`, `kaleidoscope_tavern`, `kaleidoscope_orchard`, `astikorcartsredux`, `lootr`, `tacz`, `superbwarfare` and `let_it_walk`. Set one to `false` and restart to disable
 that integration.
 
 Sophisticated Storage and Backpacks also need Sophisticated Core 1.5.33+; Functional Storage needs
@@ -205,6 +205,13 @@ construction selection tools saves a selected area as a blueprint, managed on th
 Upgrading from the older Folkways × Chisels & Bits jar: see the note under [Mods](../README.md#mods).
 
 ## Storage and carried equipment
+
+### Lootr
+
+With **Loot area**, the squad opens Lootr chests, trapped chests, barrels and shulker boxes for the player who
+gave the order. Lootr marks the container as opened for that player when a member reaches it. The squad takes
+only what fits in its packs, leaving the block and other players’ copies intact. The player must stay online.
+Minecarts are outside the search, and personal containers cannot be registered as colony stores.
 
 ### Stores from storage mods
 
