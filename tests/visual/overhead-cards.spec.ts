@@ -17,6 +17,7 @@ import { mustCommand } from "../shared/ui/world-ui";
 import { commissionAll } from "../shared/colony/commission";
 
 const DOCK = "folkways.window.folkways_dock";
+const MENU = "folkways.window.folkways_menu";
 const CARD_BODY = "folkways.card.body";
 const KEY_ENTER = 257;
 const KEY_ESCAPE = 256;
@@ -117,11 +118,11 @@ const LOOK_AT = defineTask<{ at: Vec }, boolean>({
 });
 
 
-async function standingCard(client: MinecraftClient, timeoutMs = 8_000) {
+async function standingCard(client: MinecraftClient, timeoutMs = 8_000, window = DOCK) {
   const until = Date.now() + timeoutMs;
   for (;;) {
     const elements = await panelElements(client);
-    const dock = elements.find(element => element.id === DOCK && element.visible);
+    const dock = elements.find(element => element.id === window && element.visible);
     const body = elements.find(element => element.id === CARD_BODY && element.visible);
     if (dock && body) {
       return { dock, body, elements };
@@ -147,6 +148,17 @@ async function standsBeside(client: MinecraftClient, at: { x: number; y: number 
   expect(at.y < stood.dock.y || at.y > stood.dock.y + stood.dock.height,
     "the card stands over the facility, or under it where there is no room, never on it").toBe(true);
   expect(stood.dock.width, "the card standing beside a facility is compact").toBeLessThanOrEqual(170);
+  return stood;
+}
+
+/** Waits for the menu opened beside the facility seen at `at`: close by it, never over it. */
+async function menuBeside(client: MinecraftClient, at: { x: number; y: number }) {
+  const stood = await standingCard(client, 8_000, MENU);
+  const menu = stood.dock;
+  const dx = Math.max(menu.x - at.x, 0, at.x - (menu.x + menu.width));
+  const dy = Math.max(menu.y - at.y, 0, at.y - (menu.y + menu.height));
+  expect(Math.hypot(dx, dy), "the menu stands by the facility").toBeLessThan(60);
+  expect(menu.width, "the menu is compact").toBeLessThanOrEqual(240);
   return stood;
 }
 
@@ -243,36 +255,34 @@ test("view from above: each mode wears its info cards, and a facility picked sta
         await inspect(server, client, run, origin);
       }
 
-      // In control mode every facility wears what its control side tells instead, the gate whether it is open.
+      // In control mode every facility it can work wears a mark, and the pointer over one tells its card in a line.
       await pickRtsTool(client);
       await tick.sprint(server, 25);
       await frames(client, 6);
       await input.move(client, { x: 2, y: 2 });
       await frames(client, 3);
-      await run.shot(client, "control-info", { subject: "Control mode: every facility wears its control side's information",
+      await run.shot(client, "control-info", { subject: "Control mode: every facility worked from above wears a mark",
         worldState: { mode: "control" }, hard: true });
 
-      // Selected, the gate stands its commands beside it, icons with their hotkeys, above every card of the world.
+      // Clicked, the gate opens its menu beside it, its commands with their hotkeys, above every card of the world.
       const at = await client.run(PROJECT, { ...gate, y: gate.y + 1, entity: "" });
       await input.click(client, at, { button: "left" });
       await waitForPresent(server, client, "folkways.card.button.open");
-      stood = await standsBeside(client, at);
+      stood = await menuBeside(client, at);
       expect(has(stood.elements, "folkways.card.choice.shell"), "its settings are building's").toBe(false);
       await input.move(client, { x: 2, y: 2 });
       await frames(client, 3);
-      await run.shot(client, "control-card", { subject: "Control mode: the gate's commands stand beside it",
+      await run.shot(client, "control-card", { subject: "Control mode: the gate's menu stands beside its mark",
         worldState: { mode: "control", facility: "gate" }, hard: true });
 
-      // Walled off from the camera, the gate keeps its card standing over the wall.
+      // Walled off from the camera, the gate keeps its menu open over the wall, its mark faint behind it.
       await mustCommand(server, `fill ${gate.x - 4} ${gate.y} ${gate.z - 2} ${gate.x + 3} ${gate.y + 4} ${gate.z - 2} minecraft:stone_bricks`);
       await tick.sprint(server, 5);
       await frames(client, 6);
-      stood = await standingCard(client);
-      expect(Math.abs(stood.dock.x + stood.dock.width / 2 - at.x), "the card still stands where the hidden gate is")
-        .toBeLessThan(24);
+      stood = await menuBeside(client, at);
       await input.move(client, { x: 2, y: 2 });
       await frames(client, 3);
-      await run.shot(client, "control-card-hidden", { subject: "Control mode: a gate hidden behind a wall keeps its card on top",
+      await run.shot(client, "control-card-hidden", { subject: "Control mode: a gate hidden behind a wall keeps its menu on top",
         worldState: { mode: "control", facility: "gate", hidden: true }, hard: true });
     } catch (error) {
       pair?.failing(error);

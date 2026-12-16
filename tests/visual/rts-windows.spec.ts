@@ -63,7 +63,7 @@ test("RTS facility, mode layers and vehicle window", async ({}, testInfo) => {
     await focus({ ...gate, y: gate.y + 1 }, card + "button.open");
     await expect.poll(async () => selectElement(await panelElements(client), { id: card + "button.close" })?.active)
       .toBe(false);
-    // The control card holds the gate's commands; its settings are building's, and its readings the card it wears.
+    // The gate's menu holds its commands; its settings are building's, and its readings are the menu's words.
     for (const token of ["button.open", "toggle.night", "target.pick"]) {
       expect(selectElement(await panelElements(client), { id: card + token })).toBeDefined();
     }
@@ -72,7 +72,7 @@ test("RTS facility, mode layers and vehicle window", async ({}, testInfo) => {
     }
     const hotkeys = await client.run(READ_HOTKEYS);
     expect(hotkeys).toContain("R");
-    await shot("facility-command-card", "Defined gate commands beside the gate, its readings worn in the world, and a disabled close action", { hotkeys });
+    await shot("facility-command-card", "Defined gate commands in its menu beside its mark, its readings above them, and a disabled close action", { hotkeys });
     await client.run(SET_EDGE_SCROLL, { enabled: true });
     await frames(client, 5);
     await shot("facility-edge-scroll-hotkeys", "Gate command hotkeys with edge scrolling",

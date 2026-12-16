@@ -51,8 +51,8 @@ test("RTS facility card opens and closes a gate with both camera layouts; buildi
 
     const at = await client.run(PROJECT, { ...gate, y: gate.y + 1, entity: "" });
     await input.click(client, { x: at.x, y: at.y }, { button: "left" });
-    // The gate's card stands beside it, from the dock.
-    await waitForElement(client, { id: "folkways.window.folkways_dock" });
+    // The gate's menu opens beside its mark.
+    await waitForElement(client, { id: "folkways.window.folkways_menu" });
     await waitForElement(client, OPEN);
 
     const card = () => panelElements(client);
