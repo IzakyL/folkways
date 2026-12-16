@@ -7,11 +7,10 @@ import io.github.izakyl.folkways.core.card.client.CardView;
 import io.github.izakyl.folkways.core.card.net.CardStatus;
 import io.github.izakyl.folkways.core.command.combat.net.ClientUnits;
 import io.github.izakyl.folkways.core.command.combat.net.UnitSnapshot;
-import io.github.izakyl.folkways.core.front.api.ui.Dock;
-import io.github.izakyl.folkways.core.facility.api.CardPlaces;
 import io.github.izakyl.folkways.core.card.client.CommandButton;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
+import io.github.izakyl.folkways.core.front.client.ControlMenus;
 import io.github.izakyl.folkways.core.front.client.Overhead;
 import io.github.izakyl.folkways.core.front.ui.screen.Window;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
@@ -21,18 +20,16 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The selected facility's card in the command view: the controls of its control side, drawn small as a card standing
- * in the world is, with the command view's hotkeys on its commands and targets picked in the world. What that side
- * tells is the card the facility wears in the world. A facility served by posts has the vehicle card's framed crew
+ * A facility's card in its menu from above: the controls of its control side, drawn small, one to a line, with the
+ * command view's hotkeys on its commands and targets picked in the world. What that side tells stands over them, as
+ * the facility's mark tells it. A facility served by posts has the vehicle card's framed crew
  * group under it: call the crew, let it go, and let it go on its own when idle.
  */
 final class FacilityCard implements UnitWindow.Panel, CardView.Host {
@@ -81,26 +78,6 @@ final class FacilityCard implements UnitWindow.Panel, CardView.Host {
             release.setOn(unit.releaseWhenIdle(), false);
         }
         return true;
-    }
-
-    /**
-     * Where the card stands beside the facility: where the server says, or, until it has, where the selection's body
-     * and card put it.
-     */
-    Optional<Dock.Spot> spot() {
-        if (unit == null) {
-            return Optional.empty();
-        }
-        Optional<Dock.Spot> told = ClientUnits.facilityStatus(unit.id())
-            .flatMap(status -> status.site().flatMap(site -> status.stands().map(at -> new Dock.Spot(site.pos(), at))));
-        Level level = Minecraft.getInstance().level;
-        if (told.isPresent() || level == null || !unit.position().in(level)) {
-            return told;
-        }
-        UnitSnapshot.FacilityUnit facility = unit.facility().orElseThrow();
-        return CardPlaces.at(level, unit.position(), facility.extent(), facility.card().places(),
-            Card.Side.CONTROL, Card.Face.CONTROL)
-            .map(at -> new Dock.Spot(unit.position().block(level), at));
     }
 
     /** Whether the facility's card has no controls on its control side, so nothing stands beside it. */
@@ -201,6 +178,24 @@ final class FacilityCard implements UnitWindow.Panel, CardView.Host {
         return (view == null ? WAITING : view.height()) + crewHeight + TITLE_AND_FRAME;
     }
 
+    /**
+     * How tall the card's page is by what it holds, once laid out; zero before. The page itself is stretched to the
+     * room it was given, so its own height would only tell that room back.
+     */
+    float naturalHeight() {
+        if (view == null) {
+            return 0;
+        }
+        UIElement page = view.card();
+        float bottom = 0;
+        for (UIElement child : page.getChildren()) {
+            if (child.isDisplayed() && child.getSizeHeight() > 0) {
+                bottom = Math.max(bottom, child.getPositionY() + child.getSizeHeight() - page.getPositionY());
+            }
+        }
+        return bottom > 0 ? bottom + 8 : 0;
+    }
+
     @Override
     public float preferredWidth() {
         float width = view == null ? 130 : view.width();
@@ -237,7 +232,9 @@ final class FacilityCard implements UnitWindow.Panel, CardView.Host {
 
     @Override
     public KeyMapping key(int slot) {
-        return CombatKeys.facilityKey(slot);
+        // Only the menu worked last answers the keys, so only it wears them.
+        return unit != null && ControlMenus.active().filter(unit.id()::equals).isPresent()
+            ? CombatKeys.facilityKey(slot) : null;
     }
 
     @Override
@@ -257,7 +254,7 @@ final class FacilityCard implements UnitWindow.Panel, CardView.Host {
 
     @Override
     public UIElement desk(UIElement asking) {
-        return Dock.desk().orElseGet(owner::desk);
+        return ControlMenus.desk().orElseGet(owner::desk);
     }
 
     @Override

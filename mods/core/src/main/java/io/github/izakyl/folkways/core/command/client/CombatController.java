@@ -13,7 +13,7 @@ import io.github.izakyl.folkways.core.command.combat.ui.CombatContent;
 import io.github.izakyl.folkways.core.front.api.ui.Cue;
 import io.github.izakyl.folkways.core.front.api.ui.ModeOverlays;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
-import io.github.izakyl.folkways.core.front.client.ColonyHighlightState;
+import io.github.izakyl.folkways.core.front.client.ControlMenus;
 import io.github.izakyl.folkways.core.front.client.Overhead;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
@@ -77,7 +77,6 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     private final LinkedHashSet<UUID> selected = new LinkedHashSet<>();
     // The server selection contains both resident and vehicle UUIDs.
     private final LinkedHashSet<UUID> vehicles = new LinkedHashSet<>();
-    private final LinkedHashSet<UUID> facilities = new LinkedHashSet<>();
     private final UnitWindow window = new UnitWindow(this);
     private static final Map<UUID, Entity> SEEN = new HashMap<>();
     private int unitsIn;
@@ -178,7 +177,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             return;
         }
         synchronizeControl();
-        boolean retained = !selected.isEmpty() || !vehicles.isEmpty() || !facilities.isEmpty() || shortcuts.values().stream().anyMatch(group -> !group.isEmpty());
+        boolean retained = !selected.isEmpty() || !vehicles.isEmpty() || shortcuts.values().stream().anyMatch(group -> !group.isEmpty());
         if (!active()) {
             if (retained && heartbeatIn-- <= 0) {
                 CombatPackets.heartbeat();
@@ -241,7 +240,6 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         }
         if (ClientUnits.snapshot().isPresent()) {
             vehicles.removeIf(id -> unit(id).filter(unit -> unit.kind() == UnitSnapshot.Kind.VEHICLE).isEmpty());
-            facilities.removeIf(id -> unit(id).filter(unit -> unit.kind() == UnitSnapshot.Kind.FACILITY).isEmpty());
         }
     }
 
@@ -275,11 +273,8 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         if (!active() || context == null) {
             return Optional.empty();
         }
-        if (vehicles.size() == 1 && selected.isEmpty() && facilities.isEmpty()) {
+        if (vehicles.size() == 1 && selected.isEmpty()) {
             return unit(vehicles.iterator().next());
-        }
-        if (!facilities.isEmpty() && vehicles.isEmpty() && selected.isEmpty()) {
-            return facilities.size() == 1 ? unit(facilities.iterator().next()) : Optional.empty();
         }
         if (vehicles.isEmpty() && !selected.isEmpty()) {
             return ClientUnits.units().stream()
@@ -301,7 +296,6 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     public void selectResidents(Set<UUID> residents) {
         if (ready()) {
             vehicles.clear();
-            facilities.clear();
             replaceSelection(residents);
         }
     }
@@ -317,25 +311,27 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         return active() ? Set.copyOf(vehicles) : Set.of();
     }
 
-    @Override
-    public Set<UUID> selectedFacilities() {
-        return active() ? Set.copyOf(facilities) : Set.of();
+    /**
+     * The facilities whose menus are open from above, the one worked last at the end: their keys, picks and overlays
+     * are the command view's while no residents or vehicles are selected.
+     */
+    private Set<UUID> facilities() {
+        Set<UUID> open = new LinkedHashSet<>();
+        if (active()) {
+            ControlMenus.opened().stream().filter(id -> unit(id).filter(unit -> unit.kind()
+                == UnitSnapshot.Kind.FACILITY).isPresent()).forEach(open::add);
+        }
+        return open;
     }
 
-    @Override
-    public void selectFacility(UUID facility) {
-        if (ready()) {
-            vehicles.clear();
-            facilities.clear();
-            facilities.add(facility);
-            replaceSelection(Set.of());
-        }
+    /** Opens a facility's menu beside its mark. */
+    public boolean openFacility(UUID facility) {
+        return ready() && ControlMenus.open(facility);
     }
 
     @Override
     public void selectVehicle(UUID vehicle) {
         if (ready()) {
-            facilities.clear();
             replaceSelection(Set.of());
             selectVehicles(Set.of(vehicle), false);
         }
@@ -490,39 +486,6 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             && outer.maxX >= inner.maxX && outer.maxY >= inner.maxY && outer.maxZ >= inner.maxZ;
     }
 
-    /**
-     * The one facility a box picks: the one whose drawn outline the box covers most, as a share of that outline, and
-     * of equal shares the nearest to the camera.
-     */
-    private Optional<UUID> boxedFacility(CombatProjection projection, CombatProjection.Rect area) {
-        Minecraft minecraft = Minecraft.getInstance();
-        Vec3 eye = minecraft.gameRenderer.getMainCamera().getPosition();
-        float partialTick = minecraft.getTimer().getGameTimeDeltaPartialTick(false);
-        UUID best = null;
-        double bestShare = 0;
-        double bestDistance = Double.POSITIVE_INFINITY;
-        for (UnitSnapshot.Unit unit : listedFacilities()) {
-            Optional<FacilityBox> box = facilityBox(unit, partialTick);
-            Optional<CombatProjection.Rect> drawn = box.flatMap(value -> value.bounds(projection))
-                .filter(area::intersects);
-            if (drawn.isEmpty()) {
-                continue;
-            }
-            CombatProjection.Rect rect = drawn.get();
-            double width = Math.min(rect.right(), area.right()) - Math.max(rect.left(), area.left());
-            double height = Math.min(rect.bottom(), area.bottom()) - Math.max(rect.top(), area.top());
-            double whole = Math.max(1e-6, (rect.right() - rect.left()) * (rect.bottom() - rect.top()));
-            double share = Math.max(0, width) * Math.max(0, height) / whole;
-            double distance = box.get().world(box.get().local().getCenter()).distanceToSqr(eye);
-            if (share > bestShare + 1e-6 || Math.abs(share - bestShare) <= 1e-6 && distance < bestDistance) {
-                best = unit.id();
-                bestShare = share;
-                bestDistance = distance;
-            }
-        }
-        return Optional.ofNullable(best);
-    }
-
     private void selectVehicles(Set<UUID> next, boolean additive) {
         if (!additive) {
             vehicles.clear();
@@ -638,8 +601,6 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 Set<UUID> nextFacilities = state.selection().stream()
                     .filter(id -> unit(id).filter(value -> value.kind() == UnitSnapshot.Kind.FACILITY).isPresent())
                     .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
-                facilities.clear();
-                facilities.addAll(nextFacilities);
                 Set<UUID> next = new LinkedHashSet<>(state.selection());
                 next.removeAll(nextVehicles);
                 next.removeAll(nextFacilities);
@@ -782,11 +743,11 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         }
         Cue camera = Overhead.edgeScroll() ? Cue.of("folkways.keys.overhead.edge")
             : Cue.of("folkways.keys.overhead.fly", Cue.Key.WALK);
-        if (!facilities.isEmpty() && active()) {
-            // A facility has a card of its own, whose buttons wear their keys, and no orders on the ground.
+        if (!facilities().isEmpty() && selected.isEmpty() && vehicles.isEmpty() && !playerSelected && active()) {
+            // A facility has a menu of its own, whose buttons wear their keys, and no orders on the ground.
             return List.of(
-                Cue.of("folkways.rts.facility.hint.select", Cue.Key.CLICK),
-                Cue.of("folkways.rts.facility.hint.deselect", Cue.Key.ESCAPE),
+                Cue.of("folkways.rts.facility.hint.menu", Cue.Key.CLICK),
+                Cue.of("folkways.rts.facility.hint.close", Cue.Key.ESCAPE),
                 camera);
         }
         return List.of(
@@ -832,7 +793,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             FacilityPick pick = facilityPick;
             var card = unit(pick.facility()).flatMap(UnitSnapshot.Unit::facility)
                 .map(facility -> facility.card().elements()).orElse(List.of());
-            if (!facilities.contains(pick.facility()) || pick.index() >= card.size()
+            if (!facilities().contains(pick.facility()) || pick.index() >= card.size()
                 || !pick.target().equals(card.get(pick.index()))) {
                 facilityPick = null;
             }
@@ -928,7 +889,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     }
 
     private void defaultFacilityTarget(double x, double y) {
-        UUID id = window.activeFacility().filter(facilities::contains).orElse(facilities.iterator().next());
+        UUID id = List.copyOf(facilities()).getLast();
         var card = unit(id).flatMap(UnitSnapshot.Unit::facility).map(facility -> facility.card().elements()).orElse(List.of());
         var minecraft = Minecraft.getInstance();
         var entity = aimedEntity(x, y, candidate -> candidate != minecraft.player, true);
@@ -1090,7 +1051,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             }
             return;
         }
-        if (selected.isEmpty() && vehicles.isEmpty() && !facilities.isEmpty()) {
+        if (selected.isEmpty() && vehicles.isEmpty() && !facilities().isEmpty()) {
             if (smart) {
                 defaultFacilityTarget(x, y);
             }
@@ -1240,16 +1201,8 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         Set<UUID> nextFacilities = new LinkedHashSet<>();
         CombatProjection.Rect area = CombatProjection.Rect.between(startX, startY, endX, endY);
         boolean click = Math.hypot(endX - startX, endY - startY) < 4;
-        // A group's card opens or folds, and an edge marker brings the camera to what it points at, selecting nothing.
-        if (click && ColonyHighlightState.pressControlCard(endX, endY)) {
-            return true;
-        }
-        // A visible reading belongs to the facility that drew it, even over a different part of the ship.
+        // A facility's own marks are the screen's, which opens their menus before a click reaches here.
         if (click) {
-            ColonyHighlightState.controlCardAt(endX, endY).flatMap(CombatController::unit)
-                .filter(unit -> unit.facility().isPresent()).ifPresent(unit -> nextFacilities.add(unit.id()));
-        }
-        if (click && nextFacilities.isEmpty()) {
             double nearest = Double.POSITIVE_INFINITY;
             UUID pointed = null;
             for (LivingEntity resident : residents.values()) {
@@ -1292,31 +1245,11 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                         .ifPresent(bounds -> nextVehicles.add(unit.id()));
                 }
             }
-            // Facilities are picked by a box only when it holds no residents or vehicles, as buildings are elsewhere.
-            if (next.isEmpty() && nextVehicles.isEmpty()) {
-                boxedFacility(projection, area).ifPresent(nextFacilities::add);
-            }
         }
-        // Facilities are never selected with residents or vehicles: a facility picked replaces the selection, a unit
-        // picked drops the facilities. A shift-click adds a facility to those selected, or takes it out again; the
-        // dock shows each as a tab.
+        // A click on a facility opens its menu beside its mark, as a click on the mark does; what is selected stays.
         if (!nextFacilities.isEmpty()) {
-            UUID picked = nextFacilities.iterator().next();
-            boolean again = additiveSelection && click && facilities.contains(picked);
-            if (!additiveSelection || !click) {
-                facilities.clear();
-            }
-            vehicles.clear();
-            if (again) {
-                facilities.remove(picked);
-            } else {
-                facilities.add(picked);
-            }
-            replaceSelection(Set.of());
+            ControlMenus.open(nextFacilities.iterator().next());
             return true;
-        }
-        if (!next.isEmpty() || !nextVehicles.isEmpty() || !additiveSelection) {
-            facilities.clear();
         }
         if (additiveSelection) {
             Set<UUID> combined = new LinkedHashSet<>(selected);
@@ -1351,9 +1284,9 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             | GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SUPER)) == 0) {
             for (KeyMapping mapping : CombatKeys.ALL) {
                 if (mapping.matches(keyCode, scanCode) && mapping.isConflictContextAndModifierActive()) {
-                    // A facility slot is only a key while a facility is selected: otherwise, in edge-scroll mode, W and
-                    // the rest stay plain keys.
-                    if (CombatKeys.facilitySlot(mapping) >= 0 && facilities.isEmpty()) {
+                    // A facility slot is only a key while a facility's menu is open: otherwise, in edge-scroll mode, W
+                    // and the rest stay plain keys.
+                    if (CombatKeys.facilitySlot(mapping) >= 0 && facilities().isEmpty()) {
                         continue;
                     }
                     command(mapping);
@@ -1385,11 +1318,13 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             arm(Command.NONE);
             return true;
         }
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE
-                && (playerSelected || !selected.isEmpty() || !vehicles.isEmpty() || !facilities.isEmpty())) {
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE && (playerSelected || !selected.isEmpty() || !vehicles.isEmpty())) {
             vehicles.clear();
-            facilities.clear();
             replaceSelection(Set.of());
+            return true;
+        }
+        // With nothing selected, Escape closes the menu worked last, one at a time.
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE && ControlMenus.escape()) {
             return true;
         }
         return false;
@@ -1414,7 +1349,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             }
             return;
         }
-        if (selected.isEmpty() && vehicles.isEmpty() && facilities.isEmpty()) {
+        if (selected.isEmpty() && vehicles.isEmpty() && facilities().isEmpty()) {
             fail("folkways.rts.select_first");
             return;
         }
@@ -1443,7 +1378,6 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         } else {
             Set<UUID> all = new LinkedHashSet<>(selected);
             all.addAll(vehicles);
-            all.addAll(facilities);
             if (!CombatPackets.release(List.copyOf(all))) {
                 fail("folkways.rts.syncing");
             }
@@ -1457,7 +1391,6 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         }
         Set<UUID> all = new LinkedHashSet<>(next);
         all.addAll(vehicles);
-        all.addAll(facilities);
         if (all.size() > CombatPackets.MAX_MEMBERS || !CombatPackets.select(List.copyOf(all))) {
             fail("folkways.rts.syncing");
             return;
@@ -1485,7 +1418,6 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             playerWalk.clear();
             clearRoute();
             vehicles.clear();
-            facilities.clear();
         }
         heartbeatIn = 40;
     }
@@ -1621,7 +1553,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 });
         }
         Set<UUID> chosen = new LinkedHashSet<>(selected);
-        chosen.addAll(facilities);
+        chosen.addAll(facilities());
         // The dock keeps left of the selection's command card, which stands on the bottom at the right; when the card
         // leaves it no room there, as in a narrow window, the dock stands on the card's top instead.
         List<ScreenRectangle> windows = window.covered();
@@ -1683,7 +1615,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     private void drawFacilityOverlays(GuiGraphics graphics, CombatProjection projection) {
         Minecraft minecraft = Minecraft.getInstance();
         int[] budget = {MAX_ROUTE_SAMPLES * 4};
-        for (UUID id : facilities) {
+        for (UUID id : facilities()) {
             var status = ClientUnits.facilityStatus(id);
             if (status.isEmpty()) {
                 continue;
@@ -1771,7 +1703,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 }
             });
         }
-        for (UUID id : facilities) {
+        for (UUID id : facilities()) {
             unit(id).flatMap(unit -> facilityBox(unit, partialTick)).flatMap(box -> box.bounds(projection))
                 .ifPresent(bounds -> corners(graphics, bounds));
         }
@@ -2164,7 +2096,6 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         clearRoute();
         selected.clear();
         vehicles.clear();
-        facilities.clear();
         shortcuts.clear();
         residents.clear();
         cards.reset();

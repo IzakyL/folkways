@@ -2,7 +2,6 @@ package io.github.izakyl.folkways.core.command.client;
 
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.card.client.CardView;
-import io.github.izakyl.folkways.core.front.api.ui.Dock;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
@@ -12,12 +11,9 @@ import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
 import io.github.izakyl.folkways.core.command.combat.net.ClientUnits;
 import io.github.izakyl.folkways.core.command.combat.net.UnitSnapshot;
 import io.github.izakyl.folkways.core.facility.api.FacilityDefinition;
-import io.github.izakyl.folkways.core.front.api.ui.Rows;
-import io.github.izakyl.folkways.core.front.client.ControlReadings;
+import io.github.izakyl.folkways.core.front.client.ControlMenus;
 import io.github.izakyl.folkways.core.front.client.Overhead;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import dev.vfyjxf.taffy.style.FlexDirection;
-import dev.vfyjxf.taffy.style.FlexWrap;
 import io.github.izakyl.folkways.core.front.ui.screen.DeskTextures;
 import io.github.izakyl.folkways.core.front.ui.screen.Window;
 import java.util.ArrayList;
@@ -42,7 +38,7 @@ import net.minecraft.resources.ResourceLocation;
  * The selection's bottom-right command card, and the details window (seats, weapons, stock) it opens on
  * demand. Both are LDLib2 windows laid over the overhead view; their widget is one of the overhead screen's
  * children, so LDLib2 adapters find them, and pointer input over them is routed to them before the RTS tool. A
- * selected facility's card is the dock's instead, which stands it in the world beside the facility.
+ * facility's controls are not here but in its menu beside its mark ({@link ControlMenus}), which this fills.
  */
 final class UnitWindow {
     static final String ID = "folkways_rts_unit";
@@ -53,10 +49,6 @@ final class UnitWindow {
     private static final float RIGHT = 2;
     private static final float BOTTOM = 2;
     private static final float GAP = 4;
-    /** A tab of the selected facilities: its height, and the most of a facility's name it shows, in pixels. */
-    private static final float TAB_HEIGHT = 12;
-    private static final int TAB_NAME = 64;
-    private static final String DOCK = "folkways.dock.";
 
     /** What a selection's command card is drawn from. */
     interface Panel {
@@ -80,16 +72,11 @@ final class UnitWindow {
 
         Set<UUID> selectedVehicles();
 
-        /** Selected player facilities; they are never selected together with residents or vehicles. */
-        Set<UUID> selectedFacilities();
-
         void failed(Component reason);
 
         void selectResidents(Set<UUID> residents);
 
         void selectVehicle(UUID vehicle);
-
-        void selectFacility(UUID facility);
 
         CombatController.Command armed();
 
@@ -125,98 +112,33 @@ final class UnitWindow {
     private int laidWidth = -1, laidHeight = -1, laidDetails = -1;
     private UIElement desk;
     private com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog popup;
-    private final UIElement facilityBody = new UIElement()
-        .layout(layout -> layout.flexDirection(FlexDirection.COLUMN).gapAll(2).widthPercent(100).flexGrow(1)
-            .flexShrink(1).minHeight(0));
-    private final Dock.Content docked = new Docked();
-    /** The selected facilities in the order they were picked, each a tab of the dock; one shows its card. */
-    private final List<UUID> tabs = new ArrayList<>();
-    private UUID tab;
-    private final UIElement tabStrip = Rows.strip();
-    private Object tabsDrawn;
-    private final Button pin = new Button().setText(Component.literal("⚑"));
-
-    /** The selected facility's card, as the dock shows it: standing beside the facility. */
-    private final class Docked implements Dock.Content {
-        @Override
-        public Component title() {
-            return panel instanceof FacilityCard ? panel.title() : Component.empty();
-        }
-
-        @Override
-        public UIElement body() {
-            return facilityBody;
-        }
-
-        @Override
-        public float height() {
-            return (panel instanceof FacilityCard card ? card.preferredHeight() - FacilityCard.TITLE_AND_FRAME + 4
-                : 60) + (tabStrip.isDisplayed() ? TAB_HEIGHT + 2 : 0);
-        }
-
-        @Override
-        public List<UIElement> titleActions() {
-            return List.of(pin);
-        }
-
-        @Override
-        public float width() {
-            return panel instanceof FacilityCard card ? card.preferredWidth() : Dock.WIDTH;
-        }
-
-        @Override
-        public boolean compact() {
-            return true;
-        }
-
-
-        @Override
-        public boolean standing() {
-            return true;
-        }
-
-        @Override
-        public Optional<Dock.Spot> stands() {
-            return panel instanceof FacilityCard card ? card.spot() : Optional.empty();
-        }
-
-        @Override
-        public void closed() {
-            if (!hiding) {
-                dismissed = selection();
-                drawn = null;
-            }
-        }
-    }
 
     UnitWindow(Host host) {
         this.host = host;
-        tabStrip.layout(layout -> layout.gapAll(2).height(TAB_HEIGHT).flexWrap(FlexWrap.NO_WRAP).flexShrink(0));
-        Tokens.name(tabStrip, DOCK + "tabs");
-        tabStrip.setDisplay(false);
-        pin.layout(layout -> layout.width(11).height(11).paddingAll(0).flexShrink(0));
-        pin.style(style -> style.tooltips(Component.translatable(DOCK + "pin"),
-            Component.translatable(DOCK + "pin.tip")));
-        Tokens.name(pin, DOCK + "pin");
-        pin.setOnClick(event -> {
-            if (event.button == 0 && tab != null) {
-                ControlReadings.pin(tab, !ControlReadings.pinned(tab));
-                pinned();
+        ControlMenus.provider(new ControlMenus.Provider() {
+            @Override
+            public Optional<ControlMenus.Content> menu(UUID facility) {
+                return facility(facility).filter(UnitWindow::workable).map(unit -> new FacilityMenu(UnitWindow.this,
+                    unit));
+            }
+
+            @Override
+            public boolean controls(UUID facility) {
+                return facility(facility).filter(UnitWindow::workable).isPresent();
             }
         });
     }
 
-    /** The facility whose card the dock shows, of those selected. */
-    Optional<UUID> activeFacility() {
-        return Optional.ofNullable(tab);
+    private static Optional<UnitSnapshot.Unit> facility(UUID id) {
+        return ClientUnits.unit(id).filter(unit -> unit.kind() == UnitSnapshot.Kind.FACILITY
+            && unit.facility().isPresent());
     }
 
-    private void pinned() {
-        if (tab != null && ControlReadings.pinned(tab)) {
-            pin.addClass("folkways_chosen");
-        } else {
-            pin.removeClass("folkways_chosen");
-        }
+    // Whether a facility has anything to work from its menu: controls on its control side, or posts to crew.
+    static boolean workable(UnitSnapshot.Unit unit) {
+        UnitSnapshot.FacilityUnit facility = unit.facility().orElseThrow();
+        return facility.posts() > 0 || !FacilityCard.QUADRANT.of(ClientUnits.facilityStatus(unit.id())
+            .map(io.github.izakyl.folkways.core.card.net.CardStatus::card).orElseGet(facility::card)).isEmpty();
     }
 
     /** Called for every (re)initialisation of the overhead screen; the widget must be re-added each time. */
@@ -289,7 +211,6 @@ final class UnitWindow {
     private Set<UUID> selection() {
         Set<UUID> all = new HashSet<>(host.selectedResidents());
         all.addAll(host.selectedVehicles());
-        all.addAll(host.selectedFacilities());
         return all;
     }
 
@@ -304,8 +225,6 @@ final class UnitWindow {
         }
         ui.tick();
         Set<UUID> selection = selection();
-        ControlReadings.selected(host.selectedFacilities(),
-            Dock.shown().orElse(null) == docked ? Optional.ofNullable(tab) : Optional.empty());
         if (selection.isEmpty() || selection.equals(dismissed)) {
             if (selection.isEmpty()) {
                 dismissed = null;
@@ -316,12 +235,6 @@ final class UnitWindow {
         }
         dismissed = null;
         Optional<UnitSnapshot.Unit> focus = host.focus();
-        if (host.selectedResidents().isEmpty() && host.selectedVehicles().isEmpty()) {
-            detailsWanted = false;
-            closeDetails();
-            facilities(selection);
-            return;
-        }
         List<UnitSnapshot.Unit> vehicles = host.selectedVehicles().stream().map(ClientUnits::unit)
             .flatMap(Optional::stream).toList();
         // Only what the buttons say: health and energy live in the world, so a meter tick does not rebuild the card
@@ -333,11 +246,6 @@ final class UnitWindow {
             focus.map(UnitSnapshot.Unit::id).map(Object::toString).orElse(""),
             focus.map(UnitSnapshot.Unit::launchable).orElse(false), host.armed(), host.attackMoveDefault(),
             ClientUnits.vehicleProfiles(), detailsWanted, host.orders().getString());
-        if (Dock.shown().orElse(null) == docked) {
-            hiding = true;
-            Dock.close(docked);
-            hiding = false;
-        }
         if (!Objects.equals(signature, drawn)) {
             drawn = signature;
             UnitPanel commands = new UnitPanel(this, focus, vehicles, host.selectedResidents());
@@ -376,86 +284,6 @@ final class UnitWindow {
         place();
     }
 
-    /**
-     * The card of selected facilities, rebuilt when the facility or what the server last told changes. Each selected
-     * facility is a tab over the card, in the order they were picked; the last picked shows until another tab is.
-     */
-    private void facilities(Set<UUID> selection) {
-        Set<UUID> chosen = host.selectedFacilities();
-        tabs.removeIf(id -> !chosen.contains(id));
-        chosen.stream().filter(id -> !tabs.contains(id)).sorted().forEach(id -> {
-            tabs.add(id);
-            tab = id;
-        });
-        List<UnitSnapshot.Unit> facilities = tabs.stream().map(ClientUnits::unit)
-            .flatMap(Optional::stream).filter(unit -> unit.kind() == UnitSnapshot.Kind.FACILITY).toList();
-        if (facilities.stream().noneMatch(unit -> unit.id().equals(tab))) {
-            tab = facilities.isEmpty() ? null : facilities.getLast().id();
-        }
-        List<UnitSnapshot.Unit> shown = facilities.stream().filter(unit -> unit.id().equals(tab)).toList();
-        var live = shown.size() == 1 ? ClientUnits.facilityStatus(shown.getFirst().id()) : Optional.empty();
-        Object signature = Arrays.asList("facility", selection, shown, live, Overhead.edgeScroll());
-        if (!Objects.equals(signature, drawn)) {
-            drawn = signature;
-            if (!(panel instanceof FacilityCard card) || !card.refresh(shown)) {
-                panel = new FacilityCard(this, shown);
-                facilityBody.clearAllChildren();
-                facilityBody.addChildren(tabStrip, panel.commands());
-            }
-        }
-        tabs(facilities);
-        pinned();
-        if (window.isOpen()) {
-            hiding = true;
-            window.close();
-            hiding = false;
-        }
-        // A facility with nothing to work on its control side has no card standing beside it.
-        if (panel instanceof FacilityCard card && card.empty() && facilities.size() < 2) {
-            if (Dock.shown().orElse(null) == docked) {
-                hiding = true;
-                Dock.close(docked);
-                hiding = false;
-            }
-        } else if (Dock.shown().orElse(null) != docked) {
-            Dock.show(docked);
-        }
-    }
-
-    /** The tabs over the card: one for each selected facility, the one shown marked; hidden for one facility. */
-    private void tabs(List<UnitSnapshot.Unit> facilities) {
-        Object signature = Arrays.asList(facilities.stream().map(unit -> List.of(unit.id(), unit.name().getString()))
-            .toList(), tab);
-        if (Objects.equals(signature, tabsDrawn)) {
-            return;
-        }
-        tabsDrawn = signature;
-        tabStrip.clearAllChildren();
-        tabStrip.setDisplay(facilities.size() > 1);
-        var font = Minecraft.getInstance().font;
-        for (int index = 0; index < facilities.size(); index++) {
-            UnitSnapshot.Unit unit = facilities.get(index);
-            String name = unit.name().getString();
-            Component label = Component.literal(font.width(name) > TAB_NAME
-                ? font.plainSubstrByWidth(name, TAB_NAME - font.width("…")) + "…" : name);
-            Button press = new Button().setText(label);
-            press.layout(layout -> layout.height(TAB_HEIGHT).paddingHorizontal(3).flexShrink(0));
-            press.style(style -> style.tooltips(unit.name()));
-            Tokens.name(press, DOCK + "tab." + (index + 1));
-            if (unit.id().equals(tab)) {
-                press.addClass("folkways_chosen");
-            }
-            UUID id = unit.id();
-            press.setOnClick(event -> {
-                if (event.button == 0 && !id.equals(tab)) {
-                    tab = id;
-                    drawn = null;
-                }
-            });
-            tabStrip.addChildren(press);
-        }
-    }
-
     private Object detailSignature(UnitSnapshot.Unit unit) {
         // Live faces and meters draw themselves; only what the rows say needs a rebuild.
         var residents = ClientUnits.snapshot().map(UnitSnapshot::residents).orElse(List.of());
@@ -470,7 +298,6 @@ final class UnitWindow {
         if (window != null && window.isOpen()) {
             window.close();
         }
-        Dock.close(docked);
         hiding = false;
         closeDetails();
         drawn = null;
@@ -561,9 +388,10 @@ final class UnitWindow {
 
     /** Presses the command card's button with this token, as a hotkey does; false when the card has none. */
     boolean press(String token) {
-        boolean shown = window != null && window.isOpen() || panel instanceof FacilityCard
-            && Dock.shown().orElse(null) == docked;
-        return panel != null && shown && panel.press(token);
+        if (token.startsWith("facility.")) {
+            return ControlMenus.press(token);
+        }
+        return panel != null && window != null && window.isOpen() && panel.press(token);
     }
 
     /** Opens or closes the details window for the focused unit. */

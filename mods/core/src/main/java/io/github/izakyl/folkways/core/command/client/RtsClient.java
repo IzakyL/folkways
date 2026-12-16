@@ -35,15 +35,14 @@ public final class RtsClient {
     public static void setup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
             OverheadTools.registerHandler(CombatContent.ID, CONTROLLER);
-            // A facility shown from the book or a card is selected here, where its card stands beside it.
+            // A facility shown from the book or a card has its menu opened here, beside its mark.
             Dock.commander(facility -> {
                 if (!Overhead.activeScreen() || ClientUnits.unit(facility)
                         .filter(unit -> unit.kind() == UnitSnapshot.Kind.FACILITY).isEmpty()
                         || !OverheadTools.select(CombatContent.ID)) {
                     return false;
                 }
-                CONTROLLER.selectFacility(facility);
-                return true;
+                return CONTROLLER.openFacility(facility);
             });
         });
     }
