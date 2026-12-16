@@ -872,7 +872,7 @@ public final class UnitGroup {
                 if (failedMembers.isEmpty()) {
                     failedMembers.addAll(present);
                 }
-                failedWaiting(EndReason.ROUTE_TIMED_OUT);
+                pointFailure(EndReason.ROUTE_TIMED_OUT);
                 return;
             }
         }
@@ -921,15 +921,7 @@ public final class UnitGroup {
                 if (!points.hasNext()) {
                     points.completed();
                     if (loot != null) {
-                        AreaLoot task = loot;
-                        loot = null;
-                        // Keep the same command while moving between chests.
-                        UUID generation = commandId;
-                        task.arrived(bodies).ifPresent(route -> {
-                            startPoints(route);
-                            commandId = generation;
-                            loot = task;
-                        });
+                        continueLoot(loot.arrived(bodies));
                     }
                     return;
                 }
@@ -1010,7 +1002,7 @@ public final class UnitGroup {
     private void recoverPointMembers(List<Body> bodies, Set<UUID> blocked) {
         if (blocked.stream().anyMatch(id -> pointRecoveries.getOrDefault(id, 0) >= POINT_MEMBER_RECOVERIES)) {
             failedMembers.addAll(blocked);
-            failedWaiting(EndReason.ROUTE_MEMBER_BLOCKED);
+            pointFailure(EndReason.ROUTE_MEMBER_BLOCKED);
             return;
         }
         try {
@@ -1045,12 +1037,48 @@ public final class UnitGroup {
         }
     }
 
+    private void pointFailure(EndReason reason) {
+        if (loot == null) {
+            failedWaiting(reason);
+            return;
+        }
+        failedMembers.clear();
+        List<Body> bodies = loaded();
+        if (continueLoot(loot.skip(bodies))) {
+            return;
+        }
+        // A completed route still holds its final slots. Hold locally instead of retrying the skipped stop.
+        UUID generation = commandId;
+        try {
+            startPoints(PointRoute.regroup(owner, bodies));
+            commandId = generation;
+            points.completed();
+            phase = Phase.HOLDING;
+        } catch (IllegalArgumentException unavailable) {
+            failedWaiting(EndReason.NO_SAFE_ANCHOR);
+        }
+    }
+
+    private boolean continueLoot(Optional<PointRoute> next) {
+        AreaLoot task = loot;
+        loot = null;
+        if (next.isEmpty()) {
+            return false;
+        }
+        // Keep the same command while moving between stops.
+        UUID generation = commandId;
+        startPoints(next.get());
+        commandId = generation;
+        loot = task;
+        return true;
+    }
+
     private void pointPathFailure(Set<UUID> blocked, EndReason reason) {
         assembledSince = Long.MIN_VALUE;
         pointWaitingMembers.addAll(blocked);
         if (++pointPathRetries >= POINT_PATH_RETRIES) {
             failedMembers.addAll(pointWaitingMembers);
-            failedWaiting(reason);
+            pointFailure(reason);
             return;
         }
         phase = Phase.WAITING_FOR_MEMBER;

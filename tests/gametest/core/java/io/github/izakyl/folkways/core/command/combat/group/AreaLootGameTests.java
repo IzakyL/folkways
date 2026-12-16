@@ -90,6 +90,57 @@ public final class AreaLootGameTests {
             .thenSucceed();
     }
 
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 3000)
+    public static void squadSkipsAnUnreachableChestAndKeepsLooting(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        var labor = new LaborFixture(colony, level);
+        for (var pos : BlockPos.betweenClosed(0, 0, 0, 15, 0, 15)) {
+            helper.setBlock(pos, Blocks.STONE);
+        }
+        var member = resident(helper, colony, new BlockPos(4, 1, 7));
+        Cleanup.on(helper, () -> {
+            labor.close();
+            member.mob().discard();
+            colony.raze();
+        });
+
+        // The nearest chest has a valid footing beside it, six blocks above the floor with no way up.
+        for (var pos : BlockPos.betweenClosed(4, 1, 3, 5, 6, 3)) {
+            helper.setBlock(pos, Blocks.STONE);
+        }
+        var top = helper.absolutePos(new BlockPos(4, 7, 3));
+        var floor = helper.absolutePos(new BlockPos(13, 1, 7));
+        var spawner = helper.absolutePos(new BlockPos(13, 1, 12));
+        level.setBlockAndUpdate(top, Blocks.CHEST.defaultBlockState());
+        level.setBlockAndUpdate(floor, Blocks.BARREL.defaultBlockState());
+        level.setBlockAndUpdate(spawner, Blocks.SPAWNER.defaultBlockState());
+        var chest = Containers.at(level, top).orElseThrow();
+        chest.setItem(0, new ItemStack(Items.EMERALD, 2));
+        var barrel = Containers.at(level, floor).orElseThrow();
+        barrel.setItem(0, new ItemStack(Items.DIAMOND, 5));
+
+        var groups = UnitGroups.of(colony);
+        var squad = List.of(member);
+        groups.stopSelection(squad);
+        var group = groups.lootSelection(squad, top, spawner);
+        var command = group.commandId();
+        helper.assertValueEqual(group.pointRoute().getFirst().cell(), top.east(), "the squad targets the pillar first");
+        helper.onEachTick(labor::tick);
+        helper.startSequence()
+            .thenWaitUntil(() -> helper.assertTrue(group.routeComplete() || group.phase() == UnitGroup.Phase.FAILED_WAITING,
+                "the squad finishes looting"))
+            .thenExecute(() -> {
+                helper.assertTrue(group.phase() != UnitGroup.Phase.FAILED_WAITING, "the squad skipped the pillar");
+                helper.assertValueEqual(group.commandId(), command, "the same loot order continued");
+                helper.assertValueEqual(chest.countItem(Items.EMERALD), 2, "the unreachable chest was untouched");
+                helper.assertTrue(barrel.isEmpty(), "the reachable barrel was emptied");
+                helper.assertValueEqual(packed(squad, Items.DIAMOND), 5, "barrel loot is in the packs");
+                helper.assertTrue(level.isEmptyBlock(spawner), "the spawner was mined");
+            })
+            .thenSucceed();
+    }
+
     @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 550)
     public static void squadMinesOnlyUnclaimedSpawnersInTheBox(GameTestHelper helper) {
         var level = helper.getLevel();

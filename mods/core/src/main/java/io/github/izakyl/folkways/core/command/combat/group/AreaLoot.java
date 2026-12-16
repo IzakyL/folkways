@@ -169,6 +169,11 @@ final class AreaLoot {
         return Optional.ofNullable(owner.server.getPlayerList().getPlayer(issuer));
     }
 
+    Optional<PointRoute> skip(List<Body> squad) {
+        skipped.add(stop);
+        return pickup(squad);
+    }
+
     Optional<PointRoute> arrived(List<Body> squad) {
         var target = source(stop, excluded()).orElse(null);
         var nearby = squad.stream().filter(body -> near(body, stop)).toList();
