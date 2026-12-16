@@ -17,7 +17,7 @@ import { QUIET_TOASTS } from "../shared/capture/ponder";
 import { seatSquad, stageRooms, stations, stockRooms } from "./sky-rooms";
 import { FLIGHT, stageDeckHands } from "./sky-ship";
 import { BOUNDS, SORTIE_SCENE as SCENE } from "./sky-zeppelin";
-import { BLOCKS, COMMAND, GROUND, GROUNDS, GUI_SCALE, SEAT, PICK, PODS, READ, REALMS, SIGNAL, SQUAD_STATE, STEER, RIDERS, CRATES, HOARD, STAND, UNITS, VIEW_GLIDE, fitView, hullBox, type View } from "./sky-sortie";
+import { BLOCKS, COMMAND, GROUND, GROUNDS, GUI_SCALE, SEAT, PICK, PODS, READ, REALMS, SIGNAL, SQUAD_STATE, STEER, RIDERS, CRATES, HOARD, STAND, UNITS, VIEW_GLIDE, GROUP_DIAG, fitView, hullBox, type View } from "./sky-sortie";
 
 // The sortie's body, all of it from the player's own view from above: Diorama's map of the region zooms down onto the
 // zeppelin, and from there every order goes through the view's own cards and clicks. The helm takes the ship to the
@@ -533,14 +533,23 @@ test("the airship raids a hostile camp, every order given from the view from abo
     // tube's card fires the supply pod it fills. The order comes first: a landed crate spills what it holds half a
     // minute after it lands, and the squad must still find it there by the time it reaches the first chest.
     const crateAt: Vec = await landing(3);
+    // The loot box: round the camp's buildings, two blocks out, leaving its bandit yard (a fenced pen with a cobweb in
+    // it, where the squad would stall) out of the haul.
+    const loot = (() => {
+      const kept = moduleBoxes().filter((_, i) => !camp.modules[i].includes("bandit_yard"));
+      const boxes = kept.length ? kept : moduleBoxes();
+      return { minX: Math.min(...boxes.map(b => b.minX)) - 2, maxX: Math.max(...boxes.map(b => b.maxX)) + 2,
+        minZ: Math.min(...boxes.map(b => b.minZ)) - 2, maxZ: Math.max(...boxes.map(b => b.maxZ)) + 2 };
+    })();
+    run.note("loot-box", loot);
     {
       await moveTo(crateSpot.x - TUBES[3], crateSpot.z - TUBE_Z);
       Object.assign(crateAt, await landing(3));
       run.note("crate-landing", crateAt);
       const floor = await ground([area.x, area.z]);
       // The camp and the ground where the crate will land, the hull standing off past the top of the picture.
-      const campAndCrate = [{ x: area.minX - 2, y: floor, z: area.minZ - 2 }, { x: area.maxX + 2, y: floor, z: area.maxZ + 2 },
-        { x: area.minX - 2, y: floor, z: area.maxZ + 2 }, { x: area.maxX + 2, y: floor, z: area.minZ - 2 },
+      const campAndCrate = [{ x: loot.minX, y: floor, z: loot.minZ }, { x: loot.maxX, y: floor, z: loot.maxZ },
+        { x: loot.minX, y: floor, z: loot.maxZ }, { x: loot.maxX, y: floor, z: loot.minZ },
         { ...crateAt, x: crateAt.x - 2 }, { ...crateAt, x: crateAt.x + 2 }];
       await view(fitView(campAndCrate, YAW, 58, { left: .1, right: .7, top: .14, bottom: .86 }));
       await advance(5);
@@ -554,11 +563,11 @@ test("the airship raids a hostile camp, every order given from the view from abo
         run.note("loot-recalled", { offered: await offered("folkways.rts.unit.loot"), units: await client.run(UNITS) });
         await press("folkways.rts.unit.loot");
         await sleepMs(800);
-        await click(await project({ x: area.minX - 2, y: floor, z: area.minZ - 2 }));
+        await click(await project({ x: loot.minX, y: floor, z: loot.minZ }));
         await sleepMs(900);
-        await input.move(client, await project({ x: area.maxX + 2, y: floor, z: area.maxZ + 2 }));
+        await input.move(client, await project({ x: loot.maxX, y: floor, z: loot.maxZ }));
         await sleepMs(500);
-        await click(await project({ x: area.maxX + 2, y: floor, z: area.maxZ + 2 }));
+        await click(await project({ x: loot.maxX, y: floor, z: loot.maxZ }));
         await input.move(client, { x: GUI.width - 6, y: GUI.height / 2 });
         await sleepMs(2000);
       });
@@ -589,7 +598,7 @@ test("the airship raids a hostile camp, every order given from the view from abo
     // 07 The haul: the squad carries the camp's chests into the crate while the hull stands off to the north, its
     // shadow leaving the crate.
     {
-      const box = { min: [area.minX - 2, area.minY - 2, area.minZ - 2], max: [area.maxX + 2, area.maxY + 2, area.maxZ + 2] };
+      const box = { min: [loot.minX, area.minY - 2, loot.minZ], max: [loot.maxX, area.maxY + 2, loot.maxZ] };
       run.note("hoard-before", await server.run(HOARD, box));
       // Esc puts the tube's card away: the haul is the squad's.
       await input.key(client, { keyCode: 256 });
@@ -615,6 +624,7 @@ test("the airship raids a hostile camp, every order given from the view from abo
       run.note("hoard-after", await server.run(HOARD, box));
       run.note("camp-after-loot", await status());
       run.note("squad-after-loot", await people_());
+      run.note("group-after-loot", await server.run(GROUP_DIAG, { colony: colony_id, resident: squadIds[0] }).catch(e => String(e).slice(0, 400)));
     }
 
     // 08 Extraction: the helm brings the winch over the squad where it waits by the crate, the basket comes down,

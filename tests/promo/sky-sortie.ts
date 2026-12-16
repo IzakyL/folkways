@@ -562,3 +562,53 @@ for (var pod : level.getEntitiesOfClass(DropPodEntity.class, new AABB(a.number("
 }
 return out;` }),
 });
+
+/** Diagnostics: the squad's group as the server holds it, field by field, with each member's order. */
+export const GROUP_DIAG = defineTask<{ colony: string; resident: string }, Record<string, string>>({
+  name: "folkways.promo.sortie-group-diag", side: "server",
+  source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.colony.api.Colonies", "io.github.izakyl.folkways.core.command.combat.group.UnitGroups"],
+    body: `
+var a = Args.of(ctx);
+var colony = Colonies.of(ctx.server(), UUID.fromString(a.string("colony"))).orElseThrow();
+var group = UnitGroups.of(colony).ofResident(UUID.fromString(a.string("resident"))).orElse(null);
+var out = new LinkedHashMap<String, String>();
+if (group == null) { out.put("group", "none"); return out; }
+for (var f : group.getClass().getDeclaredFields()) {
+    if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+    f.setAccessible(true);
+    var v = f.get(group);
+    if (f.getName().equals("orders")) {
+        var parts = new ArrayList<String>();
+        for (var e : ((Map<?, ?>) v).entrySet()) {
+            var o = e.getValue();
+            String s = e.getKey().toString().substring(0, 8);
+            for (var m : new String[]{"status", "destination"}) {
+                try { var mm = o.getClass().getMethod(m); mm.setAccessible(true); s += " " + m + "=" + mm.invoke(o); } catch (Exception ex) { s += " " + m + "=?"; }
+            }
+            parts.add(s);
+        }
+        out.put("orders", String.join(" | ", parts));
+    } else if (v != null && (f.getName().equals("loot") || f.getName().equals("points"))) {
+        var sb = new StringBuilder();
+        for (var g : v.getClass().getDeclaredFields()) {
+            if (java.lang.reflect.Modifier.isStatic(g.getModifiers()) || g.getName().equals("owner") || g.getName().equals("level")) continue;
+            g.setAccessible(true);
+            var w = g.get(v);
+            sb.append(g.getName()).append('=').append(String.valueOf(w).length() > 200 ? String.valueOf(w).substring(0, 200) : w).append("; ");
+        }
+        for (var g : v.getClass().getSuperclass().getDeclaredFields()) {
+            if (java.lang.reflect.Modifier.isStatic(g.getModifiers()) || g.getName().equals("validate")) continue;
+            g.setAccessible(true);
+            var w = g.get(v);
+            sb.append(g.getName()).append('=').append(String.valueOf(w).length() > 200 ? String.valueOf(w).substring(0, 200) : w).append("; ");
+        }
+        out.put(f.getName(), sb.toString());
+    } else {
+        var s = String.valueOf(v);
+        out.put(f.getName(), s.length() > 300 ? s.substring(0, 300) : s);
+    }
+}
+return out;`,
+  }),
+});
