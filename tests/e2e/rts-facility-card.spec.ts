@@ -114,7 +114,7 @@ test("RTS facility card opens and closes a gate with both camera layouts; buildi
         await tick.sprint(server, 15);
         await frames(client, 3);
         const { lever, door } = await server.run(READ_GATE, gate);
-        return { lever, door, done: (await card()).some(element => element.text === "Last: pick · done") };
+        return { lever, door, done: (await card()).some(element => element.text === "Last: Pick gate target · done") };
       }, { timeout: 45_000 }).toEqual({ lever: open, door: open, done: true });
     }
     await waitForTargetRun(true);
