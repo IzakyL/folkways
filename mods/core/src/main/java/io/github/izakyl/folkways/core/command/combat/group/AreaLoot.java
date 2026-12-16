@@ -188,7 +188,7 @@ final class AreaLoot {
             .limit(8).toList();
         for (var cell : feet) {
             try {
-                return Optional.of(new PointRoute(owner, squad, List.of(WorldSpaces.at(level, cell)), -1, false, true));
+                return Optional.of(new PointRoute(owner, squad, WorldSpaces.at(level, cell)));
             } catch (IllegalArgumentException crowded) {
                 // Try another side of the container.
             }

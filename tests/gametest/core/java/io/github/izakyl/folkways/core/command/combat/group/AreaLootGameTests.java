@@ -141,6 +141,71 @@ public final class AreaLootGameTests {
             .thenSucceed();
     }
 
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 1200)
+    public static void squadLeavesFurnitureToDeliverBothYardChests(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        var labor = new LaborFixture(colony, level);
+        for (var pos : BlockPos.betweenClosed(5, 0, 0, 17, 0, 23)) {
+            helper.setBlock(pos, Blocks.GRASS_BLOCK);
+        }
+        var yard = new BlockPos(8, 0, 16);
+        for (int x : List.of(0, 6)) {
+            for (int z = 0; z < 7; z++) {
+                helper.setBlock(yard.offset(x, 1, z), z == 3 ? Blocks.SPRUCE_SLAB : Blocks.SPRUCE_LOG);
+                if (z < 2 || z > 4) helper.setBlock(yard.offset(x, 2, z), Blocks.SPRUCE_LOG);
+            }
+            helper.setBlock(yard.offset(x, 3, 0), Blocks.SPRUCE_LOG);
+        }
+        for (int x = 0; x < 7; x++) {
+            helper.setBlock(yard.offset(x, 1, 6), Blocks.SPRUCE_LOG);
+            if (x != 2 && x != 3) helper.setBlock(yard.offset(x, 2, 6), Blocks.SPRUCE_LOG);
+            if (x != 4) helper.setBlock(yard.offset(x, 4, 0), Blocks.SPRUCE_LOG);
+        }
+        helper.setBlock(yard.offset(1, 3, 0), Blocks.RED_WOOL);
+        helper.setBlock(yard.offset(2, 3, 0), Blocks.RED_WOOL);
+        helper.setBlock(yard.offset(1, 2, 0), Blocks.RED_WOOL);
+        helper.setBlock(yard.offset(5, 2, 5), Blocks.COBWEB);
+        for (int x : List.of(1, 5)) {
+            helper.setBlock(yard.offset(x, 1, 4), Blocks.BARREL);
+            helper.setBlock(yard.offset(x, 1, 2), Blocks.CHEST);
+        }
+        var left = Containers.at(level, helper.absolutePos(yard.offset(1, 1, 2))).orElseThrow();
+        var right = Containers.at(level, helper.absolutePos(yard.offset(5, 1, 2))).orElseThrow();
+        left.setItem(0, new ItemStack(Items.DIAMOND, 5));
+        right.setItem(0, new ItemStack(Items.GOLD_INGOT, 17));
+
+        // Center the squad at (3, 1, 4) so the second member's usual slot falls on its barrel.
+        var squad = List.of(
+            resident(helper, colony, yard.offset(4, 1, 5)),
+            resident(helper, colony, yard.offset(1, 2, 4)),
+            resident(helper, colony, yard.offset(4, 1, 3)));
+        var pod = supplyCrate(helper, colony, new BlockPos(11, 3, 1));
+        Cleanup.on(helper, () -> {
+            labor.close();
+            pod.discard();
+            squad.forEach(member -> member.mob().discard());
+            colony.raze();
+        });
+
+        var groups = UnitGroups.of(colony);
+        groups.stopSelection(squad);
+        var group = groups.lootSelection(squad, helper.absolutePos(yard), helper.absolutePos(yard.offset(6, 4, 6)));
+        for (var slot : group.destinations().values()) {
+            helper.assertValueEqual(slot.cell().getY(), helper.absolutePos(yard.above()).getY(),
+                "the squad regroups on the yard floor");
+        }
+        helper.onEachTick(labor::tick);
+        helper.startSequence()
+            .thenWaitUntil(() -> helper.assertTrue(group.routeComplete(), "the squad finishes both yard trips"))
+            .thenExecute(() -> {
+                helper.assertTrue(left.isEmpty() && right.isEmpty(), "both yard chests were emptied");
+                helper.assertValueEqual(pod.supplies().countItem(Items.DIAMOND), 5, "left chest loot reached the crate");
+                helper.assertValueEqual(pod.supplies().countItem(Items.GOLD_INGOT), 17, "right chest loot reached the crate");
+            })
+            .thenSucceed();
+    }
+
     private static Body resident(GameTestHelper helper, Colony colony, BlockPos pos) {
         var level = helper.getLevel();
         var member = PersonBody.RESIDENT.get().create(level);

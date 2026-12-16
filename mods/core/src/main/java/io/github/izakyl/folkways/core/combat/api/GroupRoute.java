@@ -17,6 +17,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.Container;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.PathfindingContext;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
@@ -25,6 +26,9 @@ import net.minecraft.world.phys.Vec3;
 
 /** Transient navigation and formation planner; the caller alone owns execution and control. */
 public class GroupRoute {
+    protected enum Formation { SPREAD, COMPACT }
+
+    private final Formation formation;
     public final UUID commandId = UUID.randomUUID();
     public final boolean attackMove;
     private static final int ADVANCE = 6;
@@ -59,6 +63,18 @@ public class GroupRoute {
         int cycleStart,
         boolean appendable,
         boolean attackMove) {
+        this(validate, bodies, points, cycleStart, appendable, attackMove, Formation.SPREAD);
+    }
+
+    protected GroupRoute(
+        BiConsumer<Body, WorldPos> validate,
+        List<Body> bodies,
+        List<WorldPos> points,
+        int cycleStart,
+        boolean appendable,
+        boolean attackMove,
+        Formation formation) {
+        this.formation = formation;
         this.validate = validate;
         this.attackMove = attackMove;
         this.points = List.copyOf(points);
@@ -98,18 +114,25 @@ public class GroupRoute {
             .average()
             .orElseThrow();
         WorldPos center = first.at(BlockPos.containing(x, y, z));
-        captain = first;
+        captain = initialAnchor(bodies, center, first);
+    }
+
+    private WorldPos initialAnchor(List<Body> bodies, WorldPos center, WorldPos first) {
+        // The midpoint and even the leader can be on a lid when a delivery starts.
+        int radius = formation == Formation.COMPACT ? 1 : 0;
         for (int dy : new int[] {0, -1, 1, -2, 2}) {
-            WorldPos candidate = center.at(center.cell().offset(0, dy, 0));
-            try {
-                slots(bodies, candidate);
-                captain = candidate;
-                break;
-            } catch (IllegalArgumentException unavailable) {
-                /* Gather around a loaded member if the midpoint is unsafe. */
+            for (BlockPos cell : BlockPos.withinManhattan(center.cell().offset(0, dy, 0), radius, 0, radius)) {
+                WorldPos candidate = center.at(cell);
+                try {
+                    slots(bodies, candidate);
+                    return candidate;
+                } catch (IllegalArgumentException unavailable) {
+                    /* Try nearby standing room before gathering around the first member. */
+                }
             }
         }
-        slots(bodies, captain);
+        slots(bodies, first);
+        return first;
     }
 
     public WorldPos captain() {
@@ -333,7 +356,6 @@ public class GroupRoute {
         List<AABB> occupied = new ArrayList<>();
         for (int n = 0; n < bodies.size(); n++) {
             Body body = bodies.get(n);
-            WorldPos desired = anchor.at(anchor.cell().offset(preferred.get(n)));
             WorldPos old = previous.get(body.id());
             if (!alternatives.isEmpty() && !alternatives.contains(body.id())) {
                 // Recovery replaces only blocked handles. Every healthy handle keeps its exact
@@ -350,24 +372,30 @@ public class GroupRoute {
                 available.remove(old);
                 continue;
             }
-            if (old != null && captain != null && old.sameRealm(captain)) {
+            WorldPos wanted;
+            if (n == 0 || formation == Formation.COMPACT) {
+                // A previous offset can point up a wall on the way out of a tight stop.
+                wanted = anchor;
+            } else if (old != null && captain != null && old.sameRealm(captain)) {
                 // Translate an existing member's offset instead of changing sides at each bend.
-                desired = anchor.at(anchor.cell().offset(old.cell().subtract(captain.cell())));
+                wanted = anchor.at(anchor.cell().offset(old.cell().subtract(captain.cell())));
+            } else {
+                wanted = anchor.at(anchor.cell().offset(preferred.get(n)));
             }
-            if (n == 0) {
-                desired = anchor;
-            }
-            final WorldPos wanted = desired;
             available.sort(
                 Comparator.<WorldPos>comparingInt(
                 at -> alternatives.contains(body.id()) && nontouching(at, old) ? 0 : 1)
+                .thenComparingInt(at -> formation == Formation.COMPACT
+                    ? Math.abs(at.cell().getY() - anchor.cell().getY()) : 0)
                 .thenComparingDouble(at -> at.cell().distSqr(wanted.cell()))
                 .thenComparingDouble(at -> at.cell().distSqr(WorldSpaces.at(body.mob()).cell())));
+            boolean flexible = formation == Formation.COMPACT && alternatives.contains(body.id());
             WorldPos chosen = null;
             int attempts = 0;
             for (WorldPos candidate : available) {
-                // The reference member must physically visit the authored click itself.
-                if (n == 0 && !candidate.equals(anchor)) {
+                // Authored clicks are exact. An automatic stop can recover on an adjacent cell
+                // while keeping the reference member within the captain's cohesion radius.
+                if (n == 0 && candidate.cell().distSqr(anchor.cell()) > (flexible ? 1 : 0)) {
                     continue;
                 }
                 // A recovering member may change its own slot, but must not displace a healthy
@@ -435,7 +463,7 @@ public class GroupRoute {
         }
     }
 
-    private static boolean safe(Body body, WorldPos point) {
+    private boolean safe(Body body, WorldPos point) {
         var level = body.mob().level();
         if (!point.sameRealm(WorldSpaces.at(body.mob())) || !point.in(level)) {
             return false;
@@ -443,6 +471,7 @@ public class GroupRoute {
         BlockPos feet = point.block(level);
         return level.hasChunksAt(feet.offset(-1, -1, -1), feet.offset(1, 2, 1))
             && Footing.withFeetAt(level, feet)
+            && (formation != Formation.COMPACT || !(level.getBlockEntity(feet.below()) instanceof Container))
             && level.getFluidState(feet).isEmpty()
             && level.getFluidState(feet.above()).isEmpty()
             && WalkNodeEvaluator.getPathTypeStatic(new PathfindingContext(level, body.mob()), feet.mutable())

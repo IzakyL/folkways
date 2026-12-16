@@ -880,7 +880,9 @@ public final class UnitGroup {
         if (now < pointRetryAt) {
             return;
         }
-        Set<UUID> blocked = pointBlocked(bodies);
+        // A failed exact slot need not interrupt a loot dwell or a ready transit step.
+        boolean lootReady = loot != null && (points.atStop() || pointsCombatPaused ? assembled : pointCohesive(bodies));
+        Set<UUID> blocked = lootReady ? Set.of() : pointBlocked(bodies);
         if (!blocked.isEmpty()) {
             recoverPointMembers(bodies, blocked);
             return;

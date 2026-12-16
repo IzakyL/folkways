@@ -26,6 +26,10 @@ final class PointRoute extends GroupRoute {
         super(owner.commands::validate, bodies, points, cycleStart, appendable, attackMove);
     }
 
+    PointRoute(UnitGroups owner, List<Body> bodies, WorldPos lootStop) {
+        super(owner.commands::validate, bodies, List.of(lootStop), -1, false, true, Formation.COMPACT);
+    }
+
     static PointRoute regroup(UnitGroups owner, List<Body> bodies) {
         WorldPos anchor = GroupRoute.regroup(owner.commands::validate, bodies).captain();
         PointRoute route = new PointRoute(owner, bodies, List.of(anchor), -1);
