@@ -91,6 +91,49 @@ public final class AreaLootGameTests {
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 550)
+    public static void squadMinesOnlyUnclaimedSpawnersInTheBox(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        var labor = new LaborFixture(colony, level);
+        for (var pos : BlockPos.betweenClosed(0, 0, 0, 15, 0, 15)) {
+            helper.setBlock(pos, Blocks.STONE);
+        }
+        var member = resident(helper, colony, new BlockPos(4, 1, 7));
+        Cleanup.on(helper, () -> {
+            labor.close();
+            member.mob().discard();
+            colony.raze();
+        });
+
+        var outside = helper.absolutePos(new BlockPos(3, 1, 7));
+        var claimed = helper.absolutePos(new BlockPos(4, 1, 4));
+        var first = helper.absolutePos(new BlockPos(10, 1, 7));
+        var last = helper.absolutePos(new BlockPos(10, 1, 11));
+        var trial = helper.absolutePos(new BlockPos(6, 1, 5));
+        for (var pos : List.of(outside, claimed, first, last)) {
+            level.setBlockAndUpdate(pos, Blocks.SPAWNER.defaultBlockState());
+        }
+        level.setBlockAndUpdate(trial, Blocks.TRIAL_SPAWNER.defaultBlockState());
+        colony.hold(PersonContent.ID, new Claimed.Block(WorldPos.of(level, claimed))).orElseThrow();
+
+        var groups = UnitGroups.of(colony);
+        var squad = List.of(member);
+        groups.stopSelection(squad);
+        var group = groups.lootSelection(squad, claimed, last);
+        helper.assertTrue(level.getBlockState(first).is(Blocks.SPAWNER), "planning does not break spawners");
+        helper.onEachTick(labor::tick);
+        helper.startSequence()
+            .thenWaitUntil(() -> helper.assertTrue(group.routeComplete(), "the squad finishes mining"))
+            .thenExecute(() -> {
+                helper.assertTrue(level.isEmptyBlock(first) && level.isEmptyBlock(last), "both spawners were mined");
+                helper.assertTrue(level.getBlockState(outside).is(Blocks.SPAWNER), "outside spawner was untouched");
+                helper.assertTrue(level.getBlockState(claimed).is(Blocks.SPAWNER), "claimed spawner was untouched");
+                helper.assertTrue(level.getBlockState(trial).is(Blocks.TRIAL_SPAWNER), "trial spawner was untouched");
+            })
+            .thenSucceed();
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 550)
     public static void threeResidentsLootAWalledYard(GameTestHelper helper) {
         var level = helper.getLevel();
         var colony = Colonies.mint(level.getServer());
@@ -202,7 +245,7 @@ public final class AreaLootGameTests {
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 550)
-    public static void fullPacksEndTheOrderWithLootStillInTheChest(GameTestHelper helper) {
+    public static void fullPacksStopCollectionButNotMining(GameTestHelper helper) {
         var level = helper.getLevel();
         var colony = Colonies.mint(level.getServer());
         var labor = new LaborFixture(colony, level);
@@ -234,11 +277,14 @@ public final class AreaLootGameTests {
 
         var groups = UnitGroups.of(colony);
         groups.stopSelection(squad);
-        var group = groups.lootSelection(squad, at, at);
+        var spawner = helper.absolutePos(new BlockPos(13, 1, 11));
+        level.setBlockAndUpdate(spawner, Blocks.SPAWNER.defaultBlockState());
+        var group = groups.lootSelection(squad, at, spawner);
         helper.onEachTick(labor::tick);
         helper.startSequence()
-            .thenWaitUntil(() -> helper.assertTrue(group.routeComplete(), "full packs end the order"))
+            .thenWaitUntil(() -> helper.assertTrue(group.routeComplete(), "the squad finishes mining with full packs"))
             .thenExecute(() -> {
+                helper.assertTrue(level.isEmptyBlock(spawner), "full packs did not stop the squad mining");
                 helper.assertValueEqual(packed(squad, Items.DIAMOND), 5, "one pack took the diamonds");
                 helper.assertValueEqual(packed(squad, Items.GOLD_INGOT), 3, "the other pack took the gold");
                 helper.assertValueEqual(packed(squad, Items.BREAD), provisions, "provisions stayed untouched");

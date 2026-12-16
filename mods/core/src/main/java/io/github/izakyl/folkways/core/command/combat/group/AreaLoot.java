@@ -1,34 +1,70 @@
 package io.github.izakyl.folkways.core.command.combat.group;
 
 import io.github.izakyl.folkways.core.build.Buildings;
+import io.github.izakyl.folkways.core.build.Rubble;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.facility.api.Facilities;
 import io.github.izakyl.folkways.core.inventory.api.StoreRule;
 import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.resident.api.Body;
+import io.github.izakyl.folkways.core.work.api.WorkNoise;
 import io.github.izakyl.folkways.core.world.api.Reach;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BaseSpawner;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
+import net.minecraft.world.level.block.entity.TrialSpawnerBlockEntity;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /** A transient sequence of guard moves. Loot lives in real packs even if the order is interrupted. */
 final class AreaLoot {
+    // Modded spawners can embed a BaseSpawner without extending the vanilla block entity.
+    private static final ClassValue<Boolean> HOLDS_SPAWNER = new ClassValue<>() {
+        @Override
+        protected Boolean computeValue(Class<?> type) {
+            try {
+                for (Class<?> c = type; c != BlockEntity.class; c = c.getSuperclass()) {
+                    for (var field : c.getDeclaredFields()) {
+                        if (!Modifier.isStatic(field.getModifiers()) && BaseSpawner.class.isAssignableFrom(field.getType())) {
+                            return true;
+                        }
+                    }
+                }
+            } catch (LinkageError unavailable) {
+                // An unrelated field can reference a missing optional mod.
+            }
+            return false;
+        }
+    };
+
+    private static boolean spawner(BlockEntity entity) {
+        return entity instanceof SpawnerBlockEntity || entity.getBlockState().is(Blocks.SPAWNER)
+            || !(entity instanceof TrialSpawnerBlockEntity) && HOLDS_SPAWNER.get(entity.getClass());
+    }
+
     private final UnitGroups owner;
     private final ServerLevel level;
     private final BoundingBox area;
     private final Set<BlockPos> skipped = new HashSet<>();
-    private BlockPos chest;
+    private BlockPos stop;
 
     AreaLoot(UnitGroups owner, Body leader, BlockPos first, BlockPos second) {
         this.owner = owner;
@@ -41,7 +77,7 @@ final class AreaLoot {
     }
 
     Optional<PointRoute> pickup(List<Body> squad) {
-        if (squad.stream().noneMatch(this::hasSpace)) return Optional.empty();
+        boolean room = squad.stream().anyMatch(this::hasSpace);
         var here = squad.getFirst().mob().blockPosition();
         var candidates = new ArrayList<BlockPos>();
         for (int x = area.minX() >> 4; x <= area.maxX() >> 4; x++) {
@@ -49,7 +85,9 @@ final class AreaLoot {
                 var chunk = level.getChunkSource().getChunkNow(x, z);
                 if (chunk == null) continue;
                 chunk.getBlockEntities().forEach((pos, entity) -> {
-                    if (area.isInside(pos) && entity instanceof Container) candidates.add(pos);
+                    if (area.isInside(pos) && (room && entity instanceof Container || spawner(entity))) {
+                        candidates.add(pos);
+                    }
                 });
             }
         }
@@ -60,7 +98,7 @@ final class AreaLoot {
             if (skipped.contains(pos) || source(pos, excluded).isEmpty()) continue;
             var route = approach(squad, pos);
             if (route.isPresent()) {
-                chest = pos;
+                stop = pos;
                 return route;
             }
         }
@@ -93,31 +131,47 @@ final class AreaLoot {
     }
 
     /** Protect both halves of colony chests, but only take slots from the selected block. */
-    private Optional<Container> source(BlockPos pos, Set<WorldPos> excluded) {
+    private Optional<BlockEntity> source(BlockPos pos, Set<WorldPos> excluded) {
         var entity = Containers.blockEntity(level, pos).orElse(null);
-        if (!(entity instanceof Container box) || protectedAt(pos, excluded)) {
-            return Optional.empty();
-        }
+        if (entity == null || protectedAt(pos, excluded)) return Optional.empty();
         var state = entity.getBlockState();
+        if (spawner(entity)) {
+            return state.getDestroySpeed(level, pos) < 0 ? Optional.empty() : Optional.of(entity);
+        }
+        if (!(entity instanceof Container box)) return Optional.empty();
         if (state.getBlock() instanceof ChestBlock && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE
                 && protectedAt(pos.relative(ChestBlock.getConnectedDirection(state)), excluded)) {
             return Optional.empty();
         }
         // Do not roll an unopened loot table just to plan a route.
-        return Containers.known(box) && box.isEmpty() ? Optional.empty() : Optional.of(box);
+        return Containers.known(box) && box.isEmpty() ? Optional.empty() : Optional.of(entity);
     }
 
     Optional<PointRoute> arrived(List<Body> squad) {
-        var source = source(chest, excluded());
-        if (source.isPresent()) {
+        var target = source(stop, excluded()).orElse(null);
+        var nearby = squad.stream().filter(body -> near(body, stop)).toList();
+        if (nearby.isEmpty()) {
+            skipped.add(stop);
+        } else if (target != null && spawner(target)) {
+            mine(nearby, target);
+        } else if (target instanceof Container box) {
             boolean collected = false;
-            for (Body carrier : squad) {
-                if (near(carrier, chest)) collected |= collect(carrier, source.get());
-            }
+            for (Body carrier : nearby) collected |= collect(carrier, box);
             // An assembled formation can leave the only carrier with room out of reach.
-            if (!collected) skipped.add(chest);
+            if (!collected) skipped.add(stop);
         }
         return pickup(squad);
+    }
+
+    private void mine(List<Body> nearby, BlockEntity target) {
+        var miner = nearby.getFirst().mob();
+        var state = target.getBlockState();
+        var drops = Rubble.clear(level, miner, Map.of(stop, state),
+            Map.of(stop, state.getFluidState().createLegacyBlock()), miner.getMainHandItem());
+        WorkNoise.broke(stop, state).sound(level, miner);
+        var loot = new SimpleContainer(drops.toArray(ItemStack[]::new));
+        for (Body carrier : nearby) collect(carrier, loot);
+        loot.removeAllItems().forEach(stack -> Block.popResource(level, stop, stack));
     }
 
     private boolean hasSpace(Body body) {
@@ -142,14 +196,14 @@ final class AreaLoot {
             try {
                 return Optional.of(new PointRoute(owner, squad, WorldSpaces.at(level, cell)));
             } catch (IllegalArgumentException crowded) {
-                // Try another side of the container.
+                // Try another side of the target.
             }
         }
         return Optional.empty();
     }
 
     boolean withinReach(List<Body> squad) {
-        return squad.stream().allMatch(body -> near(body, chest));
+        return squad.stream().allMatch(body -> near(body, stop));
     }
 
     private boolean near(Body body, BlockPos at) {
