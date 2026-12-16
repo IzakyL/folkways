@@ -371,6 +371,10 @@ public final class FolkwaysUiNetworkEvents {
                 Optional<Component> reason = facility.invalidReason(level);
                 build = overviewLines(operating, CardInfo.lines(level, operating, Card.Side.BUILD), reason);
                 control = overviewLines(operating, control, Optional.empty());
+                // A facility worked from above is marked there even when its control side tells nothing: by its name.
+                if (control.isEmpty() && !operating.card().elements(Card.Side.CONTROL, Card.Face.CONTROL).isEmpty()) {
+                    control = List.of(Line.text(operating.title()));
+                }
                 if (!build.isEmpty() || !control.isEmpty()) {
                     notes.add(new Placards.Note(operating.id(), facility.site().block(level),
                         CardPlaces.at(level, facility, Card.Side.BUILD, Card.Face.INFO),
@@ -385,7 +389,7 @@ public final class FolkwaysUiNetworkEvents {
             }
         }
         return new ColonyOverviewPacket(ColonyGround.cells(level, colony), zones, List.copyOf(ghosts),
-            paths.stream().map(ColonyPath::save).toList(), NoteGroups.assign(level, colony, notes), placards,
+            paths.stream().map(ColonyPath::save).toList(), notes, placards,
             sources.stream().flatMap(source -> source.previewRecipes(view).stream()).limit(512).toList());
     }
 

@@ -369,22 +369,18 @@ return before;
 ` }),
 });
 
-export type Reading = { kind: "facility" | "group" | "edge"; id: string; tier: string; dimmed: boolean;
-  left: number; top: number; right: number; bottom: number };
+export type Mark = { id: string; edge: boolean; controls: boolean; open: boolean; hidden: boolean; x: number;
+  y: number };
 
-/** The control readings the view from above drew last frame, where they stood in GUI pixels and what they reach. */
-export const READINGS = defineTask<void, Reading[]>({
-  name: "folkways.promo.sortie-readings", side: "client",
-  source: javaTask({ imports: ["io.github.izakyl.folkways.core.front.client.ControlReadings"], body: `
+/** The marks the view from above set in control mode last frame, where they stood in GUI pixels. */
+export const MARKS = defineTask<void, Mark[]>({
+  name: "folkways.promo.sortie-marks", side: "client",
+  source: javaTask({ imports: ["io.github.izakyl.folkways.core.front.client.ControlMarks"], body: `
 var out = new ArrayList<Object>();
-for (var shown : ControlReadings.shown()) {
-  var hit = shown.hit();
-  String kind = hit instanceof ControlReadings.Hit.Facility ? "facility" : hit instanceof ControlReadings.Hit.Group ? "group" : "edge";
-  UUID id = hit instanceof ControlReadings.Hit.Facility f ? f.id() : hit instanceof ControlReadings.Hit.Group g ? g.id()
-    : ((ControlReadings.Hit.Edge) hit).id();
+for (var mark : ControlMarks.shown()) {
   var row = new LinkedHashMap<String, Object>();
-  row.put("kind", kind); row.put("id", id.toString()); row.put("tier", shown.tier()); row.put("dimmed", shown.dimmed());
-  row.put("left", shown.left()); row.put("top", shown.top()); row.put("right", shown.right()); row.put("bottom", shown.bottom());
+  row.put("id", mark.id().toString()); row.put("edge", mark.edge()); row.put("controls", mark.controls());
+  row.put("open", mark.open()); row.put("hidden", mark.hidden()); row.put("x", mark.x()); row.put("y", mark.y());
   out.add(row);
 }
 return out;

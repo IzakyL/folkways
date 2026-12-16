@@ -93,9 +93,9 @@ final class WorldCards {
         queue(anchor, rows, scale, look, camera, Optional.empty());
     }
 
-    /** Queues a reading of the view from above in control mode, which {@link ControlReadings} lays out. */
+    /** Queues a card of the view from above in control mode, which {@link ControlMarks} marks rather than draws. */
     static void queue(Vec3 anchor, List<Row> rows, float scale, Look look, Vec3 camera,
-            Optional<ControlReadings.Tag> reading) {
+            Optional<ControlMarks.Tag> reading) {
         QUEUE.add(new Queued(anchor, rows, scale, look, anchor.distanceToSqr(camera), reading));
     }
 
@@ -105,14 +105,14 @@ final class WorldCards {
      * part is dropped, so a card is either whole on screen or not there. A card standing in the view from above
      * ({@link CardDock#standing}) or a facility's card open over the game ({@link CardWindow#covering}) is drawn over
      * them all, so every card it covers in part is dropped too, as is every card under a message along the action bar
-     * ({@link ActionBarRoom}). The readings of control mode are laid out first, together, by {@link ControlReadings},
-     * keeping off the same places; the other cards then keep off them. Each card is flushed on its own.
+     * ({@link ActionBarRoom}). The cards of control mode are not drawn: {@link ControlMarks} sets a mark
+     * for each instead. Each card is flushed on its own.
      */
     static void flush(Minecraft minecraft, PoseStack poseStack, Vec3 camera) {
         if (QUEUE.isEmpty()) {
             // Nothing on screen this frame: no card's ink is carried over to ease from when one comes back.
             INKS.clear();
-            ControlReadings.none();
+            ControlMarks.none();
             return;
         }
         List<Queued> queued = new ArrayList<>(QUEUE);
@@ -127,6 +127,7 @@ final class WorldCards {
         Map<String, CardBackdrop.Ink> inks = new HashMap<>();
         List<ScreenRectangle> taken = new ArrayList<>();
         CardDock.DOCK.standing().ifPresent(taken::add);
+        taken.addAll(ControlMenus.covered());
         // World labels must not read through a translucent desk or its pickers.
         if (minecraft.screen != null) {
             for (Desk.Box box : Desk.occupied(ModularUI.of(minecraft.screen))) {
@@ -146,12 +147,10 @@ final class WorldCards {
         float[] screen = viewPlane(minecraft, new ScreenRectangle(0, 0, minecraft.getWindow().getGuiScaledWidth(),
             minecraft.getWindow().getGuiScaledHeight()));
         List<Queued> readings = queued.stream().filter(card -> card.reading().isPresent()).toList();
-        List<ScreenRectangle> read = ControlReadings.flush(minecraft, poseStack, buffers, camera, screen, taken,
-            readings.stream().map(card -> new ControlReadings.Queued(card.anchor(), card.rows(), card.scale(),
-                card.reading().orElseThrow())).toList());
+        ControlMarks.flush(minecraft, camera, screen, readings.stream().map(card -> new ControlMarks.Queued(
+            card.anchor(), card.rows(), card.reading().orElseThrow())).toList());
         List<float[]> shown = new ArrayList<>();
         taken.forEach(rect -> shown.add(viewPlane(minecraft, rect)));
-        read.forEach(rect -> shown.add(viewPlane(minecraft, rect)));
         for (Queued queuedCard : queued) {
             if (queuedCard.reading().isPresent()) {
                 continue;
@@ -314,7 +313,7 @@ final class WorldCards {
     }
 
     private record Queued(Vec3 anchor, List<Row> rows, float scale, Look look, double distanceSqr,
-            Optional<ControlReadings.Tag> reading) {
+            Optional<ControlMarks.Tag> reading) {
         Queued withScale(float scale) {
             return new Queued(anchor, rows, scale, look, distanceSqr, reading);
         }

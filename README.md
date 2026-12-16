@@ -97,11 +97,12 @@ Core.
    object centres the camera on its card's subject. Scroll to move the camera toward or away from the pointer
    (or the selected subject), and continue scrolling out into the zoom bar's **Tabletop** and **Map** views.
    Middle-drag pans the view and Alt-middle-drag orbits the focus in 3D.
-   In **Control**, each facility wears a reading: a dot far off, one line nearer, its whole card up close or once
-   pinned, and warnings first. The facilities of one building or ship fold into one card until clicked open; one that
-   warns, is selected or is pinned is marked at the screen's edge when off it; and selecting one dims the rest.
-   Shift-click adds facilities to the selection; each is a tab of the card standing beside them.
-   A selected facility also shows its world markers, and a position input on its card is picked in the world.
+   In **Control**, each facility worked from above wears a small mark; hovering one tells its card in a line.
+   Clicking a mark, or the facility, opens its menu beside it: what its card says, then its controls. Menus stay open
+   until closed (their ×, the mark again, or Esc for the last opened), several at once; opening one where it would
+   cover another closes that one. A facility with an open menu or a warning is marked at the screen's edge when off
+   it. A facility with an open menu also shows its world markers, and a position input in its menu is picked in the
+   world.
 
 The panel's **Lessons** tab holds in-game tutorials for each system.
 

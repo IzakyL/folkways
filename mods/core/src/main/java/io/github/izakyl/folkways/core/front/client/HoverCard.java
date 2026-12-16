@@ -29,7 +29,13 @@ final class HoverCard {
         LookCardLayout.Laid laid = LookCardLayout.of(minecraft.font, rows);
         int x = Mth.clamp(mouseX + OFFSET, PADDING, Math.max(PADDING, graphics.guiWidth() - laid.width() - PADDING));
         int y = Mth.clamp(mouseY + OFFSET, PADDING, Math.max(PADDING, graphics.guiHeight() - laid.height() - PADDING));
-        graphics.fill(x - PADDING, y - PADDING, x + laid.width() + PADDING, y + laid.height() + PADDING, BED);
+        draw(graphics, minecraft, laid, x, y, PADDING, BED);
+    }
+
+    /** Draws a laid card at (x, y) on a bed reaching {@code padding} pixels beyond it. */
+    static void draw(GuiGraphics graphics, Minecraft minecraft, LookCardLayout.Laid laid, int x, int y, int padding,
+            int bed) {
+        graphics.fill(x - padding, y - padding, x + laid.width() + padding, y + laid.height() + padding, bed);
         for (LookCardLayout.Piece piece : laid.pieces()) {
             switch (piece) {
                 case LookCardLayout.Piece.Fill fill ->

@@ -3,7 +3,7 @@ import { defineTask, input, javaTask, media, tick } from "@izakyl/blockwright-mi
 import { clickElement, panelElements, selectElement, waitForElement } from "../ldlib2";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { foundBookColony, layFloor, openRtsTool, pickBuildMode, pickRtsTool } from "../shared/combat/overhead";
-import { PREPARE_RESIDENTS, PROJECT, PROJECT_POINT, type Vec } from "../shared/combat/rts-fixtures";
+import { PREPARE_RESIDENTS, PROJECT, type Vec } from "../shared/combat/rts-fixtures";
 import { BUDGET } from "../shared/harness/budgets";
 import { frames } from "../shared/harness/bw-helpers";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
@@ -46,7 +46,7 @@ test("RTS facility card choices save a parameter and run a routine with the chos
     const pickFacility = async () => {
       const at = await client.run(PROJECT, { ...site, entity: "" });
       await input.click(client, { x: at.x, y: at.y }, { button: "left" });
-      await waitForElement(client, { id: "folkways.window.folkways_dock" });
+      await waitForElement(client, { id: "folkways.card.body" });
     };
     const card = () => panelElements(client);
     const opener = (choice: string) => ({ id: `${FACILITY}choice.${choice}.open` });
@@ -66,14 +66,10 @@ test("RTS facility card choices save a parameter and run a routine with the chos
       }
     };
 
-    // Neighbouring facilities place their readings away from their bodies. A click follows the visible
-    // reading and switches the single dock to the right facility, even while another card is open.
-    const reading = async (offset: number, title: string) => {
-      const at = { x: site.x + offset + 0.5, y: site.y + 2, z: site.z + 0.5 };
-      const { x, y } = await client.run(PROJECT_POINT, { at });
-      return client.run(READING, { x, y, title });
-    };
-    // The three central labels are less than a block apart, so their text must stack.
+    // Neighbouring facilities each wear a mark over their bodies. A click on a mark opens that facility's menu
+    // beside it, even while another menu is open.
+    const reading = (_offset: number, title: string) => client.run(MARK, { title });
+    // The three central facilities are less than a block apart, so their marks stand close together.
     const labels = [[-5, "Port"], [-0.5, "Left"], [0, "Gearbox"], [0.5, "Right"], [5, "Starboard"]] as const;
     await expect.poll(async () => {
       const hits = [];
@@ -88,7 +84,12 @@ test("RTS facility card choices save a parameter and run a routine with the chos
       expect(pixel.y, title).toBeGreaterThanOrEqual(0);
       await input.click(client, pixel, { button: "left" });
       await waitForElement(client, { text: title });
-      expect((await card()).filter(element => element.id === "folkways.window.folkways_dock")).toHaveLength(1);
+      expect((await card()).some(element => element.id === "folkways.window.folkways_menu")).toBe(true);
+    }
+    // A click on an open menu's mark closes it again: only the gearbox's menu stays.
+    for (const [offset, title] of [labels[0], labels[4]]) {
+      await input.click(client, await reading(offset, title), { button: "left" });
+      await expect.poll(async () => (await card()).some(element => element.text === title)).toBe(false);
     }
     await expect.poll(() => chosen("gear", "low", "Low")).toBe(true);
     expect(selectElement(await card(), { id: FACILITY + "choice.shell" }), "the shell is a build setting").toBeUndefined();
@@ -248,22 +249,20 @@ return Map.of("shell", parameters.get("shell"), "gear", parameters.get("gear"),
 ` }),
 });
 
-// Follow a raised reading up the column above its declared point. Only visible cards take a click.
-const READING = defineTask<{ x: number; y: number; title: string }, { x: number; y: number }>({
-  name: "folkways.rts-facility-choice.reading", side: "client",
+// Where a facility's mark stands on the screen, by its facility's name; y is -1 while it is not marked there.
+const MARK = defineTask<{ title: string }, { x: number; y: number }>({
+  name: "folkways.rts-facility-choice.mark", side: "client",
   source: javaTask({
-    imports: ["io.github.izakyl.folkways.core.front.client.ColonyHighlightState",
+    imports: ["io.github.izakyl.folkways.core.front.client.ControlMarks",
       "io.github.izakyl.folkways.core.command.combat.net.ClientUnits"],
     body: `
-var a = Args.of(ctx);
-double x = a.number("x");
-for (double y = a.number("y") - 6; y >= 0; y -= 4) {
-  var unit = ColonyHighlightState.controlCardAt(x, y).flatMap(ClientUnits::unit);
-  if (unit.isPresent() && unit.get().name().getString().equals(a.string("title"))) {
-    return Map.of("x", x, "y", y);
+var title = Args.of(ctx).string("title");
+for (var mark : ControlMarks.shown()) {
+  if (!mark.edge() && ClientUnits.unit(mark.id()).filter(unit -> unit.name().getString().equals(title)).isPresent()) {
+    return Map.of("x", (double) mark.x(), "y", (double) mark.y());
   }
 }
-return Map.of("x", x, "y", -1);
+return Map.of("x", -1.0, "y", -1.0);
 `,
   }),
 });
