@@ -387,6 +387,54 @@ return out;
 ` }),
 });
 
+export type Menu = { id: string; title: string; displayed: boolean; left: number; top: number; right: number;
+  bottom: number };
+
+/** The control menus open in the view from above, in the order they were opened, and where they stand. */
+export const MENUS = defineTask<void, Menu[]>({
+  name: "folkways.promo.sortie-menus", side: "client",
+  source: javaTask({ imports: ["io.github.izakyl.folkways.core.front.client.ControlMenus"], body: `
+var out = new ArrayList<Object>();
+for (var menu : ControlMenus.shown()) {
+  var row = new LinkedHashMap<String, Object>();
+  row.put("id", menu.id().toString()); row.put("title", menu.title()); row.put("displayed", menu.displayed());
+  row.put("left", menu.left()); row.put("top", menu.top()); row.put("right", menu.right()); row.put("bottom", menu.bottom());
+  out.add(row);
+}
+return out;
+` }),
+});
+
+/**
+ * The box a squad's loot order covers, as the server holds it, then the stop it is working, if any; empty when the
+ * squad is not looting.
+ */
+export const LOOT_AREA = defineTask<{ colony: string; resident: string }, number[]>({
+  name: "folkways.promo.sortie-loot-area", side: "server",
+  source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.colony.api.Colonies", "io.github.izakyl.folkways.core.command.combat.group.UnitGroups",
+      "net.minecraft.world.level.levelgen.structure.BoundingBox"],
+    body: `
+var a = Args.of(ctx);
+var colony = Colonies.of(ctx.server(), UUID.fromString(a.string("colony"))).orElseThrow();
+var group = UnitGroups.of(colony).ofResident(UUID.fromString(a.string("resident"))).orElse(null);
+if (group == null) return List.of();
+var field = group.getClass().getDeclaredField("loot");
+field.setAccessible(true);
+var loot = field.get(group);
+if (loot == null) return List.of();
+var area = loot.getClass().getDeclaredField("area");
+area.setAccessible(true);
+var box = (BoundingBox) area.get(loot);
+var out = new ArrayList<Integer>(List.of(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()));
+var stopField = loot.getClass().getDeclaredField("stop");
+stopField.setAccessible(true);
+var stop = (net.minecraft.core.BlockPos) stopField.get(loot);
+if (stop != null) out.addAll(List.of(stop.getX(), stop.getY(), stop.getZ()));
+return out;`,
+  }),
+});
+
 /** Where the player and the squad stand: in the world or aboard which frame. */
 export const REALMS = defineTask<{ player: string; colony: string }, Record<string, unknown>>({
   name: "folkways.promo.sortie-realms", side: "server",
@@ -585,5 +633,37 @@ for (var f : group.getClass().getDeclaredFields()) {
     }
 }
 return out;`,
+  }),
+});
+
+/** One line on a squad's loot order: phase, the stop it works, what it has set aside, and the commander's mode. */
+export const LOOT_TRACE = defineTask<{ colony: string; resident: string; player: string }, string>({
+  name: "folkways.promo.sortie-loot-trace", side: "server",
+  source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.colony.api.Colonies", "io.github.izakyl.folkways.core.command.combat.group.UnitGroups"],
+    body: `
+var a = Args.of(ctx);
+var colony = Colonies.of(ctx.server(), UUID.fromString(a.string("colony"))).orElseThrow();
+var group = UnitGroups.of(colony).ofResident(UUID.fromString(a.string("resident"))).orElse(null);
+if (group == null) return "no group";
+var out = new StringBuilder();
+for (var name : List.of("phase", "endReason", "pointPathRetries", "pointWaitingMembers", "failedMembers")) {
+  var f = group.getClass().getDeclaredField(name);
+  f.setAccessible(true);
+  out.append(name).append('=').append(f.get(group)).append(' ');
+}
+var lf = group.getClass().getDeclaredField("loot");
+lf.setAccessible(true);
+var loot = lf.get(group);
+if (loot != null) {
+  for (var name : List.of("stop", "skipped", "unreachable")) {
+    var f = loot.getClass().getDeclaredField(name);
+    f.setAccessible(true);
+    out.append(name).append('=').append(f.get(loot)).append(' ');
+  }
+} else out.append("loot=null ");
+var player = ctx.server().getPlayerList().getPlayerByName(a.string("player"));
+out.append("player=").append(player == null ? "offline" : player.gameMode.getGameModeForPlayer() + "@" + player.blockPosition().toShortString());
+return out.toString();`,
   }),
 });

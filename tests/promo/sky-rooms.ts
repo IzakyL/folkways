@@ -170,7 +170,8 @@ return out;
 });
 
 /** Stock the stations as a crew would: pods into the bay racks, rounds into the ready rack, bombs into the racks. */
-export function stockRooms(server: MinecraftServer, colony: string, structure: string, ammo: { shot: string; count: number }) {
+export function stockRooms(server: MinecraftServer, colony: string, structure: string,
+  ammo: { shot: string; count: number; supply?: boolean }) {
   return server.run(STOCK, { colony, structure, ...ammo });
 }
 
@@ -207,7 +208,7 @@ var ship = WorldSpaces.frame(level, UUID.fromString(args.string("structure"))).o
 var building = Buildings.all(colony).stream().filter(b -> b.source().equals("blueprint:sky_rooms")).findFirst().orElseThrow();
 var cells = building.marks().cells();
 var out = new LinkedHashMap<String, Object>();
-// Each tube's own rack is the barrel nearest it. The last tube carries the supply pod.
+// Each tube's own rack is the barrel nearest it. The last tube carries the supply pod unless supply is false.
 var tubes = new ArrayList<>(cells.get("label:drop_pod_launcher"));
 tubes.sort(Comparator.comparingInt(BlockPos::getX));
 var racks = new ArrayList<Object>();
@@ -220,7 +221,7 @@ for (int i = 0; i < tubes.size(); i++) {
         }
     }
     ItemStack pod;
-    if (i < tubes.size() - 1) {
+    if (i < tubes.size() - 1 || Boolean.FALSE.equals(args.value("supply"))) {
         pod = DropPodContent.stack(PodBlock.Kind.CREW, "");
     } else {
         pod = DropPodContent.stack(PodBlock.Kind.SUPPLY, "");
@@ -297,7 +298,8 @@ tubes.sort(Comparator.comparingInt(BlockPos::getX));
 var riders = new ArrayList<ResidentEntity>();
 var pods = new ArrayList<Object>();
 int count = (int) args.integer("count");
-ItemStack[] arms = {new ItemStack(Items.IRON_SWORD), new ItemStack(Items.BOW), new ItemStack(Items.IRON_AXE)};
+ItemStack[] arms = {new ItemStack(Items.IRON_SWORD), new ItemStack(Items.BOW), new ItemStack(Items.IRON_AXE),
+    new ItemStack(Items.BOW)};
 for (int i = 0; i < count; i++) {
     var gate = (LauncherBlockEntity) level.getBlockEntity(ship.storage(tubes.get(i)));
     var pod = gate.pod().orElseThrow(() -> new IllegalStateException("Tube not reloaded"));
@@ -310,7 +312,7 @@ for (int i = 0; i < count; i++) {
     body.setItemSlot(EquipmentSlot.MAINHAND, arms[i % arms.length].copy());
     body.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
     body.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
-    if (i == 1) body.pack().setItem(0, new ItemStack(Items.ARROW, 6));
+    if (i % 2 == 1) body.pack().setItem(0, new ItemStack(Items.ARROW, i == 1 ? 6 : 24));
     var result = Vehicles.of(pod).orElseThrow().boardAvailable(pod, colony, List.of(body));
     if (!result.accepted()) throw new IllegalStateException(result.key());
     riders.add(body);
