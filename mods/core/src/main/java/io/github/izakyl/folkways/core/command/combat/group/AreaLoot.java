@@ -16,6 +16,7 @@ import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +43,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /** A transient sequence of guard moves. Loot lives in real packs even if the order is interrupted. */
 final class AreaLoot {
+    private static final double RETRY_FROM = 12;
     // Modded spawners can embed a BaseSpawner without extending the vanilla block entity.
     private static final ClassValue<Boolean> HOLDS_SPAWNER = new ClassValue<>() {
         @Override
@@ -71,6 +73,8 @@ final class AreaLoot {
     private final BoundingBox area;
     @Nullable private final UUID issuer;
     private final Set<BlockPos> skipped = new HashSet<>();
+    // A stop the squad failed to reach, and where its leader stood then: worth one more try from elsewhere.
+    private final Map<BlockPos, BlockPos> unreachable = new HashMap<>();
     private BlockPos stop;
 
     AreaLoot(UnitGroups owner, Body leader, BlockPos first, BlockPos second, @Nullable UUID issuer) {
@@ -103,7 +107,10 @@ final class AreaLoot {
         candidates.sort(Comparator.comparingDouble(here::distSqr));
         var excluded = excluded();
         for (var pos : candidates) {
-            if (skipped.contains(pos) || source(pos, excluded).isEmpty()) continue;
+            if (skipped.contains(pos) || unreachable.containsKey(pos) && unreachable.get(pos).closerThan(here, RETRY_FROM)
+                    || source(pos, excluded).isEmpty()) {
+                continue;
+            }
             var route = approach(squad, pos);
             if (route.isPresent()) {
                 stop = pos;
@@ -169,8 +176,13 @@ final class AreaLoot {
         return Optional.ofNullable(owner.server.getPlayerList().getPlayer(issuer));
     }
 
+    /** Set an unreachable stop aside; it gets a second route once the squad has moved well away, then no more. */
     Optional<PointRoute> skip(List<Body> squad) {
-        skipped.add(stop);
+        if (unreachable.containsKey(stop)) {
+            skipped.add(stop);
+        } else {
+            unreachable.put(stop, squad.getFirst().mob().blockPosition());
+        }
         return pickup(squad);
     }
 
