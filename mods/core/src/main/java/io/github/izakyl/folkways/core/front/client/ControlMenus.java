@@ -104,7 +104,7 @@ public final class ControlMenus {
         final UIElement lines = new UIElement();
         final Optional<Content> content;
         List<Line> said = List.of();
-        Side side = Side.RIGHT;
+        Side side = Side.ABOVE;
         ScreenRectangle laid;
         int key = -1;
 
@@ -115,8 +115,11 @@ public final class ControlMenus {
         }
     }
 
-    /** Which side of its mark a menu stands on, in the order they are preferred. */
-    private enum Side { RIGHT, BELOW, LEFT, ABOVE }
+    /**
+     * Which side of its mark a menu stands on, in the order they are preferred: over it first, as a card stands over
+     * what it is of, which leaves the facility and the ground about it in sight to be picked as targets.
+     */
+    private enum Side { ABOVE, RIGHT, LEFT, BELOW }
 
     private static Provider provider = new Provider() {
         @Override
