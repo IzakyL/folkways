@@ -43,6 +43,8 @@ const YAW = 180;
 const PITCH = 54;
 // The GUI at scale 3 on the 1920 by 1080 window: the cards stay readable in the film.
 const GUI = { width: 640, height: 360 };
+// GLFW's 1 key: the first group card.
+const KEY_1 = 49;
 
 type Vec = { x: number; y: number; z: number };
 
@@ -181,6 +183,8 @@ test("the airship raids a hostile camp, every order given from the view from abo
       run.note(`select-${label}-${index}`, { fallback: true, offered: await offered(expectId), at });
       return "shown";
     };
+    // The squad's group card, recalled with its key as a player would.
+    const recall = () => input.key(client, { keyCode: KEY_1 });
     // A box dragged round the given points, as a player picks a group of residents.
     const dragAround = async (points: Vec[], pad = 14) => {
       const pixels = await Promise.all(points.map(project));
@@ -466,7 +470,11 @@ test("the airship raids a hostile camp, every order given from the view from abo
         await press("folkways.rts.unit.attack");
         await sleepMs(500);
         await click(await project({ x: area.x, y: floor, z: area.z }));
-        await sleepMs(8000);
+        await sleepMs(1200);
+        // Ctrl+1 keeps the squad on the first group card: picking a station later drops the selection, and a squad
+        // left in no selection and on no card breaks up into its residents.
+        await input.key(client, { keyCode: KEY_1, modifiers: ["ctrl"] });
+        await sleepMs(6800);
       });
       // The fight, sped up: the server runs ahead while the camera rolls.
       await clip("fight", "The fight, sped up", 8, async () => {
@@ -507,25 +515,16 @@ test("the airship raids a hostile camp, every order given from the view from abo
 
     // 07 Loot area: select the squad, pick two opposite corners round the camp, and it carries the camp off.
     {
-      const people = await people_();
       const floor = await ground([area.x, area.z]);
       await view({ focus: { x: area.x, y: floor, z: area.z + 3 }, distance: 66, yaw: YAW, pitch: 60 });
       await steer({ x: area.x - 6, z: area.minZ - 40, helm: false });
       await advance(5);
       await clip("loot", "Select the squad, Loot area, and click two opposite corners round the camp", 10, async () => {
         await sleepMs(700);
-        await click({ x: 40, y: 300 });
-        await sleepMs(300);
-        await dragAround(people.map(p => ({ x: p.x, y: p.y + 1, z: p.z })));
+        // The squad comes back from its group card, whole.
+        await recall();
         await sleepMs(900);
-        // Picking a station broke the squad up into its residents; an order to the three makes them a squad again.
-        if (!(await offered("folkways.rts.unit.loot"))) {
-          const middle = { x: people.reduce((t, p) => t + p.x, 0) / people.length, y: people[0].y,
-            z: people.reduce((t, p) => t + p.z, 0) / people.length };
-          await click(await project(middle), "right");
-          run.note("loot-regroup", true);
-          await sleepMs(900);
-        }
+        run.note("loot-recalled", { offered: await offered("folkways.rts.unit.loot"), units: await client.run(UNITS) });
         await press("folkways.rts.unit.loot");
         await sleepMs(800);
         await click(await project({ x: area.minX - 2, y: floor, z: area.minZ - 2 }));
@@ -626,7 +625,7 @@ test("the airship raids a hostile camp, every order given from the view from abo
         await view({ focus: { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: beside.y,
           z: (Math.min(...zs) + Math.max(...zs)) / 2 }, distance: Math.max(36, 24 + reach * 1.6), yaw: YAW, pitch: 48 }, 1);
         await sleepMs(1200);
-        await dragAround(people.map(p => ({ x: p.x, y: p.y + 1, z: p.z })));
+        await recall();
         await sleepMs(700);
         await click(await project(beside), "right");
         await sleepMs(7000);
