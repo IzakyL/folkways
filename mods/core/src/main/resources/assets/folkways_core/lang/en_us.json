@@ -175,8 +175,6 @@
   "folkways.book.settings.colony": "Colony",
   "folkways.book.settings.modules": "Industries",
   "folkways.book.settings.trades": "Trade tools",
-  "folkways.cards.group.building": "Building",
-  "folkways.cards.group.ship": "Airship %s",
   "folkways.card.made": "Made in the past day",
   "folkways.card.made.none": "Nothing made in the past day",
   "folkways.card.made.dash": "-",

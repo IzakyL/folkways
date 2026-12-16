@@ -389,7 +389,7 @@ public final class FolkwaysUiNetworkEvents {
             }
         }
         return new ColonyOverviewPacket(ColonyGround.cells(level, colony), zones, List.copyOf(ghosts),
-            paths.stream().map(ColonyPath::save).toList(), NoteGroups.assign(level, colony, notes), placards,
+            paths.stream().map(ColonyPath::save).toList(), notes, placards,
             sources.stream().flatMap(source -> source.previewRecipes(view).stream()).limit(512).toList());
     }
 

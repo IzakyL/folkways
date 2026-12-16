@@ -11,9 +11,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentSerialization;
-import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.phys.Vec3;
 
@@ -23,10 +20,6 @@ public final class Placards {
     static final int MAX_PLACARDS = 256;
     private static final int MAX_POINTS = 512;
 
-    /** What the facility stands in, a building or a ship, whose facilities the view from above may fold into one card. */
-    public record Group(UUID id, Component name) {
-    }
-
     /**
      * What is noted of a thing of the colony's at its site: the card it wears while building, {@code build}, and the
      * one it wears while it is worked, {@code control}, each its card's information on that side; empty when that
@@ -35,18 +28,12 @@ public final class Placards {
      * wrong with it, and is worn in the player's own eyes too.
      */
     public record Note(UUID id, BlockPos site, Optional<Vec3> at, Optional<Vec3> controlAt, List<Line> build, List<Line> control,
-                       boolean warns, Optional<Group> group) {
+                       boolean warns) {
         public Note {
             Objects.requireNonNull(at);
             Objects.requireNonNull(controlAt);
-            Objects.requireNonNull(group);
             build = List.copyOf(build);
             control = List.copyOf(control);
-        }
-
-        public Note(UUID id, BlockPos site, Optional<Vec3> at, Optional<Vec3> controlAt, List<Line> build,
-                List<Line> control, boolean warns) {
-            this(id, site, at, controlAt, build, control, warns, Optional.empty());
         }
 
         public Note(UUID id, BlockPos site, List<Line> build) {
@@ -63,10 +50,6 @@ public final class Placards {
         SyncCodecs.lines(MAX_LINES), Placard::lines,
         Placard::new);
 
-    private static final StreamCodec<RegistryFriendlyByteBuf, Optional<Group>> GROUP = ByteBufCodecs.optional(
-        StreamCodec.composite(UUIDUtil.STREAM_CODEC, Group::id,
-            ComponentSerialization.TRUSTED_STREAM_CODEC, Group::name, Group::new));
-
     static final StreamCodec<RegistryFriendlyByteBuf, Note> NOTE = StreamCodec.of((b, note) -> {
         b.writeUUID(note.id());
         b.writeBlockPos(note.site());
@@ -75,10 +58,9 @@ public final class Placards {
         SyncCodecs.lines(MAX_LINES).encode(b, note.build());
         SyncCodecs.lines(MAX_LINES).encode(b, note.control());
         b.writeBoolean(note.warns());
-        GROUP.encode(b, note.group());
     }, b -> new Note(b.readUUID(), b.readBlockPos(), b.readOptional(FriendlyByteBuf::readVec3),
         b.readOptional(FriendlyByteBuf::readVec3), SyncCodecs.lines(MAX_LINES).decode(b),
-        SyncCodecs.lines(MAX_LINES).decode(b), b.readBoolean(), GROUP.decode(b)));
+        SyncCodecs.lines(MAX_LINES).decode(b), b.readBoolean()));
 
     private Placards() {
     }

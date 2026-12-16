@@ -175,8 +175,6 @@
   "folkways.book.settings.colony": "殖民地",
   "folkways.book.settings.modules": "产业",
   "folkways.book.settings.trades": "职业工具",
-  "folkways.cards.group.building": "建筑",
-  "folkways.cards.group.ship": "飞艇 %s",
   "folkways.card.made": "过去一天产出",
   "folkways.card.made.none": "过去一天暂无产出",
   "folkways.card.made.dash": "-",
