@@ -151,7 +151,7 @@ test("the airship raids a hostile camp, every order given from the view from abo
     // A card button pressed, then the pointer taken off it so its tooltip does not stay over the picture.
     const press = async (id: string) => {
       await clickElement(client, { id });
-      await input.move(client, { x: GUI.width * .3, y: GUI.height * .72 });
+      await input.move(client, { x: GUI.width - 6, y: GUI.height / 2 });
     };
     const keep = () => camp.spawners.reduce((a, b) => (b[0] > a[0] ? b : a));
     const hut = () => camp.spawners.reduce((a, b) => (b[0] < a[0] ? b : a));
@@ -591,6 +591,8 @@ test("the airship raids a hostile camp, every order given from the view from abo
     {
       const box = { min: [area.minX - 2, area.minY - 2, area.minZ - 2], max: [area.maxX + 2, area.maxY + 2, area.maxZ + 2] };
       run.note("hoard-before", await server.run(HOARD, box));
+      // Esc puts the tube's card away: the haul is the squad's.
+      await input.key(client, { keyCode: 256 });
       await steer({ x: crateSpot.x - TUBES[3], z: crateSpot.z - 34, helm: false, height: CRUISE });
       let looted = 0;
       await clip("carry", "The squad carries the camp's chests into the supply pod, sped up", 12, async () => {
