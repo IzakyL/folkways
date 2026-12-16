@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.core.command.combat.group;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
+import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
@@ -43,25 +44,14 @@ public final class AreaLootGameTests {
         for (var pos : BlockPos.betweenClosed(0, 0, 0, 15, 0, 15)) {
             helper.setBlock(pos, Blocks.STONE);
         }
-        var member = PersonBody.RESIDENT.get().create(level);
-        member.moveTo(Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(4, 1, 7))));
-        helper.assertTrue(level.addFreshEntity(member), "resident spawned");
-        colony.hold(PersonContent.ID, Claimed.Entity.of(member)).orElseThrow();
-        member.joinColony(colony.id());
-        colony.entered(member);
-
-        var start = helper.absolutePos(new BlockPos(7, 3, 7));
-        var pod = DropPodEntity.createDocked(level, start, PodBlock.Kind.SUPPLY, "");
+        var member = resident(helper, colony, new BlockPos(4, 1, 7));
+        var pod = supplyCrate(helper, colony, new BlockPos(7, 3, 7));
         Cleanup.on(helper, () -> {
             labor.close();
             pod.discard();
-            member.discard();
+            member.mob().discard();
             colony.raze();
         });
-        pod.owner(colony.id());
-        pod.launch(Vec3.atBottomCenterOf(start), new Vec3(0, -3, 0), WorldPos.of(level, start));
-        pod.tick();
-        helper.assertTrue(pod.landed() && pod.supplies().isEmpty(), "empty supply crate landed");
 
         // Both decoys are closer to the resident than the first pickup.
         var home = helper.absolutePos(new BlockPos(4, 1, 4));
@@ -99,5 +89,77 @@ public final class AreaLootGameTests {
                 helper.assertValueEqual(store.countItem(Items.GOLD_INGOT), 3, "colony store inside the box was untouched");
             })
             .thenSucceed();
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 550)
+    public static void threeResidentsLootAWalledYard(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        var labor = new LaborFixture(colony, level);
+        for (var pos : BlockPos.betweenClosed(0, 0, 0, 15, 0, 15)) {
+            helper.setBlock(pos, Blocks.STONE);
+        }
+        for (var pos : BlockPos.betweenClosed(4, 1, 7, 10, 3, 13)) {
+            int x = pos.getX();
+            int z = pos.getZ();
+            if (x == 4 || x == 10 || z == 13 || z == 7 && (x < 6 || x > 8)) {
+                helper.setBlock(pos, Blocks.STONE);
+            }
+        }
+        // Raise the chest one block so its lid beats every floor cell by distance alone.
+        helper.setBlock(new BlockPos(7, 1, 12), Blocks.STONE);
+        var at = helper.absolutePos(new BlockPos(7, 2, 12));
+        level.setBlockAndUpdate(at, Blocks.CHEST.defaultBlockState());
+        var chest = Containers.at(level, at).orElseThrow();
+        chest.setItem(0, new ItemStack(Items.DIAMOND, 5));
+
+        var squad = List.of(
+            resident(helper, colony, new BlockPos(7, 1, 5)),
+            resident(helper, colony, new BlockPos(5, 1, 5)),
+            resident(helper, colony, new BlockPos(7, 1, 3)));
+        var pod = supplyCrate(helper, colony, new BlockPos(7, 3, 2));
+        Cleanup.on(helper, () -> {
+            labor.close();
+            pod.discard();
+            squad.forEach(member -> member.mob().discard());
+            colony.raze();
+        });
+
+        var groups = UnitGroups.of(colony);
+        groups.stopSelection(squad);
+        var group = groups.lootSelection(squad, helper.absolutePos(new BlockPos(4, 1, 7)),
+            helper.absolutePos(new BlockPos(10, 3, 13)));
+        helper.assertValueEqual(group.pointRoute().getFirst().cell().getY(), at.getY() - 1,
+            "the squad approaches from the yard floor");
+        helper.onEachTick(labor::tick);
+        helper.startSequence()
+            .thenWaitUntil(() -> helper.assertTrue(group.routeComplete(), "the squad finishes the delivery"))
+            .thenExecute(() -> {
+                helper.assertTrue(chest.isEmpty(), "the yard chest was emptied");
+                helper.assertValueEqual(pod.supplies().countItem(Items.DIAMOND), 5, "all loot reached the outside crate");
+            })
+            .thenSucceed();
+    }
+
+    private static Body resident(GameTestHelper helper, Colony colony, BlockPos pos) {
+        var level = helper.getLevel();
+        var member = PersonBody.RESIDENT.get().create(level);
+        member.moveTo(Vec3.atBottomCenterOf(helper.absolutePos(pos)));
+        helper.assertTrue(level.addFreshEntity(member), "resident spawned");
+        colony.hold(PersonContent.ID, Claimed.Entity.of(member)).orElseThrow();
+        member.joinColony(colony.id());
+        colony.entered(member);
+        return member;
+    }
+
+    private static DropPodEntity supplyCrate(GameTestHelper helper, Colony colony, BlockPos pos) {
+        var level = helper.getLevel();
+        var start = helper.absolutePos(pos);
+        var pod = DropPodEntity.createDocked(level, start, PodBlock.Kind.SUPPLY, "");
+        pod.owner(colony.id());
+        pod.launch(Vec3.atBottomCenterOf(start), new Vec3(0, -3, 0), WorldPos.of(level, start));
+        pod.tick();
+        helper.assertTrue(pod.landed() && pod.supplies().isEmpty(), "empty supply crate landed");
+        return pod;
     }
 }

@@ -177,9 +177,15 @@ final class AreaLoot {
     }
 
     private Optional<PointRoute> approach(List<Body> squad, BlockPos at) {
+        var leader = squad.getFirst().mob().blockPosition();
+        // A lid can tie with the adjacent floor and pull the formation onto a nearby wall.
         var feet = Reach.footingsAround(level, at, 2, 2).stream()
+            .filter(cell -> !cell.equals(at.above()))
             .filter(cell -> Reach.inSight(level, cell, at))
-            .sorted(Comparator.comparingDouble(at::distSqr)).limit(8).toList();
+            .sorted(Comparator.comparing((BlockPos cell) -> cell.getY() > at.getY())
+                .thenComparingDouble(at::distSqr)
+                .thenComparingDouble(leader::distSqr))
+            .limit(8).toList();
         for (var cell : feet) {
             try {
                 return Optional.of(new PointRoute(owner, squad, List.of(WorldSpaces.at(level, cell)), -1, false, true));
@@ -188,6 +194,11 @@ final class AreaLoot {
             }
         }
         return Optional.empty();
+    }
+
+    boolean withinReach(List<Body> squad) {
+        var target = destination == null ? chest : destination.position();
+        return squad.stream().allMatch(body -> near(body, target));
     }
 
     private boolean near(Body body, BlockPos at) {

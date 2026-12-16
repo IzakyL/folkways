@@ -852,7 +852,9 @@ public final class UnitGroup {
         }
         // A retained unloaded member still owes this mandatory stop. Present members may
         // approach it, but cannot complete its dwell or advance the authored queue alone.
-        boolean assembled = bodies.size() == members.size() && assembled(bodies);
+        // A tight loot stop need not fit an exact guard formation once everyone can interact.
+        boolean assembled = bodies.size() == members.size()
+            && (assembled(bodies) || loot != null && points.atStop() && loot.withinReach(bodies));
         if (!points.complete() && (!points.atStop() || !assembled) && !(pointsCombatPaused && assembled)) {
             points.travelling();
             if (points.travellingTicks() >= POINT_TRAVEL_BUDGET) {
