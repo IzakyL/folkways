@@ -10,9 +10,9 @@ export function stageCamp(server: MinecraftServer, colony: string, x: number, z:
   return server.run(CAMP, { colony, x, z, op: "spawn" });
 }
 
-/** One growth stage, its modules placed at once around the core. */
-export function growCamp(server: MinecraftServer, camp: string) {
-  return server.run(CAMP, { camp, op: "grow" });
+/** One growth stage, its modules placed at once around the core; a seed makes where they land repeatable. */
+export function growCamp(server: MinecraftServer, camp: string, seed?: number) {
+  return server.run(CAMP, { camp, op: "grow", ...(seed !== undefined ? { seed } : {}) });
 }
 
 export function campStatus(server: MinecraftServer, camp: string) {
@@ -75,6 +75,8 @@ if (op.equals("spawn")) {
     camp = camps.get(UUID.fromString(args.string("camp")));
     if (camp == null) return Map.of("camp", args.string("camp"), "gone", true);
     if (op.equals("grow")) {
+        // The director draws modules and their spots from the level's random.
+        if (args.has("seed")) level.getRandom().setSeed((long) args.integer("seed"));
         if (!(boolean) method(directorClass, "grow").invoke(director, camp)) throw new IllegalStateException("Camp did not grow");
         var def = defs.get(field(campClass, "definition").get(camp));
         var pending = (List<?>) field(campClass, "pending").get(camp);
