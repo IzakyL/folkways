@@ -29,10 +29,11 @@ import org.joml.Vector2f;
  * line. A menu stays open until it is closed, by its close button, by a click on its mark again or by Escape (the one
  * worked last); several stand open at once. A menu opened where it would cover another, or be covered by it, closes
  * that one. Menus follow their marks as the camera moves, and hide while their mark is off the screen, where the mark
- * is kept at the edge.
+ * is kept at the edge. Leaving control mode, or the view, puts them all away, as the dock puts away what it showed.
  *
  * <p>What a menu holds beyond the card's words comes from the {@link Provider} the command view installs, which also
- * says which facilities have controls at all.
+ * says which facilities have controls at all. The menus stand on the dock's desk, whose widget takes the presses and
+ * keys that land on them.
  */
 public final class ControlMenus {
     static final String ID = "folkways_menu";
@@ -315,7 +316,7 @@ public final class ControlMenus {
         if (OPEN.isEmpty()) {
             return;
         }
-        if (CardDock.DOCK.desk() != desk) {
+        if (CardDock.DOCK.desk() != desk || !ColonyHighlightState.controlling()) {
             closeAll();
             return;
         }

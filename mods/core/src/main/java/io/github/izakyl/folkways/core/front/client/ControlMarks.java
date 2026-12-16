@@ -108,7 +108,7 @@ public final class ControlMarks {
         return Optional.empty();
     }
 
-    /** Does what a click on a mark does: opens or closes its menu, or brings the camera to an edge marker's facility. */
+    /** What a click on a mark does: opens or closes its menu, or brings the camera to an edge marker's facility. */
     public static boolean press(double x, double y) {
         Optional<Hit> hit = at(x, y);
         if (hit.isEmpty()) {
