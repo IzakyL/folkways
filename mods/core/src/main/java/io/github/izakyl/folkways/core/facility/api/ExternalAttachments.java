@@ -1,5 +1,7 @@
 package io.github.izakyl.folkways.core.facility.api;
 
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.Interests;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -57,6 +59,7 @@ public final class ExternalAttachments {
 
     private final Map<BlockPos, Adapter> hosts = new HashMap<>();
     private final Map<BlockPos, Host> resolved = new HashMap<>();
+    private final Map<BlockPos, BlockWatch.Handle> blockWatches = new HashMap<>();
     private final Map<BlockPos, Set<BlockPos>> watchers = new HashMap<>();
     private final Set<BlockPos> pending = new LinkedHashSet<>();
     private final List<Set<BlockPos>> rechecks = IntStream.range(0, RECHECK_INTERVAL)
@@ -72,7 +75,13 @@ public final class ExternalAttachments {
         if (ADAPTERS.isEmpty()) {
             NeoForge.EVENT_BUS.addListener(ChunkEvent.Load.class, ExternalAttachments::loaded);
             NeoForge.EVENT_BUS.addListener(ChunkEvent.Unload.class, ExternalAttachments::unloaded);
-            NeoForge.EVENT_BUS.addListener(LevelEvent.Unload.class, event -> LEVELS.remove(event.getLevel()));
+            NeoForge.EVENT_BUS.addListener(LevelEvent.Unload.class, event -> {
+                var removed = LEVELS.remove(event.getLevel());
+                if (removed != null) {
+                    removed.blockWatches.values().forEach(
+                        BlockWatch.Handle::close);
+                }
+            });
             NeoForge.EVENT_BUS.addListener(LevelTickEvent.Post.class, event -> {
                 if (event.getLevel() instanceof ServerLevel level) {
                     var cache = LEVELS.get(level);
@@ -231,6 +240,22 @@ public final class ExternalAttachments {
                 continue;
             }
             changed |= projects(previous) || projects(next);
+            var previousWatch = blockWatches.remove(pos);
+            if (previousWatch != null) {
+                previousWatch.close();
+            }
+            if (next != null) {
+                Set<BlockPos> cells = new HashSet<>(next.watched());
+                cells.add(pos);
+                for (BlockPos watched : next.watched()) {
+                    for (Direction side : Direction.values()) {
+                        cells.add(watched.relative(side));
+                    }
+                }
+                blockWatches.put(pos, BlockWatch.watch(level,
+                    BlockWatch.Shape.cells(cells),
+                    Interests.ANY, changes -> pending.add(pos)));
+            }
             if (previous != null) {
                 for (BlockPos watched : previous.watched()) {
                     var dependents = watchers.get(watched);

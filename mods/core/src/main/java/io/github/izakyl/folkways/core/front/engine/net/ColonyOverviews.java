@@ -182,7 +182,7 @@ public final class ColonyOverviews {
     }
 
     // A focus farther off than the view from above can look is drawn back toward the player, level with them.
-    private static BlockPos near(BlockPos player, BlockPos focus) {
+    static BlockPos near(BlockPos player, BlockPos focus) {
         double dx = focus.getX() - player.getX();
         double dz = focus.getZ() - player.getZ();
         double off = Math.sqrt(dx * dx + dz * dz);

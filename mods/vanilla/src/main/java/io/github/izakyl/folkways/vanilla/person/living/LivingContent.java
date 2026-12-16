@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person.living;
 
+import io.github.izakyl.folkways.core.colony.api.ColonyTopics;
 import io.github.izakyl.folkways.core.card.api.notice.Meter;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
@@ -27,11 +28,14 @@ import io.github.izakyl.folkways.core.resident.api.Resident;
 import io.github.izakyl.folkways.core.resident.api.Stake;
 import io.github.izakyl.folkways.core.work.api.Amount;
 import io.github.izakyl.folkways.core.work.api.WorkExertion;
+import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -39,8 +43,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.Parrot;
+import net.minecraft.world.entity.monster.Monster;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
-import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 
 public final class LivingContent {
 
@@ -89,6 +94,7 @@ public final class LivingContent {
         new Meter(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "hud/rest"), 0xFFE8D98C);
 
     public static void declare(Declaring declaring) {
+        io.github.izakyl.folkways.core.front.api.read.Residents.install(ID, new ResidentSnapshots());
         DiningTables.installKeepout();
         InventoryProviders.register(DiningInventory.ID, new DiningInventory());
         declaring.colony(ID, scope -> {
@@ -109,6 +115,83 @@ public final class LivingContent {
             .map(living -> living.effects(body.id(), level, body.mob().blockPosition())).orElse(Effects.NONE);
     }
 
+    public static Optional<com.google.gson.JsonObject> moodExplanation(Body body) {
+        if (!(body.mob().level() instanceof ServerLevel level)) {
+            return Optional.empty();
+        }
+        return body.colonyId().flatMap(id -> Colonies.of(level.getServer(), id))
+            .flatMap(colony -> colony.service(ID, LivingPresence.class))
+            .map(living -> living.mood(body.id()).explanation());
+    }
+
+    public static Optional<com.google.gson.JsonObject> relationships(Body body) {
+        if (!(body.mob().level() instanceof ServerLevel level)) {
+            return Optional.empty();
+        }
+        return body.colonyId().flatMap(id -> Colonies.of(level.getServer(), id))
+            .flatMap(colony -> colony.service(ID, LivingPresence.class)).map(living -> {
+                var result = new com.google.gson.JsonObject();
+                result.add("relationships", new com.google.gson.Gson().toJsonTree(living.relationships(level, body.id())));
+                return result;
+            });
+    }
+
+    public static void completedWork(io.github.izakyl.folkways.vanilla.person.ResidentEntity person,
+            Body.WorkIdentity work) {
+        if (person.level() instanceof ServerLevel level) {
+            person.colonyId().flatMap(id -> Colonies.of(level.getServer(), id))
+                .flatMap(colony -> colony.service(ID, LivingPresence.class))
+                .ifPresent(living -> living.completedWork(person, work));
+        }
+    }
+
+    public static void damaged(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post event) {
+        if (event.getNewDamage() <= 0 || !(event.getEntity().level() instanceof ServerLevel level)) {
+            return;
+        }
+        if (event.getEntity() instanceof io.github.izakyl.folkways.vanilla.person.ResidentEntity person) {
+            witnessed(person, false);
+            if (event.getSource().getEntity() instanceof Monster monster) {
+                person.colonyId().flatMap(id -> Colonies.of(level.getServer(), id)).ifPresent(colony ->
+                    ColonyTopics.record(colony, level, ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "monster_attack"),
+                        new ColonyTopics.Content(ColonyTopics.ContentType.ENTITY,
+                            BuiltInRegistries.ENTITY_TYPE.getKey(monster.getType()), 1),
+                        WorldPos.of(level, person.blockPosition()), Set.of(person.id())));
+            }
+        }
+        if (event.getSource().getEntity() instanceof io.github.izakyl.folkways.vanilla.person.ResidentEntity helper
+                && event.getEntity() instanceof net.minecraft.world.entity.Mob attacker
+                && attacker.getTarget() instanceof io.github.izakyl.folkways.vanilla.person.ResidentEntity victim
+                && helper != victim && helper.colonyId().isPresent() && helper.colonyId().equals(victim.colonyId())
+                && victim.getLastHurtByMob() == attacker && victim.tickCount - victim.getLastHurtByMobTimestamp() < 200) {
+            helper.colonyId().flatMap(id -> Colonies.of(level.getServer(), id))
+                .flatMap(colony -> colony.service(ID, LivingPresence.class)).ifPresent(living -> {
+                    living.assignMood(victim.id()).remember(Mood.Kind.HELPED, helper.id(), 12, level.getGameTime());
+                    living.changed();
+                });
+        }
+    }
+
+    public static void monsterSlain(LivingDeathEvent event) {
+        if (!event.isCanceled() && event.getEntity() instanceof Monster monster
+                && monster.level() instanceof ServerLevel level
+                && event.getSource().getEntity() instanceof io.github.izakyl.folkways.vanilla.person.ResidentEntity person) {
+            person.colonyId().flatMap(id -> Colonies.of(level.getServer(), id)).ifPresent(colony ->
+                ColonyTopics.record(colony, level, ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "monster_slain"),
+                    new ColonyTopics.Content(ColonyTopics.ContentType.ENTITY,
+                        BuiltInRegistries.ENTITY_TYPE.getKey(monster.getType()), 1),
+                    WorldPos.of(level, monster.blockPosition()), Set.of(person.id())));
+        }
+    }
+
+    public static void witnessed(io.github.izakyl.folkways.vanilla.person.ResidentEntity person, boolean died) {
+        if (person.level() instanceof ServerLevel level) {
+            person.colonyId().flatMap(id -> Colonies.of(level.getServer(), id))
+                .flatMap(colony -> colony.service(ID, LivingPresence.class))
+                .ifPresent(living -> living.witnessed(person, died));
+        }
+    }
+
     public static CompoundTag reading(Body body) {
         if (!looksAfter(body.resident()) || !(body.mob().level() instanceof ServerLevel level)) {
             return new CompoundTag();
@@ -116,13 +199,6 @@ public final class LivingContent {
         return body.colonyId().flatMap(id -> Colonies.of(level.getServer(), id))
             .flatMap(colony -> colony.service(ID, LivingPresence.class).map(living -> living.reading(body.id(), colony.view(level))))
             .orElseGet(CompoundTag::new);
-    }
-
-    public static void blockChanged(BlockEvent event) {
-        if (!(event.getLevel() instanceof ServerLevel level)) { return; }
-        for (Colony colony : Colonies.all(level.getServer())) {
-            colony.service(ID, LivingPresence.class).ifPresent(living -> living.changed(level, event.getPos()));
-        }
     }
 
     public static boolean colonyPet(Entity entity, UUID colony) {
@@ -190,6 +266,20 @@ public final class LivingContent {
         return colony.service(ID, LivingPresence.class)
             .map(living -> living.settlerNeeds(server))
             .orElseGet(List::of);
+    }
+
+    public static List<SettlerNeed> settlerNeeds(Colony colony, MinecraftServer server, int population) {
+        return colony.service(ID, LivingPresence.class).map(living -> living.settlerNeeds(server, population))
+            .orElseGet(List::of);
+    }
+
+    public static List<WorldPos> arrivalBeds(Colony colony, MinecraftServer server) {
+        return colony.service(ID, LivingPresence.class).map(living -> living.arrivalBeds(server))
+            .orElseGet(List::of);
+    }
+
+    public static void arrivalBed(Colony colony, UUID resident, WorldPos bed) {
+        colony.service(ID, LivingPresence.class).ifPresent(living -> living.arrivalBed(resident, bed));
     }
 
     // The meals a resident looked after keeps in their pack, so they are not put away again as soon as fetched.

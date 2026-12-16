@@ -31,6 +31,7 @@ import io.github.izakyl.folkways.core.work.api.PreemptReason;
 import io.github.izakyl.folkways.core.work.api.Readiness;
 import io.github.izakyl.folkways.core.work.api.Recourse;
 import io.github.izakyl.folkways.core.work.api.SoftPreempt;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.work.api.StructureCompat;
 import io.github.izakyl.folkways.core.work.api.ToolUse;
@@ -39,7 +40,8 @@ import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.core.work.support.Leaves;
-import io.github.izakyl.folkways.core.world.api.BlockChanges;
+import io.github.izakyl.folkways.core.world.api.Interests;
+import io.github.izakyl.folkways.core.facility.api.FacilityChanges;
 import io.github.izakyl.folkways.core.world.api.Closures;
 import io.github.izakyl.folkways.core.world.api.Footing;
 import io.github.izakyl.folkways.core.world.api.Reach;
@@ -104,6 +106,10 @@ final class BuildSite {
             return Optional.empty();
         }
 
+        default boolean hasFacility(UUID order) {
+            return false;
+        }
+
         default Optional<List<ItemStack>> pack(Worker who) {
             return pack(who.resident().id());
         }
@@ -139,6 +145,7 @@ final class BuildSite {
         @Nullable
         private UUID way;
         private boolean looked;
+        private boolean stanceDirty;
         private int shortOf;
 
         Piece(Layering.Work work, BuildAction action) {
@@ -260,10 +267,17 @@ final class BuildSite {
     private Map<BlockPos, BlockState> demolitionStates = Map.of();
     private final Map<BlockPos, BuildRefusal> refused = new LinkedHashMap<>();
     private final Set<BlockPos> told = new LinkedHashSet<>();
-    private long geometryVersion;
+    private final Map<UUID, BlockWatch.Handle> stanceWatches = new HashMap<>();
+    private final Map<UUID, BlockWatch.Handle> wayWatches = new HashMap<>();
+    private final Map<UUID, BlockWatch.Handle> raiseWatches = new HashMap<>();
+    private final Set<UUID> dirtyRaises = new HashSet<>();
+    private long facilityRevision = -1;
+    private boolean terrainChanged;
+    private boolean ownershipChanged;
+    private Set<BlockPos> wayReads;
     private final ConcurrentLinkedQueue<Heard> endings = new ConcurrentLinkedQueue<>();
     @Nullable
-    private BlockChanges.Heard listening;
+    private BlockWatch.Handle listening;
     @Nullable
     private ResourceKey<Level> dimension;
     private Optional<BuildOrderView> progress = Optional.empty();
@@ -427,6 +441,7 @@ final class BuildSite {
     void begin(ServerLevel level, Set<BlockPos> met, Set<Joint> metJoints) {
         dimension = level.dimension();
         standing = level;
+        listen(level);
         met.forEach(cell -> latched.add(cell.offset(target.storageOrigin())));
         for (Map.Entry<BlockPos, BlockState> cell : target.cells().entrySet()) {
             if (!latched.contains(cell.getKey()) && level.hasChunkAt(cell.getKey())
@@ -489,6 +504,33 @@ final class BuildSite {
     }
 
     boolean advanceStart(ServerLevel level) {
+        if (!told.isEmpty()) {
+            boolean replan = told.stream().anyMatch(cell -> !latched.contains(cell));
+            for (BlockPos cell : told) {
+                if (level.isLoaded(cell) && (target.satisfied(level, cell) || preserved(level, cell))) {
+                    latched.add(cell);
+                }
+            }
+            told.clear();
+            if (replan) {
+                // Nothing has been submitted yet; discard the staging graph rather than publish work quoted from
+                // a world that has changed since its first read.
+                reopen.run();
+                reopen = () -> { };
+                held.clear();
+                openingNodes.clear();
+                keyed.clear();
+                nodeOf.clear();
+                waitsOn.clear();
+                pieceAt.clear();
+                joints.clear();
+                refused.clear();
+                openingPhase = 0;
+                openingIndex = 0;
+                planned = null;
+                planning = Layering.planning(level, target, latched, home());
+            }
+        }
         if (planned == null) {
             if (!planning.advance()) {
                 return false;
@@ -548,7 +590,6 @@ final class BuildSite {
         }
         release();
         lowerSpare(level);
-        listen(level);
         joinWhatIsLaid(level);
         planning = null;
         planned = null;
@@ -608,7 +649,7 @@ final class BuildSite {
         private final Set<UUID> batch;
         private final Map<ItemSpec, Long> brought = new LinkedHashMap<>();
         private final UUID first;
-        private long positionsAt;
+        private boolean positionsDirty;
         private long recheckPositionsAt;
         private boolean approachFailed;
         private int did;
@@ -658,7 +699,8 @@ final class BuildSite {
             needs.forEach(need -> brought.put(need.spec(), need.count()));
             Piece first = batch.getFirst();
             this.first = first.id();
-            positionsAt = geometryVersion;
+            first.stanceDirty = false;
+            positionsDirty = false;
             recheckPositionsAt = level.getGameTime() + GROUND_TICKS;
             this.spec = NodeSpec.of(id, BuildContent.ID,
                     new WorkSite.AtBlock(target.cell(first.work().focus())), positions, new Workload.Custom())
@@ -802,7 +844,7 @@ final class BuildSite {
         public Recourse failing(ServerLevel level, RefusalKind why) {
             if (why == LaborRefusal.NO_WAY_THERE) {
                 approachFailed = true;
-                positionsAt = NEVER;
+                positionsDirty = true;
             }
             return Recourse.FAIL;
         }
@@ -959,16 +1001,25 @@ final class BuildSite {
     }
 
     private Optional<Stances> positions(ServerLevel level, Piece piece) {
+        Set<BlockPos> reads = new HashSet<>();
+        java.util.function.Predicate<BlockPos> stands = feet -> {
+            reads.add(feet.immutable());
+            reads.add(feet.above());
+            reads.add(feet.below());
+            return SiteApproach.stands(level, feet, piece.cells());
+        };
         List<BlockPos> current = SiteApproach.stances(level, piece.work().focus(), piece.cells(),
-            piece.work().stances());
+            piece.work().stances(), stands);
         if (current.isEmpty()) {
-            // A high piece may still be worked from the ground below while its access scaffold is raised.
-            current = piece.work().stances().stream()
-                .filter(feet -> SiteApproach.stands(level, feet, piece.cells())).toList();
+            current = piece.work().stances().stream().filter(stands).toList();
         }
         if (current.isEmpty()) {
-            current = SiteApproach.below(piece.work().focus(), feet -> SiteApproach.stands(level, feet, piece.cells()));
+            current = SiteApproach.below(piece.work().focus(), stands);
         }
+        watch(stanceWatches, piece.id(), level, reads, geometryInterest(), () -> {
+            terrainChanged = true;
+            piece.stanceDirty = true;
+        });
         return Stances.of(level, current);
     }
 
@@ -998,10 +1049,11 @@ final class BuildSite {
             }
             Piece first = stay.batch.stream().map(live::get).filter(java.util.Objects::nonNull).findFirst()
                 .orElse(null);
-            if (first == null || stay.positionsAt == geometryVersion && stay.first.equals(first.id())) {
+            if (first == null || !stay.positionsDirty && !first.stanceDirty && stay.first.equals(first.id())) {
                 continue;
             }
-            stay.positionsAt = geometryVersion;
+            stay.positionsDirty = false;
+            first.stanceDirty = false;
             stay.recheckPositionsAt = level.getGameTime() + GROUND_TICKS;
             if (stay.first.equals(first.id())) {
                 boolean usable = stay.spec().stances().cells().stream()
@@ -1107,7 +1159,11 @@ final class BuildSite {
             }
             Stay stay = new Stay(level, batch, positions.get());
             stays.put(stay.id(), stay);
-            asks.submit(dimension, Grown.of(stay), this::ended);
+            Grown work = Grown.of(stay);
+            if (asks.hasFacility(order)) {
+                work = work.atFacility(order);
+            }
+            asks.submit(dimension, work, this::ended);
         }
     }
 
@@ -1461,8 +1517,7 @@ final class BuildSite {
             return;
         }
         BlockPos focus = piece.work().focus();
-        if (raised.stream().anyMatch(way -> Math.abs(way.column().getFirst().getX() - focus.getX()) <= WAY_APART
-            && Math.abs(way.column().getFirst().getZ() - focus.getZ()) <= WAY_APART)) {
+        if (raised.stream().anyMatch(way -> serves(way, focus))) {
             return;
         }
         // Look ahead within this patch so an early low layer does not receive a column that is already too
@@ -1620,29 +1675,56 @@ final class BuildSite {
         accessAt = now;
         tell(level);
         boolean changed = false;
+        trackRaises(level);
         if (accessOrigin != null) {
-            // A neighboring street may have occupied a proposed access column while its order was waiting.
-            // Discard an unraised, now blocked request, so its dependent pieces can look for a fresh approach.
-            for (Piece piece : List.copyOf(live.values())) {
-                if (piece.doing != null || piece.work().id() >= 0) {
-                    continue;
-                }
-                var step = piece.work().step().filter(work -> work.kind() == BuildJob.Kind.RAISE);
-                if (step.isEmpty() || step.get().after().keySet().stream().anyMatch(cell ->
-                        temporary.contains(target.cell(cell))) || step.get().after().keySet().stream().allMatch(cell ->
-                        clearFor(level, cell))) {
-                    continue;
-                }
-                live.remove(piece.id());
-                raised.removeIf(way -> way.column().contains(step.get().focus()));
-                for (Piece dependent : live.values()) {
-                    if (piece.id().equals(dependent.way)) {
-                        dependent.way = null;
-                        dependent.looked = false;
-                    }
-                }
-                changed = true;
+            long revision = FacilityChanges.revision(level);
+            if (facilityRevision != revision) {
+                facilityRevision = revision;
+                dirtyRaises.addAll(raiseWatches.keySet());
+                live.values().forEach(piece -> piece.looked = false);
             }
+        }
+        if (ownershipChanged) {
+            ownershipChanged = false;
+            for (Piece piece : List.copyOf(live.values())) {
+                if (piece.doing == null && piece.work().step().filter(step -> step.kind() == BuildJob.Kind.LOWER
+                        && (step.after().keySet().stream().noneMatch(cell -> temporary.contains(target.cell(cell)))
+                            || step.after().keySet().stream().anyMatch(cell -> !temporary.contains(target.cell(cell))
+                                && level.isLoaded(cell) && level.getBlockState(cell).is(Blocks.SCAFFOLDING))))
+                        .isPresent()) {
+                    live.remove(piece.id());
+                    changed = true;
+                }
+            }
+        }
+        // A neighboring street may have occupied a proposed access column while its order was waiting.
+        // Discard an unraised, now blocked request, so its dependent pieces can look for a fresh approach.
+        for (Piece piece : List.copyOf(live.values())) {
+            if (piece.doing != null || piece.work().id() >= 0 || !dirtyRaises.remove(piece.id())) {
+                continue;
+            }
+            var step = piece.work().step().filter(work -> work.kind() == BuildJob.Kind.RAISE);
+            if (step.isEmpty() || step.get().after().keySet().stream().anyMatch(cell ->
+                    temporary.contains(target.cell(cell))) || step.get().after().keySet().stream().allMatch(cell ->
+                    clearFor(level, cell))) {
+                continue;
+            }
+            live.remove(piece.id());
+            raised.removeIf(way -> {
+                if (!way.column().contains(step.get().focus())) {
+                    return false;
+                }
+                live.values().stream().filter(dependent -> near(way, dependent.work().focus()))
+                    .forEach(dependent -> dependent.looked = false);
+                return true;
+            });
+            for (Piece dependent : live.values()) {
+                if (piece.id().equals(dependent.way)) {
+                    dependent.way = null;
+                    dependent.looked = false;
+                }
+            }
+            changed = true;
         }
         if (latched.size() == target.cells().size() && joined.containsAll(target.joints())) {
             for (Piece piece : List.copyOf(live.values())) {
@@ -1719,13 +1801,7 @@ final class BuildSite {
             piece.looked = true;
             looked++;
             BlockPos focus = piece.work().focus();
-            boolean served = false;
-            for (Raised way : raised) {
-                BlockPos foot = way.column().getFirst();
-                served |= Math.abs(foot.getX() - focus.getX()) <= WAY_APART
-                    && Math.abs(foot.getZ() - focus.getZ()) <= WAY_APART;
-            }
-            if (served) {
+            if (raised.stream().anyMatch(way -> serves(way, focus))) {
                 continue;
             }
             Optional<List<BlockPos>> column = way(level, piece);
@@ -1748,6 +1824,18 @@ final class BuildSite {
         return changed;
     }
 
+    private static boolean near(Raised way, BlockPos focus) {
+        BlockPos foot = way.column().getFirst();
+        return Math.abs(foot.getX() - focus.getX()) <= WAY_APART
+            && Math.abs(foot.getZ() - focus.getZ()) <= WAY_APART;
+    }
+
+    private boolean serves(Raised way, BlockPos focus) {
+        return near(way, focus) && (way.column().stream().allMatch(cell -> temporary.contains(target.cell(cell)))
+            || live.values().stream().anyMatch(piece -> piece.work().step().filter(step ->
+                step.kind() == BuildJob.Kind.RAISE && step.after().containsKey(way.column().getFirst())).isPresent()));
+    }
+
     private boolean neededForReturn(ServerLevel level, Step step) {
         List<BlockPos> column = List.copyOf(step.after().keySet());
         if (column.isEmpty()) {
@@ -1765,7 +1853,15 @@ final class BuildSite {
     // piece, up from the nearest floor through open air to just under it. None when there is somewhere to stand
     // within a few blocks under the piece, or no open column near it.
     private Optional<List<BlockPos>> way(ServerLevel level, Piece piece) {
-        return way(level, piece.work().focus(), false);
+        Set<BlockPos> reads = new HashSet<>();
+        wayReads = reads;
+        try {
+            return way(level, piece.work().focus(), false);
+        } finally {
+            wayReads = null;
+            watch(wayWatches, piece.id(), level, reads, geometryInterest() | Interests.NON_AIR,
+                () -> piece.looked = false);
+        }
     }
 
     private Optional<List<BlockPos>> way(ServerLevel level, BlockPos focus, boolean access) {
@@ -1783,6 +1879,8 @@ final class BuildSite {
                 List<BlockPos> column = new ArrayList<>();
                 BlockPos cell = focus.offset(dx, -1, dz);
                 // A floor level with the piece, or just under it, is somewhere to do it from: no scaffold is wanted.
+                readWay(cell);
+                readWay(cell.above());
                 if (level.getBlockState(cell).isFaceSturdy(level, cell, Direction.UP)
                         && level.getBlockState(cell.above()).getCollisionShape(level, cell.above()).isEmpty()
                         && (accessOrigin == null || bases.contains(cell.above()))) {
@@ -1799,6 +1897,7 @@ final class BuildSite {
                     column.add(cell);
                     cell = cell.below();
                 }
+                readWay(cell);
                 if (column.size() >= TALLEST_WAY || !level.getBlockState(cell).isFaceSturdy(level, cell,
                     Direction.UP) || (accessOrigin != null && !bases.contains(cell.above()))) {
                     continue;
@@ -1824,7 +1923,7 @@ final class BuildSite {
             return Optional.of(List.copyOf(best.reversed()));
         }
         return ScaffoldAccess.find(level, focus, cell -> clearFor(level, cell), access ? 1 : WAY_DROP, TALLEST_WAY,
-            cell -> accessOrigin == null || bases.contains(cell))
+            cell -> accessOrigin == null || bases.contains(cell), this::readWay)
             .filter(column -> column.getFirst().getY() <= highestBase);
     }
 
@@ -1837,7 +1936,13 @@ final class BuildSite {
         pending.add(accessOrigin);
         while (!pending.isEmpty()) {
             BlockPos at = pending.removeFirst();
-            if (at.distManhattan(accessOrigin) > 16 || !level.hasChunkAt(at)
+            if (at.distManhattan(accessOrigin) > 16) {
+                continue;
+            }
+            readWay(at);
+            readWay(at.above());
+            readWay(at.below());
+            if (!level.hasChunkAt(at)
                     || !Footing.withFeetAt(level, at) || !reached.add(at)) {
                 continue;
             }
@@ -1853,6 +1958,7 @@ final class BuildSite {
 
     // Open air a scaffold may stand in: nothing there now, and nothing the order still has to put there.
     private boolean clearFor(ServerLevel level, BlockPos cell) {
+        readWay(cell);
         BlockState wanted = target.cells().get(cell);
         return level.hasChunkAt(cell) && level.getBlockState(cell).isAir()
             && (accessOrigin == null || !Facilities.protectedAt(level, cell))
@@ -2018,24 +2124,73 @@ final class BuildSite {
         return found;
     }
 
+    private static long geometryInterest() {
+        return Interests.SOLID | Interests.PASSABLE | Interests.SCAFFOLDING | Interests.FOOTING;
+    }
+
+    private void readWay(BlockPos cell) {
+        if (wayReads != null) {
+            wayReads.add(cell.immutable());
+        }
+    }
+
+    private static void watch(Map<UUID, BlockWatch.Handle> watches, UUID id, ServerLevel level,
+            Set<BlockPos> cells, long interest, Runnable dirty) {
+        var shape = BlockWatch.Shape.cells(cells);
+        var present = watches.get(id);
+        if (present == null) {
+            watches.put(id, BlockWatch.immediate(level, shape, interest, changes -> dirty.run()));
+        } else {
+            present.reshape(shape);
+        }
+    }
+
+    private void trackRaises(ServerLevel level) {
+        for (Piece piece : live.values()) {
+            if (!raiseWatches.containsKey(piece.id())) {
+                piece.work().step().filter(step -> step.kind() == BuildJob.Kind.RAISE).ifPresent(step -> {
+                    dirtyRaises.add(piece.id());
+                    watch(raiseWatches, piece.id(), level, step.after().keySet(), Interests.NON_AIR,
+                        () -> dirtyRaises.add(piece.id()));
+                });
+            }
+        }
+    }
+
+    private void pruneWatches(Map<UUID, BlockWatch.Handle> watches) {
+        watches.keySet().removeIf(id -> {
+            if (!live.containsKey(id) && !held.containsKey(id)) {
+                watches.get(id).close();
+                return true;
+            }
+            return false;
+        });
+    }
+
     private void listen(ServerLevel level) {
-        BlockPos min = null;
-        BlockPos max = null;
-        for (BlockPos cell : target.cells().keySet()) {
-            min = min == null ? cell : BlockPos.min(min, cell);
-            max = max == null ? cell : BlockPos.max(max, cell);
-        }
-        if (min != null) {
-            listening = BlockChanges.listen(level, BoundingBox.fromCorners(min, max).inflatedBy(5), cell -> {
-                told.add(cell);
-                geometryVersion++;
+        listening = BlockWatch.immediate(level, BlockWatch.Shape.cells(target.cells().keySet()),
+            Interests.ANY, changes -> {
+                for (var change : changes) {
+                    if (change.rebuild()) {
+                        target.cells().keySet().stream().filter(cell -> change.section() == null
+                            || change.section().equals(net.minecraft.core.SectionPos.of(cell))).forEach(told::add);
+                    } else {
+                        told.add(change.cell());
+                    }
+                }
             });
-        }
+    }
+
+    void scaffoldsChanged() {
+        ownershipChanged = true;
+        live.values().forEach(piece -> piece.looked = false);
+        terrainChanged = true;
     }
 
     void recheckRaised() {
         told.addAll(target.cells().keySet());
-        geometryVersion++;
+        scaffoldsChanged();
+        stays.values().forEach(stay -> stay.positionsDirty = true);
     }
 
     void ended(UUID node, Ending how) {
@@ -2084,12 +2239,13 @@ final class BuildSite {
         for (Heard heard; (heard = endings.poll()) != null; ) {
             changed |= end(level, heard);
         }
-        boolean geometryChanged = !told.isEmpty();
-        if (geometryChanged) {
+        boolean geometryChanged = terrainChanged || !told.isEmpty();
+        terrainChanged = false;
+        if (!told.isEmpty()) {
             Set<UUID> touched = new LinkedHashSet<>();
             for (BlockPos cell : List.copyOf(told)) {
                 BlockState wanted = target.cells().get(cell);
-                if (wanted != null && !latched.contains(cell)
+                if (wanted != null && level.isLoaded(cell) && !latched.contains(cell)
                     && (target.satisfied(level, cell) || preserved(level, cell))) {
                     latched.add(cell);
                     refused.remove(cell);
@@ -2118,6 +2274,11 @@ final class BuildSite {
             stays.keySet().forEach(asks::withdraw);
             stays.clear();
         }
+        trackRaises(level);
+        pruneWatches(stanceWatches);
+        pruneWatches(wayWatches);
+        pruneWatches(raiseWatches);
+        dirtyRaises.retainAll(raiseWatches.keySet());
         return changed;
     }
 
@@ -2351,6 +2512,10 @@ final class BuildSite {
         reopen = () -> { };
         stays.values().forEach(this::refund);
         stays.clear();
+        for (var watches : List.of(stanceWatches, wayWatches, raiseWatches)) {
+            watches.values().forEach(BlockWatch.Handle::close);
+            watches.clear();
+        }
         if (listening != null) {
             listening.close();
             listening = null;

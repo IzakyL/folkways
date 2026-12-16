@@ -63,6 +63,7 @@ public final class FacilityProtectionGameTests {
         Crop crop = Crop.of(level, door, ResourceLocation.withDefaultNamespace("wheat")).orElseThrow();
         var zone = Proxies.of(ZoneView.class, (proxy, method, args) -> switch (method.getName()) {
             case "cells" -> Set.of(door, lever.below());
+            case "id" -> new UUID(0, 1);
             default -> throw new AssertionError(method.getName());
         });
         PastDay made = new PastDay();

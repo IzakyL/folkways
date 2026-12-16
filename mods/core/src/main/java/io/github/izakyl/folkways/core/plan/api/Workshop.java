@@ -31,6 +31,42 @@ public interface Workshop extends Refinement {
         return Optional.empty();
     }
 
+    default Optional<UUID> facilityId() {
+        return facilityDetails().map(FacilityDetails::id);
+    }
+
+    default Workshop atFacility(UUID facility) {
+        return new Located(this, facility);
+    }
+
+    record Located(Workshop workshop, UUID facility) implements Workshop {
+        public UUID key() { return workshop.key(); }
+
+        public ResourceLocation id() { return workshop.id(); }
+
+        public WorkSite site() { return workshop.site(); }
+
+        public Optional<UUID> facilityId() { return Optional.of(facility); }
+
+        public Optional<FacilityDetails> facilityDetails() { return workshop.facilityDetails(); }
+
+        public Optional<UUID> bearer() { return workshop.bearer(); }
+
+        public boolean alike() { return workshop.alike(); }
+
+        public List<Change> options(Intent intent, Grown graph) { return workshop.options(intent, graph); }
+
+        public List<WorkshopRecipes.Recipe> recipes(Set<ItemSpec> products) { return workshop.recipes(products); }
+
+        public Optional<CompoundTag> saveWork(Grown work, List<Hold> holds, HolderLookup.Provider registries) {
+            return workshop.saveWork(work, holds, registries);
+        }
+
+        public Optional<Change> resumeWork(CompoundTag data, HolderLookup.Provider registries) {
+            return workshop.resumeWork(data, registries);
+        }
+    }
+
     /** Optional durable continuation of an accepted external recipe, including its original operating supplies. */
     default Optional<CompoundTag> saveWork(Grown work, List<Hold> holds, HolderLookup.Provider registries) {
         return Optional.empty();

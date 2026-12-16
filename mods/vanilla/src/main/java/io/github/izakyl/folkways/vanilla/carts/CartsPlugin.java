@@ -50,6 +50,7 @@ public final class CartsPlugin {
         bus.addListener(Declaring.class, event -> {
             event.locomotion(Carting.INSTANCE);
             event.colony(OWNER, scope -> {
+                scope.activeWhileHeld(OWNER, LINE);
                 CartPresence presence = new CartPresence(scope.colony(), scope.server());
                 CartLines lines = new CartLines(scope.colony());
                 scope.watch(OWNER, presence);

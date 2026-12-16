@@ -23,6 +23,6 @@ abstract class BlockEntityUpgradeMixin {
     private void folkways$stamp(HolderLookup.Provider registries, CallbackInfoReturnable<CompoundTag> callback) {
         BlockEntity self = (BlockEntity) (Object) this;
         RawUpgrades.stamp(callback.getReturnValue(),
-            RawUpgrades.ownId(BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(self.getType()).toString()));
+            RawUpgrades.ownId(BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(self.getType())));
     }
 }

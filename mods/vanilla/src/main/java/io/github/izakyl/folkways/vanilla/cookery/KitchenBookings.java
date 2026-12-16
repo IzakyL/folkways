@@ -1,8 +1,10 @@
 package io.github.izakyl.folkways.vanilla.cookery;
 
+import io.github.izakyl.folkways.core.plan.api.Grown;
 import io.github.izakyl.folkways.core.resident.api.RefusalKind;
 import io.github.izakyl.folkways.core.work.api.Ending;
 import io.github.izakyl.folkways.core.work.api.Hold;
+import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -19,6 +21,7 @@ public final class KitchenBookings {
 
     private final Map<WorldPos, LinkedHashMap<UUID, Long>> turns = new LinkedHashMap<>();
     private final Map<WorldPos, Station> stations = new LinkedHashMap<>();
+    private final Map<WorldPos, UUID> facilities = new LinkedHashMap<>();
     private final Map<WorldPos, Set<Runnable>> withdrawn = new LinkedHashMap<>();
     private long epoch;
     private long revision;
@@ -32,11 +35,24 @@ public final class KitchenBookings {
         }
     }
 
+    public synchronized void admit(WorldPos at, UUID facility) {
+        admit(at);
+        facilities.put(at, facility);
+    }
+
+    // Bind the facility once when recovery is created, before its planned hook caches the goal.
+    public synchronized Grown recovery(WorldPos at, Node node) {
+        Grown goal = Grown.of(node);
+        UUID facility = facilities.get(at);
+        return facility == null ? goal : goal.atFacility(facility);
+    }
+
     public void withdraw(WorldPos at) {
         Set<Runnable> listeners;
         synchronized (this) {
             stations.put(at, new Station(++revision, false));
             turns.remove(at);
+            facilities.remove(at);
             listeners = withdrawn.remove(at);
         }
         if (listeners != null) {
@@ -178,6 +194,7 @@ public final class KitchenBookings {
             epoch = ++revision;
             turns.clear();
             stations.clear();
+            facilities.clear();
             listeners = withdrawn.values().stream().flatMap(Set::stream).toList();
             withdrawn.clear();
         }

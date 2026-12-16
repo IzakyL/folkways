@@ -23,6 +23,7 @@ public interface ColonyPanel {
         /** What needs the player's attention: refusals, stalls, missing supplies. */
         OVERVIEW,
         RESIDENTS,
+        FACILITIES,
         STOCK,
         /** Rows on the card of the module's own settings scope, under the settings its schema declares. */
         SETTINGS

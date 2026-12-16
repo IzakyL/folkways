@@ -171,11 +171,11 @@ test("every picker dialog on camera", async ({}, testInfo) => {
     };
     const token = (id: string) => id.replace(/^folkways\./, "").replace(/[^a-z0-9_.-]/gi, "_");
 
+    // The empty and narrow selector are already photographed in picker-shots.
     await scene("selector-window", async () => {
       await client.run(OPEN_SELECTOR);
       await settle();
       await expectPicker("SelectorWindow");
-      await shot("selector-window", "SelectorWindow: the independent item picker, every item filed by mod");
       await typeIntoElement(client, { id: "folkways.selector.search" }, "oak");
       await settle();
       await shot("selector-window-search", "SelectorWindow: a search for oak");
@@ -236,6 +236,7 @@ test("every picker dialog on camera", async ({}, testInfo) => {
       });
     }
 
+    // The state tour in picker-shots owns the folder and search screenshots.
     await scene("settings-tools", async () => {
       await panel();
       await clickTab(client, "folkways.tab.settings");
@@ -244,10 +245,8 @@ test("every picker dialog on camera", async ({}, testInfo) => {
       await click("folkways.card.items.tool");
       await expectPicker("tools");
       await click("folkways.selector.folder.minecraft");
-      await shot("settings-tools-folder", "SettingsPage tools: the minecraft folder opened, a folder per tag");
       await typeIntoElement(client, { id: "folkways.selector.search" }, "@minecraft *_planks");
       await settle();
-      await shot("settings-tools-search", "SettingsPage tools: a search with Add as a rule");
     });
 
     await scene("rule-tooltip", async () => {
@@ -288,9 +287,8 @@ test("every picker dialog on camera", async ({}, testInfo) => {
         await openCardOf(server, client, player, zone.id);
         await waitForPresent(server, client, opener);
         await click(opener);
-        const picker = await expectPicker(opener);
-        await shot(`zone-settings-${token(kind)}-${token(opener)}`,
-          `Facility card for ${kind}: ${opener} opens ${picker}`, { zone });
+        // picker-shots photographs these same two controls and their selection states.
+        await expectPicker(opener);
         await closePickers();
         await screen.dismiss(client);
         await settle();
@@ -367,7 +365,6 @@ test("every picker dialog on camera", async ({}, testInfo) => {
       await client.run(OPEN_SELECTOR);
       await settle();
       await expectPicker("narrow selector");
-      await shot("narrow-selector-window", "Narrow: SelectorWindow inside a 640x800 window at GUI scale 2");
       await click("folkways.selector.close");
     });
     run.note("failures", failures);

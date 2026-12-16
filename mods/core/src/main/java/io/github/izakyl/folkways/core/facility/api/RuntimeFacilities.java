@@ -41,6 +41,10 @@ public final class RuntimeFacilities {
         SOURCES.add(source);
     }
 
+    static boolean hasSources() {
+        return !SOURCES.isEmpty();
+    }
+
     static Map<String, RuntimeFacility> loaded(MinecraftServer server, Colony colony) {
         Map<String, RuntimeFacility> facilities = new LinkedHashMap<>();
         if (SOURCES.isEmpty()) {

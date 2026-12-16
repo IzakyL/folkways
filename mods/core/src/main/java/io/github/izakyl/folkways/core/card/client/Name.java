@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.card.client;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import java.util.List;
 import javax.annotation.Nullable;
@@ -94,7 +95,7 @@ final class Name extends UIElement {
             - Math.round(getPositionX())) - keyRoom(font))) : lines;
         for (int line = 0; line < shown.size(); line++) {
             FormattedCharSequence words = shown.get(line);
-            graphics.drawString(font, words, x, y + 2 + line * 10, CardInk.ink(this, Rows.INK), false);
+            graphics.drawString(font, words, x, y + 2 + line * 10, Rows.INK, false);
             textWidth = Math.max(textWidth, font.width(words));
         }
         if (!key.isEmpty()) {
@@ -102,8 +103,8 @@ final class Name extends UIElement {
             graphics.pose().pushPose();
             graphics.pose().translate(x + textWidth + 4, y + 3, 200);
             graphics.pose().scale(scale, scale, 1);
-            graphics.fill(-1, -1, font.width(key), 8, 0xC0201810);
-            graphics.drawString(font, key, 0, 0, 0xFFFFE29A, false);
+            graphics.fill(-1, -1, font.width(key), 8, Inks.KEY_TAB);
+            graphics.drawString(font, key, 0, 0, Inks.TEXT, false);
             graphics.pose().popPose();
         }
     }

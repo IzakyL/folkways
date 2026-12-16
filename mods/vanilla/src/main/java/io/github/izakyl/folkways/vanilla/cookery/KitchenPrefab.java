@@ -33,6 +33,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
  * A kitchen appliance as a prefab facility: recognised by its block, worked from its Core control, and run on demand.
@@ -135,8 +136,8 @@ public record KitchenPrefab(UUID id, WorldPos site, Appliance appliance,
             this.changed = changed;
         }
 
-        void admit(WorldPos at) {
-            bookings.admit(at);
+        void admit(WorldPos at, UUID facility) {
+            bookings.admit(at, facility);
         }
 
         void withdraw(WorldPos at) {
@@ -149,6 +150,12 @@ public record KitchenPrefab(UUID id, WorldPos site, Appliance appliance,
     }
 
     public interface Appliance {
+        default BoundingBox approachBounds(ServerLevel level, WorldPos at) {
+            BlockPos cell = at.block(level);
+            return BoundingBox.fromCorners(
+                cell.offset(-6, -6, -6), cell.offset(6, 6, 6));
+        }
+
         boolean matches(BlockState state);
 
         default List<RecipeType<?>> recipeTypes() {

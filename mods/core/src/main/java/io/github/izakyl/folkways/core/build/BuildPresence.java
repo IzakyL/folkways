@@ -130,6 +130,11 @@ public final class BuildPresence implements GhostSource {
             }
 
             @Override
+            public boolean hasFacility(UUID order) {
+                return operation(order).isPresent();
+            }
+
+            @Override
             public void submit(ResourceKey<Level> dimension, Grown work, BiConsumer<UUID, Ending> ended) {
                 colony.submit(BuildContent.ID, dimension, work, ended);
             }
@@ -180,6 +185,7 @@ public final class BuildPresence implements GhostSource {
         for (Reader entry : saved.requiredChildren("carvingCaches")) {
             cacheOf(entry.uuid(TAG_ORDER).orElseThrow()).load(entry);
         }
+        temporary.values().forEach(scaffolds -> scaffolds.observe(server));
     }
 
     boolean buildingAt(ServerLevel level, WorldPos at) {
@@ -554,9 +560,9 @@ public final class BuildPresence implements GhostSource {
         FacilityDeclarations.refresh(colony, server);
         Buildings.retryMaintenance(colony, server);
         settle(server);
+        Buildings.survey(colony, server);
         if (tallying.due(server)) {
             tally(server);
-            Buildings.survey(colony, server);
         }
         if (unkept) {
             unkept = false;
@@ -772,7 +778,17 @@ public final class BuildPresence implements GhostSource {
     }
 
     private TemporaryScaffolds scaffoldsOf(UUID order) {
-        return temporary.computeIfAbsent(order, id -> new TemporaryScaffolds(this::keep));
+        return temporary.computeIfAbsent(order, id -> {
+            TemporaryScaffolds scaffolds = new TemporaryScaffolds(() -> {
+                keep();
+                BuildSite site = sites.get(order);
+                if (site != null) {
+                    site.scaffoldsChanged();
+                }
+            });
+            scaffolds.observe(server);
+            return scaffolds;
+        });
     }
 
     boolean openOrder(UUID order) {
@@ -858,7 +874,10 @@ public final class BuildPresence implements GhostSource {
                     notifyBuilt(player, completed));
             });
         refund(order);
-        temporary.remove(order);
+        TemporaryScaffolds scaffolds = temporary.remove(order);
+        if (scaffolds != null) {
+            scaffolds.close();
+        }
         cancelled.remove(order);
         book.removeBuildOrder(order);
         retire(order);
@@ -890,6 +909,7 @@ public final class BuildPresence implements GhostSource {
     }
 
     public void closed(Closing why) {
+        temporary.values().forEach(TemporaryScaffolds::close);
         Buildings.unload(colony, server);
         FacilityDeclarations.unload(colony, server);
         opening.values().forEach(BuildSite::forget);
@@ -1002,6 +1022,16 @@ public final class BuildPresence implements GhostSource {
                 level.registryAccess())));
         }
         return List.copyOf(placards);
+    }
+
+    List<Set<BlockPos>> excavations(ServerLevel level) {
+        return book.allBuildOrders().stream()
+            .filter(order -> !cancelled.contains(order.id()) && order.anchor().in(level))
+            .flatMap(order -> book.blueprint(order.blueprintId()).stream().map(drawing -> drawing.blocks().stream()
+                .filter(block -> block.state().isAir())
+                .map(block -> order.anchor().block(level).offset(block.offset()))
+                .collect(java.util.stream.Collectors.toSet())))
+            .filter(cells -> !cells.isEmpty()).toList();
     }
 
     List<Commissioning.Order> orders() {

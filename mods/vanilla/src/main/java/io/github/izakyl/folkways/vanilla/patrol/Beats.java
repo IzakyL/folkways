@@ -6,6 +6,10 @@ import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.front.api.FrontView;
 import io.github.izakyl.folkways.core.front.api.PathView;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
+import io.github.izakyl.folkways.vanilla.world.GeometryCache;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import java.util.Set;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -29,12 +33,17 @@ final class Beats {
     }
 
     static Map<UUID, List<Stop>> charted(FrontView front, ServerLevel level) {
+        return charted(front, level, null, null);
+    }
+
+    static Map<UUID, List<Stop>> charted(FrontView front, ServerLevel level,
+            GeometryCache<WorldPos, Optional<BlockPos>> cache, Set<WorldPos> active) {
         Map<UUID, List<Stop>> found = new LinkedHashMap<>();
         for (PathView path : front.paths()) {
             if (!path.delegation().equals(PatrolContent.BEAT) || !path.dimension().equals(level.dimension())) {
                 continue;
             }
-            List<Stop> stops = along(level, path.points());
+            List<Stop> stops = along(level, path.points(), cache, active);
             if (!stops.isEmpty()) {
                 found.put(path.id(), stops);
             }
@@ -43,6 +52,11 @@ final class Beats {
     }
 
     static List<Stop> along(ServerLevel level, List<BlockPos> points) {
+        return along(level, points, null, null);
+    }
+
+    static List<Stop> along(ServerLevel level, List<BlockPos> points,
+            GeometryCache<WorldPos, Optional<BlockPos>> cache, Set<WorldPos> active) {
         int spacing = Math.max(MIN_SPACING, FolkwaysVanillaConfig.patrolWardRadius());
         List<BlockPos> marks = new ArrayList<>();
         marks.add(points.getFirst());
@@ -62,7 +76,16 @@ final class Beats {
         List<Stop> stops = new ArrayList<>(marks.size());
         BlockPos last = null;
         for (BlockPos mark : marks) {
-            Optional<BlockPos> feet = feetNear(level, mark);
+            Optional<BlockPos> feet;
+            if (cache == null) {
+                feet = feetNear(level, mark);
+            } else {
+                WorldPos key = WorldPos.of(level, mark);
+                active.add(key);
+                feet = cache.get(key, level, mark,
+                    () -> BlockWatch.Shape.box(BoundingBox.fromCorners(mark.below(4), mark.above(5))),
+                    GeometryCache.FOOTING, () -> feetNear(level, mark));
+            }
             if (feet.isEmpty() || feet.get().equals(last)) {
                 continue;
             }

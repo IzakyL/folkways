@@ -50,6 +50,11 @@ export async function followCamera(scene: MountedScene, options: {
   return { metrics, frames };
 }
 
+/** Hands the camera back once a follow's clip is over, so the next shot's camera is not held at the last pose. */
+export async function releaseFollow(client: MountedScene["client"]) {
+  await client.run(FOLLOW, { action: "release" });
+}
+
 const FOLLOW = defineTask<Record<string, any>, Frame[]>({
   name: "folkways.promo.smooth-follow",
   side: "client",
@@ -80,6 +85,8 @@ if (a.string("action").equals("start")) {
     track.aim = true;
 } else if (a.string("action").equals("brake")) {
     track.braking = true;
+} else if (a.string("action").equals("release")) {
+    View.releaseCamera();
 } else {
     // Keep coasting to rest through the clip's tail. Freezing this pose would introduce a velocity jump.
     track.recording = false;

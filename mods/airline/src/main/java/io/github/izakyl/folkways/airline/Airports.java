@@ -3,7 +3,6 @@ package io.github.izakyl.folkways.airline;
 import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -14,6 +13,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 public final class Airports {
@@ -71,6 +71,11 @@ public final class Airports {
         SCANNERS.computeIfAbsent(level.getServer(), ignored -> new Scanning()).request(level, tower);
     }
 
+    // The setter observer only queues a known survey; world validation is done when the queue is serviced.
+    static void noteChange(ServerLevel level, BlockPos tower) {
+        SCANNERS.computeIfAbsent(level.getServer(), ignored -> new Scanning()).request(level, tower);
+    }
+
     // Package-local lifecycle seam: fixtures can cancel only their own outstanding survey.
     static void cancelSurvey(ServerLevel level, BlockPos tower) {
         Scanning scanner = SCANNERS.get(level.getServer());
@@ -79,6 +84,7 @@ public final class Airports {
             scanner.queue.removeIf(address::equals);
             scanner.pending.remove(address);
             if (scanner.active != null && scanner.active.level() == level && scanner.active.tower().equals(tower)) {
+                scanner.active.closeWatch();
                 scanner.active = null;
             }
         }
@@ -121,6 +127,27 @@ public final class Airports {
         return scanner == null ? new TickWork(server.getTickCount(), 0, 0, 0, 0, 0) : scanner.lastWork;
     }
 
+    static void unload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            Scanning scanner = SCANNERS.get(level.getServer());
+            if (scanner != null) {
+                scanner.queue.removeIf(address -> address.level() == level);
+                scanner.pending.removeIf(address -> address.level() == level);
+                if (scanner.active != null && scanner.active.level() == level) {
+                    scanner.active.closeWatch();
+                    scanner.active = null;
+                }
+                if (scanner.rescanLevels != null) {
+                    scanner.rescanLevels.remove(level);
+                }
+                if (scanner.rescanLevel == level) {
+                    scanner.rescanLevel = null;
+                }
+            }
+            AirportRegistry.unload(level);
+        }
+    }
+
     static void stopped(ServerStoppedEvent event) {
         AirportRegistry.stopped(event);
         Scanning scanner = SCANNERS.remove(event.getServer());
@@ -142,7 +169,7 @@ public final class Airports {
         private final Set<Address> pending = new HashSet<>();
         private AirportScan active;
         private boolean rescanRequested;
-        private Iterator<ServerLevel> rescanLevels;
+        private ArrayDeque<ServerLevel> rescanLevels;
         private ServerLevel rescanLevel;
         private BlockPos rescanAfter;
         private boolean rescanTurn = true;
@@ -185,11 +212,12 @@ public final class Airports {
         private void rescanStep(MinecraftServer server) {
             if (rescanLevels == null) {
                 rescanRequested = false;
-                rescanLevels = server.getAllLevels().iterator();
+                rescanLevels = new ArrayDeque<>();
+                server.getAllLevels().forEach(rescanLevels::add);
             }
             if (rescanLevel == null) {
-                if (rescanLevels.hasNext()) {
-                    rescanLevel = rescanLevels.next();
+                if (!rescanLevels.isEmpty()) {
+                    rescanLevel = rescanLevels.removeFirst();
                     rescanAfter = null;
                 } else {
                     rescanLevels = null;
@@ -205,7 +233,10 @@ public final class Airports {
             rescanAfter = tower;
             rescanTowers++;
             if (validTower(rescanLevel, tower)) {
-                request(rescanLevel, tower);
+                if (registry.needsSurvey(tower)) {
+                    registry.changed(tower);
+                    request(rescanLevel, tower);
+                }
             } else if (rescanLevel.hasChunkAt(tower)) {
                 registry.remove(tower);
             }
@@ -233,9 +264,12 @@ public final class Airports {
                         AirportRegistry.of(active.level()).complete(active);
                     } else {
                         queue.addLast(new Address(active.level(), active.tower()));
+                        active.closeWatch();
                         active = null;
                         return;
                     }
+                } else {
+                    active.closeWatch();
                 }
                 pending.remove(new Address(active.level(), active.tower()));
                 active = null;

@@ -1,0 +1,17 @@
+{
+  "region": "facility",
+  "serves": [
+    "folkways_vanilla:herding"
+  ],
+  "criteria": [
+    "enclosure",
+    {
+      "scorer": "crowding",
+      "cells_per_point": 2
+    },
+    "water",
+    "shelter",
+    "grass"
+  ],
+  "delegation": "folkways_vanilla:pasture"
+}

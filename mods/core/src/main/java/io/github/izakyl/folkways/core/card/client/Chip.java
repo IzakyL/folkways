@@ -2,21 +2,22 @@ package io.github.izakyl.folkways.core.card.client;
 
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * One option of a choice, an oak tag butted against its fellows so the options read as one control: its icon, when it
- * has one, and its label. The chosen option is pressed in and ticked in green, as a switched-on setting is; the others
- * stand raised.
+ * One option of a choice, a glass button butted against its fellows so the options read as one control: its icon,
+ * when it has one, and its label. The chosen option is marked and ticked in green, as a switched-on setting is; the others
+ * stay plain glass.
  */
 final class Chip extends Button {
     private static final int PAD = 5;
-    private static final int INK = 0xFF2B1C12;
-    private static final int CHOSEN = 0xFF3D6429;
+    private static final int INK = Inks.TITLE;
+    private static final int CHOSEN = Inks.GOOD;
     private static final String TICK = "✓ ";
-    private static final int PALE = 0xFF8F7F62;
+    private static final int PALE = Inks.PALE;
     static final String CHOSEN_CLASS = "folkways_chosen";
     private final ItemStack icon;
     private final Component label;
@@ -29,7 +30,7 @@ final class Chip extends Button {
         this.icons = icons;
         this.chosen = chosen;
         noText();
-        addClass(CommandButton.PAPER);
+        addClass(CommandButton.PRESS);
         if (chosen) {
             addClass(CHOSEN_CLASS);
         }
@@ -53,7 +54,7 @@ final class Chip extends Button {
         int h = Math.round(height(icons));
         int at = x + PAD;
         var font = Minecraft.getInstance().font;
-        int color = CardInk.ink(this, !isActive() ? PALE : chosen ? CHOSEN : INK);
+        int color = !isActive() ? PALE : chosen ? CHOSEN : INK;
         graphics.flush();
         if (chosen) {
             graphics.drawString(font, TICK, at, y + (h - 8) / 2, color, false);

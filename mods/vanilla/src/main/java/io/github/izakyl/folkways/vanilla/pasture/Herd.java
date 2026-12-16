@@ -10,6 +10,8 @@ import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.core.front.api.FrontView;
 import io.github.izakyl.folkways.core.front.api.PastDay;
+import io.github.izakyl.folkways.vanilla.world.GeometryCache;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -64,17 +66,15 @@ final class Herd {
     private record Seen(WorldPos at, Pen pen, Enclosure enclosure, Stances footings) {
     }
 
-    private record Dropped(WorldPos at, Pen pen, Enclosure enclosure, Optional<Stances> footings) {
-    }
-
     private final Runnable changed;
 
     private final PastDay made;
 
     private final Map<UUID, Long> milked = new LinkedHashMap<>();
+    private final GeometryCache<UUID, Enclosure> penGeometry = new GeometryCache<>();
+    private final GeometryCache<UUID, Optional<Stances>> workGeometry = new GeometryCache<>();
     private final Map<UUID, Seen> seen = new LinkedHashMap<>();
     private final Set<UUID> gleanOrder = new TreeSet<>();
-    private final Map<UUID, Dropped> dropsSeen = new LinkedHashMap<>();
 
     private final Set<UUID> claimed = new LinkedHashSet<>();
     private final Map<UUID, Enclosure> surveyed = new LinkedHashMap<>();
@@ -143,9 +143,10 @@ final class Herd {
 
     void settle(long now) {
         enclosures = Map.copyOf(surveyed);
+        penGeometry.retain(surveyed::containsKey);
+        workGeometry.retain(claimed::contains);
         seen.keySet().retainAll(claimed);
         gleanOrder.retainAll(claimed);
-        dropsSeen.keySet().retainAll(claimed);
         boolean expired = false;
         for (Iterator<Map.Entry<UUID, Long>> records = milked.entrySet().iterator();
              records.hasNext(); ) {
@@ -187,7 +188,8 @@ final class Herd {
 
     // The same ground, kept as the same survey, so a workplace found on it still holds.
     private Enclosure surveyed(ServerLevel level, Pen pen) {
-        Enclosure now = Enclosure.survey(level, pen);
+        Enclosure now = penGeometry.tracked(pen.zone(), level, List.of(pen, pen.anchor().block(level)),
+            GeometryCache.FOOTING, reads -> Enclosure.survey(level, pen, reads));
         Enclosure before = enclosures.get(pen.zone());
         return now.equals(before) ? before : now;
     }
@@ -202,13 +204,24 @@ final class Herd {
     private boolean project(ServerLevel level, Pen pen, Enclosure enclosure, Entity beast) {
         UUID who = beast.getUUID();
         WorldPos at = WorldSpaces.at(beast);
-        Seen held = seen.get(who);
-        if (held != null && held.at().equals(at) && held.pen().equals(pen) && held.enclosure() == enclosure) {
-            return true;
-        }
-        Optional<Stances> cells = pen.workplaces(level, beast, at, enclosure);
+        Optional<Stances> cells = workplaces(level, pen, enclosure, beast, at);
         cells.ifPresentOrElse(where -> seen.put(who, new Seen(at, pen, enclosure, where)), () -> seen.remove(who));
         return cells.isPresent();
+    }
+
+    private Optional<Stances> workplaces(ServerLevel level, Pen pen, Enclosure enclosure, Entity subject,
+            WorldPos at) {
+        var cell = at.block(level);
+        Object configuration = enclosure.small() ? List.of(cell, pen, enclosure, subject.position())
+            : List.of(cell, pen, enclosure);
+        return workGeometry.get(subject.getUUID(), level, configuration,
+            () -> BlockWatch.Shape.around(List.of(cell), 7), GeometryCache.FOOTING,
+            () -> pen.workplaces(level, subject, at, enclosure));
+    }
+
+    void close() {
+        penGeometry.close();
+        workGeometry.close();
     }
 
     private Quarry quarry(ServerLevel level, Entity subject) {
@@ -247,12 +260,7 @@ final class Herd {
                 continue;
             }
             WorldPos at = position.get();
-            Dropped held = dropsSeen.get(id);
-            if (held == null || !held.at().equals(at) || !held.pen().equals(pen) || held.enclosure() != enclosure) {
-                held = new Dropped(at, pen, enclosure, pen.workplaces(level, drop, at, enclosure));
-                dropsSeen.put(id, held);
-            }
-            held.footings().ifPresent(where -> found.add(new Quarry(id, new WorkSite.AtEntity(id, at), where)));
+            workplaces(level, pen, enclosure, drop, at).ifPresent(where -> found.add(new Quarry(id, new WorkSite.AtEntity(id, at), where)));
         }
         return List.copyOf(found);
     }

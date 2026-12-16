@@ -18,14 +18,19 @@ public enum OptionalIntegrations {
     CREATE("create", "[6.0.7,7.0)"),
     CBC("createbigcannons", "[5.11.7]"),
     FIREFIGHTING("createfirefightingadd", "[0.2.3-beta,)"),
+    // Create Simulated, standalone or bundled with Create Aeronautics.
+    SIMULATED("simulated", "[1.3.2,)"),
     MODULAR_GOLEMS("modulargolems", "[3.1.43]"),
     EPIC_FIGHT("epicfight", "[21.17.3.1]"),
     CHISELS_AND_BITS("chiselsandbits", "[21.1.33]"),
     COOKERY("kaleidoscope_cookery", "[1.6.0-neoforge+mc1.21.1,)"),
     TAVERN("kaleidoscope_tavern", "[1.2.0-neoforge+mc1.21.1,)"),
+    // Orchard 0.0.2 reports itself as 1.0.0, and loads only beside Cookery and Tavern.
+    ORCHARD("kaleidoscope_orchard", "[1.0.0,)"),
     CARTS("astikorcartsredux", "[1.2.2,)"),
     TACZ("tacz", "[1.1.8,)"),
     SUPERB_WARFARE("superbwarfare", "[0.8.9.2,0.8.9.3)"),
+    JECHARACTERS("jecharacters", "[4.5,6)"),
     LET_IT_WALK("let_it_walk", "[0.1.5,0.2)");
 
     private static final Logger LOGGER = LoggerFactory.getLogger("folkways-integrations");
@@ -45,7 +50,8 @@ public enum OptionalIntegrations {
 
     public boolean enabled() {
         return Startup.DECISIONS.stream().anyMatch(decision -> decision.integration() == this && decision.reason() == null) && (this != TAVERN || COOKERY.enabled())
-            && (this != FIREFIGHTING && this != CBC || CREATE.enabled());
+            && (this != ORCHARD || TAVERN.enabled())
+            && (this != FIREFIGHTING && this != CBC && this != SIMULATED || CREATE.enabled());
     }
 
     public enum Reason {

@@ -19,6 +19,10 @@ path = "build/libs/folkways-core-*.jar"
 [mods.folkways_vanilla]
 path = "build/libs/folkways-vanilla-*.jar"
 
+[mods.folkways_talk]
+path = "build/libs/folkways-talk-*.jar"
+target = []
+
 [mods.folkways_assistant]
 path = "build/libs/folkways-assistant-*.jar"
 target = []
@@ -32,6 +36,12 @@ target = []
 [mods.kaleidoscope_tavern]
 url = "https://cdn.modrinth.com/data/r9RZvhiJ/versions/W9ILsQt7/kaleidoscopetavern-1.2.0-neoforge%2Bmc1.21.1.jar"
 sha512 = "2481f11727ee303004d2e849739651f63bc28493a79d2e6a784f45632fc92e27ce4a43cc3b08b71740aa1f2a1879c15cc097c65d7a95d9d642c4a9958df6c473"
+target = []
+
+# Optional fruit trees and berries, which need Cookery and Tavern beside them.
+[mods.kaleidoscope_orchard]
+url = "https://cdn.modrinth.com/data/UQJIT5UV/versions/knjmoq9K/kaleidoscope_orchard-0.0.2.jar"
+sha512 = "06308575755090a2b8c7cda4460db629836874aba08a6a9d9f5d072750082872eeac4b74a305bd4b87244d742904292d662dddd42fb27d4033cc810f5f377ea7"
 target = []
 
 # Chisels & Bits bundles Scena and its API/core; the extracted jars are compile-only fixtures.
@@ -98,7 +108,7 @@ url = "https://cdn.modrinth.com/data/u6dRKJwZ/versions/zHNxmOqp/jei-1.21.1-neofo
 sha512 = "27ce1556b304ecfa828f1440b6142d0672f285c860436182328e9dd3e7f8011d0f962109553a59b1944494af70f784b9b16ce626fd011cc9ee54cda39650a0f5"
 target = ["client"]
 
-# Optional display-text matching; compiled against, and installed only by the jech profile.
+# Compile against JEC 4 and its embedded PinIn. JEC 5 uses PhonIn instead.
 [mods.jecharacters]
 url = "https://mediafilez.forgecdn.net/files/9163/765/jecharacters-1.21.1-neoforge-4.5.30.jar"
 sha512 = "e30efe9687d36db5815d5aed7bbe8a143f15e8113310668985d0f26f279096606555e2c58765be56d8af2daa5a324c6db38696ea5933c78f6e29280aab6db3cc"
@@ -107,6 +117,11 @@ target = []
 [mods.pinin]
 from = "jecharacters"
 entry = "META-INF/jarjar/PinIn-*.jar"
+target = []
+
+[mods.jecharacters5]
+url = "https://mediafilez.forgecdn.net/files/10273/962/jecharacters-1.21.1-neoforge-5.0.1.jar"
+sha512 = "d6ea4900dcbd6f3364a0b35e5d01f2ee75adbdd7757d06051e509474c34423ae0a1c0cd1b794706a4ca96a2cc5871153077dea8c015a9cec326806867debf6c0"
 target = []
 
 [mods.modulargolems]
@@ -384,6 +399,34 @@ let_it_walk = { target = ["server", "client"] }
 kaleidoscope_cookery = { target = ["server", "client"] }
 kaleidoscope_tavern = { target = ["server", "client"] }
 
+# The resident life promo: Resident Talk with its LLM profiles, Kaleidoscope Cookery's appliances for the kitchen work,
+# Kaleidoscope Orchard's fruit trees and bushes, and Touhou Little Maid's Wine Fox look, on a Chinese client with the usual promo light, camera and sound.
+[profile.promo-talk.neoforge]
+jvm_args = ["-Xmx4G"]
+
+[profile.promo-talk.neoforge.server]
+world = "vanilla"
+properties = { "level-seed" = "folkways-promo", "view-distance" = "12", "spawn-monsters" = "false", "level-type" = "minecraft:flat", "generator-settings" = '{"biome":"minecraft:plains","features":false,"lakes":false,"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":3},{"block":"minecraft:grass_block","height":1}],"structure_overrides":[]}' }
+
+[profile.promo-talk.neoforge.client]
+game_args = ["--width", "1920", "--height", "1080"]
+options = { lang = "zh_cn", guiScale = "2", overrideWidth = "1920", overrideHeight = "1080", maxFps = "260", renderDistance = "12", graphicsMode = "1", entityShadows = "true", entityDistanceScaling = "4.0", biomeBlendRadius = "3", ao = "true", tutorialStep = "none", pauseOnLostFocus = "false", bobView = "false", fovEffectScale = "0.0", soundCategory_music = "0.0", soundCategory_record = "0.0", soundCategory_ambient = "0.0" }
+
+[profile.promo-talk.neoforge.client.display]
+device = "gpu"
+width = 1920
+height = 1080
+
+[profile.promo-talk.mods]
+folkways_talk = { target = ["server", "client"] }
+sodium = { target = ["client"] }
+iris = { target = ["client"] }
+kaleidoscope_cookery = { target = ["server", "client"] }
+touhou_little_maid = { target = ["server", "client"] }
+# The orchard scene's fruit trees and berry bushes; Orchard needs Tavern beside Cookery.
+kaleidoscope_tavern = { target = ["server", "client"] }
+kaleidoscope_orchard = { target = ["server", "client"] }
+
 # The promo profile with Touhou Little Maid installed on both sides, for the shot that shows its models lent to
 # residents as looks. Nothing else of it is used, and every other promo take stays without it. The game is in
 # Chinese, as the film's viewers read it.
@@ -466,6 +509,11 @@ create = { target = ["server", "client"] }
 [profile.maids.mods]
 touhou_little_maid = { target = ["server", "client"] }
 
+# Touhou Little Maid with Kaleidoscope Cookery, for residents filmed at the kitchen's own appliances.
+[profile.maids-cookery.mods]
+touhou_little_maid = { target = ["server", "client"] }
+kaleidoscope_cookery = { target = ["server", "client"] }
+
 # RTS selection and commands are part of Vanilla.
 [profile.rts.mods]
 folkways_vanilla = { target = ["server", "client"] }
@@ -484,6 +532,9 @@ appleskin = { target = ["server", "client"] }
 
 [profile.jech.mods]
 jecharacters = { target = ["client"] }
+
+[profile.jech5.mods]
+jecharacters5 = { target = ["client"] }
 
 # The e2e pair with Sable on both sides, for the aboard twin of each spec and the Sable-only specs.
 [profile.sable.mods]
@@ -1009,6 +1060,21 @@ device = "auto"
 width = 1280
 height = 900
 
+# Every content registration together: Airline's mods plus Create Aeronautics, whose bundled Simulated adds the
+# control hub blocks.
+[profile.content.mods]
+folkways_airline = { target = ["server", "client"] }
+sable = { target = ["server", "client"] }
+create-aeronautics = { target = ["server", "client"] }
+
+[profile.content.neoforge.client]
+options = { guiScale = "2", overrideWidth = "1280", overrideHeight = "900", lang = "zh_cn", tutorialStep = "none", pauseOnLostFocus = "false" }
+
+[profile.content.neoforge.client.display]
+device = "auto"
+width = 1280
+height = 900
+
 # Diesel flight verification only; excluded from default instances.
 
 # The airport and Superb Warfare vehicle promo: Airline's patterns and tower, Vanilla's vehicle units, and Distant Horizons.
@@ -1050,3 +1116,14 @@ astikorcartsredux = { target = ["server", "client"] }
 folkways_capture = { target = ["client"] }
 superbwarfare = { target = ["server", "client"] }
 kotlinforforge = { target = ["server", "client"] }
+
+[profile.talk.mods]
+folkways_talk = { target = ["server", "client"] }
+
+[mods.diorama]
+url = "https://cdn.modrinth.com/data/kwpTgbCk/versions/z0hfNJpM/diorama-0.13.0%2Bneoforge-1.21.1.jar"
+sha512 = "ace5743727a3840adcc6b796a8efc7f0d0be0ae6ec739ad4e1f4f7260bdb7544419e23547bc8ca9a701d033f476b5f08e65e295735343040c7e800284b6400b6"
+target = []
+
+[profile.diorama.mods]
+diorama = { target = ["client"] }

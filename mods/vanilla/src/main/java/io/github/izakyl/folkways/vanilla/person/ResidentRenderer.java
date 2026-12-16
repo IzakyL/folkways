@@ -23,14 +23,15 @@ import net.neoforged.fml.ModList;
  */
 @OnlyIn(Dist.CLIENT)
 public final class ResidentRenderer extends LivingEntityRenderer<ResidentEntity, HumanoidModel<ResidentEntity>> {
+    private final CastLineRenderer castLine = new CastLineRenderer();
     private final ResidentSkinRenderer skinBackend;
     private final EntityRenderer<ResidentEntity> modelBackend;
     private EntityRenderer<ResidentEntity> drawing;
 
     public ResidentRenderer(EntityRendererProvider.Context context) {
         super(context, new HumanoidModel<>(context.bakeLayer(ModelLayers.PLAYER)), 0.5F);
-        skinBackend = new ResidentSkinRenderer(context);
-        modelBackend = ModList.get().isLoaded("geckolib") ? ResidentGeoBackend.create(context) : null;
+        skinBackend = new ResidentSkinRenderer(context, castLine);
+        modelBackend = ModList.get().isLoaded("geckolib") ? ResidentGeoBackend.create(context, castLine) : null;
         drawing = skinBackend;
     }
 
@@ -38,8 +39,10 @@ public final class ResidentRenderer extends LivingEntityRenderer<ResidentEntity,
     public void render(ResidentEntity resident, float yaw, float partialTick, PoseStack pose,
             MultiBufferSource buffers, int light) {
         drawing = backendFor(resident);
+        castLine.begin(resident, pose);
         drawing.render(resident, yaw, partialTick, pose, buffers, light);
-        CastLineRenderer.render(resident, partialTick, pose, buffers, light, entityRenderDispatcher);
+        castLine.render(resident, partialTick, pose, buffers, light, entityRenderDispatcher,
+            drawing.getRenderOffset(resident, partialTick));
     }
 
     @Override

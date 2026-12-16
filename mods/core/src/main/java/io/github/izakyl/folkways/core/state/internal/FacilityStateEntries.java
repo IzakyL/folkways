@@ -11,6 +11,7 @@ import io.github.izakyl.folkways.core.facility.api.Contribution;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import io.github.izakyl.folkways.core.facility.api.Facilities;
 import io.github.izakyl.folkways.core.facility.api.FacilityDeclarations;
+import io.github.izakyl.folkways.core.facility.api.Operators;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.facility.api.Facility;
 import io.github.izakyl.folkways.core.facility.api.FacilityExtent;
@@ -154,6 +155,7 @@ public final class FacilityStateEntries {
         if (entry != null) {
             save(context.colony());
             if (entry.carrier()) {
+                Operators.removeFacility(context.colony(), entry.owner());
                 entry.at().level(context.server()).ifPresent(level ->
                     Facilities.unregister(level, context.colony().id(), entry.owner()));
             } else {

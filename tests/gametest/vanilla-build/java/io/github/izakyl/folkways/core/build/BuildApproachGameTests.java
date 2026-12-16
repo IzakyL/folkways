@@ -44,6 +44,27 @@ public final class BuildApproachGameTests {
         event.register(BuildApproachGameTests.class);
     }
 
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core")
+    public static void metDuringStagedOpening(GameTestHelper helper) {
+        floor(helper);
+        var level = helper.getLevel();
+        BlockPos goal = helper.absolutePos(new BlockPos(8, 2, 8));
+        var rig = new SiteRig(java.util.UUID.randomUUID(), target(level, Map.of(goal, Blocks.STONE.defaultBlockState())),
+            new TemporaryScaffolds(() -> { }));
+        try {
+            rig.site.begin(level, java.util.Set.of(), java.util.Set.of());
+            level.setBlockAndUpdate(goal, Blocks.STONE.defaultBlockState());
+            while (!rig.site.advanceStart(level)) {
+                // Finish the staged planning after the external change.
+            }
+            rig.site.tick(level);
+            helper.assertTrue(rig.site.complete(), "a target met between planning and opening is noticed");
+        } finally {
+            rig.site.close();
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 100)
     public static void aSiteTurnIsApproachedAtItsTasksWorkingPositions(GameTestHelper helper) {
         floor(helper);

@@ -163,6 +163,7 @@ public final class FacilityRetryGameTests {
         @SuppressWarnings("unchecked")
         void reload() {
             DefinedFacilities.install(Proxies.of(ColonyContext.class, (proxy, method, args) -> switch (method.getName()) {
+                case "activeWhileKept" -> null;
                 case "colony" -> gate.colony;
                 case "server" -> gate.level.getServer();
                 case "share" -> {

@@ -1,6 +1,5 @@
 package io.github.izakyl.folkways.core.shell.storage.sophisticated;
 
-import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.shell.mixin.BackpackInventoryProviderAccessor;
 import java.util.ArrayList;
@@ -114,6 +113,10 @@ final class ResidentBackpacks {
         if (!(event.getLevel() instanceof ServerLevel level) || level.getGameTime() % 40 != 0) {
             return;
         }
+        var bodies = LoadedBodies.in(level);
+        if (bodies.isEmpty()) {
+            return;
+        }
         Map<UUID, IBackpackWrapper> ids = new HashMap<>();
         if (!Config.SERVER.tickDedupeLogicDisabled.get()) {
             // Include players so a copied UUID cannot expose the same contents through both owners.
@@ -124,8 +127,8 @@ final class ResidentBackpacks {
                 });
             }
         }
-        for (var entity : level.getAllEntities()) {
-            Bodies.of(entity).ifPresent(body -> check(body, ids));
+        for (Body body : bodies) {
+            check(body, ids);
         }
     }
 

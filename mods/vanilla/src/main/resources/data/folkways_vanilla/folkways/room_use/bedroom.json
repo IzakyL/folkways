@@ -1,8 +1,0 @@
-{
-  "anchor": "#minecraft:beds",
-  "needs": [
-    "#folkways_core:housing/storage",
-    "#folkways_core:housing/lighting"
-  ],
-  "serves": "sleep"
-}

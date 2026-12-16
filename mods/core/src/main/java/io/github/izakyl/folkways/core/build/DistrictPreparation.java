@@ -10,6 +10,7 @@ import io.github.izakyl.folkways.core.build.district.DistrictKinds;
 import io.github.izakyl.folkways.core.build.district.DistrictPlan.Cell;
 import io.github.izakyl.folkways.core.build.district.Districts;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.colony.api.ColonyContext;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
 import java.util.Arrays;
 import java.util.EnumSet;
@@ -54,6 +55,12 @@ public final class DistrictPreparation {
     private final Colony colony;
     private final Map<UUID, Set<Stage>> ran = new HashMap<>();
     private final Map<UUID, District> plans = new HashMap<>();
+
+    // Preparation may need to file its first zone, or the next one after the previous zone retired.
+    public static void activate(ColonyContext scope) {
+        scope.activeWhileKept(Districts.ID, tag -> Districts.all(scope.colony()).stream()
+            .anyMatch(district -> DistrictKinds.find(district.kind()).filter(DistrictGroundwork::groundwork).isPresent()));
+    }
 
     public DistrictPreparation(Colony colony) {
         this.colony = colony;

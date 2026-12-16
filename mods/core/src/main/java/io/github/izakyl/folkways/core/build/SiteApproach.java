@@ -30,16 +30,21 @@ final class SiteApproach {
      */
     static List<BlockPos> stances(ServerLevel level, BlockPos focus, Set<BlockPos> changes,
             List<BlockPos> preferred) {
+        return stances(level, focus, changes, preferred, feet -> stands(level, feet, changes));
+    }
+
+    static List<BlockPos> stances(ServerLevel level, BlockPos focus, Set<BlockPos> changes,
+            List<BlockPos> preferred, Predicate<BlockPos> standing) {
         Set<BlockPos> candidates = new LinkedHashSet<>();
         for (BlockPos feet : preferred) {
-            if (Reach.withinReach(feet, focus) && stands(level, feet, changes)) {
+            if (Reach.withinReach(feet, focus) && standing.test(feet)) {
                 candidates.add(feet.immutable());
             }
         }
         Set<BlockPos> planned = Set.copyOf(candidates);
         for (BlockPos feet : BlockPos.betweenClosed(focus.offset(-SPAN, -SPAN, -SPAN),
                 focus.offset(SPAN, SPAN, SPAN))) {
-            if (Reach.withinReach(feet, focus) && stands(level, feet, changes)) {
+            if (Reach.withinReach(feet, focus) && standing.test(feet)) {
                 candidates.add(feet.immutable());
             }
         }

@@ -1,6 +1,8 @@
 package io.github.izakyl.folkways.vanilla.toms;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
+import io.github.izakyl.folkways.core.front.ui.screen.Window;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -13,14 +15,17 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 
-// The pieces the terminal's order windows are drawn with, after Tom's own: its 16px icon buttons, and grey vanilla
-// panels with dark unshadowed text.
+// The pieces the terminal's order windows are drawn with: Tom's own 16px icon buttons, on the dark glass plate every
+// Folkways window stands on, with light unshadowed text.
 @OnlyIn(Dist.CLIENT)
 final class TomsLook {
 
-    static final int TEXT = 0x404040;
-    static final int QUIET = 0x6B6B6B;
-    static final int WARN = 0xAA0000;
+    static final int TEXT = Inks.TEXT;
+    static final int TITLE = Inks.TITLE;
+    static final int QUIET = Inks.QUIET;
+    static final int WARN = Inks.BAD;
+    /** How tall the strip a window's title stands in is. */
+    static final int TITLE_HEIGHT = 18;
 
     private static final WidgetSprites SLOT_BUTTON = new WidgetSprites(
         ResourceLocation.fromNamespaceAndPath("toms_storage", "widget/slot_button"),
@@ -34,24 +39,17 @@ final class TomsLook {
         return ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "toms/" + name);
     }
 
-    /** A raised grey panel, as a vanilla container's background. */
+    /** A flat translucent plate, as in the overhead view. */
     static void panel(GuiGraphics graphics, int x, int y, int width, int height) {
         int right = x + width;
         int bottom = y + height;
-        graphics.fill(x + 1, y, right - 1, bottom, 0xFF000000);
-        graphics.fill(x, y + 1, right, bottom - 1, 0xFF000000);
-        graphics.fill(x + 1, y + 1, right - 1, bottom - 1, 0xFFC6C6C6);
-        graphics.fill(x + 1, y + 1, right - 3, y + 3, 0xFFFFFFFF);
-        graphics.fill(x + 1, y + 1, x + 3, bottom - 3, 0xFFFFFFFF);
-        graphics.fill(x + 3, bottom - 3, right - 1, bottom - 1, 0xFF555555);
-        graphics.fill(right - 3, y + 3, right - 1, bottom - 1, 0xFF555555);
+        graphics.fill(x, y, right, bottom, Math.round(Window.plateOpacity() * 255.0F) << 24);
     }
 
-    /** A sunken 18px slot whose 16px inside starts at x + 1, y + 1. */
+    /** A dark 18px well whose 16px inside starts at x + 1, y + 1. */
     static void slot(GuiGraphics graphics, int x, int y) {
-        graphics.fill(x, y, x + 18, y + 18, 0xFF373737);
-        graphics.fill(x + 1, y + 1, x + 18, y + 18, 0xFFFFFFFF);
-        graphics.fill(x + 1, y + 1, x + 17, y + 17, 0xFF8B8B8B);
+        graphics.fill(x, y, x + 18, y + 18, 0x50FFFFFF);
+        graphics.fill(x + 1, y + 1, x + 17, y + 17, 0x80000000);
     }
 
     /** A button drawn as one of Tom's 16px terminal buttons; its label is never drawn, only told. */
@@ -86,7 +84,7 @@ final class TomsLook {
         }
     }
 
-    /** A line of text that tests and narration can read by its label: dark, unshadowed, never pressed. */
+    /** A line of text that tests and narration can read by its label: unshadowed, never pressed. */
     static final class Text extends AbstractWidget {
         private final int color;
         private final boolean right;

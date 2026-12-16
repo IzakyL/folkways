@@ -1,0 +1,14 @@
+{
+  "translation": "folkways.trait.diligent",
+  "weights": {},
+  "modifiers": [
+    {
+      "op": "multiply",
+      "stat": "folkways_core:work_speed",
+      "value": 1.05
+    }
+  ],
+  "excludes": [
+    "folkways_vanilla:lazy"
+  ]
+}

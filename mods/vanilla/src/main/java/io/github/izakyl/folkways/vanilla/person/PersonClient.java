@@ -15,6 +15,7 @@ final class PersonClient {
 
     static void install(IEventBus modBus) {
         modBus.addListener(PersonClient::registerRenderers);
+        modBus.addListener(CastLineRenderer::install);
         modBus.addListener(PersonClient::addModelPack);
         modBus.addListener(ResidentsScene::declare);
         modBus.addListener(HouseholdScene::declare);

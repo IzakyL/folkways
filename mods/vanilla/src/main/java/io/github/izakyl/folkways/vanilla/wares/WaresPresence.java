@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.wares;
 
+import io.github.izakyl.folkways.vanilla.ApproachCache;
 import io.github.izakyl.folkways.core.facility.api.Contribution;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import io.github.izakyl.folkways.core.front.api.HoldingKind;
@@ -7,6 +8,7 @@ import io.github.izakyl.folkways.core.inventory.api.StoreWorkstations;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.KitProviders;
 
+import io.github.izakyl.folkways.vanilla.ApproachCache;
 import io.github.izakyl.folkways.core.colony.api.Closing;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
@@ -23,9 +25,6 @@ import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.plan.api.Grown;
 import io.github.izakyl.folkways.core.plan.api.Workshop;
 import io.github.izakyl.folkways.core.world.api.Stances;
-import io.github.izakyl.folkways.core.world.api.Reach;
-import io.github.izakyl.folkways.core.world.api.Stand;
-import io.github.izakyl.folkways.core.world.api.StandGeometry;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.front.api.GhostSource;
 import io.github.izakyl.folkways.core.front.api.Fronts;
@@ -52,6 +51,9 @@ import net.minecraft.world.level.block.state.BlockState;
 final class WaresPresence implements GhostSource, HoldingKind {
 
     private final Colony colony;
+    private final ApproachCache approaches = new ApproachCache();
+    private final ApproachCache storage = new ApproachCache();
+    private final Map<WorldPos, Block> stationBlocks = new LinkedHashMap<>();
 
     private final Sweep sweep;
 
@@ -86,6 +88,8 @@ final class WaresPresence implements GhostSource, HoldingKind {
     void refresh(MinecraftServer server) {
         RecipeIndex recipes = tenure.recipes();
         Optional<ItemSpec> fuel = fuel();
+        Set<WorldPos> candidates = new LinkedHashSet<>();
+        Set<WorldPos> stores = new LinkedHashSet<>();
         List<WorldPos> standing = new ArrayList<>();
         Set<StoreStation> provided = new LinkedHashSet<>();
         List<Upkeep.Cold> cold = new ArrayList<>();
@@ -101,18 +105,22 @@ final class WaresPresence implements GhostSource, HoldingKind {
                 StationPrefab prefab = nativeStation.get();
                 WorldPos at = prefab.site();
                 BlockState state = level.getBlockState(pos);
+                candidates.add(at);
+                Optional<Stances> footings = approaches.get(level, at);
+                if (footings.isEmpty()) {
+                    stations.remove(at);
+                    continue;
+                }
                 StationHost host = stations.get(at);
-                if (host == null) {
-                    Optional<Stances> footings = Stances.of(level, Reach.workableCells(level, pos));
-                    if (footings.isEmpty()) {
-                        continue;
-                    }
+                if (host == null || stationBlocks.get(at) != prefab.block() || !host.stances().equals(footings.get())) {
+                    stationBlocks.put(at, prefab.block());
                     host = prefab.host(footings.get(), spokenFor, kin, sweep::nudge);
                     stations.put(at, host);
                 }
                 for (Contribution projection : prefab.offering(host, recipes, fuel).projections(level, Map.of())) {
                     if (projection instanceof Contribution.Workshop work) {
-                        here.add(work.workshop());
+                        here.add(colony.claimAt(at).map(claim -> work.workshop().atFacility(claim.id()))
+                            .orElse(work.workshop()));
                     }
                 }
                 standing.add(at);
@@ -127,8 +135,9 @@ final class WaresPresence implements GhostSource, HoldingKind {
                     continue;
                 }
                 WorldPos at = WorldPos.of(level, pos);
-                Optional<Stances> footings = Stances.of(StandGeometry.footingsOf(level, at).stream()
-                    .map(Stand::cell).toList());
+                stores.add(at);
+                Optional<Stances> footings = storage.get(level, at).flatMap(cells ->
+                    Stances.of(cells.cells().stream().filter(at::sameRealm).toList()));
                 if (footings.isEmpty()) {
                     continue;
                 }
@@ -158,7 +167,8 @@ final class WaresPresence implements GhostSource, HoldingKind {
                 }
                 for (Contribution projection : container.get().withWorkshops(offers).projections(level, Map.of())) {
                     if (projection instanceof Contribution.Workshop work) {
-                        here.add(work.workshop());
+                        here.add(colony.claimAt(at).map(claim -> work.workshop().atFacility(claim.id()))
+                            .orElse(work.workshop()));
                     }
                 }
             }
@@ -183,6 +193,9 @@ final class WaresPresence implements GhostSource, HoldingKind {
             }
             colony.publish(WaresContent.ID, level.dimension(), here);
         }
+        approaches.retain(candidates);
+        storage.retain(stores);
+        stationBlocks.keySet().retainAll(standing);
         stations.keySet().retainAll(standing);
         storeStations.keySet().retainAll(provided);
         Map<Block, Set<WorldPos>> byBlock = new LinkedHashMap<>();
@@ -197,7 +210,9 @@ final class WaresPresence implements GhostSource, HoldingKind {
     }
 
     public List<Grown> goals(ColonyView view) {
-        return upkeep.goals(view.level());
+        return upkeep.goals(view.level()).stream().map(goal -> colony
+            .claimAt(goal.nodes().getFirst().spec().site().where()).map(claim -> goal.atFacility(claim.id()))
+            .orElse(goal)).toList();
     }
 
     private static void upkeep(ServerLevel level, StationHost host, WorldPos at, BlockState state,
@@ -215,6 +230,9 @@ final class WaresPresence implements GhostSource, HoldingKind {
     }
 
     public void closed(Closing why) {
+        approaches.close();
+        storage.close();
+        stationBlocks.clear();
         if (why == Closing.SHUTDOWN) {
             return;
         }

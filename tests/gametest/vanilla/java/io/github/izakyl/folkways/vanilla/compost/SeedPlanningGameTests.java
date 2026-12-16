@@ -72,37 +72,37 @@ public final class SeedPlanningGameTests {
             () -> { catalogues.incrementAndGet(); return kinds; }, item -> { retention.incrementAndGet(); return 8; });
         var planning = budget.planning();
         for (int station = 0; station < 32; station++) {
-            helper.assertTrue(planning.tally(Items.WHEAT_SEEDS).equals(new SeedBudget.Tally(100, 15, 62, 23, 0)),
+            helper.assertTrue(planning.tally(Items.WHEAT_SEEDS).equals(new SeedBudget.Tally(100, 15, 62, 23)),
                 "bound and unknown claims, future demand and distinct ordered targets keep their exact allocation");
-            helper.assertTrue(planning.tally(Items.BEETROOT_SEEDS).equals(new SeedBudget.Tally(80, 12, 8, 60, 0)),
+            helper.assertTrue(planning.tally(Items.BEETROOT_SEEDS).equals(new SeedBudget.Tally(80, 12, 8, 60)),
                 "alternative targets do not allocate the same beet seeds twice");
-            helper.assertTrue(planning.tally(Items.MELON_SEEDS).equals(new SeedBudget.Tally(50, 0, 8, 42, 0)),
+            helper.assertTrue(planning.tally(Items.MELON_SEEDS).equals(new SeedBudget.Tally(50, 0, 8, 42)),
                 "carried seeds are one physical inventory, with the same per-purpose reserve");
         }
         helper.assertValueEqual(snapshots.get(), 1, "a complete synchronous planning batch reads physical inventory once");
         helper.assertValueEqual(catalogues.get(), 1, "the budget reads its seed catalogue once per batch");
         helper.assertValueEqual(retention.get(), 3, "all kinds settle together once, rather than once for each seed lookup");
-        helper.assertValueEqual(planning.reserves().size(), 3, "all planting purposes remain visible");
         helper.succeed();
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void reserveRequestsReadOneSnapshotAndSeeTheNextSameTickChange(GameTestHelper helper) {
+    public static void planningReadsOneSnapshotAndSeesTheNextSameTickChange(GameTestHelper helper) {
         var location = SeedBudget.Location.pack(UUID.randomUUID());
         AtomicInteger snapshots = new AtomicInteger(), catalogues = new AtomicInteger(), retention = new AtomicInteger();
         var current = new AtomicReference<>(new SeedBudget.Snapshot(List.of(), List.of(), List.of(), Map.of()));
         var budget = new SeedBudget(() -> { snapshots.incrementAndGet(); return current.get(); },
             () -> { catalogues.incrementAndGet(); return kinds(); }, item -> { retention.incrementAndGet(); return 8; });
-        var first = budget.reserves();
-        helper.assertValueEqual(first.size(), 3, "all known seed purposes produce their real shortfall");
-        helper.assertTrue(first.stream().allMatch(reserve -> reserve.missing() == 8), "empty inventory lacks exactly its configured reserve");
-        helper.assertValueEqual(snapshots.get(), 1, "reserves does not reread inventory for each planting purpose");
-        helper.assertValueEqual(catalogues.get(), 1, "reserves reads one catalogue");
-        helper.assertValueEqual(retention.get(), 3, "one allocation pass covers every reserve request");
+        var first = budget.planning();
+        helper.assertTrue(kinds().stream().allMatch(seed -> first.tally(seed).physical() == 0),
+            "the empty inventory contains no seeds");
+        helper.assertValueEqual(snapshots.get(), 1, "planning does not reread inventory for each planting purpose");
+        helper.assertValueEqual(catalogues.get(), 1, "planning reads one catalogue");
+        helper.assertValueEqual(retention.get(), 3, "one allocation pass covers every reserve allocation");
         current.set(new SeedBudget.Snapshot(List.of(new SeedBudget.Stock("live pack", location,
             List.of(new ItemStack(Items.WHEAT_SEEDS, 8), new ItemStack(Items.BEETROOT_SEEDS, 8), new ItemStack(Items.MELON_SEEDS, 8)))),
             List.of(), List.of(), Map.of()));
-        helper.assertTrue(budget.reserves().stream().allMatch(reserve -> reserve.missing() == 0), "the next call sees all newly arrived stock");
+        var next = budget.planning();
+        helper.assertTrue(kinds().stream().allMatch(seed -> next.tally(seed).retained() == 8), "the next call retains all newly arrived stock");
         helper.assertValueEqual(snapshots.get(), 2, "there is no cache shared by successive calls in the same tick");
         helper.succeed();
     }
@@ -114,7 +114,7 @@ public final class SeedPlanningGameTests {
         var catalogue = new AtomicReference<Set<Item>>(Set.of(Items.WHEAT_SEEDS));
         var budget = new SeedBudget(current::get, catalogue::get);
         var unknown = budget.planning();
-        helper.assertTrue(!unknown.complete() && unknown.reserves().isEmpty(), "unknown stock cannot create speculative reserve requests");
+        helper.assertTrue(!unknown.complete(), "unknown stock remains incomplete");
         helper.assertTrue(unknown.tally(Items.WHEAT_SEEDS).physical() == 100
             && unknown.tally(Items.WHEAT_SEEDS).compostable() == 0, "known physical stock is reported but cannot be destroyed");
         current.set(new SeedBudget.Snapshot(List.of(new SeedBudget.Stock("now loaded", location,
@@ -249,8 +249,7 @@ public final class SeedPlanningGameTests {
             away.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
             helper.assertTrue(colony.claimOf(away.getUUID()).isPresent(), "unloading keeps the resident held");
             var unknown = budget.planning();
-            helper.assertTrue(!unknown.complete() && unknown.tally(Items.WHEAT_SEEDS).compostable() == 0
-                && unknown.reserves().isEmpty(), "an unloaded held resident remains a conservative unknown for the colony");
+            helper.assertTrue(!unknown.complete() && unknown.tally(Items.WHEAT_SEEDS).compostable() == 0, "an unloaded held resident remains a conservative unknown for the colony");
             colony.release(unloaded.id(), ClaimRelease.LET_GO);
             helper.assertTrue(budget.planning().complete(), "removing the unloaded resident restores a fully observed colony");
             var absent = new BlockPos(25_000_000, 80, 25_000_000);

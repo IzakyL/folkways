@@ -39,7 +39,9 @@
     "promo:assistant": "npm run promo:take -- assistant-rail.take.ts assistant-door.take.ts assistant-smelter.take.ts assistant-walker.take.ts assistant-drill.take.ts --workers=1",
     "promo:assistant:film": "python3 tests/promo/film/assistant.py",
     "promo:districts": "npm run promo:take -- districts.take.ts",
-    "promo:districts:film": "python3 tests/promo/film/districts.py"
+    "promo:districts:film": "python3 tests/promo/film/districts.py",
+    "promo:talk": "npm run promo:take -- talk.take.ts",
+    "promo:talk:film": "python3 tests/promo/film/talk.py"
   },
   "devDependencies": {
     "@izakyl/blockwright-cinema": "0.1.0-alpha.3",

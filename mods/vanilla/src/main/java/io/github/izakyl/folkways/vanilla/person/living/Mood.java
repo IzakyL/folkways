@@ -7,6 +7,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.Optional;
 import net.minecraft.nbt.CompoundTag;
 
 // Long-lived experiences, independent of which action currently owns the resident.
@@ -18,20 +20,118 @@ final class Mood {
     double value = 60;
     double leisure = 60;
     long lastTick = -1;
-    long attacked = -DAY;
-    long chatted = -DAY;
-    long rested = -DAY;
-    long housed = -2L * DAY;
-    long fineMeal = -DAY;
-    long dined = -DAY;
-    int dinedTier = 2;
-    int environment;
-    long drank = -DAY;
+    enum Stacking { REFRESH, GROUPS }
+
+    enum Kind {
+        ATTACKED("attacked", "safety", DAY), CHATTED("chatted", "social", DAY),
+        RESTED("rested", "rest", DAY), FINE_MEAL("fineMeal", "food", DAY),
+        DINED("dined", "dining", DAY), DRANK("drank", "drink", DAY),
+        MEAL("meal", "food", 2 * DAY, Stacking.GROUPS),
+        CHITCHAT("chitchat", "social", 8 * DAY), DEEP_TALK("deepTalk", "social", 12 * DAY),
+        SLIGHT("slight", "social", 8 * DAY), WORKED_TOGETHER("workedTogether", "social", 10 * DAY),
+        HELPED("helped", "social", 12 * DAY), ARGUMENT("argument", "social", DAY),
+        SAW_HURT("sawHurt", "social", DAY), SAW_DIE("sawDie", "social", 4 * DAY);
+
+        final String id;
+        final String reason;
+        final int duration;
+        final Stacking stacking;
+
+        Kind(String id, String reason, int duration) {
+            this(id, reason, duration, Stacking.REFRESH);
+        }
+
+        Kind(String id, String reason, int duration, Stacking stacking) {
+            this.id = id;
+            this.reason = reason;
+            this.duration = duration;
+            this.stacking = stacking;
+        }
+
+        String translationKey() {
+            return "folkways.mood.memory." + id;
+        }
+    }
+
+    record Memory(Kind kind, String group, int amount, long start, Optional<UUID> about) {
+        Memory(Kind kind, String group, int amount, long start) {
+            this(kind, group, amount, start, Optional.empty());
+        }
+
+        int opinion(long now) {
+            if (kind.ordinal() < Kind.CHITCHAT.ordinal() || kind.ordinal() > Kind.HELPED.ordinal()) {
+                return 0;
+            }
+            return (int) Math.round(amount * Math.min(1, remaining(now) / (double) kind.duration * 2));
+        }
+
+        long remaining(long now) {
+            return Math.max(0, kind.duration - (now - start));
+        }
+    }
+
+    record Contribution(String id, String key, int amount, long remaining) { }
+
+    private final List<Memory> memories = new ArrayList<>();
+    List<Contribution> situations = List.of();
+    List<Contribution> experiences = List.of();
+    private long companySince = Long.MIN_VALUE;
+
+    // Refresh for single events; distinct meal groups stack up to the seven possible groups.
+    void remember(Kind kind, int amount, long now) {
+        remember(kind, "", amount, now);
+    }
+
+    void meal(String group, long now) {
+        remember(Kind.MEAL, group, 4, now);
+    }
+
+    void remember(Kind kind, String group, int amount, long now) {
+        memories.removeIf(memory -> memory.kind == kind
+            && (kind.stacking == Stacking.REFRESH || memory.group.equals(group)));
+        if (kind.stacking == Stacking.REFRESH || memories.stream().filter(memory -> memory.kind == kind).count() < 7) {
+            memories.add(new Memory(kind, group, amount, now));
+        }
+    }
+
+    void remember(Kind kind, UUID about, int amount, long now) {
+        memories.removeIf(memory -> memory.about.isPresent() && memory.remaining(now) == 0);
+        var matching = memories.stream().filter(memory -> memory.kind == kind && memory.about.equals(Optional.of(about)))
+            .sorted(java.util.Comparator.comparingLong(Memory::start)).toList();
+        int cap = kind == Kind.CHITCHAT || kind == Kind.WORKED_TOGETHER ? 5 : kind == Kind.DEEP_TALK ? 4 : 1;
+        if (matching.size() >= cap) {
+            memories.remove(matching.getFirst());
+        }
+        memories.add(new Memory(kind, "", amount, now, Optional.of(about)));
+    }
+
+    List<Memory> about(UUID resident, long now) {
+        return memories.stream().filter(memory -> memory.about.equals(Optional.of(resident)) && memory.remaining(now) > 0)
+            .toList();
+    }
+
+    long since(Kind kind) {
+        return memories.stream().filter(memory -> memory.kind == kind).mapToLong(Memory::start)
+            .findFirst().orElse(-DAY);
+    }
+
+    long sinceId(String id) {
+        return memories.stream().filter(memory -> memory.kind.id.equals(id)).mapToLong(Memory::start)
+            .max().orElse(-DAY);
+    }
+
+    String groupOf(String id) {
+        return memories.stream().filter(memory -> memory.kind.id.equals(id)).findFirst()
+            .map(Memory::group).orElse("");
+    }
+
+    private int amount(Kind kind, long now) {
+        return memories.stream().filter(memory -> memory.kind == kind && memory.remaining(now) > 0)
+            .mapToInt(Memory::amount).findFirst().orElse(0);
+    }
+
     long nextBreak;
     long activityDay = -1;
-    int housing;
-    boolean comfortable;
-    final Map<String, Long> meals = new HashMap<>();
     final Map<String, Integer> repetitions = new HashMap<>();
     Map<String, Integer> reasons = Map.of();
 
@@ -56,30 +156,78 @@ final class Mood {
     // and the first step after a load has nothing to compare against.
     int step(long now, int food, int alertness, int home, double safety, boolean uncomfortable,
               double discomfort, int reassurance) {
-        if (lastTick < 0 && chatted < 0) { chatted = now - DAY; }
+        return step(now, food, alertness, home, safety, uncomfortable, discomfort, reassurance, 0);
+    }
+
+    int step(long now, int food, int alertness, int home, double safety, boolean uncomfortable,
+              double discomfort, int reassurance, int environment) {
+        return step(now, food, alertness, home, safety, uncomfortable, discomfort, reassurance, environment,
+            1, 1, 1, 0);
+    }
+
+    int step(long now, int food, int alertness, int home, double safety, boolean uncomfortable,
+              double discomfort, int reassurance, int environment, double safetyWeight,
+              double comfortWeight, double fineWeight, int personaMood) {
+        if (companySince == Long.MIN_VALUE && since(Kind.CHATTED) < 0) {
+            companySince = now - DAY;
+        }
         long elapsed = lastTick < 0 ? 0 : Math.clamp(now - lastTick, 0, 200);
         lastTick = now;
         leisure = Math.max(0, leisure - elapsed * 50.0 / DAY);
-        meals.values().removeIf(at -> now - at > DAY * 2L);
-        Map<String, Integer> parts = new LinkedHashMap<>();
-        parts.put("food", food <= 4 ? -15 : now - fineMeal < DAY ? 8 : meals.size() >= 3 ? 4 : 0);
-        parts.put("dining", now - dined < DAY ? new int[]{3, 4, 6, 8, 10}[dinedTier] : 0);
-        parts.put("drink", now - drank < DAY ? 4 : 0);
-        parts.put("housing", home);
-        parts.put("rest", alertness <= 0 ? -10 : alertness < 400 ? -5 : now - rested < DAY ? 4 : 0);
-        parts.put("leisure", leisureMood(leisure));
-        parts.put("social", now - chatted < DAY ? 4 : now - chatted > DAY * 2L ? -4 : 0);
-        double shadow = Math.max(0, 1.0 - (now - attacked) * (1.0 + reassurance / 10.0) / DAY);
-        double field = Math.clamp(safety, 0, 4);
-        int safetyMood = (int) Math.round(field * 1.5 + Math.min(1, field / 2) * reassurance);
-        parts.put("safety", safetyMood - (int) Math.round(12 * shadow));
-        parts.put("environment", environment);
-        for (String part : List.of("food", "housing", "environment")) {
-            parts.computeIfPresent(part, (key, value) -> value < 0 ? (int) Math.round(value * discomfort) : value);
+        memories.removeIf(memory -> (memory.kind == Kind.MEAL || memory.about.isPresent()) && memory.remaining(now) == 0);
+        List<Contribution> current = new ArrayList<>();
+        List<Contribution> remembered = new ArrayList<>();
+        int fine = food <= 4 ? 0 : (int) Math.round(amount(Kind.FINE_MEAL, now) * fineWeight);
+        int varied = food > 4 && fine == 0 && memories.stream().filter(memory -> memory.kind == Kind.MEAL)
+            .count() >= 3 ? 4 : 0;
+        situation(current, "food", food <= 4 ? (int) Math.round(-15 * discomfort) : 0);
+        experience(remembered, Kind.FINE_MEAL, fine, now);
+        if (varied > 0) {
+            long[] remaining = memories.stream().filter(memory -> memory.kind == Kind.MEAL)
+                .mapToLong(memory -> memory.remaining(now)).sorted().toArray();
+            long until = remaining[remaining.length - 3];
+            remembered.add(new Contribution("meal", Kind.MEAL.translationKey(), varied, until));
         }
+        experience(remembered, Kind.DINED, amount(Kind.DINED, now), now);
+        experience(remembered, Kind.DRANK, amount(Kind.DRANK, now), now);
+        situation(current, "housing", home < 0 ? (int) Math.round(home * discomfort) : home);
+        situation(current, "rest", alertness <= 0 ? -10 : alertness < 400 ? -5 : 0);
+        experience(remembered, Kind.RESTED, alertness < 400 ? 0 : amount(Kind.RESTED, now), now);
+        situation(current, "leisure", leisureMood(leisure));
+        long chatted = Math.max(companySince, since(Kind.CHATTED));
+        situation(current, "social", now - chatted > DAY * 2L ? -4 : 0);
+        experience(remembered, Kind.CHATTED, amount(Kind.CHATTED, now), now);
+        double shadow = Math.max(0, 1.0 - (now - since(Kind.ATTACKED)) * (1.0 + reassurance / 10.0) / DAY);
+        double field = Math.clamp(safety, 0, 4);
+        int safetyMood = (int) Math.round((field * 1.5 + Math.min(1, field / 2) * reassurance) * safetyWeight);
+        situation(current, "safety", safetyMood);
+        experience(remembered, Kind.ATTACKED, -(int) Math.round(12 * shadow * safetyWeight), now);
+        situation(current, "environment", (int) Math.round(environment * comfortWeight * (environment < 0 ? discomfort : 1)));
+        if (personaMood != 0) {
+            situation(current, "traits", personaMood);
+        }
+        for (Kind kind : List.of(Kind.ARGUMENT, Kind.SAW_HURT, Kind.SAW_DIE)) {
+            int amount = memories.stream().filter(memory -> memory.kind == kind).mapToInt(Memory::amount).min().orElse(0);
+            experience(remembered, kind, amount, now);
+        }
+        situations = List.copyOf(current);
+        experiences = List.copyOf(remembered);
+        Map<String, Integer> parts = new LinkedHashMap<>();
+        for (String reason : List.of("food", "dining", "drink", "housing", "rest", "leisure", "social", "safety", "environment")) {
+            parts.put(reason, 0);
+        }
+        current.forEach(part -> parts.merge(part.id, part.amount, Integer::sum));
+        remembered.forEach(part -> {
+            String reason = java.util.Arrays.stream(Kind.values()).filter(kind -> kind.id.equals(part.id))
+                .findFirst().orElseThrow().reason;
+            parts.merge(reason, part.amount, Integer::sum);
+        });
         int shift = 0;
         if (!reasons.isEmpty()) {
             for (Map.Entry<String, Integer> part : parts.entrySet()) {
+                if (part.getKey().equals("traits")) {
+                    continue;
+                }
                 int was = reasons.getOrDefault(part.getKey(), 0);
                 int is = part.getValue();
                 if (is > was && is > 0 && !part.getKey().equals("leisure") && !part.getKey().equals("safety")) {
@@ -89,7 +237,7 @@ final class Mood {
                 } else if (is < was && is < 0 && !part.getKey().equals("leisure")) {
                     int amount = is - Math.min(was, 0);
                     shift += amount;
-                    if (!part.getKey().equals("safety") || now - attacked >= 100) {
+                    if (!part.getKey().equals("safety") || now - since(Kind.ATTACKED) >= 100) {
                         record(part.getKey(), amount, now);
                     }
                 }
@@ -103,11 +251,20 @@ final class Mood {
     }
 
     void attacked(long now) {
-        if (now - attacked >= 100) {
+        if (now - since(Kind.ATTACKED) >= 100) {
             value = Math.max(0, value - 4);
             record("attacked", -12, now);
         }
-        attacked = now;
+        remember(Kind.ATTACKED, -12, now);
+    }
+
+    private static void situation(List<Contribution> list, String id, int amount) {
+        list.add(new Contribution(id, "folkways.mood.reason." + id, amount, -1));
+    }
+
+    private void experience(List<Contribution> list, Kind kind, int amount, long now) {
+        memories.stream().filter(memory -> memory.kind == kind && memory.remaining(now) > 0).findFirst()
+            .ifPresent(memory -> list.add(new Contribution(kind.id, kind.translationKey(), amount, memory.remaining(now))));
     }
 
     private void record(String reason, int amount, long now) {
@@ -120,25 +277,34 @@ final class Mood {
         int repeated = repetitions.getOrDefault(activity, 0);
         double factor = repeated == 0 ? 1 : repeated == 1 ? 0.6 : 0.3;
         leisure = Math.min(100, leisure + recovery * factor * ticks / duration);
-        if (activity.equals("chatting")) { chatted = now; }
+        if (activity.equals("chatting")) { remember(Kind.CHATTED, 4, now); }
+    }
+
+    com.google.gson.JsonObject explanation() {
+        var json = new com.google.gson.Gson();
+        var result = new com.google.gson.JsonObject();
+        result.addProperty("value", value);
+        result.add("situations", json.toJsonTree(situations));
+        result.add("memories", json.toJsonTree(experiences));
+        return result;
     }
 
     CompoundTag save() {
         return Writer.of().decimal("mood", (float) value).decimal("leisure", (float) leisure)
-            .blob("times", times()).integer("housing", housing).integer("dinedTier", dinedTier)
+            .blob("times", times())
+            .children("memories", memories, memory -> Writer.of().string("id", memory.kind.id)
+                .string("group", memory.group).integer("amount", memory.amount).longValue("start", memory.start)
+                .integer("duration", memory.kind.duration).uuid("about", memory.about).tag())
             .children("events", events, event -> Writer.of().string("reason", event.reason())
                 .integer("amount", event.amount()).longValue("at", event.at()).tag())
-            .children("meals", meals.entrySet(), entry -> {
-                CompoundTag tag = new CompoundTag(); tag.putString("kind", entry.getKey()); tag.putLong("at", entry.getValue()); return tag;
-            }).children("activities", repetitions.entrySet(), entry -> Writer.of().string("kind", entry.getKey()).integer("count", entry.getValue()).tag())
+            .children("activities", repetitions.entrySet(), entry -> Writer.of().string("kind", entry.getKey()).integer("count", entry.getValue()).tag())
             .tag();
     }
 
     private CompoundTag times() {
         CompoundTag tag = new CompoundTag();
-        tag.putLong("attacked", attacked); tag.putLong("chatted", chatted); tag.putLong("rested", rested);
-        tag.putLong("housed", housed); tag.putLong("fineMeal", fineMeal); tag.putLong("nextBreak", nextBreak);
-        tag.putLong("dined", dined); tag.putLong("drank", drank);
+        tag.putLong("nextBreak", nextBreak);
+        tag.putLong("companySince", companySince);
         tag.putLong("activityDay", activityDay); return tag;
     }
 
@@ -146,7 +312,10 @@ final class Mood {
         lastTick = -1;
         reasons = Map.of();
         events.clear();
-        meals.clear();
+        memories.clear();
+        situations = List.of();
+        experiences = List.of();
+        companySince = Long.MIN_VALUE;
         repetitions.clear();
         for (Reader event : reader.requiredChildren("events")) {
             if (events.size() >= RECENT) { break; }
@@ -155,20 +324,17 @@ final class Mood {
         }
         value = Math.clamp(reader.decimal("mood").orElseThrow(), 0, 100);
         leisure = Math.clamp(reader.decimal("leisure").orElseThrow(), 0, 100);
-        housing = reader.integer("housing").orElseThrow();
-        dinedTier = Math.clamp(reader.integer("dinedTier").orElse(2), 0, 4);
         Reader times = reader.child("times").orElseThrow();
-        attacked = times.longValue("attacked").orElseThrow();
-        chatted = times.longValue("chatted").orElseThrow();
-        rested = times.longValue("rested").orElseThrow();
-        housed = times.longValue("housed").orElseThrow();
-        fineMeal = times.longValue("fineMeal").orElseThrow();
-        nextBreak = times.longValue("nextBreak").orElseThrow();
-        dined = times.longValue("dined").orElseThrow();
-        drank = times.longValue("drank").orElseThrow();
-        activityDay = times.longValue("activityDay").orElseThrow();
-        for (Reader meal : reader.requiredChildren("meals")) {
-            meal.string("kind").ifPresent(kind -> meals.put(kind, meal.longValue("at").orElseThrow()));
+        nextBreak = times.longValue("nextBreak").orElse(0L);
+        companySince = times.longValue("companySince").orElse(Long.MIN_VALUE);
+        activityDay = times.longValue("activityDay").orElse(-1L);
+        for (Reader memory : reader.children("memories")) {
+            for (Kind kind : Kind.values()) {
+                if (kind.id.equals(memory.string("id").orElse(""))) {
+                    memories.add(new Memory(kind, memory.string("group").orElse(""),
+                        memory.integer("amount").orElse(0), memory.longValue("start").orElse(-DAY * 1L), memory.uuid("about")));
+                }
+            }
         }
         for (Reader activity : reader.requiredChildren("activities")) {
             activity.string("kind").ifPresent(kind -> repetitions.put(kind, Math.clamp(activity.integer("count").orElseThrow(), 0, 100)));

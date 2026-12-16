@@ -53,6 +53,6 @@ public final class TwoStep {
 
     /** What an armed button says. */
     public static Component again() {
-        return Component.translatable(AGAIN).withStyle(ChatFormatting.DARK_RED);
+        return Component.translatable(AGAIN).withStyle(ChatFormatting.RED);
     }
 }

@@ -21,9 +21,11 @@ import io.github.izakyl.folkways.vanilla.pasture.PastureHorses;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -45,6 +47,7 @@ final class CartLines {
     private final Colony colony;
     private final Asking asking;
     private final Map<UUID, LineState> states = new LinkedHashMap<>();
+    private final Map<UUID, Line.Geometry> geometry = new LinkedHashMap<>();
     private Map<UUID, Line> lines = Map.of();
     private final Map<ResourceKey<Level>, TransportPublication.Offering> offered = new HashMap<>();
     private long postVersion;
@@ -82,15 +85,35 @@ final class CartLines {
 
     void refresh(MinecraftServer server) {
         Map<UUID, Line> found = new LinkedHashMap<>();
+        Set<UUID> present = new LinkedHashSet<>();
         Map<UUID, ServerLevel> where = new HashMap<>();
         for (ColonyView view : colony.views(server)) {
             for (PathView path : Fronts.of(colony).paths()) {
-                Line.of(path, view.level()).ifPresent(line -> {
+                if (!path.delegation().equals(CartsPlugin.LINE) || !path.dimension().equals(view.dimension())) {
+                    continue;
+                }
+                present.add(path.id());
+                Line.Geometry survey = geometry.get(path.id());
+                if (survey == null || survey.level() != view.level()) {
+                    if (survey != null) {
+                        survey.close();
+                    }
+                    survey = new Line.Geometry(view.level());
+                    geometry.put(path.id(), survey);
+                }
+                survey.get(path).ifPresent(line -> {
                     found.put(line.id(), line);
                     where.put(line.id(), view.level());
                 });
             }
         }
+        geometry.entrySet().removeIf(entry -> {
+            if (present.contains(entry.getKey())) {
+                return false;
+            }
+            entry.getValue().close();
+            return true;
+        });
         lines = Map.copyOf(found);
         for (UUID gone : List.copyOf(states.keySet())) {
             if (!found.containsKey(gone)) {
@@ -304,6 +327,8 @@ final class CartLines {
     }
 
     void closed(MinecraftServer server, Closing why) {
+        geometry.values().forEach(Line.Geometry::close);
+        geometry.clear();
         states.values().forEach(state -> {
             if (why != Closing.SHUTDOWN) {
                 letGo(server, state);
@@ -313,6 +338,9 @@ final class CartLines {
             }
         });
         offered.clear();
+        if (why == Closing.INACTIVE) {
+            states.clear();
+        }
         save();
     }
 

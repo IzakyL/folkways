@@ -136,7 +136,7 @@ public final class LessonsPage implements Draw {
         arrow.layout(layout -> layout.width(ARROW_WIDTH).flexShrink(0));
         row.addChildren(arrow);
         icon.ifPresent(item -> row.addChildren(Rows.icon(SettingsPage.iconOf(item))));
-        // The name clips to its own box: clipping the row would cut its oak tag down to the inside of its padding.
+        // The name clips to its own box: clipping the row would cut its glass down to the inside of its padding.
         Label named = Rows.name(name);
         named.setOverflowVisible(false);
         row.addChildren(named);

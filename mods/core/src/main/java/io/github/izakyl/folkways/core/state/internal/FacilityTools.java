@@ -219,6 +219,7 @@ public final class FacilityTools {
                 }
             });
             values.put(path, entry);
+            values.put(path + "/operators", StateTools.ids(operating.operators(context.colony())));
             operating.parameters().forEach((key, value) ->
                     values.put(path + "/parameters/" + StateRegistry.segment(key),
                             JSON.toJsonTree(DefinitionCodec.value(value))));

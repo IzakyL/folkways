@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.create.dispatch;
 
+import io.github.izakyl.folkways.vanilla.ApproachCache;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.base.persist.Writer;
 import io.github.izakyl.folkways.core.card.api.Card;
@@ -37,7 +38,6 @@ import io.github.izakyl.folkways.core.transport.api.TransportPublication;
 import io.github.izakyl.folkways.core.transport.api.TransportSnapshot;
 import io.github.izakyl.folkways.core.transport.api.TransportTravel;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
-import io.github.izakyl.folkways.core.world.api.Reach;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.Stand;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -59,6 +59,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -98,8 +99,10 @@ public final class DispatchPresence implements ResidentLines, MemberPointing, Co
 
     private List<Post> keeperPosts = List.of();
 
-    // Where a resident stands to reach each port and container, found once for as long as the block is there.
-    private final Map<WorldPos, Stances> standings = new LinkedHashMap<>();
+    // Physical approaches to ports and seats are retained until the geometry changes.
+    private final ApproachCache standings = new ApproachCache();
+    private final Set<WorldPos> usedApproaches = new LinkedHashSet<>();
+    private final ApproachCache deskApproaches = new ApproachCache();
 
     private final Set<ResourceKey<Level>> transportLevels = new LinkedHashSet<>();
 
@@ -277,8 +280,10 @@ public final class DispatchPresence implements ResidentLines, MemberPointing, Co
 
     void refresh(MinecraftServer server) {
         parcels = new LinkedHashMap<>();
+        usedApproaches.clear();
         try {
             read(server);
+            standings.retain(usedApproaches);
             inventoryRead = inventoryVersions();
             inventoryReadSnapshot = colony.inventory().snapshot();
             networksChanged = false;
@@ -326,7 +331,6 @@ public final class DispatchPresence implements ResidentLines, MemberPointing, Co
             reach.put(id, new NetworkSnapshot.Reach(network.summaryOf(server, id), manned.contains(id), flaw));
         }
 
-        Set<WorldPos> present = new LinkedHashSet<>();
         Map<WorldPos, NetworkSnapshot.Port> read = new LinkedHashMap<>();
         Map<ServerLevel, Map<WorldPos, Set<UUID>>> byLevel = new LinkedHashMap<>();
         Map<ServerLevel, Map<UUID, List<WorldPos>>> stocked = new LinkedHashMap<>();
@@ -344,17 +348,10 @@ public final class DispatchPresence implements ResidentLines, MemberPointing, Co
             Map<WorldPos, Set<UUID>> found = portsIn(view, network);
             byLevel.put(view.level(), found);
             for (Map.Entry<WorldPos, Set<UUID>> port : found.entrySet()) {
-                present.add(port.getKey());
                 read.put(port.getKey(), portView(view.level(), network, port.getKey(), port.getValue(), reach, now));
             }
             Map<UUID, List<WorldPos>> bins = containersIn(view, network);
             stocked.put(view.level(), bins);
-            bins.values().forEach(present::addAll);
-            for (WorldPos port : given(view.level(), network)) {
-                present.add(port);
-                network.packerAt(view.level(), port.block(view.level()))
-                    .ifPresent(packer -> present.add(WorldPos.of(view.level(), packer)));
-            }
         }
 
         Map<ResourceKey<Level>, List<InventoryProviders.Endpoint>> endpoints = new LinkedHashMap<>();
@@ -376,7 +373,6 @@ public final class DispatchPresence implements ResidentLines, MemberPointing, Co
         }
         NetworkSnapshot taken = new NetworkSnapshot(reach, read);
         seen = taken;
-        standings.keySet().retainAll(present);
         publish(network, byLevel, stocked, taken, now);
     }
 
@@ -739,19 +735,14 @@ public final class DispatchPresence implements ResidentLines, MemberPointing, Co
         return true;
     }
 
-    private Optional<Stances> stancesAt(ServerLevel level, WorldPos at) {
+    Optional<Stances> stancesAt(ServerLevel level, WorldPos at) {
         var observed = observation(at);
         if (observed != null) {
             return observed.approach().state() == InventorySnapshot.State.OBSERVED
                 ? Stances.of(observed.approach().stands().stream().map(Stand::cell).toList()) : Optional.empty();
         }
-        Stances known = standings.get(at);
-        if (known != null) {
-            return Optional.of(known);
-        }
-        Optional<Stances> footings = Stances.of(level, Reach.workableCells(level, at.block(level)));
-        footings.ifPresent(stances -> standings.put(at, stances));
-        return footings;
+        usedApproaches.add(at);
+        return standings.get(level, at);
     }
 
     private static Map<ItemSpec, Long> counted(List<ItemStack> stacks) {
@@ -787,6 +778,7 @@ public final class DispatchPresence implements ResidentLines, MemberPointing, Co
         Map<PostKey, Post> previous = new LinkedHashMap<>();
         keeperPosts.forEach(post -> previous.put(post.key(), post));
         Map<PostKey, Post> found = new LinkedHashMap<>();
+        Set<WorldPos> seats = new LinkedHashSet<>();
         var posts = Posts.of(colony);
         for (ColonyView view : views) {
             ServerLevel level = view.level();
@@ -795,9 +787,10 @@ public final class DispatchPresence implements ResidentLines, MemberPointing, Co
                     for (BlockPos seat : KeeperPosts.seatsBeside(network, level, desk)) {
                         WorldPos at = WorldPos.of(level, seat);
                         PostKey key = KeeperPosts.key(id, at);
-                        Optional.ofNullable(previous.get(key)).or(() ->
-                            Stances.of(level, Reach.workableCells(level, seat))
-                                .map(cells -> KeeperPosts.post(key, at, cells, network, sweep::nudge)))
+                        seats.add(at);
+                        deskApproaches.get(level, at).map(cells -> Optional.ofNullable(previous.get(key))
+                            .filter(post -> post.stance().equals(cells))
+                            .orElseGet(() -> KeeperPosts.post(key, at, cells, network, sweep::nudge)))
                             .ifPresent(post -> {
                                 found.putIfAbsent(key, post);
                                 posts.flatMap(service -> service.occupant(level, post)).ifPresent(worker -> {
@@ -809,6 +802,7 @@ public final class DispatchPresence implements ResidentLines, MemberPointing, Co
                 }
             }
         }
+        deskApproaches.retain(seats);
         return List.copyOf(found.values());
     }
 
@@ -959,7 +953,8 @@ public final class DispatchPresence implements ResidentLines, MemberPointing, Co
         keepers = Map.of();
         chainRows = List.of();
         postRows = List.of();
-        standings.clear();
+        standings.close();
+        deskApproaches.close();
         strays = Map.of();
         seen = NetworkSnapshot.empty();
         endpoints = Map.of();
@@ -978,6 +973,12 @@ public final class DispatchPresence implements ResidentLines, MemberPointing, Co
             chains.clear();
             remember();
         }
+    }
+
+    static boolean hasNetworkWork(CompoundTag tag) {
+        return !tag.getCompound(TAG_NETWORKS).getList("networks", net.minecraft.nbt.Tag.TAG_INT_ARRAY).isEmpty()
+            || !tag.getCompound(TAG_MAIL).getList("held", net.minecraft.nbt.Tag.TAG_COMPOUND).isEmpty()
+            || !tag.getCompound(TAG_CHAINS).getList("chains", net.minecraft.nbt.Tag.TAG_COMPOUND).isEmpty();
     }
 
     private void remember() {

@@ -54,7 +54,7 @@ public final class BuildingSnapshotGameTests {
             ColonyScripts.write(colony, "snapshot_outer", """
                 load("//scripts/snapshot_inner", "strength")
                 def register(b):
-                    set("fields/snapshot", {"field": "beauty", "at": b.local(0, 0, 0),
+                    set("fields/snapshot", {"field": "comfort", "at": b.local(0, 0, 0),
                                             "strength": strength, "radius": 8})
                 """);
             BuildPackets.saveCapture(name, file, Optional.of("""

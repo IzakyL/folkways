@@ -216,6 +216,7 @@ public final class DefinedFacilities {
     }
 
     public static void install(ColonyContext scope) {
+        scope.activeWhileKept(ID, tag -> !tag.isEmpty() || RuntimeFacilities.hasSources() || Posts.hasSources());
         DefinedFacilities service = new DefinedFacilities(scope);
         scope.share(service);
         service.facilities.values().forEach(entry -> service.ownershipChanged(entry.facility));
@@ -714,6 +715,7 @@ public final class DefinedFacilities {
         }
         save();
         if (previous != null && next == null) {
+            Operators.removeFacility(colony, previous.facility.id());
             Facilities.releaseChildren(colony, previous.facility.id());
         }
         coverageChanged();

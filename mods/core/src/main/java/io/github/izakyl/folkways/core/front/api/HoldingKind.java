@@ -9,6 +9,7 @@ import io.github.izakyl.folkways.core.facility.api.Contribution;
 import io.github.izakyl.folkways.core.facility.api.FacilityExtent;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
+import io.github.izakyl.folkways.core.work.api.Stall;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -55,6 +56,11 @@ public interface HoldingKind {
     /** What the held thing is doing now, for its card and the card hovering over it. */
     default List<Line> lines(Held held, ColonyView view) {
         return List.of();
+    }
+
+    /** Whether nearby stalled work belongs on this holding's card. */
+    default boolean showsStall(Held held, Stall stall) {
+        return true;
     }
 
     /** The list a {@link Card.Element.Rows} element of this kind names. */

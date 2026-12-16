@@ -1,6 +1,9 @@
 package io.github.izakyl.folkways.airline;
 
 import dev.ryanhcode.sable.Sable;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.Interests;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import dev.ryanhcode.sable.companion.math.BoundingBox3ic;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -11,10 +14,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -24,6 +29,29 @@ final class AirportScan {
     // Runway entrance validation may read two blocks outward and one block along the edge.
     static final int VALIDATION_RADIUS = Airport.RADIUS + 3;
     private final ServerLevel level;
+    private static final long SURFACE = Interests.register("airport_surface",
+        state -> AirportSurface.material(state) != AirportSurface.OTHER);
+    private final BlockWatch.Handle watch;
+    private static final long TOWER = Interests.register("airport_tower",
+        state -> state.is(AirlineContent.AIRPORT_TOWER.get()));
+    private static final long OCCLUSION = Interests.register("airport_occlusion", BlockState::canOcclude);
+    private final BlockWatch.Handle towerWatch;
+    private BlockWatch.Handle sightWatch;
+    private BlockWatch.Handle approachWatch;
+    private boolean complete;
+    private boolean rebuild;
+    private boolean surfaceDirty;
+    private final Map<BlockPos, Boolean> visibility = new HashMap<>();
+    private final Map<Long, Integer> heights = new HashMap<>();
+    private final Map<Airport.End, Map<Long, Double>> endColumns = new HashMap<>();
+    private List<Long> approachColumns;
+    private int approachCursor;
+    private Airport rawSurface;
+    private AirportScan retainedGeometry;
+    private List<TowerCoverage.Facility> retainedCoverage = List.of();
+    private Set<BlockPos> dirtySight = Set.of();
+    private List<TowerCoverage.Facility> coverage = List.of();
+    private final AirportRegistry registry;
     private final BlockPos tower;
     private final BoundingBox3ic frameBounds;
     private final List<TowerCoverage.Tower> towers;
@@ -64,8 +92,44 @@ final class AirportScan {
         var frame = Sable.HELPER.getContaining(level, tower);
         frameBounds = frame == null ? null : frame.getPlot().getBoundingBox();
         towers = TowerDuty.group(level, tower);
-        AirportRegistry.of(level).watch(this);
-        region();
+        int minX = towers.stream().mapToInt(value -> value.pos().getX()).min().orElse(tower.getX());
+        int maxX = towers.stream().mapToInt(value -> value.pos().getX()).max().orElse(tower.getX());
+        int minZ = towers.stream().mapToInt(value -> value.pos().getZ()).min().orElse(tower.getZ());
+        int maxZ = towers.stream().mapToInt(value -> value.pos().getZ()).max().orElse(tower.getZ());
+        var box = frameBounds == null
+            ? new BoundingBox(minX - VALIDATION_RADIUS, level.getMinBuildHeight(), minZ - VALIDATION_RADIUS,
+                maxX + VALIDATION_RADIUS, level.getMaxBuildHeight() - 1, maxZ + VALIDATION_RADIUS)
+            : new BoundingBox(Math.max(minX - VALIDATION_RADIUS, frameBounds.minX()),
+                Math.max(level.getMinBuildHeight(), frameBounds.minY()),
+                Math.max(minZ - VALIDATION_RADIUS, frameBounds.minZ()),
+                Math.min(maxX + VALIDATION_RADIUS, frameBounds.maxX()),
+                Math.min(level.getMaxBuildHeight() - 1, frameBounds.maxY()),
+                Math.min(maxZ + VALIDATION_RADIUS, frameBounds.maxZ()));
+        registry = AirportRegistry.of(level);
+        watch = BlockWatch.immediate(level, BlockWatch.Shape.columns(towers.stream().map(TowerCoverage.Tower::pos).toList(),
+            VALIDATION_RADIUS, box), SURFACE,
+            changes -> registry.changed(this, changes, Dependency.SURFACE));
+        towerWatch = BlockWatch.immediate(level, BlockWatch.Shape.cells(towers.stream()
+            .map(TowerCoverage.Tower::pos).toList()), TOWER, changes -> registry.changed(this, changes, Dependency.TOWER));
+        AirportScan previous = registry.dependency(tower);
+        if (previous != null && previous.reusable(towers, frameBounds)) {
+            concrete.putAll(previous.concrete);
+            loaded.addAll(previous.loaded);
+            retainedGeometry = previous;
+            rawSurface = previous.surfaceDirty ? null : previous.rawSurface;
+            copied = true;
+            if (concrete.size() > Airport.MAX_SURFACE_BLOCKS) {
+                oversized();
+            }
+        } else {
+            region();
+        }
+        for (var member : towers) {
+            if (!level.hasChunkAt(member.pos())) {
+                unloaded(member.pos());
+            }
+        }
+        registry.watch(this);
     }
 
     private void region() {
@@ -78,6 +142,17 @@ final class AirportScan {
         chunkZ = minChunkZ;
     }
 
+    void closeWatch() {
+        watch.close();
+        towerWatch.close();
+        if (sightWatch != null) {
+            sightWatch.close();
+        }
+        if (approachWatch != null) {
+            approachWatch.close();
+        }
+    }
+
     boolean unchanged() {
         return unchanged;
     }
@@ -86,22 +161,114 @@ final class AirportScan {
         unchanged = false;
     }
 
-    boolean changed(BlockPos pos, net.minecraft.world.level.block.state.BlockState oldState,
-                    net.minecraft.world.level.block.state.BlockState newState) {
-        if (outsideFrame(pos)) {
-            return false;
-        }
-        boolean surface = AirportSurface.material(oldState) != AirportSurface.material(newState)
-            && towers.stream().anyMatch(value -> inside(value.pos(), pos, VALIDATION_RADIUS));
-        boolean visibility = sight.contains(pos)
-            && TowerCoverage.blocksSight(oldState, level, pos) != TowerCoverage.blocksSight(newState, level, pos);
-        Double plane = approach.get(ChunkPos.asLong(pos.getX(), pos.getZ()));
-        boolean glide = plane != null && pos.getY() + 1 > plane && oldState.isAir() != newState.isAir();
-        if (surface || visibility || glide) {
-            invalidate();
+    boolean metadataChanged() {
+        var frame = Sable.HELPER.getContaining(level, tower);
+        var bounds = frame == null ? null : frame.getPlot().getBoundingBox();
+        return !sameBounds(frameBounds, bounds) || !metadata(towers).equals(metadata(TowerDuty.group(level, tower)));
+    }
+
+    private static List<TowerCoverage.Tower> metadata(List<TowerCoverage.Tower> values) {
+        return values.stream().map(value -> new TowerCoverage.Tower(value.pos(), value.facing(),
+            value.colony(), false)).toList();
+    }
+
+    private static boolean sameBounds(BoundingBox3ic a, BoundingBox3ic b) {
+        return a == b || a != null && b != null && a.minX() == b.minX() && a.minY() == b.minY()
+            && a.minZ() == b.minZ() && a.maxX() == b.maxX() && a.maxY() == b.maxY() && a.maxZ() == b.maxZ();
+    }
+
+    private boolean reusable(List<TowerCoverage.Tower> next, BoundingBox3ic bounds) {
+        return complete && !rebuild && rawSurface != null && sameBounds(frameBounds, bounds)
+            && towers.stream().map(TowerCoverage.Tower::pos).toList()
+                .equals(next.stream().map(TowerCoverage.Tower::pos).toList());
+    }
+
+    boolean changed(BlockWatch.Change change, Dependency dependency) {
+        if (change.rebuild()) {
+            rebuild = true;
             return true;
         }
-        return false;
+        BlockPos pos = change.cell();
+        BlockState before = change.before();
+        BlockState after = change.after();
+        return switch (dependency) {
+            case SURFACE -> {
+                int material = AirportSurface.material(after);
+                if (AirportSurface.material(before) == material) {
+                    yield false;
+                }
+                if (complete && !rebuild && rawSurface != null) {
+                    if (material == AirportSurface.OTHER) {
+                        concrete.remove(pos);
+                    } else {
+                        concrete.put(pos, material);
+                    }
+                    surfaceDirty = true;
+                }
+                yield true;
+            }
+            case TOWER -> before.getBlock() != after.getBlock()
+                || before.getValue(AirportTowerBlock.FACING) != after.getValue(AirportTowerBlock.FACING);
+            case SIGHT -> {
+                // Unknown or dynamic occlusion shapes must be read again outside the setter.
+                if (visibilityChanged(pos, before, after)) {
+                    if (complete) {
+                        visibility.remove(pos);
+                    }
+                    yield true;
+                }
+                yield false;
+            }
+            case APPROACH -> {
+                Double plane = approach.get(ChunkPos.asLong(pos.getX(), pos.getZ()));
+                if (plane != null && pos.getY() + 1 > plane && before.isAir() != after.isAir()) {
+                    if (complete) {
+                        heights.remove(ChunkPos.asLong(pos.getX(), pos.getZ()));
+                    }
+                    yield true;
+                }
+                yield false;
+            }
+        };
+    }
+
+    enum Dependency { SURFACE, TOWER, SIGHT, APPROACH }
+
+    private void watchSight() {
+        sightWatch = BlockWatch.immediate(level, BlockWatch.Shape.cells(sight), OCCLUSION,
+            changes -> registry.changed(this, changes, Dependency.SIGHT));
+    }
+
+    private void watchApproach() {
+        Set<BlockPos> read = new HashSet<>();
+        approach.forEach((column, height) -> {
+            int x = ChunkPos.getX(column);
+            int z = ChunkPos.getZ(column);
+            for (int y = Math.max(level.getMinBuildHeight(), (int) Math.floor(height)); y < level.getMaxBuildHeight(); y++) {
+                BlockPos at = new BlockPos(x, y, z);
+                if (!outsideFrame(at)) {
+                    read.add(at);
+                }
+            }
+        });
+        approachWatch = BlockWatch.immediate(level, BlockWatch.Shape.cells(read), Interests.NON_AIR,
+            changes -> registry.changed(this, changes, Dependency.APPROACH));
+    }
+
+    private static boolean visibilityChanged(BlockPos pos, BlockState before, BlockState after) {
+        if (before.getBlock().hasDynamicShape() || after.getBlock().hasDynamicShape()
+                || !BuiltInRegistries.BLOCK.getKey(before.getBlock())
+                    .getNamespace().equals("minecraft")
+                || !BuiltInRegistries.BLOCK.getKey(after.getBlock())
+                    .getNamespace().equals("minecraft")) {
+            return true;
+        }
+        try {
+            return TowerCoverage.blocksSight(before, EmptyBlockGetter.INSTANCE, pos)
+                != TowerCoverage.blocksSight(after, EmptyBlockGetter.INSTANCE, pos);
+        } catch (RuntimeException dynamicShape) {
+            return true;
+        }
     }
 
     ServerLevel level() {
@@ -125,8 +292,16 @@ final class AirportScan {
                 Collections.unmodifiableSet(loaded), tower, towers.stream().map(TowerCoverage.Tower::pos).toList(),
                 level.getMinBuildHeight(), level.getMaxBuildHeight());
             List<Airport> neighbors = AirportRegistry.of(level).neighbors(tower);
+            Airport retained = rawSurface;
+            List<BlockPos> retainedRays = retained != null && retainedGeometry != null
+                && metadata(towers).equals(metadata(retainedGeometry.towers))
+                ? List.copyOf(retainedGeometry.sight) : null;
             survey = CompletableFuture.supplyAsync(() -> {
-                Airport found = new AirportSurvey(surface, surface.cells().keySet(), tower, false).scan();
+                Airport found = retained == null
+                    ? new AirportSurvey(surface, surface.cells().keySet(), tower, false).scan() : retained;
+                if (retainedRays != null) {
+                    return new Survey(found, AirportRegistry.overlapping(found, neighbors), retainedRays);
+                }
                 Set<BlockPos> samples = new HashSet<>();
                 found.footprints().forEach(area -> samples.addAll(TowerCoverage.samples(area)));
                 found.ground().edges().forEach(edge -> samples.addAll(TowerCoverage.samples(edge)));
@@ -148,25 +323,43 @@ final class AirportScan {
         if (airport == null) {
             Survey found = survey.join();
             airport = found.airport();
+            rawSurface = airport;
             overlaps = found.overlaps();
             sightCells = found.sightCells();
+            sightCells = sightCells.stream().filter(pos -> !outsideFrame(pos)).toList();
             sight.addAll(sightCells);
+            watchSight();
+            if (retainedGeometry != null && !retainedGeometry.rebuild) {
+                visibility.putAll(retainedGeometry.visibility);
+                visibility.keySet().retainAll(sight);
+                if (rawSurface == retainedGeometry.rawSurface
+                        && metadata(towers).equals(metadata(retainedGeometry.towers))) {
+                    retainedCoverage = retainedGeometry.coverage;
+                    Set<BlockPos> dirty = new HashSet<>(sight);
+                    dirty.removeAll(visibility.keySet());
+                    dirtySight = Set.copyOf(dirty);
+                }
+            }
             ends = airport.ends();
             problems.addAll(airport.flaws());
             across = ends.isEmpty() ? 0 : -ends.getFirst().runway().width() / 2;
         }
         if (sightCursor < sightCells.size()) {
             BlockPos pos = sightCells.get(sightCursor++);
-            copySteps++;
-            if (outsideFrame(pos)) {
-                return false;
-            }
-            if (!level.hasChunkAt(pos)) {
+            if (visibility.containsKey(pos)) {
+                if (visibility.get(pos)) {
+                    blocked.add(pos);
+                }
+            } else if (!level.hasChunkAt(pos)) {
+                copySteps++;
                 unloaded(pos);
                 blocked.add(pos);
             } else {
+                copySteps++;
                 copiedCells++;
-                if (TowerCoverage.blocksSight(level.getBlockState(pos), level, pos)) {
+                boolean obstacle = TowerCoverage.blocksSight(level.getBlockState(pos), level, pos);
+                visibility.put(pos, obstacle);
+                if (obstacle) {
                     blocked.add(pos);
                 }
             }
@@ -176,19 +369,63 @@ final class AirportScan {
             approachStep();
             return false;
         }
+        if (approachColumns == null) {
+            watchApproach();
+            if (retainedGeometry != null && !retainedGeometry.rebuild && !retainedGeometry.surfaceDirty) {
+                heights.putAll(retainedGeometry.heights);
+                heights.keySet().retainAll(approach.keySet());
+            }
+            retainedGeometry = null;
+            approachColumns = List.copyOf(approach.keySet());
+            return false;
+        }
+        if (approachCursor < approachColumns.size()) {
+            long column = approachColumns.get(approachCursor++);
+            if (!heights.containsKey(column)) {
+                copySteps++;
+                int x = ChunkPos.getX(column);
+                int z = ChunkPos.getZ(column);
+                LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+                if (chunk == null) {
+                    unloaded(tower);
+                } else {
+                    copiedCells++;
+                    heights.put(column, chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15) + 1);
+                }
+            }
+            return false;
+        }
         if (jurisdiction == null) {
+            endColumns.forEach((runwayEnd, columns) -> {
+                if (columns.entrySet().stream().anyMatch(entry ->
+                        heights.getOrDefault(entry.getKey(), Integer.MIN_VALUE) > entry.getValue())) {
+                    problems.add(new Airport.Problem(AirportFlaw.APPROACH_OBSTRUCTED, runwayEnd.threshold(),
+                        runwayEnd.number()));
+                }
+            });
             Airport raw = airport.named("", List.copyOf(problems));
             Set<BlockPos> obstacles = Set.copyOf(blocked);
             jurisdiction = CompletableFuture.supplyAsync(
-                () -> AirportJurisdiction.select(raw, towers, obstacles::contains, tower), worker);
+                () -> AirportJurisdiction.select(raw, towers, obstacles::contains, tower, retainedCoverage,
+                    dirtySight), worker);
             return false;
         }
         return jurisdiction.isDone();
     }
 
     void releaseCopy() {
-        concrete.clear();
-        loaded.clear();
+        complete = true;
+        coverage = result().coverage();
+        retainedCoverage = List.of();
+        dirtySight = Set.of();
+        rebuild |= problems.stream().anyMatch(problem -> problem.kind() == AirportFlaw.UNLOADED);
+        retainedGeometry = null;
+        if (rebuild || rawSurface == null) {
+            concrete.clear();
+            loaded.clear();
+            visibility.clear();
+            heights.clear();
+        }
         visited.clear();
         blocked.clear();
         survey = null;
@@ -197,6 +434,8 @@ final class AirportScan {
         problems.clear();
         sightCells = null;
         ends = null;
+        approachColumns = null;
+        endColumns.clear();
     }
 
     boolean waiting() {
@@ -211,7 +450,18 @@ final class AirportScan {
     }
 
     Airport result() {
-        return jurisdiction == null ? airport.named("", List.copyOf(problems)) : jurisdiction.join();
+        Airport result = jurisdiction == null ? airport.named("", List.copyOf(problems)) : jurisdiction.join();
+        if (problems.stream().anyMatch(problem -> problem.kind() == AirportFlaw.UNLOADED)
+                && result.flaws().stream().noneMatch(problem -> problem.kind() == AirportFlaw.UNLOADED)) {
+            List<Airport.Problem> flaws = new ArrayList<>(result.flaws());
+            flaws.add(new Airport.Problem(AirportFlaw.UNLOADED, tower, ""));
+            return result.named("", flaws);
+        }
+        return result;
+    }
+
+    boolean approachRead(BlockPos pos) {
+        return heights.containsKey(ChunkPos.asLong(pos.getX(), pos.getZ()));
     }
 
     int copySteps() {
@@ -275,9 +525,7 @@ final class AirportScan {
             if (material != AirportSurface.OTHER) {
                 concrete.put(pos, material);
                 if (concrete.size() > Airport.MAX_SURFACE_BLOCKS) {
-                    airport = new Airport("", tower, List.of(), List.of(), List.of(), GroundGraph.empty(), List.of());
-                    problems.add(new Airport.Problem(AirportFlaw.SURVEY_TOO_LARGE, tower, ""));
-                    copied = true;
+                    oversized();
                     return;
                 }
             }
@@ -287,6 +535,12 @@ final class AirportScan {
             cell = -1;
             section++;
         }
+    }
+
+    private void oversized() {
+        airport = new Airport("", tower, List.of(), List.of(), List.of(), GroundGraph.empty(), List.of());
+        problems.add(new Airport.Problem(AirportFlaw.SURVEY_TOO_LARGE, tower, ""));
+        copied = true;
     }
 
     private void nextChunk() {
@@ -314,19 +568,10 @@ final class AirportScan {
         BlockPos pos = BlockPos.containing(runwayEnd.threshold().getX() + 0.5 + dx * distance - dz * across,
             runwayEnd.threshold().getY(), runwayEnd.threshold().getZ() + 0.5 + dz * distance + dx * across);
         double plane = runwayEnd.threshold().getY() + 1 + (double) distance / Airport.APPROACH_SLOPE;
-        approach.merge(ChunkPos.asLong(pos.getX(), pos.getZ()), plane, Math::min);
-        LevelChunk chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
-        if (outsideFrame(pos)) {
-            // Empty space beyond this structure is not another plot or an unloaded terrain column.
-        } else if (chunk == null) {
-            unloaded(runwayEnd.threshold());
-        } else {
-            int top = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, pos.getX() & 15, pos.getZ() & 15) + 1;
-            if (top > plane && problems.stream().noneMatch(problem -> problem.kind() == AirportFlaw.APPROACH_OBSTRUCTED
-                    && problem.pos().equals(runwayEnd.threshold()))) {
-                problems.add(new Airport.Problem(AirportFlaw.APPROACH_OBSTRUCTED, runwayEnd.threshold(),
-                    runwayEnd.number()));
-            }
+        if (!outsideFrame(pos)) {
+            long column = ChunkPos.asLong(pos.getX(), pos.getZ());
+            approach.merge(column, plane, Math::min);
+            endColumns.computeIfAbsent(runwayEnd, ignored -> new HashMap<>()).merge(column, plane, Math::min);
         }
         across++;
         if (across > runwayEnd.runway().width() / 2) {

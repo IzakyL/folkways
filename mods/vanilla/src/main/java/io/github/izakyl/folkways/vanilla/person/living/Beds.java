@@ -6,6 +6,9 @@ import io.github.izakyl.folkways.core.base.persist.Writer;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.resident.api.Resident;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
+import io.github.izakyl.folkways.vanilla.world.GeometryCache;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.Interests;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -20,6 +23,7 @@ import net.minecraft.server.level.ServerLevel;
 
 final class Beds {
 
+    private final GeometryCache<WorldPos, Boolean> geometry = new GeometryCache<>();
     private final Map<UUID, WorldPos> bedsByResident = new LinkedHashMap<>();
     private final Map<WorldPos, UUID> residentsByBed = new LinkedHashMap<>();
 
@@ -62,7 +66,9 @@ final class Beds {
                 continue;
             }
             boolean stands = members.contains(cell.block(level))
-                && Housing.isBed(level.getBlockState(cell.block(level)));
+                && geometry.get(cell, level, cell.block(level),
+                    () -> BlockWatch.Shape.cells(List.of(cell.block(level))), Interests.BED,
+                    () -> Housing.isBed(level.getBlockState(cell.block(level))));
             if (!stands) {
                 moved |= forget(cell);
             }
@@ -107,6 +113,7 @@ final class Beds {
         if (resident == null) {
             return false;
         }
+        geometry.remove(cell);
         bedsByResident.remove(resident);
         return true;
     }
@@ -125,7 +132,12 @@ final class Beds {
         return List.copyOf(free);
     }
 
+    void close() {
+        geometry.close();
+    }
+
     void clear() {
+        close();
         bedsByResident.clear();
         residentsByBed.clear();
     }

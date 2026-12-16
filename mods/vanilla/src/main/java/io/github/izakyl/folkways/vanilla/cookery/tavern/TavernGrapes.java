@@ -47,6 +47,8 @@ public final class TavernGrapes implements CropBehavior {
     public Block block() { return ModBlocks.GRAPEVINE_TRELLIS.get(); }
     public List<Item> seeds() { return List.of(ModItems.GRAPEVINE.get()); }
     public boolean needsFarmland() { return false; }
+    public boolean blockSurvey() { return true; }
+    public int frameReach() { return 1; }
     public int reach() { return ROOF + 1; }
     public boolean aisles() { return false; }
     public boolean sowsAt(BlockPos ground, int minX, int minZ, Set<BlockPos> plot) {

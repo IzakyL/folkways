@@ -21,6 +21,7 @@ import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -118,6 +119,8 @@ public final class StoveSchedulingGameTests {
             submitted = station.submitted; withdrawn = station.withdrawn;
             presence = new CookeryPresence(colony, level.getServer()); presence.held(station.holding); presence.tick(level.getServer());
             helper.assertValueEqual(submitted.size(), 1, "the actual registered stove produced its ignition root through Presence and Asking");
+            helper.assertValueEqual(submitted.getFirst().facility(), Optional.of(station.holding.id()),
+                "the ignition belongs to the claimed facility for operator filtering");
             worker = TestWorker.of(actor).pack(pack).heldFromPack();
         }
         void kept(GameTestHelper helper, Grown original) {

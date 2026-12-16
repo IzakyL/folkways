@@ -22,7 +22,7 @@ import io.github.izakyl.folkways.core.work.api.Outcome;
 import io.github.izakyl.folkways.core.work.api.Readiness;
 import io.github.izakyl.folkways.core.work.api.WorkAction;
 import io.github.izakyl.folkways.core.work.api.WorkEffort;
-import io.github.izakyl.folkways.core.work.api.WorkGesture;
+import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.work.api.WorkHolding;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
@@ -88,7 +88,7 @@ final class TeapotWork implements KitchenWork, ProcessLoop.Steps {
             new Workload.Custom()).needs(needs)
             .gives(new Amount(Goods.specOf(job.output()), job.output().getCount())).leaves(leaves).effort(WorkEffort.NONE)
             .vocation(WaresContent.trade()).estimate(260 + job.time()).doing(CookeryContent.COOKING).done();
-        recoveryGoal = recovering ? Grown.of(this) : null;
+        recoveryGoal = recovering ? bookings.recovery(at, this) : null;
         closure = new KitchenClosure(how -> {
             if (hold != null) {
                 hold.release(how);

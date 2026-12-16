@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, screen, tick, world } from "@izakyl/blockwright-minecraft";
-import { panelElements } from "../ldlib2";
+import { clickElement, panelElements } from "../ldlib2";
 import { QUIET_TOASTS } from "../shared/capture/ponder";
 import { VisualRun } from "../shared/capture/visual-kit";
 import { foundColonyFast, openColonyPanelViaBook, waitForGroundedPlayer } from "../shared/colony/colony-founding";
@@ -130,18 +130,20 @@ test("cards for held blocks, points, routes and bodies", async ({}, testInfo) =>
     await server.run(ARM_STATION);
     await tick.sprint(server, 20);
     await openColonyPanelViaBook(server, client, player.name, standBlock);
-    await clickTab(client, "folkways.tab.residents");
-    const section = panelSection("folkways_vanilla:patrol", "RESIDENTS");
+    await clickTab(client, "folkways.tab.facilities");
+    const section = panelSection("folkways_vanilla:patrol", "FACILITIES");
     await expect.poll(async () => {
       await tick.sprint(server, 5);
       await frames(client, 3);
       return textUnder(await panelElements(client), section);
     }, { timeout: 10_000, message: "The Patrol section must receive the held weapon station" }).toContain("Mortar");
     await waitForPresent(server, client, section);
-    await shot("weapon-station", "Enrolled weapon station on the Workforce page");
+    await shot("weapon-station", "Enrolled weapon station on the Facilities page");
+    await clickTab(client, "folkways.tab.residents");
     const name = `folkways.resident.name.${String(cast.uuids[0]).slice(0, 8)}`;
     await waitForPresent(server, client, name);
     await openResidentDetail(server, client, name);
+    await clickElement(client, { id: "folkways.resident.detail.skills" });
     await waitForPresent(server, client, "folkways.resident.vocations");
     await shot("golem-body", "Resident detail window for an enrolled modular golem");
   } catch (error) {

@@ -20,7 +20,7 @@ Core’s Chisels & Bits integration repackages the pinned Saecularia Core librar
 `FMLModType: GAMELIBRARY` to make its classes load on NeoForge. Its class bytes are
 unchanged.
 
-Assistant bundles [jpi-mini for Minecraft](https://github.com/IzakyL/jpi-mini) 0.1.0
+Assistant and Talk bundle [jpi-mini for Minecraft](https://github.com/IzakyL/jpi-mini) 0.1.2
 (`com.github.IzakyL.jpi-mini:jpi-mini-mc`, MIT, Copyright © 2026 IzakyL) through Jar-in-Jar.
 The license ships in Assistant's `META-INF/licenses/jpi-mini.txt`. Core adapts the JSON schema validation
 subset from the same library; its license ships in Core's `META-INF/licenses/jpi-mini.txt`.

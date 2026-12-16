@@ -12,7 +12,7 @@ import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.work.api.Readiness;
 import io.github.izakyl.folkways.core.work.api.ToolNeed;
 import io.github.izakyl.folkways.core.work.api.ToolUse;
-import io.github.izakyl.folkways.core.work.api.WorkGesture;
+import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
@@ -25,7 +25,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import io.github.izakyl.folkways.core.world.api.BlockChanges;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
@@ -46,7 +46,7 @@ final class ApiaryHarvestNode implements Node {
     private final Runnable changed;
     private final NodeSpec spec;
     private boolean claimed;
-    private BlockChanges.Heard blockWatch;
+    private BlockWatch.Handle blockWatch;
     private Consumer<RefusalKind> fail;
     private boolean harvested;
     private volatile boolean retired;
@@ -94,7 +94,8 @@ final class ApiaryHarvestNode implements Node {
             BlockPos hive = at.block(level);
             var smoke = new BoundingBox(hive.getX(), hive.getY() - 5, hive.getZ(),
                 hive.getX(), hive.getY(), hive.getZ());
-            blockWatch = BlockChanges.afterWrites(level, smoke, () -> refusal(level).ifPresent(fail));
+            blockWatch = BlockWatch.watch(level, BlockWatch.Shape.box(smoke), Apiaries.HIVE | ApiaryCampfires.SMOKE,
+                changes -> refusal(level).ifPresent(fail));
         }
         return refused;
     }

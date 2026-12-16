@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -27,11 +28,17 @@ final class FallenLogs {
 
     private final LevelReader level;
     private final Predicate<BlockPos> spared;
+    private final Consumer<BlockPos> reads;
     private final Map<BlockPos, Boolean> found = new HashMap<>();
 
     FallenLogs(LevelReader level, Predicate<BlockPos> spared) {
+        this(level, spared, cell -> { });
+    }
+
+    FallenLogs(LevelReader level, Predicate<BlockPos> spared, Consumer<BlockPos> reads) {
         this.level = level;
         this.spared = spared;
+        this.reads = reads;
     }
 
     boolean at(BlockPos start) {
@@ -46,6 +53,8 @@ final class FallenLogs {
         while (!pending.isEmpty() && fallen) {
             BlockPos cell = pending.removeFirst();
             BlockPos below = cell.below();
+            reads.accept(cell);
+            reads.accept(below);
             if (!level.hasChunkAt(cell) || !level.hasChunkAt(below)
                 || !horizontal(level.getBlockState(cell)) || spared.test(cell) || spared.test(below)
                 || !level.getBlockState(below).isSolid() || log(level.getBlockState(below))) {
@@ -54,6 +63,7 @@ final class FallenLogs {
             }
             // Follow diagonal joins too, as tree felling does. Unknown or oversized bodies stay standing.
             for (BlockPos around : BlockPos.betweenClosed(cell.offset(-1, -1, -1), cell.offset(1, 1, 1))) {
+                reads.accept(around);
                 if (!level.hasChunkAt(around)) {
                     fallen = false;
                     break;
@@ -82,7 +92,10 @@ final class FallenLogs {
 
     List<BlockPos> decorations(BlockPos cell) {
         return List.of(cell.above(), cell.north(), cell.south(), cell.west(), cell.east()).stream()
-            .filter(at -> level.hasChunkAt(at) && decoration(level.getBlockState(at))).toList();
+            .filter(at -> {
+                reads.accept(at);
+                return level.hasChunkAt(at) && decoration(level.getBlockState(at));
+            }).toList();
     }
 
     static boolean horizontal(BlockState state) {
@@ -94,7 +107,7 @@ final class FallenLogs {
         return state.is(DECORATIONS);
     }
 
-    private static boolean log(BlockState state) {
+    static boolean log(BlockState state) {
         return state.is(BlockTags.LOGS) || state.is(LOGS);
     }
 

@@ -1,11 +1,10 @@
 # Architecture
 
-[简体中文](ARCHITECTURE.zh-CN.md)
+English · [简体中文](ARCHITECTURE.zh-CN.md)
 
 This page outlines Folkways' core mechanisms: what question each one answers, which package owns it and how they fit
-together. Where a concept is one type, the page shows that type as simplified code; the code and its Javadoc hold the
-details. See the [README](../README.md) for player-facing behavior and [Save compatibility](CONTRIBUTING.md#save-compatibility) for
-persistence rules.
+together. The code and its Javadoc hold the details. See the [README](../README.md) for player-facing behavior and
+[Save compatibility](CONTRIBUTING.md#save-compatibility) for the upgrade promise.
 
 **The world is the only source of truth.** Each mechanism reads state from the world whenever it can and stores only
 what the world cannot tell it: the player's intent (who holds what, how a facility is defined, how a district is laid
@@ -26,48 +25,26 @@ by submitting nodes.
 ### Nodes
 
 ```java
-// core/work/api, simplified
-record NodeSpec(
-    WorkSite site, Stances stances,                    // where the work happens, where to stand
-    Optional<Vocation> vocation, List<ToolUse> tools,  // who can do it
-    List<Need> needs,                                  // what it takes
-    List<Amount> gives, List<Amount> leaves,           // what it yields
-    Workload workload, WorkEffort effort, …)           // how much work it is
+interface Node { NodeSpec spec(); … }   // where, who can do it, what it needs and yields, how much work
 
-interface Node { NodeSpec spec(); … }
-
-colony.submit(owner, dimension, work, ended);          // hand nodes to the colony
+colony.submit(owner, dimension, work, ended);
 colony.withdraw(owner, node);
 ```
 
-- Nodes are transient and never saved. **Whoever submits a node owns it**: after a restart the owner (a facility, a
-  zone's presence, construction, damage control…) submits it again.
+- Nodes are transient and never saved. **Whoever submits a node owns it**: after a restart the submitting domain (a
+  zone's presence, construction, damage control…) submits it again. An optional facility UUID names whose work it is.
 - The planner (`core/plan`) combines residents' needs, workshops and nodes into each resident's plan. A node declares
   only its own conditions; it does not know who will do it or in what order.
-- `NodeKinds` registers node types that scripts can create directly; the `nodes/<name>` state path uses it.
+- `NodeKinds` registers node types that scripts can create through the `nodes/<name>` state path.
 
 ### Controls
 
 ```java
-sealed interface Control permits Signal, Port, Motion {
-    WorldPos anchor();
-    String part();
-}
+sealed interface Control permits Signal, Port, Motion { WorldPos anchor(); String part(); }
 
-interface Signal extends Control {                     // lever, button, redstone input
-    Write write(level, writer, Value value);
-    Write press(level, writer, settled);               // one pulse
-    Optional<Reading> feedback();
-}
-
-interface Port<R> extends Control {                    // chest, fluid tank, AE2/RS2 network
-    R deposit(level, writer, R offered, boolean simulate);
-    R draw(level, writer, R wanted, boolean simulate); // by item identity
-}
-
-interface Motion extends Control {                     // a moving part that can be driven
-    Optional<AABB> sweep();
-}
+interface Signal extends Control { … }   // lever, button, redstone input: write, press, feedback
+interface Port<R> extends Control { … }  // chest, fluid tank, AE2/RS2 network: deposit, draw
+interface Motion extends Control { … }   // a moving part that can be driven
 ```
 
 Controls carry no meaning and are never kept across ticks. Adapter registries (`Controls`, `Ports`) resolve them from
@@ -79,197 +56,102 @@ candidate until a facility refers to it by name.
 
 ```java
 interface Facility {
-    UUID id();
-    WorldPos site();                                   // where its hover card and standing card point
-    FacilityExtent extent(level);                      // the blocks it involves, for checks and picking
-    Visibility visibility();  Optional<UUID> parent(); // HIDDEN carriers for script-made fields and nodes
-    List<Trigger> triggers();
-    Map<String, Value> parameters();
     Map<String, Reading> readings(level);
     Optional<Component> invalidReason(level);          // why it cannot work right now
     List<Contribution> projections(level, readings);   // its effects on other systems
     Card card();                                       // the operations it offers
-    List<Line> lines(level, readings);                 // what its cards show
-}
-```
-
-A facility need not be a block: a farm zone and a construction site are both facilities. Every source of facilities
-answers its card through `Operating`, so a card works the same on any of them. A facility declares its own site, card
-and lines; nothing assembles a card on its behalf. `Facilities.at` finds the shown facilities covering a position, which
-is how picking a block opens its card. A drawn facility keeps the player’s last marked cell as its site,
-independently of its extent. Scripts can supply a site explicitly.
-
-**Inactive but kept.** A facility judges itself only from the blocks and readings it involves. When they are missing
-or wrong it reports an `invalidReason`, submits no nodes and publishes no contributions, but it stays registered and
-comes back on its own once the cause is gone. A held block (including a native block registered as a point) is
-suspended only if active damage control includes its original block type in a repair baseline. Otherwise it is
-released, including when the area is deleted, repairs are disabled, or the baseline no longer contains that block.
-A different block type can be registered in its place, and a player can explicitly release a suspended claim.
-A suspended store is withdrawn from the colony's inventory and offered again when the same block returns.
-Drawn facilities are removed only by explicit deletion on their card, by the assistant or by a script.
-
-**Shapes.** Facilities come in the three shapes a player can draw, held by the colony as `Claimed`:
-
-```java
-sealed interface Claimed {
-    record Block(WorldPos cell)         // a single block
-    record Point(WorldPos cell)         // a point that is not a block
-    record Line(List<WorldPos> points)  // a route
-    record Area(Set<WorldPos> covered)  // an area
     …
 }
 ```
 
-A `Delegation(id, shape, schema, …)` declares the kind (modules register it through an `Enrollment`) and a
-`HoldingKind` supplies the gameplay.
+A facility need not be a block: a farm zone and a construction site are both facilities. Each facility declares its
+own site, card and lines, and every source answers cards through `Operating`, so a card works the same everywhere.
+`Facilities.at` finds the shown facilities covering a position, which is how picking a block opens its card.
 
-**Sources.**
+New gameplay is a facility: it reads and writes the world through controls, gets work done by submitting nodes and
+affects other systems through contributions.
 
-- Held facilities (`HeldFacilities`): blocks, routes and areas the player draws in the Colony Book;
-- Defined facilities (`FacilityDefinition`, `DefinedFacilities`): a set of named controls, lanes, gates and ride
-  points that the player or the assistant defines as one machine;
-- Prefabs (`Prefabs`): workstations recognized directly from blocks, such as composters and kitchens;
-- Runtime facilities (`RuntimeFacilities`, `ListedFacility`): provided by entities or services, such as minecarts,
-  trains and build orders.
+- **State is the world.** A facility judges itself only from the blocks and readings it involves. When they are
+  missing or wrong it reports an `invalidReason`, submits no nodes and publishes no contributions, but stays
+  registered and recovers once the cause is gone. A failed routine is resubmitted and replans from fresh readings.
+  Drawn facilities are removed only by explicit deletion on their card, by the assistant or by a script.
+- **Operators.** Besides the resident's vocation, a facility's work must pass two independent UUID whitelists,
+  facility-to-resident and resident-to-facility; an empty list is unrestricted.
+- **Shapes and sources.** Players draw facilities as a block, point, route or area (`Claimed`); a `Delegation`
+  declares the kind and a `HoldingKind` supplies the gameplay. Facilities also come from player or assistant
+  definitions (`DefinedFacilities`), blocks recognized as workstations (`Prefabs`) and entities or services such as
+  minecarts, trains and build orders (`RuntimeFacilities`).
+- **Lanes and control writes.** Lanes come only from facilities, never from block layout, and control writes belong
+  to routine runs.
+- **Scripts.** A player-defined facility's gameplay decisions live in its Starlark script. Keep arithmetic too slow
+  for Starlark in Java builtins, and pass world data to scripts as readings taken on the main thread.
 
 **Contributions.** `Facilities` routes each kind of `Contribution` to its channel:
 
 ```java
 sealed interface Contribution {
-    record Hop(Hop hop)                                // → Passages: pathfinding hop edges
-    record Keepout(Keepout area)                       // → pathfinding keep-outs
-    record Closure(WorldPos cell, boolean impassable)  // → pathfinding openings
-    record Obstacle(Obstacles obstacles)               // → pathfinding obstacles
-    record Protection(Set<WorldPos> cells)             // residents may not break these blocks
-    record Lane(Inlet from, ControlRef to, …)          // → hauling edges carried out by machines
-    record Workshop(Workshop workshop)                 // → workshops the planner can use
-    record Field(Fields.Source source)                 // → sources for environmental fields
-    record Parts(Map<String, ControlRef> controls)     // the controls it names
+    record Hop(…)        // → pathfinding hop edges; Keepout, Closure and Obstacle also shape pathfinding
+    record Protection(…) // residents may not break these blocks
+    record Lane(…)       // → hauling edges carried out by machines
+    record Workshop(…)   // → workshops the planner can use
+    record Field(…)      // → sources for environmental fields
+    …
 }
 ```
 
-Entries that scripts write under `fields/<name>` and `nodes/<name>` are declarations of their owning facility
-(`FacilityDeclarations`), so they reach the same channels; one written without an owner gets a hidden carrier
-facility of its own. Every channel is a `core/base/Published<T>`, and nothing in it is saved:
+Every channel is a `core/base/Published<T>`: a source replaces its whole group with each publish and withdraws it by
+publishing an empty list. Nothing in it is saved, so contributions are rebuilt rather than restored. Script entries
+under `fields/<name>` and `nodes/<name>` are declarations of their owning facility and reach the same channels.
 
-```java
-final class Published<T> {
-    // replaces the whole group of (dimension, colony, owner); an empty list withdraws it
-    void publish(level, colony, owner, List<T> values);
-    List<T> published(level, colony);
-}
-```
+### Per-colony gameplay scopes
+
+A gameplay module declares its per-colony scope through `Declaring.colony`, optionally active only while something
+uses it (`ColonyContext.activeWhileHeld`, `activeWhileKept`, `activeWhileStores`, `activeWhileLicensed`). A dormant
+scope keeps a readable shared service but does no work; stopping withdraws its work and publications.
 
 ## Systems built on the foundations
 
 ### Travel and the way graph
 
-`core/travel` keeps a way graph (`WayGraph`) for each colony: `Waypoints` places points where residents walk and need
-to go and links them, and `Roaming` explores and prunes. A facility's `Hop` adds hop edges, and `Closure`, `Keepout`
-and `Obstacle` change which edges can be used.
-
-Ground has two walking speeds. Residents walk faster on blocks in the `folkways_core:fast_walk` tag, by the
-`navigation.fastWalkMultiplier` setting (`Gait`). Probes (`Sweep`) and resident pathfinding time each step at that real
-speed, so edges over paving are cheaper and residents prefer them. Nothing else steers a route: a street that is
-planned but not yet paved has no effect. Districts use the graph to decide whether a lot can be reached.
+`core/travel` keeps a way graph (`WayGraph`) for each colony: `Waypoints` places and links points where residents walk,
+and `Roaming` explores and prunes. Facility contributions add hop edges and change which edges can be used. Edges are
+timed at real walking speed, faster on blocks in the `folkways_core:fast_walk` tag, so residents prefer paving; block
+changes retire the edges they affect.
 
 ### Construction and drawings
 
-`core/build` turns a drawing into blocks in the world:
-
-- **Drawings**: blueprints (captured or uploaded structures) and patterns. A pattern is a shape grammar (in the CGA
-  style) written in Starlark and interpreted by `core/build/draft`: masses, splits, facades, pieces and palettes,
-  then fitted to the terrain. Built-in styles live under Vanilla's `folkways/pattern/`. `BlueprintShelf` records
-  captured blueprints’ ownership and colony sharing with the structure file; the server filters its offers and checks edits;
-- **Orders and construction**: `BuildOrders` and `BuildSite` break a drawing into nodes for builders; in Creative
-  mode `CreativePrinting` places the blocks directly in batches;
-- **Damage control**: `MaintenanceOrders` creates repair nodes from a recorded baseline, driven by Vanilla's damage
-  control zone. `ChangeCauses` tells each change's cause apart: only a real player's breaking or placing becomes the new baseline;
-  explosions, mobs, fire, flowing fluids, falling blocks and unexplained changes against the baseline are damage to
-  repair, including after reload; residents' own work is neither;
-- **Building records**: `Buildings` keeps a light record of each finished construction for its drawing's `on_built`
-  script. A record has no card; it is retired when a periodic survey finds all its recorded cells loaded and empty.
-
-```java
-record Building(UUID id, String source, CompoundTag settings, String name,
-    WorldPos anchor, Direction facing, List<BlockPos> cells, Marks marks,   // where it stands, its part marks
-    long builtAt, List<Entry> ledger, List<String> problems, Optional<BuildingScriptSnapshot> script)
-
-record Entry(String path, JsonElement before, JsonElement after)          // one state path on_built wrote
-```
-
-The ledger can be undone and rerun through the `buildings/<id>` state path. Failed restores remain available for retry.
-Rerun uses the recorded script and its loaded libraries, even after a drawing is renamed or deleted.
-If the snapshot exceeds the pattern source limit, a problem is recorded and rerun, like older records without
-a snapshot, resolves the script from its original drawing ID.
-What `on_built` registers (beds, zones, fields, nodes) are independent facilities with no building as parent; each
-goes inactive or recovers by itself.
-
-Upkeep belongs to damage control. Automatic damage control is on by default and can be switched when painting a district and when handing over a pattern or a blueprint. When such a construction finishes, `BuildingCompletion` has
-Vanilla create an ordinary damage control zone over the drawing's whole box, air included, with repairs on and the
-world at completion as its baseline (or at creation if chunks are unavailable). Construction keeps one list of
-outstanding automatic zones. If chunks are unloaded, it tries again when they load; if the drawing exceeds
-`damageControl.maxZoneCells`, it records the permanent refusal. The initiating player, completed order card and
-district card report the same reason. Closing an order warning does not cancel pending maintenance or hide the
-district's report. Deleting the building or district removes its outstanding maintenance. Orders saved before
-automatic damage control was introduced finish without automatic upkeep.
+`core/build` turns a drawing into blocks. Drawings are blueprints (captured or uploaded structures) and patterns:
+Starlark shape grammars in the CGA style, interpreted by `core/build/draft` and fitted to the terrain; built-in styles
+live under Vanilla's `folkways/pattern/`. `BuildOrders` and `BuildSite` break a drawing into nodes for builders, and
+`CreativePrinting` places blocks directly in Creative mode. Damage control (`MaintenanceOrders`) repairs against a
+recorded baseline, and a finished construction gets a damage control zone by default. `Buildings` keeps a light record
+of each finished construction for its drawing's `on_built` script, whose changes can be undone and rerun.
 
 ### Districts
 
-`core/build/district` lets the player paint a surface and pick a kind (residential, farm, forestry, road, wall…).
-A district stores its paint, its plan and which orders it has filed. Whole-field kinds instead maintain one zone facility over the painted floor, with no construction orders:
+`core/build/district` lets the player paint block faces and pick a kind (residential, farm, forestry, road, wall…), so
+a district can cover cave floors, cliffs and ceilings. The kind's Starlark `layout` divides the paint into lots and
+streets, and `DistrictGrowth` files their orders so streets grow outward from where residents can already walk;
+whole-field kinds maintain one zone instead. An order starts only once the way graph reaches it from a position the
+colony holds. Kinds live under the data pack's `folkways/district/` (see [Data packs](DATAPACKS.md)).
 
-```java
-record District(UUID id, ResourceLocation kind, ResourceLocation dimension, CompoundTag knobs, long seed,
-    Set<SurfaceCell> cells, DistrictPlan plan, SurfaceAtlas atlas, Map<Cell, Terrain> terrain,
-    Map<String, Filing> filed, boolean print, boolean maintenance)
+### Spaces and environmental fields
 
-record SurfaceCell(BlockPos block, Direction face)                  // a painted face of a block
-record Filing(UUID order, Optional<BlockPos> street)                // the order filed for a lot or street
+In `core/world/api`, `HousingRooms` floods out from anchors such as beds and workstations to find enclosed rooms, and
+`RoomUses` matches them to data-defined uses; drawn areas and open excavations are spaces too. `Fields` samples the
+Safety and Comfort fields from the world. Grades and fields are cached, never saved.
 
-record DistrictPlan(Set<Cell> streets, List<Lot> lots, Set<Cell> connections, Map<Cell, String> crossings)
-record Lot(Rect rect, Direction facing, String role, long seed,     // facing its street
-    Direction normal, Set<SurfaceCell> anchors, boolean local)      // its mount and mounting blocks
-```
+### Block changes
 
-- **Surfaces**: paint is a set of faces, so a district can cover cave floors, cliffs and ceilings. `SurfaceAtlas`
-  smooths normals over `districts.surfaceSmoothingRadius`, classifies each face as a floor, wall or ceiling mount,
-  leaves out cells bent past `districts.surfaceCurvatureDegrees`, and cuts the rest into flat charts joined by seams.
-  Lots are planned per chart; a mounted lot becomes an upright box beside its mounting blocks, checked for overlap
-  across all charts.
-- **Planning**: the plan is computed when the district is painted. The kind's `layout` gives each lot a role whose
-  drawing fits the lot and its mount, and a replan keeps the roles of the lots it keeps. `SurfaceRoads` joins each
-  part of the district into its own street network, with walkways, switchback stairs, ladders, suspension bridges
-  and transitions on mounted surfaces. Floor streets and road polylines grade the terrain to a walkable height,
-  meeting adjacent road districts where possible. There is no centre: physically separate areas need not connect.
-- **Filing** (`DistrictGrowth`): all lot and street orders are filed in one planning pass; dependencies between
-  orders put streets outward from where residents can already walk and each lot after its street. A filed lot is
-  never built again once completed, even if the player clears it; cancelled and missing orders can be filed again.
-  Erasing cancels outstanding orders that leave the area. Filing failures are reported to the painting player;
-  **Retry** runs generation again with the district's saved paint options. Creative paint with **Complete
-  immediately** on places streets and lots through `CreativePrinting`; field kinds can immediately cultivate their painted ground through their holding kind.
-- **Overlap**: district paint is exclusive, including groundwork. The tool stops at existing districts unless
-  **Paint over districts** is on, in which case the new district takes their painted cells.
-  **Pause** and **Resume** control construction orders and creative printing, not the district record.
-- **Reachability is read from the world**: a district order starts work only once its start is reachable on the way
-  graph from a position the colony already holds (a bed, a store, a work station…). Until then the lot shows as
-  temporarily unreachable on the card. Failed automatic damage control is reported on the district card by
-  building; if chunks are unloaded, creation waits for them to load. Filings whose order and completed building
-  record are both missing can be retried; damage control records do not decide what to generate.
-- **Figures are derived** (`DistrictStats`): the card's **Overview** section counts the residents whose
-  bed lies in the district's area, the facilities there (and how many cannot work) and what the colony's work made
-  there over the past day, all read from facts over the area. The figures are an unsaved cache: an index of
-  facilities by chunk finds those in the area, and a district's figures are read again when its paint changes, a
-  facility over one of its chunks republishes, or a few hundred ticks pass.
+`BlockWatch` lets a system subscribe to the cells or boxes and block types it reads and hear of matching writes, so it
+can update incrementally instead of rescanning. Changes that are not block writes stay on timers.
 
-Kinds are defined in Starlark under the data pack's `folkways/district/`; see [Data packs](DATAPACKS.md) for the
-format. Districts are painted with the district tool of the overhead build mode.
+### Resident effects and mood
 
-### Rooms and environmental fields
-
-In `core/world/api`, `HousingRooms` floods out from anchors such as beds and workstations to find rooms that have a
-roof, a door and enough light, and `RoomUses` infers what each room is for. `Fields` adds block tags, events and
-published sources into fields such as beauty and safety. Both are derived entirely from the world and only cached.
+Resident numbers change through `Effects`, a ledger of modifiers that each name their source. Mood, opinions and
+relationship standings are derived from current situations and remembered experiences; only experiences, family ties
+and two innate trait IDs are saved. Talk only renders these outcomes, drawing on recent events that domains record in
+Core's in-memory `ColonyTopics` log.
 
 ### State tree and scripts
 
@@ -280,19 +162,33 @@ facilities/<name>   blocks/…   buildings/<id>   districts/<id>
 nodes/<name>        fields/<name>   residents/…   …
 ```
 
-Writes go into a draft for preview and run once confirmed; a `Scope` limits what may be written:
+Writes go into a `StateDraft` for preview and apply once confirmed; a `Scope` limits what may be written. The
+assistant's tools, buildings' `on_built` scripts and the Starlark runtime (`core/script`) all use this tree.
+
+## Persistence
+
+Core's `base.persist.upgrade` upgrades raw NBT before any reader sees it. Each module with world data registers steps
+from its own `upgrade` package:
 
 ```java
-draft.write(path, delete, value, …);   // StateDraft: nothing changes yet
-draft.changes();                       // List<Change(path, before, after)>, applied on confirm
-
-interface Scope { boolean allows(Affected affected); }   // Scope.COLONY, or Scope.building(b, owned)
+interface Step {                 // e.g. core/upgrade/V5_Facilities
+    int target();                // the DataVersion it upgrades to
+    Surface surface();           // COLONY_REGISTRY | CROP_CARE | ENTITY | BLOCK_ENTITY
+    void apply(CompoundTag raw); // raw NBT, literal keys
+}
 ```
 
-The assistant's tools, buildings' `on_built` scripts and the Starlark runtime (`core/script`) all use this tree.
+Renamed registry ids use NeoForge aliases, and item components are normalized by their codecs. Data without a version
+stamp is treated as current, so commands and templates are never migrated by accident.
 
 ## Module roles
 
-- **Core**: every mechanism and API above, with no specific gameplay content.
-- **Vanilla**: vocations on vanilla blocks, holding kinds, built-in patterns and district kinds.
-- **Extensions** (Airline, Assistant): register their own facilities, drawings and tools on Core's APIs.
+- **Core holds the engine**: every mechanism above, with no specific gameplay content, plus every third-party adapter
+  under `core.shell.<mod>`. Adapters answer *how* (ports, controls, how a weapon fires) and never register trades,
+  zones or work.
+- **Vanilla holds resident gameplay**: trades, work, holding kinds, prefab facilities, built-in patterns and district
+  kinds, and the gameplay half of each integration under `vanilla.<mod>`, loaded only when the target mod is.
+- An adapter lives on the layer of the thing it adapts. Core cannot depend on Vanilla, so adapters for human residents
+  stay in Vanilla; golems have no needs and live in Core. AE2 and RS2 are an exception and live entirely in Core.
+- **Extensions** (Airline, Assistant, Talk) build their gameplay on Core's APIs. Only independent gameplay gets its own
+  mod. Integrations are optional dependencies; Core checks their versions at startup and disables an unsupported one.

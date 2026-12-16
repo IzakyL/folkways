@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.front.client;
 
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.front.api.ui.Cue;
@@ -29,7 +30,7 @@ public final class KeyHints {
 
     private static final int MARGIN = 6;
     private static final int PADDING = 3;
-    private static final int BED = 0x80000000;
+    private static final int BED = Inks.PLATE;
     private static final float ABOVE_PANELS = 400.0F;
     private static final int GAP = 2;
     /** The least room beside what stands at the right worth keeping the hints in. */
@@ -194,15 +195,15 @@ public final class KeyHints {
                 : Cue.of("folkways.keys.overhead.fly", Cue.Key.WALK));
             cues.add(Cue.of("folkways.keys.overhead.up", Cue.Key.JUMP));
             cues.add(Cue.of("folkways.keys.overhead.down", Cue.Key.SNEAK));
-            if (Overhead.tacticalControls()) {
-                cues.add(Cue.of("folkways.keys.overhead.pan", Cue.Key.DRAG));
-                cues.add(Cue.of("folkways.keys.overhead.orbit", Cue.Key.ALTERNATE, Cue.Key.DRAG));
-            } else {
-                cues.add(Cue.of("folkways.keys.overhead.turn", Cue.Key.DRAG));
-            }
-            cues.add(Cue.of("folkways.keys.overhead.near", Cue.Key.WHEEL));
+            // The wheel's nearer and farther is told by the zoom bar, which stays when a tool's hints replace these.
             cues.add(Cue.of("folkways.keys.overhead.leave", Cue.Key.OVERHEAD));
-        } else if (!Overhead.on() && book.colonyId() != null) {
+        }
+        if (Overhead.on()) {
+            cues.add(Cue.of("folkways.keys.overhead.pan", Cue.Key.MIDDLE, Cue.Key.DRAG));
+            if (!Overhead.aligning()) {
+                cues.add(Cue.of("folkways.keys.overhead.orbit", Cue.Key.ALTERNATE, Cue.Key.MIDDLE, Cue.Key.DRAG));
+            }
+        } else if (book.colonyId() != null) {
             cues.add(Cue.of("folkways.keys.overhead", Cue.Key.OVERHEAD));
         }
         return cues;

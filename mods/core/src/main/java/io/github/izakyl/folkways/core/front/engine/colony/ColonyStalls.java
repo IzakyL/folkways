@@ -4,10 +4,12 @@ import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.resident.api.Doings;
 import io.github.izakyl.folkways.core.work.api.Stall;
+import io.github.izakyl.folkways.core.work.api.LaborRefusal;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.card.api.notice.Notice;
 import io.github.izakyl.folkways.core.card.api.notice.Sentence;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -15,6 +17,8 @@ import java.util.Set;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 
@@ -30,13 +34,25 @@ public final class ColonyStalls {
     // On a card, goods that were missing or had nowhere to go are told in pictures, as a resident's balk is: "Missing:
     // [sowing] ✗ wheat seeds"; any other stall in its own words.
     public static List<Line> lines(Colony colony, ServerLevel level, Predicate<BlockPos> inside) {
+        return lines(colony, level, inside, stall -> true);
+    }
+
+    public static List<Line> lines(Colony colony, ServerLevel level, Predicate<BlockPos> inside,
+            Predicate<Stall> relevant) {
         Set<Line> said = new LinkedHashSet<>();
+        boolean noOneFit = false;
         for (Stall stall : colony.stallsIn(level.dimension())) {
             if (said.size() >= MOST) {
                 break;
             }
-            if (stall.where().in(level) && inside.test(stall.where().block(level))) {
-                said.add(pictured(stall).orElseGet(() -> Line.blocked(notice(stall))));
+            if (stall.where().in(level) && inside.test(stall.where().block(level)) && relevant.test(stall)) {
+                if (stall.why() == LaborRefusal.NO_ONE_FIT) {
+                    if (noOneFit) {
+                        continue;
+                    }
+                    noOneFit = true;
+                }
+                said.add(pictured(stall).orElseGet(() -> blocked(stall)));
             }
         }
         return new ArrayList<>(said);
@@ -60,16 +76,29 @@ public final class ColonyStalls {
             .then(Sentence.wares(Sentence.glyph(mark), List.of(new Sentence.Token.Ware(item, 0L))));
     }
 
-    // Filled with the goods the work went short of, else with what the work is done to, as a resident's balk is.
-    public static Notice notice(Stall stall) {
-        Notice.Arg filled = stall.goods().map(ColonyStalls::named)
+    private static Line blocked(Stall stall) {
+        // Keep the notice's machine-readable argument for tool readouts; the card displays the localized names.
+        Notice.Arg filled = stall.goods().map(goods -> Doings.item(goods)
+                .map(id -> Notice.named(BuiltInRegistries.ITEM.get(id).getDescriptionId()))
+                .orElseGet(() -> Notice.text(goods.describe())))
             .orElseGet(() -> stall.about().map(Notice::named).orElseGet(() -> Notice.text("")));
-        return Notice.of(stall.why(), filled);
+        return new Line.Blocked(Notice.of(stall.why(), filled), Optional.empty(), Optional.of(reason(stall)));
     }
 
-    private static Notice.Arg named(ItemSpec goods) {
-        return Doings.item(goods)
-            .map(id -> Notice.named(BuiltInRegistries.ITEM.get(id).getDescriptionId()))
-            .orElseGet(() -> Notice.text(goods.describe()));
+    // Filled with the goods the work went short of, else with what the work is done to, as a resident's balk is.
+    public static Component reason(Stall stall) {
+        Component filled = stall.goods().map(ColonyStalls::named)
+            .orElseGet(() -> stall.about().map(Component::translatable).orElseGet(Component::empty));
+        return Component.translatable(stall.why().translationKey(), filled);
+    }
+
+    private static Component named(ItemSpec goods) {
+        if (!goods.anyOf().isEmpty()) {
+            List<Component> alternatives = goods.anyOf().stream()
+                .sorted(Comparator.comparing(ItemSpec::describe)).map(ColonyStalls::named).toList();
+            return ComponentUtils.formatList(alternatives, Component.literal(" | "));
+        }
+        return Doings.about(goods).<Component>map(Component::translatable)
+            .orElseGet(() -> Component.literal(goods.describe()));
     }
 }

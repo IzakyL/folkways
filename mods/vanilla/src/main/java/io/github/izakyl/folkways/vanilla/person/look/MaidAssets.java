@@ -4,6 +4,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import io.github.izakyl.folkways.vanilla.person.ResidentMotion;
+import io.github.izakyl.folkways.vanilla.person.ResidentMotionClips;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -18,6 +20,10 @@ import java.util.Set;
 final class MaidAssets {
     private static final String GEOMETRY = "minecraft:geometry";
     private static final String BONES = "bones";
+    private static final Set<String> MOTION_RIG = Set.of(
+        "UpperBody", "RightArm", "RightForeArm", "LeftArm", "LeftForeArm");
+    private static final String BODY = "AllBody";
+    private static final Set<String> LEGS = Set.of("LeftLeg", "LeftLowerLeg", "RightLeg", "RightLowerLeg");
 
     private static final String SCRIPTS = "touhou_little_maid:animation/maid/default/";
     private static final String DEFAULT_SCRIPT = "touhou_little_maid:animation/maid.default.js";
@@ -174,6 +180,45 @@ final class MaidAssets {
         return camel.toString();
     }
 
+    static JsonObject residentMotions() {
+        return ResidentMotionClips.file();
+    }
+
+    // Only the matching rig receives these original clips. Never mutate the shared library or replace an
+    // authored clip, even if the model has chosen our reserved name. A clip that lowers the whole body bends
+    // the legs to match; on a rig without that body bone the legs stay the model's own.
+    static void supplement(JsonObject animations, JsonObject source, Set<String> bones, String prefix) {
+        if (!bones.containsAll(MOTION_RIG) || !(source.get("animations") instanceof JsonObject clips)) {
+            return;
+        }
+        for (String id : ResidentMotion.allClips()) {
+            if (!(clips.get(id) instanceof JsonObject clip)) {
+                continue;
+            }
+            String name = prefix + "folkways." + id;
+            if (animations.has(name) || !(clip.get(BONES) instanceof JsonObject channels)) {
+                continue;
+            }
+            boolean lowered = channels.get(BODY) instanceof JsonObject body && body.has("position");
+            JsonObject filtered = clip.deepCopy();
+            JsonObject kept = new JsonObject();
+            channels.entrySet().stream()
+                .filter(entry -> bones.contains(entry.getKey()))
+                .filter(entry -> !lowered || bones.contains(BODY) || !LEGS.contains(entry.getKey()))
+                .forEach(entry -> kept.add(entry.getKey(), entry.getValue().deepCopy()));
+            if (!kept.isEmpty()) {
+                filtered.add(BONES, kept);
+                animations.add(name, filtered);
+            }
+        }
+    }
+
+    static boolean hasBones(JsonObject animation) {
+        return animation.get(BONES) instanceof JsonObject bones && bones.entrySet().stream()
+            .anyMatch(entry -> entry.getValue() instanceof JsonObject channels
+                && List.of("rotation", "position", "scale").stream().anyMatch(channels::has));
+    }
+
     // Animation files laid over one another the way Touhou Little Maid does: a later file's animation replaces
     // an earlier one of the same name.
     static JsonObject merged(List<JsonObject> files) {
@@ -210,6 +255,12 @@ final class MaidAssets {
     static JsonObject animations(MaidLooks.Maid maid, JsonObject merged) {
         JsonObject animations = new JsonObject();
         List<String> played = new ArrayList<>(MaidLooks.PLAYED);
+        for (ResidentMotion motion : ResidentMotion.values()) {
+            if (motion != ResidentMotion.NONE) {
+                played.add(motion.id());
+                played.add("folkways." + motion.id());
+            }
+        }
         for (int layer = 0; layer < MaidLooks.PARALLEL_LAYERS; layer++) {
             played.add("pre_parallel" + layer);
             played.add("parallel" + layer);
@@ -223,7 +274,7 @@ final class MaidAssets {
         }
         for (String motion : List.of("dining", "drinking")) {
             String use = motion.equals("dining") ? "use_mainhand:eat" : "use_mainhand:drink";
-            if (merged.get(use) instanceof JsonObject gesture) {
+            if (merged.get(use) instanceof JsonObject gesture && hasBones(gesture)) {
                 JsonObject seated = seatedGesture(merged.get("chair") instanceof JsonObject chair ? chair : new JsonObject(), gesture);
                 animations.add(maid.animation(motion + "_seated"), portable(seated, false));
             }

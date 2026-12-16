@@ -52,7 +52,7 @@ public final class DebugText {
         "way_pending", "not_ready", "worker_away", "beyond_horizon", "controller", "directed", "engaged",
         "vitals_unobserved", "inventory_unobserved");
     private static final Set<String> BAD_WORDS = Set.of("failed", "declined", "differs", "unsupported",
-        "unavailable", "no_free_hand", "no_licence", "no_tool", "no_way", "pack_full", "pack_busy", "claim_taken",
+        "unavailable", "no_free_hand", "no_licence", "not_assigned", "no_tool", "no_way", "pack_full", "pack_busy", "claim_taken",
         "same_worker_split", "no_free_stand", "pack_order", "death", "revoked", "no_bed", "bed_elsewhere",
         "no_meal", "off_graph");
     private static final Set<String> MUTED_WORDS = Set.of("done", "cancelled", "idle", "none", "nobody", "false",

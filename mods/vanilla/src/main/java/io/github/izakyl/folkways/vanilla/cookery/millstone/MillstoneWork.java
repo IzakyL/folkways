@@ -20,7 +20,7 @@ import io.github.izakyl.folkways.core.work.api.SoftPreempt;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.work.api.WorkAction;
 import io.github.izakyl.folkways.core.work.api.WorkEffort;
-import io.github.izakyl.folkways.core.work.api.WorkGesture;
+import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.work.api.WorkHolding;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
@@ -76,7 +76,7 @@ final class MillstoneWork implements KitchenWork {
             .gives(job.amounts(count, false)).leaves(job.amounts(count, true)).effort(WorkEffort.NONE)
             .vocation(WaresContent.trade()).gesture(WorkGesture.SWING).focus(at.cell()).estimate(560)
             .doing(CookeryContent.PREPARING).done();
-        recoveryGoal = recovering ? Grown.of(this) : null;
+        recoveryGoal = recovering ? bookings.recovery(at, this) : null;
         closure = new KitchenClosure(how -> {
             if (recovering) {
                 MillstoneStation.ended(colony, at, this);

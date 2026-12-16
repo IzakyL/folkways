@@ -112,6 +112,7 @@ public final class PastureContent {
     public static void declare(Declaring declaring) {
         declaring.vocation(VOCATION.ordered(200).grouped(VocationGroup.GATHERING));
         declaring.colony(ID, scope -> {
+            scope.activeWhileHeld(PASTURE, APIARY);
             PasturePresence state = new PasturePresence(scope.colony());
             scope.share(state);
             scope.tick(state::tick);

@@ -1,0 +1,20 @@
+{
+  "textures": {
+    "brass": "create:block/brass_block",
+    "plate": "folkways_core:block/direct_link_plate"
+  },
+  "elements": [
+    {
+      "name": "SealedFrequencyCover",
+      "from": [5, 2.5, 3],
+      "to": [11, 3.75, 13],
+      "faces": {
+        "north": { "uv": [5.5, 0, 10.5, 1.25], "texture": "#brass" },
+        "east": { "uv": [3, 0, 13, 1.25], "texture": "#brass" },
+        "south": { "uv": [5.5, 0, 10.5, 1.25], "texture": "#brass" },
+        "west": { "uv": [3, 0, 13, 1.25], "texture": "#brass" },
+        "up": { "uv": [0, 0, 16, 16], "texture": "#plate" }
+      }
+    }
+  ]
+}

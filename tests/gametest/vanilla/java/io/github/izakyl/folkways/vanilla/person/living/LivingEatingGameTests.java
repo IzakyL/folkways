@@ -396,7 +396,7 @@ public final class LivingEatingGameTests {
                 "unsafe-only food is not requested from the pantry");
             var need = meal.living.settlerNeeds(helper.getLevel().getServer()).stream()
                 .filter(one -> one.kind() == LivingNeed.FOOD).findFirst().orElseThrow();
-            helper.assertValueEqual(need.have(), 0, "an unsafe-only menu still reports the missing food need");
+            helper.assertValueEqual(need.have(), 0.0, "an unsafe-only menu still reports the missing food need");
             helper.assertFalse(need.met(0), "rejecting all configured food cannot waive a new settler's food need");
         }
         helper.succeed();

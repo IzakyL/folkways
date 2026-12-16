@@ -12,6 +12,7 @@ public record Unassigned(UUID node, Reason why, UUID blockedBy) {
         NO_FREE_HAND,
 
         NO_LICENCE,
+        NOT_ASSIGNED,
 
         NO_TOOL,
 
@@ -37,7 +38,7 @@ public record Unassigned(UUID node, Reason why, UUID blockedBy) {
 
         public boolean structural() {
             return switch (this) {
-                case NO_LICENCE, NO_TOOL, PACK_FULL, SAME_WORKER_SPLIT -> true;
+                case NO_LICENCE, NOT_ASSIGNED, NO_TOOL, PACK_FULL, SAME_WORKER_SPLIT -> true;
                 default -> false;
             };
         }

@@ -16,6 +16,11 @@ final class VanillaSmother implements SuppressionMethod {
     }
 
     @Override
+    public boolean periodicInspection() {
+        return false;
+    }
+
+    @Override
     public double range() {
         return 2;
     }

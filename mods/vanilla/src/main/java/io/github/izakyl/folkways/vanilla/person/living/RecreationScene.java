@@ -37,9 +37,9 @@ public final class RecreationScene {
         first.lookAt(scene, second.at());
         second.lookAt(scene, first.at());
         scene.world().modifyEntities(ResidentEntity.class, resident ->
-            resident.leisureMotion("chatting", resident.getX() > 4 ? 1 : 0));
+            resident.leisureMotion("relaxing"));
         scene.overlay().showText(110)
-            .text("Residents choose chatting or pet play too; very low recreation may prompt a break.")
+            .text("Residents chat with neighbors throughout the day. Playing with pets also restores recreation. When it runs low, they may take a break.")
             .pointAt(first.at().add(0, 1.5, 0)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
         scene.overlay().showText(120)

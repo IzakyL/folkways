@@ -10,6 +10,9 @@ import io.github.izakyl.folkways.core.front.api.FrontView;
 import io.github.izakyl.folkways.core.front.api.PastDay;
 import io.github.izakyl.folkways.core.front.api.ZoneView;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
+import io.github.izakyl.folkways.vanilla.world.GeometryCache;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.Interests;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -25,12 +28,18 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BeehiveBlock;
 import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /** Fixed hive work shares the herding trade, but needs no animal enclosure or head count. */
 final class Apiaries {
-    private record Harvest(boolean bottles, ApiaryHarvestNode node) { }
+    private record Harvest(UUID zone, boolean bottles, ApiaryHarvestNode node) { }
     private record Tally(int hives, int ripe, int unsafe) { }
 
+    static final long HIVE = Interests.register("apiary_hive", state -> state.getBlock() instanceof BeehiveBlock);
+    private record HiveReading(boolean ripe, boolean smokey) { }
+    private final GeometryCache<WorldPos, Boolean> discovery = new GeometryCache<>();
+    private final GeometryCache<WorldPos, HiveReading> readings = new GeometryCache<>();
+    private final GeometryCache<WorldPos, Optional<Stances>> workplaces = new GeometryCache<>();
     private final ApiaryCampfires campfires;
     private final PastDay made;
     private final Runnable changed;
@@ -46,6 +55,7 @@ final class Apiaries {
 
     void refresh(ColonyView view, FrontView front) {
         Set<WorldPos> standing = new LinkedHashSet<>();
+        Set<WorldPos> marked = new LinkedHashSet<>();
         Set<UUID> zones = new LinkedHashSet<>();
         for (ZoneView zone : front.zonesIn(view.level())) {
             if (!zone.delegation().equals(PastureContent.APIARY)) continue;
@@ -58,18 +68,34 @@ final class Apiaries {
             int unsafe = 0;
             for (BlockPos cell : zone.cells()) {
                 WorldPos at = zone.at(cell);
-                if (!at.in(view.level())) continue;
+                if (!at.in(view.level())) {
+                    continue;
+                }
                 BlockPos pos = at.block(view.level());
-                if (!view.level().isLoaded(pos)) continue;
-                var state = view.level().getBlockState(pos);
-                if (!(state.getBlock() instanceof BeehiveBlock)) continue;
+                marked.add(at);
+                boolean found = discovery.get(at, view.level(), pos, () -> BlockWatch.Shape.cells(List.of(pos)),
+                    HIVE, () -> view.level().isLoaded(pos)
+                        && view.level().getBlockState(pos).getBlock() instanceof BeehiveBlock);
+                if (!found) {
+                    continue;
+                }
+                HiveReading reading = readings.get(at, view.level(), pos,
+                    () -> BlockWatch.Shape.box(BoundingBox.fromCorners(pos.below(5), pos)),
+                    HIVE | ApiaryCampfires.SMOKE, () -> new HiveReading(
+                        view.level().getBlockState(pos).getValue(BeehiveBlock.HONEY_LEVEL) == 5,
+                        CampfireBlock.isSmokeyPos(view.level(), pos)));
                 hives++;
-                if (!CampfireBlock.isSmokeyPos(view.level(), pos)) unsafe++;
-                if (state.getValue(BeehiveBlock.HONEY_LEVEL) == 5) ripe++;
+                if (!reading.smokey()) {
+                    unsafe++;
+                }
+                if (reading.ripe()) {
+                    ripe++;
+                }
                 if (!standing.add(at)) continue;
-                var footings = Stances.of(view.level(), Reach.workableCells(view.level(), pos));
+                var footings = workplaces.get(at, view.level(), pos, () -> Reach.workableShape(pos),
+                    GeometryCache.FOOTING, () -> Stances.of(view.level(), Reach.workableCells(view.level(), pos)));
                 Harvest previous = harvests.get(at);
-                if (previous != null && (previous.bottles() != bottles
+                if (previous != null && (!previous.zone().equals(zone.id()) || previous.bottles() != bottles
                     || !previous.node().claimed() && !footings.equals(Optional.of(previous.node().spec().stances())))) {
                     previous.node().retire();
                     harvests.remove(at);
@@ -77,12 +103,15 @@ final class Apiaries {
                 }
                 if (previous == null) {
                     footings.ifPresent(stances ->
-                        harvests.put(at, new Harvest(bottles,
+                        harvests.put(at, new Harvest(zone.id(), bottles,
                             new ApiaryHarvestNode(at, stances, bottles, made, changed))));
                 }
             }
             tallies.put(zone.id(), new Tally(hives, ripe, unsafe));
         }
+        workplaces.retain(at -> !at.in(view.level()) || standing.contains(at));
+        discovery.retain(at -> !at.in(view.level()) || marked.contains(at));
+        readings.retain(at -> !at.in(view.level()) || standing.contains(at));
         campfires.refresh(view, List.copyOf(standing));
         harvests.entrySet().removeIf(entry -> {
             if (!entry.getKey().in(view.level()) || standing.contains(entry.getKey())) return false;
@@ -99,7 +128,7 @@ final class Apiaries {
     List<Grown> goals(ColonyView view) {
         List<Grown> goals = new ArrayList<>();
         harvests.forEach((at, harvest) -> {
-            if (at.in(view.level()) && harvest.node().readiness(view.level()).isReady()) goals.add(Grown.of(harvest.node()));
+            if (at.in(view.level()) && harvest.node().readiness(view.level()).isReady()) goals.add(Grown.of(harvest.node()).atFacility(harvest.zone()));
         });
         return List.copyOf(goals);
     }
@@ -115,6 +144,9 @@ final class Apiaries {
     }
 
     void close() {
+        discovery.close();
+        readings.close();
+        workplaces.close();
         campfires.close();
         harvests.values().forEach(harvest -> harvest.node().retire());
         harvests.clear();

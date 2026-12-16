@@ -1,0 +1,328 @@
+{
+  "segment": "talk",
+  "model": "deepseek-v4-flash",
+  "recorded": "2026-12-05T10:48:58.420Z",
+  "placeholders": [
+    "warm",
+    "eat",
+    "drink",
+    "pet",
+    "rest",
+    "snack",
+    "hoe",
+    "reap",
+    "fellA",
+    "fellB",
+    "shearA",
+    "shearB",
+    "fishA",
+    "fishB",
+    "chop",
+    "cook",
+    "prep",
+    "serve",
+    "craft",
+    "dineA",
+    "dineB",
+    "pickUp",
+    "pickDown",
+    "flee",
+    "guard"
+  ],
+  "note": "Every turn is DeepSeek's own answer from a live take. A replayed request is answered with the turn recorded for the same residents, whatever order the concurrent requests come in.",
+  "turns": [
+    {
+      "scene": "setup",
+      "asked": {
+        "messages": 2,
+        "last": [
+          {
+            "role": "system",
+            "content": "You write what villagers in a small Minecraft settlement say out loud.\n\nHow they talk:\n- Like real neighbours: casual, spoken, plain words, short sentences. No narration, no stage directions, no poetic or literary phrasing, no strings of idioms or proverbs.\n- The profile is background the speaker simply knows, not a checklist. Use the topic fact naturally, and never recite ratings, grades, levels or numbers.\n- Personality shows in how they say things (word choice, rhythm, attitude), never by naming the trait.\n- The topic grounds the talk in a real event near the speakers or a fact about their …"
+          },
+          {
+            "role": "user",
+            "content": "{\"language\":\"zh_cn\",\"interaction\":\"chitchat\",\"mode\":\"dialogue\",\"topic\":{\"angle\":\"polite disagreement\",\"subject\":{\"kind\":\"folkways_vanilla:monster_slain\",\"action\":\"怪物被击败\",\"content\":\"僵尸\",\"count\":1,\"place\":\"营火旁\",\"when\":\"earlier today\",\"speaker_participated\":true},\"alternates\":[{\"kind\":\"folkways_vanilla:monster_seen\",\"action\":\"发现怪物\",\"content\":\"僵尸\",\"count\":2,\"place\":\"营火旁\",\"when\":\"earlier today\",\"speaker_participated\":true}]},\"residents\":[{\"id\":\"{{rest}}\",\"name\":\"Sten Vale\",\"mood\":\"so-so\",\"personality\":[\"健谈\",\"懒散\"],\"trades\":[\"建造\",\"驾驶\",\"制作\",\"损害管制\",\"调度\",\"农业\",\"捕鱼\",\"搬运\",\"放牧\",\"…"
+          }
+        ]
+      },
+      "turn": {
+        "content": "{\"lines\":[{\"speaker\":\"{{rest}}\",\"text\":\"今天营火边那只僵尸，是我砍倒的。\"},{\"speaker\":\"b1338291-aab7-4ea7-814b-93d4f4a4f8b0\",\"text\":\"嗯……我记得你只补了最后一下。\"}]}",
+        "finish_reason": "stop"
+      }
+    },
+    {
+      "scene": "setup",
+      "asked": {
+        "messages": 2,
+        "last": [
+          {
+            "role": "system",
+            "content": "You write what villagers in a small Minecraft settlement say out loud.\n\nHow they talk:\n- Like real neighbours: casual, spoken, plain words, short sentences. No narration, no stage directions, no poetic or literary phrasing, no strings of idioms or proverbs.\n- The profile is background the speaker simply knows, not a checklist. Use the topic fact naturally, and never recite ratings, grades, levels or numbers.\n- Personality shows in how they say things (word choice, rhythm, attitude), never by naming the trait.\n- The topic grounds the talk in a real event near the speakers or a fact about their …"
+          },
+          {
+            "role": "user",
+            "content": "{\"language\":\"zh_cn\",\"interaction\":\"chitchat\",\"mode\":\"dialogue\",\"topic\":{\"angle\":\"daydreaming aloud\",\"subject\":{\"kind\":\"folkways_vanilla:monster_slain\",\"action\":\"怪物被击败\",\"content\":\"僵尸\",\"count\":1,\"place\":\"营火旁\",\"when\":\"earlier today\",\"speaker_participated\":true},\"alternates\":[{\"kind\":\"folkways_vanilla:monster_seen\",\"action\":\"发现怪物\",\"content\":\"僵尸\",\"count\":2,\"place\":\"营火旁\",\"when\":\"earlier today\",\"speaker_participated\":true}]},\"residents\":[{\"id\":\"{{drink}}\",\"name\":\"Lund Ridge\",\"mood\":\"so-so\",\"personality\":[\"健谈\",\"忧郁\"],\"trades\":[\"建造\",\"驾驶\",\"制作\",\"损害管制\",\"调度\",\"农业\",\"捕鱼\",\"搬运\",\"放牧\",\"网…"
+          }
+        ]
+      },
+      "turn": {
+        "reasoning": "We need write dialogue in zh_cn, 2-4 alternating lines starting with first resident Lund Ridge. Topic: monster slain zombie count1 place campfire earlier today, speaker participated. Angle daydreaming aloud. Need natural, casual, spoken, short. No narration. Alternate optional not needed but can imply two zombies seen. Need not invent concrete objects/places/people/events beyond given. Campfire given, bar? Lund doing drinking at bar—but topic campfire. Could mention? Better stay topic. Need don't recite profile. Each line <=30 CJK chars? Limit at most 80 chars or 30 CJK. So keep under 30 Chinese chars. Dialogue should react. Line 1 Lund half to self/daydream aloud about killing zombie by campfire earlier. Juna responds timid, curious. Maybe 3 lines.\n\nNeed no romance. No gameplay advice. No meta. Avoid invented specifics like sword? \"手里\" not object? Could mention \"我\" hit? Concrete weapon not given, avoid. Could say \"今天在营火边那只僵尸，我到现在还在想。\" That's daydreaming. Juna: \"你一个人？我听见动静就躲远了。\" Lund: \"就一只，打完我坐火边发了半天呆。\" This is natural. But \"打完\" okay. Count one. Speaker participated. Campfire earlier today. Daydreaming aloud. Juna timid. Need not mention housing upset. Could be 3 lines.\n\nCheck line lengths: \"今天在营火边那只僵尸，我到现在还在想。\" count? 今1天2在3营4火5边6那7只8僵9尸10，11我12到13现14在15还16在17想18。19 <=30. Good. Juna: \"你一个人打的？我听见动静就躲远了。\" count ~19. Lund: \"就一只，打完我坐火边发了半天呆。\" ~18. This is okay. But topic angle daydreaming aloud—first line half to self. Good. Need strict JSON only. Speaker ids. Use exact ids.",
+        "content": "{\"lines\":[{\"speaker\":\"{{drink}}\",\"text\":\"今天在营火边那只僵尸，我到现在还在想。\"},{\"speaker\":\"{{pet}}\",\"text\":\"你一个人打的？我听见动静就躲远了。\"},{\"speaker\":\"{{drink}}\",\"text\":\"就一只，打完我坐火边发了半天呆。\"}]}",
+        "finish_reason": "stop"
+      }
+    },
+    {
+      "scene": "setup",
+      "asked": {
+        "messages": 2,
+        "last": [
+          {
+            "role": "system",
+            "content": "You write what villagers in a small Minecraft settlement say out loud.\n\nHow they talk:\n- Like real neighbours: casual, spoken, plain words, short sentences. No narration, no stage directions, no poetic or literary phrasing, no strings of idioms or proverbs.\n- The profile is background the speaker simply knows, not a checklist. Use the topic fact naturally, and never recite ratings, grades, levels or numbers.\n- Personality shows in how they say things (word choice, rhythm, attitude), never by naming the trait.\n- The topic grounds the talk in a real event near the speakers or a fact about their …"
+          },
+          {
+            "role": "user",
+            "content": "{\"language\":\"zh_cn\",\"interaction\":\"chitchat\",\"mode\":\"dialogue\",\"topic\":{\"angle\":\"teasing\",\"subject\":{\"kind\":\"folkways_vanilla:monster_slain\",\"action\":\"怪物被击败\",\"content\":\"僵尸\",\"count\":1,\"place\":\"营火旁\",\"when\":\"earlier today\",\"speaker_participated\":true},\"alternates\":[{\"kind\":\"folkways_vanilla:monster_seen\",\"action\":\"发现怪物\",\"content\":\"僵尸\",\"count\":2,\"place\":\"营火旁\",\"when\":\"earlier today\",\"speaker_participated\":true}]},\"residents\":[{\"id\":\"{{warm}}\",\"name\":\"Sten Grove\",\"mood\":\"so-so\",\"personality\":[\"挑剔\",\"忧郁\"],\"trades\":[\"建造\",\"驾驶\",\"制作\",\"损害管制\",\"调度\",\"农业\",\"捕鱼\",\"搬运\",\"放牧\",\"网络服务\",\"巡逻\"]…"
+          }
+        ]
+      },
+      "turn": {
+        "reasoning": "We need to write a dialogue in zh_cn, 2-4 lines, starting with first resident. Topic: teasing angle about slaying a zombie earlier today by the campfire, speaker participated. Residents: Sten Grove (picky, melancholy, mood so-so), Rowan Ward (timid, sharp-tongued, content). Chitchat, teasing.\n\nNeed to make it feel like neighbors chatting, one teases the other about the zombie kill by the campfire earlier. Sten participated. Rowan timid but sharp-tongued. So Sten could tease Rowan about being scared? Or Rowan teases Sten about the kill? Angle is teasing. Speaker participated (Sten? Actually topic says speaker_participated true; first resident is the one? The speaker? In dialogue, topic describes event with speaker participated. But both are residents. We can have Sten be the one who killed it, teasing Rowan? Or Rowan teasing Sten about making a big deal? Need to keep natural.\n\nLet's craft: Sten says something half to themselves? No, dialogue. First line Sten: \"营火旁那僵尸，我一箭就放倒了，你当时躲哪儿去了？\" That's teasing. Rowan responds timidly but sharp: \"我那是找角度，不是躲。\" Then Sten: \"找角度找到我背后？\" Rowan: \"总比你站那么近强。\" That's 4 lines. Need <=80 chars each, CJK <=30. Check: Sten line \"营火旁那僵尸，我一箭就放倒了，你当时躲哪儿去了？\" count ~24 chars. Good. Rowan: \"我那是找角度，不是躲。\" ~13. Sten: \"找角度找到我背后？\" ~10. Rowan: \"总比你站那么近强。\" ~10. That works. But is it teasing? Yes. Need avoid inventing concrete objects? \"一箭\" is a weapon not given? The input says monster slain, zombie, by campfire, earlier today, speaker participated. It doesn't say how. \"一箭\" invents a specific weapon. Better avoid. Could say \"我几下就收拾了\" or \"我动手的时候\". Avoid concrete objects. Also \"躲\" implies hiding, okay as reaction. Maybe use \"你当时站老远\" instead of \"躲哪\". But teasing.\n\nAlso \"营火旁\" given. Good.\n\nNeed not mention numbers. \"那僵尸\" fine.\n\nMaybe make Rowan's sharp tongue more evident. \"我那是给你让地方。\" Good. Let's refine:\n\nSten: \"营火旁那僵尸，我动手的时候你站得老远。\"\nRowan: \"我那是给你让地方，免得碍事。\"\nSten: \"让地方？我看你是腿软了吧。\"\nRowan: \"腿软也比你手抖强。\"\n\nCheck: line lengths ~24, 16, 14, 11. Good. Natural. Teasing. Sten participated. Rowan timid but sharp. Good. Does it stay on topic? Yes. No gameplay advice. No romance. Fine. Return JSON. Need speaker ids. Use ids exactly.\n\nLines:\n1 speaker bdf4dd08... text \"营火旁那僵尸，我动手的时候你站得老远。\"\n2 speaker 36d8... text \"我那是给你让地方，免得碍事。\"\n3 speaker bdf4... text \"让地方？我看你是腿软了吧。\"\n4 speaker 36d8... text \"腿软也比你手抖强。\"\n\nThis is a closed exchange? It ends with a jab. It's a slice. Good. No previous exchanges. Strict JSON.",
+        "content": "{\"lines\":[{\"speaker\":\"{{warm}}\",\"text\":\"营火旁那僵尸，我动手的时候你站得老远。\"},{\"speaker\":\"{{eat}}\",\"text\":\"我那是给你让地方，免得碍事。\"},{\"speaker\":\"{{warm}}\",\"text\":\"让地方？我看你是腿软了吧。\"},{\"speaker\":\"{{eat}}\",\"text\":\"腿软也比你手抖强。\"}]}",
+        "finish_reason": "stop"
+      }
+    },
+    {
+      "scene": "setup",
+      "asked": {
+        "messages": 2,
+        "last": [
+          {
+            "role": "system",
+            "content": "You write what villagers in a small Minecraft settlement say out loud.\n\nHow they talk:\n- Like real neighbours: casual, spoken, plain words, short sentences. No narration, no stage directions, no poetic or literary phrasing, no strings of idioms or proverbs.\n- The profile is background the speaker simply knows, not a checklist. Use the topic fact naturally, and never recite ratings, grades, levels or numbers.\n- Personality shows in how they say things (word choice, rhythm, attitude), never by naming the trait.\n- The topic grounds the talk in a real event near the speakers or a fact about their …"
+          },
+          {
+            "role": "user",
+            "content": "{\"language\":\"zh_cn\",\"interaction\":\"chitchat\",\"mode\":\"dialogue\",\"topic\":{\"angle\":\"mock outrage\",\"subject\":{\"kind\":\"folkways_vanilla:monster_slain\",\"action\":\"怪物被击败\",\"content\":\"僵尸\",\"count\":1,\"place\":\"营火旁\",\"when\":\"earlier today\",\"speaker_participated\":true},\"alternates\":[{\"kind\":\"folkways_vanilla:monster_seen\",\"action\":\"发现怪物\",\"content\":\"僵尸\",\"count\":2,\"place\":\"营火旁\",\"when\":\"earlier today\",\"speaker_participated\":true}]},\"residents\":[{\"id\":\"{{rest}}\",\"name\":\"Sten Vale\",\"mood\":\"so-so\",\"personality\":[\"健谈\",\"懒散\"],\"trades\":[\"建造\",\"驾驶\",\"制作\",\"损害管制\",\"调度\",\"农业\",\"捕鱼\",\"搬运\",\"放牧\",\"网络服务\",\"…"
+          }
+        ]
+      },
+      "turn": {
+        "reasoning": "We need to write dialogue in Chinese, 2-4 lines, starting with first resident Sten Vale. Topic: a zombie was slain earlier today by the speaker (Sten Vale participated) near the campfire. Angle: mock outrage. So Sten Vale might be mock-outraged about something related, like \"I killed a zombie and nobody noticed\" or \"I did all the work\". But must not invent concrete details not given. Can express feelings, opinions, wishes about given facts. Mock outrage: complain humorously about the zombie kill, maybe that it was gross, or that he had to do it, or that the other person didn't help. But careful: speaker_participated true for Sten Vale. So Sten Vale killed a zombie. Mock outrage could be \"I killed one zombie and now I'm the designated monster killer?\" Or \"A zombie, right by the campfire! And I had to handle it.\" Sten Thorne responds. They are acquaintances. Keep lines under 80 chars, Chinese 30 chars. Need strict JSON.\n\nAvoid romance etc. No gameplay advice. Don't mention numbers? Profile says never recite ratings, grades, levels, numbers. But count 1 zombie? We can say \"一只僵尸\" that's a number but it's a fact. Probably okay? \"never recite ratings, grades, levels or numbers\" likely about profile stats. But count is given fact, can mention \"一个僵尸\". However to be safe, say \"那僵尸\" or \"僵尸\". But count 1 can be implied. Use \"一只\" maybe fine. The instruction: \"never recite ratings, grades, levels or numbers\" maybe means don't say \"level 5\" etc. Count is a fact. But we can avoid explicit count.\n\nMock outrage tone: \"我白天在营火边打死只僵尸，连句谢都没有？\" That's mock outrage. Sten Thorne: \"谢你？那火堆边谁没打过僵尸啊。\" But we can't invent that Thorne also killed zombies? That's inventing past event? Better: Thorne responds with a shrug or joke. Could be \"行行行，辛苦你了，大英雄。\" That's a jab. Or \"你那是运气好，别吹了。\" But that might imply Thorne's opinion. Fine.\n\nNeed 2-4 lines alternating. Start Sten Vale. Let's write 3 lines.\n\nLine1 Sten Vale: \"营火边那只僵尸是我打的，怎么就没人提一句？\" (mock outrage) Count not explicit. Good. Length: 23 Chinese chars? Let's count: 营火边那只僵尸是我打的，怎么就没人提一句？ 21? fine.\n\nLine2 Sten Thorne: \"提了提了，你当时跑得比僵尸还快。\" That's a jab, implies maybe he ran? But is that inventing? It's a joke about the event, could be okay. But maybe too much invented detail. Alternative: \"行，给你记一功，明天再打一只。\" That's a plan/wish, okay. Mock. But \"明天再打一只\" invents future. That's a wish/plan about given facts? It's fine as a plan. But maybe not needed.\n\nLine3 Sten Vale: \"少来，下回你站前头。\" That's a response. Good.\n\nNeed ensure not repeating previous exchanges (none). Language zh_cn. Output strict JSON only.\n\nLet's craft natural, casual.\n\nLine1: \"营火边那只僵尸是我收拾的，连句好话都没有？\" 22 chars.\nLine2: \"好话有啊，辛苦你了，大英雄。\" 14 chars.\nLine3: \"哼，下回你也别光看着。\" 10 chars.\n\nThat works. Mock outrage. Sten Thorne responds with sarcastic praise. Sten Vale retorts. Three lines. Good.\n\nCheck constraints: Each line <=80 chars, CJK <=30. Yes. No narration. No poetic. No meta. No romance. Fine. Speaker ids exact. Use \"{{rest}}\" and \"{{snack}}\". Good.\n\nReturn JSON.",
+        "content": "{\"lines\":[{\"speaker\":\"{{rest}}\",\"text\":\"营火边那只僵尸是我收拾的，连句好话都没有？\"},{\"speaker\":\"{{snack}}\",\"text\":\"好话有啊，辛苦你了，大英雄。\"},{\"speaker\":\"{{rest}}\",\"text\":\"哼，下回你也别光看着。\"}]}",
+        "finish_reason": "stop"
+      }
+    },
+    {
+      "scene": "farm",
+      "asked": {
+        "messages": 2,
+        "last": [
+          {
+            "role": "system",
+            "content": "You write what villagers in a small Minecraft settlement say out loud.\n\nHow they talk:\n- Like real neighbours: casual, spoken, plain words, short sentences. No narration, no stage directions, no poetic or literary phrasing, no strings of idioms or proverbs.\n- The profile is background the speaker simply knows, not a checklist. Use the topic fact naturally, and never recite ratings, grades, levels or numbers.\n- Personality shows in how they say things (word choice, rhythm, attitude), never by naming the trait.\n- The topic grounds the talk in a real event near the speakers or a fact about their …"
+          },
+          {
+            "role": "user",
+            "content": "{\"language\":\"zh_cn\",\"interaction\":\"chitchat\",\"mode\":\"dialogue\",\"topic\":{\"angle\":\"a compliment\",\"subject\":{\"kind\":\"folkways_vanilla:harvest\",\"action\":\"收获\",\"content\":\"小麦\",\"count\":12,\"place\":\"农田\",\"when\":\"just now\",\"speaker_participated\":true},\"alternates\":[{\"kind\":\"folkways_vanilla:harvest\",\"action\":\"收获\",\"content\":\"小麦种子\",\"count\":36,\"place\":\"农田\",\"when\":\"just now\",\"speaker_participated\":true},{\"kind\":\"folkways_vanilla:harvest\",\"action\":\"收获\",\"content\":\"小麦\",\"count\":24,\"place\":\"麦田\",\"when\":\"earlier today\",\"speaker_participated\":true}]},\"residents\":[{\"id\":\"{{hoe}}\",\"name\":\"B…"
+          }
+        ]
+      },
+      "turn": {
+        "reasoning": "We need to write dialogue in zh_cn, two residents: Bede Briar and Jarl Ashford. Topic: a compliment about harvest: wheat, 12, just now, in farmland, speaker participated. Angle: compliment. So one compliments the other about the harvest. Need 2-4 alternating lines starting with first resident. Each line ≤30 CJK characters (since CJK). No narration, no stage directions. Casual spoken.\n\nBede Briar: foodie, studious. Jarl: tough, sharp-tongued. They are friends.\n\nNeed compliment naturally. Maybe Bede says something like \"你那片小麦收得真齐整，十二把，没得挑。\" That's a compliment. Jarl responds with self-deprecating or sharp. Then maybe Bede replies. Keep short. Avoid numbers? The instruction says never recite ratings, grades, levels or numbers. But count is given. Should we avoid numbers? It says \"never recite ratings, grades, levels or numbers\" for profile? Actually \"Use the topic fact naturally, and never recite ratings, grades, levels or numbers.\" That likely means don't say \"12\" explicitly? Hmm. The topic includes count 12. But \"never recite ratings, grades, levels or numbers\" probably means don't list stats. But count is a fact. To be safe, avoid saying \"十二\". Say \"这一片\" or \"这些\". Use natural.\n\nNeed not invent concrete objects/places/people/past events. We can mention wheat and field given.\n\nDialogue lines:\nBede: \"刚才那片小麦收得真利落，我服气。\"\nJarl: \"少来，你割的也不慢，别光夸我。\"\nBede: \"我说真的，秆子留得齐，看着舒服。\"\nJarl: \"行吧，你嘴甜，下次还一起。\"\n\nThat's 4 lines, alternating. Each short. Check length: first 18 chars. Second 16. Third 17. Fourth 15. Good. It includes compliment. Uses topic: harvest wheat, field, just now, both participated. No numbers. Casual. Personalities: Bede studious/foodie maybe \"看着舒服\" okay. Jarl sharp-tongued \"少来\" \"嘴甜\". Good.\n\nNeed JSON only. Speaker IDs: first resident Bede Briar id abea... second Jarl id 0af... Use exact ids. Lines array.\n\nEnsure no extra text.",
+        "content": "{\"lines\":[{\"speaker\":\"{{hoe}}\",\"text\":\"刚才那片小麦收得真利落，我服气。\"},{\"speaker\":\"{{reap}}\",\"text\":\"少来，你割的也不慢，别光夸我。\"},{\"speaker\":\"{{hoe}}\",\"text\":\"我说真的，秆子留得齐，看着舒服。\"},{\"speaker\":\"{{reap}}\",\"text\":\"行吧，你嘴甜，下次还一起。\"}]}",
+        "finish_reason": "stop"
+      }
+    },
+    {
+      "scene": "woods",
+      "asked": {
+        "messages": 2,
+        "last": [
+          {
+            "role": "system",
+            "content": "You write what villagers in a small Minecraft settlement say out loud.\n\nHow they talk:\n- Like real neighbours: casual, spoken, plain words, short sentences. No narration, no stage directions, no poetic or literary phrasing, no strings of idioms or proverbs.\n- The profile is background the speaker simply knows, not a checklist. Use the topic fact naturally, and never recite ratings, grades, levels or numbers.\n- Personality shows in how they say things (word choice, rhythm, attitude), never by naming the trait.\n- The topic grounds the talk in a real event near the speakers or a fact about their …"
+          },
+          {
+            "role": "user",
+            "content": "{\"language\":\"zh_cn\",\"interaction\":\"chitchat\",\"mode\":\"dialogue\",\"topic\":{\"angle\":\"mild worry\",\"subject\":{\"kind\":\"folkways_vanilla:felled\",\"action\":\"砍伐\",\"content\":\"橡木原木\",\"count\":18,\"place\":\"橡树林\",\"when\":\"earlier today\",\"speaker_participated\":true},\"alternates\":[{\"kind\":\"folkways_vanilla:planted\",\"action\":\"种植\",\"content\":\"橡树树苗\",\"count\":3,\"place\":\"橡树林\",\"when\":\"earlier today\",\"speaker_participated\":true}]},\"residents\":[{\"id\":\"{{fellA}}\",\"name\":\"Sable Pike\",\"mood\":\"so-so\",\"personality\":[\"勤奋\",\"健谈\"],\"trades\":[\"建造\",\"驾驶\",\"制作\",\"损害管制\",\"调度\",\"农业\",\"捕鱼\",\"搬运\",\"放牧\",\"网络服务\",\"巡逻\"],\"doing\":…"
+          }
+        ]
+      },
+      "turn": {
+        "reasoning": "We need to write dialogue in Chinese, 2-4 lines, starting with first resident Sable Pike. Topic: felled 18 oak logs in oak forest earlier today, mild worry. Alternate: planted 3 oak saplings. Speaker participated. Both have housing upset, so-so mood. Sable is diligent, talkative. Fira timid, small appetite. Should be casual, short, no narration. Max 30 CJK chars per line. Must be strict JSON.\n\nNeed to ground in real event:砍了18块橡木原木 in oak forest earlier today; mild worry. Maybe worry about 树砍多了? Or the forest? Since planted 3 saplings. Sable talkative, might mention worry about taking too much. Fira timid, small appetite, maybe responds anxiously. Need natural chat, not recite numbers? We can mention 18? The instruction says use topic fact naturally, never recite ratings, grades, levels or numbers. That likely means don't list stats. But count 18 could be said? It says never recite ratings, grades, levels or numbers. Hmm \"numbers\" likely refers profile numbers, but safe to avoid exact 18? But topic fact includes count; we can say \"那一堆\" or \"十八根\" maybe okay? The rule: \"never recite ratings, grades, levels or numbers\" likely means don't say \"level 3\" etc. But count is a fact. However to be safe, avoid exact number? We can say \"砍了一大片\" but that invents? It's implied. Better: \"今天砍的那些橡木\" no number. But topic includes 18; we don't need exact. Need mention oak forest, logs, saplings. Mild worry: maybe \"我有点担心砍太多\". Fira: \"我也觉得，不过你补种了树苗\". That references planted 3 saplings, but count no. Need 2-4 lines. Ensure each line reacts.\n\nPotential dialogue:\nSable: 今天在橡树林砍了不少，我有点担心。\nFira: 担心啥？树还会长的吧。\nSable: 我后来补种了几棵苗，可还是觉得砍多了。\nFira: 你都想这么多了，应该没事。\n\nCheck: Sable is talkative/diligent. Fira timid. Line lengths under 30 CJK. Good. But \"不少\" vague. \"几棵苗\" okay no exact number. It includes planting. Does it feel natural? Yes. But Sable's first line says worry; Fira asks. Sable replies. Fira reassures. This is a closed exchange? It's fine, slice. Need starting with first resident id. Use speaker ids. No previous exchanges.\n\nNeed maybe \"橡木原木\" mention? We say 橡木. Good. Place 橡树林. Time 今天. Speaker participated yes. Mild worry. Good.\n\nNeed no romance. Fine.\n\nReturn strict JSON only. Each line max 80 chars or 30 CJK; our lines short. Need ensure no full-width punctuation? Fine. Exactly JSON.",
+        "content": "{\"lines\":[{\"speaker\":\"{{fellA}}\",\"text\":\"今天在橡树林砍了不少，我有点担心。\"},{\"speaker\":\"{{fellB}}\",\"text\":\"担心啥？树还会长的吧。\"},{\"speaker\":\"{{fellA}}\",\"text\":\"我后来补种了几棵苗，可还是觉得砍多了。\"},{\"speaker\":\"{{fellB}}\",\"text\":\"你都想这么多了，应该没事。\"}]}",
+        "finish_reason": "stop"
+      }
+    },
+    {
+      "scene": "pasture",
+      "asked": {
+        "messages": 2,
+        "last": [
+          {
+            "role": "system",
+            "content": "You write what villagers in a small Minecraft settlement say out loud.\n\nHow they talk:\n- Like real neighbours: casual, spoken, plain words, short sentences. No narration, no stage directions, no poetic or literary phrasing, no strings of idioms or proverbs.\n- The profile is background the speaker simply knows, not a checklist. Use the topic fact naturally, and never recite ratings, grades, levels or numbers.\n- Personality shows in how they say things (word choice, rhythm, attitude), never by naming the trait.\n- The topic grounds the talk in a real event near the speakers or a fact about their …"
+          },
+          {
+            "role": "user",
+            "content": "{\"language\":\"zh_cn\",\"interaction\":\"chitchat\",\"mode\":\"dialogue\",\"topic\":{\"angle\":\"a bet or a dare\",\"subject\":{\"kind\":\"folkways_vanilla:sheared\",\"action\":\"剪羊毛\",\"content\":\"粉红色羊毛\",\"count\":2,\"place\":\"牧场\",\"when\":\"just now\",\"speaker_participated\":true},\"alternates\":[{\"kind\":\"folkways_vanilla:sheared\",\"action\":\"剪羊毛\",\"content\":\"白色羊毛\",\"count\":16,\"place\":\"羊圈\",\"when\":\"yesterday\",\"speaker_participated\":true},{\"kind\":\"folkways_vanilla:fed\",\"action\":\"喂养\",\"content\":\"绵羊\",\"count\":6,\"place\":\"羊圈\",\"when\":\"yesterday\",\"speaker_participated\":true}]},\"residents\":[{\"id\":\"{{shearA}}\",\"name\":\"Ar…"
+          }
+        ]
+      },
+      "turn": {
+        "reasoning": "The topic: a bet or a dare — speaker participated. Arla and Jarl just sheared sheep, got 2 pink wool in the pasture. The angle is a bet/dare. So it's like a dare about who shears what — maybe a dare to shear a pink sheep. Need dialogue, 2-4 lines, Chinese, ≤30 CJK characters per line.\n\nMust not invent concrete objects/people/events not given. But a bet is given by the angle. Keep it about: 粉色羊毛, 两团, 牧场, 刚剪的, 剪羊毛.\n\nArla is melancholic, easygoing. Jarl is taciturn, delicate.\n\nArla starts. Something like: \"赌输了就赌输了，粉色羊毛归你。\" Hmm, the dare — maybe the dare was to shear the pink sheep. Keep vague.\n\nLine 1 Arla: \"粉色的羊毛，还真让我剪着了，两团。\"\nLine 2 Jarl: \"你手气好。我那头一点没变色。\"\nLine 3 Arla: \"别嘴硬，你刚才还说这赌你赢定了。\"\nLine 4 Jarl: \"我说过吗。反正羊没事就行。\"\n\nEach ≤30 chars. Fine.",
+        "content": "{\"lines\":[{\"speaker\":\"{{shearA}}\",\"text\":\"粉色的羊毛，还真让我剪着了，两团。\"},{\"speaker\":\"{{shearB}}\",\"text\":\"你手气好。我这头一点没变。\"},{\"speaker\":\"{{shearA}}\",\"text\":\"别嘴硬，你刚还说这赌你赢定了。\"},{\"speaker\":\"{{shearB}}\",\"text\":\"我说过吗。羊没事就好。\"}]}",
+        "finish_reason": "stop"
+      }
+    },
+    {
+      "scene": "pond",
+      "asked": {
+        "messages": 2,
+        "last": [
+          {
+            "role": "system",
+            "content": "You write what villagers in a small Minecraft settlement say out loud.\n\nHow they talk:\n- Like real neighbours: casual, spoken, plain words, short sentences. No narration, no stage directions, no poetic or literary phrasing, no strings of idioms or proverbs.\n- The profile is background the speaker simply knows, not a checklist. Use the topic fact naturally, and never recite ratings, grades, levels or numbers.\n- Personality shows in how they say things (word choice, rhythm, attitude), never by naming the trait.\n- The topic grounds the talk in a real event near the speakers or a fact about their …"
+          },
+          {
+            "role": "user",
+            "content": "{\"language\":\"zh_cn\",\"interaction\":\"chitchat\",\"mode\":\"dialogue\",\"topic\":{\"angle\":\"joking at own expense\",\"subject\":{\"kind\":\"folkways_vanilla:catch\",\"action\":\"捕获\",\"content\":\"生鳕鱼\",\"count\":1,\"when\":\"just now\",\"speaker_participated\":true},\"alternates\":[{\"kind\":\"folkways_vanilla:catch\",\"action\":\"捕获\",\"content\":\"生鳕鱼\",\"count\":8,\"place\":\"鱼塘\",\"when\":\"earlier today\",\"speaker_participated\":true},{\"kind\":\"folkways_vanilla:catch\",\"action\":\"捕获\",\"content\":\"生鲑鱼\",\"count\":3,\"place\":\"鱼塘\",\"when\":\"earlier today\",\"speaker_participated\":true}]},\"residents\":[{\"id\":\"{{fishA}}\",\"name\":\"Dara Hol…"
+          }
+        ]
+      },
+      "turn": {
+        "reasoning": "Dara caught one raw cod just now, self-deprecating joke. Sable quiet, agreeable. Two to four lines.\n\nChinese, casual, short. 30 CJK chars max per line.\n\nDara: \"忙活半天，就一条鳕鱼。\" self-deprecating.\nSable: \"一条也是鱼。\"\nDara: \"说得轻巧，你桶里几条了？\" Hmm, inventing? Asking about Sable's catch is fine — Sable also fishing, participated earlier. But careful not to invent counts. Sable participated in earlier catches per alternates... actually alternates say speaker_participated true. Better keep vague.\n\nDara: \"忙半天就钓上一条鳕鱼，我自己都想笑。\"\nSable: \"有一条就不错了。\"\nDara: \"你倒会安慰人。晚上我请你吃鱼——就一条。\"\nSable: \"那我不客气了。\"\n\nKeep it. Check char limits under 30.",
+        "content": "{\"lines\":[{\"speaker\":\"{{fishA}}\",\"text\":\"忙了半天就钓上一条鳕鱼，我自己都想笑。\"},{\"speaker\":\"{{fishB}}\",\"text\":\"有一条就不算白坐。\"},{\"speaker\":\"{{fishA}}\",\"text\":\"你倒会安慰人。晚上分你一半，就半条。\"},{\"speaker\":\"{{fishB}}\",\"text\":\"行，我不挑。\"}]}",
+        "finish_reason": "stop"
+      }
+    },
+    {
+      "scene": "kitchen",
+      "asked": {
+        "messages": 2,
+        "last": [
+          {
+            "role": "system",
+            "content": "You write what villagers in a small Minecraft settlement say out loud.\n\nHow they talk:\n- Like real neighbours: casual, spoken, plain words, short sentences. No narration, no stage directions, no poetic or literary phrasing, no strings of idioms or proverbs.\n- The profile is background the speaker simply knows, not a checklist. Use the topic fact naturally, and never recite ratings, grades, levels or numbers.\n- Personality shows in how they say things (word choice, rhythm, attitude), never by naming the trait.\n- The topic grounds the talk in a real event near the speakers or a fact about their …"
+          },
+          {
+            "role": "user",
+            "content": "{\"language\":\"zh_cn\",\"interaction\":\"chitchat\",\"mode\":\"dialogue\",\"topic\":{\"angle\":\"joking at own expense\",\"subject\":{\"kind\":\"folkways_vanilla:cooked\",\"action\":\"烹制\",\"content\":\"东坡肉\",\"count\":4,\"place\":\"厨房\",\"when\":\"earlier today\",\"speaker_participated\":true},\"alternates\":[{\"kind\":\"folkways_vanilla:cooked\",\"action\":\"烹制\",\"content\":\"大骨汤\",\"count\":3,\"place\":\"厨房\",\"when\":\"earlier today\",\"speaker_participated\":true},{\"kind\":\"folkways_vanilla:monster_slain\",\"action\":\"怪物被击败\",\"content\":\"僵尸\",\"count\":1,\"place\":\"营火旁\",\"when\":\"earlier today\",\"speaker_participated\":false}]},\"residents\":[{\"id\":\"c4afa1c5-c793-4ae1-a18…"
+          }
+        ]
+      },
+      "turn": {
+        "reasoning": "We need to produce dialogue in Chinese, 2-4 alternating lines, starting with Rask Vale. Topic: cooking 东坡肉 (4 portions) in kitchen earlier today, speaker participated. Angle: joking at own expense. So Rask made 东坡肉 and makes self-deprecating jokes. Ida responds.\n\nNeed natural, plain, casual. Max 30 CJK chars per line. 2-4 lines. No repetition.\n\nLet's craft:\n\nRask: 我炖了四份东坡肉，结果自己先吃撑了。 (Maybe too long? Count: 我炖了四份东坡肉，结果自己先吃撑了。 ~ 19 chars? fine)\n\nIda: 哈，你不是说只尝一口吗？ (12)\n\nRask: 那口有点大，锅差点被我尝没了。 (15)\n\nIda: 下次还是我来看着火吧。 (12)\n\nThis is self-deprecating joke. Good. Need exactly alternating, 4 lines. Check no forbidden content. Fine.\n\nReturn strict JSON.",
+        "content": "{\"lines\":[{\"speaker\":\"{{chop}}\",\"text\":\"我炖了四份东坡肉，结果自己先吃撑了。\"},{\"speaker\":\"{{cook}}\",\"text\":\"哈，你不是说只尝一口吗？\"},{\"speaker\":\"{{chop}}\",\"text\":\"那口有点大，锅差点被我尝没了。\"},{\"speaker\":\"{{cook}}\",\"text\":\"下次还是我来看着火吧。\"}]}",
+        "finish_reason": "stop"
+      }
+    },
+    {
+      "scene": "serving",
+      "asked": {
+        "messages": 2,
+        "last": [
+          {
+            "role": "system",
+            "content": "You write what villagers in a small Minecraft settlement say out loud.\n\nHow they talk:\n- Like real neighbours: casual, spoken, plain words, short sentences. No narration, no stage directions, no poetic or literary phrasing, no strings of idioms or proverbs.\n- The profile is background the speaker simply knows, not a checklist. Use the topic fact naturally, and never recite ratings, grades, levels or numbers.\n- Personality shows in how they say things (word choice, rhythm, attitude), never by naming the trait.\n- The topic grounds the talk in a real event near the speakers or a fact about their …"
+          },
+          {
+            "role": "user",
+            "content": "{\"language\":\"zh_cn\",\"interaction\":\"chitchat\",\"mode\":\"dialogue\",\"topic\":{\"angle\":\"a bet or a dare\",\"subject\":{\"kind\":\"folkways_vanilla:served\",\"action\":\"上菜\",\"content\":\"东坡肉\",\"count\":4,\"place\":\"厨房\",\"when\":\"just now\",\"speaker_participated\":true},\"alternates\":[{\"kind\":\"folkways_vanilla:cooked\",\"action\":\"烹制\",\"content\":\"大骨汤\",\"count\":3,\"place\":\"厨房\",\"when\":\"just now\",\"speaker_participated\":true},{\"kind\":\"folkways_vanilla:cooked\",\"action\":\"烹制\",\"content\":\"东坡肉\",\"count\":2,\"place\":\"厨房工作站 · 炒锅\",\"when\":\"just now\",\"speaker_participated\":true}]},\"residents\":[{\"id\":\"{{prep}}\",\"name\":\"…"
+          }
+        ]
+      },
+      "turn": {
+        "reasoning": "The topic: a bet or a dare, subject: served 东坡肉, 4 portions, in the kitchen, just now, speaker participated. Residents: Alba Hill and Brit Pike, both small appetites, content, chatting.\n\nDialogue 2-4 lines, Chinese, each ≤30 CJK characters.\n\nAngle: bet or dare. So they made a bet about... serving 4 portions of 东坡肉? But they have small appetites. So the dare: whoever eats more? Or a bet about finishing it. Keep it light, no new concrete objects invented beyond given facts.\n\nLet's write:\n\nAlba: 四份东坡肉，我可是赌你能吃下两份的。\nBrit: 我自己也没想到，闻着香就答应了。\nAlba: 现在好了，我这份都吃不完了。\nBrit: 那就慢慢来，反正没人催我们。\n\nThat's 4 lines, alternating. Each under 30 chars. Good.\n\nBut careful: \"赌你能吃下两份\" — inventing specifics about the bet, that's fine as a bet detail (allowed? The bet is the angle; inventing details of the bet itself is arguably fine since angle defines it). Should be okay, but keep vague-ish. Maybe avoid too specific numbers? Numbers of portions given is 4. Fine.\n\nCheck \"no inventing concrete objects/foods/places/people/past events\" — the bet is part of the angle, so ok.\n\nLet me finalize.",
+        "content": "{\"lines\":[{\"speaker\":\"{{prep}}\",\"text\":\"四份东坡肉，我刚才是跟你赌这个吧？\"},{\"speaker\":\"{{serve}}\",\"text\":\"是啊，你还说肯定吃不完。\"},{\"speaker\":\"{{prep}}\",\"text\":\"闻着是香，可我这胃口，一份都费劲。\"},{\"speaker\":\"{{serve}}\",\"text\":\"那就慢慢吃，输了也就输了。\"}]}",
+        "finish_reason": "stop"
+      }
+    },
+    {
+      "scene": "crafting",
+      "asked": {
+        "messages": 2,
+        "last": [
+          {
+            "role": "system",
+            "content": "You write what villagers in a small Minecraft settlement say out loud.\n\nHow they talk:\n- Like real neighbours: casual, spoken, plain words, short sentences. No narration, no stage directions, no poetic or literary phrasing, no strings of idioms or proverbs.\n- The profile is background the speaker simply knows, not a checklist. Use the topic fact naturally, and never recite ratings, grades, levels or numbers.\n- Personality shows in how they say things (word choice, rhythm, attitude), never by naming the trait.\n- The topic grounds the talk in a real event near the speakers or a fact about their …"
+          },
+          {
+            "role": "user",
+            "content": "{\"language\":\"zh_cn\",\"interaction\":\"\",\"mode\":\"monologue\",\"topic\":{\"angle\":\"being easily impressed\",\"subject\":{\"kind\":\"folkways_vanilla:crafted\",\"action\":\"制作\",\"content\":\"橡木木板\",\"count\":32,\"place\":\"工坊\",\"when\":\"earlier today\",\"speaker_participated\":true},\"alternates\":[{\"kind\":\"folkways_vanilla:delivered\",\"action\":\"运送\",\"content\":\"橡木原木\",\"count\":8,\"place\":\"工坊\",\"when\":\"earlier today\",\"speaker_participated\":true}]},\"residents\":[{\"id\":\"{{craft}}\",\"name\":\"Nell Glen\",\"mood\":\"so-so\",\"personality\":[\"忧郁\",\"挑剔\"],\"trades\":[\"建造\",\"驾驶\",\"制作\",\"损害管制\",\"调度\",\"农业\",\"捕鱼\",\"搬运\",\"放牧\",\"网络服务\",\"巡逻\"],\"do…"
+          }
+        ]
+      },
+      "turn": {
+        "reasoning": "The topic: being easily impressed. Nell Glen made 32 oak planks in the workshop earlier today. Personality: melancholic, picky. Mood so-so. Monologue, one line, half to herself, in the moment. Chinese, max 30 CJK characters.\n\nAngle: being easily impressed — she's picky, so maybe she's mildly surprised she's pleased with plain planks. Keep it plain, spoken.\n\n\"三十二块橡木板……就这么摆着，我居然觉得还行。\" — that's ~24 chars. Good.",
+        "content": "{\"lines\":[{\"speaker\":\"{{craft}}\",\"text\":\"三十二块橡木板，摆得整整齐齐，我居然看着还挺顺眼。\"}]}",
+        "finish_reason": "stop"
+      }
+    },
+    {
+      "scene": "hall",
+      "asked": {
+        "messages": 2,
+        "last": [
+          {
+            "role": "system",
+            "content": "You write what villagers in a small Minecraft settlement say out loud.\n\nHow they talk:\n- Like real neighbours: casual, spoken, plain words, short sentences. No narration, no stage directions, no poetic or literary phrasing, no strings of idioms or proverbs.\n- The profile is background the speaker simply knows, not a checklist. Use the topic fact naturally, and never recite ratings, grades, levels or numbers.\n- Personality shows in how they say things (word choice, rhythm, attitude), never by naming the trait.\n- The topic grounds the talk in a real event near the speakers or a fact about their …"
+          },
+          {
+            "role": "user",
+            "content": "{\"language\":\"zh_cn\",\"interaction\":\"chitchat\",\"mode\":\"dialogue\",\"topic\":{\"angle\":\"being impatient\",\"subject\":{\"kind\":\"folkways_vanilla:served\",\"action\":\"上菜\",\"content\":\"东坡肉\",\"count\":3,\"place\":\"餐厅\",\"when\":\"just now\",\"speaker_participated\":true},\"alternates\":[{\"kind\":\"folkways_vanilla:served\",\"action\":\"上菜\",\"content\":\"大骨汤\",\"count\":3,\"place\":\"餐厅\",\"when\":\"just now\",\"speaker_participated\":true}]},\"residents\":[{\"id\":\"{{dineA}}\",\"name\":\"Juna Briar\",\"mood\":\"content\",\"personality\":[\"坚韧\",\"忧郁\"],\"trades\":[\"建造\",\"驾驶\",\"制作\",\"损害管制\",\"调度\",\"农业\",\"捕鱼\",\"搬运\",\"放牧\",\"网络服务\",\"巡逻\"],\"doing\":\"在餐桌用餐\",\"…"
+          }
+        ]
+      },
+      "turn": {
+        "reasoning": "The topic: three servings of 东坡肉 served in the restaurant, just now, both participated. Angle: being impatient. Dialogue 2-4 lines, Chinese, each line ≤30 CJK chars. Don't invent concrete objects/places beyond given. They're at the table eating. Juna is 坚韧忧郁, Bram 毒舌坚韧.\n\nWrite impatient talk about waiting for the food / the three servings.\n\nLine 1 Juna: impatient about the dish just arriving.\n\nKeep it natural, no narration.",
+        "content": "{\"lines\":[{\"speaker\":\"{{dineA}}\",\"text\":\"可算上来了，我坐这儿等得腿都麻了。\"},{\"speaker\":\"{{dineB}}\",\"text\":\"三份呢，急什么，又不是只给你一个人。\"},{\"speaker\":\"{{dineA}}\",\"text\":\"我知道，就是一闻到味儿就坐不住了。\"},{\"speaker\":\"{{dineB}}\",\"text\":\"那你先吃，凉了再怨谁也没用。\"}]}",
+        "finish_reason": "stop"
+      }
+    },
+    {
+      "scene": "orchard",
+      "asked": {
+        "messages": 2,
+        "last": [
+          {
+            "role": "system",
+            "content": "You write what villagers in a small Minecraft settlement say out loud.\n\nHow they talk:\n- Like real neighbours: casual, spoken, plain words, short sentences. No narration, no stage directions, no poetic or literary phrasing, no strings of idioms or proverbs.\n- The profile is background the speaker simply knows, not a checklist. Use the topic fact naturally, and never recite ratings, grades, levels or numbers.\n- Personality shows in how they say things (word choice, rhythm, attitude), never by naming the trait.\n- The topic grounds the talk in a real event near the speakers or a fact about their …"
+          },
+          {
+            "role": "user",
+            "content": "{\"language\":\"zh_cn\",\"interaction\":\"chitchat\",\"mode\":\"dialogue\",\"topic\":{\"angle\":\"a sudden idea\",\"subject\":{\"kind\":\"folkways_vanilla:harvest\",\"action\":\"收获\",\"content\":\"蓝莓\",\"count\":2,\"place\":\"农田\",\"when\":\"just now\",\"speaker_participated\":true},\"alternates\":[{\"kind\":\"folkways_vanilla:harvest\",\"action\":\"收获\",\"content\":\"橙子\",\"count\":4,\"place\":\"农田\",\"when\":\"just now\",\"speaker_participated\":true},{\"kind\":\"folkways_vanilla:harvest\",\"action\":\"收获\",\"content\":\"橙子\",\"count\":16,\"place\":\"果园\",\"when\":\"yesterday\",\"speaker_participated\":true}]},\"residents\":[{\"id\":\"{{pickUp}}\",\"name\":\"Bede Gle…"
+          }
+        ]
+      },
+      "turn": {
+        "reasoning": "We need to write dialogue in Chinese (zh_cn), 2-4 lines, starting with first resident Bede Glen. Topic: sudden idea about harvesting blueberries, count 2, in farm, just now, speaker participated. So Bede just harvested 2 blueberries and has a sudden idea. Tam is also harvesting. They are friends. Bede is brave, cheerful; Tam is small appetite, lazy. We need natural spoken lines, no narration, no concrete objects not given (but can mention blueberries, farm, harvest). The angle: a sudden idea. So Bede might say he just picked two blueberries and had an idea. Tam reacts. Keep lines ≤80 chars (or 30 CJK chars). Chinese characters count. Each line at most 30 Chinese characters. Need strict JSON. No meta talk, no gameplay advice. No romance. We can mention the two blueberries, the farm, just now. Maybe Bede says he just got two blueberries and thought of something. Tam might be lazy, maybe responds with mild interest or joke. Since it's a sudden idea, we can leave it hanging. Dialogue should feel like slice of chat. Not closed exchange. We can have 3 lines. Let's craft:\n\nBede: \"我刚在田里摘了两颗蓝莓，突然想到个主意。\" (I just picked two blueberries in the field, suddenly got an idea.) Count: 我刚在田里摘了两颗蓝莓，突然想到个主意。 ~ 20 chars? Let's count: 我1 刚2 在3 田4 里5 摘6 了7 两8 颗9 蓝10 莓11 ，12 突13 然14 想15 到16 个17 主18 意19 。20. Good.\n\nTam: \"两颗？你打算拿它们干嘛，别又是什么累活。\" (Two? What are you going to do with them, don't let it be another tiring job.) Count: 两1 颗2 ？3 你4 打5 算6 拿7 它8 们9 干10 嘛11 ，12 别13 又14 是15 什16 么17 累18 活19 。20. Good. Fits lazy personality.\n\nBede: \"放心，不累。就是觉得咱这田里能弄点不一样的。\" (Don't worry, not tiring. Just think we could do something different in this field.) Count: 放1 心2 ，3 不4 累5 。6 就7 是8 觉9 得10 咱11 这12 田13 里14 能15 弄16 点17 不18 一19 样20 的21 。22. Good. This continues, not closed.\n\nNeed ensure no concrete objects beyond given: blueberries, farm. \"累活\" is opinion. \"不一样的\" vague. Good. Speaker ids: first resident id 744326bb... for Bede, second 62930262... for Tam. Third Bede again.\n\nReturn strict JSON only. Use proper escaping.",
+        "content": "{\"lines\":[{\"speaker\":\"{{pickUp}}\",\"text\":\"我刚在田里摘了两颗蓝莓，突然想到个主意。\"},{\"speaker\":\"{{pickDown}}\",\"text\":\"两颗？你打算拿它们干嘛，别又是什么累活。\"},{\"speaker\":\"{{pickUp}}\",\"text\":\"放心，不累。就是觉得咱这田里能弄点不一样的。\"}]}",
+        "finish_reason": "stop"
+      }
+    },
+    {
+      "scene": "fleeing",
+      "asked": {
+        "messages": 2,
+        "last": [
+          {
+            "role": "system",
+            "content": "You write what villagers in a small Minecraft settlement say out loud.\n\nHow they talk:\n- Like real neighbours: casual, spoken, plain words, short sentences. No narration, no stage directions, no poetic or literary phrasing, no strings of idioms or proverbs.\n- The profile is background the speaker simply knows, not a checklist. Use the topic fact naturally, and never recite ratings, grades, levels or numbers.\n- Personality shows in how they say things (word choice, rhythm, attitude), never by naming the trait.\n- The topic grounds the talk in a real event near the speakers or a fact about their …"
+          },
+          {
+            "role": "user",
+            "content": "{\"language\":\"zh_cn\",\"interaction\":\"\",\"mode\":\"monologue\",\"trigger\":{\"key\":\"attacked\",\"feeling\":\"upset\"},\"topic\":{\"angle\":\"idle curiosity\",\"subject\":{\"kind\":\"folkways_vanilla:harvest\",\"action\":\"收获\",\"content\":\"小麦\",\"count\":2,\"place\":\"农田\",\"when\":\"just now\",\"speaker_participated\":true},\"alternates\":[{\"kind\":\"folkways_vanilla:harvest\",\"action\":\"收获\",\"content\":\"小麦种子\",\"count\":7,\"place\":\"农田\",\"when\":\"just now\",\"speaker_participated\":true},{\"kind\":\"folkways_vanilla:monster_attack\",\"action\":\"怪物袭击居民\",\"content\":\"尸壳\",\"count\":1,\"place\":\"田边\",\"when\":\"just now\",\"speaker_participated\":true}]},\"residents\":[{\"id\":\"d9…"
+          }
+        ]
+      },
+      "turn": {
+        "reasoning": "One line monologue, upset, just harvested 2 wheat, and got attacked? The trigger is attacked, feeling upset. Topic is harvest wheat. The speaker participated. So a line half to himself, upset, about the harvest — but also attacked. Combine: upset about being attacked while harvesting.\n\nKeep it plain, in Chinese, ≤30 CJK chars.",
+        "content": "{\"lines\":[{\"speaker\":\"{{flee}}\",\"text\":\"就收了两个小麦，还挨了一下……这日子。\"}]}",
+        "finish_reason": "stop"
+      }
+    }
+  ]
+}

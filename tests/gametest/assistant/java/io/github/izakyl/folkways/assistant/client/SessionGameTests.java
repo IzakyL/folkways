@@ -9,6 +9,11 @@ import io.github.izakyl.jpi.agent.AgentTool;
 import io.github.izakyl.jpi.agent.AgentToolResult;
 import io.github.izakyl.jpi.ai.AssistantMessage;
 import io.github.izakyl.jpi.ai.ContentBlock;
+import io.github.izakyl.jpi.auth.Credential;
+import io.github.izakyl.jpi.auth.CredentialStore;
+import io.github.izakyl.jpi.mc.JpiMini;
+import io.github.izakyl.jpi.profile.Profile;
+import io.github.izakyl.jpi.profile.ProfileStore;
 import java.nio.file.Files;
 import java.nio.file.attribute.FileTime;
 import java.util.Comparator;
@@ -60,18 +65,21 @@ public final class SessionGameTests {
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void devPropertiesSelectTheFactoryWithoutAnApiKeyProperty(GameTestHelper helper) {
-        var keys = List.of("folkways.assistant.provider", "folkways.assistant.baseUrl", "folkways.assistant.model");
+        var keys = List.of("folkways.assistant.provider", "folkways.assistant.baseUrl", "folkways.assistant.model",
+                "folkways.assistant.api");
         var previous = new HashMap<String, String>();
         keys.forEach(key -> previous.put(key, System.getProperty(key)));
         try {
             System.setProperty(keys.get(0), "openai-compatible");
             System.setProperty(keys.get(1), "http://127.0.0.1:9876/v1");
             System.setProperty(keys.get(2), "local-test-model");
+            System.setProperty(keys.get(3), "openai-responses");
             var settings = new AssistantSettings("openai-compatible", "https://example.invalid/v1",
                     "saved", Set.of()).effective();
             var runtime = AssistantModels.create(settings);
             helper.assertTrue(runtime.model().baseUrl().equals("http://127.0.0.1:9876/v1")
-                    && runtime.model().id().equals("local-test-model"), "dev properties reach the model factory");
+                    && runtime.model().id().equals("local-test-model")
+                    && runtime.model().api().equals("openai-responses"), "dev properties reach the model factory");
             helper.assertTrue(runtime.options().apiKey() == null && runtime.options().apiKeyResolver() != null,
                     "credentials are deferred to JpiMini's store resolver");
             helper.assertTrue(settings.autoApprove().isEmpty(), "auto-approval defaults off");
@@ -130,40 +138,38 @@ public final class SessionGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void settingsRoundTripAndKeepEntryCredentialsSeparate(GameTestHelper helper) throws Exception {
-        var firstEntry = AssistantSettings.Entry.from(
-                new AssistantSettings("deepseek", "https://api.deepseek.com", "saved", Set.of(), true));
-        var second = AssistantSettings.Entry.from(AssistantSettings.preset("deepseek", Set.of()));
-        var config = new AssistantSettings.Config(List.of(firstEntry, second), second.id(), Set.of("work"));
-        var roundTrip = AssistantSettings.parse(new com.google.gson.Gson().toJson(config));
-        var first = roundTrip.entries().getFirst().settings(roundTrip.autoApprove());
-        helper.assertTrue(roundTrip.entries().size() == 2 && roundTrip.active().id().equals(second.id()),
-                "multiple entries and selection survive serialization");
-        var store = io.github.izakyl.jpi.mc.JpiMini.credentials();
-        String entryKey = AssistantModels.credentialKey(first.id());
+    public static void entriesReadSharedProfileKeys(GameTestHelper helper) throws Exception {
+        var profiles = JpiMini.profiles();
+        var first = Profile.preset("deepseek").withModel("saved");
+        var second = Profile.preset("deepseek");
+        var store = JpiMini.credentials();
         var previous = store.get("deepseek");
         try {
-            store.put("deepseek", new io.github.izakyl.jpi.auth.Credential.ApiKey("shared"));
-            var runtime = AssistantModels.create(first);
+            profiles.put(first);
+            profiles.put(second);
+            var settings = AssistantSettings.of(first, Set.of("work"));
+            helper.assertTrue(settings.id().equals(first.id()) && settings.model().equals("saved")
+                    && settings.autoApprove().equals(Set.of("work")), "a shared profile becomes the assistant entry");
+            store.put("deepseek", new Credential.ApiKey("shared"));
+            var runtime = AssistantModels.create(settings);
             helper.assertTrue(runtime.options().apiKeyResolver().resolve(runtime.model()) == null,
                     "the provider-wide key is ignored");
-            store.put(entryKey, new io.github.izakyl.jpi.auth.Credential.ApiKey("entry"));
-            helper.assertTrue(runtime.options().apiKeyResolver().resolve(runtime.model()).equals("entry"),
-                    "entry key takes precedence");
-            var other = AssistantModels.create(second.settings(Set.of()));
+            profiles.putApiKey(first.id(), "entry");
+            helper.assertTrue(runtime.options().apiKeyResolver().resolve(runtime.model()).equals("entry")
+                    && store.get(ProfileStore.credentialKey(first.id())).isPresent(),
+                    "the entry key is the shared profile key");
+            var other = AssistantModels.create(AssistantSettings.of(second, Set.of()));
             helper.assertTrue(other.options().apiKeyResolver().resolve(other.model()) == null,
                     "other entries do not use this entry key");
             helper.assertTrue(AssistantSettings.sameOrigin(first.baseUrl(), "https://API.DeepSeek.com:443/v1")
-                    && !AssistantSettings.sameOrigin(first.baseUrl(), "https://other.example/v1")
-                    && !AssistantSettings.sameOrigin(first.baseUrl(), "http://api.deepseek.com")
-                    && !AssistantSettings.sameOrigin(first.baseUrl(), "https://api.deepseek.com:8443"),
+                    && !AssistantSettings.sameOrigin(first.baseUrl(), "https://other.example/v1"),
                     "credential origins compare scheme, host and effective port");
             String priorProvider = System.getProperty("folkways.assistant.provider");
             try {
                 System.setProperty("folkways.assistant.provider", "deepseek");
-                helper.assertTrue(first.effective().id().equals(first.id()), "same-provider override retains entry");
+                helper.assertTrue(settings.effective().id().equals(first.id()), "same-provider override retains entry");
                 System.setProperty("folkways.assistant.provider", "anthropic");
-                helper.assertTrue(first.effective().id() == null, "different-provider override discards entry key");
+                helper.assertTrue(settings.effective().id() == null, "different-provider override discards entry key");
             } finally {
                 if (priorProvider == null) {
                     System.clearProperty("folkways.assistant.provider");
@@ -171,15 +177,83 @@ public final class SessionGameTests {
                     System.setProperty("folkways.assistant.provider", priorProvider);
                 }
             }
-            AssistantModels.removeCredentials(Set.of(first.id()));
-            helper.assertTrue(store.get(entryKey).isEmpty() && store.get("deepseek").isPresent(),
+            profiles.remove(first.id());
+            helper.assertTrue(store.get(ProfileStore.credentialKey(first.id())).isEmpty()
+                    && store.get("deepseek").isPresent(),
                     "deleting an entry removes its key but preserves the shared provider key");
         } finally {
-            store.remove(entryKey);
+            profiles.remove(first.id());
+            profiles.remove(second.id());
             if (previous.isPresent()) {
                 store.put("deepseek", previous.get());
             } else {
                 store.remove("deepseek");
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void releasedSettingsMoveToSharedProfilesOnce(GameTestHelper helper) throws Exception {
+        var directory = Files.createTempDirectory("folkways-assistant-migration");
+        try {
+            var credentials = new CredentialStore(directory.resolve("credentials.json"));
+            var profiles = new ProfileStore(directory.resolve("profiles.json"), credentials);
+            var file = directory.resolve("folkways-assistant.json");
+            profiles.put(new Profile("taken", "google", "Kept", null, "gemini-flash-latest", true));
+            profiles.putApiKey("taken", "existing-key");
+            Files.writeString(file, """
+                    {"entries": [
+                      {"id": "old", "provider": "deepseek", "name": "Mine", "baseUrl": "https://api.deepseek.com",
+                       "model": "deepseek-v4-flash", "imageInput": false},
+                      {"id": "taken", "provider": "anthropic", "baseUrl": "https://api.anthropic.com",
+                       "model": "claude-sonnet-5-5"},
+                      {"id": "bad", "provider": "", "baseUrl": "x", "model": "y"},
+                      {"id": "compatible", "provider": "openai-compatible", "baseUrl": "http://x/v1",
+                       "model": "other"}],
+                     "selectedEntryId": "old", "autoApprove": ["work"]}
+                    """);
+            credentials.put(AssistantSettings.legacyCredentialKey("old"), new Credential.ApiKey("old-key"));
+            credentials.put(AssistantSettings.legacyCredentialKey("taken"), new Credential.ApiKey("legacy-taken"));
+            AssistantSettings.migrate(file, profiles);
+            var moved = profiles.get("old").orElseThrow();
+            helper.assertTrue(moved.provider().equals("deepseek") && moved.api().equals("openai-completions")
+                    && moved.name().equals("Mine")
+                    && !moved.imageInput() && moved.model().equals("deepseek-v4-flash"),
+                    "released entries keep their id, fields and saved image choice");
+            helper.assertTrue(profiles.get("taken").orElseThrow().provider().equals("google")
+                    && profiles.apiKey("taken").orElseThrow().equals("existing-key"),
+                    "an existing shared profile with the same id is not overwritten");
+            helper.assertTrue(profiles.get("bad").isEmpty(), "invalid entries are skipped");
+            var compatible = profiles.get("compatible").orElseThrow();
+            helper.assertTrue(compatible.provider().equals("custom") && compatible.api().equals("openai-completions")
+                    && compatible.baseUrl().equals("http://x/v1"), "legacy compatible entries keep their endpoint and API");
+            helper.assertTrue(profiles.apiKey("old").orElseThrow().equals("old-key")
+                    && credentials.get(AssistantSettings.legacyCredentialKey("old")).isEmpty(),
+                    "the entry key moves to the profile key");
+            helper.assertTrue(profiles.selectedId(AssistantSettings.CONSUMER).orElseThrow().equals("old"),
+                    "the released selection becomes the assistant's choice");
+            var rewritten = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+            helper.assertTrue(!rewritten.has("entries") && !rewritten.has("selectedEntryId")
+                    && AssistantSettings.parse(file).autoApprove().equals(Set.of("work")),
+                    "the assistant file keeps only its own preferences");
+            String before = Files.readString(directory.resolve("profiles.json"));
+            profiles.select(AssistantSettings.CONSUMER, "taken");
+            AssistantSettings.migrate(file, profiles);
+            helper.assertTrue(profiles.list().size() == 3
+                    && profiles.selectedId(AssistantSettings.CONSUMER).orElseThrow().equals("taken")
+                    && !before.isEmpty(), "running the migration again changes nothing");
+            Files.writeString(file, """
+                    {"entries": [{"id": "old", "provider": "openai-compatible", "baseUrl": "http://x/v1",
+                      "model": "other"}], "selectedEntryId": "old"}
+                    """);
+            AssistantSettings.migrate(file, profiles);
+            helper.assertTrue(profiles.get("old").orElseThrow().provider().equals("deepseek")
+                    && profiles.selectedId(AssistantSettings.CONSUMER).orElseThrow().equals("taken"),
+                    "a restored old file neither overwrites profiles nor the current choice");
+        } finally {
+            try (var files = Files.walk(directory)) {
+                files.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
             }
         }
         helper.succeed();

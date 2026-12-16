@@ -13,6 +13,7 @@ import dev.vfyjxf.taffy.style.FlexWrap;
 import io.github.izakyl.folkways.core.combat.api.VehicleProfile;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.combat.api.WeaponRules;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Picker;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
@@ -40,9 +41,9 @@ import net.minecraft.world.item.Items;
  */
 final class UnitPanel implements UnitWindow.Panel {
     static final String KEY = "folkways.rts.unit.";
-    private static final int GOOD = 0xFF557A46;
-    private static final int BAD = 0xFF9A3324;
-    private static final int RED = 0x9A3324;
+    private static final int GOOD = Inks.GOOD;
+    private static final int BAD = Inks.BAD;
+    private static final int RED = Inks.BAD & 0xFFFFFF;
     private static final int RANGE_STEP = 16;
     private static final int RANGE_MAX = 256;
     private static final float TITLE_AND_FRAME = 22 + 22;
@@ -229,7 +230,7 @@ final class UnitPanel implements UnitWindow.Panel {
     }
 
     private CommandButton icon(String name, net.minecraft.world.item.Item item, Component title, Component tip) {
-        CommandButton press = new CommandButton(new ItemStack(item)).key(CombatKeys.CARD.get(name));
+        CommandButton press = new CommandButton(new ItemStack(item)).key(CombatKeys.CARD.get(name)).press();
         Tokens.name(press, KEY + name);
         press.style(style -> style.tooltips(named(name, title), tip));
         return press;

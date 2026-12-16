@@ -34,6 +34,10 @@ final class Roster {
         trains.clear();
     }
 
+    static boolean hasTrains(CompoundTag tag) {
+        return !tag.getList(TAG_TRAINS, net.minecraft.nbt.Tag.TAG_INT_ARRAY).isEmpty();
+    }
+
     CompoundTag save() {
         return Writer.of().uuids(TAG_TRAINS, trains).tag();
     }

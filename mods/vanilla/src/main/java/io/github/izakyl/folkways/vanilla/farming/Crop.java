@@ -40,6 +40,10 @@ record Crop(ResourceLocation id, Block block, Set<Block> standing, Item seed, It
     // A sapling that grows alone or four to a square is two crops, the second named as a variant of the first.
     private static final String SQUARE = "/square";
 
+    // A tree that bears fruit is two crops as well: felled whole, or picked where it stands.
+    private static final String FELL = "/fell";
+    private static final String FRUIT = "/fruit";
+
     private static final Set<Block> EITHER_WAY = Set.of(Blocks.JUNGLE_SAPLING, Blocks.SPRUCE_SAPLING);
 
     private static final Set<Block> LARGE_SAPLINGS = Set.of(Blocks.SPRUCE_SAPLING, Blocks.JUNGLE_SAPLING,
@@ -73,8 +77,13 @@ record Crop(ResourceLocation id, Block block, Set<Block> standing, Item seed, It
         if (known == null) {
             List<ResourceLocation> found = new ArrayList<>();
             for (Block block : BuiltInRegistries.BLOCK) {
-                if (block instanceof CropBlock || block instanceof SaplingBlock || NAMED.containsKey(block) || CropBehaviors.of(block).isPresent()) {
-                    found.add(BuiltInRegistries.BLOCK.getKey(block));
+                ResourceLocation key = BuiltInRegistries.BLOCK.getKey(block);
+                if (CropBehaviors.of(block).flatMap(CropBehavior::picking).isPresent()) {
+                    found.add(key.withSuffix(FELL));
+                    found.add(key.withSuffix(FRUIT));
+                } else if (block instanceof CropBlock || block instanceof SaplingBlock || NAMED.containsKey(block)
+                        || CropBehaviors.of(block).isPresent()) {
+                    found.add(key);
                 }
                 if (EITHER_WAY.contains(block)) {
                     found.add(BuiltInRegistries.BLOCK.getKey(block).withSuffix(SQUARE));
@@ -88,19 +97,24 @@ record Crop(ResourceLocation id, Block block, Set<Block> standing, Item seed, It
     }
 
     static Optional<Crop> of(LevelReader level, BlockPos where, ResourceLocation id) {
-        boolean square = id.getPath().endsWith(SQUARE);
-        ResourceLocation blockId = square
-            ? id.withPath(id.getPath().substring(0, id.getPath().length() - SQUARE.length()))
-            : id;
+        String variant = java.util.stream.Stream.of(SQUARE, FELL, FRUIT).filter(id.getPath()::endsWith)
+            .findFirst().orElse("");
+        boolean square = variant.equals(SQUARE);
+        ResourceLocation blockId = id.withPath(id.getPath().substring(0, id.getPath().length() - variant.length()));
         Optional<Block> block = BuiltInRegistries.BLOCK.getOptional(blockId);
         if (block.isEmpty() || square && !EITHER_WAY.contains(block.get())) {
             return Optional.empty();
         }
         Optional<CropBehavior> behavior = CropBehaviors.of(block.get());
+        Optional<HarvestMethod> picking = behavior.flatMap(CropBehavior::picking);
+        if ((variant.equals(FELL) || variant.equals(FRUIT)) && picking.isEmpty()) {
+            return Optional.empty();
+        }
         Optional<Shape> shape = square
             ? Optional.of(new Shape(Substrate.NATURAL, SQUARE_TREE, Set.of(block.get())))
-            : behavior.map(adapted -> new Shape(adapted.needsFarmland() ? Substrate.FARMLAND : Substrate.NATURAL,
-                new Habit.Herb(), Set.of(block.get()))).or(() -> shapeOf(block.get()));
+            : behavior.filter(adapted -> !adapted.tree()).map(adapted -> new Shape(adapted.needsFarmland()
+                ? Substrate.FARMLAND : Substrate.NATURAL, new Habit.Herb(), Set.of(block.get())))
+                .or(() -> shapeOf(block.get()));
         if (shape.isEmpty()) {
             return Optional.empty();
         }
@@ -111,7 +125,8 @@ record Crop(ResourceLocation id, Block block, Set<Block> standing, Item seed, It
         }
         ResourceLocation seedId = BuiltInRegistries.ITEM.getKey(seed.get());
         return Optional.of(new Crop(id, block.get(), shape.get().standing(), seed.get(),
-            ItemSpec.of(seedId), shape.get().substrate(), shape.get().habit(), behavior, Optional.empty()));
+            ItemSpec.of(seedId), shape.get().substrate(), shape.get().habit(), behavior,
+            variant.equals(FRUIT) ? picking : Optional.empty()));
     }
 
     private static Optional<Shape> shapeOf(Block block) {
@@ -145,7 +160,11 @@ record Crop(ResourceLocation id, Block block, Set<Block> standing, Item seed, It
             substrate, habit, behavior, harvestMethod);
     }
 
+    // A crop chosen to be picked where it stands keeps to that whatever the plot's harvest method.
     Crop harvesting(ResourceLocation method) {
+        if (picksInPlace()) {
+            return this;
+        }
         return new Crop(id, block, standing, seed, seedSpec, substrate, habit, behavior,
             HarvestMethods.of(method).filter(selected -> selected.supports(block)));
     }
@@ -193,13 +212,34 @@ record Crop(ResourceLocation id, Block block, Set<Block> standing, Item seed, It
         return behavior.map(CropBehavior::planted).orElseGet(block::defaultBlockState);
     }
 
+    // The behavior that says how the crop grows and is gathered; a tree's says only how it is planted.
+    private Optional<CropBehavior> lifecycle() {
+        return behavior.filter(adapted -> !adapted.tree());
+    }
+
+    // Whether the harvest takes what grows on the stand and leaves the stand standing.
+    boolean picksInPlace() {
+        return harvestMethod.filter(HarvestMethod::leavesStanding).isPresent();
+    }
+
+    // Whether the harvest is taken off the stand by hand, fruit off a tree or berries off a bush, with no blade.
+    boolean picksByHand() {
+        return picksInPlace() || lifecycle().filter(CropBehavior::picksByHand).isPresent();
+    }
+
     List<BlockPos> harvestFrom(LevelReader level, BlockPos ground) {
-        return behavior.map(adapted -> adapted.harvest(level, ground.above()))
+        if (picksInPlace()) {
+            return harvestMethod.get().ripe(level, ground.above());
+        }
+        return lifecycle().map(adapted -> adapted.harvest(level, ground.above()))
             .orElseGet(() -> habit.harvest(this, level, ground.above()));
     }
 
     List<BlockPos> canopyOf(LevelReader level, List<BlockPos> cut) {
-        return behavior.map(adapted -> adapted.attached(level, cut)).orElseGet(() -> habit.canopy(level, cut));
+        if (picksInPlace()) {
+            return List.of();
+        }
+        return lifecycle().map(adapted -> adapted.attached(level, cut)).orElseGet(() -> habit.canopy(level, cut));
     }
 
     List<BlockPos> standAt(BlockPos ground) {
@@ -233,7 +273,7 @@ record Crop(ResourceLocation id, Block block, Set<Block> standing, Item seed, It
     // Bamboo, unlike cane or a sapling, is a stalk nobody walks through: single rows with an aisle between
     // leave whoever stands in the field a way out.
     boolean inTheWay(LevelReader level, BlockPos base) {
-        return !sown().getCollisionShape(level, base).isEmpty();
+        return behavior.filter(CropBehavior::blocksWay).isPresent() || !sown().getCollisionShape(level, base).isEmpty();
     }
 
     boolean sowsAt(LevelReader level, Plot plot, BlockPos ground) {
@@ -253,12 +293,12 @@ record Crop(ResourceLocation id, Block block, Set<Block> standing, Item seed, It
     }
 
     int reach() {
-        return behavior.map(CropBehavior::reach).orElseGet(habit::reach);
+        return lifecycle().map(CropBehavior::reach).orElseGet(habit::reach);
     }
 
     boolean ripe(LevelReader level, BlockPos base) {
-        if (behavior.isPresent()) {
-            return behavior.get().ripe(level, base);
+        if (lifecycle().isPresent()) {
+            return lifecycle().get().ripe(level, base);
         }
         BlockState state = level.getBlockState(base);
         if (!grows(state)) {

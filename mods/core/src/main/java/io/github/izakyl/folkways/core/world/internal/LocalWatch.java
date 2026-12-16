@@ -1,5 +1,7 @@
 package io.github.izakyl.folkways.core.world.internal;
 
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.Interests;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
@@ -15,6 +17,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 final class LocalWatch implements Grounds.Watch {
 
+    private final BlockWatch.Handle watch;
     private final ServerLevel level;
     private final BlockPos min;
     private final BlockPos max;
@@ -24,6 +27,31 @@ final class LocalWatch implements Grounds.Watch {
         this.level = level;
         this.min = new BlockPos(box.minX(), box.minY(), box.minZ()).offset(-Section.EDGE, -Section.EDGE, -Section.EDGE);
         this.max = new BlockPos(box.maxX(), box.maxY(), box.maxZ()).offset(Section.EDGE, Section.EDGE, Section.EDGE);
+        watch = BlockWatch.immediate(level, BlockWatch.Shape.box(BoundingBox.fromCorners(min, max)),
+            Interests.ANY, changes -> {
+                for (BlockWatch.Change change : changes) {
+                    if (change.rebuild()) {
+                        if (change.section() == null) {
+                            surveyed.clear();
+                        } else {
+                            var origin = change.section().origin();
+                            for (var sections : surveyed.values()) {
+                                sections.keySet().removeIf(key -> {
+                                    BlockPos at = Section.origin(key);
+                                    return at.getX() - Section.READ_ACROSS <= origin.getX() + 15
+                                        && at.getX() + Section.EDGE - 1 + Section.READ_ACROSS >= origin.getX()
+                                        && at.getY() - Section.READ_BELOW <= origin.getY() + 15
+                                        && at.getY() + Section.EDGE - 1 + Section.READ_ABOVE >= origin.getY()
+                                        && at.getZ() - Section.READ_ACROSS <= origin.getZ() + 15
+                                        && at.getZ() + Section.EDGE - 1 + Section.READ_ACROSS >= origin.getZ();
+                                });
+                            }
+                        }
+                    } else {
+                        changed(change.cell());
+                    }
+                }
+            });
     }
 
     ServerLevel level() {
@@ -85,6 +113,6 @@ final class LocalWatch implements Grounds.Watch {
     @Override
     public void close() {
         surveyed.clear();
-        LocalGrounds.forget(this);
+        watch.close();
     }
 }

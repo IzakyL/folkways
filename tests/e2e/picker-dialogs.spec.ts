@@ -34,15 +34,14 @@ return ResidentLooks.pool(Minecraft.getInstance().level.registryAccess()).keySet
 const DROP = defineTask<void, string>({
   name: "folkways.picker-dialogs.drop", side: "client",
   source: javaTask({ imports: [
-    "io.github.izakyl.folkways.core.item.api.ItemFilter",
-    "io.github.izakyl.folkways.core.front.api.ui.FilterStacks",
+    "net.minecraft.world.item.ItemStack",
+    "net.minecraft.world.item.Items",
     "io.github.izakyl.folkways.core.front.api.ui.ItemDrops",
     "com.lowdragmc.lowdraglib2.gui.ui.ModularUI",
     "net.minecraft.client.Minecraft",
     "net.minecraft.core.registries.BuiltInRegistries",
-    "net.minecraft.resources.ResourceLocation",
   ], body: `
-var stack=FilterStacks.of(ItemFilter.tag(ResourceLocation.parse("minecraft:logs")));
+var stack=new ItemStack(Items.OAK_LOG);
 var screen=Minecraft.getInstance().screen;
 // The picker's list, not the card's item button, which takes drops of its own.
 var target=ItemDrops.shown(ModularUI.of(screen)).stream().filter(one->one.drop().accepts(stack))
@@ -145,7 +144,7 @@ test("the looks editor stages its pool until confirm", async ({}, testInfo) => {
   }
 });
 
-test("the single-item picker selects the concrete item from a dropped tag stack", async ({}, testInfo) => {
+test("the single-item picker selects the concrete item from a dropped stack", async ({}, testInfo) => {
   test.setTimeout(240_000);
   let pair: E2EPair | undefined;
   try {

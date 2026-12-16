@@ -103,13 +103,20 @@ public final class PatrolContent {
             scope.closed(why -> spots.clear());
         });
         declaring.colony(PatrolStaffing.ID, scope -> {
+            scope.activeWhileHeld(BEAT, SentryPosts.ZONE, SentryPosts.STATION);
             PatrolStaffing staffing = new PatrolStaffing(scope.colony());
             scope.share(staffing);
             scope.tick(staffing::tick);
+            scope.closed(why -> {
+                if (why == io.github.izakyl.folkways.core.colony.api.Closing.INACTIVE) {
+                    staffing.retired();
+                }
+            });
         });
         Posts.register((level, colony) -> colony.service(SentryPosts.ID, SentryPosts.class)
             .map(posts -> posts.posts(level)).orElseGet(List::of));
         declaring.colony(SentryPosts.ID, scope -> {
+            scope.activeWhileHeld(SentryPosts.ZONE, SentryPosts.STATION);
             SentryPosts posts = new SentryPosts(scope.colony());
             scope.share(posts);
             scope.tick(posts::tick);

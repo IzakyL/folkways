@@ -79,7 +79,7 @@ const CAMERA_UP = 10.5;
 const CAMERA_FOV = 40;
 const PREROLL_TICKS = 200;
 const WORK_WAIT_MS = 30_000;
-const LEISURE = new Set(["idle", "folkways_vanilla:chatting", "folkways_vanilla:eating", "folkways_vanilla:sleeping"]);
+const LEISURE = new Set(["idle", "folkways_vanilla:eating", "folkways_vanilla:sleeping"]);
 
 test("one resident walks about a small colony at work, card up, while cycling through server YSM models", async ({}, testInfo) => {
   test.setTimeout(BUDGET.bench);

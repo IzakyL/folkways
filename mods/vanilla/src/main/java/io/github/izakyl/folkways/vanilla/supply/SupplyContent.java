@@ -41,7 +41,6 @@ public final class SupplyContent {
     }
 
     public static void install(IEventBus modBus) {
-        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) modBus.addListener(SupplyScene::declare);
         RegistryAliases.register(BLOCKS, modBus);
         RegistryAliases.register(ITEMS, modBus);
         RegistryAliases.register(ENTITIES, modBus);
@@ -55,6 +54,7 @@ public final class SupplyContent {
 
     private static void declare(Declaring event) {
         event.colony(ID, scope -> {
+            scope.activeWhileHeld(SOURCE);
             SupplyPresence state = new SupplyPresence(scope.colony(), scope.server());
             scope.share(state);
             scope.watch(SOURCE, state);

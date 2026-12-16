@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -59,11 +60,18 @@ record Enclosure(Shape shape, Set<BlockPos> inside) {
     }
 
     static Enclosure survey(ServerLevel level, Pen pen) {
+        return survey(level, pen, cell -> { });
+    }
+
+    static Enclosure survey(ServerLevel level, Pen pen, Consumer<BlockPos> reads) {
         Set<BlockPos> seeds = new LinkedHashSet<>();
         for (BlockPos column : pen.floor()) {
             for (int y = pen.minY(); y <= pen.maxY() + 1; y++) {
                 Optional<BlockPos> feet = WorldSpaces.storage(level,
                     pen.anchor().at(new BlockPos(column.getX(), y, column.getZ())));
+                if (feet.isPresent()) {
+                    footingReads(reads, feet.get());
+                }
                 if (feet.isPresent() && level.isLoaded(feet.get()) && standable(level, feet.get())) {
                     seeds.add(feet.get().immutable());
                 }
@@ -77,7 +85,7 @@ record Enclosure(Shape shape, Set<BlockPos> inside) {
             if (pieces.stream().anyMatch(piece -> piece.contains(seed))) {
                 continue;
             }
-            Optional<Set<BlockPos>> reached = fill(level, seed, cell -> pen.holds(WorldPos.of(level, cell)));
+            Optional<Set<BlockPos>> reached = fill(level, seed, cell -> pen.holds(WorldPos.of(level, cell)), reads);
             if (reached.isEmpty()) {
                 return new Enclosure(Shape.OPEN, Set.of());
             }
@@ -98,7 +106,8 @@ record Enclosure(Shape shape, Set<BlockPos> inside) {
     }
 
     // Empty when the ground leads off the marked ground, by a step or a fall, or into ground not loaded.
-    private static Optional<Set<BlockPos>> fill(ServerLevel level, BlockPos seed, Predicate<BlockPos> marked) {
+    private static Optional<Set<BlockPos>> fill(ServerLevel level, BlockPos seed, Predicate<BlockPos> marked,
+            Consumer<BlockPos> reads) {
         Set<BlockPos> found = new LinkedHashSet<>();
         Deque<BlockPos> open = new ArrayDeque<>();
         found.add(seed);
@@ -107,6 +116,10 @@ record Enclosure(Shape shape, Set<BlockPos> inside) {
             BlockPos at = open.poll();
             for (Direction side : Direction.Plane.HORIZONTAL) {
                 BlockPos beside = at.relative(side);
+                reads.accept(beside);
+                reads.accept(at.above(2));
+                footingReads(reads, beside);
+                footingReads(reads, beside.above());
                 if (!level.isLoaded(beside)) {
                     return Optional.empty();
                 }
@@ -118,7 +131,7 @@ record Enclosure(Shape shape, Set<BlockPos> inside) {
                 if (standable(level, beside)) {
                     next.add(beside);
                 } else if (passage(level, beside) && passage(level, beside.above())) {
-                    Optional<Optional<BlockPos>> landing = landing(level, beside, marked);
+                    Optional<Optional<BlockPos>> landing = landing(level, beside, marked, reads);
                     if (landing.isEmpty()) {
                         return Optional.empty();
                     }
@@ -139,8 +152,10 @@ record Enclosure(Shape shape, Set<BlockPos> inside) {
 
     // Where a body stepping off into the open air comes down. Empty when it falls below the marked ground; nothing
     // when it comes down on what it cannot stand on, the top of a fence.
-    private static Optional<Optional<BlockPos>> landing(ServerLevel level, BlockPos air, Predicate<BlockPos> marked) {
+    private static Optional<Optional<BlockPos>> landing(ServerLevel level, BlockPos air, Predicate<BlockPos> marked,
+            Consumer<BlockPos> reads) {
         for (BlockPos cell = air.below(); ; cell = cell.below()) {
+            footingReads(reads, cell);
             if (!marked.test(cell) || !level.isLoaded(cell)) {
                 return Optional.empty();
             }
@@ -151,6 +166,12 @@ record Enclosure(Shape shape, Set<BlockPos> inside) {
                 return Optional.of(Optional.empty());
             }
         }
+    }
+
+    private static void footingReads(Consumer<BlockPos> reads, BlockPos feet) {
+        reads.accept(feet.below());
+        reads.accept(feet);
+        reads.accept(feet.above());
     }
 
     static boolean standable(BlockGetter blocks, BlockPos feet) {

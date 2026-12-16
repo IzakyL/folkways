@@ -18,7 +18,7 @@ import io.github.izakyl.folkways.core.work.api.Outcome;
 import io.github.izakyl.folkways.core.work.api.Readiness;
 import io.github.izakyl.folkways.core.work.api.WorkAction;
 import io.github.izakyl.folkways.core.work.api.WorkEffort;
-import io.github.izakyl.folkways.core.work.api.WorkGesture;
+import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.work.api.WorkHolding;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
@@ -86,8 +86,8 @@ final class TavernWork implements KitchenWork, ProcessLoop.Steps {
         spec = NodeSpec.of(batch, CookeryContent.ID, new WorkSite.AtBlock(at), stances, new Workload.Custom())
             .needs(needs).gives(new Amount(Goods.specOf(TavernStation.output(barrel)), remaining)).leaves(leaves)
             .effort(WorkEffort.NONE).vocation(WaresContent.trade()).estimate(barrel ? 3600 : 400)
-            .doing(CookeryContent.COOKING).done();
-        recovery = recovering ? Grown.of(this) : null;
+            .doing(CookeryContent.BREWING).done();
+        recovery = recovering ? bookings.recovery(at, this) : null;
         closure = new KitchenClosure(how -> {
             TavernStation.forget(colony, at, this);
             if (hold != null) {
@@ -109,6 +109,8 @@ final class TavernWork implements KitchenWork, ProcessLoop.Steps {
     public boolean producesBeforeSettlement() {
         return true;
     }
+
+    Grown recovery() { return recovery; }
 
     public NodeSpec spec() { return spec; }
     public List<Amount> planningLeaves(List<Amount> promised) { return Leaves.unpromised(spec.leaves(), promised); }
@@ -226,7 +228,7 @@ final class TavernWork implements KitchenWork, ProcessLoop.Steps {
     }
     private final class Press implements WorkAction, Workload.Continuous {
         private final NodeSpec spec = NodeSpec.of(UUID.randomUUID(), CookeryContent.ID, new WorkSite.AtBlock(at), stances, this)
-            .vocation(WaresContent.trade()).doing(CookeryContent.COOKING).focus(at.cell()).done();
+            .vocation(WaresContent.trade()).doing(CookeryContent.BREWING).focus(at.cell()).done();
         public NodeSpec spec() { return spec; }
         public Optional<RefusalKind> refusal(ServerLevel level) { return TavernWork.this.refusal(level); }
         public boolean holds(ServerLevel level, Worker who) {
@@ -262,7 +264,7 @@ final class TavernWork implements KitchenWork, ProcessLoop.Steps {
                 : List.of(new Amount(Goods.specOf(TavernStation.output(barrel)), remaining));
             spec = NodeSpec.of(UUID.randomUUID(), CookeryContent.ID, new WorkSite.AtBlock(at), working, Workload.Once.of(load ? 40 : 100))
                 .needs(needs).gives(load ? List.of() : leaves).leaves(leaves).vocation(WaresContent.trade())
-                .gesture(WorkGesture.SWING).focus(at.cell()).doing(load ? CookeryContent.PREPARING : CookeryContent.TAKING).done();
+                .gesture(WorkGesture.SWING).focus(at.cell()).doing(load ? CookeryContent.BREWING : CookeryContent.TAKING).done();
         }
         public NodeSpec spec() { return spec; }
         public Optional<RefusalKind> refusal(ServerLevel level) { return TavernWork.this.refusal(level); }
@@ -342,7 +344,7 @@ final class TavernWork implements KitchenWork, ProcessLoop.Steps {
                 .needs(stage == 0 ? List.of(new Need(carrier(), 1, true)) : List.of())
                 .gives(stage == 2 ? List.of(output) : List.of()).leaves(stage == 2 ? List.of(output) : List.of())
                 .vocation(WaresContent.trade()).gesture(WorkGesture.SWING).focus(at.cell())
-                .doing(stage == 2 ? CookeryContent.TAKING : CookeryContent.PREPARING).done();
+                .doing(stage == 2 ? CookeryContent.TAKING : CookeryContent.BREWING).done();
         }
         public NodeSpec spec() { return spec; }
         public Optional<RefusalKind> refusal(ServerLevel level) { return TavernWork.this.refusal(level); }

@@ -291,7 +291,7 @@ final class PostRuns {
             Grown child = Grown.of(node);
             Grown work = reservations == null ? child
                 : Grown.of(new ScriptBatch(node.spec(), child, List.of(), reservations));
-            colony.submit(owner, level.dimension(), work, (childId, ending) ->
+            colony.submit(owner, level.dimension(), work.atFacility(facility.id()), (childId, ending) ->
                 level.getServer().execute(() -> callback.accept(childId, ending)));
         }
 

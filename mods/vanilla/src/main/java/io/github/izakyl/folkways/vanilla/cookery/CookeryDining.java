@@ -11,6 +11,7 @@ import io.github.izakyl.folkways.vanilla.person.living.DiningFoods;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -36,6 +37,11 @@ public final class CookeryDining {
         return block instanceof FoodBiteBlock && !(block instanceof FoodBiteOneByTwoBlock)
             && !(block instanceof FoodBiteThreeByThreeBlock)
             && FoodBiteRegistry.FOOD_DATA_MAP.containsKey(BuiltInRegistries.BLOCK.getKey(block));
+    }
+
+    public static boolean placeOnTable(ServerLevel level, BlockPos at, ItemStack actual, Direction facing) {
+        return actual.getItem() instanceof BlockItem item && supported(item.getBlock())
+            && DiningFoods.placeBlock(level, at, actual, facing);
     }
 
     private static final class Meal implements DiningFoods.Food {

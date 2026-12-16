@@ -1,5 +1,7 @@
 package io.github.izakyl.folkways.vanilla.person.living;
 
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.Fields;
 import io.github.izakyl.folkways.core.world.api.HousingRooms;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.base.persist.Writer;
@@ -115,11 +117,11 @@ public final class LivingEffectsGameTests {
                 WorldPos.of(level, bed))).orElseThrow();
             var living = fixture.colony.service(LivingContent.ID, LivingPresence.class).orElseThrow();
             Purity.assertPure(helper, "bed capacity", () -> {
-                helper.assertValueEqual(living.settlerNeeds(level.getServer()).getFirst().have(), 1,
+                helper.assertValueEqual(living.settlerNeeds(level.getServer()).getFirst().have(), 1.0,
                     "the published unassigned bed is counted");
             });
             LivingContent.reconcileBeds(fixture.colony, level.getServer());
-            helper.assertValueEqual(living.settlerNeeds(level.getServer()).getFirst().have(), 0,
+            helper.assertValueEqual(living.settlerNeeds(level.getServer()).getFirst().have(), 0.0,
                 "explicit reconciliation assigns the existing resident before admission");
             Purity.assertPure(helper, "reconciled capacity",
                 () -> living.settlerNeeds(level.getServer()));
@@ -156,13 +158,82 @@ public final class LivingEffectsGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void memoriesRefreshAndExpire(GameTestHelper helper) {
+        Mood mood = new Mood();
+        mood.remember(Mood.Kind.DINED, 6, 100);
+        mood.remember(Mood.Kind.DINED, 8, 200);
+        mood.step(200, 20, 1200, 0, 0, false);
+        helper.assertValueEqual(mood.experiences.size(), 1, "refresh replaces the first memory");
+        helper.assertValueEqual(mood.experiences.getFirst().amount(), 8, "latest meal amount");
+        mood.step(200 + Mood.DAY, 20, 1200, 0, 0, false);
+        helper.assertTrue(mood.experiences.isEmpty(), "memory expires");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void bedroomRecoveryFollowsTheRoom(GameTestHelper helper) {
+        Nameplates fixture = new Nameplates(helper);
+        fixture.add("Ada");
+        fixture.claim();
+        var resident = fixture.residents.getFirst().getUUID();
+        var stat = io.github.izakyl.folkways.core.effect.Stats.REST_RATE;
+        var before = fixture.living.effects(resident, fixture.level, fixture.bed).breakdown(stat);
+        helper.assertValueEqual(before.total(), 0.8, "unsurveyed bedroom has outdoor recovery");
+        // World light propagation is asynchronous, as in the neighboring comfort test.
+        helper.startSequence().thenWaitUntil(() -> fixture.assertBedroomLight(helper))
+            .thenExecute(() -> {
+                try (fixture) {
+                    fixture.inspect();
+                    var after = fixture.living.effects(resident, fixture.level, fixture.bed).breakdown(stat);
+                    helper.assertTrue(after.total() > before.total(), "surveyed bedroom improves recovery");
+                    helper.assertValueEqual(after.parts().getFirst().source(), "room/bedroom", "bedroom source");
+                }
+            }).thenSucceed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void lowComfortAtBedReducesRest(GameTestHelper helper) {
+        Nameplates fixture = new Nameplates(helper);
+        fixture.add("Ada");
+        fixture.claim();
+        var resident = fixture.residents.getFirst().getUUID();
+        var stat = io.github.izakyl.folkways.core.effect.Stats.REST_RATE;
+        var before = new java.util.concurrent.atomic.AtomicReference<Double>();
+        // The cell immediately east of the bed is the only doorway’s interior approach.
+        BlockPos composter = fixture.bed.east(2);
+        // The room survey uses actual propagated light, which is not ready in a block change's tick.
+        helper.startSequence().thenWaitUntil(() -> fixture.assertBedroomLight(helper))
+            .thenExecute(() -> {
+                fixture.inspect();
+                before.set(fixture.living.effects(resident, fixture.level, fixture.bed).breakdown(stat).total());
+                helper.assertTrue(Fields.sheltered(fixture.level, fixture.bed), "the bedroom is surveyed");
+                fixture.level.setBlockAndUpdate(composter, Blocks.COMPOSTER.defaultBlockState());
+                BlockWatch.flush(fixture.level.getServer());
+            }).thenWaitUntil(() -> fixture.assertBedroomLight(helper))
+            .thenExecute(() -> {
+                try (fixture) {
+                    fixture.inspect();
+                    var effects = fixture.living.effects(resident, fixture.level, fixture.bed);
+                    var after = effects.breakdown(stat);
+                    helper.assertTrue(Fields.sheltered(fixture.level, fixture.bed),
+                        "the bedroom remains surveyed: " + fixture.living.bedroom(fixture.level, resident));
+                    helper.assertTrue(after.total() < before.get(), "smell reduces rest recovery");
+                    helper.assertTrue(after.parts().stream().anyMatch(part -> part.source().equals("field/comfort")
+                        && part.op().equals("multiply") && part.value() < 1), "comfort is a named rest modifier");
+                    helper.assertTrue(EffectLines.components(effects, fixture.living.mood(resident)).stream()
+                        .anyMatch(line -> line.getString().contains("Comfort")), "comfort appears in resident breakdown");
+                }
+            }).thenSucceed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void moodEventsAreGainsAndFallsNotExpiries(GameTestHelper helper) {
         Mood mood = new Mood();
-        mood.chatted = 10L * Mood.DAY; // company throughout, so loneliness does not arrive mid-test
+        mood.remember(Mood.Kind.CHATTED, 4, 10L * Mood.DAY); // company throughout, so loneliness does not arrive mid-test
         helper.assertValueEqual(mood.step(0, 20, 1200, 0, 0, false), 0, "the first step has nothing to compare");
         helper.assertValueEqual(mood.step(100, 20, 1200, 0, 0, false), 0, "nothing happened");
         helper.assertTrue(mood.events.isEmpty(), "initial reasons and unchanged steps record no events");
-        mood.dined = 200;
+        mood.remember(Mood.Kind.DINED, 6, 200);
         helper.assertTrue(mood.step(200, 20, 1200, 0, 0, false) > 0, "a table meal is a good event");
         helper.assertValueEqual(mood.events.getFirst(), new Mood.Event("dining", 6, 200), "meal reason, amount and time");
         helper.assertValueEqual(mood.step(199 + Mood.DAY, 20, 1200, 0, 0, false), 0, "a lasting bonus is no new event");
@@ -182,7 +253,7 @@ public final class LivingEffectsGameTests {
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void moodHistoryIsBoundedAndSurvivesReload(GameTestHelper helper) {
         Mood mood = new Mood();
-        mood.chatted = 10L * Mood.DAY;
+        mood.remember(Mood.Kind.CHATTED, 4, 10L * Mood.DAY);
         mood.step(0, 20, 1200, 0, 0, false);
         mood.step(10, 4, 1200, 0, 0, false);
         helper.assertValueEqual(mood.events.getFirst(), new Mood.Event("food", -15, 10), "hunger records a penalty");
@@ -245,12 +316,13 @@ public final class LivingEffectsGameTests {
                 "open doorway remains a boundary");
             BlockPos farEnd = origin.offset(4, 0, 2);
             helper.assertTrue(rooms.comfortableAt(level, farEnd), "room comfort is cached");
-            rooms.changed(level, bed.west(34));
-            helper.assertFalse(rooms.comfortableAt(level, farEnd), "invalidating a room removes all its cells, including the far end");
-            rooms.request(level, bed);
-            settle(rooms);
+            level.setBlockAndUpdate(origin.above(8), Blocks.STONE.defaultBlockState());
+            BlockWatch.flush(level.getServer());
+            helper.assertTrue(rooms.comfortableAt(level, farEnd), "a distant write does not invalidate the room");
             BlockPos roof = origin.offset(1, 3, 1);
             level.setBlockAndUpdate(roof, Blocks.AIR.defaultBlockState());
+            BlockWatch.flush(level.getServer());
+            helper.assertFalse(rooms.comfortableAt(level, farEnd), "invalidating a room removes all its cells");
             helper.assertTrue(resurvey(rooms, level, roof, bed).grade() == HousingRooms.Grade.NOT_A_ROOM,
                 "roof gap removes bedroom benefit");
             helper.succeed();
@@ -284,7 +356,6 @@ public final class LivingEffectsGameTests {
                         "room lighting is ready");
                 }
             }
-            helper.assertTrue(level.getMaxLocalRawBrightness(barrel.above(2)) >= 8, "cabinet lighting is ready");
         }).thenExecute(() -> {
             settle(rooms);
             HousingRooms.Room room = rooms.get(level, bed);
@@ -563,7 +634,7 @@ public final class LivingEffectsGameTests {
 
     // The room is surveyed again after a block in it changes.
     private static HousingRooms.Room resurvey(HousingRooms rooms, ServerLevel level, BlockPos changed, BlockPos bed) {
-        rooms.changed(level, changed);
+        BlockWatch.flush(level.getServer());
         return survey(rooms, level, bed);
     }
 
@@ -600,7 +671,7 @@ public final class LivingEffectsGameTests {
                 int index = residents.size();
                 BlockPos foot = bed(level, origin.offset(1 + index % 4, 0, 1 + index / 4 * 2));
                 colony.hold(LivingContent.BED, new Claimed.Block(WorldPos.of(level, foot))).orElseThrow();
-                living.changed(level, foot);
+                BlockWatch.flush(level.getServer());
             }
             add(name, bed);
         }
@@ -615,6 +686,19 @@ public final class LivingEffectsGameTests {
             person.joinColony(colony.id());
             colony.entered(person);
             residents.add(person);
+        }
+
+        void assertBedroomLight(GameTestHelper helper) {
+            for (int x = 1; x <= 4; x++) {
+                for (int z = 1; z <= 4; z++) {
+                    BlockPos at = origin.offset(x, 0, z);
+                    BlockState state = level.getBlockState(at);
+                    if (state.is(Blocks.CHEST) || state.is(Blocks.COMPOSTER)) {
+                        at = at.above();
+                    }
+                    helper.assertTrue(level.getMaxLocalRawBrightness(at) >= 8, "bedroom lighting is ready");
+                }
+            }
         }
 
         void inspect() {

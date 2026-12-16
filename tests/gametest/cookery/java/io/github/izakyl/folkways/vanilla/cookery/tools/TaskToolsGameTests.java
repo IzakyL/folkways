@@ -872,7 +872,7 @@ public final class TaskToolsGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void cancellationAndReloadRecoverOnlyTheActualBorrowedTool(GameTestHelper helper) {
+    public static void cancellationAndInactivationRecoverOnlyTheActualBorrowedTool(GameTestHelper helper) {
         try (Rig rig = new Rig(helper)) {
             rig.rack.setItem(0, rig.namedKnife());
             AtomicInteger executions = new AtomicInteger();
@@ -882,7 +882,9 @@ public final class TaskToolsGameTests {
             helper.assertTrue(io.github.izakyl.folkways.core.resident.api.TaskTools.holds(rig.body.id(), rig.body.pack().getItem(0)),
                 "the actual borrowed stack is protected from ordinary cargo unloading");
             work.ended(rig.level, Ending.REVOKED);
-            rig.tools.closed(Closing.SHUTDOWN);
+            rig.tools.closed(Closing.INACTIVE);
+            helper.assertFalse(rig.colony.works().kept(TaskTools.ID).getList("loans", net.minecraft.nbt.Tag.TAG_COMPOUND).isEmpty(),
+                "a suspended service keeps its borrowed tool ledger");
             TaskTools loaded = new TaskTools(rig.colony.works(), rig.level.getServer());
             try {
                 helper.assertTrue(io.github.izakyl.folkways.core.resident.api.TaskTools.holds(rig.body.id(), rig.body.pack().getItem(0)),

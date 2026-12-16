@@ -61,7 +61,7 @@ public final class ColonyLookCard {
 
     // What stands in the way, in words, then told in pictures when it is.
     private static Row blocked(Line.Blocked line) {
-        String why = line.notice().component().getString();
+        String why = line.component().getString();
         if (line.told().isEmpty()) {
             return new Row.Text(why, WARN_COLOR);
         }
@@ -110,9 +110,7 @@ public final class ColonyLookCard {
         if (more > 0) {
             notes.add(Component.translatable("folkways.store.contents.more", more).getString());
         }
-        if (line.total() > 0) {
-            notes.add(Component.translatable("folkways.store.contents.room", line.used(), line.total()).getString());
-        }
+
         if (!notes.isEmpty()) {
             rows.add(new Row.Text(String.join(" · ", notes), TEXT_COLOR));
         }

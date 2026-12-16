@@ -27,6 +27,7 @@ public final class GolemContent {
 
     public static void declare(Declaring declaring) {
         declaring.colony(ID, scope -> {
+            scope.activeWhileHeld(BODY);
             GolemPresence state = new GolemPresence(scope.colony());
             scope.share(state);
             scope.urges(state::urges);

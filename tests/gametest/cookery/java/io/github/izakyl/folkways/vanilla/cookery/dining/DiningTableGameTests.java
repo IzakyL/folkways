@@ -4,6 +4,7 @@ import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.decoration.TableBlock
 import com.github.ysbbbbbb.kaleidoscopecookery.entity.SitEntity;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks;
 import io.github.izakyl.folkways.core.item.api.Containers;
+import io.github.izakyl.folkways.core.world.api.Keepouts;
 import io.github.izakyl.folkways.core.shell.cookery.dining.TableFoodModels;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
@@ -29,6 +30,20 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class DiningTableGameTests {
     @SubscribeEvent public static void register(RegisterGameTestsEvent event) { event.register(DiningTableGameTests.class); }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void tableKeepoutTracksReplacementInTheSameChunk(GameTestHelper helper) {
+        CookeryDiningTables.register();
+        var level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(3, 2, 3));
+        level.setBlock(at, Blocks.STONE.defaultBlockState(), 2);
+        helper.assertFalse(Keepouts.forbidden(level, at.above()), "ordinary ground is not a table keepout");
+        level.setBlock(at, ModBlocks.TABLE_OAK.get().defaultBlockState(), 2);
+        helper.assertTrue(Keepouts.forbidden(level, at.above()), "placing a native table invalidates the negative lookup");
+        level.setBlock(at, Blocks.STONE.defaultBlockState(), 2);
+        helper.assertFalse(Keepouts.forbidden(level, at.above()), "removing a native table invalidates the positive lookup");
+        helper.succeed();
+    }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void tableSelectsPlacedDishWithoutReplacingTheRealServing(GameTestHelper helper) {

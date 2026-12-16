@@ -1,0 +1,14 @@
+{
+  "translation": "folkways.trait.delicate",
+  "weights": {},
+  "modifiers": [
+    {
+      "op": "multiply",
+      "stat": "folkways_core:discomfort",
+      "value": 1.3
+    }
+  ],
+  "excludes": [
+    "folkways_vanilla:tough"
+  ]
+}

@@ -7,6 +7,9 @@ import io.github.izakyl.folkways.core.world.api.Reach;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.front.api.FrontView;
 import io.github.izakyl.folkways.core.front.api.ZoneView;
+import io.github.izakyl.folkways.vanilla.world.GeometryCache;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.Interests;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -23,66 +26,165 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 final class Fisheries {
 
     static final int BITE_MIN_TICKS = 100;
     static final int BITE_MAX_TICKS = 600;
 
+    private static final int OPEN_WATER_RADIUS = 3;
     private static final double REACH_SQR = Reach.PLAYER_BLOCK_REACH * Reach.PLAYER_BLOCK_REACH;
 
-    private Fisheries() {
+    private static final long WATER = Interests.register("fishery_water",
+        state -> state.getFluidState().is(FluidTags.WATER));
+    private final GeometryCache<UUID, Optional<Spot>> geometry = new GeometryCache<>();
+
+    void close() {
+        geometry.close();
     }
 
-    static Map<UUID, Spot> waters(FrontView front, List<ColonyView> views) {
+    Map<UUID, Spot> waters(FrontView front, List<ColonyView> views) {
         Map<UUID, Spot> found = new LinkedHashMap<>();
+        Set<UUID> active = new HashSet<>();
         Set<WorldPos> named = new LinkedHashSet<>();
         for (ColonyView colony : views) {
             for (ZoneView zone : front.zonesIn(colony.level())) {
                 if (!zone.delegation().equals(FishingContent.FISHERY)) {
                     continue;
                 }
-                spotIn(colony.level(), zone)
+                active.add(zone.id());
+                geometry.get(zone.id(), colony.level(), zone.cells(),
+                    () -> dependencies(zone), GeometryCache.FOOTING | WATER | Interests.FLUID | Interests.NON_AIR,
+                    () -> spotIn(colony.level(), zone))
+                    .map(spot -> new Spot(spot.water(), spot.stances(), bite(colony.level().getRandom())))
                     .filter(spot -> named.add(spot.water()))
                     .ifPresent(spot -> found.put(zone.id(), spot));
             }
         }
+        geometry.retain(active::contains);
         return Map.copyOf(found);
     }
 
-    // The water nearest where a fisher may stand that someone can cast into from there. Water is looked at outward
-    // from the footings, ring by ring - nearest footing first, and by position within a ring - so the first that
-    // works is the one to fish, and no farther water is looked at.
+    // Prefer water several blocks from every bank, while keeping the fisher at the nearest dry footing.
+    // Small pools retain the nearest cast.
     private static Optional<Spot> spotIn(ServerLevel level, ZoneView zone) {
         Set<BlockPos> footings = footingsOf(level, zone);
         if (footings.isEmpty()) {
             return Optional.empty();
         }
+        return spotIn(level, footings, OPEN_WATER_RADIUS)
+            .or(() -> spotIn(level, footings, 2))
+            .or(() -> spotIn(level, footings, 0));
+    }
+
+    private static Optional<Spot> spotIn(ServerLevel level, Set<BlockPos> footings, int bankDistance) {
         Set<BlockPos> seen = new HashSet<>();
         for (List<BlockPos> ring : RINGS) {
             List<BlockPos> waters = new ArrayList<>();
             for (BlockPos feet : footings) {
                 for (BlockPos offset : ring) {
                     BlockPos cell = feet.offset(offset);
-                    if (seen.add(cell) && !level.isOutsideBuildHeight(cell) && level.isLoaded(cell)
-                            && level.getFluidState(cell).is(FluidTags.WATER)) {
+                    if (seen.add(cell) && surface(level, cell) && openWater(level, cell, bankDistance)) {
                         waters.add(cell);
                     }
                 }
             }
             waters.sort(Comparator.comparingLong(BlockPos::asLong));
             for (BlockPos water : waters) {
-                Set<BlockPos> from = new LinkedHashSet<>(Reach.workableCells(level, water));
-                from.retainAll(footings);
-                from.remove(water);
+                Set<BlockPos> from = new LinkedHashSet<>();
+                double nearest = Double.POSITIVE_INFINITY;
+                for (BlockPos feet : footings) {
+                    double distance = feet.distSqr(water);
+                    if (distance == 0 || distance > nearest
+                            || !Reach.withinReach(feet, water) || !clearCast(level, feet, water)) {
+                        continue;
+                    }
+                    if (distance < nearest) {
+                        from.clear();
+                        nearest = distance;
+                    }
+                    from.add(feet);
+                }
                 Optional<Stances> cast = Stances.of(level, from);
                 if (cast.isPresent()) {
-                    return Optional.of(new Spot(WorldPos.of(level, water), cast.get(),
-                        bite(level.getRandom())));
+                    return Optional.of(new Spot(WorldPos.of(level, water), cast.get(), 0));
                 }
             }
         }
         return Optional.empty();
+    }
+
+    private static boolean openWater(ServerLevel level, BlockPos water, int bankDistance) {
+        for (BlockPos offset : SHORE_OFFSETS) {
+            if (offset.distSqr(BlockPos.ZERO) < bankDistance * bankDistance) {
+                BlockPos cell = water.offset(offset);
+                if (!level.isLoaded(cell) || !level.getFluidState(cell).is(FluidTags.WATER)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static boolean surface(ServerLevel level, BlockPos cell) {
+        return !level.isOutsideBuildHeight(cell) && !level.isOutsideBuildHeight(cell.above())
+            && level.isLoaded(cell) && level.getFluidState(cell).is(FluidTags.WATER)
+            && level.getBlockState(cell).getCollisionShape(level, cell).isEmpty()
+            && level.getBlockState(cell.above()).isAir();
+    }
+
+    private static boolean clearCast(ServerLevel level, BlockPos feet, BlockPos water) {
+        Vec3 eye = Vec3.atBottomCenterOf(feet).add(0, Reach.EYE_HEIGHT, 0);
+        Vec3 surface = Vec3.atBottomCenterOf(water).add(0, level.getFluidState(water).getHeight(level, water), 0);
+        return level.clip(new ClipContext(eye, surface, ClipContext.Block.COLLIDER,
+            ClipContext.Fluid.NONE, CollisionContext.empty())).getType() == HitResult.Type.MISS;
+    }
+
+    private static BlockWatch.Shape dependencies(ZoneView zone) {
+        Set<BlockPos> cells = new HashSet<>();
+        Set<BlockPos> waters = new HashSet<>();
+        for (BlockPos mark : zone.cells()) {
+            for (BlockPos feet : List.of(mark, mark.above())) {
+                cells.add(feet.below());
+                cells.add(feet);
+                cells.add(feet.above());
+                for (List<BlockPos> ring : RINGS) {
+                    for (BlockPos offset : ring) {
+                        BlockPos water = feet.offset(offset);
+                        waters.add(water);
+                        cells.add(water);
+                        // The ray starts at eye height, so it may pass above the water search ball.
+                        cells.add(water.above());
+                        cells.add(water.above(2));
+                    }
+                }
+            }
+        }
+        for (BlockPos water : waters) {
+            for (BlockPos offset : SHORE_OFFSETS) {
+                cells.add(water.offset(offset));
+            }
+        }
+        return BlockWatch.Shape.cells(cells);
+    }
+
+    // All horizontal neighbours closer than the preferred distance to a bank, including diagonals.
+    private static final List<BlockPos> SHORE_OFFSETS = shoreOffsets();
+
+    private static List<BlockPos> shoreOffsets() {
+        List<BlockPos> offsets = new ArrayList<>();
+        for (int dx = 1 - OPEN_WATER_RADIUS; dx < OPEN_WATER_RADIUS; dx++) {
+            for (int dz = 1 - OPEN_WATER_RADIUS; dz < OPEN_WATER_RADIUS; dz++) {
+                if (dx * dx + dz * dz < OPEN_WATER_RADIUS * OPEN_WATER_RADIUS) {
+                    offsets.add(new BlockPos(dx, 0, dz));
+                }
+            }
+        }
+        return List.copyOf(offsets);
     }
 
     // Every step from a footing to water within reach, measured from the bottom of the feet to the middle of the
@@ -117,7 +219,8 @@ final class Fisheries {
     }
 
     private static void admit(ServerLevel level, BlockPos feet, Set<BlockPos> found) {
-        if (level.isLoaded(feet) && Footing.withFeetAt(level, feet)) {
+        if (level.isLoaded(feet) && Footing.withFeetAt(level, feet)
+                && level.getFluidState(feet).isEmpty() && level.getFluidState(feet.above()).isEmpty()) {
             found.add(feet.immutable());
         }
     }

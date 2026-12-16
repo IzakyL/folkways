@@ -1,0 +1,23 @@
+{
+  "replace": false,
+  "values": [
+    { "id": "kaleidoscope_cookery:millstone", "required": false },
+    { "id": "kaleidoscope_cookery:chopping_board", "required": false },
+    { "id": "kaleidoscope_cookery:stove", "required": false },
+    { "id": "kaleidoscope_cookery:pot", "required": false },
+    { "id": "kaleidoscope_cookery:stockpot", "required": false },
+    { "id": "kaleidoscope_cookery:steamer", "required": false },
+    { "id": "kaleidoscope_cookery:teapot", "required": false },
+    { "id": "kaleidoscope_cookery:bamboo_tray", "required": false },
+    { "id": "kaleidoscope_cookery:oil_pot", "required": false },
+    { "id": "kaleidoscope_cookery:shawarma_spit", "required": false },
+    { "id": "kaleidoscope_cookery:enamel_basin", "required": false },
+    { "id": "kaleidoscope_cookery:kitchenware_racks", "required": false },
+    { "id": "kaleidoscope_tavern:pressing_tub", "required": false },
+    { "id": "kaleidoscope_tavern:bar_counter", "required": false },
+    { "id": "kaleidoscope_tavern:table", "required": false },
+    { "id": "kaleidoscope_tavern:bar_cabinet", "required": false },
+    { "id": "kaleidoscope_tavern:glass_bar_cabinet", "required": false },
+    { "id": "kaleidoscope_tavern:cellar_cabinet", "required": false }
+  ]
+}

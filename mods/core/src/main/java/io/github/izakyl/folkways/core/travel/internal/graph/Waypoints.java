@@ -24,6 +24,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.LongConsumer;
 import java.util.function.LongPredicate;
 import java.util.function.LongToIntFunction;
@@ -70,7 +71,9 @@ final class Waypoints {
 
     static final class Link {
 
-        final int to;
+        int from;
+        int to;
+        LongSet terrain;
         int ticks;
         int strikes;
         long liveAt;
@@ -84,6 +87,9 @@ final class Waypoints {
             return now >= liveAt;
         }
     }
+
+    private final EdgeTerrain terrain;
+    private final Long2ObjectOpenHashMap<LongSet> attachmentTerrain = new Long2ObjectOpenHashMap<>();
 
     private final Long2IntOpenHashMap byCell = new Long2IntOpenHashMap();
     private final LongArrayList cells = new LongArrayList();
@@ -117,6 +123,11 @@ final class Waypoints {
     private long[] frozenCells;
 
     Waypoints() {
+        this(null);
+    }
+
+    Waypoints(EdgeTerrain terrain) {
+        this.terrain = terrain;
         byCell.defaultReturnValue(-1);
         attached.defaultReturnValue(-1);
         unsnappable.defaultReturnValue(Long.MIN_VALUE);
@@ -164,9 +175,16 @@ final class Waypoints {
             }
             int id = admit(rep, now);
             reps.add(id);
+            LongSet site = null;
+            if (terrain != null && cluster.size() > 1) {
+                site = new LongOpenHashSet();
+                for (long cell : cluster) {
+                    site.addAll(witness(cell, cell));
+                }
+            }
             for (int at = 0; at < cluster.size(); at++) {
                 if (cluster.getLong(at) != rep) {
-                    remember(cluster.getLong(at), id, now);
+                    remember(cluster.getLong(at), id, now, site);
                 }
             }
         }
@@ -265,7 +283,7 @@ final class Waypoints {
             }
             strike(link, now);
             if (link.strikes > MOST_STRIKES) {
-                out.get(leaving).remove(link);
+                remove(leaving, link);
                 rebuildPieces();
             }
             unseal(leaving);
@@ -340,6 +358,7 @@ final class Waypoints {
         used.add(now);
         byCell.put(cell, id);
         pointsMoved = true;
+        LongSet witness = attachmentTerrain.get(cell);
         int previous = detach(cell);
 
         pieceUp.add(id);
@@ -347,18 +366,22 @@ final class Waypoints {
         pieceGround.add(null);
         changed = true;
         if (previous >= 0) {
-            connect(id, previous, now);
+            connect(id, previous, now, witness);
         }
         return id;
     }
 
-    private void connect(int from, int to, long now) {
+    private void connect(int from, int to, long now, LongSet witness) {
         int ticks = Math.max(1, Net.ticks(BlockPos.of(cellOf(from)), BlockPos.of(cellOf(to))));
-        linkAtMost(from, to, ticks, now);
-        linkAtMost(to, from, ticks, now);
+        linkAtMost(from, to, ticks, now, witness);
+        linkAtMost(to, from, ticks, now, witness);
     }
 
     void link(int from, int to, int ticks, long now) {
+        link(from, to, ticks, now, null);
+    }
+
+    void link(int from, int to, int ticks, long now, LongSet witness) {
         if (from == to) {
             return;
         }
@@ -368,6 +391,7 @@ final class Waypoints {
             if (link.to != to) {
                 continue;
             }
+            track(from, link, witness);
             if (link.ticks != ticks) {
                 link.ticks = ticks;
                 changed = true;
@@ -378,13 +402,19 @@ final class Waypoints {
             }
             return;
         }
-        out.get(from).add(new Link(to, ticks));
+        Link link = new Link(to, ticks);
+        out.get(from).add(link);
+        track(from, link, witness);
 
         joinPieces(from, to);
         changed = true;
     }
 
     void linkAtMost(int from, int to, int ticks, long now) {
+        linkAtMost(from, to, ticks, now, null);
+    }
+
+    void linkAtMost(int from, int to, int ticks, long now, LongSet witness) {
         for (Link link : out.get(from)) {
             if (link.to != to) {
                 continue;
@@ -400,7 +430,93 @@ final class Waypoints {
             }
             return;
         }
-        link(from, to, ticks, now);
+        link(from, to, ticks, now, witness);
+    }
+
+    LongSet witness(long from, long to) {
+        return terrain == null ? null : terrain.between(from, to);
+    }
+
+    LongSet attachmentWitness(long cell, int waypoint) {
+        LongSet held = attached.get(cell) == waypoint ? attachmentTerrain.get(cell) : null;
+        return held == null ? witness(cell, cellOf(waypoint)) : held;
+    }
+
+    static LongSet together(LongSet first, LongSet second) {
+        if (first == null) {
+            return second;
+        }
+        if (second == null) {
+            return first;
+        }
+        LongSet both = new LongOpenHashSet(first);
+        both.addAll(second);
+        return both;
+    }
+
+    private void track(int from, Link link, LongSet witness) {
+        if (terrain == null) {
+            return;
+        }
+        LongSet cells = witness == null ? witness(cellOf(from), cellOf(link.to)) : witness;
+        link.from = from;
+        if (cells.equals(link.terrain)) {
+            return;
+        }
+        terrain.remove(link, link.terrain);
+        link.terrain = cells;
+        terrain.add(link, cells);
+    }
+
+    private void untrack(Link link) {
+        if (terrain != null) {
+            terrain.remove(link, link.terrain);
+        }
+    }
+
+    private void remove(int from, Link link) {
+        out.get(from).remove(link);
+        untrack(link);
+    }
+
+    private boolean removeIf(Link link, boolean remove) {
+        if (remove) {
+            untrack(link);
+        }
+        return remove;
+    }
+
+    boolean retireTerrain() {
+        if (terrain == null) {
+            return false;
+        }
+        Set<Object> retired = terrain.drain();
+        if (retired.isEmpty()) {
+            return false;
+        }
+        for (Object item : retired) {
+            if (item instanceof Link link) {
+                remove(link.from, link);
+            } else if (item instanceof Long cell) {
+                detach(cell);
+            }
+        }
+        rebuildPieces();
+        era++;
+        changed = true;
+        return true;
+    }
+
+    void watchTerrain() {
+        if (terrain != null) {
+            terrain.sync();
+        }
+    }
+
+    void closeTerrain() {
+        if (terrain != null) {
+            terrain.close();
+        }
     }
 
     void seal(int waypoint, Bounds ground) {
@@ -472,6 +588,10 @@ final class Waypoints {
     }
 
     void remember(long cell, int waypoint, long now) {
+        remember(cell, waypoint, now, null);
+    }
+
+    void remember(long cell, int waypoint, long now, LongSet witness) {
         BlockPos here = BlockPos.of(cell);
         BlockPos to = BlockPos.of(cellOf(waypoint));
         if (Math.abs(here.getY() - to.getY()) > LEVEL || crossesShut(here, to)) {
@@ -482,6 +602,9 @@ final class Waypoints {
         if (previous == waypoint) {
             return;
         }
+        if (witness == null) {
+            witness = witness(cell, cellOf(waypoint));
+        }
         if (previous >= 0) {
             BlockPos from = BlockPos.of(cellOf(previous));
             if (crossesShut(from, here)) {
@@ -489,16 +612,17 @@ final class Waypoints {
             }
             if (Math.abs(from.getY() - to.getY()) > LEVEL || crossesShut(from, to)) {
                 int junction = admit(cell, now);
-                connect(junction, waypoint, now);
+                connect(junction, waypoint, now, witness);
                 return;
             }
             // Keep the old coverage; an overlap witnesses a join without needing another point.
+            LongSet joined = together(attachmentWitness(cell, previous), witness);
             int ticks = Math.max(1, Net.ticks(from, to));
             if (linkFrom(previous, waypoint) == null) {
-                linkAtMost(previous, waypoint, ticks, now);
+                linkAtMost(previous, waypoint, ticks, now, joined);
             }
             if (linkFrom(waypoint, previous) == null) {
-                linkAtMost(waypoint, previous, ticks, now);
+                linkAtMost(waypoint, previous, ticks, now, joined);
             }
             return;
         }
@@ -506,6 +630,10 @@ final class Waypoints {
             return;
         }
         attach(cell, waypoint);
+        if (terrain != null) {
+            attachmentTerrain.put(cell, witness);
+            terrain.add(cell, witness);
+        }
         changed = true;
     }
 
@@ -518,11 +646,19 @@ final class Waypoints {
         while (attached.size() > mostAttached) {
             long last = attached.lastLongKey();
             unhold(attached.removeLastInt(), last);
+            releaseAttachment(last);
         }
         attachedMoved = true;
     }
 
+    private void releaseAttachment(long cell) {
+        if (terrain != null) {
+            terrain.remove(cell, attachmentTerrain.remove(cell));
+        }
+    }
+
     private int detach(long cell) {
+        releaseAttachment(cell);
         int had = attached.remove(cell);
         if (had >= 0) {
             unhold(had, cell);
@@ -538,6 +674,7 @@ final class Waypoints {
         }
         for (long cell : held) {
             attached.remove(cell);
+            releaseAttachment(cell);
         }
         attachedMoved = true;
     }
@@ -571,6 +708,7 @@ final class Waypoints {
                 strike(link, now);
                 if (link.strikes > MOST_STRIKES) {
                     walking.remove();
+                    untrack(link);
                 } else {
                     leadsIn = true;
                 }
@@ -581,6 +719,7 @@ final class Waypoints {
             strike(link, now);
             if (link.strikes > MOST_STRIKES) {
                 walking.remove();
+                untrack(link);
             }
         }
 
@@ -596,20 +735,21 @@ final class Waypoints {
 
     void drop(int id) {
         for (List<Link> links : out) {
-            links.removeIf(link -> link.to == id);
+            links.removeIf(link -> removeIf(link, link.to == id));
         }
         forget(id);
     }
 
     private void dropBetween(int id, int left, int right) {
-        out.get(left).removeIf(link -> link.to == id);
-        out.get(right).removeIf(link -> link.to == id);
+        out.get(left).removeIf(link -> removeIf(link, link.to == id));
+        out.get(right).removeIf(link -> removeIf(link, link.to == id));
         forget(id);
     }
 
     private void forget(int id) {
         byCell.remove(cells.getLong(id));
         pointsMoved = true;
+        out.get(id).forEach(this::untrack);
         out.get(id).clear();
         detachAll(id);
         pinned.clear(id);
@@ -683,8 +823,8 @@ final class Waypoints {
                 continue;
             }
             BlockPos from = BlockPos.of(cells.getLong(id));
-            out.get(id).removeIf(link -> gone.get(link.to)
-                || crosses(box, from, BlockPos.of(cells.getLong(link.to))));
+            out.get(id).removeIf(link -> removeIf(link, gone.get(link.to)
+                || crosses(box, from, BlockPos.of(cells.getLong(link.to)))));
         }
         for (int id = gone.nextSetBit(0); id >= 0; id = gone.nextSetBit(id + 1)) {
             forget(id);
@@ -822,12 +962,19 @@ final class Waypoints {
         LongLinkedOpenHashSet held = attachedTo.get(id);
         LongArrayList orphans = held == null ? new LongArrayList() : new LongArrayList(held);
         orphans.add(here.asLong());
-        linkAtMost(left, right, onwards, now);
-        linkAtMost(right, left, backwards, now);
+        LongSet onwardTerrain = together(fromLeft.terrain, intoRight.terrain);
+        LongSet backwardTerrain = together(fromRight.terrain, intoLeft.terrain);
+        linkAtMost(left, right, onwards, now, onwardTerrain);
+        linkAtMost(right, left, backwards, now, backwardTerrain);
+        Long2ObjectOpenHashMap<LongSet> orphanTerrain = new Long2ObjectOpenHashMap<>();
+        for (long orphan : orphans) {
+            orphanTerrain.put(orphan, together(attachmentWitness(orphan, id),
+                together(onwardTerrain, backwardTerrain)));
+        }
         dropBetween(id, left, right);
         for (int at = 0; at < orphans.size(); at++) {
             long orphan = orphans.getLong(at);
-            remember(orphan, nearer(orphan, left, right), now);
+            remember(orphan, nearer(orphan, left, right), now, orphanTerrain.get(orphan));
         }
         reseal(left, walled);
         touched.add(id);
@@ -1103,13 +1250,20 @@ final class Waypoints {
             List<Link> links = new ArrayList<>();
             for (Link link : out.get(old)) {
                 if (renumbered[link.to] >= 0) {
-                    Link moved = new Link(renumbered[link.to], link.ticks);
-                    moved.strikes = link.strikes;
-                    moved.liveAt = link.liveAt;
-                    links.add(moved);
+                    link.from = rank;
+                    link.to = renumbered[link.to];
+                    links.add(link);
+                } else {
+                    untrack(link);
                 }
             }
             keptOut.add(links);
+        }
+        for (int old = 0; old < renumbered.length; old++) {
+            if (renumbered[old] < 0) {
+                out.get(old).forEach(this::untrack);
+                detachAll(old);
+            }
         }
         cells.clear();
         cells.addAll(keptCells);
@@ -1162,6 +1316,7 @@ final class Waypoints {
     }
 
     Net freeze(long now) {
+        watchTerrain();
         changed = false;
         int count = cells.size();
         int[] head = new int[count + 1];

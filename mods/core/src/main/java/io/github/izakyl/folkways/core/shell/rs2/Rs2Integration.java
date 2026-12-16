@@ -43,6 +43,7 @@ public final class Rs2Integration {
             ExternalAttachments.register(new ExternalStorage());
             StoreAccess.registerLocalRules((level, pos) -> Rs2Devices.at(level, pos).isPresent());
             event.colony(OWNER, scope -> {
+                scope.activeWhileStores();
                 NetworkPresence presence = new NetworkPresence(scope.colony());
                 scope.share(presence);
                 scope.tick(presence::tick);

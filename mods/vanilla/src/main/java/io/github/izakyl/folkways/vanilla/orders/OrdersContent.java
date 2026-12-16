@@ -34,6 +34,7 @@ public final class OrdersContent {
 
     public static void declare(Declaring declaring) {
         declaring.colony(ID, scope -> {
+            scope.activeWhileKept(ID, OrdersPresence::hasOrders);
             OrdersPresence state = new OrdersPresence(scope.colony());
             scope.share(state);
             scope.tick(state::tick);

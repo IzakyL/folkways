@@ -2,17 +2,25 @@ package io.github.izakyl.folkways.vanilla.person;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
-import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.common.ItemAbilities;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 @OnlyIn(Dist.CLIENT)
 final class CastLineRenderer {
@@ -27,18 +35,53 @@ final class CastLineRenderer {
 
     private static final int SEGMENTS = 16;
 
-    private CastLineRenderer() {
+    private Matrix4f rootInverse;
+    private Vec3 tip;
+
+    static void install(FMLClientSetupEvent event) {
+        event.enqueueWork(() -> {
+            ResourceLocation cast = ResourceLocation.withDefaultNamespace("cast");
+            var original = ItemProperties.getProperty(new ItemStack(Items.FISHING_ROD), cast);
+            ItemProperties.register(Items.FISHING_ROD, cast, (stack, level, owner, seed) ->
+                owner instanceof ResidentEntity resident && stack == resident.getMainHandItem()
+                    && resident.castLine().isPresent() ? 1.0F : original.call(stack, level, owner, seed));
+        });
     }
 
-    static void render(ResidentEntity resident, float partialTick, PoseStack pose,
-            MultiBufferSource buffers, int light, EntityRenderDispatcher dispatcher) {
-        BlockPos cell = resident.castLine().orElse(null);
-        if (cell == null) {
+    static boolean casting(ResidentEntity resident, ItemStack stack) {
+        return resident.castLine().isPresent() && stack == resident.getMainHandItem()
+            && stack.canPerformAction(ItemAbilities.FISHING_ROD_CAST);
+    }
+
+    void begin(ResidentEntity resident, PoseStack pose) {
+        tip = null;
+        rootInverse = resident.castLine().isPresent() ? new Matrix4f(pose.last().pose()).invert() : null;
+    }
+
+    // Called with the very same hand/bone matrix used to draw the rod, before its item display transform.
+    void rodTip(ResidentEntity resident, ItemStack stack, ItemDisplayContext display, boolean left, PoseStack pose) {
+        if (rootInverse == null || !casting(resident, stack)) {
             return;
         }
-        Vec3 body = resident.getPosition(partialTick);
+        pose.pushPose();
+        var model = Minecraft.getInstance().getItemRenderer().getModel(stack, resident.level(), resident,
+            resident.getId() + display.ordinal());
+        model.getTransforms().getTransform(display).apply(left, pose);
+        // The vanilla cast rod's tip is the centre of pixel (14, 1) in the 16x16 sprite.
+        Vector3f point = pose.last().pose().transformPosition(new Vector3f(6.5F / 16F, 6.5F / 16F, 0));
+        rootInverse.transformPosition(point);
+        tip = new Vec3(point.x, point.y, point.z);
+        pose.popPose();
+    }
+
+    void render(ResidentEntity resident, float partialTick, PoseStack pose,
+            MultiBufferSource buffers, int light, EntityRenderDispatcher dispatcher, Vec3 renderOffset) {
+        BlockPos cell = resident.castLine().orElse(null);
+        if (cell == null || tip == null || !resident.level().getFluidState(cell).is(FluidTags.WATER)) {
+            return;
+        }
+        Vec3 body = resident.getPosition(partialTick).add(renderOffset);
         Vec3 water = floatPosition(resident, cell, partialTick);
-        Vec3 hand = handPosition(resident, partialTick);
 
         pose.pushPose();
         pose.translate(water.x - body.x, water.y - body.y, water.z - body.z);
@@ -54,36 +97,38 @@ final class CastLineRenderer {
         corner(floats, quad, light, 0.0F, 1, 0, 0);
         pose.popPose();
 
-        float dx = (float) (hand.x - water.x);
-        float dy = (float) (hand.y - water.y);
-        float dz = (float) (hand.z - water.z);
-        VertexConsumer line = buffers.getBuffer(RenderType.lineStrip());
-        PoseStack.Pose at = pose.last();
-        for (int i = 0; i <= SEGMENTS; i++) {
-            strand(dx, dy, dz, line, at, (float) i / SEGMENTS, (float) (i + 1) / SEGMENTS);
+        Vec3 from = water.subtract(body).add(0, 0.25D, 0);
+        Vec3 delta = tip.subtract(from);
+        // A thin, slack strand, with both ends fixed even when the rod is below the float.
+        double sag = Math.min(0.25D, delta.horizontalDistance() * 0.10D);
+        // Separate segments, not a strip: a buffer that batches every resident's line together would otherwise join
+        // one fisher's rod tip to the next one's float with a stray line.
+        VertexConsumer line = buffers.getBuffer(RenderType.lines());
+        Vector3f start = strand(delta, sag, 0);
+        for (int i = 1; i <= SEGMENTS; i++) {
+            Vector3f end = strand(delta, sag, (double) i / SEGMENTS);
+            Vector3f normal = new Vector3f(end).sub(start).normalize();
+            line.addVertex(pose.last(), start.x, start.y, start.z).setColor(0xFF202020)
+                .setNormal(pose.last(), normal.x, normal.y, normal.z);
+            line.addVertex(pose.last(), end.x, end.y, end.z).setColor(0xFF202020)
+                .setNormal(pose.last(), normal.x, normal.y, normal.z);
+            start = end;
         }
         pose.popPose();
     }
 
-    private static Vec3 floatPosition(ResidentEntity resident, BlockPos cell, float partialTick) {
-        double phase = (resident.level().getGameTime() + partialTick) / BOB_PERIOD * Math.PI * 2.0D;
-        return new Vec3(
-            cell.getX() + 0.5D,
-            cell.getY() + 1.0D - FLOAT_DEPTH + Math.sin(phase) * BOB_AMPLITUDE,
-            cell.getZ() + 0.5D);
+    private static Vector3f strand(Vec3 delta, double sag, double t) {
+        return new Vector3f((float) (delta.x * t), (float) (0.25D + delta.y * t - 4.0D * sag * t * (1.0D - t)),
+            (float) (delta.z * t));
     }
 
-    private static Vec3 handPosition(ResidentEntity resident, float partialTick) {
-        int side = resident.getMainArm() == HumanoidArm.RIGHT ? 1 : -1;
-        float yaw = Mth.lerp(partialTick, resident.yBodyRotO, resident.yBodyRot) * ((float) Math.PI / 180F);
-        double sin = Mth.sin(yaw);
-        double cos = Mth.cos(yaw);
-        float scale = resident.getScale();
-        double out = side * 0.35D * scale;
-        double forward = 0.8D * scale;
-        float crouch = resident.isCrouching() ? -0.1875F : 0.0F;
-        return resident.getEyePosition(partialTick)
-            .add(-cos * out - sin * forward, crouch - 0.45D * scale, -sin * out + cos * forward);
+    private static Vec3 floatPosition(ResidentEntity resident, BlockPos cell, float partialTick) {
+        double phase = (resident.level().getGameTime() + partialTick) / BOB_PERIOD * Math.PI * 2.0D;
+        double surface = resident.level().getFluidState(cell).getHeight(resident.level(), cell);
+        return new Vec3(
+            cell.getX() + 0.5D,
+            cell.getY() + surface - FLOAT_DEPTH + Math.sin(phase) * BOB_AMPLITUDE,
+            cell.getZ() + 0.5D);
     }
 
     private static void corner(VertexConsumer buffer, PoseStack.Pose pose, int light, float x, int y,
@@ -94,19 +139,5 @@ final class CastLineRenderer {
             .setOverlay(OverlayTexture.NO_OVERLAY)
             .setLight(light)
             .setNormal(pose, 0.0F, 1.0F, 0.0F);
-    }
-
-    private static void strand(float dx, float dy, float dz, VertexConsumer buffer, PoseStack.Pose pose,
-            float from, float to) {
-        float x = dx * from;
-        float y = dy * (from * from + from) * 0.5F + 0.25F;
-        float z = dz * from;
-        float nx = dx * to - x;
-        float ny = dy * (to * to + to) * 0.5F + 0.25F - y;
-        float nz = dz * to - z;
-        float length = Mth.sqrt(nx * nx + ny * ny + nz * nz);
-        buffer.addVertex(pose, x, y, z)
-            .setColor(-16777216)
-            .setNormal(pose, nx / length, ny / length, nz / length);
     }
 }

@@ -11,20 +11,22 @@ evaluationDependsOn(":vanilla")
 evaluationDependsOn(":core")
 
 repositories {
-    maven {
-        url = "https://jitpack.io"
-        content {
-            includeGroup "com.github.IzakyL.jpi-mini"
-        }
+    if (rootProject.jpiLocal) {
+        mavenLocal { content { includeGroup rootProject.jpiGroup } }
+    }
+    exclusiveContent {
+        forRepository { maven { url = "https://jitpack.io" } }
+        filter { includeGroup "com.github.IzakyL.jpi-mini" }
     }
 }
 
 dependencies {
     api project(":core")
-    jarJar(implementation("com.github.IzakyL.jpi-mini:jpi-mini-mc")) {
+    jarJar(implementation("${rootProject.jpiGroup}:jpi-mini-mc")) {
         version {
-            strictly "[0.1.0,0.2.0)"
-            prefer "0.1.0"
+            strictly "[0.1.2,0.2.0)"
+            prefer "0.1.2"
+            if (rootProject.jpiLocal) { require "0.1.2" }
         }
         transitive = false
     }

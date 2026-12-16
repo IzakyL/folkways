@@ -6,6 +6,7 @@ import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.ints.IntSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import java.util.ArrayDeque;
 import java.util.Comparator;
 import java.util.Deque;
@@ -260,6 +261,7 @@ final class Quest {
         double costRun = 0.0D;
         long[] waiting = new long[swept.nodes().size()];
         int held = 0;
+        LongSet witness = null;
         for (int at = 0; at < swept.nodes().size(); at++) {
             Node node = swept.nodes().get(at);
             Optional<BlockPos> mine = read.on().toLocal(new BlockPos(node.x, node.y, node.z));
@@ -270,6 +272,7 @@ final class Quest {
             BlockPos cell = mine.get();
             run += Math.sqrt(last.distSqr(cell));
             costRun += Sweep.walkedCost(node);
+            witness = Waypoints.together(witness, net.witness(last.asLong(), cell.asLong()));
             last = cell;
             boolean end = at == swept.nodes().size() - 1;
             if (run < Waypoints.SPACING && !end) {
@@ -279,17 +282,18 @@ final class Quest {
             int cost = Math.max(1, (int) Math.round(costRun / Gait.BLOCKS_PER_TICK));
             int id = net.admit(cell.asLong(), now);
             if (id != previous) {
-                net.link(previous, id, cost, now);
-                net.link(id, previous, cost, now);
+                net.link(previous, id, cost, now, witness);
+                net.link(id, previous, cost, now, witness);
                 carried += cost;
                 if (offering) {
                     offer(id, carried);
                 }
             }
             for (int waited = 0; waited < held; waited++) {
-                net.remember(waiting[waited], id, now);
+                net.remember(waiting[waited], id, now, witness);
             }
             held = 0;
+            witness = null;
             previous = id;
             run = 0.0D;
             costRun = 0.0D;

@@ -44,6 +44,31 @@ export async function setMaintainDemandsFast(
   return runColonyTask(server, MAINTAIN_DEMANDS, { player, demands });
 }
 
+/** Counts the actual goods in the order's destination, not the planner's promises. */
+export async function storeCount(server: MinecraftServer, at: Vec, item: string) {
+  return server.run(STORE_COUNT, { at: [at.x, at.y, at.z], item });
+}
+
+const STORE_COUNT = defineTask<{ at: number[]; item: string }, { count: number }>({
+  name: "folkways.promo.store-count", side: "server", timeoutMs: 20_000,
+  source: javaTask({ imports: [
+    "io.github.izakyl.folkways.core.item.api.Containers",
+    "net.minecraft.core.BlockPos", "net.minecraft.core.registries.BuiltInRegistries", "net.minecraft.resources.ResourceLocation",
+  ], body: `
+var args = Args.of(ctx);
+var pos = args.list("at");
+var at = new BlockPos(((Number) pos.get(0)).intValue(), ((Number) pos.get(1)).intValue(), ((Number) pos.get(2)).intValue());
+var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(args.string("item")));
+var store = Containers.at(ctx.server().overworld(), at).orElseThrow();
+int count = 0;
+for (int slot = 0; slot < store.getContainerSize(); slot++) {
+    var stack = store.getItem(slot);
+    if (stack.is(item)) count += stack.getCount();
+}
+return Map.of("count", count);
+` }),
+});
+
 const MAINTAIN_DEMANDS = defineTask<Record<string, any>, Record<string, any>>({
   name: "folkways.promo.maintain-demands",
   side: "server",

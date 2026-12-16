@@ -1,7 +1,10 @@
 package io.github.izakyl.folkways.core;
 
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import io.github.izakyl.folkways.core.world.api.Fields;
+import io.github.izakyl.folkways.core.world.api.HousingRooms;
 import io.github.izakyl.folkways.core.build.BuildPlugin;
+import io.github.izakyl.folkways.core.build.district.Districts;
 import io.github.izakyl.folkways.core.combat.api.FireControl;
 import io.github.izakyl.folkways.core.combat.api.StdBallistics;
 import io.github.izakyl.folkways.core.shell.create.CreateIntegration;
@@ -13,11 +16,14 @@ import io.github.izakyl.folkways.core.base.Ledger;
 import io.github.izakyl.folkways.core.base.persist.upgrade.ConfigRenames;
 import io.github.izakyl.folkways.core.base.persist.upgrade.Upgrades;
 import io.github.izakyl.folkways.core.colony.api.Cadence;
+import io.github.izakyl.folkways.core.colony.api.ColonyTopics;
 import io.github.izakyl.folkways.core.colony.internal.ColonyLookup;
 import io.github.izakyl.folkways.core.colony.internal.ColonyRegistry;
+import io.github.izakyl.folkways.core.colony.internal.ColonyMemberWrites;
 import io.github.izakyl.folkways.core.colony.internal.ColonyRuntime;
 import io.github.izakyl.folkways.core.colony.internal.Contributions;
 import io.github.izakyl.folkways.core.colony.internal.WorkDecoratorRegistry;
+import io.github.izakyl.folkways.core.facility.api.Facilities;
 import io.github.izakyl.folkways.core.facility.internal.FacilitySetup;
 import io.github.izakyl.folkways.core.effect.perk.GlobalPerks;
 import io.github.izakyl.folkways.core.effect.perk.PerkPool;
@@ -83,6 +89,7 @@ import io.github.izakyl.folkways.core.shell.toms.TomsIntegration;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareIntegration;
 import io.github.izakyl.folkways.core.shell.warfare.upgrade.FirearmsUpgrades;
 import io.github.izakyl.folkways.core.travel.api.Passages;
+import io.github.izakyl.folkways.core.travel.internal.ColonyWays;
 import io.github.izakyl.folkways.core.travel.internal.PathfindingLoad;
 import io.github.izakyl.folkways.core.travel.internal.TickBudget;
 import io.github.izakyl.folkways.core.upgrade.CoreUpgrades;
@@ -141,6 +148,8 @@ public final class FolkwaysCoreMod {
         CoreUpgrades.register();
         io.github.izakyl.folkways.core.state.internal.FacilityStateEntries.install();
         BuildPlugin.install(modBus);
+        ColonyTopics.install(Facilities::topicPlace);
+        ColonyTopics.install(Districts::topicPlace);
         ConfigRenames.registerMerge("folkways_vanilla-server.toml", "folkways_core-server.toml",
             java.util.List.of("blueprints.simpleConstruction", "blueprints.maxBuildCells",
                 "blueprints.maxBlueprintVolume", "blueprints.drawSeconds", "perks.buildingHaste"));
@@ -233,6 +242,7 @@ public final class FolkwaysCoreMod {
         NeoForge.EVENT_BUS.addListener(labor::onServerTick);
         NeoForge.EVENT_BUS.addListener(Fields::positionCheck);
         NeoForge.EVENT_BUS.addListener(Fields::unload);
+        NeoForge.EVENT_BUS.addListener(HousingRooms::unload);
         NeoForge.EVENT_BUS.addListener(Fields::unloadChunk);
         NeoForge.EVENT_BUS.addListener(Charters::tick);
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.TagsUpdatedEvent.class, event -> {
@@ -295,6 +305,8 @@ public final class FolkwaysCoreMod {
         }
         ColonyLookup.install();
         PathfindingLoad.install();
+        BlockWatch.install();
+        ColonyWays.install();
         LocalGrounds.install();
         MobFitting.install();
         if (ModList.get().isLoaded(CreateObstacles.CREATE_MOD_ID)) {
@@ -357,6 +369,7 @@ public final class FolkwaysCoreMod {
 
     private void forgetServer(MinecraftServer server) {
         labor.shutdown();
+        ColonyMemberWrites.forgetServer();
         TaskToolLoans.INSTANCE.clear();
         ColonyRuntime.closeAll(server);
         PathfindingLoad.forgetServer();

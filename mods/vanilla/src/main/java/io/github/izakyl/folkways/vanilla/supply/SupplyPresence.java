@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.supply;
 
+import io.github.izakyl.folkways.vanilla.ApproachCache;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.colony.api.Claim;
 import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
@@ -9,8 +10,6 @@ import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.front.api.HoldingKind;
 import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.plan.api.Workshop;
-import io.github.izakyl.folkways.core.world.api.Reach;
-import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -27,6 +26,7 @@ import net.minecraft.world.level.Level;
 
 final class SupplyPresence implements HoldingKind, Claim.Watch {
     private final Colony colony;
+    private final ApproachCache approaches = new ApproachCache();
     private final Map<WorldPos, SupplyWorkshop> workshops = new LinkedHashMap<>();
     private final Set<ResourceKey<Level>> published = new LinkedHashSet<>();
     private boolean dirty = true;
@@ -42,6 +42,7 @@ final class SupplyPresence implements HoldingKind, Claim.Watch {
         dirty = false;
         next = now + 20;
         Map<WorldPos, SupplyWorkshop> current = new LinkedHashMap<>();
+        Set<WorldPos> present = new LinkedHashSet<>();
         Set<ResourceKey<Level>> dimensions = new LinkedHashSet<>();
         for (ColonyView view : colony.views(server)) {
             var level = view.level();
@@ -50,7 +51,8 @@ final class SupplyPresence implements HoldingKind, Claim.Watch {
             for (BlockPos cell : view.blocks(SupplyContent.SOURCE)) {
                 if (!level.isLoaded(cell) || !(level.getBlockEntity(cell) instanceof SupplyBox source)) continue;
                 WorldPos at = WorldPos.of(level, cell);
-                Stances.of(level, Reach.workableCells(level, cell)).ifPresent(stances -> {
+                present.add(at);
+                approaches.get(level, at).ifPresent(stances -> {
                     SupplyWorkshop was = workshops.get(at);
                     SupplyWorkshop shop = was != null && was.source() == source && was.revision() == source.revision()
                         && was.stances().equals(stances) ? was
@@ -68,9 +70,11 @@ final class SupplyPresence implements HoldingKind, Claim.Watch {
         published.addAll(dimensions);
         workshops.clear();
         workshops.putAll(current);
+        approaches.retain(present);
     }
 
     void closed(Closing why) {
+        approaches.close();
         for (ResourceKey<Level> dimension : published) colony.publish(SupplyContent.ID, dimension, List.of());
         workshops.clear();
         published.clear();

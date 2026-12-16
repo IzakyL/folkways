@@ -24,7 +24,7 @@ const CAMERA = { x: 55, y: 10, z: 21 };
 const AIM = { x: 51, y: 1, z: 0 };
 const SAMPLES = 15;
 // What a resident is up to, as the WORK task reports it: leisure does not count as a job.
-const LEISURE = new Set(["idle", "folkways_core:walking", "folkways_core:waiting", "folkways_vanilla:chatting", "folkways_vanilla:eating", "folkways_vanilla:sleeping"]);
+const LEISURE = new Set(["idle", "folkways_core:walking", "folkways_core:waiting", "folkways_vanilla:eating", "folkways_vanilla:sleeping"]);
 const RESIDENTS = 12;
 const WARMUP_TICKS = 200;
 

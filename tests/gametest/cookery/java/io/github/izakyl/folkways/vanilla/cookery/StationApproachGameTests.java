@@ -1,20 +1,31 @@
 package io.github.izakyl.folkways.vanilla.cookery;
 
 import io.github.izakyl.folkways.vanilla.cookery.KitchenPrefab.Appliance;
+import com.github.ysbbbbbb.kaleidoscopecookery.block.kitchen.MillstoneBlock;
 import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.ChoppingBoardBlockEntity;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.Footing;
+import io.github.izakyl.folkways.core.world.api.Keepouts;
+import io.github.izakyl.folkways.vanilla.cookery.millstone.MillstoneStation;
+import io.github.izakyl.folkways.vanilla.person.walk.ResidentNodeEvaluator;
 import io.github.izakyl.folkways.core.world.api.Stances;
-import io.github.izakyl.folkways.core.world.api.BlockChanges;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.PathNavigationRegion;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.pathfinder.PathType;
+import net.minecraft.world.level.pathfinder.PathfindingContext;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
@@ -27,6 +38,54 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class StationApproachGameTests {
     @SubscribeEvent
     public static void register(RegisterGameTestsEvent event) { event.register(StationApproachGameTests.class); }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void kitchenApplianceTopsAreNotFootings(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos mill = helper.absolutePos(new BlockPos(4, 1, 4));
+        for (BlockPos floor : BlockPos.betweenClosed(mill.offset(-4, -1, -4), mill.offset(4, -1, 4))) {
+            level.setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState());
+        }
+        for (var part : MillstoneBlock.PART.getPossibleValues()) {
+            BlockPos cell = mill.offset(part.getPosX(), 0, part.getPosY());
+            level.setBlockAndUpdate(cell, ModBlocks.MILLSTONE.get().defaultBlockState()
+                .setValue(MillstoneBlock.PART, part));
+            helper.assertTrue(Keepouts.forbidden(level, cell.above()), "every millstone part forbids standing above");
+            helper.assertFalse(Footing.withFeetAt(level, cell.above()), "millstone part is not a footing");
+        }
+        var stances = new MillstoneStation().stances(level, WorldPos.of(level, mill)).orElseThrow();
+        helper.assertTrue(stances.cells().stream().anyMatch(feet ->
+            feet.cell().getY() == mill.getY() && Footing.withFeetAt(level, feet.block(level))),
+            "the millstone can still be worked from the surrounding ground");
+        helper.assertTrue(stances.cells().stream().noneMatch(feet ->
+            Keepouts.forbidden(level, feet.block(level))), "a millstone work stance never lands on an appliance");
+
+        BlockPos beside = mill.east(3);
+        var walker = EntityType.VILLAGER.create(level);
+        var region = new PathNavigationRegion(level, mill.offset(-4, -1, -4), mill.offset(4, 3, 4));
+        var evaluator = new ResidentNodeEvaluator(beside);
+        evaluator.prepare(region, walker);
+        try {
+            var context = new PathfindingContext(region, walker);
+            helper.assertTrue(evaluator.getPathType(context, mill.getX(), mill.getY() + 1, mill.getZ())
+                == PathType.BLOCKED, "resident navigation rejects the millstone top");
+            helper.assertTrue(evaluator.getPathType(context, beside.getX(), beside.getY(), beside.getZ())
+                == PathType.WALKABLE, "resident navigation can still approach on the ground");
+        } finally {
+            evaluator.done();
+            walker.discard();
+        }
+
+        BlockPos appliance = mill.offset(3, 0, 0);
+        for (var block : List.of(ModBlocks.CHOPPING_BOARD, ModBlocks.STOVE, ModBlocks.POT, ModBlocks.STOCKPOT,
+                ModBlocks.STEAMER, ModBlocks.TEAPOT)) {
+            level.setBlockAndUpdate(appliance, block.get().defaultBlockState());
+            helper.assertTrue(Keepouts.forbidden(level, appliance.above()), block.get() + " top is forbidden");
+            helper.assertFalse(Footing.withFeetAt(level, appliance.above()), block.get() + " top is not a footing");
+            helper.assertTrue(Footing.withFeetAt(level, appliance.east()), "adjacent ground remains walkable");
+        }
+        helper.succeed();
+    }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void approachReusesEmptyResultsUntilNearbyBlocksChange(GameTestHelper helper) {
@@ -45,10 +104,35 @@ public final class StationApproachGameTests {
             approach.get();
             approach.get();
             helper.assertValueEqual(reads[0], 1, "unchanged empty approaches are reused");
-            BlockChanges.changed(level, at.block(level).east());
+            level.setBlockAndUpdate(at.block(level).east(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            BlockWatch.flush(level.getServer());
             approach.get();
             approach.get();
             helper.assertValueEqual(reads[0], 2, "a nearby block change invalidates the approach once");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void distantVerticalWritesDoNotInvalidateApproach(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        WorldPos at = WorldPos.of(level, helper.absolutePos(new BlockPos(1, 1, 1)));
+        int[] reads = {0};
+        Appliance provider = new Appliance() {
+            public boolean matches(BlockState state) { return true; }
+
+            public Optional<Stances> stances(ServerLevel world, WorldPos position) {
+                reads[0]++;
+                return Optional.empty();
+            }
+        };
+        try (StationApproach approach = new StationApproach(level, at, provider)) {
+            approach.get();
+            BlockPos far = at.block(level).above(30);
+            level.setBlockAndUpdate(far, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            approach.get();
+            helper.assertValueEqual(reads[0], 1, "a distant section does not invalidate local geometry");
+            level.removeBlock(far, false);
         }
         helper.succeed();
     }

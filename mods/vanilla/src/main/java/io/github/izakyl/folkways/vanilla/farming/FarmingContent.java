@@ -23,6 +23,8 @@ import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import java.util.List;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class FarmingContent {
@@ -32,6 +34,8 @@ public final class FarmingContent {
     public static final ResourceLocation PLANTING = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "planting");
 
     public static final ResourceLocation HARVESTING = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "harvesting");
+
+    public static final ResourceLocation FERTILIZING = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "fertilizing");
 
     public static final ResourceLocation FELLING = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "felling");
 
@@ -64,6 +68,10 @@ public final class FarmingContent {
 
     static final int CELL_TICKS = 10;
 
+    static final int PICK_TICKS = 40;
+
+    static final int PICK_TICKS_PER_FRUIT = 20;
+
     static final int FELL_TICKS_PER_LOG = 12;
 
     static final int FELL_TICKS_PER_LEAF = 2;
@@ -77,6 +85,9 @@ public final class FarmingContent {
 
     public static final Schema.Setting CLEAR_FLOWERS = new Schema.Setting.Flag("clear_flowers",
         "folkways.settings.farm.clear_flowers", ResourceLocation.withDefaultNamespace("poppy"), true);
+
+    public static final Schema.Setting.Count BONE_MEAL_PER_DAY = new Schema.Setting.Count("bone_meal_per_day",
+        "folkways.settings.farm.bone_meal_per_day", ResourceLocation.withDefaultNamespace("bone_meal"), 0, 256, 0);
 
     // Work done in one go takes longer the more of it there is, but less and less so: one unit of it takes the
     // unit's ticks, and every doubling after that as many again.
@@ -100,10 +111,19 @@ public final class FarmingContent {
         return HASTE.of(who);
     }
 
+    private static boolean bushes;
+
     public static void declare(Declaring declaring) {
+        synchronized (FarmingContent.class) {
+            if (!bushes) {
+                CropBehaviors.register(new BerryBush(Blocks.SWEET_BERRY_BUSH, Items.SWEET_BERRIES));
+                bushes = true;
+            }
+        }
         declaring.vocation(SPEC.ordered(100).grouped(VocationGroup.GATHERING));
         declaring.colony(ID, scope -> {
-            FarmPresence state = new FarmPresence(scope.colony());
+            scope.activeWhileHeld(PLOT);
+            FarmPresence state = new FarmPresence(scope.colony(), scope.server());
             scope.share(state);
             scope.tick(state::tick);
             scope.closed(state::closed);
@@ -115,7 +135,7 @@ public final class FarmingContent {
             colony -> colony.service(ID, FarmPresence.class).map(HoldingKind.class::cast));
         registering.enrollment(ID, new Enrollment(
             List.of(new Delegation(PLOT, new Shape.Volume(FolkwaysVanillaConfig.maxFarmCells()),
-                new Schema(List.of(crop(), harvestMode(), CLEAR_GRASS, CLEAR_FLOWERS)),
+                new Schema(List.of(crop(), harvestMode(), CLEAR_GRASS, CLEAR_FLOWERS, BONE_MEAL_PER_DAY)),
                 ResourceLocation.withDefaultNamespace("wheat")).in(Category.FOOD)),
             Schema.none()));
     }

@@ -2,16 +2,17 @@ package io.github.izakyl.folkways.vanilla.cookery.teapot;
 
 import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.TeapotBlockEntity;
 import io.github.izakyl.folkways.core.FolkwaysConfig;
+import io.github.izakyl.folkways.core.base.persist.upgrade.DataVersion;
 import io.github.izakyl.folkways.core.base.persist.upgrade.RawUpgrades;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
-import io.github.izakyl.folkways.core.front.engine.registry.FolkwaysDataComponents;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.shell.chiselsandbits.CandBConfig;
 import io.github.izakyl.folkways.core.shell.create.FolkwaysCreateConfig;
 import io.github.izakyl.folkways.vanilla.tacz.TaczConfig;
+import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -92,13 +93,9 @@ public final class ReleasedSaveGameTests {
             Blocks.STONE.defaultBlockState(), "the carved stone voxel survives");
 
         var chest = (ChestBlockEntity) level.getBlockEntity(TEAPOT.north(4));
-        var filters = List.of("folkways_core:melee", "folkways_vanilla:pavilion",
-            "folkways_vanilla:cookery_sickles", "folkways_core:warfare/firearms");
-        for (int slot = 0; slot < filters.size(); slot++) {
-            var stack = chest.getItem(slot);
-            helper.assertValueEqual(stack.getCount(), 1, "filter stack count");
-            helper.assertValueEqual(stack.get(FolkwaysDataComponents.FILTER_TAG.get()),
-                id(filters.get(slot)), "filter component payload");
+        helper.assertTrue(chest != null, "chest loads despite obsolete filter stacks");
+        for (int slot = 0; slot < 4; slot++) {
+            helper.assertTrue(chest.getItem(slot).isEmpty(), "vanilla drops undecodable filter stack in slot " + slot);
         }
         assertCurrent(helper, chest.saveWithFullMetadata(registries));
 
@@ -106,7 +103,7 @@ public final class ReleasedSaveGameTests {
         assertPassengers(helper, colony);
         server.saveEverything(true, true, true);
         CompoundTag saved = NbtIo.readCompressed(colonies, NbtAccounter.unlimitedHeap()).getCompound("data");
-        helper.assertValueEqual(saved.getInt("schemaVersion"), 6, "colony registry was upgraded and saved");
+        helper.assertValueEqual(saved.getInt("schemaVersion"), DataVersion.CURRENT, "colony registry was upgraded and saved");
         assertCurrent(helper, saved);
 
         assertRenamed(helper, Path.of("config"), "folkways_create-server.toml", "folkways_core-create-server.toml");
@@ -160,8 +157,15 @@ public final class ReleasedSaveGameTests {
             for (Entity resident : List.of(golem, cook, crew, sentry, rider)) {
                 helper.assertValueEqual(Bodies.of(resident).orElseThrow().colonyId().orElseThrow(), colony.id(),
                     "resident attachment retains membership for " + resident.getName().getString());
-                helper.assertValueEqual(resident.getPersistentData().getInt(RawUpgrades.VERSION), 6,
-                    "loaded resident has V6 data for " + resident.getName().getString());
+                helper.assertValueEqual(resident.getPersistentData().getInt(RawUpgrades.VERSION), DataVersion.CURRENT,
+                    "loaded resident has current data for " + resident.getName().getString());
+            }
+            for (Entity entity : List.of(cook, crew, sentry, rider)) {
+                if (entity instanceof ResidentEntity person) {
+                    helper.assertTrue(person.traits().size() == 2, "released resident receives two innate traits");
+                    helper.assertValueEqual(person.saveWithoutId(new CompoundTag()).getList("innate_traits",
+                        Tag.TAG_STRING).size(), 2, "released resident persists the trait draw");
+                }
             }
             helper.assertValueEqual(colony.claimOf(golem.getUUID()).orElseThrow().owner(),
                 id("folkways_core:golem_body"), "golem membership claim migrated");
@@ -191,7 +195,7 @@ public final class ReleasedSaveGameTests {
     }
 
     private static void assertVersion(GameTestHelper helper, CompoundTag saved) {
-        helper.assertValueEqual(saved.getCompound("NeoForgeData").getInt(RawUpgrades.VERSION), 6,
+        helper.assertValueEqual(saved.getCompound("NeoForgeData").getInt(RawUpgrades.VERSION), DataVersion.CURRENT,
             "Folkways data version for " + saved.getString("id"));
         assertCurrent(helper, saved);
     }

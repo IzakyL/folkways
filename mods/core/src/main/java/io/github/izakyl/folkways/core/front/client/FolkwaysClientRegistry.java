@@ -15,6 +15,7 @@ import io.github.izakyl.folkways.core.front.engine.registry.FolkwaysItems;
 import io.github.izakyl.folkways.core.front.ui.screen.Desk;
 import io.github.izakyl.folkways.core.front.ui.screen.LonePanels;
 import io.github.izakyl.folkways.core.front.ui.screen.Window;
+import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.resources.ResourceLocation;
@@ -27,7 +28,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.RegisterClientTooltipComponentFactoriesEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 
 @EventBusSubscriber(modid = FolkwaysCoreMod.CORE_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class FolkwaysClientRegistry {
@@ -38,23 +38,21 @@ public final class FolkwaysClientRegistry {
     public static void registerKeys(RegisterKeyMappingsEvent event) {
         event.register(Overhead.KEY);
         event.register(FolkwaysClientGameEvents.FIELD_KEY);
-        event.register(PersonalCameraKeyEvents.KEY);
     }
 
     @SubscribeEvent
     public static void registerTooltips(RegisterClientTooltipComponentFactoriesEvent event) {
         event.register(Cues.class, CueLines::new);
-        event.register(LedgerTooltips.Line.class, LedgerTooltips::lines);
-        event.register(LedgerTooltips.Inked.class, inked -> new CueLines(inked.cues(), true));
+        event.register(DeskTooltips.Line.class, DeskTooltips::lines);
+        event.register(DeskTooltips.Inked.class, inked -> new CueLines(inked.cues(), true));
     }
 
     @SubscribeEvent
     public static void registerPonder(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
-            ModList.get().getModContainerById(FolkwaysCoreMod.CORE_ID).ifPresent(container ->
-                container.registerExtensionPoint(IConfigScreenFactory.class, PersonalCameraConfigScreen::open));
-            if (ModList.get().isLoaded("jecharacters")) {
-                JechSearch.install();
+            if (OptionalIntegrations.JECHARACTERS.enabled()) {
+                var version = ModList.get().getModContainerById("jecharacters").orElseThrow().getModInfo().getVersion();
+                JechSearch.install(version);
             }
             PonderIntegration.install();
             Pages.installOpening(BookPages::open);

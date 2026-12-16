@@ -121,11 +121,11 @@ public final class Routines {
                 return run.id();
             }
             if (run.routine().equals(WRITE_SEQUENCE)) {
-                colony.submit(run.call().owner(), level.dimension(), graph.orElseThrow(), ended);
+                colony.submit(run.call().owner(), level.dimension(), graph.orElseThrow().atFacility(facility.id()), ended);
                 return run.id();
             }
         }
-        colony.submit(run.call().owner(), level.dimension(), Grown.of(run), ended);
+        colony.submit(run.call().owner(), level.dimension(), Grown.of(run).atFacility(facility.id()), ended);
         return run.id();
     }
 

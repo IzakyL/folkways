@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.colony.internal.ColonyRegistry;
 import io.github.izakyl.folkways.core.travel.internal.ColonyWays;
 import io.github.izakyl.folkways.core.runtime.Labor;
 import io.github.izakyl.folkways.vanilla.patrol.Wards;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -122,6 +123,10 @@ public final class Purity {
     private static Object freeze(Object value, int depth) {
         if (value == null) {
             return "null";
+        }
+        if (value instanceof BlockWatch.Handle) {
+            // A derived subscription points back into the shared world index, not colony-owned state.
+            return value.getClass().getName();
         }
         if (value instanceof CompoundTag tag) {
             return tag.copy();

@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.core.colony.internal;
 import io.github.izakyl.folkways.core.FolkwaysConfig;
 import io.github.izakyl.folkways.core.base.task.Cleanup;
 import io.github.izakyl.folkways.core.base.task.ColonyLog;
+import io.github.izakyl.folkways.core.colony.api.Cadence;
 import io.github.izakyl.folkways.core.colony.api.Claim;
 import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
@@ -14,6 +15,7 @@ import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.colony.api.WorkListener;
 import io.github.izakyl.folkways.core.facility.api.Facilities;
 import io.github.izakyl.folkways.core.colony.api.Visibility;
+import io.github.izakyl.folkways.core.facility.api.Operators;
 import io.github.izakyl.folkways.core.inventory.api.ColonyInventory;
 import io.github.izakyl.folkways.core.inventory.api.InventoryFeedback;
 import io.github.izakyl.folkways.core.inventory.api.Stash;
@@ -29,6 +31,7 @@ import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.Resident;
 import io.github.izakyl.folkways.core.resident.api.ResidentKinds;
 import io.github.izakyl.folkways.core.transport.api.TransportPublication;
+import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.work.api.Ending;
 import io.github.izakyl.folkways.core.work.api.ReservedInput;
 import io.github.izakyl.folkways.core.work.api.Stall;
@@ -50,6 +53,7 @@ import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
@@ -65,6 +69,8 @@ public final class ColonyWorks extends Stretch implements Colony, InventorySourc
     private final ProxyStores proxies = new ProxyStores(this);
 
     private final List<Scope> scopes = new ArrayList<>();
+    private boolean activationsDirty;
+    private boolean configuringScopes;
 
     private final Map<ResourceLocation, Object> services = new LinkedHashMap<>();
 
@@ -332,18 +338,74 @@ public final class ColonyWorks extends Stretch implements Colony, InventorySourc
             settled = true;
             server = run.server();
             residents().forEach(resident -> colony.inventory().joined(resident.id()));
-            for (Contributions.Entry entry : Contributions.all()) {
-                Scope scope = opened(new Scope(entry.owner()));
-                scopes.add(scope);
-                try {
-                    entry.setup().accept(scope);
-                } finally {
-                    scope.configuring = false;
+            configuringScopes = true;
+            try {
+                for (Contributions.Entry entry : Contributions.all()) {
+                    Scope scope = configure(entry, scopes.size());
+                    if (scope.wanted()) {
+                        scope.activate();
+                    }
                 }
-                for (Claim claim : colony.claims().all()) {
-                    scope.heard(claim.owner(), watch -> watch.held(claim));
-                }
+            } finally {
+                configuringScopes = false;
+                activationsDirty = true;
             }
+        }
+    }
+
+    private Scope configure(Contributions.Entry entry, int index) {
+        Scope scope = opened(new Scope(entry));
+        scopes.add(index, scope);
+        try {
+            Cadence.collecting(scope.crons::add, () -> entry.setup().accept(scope));
+        } finally {
+            scope.configuring = false;
+        }
+        return scope;
+    }
+
+    // Changes are coalesced until the next pulse: a gameplay may write its own kept bag while
+    // running, and must finish that operation before its scope is closed.
+    private void settleActivations() {
+        if (!activationsDirty || configuringScopes) {
+            return;
+        }
+        activationsDirty = false;
+        for (Scope scope : List.copyOf(scopes)) {
+            if (scope.over() || scope.active == scope.wanted()) {
+                continue;
+            }
+            if (scope.active) {
+                int index = scopes.indexOf(scope);
+                scope.closed(Closing.INACTIVE);
+                // Recreate the dormant service from its saved state, without hearing claims or
+                // running work. Its next activation has a fresh lifetime (including callbacks).
+                Scope dormant = configure(scope.entry, Math.min(index, scopes.size()));
+                if (dormant.wanted()) {
+                    dormant.activate();
+                }
+            } else {
+                scope.activate();
+            }
+        }
+    }
+
+    private void holdingChanged(ResourceLocation owner) {
+        if (scopes.stream().anyMatch(scope -> scope.holdings.contains(owner) || !scope.licences.isEmpty())) {
+            activationsDirty = true;
+        }
+    }
+
+    private void bagChanged(ResourceLocation owner) {
+        if (scopes.stream().anyMatch(scope -> scope.bags.containsKey(owner))) {
+            activationsDirty = true;
+        }
+    }
+
+    @Override
+    public void licencesChanged() {
+        if (scopes.stream().anyMatch(scope -> !scope.licences.isEmpty())) {
+            activationsDirty = true;
         }
     }
 
@@ -422,6 +484,9 @@ public final class ColonyWorks extends Stretch implements Colony, InventorySourc
     }
 
     private void storeOwnershipChanged(ResourceKey<Level> dimension) {
+        if (scopes.stream().anyMatch(scope -> scope.needsStores)) {
+            activationsDirty = true;
+        }
         ServerLevel level = server == null ? null : server.getLevel(dimension);
         if (level != null) {
             Facilities.ownershipChanged(level);
@@ -507,11 +572,13 @@ public final class ColonyWorks extends Stretch implements Colony, InventorySourc
             return;
         }
         colony.keeps().keep(owner, bag);
+        bagChanged(owner);
     }
 
     @Override
     public void keepEntry(ResourceLocation owner, String key, Optional<CompoundTag> entry) {
         colony.keeps().keepEntry(owner, key, entry);
+        bagChanged(owner);
     }
 
     @Override
@@ -555,6 +622,8 @@ public final class ColonyWorks extends Stretch implements Colony, InventorySourc
         Claim next = colony.claims().putArea(id, owner, area);
         if (fresh) {
             held(next);
+        } else {
+            validityChanged(next);
         }
     }
 
@@ -612,6 +681,7 @@ public final class ColonyWorks extends Stretch implements Colony, InventorySourc
     @Override
     public void entered(Body body) {
         colony.claims().entered(body);
+        licencesChanged();
         if (claimOf(body.id()).isPresent()) {
             colony.inventory().entered(body);
         }
@@ -620,6 +690,7 @@ public final class ColonyWorks extends Stretch implements Colony, InventorySourc
     @Override
     public void exited(UUID entity) {
         colony.claims().exited(entity);
+        licencesChanged();
         colony.inventory().unloaded(entity);
     }
 
@@ -636,6 +707,7 @@ public final class ColonyWorks extends Stretch implements Colony, InventorySourc
     @Override
     public void carriedOff(UUID entity) {
         colony.claims().carriedOff(entity);
+        licencesChanged();
         colony.inventory().unloaded(entity);
     }
 
@@ -645,6 +717,7 @@ public final class ColonyWorks extends Stretch implements Colony, InventorySourc
     }
 
     private void held(Claim claim) {
+        holdingChanged(claim.owner());
         if (claim.what() instanceof Claimed.Entity entity && ResidentKinds.of(entity.type()).isPresent()) {
             colony.inventory().joined(entity.entity());
             for (ServerLevel level : required().getAllLevels()) {
@@ -657,16 +730,23 @@ public final class ColonyWorks extends Stretch implements Colony, InventorySourc
             }
         }
         for (Scope scope : List.copyOf(scopes)) {
-            scope.heard(claim.owner(), watch -> watch.held(claim));
+            if (!configuringScopes && !scope.active && scope.holdings.contains(claim.owner()) && scope.wanted()) {
+                scope.activate();
+            } else {
+                scope.heard(claim.owner(), watch -> watch.held(claim));
+            }
         }
     }
 
     void released(Claim claim, ClaimRelease why) {
+        Operators.removeFacility(this, claim.id());
+        holdingChanged(claim.owner());
         Facilities.unregisterHeld(this, claim.id());
         io.github.izakyl.folkways.core.facility.api.FacilityDeclarations.release(this, claim.id());
         Facilities.releaseChildren(this, claim.id());
         proxies.released(server, claim, why);
         if (claim.what() instanceof Claimed.Entity entity) {
+            Operators.removeResident(this, entity.entity());
             colony.inventory().left(entity.entity());
         }
         for (Scope scope : List.copyOf(scopes)) {
@@ -732,6 +812,9 @@ public final class ColonyWorks extends Stretch implements Colony, InventorySourc
         try (var ignored = ColonyLog.open(id())) {
             List<Felt> felt = new ArrayList<>();
             for (Scope scope : List.copyOf(scopes)) {
+                if (!scope.active) {
+                    continue;
+                }
                 for (BiFunction<Worker, ColonyView, List<Urge>> source : scope.urges) {
                     try {
                         source.apply(who, view).forEach(urge -> felt.add(new Felt(scope.owner, urge)));
@@ -745,11 +828,28 @@ public final class ColonyWorks extends Stretch implements Colony, InventorySourc
         }
     }
 
+    // Opt-in instrumentation for the idle-colony fixture. No map or sample is allocated in ordinary pulses.
+    private Map<ResourceLocation, Long> measuredTicks;
+    private Consumer<Long> pulseMeasurement;
+    private boolean measureUngated;
+
+    void measurePulses(Consumer<Long> measurement, boolean ungated) {
+        measureUngated = ungated;
+        pulseMeasurement = measurement;
+        measuredTicks = new HashMap<>();
+    }
+
+    long scopeTicks(ResourceLocation owner) {
+        return measuredTicks.getOrDefault(owner, 0L);
+    }
+
     public void pulse(MinecraftServer server) {
+        long started = pulseMeasurement == null ? 0 : System.nanoTime();
         try (var ignored = ColonyLog.open(id())) {
             if (over()) {
                 return;
             }
+            settleActivations();
             proxies.refresh(server);
             for (ServerLevel level : server.getAllLevels()) {
                 Map<UUID, Body> present = new LinkedHashMap<>();
@@ -761,7 +861,13 @@ public final class ColonyWorks extends Stretch implements Colony, InventorySourc
                 colony.inventory().advance(level, this, present);
             }
             for (Scope scope : List.copyOf(scopes)) {
+                if (scope.over() || (!scope.active && !measureUngated)) {
+                    continue;
+                }
                 long began = System.nanoTime();
+                if (measuredTicks != null && !scope.ticks.isEmpty()) {
+                    measuredTicks.merge(scope.owner, 1L, Long::sum);
+                }
                 scope.ticks.forEach(callback -> callback.accept(server));
                 long took = System.nanoTime() - began;
                 // A plugin's tick is the colony's tick too: one that takes a good share of the budget says so.
@@ -769,6 +875,10 @@ public final class ColonyWorks extends Stretch implements Colony, InventorySourc
                     org.slf4j.LoggerFactory.getLogger("folkways-work").info("slow pulse owner={} us={} tick={}",
                         scope.owner, took / 1000, server.getTickCount());
                 }
+            }
+        } finally {
+            if (pulseMeasurement != null) {
+                pulseMeasurement.accept(System.nanoTime() - started);
             }
         }
     }
@@ -795,16 +905,87 @@ public final class ColonyWorks extends Stretch implements Colony, InventorySourc
     }
 
     private final class Scope extends Stretch implements ColonyContext {
+        private final Contributions.Entry entry;
         private final ResourceLocation owner;
+        private final List<Cadence.Cron> crons = new ArrayList<>();
+        private final Set<ResourceLocation> holdings = new LinkedHashSet<>();
+        private final Map<ResourceLocation, List<Predicate<CompoundTag>>> bags = new LinkedHashMap<>();
+        private final Set<ResourceLocation> licences = new LinkedHashSet<>();
+        private boolean active;
+        private boolean needsStores;
         private final List<BiFunction<Worker, ColonyView, List<Urge>>> urges = new ArrayList<>();
         private final List<Consumer<MinecraftServer>> ticks = new ArrayList<>();
         private final List<Consumer<Closing>> endings = new ArrayList<>();
+        private final List<Runnable> starts = new ArrayList<>();
         private final Map<ResourceLocation, List<Claim.Watch>> watches = new LinkedHashMap<>();
         private Object shared;
         private boolean configuring = true;
 
-        private Scope(ResourceLocation owner) {
-            this.owner = owner;
+        private Scope(Contributions.Entry entry) {
+            this.entry = entry;
+            this.owner = entry.owner();
+        }
+
+        public void activeWhileHeld(ResourceLocation... kinds) {
+            writing();
+            holdings.addAll(List.of(kinds));
+        }
+
+        public void activeWhileKept(ResourceLocation owner, Predicate<CompoundTag> condition) {
+            writing();
+            bags.computeIfAbsent(owner, key -> new ArrayList<>()).add(java.util.Objects.requireNonNull(condition));
+        }
+
+        public void activeWhileStores() {
+            writing();
+            needsStores = true;
+        }
+
+        public void activeWhileLicensed(ResourceLocation vocation) {
+            writing();
+            licences.add(java.util.Objects.requireNonNull(vocation));
+        }
+
+        private boolean wanted() {
+            if (holdings.isEmpty() && bags.isEmpty() && licences.isEmpty() && !needsStores) {
+                return true;
+            }
+            if (needsStores && stores.dimensions().stream().anyMatch(dimension -> !stores.in(dimension).isEmpty())) {
+                return true;
+            }
+            if (holdings.stream().anyMatch(kind -> !claims(kind).isEmpty())) {
+                return true;
+            }
+            for (var bag : bags.entrySet()) {
+                CompoundTag kept = kept(bag.getKey());
+                if (bag.getValue().stream().anyMatch(condition -> condition.test(kept))) {
+                    return true;
+                }
+            }
+            if (!licences.isEmpty()) {
+                for (ServerLevel level : required().getAllLevels()) {
+                    for (Body body : colony.claims().loadedBodiesIn(level)) {
+                        if (licences.stream().anyMatch(id -> Vocations.of(id)
+                                .flatMap(body.licences()::of).isPresent())) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        public void activated(Runnable callback) {
+            writing();
+            starts.add(java.util.Objects.requireNonNull(callback));
+        }
+
+        private void activate() {
+            active = true;
+            starts.forEach(Runnable::run);
+            for (Claim claim : colony.claims().all()) {
+                heard(claim.owner(), watch -> watch.held(claim));
+            }
         }
 
         private void writing() {
@@ -842,7 +1023,7 @@ public final class ColonyWorks extends Stretch implements Colony, InventorySourc
 
         private void heard(ResourceLocation held, Consumer<Claim.Watch> telling) {
             try (var ignored = ColonyLog.open(id())) {
-                if (over()) {
+                if (over() || !active) {
                     return;
                 }
                 for (Claim.Watch watch : watches.getOrDefault(held, List.of())) {
@@ -869,6 +1050,7 @@ public final class ColonyWorks extends Stretch implements Colony, InventorySourc
         protected void ended(Closing why) {
             try (var ignored = ColonyLog.open(id())) {
                 scopes.remove(this);
+                crons.forEach(Cadence::forget);
                 if (shared != null) {
                     services.remove(owner, shared);
                 }

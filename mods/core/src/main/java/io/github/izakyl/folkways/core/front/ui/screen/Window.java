@@ -1,9 +1,7 @@
 package io.github.izakyl.folkways.core.front.ui.screen;
 
 import com.lowdragmc.lowdraglib2.LDLib2;
-import com.lowdragmc.lowdraglib2.gui.texture.ColorBorderTexture;
 import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
-import com.lowdragmc.lowdraglib2.gui.texture.GuiTextureGroup;
 import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap;
@@ -15,6 +13,7 @@ import com.lowdragmc.lowdraglib2.gui.util.WindowDragHelper;
 import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
 import dev.vfyjxf.taffy.style.TaffyPosition;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Pane;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
@@ -67,6 +66,8 @@ public final class Window implements Pane {
     private WindowGeometry.Box pressedAt;
     private Window beside;
     private boolean staggerBeside;
+    private IGuiTexture dressedPlate;
+    private boolean overlapping;
 
     private Window(String id, Component title, WindowGeometry.Box byDefault,
             float minWidth, float minHeight) {
@@ -83,7 +84,8 @@ public final class Window implements Pane {
         caption.layout(layout -> layout.flexGrow(1).flexShrink(1).minWidth(0));
         caption.textStyle(style -> style.textWrap(TextWrap.HIDE));
 
-        closeButton.setText(Component.literal("x"));
+        closeButton.setText(Component.literal("×"));
+        closeButton.addClass("folkways_chrome");
         closeButton.layout(layout ->
             layout.width(CLOSE_SIZE).height(CLOSE_SIZE).flexShrink(0).paddingAll(0));
         closeButton.setOnClick(event -> {
@@ -108,7 +110,8 @@ public final class Window implements Pane {
             .left(byDefault.x()).top(byDefault.y())
             .width(byDefault.width()).height(byDefault.height()));
         frame.addClass("panel_bg");
-        frame.style(style -> style.background(DeskTextures.panel()));
+        frame.addClass(PLATE);
+        frame.style(style -> style.background(plateTexture(plateOpacity())));
         frame.setOverflowVisible(false);
         frame.addChildren(titleBar, body);
         frame.setDisplay(false);
@@ -152,8 +155,9 @@ public final class Window implements Pane {
 
     @Override
     public void dress(String styleClass, ResourceLocation stylesheet, IGuiTexture background) {
+        dressedPlate = background;
         frame.addClass(styleClass);
-        frame.style(style -> style.background(background));
+        frame.style(style -> style.background(overlapping ? plateTexture(1.0F) : background));
         if (LDLib2.isRemote()) {
             frame.addLocalStylesheet(StylesheetManager.INSTANCE.getStylesheetSafe(stylesheet));
         }
@@ -175,39 +179,40 @@ public final class Window implements Pane {
         body.layout(layout -> layout.gapAll(compact ? 2 : 5));
     }
 
-    /** Style class of a window standing on a plate; the desk's stylesheet inks what is on it light. */
+    /** Style class of a window's frame, the dark see-through plate the world's own cards stand on. */
     public static final String PLATE = "folkways_plate";
 
     /** A plate's opacity before the player's text background setting, and the least it hides of the world. */
     private static final float PLATE_OPACITY = 0.8F;
-    private static final float PLATE_FLOOR = 0.72F;
-    /** The hairline about a plate, so its edge stays where the ground behind it is as dark as it is. */
-    private static final int PLATE_EDGE = 0x38FFFFFF;
+    private static final float PLATE_FLOOR = 0.80F;
 
     /**
      * How much of the world a plate hides: the player's text background opacity where they set one, never so little
-     * that busy ground shows through its words.
+     * that bright ground washes out its words.
      */
     public static float plateOpacity() {
-        return Math.max(PLATE_FLOOR, Minecraft.getInstance().options
-            .getBackgroundOpacity(PLATE_OPACITY));
+        return LDLib2.isRemote() ? Math.max(PLATE_FLOOR, Minecraft.getInstance().options
+            .getBackgroundOpacity(PLATE_OPACITY)) : PLATE_OPACITY;
     }
 
-    /**
-     * Stands the window on a dark see-through plate, as the world's own cards stand, rather than on paper in an oak
-     * frame; or puts it back. {@code opacity} is the plate's, the share of the world it hides.
-     */
-    public void plate(boolean plate, float opacity) {
-        if (plate == frame.hasClass(PLATE)) {
+    private static IGuiTexture plateTexture(float opacity) {
+        return new ColorRectTexture((Math.round(opacity * 255.0F) << 24) | (Inks.PLATE & 0xFFFFFF));
+    }
+
+    /** Sets how much of the world the window's plate hides, as the world's cards beside it do. */
+    public void plate(float opacity) {
+        frame.style(style -> style.background(plateTexture(opacity)));
+    }
+
+    void overlapping(boolean value) {
+        if (overlapping == value) {
             return;
         }
-        if (plate) {
-            frame.addClass(PLATE);
-            frame.style(style -> style.background(new GuiTextureGroup(
-                new ColorRectTexture(Math.round(opacity * 255.0F) << 24), new ColorBorderTexture(1, PLATE_EDGE))));
+        overlapping = value;
+        if (!value && dressedPlate != null) {
+            frame.style(style -> style.background(dressedPlate));
         } else {
-            frame.removeClass(PLATE);
-            frame.style(style -> style.background(DeskTextures.panel()));
+            plate(value ? 1.0F : plateOpacity());
         }
     }
 
@@ -291,7 +296,7 @@ public final class Window implements Pane {
     }
 
     // A page may need more room than a compact list. Keep a user's remembered size and position.
-    void preferSize(float width, float height) {
+    public void preferSize(float width, float height) {
         if (preferredWidth == width && preferredHeight == height) return;
         preferredWidth = Math.max(minWidth, width);
         preferredHeight = Math.max(minHeight, height);
@@ -410,6 +415,7 @@ public final class Window implements Pane {
         frame.style(style -> style.zIndex(drawn));
         if (LDLib2.isRemote() && frame.getParent() != null) {
             Desk.raiseLaunchers(frame.getParent());
+            Desk.refreshPlates(frame.getParent());
         }
     }
 

@@ -8,6 +8,7 @@ import io.github.izakyl.folkways.core.front.api.Schema;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
 import io.github.izakyl.folkways.vanilla.farming.CropSeeds;
+import io.github.izakyl.folkways.vanilla.farming.FarmPresence;
 import io.github.izakyl.folkways.vanilla.farming.FarmingContent;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -22,21 +23,16 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.Item;
 
 /**
- * Per-colony compost preferences. The switch and the default reserve are the composting scope's settings, shown on
- * the book's settings page; a reserve set for one kind of seed is kept with the colony beside them.
+ * Per-colony compost preferences. The switch is the composting scope's setting; reserves follow farm plot capacity
+ * unless overridden.
  */
 public final class CompostSettings {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "compost_settings");
-    public static final int DEFAULT_RESERVE = 64;
     public static final int MAX_RESERVE = 1_000_000;
     /** Whether residents compost surplus seeds at all; the composting scope's own setting. */
     static final Schema.Setting.Flag ENABLED = new Schema.Setting.Flag("enabled",
         "folkways.settings.compost.enabled", ResourceLocation.withDefaultNamespace("composter"), true);
-    /** The seeds kept back from composting, of every kind without a reserve of its own. */
-    static final Schema.Setting.Count DEFAULT = new Schema.Setting.Count("default_reserve",
-        "folkways.settings.compost.default_reserve", ResourceLocation.withDefaultNamespace("wheat_seeds"), 0,
-        MAX_RESERVE, DEFAULT_RESERVE);
-    static final Schema SCHEMA = new Schema(List.of(ENABLED, DEFAULT));
+    static final Schema SCHEMA = new Schema(List.of(ENABLED));
     private static final String OVERRIDES = "reserves";
 
     private CompostSettings() { }
@@ -45,14 +41,19 @@ public final class CompostSettings {
         return Fronts.of(colony).settings(CompostContent.ID).flag(ENABLED.key());
     }
 
-    public static int defaultReserve(Colony colony) {
-        return clamp(Fronts.of(colony).settings(CompostContent.ID).count(DEFAULT.key()));
-    }
-
     public static int reserve(Colony colony, Item item) {
         CompoundTag overrides = colony.kept(ID).getCompound(OVERRIDES);
         String key = BuiltInRegistries.ITEM.getKey(SeedReserves.canonical(item)).toString();
-        return overrides.contains(key, Tag.TAG_INT) ? clamp(overrides.getInt(key)) : defaultReserve(colony);
+        if (overrides.contains(key, Tag.TAG_INT)) return clamp(overrides.getInt(key));
+        return clamp((int) Math.min(MAX_RESERVE, FarmPresence.seedCapacity(colony, item).orElse(0)));
+    }
+
+    /**
+     * Whether none of a kind is composted: a seed no farm plot grows and with no reserve of its own. Its reserve stays
+     * zero, so nothing goes out of its way to gather more of it.
+     */
+    public static boolean keepsAll(Colony colony, Item item) {
+        return !overridden(colony, item) && FarmPresence.seedCapacity(colony, item).isEmpty();
     }
 
     public static boolean overridden(Colony colony, Item item) {
@@ -62,10 +63,6 @@ public final class CompostSettings {
 
     public static void enabled(Colony colony, boolean enabled) {
         ColonyFront.of(colony).setSetting(CompostContent.ID, ENABLED.key(), new ColonySettings.Value.Flag(enabled));
-    }
-
-    public static void defaultReserve(Colony colony, int count) {
-        ColonyFront.of(colony).setSetting(CompostContent.ID, DEFAULT.key(), new ColonySettings.Value.Count(clamp(count)));
     }
 
     public static void reserve(Colony colony, Item item, int count) {
@@ -86,7 +83,7 @@ public final class CompostSettings {
 
     /** Only seeds in real stores/packs or configured/current crops appear, never the entire catalogue. */
     public static List<Item> discovered(Colony colony, MinecraftServer server) {
-        Set<Item> catalogue = CropSeeds.catalogue(server.overworld(), BlockPos.ZERO);
+        Set<Item> catalogue = SeedSupport.catalogue(server);
         Set<Item> found = new LinkedHashSet<>();
         var snapshot = colony.inventory().snapshot();
         if (!snapshot.coverage().complete()) {
@@ -106,7 +103,8 @@ public final class CompostSettings {
                     zone.settings().choice(FarmingContent.CROP)));
             }
         }
-        return found.stream().map(SeedReserves::canonical).distinct()
+        return found.stream().filter(catalogue::contains).map(item -> SeedReserves.alternatives(item).stream()
+            .filter(catalogue::contains).findFirst().orElse(item)).distinct()
             .sorted(Comparator.comparing(item -> BuiltInRegistries.ITEM.getKey(item).toString())).toList();
     }
 

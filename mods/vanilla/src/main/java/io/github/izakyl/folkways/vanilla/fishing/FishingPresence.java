@@ -29,6 +29,7 @@ final class FishingPresence implements HoldingKind {
 
     private final Sweep sweep;
 
+    private final Fisheries geometry = new Fisheries();
     private final PastDay made = new PastDay();
 
     private volatile Map<UUID, Spot> fisheries = Map.of();
@@ -60,7 +61,7 @@ final class FishingPresence implements HoldingKind {
     }
 
     void refresh(MinecraftServer server) {
-        fisheries = Map.copyOf(Fisheries.waters(Fronts.of(colony), colony.views(server)));
+        fisheries = Map.copyOf(geometry.waters(Fronts.of(colony), colony.views(server)));
         keepMade();
     }
 
@@ -69,7 +70,7 @@ final class FishingPresence implements HoldingKind {
         fisheries.forEach((zone, spot) -> {
             if (spot.water().in(view.level()) && view.level().isLoaded(spot.water().block(view.level()))
                     && view.level().getFluidState(spot.water().block(view.level())).is(net.minecraft.tags.FluidTags.WATER)) {
-                casts.add(Grown.of(new CastNode(idOf(zone, spot), spot, sweep::nudge, made)));
+                casts.add(Grown.of(new CastNode(idOf(zone, spot), spot, sweep::nudge, made)).atFacility(zone));
             }
         });
         return casts;
@@ -81,6 +82,8 @@ final class FishingPresence implements HoldingKind {
     }
 
     public void closed(Closing why) {
+        geometry.close();
+        made.untally();
         fisheries = Map.of();
         keepMade();
     }

@@ -93,15 +93,22 @@ return result;
 ` }),
 });
 
-for (const installed of [false, true]) test(`display search with JEC ${installed ? "installed" : "absent"}`, async ({}, testInfo) => {
+const variants = [
+  { version: "absent", config: "blockwright.toml" },
+  { version: "4.5.30", config: "blockwright.toml#jech" },
+  { version: "5.0.1", config: "blockwright.toml#jech5" },
+];
+
+for (const { version, config } of variants) test(`display search with JEC ${version}`, async ({}, testInfo) => {
   test.setTimeout(BUDGET.heavy);
   ensureOut("e2e");
   const run = newRunId();
-  const evidence: Record<string, unknown> = { installed };
+  const installed = version !== "absent";
+  const evidence: Record<string, unknown> = { installed, version };
   let pair: E2EPair | undefined;
   try {
     pair = await launchPair({
-      config: installed ? "blockwright.toml#jech" : "blockwright.toml",
+      config,
       server: { instance: seededServer(`jech-server-${run}`), trace: tracePath("e2e", `jech-server-${run}`) },
       client: { instance: `jech-client-${run}`, trace: tracePath("e2e", `jech-client-${run}`) },
     });

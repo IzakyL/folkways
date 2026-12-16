@@ -18,6 +18,7 @@ public final class FolkwaysAirlineMod {
         LandingSites.registerAirports((level, id) -> AirportRegistry.of(level).registered(id));
         AirportTraffic.register(new AirportBookings());
         NeoForge.EVENT_BUS.addListener(AirTraffic::unload);
+        NeoForge.EVENT_BUS.addListener(Airports::unload);
         NeoForge.EVENT_BUS.addListener(AirTraffic::stop);
         bus.addListener(Registering.class, AirportColony::enroll);
         NeoForge.EVENT_BUS.addListener(Airports::tick);

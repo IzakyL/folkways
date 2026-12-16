@@ -67,6 +67,10 @@ public final class PastDay {
         return made;
     }
 
+    public void untally() {
+        TALLIES.remove(this);
+    }
+
     // What the colony's work made over the cells that pass since then, across every plugin's tally, most first.
     public static Map<ResourceLocation, Long> madeWithin(Colony colony, Predicate<WorldPos> where, long since) {
         List<PastDay> tallies;

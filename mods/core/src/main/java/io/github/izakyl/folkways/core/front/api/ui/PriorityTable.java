@@ -40,7 +40,7 @@ public final class PriorityTable {
     /** The space between one group's columns and the next, in every row of a priority table. */
     public static final int GROUP_GAP = 4;
     private static final int GROUP_INSET = 1;
-    private static final int HEADER_COLOR = 0xFF9A3324;
+    private static final int HEADER_COLOR = Inks.HEADING;
 
     /** A run of neighbouring columns in one group; vocations that name no group share one run without a column. */
     public record Run(VocationGroup group, int start, List<Vocation> members) {

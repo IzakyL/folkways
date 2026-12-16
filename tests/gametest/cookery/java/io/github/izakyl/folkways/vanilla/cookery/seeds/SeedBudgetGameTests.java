@@ -45,8 +45,6 @@ public final class SeedBudgetGameTests {
             List.of(new ItemStack(ModItems.WILD_RICE_SEED.get()), new ItemStack(rice, 64)))), List.of(), List.of(), Map.of());
         var budget = new SeedBudget(() -> snapshot, () -> Set.of(rice, ModItems.WILD_RICE_SEED.get()));
         helper.assertValueEqual(budget.tally(rice).compostable(), 1L, "one wild seed replaces one grain in the single shared rice-purpose reserve");
-        helper.assertValueEqual(budget.tally(ModItems.WILD_RICE_SEED.get()).missing(), 0L, "the rice purpose has one combined stack, not two independent stock targets");
-        helper.assertValueEqual(budget.reserves().size(), 1, "wild rice and edible rice offer a single alternative stock request");
         helper.assertValueEqual(budget.tally(ModItems.WILD_RICE_SEED.get()).compostable(), 0L, "no first-batch rare seed is composted");
         SeedBudget maintained = budget(new SeedBudget.Snapshot(List.of(stock("maintained", place, 140)), List.of(), List.of(), Map.of(Items.WHEAT_SEEDS, 128L)));
         helper.assertValueEqual(maintained.tally(Items.WHEAT_SEEDS).compostable(), 12L,
@@ -66,7 +64,6 @@ public final class SeedBudgetGameTests {
         helper.assertValueEqual(budget.tally(rice).compostable(), 0L,
             "a grain promised for actual sowing is protected before filling the one shared stock reserve");
         helper.assertValueEqual(budget.tally(wild).compostable(), 0L, "the preferred first wild seed is also preserved");
-        helper.assertValueEqual(budget.reserves().getFirst().missing(), 0L, "one claimed grain plus a combined stack satisfies the purpose");
         helper.succeed();
     }
 

@@ -42,7 +42,7 @@ public final class WorkDecoratorRegistry {
                 throw new IllegalArgumentException("a work decorator changed completion IDs");
             }
         }
-        return result;
+        return work.facility().map(result::atFacility).orElse(result);
     }
 
     public static Workshop apply(Colony colony, Workshop workshop) {
@@ -57,6 +57,8 @@ public final class WorkDecoratorRegistry {
         public WorkSite site() { return original.site(); }
 
         public Optional<FacilityDetails> facilityDetails() { return original.facilityDetails(); }
+
+        public Optional<UUID> facilityId() { return original.facilityId(); }
 
         public Optional<UUID> bearer() { return original.bearer(); }
 

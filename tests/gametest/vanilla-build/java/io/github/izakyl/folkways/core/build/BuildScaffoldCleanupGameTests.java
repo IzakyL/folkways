@@ -41,6 +41,32 @@ public final class BuildScaffoldCleanupGameTests {
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 120)
+    public static void distantSupportWakesFailedProbeAndObstructedRaiseIsDiscarded(GameTestHelper helper) {
+        floor(helper);
+        ServerLevel level = helper.getLevel();
+        BlockPos goal = at(helper, 10, 100, 10);
+        SiteRig rig = SiteRig.start(level, target(level, goal));
+        rig.site.tick(level);
+        helper.assertTrue(rig.site.pieces().stream().noneMatch(piece -> kind(piece) == BuildJob.Kind.RAISE),
+            "there is no support within the access search");
+        BlockPos support = goal.east(2).below(12);
+        level.setBlock(support, Blocks.STONE.defaultBlockState(), 3);
+        helper.startSequence().thenExecuteAfter(41, () -> {
+            rig.site.tick(level);
+            var raise = rig.site.pieces().stream().filter(piece -> kind(piece) == BuildJob.Kind.RAISE)
+                .findFirst().orElseThrow();
+            BlockPos blocked = raise.work().step().orElseThrow().after().keySet().iterator().next();
+            level.setBlock(blocked, Blocks.STONE.defaultBlockState(), 3);
+            helper.startSequence().thenExecuteAfter(41, () -> {
+                rig.site.tick(level);
+                helper.assertTrue(!rig.site.pieces().contains(raise), "a newly obstructed proposal is discarded");
+                rig.site.close();
+                helper.succeed();
+            });
+        });
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 120)
     public static void finishingTheLastTargetWaitsForDynamicScaffoldCleanup(GameTestHelper helper) {
         floor(helper);
         ServerLevel level = helper.getLevel();

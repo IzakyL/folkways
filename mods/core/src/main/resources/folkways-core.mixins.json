@@ -6,7 +6,8 @@
   "mixins": [
     "MobAccessor",
     "CompoundContainerAccessor",
-    "BlockEntityAccessor"
+    "BlockEntityAccessor",
+    "EntityDataAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

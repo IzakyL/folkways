@@ -22,13 +22,14 @@ public final class Footing {
     }
 
     public static boolean withFeetAt(BlockGetter blocks, BlockPos feet) {
-        if (forbidsStandingAbove(blocks.getBlockState(feet.below()))) {
-            return false;
-        }
-        if (blocks instanceof Level level && Keepouts.forbidden(level, feet)) {
-            return false;
-        }
-        return (holdsInPlace(blocks, feet) || holdsAbove(blocks, feet.below()))
+        return geometryWithFeetAt(blocks, feet)
+            && (!(blocks instanceof Level level) || !Keepouts.forbidden(level, feet));
+    }
+
+    /** The physical blocks alone; callers caching this must apply the live keepouts separately. */
+    public static boolean geometryWithFeetAt(BlockGetter blocks, BlockPos feet) {
+        return !forbidsStandingAbove(blocks.getBlockState(feet.below()))
+            && (holdsInPlace(blocks, feet) || holdsAbove(blocks, feet.below()))
             && isPassable(blocks, feet) && isPassable(blocks, feet.above());
     }
 

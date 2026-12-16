@@ -7,6 +7,8 @@ import com.simibubi.create.content.contraptions.elevator.ElevatorContraption;
 import io.github.izakyl.folkways.core.facility.api.Contribution;
 import io.github.izakyl.folkways.core.facility.api.Facilities;
 import io.github.izakyl.folkways.core.world.api.Keepouts;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.Interests;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -15,6 +17,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ChunkPos;
@@ -39,6 +42,71 @@ public final class ElevatorShafts {
     // Track all contraptions: their elevator data may be assigned after the join event.
     private static final Map<ServerLevel, Set<AbstractContraptionEntity>> VEHICLES = new HashMap<>();
 
+    private static final long CONTACT = Interests.register("elevator_contact",
+        state -> state.getBlock() instanceof ElevatorContactBlock);
+    private static final Map<AbstractContraptionEntity, Contacts> CONTACTS = new HashMap<>();
+
+    private static final class Contacts {
+        final ServerLevel level;
+        final Set<BlockPos> members = new HashSet<>();
+        final Set<BlockPos> pending = new HashSet<>();
+        final Set<BlockPos> valid = new HashSet<>();
+        final BlockWatch.Handle watch;
+        Object columnKey;
+
+        Contacts(ServerLevel level) {
+            this.level = level;
+            watch = BlockWatch.immediate(level, BlockWatch.Shape.cells(members), CONTACT, changes -> {
+                for (var change : changes) {
+                    if (change.rebuild()) {
+                        for (BlockPos member : members) {
+                            if (change.section() == null || change.section().equals(SectionPos.of(member))) {
+                                pending.add(member);
+                            }
+                        }
+                    } else {
+                        pending.add(change.cell());
+                    }
+                }
+            });
+        }
+
+        List<BlockPos> read(ElevatorColumn column, ElevatorContraption contraption) {
+            if (!contraption.getGlobalColumn().equals(columnKey)) {
+                columnKey = contraption.getGlobalColumn();
+                pending.addAll(members);
+            }
+            Set<BlockPos> next = new HashSet<>(column.getContacts());
+            if (!members.equals(next)) {
+                valid.retainAll(next);
+                pending.retainAll(next);
+                next.removeAll(members);
+                pending.addAll(next);
+                members.clear();
+                members.addAll(column.getContacts());
+                watch.reshape(BlockWatch.Shape.cells(members));
+            }
+            for (BlockPos at : pending) {
+                if (level.hasChunkAt(at) && level.getBlockState(at).getBlock() instanceof ElevatorContactBlock
+                        && contraption.getGlobalColumn().equals(ElevatorContactBlock.getColumnCoords(level, at))) {
+                    valid.add(at);
+                } else {
+                    valid.remove(at);
+                }
+            }
+            pending.clear();
+            return valid.stream().filter(at -> level.hasChunkAt(at)
+                && !contraption.isTargetUnreachable(at.getY())).toList();
+        }
+    }
+
+    private static void closeContacts(AbstractContraptionEntity vehicle) {
+        Contacts contacts = CONTACTS.remove(vehicle);
+        if (contacts != null) {
+            contacts.watch.close();
+        }
+    }
+
     private ElevatorShafts() {
     }
 
@@ -61,6 +129,9 @@ public final class ElevatorShafts {
         if (event.getLevel() instanceof ServerLevel level) {
             var vehicles = VEHICLES.get(level);
             if (vehicles != null) {
+                if (event.getEntity() instanceof AbstractContraptionEntity vehicle) {
+                    closeContacts(vehicle);
+                }
                 vehicles.remove(event.getEntity());
                 if (vehicles.isEmpty()) {
                     VEHICLES.remove(level);
@@ -77,7 +148,10 @@ public final class ElevatorShafts {
 
     static void unload(LevelEvent.Unload event) {
         if (event.getLevel() instanceof ServerLevel level) {
-            VEHICLES.remove(level);
+            var vehicles = VEHICLES.remove(level);
+            if (vehicles != null) {
+                vehicles.forEach(ElevatorShafts::closeContacts);
+            }
             AREAS.remove(level);
         }
     }
@@ -92,16 +166,16 @@ public final class ElevatorShafts {
         for (var vehicle : vehicles) {
             if (!vehicle.isAlive()
                     || !(vehicle.getContraption() instanceof ElevatorContraption contraption)) {
+                closeContacts(vehicle);
                 continue;
             }
             ElevatorColumn column = ElevatorColumn.get(level, contraption.getGlobalColumn());
             if (column == null) {
+                closeContacts(vehicle);
                 continue;
             }
-            List<BlockPos> contacts = column.getContacts().stream()
-                .filter(at -> level.hasChunkAt(at) && !contraption.isTargetUnreachable(at.getY())
-                    && level.getBlockState(at).getBlock() instanceof ElevatorContactBlock
-                    && contraption.getGlobalColumn().equals(ElevatorContactBlock.getColumnCoords(level, at))).toList();
+            List<BlockPos> contacts = CONTACTS.computeIfAbsent(vehicle, ignored -> new Contacts(level))
+                .read(column, contraption);
             if (contacts.isEmpty()) {
                 continue;
             }

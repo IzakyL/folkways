@@ -11,6 +11,7 @@ import io.github.izakyl.folkways.core.equipment.api.GearSlot;
 import io.github.izakyl.folkways.core.equipment.api.GearSlots;
 import io.github.izakyl.folkways.core.card.api.notice.Notice;
 import io.github.izakyl.folkways.core.card.api.notice.Sentence;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
 import io.github.izakyl.folkways.core.inventory.api.InventorySnapshot;
 import io.github.izakyl.folkways.core.item.api.Goods;
@@ -50,13 +51,13 @@ final class EquipmentDesk {
     /** An entry's state for the assigned residents, worst first; the colour marks its slot. */
     enum State {
         NONE(0),
-        INVALID(0xFFB23A26),
+        INVALID(Inks.BAD),
         // Still counting: no mark rather than a wrong one.
         PENDING(0),
-        SHORT(0xFFB23A26),
-        TRANSIT(0xFFD69A1E),
-        NEED(0xFF8A7656),
-        HELD(0xFF4F8A2E);
+        SHORT(Inks.BAD),
+        TRANSIT(Inks.BUSY),
+        NEED(Inks.QUIET),
+        HELD(Inks.GOOD);
 
         final int color;
 
@@ -370,8 +371,8 @@ final class EquipmentDesk {
             footer = footer.copy().append(" · ").append(text("inventory_pending"));
         } else if (assigned > 0) {
             footer = footer.copy().append(" · ").append(text("short", short1).copy().withColor(
-                (short1 > 0 ? State.SHORT.color : 0xFF7D6748) & 0xFFFFFF)).append(" · ").append(text("transit", coming)
-                .copy().withColor((coming > 0 ? State.TRANSIT.color : 0xFF7D6748) & 0xFFFFFF));
+                (short1 > 0 ? State.SHORT.color : Inks.QUIET) & 0xFFFFFF)).append(" · ").append(text("transit", coming)
+                .copy().withColor((coming > 0 ? State.TRANSIT.color : Inks.QUIET) & 0xFFFFFF));
         }
         if (!EquipmentKits.problems(profile).isEmpty()) {
             footer = footer.copy().append(" · ").append(text("kit_inert").copy().withColor(State.SHORT.color
@@ -411,8 +412,8 @@ final class EquipmentDesk {
     }
 
     private static Component figure(String key, int value, boolean alert) {
-        return text("figure." + key).copy().withColor(0x7D6748).append(" ").append(Component.literal(
-            Integer.toString(value)).withColor(alert && value > 0 ? 0x9A3324 : 0x3B2A1A));
+        return text("figure." + key).copy().withColor(Inks.QUIET & 0xFFFFFF).append(" ").append(Component.literal(
+            Integer.toString(value)).withColor((alert && value > 0 ? Inks.BAD : Inks.TEXT) & 0xFFFFFF));
     }
 
     private CompoundTag row(HolderLookup.Provider registries, EquipmentProfile.Entry entry, int assigned) {

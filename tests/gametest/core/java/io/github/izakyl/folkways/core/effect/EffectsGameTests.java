@@ -12,6 +12,7 @@ import io.github.izakyl.folkways.core.build.BuildContent;
 import io.github.izakyl.folkways.vanilla.farming.FarmingContent;
 import io.github.izakyl.folkways.vanilla.pasture.PastureContent;
 import java.util.List;
+import io.github.izakyl.folkways.core.work.api.Workload;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -68,6 +69,16 @@ public final class EffectsGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void breakdownNamesSources(GameTestHelper helper) {
+        Effects effects = Effects.of(List.of(new Effects.Part("room/bedroom", Modifier.multiply(Stats.REST_RATE, 1.2))));
+        var breakdown = effects.breakdown(Stats.REST_RATE);
+        near(helper, breakdown.total(), 1.2, "bedroom recovery");
+        helper.assertValueEqual(breakdown.parts(), List.of(new Effects.Change("room/bedroom", "multiply", 1.2)),
+            "source and operation are preserved");
+        helper.succeed();
+    }
+
     // A change scoped to a trade bears on that trade's question alone; an unscoped one on every question.
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void aTradesChangeStaysInItsTrade(GameTestHelper helper) {
@@ -77,6 +88,18 @@ public final class EffectsGameTests {
         near(helper, effects.value(SPEED, TRADE), 2.2, "the trade's own question");
         near(helper, effects.value(SPEED, OTHER_TRADE), 1.1, "another trade's question");
         near(helper, effects.value(SPEED), 1.1, "a question about no trade");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void activityScope(GameTestHelper helper) {
+        var dig = Workload.DIG;
+        var effects = Effects.of(List.of(new Effects.Part("space/mine",
+            new Modifier.Multiply(SPEED, 1.06, Scope.activity(dig)))));
+        near(helper, effects.value(SPEED, TRADE, dig), 1.06, "digging");
+        near(helper, effects.value(SPEED, OTHER_TRADE, dig), 1.06, "other trade digging");
+        near(helper, effects.value(SPEED, TRADE, Workload.PLACE), 1, "placing");
+        near(helper, effects.value(SPEED, TRADE), 1, "no activity");
         helper.succeed();
     }
 

@@ -139,6 +139,11 @@ final class OrdersPresence implements HoldingKind, ColonyPanel {
     // The last refusal a delivery met, told on a request until goods arrive or the order goes.
     private final Map<Order.Key, RefusalKind> failed = new LinkedHashMap<>();
 
+    static boolean hasOrders(CompoundTag tag) {
+        return !tag.getList(TAG_ORDERS, net.minecraft.nbt.Tag.TAG_COMPOUND).isEmpty()
+            || !tag.getList(TAG_SHELVES, net.minecraft.nbt.Tag.TAG_COMPOUND).isEmpty();
+    }
+
     OrdersPresence(Colony colony) {
         this.colony = colony;
         this.sweeping = Cadence.claim(colony, SWEEP_TICKS);
@@ -466,10 +471,11 @@ final class OrdersPresence implements HoldingKind, ColonyPanel {
                 .map(store -> held(store, order.what())).orElse(0L);
             Filling delivery = filling.get(order.key());
             boolean begun = delivery != null && (delivery.begun() || colony.holder(delivery.id).isPresent());
-            Optional<Notice> stalled = Optional.ofNullable(failed.get(order.key())).map(Notice::of)
+            Optional<Component> stalled = Optional.ofNullable(failed.get(order.key()))
+                .map(why -> Notice.of(why).component())
                 .or(() -> stalls.stream().filter(stall -> stall.where().equals(order.into()))
                     .filter(stall -> stall.goods().map(goods -> Goods.overlap(goods, order.what())).orElse(true))
-                    .findFirst().map(ColonyStalls::notice));
+                    .findFirst().map(ColonyStalls::reason));
             found.add(new Orders.Request(order.into(), order.what(), order.high(), order.standing(), present,
                 onTheWay(order), begun, stalled));
         }

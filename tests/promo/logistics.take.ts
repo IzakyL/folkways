@@ -270,7 +270,7 @@ test("colony orders arrive through a Create logistics network", async ({}, testI
   }
 });
 
-const LEISURE = new Set(["idle", "folkways_vanilla:chatting", "folkways_vanilla:eating", "folkways_vanilla:sleeping"]);
+const LEISURE = new Set(["idle", "folkways_vanilla:eating", "folkways_vanilla:sleeping"]);
 
 const CREW = defineTask<Record<string, any>, Record<string, any>>({
   name: "folkways.promo.logistics-crew",

@@ -33,7 +33,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * The selection's command card at the bottom right, and the details window (seats, weapons, stock) it opens on
+ * The selection's bottom-right command card, and the details window (seats, weapons, stock) it opens on
  * demand. Both are LDLib2 windows laid over the overhead view; their widget is one of the overhead screen's
  * children, so LDLib2 adapters find them, and pointer input over them is routed to them before the RTS tool. A
  * selected facility's card is the dock's instead, which stands it in the world beside the facility.
@@ -47,7 +47,6 @@ final class UnitWindow {
     private static final float RIGHT = 2;
     private static final float BOTTOM = 2;
     private static final float GAP = 4;
-    private int inked;
 
     /** What a selection's command card is drawn from. */
     interface Panel {
@@ -197,11 +196,6 @@ final class UnitWindow {
                     drawn = null;
                 }
             });
-            // Over the view from above every window stands on the plate the world's cards stand on.
-            float opacity = Window.plateOpacity();
-            window.plate(true, opacity);
-            details.plate(true, opacity);
-            DeskTextures.overhead(root);
             root.addChildren(window.frame(), details.frame());
             desk = root;
             ui = new ModularUI(UI.of(root, List.of(
@@ -261,9 +255,6 @@ final class UnitWindow {
             return;
         }
         ui.tick();
-        if (++inked % 5 == 0) {
-            io.github.izakyl.folkways.core.card.client.CardInk.plate(desk);
-        }
         Set<UUID> selection = selection();
         if (selection.isEmpty() || selection.equals(dismissed)) {
             if (selection.isEmpty()) {
@@ -399,26 +390,29 @@ final class UnitWindow {
     private void place() {
         var mc = Minecraft.getInstance().getWindow();
         int width = mc.getGuiScaledWidth(), height = mc.getGuiScaledHeight();
-        float h = Math.min(panel.preferredHeight(), height - TOP - BOTTOM);
+        float floor = height - BOTTOM;
+        float h = Math.min(panel.preferredHeight(), Math.max(60, floor - TOP));
         float w = Math.min(panel.preferredWidth(), width - 2 * RIGHT);
-        float top = height - BOTTOM - h;
-        int key = Math.round(h) * 4096 + Math.round(w);
+        float left = Math.max(RIGHT, width - RIGHT - w);
+        float top = floor - h;
+        window.frame().setDisplay(window.isOpen());
+        details.frame().setDisplay(details.isOpen());
+        int key = Objects.hash(Math.round(left), Math.round(top), Math.round(h), Math.round(w));
         if (laidWidth != width || laidHeight != key) {
             laidWidth = width;
             laidHeight = key;
-            float left = Math.max(0, width - w - RIGHT);
             window.frame().layout(layout -> layout.left(left).top(top).width(w).height(h));
             laidDetails = -1;
         }
         if (detailPanel != null && details.isOpen()) {
-            float room = Math.max(60, top - GAP - TOP);
-            float dh = Math.min(detailPanel.preferredHeight(), room);
-            int detailKey = Math.round(dh) * 31 + Math.round(top);
+            float dw = Math.min(DETAILS_WIDTH, width - 2 * RIGHT);
+            float dh = Math.min(detailPanel.preferredHeight(), Math.max(60, top - GAP - TOP));
+            float dl = width - RIGHT - dw;
+            float dt = Math.max(TOP, top - GAP - dh);
+            int detailKey = Objects.hash(Math.round(dl), Math.round(dt), Math.round(dw), Math.round(dh));
             if (laidDetails != detailKey) {
                 laidDetails = detailKey;
-                float left = Math.max(0, width - DETAILS_WIDTH - RIGHT);
-                details.frame().layout(layout -> layout.left(left).top(top - GAP - dh).width(DETAILS_WIDTH)
-                    .height(dh));
+                details.frame().layout(layout -> layout.left(dl).top(dt).width(dw).height(dh));
             }
         }
     }
@@ -494,7 +488,7 @@ final class UnitWindow {
     List<ScreenRectangle> covered() {
         List<ScreenRectangle> covered = new java.util.ArrayList<>();
         for (Window open : new Window[] {window, details}) {
-            if (open != null && open.isOpen()) {
+            if (open != null && open.isOpen() && open.frame().isDisplayed()) {
                 UIElement frame = open.frame();
                 covered.add(new ScreenRectangle(Math.round(frame.getPositionX()), Math.round(frame.getPositionY()),
                     Math.round(frame.getSizeWidth()), Math.round(frame.getSizeHeight())));

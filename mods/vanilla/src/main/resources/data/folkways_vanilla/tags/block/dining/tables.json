@@ -1,4 +1,9 @@
 {
   "replace": false,
-  "values": []
+  "values": [
+    "minecraft:oak_fence",
+    "minecraft:spruce_fence",
+    "minecraft:oak_slab",
+    "minecraft:spruce_slab"
+  ]
 }

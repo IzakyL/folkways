@@ -75,6 +75,7 @@ public final class FishingContent {
     public static void declare(Declaring declaring) {
         declaring.vocation(SPEC.ordered(300).grouped(VocationGroup.GATHERING));
         declaring.colony(ID, scope -> {
+            scope.activeWhileHeld(FISHERY);
             FishingPresence state = new FishingPresence(scope.colony());
             scope.share(state);
             scope.tick(state::tick);

@@ -70,7 +70,9 @@ public final class Bodies {
         if (!(body.kind().growth() instanceof ResidentKind.Growth.Climbs)) {
             return;
         }
-        state(body).worked(vocation.id(), ticks, random);
+        double adjusted = ticks * body.effects().value(Stats.PROFICIENCY, vocation.id());
+        int whole = (int) adjusted;
+        state(body).worked(vocation.id(), whole + (adjusted > whole && random.nextDouble() < adjusted - whole ? 1 : 0), random);
         body.refreshEffects();
     }
 

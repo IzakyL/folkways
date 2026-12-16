@@ -29,6 +29,6 @@ abstract class EntityUpgradeMixin {
     private void folkways$stamp(CompoundTag raw, CallbackInfoReturnable<CompoundTag> callback) {
         Entity self = (Entity) (Object) this;
         RawUpgrades.stamp(callback.getReturnValue(),
-            RawUpgrades.ownId(BuiltInRegistries.ENTITY_TYPE.getKey(self.getType()).toString()));
+            RawUpgrades.ownId(BuiltInRegistries.ENTITY_TYPE.getKey(self.getType())));
     }
 }

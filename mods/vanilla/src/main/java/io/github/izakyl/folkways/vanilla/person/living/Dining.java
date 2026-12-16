@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person.living;
 
+import io.github.izakyl.folkways.core.work.support.WorkerTopics;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.inventory.api.InventorySnapshot;
@@ -13,14 +14,14 @@ import io.github.izakyl.folkways.core.work.api.Need;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.work.api.NodeSpec;
 import io.github.izakyl.folkways.core.work.api.Outcome;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.work.api.Urge;
 import io.github.izakyl.folkways.core.work.api.WorkEffort;
-import io.github.izakyl.folkways.core.work.api.WorkGesture;
+import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
-import io.github.izakyl.folkways.core.world.api.BlockChanges;
 import io.github.izakyl.folkways.core.world.api.Footing;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
@@ -48,6 +49,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Mob;
@@ -56,7 +58,6 @@ import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 // Furniture is surveyed once per colony sweep. Food stays in the real table or world block across reloads.
 final class Dining {
@@ -66,7 +67,10 @@ final class Dining {
     private final java.util.random.RandomGenerator random;
     private volatile List<Table> tables = List.of();
     private List<ZoneKey> geometry = List.of();
-    private final List<BlockChanges.Heard> watches = new ArrayList<>();
+    private record ZoneRef(ResourceKey<Level> dimension, UUID id) { }
+    private record ZoneSurvey(ZoneKey key, ServerLevel level, BlockWatch.Handle watch) { }
+    private final Map<ZoneRef, ZoneSurvey> watches = new HashMap<>();
+    private final Map<ZoneRef, List<Table>> surveyedTables = new HashMap<>();
     private boolean geometryDirty = true;
     private final Map<WorldPos, Servings> servings = new HashMap<>();
     private final Map<WorldPos, UUID> seats = new ConcurrentHashMap<>();
@@ -80,6 +84,7 @@ final class Dining {
     static final int MAX_DINING_ZONE_CELLS = 4096;
     record Table(ServerLevel level, UUID zone, BlockPos at, ItemSpec food, int target,
                  Set<BlockPos> tops, List<Seat> seats, List<BlockPos> approaches, boolean display, boolean provider) { }
+    private static final int PLACED = -1;
     private record Portion(WorldPos at, int slot) { }
     private record Choice(Table table, Seat seat, int slot, InventorySnapshot.Version version, ItemStack expected) { }
     private record Servings(InventorySnapshot.Version version, ItemSpec menu, List<Integer> slots) { }
@@ -109,21 +114,28 @@ final class Dining {
             }
         }
         List<ZoneKey> next = geometry(server);
-        if (!geometryDirty && geometry.equals(next)) {
+        if (!geometryDirty && geometry.equals(next) && !DiningTables.unknownGeometry()) {
             supplies.observe();
             return;
         }
         geometryDirty = false;
         geometry = next;
-        watches.forEach(BlockChanges.Heard::close);
-        watches.clear();
-        for (ColonyView view : colony.views(server)) {
-            for (ZoneView zone : Fronts.of(colony).zonesIn(view.level())) {
-                if (!zone.delegation().equals(LivingContent.DINING) || zone.cells().isEmpty()
-                        || zone.cells().size() > MAX_DINING_ZONE_CELLS) { continue; }
-                var box = BoundingBox.encapsulatingPositions(zone.cells()).orElseThrow().inflatedBy(3);
-                watches.add(BlockChanges.listen(view.level(), box, at -> geometryDirty = true));
+        Set<ZoneRef> active = new HashSet<>();
+        for (ZoneKey key : next) {
+            if (!key.cells().isEmpty() && key.cells().size() <= MAX_DINING_ZONE_CELLS) {
+                active.add(new ZoneRef(key.dimension(), key.id()));
             }
+        }
+        watches.entrySet().removeIf(entry -> {
+            if (active.contains(entry.getKey())) {
+                return false;
+            }
+            entry.getValue().watch().close();
+            surveyedTables.remove(entry.getKey());
+            return true;
+        });
+        if (DiningTables.unknownGeometry()) {
+            surveyedTables.clear();
         }
         supplies.refresh(server);
         supplies.observe();
@@ -133,45 +145,38 @@ final class Dining {
             ServerLevel level = view.level();
             for (ZoneView zone : Fronts.of(colony).zonesIn(level)) {
                 if (!zone.delegation().equals(LivingContent.DINING)) { continue; }
-                Optional<ItemSpec> food = zone.settings().items(LivingContent.DINING_FOOD.key());
-                if (food.isEmpty()) { continue; }
-                Set<BlockPos> candidates = tableCells(level, zone);
-                Set<BlockPos> remaining = new HashSet<>(candidates);
-                while (!remaining.isEmpty()) {
-                    BlockPos first = remaining.iterator().next();
-                    Set<BlockPos> tops = component(first, candidates);
-                    remaining.removeAll(tops);
-                    if (tops.size() > MAX_TABLE_CELLS || tops.stream().anyMatch(at -> seen.contains(WorldPos.of(level, at)))) { continue; }
-                    var chairs = new LinkedHashMap<BlockPos, Seat>();
-                    for (BlockPos at : tops) for (Direction side : Direction.Plane.HORIZONTAL) {
-                        BlockPos chair = at.relative(side);
-                        if (tops.contains(chair) || !includes(zone, chair) || !level.isLoaded(chair)
-                                || !DiningTables.chair(level, chair)) { continue; }
-                        // Every physical chair appears once, even when it borders several table cells.
-                        for (Direction aisle : Direction.Plane.HORIZONTAL) {
-                            BlockPos approach = chair.relative(aisle);
-                            if (!tops.contains(approach) && level.isLoaded(approach)
-                                    && Footing.withFeetAt(level, approach) && level.getFluidState(approach).isEmpty()) {
-                                chairs.putIfAbsent(chair.immutable(), new Seat(chair.immutable(), approach.immutable())); break;
-                            }
-                        }
+                ZoneRef ref = new ZoneRef(level.dimension(), zone.id());
+                ZoneKey key = next.stream().filter(candidate -> candidate.dimension().equals(ref.dimension())
+                    && candidate.id().equals(ref.id())).findFirst().orElse(null);
+                if (key == null || zone.cells().isEmpty() || zone.cells().size() > MAX_DINING_ZONE_CELLS) {
+                    continue;
+                }
+                ZoneSurvey previous = watches.get(ref);
+                if (previous == null || previous.level() != level) {
+                    if (previous != null) {
+                        previous.watch().close();
                     }
-                    if (!chairs.isEmpty()) {
-                        List<Seat> seats = List.copyOf(chairs.values());
-                        Set<BlockPos> approaches = new HashSet<>();
-                        seats.forEach(seat -> approaches.add(seat.approach));
-                        for (BlockPos at : tops) for (Direction side : Direction.Plane.HORIZONTAL) {
-                            BlockPos edge = at.relative(side);
-                            if (!tops.contains(edge) && level.isLoaded(edge) && Footing.withFeetAt(level, edge)
-                                    && level.getFluidState(edge).isEmpty()) approaches.add(edge.immutable());
-                        }
-                        for (BlockPos at : tops) {
-                            seen.add(WorldPos.of(level, at));
-                            found.add(new Table(level, zone.id(), at, food.get(),
-                                Math.clamp(zone.settings().count(LivingContent.DINING_SERVINGS.key()), 1, 4),
-                                tops, seats, List.copyOf(approaches), DiningTables.inventory(level, at).isPresent(),
-                                Containers.at(level, at).isEmpty()));
-                        }
+                    var watch = BlockWatch.immediate(level, shape(zone), DiningTables.geometryInterest(),
+                        changes -> invalidate(ref));
+                    watches.put(ref, new ZoneSurvey(key, level, watch));
+                    surveyedTables.remove(ref);
+                } else if (!previous.key().equals(key)) {
+                    if (!previous.key().cells().equals(key.cells())) {
+                        previous.watch().reshape(shape(zone));
+                    }
+                    watches.put(ref, new ZoneSurvey(key, level, previous.watch()));
+                    surveyedTables.remove(ref);
+                }
+                List<Table> local = surveyedTables.computeIfAbsent(ref, ignored -> survey(level, zone));
+                Set<Set<BlockPos>> rejected = new HashSet<>();
+                for (Table table : local) {
+                    if (seen.contains(WorldPos.of(level, table.at()))) {
+                        rejected.add(table.tops());
+                    }
+                }
+                for (Table table : local) {
+                    if (!rejected.contains(table.tops()) && seen.add(WorldPos.of(level, table.at()))) {
+                        found.add(table);
                     }
                 }
             }
@@ -183,7 +188,7 @@ final class Dining {
             }
         }
         tables = List.copyOf(found);
-        servings.clear();
+        servings.keySet().retainAll(tables.stream().map(table -> WorldPos.of(table.level, table.at)).toList());
         for (ServerLevel level : server.getAllLevels()) {
             colony.inventory().observe(DiningInventory.ID, level, tables.stream()
                 .filter(table -> table.level == level && table.display && !table.provider)
@@ -194,6 +199,108 @@ final class Dining {
                 .sorted(Comparator.comparing(at -> at.toString())).toList(), complete(level));
         }
         refills.keySet().removeIf(refill -> tables.stream().noneMatch(table -> refill.equals(refill(table, refill.portion.slot))));
+    }
+
+    private static BlockWatch.Shape shape(ZoneView zone) {
+        Set<BlockPos> dependencies = new HashSet<>();
+        int adapter = DiningTables.geometryRadius() - 3;
+        for (BlockPos mark : zone.cells()) {
+            for (BlockPos furniture : List.of(mark, mark.above())) {
+                BlockPos.betweenClosed(furniture.offset(-adapter, -adapter, -adapter),
+                    furniture.offset(adapter, adapter, adapter)).forEach(at -> dependencies.add(at.immutable()));
+                for (Direction side : Direction.Plane.HORIZONTAL) {
+                    BlockPos adjacent = furniture.relative(side);
+                    footingReads(dependencies, adjacent);
+                    if (includes(zone, adjacent)) {
+                        for (Direction aisle : Direction.Plane.HORIZONTAL) {
+                            footingReads(dependencies, adjacent.relative(aisle));
+                        }
+                    }
+                }
+            }
+        }
+        return BlockWatch.Shape.cells(dependencies);
+    }
+
+    private static void footingReads(Set<BlockPos> cells, BlockPos feet) {
+        cells.add(feet.below());
+        cells.add(feet);
+        cells.add(feet.above());
+    }
+
+    private void invalidate(ZoneRef zone) {
+        surveyedTables.remove(zone);
+        for (Table table : tables) {
+            if (table.zone().equals(zone.id()) && table.level().dimension().equals(zone.dimension())) {
+                servings.remove(WorldPos.of(table.level(), table.at()));
+            }
+        }
+        geometryDirty = true;
+    }
+
+    private List<Table> survey(ServerLevel level, ZoneView zone) {
+        List<Table> found = new ArrayList<>();
+        Optional<ItemSpec> food = zone.settings().items(LivingContent.DINING_FOOD.key());
+        if (food.isEmpty()) {
+            return List.of();
+        }
+        Set<BlockPos> candidates = tableCells(level, zone);
+        Set<BlockPos> remaining = new HashSet<>(candidates);
+        while (!remaining.isEmpty()) {
+            BlockPos first = remaining.iterator().next();
+            Set<BlockPos> tops = component(first, candidates);
+            remaining.removeAll(tops);
+            if (tops.size() > MAX_TABLE_CELLS) {
+                continue;
+            }
+            var chairs = new LinkedHashMap<BlockPos, Seat>();
+            for (BlockPos at : tops) {
+                for (Direction side : Direction.Plane.HORIZONTAL) {
+                    BlockPos chair = at.relative(side);
+                    if (tops.contains(chair) || !includes(zone, chair) || !level.isLoaded(chair)
+                            || !DiningTables.chair(level, chair)) {
+                        continue;
+                    }
+                    // Every physical chair appears once, even when it borders several table cells.
+                    // Prefer the aisle directly behind the chair, not the gap shared with
+                    // another chair along the same table. Side approaches still work against walls.
+                    var aisles = new ArrayList<Direction>();
+                    aisles.add(side);
+                    for (Direction aisle : Direction.Plane.HORIZONTAL) {
+                        if (aisle != side) { aisles.add(aisle); }
+                    }
+                    for (Direction aisle : aisles) {
+                        BlockPos approach = chair.relative(aisle);
+                        if (!tops.contains(approach) && level.isLoaded(approach)
+                                && Footing.withFeetAt(level, approach) && level.getFluidState(approach).isEmpty()) {
+                            chairs.putIfAbsent(chair.immutable(), new Seat(chair.immutable(), approach.immutable()));
+                            break;
+                        }
+                    }
+                }
+            }
+            if (!chairs.isEmpty()) {
+                List<Seat> seats = List.copyOf(chairs.values());
+                Set<BlockPos> approaches = new HashSet<>();
+                seats.forEach(seat -> approaches.add(seat.approach));
+                for (BlockPos at : tops) {
+                    for (Direction side : Direction.Plane.HORIZONTAL) {
+                        BlockPos edge = at.relative(side);
+                        if (!tops.contains(edge) && level.isLoaded(edge) && Footing.withFeetAt(level, edge)
+                                && level.getFluidState(edge).isEmpty()) {
+                            approaches.add(edge.immutable());
+                        }
+                    }
+                }
+                for (BlockPos at : tops) {
+                    found.add(new Table(level, zone.id(), at, food.get(),
+                        Math.clamp(zone.settings().count(LivingContent.DINING_SERVINGS.key()), 1, 4),
+                        tops, seats, List.copyOf(approaches), DiningTables.inventory(level, at).isPresent(),
+                        Containers.at(level, at).isEmpty()));
+                }
+            }
+        }
+        return List.copyOf(found);
     }
 
     private boolean unavailable(ServerLevel level, BlockPos at) {
@@ -220,8 +327,9 @@ final class Dining {
                 if (!zone.delegation().equals(LivingContent.DINING)) { continue; }
                 Set<Long> chunks = new HashSet<>();
                 for (BlockPos cell : zone.cells()) {
-                    for (int x = (cell.getX() - 3) >> 4; x <= (cell.getX() + 3) >> 4; x++) {
-                        for (int z = (cell.getZ() - 3) >> 4; z <= (cell.getZ() + 3) >> 4; z++) {
+                    int radius = DiningTables.geometryRadius();
+                    for (int x = (cell.getX() - radius) >> 4; x <= (cell.getX() + radius) >> 4; x++) {
+                        for (int z = (cell.getZ() - radius) >> 4; z <= (cell.getZ() + radius) >> 4; z++) {
                             if (view.level().hasChunk(x, z)) { chunks.add(ChunkPos.asLong(x, z)); }
                         }
                     }
@@ -277,8 +385,12 @@ final class Dining {
                 continue;
             }
             int count = table.display ? display.slots().size() : 1;
+            int target = table.display ? Math.min(table.target, count) : 1;
+            int remaining = table.display && placedServing(table).isPresent()
+                ? target - 1 - (int) display.slots().stream().limit(target)
+                    .filter(slot -> !slot.stackCopy().isEmpty()).count() : target;
             for (int slot = 0; slot < count; slot++) {
-                if (slot >= (table.display ? Math.min(table.target, count) : 1)) { continue; }
+                if (slot >= target || remaining <= 0) { continue; }
                 List<ItemSpec> accepted = accepted(table);
                 if (accepted.isEmpty()) { continue; }
                 if (table.display ? !display.slots().get(slot).stackCopy().isEmpty()
@@ -289,7 +401,8 @@ final class Dining {
                 // Keep that choice through repeated sweeps until this physical serving is delivered.
                 ItemSpec food = refills.compute(refill, (key, chosen) -> chosen != null && accepted.contains(chosen)
                     ? chosen : accepted.get(random.nextInt(accepted.size())));
-                wanted.add(Grown.of(new SetTable(table, slot, food, table.display ? display.version() : null)));
+                wanted.add(Grown.of(new SetTable(table, slot, food, table.display ? display.version() : null)).atFacility(table.zone));
+                remaining--;
             }
         }
         refills.keySet().removeIf(refill -> refill.portion.at.in(view.level())
@@ -336,24 +449,28 @@ final class Dining {
             var display = snapshot.store(WorldPos.of(level, table.at)).orElse(null);
             if (table.display && (display == null || display.state() != InventorySnapshot.State.OBSERVED)) {
                 colony.inventory().ensureObserved(Stash.at(WorldPos.of(level, table.at)));
-                continue;
+                display = null;
             }
-            List<Integer> candidates = table.display ? servingSlots(table, display) : List.of(0);
+            List<Integer> candidates = new ArrayList<>();
+            candidates.add(PLACED);
+            if (display != null && table.display) { candidates.addAll(servingSlots(table, display)); }
             for (int slot : candidates) {
                 if (portions.containsKey(new Portion(WorldPos.of(level, table.at), slot))) { continue; }
-                Optional<DiningFoods.Serving> serving = table.display
-                    ? serving(table, display.slots().get(slot).stackCopy(), who) : serving(table, slot, who);
+                Optional<DiningFoods.Serving> serving = slot == PLACED
+                    ? serving(table, slot, who) : serving(table, display.slots().get(slot).stackCopy(), who);
                 if (serving.isEmpty() || !living.wouldEat(who.resident().id(), serving.get().food())) { continue; }
                 for (Seat seat : table.seats) {
                     if (!seats.containsKey(WorldPos.of(level, seat.chair))
                             && DiningTables.available(level, seat.chair, who.body())) {
-                        choices.add(new Choice(table, seat, slot, table.display ? display.version() : null,
-                            table.display ? display.slots().get(slot).stackCopy() : ItemStack.EMPTY));
+                        choices.add(new Choice(table, seat, slot, slot == PLACED ? null : display.version(),
+                            slot == PLACED ? ItemStack.EMPTY : display.slots().get(slot).stackCopy()));
                     }
                 }
             }
         }
-        choices.sort(Comparator.comparingDouble(choice -> choice.seat.approach.distSqr(from)));
+        choices.sort(Comparator.comparingDouble((Choice choice) -> choice.seat.approach.distSqr(from))
+            .thenComparingDouble(choice -> choice.seat.chair.distSqr(from))
+            .thenComparingDouble(choice -> choice.table.at.distSqr(choice.seat.chair)));
         return choices;
     }
 
@@ -379,16 +496,12 @@ final class Dining {
     }
 
     private Optional<DiningFoods.Serving> serving(Table table, int slot, Worker who) {
-        Optional<Container> display = DiningTables.inventory(table.level, table.at);
-        if (display.isPresent()) {
-            if (slot >= display.get().getContainerSize()) { return Optional.empty(); }
-            ItemStack stack = display.get().getItem(slot);
-            FoodProperties food = stack.isEmpty() ? null : stack.getFoodProperties(who.body());
-            return food == null || !Goods.matches(stack, table.food) ? Optional.empty()
-                : Optional.of(new DiningFoods.Serving(stack.copyWithCount(1), food));
+        if (slot == PLACED) {
+            return placedServing(table);
         }
-        return DiningFoods.serving(table.level, table.at.above())
-            .filter(portion -> Goods.matches(portion.item(), table.food));
+        return DiningTables.inventory(table.level, table.at)
+            .filter(display -> slot < display.getContainerSize())
+            .flatMap(display -> serving(table, display.getItem(slot), who));
     }
 
     private boolean current(Table table) {
@@ -445,8 +558,25 @@ final class Dining {
             .map(stack -> ItemSpec.of(BuiltInRegistries.ITEM.getKey(stack.getItem()))).toList();
     }
 
-    private static int foodSlots(Table table) {
-        return DiningTables.inventory(table.level, table.at).map(display -> Math.min(table.target, display.getContainerSize())).orElse(1);
+    private static Optional<DiningFoods.Serving> placedServing(Table table) {
+        return DiningFoods.serving(table.level, table.at.above())
+            .filter(portion -> Goods.matches(portion.item(), table.food));
+    }
+
+    private static boolean displayFull(Table table, Container display) {
+        if (placedServing(table).isEmpty()) { return false; }
+        // A placed meal counts as one serving, independently of the native slots.
+        int count = 1;
+        for (int slot = 0; slot < Math.min(table.target, display.getContainerSize()); slot++) {
+            if (!display.getItem(slot).isEmpty()) { count++; }
+        }
+        return count >= table.target;
+    }
+
+    private Direction dishFacing(Table table) {
+        BlockPos chair = table.seats.stream().filter(seat -> valid(table, seat))
+            .min(Comparator.comparingDouble(seat -> seat.chair.distSqr(table.at))).orElseThrow().chair;
+        return Direction.getNearest(chair.getX() - table.at.getX(), 0, chair.getZ() - table.at.getZ());
     }
 
     private static boolean unsafe(Mob body) {
@@ -476,8 +606,9 @@ final class Dining {
             DiningInventory.update(colony, level, List.of(), true);
         });
         DiningInventory.forget(colony);
-        watches.forEach(BlockChanges.Heard::close);
+        watches.values().forEach(watch -> watch.watch().close());
         watches.clear();
+        surveyedTables.clear();
         geometry = List.of();
         geometryDirty = true;
         servings.clear();
@@ -673,7 +804,7 @@ final class Dining {
                 return new Outcome.Done(List.of(), List.of(), Optional.empty(), back);
             }
             Optional<Container> display = DiningTables.inventory(level, table.at);
-            if (display.isPresent() ? slot >= display.get().getContainerSize() || slot >= foodSlots(table)
+            if (display.isPresent() ? slot >= display.get().getContainerSize() || slot >= table.target || displayFull(table, display.get())
                     || !display.get().getItem(slot).isEmpty() : !level.getBlockState(table.at.above()).isAir()) {
                 if (observed != null) {
                     colony.inventoryFeedback().stale(Stash.at(WorldPos.of(level, table.at)), observed);
@@ -684,9 +815,12 @@ final class Dining {
                 if (stack.isEmpty() || !Goods.matches(stack, food)) { continue; }
                 if (display.isPresent()) {
                     if (!edible(stack, who.body()) || !display.get().canPlaceItem(slot, stack)) { continue; }
-                    display.get().setItem(slot, stack.copyWithCount(1));
-                    display.get().setChanged();
-                    colony.inventoryFeedback().changed(Stash.at(WorldPos.of(level, table.at)));
+                    ItemStack actual = stack.copyWithCount(1);
+                    if (!DiningTables.placeFood(level, table.at, actual, dishFacing(table))) {
+                        display.get().setItem(slot, actual);
+                        display.get().setChanged();
+                        colony.inventoryFeedback().changed(Stash.at(WorldPos.of(level, table.at)));
+                    }
                     stack.shrink(1);
                 } else {
                     ItemStack actual = stack.copyWithCount(1);
@@ -766,7 +900,7 @@ final class Dining {
             try {
                 Optional<Container> display = DiningTables.inventory(level, choice.table.at);
                 Outcome outcome;
-                if (display.isPresent()) {
+                if (choice.slot != PLACED && display.isPresent()) {
                     outcome = EatAction.consume(level, eater, living, display.get(), choice.slot);
                     colony.inventoryFeedback().changed(Stash.at(WorldPos.of(level, choice.table.at)));
                 } else {
@@ -775,9 +909,11 @@ final class Dining {
                     outcome = new Outcome.Done(List.of(), left, Optional.empty());
                 }
                 if (outcome instanceof Outcome.Done) {
+                    WorkerTopics.items(level, eater, ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "dined"), WorldPos.of(level, choice.table.at),
+                        List.of(portion.get().item().copyWithCount(1)));
                     served = true;
                     living.dined(eater.resident().id(), level.getGameTime(),
-                        living.roomTier(level, choice.table.at, "dining"));
+                        living.diningMood(level, choice.table.at));
                 }
                 return outcome;
             } finally { finish(); }

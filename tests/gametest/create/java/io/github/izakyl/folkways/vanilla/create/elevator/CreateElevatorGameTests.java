@@ -107,6 +107,21 @@ public final class CreateElevatorGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 200)
+    public static void invalidatedUpperContactShrinksTheShaft(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var f = fixture(helper);
+        BlockPos upper = f.deck.offset(2, 6, 2);
+        BlockPos contact = f.deck.offset(5, 8, 2);
+        helper.startSequence().thenWaitUntil(() ->
+            helper.assertTrue(Keepouts.forbidden(level, upper), "the upper floor starts in the shaft"))
+            .thenExecute(() -> level.setBlockAndUpdate(contact,
+                create("elevator_contact").setValue(DirectionalBlock.FACING, Direction.EAST)))
+            .thenWaitUntil(() -> helper.assertFalse(Keepouts.forbidden(level, upper),
+                "a contact facing away no longer contributes an upper shaft floor"))
+            .thenExecute(f.cleanup).thenSucceed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 200)
     public static void ordinaryWalkingAvoidsTheWholeShaftWhileOnlyThisStoppedDeckCanBeEntered(GameTestHelper helper) {
         var level = helper.getLevel();
         var f = fixture(helper);

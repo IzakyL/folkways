@@ -178,7 +178,7 @@ test("view from above: the district tool's brush, eraser and line, a conflict to
       .toBeTruthy();
     await park();
     await run.shot(client, "03-district-card", {
-      subject: "The residential district painted, its lots laid out on the ground and its card docked down the right",
+      subject: "The residential district painted, its lots laid out on the ground and its card standing beside the district",
       worldState: { kind: "residential" },
       hard: true,
     });
@@ -263,9 +263,11 @@ test("view from above: the district tool's brush, eraser and line, a conflict to
 
     // A right of way is set down as a line: a corner clicked at each end, then finished. It runs beside the
     // district's own street, which a road along it would share rather than cross. It cuts through the residential
-    // district regardless of the base overlap setting.
+    // district once Paint over districts is enabled.
     await press("Road");
-    await waitForButton(client, OVERRIDE, false);
+    await waitForButton(client, OVERRIDE, true);
+    await press(OVERRIDE);
+    await settle(5);
     await park();
     const [north, south] = await onScreen(cell(5, -9), cell(5, 9));
     for (const corner of [north, south]) {

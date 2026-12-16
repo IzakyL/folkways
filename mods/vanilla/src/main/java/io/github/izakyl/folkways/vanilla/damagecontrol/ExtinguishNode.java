@@ -13,7 +13,7 @@ import io.github.izakyl.folkways.core.work.api.Outcome;
 import io.github.izakyl.folkways.core.work.api.Readiness;
 import io.github.izakyl.folkways.core.work.api.Recourse;
 import io.github.izakyl.folkways.core.world.api.Stances;
-import io.github.izakyl.folkways.core.work.api.WorkGesture;
+import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
@@ -54,6 +54,11 @@ final class ExtinguishNode implements Node {
     private ChunkPos heldChunk;
 
     ExtinguishNode(WorldPos target, UUID worker, SuppressionMethod.Plan plan, Incidents incidents,
+            BooleanSupplier enabled, Consumer<ExtinguishNode> stopped, Consumer<ServerLevel> changed) {
+        this(target, worker, null, plan, incidents, enabled, stopped, changed);
+    }
+
+    ExtinguishNode(WorldPos target, UUID worker, UUID facility, SuppressionMethod.Plan plan, Incidents incidents,
         BooleanSupplier enabled, Consumer<ExtinguishNode> stopped, Consumer<ServerLevel> changed) {
         this.changed = changed;
         this.stopped = stopped;
@@ -63,13 +68,16 @@ final class ExtinguishNode implements Node {
         this.enabled = enabled;
         this.plan = plan;
         destinations = plan.destinations();
-        spec = NodeSpec.of(UUID.randomUUID(), DamageControlContent.ID, new WorkSite.AtBlock(target),
+        var builder = NodeSpec.of(UUID.randomUUID(), DamageControlContent.ID, new WorkSite.AtBlock(target),
             plan.stances(), (Workload.Continuous) this::advance)
             .vocation(DamageControlContent.trade())
             .gesture(WorkGesture.SWING)
             .focus(target.cell())
-            .doing(DamageControlContent.EXTINGUISHING)
-            .done();
+            .doing(DamageControlContent.EXTINGUISHING);
+        if (facility != null) {
+            builder.facility(facility);
+        }
+        spec = builder.done();
     }
 
     @Override

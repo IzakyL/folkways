@@ -19,19 +19,23 @@ public final class CardPlaces {
     private CardPlaces() {
     }
 
-    /** Where the card it wears stands; empty when its site is not in this level. */
     public static Optional<Vec3> info(ServerLevel level, Facility facility) {
-        return place(level, facility.site(), facility.extent(level), facility.card().places().info());
+        return at(level, facility, Card.Side.BUILD, Card.Face.INFO);
     }
 
-    /** Where the card that works it stands; empty when its site is not in this level. */
     public static Optional<Vec3> control(ServerLevel level, Facility facility) {
-        return control(level, facility.site(), facility.extent(level), facility.card().places());
+        return at(level, facility, Card.Side.CONTROL, Card.Face.CONTROL);
     }
 
-    /** Where the card that works a facility with this site, body and card stands, as a client can tell it too. */
-    public static Optional<Vec3> control(Level level, WorldPos site, FacilityExtent extent, Card.Places places) {
-        return place(level, site, extent, places.control());
+    /** Where a declared face stands, in storage coordinates. */
+    public static Optional<Vec3> at(ServerLevel level, Facility facility, Card.Side side, Card.Face face) {
+        return at(level, facility.site(), facility.extent(level), facility.card().places(), side, face);
+    }
+
+    /** The same placement from a client-side facility snapshot. */
+    public static Optional<Vec3> at(Level level, WorldPos site, FacilityExtent extent, Card.Places places,
+            Card.Side side, Card.Face face) {
+        return place(level, site, extent, places.at(side, face));
     }
 
     private static Optional<Vec3> place(Level level, WorldPos site, FacilityExtent extent, Optional<Vec3> declared) {

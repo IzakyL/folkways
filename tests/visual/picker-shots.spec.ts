@@ -66,7 +66,7 @@ test("item picker states", async ({}, testInfo) => {
     await client.run(OPEN_SELECTOR);
     await settle();
     await input.move(client, { x: 0, y: 0 });
-    await shot("00-independent-placeholder", "Independent selector: the empty search field displays its parchment-colored placeholder");
+    await shot("00-independent-placeholder", "Independent selector: the empty search field displays its grey placeholder");
     await hoverElement(client, { id: "folkways.selector.search" }, { hoverFrames: 15 });
     await shot("00-independent-search-help", "Independent selector: search syntax help tooltip over the empty search field");
     await click("folkways.selector.close");
@@ -101,6 +101,7 @@ test("item picker states", async ({}, testInfo) => {
     await shot("05-folder-ticked", "The #arrows folder ticked: one rule, @minecraft #minecraft:arrows, its count filled");
 
     await type("@minecraft *_planks");
+    await input.move(client, { x: 0, y: 0 });
     await shot("06-search", "A search: mod, and a pattern over ids; Add as a rule shows how many it takes in");
 
     await click("folkways.selector.add_rule");
@@ -144,7 +145,7 @@ test("item picker states", async ({}, testInfo) => {
     await click("folkways.card.choice.product.minecraft:honeycomb");
     await settle(5);
     await input.move(client, { x: 0, y: 0 });
-    await shot("12a-inline-choice", "An apiary's product, two short options: inline tags, Honeycomb pressed in and inked red after one press");
+    await shot("12a-inline-choice", "An apiary's product, two short options: inline tags, Honeycomb chosen with a green selection line after one press");
     // A longer one, a farm's crop, opens the picker beside the card, leaving the card in sight.
     const farm = fixtures.zones.find(zone => zone.type === "folkways_vanilla:farm");
     if (!farm) throw new Error("The farm fixture is missing");
@@ -170,6 +171,7 @@ test("item picker states", async ({}, testInfo) => {
     await settle();
     await client.run(OPEN_SELECTOR);
     await settle();
+    await client.run(QUIET_TOASTS);
     await shot("14-phone-items", "The full item registry at a phone-narrow GUI scale stays inside the screen");
     await click("folkways.selector.close");
     run.expectTaken(["00-independent-placeholder", "00-independent-search-help", "01-many-tree", "02-mod-open",

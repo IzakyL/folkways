@@ -55,6 +55,27 @@ public interface Body {
         return perks().effects();
     }
 
+    default java.util.List<net.minecraft.resources.ResourceLocation> innateTraitIds() {
+        return java.util.List.of();
+    }
+
+    record WorkIdentity(ResourceLocation trade, ResourceLocation doing, Optional<UUID> facility) {
+    }
+
+    default void activeWork(Optional<WorkIdentity> work) {
+    }
+
+    default void completedWork(WorkIdentity work) {
+    }
+
+    default Optional<com.google.gson.JsonObject> relationships() {
+        return Optional.empty();
+    }
+
+    default Optional<com.google.gson.JsonObject> moodExplanation() {
+        return Optional.empty();
+    }
+
     default Optional<Doing> doing() {
         return state().doing();
     }
@@ -106,6 +127,9 @@ public interface Body {
         Bodies.carry(this);
     }
 
+    default void workGesture(WorkGesture gesture) {
+    }
+
     default void presentHeldItem(ItemStack copy) {
     }
 
@@ -113,5 +137,9 @@ public interface Body {
     }
 
     default void presentCastLine(Optional<BlockPos> cell) {
+    }
+
+    // The cell a gathering hand reaches for, so the body can show whether it reaches up, ahead or down.
+    default void presentReach(Optional<BlockPos> cell) {
     }
 }

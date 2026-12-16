@@ -511,6 +511,27 @@ public final class PastureBreedingGameTests {
     // A closed ring of fence, gate open or shut, is one pen of the ground inside it. A gap, ground marked out beyond
     // the fence, or a fence across the marked ground each leave something other than one pen.
     @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void cachedEnclosureObservesAnOpenedBoundary(GameTestHelper helper) {
+        Rig rig = new Rig(helper);
+        try {
+            rig.herd.begin();
+            rig.herd.reconcile(rig.view(), rig.front(), new ArrayList<>());
+            rig.herd.settle(rig.level.getGameTime());
+            helper.assertTrue(rig.herd.enclosure(rig.zone.id()).orElseThrow().fenced(), "initial pen is closed");
+            rig.level.setBlockAndUpdate(rig.floor.offset(4, 1, 0), Blocks.AIR.defaultBlockState());
+            rig.herd.begin();
+            rig.herd.reconcile(rig.view(), rig.front(), new ArrayList<>());
+            rig.herd.settle(rig.level.getGameTime());
+            helper.assertTrue(rig.herd.enclosure(rig.zone.id()).orElseThrow().shape() == Enclosure.Shape.OPEN,
+                "a block write outside the marked floor opens the cached enclosure");
+        } finally {
+            rig.herd.close();
+            rig.clear();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void theFenceDecidesWhetherTheMarkedGroundIsOnePen(GameTestHelper helper) {
         Rig closed = new Rig(helper);
         Enclosure pen = closed.survey();

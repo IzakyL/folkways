@@ -22,6 +22,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
@@ -33,7 +34,18 @@ public final class WarfareIntegration {
 
     public static void install(IEventBus bus) {
         bus.addListener(Declaring.class, event -> Vehicles.register(WarfareVehicles.provider()));
-        LandingSites.registerFacilities(VehicleCatapults::scan);
+        LandingSites.registerFacilities(new LandingSites.Facilities() {
+            @Override
+            public List<LandingSites.Catapult> catapults(ServerLevel level,
+                                                        LandingSites.Site runway) {
+                return VehicleCatapults.scan(level, runway);
+            }
+
+            @Override
+            public void retain(ServerLevel level, List<LandingSites.Site> sites) {
+                VehicleCatapults.retain(level, sites);
+            }
+        });
         RuntimeFacilities.register(WarfareIntegration::facility);
         Controls.register(WarfareDrive.ID, Controls.SPECIFIC, WarfareDrive::at);
         Controls.register(WarfareMount.ID, Controls.SPECIFIC, WarfareMount::at);
@@ -43,6 +55,8 @@ public final class WarfareIntegration {
             return found;
         });
         Seating.register(WarfareSeating.ID, Seating.SPECIFIC, new WarfareSeating());
+        NeoForge.EVENT_BUS.addListener(VehicleCatapults::tick);
+        NeoForge.EVENT_BUS.addListener(VehicleCatapults::unload);
         NeoForge.EVENT_BUS.addListener(WarfareVehicles::tick);
         NeoForge.EVENT_BUS.addListener(WarfareVehicles::left);
         NeoForge.EVENT_BUS.addListener(WarfareWeapons::ticked);

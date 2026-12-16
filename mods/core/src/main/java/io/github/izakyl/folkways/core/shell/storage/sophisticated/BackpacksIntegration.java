@@ -12,6 +12,7 @@ public final class BackpacksIntegration {
     }
 
     public static void install() {
+        LoadedBodies.install();
         ResidentBackpacks.install();
         ResidentJukebox.install();
         KitProviders.register(

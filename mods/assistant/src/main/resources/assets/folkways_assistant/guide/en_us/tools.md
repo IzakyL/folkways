@@ -111,6 +111,7 @@ These mean the work exists but nobody can be given it yet.
 
 - `NO_FREE_HAND`: every suitable resident is busy. Normal under load; compare the work priority settings.
 - `NO_LICENCE`: nobody has the work permission. Check `residents/<id>/work/<vocation>`. Structural.
+- `NOT_ASSIGNED`: facility or resident operator lists exclude the work. Check both lists. Structural.
 - `NO_TOOL`: nobody carries a suitable tool. Check tools in storage and equipment profiles. Structural.
 - `NO_WAY`: no route to the work site. Check terrain, doors and gates on the way.
 - `WAY_PENDING`: a route is still being searched. Wait for the next plan.

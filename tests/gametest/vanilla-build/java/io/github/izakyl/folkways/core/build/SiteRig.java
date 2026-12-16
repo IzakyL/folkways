@@ -80,7 +80,7 @@ final class SiteRig implements BuildSite.Asks {
         return shifts.computeIfAbsent(node.id(), ignored -> new Shift(node, holders));
     }
 
-    private SiteRig(UUID order, BuildTarget target, TemporaryScaffolds temporary) {
+    SiteRig(UUID order, BuildTarget target, TemporaryScaffolds temporary) {
         site = new BuildSite(order, this, target, temporary);
     }
 

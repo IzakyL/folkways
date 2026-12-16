@@ -39,14 +39,26 @@ public final class Charters {
 
     public static void refresh(MinecraftServer server, Colony colony) {
         Charter written = written(colony);
-        Charter now = of(server, colony);
+        if (written.team().isEmpty()) {
+            return;
+        }
+        Optional<Teams.Heard> heard = Teams.team(server, written.team().get());
+        if (heard.isEmpty()) {
+            return;
+        }
+        Charter now = written.heard(heard.get().owner(), heard.get().members());
         if (!now.founder().equals(written.founder())
                 || !new HashSet<>(now.members()).equals(new HashSet<>(written.members()))) {
             keep(colony, now);
         }
     }
 
+    // Team providers need not expose membership events. Keep the fallback roster fresh at most
+    // every five seconds; permission checks still consult the live team through of().
     public static void tick(ServerTickEvent.Post event) {
+        if (!Teams.present() || event.getServer().getTickCount() % 100 != 0) {
+            return;
+        }
         for (Colony colony : Colonies.all(event.getServer())) {
             refresh(event.getServer(), colony);
         }

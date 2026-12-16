@@ -31,14 +31,13 @@ public final class EquipmentScene {
         scene.world().showSection(util.select().fromTo(0, 0, 0, 8, 3, 8), Direction.DOWN);
         var farmer = PonderScenery.body(scene, PersonBody.RESIDENT.get(), util.vector().topOf(3, 0, 5), 180);
         farmer.hold(scene, new ItemStack(ModItems.STRAW_HAT.get()));
-        scene.overlay().showText(90).text("Only grass-seed gathering borrows a straw hat. It must be worn, then returned.")
+        scene.overlay().showText(90).text("The straw hat is part of the farmer outfit for flooded fields. Residents borrow no clothing for ordinary farm or kitchen work.")
             .pointAt(util.vector().topOf(3, 2, 5)).placeNearTarget().attachKeyFrame();
         scene.idle(40);
         farmer.hold(scene, ItemStack.EMPTY);
-        scene.world().modifyEntities(ResidentEntity.class, resident -> resident.setItemSlot(EquipmentSlot.HEAD, new ItemStack(ModItems.STRAW_HAT.get())));
         scene.idle(60);
 
-        scene.overlay().showText(90).text("Farm clothing has its own allowlist. Water tasks may borrow sets without replacing existing clothes.")
+        scene.overlay().showText(90).text("You can choose which farm clothes residents may borrow. They keep any clothes they already wear.")
             .pointAt(util.vector().topOf(3, 2, 5)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
 
@@ -65,11 +64,12 @@ public final class EquipmentScene {
         scene.world().setBlocks(util.select().fromTo(5, 1, 5, 7, 2, 7), Blocks.WATER.defaultBlockState(), false);
         farmer.walkTo(scene, util.vector().topOf(6, 0, 6));
         scene.world().modifyEntities(ResidentEntity.class, resident -> {
+            resident.setItemSlot(EquipmentSlot.HEAD, new ItemStack(ModItems.STRAW_HAT.get()));
             resident.setItemSlot(EquipmentSlot.CHEST, new ItemStack(ModItems.FARMER_CHEST_PLATE.get()));
             resident.setItemSlot(EquipmentSlot.LEGS, new ItemStack(ModItems.FARMER_LEGGINGS.get()));
             resident.setItemSlot(EquipmentSlot.FEET, new ItemStack(ModItems.FARMER_BOOTS.get()));
         });
-        scene.overlay().showText(100).text("Water tasks borrow all four farmer pieces for the movement bonus. Hats alone only boost seed drops.")
+        scene.overlay().showText(100).text("Residents borrow all four pieces for flooded fields. Cookery's water movement bonus requires the full outfit. The hat alone won't do.")
             .pointAt(util.vector().topOf(6, 1, 6)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
     }

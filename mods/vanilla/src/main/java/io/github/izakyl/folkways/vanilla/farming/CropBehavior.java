@@ -31,6 +31,28 @@ public interface CropBehavior {
 
     boolean needsFarmland();
 
+    // A sapling planted the plugin's way still grows into a tree: it is staked, felled and picked like any other,
+    // and the behavior only says how it goes into the ground and how the ground round it is kept.
+    default boolean tree() {
+        return false;
+    }
+
+    // How to pick what a tree bears and leave the tree standing. A tree that has one is offered twice, to fell and to
+    // pick.
+    default Optional<HarvestMethod> picking() {
+        return Optional.empty();
+    }
+
+    // A plant nobody walks through though nothing stops them, such as a thorny bush, keeps aisles as a stalk does.
+    // Whether the crop is picked off its stand by hand, as berries are off a bush, rather than cut.
+    default boolean picksByHand() {
+        return false;
+    }
+
+    default boolean blocksWay() {
+        return false;
+    }
+
     default List<io.github.izakyl.folkways.core.work.api.Need> plantingMaterials(int plants) {
         return List.of();
     }
@@ -125,6 +147,16 @@ public interface CropBehavior {
     // Other cells claimed by that root, even when only the root has drops.
     default List<BlockPos> attached(LevelReader level, List<BlockPos> roots) {
         return List.of();
+    }
+
+    // Opt in only when harvest/attached/frame queries read block states within reach() of the marked ground
+    // or crop base. Unknown integrations keep their surveys periodic (they may consult entities, light or time).
+    default boolean blockSurvey() {
+        return false;
+    }
+
+    default int frameReach() {
+        return reach();
     }
 
     default int reach() {

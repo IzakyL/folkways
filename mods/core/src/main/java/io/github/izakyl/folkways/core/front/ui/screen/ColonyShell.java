@@ -14,6 +14,7 @@ import dev.vfyjxf.taffy.style.FlexDirection;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.card.client.CardView;
 import io.github.izakyl.folkways.core.front.api.ui.Draw;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
@@ -56,13 +57,13 @@ public final class ColonyShell
     private static final int PAGE_MIN = 360;
 
     private static final int MENU_SIZE = (int) Window.TITLE_HEIGHT - 4;
-    private static final int MENU_BAR = 0xFF3B2A1A;
+    private static final int MENU_BAR = Inks.TEXT;
 
     private static final int MARK_WIDTH = 2;
-    private static final int MARK_ON = 0xFF9A3324;
+    private static final int MARK_ON = Inks.SELECTED;
 
-    private static final int CARD_WIDTH = 340;
-    private static final int CARD_HEIGHT = 320;
+    static final int CARD_WIDTH = 340;
+    static final int CARD_HEIGHT = 320;
 
     private final Optional<UUID> colonyId;
     private final Optional<ResourceLocation> initialPage;
@@ -131,6 +132,7 @@ public final class ColonyShell
         boolean[] settled = {false};
         Button heading = new Button().setText(Component.translatable("folkways.panel.title"));
         heading.layout(layout -> layout.widthAuto().flexShrink(1).minWidth(0).height(Window.TITLE_HEIGHT - 4));
+        heading.addClass("folkways_chrome");
         heading.setOnClick(event -> choosing[0] = !choosing[0]);
         Tokens.name(heading, "folkways.charter.heading");
         Button menu = menu();
@@ -155,7 +157,6 @@ public final class ColonyShell
             .addChildren(coreNav, preferences);
         ScrollerView nav = Rows.box();
         nav.layout(layout -> layout.width(NAV_WIDTH).flexShrink(0).minHeight(0));
-        nav.style(style -> style.background(DeskTextures.paper(true)));
         nav.addScrollViewChild(groups);
         Tokens.name(nav, "folkways.navigation");
         UIElement pane = new UIElement()
@@ -247,6 +248,7 @@ public final class ColonyShell
     // Three bars at the head of the title bar, shown while the list of pages is folded away.
     private static Button menu() {
         Button menu = new Button().noText();
+        menu.addClass("folkways_chrome");
         menu.layout(layout -> layout.flexDirection(FlexDirection.COLUMN).justifyContent(YogaJustify.CENTER)
             .alignItems(AlignItems.CENTER).gapAll(2).width(MENU_SIZE).height(MENU_SIZE).flexShrink(0));
         for (int bar = 0; bar < 3; bar++) {
@@ -325,8 +327,7 @@ public final class ColonyShell
             Runnable chosen) {
         UIElement mark = new UIElement()
             .layout(layout -> layout.width(MARK_WIDTH).heightPercent(100).flexShrink(0))
-            .style(style -> style.background(new ColorRectTexture(MARK_ON)));
-        mark.setDisplay(false);
+            .style(style -> style.background(new ColorRectTexture(0)));
         marks.put(kind.id(), mark);
 
         Button entry = new Button().noText();
@@ -351,11 +352,7 @@ public final class ColonyShell
     private static void mark(Map<ResourceLocation, UIElement> marks, ResourceLocation target) {
         marks.forEach((id, bar) -> {
             boolean selected = id.equals(target);
-            bar.setDisplay(selected);
-            if (bar.getParent() instanceof Button button) {
-                button.buttonStyle(style -> style.baseTexture(
-                    new ColorRectTexture(selected ? 0xFFD6C497 : 0x00000000)));
-            }
+            bar.style(style -> style.background(new ColorRectTexture(selected ? MARK_ON : 0)));
             if (selected) {
                 bar.getParent().addClass("folkways_selected");
             } else {

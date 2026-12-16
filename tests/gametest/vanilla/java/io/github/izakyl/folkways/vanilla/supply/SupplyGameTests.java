@@ -1,6 +1,9 @@
 package io.github.izakyl.folkways.vanilla.supply;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.card.api.notice.Sentence;
+import io.github.izakyl.folkways.core.resident.api.Doing;
+import io.github.izakyl.folkways.core.resident.api.Doings;
 import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
@@ -128,6 +131,15 @@ public final class SupplyGameTests {
         try (Rig rig = new Rig(helper)) {
             Node node = rig.offer(Items.STONE.getDefaultInstance(), 130);
             helper.assertValueEqual(node.spec().gives().getFirst().count(), 64L, "a withdrawal is bounded by the real stack size");
+            var spec = node.spec();
+            helper.assertValueEqual(spec.doing(), Doings.FETCHING, "work materials use the ordinary fetching status");
+            var doing = Doing.open(spec.doing()).about(spec.about()).with(spec.wares());
+            helper.assertValueEqual(io.github.izakyl.folkways.core.card.api.notice.Doings.said(
+                doing.what(), doing.about()).key(), "folkways.doing.folkways_core.fetching.about",
+                "the text card describes fetching the material, not taking personal supplies");
+            helper.assertTrue(Sentence.of(doing).tokens().contains(
+                Sentence.ware(ResourceLocation.withDefaultNamespace("stone"), 64)),
+                "the pictorial card retains the material and its count");
             var unbounded = rig.options(Items.WATER_BUCKET.getDefaultInstance(), Long.MAX_VALUE);
             helper.assertTrue(unbounded.size() == 1 && unbounded.getFirst().replacement().nodes().size() == 1
                     && unbounded.getFirst().replacement().nodes().getFirst().spec().gives().getFirst().count() == 1L,

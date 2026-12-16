@@ -32,6 +32,27 @@ public final class ScaffoldStructuresGameTests {
         event.register(ScaffoldStructuresGameTests.class);
     }
 
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core")
+    public static void outsideRemovalReleasesOwnership(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<BlockPos> cells = deck(helper, 3);
+        TemporaryScaffolds temporary = new TemporaryScaffolds(() -> { });
+        temporary.observe(level.getServer());
+        try {
+            node(level, Step.raise(cells), temporary).work(level, worker());
+            BlockPos removed = cells.getLast();
+            helper.assertTrue(temporary.contains(WorldPos.of(level, removed)), "the raised scaffold is owned");
+            level.removeBlock(removed, false);
+            level.setBlock(removed, ScaffoldAction.state(), 3);
+            io.github.izakyl.folkways.core.world.api.BlockWatch.flush(level.getServer());
+            helper.assertTrue(!temporary.contains(WorldPos.of(level, removed)), "a replacement is not owned");
+            helper.assertTrue(temporary.contains(WorldPos.of(level, cells.getFirst())), "other ownership remains");
+        } finally {
+            temporary.close();
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 50)
     public static void horizontalDeckSurvivesTicksAndReturnsEveryMaterial(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();

@@ -205,6 +205,10 @@ public final class Roaming {
     }
 
     public Faring answered(Function<Ways, Faring> asking, List<Roamer> roamers, List<Hop> hops, long now) {
+        Map<ResourceLocation, Sort> sorts = sortsOf(roamers);
+        if (retireTerrain(sorts, now)) {
+            publish(sorts, roamers, crossingsOf(hops), now, true);
+        }
         Faring said = asking.apply(published);
         for (int round = 0; said instanceof Faring.Later && round < MOST_ANSWERING_ROUNDS; round++) {
             if (!answer(roamers, hops, now)) {
@@ -226,6 +230,7 @@ public final class Roaming {
         Map<ResourceLocation, Sort> sorts = sortsOf(roamers);
         List<Crossing> crossings = crossingsOf(hops);
         forget(sorts, crossings);
+        boolean terrainChanged = retireTerrain(sorts, now);
         close();
         extents.values().forEach(extent -> extent.roll(now));
         wire(sorts, roamers, crossings, now);
@@ -306,7 +311,7 @@ public final class Roaming {
             }
         }
 
-        publish(sorts, roamers, crossings, now, slice == Slice.UNTIL_ANSWERED);
+        publish(sorts, roamers, crossings, now, terrainChanged || slice == Slice.UNTIL_ANSWERED);
 
         TickBudget.spent(Util.getNanos() - began);
         return asking;
@@ -824,7 +829,7 @@ public final class Roaming {
 
     private Waypoints net(Sort sort, Realm realm) {
         return nets.computeIfAbsent(new Tract(sort, realm), tract -> {
-            Waypoints fresh = new Waypoints();
+            Waypoints fresh = new Waypoints(new EdgeTerrain(level, realm, sort.bulk()));
             closed.stream().filter(one -> one.realm().equals(realm)).forEach(one -> fresh.closeOff(one.box()));
             return fresh;
         });
@@ -922,7 +927,13 @@ public final class Roaming {
         }
         Predicate<Tract> gone = tract -> !alive.contains(tract.sort())
             || !standing.contains(tract.realm());
-        nets.keySet().removeIf(gone);
+        nets.entrySet().removeIf(entry -> {
+            if (!gone.test(entry.getKey())) {
+                return false;
+            }
+            entry.getValue().closeTerrain();
+            return true;
+        });
         bridging.keySet().removeIf(gone);
         platforms.removeIf(fresh -> gone.test(fresh.tract()));
         frozen.keySet().removeIf(gone);
@@ -951,6 +962,32 @@ public final class Roaming {
         }
     }
 
+    public void dispose() {
+        nets.values().forEach(Waypoints::closeTerrain);
+    }
+
+    private boolean retireTerrain(Map<ResourceLocation, Sort> sorts, long now) {
+        Set<Tract> changed = new LinkedHashSet<>();
+        nets.forEach((tract, net) -> {
+            if (net.retireTerrain()) {
+                changed.add(tract);
+            }
+        });
+        if (changed.isEmpty()) {
+            return false;
+        }
+        Predicate<Ask> affected = ask -> changed.contains(new Tract(sorts.get(ask.kind()), ask.realm()));
+        shelved.values().removeIf(shelf -> affected.test(shelf.ask()));
+        changed.forEach(bridging::remove);
+        rambledUntil.clear();
+        if (quest != null && affected.test(quest.ask())) {
+            connecting.offer(quest.ask(), now);
+            quest = null;
+        }
+        settled = true;
+        return true;
+    }
+
     // The ways as the planner reads them: each net frozen afresh when it changed - at once while asks are answered
     // on the spot, at most every FREEZE_EVERY ticks otherwise, as a freeze reads the whole net.
     private void publish(Map<ResourceLocation, Sort> sorts, List<Roamer> roamers,
@@ -977,6 +1014,7 @@ public final class Roaming {
                 frozen.put(held.getKey(), net.freeze(now));
                 freezing += Util.getNanos() - began;
             }
+            net.watchTerrain();
             points += net.size();
             links += net.links();
         }

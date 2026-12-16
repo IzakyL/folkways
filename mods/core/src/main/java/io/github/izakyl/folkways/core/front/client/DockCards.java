@@ -64,6 +64,12 @@ public final class DockCards {
         Aim aim = Aim.of(minecraft.player);
         Optional<EntityHitResult> entity = aim.entity(minecraft.player);
         Optional<BlockHitResult> block = aim.block(minecraft.player);
+        // A lens that claims the ground answers a click on it without asking the server what the colony holds.
+        Optional<Dock.Content> claimed = entity.isEmpty() ? block.flatMap(Dock::claimed) : Optional.empty();
+        if (claimed.isPresent()) {
+            Dock.show(claimed.get());
+            return true;
+        }
         Optional<UUID> holding = ZoneSelection.aimedZone(minecraft.player).map(zone -> zone.id())
             .or(() -> PathSelection.aimedPath(minecraft));
         asked = ++request;
@@ -255,7 +261,7 @@ public final class DockCards {
         @Override
         public Optional<Dock.Spot> stands() {
             Optional<Dock.Spot> told = status().flatMap(status -> status.site()
-                .flatMap(site -> status.stands().map(at -> new Dock.Spot(site.pos(), at))));
+                .flatMap(site -> status.buildStands().map(at -> new Dock.Spot(site.pos(), at))));
             if (told.isPresent() || clicked == null) {
                 return told;
             }
@@ -349,6 +355,19 @@ public final class DockCards {
         public boolean alive() {
             Minecraft minecraft = Minecraft.getInstance();
             return minecraft.level != null && minecraft.level.getEntity(entity) != null;
+        }
+
+        @Override
+        public boolean standing() {
+            return true;
+        }
+
+        @Override
+        public Optional<Dock.Spot> stands() {
+            var level = Minecraft.getInstance().level;
+            var mob = level == null ? null : level.getEntity(entity);
+            return mob == null ? Optional.empty() : Optional.of(new Dock.Spot(mob.blockPosition(),
+                mob.position().add(0, mob.getBbHeight() + 0.4D, 0)));
         }
 
         @Override

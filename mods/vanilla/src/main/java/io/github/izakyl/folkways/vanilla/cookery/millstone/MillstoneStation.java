@@ -43,6 +43,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 public final class MillstoneStation implements Appliance {
     private record RecoveryKey(UUID colony, WorldPos at) { }
@@ -96,6 +97,15 @@ public final class MillstoneStation implements Appliance {
         var part = level.getBlockState(cell).getValue(MillstoneBlock.PART);
         return cell.offset(-part.getPosX(), 0, -part.getPosY());
     }
+
+    @Override
+    public BoundingBox approachBounds(ServerLevel level, WorldPos at) {
+        BlockPos center = at.block(level);
+        return BoundingBox.fromCorners(
+            center.offset(-4, -3, -4), center.offset(4, 3, 4));
+    }
+
+    @Override
     public Optional<Stances> stances(ServerLevel level, WorldPos at) {
         BlockPos center = at.block(level);
         return Stances.of(level, Reach.footingsAround(level, center, 4, 2).stream()

@@ -20,6 +20,7 @@ import io.github.izakyl.folkways.core.world.api.Footing;
 import io.github.izakyl.folkways.vanilla.DistrictGrowthGameTests.Fixture;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -65,6 +66,14 @@ public final class DistrictOverlapGameTests {
     public static void roadThroughCompletedHouse(GameTestHelper helper) {
         var town = town(helper);
         Fixture fixture = town.fixture;
+        // The elevated 60x40 town and its verges extend beyond the empty_large structure's forced chunks.
+        // Keep the whole fixture loaded for the asynchronous draws and the resident's path probes. The
+        // batch runner releases the forced chunks before spawning the next batch.
+        for (int x = (fixture.origin.getX() - 16) >> 4; x <= (fixture.origin.getX() + 76) >> 4; x++) {
+            for (int z = (fixture.origin.getZ() - 24) >> 4; z <= (fixture.origin.getZ() + 56) >> 4; z++) {
+                fixture.level.setChunkForced(x, z, true);
+            }
+        }
         UUID road = UUID.randomUUID();
         Map<UUID, Building> struck = new HashMap<>();
         Map<UUID, Building> spared = new HashMap<>();
@@ -138,6 +147,12 @@ public final class DistrictOverlapGameTests {
             var painted = Districts.paintSurfaces(fixture.level, fixture.colony, road, kind, new CompoundTag(), 11,
                 roof, false, true, false, "print", false, refusals::add);
             helper.assertTrue(painted.applied(), "confirmed road painted: " + painted.reason());
+            // Print-mode demolition is synchronous; check the old house before asynchronous
+            // district growth has a chance to put new buildings in the same space.
+            for (Building building : struck.values()) {
+                helper.assertTrue(building.cells().stream().filter(at -> at.getY() > fixture.origin.getY() + 6)
+                    .allMatch(at -> fixture.level.getBlockState(at).isAir()), "struck house taken down before rebuilding");
+            }
             current(fixture, road);
             Cell from = route.getFirst();
             Cell to = route.getLast();
@@ -150,12 +165,20 @@ public final class DistrictOverlapGameTests {
             return !line.isEmpty() && Districts.all(fixture.colony).stream().noneMatch(district ->
                 DistrictGrowth.generating(fixture.colony, district.id()));
         }, "road printed")).thenExecute(() -> {
-            Set<UUID> remaining = Buildings.all(fixture.colony).stream().map(Building::id)
+            List<Building> standing = Buildings.all(fixture.colony);
+            Set<UUID> remaining = standing.stream().map(Building::id)
                 .collect(java.util.stream.Collectors.toSet());
+            // Replanning can print a replacement house in part of the retired house's footprint.
+            // Only cells not occupied by a surviving or newly printed building must be empty.
+            Set<BlockPos> rebuilt = new HashSet<>();
+            standing.forEach(building -> rebuilt.addAll(building.cells()));
             for (Building building : struck.values()) {
                 helper.assertTrue(!remaining.contains(building.id()), "struck house retired");
-                helper.assertTrue(building.cells().stream().filter(at -> at.getY() > fixture.origin.getY() + 6)
-                    .allMatch(at -> fixture.level.getBlockState(at).isAir()), "struck house taken down");
+                List<BlockPos> retired = building.cells().stream()
+                    .filter(at -> at.getY() > fixture.origin.getY() + 6 && !rebuilt.contains(at)).toList();
+                helper.assertFalse(retired.isEmpty(), "the road leaves part of the old house unoccupied");
+                helper.assertTrue(retired.stream().allMatch(at -> fixture.level.getBlockState(at).isAir()),
+                    "struck house taken down outside the replacement buildings");
             }
             for (Building building : spared.values()) {
                 helper.assertTrue(remaining.contains(building.id()), "untouched house remains registered");
@@ -172,9 +195,33 @@ public final class DistrictOverlapGameTests {
                     .equals(building.settings().getString("district:lot"))), "demolished house loses its lot");
             }
             helper.assertTrue(refusals.isEmpty(), "road filed without refusals: " + refusals);
-            helper.assertTrue(!current(fixture, road).filed().isEmpty(), "road filed");
-            DistrictRoadGameTests.assertWalks(fixture, line, line.keySet().stream().min(Integer::compare).orElseThrow(),
-                line.keySet().stream().max(Integer::compare).orElseThrow());
+            District finished = current(fixture, road);
+            List<BlockPos> filed = finished.filed().values().stream()
+                .flatMap(filing -> filing.street().stream()).toList();
+            helper.assertFalse(filed.isEmpty(), "road filed");
+            // Use the actual printed stances (a replacement road need not stay at the original
+            // ground height), and walk in local legs so a 60-block cut does not exhaust the
+            // resident's single-path search range when there are bends or height changes.
+            int end = line.keySet().stream().max(Integer::compare).orElseThrow();
+            Map<Integer, BlockPos> stops = new HashMap<>();
+            int previous = -1;
+            for (int i = 0; ; i = Math.min(i + 12, end)) {
+                BlockPos expected = line.get(i);
+                BlockPos stand = filed.stream().min(Comparator.comparingInt((BlockPos at) ->
+                    Math.abs(at.getX() - expected.getX()) + Math.abs(at.getZ() - expected.getZ()))
+                    .thenComparingInt(at -> Math.abs(at.getY() - expected.getY()))
+                    .thenComparing(Comparator.naturalOrder())).orElseThrow();
+                helper.assertTrue(Math.abs(stand.getX() - expected.getX()) + Math.abs(stand.getZ() - expected.getZ())
+                    <= 3, "the printed road reaches the cut at " + expected);
+                stops.put(i, stand);
+                if (previous >= 0) {
+                    DistrictRoadGameTests.assertWalks(fixture, stops, previous, i);
+                }
+                if (i == end) {
+                    break;
+                }
+                previous = i;
+            }
         }).thenSucceed();
     }
 

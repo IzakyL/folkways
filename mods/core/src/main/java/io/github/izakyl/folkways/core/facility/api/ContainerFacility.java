@@ -66,6 +66,11 @@ public record ContainerFacility(WorldPos site, FacilityExtent body, Set<WorldPos
     }
 
     @Override
+    public boolean dynamicExtent() {
+        return false;
+    }
+
+    @Override
     public FacilityExtent extent(ServerLevel level) {
         return body;
     }

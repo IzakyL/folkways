@@ -19,7 +19,7 @@ import io.github.izakyl.folkways.core.work.api.ToolNeed;
 import io.github.izakyl.folkways.core.work.api.ToolUse;
 import io.github.izakyl.folkways.core.work.api.WorkAction;
 import io.github.izakyl.folkways.core.work.api.WorkEffort;
-import io.github.izakyl.folkways.core.work.api.WorkGesture;
+import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.work.api.WorkHolding;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
@@ -74,7 +74,7 @@ final class SpitWork implements KitchenWork {
             .gives(new Amount(Goods.specOf(job.output()), count)).leaves(List.of(new Amount(Goods.specOf(job.output()), count)))
             .tools(new ToolUse(KNIFE, 0)).effort(WorkEffort.NONE).vocation(WaresContent.trade())
             .estimate(40 + Math.max(0, job.time())).doing(CookeryContent.COOKING).done();
-        recoveryGoal = recovering ? Grown.of(this) : null;
+        recoveryGoal = recovering ? bookings.recovery(at, this) : null;
         closure = new KitchenClosure(how -> {
             if (recovering) {
                 SpitStation.ended(colony, at, this);

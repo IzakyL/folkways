@@ -1,0 +1,10 @@
+{
+  "translation": "folkways.trait.reserved",
+  "weights": {
+    "chat": 0.6,
+    "alone": 1.2
+  },
+  "excludes": [
+    "folkways_vanilla:chatty"
+  ]
+}

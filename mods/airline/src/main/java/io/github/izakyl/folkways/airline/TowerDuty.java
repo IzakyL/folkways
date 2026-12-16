@@ -9,7 +9,7 @@ import io.github.izakyl.folkways.core.facility.api.Posts;
 import io.github.izakyl.folkways.core.facility.api.control.PostKey;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.Stances;
-import io.github.izakyl.folkways.core.work.api.WorkGesture;
+import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.List;

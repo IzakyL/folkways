@@ -54,7 +54,7 @@ public final class CookeryPresence implements HoldingKind, Claim.Watch {
     @Override
     public void held(Claim holding) {
         for (WorldPos at : holding.what().cells()) {
-            work.admit(at);
+            work.admit(at, holding.id());
             at.level(server).ifPresent(level -> stations.putIfAbsent(at,
                 new Station(level, UUID.randomUUID(), Optional.empty(), null, null)));
         }
@@ -105,10 +105,11 @@ public final class CookeryPresence implements HoldingKind, Claim.Watch {
             || !rackVersion.epoch().equals(inventory.version().epoch())
             || rackVersion.topology() != inventory.version().topology()
             || rackVersion.coverage() != inventory.version().coverage());
-        Set<WorldPos> marked = new LinkedHashSet<>();
-        CookeryContent.stations().forEach(owner -> colony.claims(owner).forEach(holding -> marked.addAll(holding.what().cells())));
+        Map<WorldPos, UUID> marked = new LinkedHashMap<>();
+        CookeryContent.stations().forEach(owner -> colony.claims(owner).forEach(holding ->
+            holding.what().cells().forEach(at -> marked.put(at, holding.id()))));
         stations.entrySet().removeIf(entry -> {
-            if (!marked.contains(entry.getKey())) {
+            if (!marked.containsKey(entry.getKey())) {
                 work.withdraw(entry.getKey());
                 if (entry.getValue().approach() != null) { entry.getValue().approach().close(); }
                 release(entry.getValue().level(), entry.getKey());
@@ -142,7 +143,9 @@ public final class CookeryPresence implements HoldingKind, Claim.Watch {
                     if (removed != null && removed.approach() != null) { removed.approach().close(); }
                     continue;
                 }
-                work.admit(at);
+                UUID facility = marked.get(at);
+                if (facility == null) { continue; }
+                work.admit(at, facility);
                 KitchenPrefab.Appliance provider = prefab.get().appliance();
                 Station previous = stations.get(at);
                 UUID key = previous == null ? UUID.randomUUID() : previous.key();
@@ -158,7 +161,7 @@ public final class CookeryPresence implements HoldingKind, Claim.Watch {
                     var appliance = prefab.get().offering(approach, key, stances.get(), work);
                     for (Contribution projection : appliance.projections(level, Map.of())) {
                         if (projection instanceof Contribution.Workshop projectionWork) {
-                            workshops.add(projectionWork.workshop());
+                            workshops.add(projectionWork.workshop().atFacility(facility));
                         }
                     }
                 }

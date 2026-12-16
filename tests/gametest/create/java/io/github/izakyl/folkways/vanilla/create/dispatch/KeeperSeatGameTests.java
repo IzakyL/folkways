@@ -2,7 +2,7 @@ package io.github.izakyl.folkways.vanilla.create.dispatch;
 
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.shell.create.dispatch.CreatePackageNetwork;
-import io.github.izakyl.folkways.core.work.api.WorkGesture;
+import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.world.api.Footing;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;

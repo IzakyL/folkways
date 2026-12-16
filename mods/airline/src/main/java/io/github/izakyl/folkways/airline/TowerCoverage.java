@@ -143,16 +143,29 @@ public final class TowerCoverage {
 
     static Facility inspect(Footprint area, List<BlockPos> points, List<Tower> towers,
                             Predicate<BlockPos> blocked) {
+        return inspect(area, points, towers, blocked, null, Set.of());
+    }
+
+    static Facility inspect(Footprint area, List<BlockPos> points, List<Tower> towers,
+                            Predicate<BlockPos> blocked, Facility previous, Set<BlockPos> dirty) {
+        if (previous != null && dirty.isEmpty()) {
+            return previous;
+        }
         List<Sample> samples = new ArrayList<>();
         String reason = null;
-        for (BlockPos point : points) {
+        for (int index = 0; index < points.size(); index++) {
+            BlockPos point = points.get(index);
+            Sample old = previous == null ? null : previous.samples().get(index);
             Set<BlockPos> seen = new LinkedHashSet<>();
             String failure = "distance";
             for (Tower tower : towers) {
                 String geometry = tower.geometry(point);
                 if (geometry == null) {
                     failure = "obstructed";
-                    if (ray(tower.pos(), point).stream().noneMatch(blocked)) {
+                    List<BlockPos> path = ray(tower.pos(), point);
+                    boolean clear = old != null && path.stream().noneMatch(dirty::contains)
+                        ? old.towers().contains(tower.pos()) : path.stream().noneMatch(blocked);
+                    if (clear) {
                         seen.add(tower.pos());
                     }
                 } else if (geometry.equals("sector") && failure.equals("distance")) {

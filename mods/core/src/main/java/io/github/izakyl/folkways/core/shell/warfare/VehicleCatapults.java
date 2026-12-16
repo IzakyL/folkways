@@ -8,14 +8,22 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleMotionUtils;
 import io.github.izakyl.folkways.core.combat.api.LandingSites;
 import io.github.izakyl.folkways.core.world.api.Realm;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.Interests;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.WeakHashMap;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.LinkedHashSet;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -24,9 +32,97 @@ import net.minecraft.world.phys.Vec3;
 
 /** Native SW rails and towing; no launch impulse is applied to the aircraft here. */
 public final class VehicleCatapults {
-    private static final Map<ServerLevel, Map<LandingSites.Site, Cached>> SURVEYS = new WeakHashMap<>();
+    private static final Map<ServerLevel, Map<LandingSites.Site, Cached>> SURVEYS = new HashMap<>();
 
-    private record Cached(long tick, List<LandingSites.Catapult> catapults) {
+    private static final long TRACK = Interests.register("vehicle_catapult",
+        state -> state.getBlock() instanceof AircraftCatapultBlock
+            || state.getBlock() instanceof CatapultControllerBlock);
+
+    static void unload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            var surveys = SURVEYS.remove(level);
+            if (surveys != null) {
+                surveys.values().forEach(Cached::close);
+            }
+        }
+    }
+
+    static void tick(LevelTickEvent.Post event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            var surveys = SURVEYS.get(level);
+            if (surveys != null) {
+                surveys.values().removeIf(cached -> {
+                    if (level.getGameTime() - cached.used < 200) {
+                        return false;
+                    }
+                    cached.close();
+                    return true;
+                });
+                if (surveys.isEmpty()) {
+                    SURVEYS.remove(level);
+                }
+            }
+        }
+    }
+
+    static void retain(ServerLevel level, List<LandingSites.Site> sites) {
+        var surveys = SURVEYS.get(level);
+        if (surveys != null) {
+            var retained = Set.copyOf(sites);
+            surveys.entrySet().removeIf(entry -> {
+                if (retained.contains(entry.getKey())) {
+                    return false;
+                }
+                entry.getValue().close();
+                return true;
+            });
+        }
+    }
+
+    private static final class Cached {
+        final BlockPos threshold;
+        final Direction forward;
+        final Direction side;
+        final Map<Integer, List<LandingSites.Catapult>> lanes = new HashMap<>();
+        final Set<Integer> dirty = new HashSet<>();
+        final BlockWatch.Handle watch;
+        List<LandingSites.Catapult> catapults = List.of();
+        long bound = Long.MIN_VALUE;
+        long used;
+
+        Cached(ServerLevel level, LandingSites.Site runway, BlockPos threshold) {
+            this.threshold = threshold;
+            forward = Direction.fromYRot(runway.yaw());
+            side = forward.getClockWise();
+            Map<SectionPos, Set<Integer>> sections = new HashMap<>();
+            Set<BlockPos> cells = new LinkedHashSet<>();
+            for (int across = -(int) (runway.width() / 2); across <= runway.width() / 2; across++) {
+                dirty.add(across);
+                for (int along = -1; along < runway.length(); along++) {
+                    BlockPos cell = threshold.relative(forward, along).relative(side, across);
+                    cells.add(cell);
+                    sections.computeIfAbsent(SectionPos.of(cell), ignored -> new HashSet<>()).add(across);
+                }
+            }
+            watch = BlockWatch.immediate(level, BlockWatch.Shape.cells(cells), TRACK, changes -> {
+                for (var change : changes) {
+                    if (change.rebuild()) {
+                        if (change.section() == null) {
+                            sections.values().forEach(dirty::addAll);
+                        } else {
+                            dirty.addAll(sections.getOrDefault(change.section(), Set.of()));
+                        }
+                    } else {
+                        BlockPos offset = change.cell().subtract(threshold);
+                        dirty.add(offset.getX() * side.getStepX() + offset.getZ() * side.getStepZ());
+                    }
+                }
+            });
+        }
+
+        void close() {
+            watch.close();
+        }
     }
 
     private VehicleCatapults() {
@@ -35,56 +131,100 @@ public final class VehicleCatapults {
     static List<LandingSites.Catapult> scan(ServerLevel level, LandingSites.Site runway) {
         var surveys = SURVEYS.computeIfAbsent(level, ignored -> new HashMap<>());
         var cached = surveys.get(runway);
-        if (cached != null && level.getGameTime() - cached.tick() < 40) {
-            return cached.catapults();
+        BlockPos threshold = WorldSpaces.storage(level, runway.position()).map(BlockPos::below).orElse(null);
+        if (cached != null && !cached.threshold.equals(threshold)) {
+            cached.close();
+            surveys.remove(runway);
+            cached = null;
         }
-        if (surveys.size() >= 512) {
+        if (threshold == null) {
+            return List.of();
+        }
+        if (cached == null && surveys.size() >= 512) {
+            surveys.values().forEach(Cached::close);
             surveys.clear();
         }
+        if (cached == null) {
+            cached = new Cached(level, runway, threshold);
+            surveys.put(runway, cached);
+        }
+        cached.used = level.getGameTime();
+        if (!cached.dirty.isEmpty()) {
+            for (int across : cached.dirty) {
+                cached.lanes.put(across, scanLane(level, runway, cached, across));
+            }
+            cached.dirty.clear();
+            Direction forward = cached.forward;
+            Direction side = cached.side;
+            cached.catapults = cached.lanes.values().stream().flatMap(List::stream)
+                .sorted(Comparator.comparingInt((LandingSites.Catapult rail) -> {
+                    BlockPos offset = rail.start().block(level).subtract(threshold);
+                    return offset.getX() * forward.getStepX() + offset.getZ() * forward.getStepZ();
+                }).thenComparingInt(rail -> {
+                    BlockPos offset = rail.start().block(level).subtract(threshold);
+                    return offset.getX() * side.getStepX() + offset.getZ() * side.getStepZ();
+                })).limit(64).toList();
+            cached.bound = Long.MIN_VALUE;
+        }
+        bind(level, cached);
+        return cached.catapults;
+    }
+
+    private static List<LandingSites.Catapult> scanLane(ServerLevel level, LandingSites.Site runway,
+                                                       Cached cached, int across) {
         List<LandingSites.Catapult> found = new ArrayList<>();
-        Direction forward = Direction.fromYRot(runway.yaw());
-        Direction side = forward.getClockWise();
-        BlockPos threshold = runway.position().block(level).below();
+        Direction forward = cached.forward;
         for (int along = 0; along < runway.length(); along++) {
-            for (int across = -(int) (runway.width() / 2); across <= runway.width() / 2; across++) {
-                BlockPos start = threshold.relative(forward, along).relative(side, across);
-                if (!level.hasChunkAt(start) || !WorldSpaces.at(level, start).sameRealm(runway.position())) {
-                    continue;
-                }
-                var state = level.getBlockState(start);
-                BlockPos controller = start.relative(forward.getOpposite());
-                var control = level.getBlockState(controller);
-                if (!(state.getBlock() instanceof AircraftCatapultBlock)
-                    || state.getValue(AircraftCatapultBlock.FACING) != forward
-                    || !(control.getBlock() instanceof CatapultControllerBlock)
+            BlockPos start = cached.threshold.relative(forward, along).relative(cached.side, across);
+            if (!level.hasChunkAt(start) || !WorldSpaces.at(level, start).sameRealm(runway.position())) {
+                continue;
+            }
+            var state = level.getBlockState(start);
+            if (!(state.getBlock() instanceof AircraftCatapultBlock)
+                    || state.getValue(AircraftCatapultBlock.FACING) != forward) {
+                continue;
+            }
+            BlockPos controller = start.relative(forward.getOpposite());
+            if (!level.hasChunkAt(controller)) {
+                continue;
+            }
+            var control = level.getBlockState(controller);
+            if (!(control.getBlock() instanceof CatapultControllerBlock)
                     || control.getValue(CatapultControllerBlock.FACING) != forward) {
-                    continue;
+                continue;
+            }
+            int length = 0;
+            while (along + length < runway.length()) {
+                BlockPos at = start.relative(forward, length);
+                if (!level.hasChunkAt(at)) {
+                    break;
                 }
-                int length = 0;
-                while (along + length < runway.length()) {
-                    BlockPos at = start.relative(forward, length);
-                    var rail = level.getBlockState(at);
-                    if (!(rail.getBlock() instanceof AircraftCatapultBlock)
+                var rail = level.getBlockState(at);
+                if (!(rail.getBlock() instanceof AircraftCatapultBlock)
                         || rail.getValue(AircraftCatapultBlock.FACING) != forward
                         || !WorldSpaces.at(level, at).sameRealm(runway.position())) {
-                        break;
-                    }
-                    length++;
+                    break;
                 }
-                int power = control.getValue(CatapultControllerBlock.LAUNCH_POWER);
-                found.add(new LandingSites.Catapult(WorldSpaces.at(level, start),
-                    WorldSpaces.at(level, controller), forward.toYRot(), length, power, exitSpeed(length, power)));
+                length++;
             }
+            int power = control.getValue(CatapultControllerBlock.LAUNCH_POWER);
+            found.add(new LandingSites.Catapult(WorldSpaces.at(level, start),
+                WorldSpaces.at(level, controller), forward.toYRot(), length, power, exitSpeed(length, power)));
         }
-        var result = List.copyOf(found.stream().limit(64).toList());
-        for (var catapult : result) {
+        return List.copyOf(found);
+    }
+
+    private static void bind(ServerLevel level, Cached cached) {
+        if (cached.bound != Long.MIN_VALUE && level.getGameTime() - cached.bound < 40) {
+            return;
+        }
+        cached.bound = level.getGameTime();
+        for (var catapult : cached.catapults) {
             var shuttle = shuttle(level, catapult);
             if (shuttle != null) {
                 FrameCatapultMotion.bind(shuttle, catapult);
             }
         }
-        surveys.put(runway, new Cached(level.getGameTime(), result));
-        return result;
     }
 
     static double exitSpeed(int length, int power) {

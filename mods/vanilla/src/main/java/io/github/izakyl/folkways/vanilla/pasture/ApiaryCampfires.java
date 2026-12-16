@@ -4,6 +4,10 @@ import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.build.ConstructionNeeds;
+import io.github.izakyl.folkways.vanilla.world.GeometryCache;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.Interests;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +26,11 @@ import net.minecraft.world.phys.shapes.Shapes;
 
 /** Adds ground campfires where their smoke can safely reach a hive. */
 final class ApiaryCampfires {
+    static final long SMOKE = GeometryCache.FOOTING | Interests.register("apiary_smoke", state ->
+        state.getBlock() instanceof CampfireBlock || state.getBlock() instanceof CarpetBlock
+            || state.canBeReplaced() || !state.getFluidState().isEmpty());
     private final ConstructionNeeds construction;
+    private final GeometryCache<WorldPos, Optional<BlockPos>> geometry = new GeometryCache<>();
 
     ApiaryCampfires(Colony colony) {
         construction = new ConstructionNeeds(colony, PastureContent.APIARY);
@@ -32,10 +40,14 @@ final class ApiaryCampfires {
         Map<WorldPos, BlockState> wanted = new LinkedHashMap<>();
         for (WorldPos hive : hives) {
             if (hive.in(view.level())) {
-                site(view.level(), hive.block(view.level()))
+                BlockPos pos = hive.block(view.level());
+                geometry.get(hive, view.level(), pos,
+                    () -> BlockWatch.Shape.box(BoundingBox.fromCorners(pos.below(6), pos)),
+                    SMOKE, () -> site(view.level(), pos))
                     .ifPresent(cell -> wanted.put(WorldPos.of(view.level(), cell), Blocks.CAMPFIRE.defaultBlockState()));
             }
         }
+        geometry.retain(at -> !at.in(view.level()) || hives.contains(at));
         construction.refresh(view.level(), wanted);
     }
 
@@ -77,6 +89,7 @@ final class ApiaryCampfires {
     }
 
     void close() {
+        geometry.close();
         construction.close();
     }
 }

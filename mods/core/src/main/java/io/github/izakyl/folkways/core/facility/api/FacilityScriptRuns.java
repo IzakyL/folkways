@@ -447,12 +447,12 @@ final class FacilityScriptRuns {
                             entry.rides.owns(run.id), ended)) {
                         var stowing = new StowingScriptBatch(colony, facilities, entry.facility, batch);
                         run.batch = stowing.id();
-                        colony.submit(ID, level.dimension(), Grown.of(stowing),
+                        colony.submit(ID, level.dimension(), Grown.of(stowing).atFacility(entry.facility.id()),
                             (id, ending) -> ended.accept(id, stowing.result(ending)));
                     }
                 } else if (!facilities.postRuns().start(level, entry.facility, batch, run.resumed,
                         entry.rides.owns(run.id), ended)) {
-                    colony.submit(ID, level.dimension(), Grown.of(batch), ended);
+                    colony.submit(ID, level.dimension(), Grown.of(batch).atFacility(entry.facility.id()), ended);
                 }
             }
         } catch (IllegalArgumentException invalid) {

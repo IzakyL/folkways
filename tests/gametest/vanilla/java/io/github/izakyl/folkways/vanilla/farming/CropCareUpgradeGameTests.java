@@ -27,6 +27,31 @@ public final class CropCareUpgradeGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void replacementDoesNotInheritTreatment(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlockAndUpdate(at.below(), Blocks.FARMLAND.defaultBlockState());
+        level.setBlockAndUpdate(at, Blocks.WHEAT.defaultBlockState());
+        CropCare care = CropCare.refresh(level);
+        care.tend(at, level.getBlockState(at), .3);
+        var grown = Blocks.WHEAT.defaultBlockState().setValue(net.minecraft.world.level.block.CropBlock.AGE, 2);
+        level.setBlockAndUpdate(at, grown);
+        helper.assertTrue(hasTreatment(care, helper, at), "normal growth retains treatment");
+        level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(at, Blocks.WHEAT.defaultBlockState());
+        helper.assertFalse(hasTreatment(care, helper, at), "a replacement in the same tick loses old treatment");
+        care.tend(at, level.getBlockState(at), .4);
+        helper.assertTrue(hasTreatment(care, helper, at), "new crop can be treated independently");
+        care.forget(at);
+        helper.succeed();
+    }
+
+    private static boolean hasTreatment(CropCare care, GameTestHelper helper, BlockPos at) {
+        return care.save(new CompoundTag(), helper.getLevel().registryAccess()).getList("crops", Tag.TAG_COMPOUND)
+            .stream().anyMatch(tag -> ((CompoundTag) tag).getLong("pos") == at.asLong());
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void stampedAndUnstampedTreatmentsRoundTrip(GameTestHelper helper) {
         CropCare care = new CropCare();
         care.tend(BlockPos.ZERO, Blocks.WHEAT.defaultBlockState(), .3);

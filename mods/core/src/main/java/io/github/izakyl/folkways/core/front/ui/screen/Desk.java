@@ -114,11 +114,28 @@ public final class Desk {
         }
     }
 
+    static void refreshPlates(UIElement root) {
+        WeakReference<Desk> reference = DESKS.get(root);
+        Desk desk = reference == null ? null : reference.get();
+        if (desk == null) {
+            return;
+        }
+        for (Window window : desk.windows) {
+            UIElement frame = window.frame();
+            var box = new WindowGeometry.Box(frame.getLayoutX(), frame.getLayoutY(),
+                frame.getSizeWidth(), frame.getSizeHeight());
+            window.overlapping(window.isOpen() && desk.windows.stream().anyMatch(other ->
+                other != window && other.isOpen() && other.order() < window.order()
+                    && overlaps(box, other.frame())));
+        }
+    }
+
     public void onEmpty(Runnable action) {
         onEmpty = action;
     }
 
     static void windowClosed(UIElement root) {
+        refreshPlates(root);
         WeakReference<Desk> reference = DESKS.get(root);
         Desk desk = reference == null ? null : reference.get();
         if (desk != null && desk.windows.stream().noneMatch(Window::isOpen)) {
@@ -157,6 +174,7 @@ public final class Desk {
     }
 
     public Window add(Window window) {
+        window.plate(Window.plateOpacity());
         windows.add(window);
         root.addChildren(window.frame());
         window.nextTo(panel);
@@ -169,6 +187,7 @@ public final class Desk {
         for (Window window : windows) {
             window.clampInto(width, height);
         }
+        refreshPlates(root);
     }
 
     static void resetLayout() {
@@ -183,7 +202,14 @@ public final class Desk {
     }
 
     public static List<Box> occupied(ModularUI ui) {
-        return of(ui).map(Desk::occupiedBoxes).orElseGet(List::of);
+        Optional<Desk> desk = of(ui);
+        if (desk.isPresent()) {
+            return desk.get().occupiedBoxes();
+        }
+        if (ui != null && ui.ui.getRootElement().hasClass("folkways_desk")) {
+            return dialogBoxes(ui.ui.getRootElement());
+        }
+        return List.of();
     }
 
     private List<Box> occupiedBoxes() {
@@ -206,7 +232,13 @@ public final class Desk {
         if (launcherStrip != null && launcherStrip.isDisplayed() && !launcherStrip.getChildren().isEmpty()) {
             boxOf(launcherStrip).ifPresent(boxes::add);
         }
-        // Pickers open as dialogs on the desk too: the dialog itself spans the screen, its overlay is the box drawn.
+        boxes.addAll(dialogBoxes(root));
+        return List.copyOf(boxes);
+    }
+
+    // Pickers span the screen for input, but only their overlay is drawn as a plate.
+    private static List<Box> dialogBoxes(UIElement root) {
+        List<Box> boxes = new ArrayList<>();
         for (UIElement child : root.getChildren()) {
             if (child instanceof Dialog dialog && dialog.isDisplayed()) {
                 boxOf(dialog.overlay).ifPresent(boxes::add);

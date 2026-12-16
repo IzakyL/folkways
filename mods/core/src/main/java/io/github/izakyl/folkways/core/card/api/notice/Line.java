@@ -29,9 +29,17 @@ public sealed interface Line {
     }
 
     /** What stands in the way, in words, and after them in pictures when {@code told}: "Can't eat: ✗ bread". */
-    record Blocked(Notice notice, Optional<Sentence> told) implements Line {
+    record Blocked(Notice notice, Optional<Sentence> told, Optional<Component> display) implements Line {
+        public Blocked(Notice notice, Optional<Sentence> told) {
+            this(notice, told, Optional.empty());
+        }
+
         public Blocked(Notice notice) {
             this(notice, Optional.empty());
+        }
+
+        public Component component() {
+            return display.orElseGet(notice::component);
         }
     }
 
@@ -165,6 +173,7 @@ public sealed interface Line {
                     buffer.writeVarInt(2);
                     blocked.notice().encode(buffer);
                     buffer.writeOptional(blocked.told(), (buf, told) -> told.encode(buf));
+                    ComponentSerialization.OPTIONAL_STREAM_CODEC.encode(buffer, blocked.display());
                 }
                 case Busy busy -> {
                     buffer.writeVarInt(3);
@@ -214,7 +223,8 @@ public sealed interface Line {
             Line line = switch (type) {
                 case 0 -> said(Notice.decode(buffer));
                 case 1 -> literal(buffer.readUtf(Notice.MAX_ARG));
-                case 2 -> new Blocked(Notice.decode(buffer), buffer.readOptional(Sentence::decode));
+                case 2 -> new Blocked(Notice.decode(buffer), buffer.readOptional(Sentence::decode),
+                    ComponentSerialization.OPTIONAL_STREAM_CODEC.decode(buffer));
                 case 3 -> busy(Doing.decode(buffer));
                 case 4 -> gauge(Meter.decode(buffer), buffer.readVarInt(), buffer.readVarInt());
                 case 5 -> bar(buffer.readVarInt(), buffer.readVarInt());

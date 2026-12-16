@@ -1,0 +1,9 @@
+{
+  "translation": "folkways.trait.sharp_tongued",
+  "weights": {
+    "slight": 2
+  },
+  "compatibility": {
+    "folkways_vanilla:particular": -15
+  }
+}

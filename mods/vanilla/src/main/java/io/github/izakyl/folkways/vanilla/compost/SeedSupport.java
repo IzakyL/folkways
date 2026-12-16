@@ -17,12 +17,18 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 
 /** Server-thread bridge from real colony inventory, current plan claims and persisted player orders. */
 public final class SeedSupport {
+    private static final TagKey<Item> COMPOSTABLE_SEEDS = TagKey.create(Registries.ITEM,
+        ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "compostable_seeds"));
+
     private final Colony colony;
     private final MinecraftServer server;
     private final SeedBudget budget;
@@ -34,13 +40,22 @@ public final class SeedSupport {
     public SeedSupport(Colony colony, MinecraftServer server) {
         this.colony = colony;
         this.server = server;
-        budget = new SeedBudget(this::snapshot, this::catalogue,
-            item -> CompostSettings.reserve(colony, item));
+        budget = new SeedBudget(this::snapshot, () -> CropSeeds.catalogue(server.overworld(), BlockPos.ZERO),
+            item -> CompostSettings.reserve(colony, item), item -> CompostSettings.keepsAll(colony, item));
     }
 
     public SeedBudget budget(ServerLevel level) { return budget; }
 
-    public Set<Item> catalogue() { return CropSeeds.catalogue(server.overworld(), BlockPos.ZERO); }
+    public Set<Item> catalogue() { return catalogue(server); }
+
+    static Set<Item> catalogue(MinecraftServer server) {
+        return CropSeeds.catalogue(server.overworld(), BlockPos.ZERO).stream()
+            .filter(SeedSupport::tagged).collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
+    static boolean tagged(Item item) {
+        return item.getDefaultInstance().is(COMPOSTABLE_SEEDS);
+    }
 
     public SeedBudget.Snapshot snapshot() {
         InventorySnapshot inventory = colony.inventory().snapshot();

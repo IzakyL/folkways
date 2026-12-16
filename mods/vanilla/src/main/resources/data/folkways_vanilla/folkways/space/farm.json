@@ -1,0 +1,22 @@
+{
+  "region": "facility",
+  "serves": [
+    "folkways_vanilla:farming"
+  ],
+  "criteria": [
+    "hydration",
+    {
+      "scorer": "light",
+      "minimum": 8,
+      "crops_only": 1
+    },
+    "variety",
+    {
+      "scorer": "bees",
+      "reach": 4
+    },
+    "farmland",
+    "comfort"
+  ],
+  "delegation": "folkways_vanilla:farm"
+}

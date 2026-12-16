@@ -158,6 +158,38 @@ public final class InventoryIndexGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void surroundingGeometryDoesNotRestartInventoryReads(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        level.setBlockAndUpdate(pos, Blocks.OAK_SIGN.defaultBlockState());
+        BlockPos feet = pos.east();
+        level.setBlockAndUpdate(feet.below(), Blocks.STONE.defaultBlockState());
+        WorldPos at = WorldPos.of(level, pos);
+        Probe probe = new Probe(80);
+        PROBES.put(pos, probe);
+        ColonyData data = new ColonyData();
+        try {
+            data.inventory().observe(OWNER, level, List.of(at));
+            data.inventory().work(level.getServer(), 100);
+            var before = store(data, at);
+            helper.assertTrue(before.approach().stands().stream().anyMatch(stand -> stand.cell().cell().equals(feet)),
+                "the adjacent floor offers a stance");
+            int reads = probe.reads;
+            level.setBlockAndUpdate(feet, Blocks.STONE.defaultBlockState());
+            data.inventory().work(level.getServer(), 100);
+            var after = store(data, at);
+            helper.assertTrue(after.approach().stands().stream().noneMatch(stand -> stand.cell().cell().equals(feet)),
+                "blocking the stance invalidates the observed geometry");
+            helper.assertTrue(probe.reads == reads && after.state() == State.OBSERVED,
+                "geometry-only edits must not reread the inventory");
+        } finally {
+            PROBES.remove(pos);
+            data.inventory().clear();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void nonInventoryWorksiteDoesNotBlockCoverage(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos cell = helper.absolutePos(new BlockPos(1, 1, 1));

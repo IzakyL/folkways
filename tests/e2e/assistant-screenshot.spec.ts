@@ -93,16 +93,17 @@ test("local assistant uses a bounded camera and reads the captured player view",
   const run = newRunId();
   const clientName = `assistant-shot-client-${run}`;
   const seed = seedInstance(clientName, { cwd: REPO_ROOT });
-  seed.write("config/folkways-assistant.json", JSON.stringify({
-    entries: [{
-      id: "local-vision", provider: "openai-compatible",
+  seed.write("config/folkways-assistant.json", JSON.stringify({ autoApprove: [] }));
+  seed.write("config/jpi-mini/profiles.json", JSON.stringify({
+    version: 1,
+    profiles: [{
+      id: "local-vision", provider: "openai-compatible", name: "",
       baseUrl: `http://127.0.0.1:${address.port}/v1`, model: "local-vision", imageInput: true,
     }],
-    selectedEntryId: "local-vision",
-    autoApprove: [],
+    selections: { folkways_assistant: "local-vision" },
   }));
   const credentials = seed.write("config/jpi-mini/credentials.json",
-    JSON.stringify({ "folkways_assistant.entry.local-vision": { apiKey: "local-test-key" } }));
+    JSON.stringify({ "profile.local-vision": { apiKey: "local-test-key" } }));
   markSeeded(clientName);
   let pair: E2EPair | undefined;
   try {

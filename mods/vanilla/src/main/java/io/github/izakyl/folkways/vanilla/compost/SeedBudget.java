@@ -123,67 +123,53 @@ public final class SeedBudget {
         }
     }
 
-    public record Reserve(List<Item> alternatives, ItemSpec goods, long count, long missing) {
-        public Reserve { alternatives = List.copyOf(alternatives); }
+    public record Tally(long physical, long committed, long retained, long compostable) {
     }
 
-    public record Tally(long physical, long committed, long retained, long compostable, long missing) {
-    }
-
-    private static final Tally NOTHING = new Tally(0, 0, 0, 0, 0);
+    private static final Tally NOTHING = new Tally(0, 0, 0, 0);
 
     /** Read-only results for one synchronous planning call; never retained by an executing node. */
     public static final class Planning {
         private final boolean complete;
         private final Map<Item, Tally> tallies;
-        private final List<Reserve> reserves;
-
-        private Planning(boolean complete, Map<Item, Tally> tallies, List<List<Item>> purposes,
-                Map<List<Item>, Long> minimums) {
+        private Planning(boolean complete, Map<Item, Tally> tallies) {
             this.complete = complete;
             this.tallies = Map.copyOf(tallies);
-            reserves =
-                !complete
-                ? List.of()
-                : purposes.stream()
-                .map(
-                alternatives -> {
-                    Item first = alternatives.getFirst();
-                    return new Reserve(
-                        alternatives,
-                        ItemSpec.anyOf(
-                        alternatives.stream()
-                        .map(item -> ItemSpec.of(item))
-                        .toList()),
-                        minimums.get(alternatives),
-                        tally(first).missing());
-                })
-                .toList();
         }
 
         public boolean complete() { return complete; }
 
         public Tally tally(Item seed) { return tallies.getOrDefault(seed, NOTHING); }
-
-        public List<Reserve> reserves() { return reserves; }
     }
 
     private final Supplier<Snapshot> snapshots;
     private Snapshot previous;
     private Set<Item> previousSeeds;
     private Map<List<Item>, Long> previousMinimums;
+    private Set<Item> previousWhole;
     private Planning previousPlanning;
     private final Supplier<Set<Item>> seeds;
     private final ToIntFunction<Item> retained;
+    private final java.util.function.Predicate<Item> whole;
 
     public SeedBudget(Supplier<Snapshot> snapshots, Supplier<Set<Item>> seeds) {
         this(snapshots, seeds, item -> item.getDefaultInstance().getMaxStackSize());
     }
 
     public SeedBudget(Supplier<Snapshot> snapshots, Supplier<Set<Item>> seeds, ToIntFunction<Item> retained) {
+        this(snapshots, seeds, retained, item -> false);
+    }
+
+    /**
+     * {@code retained} is the stock each kind should retain; a kind {@code whole}
+     * keeps is never composted at all, whatever that stock.
+     */
+    public SeedBudget(Supplier<Snapshot> snapshots, Supplier<Set<Item>> seeds, ToIntFunction<Item> retained,
+            java.util.function.Predicate<Item> whole) {
         this.snapshots = Objects.requireNonNull(snapshots);
         this.seeds = Objects.requireNonNull(seeds);
         this.retained = Objects.requireNonNull(retained);
+        this.whole = Objects.requireNonNull(whole);
     }
 
     private long reserve(List<Item> alternatives) {
@@ -200,11 +186,15 @@ public final class SeedBudget {
         Set<Item> known = new LinkedHashSet<>(seeds.get());
         List<List<Item>> purposes = purposes(known);
         Map<List<Item>, Long> minimums = minimums(purposes);
-        if (previous == snapshot && known.equals(previousSeeds) && minimums.equals(previousMinimums)) {
+        Set<Item> kept = new LinkedHashSet<>();
+        known.stream().filter(whole).forEach(kept::add);
+        if (previous == snapshot && known.equals(previousSeeds) && minimums.equals(previousMinimums)
+                && kept.equals(previousWhole)) {
             return previousPlanning;
         }
         Planning result = new Planning(snapshot.complete(),
-            measure(snapshot, known, purposes, minimums), purposes, minimums);
+            measure(snapshot, known, purposes, minimums, kept));
+        previousWhole = Set.copyOf(kept);
         previous = snapshot;
         previousSeeds = Set.copyOf(known);
         previousMinimums = Map.copyOf(minimums);
@@ -212,13 +202,8 @@ public final class SeedBudget {
         return result;
     }
 
-    public List<Reserve> reserves() {
-        Snapshot snapshot = snapshots.get();
-        return snapshot.complete() ? planning(snapshot).reserves() : List.of();
-    }
-
     private Map<Item, Tally> measure(Snapshot snapshot, Set<Item> known, List<List<Item>> purposes,
-            Map<List<Item>, Long> minimums) {
+            Map<List<Item>, Long> minimums, Set<Item> whole) {
         Map<String, Stock> distinct = new LinkedHashMap<>();
         snapshot.stock().forEach(stock -> distinct.putIfAbsent(stock.identity(), stock));
         List<Unit> units = new ArrayList<>();
@@ -248,7 +233,6 @@ public final class SeedBudget {
         Map<ItemSpec, Long> available = new LinkedHashMap<>();
         units.forEach(unit -> available.merge(Goods.specOf(unit.stack), unit.free, Long::sum));
         Map<ItemSpec, Long> baseline = new LinkedHashMap<>();
-        Map<Item, Long> missing = new LinkedHashMap<>();
         for (List<Item> purpose : purposes) {
             long left = minimums.get(purpose);
             for (Item alternative : purpose) {
@@ -261,7 +245,6 @@ public final class SeedBudget {
                     left -= kept;
                 }
             }
-            missing.put(purpose.getFirst(), left);
         }
         Map<String, StockTarget> targets = new LinkedHashMap<>();
         snapshot.targets().forEach(target -> targets.merge(target.identity(), target,
@@ -302,14 +285,14 @@ public final class SeedBudget {
                 .filter(entry -> Goods.overlap(entry.getKey(), wanted))
                 .mapToLong(Map.Entry::getValue)
                 .sum();
-            long retained =
+            long retained = whole.contains(seed) ? free :
                 available.keySet().stream()
                 .filter(spec -> Goods.overlap(spec, wanted))
                 .mapToLong(
                 spec -> Math.max(baseline.getOrDefault(spec, 0L), ordered.getOrDefault(spec, 0L)))
                 .sum();
             tallies.put(seed, new Tally(total, total - free, retained,
-                snapshot.complete() ? Math.max(0, free - retained) : 0, missing.getOrDefault(seed, 0L)));
+                snapshot.complete() ? Math.max(0, free - retained) : 0));
         }
         return tallies;
     }

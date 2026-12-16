@@ -2,6 +2,8 @@ package io.github.izakyl.folkways.core.facility.api;
 
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.front.engine.colony.HeldFacilities;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.Interests;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
@@ -33,12 +35,21 @@ final class FacilityOwnership {
     private record Body(Facility facility, FacilityExtent extent) {
     }
 
+    private final Map<WorldPos, BlockWatch.Handle> discoveryWatches =
+        new LinkedHashMap<>();
+    private BlockWatch.Handle ownershipWatch;
     private final Set<BlockPos> watchedBlocks = new LinkedHashSet<>();
     private final Set<ChunkPos> watchedChunks = new LinkedHashSet<>();
     private final Set<UUID> watchedEntities = new LinkedHashSet<>();
     private final Set<WorldPos> suspendedAccess = new LinkedHashSet<>();
     private boolean rebuilding;
-    private boolean refreshDiscovery;
+    private final Set<WorldPos> dirtyDiscovery = new LinkedHashSet<>();
+    private Set<BlockPos> watchShape = Set.of();
+    private Set<WorldPos> enrolledStores = Set.of();
+    private final Map<UUID, Body> bodies = new LinkedHashMap<>();
+    private final Map<WorldPos, Set<UUID>> bodyCells = new LinkedHashMap<>();
+    private final Set<UUID> dirtyBodies = new LinkedHashSet<>();
+    private boolean localDirty;
     private boolean dirty = true;
 
     static void invalidate(ServerLevel level) {
@@ -61,10 +72,15 @@ final class FacilityOwnership {
 
     private void changedAt(ServerLevel level, BlockPos pos) {
         WorldPos cell = WorldPos.of(level, pos);
-        discovered.remove(cell);
-        if (nativeByCell.remove(cell) != null || watchedBlocks.contains(pos)) {
-            refreshDiscovery = true;
+        if (discovered.contains(cell)) {
+            dirtyDiscovery.add(cell);
+        }
+        if (enrolledStores.contains(cell)) {
             dirty = true;
+        }
+        if (watchedBlocks.contains(pos)) {
+            localDirty = true;
+            dirtyBodies.addAll(bodyCells.getOrDefault(cell, Set.of()));
         }
     }
 
@@ -74,11 +90,22 @@ final class FacilityOwnership {
             return;
         }
         if (unloaded) {
-            index.discovered.removeIf(cell -> !cell.in(level) || new ChunkPos(cell.block(level)).equals(chunk));
-            index.nativeByCell.keySet().retainAll(index.discovered);
+            index.discovered.removeIf(cell -> {
+                if (!cell.in(level) || new ChunkPos(cell.block(level)).equals(chunk)) {
+                    index.dirtyDiscovery.remove(cell);
+                    var watch = index.discoveryWatches.remove(cell);
+                    if (watch != null) {
+                        watch.close();
+                    }
+                    if (index.nativeByCell.remove(cell) != null) {
+                        index.dirty = true;
+                    }
+                    return true;
+                }
+                return false;
+            });
         }
         if (index.watchedChunks.contains(chunk)) {
-            index.refreshDiscovery = true;
             index.dirty = true;
         }
     }
@@ -91,7 +118,13 @@ final class FacilityOwnership {
     }
 
     static void unload(ServerLevel level) {
-        LEVELS.remove(level);
+        var removed = LEVELS.remove(level);
+        if (removed != null) {
+            removed.discoveryWatches.values().forEach(BlockWatch.Handle::close);
+            if (removed.ownershipWatch != null) {
+                removed.ownershipWatch.close();
+            }
+        }
     }
 
     static Optional<Facility> owner(ServerLevel level, WorldPos cell) {
@@ -117,8 +150,23 @@ final class FacilityOwnership {
     private void discover(ServerLevel level, WorldPos cell) {
         var found = Prefabs.nativeCovering(level, cell.block(level));
         discovered.add(cell);
-        if (!found.isEmpty()) {
+        BlockPos pos = cell.block(level);
+        Set<BlockPos> nearby = new LinkedHashSet<>();
+        nearby.add(pos);
+        for (Direction direction : Direction.values()) {
+            nearby.add(pos.relative(direction));
+        }
+        discoveryWatches.computeIfAbsent(cell, ignored ->
+            BlockWatch.watch(level,
+                BlockWatch.Shape.cells(nearby),
+                Interests.ANY, changes -> dirtyDiscovery.add(cell)));
+        var previous = nativeByCell.getOrDefault(cell, List.of());
+        if (found.isEmpty()) {
+            nativeByCell.remove(cell);
+        } else {
             nativeByCell.put(cell, found);
+        }
+        if (!previous.equals(found)) {
             dirty = true;
         }
     }
@@ -131,6 +179,23 @@ final class FacilityOwnership {
         index.rebuilding = true;
         try {
             var attachments = ExternalAttachments.facilities(level);
+            for (WorldPos cell : index.dirtyDiscovery) {
+                if (cell.in(level) && level.isLoaded(cell.block(level))) {
+                    index.discover(level, cell);
+                }
+            }
+            index.dirtyDiscovery.clear();
+            if (index.localDirty) {
+                index.localDirty = false;
+                for (UUID id : index.dirtyBodies) {
+                    Body old = index.bodies.get(id);
+                    if (old != null && !old.extent().equals(old.facility().extent(level))) {
+                        index.dirty = true;
+                    }
+                }
+                index.dirtyBodies.clear();
+
+            }
             if (index.dirty) {
                 index.dirty = false;
                 try {
@@ -147,12 +212,6 @@ final class FacilityOwnership {
     }
 
     private void rebuild(ServerLevel level, List<ContainerFacility> attachments) {
-        if (refreshDiscovery) {
-            refreshDiscovery = false;
-            nativeByCell.replaceAll((cell, found) -> cell.in(level)
-                ? Prefabs.nativeCovering(level, cell.block(level)) : List.of());
-            nativeByCell.values().removeIf(List::isEmpty);
-        }
         // Definitions are validated against one another. They override native bodies and suspend covered stores.
         var candidates = new LinkedHashMap<UUID, Facility>();
         DefinedFacilities.forOwnership(level).forEach(facility -> candidates.putIfAbsent(facility.id(), facility));
@@ -170,6 +229,7 @@ final class FacilityOwnership {
             .forEach(held -> nativeFacilities.putIfAbsent(held.id(), held));
         var stores = colonies.stream().flatMap(colony -> colony.storesIn(level.dimension()).stream())
             .distinct().filter(at -> at.in(level)).sorted(Comparator.comparing(WorldPos::toString)).toList();
+        enrolledStores = Set.copyOf(stores);
         watchedBlocks.clear();
         watchedChunks.clear();
         watchedEntities.clear();
@@ -195,6 +255,16 @@ final class FacilityOwnership {
             var container = ContainerFacility.enrolled(level, at);
             next.add(new Body(container, container.extent(level)));
         });
+        bodies.clear();
+        bodyCells.clear();
+        for (Body body : next) {
+            UUID id = body.facility().id();
+            bodies.put(id, body);
+            bodyCells.computeIfAbsent(body.facility().site(), ignored -> new LinkedHashSet<>()).add(id);
+            for (WorldPos cell : body.extent().cells()) {
+                bodyCells.computeIfAbsent(cell, ignored -> new LinkedHashSet<>()).add(id);
+            }
+        }
         cells.clear();
         entities.clear();
         conflicts.clear();
@@ -203,6 +273,31 @@ final class FacilityOwnership {
             watch(level, candidate.facility().site());
             add(level, candidate);
         });
+        Set<BlockPos> nearby = new LinkedHashSet<>(watchedBlocks);
+        for (BlockPos pos : watchedBlocks) {
+            for (Direction direction : Direction.values()) {
+                nearby.add(pos.relative(direction));
+            }
+        }
+        var shape = BlockWatch.Shape.cells(nearby);
+        if (ownershipWatch == null) {
+            ownershipWatch = BlockWatch.watch(level, shape,
+                Interests.ANY, changes -> {
+                    for (var change : changes) {
+                        if (change.rebuild()) {
+                            dirty = true;
+                            if (change.reason() == BlockWatch.Reason.RELOAD) {
+                                dirtyDiscovery.addAll(discovered);
+                            }
+                        } else {
+                            blockChanged(level, change.cell());
+                        }
+                    }
+                });
+        } else if (!watchShape.equals(nearby)) {
+            ownershipWatch.reshape(shape);
+        }
+        watchShape = Set.copyOf(nearby);
     }
 
     private void watch(ServerLevel level, WorldPos cell) {

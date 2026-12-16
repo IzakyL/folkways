@@ -38,6 +38,11 @@ public interface Facility {
         return FacilityExtent.EMPTY;
     }
 
+    /** Whether the extent can change without a block write or replacing this facility instance. */
+    default boolean dynamicExtent() {
+        return true;
+    }
+
     default boolean exclusiveExtent() {
         return true;
     }

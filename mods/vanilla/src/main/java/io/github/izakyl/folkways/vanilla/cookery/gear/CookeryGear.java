@@ -22,40 +22,29 @@ import net.minecraft.world.item.ItemStack;
 
 /** Native Cookery benefits requested by work, never a permanent kit for every farmer. */
 public final class CookeryGear {
-    public interface SeedGathering extends Node {
-        boolean gathersGrass();
-    }
-
-    public record Request(Map<EquipmentSlot, ItemSpec> slots, boolean required) {
-        public static final Request NONE = new Request(Map.of(), false);
+    public record Request(Map<EquipmentSlot, ItemSpec> slots) {
+        public static final Request NONE = new Request(Map.of());
         public Request { slots = Map.copyOf(slots); }
         public boolean empty() { return slots.isEmpty(); }
     }
 
-    private static Predicate<Colony> hats = colony -> false;
     private static Predicate<Colony> armor = colony -> false;
     private static BiPredicate<Colony, Item> clothing = (colony, item) -> false;
 
     private CookeryGear() {
     }
 
-    public static void register(Predicate<Colony> wearHat, Predicate<Colony> wearArmor,
+    public static void register(Predicate<Colony> wearArmor,
                                 BiPredicate<Colony, Item> allowed) {
-        hats = wearHat;
         armor = wearArmor;
         clothing = allowed;
-    }
-
-    public static boolean permitsSeeds(Colony colony, Body body) {
-        return body.licences().of(FarmingContent.trade()).isPresent() && hats.test(colony)
-            && hat(colony).isPresent();
     }
 
     public static boolean permits(Colony colony, Body body, Request request) {
         if (body.licences().of(FarmingContent.trade()).isEmpty()) {
             return false;
         }
-        if (request.required() ? !hats.test(colony) : !armor.test(colony)) {
+        if (!armor.test(colony)) {
             return false;
         }
         return request.slots().values().stream().allMatch(family -> Goods.members(family).stream()
@@ -67,10 +56,6 @@ public final class CookeryGear {
     }
 
     public static Request request(Colony colony, Node node, ServerLevel level) {
-        if (node instanceof SeedGathering seeds && seeds.gathersGrass() && hats.test(colony)) {
-            return hat(colony).map(family -> new Request(Map.of(EquipmentSlot.HEAD, family), true))
-                .orElse(Request.NONE);
-        }
         // Only a Cookery paddy task whose actual offered work positions are all wet benefits from the set.
         // Working from a dry bank, ordinary wheat and unrelated water travel request no clothing.
         var spec = node.spec();
@@ -92,7 +77,7 @@ public final class CookeryGear {
         slots.put(EquipmentSlot.FEET, exact(ModItems.FARMER_BOOTS.get()));
         if (slots.values().stream().anyMatch(family -> Goods.members(family).stream()
                 .noneMatch(item -> clothing.test(colony, item)))) return Request.NONE;
-        return new Request(slots, false);
+        return new Request(slots);
     }
 
     private static java.util.Optional<ItemSpec> hat(Colony colony) {

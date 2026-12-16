@@ -77,6 +77,31 @@ public final class LineGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void cachedLineRecoversAnInitiallyMissingStation(GameTestHelper helper) {
+        try (Rig rig = new Rig(helper, 24)) {
+            var level = helper.getLevel();
+            var first = rig.station(0).cell();
+            var last = rig.station(1).cell();
+            var path = ColonyFront.of(rig.colony).addPath(level, CartsPlugin.LINE, List.of(first, last),
+                ColonySettings.empty().with(CartsPlugin.CART.key(), new ColonySettings.Value.Choice(Line.Kind.HAND.entity()))
+                    .with(CartsPlugin.ROUND.key(), new ColonySettings.Value.Choice(CartsPlugin.OPEN))).orElseThrow();
+            for (int y = -4; y <= 5; y++) {
+                level.setBlockAndUpdate(last.above(y), Blocks.AIR.defaultBlockState());
+            }
+            try (Line.Geometry geometry = new Line.Geometry(level)) {
+                helper.assertTrue(geometry.get(path).isEmpty(), "a station without support is missing");
+                level.setBlockAndUpdate(last.below(), Blocks.STONE.defaultBlockState());
+                Line line = geometry.get(path).orElseThrow();
+                helper.assertTrue(line.station(1).isPresent(), "adding support restores the missing station");
+                helper.assertTrue(geometry.get(path).orElseThrow() == line, "unchanged geometry reuses the line");
+                level.removeBlock(last.below(), false);
+                helper.assertTrue(geometry.get(path).isEmpty(), "removing support invalidates the cached line");
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void openLinesRunOutAndBackAndLoopsRoundWithStopsReckoned(GameTestHelper helper) {
         try (Rig rig = new Rig(helper, 24)) {
             Line open = rig.line(false);

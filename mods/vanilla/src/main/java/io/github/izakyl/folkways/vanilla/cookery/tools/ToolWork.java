@@ -394,6 +394,6 @@ final class ToolWork implements Node {
                          List<Amount> leaves, WorkEffort effort) {
         return new NodeSpec(id, from.owner(), from.site(), from.stances(), from.needs(), from.gives(), leaves,
             tools, workload, effort, from.pace(), from.vocation(), from.gesture(), from.focus(),
-            from.estimate(), from.doing(), from.about(), from.subject());
+            from.estimate(), from.doing(), from.about(), from.subject(), from.facility());
     }
 }

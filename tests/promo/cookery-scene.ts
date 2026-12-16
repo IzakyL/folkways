@@ -127,6 +127,11 @@ export async function stageDining(server: MinecraftServer, colony: string, areas
   return server.run(STAGE_DINING, { colony, areas: areas.map(area => ({ ...area, drinks: area.drinks ?? [], servings: area.servings ?? 1 })), mealTicks });
 }
 
+/** Lays real portions from an existing larder, using the same native displays as dining work. */
+export async function layDiningTable(server: MinecraftServer, larder: Vec, portions: Array<{ at: Vec; item: string }>) {
+  return server.run(LAY_DINING_TABLE, { larder: [larder.x, larder.y, larder.z], portions });
+}
+
 /** Food 0..20 and tiredness per resident, written into the living presence's own books. */
 export async function setVitals(server: MinecraftServer, colony_id: string, vitals: Array<{ uuid: string; food: number; tired: number }>) {
   return runColonyTask(server, SET_VITALS, { colony_id, vitals });
@@ -213,6 +218,47 @@ for (var rawArea : args.list("areas")) {
     zones.add(Map.of("id", area.string("id"), "zone", zone.id().toString()));
 }
 return Map.of("areas", zones);
+` }),
+});
+
+const LAY_DINING_TABLE = defineTask<Record<string, any>, any>({
+  name: "folkways.promo.lay-dining-table", side: "server", timeoutMs: 20_000,
+  source: javaTask({ imports: [
+    "io.github.izakyl.folkways.core.item.api.Containers", "io.github.izakyl.folkways.vanilla.person.living.DiningTables",
+    "net.minecraft.core.BlockPos", "net.minecraft.core.Direction", "net.minecraft.core.registries.BuiltInRegistries",
+    "net.minecraft.resources.ResourceLocation",
+  ], body: `
+var args = Args.of(ctx);
+var level = ctx.server().overworld();
+var larderCell = args.list("larder");
+var larder = Containers.at(level, new BlockPos(((Number) larderCell.get(0)).intValue(),
+    ((Number) larderCell.get(1)).intValue(), ((Number) larderCell.get(2)).intValue())).orElseThrow();
+var laid = new ArrayList<String>();
+for (var raw : args.list("portions")) {
+    var portion = (Map<?, ?>) raw;
+    var at = position((Map<?, ?>) portion.get("at"));
+    var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(String.valueOf(portion.get("item"))));
+    int slot = 0;
+    while (slot < larder.getContainerSize() && !larder.getItem(slot).is(item)) slot++;
+    if (slot == larder.getContainerSize()) throw new IllegalStateException("No " + item + " in the larder");
+    var food = larder.getItem(slot).copyWithCount(1);
+    if (!DiningTables.placeFood(level, at, food, Direction.SOUTH)) {
+        var display = DiningTables.inventory(level, at).orElseThrow();
+        if (!display.getItem(0).isEmpty() || !display.canPlaceItem(0, food)) {
+            throw new IllegalStateException("No free display at " + at);
+        }
+        display.setItem(0, food);
+        display.setChanged();
+    }
+    larder.removeItem(slot, 1);
+    larder.setChanged();
+    laid.add(String.valueOf(portion.get("item")));
+}
+return Map.of("laid", laid);
+`, members: `
+private static BlockPos position(Map<?, ?> p) {
+    return new BlockPos(((Number) p.get("x")).intValue(), ((Number) p.get("y")).intValue(), ((Number) p.get("z")).intValue());
+}
 ` }),
 });
 
@@ -315,9 +361,9 @@ for (var id : args.strings("uuids")) {
     one.put("uuid", id);
     one.put("food", ((Optional<?>) foodLevel.invoke(living, entity.getUUID())).orElseThrow());
     var mood = moodOf.invoke(living, entity.getUUID());
-    var dined = mood.getClass().getDeclaredField("dined");
+    var dined = mood.getClass().getDeclaredMethod("sinceId", String.class);
     dined.setAccessible(true);
-    one.put("lastDined", dined.getLong(mood));
+    one.put("lastDined", dined.invoke(mood, "dined"));
     one.put("action", body.doing().map(doing -> doing.what().getPath()).orElse("idle"));
     one.put("toward", body.doing().map(doing -> doing.toward().orElse(doing.what()).getPath()).orElse("idle"));
     boolean dining = entity instanceof io.github.izakyl.folkways.vanilla.person.ResidentEntity person && (person.leisureMotion().equals("dining") || person.leisureMotion().equals("drinking"));

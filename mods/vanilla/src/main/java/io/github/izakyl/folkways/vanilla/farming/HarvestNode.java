@@ -1,8 +1,10 @@
 package io.github.izakyl.folkways.vanilla.farming;
 
-import io.github.izakyl.folkways.core.work.api.LaborRefusal;
 import io.github.izakyl.folkways.core.facility.api.Facilities;
+import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.work.api.Amount;
+import io.github.izakyl.folkways.core.work.api.LaborRefusal;
+import io.github.izakyl.folkways.core.work.api.NodeSpec;
 import io.github.izakyl.folkways.core.work.api.Outcome;
 import io.github.izakyl.folkways.core.work.api.WorkNoise;
 import io.github.izakyl.folkways.core.work.api.Worker;
@@ -27,13 +29,35 @@ final class HarvestNode extends FarmNode {
     private final FieldChores tending;
 
     HarvestNode(Chore chore) {
-        super(FarmNode.declare(chore, Workload.Once.of(FarmingContent.CELL_TICKS,
-            FarmingContent::haste))
+        super(picked(chore, FarmNode.declare(chore, Workload.Once.of(ticks(chore), FarmingContent::haste)))
             .tools(chore.crop().harvestMethod().map(HarvestMethod::tools).orElseGet(List::of))
             .leaves(leaves(chore))
             .doing(FarmingContent.HARVESTING, chore.crop().fruit()).done(), chore);
         this.crop = chore.crop();
         this.tending = chore.tending();
+    }
+
+    // Fruit picked where it hangs is a second's work for each fruit; a bush is picked in one reach, and a cut crop is
+    // cut cell by cell.
+    private static int ticks(Chore chore) {
+        if (chore.crop().picksInPlace()) {
+            return FarmingContent.PICK_TICKS_PER_FRUIT * Math.max(1, chore.job().cells().size());
+        }
+        return chore.crop().picksByHand() ? FarmingContent.PICK_TICKS : FarmingContent.CELL_TICKS;
+    }
+
+    // A crop taken by hand is reached for where it grows: up into the crown for fruit, down to a bush for berries.
+    private static NodeSpec.Builder picked(Chore chore,
+            NodeSpec.Builder spec) {
+        if (!chore.crop().picksByHand()) {
+            return spec;
+        }
+        List<BlockPos> cells = chore.job().cells();
+        BlockPos focus = cells.isEmpty() ? chore.job().cell() : BlockPos.containing(
+            cells.stream().mapToDouble(BlockPos::getX).average().orElse(0),
+            cells.stream().mapToDouble(BlockPos::getY).min().orElse(0),
+            cells.stream().mapToDouble(BlockPos::getZ).average().orElse(0));
+        return spec.gesture(WorkGesture.GATHER).focus(focus);
     }
 
     // The fruit off each cell, and the seed of a crop cut whole: one apiece, as how many is known only once cut.

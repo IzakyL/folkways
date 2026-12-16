@@ -18,6 +18,8 @@ import io.github.izakyl.folkways.core.work.api.WorkBatch;
 import io.github.izakyl.folkways.core.work.api.WorkHolding;
 import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.core.work.internal.WorkExecution.Event;
+import io.github.izakyl.folkways.core.work.api.WorkSite;
+import io.github.izakyl.folkways.core.world.api.Fields;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -746,6 +748,10 @@ public final class BodyRunner {
     }
 
     private void handIn(ServerLevel level, Body body, Node node) {
+        if (node.spec().site() instanceof WorkSite.AtBlock site
+                && site.pos().in(level)) {
+            Fields.workCompleted(level, site.pos().block(level));
+        }
         justDone = node;
         body.clearBalk();
         ended(level, body, node, placement, Ending.DONE);

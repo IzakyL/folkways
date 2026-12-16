@@ -2,7 +2,6 @@ package io.github.izakyl.folkways.vanilla.orders;
 
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.card.api.notice.Attempt;
-import io.github.izakyl.folkways.core.card.api.notice.Notice;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -11,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 
 // Player stock targets and existing deliveries, without exposing the mutable order book.
@@ -26,7 +26,7 @@ public final class Orders {
      * still on its way, whether work on it has begun, and why it stands still when it does.
      */
     public record Request(WorldPos into, ItemSpec goods, long high, boolean standing, long held, long coming,
-                          boolean begun, Optional<Notice> stalled) {
+                          boolean begun, Optional<Component> stalled) {
     }
 
     // Order metadata is written whenever a player files/withdraws it or its batch completes. Reading

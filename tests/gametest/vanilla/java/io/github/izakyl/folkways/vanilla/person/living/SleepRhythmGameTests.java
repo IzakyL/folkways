@@ -174,15 +174,13 @@ public final class SleepRhythmGameTests {
     public static void interruptedSleepCreditsOnlyTheTicksInBed(GameTestHelper helper) {
         try (SleepRun run = new SleepRun(helper, 100, false)) {
             Mood mood = run.fixture.living.mood(run.fixture.body.id());
-            long rested = mood.rested;
-            long housed = mood.housed;
+            long rested = mood.since(Mood.Kind.RESTED);
             run.tick(11);
             helper.assertTrue(run.fixture.body.mob().isSleeping(), "the resident is lying in bed");
             run.runner.letGo(run.level, run.fixture.body);
             helper.assertTrue(Math.abs(run.tiredness() - (Rest.SLEEPY - 11 * (6.0 / 30.0) * 0.8)) < 0.0001,
                 "the interrupted sleep credits exactly eleven ticks");
-            helper.assertValueEqual(mood.rested, rested, "a short partial sleep does not refresh rested mood");
-            helper.assertValueEqual(mood.housed, housed, "a short partial sleep does not refresh housing mood");
+            helper.assertValueEqual(mood.since(Mood.Kind.RESTED), rested, "a short partial sleep does not refresh rested mood");
         }
         helper.succeed();
     }
@@ -203,7 +201,7 @@ public final class SleepRhythmGameTests {
             run.tick(1);
             helper.assertValueEqual(run.runner.lastDone(), run.sleep, "sleep finishes after fifty total ticks");
             helper.assertValueEqual(run.tiredness(), Rest.SLEEPY - 8.0F, "completion credits fifty outdoor sleep ticks once");
-            helper.assertValueEqual(run.fixture.living.mood(run.fixture.body.id()).rested,
+            helper.assertValueEqual(run.fixture.living.mood(run.fixture.body.id()).since(Mood.Kind.RESTED),
                 run.level.getGameTime(), "full sleep refreshes rested mood");
         }
         helper.succeed();
@@ -216,7 +214,7 @@ public final class SleepRhythmGameTests {
             Urge eat = run.eat();
             run.runner.cancelMissingUrges(run.level, run.fixture.body, List.of(eat));
             helper.assertValueEqual(run.tiredness(), Rest.SLEEPY - 1.6F, "revocation credits the suspended outdoor sleep");
-            helper.assertValueEqual(run.fixture.living.mood(run.fixture.body.id()).rested,
+            helper.assertValueEqual(run.fixture.living.mood(run.fixture.body.id()).since(Mood.Kind.RESTED),
                 run.level.getGameTime(), "a quarter of the plan refreshes rested mood");
         }
         helper.succeed();

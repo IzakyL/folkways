@@ -160,7 +160,7 @@ public final class MaintenanceOrders {
         NodeSpec spec = new NodeSpec(original.id(), owner, original.site(), original.stances(), original.needs(),
             original.gives(), original.leaves(), original.tools(), original.workload(), original.effort(),
             original.pace(), Optional.of(vocation), original.gesture(), original.focus(), original.estimate(),
-            doing, original.about(), original.subject());
+            doing, original.about(), original.subject(), original.facility());
         return new Node() {
             @Override
             public NodeSpec spec() {

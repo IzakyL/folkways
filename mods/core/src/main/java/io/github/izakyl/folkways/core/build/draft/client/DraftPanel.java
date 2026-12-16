@@ -12,6 +12,7 @@ import io.github.izakyl.folkways.core.front.api.Ghost;
 import io.github.izakyl.folkways.core.front.api.Schema;
 import io.github.izakyl.folkways.core.front.api.ui.Confirms;
 import io.github.izakyl.folkways.core.front.api.ui.FilterStacks;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Picker;
 import io.github.izakyl.folkways.core.FolkwaysConfig;
 import io.github.izakyl.folkways.core.build.MissingBlocks;
@@ -157,7 +158,7 @@ public final class DraftPanel {
         empty.setDisplay(patterns.isEmpty());
 
         refusal.setDisplay(false);
-        missing.textStyle(style -> style.textColor(0xFF9A3324));
+        missing.textStyle(style -> style.textColor(Inks.BAD));
 
         confirm = Confirms.mark(new Button().setText(Component.translatable(TOKEN + ".confirm")),
             () -> raise(confirm, false));

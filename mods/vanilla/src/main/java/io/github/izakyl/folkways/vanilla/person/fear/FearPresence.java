@@ -48,11 +48,13 @@ final class FearPresence {
     private Optional<BlockPos> away(Colony colony, Worker who, ColonyView view) {
         Mob body = who.body();
         DamageSource hurt = body.getLastDamageSource();
+        double flee = body instanceof io.github.izakyl.folkways.vanilla.person.ResidentEntity person
+            ? person.traitWeight("flee") : 1;
         Mob pursuer =
             body.getLastHurtByMob() instanceof Mob mob
             && mob.getTarget() == body
             && Threats.hostile(mob, body)
-            && body.distanceToSqr(mob) <= 16 * 16
+            && body.distanceToSqr(mob) <= 16 * 16 * flee * flee
             ? mob
             : null;
         boolean danger =

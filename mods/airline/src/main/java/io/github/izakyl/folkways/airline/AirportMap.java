@@ -6,6 +6,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.event.HoverTooltips;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,8 +32,8 @@ import org.joml.Matrix4f;
 final class AirportMap extends UIElement {
     private static final String KEY = "folkways.airline.airport.";
     private static final String MAP = KEY + "map.";
-    private static final int GRID = 0x163B2A1A;
-    private static final int RUNWAY = 0xFF4E4842;
+    private static final int GRID = 0x14FFFFFF;
+    private static final int RUNWAY = 0xFF6B655D;
     private static final int RUNWAY_MARK = 0xFFEADCB6;
     private static final int PAD = 0xFF5E7A4E;
     private static final int STAND = 0xFFD9C79C;
@@ -45,6 +46,8 @@ final class AirportMap extends UIElement {
     private static final int UNSTAFFED = 0xFFB8742A;
     private static final int FLAW = 0xFFB0302A;
     private static final int DARK = 0xFF1E140C;
+    /** What is pointed at is ringed in the gold of what is chosen, clear on the plate and on the chart's shapes. */
+    private static final int HIGHLIGHT = 0xFFF0C060;
     private static final int PADDING = 18;
     private static final int MIN_EXTENT = 24;
     // Zoom bounds: a little below the fitted view, and at most this many pixels to a block.
@@ -54,13 +57,13 @@ final class AirportMap extends UIElement {
     // Also the order a pointer looks through them: small marks over the larger shapes they sit on.
     private enum Kind { WARNING, TOWER, NODE, END, PAD, STAND, TAXIWAY, RUNWAY, AREA }
 
-    // Tooltip inks: LDLib2 lays tooltips on parchment, so they are the book's own dark inks.
-    private static final int TIP_TITLE = 0x2B1C12;
-    private static final int TIP_TEXT = 0x5C4A33;
-    private static final int TIP_GOOD = 0x3F6B33;
-    private static final int TIP_WARN = 0x9A5A12;
-    private static final int TIP_BAD = 0x9A3324;
-    private static final int TIP_STAFFED = 0x23615C;
+    // Tooltip inks: the desk lays tooltips on its dark popup plate, so they are its light inks.
+    private static final int TIP_TITLE = Inks.TITLE & 0xFFFFFF;
+    private static final int TIP_TEXT = Inks.TEXT & 0xFFFFFF;
+    private static final int TIP_GOOD = Inks.GOOD & 0xFFFFFF;
+    private static final int TIP_WARN = Inks.BUSY & 0xFFFFFF;
+    private static final int TIP_BAD = Inks.BAD & 0xFFFFFF;
+    private static final int TIP_STAFFED = 0x7FD8D8;
 
     /** A drawn facility in world cells: a rectangle, a point, or a path through the cells where it turns. */
     private static final class Feature {
@@ -543,7 +546,7 @@ final class AirportMap extends UIElement {
         }
         if (!warning.problems.isEmpty()) {
             float[] at = warningAt(x, y, width);
-            circle(buffer, pose, at[0], at[1], 6.5f, hovered == warning ? DARK : LIGHT);
+            circle(buffer, pose, at[0], at[1], 6.5f, hovered == warning ? HIGHLIGHT : LIGHT);
             circle(buffer, pose, at[0], at[1], 5.5f, FLAW);
         }
         if (!fitted) {
@@ -851,7 +854,7 @@ final class AirportMap extends UIElement {
         int color = tower == null || tower.staffed() ? STAFFED : UNSTAFFED;
         if (tower != null) {
             line(buffer, pose, at[0], at[1], at[0] + tower.scanDirection().getStepX() * 9,
-                at[1] + tower.scanDirection().getStepZ() * 9, 1.5f, DARK);
+                at[1] + tower.scanDirection().getStepZ() * 9, 1.5f, LIGHT);
         }
         float size = 4.5f;
         quad(buffer, pose, at[0], at[1] - size - 1, at[0] - size - 1, at[1], at[0], at[1] + size + 1,
@@ -864,21 +867,21 @@ final class AirportMap extends UIElement {
         switch (feature.kind) {
             case TOWER, NODE -> {
                 float[] at = center(feature.point);
-                ring(buffer, pose, at[0], at[1], feature.kind == Kind.TOWER ? 8 : stroke / 2 + 3.5f, 1, DARK);
+                ring(buffer, pose, at[0], at[1], feature.kind == Kind.TOWER ? 8 : stroke / 2 + 3.5f, 1, HIGHLIGHT);
             }
             case END -> {
                 float[] at = endLabel((Runway) feature.source, feature.point);
-                ring(buffer, pose, at[0], at[1], 7.5f, 1, DARK);
+                ring(buffer, pose, at[0], at[1], 7.5f, 1, HIGHLIGHT);
             }
             case PAD -> {
                 float[] at = center(feature.point);
-                ring(buffer, pose, at[0], at[1], padRadius(feature) + 1.75f, 1, DARK);
+                ring(buffer, pose, at[0], at[1], padRadius(feature) + 1.75f, 1, HIGHLIGHT);
             }
             case STAND, RUNWAY, AREA -> {
                 float[] box = box(feature);
-                outline(buffer, pose, box[0] - 1.5f, box[1] - 1.5f, box[2] + 1.5f, box[3] + 1.5f, 1, DARK);
+                outline(buffer, pose, box[0] - 1.5f, box[1] - 1.5f, box[2] + 1.5f, box[3] + 1.5f, 1, HIGHLIGHT);
             }
-            case TAXIWAY -> path(buffer, pose, feature.path, stroke + 0.5f, DARK);
+            case TAXIWAY -> path(buffer, pose, feature.path, stroke + 0.5f, HIGHLIGHT);
             default -> {
             }
         }

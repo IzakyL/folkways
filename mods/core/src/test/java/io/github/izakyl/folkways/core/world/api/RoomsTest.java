@@ -41,12 +41,12 @@ public final class RoomsTest {
 
     @Test
     public void fieldSummation() {
-        var positive = new Fields.Source(Fields.BEAUTY, BlockPos.ZERO, 4, 8, 0, 100, false);
-        var negative = new Fields.Source(Fields.BEAUTY, BlockPos.ZERO, -3, 8, 0, 100, false);
-        assertEquals(1, Fields.sum(Fields.BEAUTY, List.of(positive, negative), BlockPos.ZERO, 1), 0.001);
-        assertEquals(4, Fields.sum(Fields.BEAUTY, List.of(positive, positive), BlockPos.ZERO, 1), 0.001);
-        assertEquals(-4, Fields.sum(Fields.BEAUTY, List.of(negative, negative), BlockPos.ZERO, 1), 0.001);
-        assertEquals(2, Fields.sum(Fields.BEAUTY, List.of(positive), BlockPos.ZERO.east(4), 1), 0.001);
-        assertEquals(0, Fields.sum(Fields.BEAUTY, List.of(positive), BlockPos.ZERO, 100), 0.001);
+        var positive = new Fields.Source(Fields.COMFORT, BlockPos.ZERO, 4, 8, 0, 100, false);
+        var negative = new Fields.Source(Fields.COMFORT, BlockPos.ZERO, -3, 8, 0, 100, false);
+        assertEquals(1, Fields.sum(Fields.COMFORT, List.of(positive, negative), BlockPos.ZERO, 1), 0.001);
+        assertEquals(4, Fields.sum(Fields.COMFORT, List.of(positive, positive), BlockPos.ZERO, 1), 0.001);
+        assertEquals(-4, Fields.sum(Fields.COMFORT, List.of(negative, negative), BlockPos.ZERO, 1), 0.001);
+        assertEquals(2, Fields.sum(Fields.COMFORT, List.of(positive), BlockPos.ZERO.east(4), 1), 0.001);
+        assertEquals(0, Fields.sum(Fields.COMFORT, List.of(positive), BlockPos.ZERO, 100), 0.001);
     }
 }

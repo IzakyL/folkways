@@ -33,6 +33,7 @@ public final class ElevatorPlugin {
         modBus.addListener(Declaring.class, event -> {
             event.passage(new ElevatorPassage());
             event.colony(ID, scope -> {
+                scope.activeWhileHeld(ID);
                 Elevators state = new Elevators(scope.colony());
                 scope.share(state);
                 scope.tick(state::tick);

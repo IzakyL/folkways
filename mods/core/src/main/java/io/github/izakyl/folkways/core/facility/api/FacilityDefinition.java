@@ -406,6 +406,11 @@ public record FacilityDefinition(UUID id, WorldPos anchor, Map<String, Placed> c
     }
 
     @Override
+    public boolean dynamicExtent() {
+        return false;
+    }
+
+    @Override
     public FacilityExtent extent(ServerLevel level) {
         return extent;
     }

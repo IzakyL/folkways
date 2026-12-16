@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
 import io.github.izakyl.folkways.core.facility.api.Facilities;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
+import io.github.izakyl.folkways.core.world.api.EntityData;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -84,7 +85,10 @@ public final class ColonyDamage {
         if (entity == null) {
             return Optional.empty();
         }
-        var data = entity.getPersistentData();
+        var data = EntityData.existing(entity);
+        if (data == null) {
+            return Optional.empty();
+        }
         if (data.hasUUID(SHOT_COLONY)) {
             return Optional.of(data.getUUID(SHOT_COLONY));
         }
@@ -102,8 +106,8 @@ public final class ColonyDamage {
         if (belongs(level, colony, source)) {
             return true;
         }
-        var data = source.getPersistentData();
-        if (data.hasUUID(WARFARE_SHOOTER)) {
+        var data = EntityData.existing(source);
+        if (data != null && data.hasUUID(WARFARE_SHOOTER)) {
             UUID shooter = data.getUUID(WARFARE_SHOOTER);
             if (colony.residents().stream().anyMatch(body -> body.id().equals(shooter))) {
                 return true;

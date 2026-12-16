@@ -55,6 +55,7 @@ public final class RailContent {
         Posts.register((level, colony) -> colony.service(ID, RailPresence.class)
             .map(state -> state.posts(level)).orElseGet(List::of));
         declaring.colony(ID, scope -> {
+            scope.activeWhileKept(ID, Roster::hasTrains);
             RailPresence state = new RailPresence(scope.colony());
             scope.share(state);
             scope.tick(state::tick);

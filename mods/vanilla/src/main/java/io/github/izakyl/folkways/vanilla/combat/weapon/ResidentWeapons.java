@@ -137,6 +137,27 @@ public final class ResidentWeapons {
             .orElseGet(() -> 4.5 + MountedMelee.reach(worker.body()));
     }
 
+    /** The carried weapon that would be selected for this duty, without drawing it from the pack. */
+    public static Optional<ItemStack> presentation(Worker worker, Entity target) {
+        if (!(worker.body() instanceof ResidentEntity body)) {
+            return Optional.empty();
+        }
+        if (body.hasActiveAttack() || !permitted(worker)) {
+            return Optional.of(ItemStack.EMPTY);
+        }
+        Optional<Candidate> desired = adapter(worker, target);
+        for (int slot = 0; slot < worker.pack().getContainerSize(); slot++) {
+            ItemStack stack = worker.pack().getItem(slot);
+            for (WeaponAdapter adapter : Weapons.adapters()) {
+                if (WeaponRules.permitsApproach(worker, target, stack)
+                    && selectable(worker, stack, adapter, desired, false)) {
+                    return Optional.of(stack);
+                }
+            }
+        }
+        return Optional.of(ItemStack.EMPTY);
+    }
+
     public static Optional<WeaponAttack> open(Worker worker) {
         // Other ResidentKinds retain Core ToolUse combat until their own native hand ownership is
         // adapted.
@@ -248,12 +269,7 @@ public final class ResidentWeapons {
             ItemStack stack = worker.pack().getItem(slot);
             for (WeaponAdapter adapter : Weapons.adapters()) {
                 if (!WeaponRules.permits(worker, target, stack)
-                    || !adapter.accepts(stack) || rangedOnly && !adapter.ranged()
-                    || desired.isPresent() && (!desired.get().adapter().equals(adapter)
-                        || !Goods.matches(stack, desired.get().items()))
-                    || profile(worker).isPresent() && desired.isEmpty()
-                    || !adapter.usable(worker, stack)
-                    || !Loadouts.using(stack).map(provider -> provider.usable(worker, stack)).orElse(true)) {
+                    || !selectable(worker, stack, adapter, desired, rangedOnly)) {
                     continue;
                 }
                 Optional<WeaponAttack> opened = adapter.open(worker, stack);
@@ -265,6 +281,16 @@ public final class ResidentWeapons {
         colony(body).ifPresent(colony -> colony.inventoryFeedback().changedResident(body.id()));
         supplies(worker).ifPresent(value -> value.weaponFailed(body.id()));
         return null;
+    }
+
+    private static boolean selectable(Worker worker, ItemStack stack, WeaponAdapter adapter,
+                                      Optional<Candidate> desired, boolean rangedOnly) {
+        return adapter.accepts(stack) && (!rangedOnly || adapter.ranged())
+            && (desired.isEmpty() || desired.get().adapter().equals(adapter)
+                && Goods.matches(stack, desired.get().items()))
+            && (profile(worker).isEmpty() || desired.isPresent())
+            && adapter.usable(worker, stack)
+            && Loadouts.using(stack).map(provider -> provider.usable(worker, stack)).orElse(true);
     }
 
     private static Optional<Candidate> adapter(Worker worker, Entity target) {

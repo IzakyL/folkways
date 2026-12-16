@@ -39,8 +39,11 @@ public final class CardCodec {
                 }
             }
         }
-        b.writeOptional(card.places().info(), (out, at) -> out.writeVec3(at));
-        b.writeOptional(card.places().control(), (out, at) -> out.writeVec3(at));
+        for (Card.Side side : Card.Side.values()) {
+            for (Card.Face face : Card.Face.values()) {
+                b.writeOptional(card.places().at(side, face), (out, at) -> out.writeVec3(at));
+            }
+        }
     }
 
     public static Card read(RegistryFriendlyByteBuf b) {
@@ -55,6 +58,7 @@ public final class CardCodec {
             });
         }
         return new Card(build, control, overlays, new Card.Places(b.readOptional(in -> in.readVec3()),
+            b.readOptional(in -> in.readVec3()), b.readOptional(in -> in.readVec3()),
             b.readOptional(in -> in.readVec3())));
     }
 

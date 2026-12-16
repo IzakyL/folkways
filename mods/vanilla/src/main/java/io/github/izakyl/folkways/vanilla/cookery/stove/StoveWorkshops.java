@@ -17,7 +17,7 @@ import io.github.izakyl.folkways.core.work.api.Outcome;
 import io.github.izakyl.folkways.core.work.api.Readiness;
 import io.github.izakyl.folkways.core.work.api.ToolNeed;
 import io.github.izakyl.folkways.core.work.api.ToolUse;
-import io.github.izakyl.folkways.core.work.api.WorkGesture;
+import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
@@ -110,7 +110,7 @@ public final class StoveWorkshops {
                 .focus(at.cell()).doing(WaresContent.FUELING).done();
             ignition = new EnsureState(level -> level.getBlockState(at.block(level)).getValue(StoveBlock.LIT),
                 level -> StoveIgnition.dry(level, at), this::ignite);
-            goal = Grown.of(this);
+            goal = bookings.recovery(at, this);
         }
 
         public NodeSpec spec() { return spec; }

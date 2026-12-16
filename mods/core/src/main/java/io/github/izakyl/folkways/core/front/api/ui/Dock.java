@@ -11,10 +11,11 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
+import org.joml.Vector2f;
 
 /**
- * The card docked down the right of the view from above: one at a time, whatever was picked there, a resident, a
- * district, or the inspector of a shape being handed over. A facility's card stands beside the facility instead,
+ * The world-anchored card in the view from above: one at a time, whatever was picked there, a resident, a
+ * district, or the inspector of a shape being handed over. A facility's card stands beside the facility,
  * where the command view shows it ({@link Content#stands}). It stands beside the world rather than over it,
  * so the camera stays where it is and the world can still be worked. The book and the window over the game in the
  * player's own eyes are the card's other hosts.
@@ -74,7 +75,7 @@ public final class Dock {
          * rather than in the dock. A facility's card does.
          */
         default boolean standing() {
-            return false;
+            return true;
         }
 
         /** How wide a standing content would like to be, frame included; it never stands wider than the dock. */
@@ -87,7 +88,7 @@ public final class Dock {
             return false;
         }
 
-        /** Where a standing content stands, asked every frame; empty while that is not known, which docks it. */
+        /** Where a standing content stands, asked every frame; empty while that is not known, which hides it. */
         default Optional<Spot> stands() {
             return Optional.empty();
         }
@@ -115,6 +116,8 @@ public final class Dock {
         Optional<Content> shown();
 
         UIElement desk();
+
+        Optional<Vector2f> project(Spot spot);
     }
 
     /** What selects a facility in the mode that works it, and shows its card there; installed by the command view. */
@@ -125,6 +128,7 @@ public final class Dock {
     }
 
     private static final List<Picker> PICKERS = new CopyOnWriteArrayList<>();
+    private static final List<Picker> CLAIMS = new CopyOnWriteArrayList<>();
     private static Host host;
     private static Commander commander = facility -> false;
 
@@ -141,7 +145,24 @@ public final class Dock {
     }
 
     public static Optional<Content> pick(BlockHitResult hit) {
-        for (Picker picker : PICKERS) {
+        return first(PICKERS, hit);
+    }
+
+    /**
+     * Asked in order before the server, when a click from above lands on a block rather than a resident: a lens that
+     * shows what the ground is, such as the Rooms lens, claims the click over a facility or zone held there, which the
+     * General lens still opens. Install during client setup.
+     */
+    public static void claim(Picker picker) {
+        CLAIMS.add(picker);
+    }
+
+    public static Optional<Content> claimed(BlockHitResult hit) {
+        return first(CLAIMS, hit);
+    }
+
+    private static Optional<Content> first(List<Picker> pickers, BlockHitResult hit) {
+        for (Picker picker : pickers) {
             Optional<Content> found = picker.pick(hit);
             if (found.isPresent()) {
                 return found;
@@ -173,6 +194,11 @@ public final class Dock {
 
     public static Optional<Content> shown() {
         return host == null ? Optional.empty() : host.shown();
+    }
+
+    /** Projects a world anchor using the latest overhead frame. */
+    public static Optional<Vector2f> project(Spot spot) {
+        return host == null ? Optional.empty() : host.project(spot);
     }
 
     /** Where a picker the docked content asks for opens: the whole view, rather than the narrow dock. */

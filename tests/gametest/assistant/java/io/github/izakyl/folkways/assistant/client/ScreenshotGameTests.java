@@ -23,10 +23,15 @@ import io.github.izakyl.jpi.ai.StopReason;
 import io.github.izakyl.jpi.ai.StreamOptions;
 import io.github.izakyl.jpi.ai.ToolResultMessage;
 import io.github.izakyl.jpi.ai.UserMessage;
+import io.github.izakyl.jpi.auth.CredentialStore;
+import io.github.izakyl.jpi.profile.Profile;
+import io.github.izakyl.jpi.profile.ProfileStore;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.Base64;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -64,18 +69,25 @@ public final class ScreenshotGameTests {
                         "the model input matches the saved image setting");
             }
         }
-        String saved = """
-                {"entries": [{"id": "off", "provider": "deepseek", "baseUrl": "https://api.deepseek.com",
-                  "model": "deepseek-v4-flash", "imageInput": false},
-                 {"id": "unset", "provider": "deepseek", "baseUrl": "https://api.deepseek.com",
-                  "model": "deepseek-v4-flash"}],
-                 "selectedEntryId": "off"}
-                """;
-        var config = AssistantSettings.parse(saved);
-        helper.assertTrue(!config.active().imageInput() && !config.active().effective().imageInput(),
-                "a saved false stays off");
-        helper.assertTrue(config.entries().get(1).settings(Set.of()).imageInput(),
-                "an entry saved before the setting existed turns on");
+        var off = AssistantSettings.of(Profile.preset("deepseek").withImageInput(false), Set.of());
+        helper.assertTrue(!off.imageInput() && !off.effective().imageInput(), "a saved false stays off");
+        var directory = Files.createTempDirectory("folkways-assistant-images");
+        try {
+            var profiles = new ProfileStore(directory.resolve("profiles.json"),
+                    new CredentialStore(directory.resolve("credentials.json")));
+            var file = directory.resolve("folkways-assistant.json");
+            Files.writeString(file, """
+                    {"entries": [{"id": "unset", "provider": "deepseek", "baseUrl": "https://api.deepseek.com",
+                      "model": "deepseek-v4-flash"}], "selectedEntryId": "unset"}
+                    """);
+            AssistantSettings.migrate(file, profiles);
+            helper.assertTrue(profiles.get("unset").orElseThrow().imageInput(),
+                    "an entry saved before the setting existed turns on");
+        } finally {
+            try (var files = Files.walk(directory)) {
+                files.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
+            }
+        }
         helper.succeed();
     }
 

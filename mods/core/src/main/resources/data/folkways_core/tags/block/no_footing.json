@@ -11,6 +11,18 @@
     "minecraft:end_rod",
     "minecraft:lightning_rod",
     "#minecraft:candles",
-    "minecraft:pointed_dripstone"
+    "minecraft:pointed_dripstone",
+    {
+      "id": "kaleidoscope_tavern:trellis",
+      "required": false
+    },
+    {
+      "id": "kaleidoscope_tavern:grapevine_trellis",
+      "required": false
+    },
+    {
+      "id": "kaleidoscope_tavern:grape_crop",
+      "required": false
+    }
   ]
 }

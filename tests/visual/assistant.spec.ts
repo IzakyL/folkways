@@ -48,16 +48,15 @@ for (const locale of ["en_us", "zh_cn"]) {
       throw new Error("Missing loopback provider address");
     }
     const seed = seedInstance(clientName, { cwd: REPO_ROOT });
-    seed.write("config/folkways-assistant.json", JSON.stringify({
-      entries: [
-        { id: "local", provider: "openai-compatible", model: "local-model",
-          baseUrl: `http://127.0.0.1:${address.port}/v1` },
-      ],
-      selectedEntryId: "local",
-      autoApprove: [],
+    seed.write("config/folkways-assistant.json", JSON.stringify({ autoApprove: [] }));
+    seed.write("config/jpi-mini/profiles.json", JSON.stringify({
+      version: 1,
+      profiles: [{ id: "local", provider: "openai-compatible", name: "", model: "local-model",
+        baseUrl: `http://127.0.0.1:${address.port}/v1`, imageInput: true }],
+      selections: { folkways_assistant: "local" },
     }));
     const credential = seed.write("config/jpi-mini/credentials.json",
-      JSON.stringify({ "folkways_assistant.entry.local": { apiKey: "local-test-key" } }));
+      JSON.stringify({ "profile.local": { apiKey: "local-test-key" } }));
     markSeeded(clientName);
     let pair: E2EPair | undefined;
     try {

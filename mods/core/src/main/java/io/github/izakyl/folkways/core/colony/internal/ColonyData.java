@@ -58,6 +58,8 @@ public final class ColonyData implements TravelSources {
 
     void on(MinecraftServer server) {
         this.server = server;
+        claims.on(server);
+        inventory.bindWrites(server);
     }
 
     MinecraftServer server() {

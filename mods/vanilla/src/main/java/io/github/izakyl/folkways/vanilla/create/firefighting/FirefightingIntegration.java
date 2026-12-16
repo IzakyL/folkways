@@ -33,6 +33,7 @@ public final class FirefightingIntegration {
             Vocations.addKit(DamageControlContent.ID,
                 ItemSpec.of(ResourceLocation.fromNamespaceAndPath("createfirefightingadd", "fire_extinguisher")));
             event.colony(OWNER, scope -> {
+                scope.activeWhileHeld(io.github.izakyl.folkways.vanilla.damagecontrol.DamageControlContent.ID);
                 FirefightingPresence presence = new FirefightingPresence(scope.colony(), method);
                 scope.tick(presence::tick);
                 scope.closed(why -> {

@@ -29,14 +29,16 @@ test("live DeepSeek assistant reads a colony and confirms a rename", async ({}, 
   const run = newRunId();
   const clientName = `assistant-live-client-${run}`;
   const seed = seedInstance(clientName, { cwd: REPO_ROOT });
-  seed.write("config/folkways-assistant.json", JSON.stringify({
-    entries: [{ id: "live", provider: "deepseek", baseUrl: "https://api.deepseek.com", model: "deepseek-v4-flash" }],
-    selectedEntryId: "live",
-    autoApprove: [],
+  seed.write("config/folkways-assistant.json", JSON.stringify({ autoApprove: [] }));
+  seed.write("config/jpi-mini/profiles.json", JSON.stringify({
+    version: 1,
+    profiles: [{ id: "live", provider: "deepseek", name: "", baseUrl: "https://api.deepseek.com",
+      model: "deepseek-v4-flash", imageInput: true }],
+    selections: { folkways_assistant: "live" },
   }));
   const secret = process.env[KEY_ENV]!;
   const credentials = seed.write("config/jpi-mini/credentials.json",
-    JSON.stringify({ "folkways_assistant.entry.live": { apiKey: secret } }));
+    JSON.stringify({ "profile.live": { apiKey: secret } }));
   chmodSync(credentials, 0o600);
   markSeeded(clientName);
   // Neither Minecraft process nor the driver needs the harness's secret environment variable.

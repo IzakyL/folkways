@@ -1,0 +1,43 @@
+package io.github.izakyl.folkways.talk;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import java.text.Normalizer;
+import java.util.Optional;
+import net.minecraft.resources.ResourceLocation;
+
+public record Persona(Match match, int priority, String description) {
+
+    public static final int MAX_DESCRIPTION = 500;
+
+    public record Match(Optional<ResourceLocation> look, Optional<String> name) {
+
+        private static final Codec<Match> CODEC = RecordCodecBuilder.<Match>create(instance -> instance.group(
+            ResourceLocation.CODEC.optionalFieldOf("look").forGetter(Match::look),
+            Codec.STRING.optionalFieldOf("name").forGetter(Match::name)
+        ).apply(instance, Match::new)).validate(match -> match.specificity() == 0
+            ? DataResult.error(() -> "Persona requires a look or name") : DataResult.success(match));
+
+        public Match {
+            name = name.map(Persona::normalize).filter(text -> !text.isEmpty());
+        }
+
+        int specificity() {
+            return (look.isPresent() ? 1 : 0) + (name.isPresent() ? 1 : 0);
+        }
+    }
+
+    public static final Codec<Persona> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+        Match.CODEC.fieldOf("match").forGetter(Persona::match),
+        Codec.INT.optionalFieldOf("priority", 0).forGetter(Persona::priority),
+        Codec.STRING.xmap(String::strip, String::strip).validate(text ->
+            text.isEmpty() || text.length() > MAX_DESCRIPTION
+                ? DataResult.error(() -> "Persona description must contain 1 to " + MAX_DESCRIPTION + " characters")
+                : DataResult.success(text)).fieldOf("description").forGetter(Persona::description)
+    ).apply(instance, Persona::new));
+
+    static String normalize(String text) {
+        return Normalizer.normalize(text.strip(), Normalizer.Form.NFC);
+    }
+}

@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
 
 public interface Node extends WorkAction {
 
@@ -24,6 +25,11 @@ public interface Node extends WorkAction {
     // An enclosing work area may accept arrival before the planned stance is reached.
     default boolean arrived(ServerLevel level, Body body, Stances positions, boolean atStance) {
         return atStance;
+    }
+
+    /** Optional presentation-only hand override, refreshed throughout approach and work. */
+    default Optional<ItemStack> heldPresentation(Worker worker) {
+        return Optional.empty();
     }
 
     default WorkHolding acquire(HoldingContext context) {

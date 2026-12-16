@@ -11,7 +11,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.phys.Vec3;
 
@@ -28,21 +27,19 @@ public final class Placards {
      * coordinates; a zone's and a path's stand where their cards always have. One that {@code warns} says what is
      * wrong with it, and is worn in the player's own eyes too.
      */
-    public record Note(UUID id, BlockPos site, Optional<Vec3> at, List<Line> build, List<Line> control,
+    public record Note(UUID id, BlockPos site, Optional<Vec3> at, Optional<Vec3> controlAt, List<Line> build, List<Line> control,
                        boolean warns) {
         public Note {
             Objects.requireNonNull(at);
+            Objects.requireNonNull(controlAt);
             build = List.copyOf(build);
             control = List.copyOf(control);
         }
 
         public Note(UUID id, BlockPos site, List<Line> build) {
-            this(id, site, Optional.empty(), build, List.of(), false);
+            this(id, site, Optional.empty(), Optional.empty(), build, List.of(), false);
         }
     }
-
-    private static final StreamCodec<FriendlyByteBuf, Vec3> POINT = StreamCodec.of(FriendlyByteBuf::writeVec3,
-        FriendlyByteBuf::readVec3);
 
     static final StreamCodec<FriendlyByteBuf, Placard.Outline> OUTLINE = StreamCodec.of(Placards::writeOutline,
         Placards::readOutline);
@@ -53,14 +50,17 @@ public final class Placards {
         SyncCodecs.lines(MAX_LINES), Placard::lines,
         Placard::new);
 
-    static final StreamCodec<RegistryFriendlyByteBuf, Note> NOTE = StreamCodec.composite(
-        UUIDUtil.STREAM_CODEC, Note::id,
-        BlockPos.STREAM_CODEC, Note::site,
-        ByteBufCodecs.optional(POINT), Note::at,
-        SyncCodecs.lines(MAX_LINES), Note::build,
-        SyncCodecs.lines(MAX_LINES), Note::control,
-        ByteBufCodecs.BOOL, Note::warns,
-        Note::new);
+    static final StreamCodec<RegistryFriendlyByteBuf, Note> NOTE = StreamCodec.of((b, note) -> {
+        b.writeUUID(note.id());
+        b.writeBlockPos(note.site());
+        b.writeOptional(note.at(), (out, at) -> out.writeVec3(at));
+        b.writeOptional(note.controlAt(), (out, at) -> out.writeVec3(at));
+        SyncCodecs.lines(MAX_LINES).encode(b, note.build());
+        SyncCodecs.lines(MAX_LINES).encode(b, note.control());
+        b.writeBoolean(note.warns());
+    }, b -> new Note(b.readUUID(), b.readBlockPos(), b.readOptional(FriendlyByteBuf::readVec3),
+        b.readOptional(FriendlyByteBuf::readVec3), SyncCodecs.lines(MAX_LINES).decode(b),
+        SyncCodecs.lines(MAX_LINES).decode(b), b.readBoolean()));
 
     private Placards() {
     }

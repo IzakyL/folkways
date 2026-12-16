@@ -10,6 +10,7 @@ import io.github.izakyl.folkways.core.front.api.ui.ModeOverlays;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
 import io.github.izakyl.folkways.core.front.client.Lens;
 import io.github.izakyl.folkways.core.front.client.Overhead;
+import io.github.izakyl.folkways.core.front.client.OverheadProjection;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -17,7 +18,6 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.UUID;
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -730,8 +730,8 @@ final class DistrictOverlay {
 
     private static void label(GuiGraphics graphics, Font font, Projection projection, double x, double y,
             double z, Component words, int color, List<float[]> taken) {
-        double dx = x - projection.origin.x;
-        double dz = z - projection.origin.z;
+        double dx = x - projection.cameraPosition.x;
+        double dz = z - projection.cameraPosition.z;
         if (dx * dx + dz * dz > RANGE * RANGE) {
             return;
         }
@@ -756,39 +756,23 @@ final class DistrictOverlay {
 
     /** Where a point of the world shows on the screen, in GUI pixels. */
     private static final class Projection {
-        private final Vec3 origin;
-        private final Vec3 look;
-        private final Vec3 left;
-        private final Vec3 up;
+        private final OverheadProjection projection;
+        private final Vec3 cameraPosition;
         private final double halfWidth;
         private final double halfHeight;
-        private final double scaleX;
-        private final double scaleY;
 
         Projection(Minecraft minecraft) {
-            Camera camera = minecraft.gameRenderer.getMainCamera();
-            origin = camera.getPosition();
-            look = new Vec3(camera.getLookVector());
-            left = new Vec3(camera.getLeftVector());
-            up = new Vec3(camera.getUpVector());
+            cameraPosition = minecraft.gameRenderer.getMainCamera().getPosition();
+            projection = Overhead.projection(minecraft);
             halfWidth = minecraft.getWindow().getGuiScaledWidth() / 2.0D;
             halfHeight = minecraft.getWindow().getGuiScaledHeight() / 2.0D;
-            double tangent = Math.tan(Math.toRadians(minecraft.options.fov().get()) / 2.0D);
-            double aspect = minecraft.getWindow().getScreenWidth() / (double) minecraft.getWindow().getScreenHeight();
-            scaleX = halfWidth / (tangent * aspect);
-            scaleY = halfHeight / tangent;
         }
 
         Optional<double[]> point(Vec3 world) {
-            Vec3 relative = world.subtract(origin);
-            double depth = relative.dot(look);
-            if (depth <= 0.05D) {
-                return Optional.empty();
-            }
-            double x = halfWidth - relative.dot(left) * scaleX / depth;
-            double y = halfHeight - relative.dot(up) * scaleY / depth;
-            return x < 0 || y < 0 || x > 2 * halfWidth || y > 2 * halfHeight ? Optional.empty()
-                : Optional.of(new double[]{x, y});
+            return projection.point(world)
+                .filter(pixel -> pixel.x() >= 0 && pixel.y() >= 0
+                    && pixel.x() <= 2 * halfWidth && pixel.y() <= 2 * halfHeight)
+                .map(pixel -> new double[]{pixel.x(), pixel.y()});
         }
     }
 }

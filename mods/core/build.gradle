@@ -18,6 +18,7 @@ dependencies {
     // JEC supplies this at runtime; only its configuration ticket is used, and nothing is bundled here.
     compileOnly lib("pinin")
     compileOnly lib("shouldersurfing")
+    compileOnly lib("diorama")
     compileOnly lib("create"), lib("createfirefightingadd")
     compileOnly lib("createbigcannons"), lib("ritchiesprojectilelib")
     compileOnly lib("modulargolems"), lib("l2library"), lib("l2core"), lib("l2serial")

@@ -272,6 +272,18 @@ public final class PlayerFacilityGameTests {
         helper.assertTrue(CardPlaces.control(fixture.level, loaded).equals(Optional.of(corner.add(4.0, 2.5, 0.5)))
             && CardPlaces.info(fixture.level, loaded).equals(Optional.of(onTop)),
             "the declared card stands where it said, the other on top");
+        ui.put("places", Map.of("build_info", List.of(1, 2, 3), "build_control", List.of(4, 5, 6),
+            "control_info", List.of(7, 8, 9), "control_control", List.of(10, 11, 12)));
+        FacilityDefinition four = FacilityDefinition.fromData(UUID.randomUUID(), data);
+        four = FacilityDefinition.load(four.save()).orElseThrow();
+        int x = 1;
+        for (Card.Side side : Card.Side.values()) {
+            for (Card.Face face : Card.Face.values()) {
+                helper.assertValueEqual(CardPlaces.at(fixture.level, four, side, face),
+                    Optional.of(corner.add(x, x + 1, x + 2)), side + "/" + face);
+                x += 3;
+            }
+        }
         helper.succeed();
     }
 

@@ -420,7 +420,7 @@ final class Tours {
             for (UUID onward : weave.after(id)) {
                 longest = Math.max(longest, hanging.getOrDefault(onward, 0L));
             }
-            hanging.put(id, longest + HOP_TICKS + work(weave.vertex(id).node().spec(), 1.0));
+            hanging.put(id, longest + HOP_TICKS + work(weave.vertex(id).spec(), 1.0));
         }
         return hanging;
     }
@@ -1320,7 +1320,7 @@ final class Tours {
     private boolean takenBySomeone(List<UUID> moving, List<Seat> others) {
         List<NodeSpec> steps = new ArrayList<>(moving.size());
         for (UUID id : moving) {
-            steps.add(weave.vertex(id).node().spec());
+            steps.add(weave.vertex(id).spec());
         }
         for (Seat seat : others) {
             if (!keeping(seat, moving.getFirst()) && !endless(seat, seat.route.size())
@@ -1621,7 +1621,7 @@ final class Tours {
     private static int progress(Unassigned.Reason why) {
         return switch (why) {
             case NO_FREE_HAND -> 0;
-            case NO_LICENCE -> 1;
+            case NO_LICENCE, NOT_ASSIGNED -> 1;
             case NO_TOOL -> 2;
             case PACK_FULL -> 3;
             case PACK_BUSY -> 4;

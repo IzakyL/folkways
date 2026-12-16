@@ -5,10 +5,12 @@ import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.card.client.ClientCards;
 import io.github.izakyl.folkways.core.facility.api.Operations;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
+import io.github.izakyl.folkways.core.facility.api.Operators;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
+import java.util.UUID;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -56,6 +58,31 @@ public final class CardPackets {
         var operating = Operations.find(colony, packet.facility()).orElse(null);
         if (operating == null) {
             return new CardReply(packet.request(), packet.facility(), Optional.of(new Notice("missing", List.of())));
+        }
+        if (packet.press() instanceof CardOrders.Press.Set set
+                && (set.name().equals("operators") || set.name().equals("resident_facilities"))) {
+            boolean changed = false;
+            if (set.name().equals("operators")
+                    && set.value() instanceof io.github.izakyl.folkways.core.facility.api.control.Value.Data data) {
+                try {
+                    var selected = data.tag().getAllKeys().stream().map(UUID::fromString)
+                        .collect(java.util.stream.Collectors.toSet());
+                    changed = operating.operatorAssignment() && Operators.setFacility(colony, packet.facility(), selected);
+                } catch (IllegalArgumentException ignored) {
+                }
+            } else if (set.value() instanceof io.github.izakyl.folkways.core.facility.api.control.Value.Text text) {
+                String[] parts = text.value().split("/", -1);
+                if (parts.length == 2 && (parts[1].equals("true") || parts[1].equals("false"))) {
+                    try {
+                        UUID resident = UUID.fromString(parts[0]);
+                        changed = Operators.toggle(colony,
+                            packet.facility(), resident, set.name().equals("operators"), Boolean.parseBoolean(parts[1]));
+                    } catch (IllegalArgumentException ignored) {
+                    }
+                }
+            }
+            return new CardReply(packet.request(), packet.facility(), changed ? Optional.empty()
+                : Optional.of(new Notice("missing", List.of())));
         }
         return new CardReply(packet.request(), packet.facility(), CardOrders.apply(player, operating, packet.press()));
     }

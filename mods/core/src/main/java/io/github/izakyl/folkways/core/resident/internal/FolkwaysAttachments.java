@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.base.persist.upgrade.RawUpgrades;
 import io.github.izakyl.folkways.core.base.persist.upgrade.RegistryAliases;
+import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.BodyStateAccess;
@@ -15,6 +16,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -54,7 +56,13 @@ public final class FolkwaysAttachments {
     private static Licences licencesFor(IAttachmentHolder holder) {
         return new ResidentLicences(holder instanceof Entity entity
             ? BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType())
-            : NOT_A_BODY);
+            : NOT_A_BODY, () -> {
+                if (holder instanceof Entity entity && entity.level() instanceof ServerLevel level) {
+                    Bodies.colonyOf(entity)
+                        .flatMap(id -> Colonies.of(level.getServer(), id))
+                        .ifPresent(colony -> colony.licencesChanged());
+                }
+            });
     }
 
     private static final Codec<Optional<UUID>> OWNER_CODEC = UUIDUtil.CODEC.xmap(Optional::of, Optional::orElseThrow);

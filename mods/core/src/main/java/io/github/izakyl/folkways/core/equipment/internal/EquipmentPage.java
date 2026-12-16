@@ -17,6 +17,7 @@ import io.github.izakyl.folkways.core.equipment.api.GearSlot;
 import io.github.izakyl.folkways.core.equipment.api.GearSlots;
 import io.github.izakyl.folkways.core.card.api.notice.Sentence;
 import io.github.izakyl.folkways.core.front.api.ui.Draw;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.ItemPicker;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
 import io.github.izakyl.folkways.core.front.api.ui.Pane;
@@ -69,7 +70,7 @@ public final class EquipmentPage implements Draw {
     // Below this the profile list folds above the board; below the second the slots lose their names.
     private static final float STACKED = 340, BARE = 250;
     // The thread from a parent's slot down past what it holds, and the red of a count past its slots.
-    private static final int THREAD = 0xFFB49D70, ALERT = 0xFF9A3324;
+    private static final int THREAD = 0x50FFFFFF, ALERT = Inks.BAD;
     private static final float ENTRY_HEIGHT = 170;
     private final EquipmentDesk desk;
     private CompoundTag shown = new CompoundTag();
@@ -542,7 +543,7 @@ public final class EquipmentPage implements Draw {
         Component amounts = row.contains("slots_total") ? slots
             : text("amounts", row.getInt("target"), row.getInt("threshold"));
         chip.style(style -> style.tooltips(Pages.readText(registries, row.get("label")), amounts, status,
-            Component.literal(row.getString("spec")).withStyle(ChatFormatting.DARK_GRAY)));
+            Component.literal(row.getString("spec")).withStyle(ChatFormatting.GRAY)));
         UUID id = row.getUUID("id");
         chip.addEventListener(UIEvents.CLICK, event -> edit(id));
         Tokens.name(chip, KEY + "carried." + index);
@@ -635,7 +636,7 @@ public final class EquipmentPage implements Draw {
     public void windows(Player player, Windows desk) {
         windowsResidents(desk);
         editorBody = editorBody();
-        // Sized to the editor's few lines rather than a page-sized window of empty paper.
+        // Sized to the editor's few lines rather than a page-sized window of empty glass.
         editor = desk.add("equipment_entry", text("entry"), editorBody, Windows.WIDTH, ENTRY_HEIGHT);
         editor.onDismiss(() -> focused = null);
     }

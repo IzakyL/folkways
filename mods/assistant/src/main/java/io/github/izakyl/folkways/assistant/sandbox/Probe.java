@@ -1134,25 +1134,30 @@ public final class Probe {
     }
 
     private void clean() {
-        if (routineTrial != null) {
-            routineTrial.close();
-        }
         try {
-            placed.forEach(FrameCopies.Placed::remove);
+            if (routineTrial != null) {
+                routineTrial.close();
+            }
+            try {
+                placed.forEach(FrameCopies.Placed::remove);
+            } finally {
+                placed.clear();
+            }
+            for (Entity entity : collect(sandbox.getAllEntities())) {
+                if (!(entity instanceof ServerPlayer)) {
+                    entity.discard();
+                }
+            }
+            if (ticketed) {
+                sweep();
+            }
         } finally {
-            placed.clear();
-        }
-        for (Entity entity : collect(sandbox.getAllEntities())) {
-            if (!(entity instanceof ServerPlayer)) {
-                entity.discard();
+            if (ticketed) {
+                for (ChunkPos chunk : held) {
+                    sandbox.getChunkSource().removeRegionTicket(Sandbox.TICKET, chunk, 2, chunk, true);
+                }
+                ticketed = false;
             }
-        }
-        if (ticketed) {
-            sweep();
-            for (ChunkPos chunk : held) {
-                sandbox.getChunkSource().removeRegionTicket(Sandbox.TICKET, chunk, 2, chunk, true);
-            }
-            ticketed = false;
         }
     }
 

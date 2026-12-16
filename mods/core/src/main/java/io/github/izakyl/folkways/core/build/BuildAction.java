@@ -17,7 +17,7 @@ import io.github.izakyl.folkways.core.world.api.ChangeCauses;
 import io.github.izakyl.folkways.core.work.api.StructureCompat;
 import io.github.izakyl.folkways.core.work.api.ToolUse;
 import io.github.izakyl.folkways.core.work.api.WorkAction;
-import io.github.izakyl.folkways.core.work.api.WorkGesture;
+import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
@@ -119,9 +119,10 @@ abstract class BuildAction implements WorkAction {
         @Override
         public Workload workload() {
             return Workload.Once.of(job.laborTicks(), worker -> job.kind() == BuildJob.Kind.STRIP
-                ? BuildContent.haste(worker) / BuildingPerks.momentum(worker,
+                ? BuildContent.haste(worker, Workload.DIG) / BuildingPerks.momentum(worker,
                     worker.body().level().getBlockState(job.focus().block(worker.body().level())))
-                : BuildingPerks.constructionHaste(worker));
+                : BuildingPerks.constructionHaste(worker, job.kind() == BuildJob.Kind.LOWER
+                    || job.kind() == BuildJob.Kind.DRAIN ? Workload.DIG : Workload.PLACE));
         }
 
         @Override

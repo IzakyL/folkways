@@ -12,10 +12,12 @@ import io.github.izakyl.folkways.core.build.district.DistrictPlan.Cell;
 import io.github.izakyl.folkways.core.build.district.DistrictPlan.Rect;
 import io.github.izakyl.folkways.core.build.draft.Chosen;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.colony.api.ColonyTopics;
 import io.github.izakyl.folkways.core.front.engine.Enrollments;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
 import io.github.izakyl.folkways.core.world.api.Footing;
+import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -32,6 +34,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -40,12 +43,28 @@ import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 public final class Districts {
 
-    private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_core", "districts");
+    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_core", "districts");
     private static final int FORMAT = 1;
     private static final int LOT_CLEARANCE = 4;
     private static final Map<Colony, Cached> CACHE = new WeakHashMap<>();
 
-    private record Cached(long revision, List<District> districts) {
+    private record Column(ResourceLocation dimension, int x, int z) {
+    }
+
+    private record DistrictHeight(District district, int y) {
+    }
+
+    private record Cached(long revision, List<District> districts, Map<Column, List<DistrictHeight>> columns) {
+        Cached(long revision, List<District> districts) {
+            this(revision, districts, new HashMap<>());
+            for (District district : districts) {
+                for (var cell : district.cells()) {
+                    BlockPos block = cell.block();
+                    columns.computeIfAbsent(new Column(district.dimension(), block.getX(), block.getZ()),
+                        ignored -> new ArrayList<>()).add(new DistrictHeight(district, block.getY()));
+                }
+            }
+        }
     }
 
     private Districts() {
@@ -75,6 +94,17 @@ public final class Districts {
         List<District> districts = reader.children("districts").stream().map(District::load).toList();
         CACHE.put(colony, new Cached(revision, districts));
         return districts;
+    }
+
+    public static Optional<ColonyTopics.Place> topicPlace(ServerLevel level, Colony colony, WorldPos at) {
+        if (!at.in(level.dimension())) return Optional.empty();
+        all(colony);
+        return CACHE.get(colony).columns().getOrDefault(
+            new Column(level.dimension().location(), at.cell().getX(), at.cell().getZ()), List.of()).stream()
+            .filter(cell -> Math.abs(cell.y() - at.cell().getY()) <= 3)
+            .map(DistrictHeight::district).findFirst().map(district -> new ColonyTopics.Place(district.id(), Component.translatableWithFallback(
+                "folkways.district.kind." + district.kind().getNamespace() + "." + district.kind().getPath().replace('/', '.'),
+                district.kind().getPath())));
     }
 
     private static void save(Colony colony, List<District> districts) {

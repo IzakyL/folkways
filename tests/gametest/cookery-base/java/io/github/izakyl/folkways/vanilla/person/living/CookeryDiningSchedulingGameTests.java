@@ -49,7 +49,7 @@ public final class CookeryDiningSchedulingGameTests {
                 helper.assertValueEqual(rig.sourceCount(), 0, "one real soup is withdrawn from stock");
                 rig.hungry();
             })
-            .thenWaitUntil(() -> helper.assertTrue(rig.living.mood(rig.person.getUUID()).dined >= rig.hungryAt,
+            .thenWaitUntil(() -> helper.assertTrue(rig.living.mood(rig.person.getUUID()).since(Mood.Kind.DINED) >= rig.hungryAt,
                 "the near end chair shares food on the far end of the connected table: " + rig.status()))
             .thenExecute(() -> {
                 helper.assertTrue(DiningTables.inventory(rig.level, far).orElseThrow().isEmpty(), "one distant serving is consumed");
@@ -78,7 +78,7 @@ public final class CookeryDiningSchedulingGameTests {
                     "the table was supplied from real stock while ordinary pocket rations remained protected");
                 rig.hungry();
             })
-            .thenWaitUntil(() -> helper.assertTrue(rig.living.mood(rig.person.getUUID()).dined >= rig.hungryAt,
+            .thenWaitUntil(() -> helper.assertTrue(rig.living.mood(rig.person.getUUID()).since(Mood.Kind.DINED) >= rig.hungryAt,
                 "the native passenger must complete the scheduler's dining windup, rather than stalling after mounting"))
             .thenExecute(() -> {
                 helper.assertTrue(rig.dining, "the native diner displayed its eating gesture");

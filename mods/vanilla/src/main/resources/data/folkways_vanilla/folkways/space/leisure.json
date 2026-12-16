@@ -1,0 +1,15 @@
+{
+  "anchor": "#folkways_vanilla:room/leisure",
+  "needs": [
+    "#folkways_core:housing/lighting"
+  ],
+  "serves": [
+    "leisure"
+  ],
+  "region": "enclosed",
+  "criteria": [
+    "completeness",
+    "spaciousness",
+    "comfort"
+  ]
+}

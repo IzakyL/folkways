@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.front.client;
 
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.izakyl.folkways.core.front.api.Category;
 import io.github.izakyl.folkways.core.front.api.Shape;
@@ -45,8 +46,8 @@ final class OverheadScreen extends Screen {
     /** The dock needs its minimum window height and room around it. */
     private static final int LAYER_DOCK_ROOM = CardDock.MIN_HEIGHT + 4 * MARGIN;
     private static final int STATUS_HEIGHT = 12;
-    private static final int STATUS = 0xFFF0EEE6;
-    private static final int BED = 0x80000000;
+    private static final int STATUS = Inks.TEXT;
+    private static final int BED = Inks.PLATE;
     /** How far down the game's toasts (a tutorial's, an advancement's) reach from the top right. */
     private static final int TOASTS = 32;
     /** How wide the game's toasts are, at the top right. */
@@ -54,14 +55,16 @@ final class OverheadScreen extends Screen {
     /** The thin line joining an open group to the tools it reveals. */
     private static final int STEM = 0x806BA88A;
     /** The View panel: its bed, its padding, its title's and sections' words, and the room above a section. */
-    private static final int PANEL_BED = 0x60000000;
+    private static final int PANEL_BED = Inks.PLATE;
     private static final int PANEL_PADDING = 3;
-    private static final int PANEL_TITLE = 0xFFF0EEE6;
-    private static final int PANEL_SECTION = 0xFFB4AE9E;
+    private static final int PANEL_TITLE = Inks.TEXT;
+    private static final int PANEL_SECTION = Inks.HEADING;
     private static final int SECTION_GAP = 4;
     /** How tall a chip of the View panel is, and how far its General's own switches sit in from the edge. */
     private static final int PANEL_CHIP = 14;
     private static final int SWITCH_INDENT = 2 * GAP;
+    /** The longest the zoom bar grows on a tall window. */
+    private static final int ZOOM_BAR_TALLEST = 160;
 
     /** What the top holds over the key hints, and how much the bottom holds under them. */
     private static ScreenRectangle tools = ScreenRectangle.empty();
@@ -119,11 +122,12 @@ final class OverheadScreen extends Screen {
     private Chip toolChip;
     private ScreenRectangle optioned = ScreenRectangle.empty();
     private ScreenRectangle revealed = ScreenRectangle.empty();
+    /** Kept as the rest is laid out again, so a drag of it and its glow live through that. */
+    private final ZoomBar zoomBar = new ZoomBar();
 
     private enum Drag {
         NONE,
         BLOCKED,
-        LEGACY,
         PAN,
         ORBIT
     }
@@ -166,15 +170,6 @@ final class OverheadScreen extends Screen {
         toolDrags.values().stream().distinct().forEach(OverheadTools.Handler::cancelPointer);
         cancelledButtons.addAll(toolDrags.keySet());
         toolDrags.clear();
-    }
-
-    /** A gesture keeps the camera profile it started with until its middle button is released. */
-    Optional<Boolean> dragTacticalControls() {
-        return switch (middleDrag) {
-            case PAN, ORBIT -> Optional.of(true);
-            case LEGACY -> Optional.of(false);
-            default -> Optional.empty();
-        };
     }
 
     /** What the buttons were laid out for; they are laid out again when it changes. */
@@ -234,6 +229,7 @@ final class OverheadScreen extends Screen {
         switched = ScreenRectangle.empty();
         modeSwitch = ScreenRectangle.empty();
         panel = ScreenRectangle.empty();
+        addRenderableWidget(zoomBar);
         if (HeldBook.bound(minecraft.player).isEmpty()) {
             return;
         }
@@ -321,7 +317,7 @@ final class OverheadScreen extends Screen {
         // A search over every group's tools at the left of the band; what it finds hangs under the groups.
         search = new EditBox(font, MARGIN, MARGIN, SEARCH_WIDTH, Chip.HEIGHT,
             Component.translatable("folkways.overhead.search"));
-        search.setHint(Component.translatable("folkways.overhead.search").withStyle(ChatFormatting.DARK_GRAY));
+        search.setHint(Component.translatable("folkways.overhead.search").withStyle(ChatFormatting.GRAY));
         search.setValue(query);
         search.setResponder(typed -> query = typed);
         addRenderableWidget(search);
@@ -590,8 +586,9 @@ final class OverheadScreen extends Screen {
         int tall = 2 * PANEL_PADDING + line + 2 * (SECTION_GAP + line) + singleRows * (PANEL_CHIP + GAP);
         boolean compact = height - top - tall < LAYER_DOCK_ROOM;
         int radios = compact ? 2 : 1;
+        int switchColumns = compact ? 4 : 2;
         // As wide as its widest row and no wider: each section's grid at its chips' own widths, and the words.
-        int panelWidth = switches.isEmpty() ? 0 : SWITCH_INDENT + gridWidth(switches, 2);
+        int panelWidth = switches.isEmpty() ? 0 : SWITCH_INDENT + gridWidth(switches, switchColumns);
         if (panelGeneral) {
             panelWidth = Math.max(panelWidth, gridWidth(overlays.subList(0, 1), 1));
             panelWidth = Math.max(panelWidth, gridWidth(overlays.subList(1, overlays.size()), radios));
@@ -611,7 +608,7 @@ final class OverheadScreen extends Screen {
         int right = width - MARGIN;
         int left = right - panelWidth;
         // One bed under the whole panel keeps its words legible on snow and on night alike; it is laid before the
-        // chips, which wear their own darker beds over it.
+        // chips, which need only a tint when selected or hovered.
         addRenderableOnly((graphics, mouseX, mouseY, partialTick) -> {
             if (panel.width() > 0) {
                 graphics.fill(panel.left(), panel.top(), panel.right(), panel.bottom(), PANEL_BED);
@@ -631,7 +628,7 @@ final class OverheadScreen extends Screen {
         at += line;
         if (panelGeneral) {
             at = lensRows(overlays.subList(0, 1), left, at, panelWidth, 1, compact);
-            at = lensRows(switches, left + SWITCH_INDENT, at, panelWidth - SWITCH_INDENT, 2, compact);
+            at = lensRows(switches, left + SWITCH_INDENT, at, panelWidth - SWITCH_INDENT, switchColumns, compact);
             at = lensRows(overlays.subList(1, overlays.size()), left, at, panelWidth, radios, compact);
         } else {
             at = lensRows(overlays, left, at, panelWidth, radios, compact);
@@ -835,6 +832,7 @@ final class OverheadScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         long now = Util.getMillis();
         Overhead.fly(minecraft, (now - lastFrameMs) / 1000.0D);
+        Overhead.drawBackdrop(graphics, partialTick);
         lastFrameMs = now;
 
         OverheadTools.renderOverlays(graphics, partialTick);
@@ -862,6 +860,7 @@ final class OverheadScreen extends Screen {
             }
         }
         ColonyDebugState.panel(graphics, minecraft);
+        placeZoomBar();
         for (var renderable : renderables) {
             renderable.render(graphics, mouseX, mouseY, partialTick);
         }
@@ -869,6 +868,30 @@ final class OverheadScreen extends Screen {
         if (!overButton(mouseX, mouseY) && mouseY < height - bottomInset && !reserved(mouseX, mouseY)) {
             HoverCard.render(graphics, minecraft, mouseX, mouseY);
         }
+    }
+
+    /**
+     * The zoom bar down the right, about the middle of the height, under the View panel and over what the selected
+     * tool holds along the bottom; left of the dock, or of what the tool holds at the right, when they would cover it.
+     */
+    private void placeZoomBar() {
+        int bottom = height - MARGIN - Math.max(bottomBand, handler().map(OverheadTools.Handler::bottomInset).orElse(0));
+        int top = dockTop;
+        int tall = Math.min(ZOOM_BAR_TALLEST, (bottom - top) * 3 / 4);
+        top = Math.max(top, Math.min(height / 2 - tall / 2, bottom - tall));
+        int left = width - MARGIN - ZoomBar.WIDTH;
+        List<ScreenRectangle> areas = new ArrayList<>(handler().map(OverheadTools.Handler::reserved)
+            .orElse(List.of()));
+        areas.addAll(CardDock.DOCK.covered());
+        for (int pass = 0; pass < 2; pass++) {
+            for (ScreenRectangle area : areas) {
+                if (area.left() < left + ZoomBar.WIDTH + GAP && area.right() > left - GAP
+                    && area.top() < top + tall && area.bottom() > top) {
+                    left = area.left() - 2 * GAP - ZoomBar.WIDTH;
+                }
+            }
+        }
+        zoomBar.place(left, top, tall);
     }
 
     /** Whether a point lies on what the selected tool's own controls cover. */
@@ -911,12 +934,10 @@ final class OverheadScreen extends Screen {
             cancelToolDrags();
             // Ownership is decided at press, not by whichever modifier happens to be held on a
             // later frame.
-            middleDrag =
-                !Overhead.tacticalControls()
-                ? Drag.LEGACY
-                : overButton(mouseX, mouseY) ? Drag.BLOCKED : hasAltDown() ? Drag.ORBIT : Drag.PAN;
+            middleDrag = overButton(mouseX, mouseY) ? Drag.BLOCKED
+                : hasAltDown() && !Overhead.aligning() ? Drag.ORBIT : Drag.PAN;
             if (middleDrag == Drag.PAN || middleDrag == Drag.ORBIT) {
-                Overhead.beginTacticalDrag(minecraft);
+                Overhead.beginOrbitDrag(minecraft, middleDrag == Drag.ORBIT);
                 return true;
             }
         }
@@ -983,6 +1004,10 @@ final class OverheadScreen extends Screen {
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
         handler();
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && zoomBar.dragging()) {
+            zoomBar.drag(mouseY);
+            return true;
+        }
         if (cancelledButtons.contains(button)) {
             return true;
         }
@@ -998,7 +1023,6 @@ final class OverheadScreen extends Screen {
             return false;
         }
         switch (middleDrag) {
-            case LEGACY -> Overhead.turn(dragX, dragY);
             case PAN -> Overhead.pan(minecraft, dragX, dragY);
             case ORBIT -> Overhead.orbit(dragX, dragY);
             default -> {
@@ -1011,6 +1035,10 @@ final class OverheadScreen extends Screen {
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         handler();
+        if (button == InputConstants.MOUSE_BUTTON_LEFT && zoomBar.dragging()) {
+            zoomBar.release();
+            return true;
+        }
         if (button == InputConstants.MOUSE_BUTTON_MIDDLE) {
             middleDrag = Drag.NONE;
         }
@@ -1050,7 +1078,7 @@ final class OverheadScreen extends Screen {
             return true;
         }
         if (!FolkwaysClientGameEvents.scroll(minecraft, scrollY)) {
-            Overhead.dolly(scrollY);
+            Overhead.dolly(scrollY, mouseX, mouseY);
         }
         return true;
     }

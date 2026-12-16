@@ -2,14 +2,20 @@ package io.github.izakyl.folkways.vanilla.person.living;
 
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.effect.Stats;
+import io.github.izakyl.folkways.core.front.engine.net.RoomsPacket;
 import io.github.izakyl.folkways.core.world.api.Fields;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import io.github.izakyl.folkways.core.world.api.HousingRooms;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
+import io.netty.buffer.Unpooled;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
@@ -43,14 +49,14 @@ public final class RoomFieldsGameTests {
         helper.runAfterDelay(5, () -> {
             var first = scan(rooms, level, bed);
             helper.assertValueEqual(first.completeness(), 2, "lighting alone");
-            helper.assertValueEqual(first.beauty(), 0, "plain room");
+            helper.assertValueEqual(first.comfort(), 0, "plain room");
             BlockPos chest = origin.offset(4, 0, 4);
             level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
-            rooms.changed(level, chest);
+            BlockWatch.flush(level.getServer());
             var second = scan(rooms, level, bed);
             helper.assertValueEqual(second.completeness(), 4, "storage and lighting");
             helper.assertValueEqual(second.spaciousness(), 4, "ample space");
-            helper.assertValueEqual(second.grade(), HousingRooms.Grade.MODEST, "beauty caps grade: " + second);
+            helper.assertValueEqual(second.grade(), HousingRooms.Grade.MODEST, "comfort caps grade: " + second);
             var title = (TranslatableContents) second.title().getContents();
             helper.assertValueEqual(title.getKey(), "folkways.housing.title", "room title");
             helper.assertValueEqual(((TranslatableContents) ((Component) title.getArgs()[1]).getContents()).getKey(),
@@ -58,19 +64,19 @@ public final class RoomFieldsGameTests {
             helper.assertValueEqual(second.scores().getSiblings().getFirst(),
                 Component.translatable("folkways.housing.cap"), "lowest-score cap");
             var suggestion = (TranslatableContents) second.advice().getContents();
-            helper.assertValueEqual(suggestion.getKey(), "folkways.housing.reason.beauty", "one improvement");
+            helper.assertValueEqual(suggestion.getKey(), "folkways.housing.reason.comfort", "one improvement");
             helper.assertTrue(suggestion.getArgs()[0] instanceof Component, "decoration name");
-            helper.assertTrue((Integer) suggestion.getArgs()[1] > second.beauty(), "projected beauty");
+            helper.assertTrue((Integer) suggestion.getArgs()[1] > second.comfort(), "projected comfort");
             BlockPos carpet = origin.offset(2, 0, 2);
-            double outside = Fields.value(level, Fields.BEAUTY, door.north());
+            double outside = Fields.value(level, Fields.COMFORT, door.north());
             level.setBlockAndUpdate(carpet, Blocks.RED_CARPET.defaultBlockState());
-            rooms.changed(level, carpet);
+            BlockWatch.flush(level.getServer());
             var decorated = scan(rooms, level, bed);
-            helper.assertTrue(decorated.beauty() > 0, "carpet raises beauty");
-            helper.assertTrue(Fields.value(level, Fields.BEAUTY, door.north()) == outside, "carpet stays inside");
+            helper.assertTrue(decorated.comfort() > 0, "carpet raises comfort");
+            helper.assertTrue(Fields.value(level, Fields.COMFORT, door.north()) == outside, "carpet stays inside");
             BlockPos table = origin.offset(3, 0, 3);
             level.setBlockAndUpdate(table, Blocks.CRAFTING_TABLE.defaultBlockState());
-            rooms.changed(level, table);
+            BlockWatch.flush(level.getServer());
             var mixed = scan(rooms, level, bed);
             helper.assertValueEqual(mixed.grade(), HousingRooms.Grade.MODEST, "mixed use caps at one");
             helper.assertValueEqual(mixed.mixedBlock(), table, "the offending workstation is recorded");
@@ -104,8 +110,44 @@ public final class RoomFieldsGameTests {
                 helper.assertValueEqual(((TranslatableContents) ((Component) title.getArgs()[1]).getContents()).getKey(),
                     "folkways.housing.use.work", "workshop name");
                 var effects = living.effects(UUID.randomUUID(), level, origin.offset(3, 0, 2));
-                helper.assertTrue(Math.abs(effects.value(Stats.WORK_SPEED)
+                helper.assertTrue(Math.abs(effects.value(Stats.WORK_SPEED, net.minecraft.resources.ResourceLocation.parse("folkways_vanilla:crafting"))
                     - 1.06) < 0.001, "workplace multiplier");
+                helper.assertValueEqual(effects.value(Stats.WORK_SPEED), 1.0, "no unscoped workshop bonus");
+                helper.assertValueEqual(effects.value(Stats.WORK_SPEED,
+                    net.minecraft.resources.ResourceLocation.parse("folkways_vanilla:herding")), 1.0, "other vocation");
+                helper.succeed();
+            } finally {
+                colony.raze();
+            }
+        });
+    }
+
+    // The Rooms lens: rooms in view are surveyed without being asked for first, and reach the client whole.
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void lookSurveysRoomsInView(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = helper.absolutePos(new BlockPos(2, 2, 2));
+        BlockPos bed = shell(level, origin);
+        var colony = Colonies.mint(level.getServer());
+        helper.runAfterDelay(5, () -> {
+            try {
+                var rooms = HousingRooms.of(colony.id()).orElseThrow();
+                helper.assertTrue(rooms.look(level, origin, 16).isEmpty(), "nothing surveyed before the view looks");
+                for (int i = 0; i < 40; i++) {
+                    rooms.tick();
+                }
+                var seen = rooms.look(level, origin, 16);
+                helper.assertValueEqual(seen.size(), 1, "the unheld bed's room is surveyed for the view");
+                var buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), level.registryAccess());
+                RoomsPacket.STREAM_CODEC.encode(buffer, RoomsPacket.of(seen));
+                var room = RoomsPacket.STREAM_CODEC.decode(buffer).rooms().getFirst();
+                helper.assertValueEqual(room.anchor(), bed, "anchored at the bed");
+                helper.assertValueEqual(room.uses(), List.of("sleep"), "a bedroom");
+                helper.assertValueEqual(room.cells().length, 16, "every floor cell");
+                helper.assertValueEqual(room.door(), Optional.of(origin.offset(2, 0, 0)), "its door");
+                helper.assertValueEqual(room.tier(), seen.getFirst().room().grade().tier, "its grade");
+                helper.assertValueEqual(room.title(), seen.getFirst().room().title(), "its title as a component");
+                helper.assertTrue(rooms.look(level, origin.offset(200, 0, 0), 16).isEmpty(), "nothing far off");
                 helper.succeed();
             } finally {
                 colony.raze();
@@ -125,6 +167,92 @@ public final class RoomFieldsGameTests {
         Fields.event(level, "attacked-test", new Fields.Source(Fields.SAFETY, at, -4, 8, now - 24000, now, true));
         helper.assertValueEqual(Fields.value(level, Fields.SAFETY, at), 4.0, "attack expires after a day");
         helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void vanillaDiningRoom(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var anchor = shell(level, helper.absolutePos(new BlockPos(2, 2, 2)));
+        level.setBlockAndUpdate(anchor.south(), Blocks.AIR.defaultBlockState());
+        level.setBlockAndUpdate(anchor, Blocks.OAK_SLAB.defaultBlockState());
+        HousingRooms rooms = new HousingRooms();
+        helper.runAfterDelay(5, () -> {
+            var room = scan(rooms, level, anchor);
+            helper.assertTrue(room.grade().tier >= 1, "vanilla dining room");
+            helper.assertTrue(rooms.tierAt(level, anchor, "dining") >= 1, "serves dining");
+            rooms.clear();
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void outsideDoorFloorInvalidates(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var origin = helper.absolutePos(new BlockPos(2, 2, 2));
+        var bed = shell(level, origin);
+        var rooms = new HousingRooms();
+        helper.runAfterDelay(5, () -> {
+            try {
+                helper.assertTrue(scan(rooms, level, bed).entrance(), "initial entrance");
+                level.setBlockAndUpdate(origin.offset(2, -1, -1), Blocks.AIR.defaultBlockState());
+                BlockWatch.flush(level.getServer());
+                helper.assertValueEqual(rooms.get(level, bed).grade(), HousingRooms.Grade.PENDING,
+                    "outside footing invalidated room");
+                helper.assertTrue(!scan(rooms, level, bed).entrance(), "outside step is missing");
+                helper.succeed();
+            } finally {
+                rooms.clear();
+            }
+        });
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void viewFindsNewAnchorWithoutWaiting(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var origin = helper.absolutePos(new BlockPos(2, 2, 2));
+        var rooms = new HousingRooms();
+        helper.runAfterDelay(5, () -> {
+            try {
+                rooms.look(level, origin.offset(100, 0, 0), 8);
+                rooms.look(level, origin, 8);
+                BlockPos bed = shell(level, origin);
+                BlockWatch.flush(level.getServer());
+                rooms.look(level, origin, 8);
+                for (int i = 0; i < 40; i++) {
+                    rooms.tick();
+                }
+                helper.assertTrue(rooms.get(level, bed).grade().tier >= 0,
+                    "newly discovered anchor at the changed focus");
+                helper.succeed();
+            } finally {
+                rooms.clear();
+            }
+        });
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void surveyRestartsWhenAlreadyReadRoofChanges(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var origin = helper.absolutePos(new BlockPos(2, 2, 2));
+        BlockPos bed = shell(level, origin);
+        var rooms = new HousingRooms();
+        helper.runAfterDelay(5, () -> {
+            try {
+                rooms.request(level, bed);
+                rooms.tick();
+                helper.assertValueEqual(rooms.get(level, bed).grade(), HousingRooms.Grade.PENDING,
+                    "the flood still has work to do");
+                level.setBlockAndUpdate(bed.above(3), Blocks.AIR.defaultBlockState());
+                BlockWatch.flush(level.getServer());
+                for (int i = 0; i < 40; i++) {
+                    rooms.tick();
+                }
+                helper.assertValueEqual(rooms.get(level, bed).problem(), "roof", "the old roof read is discarded");
+                helper.succeed();
+            } finally {
+                rooms.clear();
+            }
+        });
     }
 
     private static BlockPos shell(ServerLevel level, BlockPos origin) {

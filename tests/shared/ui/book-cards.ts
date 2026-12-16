@@ -24,7 +24,7 @@ export const BOOK_TABS = {
   lessons: "folkways.tab.lessons",
 } as const;
 
-export type PanelPage = "OVERVIEW" | "RESIDENTS" | "STOCK";
+export type PanelPage = "FACILITIES" | "OVERVIEW" | "RESIDENTS" | "STOCK";
 
 /**
  * The id a module's section of a book page goes by, as `PanelFacilities.id` makes it: a name-based UUID of

@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.airline;
 
 import io.github.izakyl.folkways.core.base.persist.Reader;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
@@ -118,8 +119,14 @@ public final class AirportRegistry extends SavedData {
     }
 
     void remove(BlockPos pos) {
-        dependencies.remove(pos);
-        active.remove(pos);
+        AirportScan dependency = dependencies.remove(pos);
+        AirportScan scanning = active.remove(pos);
+        if (dependency != null) {
+            dependency.closeWatch();
+        }
+        if (scanning != null) {
+            scanning.closeWatch();
+        }
         String old = names.remove(pos);
         registeredAddresses.remove(pos);
         if (old != null) {
@@ -213,6 +220,9 @@ public final class AirportRegistry extends SavedData {
         boolean complete = airport.flaws().stream().noneMatch(problem -> problem.kind() == AirportFlaw.UNLOADED);
         for (BlockPos member : members) {
             if (names.containsKey(member)) {
+                if (!complete) {
+                    invalidated.add(member);
+                }
                 Airport old = cached.get(member);
                 if (complete || old == null || old.flaws().stream()
                         .anyMatch(problem -> problem.kind() == AirportFlaw.UNLOADED)) {
@@ -233,45 +243,60 @@ public final class AirportRegistry extends SavedData {
     }
 
     void watch(AirportScan scan) {
-        active.put(scan.tower(), scan);
+        AirportScan previous = active.put(scan.tower(), scan);
+        if (previous != null) {
+            previous.closeWatch();
+        }
+    }
+
+    AirportScan dependency(BlockPos tower) {
+        return dependencies.get(tower);
+    }
+
+    boolean needsSurvey(BlockPos tower) {
+        AirportScan scan = dependencies.get(tower);
+        return scan == null || scan.metadataChanged();
     }
 
     void complete(AirportScan scan) {
         active.remove(scan.tower(), scan);
-        if (scan.result().flaws().stream().noneMatch(problem -> problem.kind() == AirportFlaw.UNLOADED)) {
-            dependencies.put(scan.tower(), scan);
+        AirportScan previous = dependencies.put(scan.tower(), scan);
+        if (previous != null) {
+            previous.closeWatch();
         }
         scan.releaseCopy();
     }
 
-    public static void changed(ServerLevel level, BlockPos pos,
-                               net.minecraft.world.level.block.state.BlockState oldState,
-                               net.minecraft.world.level.block.state.BlockState newState) {
-        if (!level.getServer().isSameThread()) {
-            return;
+    void changed(AirportScan scan, List<BlockWatch.Change> changes, AirportScan.Dependency dependency) {
+        boolean changed = false;
+        for (var change : changes) {
+            if (scan.changed(change, dependency)) {
+                changeVisits++;
+                changed = true;
+            }
         }
-        AirportRegistry registry = LIVE.get(level);
-        if (registry == null) {
-            return;
+        if (changed) {
+            scan.invalidate();
+            invalidateMembers(scan.tower());
+            Airports.noteChange(level, scan.tower());
         }
-        registry.changeVisits++;
-        registry.changed(registry.dependencies, pos, oldState, newState);
-        registry.changed(registry.active, pos, oldState, newState);
     }
 
-    private void changed(Map<BlockPos, AirportScan> surveys, BlockPos pos,
-                         net.minecraft.world.level.block.state.BlockState oldState,
-                         net.minecraft.world.level.block.state.BlockState newState) {
-        for (AirportScan scan : surveys.values()) {
-            if (scan.changed(pos, oldState, newState)) {
-                invalidated.add(scan.tower());
-                Airports.request(level, scan.tower());
+    private void invalidateMembers(BlockPos tower) {
+        invalidated.add(tower);
+        Airport old = cached.get(tower);
+        if (old != null) {
+            for (var member : old.towers()) {
+                if (names.containsKey(member.pos()) && !member.pos().equals(tower)) {
+                    invalidated.add(member.pos());
+                    Airports.noteChange(level, member.pos());
+                }
             }
         }
     }
 
     void changed(BlockPos tower) {
-        invalidated.add(tower);
+        invalidateMembers(tower);
         AirportScan scan = active.get(tower);
         if (scan != null) {
             scan.invalidate();
@@ -279,7 +304,20 @@ public final class AirportRegistry extends SavedData {
     }
 
     static void stopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {
-        LIVE.keySet().removeIf(level -> level.getServer() == event.getServer());
+        List.copyOf(LIVE.keySet()).stream().filter(level -> level.getServer() == event.getServer())
+            .forEach(AirportRegistry::unload);
+    }
+
+    static void unload(ServerLevel level) {
+        AirportRegistry registry = LIVE.remove(level);
+        if (registry != null) {
+            registry.active.values().forEach(AirportScan::closeWatch);
+            registry.dependencies.values().forEach(AirportScan::closeWatch);
+            registry.active.clear();
+            registry.dependencies.clear();
+            registry.invalidated.addAll(registry.names.keySet());
+            registry.level = null;
+        }
     }
 
     private boolean stale(BlockPos tower) {

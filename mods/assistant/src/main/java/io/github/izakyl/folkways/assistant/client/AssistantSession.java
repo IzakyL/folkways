@@ -424,7 +424,7 @@ final class AssistantSession {
         try {
             if (agent == null) {
                 AssistantSettings settings = AssistantSettings.load().effective();
-                if (settings.model().isBlank()) {
+                if (settings.model().isBlank() || settings.baseUrl().isBlank()) {
                     note(Component.translatable("folkways.assistant.configure_first"));
                     return;
                 }

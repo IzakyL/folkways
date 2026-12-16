@@ -28,6 +28,7 @@ import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.WorkYield;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
+import io.github.izakyl.folkways.core.world.api.ChangeCauses;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
@@ -141,6 +142,7 @@ public final class ActionExecutor implements ActionHandle {
         walking.release(context.body());
         walking.rise(context.body());
         context.body().clearDoing();
+        context.body().activeWork(Optional.empty());
         context.body().clearHandPresentation();
     }
 
@@ -151,6 +153,7 @@ public final class ActionExecutor implements ActionHandle {
             gestureReleased = true;
         }
         context.body().clearDoing();
+        context.body().activeWork(Optional.empty());
         context.body().clearHandPresentation();
     }
 
@@ -186,6 +189,15 @@ public final class ActionExecutor implements ActionHandle {
         }
     }
 
+    private Optional<Body.WorkIdentity> workIdentity() {
+        var spec = current.spec();
+        if (spec.effort().equals(WorkEffort.NONE)) {
+            return Optional.empty();
+        }
+        return spec.vocation().map(trade -> new Body.WorkIdentity(trade.id(), spec.doing(),
+            spec instanceof io.github.izakyl.folkways.core.work.api.NodeSpec node ? node.facility() : Optional.empty()));
+    }
+
     private void startWork(HoldingContext context) {
         ServerLevel level = context.level();
         Body body = context.body();
@@ -194,6 +206,10 @@ public final class ActionExecutor implements ActionHandle {
         body.clearHandPresentation();
         present(context);
         ActionSpec spec = current.spec();
+        body.activeWork(workIdentity());
+        if (!joining && windup == 0 && spec.workload() instanceof Workload.Once once) {
+            windupTicks = Math.max(0, once.ticksFor(context.worker()));
+        }
         if (ongoing != null) {
             body.setDoing(Doing.open(spec.doing()).about(spec.about()).with(current.wares()));
             return;
@@ -224,7 +240,8 @@ public final class ActionExecutor implements ActionHandle {
             return;
         }
         perform(body);
-        if (!ongoing.holds(level, context.worker())) {
+        if (!ChangeCauses.resident(
+                () -> ongoing.holds(level, context.worker()))) {
             commit(context);
             return;
         }
@@ -347,6 +364,7 @@ public final class ActionExecutor implements ActionHandle {
                 Wear.from(context.level(), body, current.spec(), context.worker(),
                     item -> services.toolBroke(context, item));
                 if (current instanceof Node node) {
+                    workIdentity().ifPresent(body::completedWork);
                     WorkYield.gave(body.mob(), node, done.made());
                 }
                 context.settlement().stow(done.made());
@@ -384,6 +402,7 @@ public final class ActionExecutor implements ActionHandle {
                 }
             }
         }
+        body.workGesture(spec.gesture());
         spec.gesture().present(body, spec.focus());
     }
 

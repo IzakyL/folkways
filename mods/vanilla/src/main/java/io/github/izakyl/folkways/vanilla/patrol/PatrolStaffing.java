@@ -304,6 +304,12 @@ public final class PatrolStaffing {
         return "unfilled";
     }
 
+    void retired() {
+        compositions.clear();
+        missingSince.clear();
+        save();
+    }
+
     public void tick(MinecraftServer server) {
         thread();
         boolean dirty = compositions.keySet().removeIf(id -> !configured(id));

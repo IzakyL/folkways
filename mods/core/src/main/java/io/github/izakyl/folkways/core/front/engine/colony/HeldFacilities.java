@@ -31,7 +31,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.Nameable;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -196,10 +200,39 @@ public final class HeldFacilities {
             return kinds().stream().flatMap(kind -> kind.projections(view(), level).stream()).toList();
         }
 
+        /**
+         * Its kind, then what tells it from others of that kind: the name a player gave its block, else the block's
+         * own name, "Station · Furnace". The kind alone while the block cannot be read or names nothing more.
+         */
         @Override
         public Component title() {
+            Component kind = kindName();
+            return named().filter(name -> !name.getString().equals(kind.getString()))
+                .<Component>map(name -> Component.translatable("folkways.facility.titled", kind, name))
+                .orElse(kind);
+        }
+
+        /** Its kind's name alone, "Station". */
+        public Component kindName() {
             return Component.translatable("folkways.delegation." + delegation.id().getNamespace() + "."
                 + delegation.id().getPath());
+        }
+
+        private Optional<Component> named() {
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            if (server == null || !(holding.what() instanceof Claimed.Block)) {
+                return Optional.empty();
+            }
+            BlockPos at = site().cell();
+            ServerLevel level = site().level(server).filter(found -> found.isLoaded(at)).orElse(null);
+            if (level == null) {
+                return Optional.empty();
+            }
+            if (level.getBlockEntity(at) instanceof Nameable nameable && nameable.hasCustomName()) {
+                return Optional.ofNullable(nameable.getCustomName());
+            }
+            BlockState state = level.getBlockState(at);
+            return state.isAir() ? Optional.empty() : Optional.of(state.getBlock().getName());
         }
 
         @Override
@@ -340,7 +373,8 @@ public final class HeldFacilities {
                 return List.of(Line.text(invalid.get()));
             }
             kinds().forEach(kind -> lines.addAll(kind.lines(held, view)));
-            held.zone().ifPresent(zone -> lines.addAll(ColonyStalls.lines(colony, level, zone.cells()::contains)));
+            held.zone().ifPresent(zone -> lines.addAll(ColonyStalls.lines(colony, level, zone.cells()::contains,
+                stall -> kinds().stream().allMatch(kind -> kind.showsStall(held, stall)))));
             return lines;
         }
 

@@ -6,7 +6,7 @@ import io.github.izakyl.folkways.core.work.api.NodeSpec;
 import io.github.izakyl.folkways.core.work.api.Outcome;
 import io.github.izakyl.folkways.core.work.api.Recourse;
 import io.github.izakyl.folkways.core.world.api.Stances;
-import io.github.izakyl.folkways.core.work.api.WorkGesture;
+import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.work.api.WorkNoise;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
@@ -17,8 +17,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
-import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import io.github.izakyl.folkways.core.world.api.BlockChanges;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.Interests;
 import io.github.izakyl.folkways.core.work.api.Ending;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -59,14 +59,18 @@ abstract class CraftNode implements Node {
             .focus(site.cell());
     }
 
-    private BlockChanges.Heard blockWatch;
+    private BlockWatch.Handle blockWatch;
 
     @Override
     public Optional<RefusalKind> planned(ServerLevel level, Consumer<RefusalKind> fail) {
-        if (at.in(level)) {
+        if (at.in(level) && spec.site() instanceof WorkSite.AtBlock) {
             BlockPos cell = at.block(level);
-            blockWatch = BlockChanges.afterWrites(level, BoundingBox.fromCorners(cell, cell),
-                () -> refusal(level).ifPresent(fail));
+            blockWatch = BlockWatch.watch(level, BlockWatch.Shape.cells(List.of(cell)), Interests.BLOCK_TYPE, changes -> {
+                if (changes.stream().anyMatch(change -> change.rebuild()
+                        || change.before().getBlock() != change.after().getBlock())) {
+                    refusal(level).ifPresent(fail);
+                }
+            });
         }
         return refusal(level);
     }

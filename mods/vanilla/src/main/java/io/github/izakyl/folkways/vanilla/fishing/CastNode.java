@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.fishing;
 
+import io.github.izakyl.folkways.core.work.support.WorkerTopics;
 import io.github.izakyl.folkways.core.work.api.Amount;
 import io.github.izakyl.folkways.core.work.api.Ending;
 import io.github.izakyl.folkways.core.work.api.Node;
@@ -8,7 +9,7 @@ import io.github.izakyl.folkways.core.work.api.Outcome;
 import io.github.izakyl.folkways.core.work.api.Readiness;
 import io.github.izakyl.folkways.core.work.api.ToolNeed;
 import io.github.izakyl.folkways.core.work.api.ToolUse;
-import io.github.izakyl.folkways.core.work.api.WorkGesture;
+import io.github.izakyl.folkways.core.resident.api.WorkGesture;
 import io.github.izakyl.folkways.core.work.api.WorkNoise;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
@@ -21,6 +22,7 @@ import io.github.izakyl.folkways.core.front.api.PastDay;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.LivingEntity;
@@ -103,6 +105,7 @@ final class CastNode implements Node {
         Outcome done = new Outcome.Done(List.of(WorkNoise.stowed()), List.copyOf(caught),
             Optional.of(new Xp(FishingContent.trade(), 1)));
         made.record(spec, done, level.getGameTime());
+        WorkerTopics.items(level, who, ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "catch"), spec.site().where(), caught);
         return done;
     }
 }

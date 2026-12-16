@@ -43,6 +43,11 @@ public final class BuildOrders {
         }).orElse(false);
     }
 
+    public static List<Set<BlockPos>> excavations(Colony colony, ServerLevel level) {
+        return colony.service(BuildContent.ID, BuildPresence.class)
+            .map(presence -> presence.excavations(level)).orElse(List.of());
+    }
+
     /** Whether an order filed for a drawing of that name is still out, anchored inside the box. */
     public static boolean openWithin(Colony colony, ServerLevel level, String name, BoundingBox box) {
         return colony.service(BuildContent.ID, BuildPresence.class)

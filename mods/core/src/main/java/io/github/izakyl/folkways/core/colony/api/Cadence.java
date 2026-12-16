@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.colony.api;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import net.minecraft.server.MinecraftServer;
 
 /**
@@ -12,6 +13,7 @@ import net.minecraft.server.MinecraftServer;
 public final class Cadence {
 
     private static final List<Cron> CRONS = new ArrayList<>();
+    private static final ThreadLocal<Consumer<Cron>> ALLOCATED = new ThreadLocal<>();
 
     static {
         ColonyLifecycle.listen(new ColonyLifecycle.Listener() {
@@ -56,6 +58,25 @@ public final class Cadence {
     }
 
     // count crons of one period, each placed against every cron already running and the ones placed before it.
+    // Scope setup owns the crons it creates. Do not leave the phase reserved when that scope retires.
+    public static void collecting(Consumer<Cron> allocated, Runnable setup) {
+        Consumer<Cron> previous = ALLOCATED.get();
+        ALLOCATED.set(allocated);
+        try {
+            setup.run();
+        } finally {
+            if (previous == null) {
+                ALLOCATED.remove();
+            } else {
+                ALLOCATED.set(previous);
+            }
+        }
+    }
+
+    public static synchronized void forget(Cron cron) {
+        CRONS.remove(cron);
+    }
+
     public static synchronized List<Cron> claim(Colony colony, int period, int count) {
         if (period < 1 || count < 1) {
             throw new IllegalArgumentException("a cron needs a period and a count of at least one");
@@ -64,6 +85,10 @@ public final class Cadence {
         for (int i = 0; i < count; i++) {
             Cron cron = new Cron(colony, period, phaseFor(period));
             CRONS.add(cron);
+            Consumer<Cron> allocated = ALLOCATED.get();
+            if (allocated != null) {
+                allocated.accept(cron);
+            }
             made.add(cron);
         }
         return List.copyOf(made);

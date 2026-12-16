@@ -20,6 +20,7 @@ import io.github.izakyl.folkways.core.card.net.CardStatus;
 import io.github.izakyl.folkways.core.facility.api.Operating;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.front.api.ui.FilterStacks;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.ItemDrops;
 import io.github.izakyl.folkways.core.front.api.ui.ItemPicker;
 import io.github.izakyl.folkways.core.front.api.ui.Picker;
@@ -35,6 +36,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.LinkedHashSet;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
@@ -71,11 +74,11 @@ public final class CardView {
     /** The mark of a command that takes its facility out of the colony. */
     private static final ResourceLocation REMOVES = ResourceLocation.fromNamespaceAndPath("folkways_core",
         "textures/gui/card/release.png");
-    private static final int GOOD = 0xFF557A46;
-    private static final int BAD = 0xFF9A3324;
-    private static final int BUSY = 0xFFB07A1E;
-    private static final int SWITCHED_ON = 0x3D6429;
-    private static final int SWITCHED_OFF = 0x7D7466;
+    private static final int GOOD = Inks.GOOD;
+    private static final int BAD = Inks.BAD;
+    private static final int BUSY = Inks.BUSY;
+    private static final int SWITCHED_ON = Inks.GOOD & 0xFFFFFF;
+    private static final int SWITCHED_OFF = Inks.QUIET & 0xFFFFFF;
     private static final int GAP = 2;
     private static final float MIN_WIDTH = 164;
     private static final float MAX_ROW = 320;
@@ -179,6 +182,8 @@ public final class CardView {
     private final List<NumberInput> numbers = new ArrayList<>();
     private UIElement page = Rows.page();
     private ScrollerView body = Rows.fills(Rows.box());
+    private UIElement footer = Rows.strip();
+    private UIElement frame = Rows.fills(Rows.page().addChildren(body, footer));
     private float nameWidth;
     private final boolean compact;
     private final float maxRow;
@@ -236,8 +241,8 @@ public final class CardView {
         return body;
     }
 
-    public ScrollerView body() {
-        return body;
+    public UIElement body() {
+        return frame;
     }
 
     /** The card itself, for a host that does not let it scroll on its own. */
@@ -287,10 +292,16 @@ public final class CardView {
         if (!kept) {
             replaceChildren(page, next.page, null, null);
         }
+        if (host.scrolls()) {
+            replaceChildren(footer, next.footer, null, null);
+            footer.setDisplay(next.footer.isDisplayed());
+            next.footer = footer;
+        }
         refusalTick[0] = next.refusalTick[0];
         next.refusalTick = refusalTick;
         next.page = page;
         next.body = body;
+        next.frame = frame;
         return next;
     }
 
@@ -331,7 +342,8 @@ public final class CardView {
     /** How tall the card is once laid out, or as near as it can tell before. */
     public float height() {
         float laid = page.getSizeHeight();
-        return laid > 0 ? laid + 4 : estimate;
+        return laid > 0 ? laid + 4 + (host.scrolls() && footer.isDisplayed() ? CommandButton.SIZE + GAP : 0)
+            : estimate;
     }
 
     // ---------------------------------------------------------------- building
@@ -358,6 +370,7 @@ public final class CardView {
             }
         }
         int slot = 0;
+        List<CommandButton> removals = new ArrayList<>();
         for (Card.IndexedElement each : elements) {
             int index = each.index();
             Card.Element element = each.element();
@@ -369,7 +382,14 @@ public final class CardView {
                 table = null;
             }
             switch (element) {
-                case Card.Element.Button button -> command(button(button, index, slot++));
+                case Card.Element.Button button -> {
+                    CommandButton press = button(button, index, slot++);
+                    if (button.removes()) {
+                        removals.add(press);
+                    } else {
+                        command(press);
+                    }
+                }
                 case Card.Element.Target target -> command(target(target, index, slot++));
                 case Card.Element.Toggle toggle -> command(toggle(toggle, index, slot++));
                 case Card.Element.Choice choice -> choice(choice, index, slot++);
@@ -392,6 +412,17 @@ public final class CardView {
             }
         }
         close();
+        footer.layout(layout -> layout.flexShrink(0));
+        footer.setDisplay(!removals.isEmpty());
+        if (!removals.isEmpty()) {
+            for (CommandButton removal : removals) {
+                footer.addChildren(removal);
+            }
+            if (!host.scrolls()) {
+                page.addChildren(footer);
+            }
+            grow(CommandButton.SIZE + GAP);
+        }
         if (elements.isEmpty()) {
             page.addChildren(Rows.note(Component.translatable(KEY + "card.none")));
             grow(12 + 5);
@@ -650,12 +681,12 @@ public final class CardView {
         KeyMapping key = host.key(slot);
         Component label = label(button.label(), routine);
         CommandButton press = new CommandButton(button.removes() ? ItemStack.EMPTY : icon(button.icon(), BUTTON))
-            .key(key).paper();
-        if (!compact) {
-            press.label(label);
-        }
+            .key(key).press();
         if (button.removes()) {
             press.sprite(REMOVES).tint(BAD);
+        }
+        if (!compact || button.removes()) {
+            press.label(label);
         }
         Tokens.name(press, ID + "button." + routine);
         Optional<String> disabled = disabled(routine);
@@ -670,7 +701,7 @@ public final class CardView {
         KeyMapping key = host.key(slot);
         Component label = label(target.label(), target.routine());
         CommandButton press = new CommandButton(icon(target.icon(), BUTTON)).key(key)
-            .byDefault(target.defaultCommand() && host.picks()).paper();
+            .byDefault(target.defaultCommand() && host.picks()).press();
         if (!compact) {
             press.label(label);
         }
@@ -689,7 +720,7 @@ public final class CardView {
         String trigger = toggle.trigger();
         KeyMapping key = host.key(slot);
         boolean on = status.triggers().getOrDefault(trigger, false);
-        CommandButton press = new CommandButton(icon(toggle.icon(), TOGGLE)).key(key).lamp(on).paper();
+        CommandButton press = new CommandButton(icon(toggle.icon(), TOGGLE)).key(key).lamp(on).press();
         if (!compact) {
             press.label(Component.literal(trigger));
         }
@@ -699,7 +730,7 @@ public final class CardView {
         }
         press.style(style -> style.tooltips(named(key, Component.literal(trigger)),
             Component.translatable(on ? KEY + "toggle.on" : KEY + "toggle.off")
-                .withStyle(on ? ChatFormatting.DARK_GREEN : ChatFormatting.GRAY),
+                .withStyle(on ? ChatFormatting.GREEN : ChatFormatting.GRAY),
             Component.translatable(KEY + "toggle.tip")));
         act(press, slot, () -> send(new CardOrders.Press.Toggle(index, trigger, !on)));
         return press;
@@ -881,7 +912,7 @@ public final class CardView {
     private CommandButton stepper(Card.Element.Number number, int index, int slot, int direction, Value value,
                                   Component title) {
         KeyMapping key = host.key(slot);
-        CommandButton press = new CommandButton(ItemStack.EMPTY).glyph(direction > 0 ? "+" : "−").key(key).paper();
+        CommandButton press = new CommandButton(ItemStack.EMPTY).glyph(direction > 0 ? "+" : "−").key(key).press();
         Tokens.name(press, ID + "number." + number.param() + (direction > 0 ? ".increase" : ".decrease"));
         press.setActive(value != null && number.accepts(value) && !number.adjust(value, direction).equals(value));
         press.style(style -> style.tooltips(named(key, title),
@@ -1038,7 +1069,7 @@ public final class CardView {
                 boolean on = lit(value.get());
                 Label words = Rows.value(Component.translatable(on ? KEY + "value.on" : KEY + "value.off"));
                 words.textStyle(style -> style.textColor(on ? GOOD : Rows.QUIET));
-                line.addChildren(new Lamp(on ? 0xFF6FCF5A : 0xFF5A4E40), words);
+                line.addChildren(new Lamp(on ? GOOD : Inks.UNLIT), words);
             }
             case PROGRESS -> {
                 double[] range = reading.flatMap(CardStatus.Reading::range).orElse(new double[] {0, 1});
@@ -1085,6 +1116,9 @@ public final class CardView {
     private UIElement rows(Card.Element.Rows list, int index) {
         String source = list.source();
         List<Card.Row> rows = status.rows().getOrDefault(source, List.of());
+        if (source.equals("operators")) {
+            return operators(index, rows);
+        }
         UIElement shown = Rows.table();
         Tokens.name(shown, ID + "rows." + source);
         if (rows.isEmpty()) {
@@ -1099,6 +1133,38 @@ public final class CardView {
         }
         widest = Math.max(widest, ROWS_WIDTH);
         return shown;
+    }
+
+    private UIElement operators(int index, List<Card.Row> rows) {
+        List<Picker.Row> choices = new ArrayList<>();
+        Set<String> selected = new LinkedHashSet<>();
+        for (Card.Row row : rows) {
+            if (!row.acts().isEmpty() && row.acts().getFirst() instanceof Card.Act.Run run
+                    && run.arguments().get("selected") instanceof Value.Bool next) {
+                choices.add(new Picker.Row(run.routine(), CardLines.words(row.title()), row.icon()));
+                if (!next.on()) {
+                    selected.add(run.routine());
+                }
+            }
+        }
+        Component title = Component.translatable("folkways.operators");
+        Button press = new Button().setText(Component.translatable(selected.isEmpty()
+            ? "folkways.operators.any" : "folkways.operators.count", selected.size()));
+        Tokens.name(press, ID + "operators.open");
+        press.layout(layout -> layout.widthPercent(100).height(20).flexShrink(0));
+        press.setOnClick(event -> {
+            if (event.button != 0) {
+                return;
+            }
+            event.stopPropagation();
+            host.popup(Picker.openMany(press, title, choices, selected, ID + "operators", picked -> {
+                CompoundTag tag = new CompoundTag();
+                picked.forEach(id -> tag.putBoolean(id, true));
+                send(new CardOrders.Press.Set(index, "operators", new Value.Data(tag)));
+            }));
+        });
+        grow(20 + GAP);
+        return press;
     }
 
     private UIElement row(String source, int index, int at, Card.Row row) {
@@ -1136,11 +1202,16 @@ public final class CardView {
     private CommandButton act(String row, int index, String source, int at, int number, Card.Act act) {
         ItemStack icon = act instanceof Card.Act.Run run ? icon(run.icon(), ItemStack.EMPTY) : ItemStack.EMPTY;
         Component label = act.label().component();
-        CommandButton press = new CommandButton(icon).paper();
+        CommandButton press = new CommandButton(icon).press();
         if (icon.isEmpty()) {
             press.label(label);
         }
         Tokens.name(press, row + ".act." + number);
+        // An operator already chosen wears a selection mark, as what is switched on does; its press would unselect it.
+        if (source.equals("operators") && act instanceof Card.Act.Run run
+                && run.arguments().get("selected") instanceof Value.Bool next && !next.on()) {
+            press.addClass("folkways_chosen");
+        }
         press.style(style -> style.tooltips(label));
         press.setOnClick(event -> {
             if (event.button != 0) {
@@ -1148,7 +1219,14 @@ public final class CardView {
             }
             event.stopPropagation();
             switch (act) {
-                case Card.Act.Run ignored -> send(new CardOrders.Press.Act(index, source, at, number));
+                case Card.Act.Run run -> {
+                    if (source.equals("operators")) {
+                        send(new CardOrders.Press.Set(index, source,
+                            new Value.Text(run.routine() + "/" + ((Value.Bool) run.arguments().get("selected")).on())));
+                    } else {
+                        send(new CardOrders.Press.Act(index, source, at, number));
+                    }
+                }
                 case Card.Act.Open open -> host.open(status.colony(), open.facility());
             }
         });

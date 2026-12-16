@@ -7,12 +7,21 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
 // `follows` orders work here after work asked for before, outside this fragment: each comes after its `from`
 // for as long as that is still asked.
-public record Grown(List<Node> nodes, List<Before> links, List<Set<UUID>> workerGroups, List<Before> follows) {
+public record Grown(List<Node> nodes, List<Before> links, List<Set<UUID>> workerGroups, List<Before> follows, Optional<UUID> facility) {
+
+    public Grown(List<Node> nodes, List<Before> links, List<Set<UUID>> workerGroups, List<Before> follows) {
+        this(nodes, links, workerGroups, follows, Optional.empty());
+    }
+
+    public Grown atFacility(UUID id) {
+        return new Grown(nodes, links, workerGroups, follows, Optional.of(id));
+    }
 
     public Grown(List<Node> nodes, List<Before> links) {
         this(nodes, links, List.of());
@@ -23,7 +32,7 @@ public record Grown(List<Node> nodes, List<Before> links, List<Set<UUID>> worker
     }
 
     public Grown following(List<Before> earlier) {
-        return new Grown(nodes, links, workerGroups, earlier);
+        return new Grown(nodes, links, workerGroups, earlier, facility);
     }
 
     public Grown byOneWorker() {
@@ -31,7 +40,7 @@ public record Grown(List<Node> nodes, List<Before> links, List<Set<UUID>> worker
         nodes.forEach(node -> all.add(node.id()));
         List<Set<UUID>> groups = new ArrayList<>(workerGroups);
         groups.add(all);
-        return new Grown(nodes, links, groups, follows);
+        return new Grown(nodes, links, groups, follows, facility);
     }
 
     public Grown {
@@ -113,7 +122,7 @@ public record Grown(List<Node> nodes, List<Before> links, List<Set<UUID>> worker
         }
         return new Grown(nodes.stream().filter(node -> kept.contains(node.id())).toList(),
             links.stream().filter(link -> kept.contains(link.from()) && kept.contains(link.to())).toList(),
-            groups, follows.stream().filter(link -> kept.contains(link.to())).toList());
+            groups, follows.stream().filter(link -> kept.contains(link.to())).toList(), facility);
     }
 
     public static Grown of(Node node) {

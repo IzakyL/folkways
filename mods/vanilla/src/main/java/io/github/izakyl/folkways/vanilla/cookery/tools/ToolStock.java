@@ -110,7 +110,7 @@ final class ToolStock {
         List<KitchenTools.Tool> tools = new ArrayList<>();
         Map<UUID, Source> sources = new LinkedHashMap<>();
         for (InventorySnapshot.Store store : observed.stores().values()) {
-            if (!store.usability().usable()) {
+            if (!store.labor() || !store.usability().usable()) {
                 continue;
             }
             Optional<Stances> approach = approach(store);
@@ -244,7 +244,9 @@ final class ToolStock {
     List<Destination> destinations(ServerLevel level, ItemStack stack) {
         List<Destination> targets = new ArrayList<>();
         for (InventorySnapshot.Store store : colony.inventory().snapshot().stores().values()) {
-            if (!store.dimension().equals(level.dimension()) || store.state() != InventorySnapshot.State.OBSERVED
+            // Dining displays and other observation-only endpoints are not colony tool storage.
+            if (!store.labor() || !store.dimension().equals(level.dimension())
+                    || store.state() != InventorySnapshot.State.OBSERVED
                     || !store.usability().usable() || !StoreRule.stores(store.rules())) {
                 continue;
             }

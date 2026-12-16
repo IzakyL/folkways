@@ -6,5 +6,8 @@ public enum Closing {
 
     SHUTDOWN,
 
+    // A declared gameplay activation no longer holds; the colony and its kept state stay.
+    INACTIVE,
+
     GONE
 }

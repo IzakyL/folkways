@@ -16,6 +16,7 @@ import io.github.izakyl.folkways.core.front.api.Schema;
 import io.github.izakyl.folkways.core.front.api.ui.BoxOffers;
 import io.github.izakyl.folkways.core.front.api.ui.Confirms;
 import io.github.izakyl.folkways.core.front.api.ui.Dock;
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Inspector;
 import io.github.izakyl.folkways.core.front.api.ui.Pane;
 import io.github.izakyl.folkways.core.front.api.ui.Picker;
@@ -138,7 +139,7 @@ final class KindInspector {
             stack.addChildren(Rows.heading(Component.translatable(TOKEN + ".settings")));
             rows.forEach(stack::addChildren);
         }
-        refusal.textStyle(style -> style.textColor(0xFF9A3324));
+        refusal.textStyle(style -> style.textColor(Inks.BAD));
         refusal.setDisplay(false);
         impact.setDisplay(false);
         Tokens.name(impact, TOKEN + ".impact");
@@ -240,7 +241,7 @@ final class KindInspector {
         affected = Optional.of(packet);
         sentAt = 0L;
         impact.clearAllChildren();
-        Label said = Rows.text(packet.affected().copy().withStyle(ChatFormatting.DARK_RED));
+        Label said = Rows.text(packet.affected().copy().withStyle(ChatFormatting.RED));
         impact.addChildren(Rows.heading(Component.translatable(TOKEN + ".affected")), said);
         impact.setDisplay(true);
         ColonyHighlightState.conflicts(packet.anchors());

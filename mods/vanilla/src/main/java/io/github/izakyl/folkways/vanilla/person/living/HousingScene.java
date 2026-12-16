@@ -57,14 +57,14 @@ public final class HousingScene {
         scene.world().setBlock(util.grid().at(2, 1, 2), Blocks.CHEST.defaultBlockState(), false);
         scene.world().setBlock(util.grid().at(4, 1, 3), Blocks.RED_CARPET.defaultBlockState(), false);
         scene.overlay().showText(115)
-            .text("Completeness, spaciousness and beauty determine room grades: Modest, Decent, Fine, Splendid.")
+            .text("Completeness, spaciousness and comfort determine room grades: Modest, Decent, Fine, Splendid.")
             .pointAt(util.vector().topOf(3, 0, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(125);
         scene.world().setBlocks(util.select().fromTo(3, 1, 4, 3, 1, 5), Blocks.AIR.defaultBlockState(), false);
         scene.world().setBlock(util.grid().at(5, 1, 2), Blocks.BOOKSHELF.defaultBlockState(), false);
         scene.overlay().showOutline(PonderPalette.GREEN, "room", util.select().fromTo(2, 0, 2, 5, 0, 5), 140);
         scene.overlay().showText(140)
-            .text("Add furnishings, usable floor space and attractive blocks; the lowest score limits the grade.")
+            .text("Add furniture, make more floor space or decorate the room. The lowest score limits the grade.")
             .pointAt(util.vector().topOf(3, 0, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(150);
         scene.world().setBlock(util.grid().at(5, 1, 3), Blocks.FURNACE.defaultBlockState(), false);
