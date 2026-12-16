@@ -21,8 +21,8 @@ import { BLOCKS, COMMAND, GROUND, GROUNDS, GUI_SCALE, SEAT, PICK, PODS, READ, RE
 
 // The sortie's body, all of it from the player's own view from above: Diorama's map of the region zooms down onto the
 // zeppelin, and from there every order goes through the view's own cards and clicks. The helm takes the ship to the
-// camp, the gun deck and the bomb bay strike it, the squad drops in its pods, attacks, loots the camp into a supply
-// pod and is wound back aboard by the rescue winch. The cold open is sortie-section.take.ts.
+// camp, the gun deck and the bomb bay strike it, the squad drops in its pods, attacks, packs the loot and
+// is wound back aboard by the rescue winch. The cold open is sortie-section.take.ts.
 
 const ORIGIN = { x: -40, y: 128, z: 40 };
 // Open plains south of the lake, a short flight from the settlement.
@@ -96,7 +96,7 @@ test("the airship raids a hostile camp, every order given from the view from abo
     await advance(15);
     run.note("drives", await stageHelm(server, colony_id, ORIGIN, structure));
     run.note("rooms", await stageRooms(server, colony_id, ORIGIN, structure));
-    // The last tube carries the supply pod: rations for the squad, and the crate it loots the camp into.
+    // The last tube carries the supply pod: rations for the squad.
     run.note("stock", await stockRooms(server, colony_id, structure, { shot: "createbigcannons:he_shell", count: 3 }));
     await advance(60);
     run.note("pods-stocked", await server.run(PODS, { colony: colony_id, structure }));
@@ -463,8 +463,8 @@ test("the airship raids a hostile camp, every order given from the view from abo
     }
 
     // The supply pod comes down on open ground north of the camp. The hull stands off there from the attack on, its
-    // shadow clear of the camp, so it can fire the crate without moving: a landed crate spills after half a minute.
-    // A level, open patch (no trees: their leaves read as ground) just north of the camp, so the haul is short.
+    // shadow clear of the camp.
+    // A level, open patch (no trees: their leaves read as ground) just north of the camp.
     const crateSpot = await (async () => {
       const level = async (x: number, z: number) => {
         const cells: number[][] = [];
@@ -529,19 +529,14 @@ test("the airship raids a hostile camp, every order given from the view from abo
       run.note("units-after-fight", await client.run(UNITS));
     }
 
-    // 06 Loot area: the squad back from its group card, Loot area, two opposite corners round the camp. Then the last
-    // tube's card fires the supply pod it fills. The order comes first: a landed crate spills what it holds half a
-    // minute after it lands, and the squad must still find it there by the time it reaches the first chest.
+    // 06 Recall the squad and mark the camp for looting. Drop extra rations from the last tube.
     const crateAt: Vec = await landing(3);
-    // The loot box: round the camp's buildings, two blocks out, leaving its bandit yard (a fenced pen with a cobweb in
-    // it, where the squad would stall) out of the haul.
-    const loot = (() => {
-      const kept = moduleBoxes().filter((_, i) => !camp.modules[i].includes("bandit_yard"));
-      const boxes = kept.length ? kept : moduleBoxes();
-      return { minX: Math.min(...boxes.map(b => b.minX)) - 2, maxX: Math.max(...boxes.map(b => b.maxX)) + 2,
-        minZ: Math.min(...boxes.map(b => b.minZ)) - 2, maxZ: Math.max(...boxes.map(b => b.maxZ)) + 2 };
-    })();
+    // The loot box: round the whole camp, two blocks out.
+    const loot = { minX: area.minX - 2, maxX: area.maxX + 2, minZ: area.minZ - 2, maxZ: area.maxZ + 2 };
     run.note("loot-box", loot);
+    const box = { min: [loot.minX, area.minY - 2, loot.minZ], max: [loot.maxX, area.maxY + 2, loot.maxZ], ids: squadIds };
+    const before = await server.run(HOARD, box);
+    run.note("hoard-before", before);
     {
       await moveTo(crateSpot.x - TUBES[3], crateSpot.z - TUBE_Z);
       Object.assign(crateAt, await landing(3));
@@ -554,7 +549,6 @@ test("the airship raids a hostile camp, every order given from the view from abo
       await view(fitView(campAndCrate, YAW, 58, { left: .1, right: .7, top: .14, bottom: .86 }));
       await advance(5);
       await clip("loot", "Select the squad, Loot area, and click two opposite corners round the camp", 7, async () => {
-        // The world holds still while the order is given, until the crate is on its way.
         await tick.freeze(server, true);
         await sleepMs(700);
         // The squad comes back from its group card, whole.
@@ -595,39 +589,43 @@ test("the airship raids a hostile camp, every order given from the view from abo
       run.note("crates", await server.run(CRATES, { colony: colony_id, x: area.x, z: area.z }));
     }
 
-    // 07 The haul: the squad carries the camp's chests into the crate while the hull stands off to the north, its
-    // shadow leaving the crate.
+    // 07 Follow the squad from chest to chest as it fills its packs.
     {
-      const box = { min: [loot.minX, area.minY - 2, loot.minZ], max: [loot.maxX, area.maxY + 2, loot.maxZ] };
-      run.note("hoard-before", await server.run(HOARD, box));
-      // Esc puts the tube's card away: the haul is the squad's.
       await input.key(client, { keyCode: 256 });
       await steer({ x: crateSpot.x - TUBES[3], z: crateSpot.z - 34, helm: false, height: CRUISE });
       let looted = 0;
-      await clip("carry", "The squad carries the camp's chests into the supply pod, sped up", 12, async () => {
-        // The squad, the camp's chests and the crate they fill in one picture.
+      await clip("carry", "The squad packs the camp's loot, sped up", 12, async () => {
+        const start = Date.now();
         const squadNow = await people_();
-        await view(fitView([...squadNow.map(p => ({ x: p.x, y: p.y, z: p.z })), ...camp.chests.map(([x, y, z]) => ({ x, y, z })),
-          { ...crateAt, x: crateAt.x - 2 }, { ...crateAt, x: crateAt.x + 2 }], YAW, 50,
+        await view(fitView([...squadNow.map(p => ({ x: p.x, y: p.y, z: p.z })),
+          ...camp.chests.map(([x, y, z]) => ({ x, y, z }))], YAW, 50,
           { left: .1, right: .7, top: .14, bottom: .86 }), 1.5);
-        // The clip's own ticks and the time-lapse together stay inside the crate's half minute.
-        const end = Date.now() + 11600;
-        while (Date.now() < end) {
-          if (looted < 160) {
-            await advance(10);
-            looted += 10;
-          }
-          await sleepMs(600);
+        let haul = await server.run(HOARD, box);
+        let lastGain = 0;
+        while (haul.chests && haul.free && looted < 1200 && Date.now() - start < 11500) {
+          await advance(50);
+          looted += 50;
+          const next = await server.run(HOARD, box);
+          if (next.packs > haul.packs) lastGain = looted;
+          haul = next;
+          if (haul.packs > before.packs && looted - lastGain >= 600) break;
+          const delay = start + looted * 9 - Date.now();
+          if (delay > 0) await sleepMs(delay);
         }
       });
+      const after = await server.run(HOARD, box);
       run.note("looted-ticks", looted);
-      run.note("hoard-after", await server.run(HOARD, box));
+      run.note("hoard-after", after);
       run.note("camp-after-loot", await status());
       run.note("squad-after-loot", await people_());
       run.note("group-after-loot", await server.run(GROUP_DIAG, { colony: colony_id, resident: squadIds[0] }).catch(e => String(e).slice(0, 400)));
+      const taken = before.chests - after.chests;
+      if (taken <= 0 || taken !== after.packs - before.packs || (after.chests > 0 && after.free > 0)) {
+        throw new Error(`Incomplete or unaccounted loot: ${JSON.stringify({ before, after })}`);
+      }
     }
 
-    // 08 Extraction: the helm brings the winch over the squad where it waits by the crate, the basket comes down,
+    // 08 Extraction: the helm brings the winch over the squad where it finished looting, the basket comes down,
     // the squad steps on and the winch winds it in.
     {
       const waiting = await people_();

@@ -528,10 +528,10 @@ player.teleportTo(ctx.server().overworld(), args.number("x") + .5, args.number("
 return player.position().toString() + " riding=" + player.isPassenger();` }),
 });
 
-/** Items held by the containers in a box, and by the landed supply pods near it. */
-export const HOARD = defineTask<{ min: number[]; max: number[] }, { chests: number; pods: number }>({
+/** Count the camp's stock and the squad's own pack cells. */
+export const HOARD = defineTask<{ min: number[]; max: number[]; ids: string[] }, { chests: number; packs: number; free: number }>({
   name: "folkways.promo.sortie-hoard", side: "server",
-  source: javaTask({ imports: ["net.minecraft.core.BlockPos", "net.minecraft.world.Container", "net.minecraft.world.phys.AABB"], body: `
+  source: javaTask({ imports: ["net.minecraft.core.BlockPos", "net.minecraft.world.Container", "io.github.izakyl.folkways.core.resident.api.Bodies"], body: `
 var level = ctx.server().overworld();
 var a = Args.of(ctx);
 var min = a.list("min"); var max = a.list("max");
@@ -541,12 +541,19 @@ int chests = 0;
 for (var pos : BlockPos.betweenClosed(lo, hi)) {
   if (level.getBlockEntity(pos) instanceof Container box) for (int i = 0; i < box.getContainerSize(); i++) chests += box.getItem(i).getCount();
 }
-int pods = 0;
-for (var entity : level.getEntities((net.minecraft.world.entity.Entity) null, new AABB(lo).minmax(new AABB(hi)).inflate(16), e -> e instanceof Container)) {
-  var box = (Container) entity;
-  for (int i = 0; i < box.getContainerSize(); i++) pods += box.getItem(i).getCount();
+int packs = 0;
+int free = 0;
+for (var raw : a.list("ids")) {
+  var entity = level.getEntity(UUID.fromString((String) raw));
+  if (entity == null || !entity.isAlive()) continue;
+  var pack = Bodies.of(entity).orElseThrow().pack();
+  for (int i = 0; i < pack.ownCells(); i++) {
+    var stack = pack.getItem(i);
+    packs += stack.getCount();
+    if (stack.isEmpty()) free++;
+  }
 }
-return Map.of("chests", chests, "pods", pods);` }),
+return Map.of("chests", chests, "packs", packs, "free", free);` }),
 });
 
 /** The drop pods near a point: kind, whether landed, and the colony each answers to as a crate. */
