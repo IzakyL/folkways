@@ -2,10 +2,7 @@ package io.github.izakyl.folkways.core.command.combat.group;
 
 import io.github.izakyl.folkways.core.build.Buildings;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
-import io.github.izakyl.folkways.core.combat.api.SupplyCrate;
-import io.github.izakyl.folkways.core.facility.api.Controls;
 import io.github.izakyl.folkways.core.facility.api.Facilities;
-import io.github.izakyl.folkways.core.facility.api.Ports;
 import io.github.izakyl.folkways.core.inventory.api.StoreRule;
 import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.resident.api.Body;
@@ -18,31 +15,20 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import net.minecraft.world.phys.AABB;
 
 /** A transient sequence of guard moves. Loot lives in real packs even if the order is interrupted. */
 final class AreaLoot {
-    private record Load(UUID resident, int slot, ItemStack stack) {
-    }
-
-    private record Store(BlockPos position, WorldPos hold, UUID crate) {
-    }
-
     private final UnitGroups owner;
     private final ServerLevel level;
     private final BoundingBox area;
-    private final List<Load> loads = new ArrayList<>();
+    private final Set<BlockPos> skipped = new HashSet<>();
     private BlockPos chest;
-    private Store destination;
 
     AreaLoot(UnitGroups owner, Body leader, BlockPos first, BlockPos second) {
         this.owner = owner;
@@ -55,6 +41,7 @@ final class AreaLoot {
     }
 
     Optional<PointRoute> pickup(List<Body> squad) {
+        if (squad.stream().noneMatch(this::hasSpace)) return Optional.empty();
         var here = squad.getFirst().mob().blockPosition();
         var candidates = new ArrayList<BlockPos>();
         for (int x = area.minX() >> 4; x <= area.maxX() >> 4; x++) {
@@ -70,7 +57,7 @@ final class AreaLoot {
         candidates.sort(Comparator.comparingDouble(here::distSqr));
         var excluded = excluded();
         for (var pos : candidates) {
-            if (source(pos, excluded).isEmpty()) continue;
+            if (skipped.contains(pos) || source(pos, excluded).isEmpty()) continue;
             var route = approach(squad, pos);
             if (route.isPresent()) {
                 chest = pos;
@@ -108,7 +95,7 @@ final class AreaLoot {
     /** Protect both halves of colony chests, but only take slots from the selected block. */
     private Optional<Container> source(BlockPos pos, Set<WorldPos> excluded) {
         var entity = Containers.blockEntity(level, pos).orElse(null);
-        if (!(entity instanceof Container box) || entity instanceof SupplyCrate || protectedAt(pos, excluded)) {
+        if (!(entity instanceof Container box) || protectedAt(pos, excluded)) {
             return Optional.empty();
         }
         var state = entity.getBlockState();
@@ -121,59 +108,24 @@ final class AreaLoot {
     }
 
     Optional<PointRoute> arrived(List<Body> squad) {
-        if (destination == null) {
-            var source = source(chest, excluded());
-            if (source.isEmpty()) return pickup(squad);
-            var next = delivery(squad);
-            if (next.isEmpty()) return Optional.empty();
+        var source = source(chest, excluded());
+        if (source.isPresent()) {
+            boolean collected = false;
             for (Body carrier : squad) {
-                if (near(carrier, chest)) collect(carrier, source.get());
+                if (near(carrier, chest)) collected |= collect(carrier, source.get());
             }
-            if (!loads.isEmpty()) return next;
-            destination = null;
-            return source.get().isEmpty() ? pickup(squad) : Optional.empty();
+            // An assembled formation can leave the only carrier with room out of reach.
+            if (!collected) skipped.add(chest);
         }
-        unload(squad);
-        if (!loads.isEmpty()) return Optional.empty();
-        destination = null;
         return pickup(squad);
     }
 
-    private List<WorldPos> cargoHolds() {
-        return Buildings.all(owner.colony).stream()
-            .flatMap(building -> building.marks().cells().getOrDefault("label:cargo_hold", List.of()).stream()
-                .map(building.anchor()::at))
-            .filter(at -> Controls.signal(level, at, "hold").isPresent() && Ports.itemAt(level, at).isPresent())
-            .toList();
-    }
-
-    private Optional<PointRoute> delivery(List<Body> squad) {
-        var stores = new ArrayList<Store>();
-        var registered = owner.colony.storesIn(level.dimension());
-        for (var hold : cargoHolds()) {
-            if (registered.contains(hold)) continue;
-            WorldSpaces.world(level, hold).map(BlockPos::containing)
-                .filter(pos -> pos.closerThan(chest, 96))
-                .ifPresent(pos -> stores.add(new Store(pos, hold, null)));
+    private boolean hasSpace(Body body) {
+        var pack = body.pack();
+        for (int slot = 0; slot < pack.ownCells(); slot++) {
+            if (pack.getItem(slot).isEmpty()) return true;
         }
-        for (var hold : registered) {
-            WorldSpaces.world(level, hold).map(BlockPos::containing)
-                .filter(pos -> pos.closerThan(chest, 96) && owner.colony.store(level, hold).isPresent())
-                .ifPresent(pos -> stores.add(new Store(pos, hold, null)));
-        }
-        for (var entity : level.getEntities((Entity) null, new AABB(chest).inflate(96),
-                entity -> entity instanceof SupplyCrate crate && crate.crate(owner.colony.id()).isPresent())) {
-            stores.add(new Store(entity.blockPosition(), null, entity.getUUID()));
-        }
-        stores.sort(Comparator.comparingDouble(store -> chest.distSqr(store.position())));
-        for (Store store : stores) {
-            var route = approach(squad, store.position());
-            if (route.isPresent()) {
-                destination = store;
-                return route;
-            }
-        }
-        return Optional.empty();
+        return false;
     }
 
     private Optional<PointRoute> approach(List<Body> squad, BlockPos at) {
@@ -197,8 +149,7 @@ final class AreaLoot {
     }
 
     boolean withinReach(List<Body> squad) {
-        var target = destination == null ? chest : destination.position();
-        return squad.stream().allMatch(body -> near(body, target));
+        return squad.stream().allMatch(body -> near(body, chest));
     }
 
     private boolean near(Body body, BlockPos at) {
@@ -207,55 +158,22 @@ final class AreaLoot {
         return Reach.withinReach(feet, at) && Reach.inSight(level, feet, at);
     }
 
-    /** Use empty pack cells so the order can never deposit the squad's own provisions. */
-    private void collect(Body body, Container source) {
+    /** Use empty pack cells to leave the squad's provisions untouched. */
+    private boolean collect(Body body, Container source) {
         var pack = body.pack();
+        boolean collected = false;
         int slot = 0;
         for (int index = 0; index < source.getContainerSize(); index++) {
             var stack = source.getItem(index);
             if (stack.isEmpty()) continue;
             while (slot < pack.ownCells() && !pack.getItem(slot).isEmpty()) slot++;
-            if (slot >= pack.ownCells()) return;
+            if (slot >= pack.ownCells()) break;
             var moved = source.removeItem(index, pack.slotLimit(slot, stack));
             if (moved.isEmpty()) continue;
-            pack.setItem(slot, moved);
-            loads.add(new Load(body.id(), slot++, moved.copy()));
-            source.setChanged();
+            pack.setItem(slot++, moved);
+            collected = true;
         }
-    }
-
-    private void unload(List<Body> squad) {
-        boolean cargo = destination.hold() != null && !owner.colony.storesIn(level.dimension()).contains(destination.hold());
-        if (cargo && !cargoHolds().contains(destination.hold())) return;
-        for (var carrier : squad) {
-            var pack = carrier.pack();
-            loads.removeIf(load -> {
-                if (!load.resident().equals(carrier.id())) return false;
-                if (load.slot() >= pack.ownCells()) return true;
-                ItemStack stack = pack.getItem(load.slot());
-                if (!ItemStack.isSameItemSameComponents(stack, load.stack())) return true;
-                ItemStack offered = stack.copyWithCount(Math.min(stack.getCount(), load.stack().getCount()));
-                int accepted = deposit(carrier, offered, cargo);
-                if (accepted > 0) pack.removeItem(load.slot(), accepted);
-                return accepted == offered.getCount();
-            });
-        }
-    }
-
-    private int deposit(Body carrier, ItemStack stack, boolean cargo) {
-        if (destination.hold() != null) {
-            var hold = destination.hold();
-            if (WorldSpaces.world(level, hold).filter(at -> near(carrier, BlockPos.containing(at))).isEmpty()) return 0;
-            if (cargo) {
-                return Ports.itemAt(level, hold)
-                    .map(port -> port.deposit(level, carrier.mob(), stack, false).getCount()).orElse(0);
-            }
-            return owner.colony.store(level, hold).map(box -> stack.getCount() - Containers.insert(box, stack).getCount())
-                .orElse(0);
-        }
-        var entity = level.getEntity(destination.crate());
-        if (!(entity instanceof SupplyCrate crate) || !near(carrier, entity.blockPosition())) return 0;
-        return crate.crate(owner.colony.id())
-            .map(box -> stack.getCount() - Containers.insert(box, stack).getCount()).orElse(0);
+        if (collected) source.setChanged();
+        return collected;
     }
 }

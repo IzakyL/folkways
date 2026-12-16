@@ -923,7 +923,7 @@ public final class UnitGroup {
                     if (loot != null) {
                         AreaLoot task = loot;
                         loot = null;
-                        // The selection owns the whole trip, across changes of destination.
+                        // Keep the same command while moving between chests.
                         UUID generation = commandId;
                         task.arrived(bodies).ifPresent(route -> {
                             startPoints(route);

@@ -4,7 +4,6 @@ import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.combat.api.CampSites;
 import io.github.izakyl.folkways.core.combat.api.ColonyDamage;
-import io.github.izakyl.folkways.core.combat.api.SupplyCrate;
 import io.github.izakyl.folkways.core.inventory.api.InventoryFeedback;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -38,7 +37,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 import net.minecraft.world.phys.Vec3;
 
-public final class DropPodEntity extends Entity implements SupplyCrate {
+public final class DropPodEntity extends Entity {
 
     private static final EntityDataAccessor<Integer> PHASE =
         SynchedEntityData.defineId(DropPodEntity.class, EntityDataSerializers.INT);
@@ -76,7 +75,6 @@ public final class DropPodEntity extends Entity implements SupplyCrate {
         }
     };
 
-    @Override
     public Optional<Container> crate(UUID owner) {
         return isAlive() && landed() && kind() == PodBlock.Kind.SUPPLY && owner.equals(colony)
             ? Optional.of(supplies) : Optional.empty();

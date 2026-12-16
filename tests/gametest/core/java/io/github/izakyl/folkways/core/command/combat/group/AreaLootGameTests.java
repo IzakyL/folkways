@@ -17,6 +17,7 @@ import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -45,10 +46,8 @@ public final class AreaLootGameTests {
             helper.setBlock(pos, Blocks.STONE);
         }
         var member = resident(helper, colony, new BlockPos(4, 1, 7));
-        var pod = supplyCrate(helper, colony, new BlockPos(7, 3, 7));
         Cleanup.on(helper, () -> {
             labor.close();
-            pod.discard();
             member.mob().discard();
             colony.raze();
         });
@@ -80,11 +79,11 @@ public final class AreaLootGameTests {
         barrel.setItem(0, new ItemStack(Items.QUARTZ, 4));
         helper.onEachTick(labor::tick);
         helper.startSequence()
-            .thenWaitUntil(() -> helper.assertTrue(group.routeComplete(), "the squad finishes its trips"))
+            .thenWaitUntil(() -> helper.assertTrue(group.routeComplete(), "the squad finishes looting"))
             .thenExecute(() -> {
                 helper.assertTrue(chest.isEmpty() && barrel.isEmpty(), "both containers in the box were emptied");
-                helper.assertValueEqual(pod.supplies().countItem(Items.DIAMOND), 5, "chest loot reached the crate");
-                helper.assertValueEqual(pod.supplies().countItem(Items.QUARTZ), 4, "new barrel loot reached the crate");
+                helper.assertValueEqual(packed(squad, Items.DIAMOND), 5, "chest loot is in the packs");
+                helper.assertValueEqual(packed(squad, Items.QUARTZ), 4, "new barrel loot is in the packs");
                 helper.assertValueEqual(neighbor.countItem(Items.EMERALD), 2, "chest outside the box was untouched");
                 helper.assertValueEqual(store.countItem(Items.GOLD_INGOT), 3, "colony store inside the box was untouched");
             })
@@ -117,10 +116,8 @@ public final class AreaLootGameTests {
             resident(helper, colony, new BlockPos(7, 1, 5)),
             resident(helper, colony, new BlockPos(5, 1, 5)),
             resident(helper, colony, new BlockPos(7, 1, 3)));
-        var pod = supplyCrate(helper, colony, new BlockPos(7, 3, 2));
         Cleanup.on(helper, () -> {
             labor.close();
-            pod.discard();
             squad.forEach(member -> member.mob().discard());
             colony.raze();
         });
@@ -133,16 +130,16 @@ public final class AreaLootGameTests {
             "the squad approaches from the yard floor");
         helper.onEachTick(labor::tick);
         helper.startSequence()
-            .thenWaitUntil(() -> helper.assertTrue(group.routeComplete(), "the squad finishes the delivery"))
+            .thenWaitUntil(() -> helper.assertTrue(group.routeComplete(), "the squad finishes looting"))
             .thenExecute(() -> {
                 helper.assertTrue(chest.isEmpty(), "the yard chest was emptied");
-                helper.assertValueEqual(pod.supplies().countItem(Items.DIAMOND), 5, "all loot reached the outside crate");
+                helper.assertValueEqual(packed(squad, Items.DIAMOND), 5, "all loot is in the packs");
             })
             .thenSucceed();
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 1200)
-    public static void squadLeavesFurnitureToDeliverBothYardChests(GameTestHelper helper) {
+    public static void squadLeavesFurnitureToLootBothYardChests(GameTestHelper helper) {
         var level = helper.getLevel();
         var colony = Colonies.mint(level.getServer());
         var labor = new LaborFixture(colony, level);
@@ -180,10 +177,8 @@ public final class AreaLootGameTests {
             resident(helper, colony, yard.offset(4, 1, 5)),
             resident(helper, colony, yard.offset(1, 2, 4)),
             resident(helper, colony, yard.offset(4, 1, 3)));
-        var pod = supplyCrate(helper, colony, new BlockPos(11, 3, 1));
         Cleanup.on(helper, () -> {
             labor.close();
-            pod.discard();
             squad.forEach(member -> member.mob().discard());
             colony.raze();
         });
@@ -197,13 +192,105 @@ public final class AreaLootGameTests {
         }
         helper.onEachTick(labor::tick);
         helper.startSequence()
-            .thenWaitUntil(() -> helper.assertTrue(group.routeComplete(), "the squad finishes both yard trips"))
+            .thenWaitUntil(() -> helper.assertTrue(group.routeComplete(), "the squad finishes looting the yard"))
             .thenExecute(() -> {
                 helper.assertTrue(left.isEmpty() && right.isEmpty(), "both yard chests were emptied");
-                helper.assertValueEqual(pod.supplies().countItem(Items.DIAMOND), 5, "left chest loot reached the crate");
-                helper.assertValueEqual(pod.supplies().countItem(Items.GOLD_INGOT), 17, "right chest loot reached the crate");
+                helper.assertValueEqual(packed(squad, Items.DIAMOND), 5, "left chest loot is in the packs");
+                helper.assertValueEqual(packed(squad, Items.GOLD_INGOT), 17, "right chest loot is in the packs");
             })
             .thenSucceed();
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 550)
+    public static void fullPacksEndTheOrderWithLootStillInTheChest(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        var labor = new LaborFixture(colony, level);
+        for (var pos : BlockPos.betweenClosed(0, 0, 0, 15, 0, 15)) {
+            helper.setBlock(pos, Blocks.STONE);
+        }
+        var squad = List.of(
+            resident(helper, colony, new BlockPos(4, 1, 7)),
+            resident(helper, colony, new BlockPos(4, 1, 9)));
+        Cleanup.on(helper, () -> {
+            labor.close();
+            squad.forEach(member -> member.mob().discard());
+            colony.raze();
+        });
+        // Leave one empty cell per member and room to stack bread in every occupied cell.
+        for (var member : squad) {
+            var pack = member.pack();
+            for (int slot = 0; slot < pack.ownCells() - 1; slot++) {
+                pack.setItem(slot, new ItemStack(Items.BREAD));
+            }
+        }
+        int provisions = packed(squad, Items.BREAD);
+        var at = helper.absolutePos(new BlockPos(10, 1, 7));
+        level.setBlockAndUpdate(at, Blocks.CHEST.defaultBlockState());
+        var chest = Containers.at(level, at).orElseThrow();
+        chest.setItem(0, new ItemStack(Items.DIAMOND, 5));
+        chest.setItem(1, new ItemStack(Items.GOLD_INGOT, 3));
+        chest.setItem(2, new ItemStack(Items.BREAD, 4));
+
+        var groups = UnitGroups.of(colony);
+        groups.stopSelection(squad);
+        var group = groups.lootSelection(squad, at, at);
+        helper.onEachTick(labor::tick);
+        helper.startSequence()
+            .thenWaitUntil(() -> helper.assertTrue(group.routeComplete(), "full packs end the order"))
+            .thenExecute(() -> {
+                helper.assertValueEqual(packed(squad, Items.DIAMOND), 5, "one pack took the diamonds");
+                helper.assertValueEqual(packed(squad, Items.GOLD_INGOT), 3, "the other pack took the gold");
+                helper.assertValueEqual(packed(squad, Items.BREAD), provisions, "provisions stayed untouched");
+                helper.assertTrue(chest.getItem(0).isEmpty() && chest.getItem(1).isEmpty(), "both stacks were taken");
+                helper.assertValueEqual(chest.getItem(2).getCount(), 4, "the bread stayed in its slot");
+            })
+            .thenSucceed();
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 550)
+    public static void nearbySupplyPodAndStoreReceiveNoLoot(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        var labor = new LaborFixture(colony, level);
+        for (var pos : BlockPos.betweenClosed(0, 0, 0, 15, 0, 15)) {
+            helper.setBlock(pos, Blocks.STONE);
+        }
+        var member = resident(helper, colony, new BlockPos(4, 1, 7));
+        var pod = supplyCrate(helper, colony, new BlockPos(9, 3, 9));
+        Cleanup.on(helper, () -> {
+            labor.close();
+            pod.discard();
+            member.mob().discard();
+            colony.raze();
+        });
+        var home = helper.absolutePos(new BlockPos(7, 1, 4));
+        level.setBlockAndUpdate(home, Blocks.BARREL.defaultBlockState());
+        var store = Containers.at(level, home).orElseThrow();
+        colony.stores(PersonContent.ID, level.dimension(), List.of(WorldPos.of(level, home)));
+        var at = helper.absolutePos(new BlockPos(10, 1, 7));
+        level.setBlockAndUpdate(at, Blocks.CHEST.defaultBlockState());
+        var chest = Containers.at(level, at).orElseThrow();
+        chest.setItem(0, new ItemStack(Items.DIAMOND, 5));
+
+        var groups = UnitGroups.of(colony);
+        var squad = List.of(member);
+        groups.stopSelection(squad);
+        var group = groups.lootSelection(squad, home, helper.absolutePos(new BlockPos(10, 1, 10)));
+        helper.onEachTick(labor::tick);
+        helper.startSequence()
+            .thenWaitUntil(() -> helper.assertTrue(group.routeComplete(), "the squad finishes looting"))
+            .thenExecute(() -> {
+                helper.assertTrue(chest.isEmpty(), "the chest was emptied");
+                helper.assertValueEqual(packed(squad, Items.DIAMOND), 5, "all loot stayed in the pack");
+                helper.assertTrue(pod.isAlive() && pod.supplies().isEmpty(), "the landed pod received nothing");
+                helper.assertTrue(store.isEmpty(), "the colony store received nothing");
+            })
+            .thenSucceed();
+    }
+
+    private static int packed(List<Body> squad, Item item) {
+        return squad.stream().mapToInt(member -> member.pack().countItem(item)).sum();
     }
 
     private static Body resident(GameTestHelper helper, Colony colony, BlockPos pos) {
