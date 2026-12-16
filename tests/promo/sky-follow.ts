@@ -2,7 +2,7 @@ import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
 
 // Follow the rendered entity, not a timed camera path. Server and client can see the gate open
 // on different frames, and the second pod disappears as Liberate takes over on the ground.
-export const FOLLOW_POD = defineTask<{ pod: string; close: boolean }, boolean>({
+export const FOLLOW_POD = defineTask<{ pod: string; close: boolean; ground?: number }, boolean>({
   name: "folkways.promo.follow-pod", side: "client",
   source: javaTask({
     imports: [
@@ -21,7 +21,7 @@ for (var entity : mc.level.entitiesForRendering()) {
     if (!(entity instanceof DropPodEntity pod) || !pod.getUUID().equals(id)) continue;
     if (!pod.docked()) throw new IllegalStateException("Pod already left the gate");
     double height = pod.getY();
-    double ground = 72;
+    double ground = args.value("ground") == null ? 72 : args.number("ground");
     View.holdFov(mc, close ? 53 : 61);
     View.holdCamera(partial -> {
         var point = pod.getPosition(partial);

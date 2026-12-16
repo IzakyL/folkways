@@ -11,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -76,16 +77,46 @@ public final class WinchBlockEntity extends BlockEntity {
 
     List<LivingEntity> riders() {
         Vec3 feet = floor();
-        return level.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(feet, 3, 1, 3),
-            rider -> rider.isAlive() && !rider.isPassenger() && Math.abs(rider.getY() - feet.y) <= .5
-                && Math.abs(rider.getX() - feet.x) < 1.5 && Math.abs(rider.getZ() - feet.z) < 1.5);
+        // Down means let out and not on its way up: the basket rests on the ground or as near as the pulley took it.
+        boolean down = length() > 0 && !(moving && raising);
+        return level.getEntitiesOfClass(LivingEntity.class, AABB.ofSize(feet, 7, 5, 7),
+            rider -> rider.isAlive() && !rider.isPassenger()
+                && (Math.abs(rider.getY() - feet.y) <= .5 && Math.abs(rider.getX() - feet.x) < 1.5
+                    && Math.abs(rider.getZ() - feet.z) < 1.5 || down && waiting(rider, feet)));
+    }
+
+    // Residents cannot path onto the floor of a contraption: one ordered up to the lowered basket, standing at its
+    // edge on the ground beside it, is waiting to board it.
+    private static boolean waiting(LivingEntity rider, Vec3 feet) {
+        double below = feet.y - rider.getY();
+        return rider instanceof ResidentEntity && rider.onGround() && below >= -.5 && below <= 2
+            && Math.abs(rider.getX() - feet.x) < 3.5 && Math.abs(rider.getZ() - feet.z) < 3.5;
+    }
+
+    // Onto the floor where they stand, those waiting beside it stepped in from the edge.
+    private static Vec3 stepOn(ResidentEntity resident, Vec3 feet) {
+        Vec3 offset = resident.position().subtract(feet);
+        offset = new Vec3(Mth.clamp(offset.x, -1.1, 1.1), 0, Mth.clamp(offset.z, -1.1, 1.1));
+        resident.getNavigation().stop();
+        resident.setPos(feet.add(offset));
+        return offset;
+    }
+
+    /** While the basket waits lowered, residents who come up to it step aboard. */
+    private void boardWaiting() {
+        Vec3 feet = floor();
+        for (var rider : riders()) {
+            if (rider instanceof ResidentEntity resident && Math.abs(resident.getY() - feet.y) > .5) {
+                stepOn(resident, feet);
+            }
+        }
     }
 
     private void carryResidents() {
         Vec3 feet = floor();
         for (var rider : riders()) {
-            if (rider instanceof ResidentEntity resident) {
-                standing.putIfAbsent(resident, resident.position().subtract(feet));
+            if (rider instanceof ResidentEntity resident && !standing.containsKey(resident)) {
+                standing.put(resident, stepOn(resident, feet));
             }
         }
         standing.keySet().removeIf(body -> !body.isAlive() || body.isPassenger() || body.level() != level
@@ -133,7 +164,10 @@ public final class WinchBlockEntity extends BlockEntity {
     }
 
     void tick() {
-        if (!moving) return;
+        if (!moving) {
+            if (level != null && !level.isClientSide() && length() > 0 && level.getGameTime() % 5 == 0) boardWaiting();
+            return;
+        }
         var pulley = pulley();
         if (pulley != null) {
             carryResidents();

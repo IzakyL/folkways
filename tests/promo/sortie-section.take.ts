@@ -1,0 +1,271 @@
+import { test } from "@playwright/test";
+import { cameraPath } from "@izakyl/blockwright-cinema";
+import { camera, defineTask, javaTask, screen, tick, world } from "@izakyl/blockwright-minecraft";
+import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
+import { safeAction, tryCommand } from "../shared/harness/bw-helpers";
+import { cinematicWorld, launchPromoPair, promoClip, sleepMs, take, type PromoPair } from "./promo-kit";
+import { ROOM_LAYOUT } from "./sky-rooms";
+import { FOLLOW_POD } from "./sky-follow";
+import { SORTIE_SCENE } from "./sky-zeppelin";
+
+// The sortie's cold open: the zeppelin's gondola cut open in section through its two drop pod bays. Create pistons
+// press two crew pods with their residents, a Liberate sentry pod and a supply pod down into the launch tubes, and
+// the tubes fire them out through the gondola floor. The hull stands unassembled, in a world of its own, so the near
+// wall can be taken away for this shot alone.
+
+// The hull hangs over open plain south of the lake, found at the start, so the pods come down on grass rather than
+// into the lake or the trees.
+const SEARCH = { minX: -48, maxX: 48, minZ: 40, maxZ: 150 };
+
+/** The first spot on a grid whose drop zone under the bays is open, level grass: its middle and its ground height. */
+const OPEN_GROUND = defineTask<typeof SEARCH, { x: number; z: number; y: number } | null>({
+  name: "folkways.promo.sortie-section-open-ground", side: "server",
+  source: javaTask({ imports: ["net.minecraft.world.level.levelgen.Heightmap", "net.minecraft.core.BlockPos"], body: `
+var level = ctx.server().overworld();
+var a = Args.of(ctx);
+for (int cz = (int) a.integer("minZ"); cz <= a.integer("maxZ"); cz += 6) {
+  for (int cx = (int) a.integer("minX"); cx <= a.integer("maxX"); cx += 6) {
+    int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
+    boolean open = true;
+    for (int x = cx - 16; x <= cx + 16 && open; x++) for (int z = cz - 8; z <= cz + 12 && open; z++) {
+      int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+      int bare = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+      var below = level.getBlockState(new BlockPos(x, bare - 1, z));
+      if (top != bare || !below.getFluidState().isEmpty() || below.isAir()) open = false;
+      low = Math.min(low, bare); high = Math.max(high, bare);
+    }
+    if (open && high - low <= 3) return Map.of("x", cx, "z", cz, "y", high);
+  }
+}
+return null;` }),
+});
+
+type Tube = { x: number; y: number; z: number };
+
+/** Fits the two drop pod bays in the standing gondola, stages a pod and a piston over each tube and lights the bay. */
+const BAYS = defineTask<{ origin: number[]; layout: unknown[] }, { tubes: Tube[]; bounds: string[] }>({
+  name: "folkways.promo.sortie-section-bays", side: "server", timeoutMs: 30_000,
+  source: javaTask({
+    imports: [
+      "io.github.izakyl.folkways.core.build.draft.Chosen",
+      "io.github.izakyl.folkways.core.build.draft.Patterns",
+      "io.github.izakyl.folkways.core.build.ship.ShipAssemblies",
+      "io.github.izakyl.folkways.core.build.ship.ShipAssembly",
+      "io.github.izakyl.folkways.vanilla.droppod.DropPodContent",
+      "io.github.izakyl.folkways.vanilla.droppod.DropPodEntity",
+      "io.github.izakyl.folkways.vanilla.droppod.PodBlock",
+      "io.github.izakyl.folkways.vanilla.person.PersonBody",
+      "net.minecraft.core.BlockPos",
+      "net.minecraft.core.Direction",
+      "net.minecraft.resources.ResourceLocation",
+      "net.minecraft.world.item.BlockItem",
+      "net.minecraft.world.level.block.Block",
+      "net.minecraft.world.level.block.Blocks",
+      "net.minecraft.world.level.block.LightBlock",
+      "net.minecraft.world.level.block.Rotation",
+      "net.minecraft.world.level.block.state.properties.BlockStateProperties",
+      "com.simibubi.create.AllBlocks",
+      "com.simibubi.create.content.kinetics.base.DirectionalAxisKineticBlock",
+    ],
+    body: `
+var args = Args.of(ctx);
+var level = ctx.server().overworld();
+var coords = args.list("origin");
+var origin = new BlockPos(((Number) coords.get(0)).intValue(), ((Number) coords.get(1)).intValue(),
+    ((Number) coords.get(2)).intValue());
+var logic = new ShipAssemblies();
+var tubes = new ArrayList<BlockPos>();
+var bounds = new ArrayList<String>();
+for (var raw : args.list("layout")) {
+    var spec = (Map<?, ?>) raw;
+    if (!"droppod".equals(spec.get("room"))) continue;
+    var id = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "ship_droppod");
+    var knobs = Chosen.defaults(Patterns.find(id).orElseThrow().knobs()).save();
+    var base = origin.offset(((Number) spec.get("x")).intValue(), ((Number) spec.get("y")).intValue(),
+        ((Number) spec.get("z")).intValue());
+    var room = new ShipAssembly.Room(UUID.randomUUID(), id, knobs, BlockPos.ZERO,
+        Rotation.valueOf((String) spec.get("rotation")));
+    var geometry = logic.geometry(room);
+    for (var entry : geometry.cells().entrySet()) {
+        var state = entry.getValue().state();
+        if (state.is(Blocks.REDSTONE_BLOCK)) continue;
+        level.setBlock(base.offset(entry.getKey()), state, 2);
+        if (entry.getValue().source().labels().contains("drop_pod_launcher")) tubes.add(base.offset(entry.getKey()));
+    }
+    for (var entry : geometry.cells().keySet()) {
+        var pos = base.offset(entry);
+        var state = level.getBlockState(pos);
+        var shaped = Block.updateFromNeighbourShapes(state, level, pos);
+        if (shaped != state) level.setBlock(pos, shaped, 2);
+    }
+    var box = geometry.bounds().moved(base.getX(), base.getY(), base.getZ());
+    bounds.add(box.toString());
+    // Light the bay evenly, as the cutaway would be lit for a drawing.
+    for (var pos : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
+        if (level.getBlockState(pos).isAir()) {
+            level.setBlock(pos, Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 15), 2);
+        }
+    }
+}
+tubes.sort(Comparator.comparingInt(BlockPos::getX));
+var out = new ArrayList<Object>();
+for (int i = 0; i < tubes.size(); i++) {
+    var gate = tubes.get(i);
+    var tube = level.getBlockState(gate);
+    tube.getBlock().setPlacedBy(level, gate, tube, null, net.minecraft.world.item.ItemStack.EMPTY);
+    // Two crew pods, each with a resident standing in it, then the Liberate sentry, then a supply pod.
+    var stack = i < 2 ? DropPodContent.stack(PodBlock.Kind.CREW, "")
+        : i == 2 ? DropPodContent.stack(PodBlock.Kind.EMPLACEMENT, "gatling_sentry")
+        : DropPodContent.stack(PodBlock.Kind.SUPPLY, "");
+    var block = ((BlockItem) stack.getItem()).getBlock();
+    for (int y = 2; y <= 6; y++) level.setBlock(gate.above(y), Blocks.AIR.defaultBlockState(), 2);
+    var source = gate.above(2);
+    level.setBlockAndUpdate(source, block.defaultBlockState());
+    block.setPlacedBy(level, source, block.defaultBlockState(), null, stack);
+    if (i < 2) {
+        var pod = DropPodEntity.at(level, source).orElseThrow();
+        var rider = PersonBody.RESIDENT.get().create(level);
+        rider.moveTo(pod.position(), 0, 0);
+        rider.setYHeadRot(0);
+        rider.setNoAi(true);
+        level.addFreshEntity(rider);
+        if (!rider.startRiding(pod, true)) throw new IllegalStateException("Boarding failed");
+    }
+    var piston = gate.above(4);
+    level.setBlockAndUpdate(piston, AllBlocks.MECHANICAL_PISTON.getDefaultState()
+        .setValue(BlockStateProperties.FACING, Direction.DOWN)
+        .setValue(DirectionalAxisKineticBlock.AXIS_ALONG_FIRST_COORDINATE, true));
+    for (int k = 1; k <= 2; k++) {
+        level.setBlockAndUpdate(piston.above(k), AllBlocks.PISTON_EXTENSION_POLE.getDefaultState()
+            .setValue(BlockStateProperties.FACING, Direction.DOWN));
+    }
+    level.setBlockAndUpdate(piston.east(), AllBlocks.COGWHEEL.getDefaultState()
+        .setValue(BlockStateProperties.AXIS, Direction.Axis.X));
+    out.add(Map.of("x", gate.getX(), "y", gate.getY(), "z", gate.getZ()));
+}
+return Map.of("tubes", out, "bounds", bounds);`,
+  }),
+});
+
+/** Starts a tube's loading stroke with a creative motor on its piston, or reports what the tube holds. */
+const STROKE = defineTask<Tube & { action: "start" | "probe" | "fire"; rpm?: number },
+  { loaded: boolean; passenger: boolean; cargo: string; pod: string }>({
+  name: "folkways.promo.sortie-section-stroke", side: "server",
+  source: javaTask({
+    imports: [
+      "io.github.izakyl.folkways.vanilla.droppod.LauncherBlockEntity",
+      "com.simibubi.create.AllBlocks",
+      "com.simibubi.create.content.kinetics.motor.CreativeMotorBlockEntity",
+      "net.minecraft.core.BlockPos",
+      "net.minecraft.core.Direction",
+      "net.minecraft.world.level.block.state.properties.BlockStateProperties",
+    ],
+    body: `
+var level = ctx.server().overworld();
+var args = Args.of(ctx);
+var pos = new BlockPos((int) args.integer("x"), (int) args.integer("y"), (int) args.integer("z"));
+var gate = (LauncherBlockEntity) level.getBlockEntity(pos);
+var action = args.string("action");
+if (action.equals("start")) {
+    var motor = pos.above(4).west();
+    level.setBlockAndUpdate(motor, AllBlocks.CREATIVE_MOTOR.getDefaultState()
+        .setValue(BlockStateProperties.FACING, Direction.EAST));
+    ((CreativeMotorBlockEntity) level.getBlockEntity(motor)).generatedSpeed.setValue((int) args.integer("rpm"));
+} else if (action.equals("fire")) {
+    gate.fire();
+}
+var pod = gate.loaded() ? gate.pod().orElse(null) : null;
+return Map.of("loaded", gate.loaded(), "passenger", pod != null && pod.getFirstPassenger() != null,
+    "cargo", pod != null ? pod.cargo() : "", "pod", pod != null ? pod.getUUID().toString() : "");`,
+  }),
+});
+
+test("the zeppelin's drop pod bays in section: loaded by the stroke and fired through the floor", async ({}, info) => {
+  test.setTimeout(Math.max(info.timeout, 30 * 60_000));
+  const run = take("sortie-section");
+  let pair: PromoPair | undefined;
+  try {
+    pair = await launchPromoPair("sortie-section", { config: "blockwright.toml#promo-sortie" });
+    const { server, client } = pair;
+    const player = (await waitForGroundedPlayer(server)).name;
+    const command = (line: string) => world.command(server, line);
+    await tryCommand(server, "op " + player);
+    await cinematicWorld(server);
+    await command("time set 2000");
+    await command("gamerule doMobSpawning false");
+    await command("gamemode spectator " + player);
+    await command(`forceload add ${SEARCH.minX - 64} ${SEARCH.minZ - 24} ${SEARCH.maxX + 64} ${SEARCH.maxZ + 24}`);
+    await tick.sprint(server, 10);
+    const spot = await server.run(OPEN_GROUND, SEARCH);
+    if (!spot) throw new Error("No open plain for the drop");
+    run.note("spot", spot);
+    // Tubes stand six blocks off the deck's centre line; the hull rides fifty-odd blocks over the plain.
+    const ORIGIN = { x: spot.x + 6, y: spot.y + 52, z: spot.z - 6 };
+    await command(`tp ${player} ${ORIGIN.x} ${ORIGIN.y + 3} ${ORIGIN.z + 22}`);
+    await tick.sprint(server, 10);
+    await safeAction(() => screen.dismiss(client));
+    await server.run(SORTIE_SCENE, { origin: ORIGIN });
+    const set = await server.run(BAYS, { origin: [ORIGIN.x, ORIGIN.y, ORIGIN.z], layout: ROOM_LAYOUT });
+    run.note("set", set);
+    const tubes = set.tubes;
+    if (tubes.length !== 4) throw new Error(`Expected four tubes, found ${tubes.length}`);
+    const z = tubes[0].z;
+    // The cut: everything outboard of the tubes, their racks included, from under the keel to over the roof, through the bays and
+    // a little of the corridor on either side.
+    const west = tubes[0].x - 5, east = tubes[3].x + 5;
+    await command(`fill ${west} ${ORIGIN.y - 3} ${z + 1} ${east} ${ORIGIN.y + 7} ${ORIGIN.z + 12} minecraft:air`);
+    await tick.sprint(server, 40);
+
+    const middle = (tubes[0].x + tubes[3].x) / 2 + .5;
+    const floor = tubes[0].y;
+    const land = spot.y;
+    run.note("ground", land);
+    // Square on to the section at the bays' height, easing in through the loading strokes; the end tubes fire in
+    // section, then the view drops under the floor to ride the second crew pod down with the Liberate pod beside it.
+    const path = cameraPath([
+      { at: 0, position: { x: middle - .8, y: floor + 2.9, z: z + 11 }, target: { x: middle, y: floor + 1.9, z: z + .5 } },
+      { at: 6.4, position: { x: middle + .6, y: floor + 2.3, z: z + 9.6 }, target: { x: middle, y: floor + 1.2, z: z + .5 } },
+    ]);
+    const seconds = path.end;
+    const poses = Array.from({ length: Math.round(seconds * 10) + 1 }, (_, i) => path.at(i / 10));
+    await command(`tp ${player} ${middle} ${floor + 3} ${z + 12}`);
+    await camera.hud(client, false);
+    await camera.set(client, { ...poses[0], fov: 54 });
+    // Let the client build the set's chunks and Flywheel compile the pistons before rolling.
+    await tick.freeze(server, false);
+    await sleepMs(4000);
+    await tick.freeze(server, true);
+    await promoClip(run, client, server, "section", {
+      subject: "The gondola in section: pistons press two crewed pods, a Liberate pod and a supply pod into the tubes; the end tubes fire through the floor, then the view rides a crew pod down",
+      seconds: 13,
+      during: async () => {
+        await camera.fly(client, { poses, durationMs: seconds * 1000, fov: 54 });
+        await sleepMs(600);
+        for (const [i, tube] of tubes.entries()) {
+          await server.run(STROKE, { ...tube, action: "start", rpm: 32 });
+          await sleepMs(i === 1 ? 600 : 400);
+        }
+        await sleepMs(2300);
+        const loaded = [];
+        for (const tube of tubes) loaded.push(await server.run(STROKE, { ...tube, action: "probe" }));
+        run.note("loaded", loaded);
+        run.note("fired-0", await server.run(STROKE, { ...tubes[0], action: "fire" }));
+        await sleepMs(500);
+        run.note("fired-3", await server.run(STROKE, { ...tubes[3], action: "fire" }));
+        await sleepMs(1100);
+        run.note("follow", await client.run(FOLLOW_POD, { pod: loaded[1].pod, close: true, ground: land }));
+        await sleepMs(500);
+        run.note("fired-1", await server.run(STROKE, { ...tubes[1], action: "fire" }));
+        await sleepMs(250);
+        run.note("fired-2", await server.run(STROKE, { ...tubes[2], action: "fire" }));
+        await sleepMs(3600);
+      },
+    });
+    await camera.reset(client);
+  } catch (error) {
+    pair?.failing(error);
+    throw error;
+  } finally {
+    await pair?.teardown(info);
+  }
+});

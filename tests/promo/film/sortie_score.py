@@ -1,8 +1,8 @@
 # /// script
 # dependencies = ["numpy>=2.0"]
 # ///
-"""Skyward, an original 42-bar cue for the sortie film: three bars over the map, then the cue proper in two
-passes, the raid and the extraction.
+"""Skyward, an original 44-bar cue for the sortie film: five bars under the cold open in the drop pod bay, then the
+cue proper in two passes, the raid from above and the extraction.
 
 Render with uv run sortie_score.py output.wav.
 """
@@ -14,13 +14,16 @@ import numpy as np
 
 RATE = 48000
 BEAT = 60 / 120
-INTRO = 3
+INTRO = 5
 BARS = INTRO + 39
 LENGTH = round(BARS * 4 * BEAT * RATE)
 TAU = math.tau
 rng = np.random.default_rng(607)
 dry = np.zeros((2, LENGTH), dtype=np.float32)
 room = np.zeros(LENGTH, dtype=np.float32)
+# The cold open's events, in beats from the start: the loading strokes and the four tubes firing.
+STROKES = (.6, 1.4, 2.6, 3.4)
+FIRES = (9.4, 10.4, 13.8, 14.3)
 # Beats the cue proper is laid after: the opening writes at zero, the cue at the opening's length.
 shift = 0
 
@@ -138,14 +141,24 @@ REPEAT = 18 * 4
 
 
 def opening():
-    # High and still over the map: a soft pad through Bb and C to A, which the cue's D minor answers, under bells.
-    for bar, (root, *chord) in enumerate([BB, C, A]):
+    # Close and low in the cutaway: a D pedal under a muted machine tick while the pistons press the pods home, a
+    # thud for each tube as it fires, and the air opening up as the view falls with a pod to the plain.
+    for bar, (root, *chord) in enumerate([DM, DM, BB, A, A]):
         for key, pan in zip(chord, [-.32, .4, -.5, .26]):
-            section(bar * 4, key, 4.2, .034 + .01 * bar, pan)
-        bass(bar * 4, root, 3.88, .1 + .03 * bar)
-    for at, key in [(0, 74), (2, 77), (4, 76), (6, 79), (8, 73), (9.5, 76), (11, 81)]:
-        pluck(at, key, .1, -.3 if at % 4 else .3, bell=True)
-    swell(INTRO * 4, .03)
+            section(bar * 4, key - 12 if bar < 2 else key, 4.2, .03 + .008 * bar, pan)
+        bass(bar * 4, root, 3.88, .12 + .03 * bar)
+    for step in range(20):
+        tick = time(.12)
+        place(step / 2, air(tick, 3800, 9000) * np.exp(-tick * 70), .05 if step % 2 else .08, -.4 if step % 4 else .4)
+    for at in STROKES:
+        drum(at, .34, 74, -.2)
+        pluck(at + .05, 50, .09, .3)
+    for at in FIRES:
+        drum(at, .62, 46)
+        snare(at + .02, .16)
+    for at, key in [(15, 81), (16.5, 76), (18, 77)]:
+        pluck(at, key, .12, -.3 if at % 2 else .3, bell=True)
+    swell(INTRO * 4, .05)
 
 
 def score():

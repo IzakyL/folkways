@@ -242,3 +242,239 @@ for (var raw : Args.of(ctx).list("at")) {
 return top;` }),
 });
 
+
+export type View = { focus: { x: number; y: number; z: number }; distance: number; yaw: number; pitch: number };
+
+/**
+ * Eases the view from above to look at `focus` from `distance` blocks at the given angles over `seconds`, as a player
+ * panning, wheeling and turning it would, set again each frame on the render thread. Returns at once. With no
+ * `seconds` it stands there at once; with `read` it only answers. Answers where the view stood before.
+ */
+export const VIEW_GLIDE = defineTask<Partial<View> & { seconds?: number; read?: boolean }, View>({
+  name: "folkways.promo.sortie-view-glide", side: "client",
+  source: javaTask({ imports: [
+    "net.minecraft.client.Minecraft",
+    "net.minecraft.world.phys.Vec3",
+    "net.neoforged.bus.api.EventPriority",
+    "net.neoforged.neoforge.common.NeoForge",
+    "net.neoforged.neoforge.client.event.RenderFrameEvent",
+    "io.github.izakyl.folkways.core.front.client.Overhead",
+  ], body: `
+var mc = Minecraft.getInstance();
+var eye = mc.getCameraEntity();
+if (eye == mc.player) throw new IllegalStateException("No overhead camera");
+var args = Args.of(ctx);
+var focusField = Overhead.class.getDeclaredField("focus");
+focusField.setAccessible(true);
+var place = Overhead.class.getDeclaredMethod("place", Vec3.class, float.class, float.class);
+place.setAccessible(true);
+var start = (Vec3) focusField.get(null);
+if (start == null) start = eye.position().add(eye.getLookAngle().scale(20));
+double startDistance = eye.position().distanceTo(start);
+float startYaw = eye.getYRot(), startPitch = eye.getXRot();
+var before = new LinkedHashMap<String, Object>();
+before.put("focus", Map.of("x", start.x, "y", start.y, "z", start.z));
+before.put("distance", startDistance); before.put("yaw", startYaw); before.put("pitch", startPitch);
+if (Boolean.TRUE.equals(args.value("read"))) return before;
+var f = (Map<?, ?>) args.value("focus");
+var end = new Vec3(((Number) f.get("x")).doubleValue(), ((Number) f.get("y")).doubleValue(), ((Number) f.get("z")).doubleValue());
+double distance = args.number("distance");
+double yaw = args.number("yaw");
+double pitch = args.number("pitch");
+double turn = ((yaw - startYaw) % 360 + 540) % 360 - 180;
+double seconds = args.value("seconds") == null ? 0 : args.number("seconds");
+var from = start;
+java.util.function.DoubleConsumer set = eased -> {
+  var at = from.lerp(end, eased);
+  float y = (float) (startYaw + turn * eased);
+  float p = (float) (startPitch + (pitch - startPitch) * eased);
+  double d = startDistance + (distance - startDistance) * eased;
+  try {
+    focusField.set(null, at);
+    place.invoke(null, at.subtract(Vec3.directionFromRotation(p, y).scale(d)), y, p);
+  } catch (Exception e) {
+    throw new RuntimeException(e);
+  }
+};
+if (seconds <= 0) {
+  set.accept(1);
+  return before;
+}
+long began = System.nanoTime();
+boolean[] done = {false};
+java.util.function.Consumer<RenderFrameEvent.Pre> step = event -> {
+  if (done[0]) return;
+  double t = Math.min(1, (System.nanoTime() - began) / 1e9 / seconds);
+  set.accept(t * t * t * (t * (t * 6 - 15) + 10));
+  if (t >= 1) done[0] = true;
+};
+NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, RenderFrameEvent.Pre.class, step);
+return before;
+` }),
+});
+
+export type Reading = { kind: "facility" | "group" | "edge"; id: string; tier: string; dimmed: boolean;
+  left: number; top: number; right: number; bottom: number };
+
+/** The control readings the view from above drew last frame, where they stood in GUI pixels and what they reach. */
+export const READINGS = defineTask<void, Reading[]>({
+  name: "folkways.promo.sortie-readings", side: "client",
+  source: javaTask({ imports: ["io.github.izakyl.folkways.core.front.client.ControlReadings"], body: `
+var out = new ArrayList<Object>();
+for (var shown : ControlReadings.shown()) {
+  var hit = shown.hit();
+  String kind = hit instanceof ControlReadings.Hit.Facility ? "facility" : hit instanceof ControlReadings.Hit.Group ? "group" : "edge";
+  UUID id = hit instanceof ControlReadings.Hit.Facility f ? f.id() : hit instanceof ControlReadings.Hit.Group g ? g.id()
+    : ((ControlReadings.Hit.Edge) hit).id();
+  var row = new LinkedHashMap<String, Object>();
+  row.put("kind", kind); row.put("id", id.toString()); row.put("tier", shown.tier()); row.put("dimmed", shown.dimmed());
+  row.put("left", shown.left()); row.put("top", shown.top()); row.put("right", shown.right()); row.put("bottom", shown.bottom());
+  out.add(row);
+}
+return out;
+` }),
+});
+
+/** Where the player and the squad stand: in the world or aboard which frame. */
+export const REALMS = defineTask<{ player: string; colony: string }, Record<string, unknown>>({
+  name: "folkways.promo.sortie-realms", side: "server",
+  source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.colony.api.Colonies", "io.github.izakyl.folkways.core.command.combat.group.UnitGroups",
+      "io.github.izakyl.folkways.core.world.api.WorldSpaces"],
+    body: `
+var args = Args.of(ctx);
+var level = ctx.server().overworld();
+var player = ctx.server().getPlayerList().getPlayerByName(args.string("player"));
+var colony = Colonies.of(ctx.server(), UUID.fromString(args.string("colony"))).orElseThrow();
+var out = new LinkedHashMap<String, Object>();
+out.put("player", WorldSpaces.at(player).realm().toString() + " @ " + player.position());
+var groups = UnitGroups.of(colony);
+var squad = new ArrayList<Object>();
+for (var resident : colony.residents()) {
+    var entity = level.getEntity(resident.id());
+    if (entity == null || groups.ofResident(resident.id()).isEmpty()) continue;
+    squad.add(WorldSpaces.at(entity).realm() + " riding " + (entity.getVehicle() == null ? "-" : entity.getVehicle().getType().toString()));
+}
+out.put("squad", squad);
+return out;`,
+  }),
+});
+
+/** Sets the GUI scale, as the video settings would, and lays the open screen out again. */
+export const GUI_SCALE = defineTask<{ scale: number }, { width: number; height: number }>({
+  name: "folkways.promo.sortie-gui-scale", side: "client",
+  source: javaTask({ body: `
+var mc = net.minecraft.client.Minecraft.getInstance();
+mc.options.guiScale().set((int) Args.of(ctx).integer("scale"));
+mc.resizeDisplay();
+return Map.of("width", mc.getWindow().getGuiScaledWidth(), "height", mc.getWindow().getGuiScaledHeight());` }),
+});
+
+/**
+ * A seat in the keel corridor, `cell` in deck coordinates from the hull's assembly corner: placed when `place`, and
+ * the player sat in it, so the commander stays aboard however the hull moves.
+ */
+export const SEAT = defineTask<{ structure: string; origin: number[]; cell: number[]; player: string; place: boolean },
+  { seated: boolean; at: number[] }>({
+  name: "folkways.promo.sortie-seat", side: "server",
+  source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.world.api.WorldSpaces", "net.minecraft.core.BlockPos",
+      "net.minecraft.core.registries.BuiltInRegistries", "net.minecraft.resources.ResourceLocation",
+      "net.minecraft.world.phys.Vec3", "com.simibubi.create.content.contraptions.actors.seat.SeatBlock"],
+    body: `
+var args = Args.of(ctx);
+var level = ctx.server().overworld();
+var ship = WorldSpaces.frame(level, UUID.fromString(args.string("structure"))).orElseThrow();
+var o = args.list("origin");
+var c = args.list("cell");
+var world = new BlockPos(((Number) o.get(0)).intValue(), ((Number) o.get(1)).intValue(), ((Number) o.get(2)).intValue());
+var origin = BlockPos.containing(ship.toLocal(Vec3.atCenterOf(world)));
+var pos = ship.storage(origin.offset(((Number) c.get(0)).intValue(), ((Number) c.get(1)).intValue(), ((Number) c.get(2)).intValue()));
+if (Boolean.TRUE.equals(args.value("place"))) {
+    level.setBlockAndUpdate(pos, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:gray_seat")).defaultBlockState());
+}
+var player = ctx.server().getPlayerList().getPlayerByName(args.string("player"));
+if (!player.isPassenger()) SeatBlock.sitDown(level, pos, player);
+return Map.of("seated", player.isPassenger(), "at", List.of(pos.getX(), pos.getY(), pos.getZ()));`,
+  }),
+});
+
+/** The given residents, whether or not they still belong to a squad: where they stand and their squad, if any. */
+export const RIDERS = defineTask<{ colony: string; ids: string[] }, { id: string; x: number; y: number; z: number;
+  alive: boolean; squad: string }[]>({
+  name: "folkways.promo.sortie-riders", side: "server",
+  source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.colony.api.Colonies", "io.github.izakyl.folkways.core.command.combat.group.UnitGroups"],
+    body: `
+var args = Args.of(ctx);
+var level = ctx.server().overworld();
+var colony = Colonies.of(ctx.server(), UUID.fromString(args.string("colony"))).orElseThrow();
+var groups = UnitGroups.of(colony);
+var out = new ArrayList<Object>();
+for (var raw : args.list("ids")) {
+    var id = UUID.fromString((String) raw);
+    var entity = level.getEntity(id);
+    if (entity == null) { out.add(Map.of("id", raw, "x", 0, "y", 0, "z", 0, "alive", false, "squad", "")); continue; }
+    out.add(Map.of("id", raw, "x", entity.getX(), "y", entity.getY(), "z", entity.getZ(), "alive", entity.isAlive(),
+        "squad", groups.ofResident(id).map(g -> g.id() + " aboard=" + g.aboard() + " phase=" + g.phase()).orElse("")));
+}
+return out;`,
+  }),
+});
+
+/** The units the client's view from above knows: kind, id and members. */
+export const UNITS = defineTask<void, string[]>({
+  name: "folkways.promo.sortie-units", side: "client",
+  source: javaTask({ body: `
+var out = new ArrayList<String>();
+for (var unit : io.github.izakyl.folkways.core.command.combat.net.ClientUnits.units()) {
+  if (unit.kind() != io.github.izakyl.folkways.core.command.combat.net.UnitSnapshot.Kind.FACILITY) out.add(unit.kind() + " " + unit.id() + " " + unit.members());
+}
+return out;` }),
+});
+
+/** Takes the player out of their seat and sets them down at a point on the ground. */
+export const STAND = defineTask<{ player: string; x: number; y: number; z: number }, string>({
+  name: "folkways.promo.sortie-stand", side: "server",
+  source: javaTask({ body: `
+var args = Args.of(ctx);
+var player = ctx.server().getPlayerList().getPlayerByName(args.string("player"));
+player.stopRiding();
+player.teleportTo(ctx.server().overworld(), args.number("x") + .5, args.number("y"), args.number("z") + .5, java.util.Set.of(), 0, 30);
+return player.position().toString() + " riding=" + player.isPassenger();` }),
+});
+
+/** Items held by the containers in a box, and by the landed supply pods near it. */
+export const HOARD = defineTask<{ min: number[]; max: number[] }, { chests: number; pods: number }>({
+  name: "folkways.promo.sortie-hoard", side: "server",
+  source: javaTask({ imports: ["net.minecraft.core.BlockPos", "net.minecraft.world.Container", "net.minecraft.world.phys.AABB"], body: `
+var level = ctx.server().overworld();
+var a = Args.of(ctx);
+var min = a.list("min"); var max = a.list("max");
+var lo = new BlockPos(((Number) min.get(0)).intValue(), ((Number) min.get(1)).intValue(), ((Number) min.get(2)).intValue());
+var hi = new BlockPos(((Number) max.get(0)).intValue(), ((Number) max.get(1)).intValue(), ((Number) max.get(2)).intValue());
+int chests = 0;
+for (var pos : BlockPos.betweenClosed(lo, hi)) {
+  if (level.getBlockEntity(pos) instanceof Container box) for (int i = 0; i < box.getContainerSize(); i++) chests += box.getItem(i).getCount();
+}
+int pods = 0;
+for (var entity : level.getEntities((net.minecraft.world.entity.Entity) null, new AABB(lo).minmax(new AABB(hi)).inflate(16), e -> e instanceof Container)) {
+  var box = (Container) entity;
+  for (int i = 0; i < box.getContainerSize(); i++) pods += box.getItem(i).getCount();
+}
+return Map.of("chests", chests, "pods", pods);` }),
+});
+
+/** The drop pods near a point: kind, whether landed, and the colony each answers to as a crate. */
+export const CRATES = defineTask<{ colony: string; x: number; z: number }, string[]>({
+  name: "folkways.promo.sortie-crates", side: "server",
+  source: javaTask({ imports: ["io.github.izakyl.folkways.vanilla.droppod.DropPodEntity", "net.minecraft.world.phys.AABB"], body: `
+var a = Args.of(ctx);
+var level = ctx.server().overworld();
+var out = new ArrayList<String>();
+var colony = UUID.fromString(a.string("colony"));
+for (var pod : level.getEntitiesOfClass(DropPodEntity.class, new AABB(a.number("x") - 96, -64, a.number("z") - 96, a.number("x") + 96, 320, a.number("z") + 96))) {
+  out.add(pod.kind() + " landed=" + pod.landed() + " at=" + pod.blockPosition() + " crate=" + pod.crate(colony).isPresent());
+}
+return out;` }),
+});

@@ -192,3 +192,74 @@ return Map.of("facility", ship.id().toString(), "drives", drives, "rejected", li
 `,
   }),
 });
+
+/**
+ * Watches the helm's flight sessions each tick and records why one ends: the first failing check of HelmFlight.tick.
+ * Call with `arm` once; later calls answer what was recorded.
+ */
+export const HELM_WATCH = defineTask<{ arm?: boolean }, unknown>({
+  name: "folkways.promo.sky-helm-watch", side: "server",
+  source: javaTask({
+    imports: [
+      "net.neoforged.neoforge.common.NeoForge",
+      "net.neoforged.neoforge.event.tick.LevelTickEvent",
+      "net.minecraft.server.level.ServerLevel",
+    ],
+    body: `
+var log = (List<Object>) System.getProperties().computeIfAbsent("folkways.helmwatch", k -> java.util.Collections.synchronizedList(new ArrayList<Object>()));
+if (!Boolean.TRUE.equals(Args.of(ctx).value("arm"))) return new ArrayList<>(log);
+var ordersClass = Class.forName("io.github.izakyl.folkways.core.shell.create.control.HelmOrders");
+var activeField = ordersClass.getDeclaredField("ACTIVE");
+activeField.setAccessible(true);
+var active = (Map<?, ?>) activeField.get(null);
+var flightClass = Class.forName("io.github.izakyl.folkways.core.shell.create.control.HelmFlight");
+java.util.function.Function<String, java.lang.reflect.Field> f = name -> {
+    try { var x = flightClass.getDeclaredField(name); x.setAccessible(true); return x; } catch (Exception e) { throw new RuntimeException(e); }
+};
+NeoForge.EVENT_BUS.addListener((LevelTickEvent.Pre event) -> {
+    if (!(event.getLevel() instanceof ServerLevel level) || level != ctx.server().overworld()) return;
+    try {
+        for (var entry : new ArrayList<>(active.entrySet())) {
+            var session = entry.getValue();
+            var flightAccessor = session.getClass().getDeclaredMethod("flight");
+            flightAccessor.setAccessible(true);
+            var flight = flightAccessor.invoke(session);
+            var reasons = new ArrayList<String>();
+            var operator = f.apply("operator").get(flight);
+            if (operator == null) reasons.add("no operator");
+            for (var lease : (List<?>) f.apply("leases").get(flight)) {
+                var open = lease.getClass().getMethod("open");
+                if (!(boolean) open.invoke(lease)) reasons.add("lease closed");
+            }
+            var ship = (dev.ryanhcode.sable.sublevel.ServerSubLevel) f.apply("ship").get(flight);
+            if (ship.isRemoved()) reasons.add("ship removed");
+            if (ship.getMassTracker().isInvalid()) reasons.add("mass invalid");
+            double mass = (double) f.apply("mass").get(flight);
+            if (Math.abs(ship.getMassTracker().getMass() - mass) > 1e-6) reasons.add("mass " + mass + " -> " + ship.getMassTracker().getMass());
+            var helm = (net.minecraft.world.level.block.entity.BlockEntity) f.apply("helm").get(flight);
+            if (helm.isRemoved()) reasons.add("helm removed");
+            if (dev.ryanhcode.sable.Sable.HELPER.getContaining(helm.getLevel(), helm.getBlockPos()) != ship) reasons.add("helm not in ship");
+            var body = operator == null ? null : operator.getClass().getMethod("body").invoke(operator);
+            int index = 0;
+            for (var drive : (List<?>) f.apply("drives").get(flight)) {
+                var valid = drive.getClass().getDeclaredMethod("valid", helm.getClass());
+                valid.setAccessible(true);
+                if (!(boolean) valid.invoke(drive, helm)) reasons.add("drive " + index + " invalid");
+                var terminalField = drive.getClass().getDeclaredField("terminal");
+                terminalField.setAccessible(true);
+                var terminal = terminalField.get(drive);
+                var staffed = terminal.getClass().getDeclaredMethod("staffedBy", net.minecraft.world.entity.Mob.class);
+                staffed.setAccessible(true);
+                if (!(boolean) staffed.invoke(terminal, body)) reasons.add("drive " + index + " not staffed");
+                index++;
+            }
+            if (!reasons.isEmpty() && log.size() < 40) log.add(level.getGameTime() + ": " + reasons);
+        }
+    } catch (Exception e) {
+        if (log.size() < 40) log.add("watch failed: " + e);
+    }
+});
+return List.of("armed");
+`,
+  }),
+});

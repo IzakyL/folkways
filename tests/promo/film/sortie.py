@@ -1,35 +1,39 @@
-"""Cut the sortie to the 42-bar score: the map opening, the raid from the rooms aboard, and the extraction."""
+"""Cut the sortie to its 44-bar score: the cold open in the drop pod bay cut away, then the whole raid from the
+player's view from above, every order given through its cards."""
 from pathlib import Path
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2] / "out" / "promo"
 FILM = ROOT / "film"
-# Source, in point, source length, cut length, chapter, caption.
+# Source, in point, source length, cut length, chapter, caption. A cut shorter than its source runs faster.
 SHOTS = [
-    ("sortie/overview", .6, 8.4, 6, "FOLKWAYS · DIORAMA    /    俯瞰", "从地图一路拉近到云帆号"),
-    ("sortie/camp", .3, 7, 4.5, "FOLKWAYS · HOSTILE CAMPS    /    敌对营地", "聚落附近冒出一座匪营，慢慢扩建"),
-    ("sortie/order", .6, 6.3, 4.5, "01    /    舵令", "选中飞艇，右键指定目的地"),
-    ("sortie/arrival", .2, 7, 4, "CREATE · AERONAUTICS", "云帆号压低高度，驶向营地"),
-    ("sortie/aim", .6, 7.4, 6, "02    /    炮甲板", "在设施卡上点地面瞄准"),
-    ("sortie/fire", .6, 4.2, 3.5, "CREATE BIG CANNONS", "开火：真炮弹"),
-    ("sortie/impact", .3, 4.5, 3.5, "", ""),
-    ("sortie/bomb", .4, 5.9, 4.5, "03    /    炸弹舱", "释放，炸掉刷怪笼"),
-    ("sortie/launch", .4, 3.7, 3.5, "04    /    小队卡", "一键投送：只开小队所在的舱门"),
-    ("sortie/descent", .2, 4, 3.5, "", ""),
-    ("sortie/assault", .3, 7, 5.5, "", "出舱仍是同一支小队，按指令进攻"),
-    ("sortie/supply", .4, 8.9, 5.5, "05    /    补给舱", "落地即是容器，队员就近自取"),
-    ("sortie/loot", .2, 10, 6.5, "06    /    搜刮", "把营地箱子搬进空补给舱"),
-    ("sortie/cleared", .2, 4, 3, "", "刷怪笼全毁，营地就此清剿"),
-    ("sortie/return", .6, 6.3, 3.5, "07    /    撤离", "再下舵令，飞回小队上空"),
-    ("sortie/lower", .5, 4, 3, "", "救援绞车：放下"),
-    ("sortie/basket", .3, 6, 3.5, "", ""),
-    ("sortie/board", .3, 6, 4, "", "吊篮落地，小队赶来会合"),
-    ("sortie/reveal", .3, 7, 6, "FOLKWAYS    /    COLONY BUNDLE", "云帆号 · 空袭行动"),
+    # Cold open, the score's five-bar opening: the bays cut away, then down with a crew pod.
+    ("sortie-section/section", .3, 6.5, 6.5, "空投舱室", "活塞把舱体压进发射管，从舱底投下"),
+    ("sortie-section/section", 6.8, 3.5, 3.5, "", ""),
+    # The body: one view from above, every order through its cards.
+    ("sortie/map", .8, 8.8, 6, "FOLKWAYS · DIORAMA", "从地图一路拉近到云帆号"),
+    ("sortie/helm", .3, 7.7, 5, "飞艇 · 云帆号  /  飞往", "选中飞艇，右键指定目的地"),
+    ("sortie/flight", .3, 15.5, 3, "HOSTILE CAMPS", "舵手驾驶飞艇，直奔敌对营地"),
+    ("sortie/aim", .5, 7.2, 4.5, "炮甲板  /  瞄准", "框选炮甲板，点选营地主楼"),
+    ("sortie/fire", .6, 6.2, 4.5, "炮甲板  /  发射", "真炮弹落在主楼上"),
+    ("sortie/bomb-helm", .3, 5.5, 3, "", "再下舵令，飞到刷怪笼小屋上空"),
+    ("sortie/bomb", .5, 7.5, 5, "炸弹舱  /  投放", "两组挂弹架依次投放"),
+    ("sortie/launch", .5, 8.3, 5.5, "小队  /  发射", "框选舱里的小队，空投舱落向营地"),
+    ("sortie/attack", .5, 9.3, 5, "小队  /  攻击", "出舱仍是同一支小队"),
+    ("sortie/fight", .2, 7.6, 3.5, "", ""),
+    ("sortie/crate", .5, 6.3, 3, "空投舱室  /  发射", "补给舱落在营地边"),
+    ("sortie/loot", .5, 9.3, 6, "搜刮区域", "点两个对角，框住整个营地"),
+    ("sortie/carry", .2, 11.5, 4.5, "", "箱子里的东西搬进补给舱"),
+    ("sortie/return", .3, 6.5, 3, "飞艇 · 云帆号  /  飞往", "飞回小队上空"),
+    ("sortie/lower", .5, 8.3, 3.5, "救援绞盘  /  放下", ""),
+    ("sortie/board", .4, 8.4, 3.5, "移动", "小队走到吊篮边"),
+    ("sortie/raise", .4, 10.4, 4.5, "救援绞盘  /  升起", "绞盘把小队吊回船上"),
+    ("sortie/end", .3, 8.5, 5, "FOLKWAYS    /    COLONY BUNDLE", "营地清剿完毕，残骸仍在原地"),
 ]
 
 
 def caption(font, tag, words, seconds):
-    if not words:
+    if not tag and not words:
         return ""
     fade = f"max(0,min(1,min((t-.12)/.32,({seconds - .24}-t)/.4)))"
     result = ""
@@ -53,8 +57,10 @@ def main():
         speed = length / seconds
         graph.append(f"[{i}:v]setpts=(PTS-STARTPTS)/{speed},fps=60,tpad=stop_mode=clone:stop_duration=0.2,"
                      f"trim=duration={seconds}{caption(font, tag, words, seconds)}[v{i}]")
-        graph.append(f"[{i}:a]aresample=48000,atempo={speed ** .5},atempo={speed ** .5},apad,"
-                     f"atrim=duration={seconds},afade=in:d=0.05,afade=out:st={seconds-.1}:d=0.1,volume=.55[a{i}]")
+        # Sped-up shots keep their sound only faintly: a time-lapse is no place for its own clatter.
+        level = .55 if speed < 1.6 else .22
+        graph.append(f"[{i}:a]aresample=48000,atempo={min(speed, 4) ** .5},atempo={min(speed, 4) ** .5},apad,"
+                     f"atrim=duration={seconds},afade=in:d=0.05,afade=out:st={seconds-.1}:d=0.1,volume={level}[a{i}]")
         pairs.append(f"[v{i}][a{i}]")
     graph.append("".join(pairs) + f"concat=n={len(pairs)}:v=1:a=1[cut][fx]")
     total = sum(shot[3] for shot in SHOTS)

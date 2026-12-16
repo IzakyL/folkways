@@ -91,7 +91,7 @@ var spawners = new ArrayList<Object>();
 for (var pos : (List<BlockPos>) field(campClass, "spawners").get(camp)) spawners.add(List.of(pos.getX(), pos.getY(), pos.getZ()));
 return Map.of("camp", field(campClass, "id").get(camp).toString(), "core", List.of(core.getX(), core.getY(), core.getZ()),
     "stage", field(campClass, "stage").get(camp), "status", field(campClass, "status").get(camp).toString(),
-    "blocks", ((Map<?, ?>) field(campClass, "blocks").get(camp)).size(), "modules", modules, "chests", chests,
+    "blocks", ((java.util.Collection<?>) field(campClass, "blocks").get(camp)).size(), "modules", modules, "chests", chests,
     "spawners", spawners);
 `,
     members: `
