@@ -1158,6 +1158,39 @@ createbigcannons = { target = ["server", "client"] }
 ritchiesprojectilelib = { target = ["server", "client"] }
 diorama = { target = ["client"] }
 
+# The sortie's raid: the promo-sortie set over a When Dungeons Arise structure, its loot chests per player through
+# Lootr. The take turns the dungeons' own world generation off, so the world is the same as promo-sortie's.
+[profile.promo-sortie-dungeon.neoforge]
+jvm_args = ["-Xmx3G"]
+
+[profile.promo-sortie-dungeon.neoforge.server]
+world = "vanilla"
+properties = { "level-seed" = "folkways-promo", "view-distance" = "12" }
+
+[profile.promo-sortie-dungeon.neoforge.client]
+game_args = ["--width", "1920", "--height", "1080"]
+options = { lang = "zh_cn", guiScale = "2", overrideWidth = "1920", overrideHeight = "1080", maxFps = "260", renderDistance = "12", graphicsMode = "1", entityShadows = "true", entityDistanceScaling = "4.0", biomeBlendRadius = "3", ao = "true", tutorialStep = "none", pauseOnLostFocus = "false", bobView = "false", fovEffectScale = "0.0", soundCategory_music = "0.0", soundCategory_record = "0.0", soundCategory_ambient = "0.0" }
+
+[profile.promo-sortie-dungeon.neoforge.client.display]
+device = "gpu"
+width = 1920
+height = 1080
+
+[profile.promo-sortie-dungeon.mods]
+sodium = { target = ["client"] }
+iris = { target = ["client"] }
+sable = { target = ["server", "client"] }
+create-aeronautics = { target = ["server", "client"] }
+let_it_walk = { target = ["server", "client"] }
+createliberate = { target = ["server", "client"] }
+curios-liberate = { target = ["server", "client"] }
+geckolib = { target = ["server", "client"] }
+createbigcannons = { target = ["server", "client"] }
+ritchiesprojectilelib = { target = ["server", "client"] }
+diorama = { target = ["client"] }
+when-dungeons-arise = { target = ["server", "client"] }
+lootr = { target = ["server", "client"] }
+
 [mods.diorama]
 url = "https://cdn.modrinth.com/data/kwpTgbCk/versions/z0hfNJpM/diorama-0.13.0%2Bneoforge-1.21.1.jar"
 sha512 = "ace5743727a3840adcc6b796a8efc7f0d0be0ae6ec739ad4e1f4f7260bdb7544419e23547bc8ca9a701d033f476b5f08e65e295735343040c7e800284b6400b6"
