@@ -19,6 +19,7 @@ import io.github.izakyl.folkways.core.build.ShipEditorPackets;
 import io.github.izakyl.folkways.core.build.draft.Chosen;
 import io.github.izakyl.folkways.core.build.draft.Pattern;
 import io.github.izakyl.folkways.core.build.draft.Patterns;
+import io.github.izakyl.folkways.core.build.draft.ShipSource;
 import io.github.izakyl.folkways.core.build.draft.client.KnobValues;
 import io.github.izakyl.folkways.core.build.district.client.DistrictKnobs;
 import io.github.izakyl.folkways.core.build.ship.RoomPort;
@@ -110,7 +111,11 @@ public final class ShipEditor {
     private final Predicate<String> loaded = ModList.get()::isLoaded;
     private final Target target;
     private final ShipStyle style;
-    private final Deque<ShipAssembly> undone = new ArrayDeque<>();
+    private record State(ShipAssembly assembly, String source) {}
+
+    private final ShipScript script;
+    private final ShipTree tree;
+    private final Deque<State> undone = new ArrayDeque<>();
     private ShipAssembly assembly;
 
     private Optional<UUID> room = Optional.empty();
@@ -146,6 +151,16 @@ public final class ShipEditor {
         this.target = target;
         this.style = style;
         this.chrome = new EditorChrome(TOKEN, title, layers);
+        script = new ShipScript(chrome, assembly, () -> name.getValue(), this::apply);
+        tree = new ShipTree(this::focus, end -> {
+            room = Optional.empty();
+            port = Optional.of(end);
+            refresh();
+        }, net -> {
+            layers.set(EditorLayers.Layer.WIRING, true);
+            BoundingBox.encapsulatingPositions(net.cells().stream().map(ShipAssembly.RouteCell::at).toList())
+                .ifPresent(scene::frame);
+        });
         var window = Minecraft.getInstance().getWindow();
         float width = window.getGuiScaledWidth();
         float height = window.getGuiScaledHeight();
@@ -205,6 +220,8 @@ public final class ShipEditor {
 
         chrome.lead("leave", Component.translatable(TOKEN + ".leave"), this::close);
         chrome.lead("tray", Component.translatable(TOKEN + ".rooms"), () -> toggle(tray));
+        chrome.lead("tree", ShipTree.title(), () -> toggle(tree.window));
+        chrome.lead("source", ShipScript.title(), () -> toggle(script.window));
         chrome.gap();
         undo = chrome.lead("undo", Component.translatable(TOKEN + ".undo"), this::undo);
         chrome.lead("fit", Component.translatable(TOKEN + ".fit"), this::fit);
@@ -249,7 +266,7 @@ public final class ShipEditor {
         massWindow.setOnClose(() -> layers.set(EditorLayers.Layer.BALANCE, false));
 
         root.addChildren(scene, tray.frame(), inspector.frame(), checkWindow.frame(), massWindow.frame(),
-            scene.wiring.controls, chrome.root);
+            tree.window.frame(), script.window.frame(), scene.wiring.controls, chrome.root);
         root.addEventListener(UIEvents.TICK, event -> hover());
         layers.listen(this::refresh);
         tray.open();
@@ -351,6 +368,7 @@ public final class ShipEditor {
         fillCard();
         fillChecks();
         fillMass();
+        tree.refresh(assembly, drawn, check, room, port);
         BoundingBox whole = BoundingBox.encapsulatingBoxes(drawn.values().stream()
             .map(ShipAssemblies.Geometry::bounds).toList()).orElse(null);
         chrome.summary(whole == null ? Component.translatable(TOKEN + ".summary.empty")
@@ -363,9 +381,27 @@ public final class ShipEditor {
         }
     }
 
+    private void apply(ShipAssembly next, String source) {
+        var checked = assemblies.check(next, style, loaded);
+        if (!checked.problems().isEmpty()) {
+            throw new IllegalArgumentException(checked.problems().getFirst());
+        }
+        drop();
+        change(next, source);
+    }
+
     private void change(ShipAssembly next) {
+        if (script.editable(assembly)) {
+            change(next, ShipSource.write(next));
+        } else {
+            refresh();
+        }
+    }
+
+    private void change(ShipAssembly next, String source) {
         boolean reshaped = next.rooms().size() != assembly.rooms().size();
-        undone.push(assembly);
+        undone.push(new State(assembly, script.applied()));
+        script.set(source);
         while (undone.size() > HISTORY) {
             undone.removeLast();
         }
@@ -391,8 +427,10 @@ public final class ShipEditor {
     }
 
     private void undo() {
-        if (!undone.isEmpty()) {
-            assembly = undone.pop();
+        if (!undone.isEmpty() && script.clean()) {
+            State previous = undone.pop();
+            assembly = previous.assembly();
+            script.set(previous.source());
             refused = List.of();
             chrome.settled();
             refresh();
@@ -402,6 +440,9 @@ public final class ShipEditor {
     // ------------------------------------------------------------------------------------------- holding a room
 
     private void pickUp(ResourceLocation id, CompoundTag knobs) {
+        if (!script.editable(assembly)) {
+            return;
+        }
         if (assembly.rooms().isEmpty()) {
             first(id, knobs);
             return;
@@ -409,6 +450,10 @@ public final class ShipEditor {
         if (port.isPresent()) {
             ShipAssembly.End at = port.get();
             Aim here = aimAt(new Held(id, knobs), Optional.of(at));
+            if (here.fitting().size() > 1) {
+                chrome.toast(Component.translatable(TOKEN + ".many"), EditorChrome.Tone.BAD);
+                return;
+            }
             if (!here.fitting().isEmpty()) {
                 port = Optional.empty();
                 place(here.fitting().getFirst());
@@ -442,7 +487,7 @@ public final class ShipEditor {
 
     // Lifts the picked room off the ship to be put somewhere else; Esc puts it back.
     private void lift() {
-        if (room.isEmpty()) {
+        if (room.isEmpty() || !script.editable(assembly)) {
             return;
         }
         ShipAssembly.Room picked = find(room.get());
@@ -504,10 +549,15 @@ public final class ShipEditor {
             if (near.isEmpty()) {
                 near = scene.groundUnderPointer();
             }
-            end = near.flatMap(at -> scene.marks().stream()
-                .filter(mark -> mark.at().distSqr(at) < REACH * REACH)
-                .min(java.util.Comparator.comparingDouble(mark -> mark.at().distSqr(at)))
-                .map(ShipScene.Mark::end));
+            if (near.isPresent()) {
+                BlockPos at = near.get();
+                var closest = scene.marks().stream().filter(mark -> mark.at().distSqr(at) < REACH * REACH)
+                    .sorted(java.util.Comparator.comparingDouble(mark -> mark.at().distSqr(at))).limit(2).toList();
+                if (closest.size() == 2 && closest.getFirst().at().distSqr(at) == closest.getLast().at().distSqr(at)) {
+                    return new Aim(Optional.empty(), List.of(), List.of(), "tie");
+                }
+                end = closest.stream().map(ShipScene.Mark::end).findFirst();
+            }
         }
         if (aim != null && aim.end().equals(end)) {
             return aim;
@@ -539,7 +589,7 @@ public final class ShipEditor {
 
     private Component reason(Held hand, Aim now) {
         if (now.end().isEmpty()) {
-            return Component.translatable(TOKEN + ".held.aim");
+            return Component.translatable(TOKEN + ".held." + now.reason());
         }
         RoomPort at = drawn.get(now.end().get().room()).ports().get(now.end().get().port());
         return Component.translatable(TOKEN + ".held." + now.reason(), ShipLook.title(hand.pattern()),
@@ -964,12 +1014,18 @@ public final class ShipEditor {
             port = port.equals(Optional.of(mark.get().end())) ? Optional.empty() : Optional.of(mark.get().end());
             room = Optional.empty();
         } else {
+            var matches = drawn.values().stream().filter(geometry -> geometry.cells().containsKey(at)
+                && !geometry.cells().get(at).state().isAir()).toList();
+            if (matches.isEmpty()) {
+                matches = drawn.values().stream().filter(geometry -> geometry.bounds().isInside(at)).toList();
+            }
+            if (matches.size() > 1) {
+                chrome.toast(Component.translatable(TOKEN + ".shared"), EditorChrome.Tone.BAD);
+                tree.window.open();
+                return;
+            }
             port = Optional.empty();
-            room = drawn.values().stream().filter(geometry -> geometry.cells().containsKey(at)
-                    && !geometry.cells().get(at).state().isAir())
-                .map(geometry -> geometry.room().id()).findFirst()
-                .or(() -> drawn.values().stream().filter(geometry -> geometry.bounds().isInside(at))
-                    .map(geometry -> geometry.room().id()).findFirst());
+            room = matches.stream().map(geometry -> geometry.room().id()).findFirst();
             if (room.isPresent()) {
                 inspector.open();
             }
@@ -1067,6 +1123,9 @@ public final class ShipEditor {
     // ----------------------------------------------------------------------------------------------- saving
 
     private void save() {
+        if (!script.clean()) {
+            return;
+        }
         var player = Minecraft.getInstance().player;
         if (player == null) {
             return;

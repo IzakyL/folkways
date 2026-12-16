@@ -49,12 +49,25 @@ public record DesignLibrary(List<Pattern> patterns, Map<ResourceLocation, String
         return DistrictKind.parse(id, source, key -> Optional.ofNullable(districts.getOrDefault(key, sources.get(key))));
     }
 
-    private static Path target(Shelves.Shelf shelf, String name, String suffix) throws IOException {
+    private static String stem(String name) {
         String stem = name.strip();
         if (stem.isEmpty() || stem.length() > 64 || stem.startsWith(".") || stem.endsWith(".")
                 || stem.chars().anyMatch(c -> Character.isISOControl(c) || "/\\:*?\"<>|".indexOf(c) >= 0)) {
             throw new IllegalArgumentException(stem);
         }
+        return stem;
+    }
+
+    public static String readPattern(String name) throws IOException {
+        Path path = Patterns.SHELF.path().resolve(stem(name) + ".star");
+        if (Files.size(path) > 4L * Profile.MAX_PATTERN_SOURCE) {
+            throw new IllegalArgumentException(name);
+        }
+        return Files.readString(path);
+    }
+
+    private static Path target(Shelves.Shelf shelf, String name, String suffix) throws IOException {
+        String stem = stem(name);
         String prefix = shelf == Templates.BLUEPRINTS ? Templates.BLUEPRINT : "";
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath(Shelves.NAMESPACE, prefix + FileNames.encodePath(stem));
         if ((shelf == Templates.BLUEPRINTS && Templates.offeredFiles().containsKey(id))

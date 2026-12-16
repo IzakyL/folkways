@@ -52,6 +52,7 @@ import net.starlark.java.eval.StarlarkList;
 import net.starlark.java.eval.StarlarkThread;
 import net.starlark.java.eval.StarlarkValue;
 import net.starlark.java.eval.Tuple;
+import net.starlark.java.syntax.Location;
 
 @StarlarkBuiltin(name = "folkways", doc = "What a folkways pattern can say.")
 public final class Vocabulary implements StarlarkValue {
@@ -64,7 +65,40 @@ public final class Vocabulary implements StarlarkValue {
     static ImmutableMap<String, Object> predeclared() {
         ImmutableMap.Builder<String, Object> environment = ImmutableMap.builder();
         Starlark.addMethods(environment, INSTANCE);
+        Starlark.addMethods(environment, new ShipVocabulary());
         return environment.build();
+    }
+
+    @StarlarkMethod(name = "instance", doc = "Fit a named or embedded drawing at a point.",
+        parameters = {@Param(name = "id"),
+            @Param(name = "at", defaultValue = "None", named = true, positional = false),
+            @Param(name = "size", defaultValue = "None", named = true, positional = false),
+            @Param(name = "path", defaultValue = "None", named = true, positional = false),
+            @Param(name = "facing", defaultValue = "'north'", named = true, positional = false),
+            @Param(name = "knobs", defaultValue = "{}", named = true, positional = false),
+            @Param(name = "source", defaultValue = "None", named = true, positional = false),
+            @Param(name = "blueprint", defaultValue = "None", named = true, positional = false)},
+        useStarlarkThread = true)
+    public Composed instance(String id, Object at, Object size, Object path, String facing, Dict<?, ?> knobs,
+            Object source, Object blueprint, StarlarkThread thread) throws EvalException {
+        try {
+            return Composed.instance(thread, id, at, size, path, facing, knobs, source, blueprint);
+        } catch (IllegalArgumentException failed) {
+            throw Starlark.errorf("instance %s: %s", id, failed.getMessage());
+        }
+    }
+
+    @StarlarkMethod(name = "route", doc = "Connect the compatible ports of placed shapes.",
+        parameters = {@Param(name = "shapes"),
+            @Param(name = "type", defaultValue = "''", named = true, positional = false),
+            @Param(name = "avoid", defaultValue = "[]", named = true, positional = false)},
+        useStarlarkThread = true)
+    public Object route(Sequence<?> shapes, String type, Sequence<?> avoid, StarlarkThread thread) throws EvalException {
+        try {
+            return Composed.route(thread, shapes, type, avoid);
+        } catch (IllegalArgumentException failed) {
+            throw Starlark.errorf("route: %s", failed.getMessage());
+        }
     }
 
     @StarlarkMethod(name = "port", doc = "A named room connection at a boundary cell.",
@@ -198,7 +232,27 @@ public final class Vocabulary implements StarlarkValue {
     }
 
     @StarlarkBuiltin(name = "part", doc = "One named region of a building, with what it is made of.")
-    public record Made(Massing.Part part) implements StarlarkValue {
+    public record Made(Massing.Part part, Optional<Scope> scope, Location location, int scopeSlot)
+            implements StarlarkValue {
+
+        public Made(Massing.Part part, Optional<Scope> scope, Location location) {
+            this(part, scope, location, -1);
+        }
+
+        public Made(Massing.Part part) {
+            this(part, Optional.empty(), Location.BUILTIN);
+        }
+
+        // The input scope and call site are editor metadata and must not affect Starlark equality.
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Made made && part.equals(made.part);
+        }
+
+        @Override
+        public int hashCode() {
+            return part.hashCode();
+        }
 
         @StarlarkMethod(name = "region", doc = "The region this part covers, to go on building from.",
             structField = true)
@@ -804,9 +858,10 @@ public final class Vocabulary implements StarlarkValue {
             @Param(name = "orient", defaultValue = "'auto'", named = true, positional = false),
             @Param(name = "labels", defaultValue = "[]", named = true, positional = false),
             @Param(name = "over", defaultValue = "'all'", named = true, positional = false),
-            @Param(name = "support", defaultValue = "''", named = true, positional = false)})
+            @Param(name = "support", defaultValue = "''", named = true, positional = false)},
+        useStarlarkThread = true)
     public Made part(String role, Object region, Object palette, String fit, String orient, Object labels,
-            Object over, String support) throws EvalException {
+            Object over, String support, StarlarkThread thread) throws EvalException {
         Fit how = switch (fit.toLowerCase(Locale.ROOT)) {
             case "solid" -> Fit.SOLID;
             case "stepped" -> Fit.STEPPED;
@@ -826,7 +881,8 @@ public final class Vocabulary implements StarlarkValue {
         };
         Materials materials = materialsOf(palette);
         return new Made(new Massing.Part(role, labelsOf(labels), solid,
-            shaped(() -> new Skin.Fitted(materials, how, axis, support)), overOf(over), role));
+            shaped(() -> new Skin.Fitted(materials, how, axis, support)), overOf(over), role),
+            region instanceof Scope scope ? Optional.of(scope) : Optional.empty(), thread.getCallerLocation(), 1);
     }
 
     @StarlarkMethod(
@@ -835,9 +891,12 @@ public final class Vocabulary implements StarlarkValue {
         parameters = {
             @Param(name = "role"), @Param(name = "region"),
             @Param(name = "labels", defaultValue = "[]", named = true, positional = false),
-            @Param(name = "over", defaultValue = "'all'", named = true, positional = false)})
-    public Made clear(String role, Object region, Object labels, Object over) throws EvalException {
-        return new Made(new Massing.Part(role, labelsOf(labels), solidOf(region), Skin.cleared(), overOf(over), role));
+            @Param(name = "over", defaultValue = "'all'", named = true, positional = false)},
+        useStarlarkThread = true)
+    public Made clear(String role, Object region, Object labels, Object over, StarlarkThread thread)
+            throws EvalException {
+        return new Made(new Massing.Part(role, labelsOf(labels), solidOf(region), Skin.cleared(), overOf(over), role),
+            region instanceof Scope scope ? Optional.of(scope) : Optional.empty(), thread.getCallerLocation(), 1);
     }
 
     @StarlarkMethod(
@@ -1083,7 +1142,8 @@ public final class Vocabulary implements StarlarkValue {
         }
         Set<BlockPos> filled = new LinkedHashSet<>(cells.keySet());
         return new Made(new Massing.Part(role, labelsOf(labels), shaped(() -> new Solid.Cells(filled)),
-            shaped(() -> new Skin.Stamped(cells, swaps, payloads, clipped.unloadedInto(scope, offset))), overOf(over), role));
+            shaped(() -> new Skin.Stamped(cells, swaps, payloads, clipped.unloadedInto(scope, offset))), overOf(over), role),
+            Optional.of(scope), thread.getCallerLocation(), 2);
     }
 
     @StarlarkMethod(
@@ -1127,7 +1187,8 @@ public final class Vocabulary implements StarlarkValue {
         }
         Set<BlockPos> filled = new LinkedHashSet<>(laid.keySet());
         return new Made(new Massing.Part(role, labelsOf(labels), shaped(() -> new Solid.Cells(filled)),
-            shaped(() -> new Skin.Stamped(laid, swaps, Map.of(), unloaded)), overOf(over), role));
+            shaped(() -> new Skin.Stamped(laid, swaps, Map.of(), unloaded)), overOf(over), role),
+            Optional.empty(), thread.getCallerLocation());
     }
 
     @StarlarkMethod(

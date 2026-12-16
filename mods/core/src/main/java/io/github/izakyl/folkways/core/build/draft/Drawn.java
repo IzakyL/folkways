@@ -12,7 +12,7 @@ import net.minecraft.resources.ResourceLocation;
 public sealed interface Drawn {
 
     record Ready(BlockPos corner, Draft draft, Map<String, Double> reports, List<BlockPos> resolvedPath,
-            List<ResourceLocation> missing)
+            List<ResourceLocation> missing, List<ShapeTrace> shapes, List<DesignPreview.Part> placed)
             implements Drawn {
 
         public Ready {
@@ -21,18 +21,21 @@ public sealed interface Drawn {
             reports = Map.copyOf(reports);
             resolvedPath = List.copyOf(resolvedPath);
             missing = List.copyOf(missing);
+            shapes = List.copyOf(shapes);
+            placed = List.copyOf(placed);
         }
 
         public Ready(BlockPos corner, Draft draft) {
-            this(corner, draft, Map.of(), List.of(), List.of());
+            this(corner, draft, Map.of(), List.of(), List.of(), List.of(), List.of());
         }
 
         Ready joining(Draft joined) {
-            return new Ready(corner, joined, reports, resolvedPath, missing);
+            return new Ready(corner, joined, reports, resolvedPath, missing, shapes, placed);
         }
 
         Ready withDetails(Derivation drawing) {
-            return new Ready(corner, draft, drawing.reports(), drawing.resolvedPath(), drawing.missing());
+            return new Ready(corner, draft, drawing.reports(), drawing.resolvedPath(), drawing.missing(),
+                drawing.shapes(), drawing.placed());
         }
     }
 

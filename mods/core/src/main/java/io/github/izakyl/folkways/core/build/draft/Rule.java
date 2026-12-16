@@ -17,6 +17,7 @@ import net.starlark.java.eval.StarlarkCallable;
 import net.starlark.java.eval.StarlarkThread;
 import net.starlark.java.eval.StarlarkValue;
 import net.starlark.java.eval.Tuple;
+import net.starlark.java.syntax.Location;
 
 @StarlarkBuiltin(name = "rule", doc = "A named rule, expanded in its phase.")
 public record Rule(String name, StarlarkCallable fn, String phase, Set<String> labels, int priority,
@@ -61,7 +62,7 @@ public record Rule(String name, StarlarkCallable fn, String phase, Set<String> l
         }
         int at = drawing.phaseOf(this);
         return new Node(this, scope, List.copyOf(args.subList(1, args.size())), rest, named, called, at, order,
-            handed, null, "");
+            handed, null, "", thread.getCallerLocation());
     }
 
     private static Map<String, Object> attributes(Object written) throws EvalException {
@@ -100,7 +101,8 @@ public record Rule(String name, StarlarkCallable fn, String phase, Set<String> l
 
     @StarlarkBuiltin(name = "node", doc = "A rule called on a scope, waiting for its phase.")
     public record Node(Rule rule, Scope scope, List<Object> args, Map<String, Object> kwargs, Set<String> labels,
-                       String name, int phase, int priority, Map<String, Object> attrs, Node parent, String path)
+                       String name, int phase, int priority, Map<String, Object> attrs, Node parent, String path,
+                       Location location)
         implements StarlarkValue {
 
         public Node {
@@ -108,6 +110,20 @@ public record Rule(String name, StarlarkCallable fn, String phase, Set<String> l
             kwargs = Map.copyOf(kwargs);
             labels = Set.copyOf(labels);
             attrs = Map.copyOf(attrs);
+        }
+
+        // A script comparing two calls must get the same answer regardless of their source locations.
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof Node node && rule.equals(node.rule) && scope.equals(node.scope)
+                && args.equals(node.args) && kwargs.equals(node.kwargs) && labels.equals(node.labels)
+                && name.equals(node.name) && phase == node.phase && priority == node.priority
+                && attrs.equals(node.attrs) && Objects.equals(parent, node.parent) && path.equals(node.path);
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(rule, scope, args, kwargs, labels, name, phase, priority, attrs, parent, path);
         }
 
         String segment() {
@@ -118,7 +134,7 @@ public record Rule(String name, StarlarkCallable fn, String phase, Set<String> l
         }
 
         Node placed(Node under, String at) {
-            return new Node(rule, scope, args, kwargs, labels, name, phase, priority, attrs, under, at);
+            return new Node(rule, scope, args, kwargs, labels, name, phase, priority, attrs, under, at, location);
         }
 
         boolean within(Node ancestor) {
