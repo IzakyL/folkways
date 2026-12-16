@@ -52,9 +52,9 @@ Every extension requires Core; Airline also requires Vanilla.
 | Folkways Talk      | `mods/talk`      | Core; install on both client and server         | Resident conversations grounded in colony life                                                                                                                 |
 
 In Core's overhead view, select a squad, choose **Loot area** and click two opposite corners of the area
-you want to loot. Squad members take items from loaded containers and keep them in empty
-slots in their own packs. They skip colony storage and containers they cannot access. The order ends when all packs
-are full or there is nothing left to take.
+you want to loot. In loaded chunks, squad members loot containers and mine monster spawners, keeping the loot in
+empty slots in their own packs. They skip trial spawners, colony property, protected blocks and containers they
+cannot access. Once all packs are full, the squad stops collecting items but still mines the remaining spawners.
 
 Third-party integrations are built into Core and Vanilla; see [Integrations](docs/INTEGRATIONS.md). When upgrading
 from builds that shipped them as separate jars, remove the old `folkways-golems-*.jar`, `folkways-epicfight-*.jar`,

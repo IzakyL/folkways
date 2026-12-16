@@ -20,6 +20,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -169,10 +170,14 @@ public final class UnitGroups {
 
     /** Validate the first pickup before taking over the selected residents' commands. */
     public UnitGroup lootSelection(List<Body> residents, BlockPos first, BlockPos second) {
+        return lootSelection(residents, first, second, null);
+    }
+
+    public UnitGroup lootSelection(List<Body> residents, BlockPos first, BlockPos second, @Nullable UUID issuer) {
         requireServerThread();
         var people = selection(residents);
         UnitGroup group = exactSelection(people).orElseThrow(() -> new IllegalArgumentException("select one squad"));
-        var task = new AreaLoot(this, people.getFirst(), first, second);
+        var task = new AreaLoot(this, people.getFirst(), first, second, issuer);
         PointRoute route = task.pickup(people).orElseThrow(() -> new IllegalArgumentException("no accessible loot in area"));
         group.startPoints(route);
         group.loot = task;

@@ -42,8 +42,9 @@ Folkways 是面向 **Minecraft 1.21.1 / NeoForge** 的殖民地模组。
 | Folkways Talk      | `mods/talk`      | Core；客户端和服务器都需安装                      | 反映殖民地生活的居民对话                                                                   |
 
 在 Core 的俯瞰视图中选中小队，点击**搜刮区域**，再依次点击要搜刮的长方体区域的两个对角。
-队员会把区域内已加载容器中的物品装进各自背包的空格里，跳过聚落自有的储物设施和居民无权使用的容器。
-所有队员的背包都装满，或区域内没有可拿取的物品时，命令结束。
+队员会在已加载的区块内搜刮容器、挖掉刷怪笼，把战利品装进各自背包的空格里。
+他们会跳过试炼刷怪笼、殖民地自有的方块、受保护的方块和无权使用的容器。
+所有队员的背包都装满后，小队会停止收取物品，继续挖掉剩余的刷怪笼。
 
 第三方模组联动内置于 Core 和 Vanilla，见[模组联动](INTEGRATIONS.zh-CN.md)。从以前以独立 jar 发布联动的构建升级时，请移除旧的
 `folkways-golems-*.jar`、`folkways-epicfight-*.jar`、`folkways-carving-*.jar`、`folkways-chiselsandbits-*.jar`、

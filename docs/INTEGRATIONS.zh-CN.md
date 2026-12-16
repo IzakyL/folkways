@@ -15,7 +15,7 @@ Folkways 可以与不少模组配合使用。本页介绍各联动为殖民地�
 | [Create Big Cannons](https://modrinth.com/mod/create-big-cannons) 5.11.7 | Core | 炮架、自动炮和投弹迫击炮的设施控件和读数 |
 | Create: Liberate 26.2.607-fix1 | Vanilla | 战备弹体 |
 | [Create: Warnautics](https://modrinth.com/mod/create-warnautics) 1.1（NeoForge 21.1.234+） | Vanilla | 其航空炸弹可作为炸弹挂架的载荷 |
-| [Lootr](https://modrinth.com/mod/lootr) 1.11.38 | Core | Lootr 容器中的物品分别属于每位玩家，因此 Core 将这些容器排除在聚落储物设施之外 |
+| [Lootr](https://modrinth.com/mod/lootr) 1.21.1-1.11.38.127 | Core | Lootr 容器中的物品分别属于每位玩家，因此不计入聚落储物设施；**搜刮区域**收取下令玩家的个人战利品 |
 | [Create: Radars](https://modrinth.com/mod/create-radars) 5.1.3、[CBC: Firepower Components](https://modrinth.com/mod/cbc-firepower-components) 0.4.4 | — | 已测试可与炮甲板同装；不涉及 Folkways 代码 |
 | [Sable](https://modrinth.com/mod/sable) | Core | 居民在 Create Aeronautics 飞船等子世界结构上生活和工作 |
 | [Let it Walk!](https://www.curseforge.com/minecraft/mc-mods/let-it-walk) [0.1.5,0.2) | Core | 步行机成为设施，居民把它开到指定地点 |
@@ -53,7 +53,7 @@ Folkways 可以与不少模组配合使用。本页介绍各联动为殖民地�
 ### 关闭联动
 
 有验证版本范围的联动在装有受支持版本时自动启用；已安装的版本不在范围内时，该联动会被关闭，并在日志中记录警告。
-`config/folkways_core-integrations.toml` 为这些联动各提供一个以模组 ID 命名的开关：`create`、`createbigcannons`、`createfirefightingadd`、`simulated`、`modulargolems`、`epicfight`、`chiselsandbits`、`kaleidoscope_cookery`、`kaleidoscope_tavern`、`kaleidoscope_orchard`、`astikorcartsredux`、`tacz`、`superbwarfare`、`let_it_walk`；
+`config/folkways_core-integrations.toml` 为这些联动各提供一个以模组 ID 命名的开关：`create`、`createbigcannons`、`createfirefightingadd`、`simulated`、`modulargolems`、`epicfight`、`chiselsandbits`、`kaleidoscope_cookery`、`kaleidoscope_tavern`、`kaleidoscope_orchard`、`astikorcartsredux`、`lootr`、`tacz`、`superbwarfare`、`let_it_walk`；
 设为 `false` 并重启即可关闭该联动。
 
 Sophisticated Storage 与 Backpacks 还需 Sophisticated Core 1.5.33+；Functional Storage 需 Titanium 4.0.52+。
@@ -173,6 +173,12 @@ Airline 提供机场图纸、勘测、塔台、跑道、直升机坪、滑行道
 从旧的 Folkways × Chisels & Bits jar 升级时，请看[模组一览](README.zh-CN.md#模组一览)下方的说明。
 
 ## 仓储与随身装备
+
+### Lootr
+
+执行**搜刮区域**时，小队会代下令的玩家打开 Lootr 的箱子、陷阱箱、木桶和潜影盒。队员走到容器旁时，Lootr 会为该玩家标记已开启。
+队员只取走背包装得下的物品，保留容器方块和其他玩家的战利品。下令的玩家需保持在线。
+小队不会搜索矿车，个人容器也不能登记为殖民地仓库。
 
 ### 仓储模组的仓库
 

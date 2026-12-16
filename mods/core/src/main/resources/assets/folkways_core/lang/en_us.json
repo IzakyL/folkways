@@ -1182,7 +1182,7 @@
   "folkways.rts.unit.launch": "Launch",
   "folkways.rts.unit.launch.tip": "Fire only ready airship gates carrying members of this squad",
   "folkways.rts.unit.loot": "Loot area",
-  "folkways.rts.unit.loot.tip": "Click opposite corners (up to %s blocks per side). Squad members take items from containers and keep them in their own packs.",
+  "folkways.rts.unit.loot.tip": "Click opposite corners (up to %s blocks per side). Squad members loot containers, mine monster spawners and keep the loot in their own packs.",
   "folkways.rts.unit.details": "Details",
   "folkways.rts.unit.details.tip": "Members and weapon rules",
   "folkways.rts.unit.profile.button": "Profile",

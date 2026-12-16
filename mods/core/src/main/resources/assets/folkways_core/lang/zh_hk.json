@@ -1182,7 +1182,7 @@
   "folkways.rts.unit.launch": "發射",
   "folkways.rts.unit.launch.tip": "只發射載有本小隊成員且已就緒的飛船空投艙",
   "folkways.rts.unit.loot": "搜刮區域",
-  "folkways.rts.unit.loot.tip": "點擊區域的兩個對角（每邊最多 %s 格），隊員會將容器內的物品放進各自的背包。",
+  "folkways.rts.unit.loot.tip": "點擊區域的兩個對角（每邊最多 %s 格），隊員會搜刮容器、挖掉生怪磚，將戰利品放進各自的背包。",
   "folkways.rts.unit.details": "詳情",
   "folkways.rts.unit.details.tip": "成員與武器規則",
   "folkways.rts.unit.profile.button": "編制",
