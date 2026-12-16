@@ -170,7 +170,7 @@ return out;
 });
 
 /** Stock the stations as a crew would: pods into the bay racks, rounds into the ready rack, bombs into the racks. */
-export function stockRooms(server: MinecraftServer, colony: string, structure: string, ammo: { shot: string; count: number; empty?: boolean }) {
+export function stockRooms(server: MinecraftServer, colony: string, structure: string, ammo: { shot: string; count: number }) {
   return server.run(STOCK, { colony, structure, ...ammo });
 }
 
@@ -224,12 +224,6 @@ for (int i = 0; i < tubes.size(); i++) {
         pod = DropPodContent.stack(PodBlock.Kind.CREW, "");
     } else {
         pod = DropPodContent.stack(PodBlock.Kind.SUPPLY, "");
-        // A second supply pod lands empty, as the crate the squad fills from the camp's chests.
-        if (Boolean.TRUE.equals(args.value("empty"))) {
-            ((Container) level.getBlockEntity(rack)).setItem(0, pod);
-            racks.add(List.of(rack.getX(), rack.getY(), rack.getZ()));
-            continue;
-        }
         pod.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(
             new ItemStack(Items.BREAD, 32), new ItemStack(Items.COOKED_BEEF, 24), new ItemStack(Items.ARROW, 64),
             new ItemStack(Items.GOLDEN_APPLE, 3))));

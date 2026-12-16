@@ -529,7 +529,7 @@ test("the airship raids a hostile camp, every order given from the view from abo
       run.note("units-after-fight", await client.run(UNITS));
     }
 
-    // 06 Recall the squad and mark the camp for looting. Drop extra rations from the last tube.
+    // 06 Recall the squad and mark the camp for looting.
     const crateAt: Vec = await landing(3);
     // The loot box: round the whole camp, two blocks out.
     const loot = { minX: area.minX - 2, maxX: area.maxX + 2, minZ: area.minZ - 2, maxZ: area.maxZ + 2 };
@@ -566,33 +566,10 @@ test("the airship raids a hostile camp, every order given from the view from abo
         await sleepMs(2000);
       });
       run.note("loot-order", await people_());
-
-      const at = await pose();
-      const tube = { x: at.x + TUBES[3], y: at.y + DECK.y + 1.5, z: at.z + TUBE_Z };
-      // Over the camp toward the hull beyond it: the tube, the ground under it and the camp's near edge in one picture.
-      await view(fitView([tube, { ...crateAt, x: crateAt.x - 4 }, { ...crateAt, x: crateAt.x + 4 },
-        { x: area.minX, y: floor, z: area.minZ + 6 }, { x: area.maxX, y: floor, z: area.minZ + 6 }], YAW, 40,
-        { left: .12, right: .7, top: .12, bottom: .88 }));
-      await clip("crate", "Fire the supply pod from its tube's card", 7, async () => {
-        await tick.freeze(server, true);
-        await sleepMs(700);
-        run.note("crate-select", await selectStation("drop_pod_launcher", 3, "folkways.card.button.fire"));
-        await sleepMs(600);
-        await tick.freeze(server, false);
-        await press("folkways.card.button.fire");
-        // Down and round to the ground under the tube from the east, low and close enough that the crate reads as it
-        // lands, the camp behind it and the hull above the picture.
-        await view({ focus: { x: crateAt.x, y: crateAt.y + 1.5, z: crateAt.z + 2 }, distance: 20, yaw: 90, pitch: 16 }, 1.6);
-        await sleepMs(4600);
-      });
-      run.note("tube-3-after", await server.run(READ, { colony: colony_id, structure, label: "drop_pod_launcher", index: 3, part: "fire" }));
-      run.note("crates", await server.run(CRATES, { colony: colony_id, x: area.x, z: area.z }));
     }
 
     // 07 Follow the squad from chest to chest as it fills its packs.
     {
-      await input.key(client, { keyCode: 256 });
-      await steer({ x: crateSpot.x - TUBES[3], z: crateSpot.z - 34, helm: false, height: CRUISE });
       let looted = 0;
       await clip("carry", "The squad packs the camp's loot, sped up", 12, async () => {
         const start = Date.now();
@@ -623,6 +600,32 @@ test("the airship raids a hostile camp, every order given from the view from abo
       if (taken <= 0 || taken !== after.packs - before.packs || (after.chests > 0 && after.free > 0)) {
         throw new Error(`Incomplete or unaccounted loot: ${JSON.stringify({ before, after })}`);
       }
+    }
+
+    // Drop supplies only after measuring the haul. The squad automatically fetches bread and arrows.
+    {
+      const floor = await ground([area.x, area.z]);
+      const at = await pose();
+      const tube = { x: at.x + TUBES[3], y: at.y + DECK.y + 1.5, z: at.z + TUBE_Z };
+      // Over the camp toward the hull beyond it: the tube, the ground under it and the camp's near edge in one picture.
+      await view(fitView([tube, { ...crateAt, x: crateAt.x - 4 }, { ...crateAt, x: crateAt.x + 4 },
+        { x: area.minX, y: floor, z: area.minZ + 6 }, { x: area.maxX, y: floor, z: area.minZ + 6 }], YAW, 40,
+        { left: .12, right: .7, top: .12, bottom: .88 }));
+      await clip("crate", "Fire the supply pod from its tube's card", 7, async () => {
+        await tick.freeze(server, true);
+        await sleepMs(700);
+        run.note("crate-select", await selectStation("drop_pod_launcher", 3, "folkways.card.button.fire"));
+        await sleepMs(600);
+        await tick.freeze(server, false);
+        await press("folkways.card.button.fire");
+        // Down and round to the ground under the tube from the east, low and close enough that the crate reads as it
+        // lands, the camp behind it and the hull above the picture.
+        await view({ focus: { x: crateAt.x, y: crateAt.y + 1.5, z: crateAt.z + 2 }, distance: 20, yaw: 90, pitch: 16 }, 1.6);
+        await sleepMs(4600);
+      });
+      run.note("tube-3-after", await server.run(READ, { colony: colony_id, structure, label: "drop_pod_launcher", index: 3, part: "fire" }));
+      run.note("crates", await server.run(CRATES, { colony: colony_id, x: area.x, z: area.z }));
+      await input.key(client, { keyCode: 256 });
     }
 
     // 08 Extraction: the helm brings the winch over the squad where it finished looting, the basket comes down,
