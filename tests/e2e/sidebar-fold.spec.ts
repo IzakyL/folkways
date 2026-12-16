@@ -18,7 +18,7 @@ const SETUP = defineTask<Record<string, never>, boolean>({
     "net.minecraft.world.item.ItemStack", "net.minecraft.world.InteractionHand",
   ], body: `
 var player = ctx.server().getPlayerList().getPlayers().getFirst();
-var colony = Charters.found(player, "侧栏回归测试的殖民地");
+var colony = Charters.found(player, "侧栏回归测试的聚落");
 CurrentColony.choose(player, colony);
 player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(FolkwaysItems.COLONY_BOOK.get()));
 return true;

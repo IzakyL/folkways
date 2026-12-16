@@ -85,7 +85,7 @@
   "folkways.talk.settings.profile_none": "無（僅使用範本）",
   "folkways.talk.settings.manage": "管理 AI 設定檔",
   "folkways.talk.profiles.title": "AI 設定檔",
-  "folkways.talk.profiles.notice": "殖民地助手等使用 jpi-mini 的模組會共用這些設定檔和 API 金鑰。",
+  "folkways.talk.profiles.notice": "AI 智能體等使用 jpi-mini 的模組會共用這些設定檔和 API 金鑰。",
   "folkways.talk.profiles.editing": "設定檔",
   "folkways.talk.profiles.empty": "尚無設定檔。",
   "folkways.talk.profiles.provider": "服務商",

@@ -155,7 +155,7 @@ not change them.
 - New colonies draw from every name set merged.
 - To replace the built-in names, override `folkways_vanilla:default`.
 
-The `folkways:trait` registry loads innate human resident traits from `data/<ns>/folkways/trait/*.json`; each
+The `folkways:trait` registry loads traits for human residents from `data/<ns>/folkways/trait/*.json`; each
 resident draws two compatible ones. For example:
 
 ```json
@@ -229,7 +229,7 @@ Item filters in patterns and colony settings also accept any `#tag`.
 
 Spaces are defined in data-pack `folkways/space/*.json` files. `region` is `enclosed` (found from an `anchor` block
 tag, with functional block tags in `needs`), `facility` (a drawn facility kind, by `delegation`) or `excavation`;
-`serves` names the vocations, activities or uses it helps; `criteria` lists named world scorers, optionally with
+`serves` names the trades, activities or uses it helps; `criteria` lists named world scorers, optionally with
 parameters such as `{"scorer":"light","minimum":8}`. Vanilla ships bedroom, dining, kitchen, leisure, workshop,
 smithy, farm, pasture and mine spaces.
 

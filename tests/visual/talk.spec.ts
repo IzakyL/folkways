@@ -177,8 +177,8 @@ test("resident talk: speech bubbles in the world, then its settings and AI profi
     await waitForLabel(client, /^Profile: Village scribe$/, "the named profile was saved");
     await expect.poll(async () => {
       await frames(client, 3);
-      return (await screen.widgets(client)).some(widget => widget.label === "Key saved; leave blank to keep it"
-        || widget.tooltip === "Key saved; leave blank to keep it");
+      return (await screen.widgets(client)).some(widget => widget.label === "Leave blank to keep the saved key"
+        || widget.tooltip === "Leave blank to keep the saved key");
     }, { timeout: 8_000 }).toBe(true);
     await input.move(client, { x: 0, y: 0 });
     await run.shot(client, "08-profiles-editing", {

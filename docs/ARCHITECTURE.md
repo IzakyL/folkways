@@ -74,11 +74,11 @@ affects other systems through contributions.
 - **State is the world.** A facility judges itself only from the blocks and readings it involves. When they are
   missing or wrong it reports an `invalidReason`, submits no nodes and publishes no contributions, but stays
   registered and recovers once the cause is gone. A failed routine is resubmitted and replans from fresh readings.
-  Drawn facilities are removed only by explicit deletion on their card, by the assistant or by a script.
-- **Operators.** Besides the resident's vocation, a facility's work must pass two independent UUID whitelists,
+  Drawn facilities are removed only by explicit deletion on their card, by the AI agent or by a script.
+- **Operators.** Besides the resident's trade, a facility's work must pass two independent UUID whitelists,
   facility-to-resident and resident-to-facility; an empty list is unrestricted.
 - **Shapes and sources.** Players draw facilities as a block, point, route or area (`Claimed`); a `Delegation`
-  declares the kind and a `HoldingKind` supplies the gameplay. Facilities also come from player or assistant
+  declares the kind and a `HoldingKind` supplies the gameplay. Facilities also come from player or AI agent
   definitions (`DefinedFacilities`), blocks recognized as workstations (`Prefabs`) and entities or services such as
   minecarts, trains and build orders (`RuntimeFacilities`).
 - **Lanes and control writes.** Lanes come only from facilities, never from block layout, and control writes belong
@@ -150,7 +150,7 @@ can update incrementally instead of rescanning. Changes that are not block write
 
 Resident numbers change through `Effects`, a ledger of modifiers that each name their source. Mood, opinions and
 relationship standings are derived from current situations and remembered experiences; only experiences, family ties
-and two innate trait IDs are saved. Talk only renders these outcomes, drawing on recent events that domains record in
+and two trait IDs are saved. Talk only renders these outcomes, drawing on recent events that domains record in
 Core's in-memory `ColonyTopics` log.
 
 ### State tree and scripts
@@ -163,7 +163,7 @@ nodes/<name>        fields/<name>   residents/…   …
 ```
 
 Writes go into a `StateDraft` for preview and apply once confirmed; a `Scope` limits what may be written. The
-assistant's tools, buildings' `on_built` scripts and the Starlark runtime (`core/script`) all use this tree.
+agent's tools, buildings' `on_built` scripts and the Starlark runtime (`core/script`) all use this tree.
 
 ## Persistence
 

@@ -339,8 +339,8 @@ public final class MechanicsGameTests {
             helper.assertTrue(ScriptApi.help("guide:pastures", false, "fr_fr")
                     .equals(ScriptApi.help("guide:pastures", false, "en_us")), "unbundled languages use English");
             helper.assertTrue(english.contains("guide:groundwork-fallen-logs")
-                    && english.contains("guide:facilities — Assistant facilities")
-                    && chinese.contains("guide:facilities — 助手操作设施"), "gameplay and tool chapters share one index");
+                    && english.contains("guide:facilities — AI agent facilities")
+                    && chinese.contains("guide:facilities — AI 智能体操作设施"), "gameplay and tool chapters share one index");
             var source = Guide.split("# Guide\n\n## One\nfirst\n### Detail\nkept\n```md\n## Code\n```\n"
                     + "## Two\nsecond\n");
             helper.assertTrue(source.size() == 2 && source.getFirst().body().contains("## Code"),

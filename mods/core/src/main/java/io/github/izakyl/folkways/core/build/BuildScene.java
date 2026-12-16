@@ -80,7 +80,7 @@ public final class BuildScene {
         scene.idle(20);
         scene.overlay().showOutline(PonderPalette.GREEN, site, site, 200);
         scene.overlay().showText(90)
-            .text("Mark out a box or line, then right-click and choose Pattern.")
+            .text("Select an area or draw a path, then right-click and choose Pattern.")
             .pointAt(util.vector().topOf(MIDDLE, 0, LOW))
             .placeNearTarget()
             .attachKeyFrame();

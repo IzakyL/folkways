@@ -6,8 +6,8 @@ supplies and orders, and **Facilities** lists what the colony operates. Filter b
 facility to open its card. **Settings** groups colony-wide settings cards under **Colony**, **Industries**
 and **Trade tools**, followed by **Your preferences** and **Advanced**. **Lessons** contains Ponder tutorials.
 
-Sneak and scroll to choose a kind on the book toolbar. Use **Take in** to register individual blocks.
-For a zone, left-click opposite corners. For a path, left-click points in order. Right-click to finish
+Sneak and scroll to choose a kind on the book toolbar. Choose **Take in** and click individual blocks.
+To select an area, left-click opposite corners. To draw a path, left-click points in order. Right-click to finish
 the drawing and open its card. With the book in hand, right-click a held zone, path or block to reopen
 its card and change its settings.
 
@@ -152,7 +152,7 @@ in the multi-select popup and enter one total **Headcount**. Idle residents with
 assigned profile fill it automatically; zero headcount disables it. Sentries still need ranged
 profiles and safe standing capacity. The card shows staffed/desired counts and shortage reasons;
 a blocked route has **Retry route**. Valid incumbents stay, and vacant weapon stations fill
-before zones and routes. Residents collect their assigned equipment from registered storage.
+before zones and routes. Residents collect their assigned equipment from colony stores.
 The resident card shows their equipment.
 
 On the **Patrol** card under **Settings** → **Industries**, residents without a profile flee by default. The
@@ -278,10 +278,10 @@ a shrinking population pauses arrivals without removing existing animals.
 
 ## Composting
 
-Register an ordinary composter with **Take in** on the Colony Book toolbar.
-The colony keeps a default seed reserve of **64** before composting surplus seeds.
+Choose **Take in** on the Colony Book toolbar and click a composter.
+Farmers reserve seeds and saplings according to farm capacity and reserve settings.
 
-Only surplus seeds are available for composting. Sowing, reserved inputs and
+Only surplus seeds and saplings are available for composting. Sowing, reserved inputs and
 stock orders remain protected. Native composters work with Core and Vanilla;
 neither Cookery nor a straw hat is required. With Kaleidoscope Cookery
 installed, its planting materials participate in the same reserve system.
@@ -310,7 +310,7 @@ use the colony's stores to construct roads, arch bridges, walls, docks, mines,
 railways, arcades and terraced fields. Place whole buildings from the **Blueprints** page. With Create
 installed, a Create schematic can also be handed to the colony.
 
-The Assistant can read the marks you had in the Colony Book when you asked. A proposed build shows ghost
+The AI agent can read the marks you had in the Colony Book when you asked. A proposed build shows ghost
 blocks while you review the confirmation. Confirming files the order for the colony.
 
 To add your own patterns, structure pieces and blueprints, put them in the `<game>/folkways/` library folder
@@ -391,7 +391,7 @@ Pick **Damage control** on the Colony Book toolbar. Left-click two corners, then
 save the area and open its card. Right-click an existing protected area to reopen its card.
 
 The card contains **Put out fires**, **Restore missing blocks** and **Borrow and refill firefighting tools**. Repairs
-start disabled. Use **Reset baseline** while the whole area is loaded, then enable repairs. This button also records the
+start disabled. Use **Record baseline again** while the whole area is loaded, then enable repairs. This button also records the
 first baseline. Every damage-control area is surveyed, including old saves that previously disabled an area. The card's
 **Release** button deletes the area. To change the footprint, release it and draw a new area with its own
 baseline. The overhead action bar only saves or discards the drawing.

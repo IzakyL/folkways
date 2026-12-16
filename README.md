@@ -20,7 +20,7 @@ versions. Back up your world before trying a nightly build.
 
 ## What it does
 
-- **Mark the colony's blocks.** Left-click chests, beds and work stations with the Colony Book to register them.
+- **Mark the colony's blocks.** Left-click chests, beds and workstations with the Colony Book to take them into the colony.
 - **Rank trades, then let residents plan.** Set priorities on **Workforce**; the colony chooses tasks, supplies and
   the order of work.
 - **Lay out work areas.** Frame fields, pens and fisheries, choose crops and herd sizes, and draw patrol routes.
@@ -34,8 +34,8 @@ versions. Back up your world before trying a nightly build.
 - **Equip and defend.** Assign equipment profiles, staff patrol routes and sentry posts, or command residents and
   golems directly.
 - **Protect and restore buildings.** Damage-control areas put out fires and replace lost blocks from colony stores.
-- **Talk and ask.** With Talk, residents chat about what happened to them; with Assistant, a language model you
-  configure answers questions about the colony ([details](docs/INTEGRATIONS.md#colony-assistant)).
+- **Talk and ask.** With Talk, residents chat about what happened to them; with Assistant, an AI agent powered by a
+  large language model (LLM) can answer questions about the colony and adjust settings ([details](docs/INTEGRATIONS.md#ai-agent)).
 
 ## Mods
 
@@ -44,10 +44,10 @@ This repository builds five mods, one per directory under `mods/`. Each ships as
 
 | Mod                | Directory        | Also requires                                   | What it does                                                                                                                                                   |
 | ------------------ | ---------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Folkways Core      | `mods/core`      | —                                               | The colony engine: residents who plan their own work, their pathfinding, the Colony Book and panel, direct commands and squads, construction and blueprints |
+| Folkways Core      | `mods/core`      | —                                               | The colony engine: residents who plan their own work, their pathfinding, the Colony Book and panel, direct commands and squads, construction and blueprints    |
 | Folkways Vanilla   | `mods/vanilla`   | Core                                            | Residents and their trades among vanilla blocks: farming, herding, fishing, crafting, hauling; built-in building patterns; weapons, equipment and patrols      |
 | Folkways Airline   | `mods/airline`   | Core, Vanilla, Create 6.0.10–6.0.x, Sable 2.0.6 | Airport patterns, surveys, towers, runways, helipads, taxiways and stands, including moving airports on Sable structures                                      |
-| Folkways Assistant | `mods/assistant` | Core; install on both client and server         | An in-game chat assistant that reads your colony and answers questions through a language model you configure                                                 |
+| Folkways Assistant | `mods/assistant` | Core; install on both client and server         | An AI agent powered by a large language model (LLM) that checks colony status, answers questions and proposes changes                                          |
 | Folkways Talk      | `mods/talk`      | Core; install on both client and server         | Resident conversations grounded in colony life                                                                                                                 |
 
 Third-party integrations are built into Core and Vanilla; see [Integrations](docs/INTEGRATIONS.md). When upgrading
@@ -76,11 +76,11 @@ Core.
 
 1. Craft a **Colony Book** from one book.
 2. Right-click to open the colony panel and select **New Colony**.
-3. Left-click chests, beds and work stations with the book to register them.
+3. Left-click chests, beds and workstations with the book to take them into the colony.
 4. In Survival, stock food in a registered chest and leave a registered bed free. Newcomers arrive over time; click
    **Admit one** on **Workforce**. The page lists any unmet requirements.
-5. Sneak and scroll to turn the book to its next gesture: taking in, marking out a box or drawing a line. Mark out
-   two opposite corners of a plot, right-click and choose **Farm**; the farm's card opens to set it up.
+5. Sneak and scroll to switch between selecting objects, selecting an area and drawing a path. To select an area,
+   left-click two opposite corners, then right-click and choose **Farm** to open its card.
    Set **Bone meal per day** to let farmers fertilize growing crops, up to a daily limit for that plot.
 6. Press **V** for the view from above, where the book's tools are grouped by purpose. **Tab** switches between
    **Build** (settings and construction) and **Control** (commanding residents and facilities). Selecting a world
@@ -107,7 +107,7 @@ waypoint graph is drawn too. Only you see this, and disconnecting turns it off.
 
 ## More documentation
 
-- [Integrations](docs/INTEGRATIONS.md): about thirty supported mods, plus the Assistant and Talk.
+- [Integrations](docs/INTEGRATIONS.md): about thirty supported mods, plus Assistant and Talk.
 - [Data packs](docs/DATAPACKS.md): the `folkways/` library folder, data-pack registries, tags and config files.
 - [Contributing](docs/CONTRIBUTING.md): building from source ([development setup](docs/CONTRIBUTING.md#development-setup)),
   checks and pull requests.

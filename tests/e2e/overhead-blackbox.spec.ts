@@ -167,7 +167,7 @@ for (const stage of twins()) test(stage.title("view from above: the book's box g
     evidence.undone = (await screen.widgets(client)).map((widget: any) => widget.label);
     expect((await panelElements(client)).some(element => element.id === INSPECTOR && element.visible),
       "one point is not yet a line to set up").toBe(false);
-    expect(evidence.undone).toEqual(expect.arrayContaining(["Take back a step", "Discard"]));
+    expect(evidence.undone).toEqual(expect.arrayContaining(["Undo last step", "Discard"]));
     await screen.clickWidget(client, { label: "Discard" });
     await tick.sprint(server, 3);
     await frames(client, 4);

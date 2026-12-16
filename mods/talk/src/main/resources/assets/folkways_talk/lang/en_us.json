@@ -85,7 +85,7 @@
   "folkways.talk.settings.profile_none": "None (templates only)",
   "folkways.talk.settings.manage": "Manage AI profiles",
   "folkways.talk.profiles.title": "AI profiles",
-  "folkways.talk.profiles.notice": "Colony assistant and other mods that use jpi-mini share these profiles and API keys.",
+  "folkways.talk.profiles.notice": "The AI agent and other mods that use jpi-mini share these profiles and API keys.",
   "folkways.talk.profiles.editing": "Profile",
   "folkways.talk.profiles.empty": "No profiles yet.",
   "folkways.talk.profiles.provider": "Provider",

@@ -45,7 +45,7 @@ public final class SharedToolsScene {
         ItemStack book = PonderScenery.book(Shape.Gesture.POINT);
 
         scene.overlay().showControls(util.vector().topOf(rack), Pointing.DOWN, 65).leftClick().withItem(book);
-        scene.overlay().showText(95).text("Take in the rack as storage: two slots, one tool each. Overflow uses other storage.")
+        scene.overlay().showText(95).text("Take in the rack as a store. Its two slots hold one tool each. Extra tools go to other stores.")
             .pointAt(util.vector().topOf(rack)).placeNearTarget().attachKeyFrame();
         scene.idle(105);
 

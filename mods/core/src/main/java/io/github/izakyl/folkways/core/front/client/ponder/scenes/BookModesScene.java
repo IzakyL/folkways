@@ -78,7 +78,7 @@ public final class BookModesScene {
         scene.idle(30);
         scene.overlay()
             .showText(80)
-            .text("Sneak and scroll to switch between taking in, marking out and drawing lines.")
+            .text("Sneak and scroll to switch between selecting objects, selecting areas and drawing paths.")
             .pointAt(middle)
             .attachKeyFrame();
         scene.idle(90);
@@ -94,7 +94,7 @@ public final class BookModesScene {
         scene.overlay().showOutline(PonderPalette.WHITE, DRAFT, framed, 100);
         scene.overlay()
             .showText(80)
-            .text("Mark out a box by left-clicking opposite corners.")
+            .text("Left-click opposite corners to select an area.")
             .pointAt(util.vector().topOf(4, 0, 2))
             .placeNearTarget()
             .attachKeyFrame();
@@ -141,7 +141,7 @@ public final class BookModesScene {
         }
         scene.overlay()
             .showText(80)
-            .text("Drawing a line: left-click adds points; right-click sets the route's purpose.")
+            .text("Left-click to add points to the path. Right-click to choose its purpose.")
             .pointAt(stops.get(2))
             .placeNearTarget()
             .attachKeyFrame();
@@ -154,7 +154,7 @@ public final class BookModesScene {
         scene.idle(30);
         scene.overlay()
             .showText(70)
-            .text("Sneak and left-click to cancel the draft box or line.")
+            .text("Sneak and left-click to cancel the current area or path.")
             .pointAt(stops.get(3))
             .placeNearTarget()
             .attachKeyFrame();

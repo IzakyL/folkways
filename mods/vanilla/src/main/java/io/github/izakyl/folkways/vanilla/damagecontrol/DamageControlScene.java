@@ -49,7 +49,7 @@ public final class DamageControlScene {
             .attachKeyFrame();
         scene.idle(100);
         scene.overlay().showText(90)
-            .text("Reset saved layout before enabling repairs; hover markers for fires, damage and workers.")
+            .text("Select Record baseline again before enabling repairs. Hover over markers to see fires, damage and workers.")
             .pointAt(util.vector().centerOf(3, 2, 3))
             .placeNearTarget()
             .attachKeyFrame();
@@ -58,7 +58,7 @@ public final class DamageControlScene {
         scene.idle(30);
         scene.world().setBlock(util.grid().at(3, 2, 3), Blocks.OAK_PLANKS.defaultBlockState(), false);
         scene.overlay().showText(90)
-            .text("Containers, crops, fluids and machines are excluded. Player edits update the layout; environmental damage gets repaired.")
+            .text("Containers, crops, fluids and machines are excluded. Player edits update the baseline. Residents repair environmental damage.")
             .pointAt(util.vector().centerOf(3, 2, 3))
             .placeNearTarget()
             .attachKeyFrame();

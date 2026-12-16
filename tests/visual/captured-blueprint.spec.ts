@@ -155,24 +155,24 @@ test("capture place and build a scripted blueprint on camera", async ({}, testIn
     await waitForElement(client, { id: "folkways.blueprint.handoff.raise" }, { timeoutMs: 8_000 });
     await clickElement(client, { id: "folkways.blueprint.handoff.air" });
     await input.move(client, { x: 0, y: 0 });
-    expect(await buttonText(client, DAMAGE_CONTROL)).toBe("Auto damage control: On");
+    expect(await buttonText(client, DAMAGE_CONTROL)).toBe("Auto repair: On");
     await run.shot(client, "02b-handoff-damage-control-on", {
-      subject: "The blueprint handoff page: site name, air excavated, Auto damage control on, Confirm and Raise",
+      subject: "The blueprint handoff page: site name, air excavated, Auto repair on, Confirm and Raise",
       worldState: { damageControl: true },
       hard: true,
     });
     await clickElement(client, { id: DAMAGE_CONTROL });
     await frames(client, 3);
     await input.move(client, { x: 0, y: 0 });
-    expect(await buttonText(client, DAMAGE_CONTROL)).toBe("Auto damage control: Off");
+    expect(await buttonText(client, DAMAGE_CONTROL)).toBe("Auto repair: Off");
     await run.shot(client, "02c-handoff-damage-control-off", {
-      subject: "The blueprint handoff page with Auto damage control turned off",
+      subject: "The blueprint handoff page with Auto repair turned off",
       worldState: { damageControl: false },
       hard: true,
     });
     await clickElement(client, { id: DAMAGE_CONTROL });
     await frames(client, 3);
-    expect(await buttonText(client, DAMAGE_CONTROL)).toBe("Auto damage control: On");
+    expect(await buttonText(client, DAMAGE_CONTROL)).toBe("Auto repair: On");
     await clickElement(client, { id: "folkways.blueprint.handoff.raise" });
     await settlePanel(server, client);
 
