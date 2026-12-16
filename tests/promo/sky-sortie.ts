@@ -27,19 +27,6 @@ var signal = Controls.signal(level, at, args.string("part")).orElseThrow();
 
 export type Station = { colony: string; structure: string; label: string; index: number; part: string };
 
-/** Writes a station's control as its card would: a pulse, or a world point for a target. */
-export const SIGNAL = defineTask<Station & { value?: number[] }, string>({
-  name: "folkways.promo.sortie-signal", side: "server",
-  source: javaTask({
-    imports: [...ROOM_IMPORTS, "io.github.izakyl.folkways.core.facility.api.control.Value"],
-    body: STATION + `
-var point = args.value("value");
-Value value = point == null ? Value.PULSE : Value.of(((Number) ((List<?>) point).get(0)).doubleValue(),
-    ((Number) ((List<?>) point).get(1)).doubleValue(), ((Number) ((List<?>) point).get(2)).doubleValue());
-return signal.write(level, null, value).toString();`,
-  }),
-});
-
 /** A station's readings as text, keyed by name. */
 export const READ = defineTask<Station, Record<string, string>>({
   name: "folkways.promo.sortie-read", side: "server",
@@ -164,21 +151,6 @@ for (var tube : tubes) {
 }
 return out;`,
   }),
-});
-
-/** Whether each block still stands, by its id. */
-export const BLOCKS = defineTask<{ at: number[][] }, string[]>({
-  name: "folkways.promo.sortie-blocks", side: "server",
-  source: javaTask({ body: `
-var level = ctx.server().overworld();
-var out = new ArrayList<String>();
-for (var raw : Args.of(ctx).list("at")) {
-    var p = (List<?>) raw;
-    var state = level.getBlockState(new net.minecraft.core.BlockPos(((Number) p.get(0)).intValue(),
-        ((Number) p.get(1)).intValue(), ((Number) p.get(2)).intValue()));
-    out.add(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
-}
-return out;` }),
 });
 
 /** Puts the overhead camera at a point and angle; the view from above keeps it until the player pans. */
@@ -528,7 +500,7 @@ player.teleportTo(ctx.server().overworld(), args.number("x") + .5, args.number("
 return player.position().toString() + " riding=" + player.isPassenger();` }),
 });
 
-/** Count the camp's stock and the squad's own pack cells. */
+/** Count the stock in the loot area and the squad's own pack cells. */
 export const HOARD = defineTask<{ min: number[]; max: number[]; ids: string[] }, { chests: number; packs: number; free: number }>({
   name: "folkways.promo.sortie-hoard", side: "server",
   source: javaTask({ imports: ["net.minecraft.core.BlockPos", "net.minecraft.world.Container", "io.github.izakyl.folkways.core.resident.api.Bodies"], body: `

@@ -27,10 +27,6 @@ target = []
 path = "build/libs/folkways-assistant-*.jar"
 target = []
 
-[mods.folkways_hostile_camps]
-path = "build/libs/folkways-hostile-camps-*.jar"
-target = []
-
 [mods.kaleidoscope_cookery]
 url = "https://cdn.modrinth.com/data/v17FatAc/versions/g8w0b2ly/kaleidoscopecookery-1.6.0-neoforge%2Bmc1.21.1.jar"
 sha512 = "b562f73395f70d39fb26d89ca62a5b5cebe7d66b11e8930217f0daf03fdcea617629728f55e4c8ced690406204c44462a8a568e5c15f05f5940274904ce0b77f"
@@ -1160,7 +1156,6 @@ curios-liberate = { target = ["server", "client"] }
 geckolib = { target = ["server", "client"] }
 createbigcannons = { target = ["server", "client"] }
 ritchiesprojectilelib = { target = ["server", "client"] }
-folkways_hostile_camps = { target = ["server", "client"] }
 diorama = { target = ["client"] }
 
 [mods.diorama]
@@ -1188,7 +1183,7 @@ ritchiesprojectilelib = { target = ["server", "client"] }
 sable = { target = ["server", "client"] }
 create-aeronautics = { target = ["server", "client"] }
 
-# Per-player loot in camp chests (MIT).
+# Per-player loot containers (MIT).
 [mods.lootr]
 url = "https://cdn.modrinth.com/data/EltpO5cN/versions/SPOrIzX8/lootr-neoforge-1.21.1-1.11.38.127.jar"
 sha512 = "7496051c1ba98f8801b8eb81773d1baec16166c3d2c5682476bd6f9433f794095099cea609fd5610525edb7c450b1bacd0011a31763e91c77c9a0034c8245ca3"

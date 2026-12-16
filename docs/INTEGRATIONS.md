@@ -17,7 +17,7 @@ server and every client.
 | [Create Big Cannons](https://modrinth.com/mod/create-big-cannons) 5.11.7 | Core | Facility controls and readings for cannon mounts, autocannons and drop mortars |
 | Create: Liberate 26.2.607-fix1 | Vanilla | Optional equipment and effect pods |
 | [Create: Warnautics](https://modrinth.com/mod/create-warnautics) 1.1 (NeoForge 21.1.234+) | Vanilla | Its aerial bombs as Bomb Rack payloads |
-| [Lootr](https://modrinth.com/mod/lootr) 1.11.38 | — | Per-player loot in camp chests; no Folkways code involved |
+| [Lootr](https://modrinth.com/mod/lootr) 1.11.38 | Core | Core excludes Lootr containers from colony storage because their contents belong to individual players |
 | [Create: Radars](https://modrinth.com/mod/create-radars) 5.1.3, [CBC: Firepower Components](https://modrinth.com/mod/cbc-firepower-components) 0.4.4 | — | Tested companions for gun decks; no Folkways code involved |
 | [Sable](https://modrinth.com/mod/sable) | Core | Residents live and work aboard sub-levels such as Create Aeronautics ships |
 | [Let it Walk!](https://www.curseforge.com/minecraft/mc-mods/let-it-walk) [0.1.5,0.2) | Core | Walkers as facilities that residents drive to a picked spot |

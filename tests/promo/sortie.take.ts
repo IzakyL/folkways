@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 import { camera, input, screen, tick, world } from "@izakyl/blockwright-minecraft";
-import { fileURLToPath } from "node:url";
 import { clickElement, panelElements } from "../ldlib2";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { runColonyTask } from "../shared/colony/colony-tasks";
@@ -11,23 +10,22 @@ import { frames, safeAction, tryCommand } from "../shared/harness/bw-helpers";
 import { foundPromoColonyFast } from "./fast-setup";
 import { LABELS, LOOK_AT, ZOOM_BAR, ZOOM_BAR_ONLY, ZOOM_GLIDE, openOverheadMapped } from "./overhead-diorama";
 import { cinematicWorld, launchPromoPair, promoClip, sleepMs, take, type PromoPair } from "./promo-kit";
-import { campStatus, growCamp, postGuards, stageCamp, type Camp } from "./sky-camp";
 import { HELM_WATCH, inspectHelm, stageHelm } from "./sky-helm";
 import { QUIET_TOASTS } from "../shared/capture/ponder";
 import { seatSquad, stageRooms, stations, stockRooms } from "./sky-rooms";
 import { FLIGHT, stageDeckHands } from "./sky-ship";
 import { BOUNDS, SORTIE_SCENE as SCENE } from "./sky-zeppelin";
-import { BLOCKS, COMMAND, GROUND, GROUNDS, GUI_SCALE, SEAT, PICK, PODS, READ, REALMS, SIGNAL, SQUAD_STATE, STEER, RIDERS, CRATES, HOARD, STAND, UNITS, VIEW_GLIDE, GROUP_DIAG, fitView, hullBox, type View } from "./sky-sortie";
+import { COMMAND, GROUND, GROUNDS, GUI_SCALE, SEAT, PICK, PODS, READ, REALMS, SQUAD_STATE, STEER, RIDERS, CRATES, HOARD, STAND, UNITS, VIEW_GLIDE, GROUP_DIAG, fitView, hullBox, type View } from "./sky-sortie";
 
 // The sortie's body, all of it from the player's own view from above: Diorama's map of the region zooms down onto the
 // zeppelin, and from there every order goes through the view's own cards and clicks. The helm takes the ship to the
-// camp, the gun deck and the bomb bay strike it, the squad drops in its pods, attacks, packs the loot and
+// site, the gun deck and the bomb bay strike it, the squad drops in its pods, attacks, packs the loot and
 // is wound back aboard by the rescue winch. The cold open is sortie-section.take.ts.
 
 const ORIGIN = { x: -40, y: 128, z: 40 };
 // Open plains south of the lake, a short flight from the settlement.
-const CAMP = { x: 0, z: 96 };
-// Low enough for the winch and the pods, high enough for the gun to reach down at the camp. This is the hull's centre of
+const SITE = { x: 0, z: 96 };
+// Low enough for the winch and the pods, high enough for the gun to reach down at the site. This is the hull's centre of
 // mass, which the envelope lifts well above the gondola floor.
 const CRUISE = 119;
 // Where each station stands relative to the hull's pose, measured on the level hull.
@@ -38,26 +36,23 @@ const TUBE_Z = 5.9;
 const WINCH = { x: -7.4, z: -4.1 };
 // The middle of the keel corridor's floor in the gondola, relative to the hull's pose.
 const DECK = { x: 0.1, y: -9.8, z: 0.9 };
-// The view's usual angle: looking north, so the camp to the east of the ship reads left to right.
+// The view's usual angle: looking north, so the site to the east of the ship reads left to right.
 const YAW = 180;
 const PITCH = 54;
 // The GUI at scale 3 on the 1920 by 1080 window: the cards stay readable in the film.
 const GUI = { width: 640, height: 360 };
-// The seeds the camp grows its two stages from.
-const CAMP_SEEDS = [11, 12];
 // GLFW's 1 key: the first group card.
 const KEY_1 = 49;
 
 type Vec = { x: number; y: number; z: number };
 
-test("the airship raids a hostile camp, every order given from the view from above", async ({}, info) => {
+test("the airship raids a ground target, every order given from the view from above", async ({}, info) => {
   test.setTimeout(Math.max(info.timeout, 90 * 60_000));
   const run = take("sortie");
   let pair: PromoPair | undefined;
   try {
     pair = await launchPromoPair("sortie", {
       config: "blockwright.toml#promo-sortie",
-      files: { server: { "config/folkways_hostile_camps-server.toml": fileURLToPath(new URL("sortie-hostile-camps.toml", import.meta.url)) } },
     });
     const { server, client } = pair;
     const player = (await waitForGroundedPlayer(server)).name;
@@ -73,8 +68,6 @@ test("the airship raids a hostile camp, every order given from the view from abo
     await cinematicWorld(server);
     await command("difficulty normal");
     await command("gamerule showDeathMessages false");
-    // Camps only grow and reinforce while mobs may spawn.
-    await command("gamerule doMobSpawning true");
     await command("time set 6000");
     await command("gamemode creative " + player);
     await command("forceload add -96 -48 96 144");
@@ -92,7 +85,6 @@ test("the airship raids a hostile camp, every order given from the view from abo
     // The envelope makes this a large assembly, which outlasts a command's default timeout.
     await world.command(server, `sable assemble area ${corner(BOUNDS.min)} ${corner(BOUNDS.max)}`, { timeoutMs: 120_000 });
     const { structure } = await runColonyTask(server, FLIGHT, { colony_id, speed: 0 });
-    const camp = await stageCamp(server, colony_id, CAMP.x, CAMP.z);
     await advance(15);
     run.note("drives", await stageHelm(server, colony_id, ORIGIN, structure));
     run.note("rooms", await stageRooms(server, colony_id, ORIGIN, structure));
@@ -106,25 +98,15 @@ test("the airship raids a hostile camp, every order given from the view from abo
     run.note("squad", squad);
     const rooms = await stations(server, colony_id, structure);
     run.note("stations", rooms);
-    // The camp has grown its yard, watchtower and keep before the film starts.
-    // Seeded, so every take films the same camp and the squad's routes through it hold from one take to the next.
-    Object.assign(camp, await growCamp(server, camp.camp, CAMP_SEEDS[0]));
-    Object.assign(camp, await growCamp(server, camp.camp, CAMP_SEEDS[1]));
-    run.note("camp", camp);
-    const sites = camp.chests.slice(1).map(([x, y, z]) => [x + 2, y, z + 2]);
-    run.note("guards", await postGuards(server, sites.slice(0, 2)));
 
     const steer = (to: { x?: number; z?: number; helm?: boolean; height?: number }) =>
       server.run(STEER, { structure, ...to });
     const pose = () => steer({});
-    const signal = (label: string, index: number, part: string, value?: number[]) =>
-      server.run(SIGNAL, { colony: colony_id, structure, label, index, part, value });
     const read = (label: string, index: number, part: string) =>
       server.run(READ, { colony: colony_id, structure, label, index, part });
     const members = () => server.run(SQUAD_STATE, { colony: colony_id });
     // The squad's people as they stand, by id: a squad member is in it however its group reads.
     const people_ = async () => (await server.run(RIDERS, { colony: colony_id, ids: squadIds })).filter(p => p.alive);
-    const status = () => campStatus(server, camp.camp) as Promise<Camp>;
     const ground = (...at: number[][]) => server.run(GROUND, { at });
     const helm = () => inspectHelm(server, colony_id, structure);
     // Eases the hull to a station with the helm off; only for small corrections the helm leaves.
@@ -153,26 +135,14 @@ test("the airship raids a hostile camp, every order given from the view from abo
       await clickElement(client, { id });
       await input.move(client, { x: GUI.width - 6, y: GUI.height / 2 });
     };
-    const keep = () => camp.spawners.reduce((a, b) => (b[0] > a[0] ? b : a));
-    const hut = () => camp.spawners.reduce((a, b) => (b[0] < a[0] ? b : a));
-    // The camp's module boxes, as placed.
-    const moduleBoxes = () => camp.modules.map(text => Object.fromEntries(
-      [...text.matchAll(/(min|max)([XYZ])=(-?\d+)/g)].map(([, end, axis, value]) => [end + axis, Number(value)])));
-    const inModule = (x: number, z: number, margin = 0) => moduleBoxes().some(b =>
-      x >= b.minX - margin && x <= b.maxX + margin && z >= b.minZ - margin && z <= b.maxZ + margin);
-    // The grown camp's footprint: its modules land at random around the core, so later shots frame what is there.
-    const footprint = () => {
-      const boxes = camp.modules.map(text => Object.fromEntries(
-        [...text.matchAll(/(min|max)([XYZ])=(-?\d+)/g)].map(([, end, axis, value]) => [end + axis, Number(value)])));
-      const min = (key: string) => Math.min(...boxes.map(b => b[key]));
-      const max = (key: string) => Math.max(...boxes.map(b => b[key]));
-      const box = {
-        minX: min("minX"), minY: min("minY"), minZ: min("minZ"),
-        maxX: max("maxX"), maxY: max("maxY"), maxZ: max("maxZ"),
-      };
-      return { ...box, x: (box.minX + box.maxX) / 2, z: (box.minZ + box.maxZ) / 2 };
-    };
-    const strike = () => ({ x: keep()[0] - 60 - GUN.x, z: keep()[2] - GUN.z });
+    // TODO(sortie target) Replace the open plain with a defended site and stocked containers.
+    const { x, z } = SITE;
+    const y = await ground([x, z]);
+    const area = { x, z, minX: x - 12, maxX: x + 12, minZ: z - 12, maxZ: z + 12 };
+    const insideSite = (x: number, z: number, margin: number) =>
+      x >= area.minX - margin && x <= area.maxX + margin && z >= area.minZ - margin && z <= area.maxZ + margin;
+    const east = { x: x + 8, y, z };
+    const west = { x: x - 8, y, z };
 
     // A station inside the hull is picked with a small box dragged round where it stands: a box takes the facility
     // whose outline it covers most. Where that does not bring up its card, the card is brought up as the book's "show"
@@ -316,8 +286,8 @@ test("the airship raids a hostile camp, every order given from the view from abo
     await client.run(QUIET_TOASTS);
     await frames(client, 20);
 
-    // 01 The helm: select the hull and right-click the camp's plain. The view follows the hull as it flies.
-    const target = strike();
+    // 01 The helm: select the hull and right-click the plain. The view follows the hull as it flies.
+    const target = { x: east.x - 60 - GUN.x, z: east.z - GUN.z };
     run.note("staffed", await staff());
     await clip("helm", "Select the zeppelin, right-click where the helm should take it", 8, async () => {
       await view(fitView(hullBox(await pose()), YAW, 40, { left: .12, right: .88, top: .2, bottom: .85 }), 2.2);
@@ -325,7 +295,7 @@ test("the airship raids a hostile camp, every order given from the view from abo
       run.note("helm-order", await helmOrder(target));
       await sleepMs(2400);
     });
-    await clip("flight", "The helm flies the zeppelin to the camp; the view follows the selected hull", 16, async () => {
+    await clip("flight", "The helm flies the zeppelin to the site; the view follows the selected hull", 16, async () => {
       await sleepMs(300);
       await view({ ...shipView(await pose(), 110), pitch: 35 }, 3);
       await sleepMs(15500);
@@ -333,50 +303,47 @@ test("the airship raids a hostile camp, every order given from the view from abo
     run.note("helm-watch", await server.run(HELM_WATCH, {}));
     run.note("arrived", await arrive(target));
 
-    // 02 The gun deck: select it, pick the keep through the card's aim, then fire.
+    // 02 The gun deck: select it, pick the east side through the card's aim, then fire.
     {
       const at = await pose();
-      await view({ focus: { x: (at.x + GUN.x + keep()[0]) / 2, y: keep()[1], z: keep()[2] + 4 }, distance: 95, yaw: YAW, pitch: 50 });
+      await view({ focus: { x: (at.x + GUN.x + east.x) / 2, y: east.y, z: east.z + 4 }, distance: 95, yaw: YAW, pitch: 50 });
       await advance(20);
-      await clip("aim", "Select the gun deck, pick the keep through its card", 8, async () => {
+      await clip("aim", "Select the gun deck, pick the east side through its card", 8, async () => {
         await sleepMs(700);
         run.note("gun-select", await selectStation("gun_deck", 0, "folkways.card.target.aim"));
         await sleepMs(900);
         await clickElement(client, { id: "folkways.card.target.aim" });
         await sleepMs(700);
-        const k = keep();
-        await click(await project({ x: k[0], y: k[1], z: k[2] }));
+        await click(await project(east));
         await sleepMs(3500);
       });
       run.note("aim", await read("gun_deck", 0, "fire"));
       for (let i = 0; i < 30 && (await read("gun_deck", 0, "fire")).busy !== "Bool[on=false]"; i++) await advance(20);
-      await clip("fire", "Fire from the card; the shell lands on the keep", 7, async () => {
+      await clip("fire", "Fire from the card; the shell lands on the east side", 7, async () => {
         await sleepMs(900);
         await press("folkways.card.button.fire");
-        // Over to the keep to see the shell land, as a player would pan.
-        const k = keep();
-        await view({ focus: { x: k[0] - 6, y: k[1], z: k[2] }, distance: 55, yaw: YAW, pitch: 42 }, 1.6);
+        // Over to the east side to see the shell land, as a player would pan.
+        await view({ focus: { x: east.x - 6, y: east.y, z: east.z }, distance: 55, yaw: YAW, pitch: 42 }, 1.6);
         await sleepMs(5500);
       });
       run.note("fired", await read("gun_deck", 0, "fire"));
     }
 
-    // 03 The bomb bay: the helm brings the bay over the spawner hut, then the card releases the racks.
+    // 03 The bomb bay: the helm brings the bay over the west side, then the card releases the racks.
     {
-      const h = hut();
-      const over = { x: h[0] - RACK.x, z: h[2] - RACK.z };
+      const over = { x: west.x - RACK.x, z: west.z - RACK.z };
       run.note("staffed", await staff());
-      await clip("bomb-helm", "A helm order over the spawner hut", 6, async () => {
+      await clip("bomb-helm", "A helm order over the west side", 6, async () => {
         await view(fitView(hullBox(await pose()), YAW, 40, { left: .12, right: .88, top: .2, bottom: .85 }), 1.2);
         await sleepMs(1400);
         run.note("bomb-order", await helmOrder(over));
         await sleepMs(3500);
       });
-      run.note("over-hut", await arrive(over));
+      run.note("over-west", await arrive(over));
       const at = await pose();
-      await view({ focus: { x: h[0], y: h[1] + 8, z: h[2] }, distance: 70, yaw: YAW, pitch: 58 });
+      await view({ focus: { x: west.x, y: west.y + 8, z: west.z }, distance: 70, yaw: YAW, pitch: 58 });
       await advance(10);
-      await clip("bomb", "Select the bomb bay and release its racks over the hut", 8, async () => {
+      await clip("bomb", "Select the bomb bay and release its racks over the west side", 8, async () => {
         await sleepMs(700);
         run.note("bomb-select", await selectStation("bomb_bay", 0, "folkways.card.button.release"));
         await sleepMs(600);
@@ -385,27 +352,14 @@ test("the airship raids a hostile camp, every order given from the view from abo
         run.note("bomb-select-1", await selectStation("bomb_bay", 1, "folkways.card.button.release"));
         await sleepMs(500);
         await press("folkways.card.button.release");
-        // Down under the hull to watch the bombs land on the hut.
-        await view({ focus: { x: h[0], y: h[1] + 3, z: h[2] }, distance: 46, yaw: YAW, pitch: 28 }, 1.4);
+        // Down under the hull to watch the bombs land on the west side.
+        await view({ focus: { x: west.x, y: west.y + 3, z: west.z }, distance: 46, yaw: YAW, pitch: 28 }, 1.4);
         await sleepMs(4800);
       });
       run.note("bomb-at", at);
-      // The rest of the racks on what still stands, off camera, until both spawners are gone.
-      for (let i = 0; i < 6; i++) {
-        const left = await server.run(BLOCKS, { at: camp.spawners });
-        run.note("spawners", left);
-        if (left.every(id => id !== "minecraft:spawner")) break;
-        const standing = camp.spawners.find((_, n) => left[n] === "minecraft:spawner")!;
-        await moveTo(standing[0] - RACK.x - (i % 2) * 2, standing[2] - RACK.z);
-        await signal("bomb_bay", i % 2, "release");
-        await advance(100);
-        if (i === 3) await stockRooms(server, colony_id, structure, { shot: "createbigcannons:he_shell", count: 3 });
-      }
-      run.note("camp-after-bombs", await status());
     }
 
     // 04 The squad: a box round the pod bay picks the riders, and their card offers Launch.
-    const area = footprint();
     {
       const land = { x: Math.round(area.x), z: area.maxZ + 5 };
       await moveTo(land.x - TUBES[1], land.z - TUBE_Z);
@@ -452,7 +406,7 @@ test("the airship raids a hostile camp, every order given from the view from abo
       });
       run.note("landed", await people_());
       // The view orders only units in the commander's own realm: aboard, the riders; on the ground, the squad. The
-      // commander's body steps down to the plain north of the camp, out of the picture, to command the squad there.
+      // commander's body steps down to the plain north of the site, out of the picture, to command the squad there.
       const off = { x: Math.round(area.x) - 6, z: area.minZ - 34 };
       for (let i = 0; i < 5; i++) {
         run.note("stand", await server.run(STAND, { player, x: off.x, y: await ground([off.x, off.z]), z: off.z }));
@@ -462,9 +416,9 @@ test("the airship raids a hostile camp, every order given from the view from abo
       run.note("grounded", await server.run(REALMS, { player, colony: colony_id }));
     }
 
-    // The supply pod comes down on open ground north of the camp. The hull stands off there from the attack on, its
-    // shadow clear of the camp.
-    // A level, open patch (no trees: their leaves read as ground) just north of the camp.
+    // The supply pod comes down on open ground north of the site. The hull stands off there from the attack on, its
+    // shadow clear of the site.
+    // A level, open patch (no trees: their leaves read as ground) just north of the site.
     const crateSpot = await (async () => {
       const level = async (x: number, z: number) => {
         const cells: number[][] = [];
@@ -475,14 +429,14 @@ test("the airship raids a hostile camp, every order given from the view from abo
       for (const dz of [-8, -10, -12, -14, -16]) {
         for (const dx of [0, -4, 4, -8, 8, -12, 12]) {
           const at = { x: Math.round(area.x) + dx, z: area.minZ + dz };
-          if (!inModule(at.x, at.z, 3) && await level(at.x, at.z) === 0) return at;
+          if (!insideSite(at.x, at.z, 3) && await level(at.x, at.z) === 0) return at;
         }
       }
       return { x: Math.round(area.x), z: area.minZ - 12 };
     })();
     run.note("crate-spot", crateSpot);
 
-    // 05 Attack: the squad, out of its pods, takes the camp.
+    // 05 Attack: the squad, out of its pods, takes the site.
     {
       run.note("clear", await moveTo(crateSpot.x - TUBES[3], crateSpot.z - TUBE_Z));
       const people = await people_();
@@ -490,7 +444,7 @@ test("the airship raids a hostile camp, every order given from the view from abo
       await view(fitView([...people.map(p => ({ x: p.x, y: p.y, z: p.z })),
         { x: area.minX, y: floor, z: area.minZ }, { x: area.maxX, y: floor, z: area.maxZ }], YAW, 52,
         { left: .1, right: .7, top: .12, bottom: .88 }));
-      await clip("attack", "Attack with the squad's card, on the camp", 10, async () => {
+      await clip("attack", "Attack with the squad's card, on the site", 10, async () => {
         await sleepMs(800);
         if (!(await offered("folkways.rts.unit.attack"))) {
           await dragAround(people.map(p => ({ x: p.x, y: p.y + 1, z: p.z })));
@@ -498,18 +452,7 @@ test("the airship raids a hostile camp, every order given from the view from abo
         }
         await press("folkways.rts.unit.attack");
         await sleepMs(500);
-        // On open ground among the modules, not a roof the squad would climb onto.
-        let target = { x: Math.round(area.x), z: Math.round(area.z) };
-        search: for (let r = 0; r <= 12; r++) {
-          for (let dx = -r; dx <= r; dx++) for (const dz of [-r, r]) {
-            for (const [x, z] of [[target.x + dx, target.z + dz], [target.x + dz, target.z + dx]]) {
-              if (!inModule(x, z, 1) && x >= area.minX && x <= area.maxX && z >= area.minZ && z <= area.maxZ) {
-                target = { x, z };
-                break search;
-              }
-            }
-          }
-        }
+        const target = SITE;
         run.note("attack-at", target);
         await click(await project({ x: target.x, y: await ground([target.x, target.z]), z: target.z }));
         await sleepMs(1200);
@@ -529,12 +472,12 @@ test("the airship raids a hostile camp, every order given from the view from abo
       run.note("units-after-fight", await client.run(UNITS));
     }
 
-    // 06 Recall the squad and mark the camp for looting.
+    // 06 Recall the squad and mark the site for looting.
     const crateAt: Vec = await landing(3);
-    // The loot box: round the whole camp, two blocks out.
+    // The loot box: round the whole site, two blocks out.
     const loot = { minX: area.minX - 2, maxX: area.maxX + 2, minZ: area.minZ - 2, maxZ: area.maxZ + 2 };
     run.note("loot-box", loot);
-    const box = { min: [loot.minX, area.minY - 2, loot.minZ], max: [loot.maxX, area.maxY + 2, loot.maxZ], ids: squadIds };
+    const box = { min: [loot.minX, y - 2, loot.minZ], max: [loot.maxX, y + 2, loot.maxZ], ids: squadIds };
     const before = await server.run(HOARD, box);
     run.note("hoard-before", before);
     {
@@ -542,13 +485,13 @@ test("the airship raids a hostile camp, every order given from the view from abo
       Object.assign(crateAt, await landing(3));
       run.note("crate-landing", crateAt);
       const floor = await ground([area.x, area.z]);
-      // The camp and the ground where the crate will land, the hull standing off past the top of the picture.
-      const campAndCrate = [{ x: loot.minX, y: floor, z: loot.minZ }, { x: loot.maxX, y: floor, z: loot.maxZ },
+      // The site and the ground where the crate will land, the hull standing off past the top of the picture.
+      const siteAndCrate = [{ x: loot.minX, y: floor, z: loot.minZ }, { x: loot.maxX, y: floor, z: loot.maxZ },
         { x: loot.minX, y: floor, z: loot.maxZ }, { x: loot.maxX, y: floor, z: loot.minZ },
         { ...crateAt, x: crateAt.x - 2 }, { ...crateAt, x: crateAt.x + 2 }];
-      await view(fitView(campAndCrate, YAW, 58, { left: .1, right: .7, top: .14, bottom: .86 }));
+      await view(fitView(siteAndCrate, YAW, 58, { left: .1, right: .7, top: .14, bottom: .86 }));
       await advance(5);
-      await clip("loot", "Select the squad, Loot area, and click two opposite corners round the camp", 7, async () => {
+      await clip("loot", "Select the squad, Loot area, and click two opposite corners round the site", 7, async () => {
         await tick.freeze(server, true);
         await sleepMs(700);
         // The squad comes back from its group card, whole.
@@ -571,11 +514,11 @@ test("the airship raids a hostile camp, every order given from the view from abo
     // 07 Follow the squad from chest to chest as it fills its packs.
     {
       let looted = 0;
-      await clip("carry", "The squad packs the camp's loot, sped up", 12, async () => {
+      await clip("carry", "The squad packs the site's loot, sped up", 12, async () => {
         const start = Date.now();
         const squadNow = await people_();
         await view(fitView([...squadNow.map(p => ({ x: p.x, y: p.y, z: p.z })),
-          ...camp.chests.map(([x, y, z]) => ({ x, y, z }))], YAW, 50,
+          { x: area.minX, y, z: area.minZ }, { x: area.maxX, y, z: area.maxZ }], YAW, 50,
           { left: .1, right: .7, top: .14, bottom: .86 }), 1.5);
         let haul = await server.run(HOARD, box);
         let lastGain = 0;
@@ -593,7 +536,6 @@ test("the airship raids a hostile camp, every order given from the view from abo
       const after = await server.run(HOARD, box);
       run.note("looted-ticks", looted);
       run.note("hoard-after", after);
-      run.note("camp-after-loot", await status());
       run.note("squad-after-loot", await people_());
       run.note("group-after-loot", await server.run(GROUP_DIAG, { colony: colony_id, resident: squadIds[0] }).catch(e => String(e).slice(0, 400)));
       const taken = before.chests - after.chests;
@@ -607,7 +549,7 @@ test("the airship raids a hostile camp, every order given from the view from abo
       const floor = await ground([area.x, area.z]);
       const at = await pose();
       const tube = { x: at.x + TUBES[3], y: at.y + DECK.y + 1.5, z: at.z + TUBE_Z };
-      // Over the camp toward the hull beyond it: the tube, the ground under it and the camp's near edge in one picture.
+      // Over the site toward the hull beyond it: the tube, the ground under it and the site's near edge in one picture.
       await view(fitView([tube, { ...crateAt, x: crateAt.x - 4 }, { ...crateAt, x: crateAt.x + 4 },
         { x: area.minX, y: floor, z: area.minZ + 6 }, { x: area.maxX, y: floor, z: area.minZ + 6 }], YAW, 40,
         { left: .12, right: .7, top: .12, bottom: .88 }));
@@ -619,7 +561,7 @@ test("the airship raids a hostile camp, every order given from the view from abo
         await tick.freeze(server, false);
         await press("folkways.card.button.fire");
         // Down and round to the ground under the tube from the east, low and close enough that the crate reads as it
-        // lands, the camp behind it and the hull above the picture.
+        // lands, the site behind it and the hull above the picture.
         await view({ focus: { x: crateAt.x, y: crateAt.y + 1.5, z: crateAt.z + 2 }, distance: 20, yaw: 90, pitch: 16 }, 1.6);
         await sleepMs(4600);
       });
@@ -634,12 +576,12 @@ test("the airship raids a hostile camp, every order given from the view from abo
       const waiting = await people_();
       const centre = { x: waiting.reduce((t, p) => t + p.x, 0) / waiting.length,
         z: waiting.reduce((t, p) => t + p.z, 0) / waiting.length };
-      // The basket comes down near the squad on a patch of open, level ground clear of the camp.
+      // The basket comes down near the squad on a patch of open, level ground clear of the site.
       let drop = { x: Math.round(centre.x), z: Math.round(centre.z) + 5 };
       search: for (const r of [4, 6, 8, 10, 12, 14]) {
         for (const [dx, dz] of [[0, -1], [1, 0], [-1, 0], [1, -1], [-1, -1], [0, 1], [1, 1], [-1, 1]]) {
           const at = { x: Math.round(centre.x) + dx * r, z: Math.round(centre.z) + dz * r };
-          if (inModule(at.x, at.z, 4) || Math.hypot(at.x - crateAt.x, at.z - crateAt.z) < 4) continue;
+          if (insideSite(at.x, at.z, 4) || Math.hypot(at.x - crateAt.x, at.z - crateAt.z) < 4) continue;
           const cells: number[][] = [];
           for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) cells.push([at.x + i, at.z + j]);
           const heights = await Promise.all(cells.map(c => ground(c)));
@@ -711,18 +653,17 @@ test("the airship raids a hostile camp, every order given from the view from abo
       run.note("squad-end", await people_());
     }
 
-    // 09 The camp stands, battered and emptied, as the view pulls back over it and the zeppelin beyond.
+    // 09 Pull back over the site and the zeppelin beyond.
     {
       const floor = await ground([area.x, area.z]);
       await click({ x: GUI.width * .3, y: GUI.height * .72 });
       await view({ focus: { x: area.x, y: floor, z: area.z }, distance: 45, yaw: 0, pitch: 48 });
       await advance(5);
-      await clip("end", "The cleared camp still stands as the view pulls back", 9, async () => {
+      await clip("end", "The view pulls back over the site", 9, async () => {
         await sleepMs(400);
         await view({ focus: { x: area.x, y: floor + 14, z: area.z + 14 }, distance: 110, yaw: 20, pitch: 38 }, 7.8);
         await sleepMs(8400);
       });
-      run.note("camp-end", await status());
     }
     expect(true).toBe(true);
   } catch (error) {
