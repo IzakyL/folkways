@@ -33,7 +33,7 @@ class UpgradeBoundaryTests(unittest.TestCase):
     def source(self, relative, body):
         path = self.root / BASE / relative
         path.parent.mkdir(parents=True, exist_ok=True)
-        package = PACKAGE + "." + str(Path(relative).parent).replace("/", ".")
+        package = PACKAGE + "." + Path(relative).parent.as_posix().replace("/", ".")
         path.write_text(f"package {package};\n{body}\n")
         return path
 

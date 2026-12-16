@@ -78,7 +78,7 @@ def inventory(ref, namespaces):
                     if relative.startswith("textures/gui/sprites/") and relative.endswith(".png"):
                         ids.add(f"{owner}:{relative.removeprefix('textures/gui/sprites/')[:-4]}")
                 if kind == "data" and len(parts) > 1:
-                    resource = str(Path("/".join(parts[1:])).with_suffix(""))
+                    resource = Path("/".join(parts[1:])).with_suffix("").as_posix()
                     if path.suffix != ".star":
                         ids.add(f"{owner}:{resource}")
                     if parts[0] == "tags":

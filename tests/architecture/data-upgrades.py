@@ -82,7 +82,7 @@ def main():
         package = re.search(r"\bpackage\s+([\w.]+)\s*;", code).group(1)
         migration = "upgrade" in package.split(".") and not package.startswith(FRAMEWORK)
         component_codecs = package == "io.github.izakyl.folkways.core.upgrade" and path.name == "ComponentCodecs.java"
-        component_registry = str(path).endswith("/front/engine/registry/FolkwaysDataComponents.java")
+        component_registry = path.as_posix().endswith("/front/engine/registry/FolkwaysDataComponents.java")
         main_mod = bool(re.search(r"@Mod\s*\(", code))
         imports = re.findall(r"\bimport\s+(?:static\s+)?([\w.*]+)\s*;", code)
         for imported in imports:
@@ -106,9 +106,9 @@ def main():
             if (not migration and not main_mod and not adapter_reference and ".upgrade." in reference
                     and reference.startswith(OWN) and not reference.startswith(FRAMEWORK + ".")):
                 errors.append(f"{path}: business code references a migration: {reference}")
-        if migration and "implements Step" in code and not STEP.search(str(path)):
+        if migration and "implements Step" in code and not STEP.search(path.as_posix()):
             errors.append(f"{path}: step filenames must contain target: V3_Description.java")
-        match = STEP.search(str(path))
+        match = STEP.search(path.as_posix())
         if migration and match and not baseline < int(match[1]) <= current:
             errors.append(f"{path}: migration target outside ({baseline}, {current}]")
         target = re.search(r"int\s+target\s*\(\s*\)\s*\{\s*return\s+(\d+)\s*;", code)
@@ -119,13 +119,13 @@ def main():
 
     # Compare every release and master, not just the latest: deleted or renamed shipped steps must also fail.
     for tag in frozen_refs():
-        version_path = str(VERSION_PATH)
+        version_path = VERSION_PATH.as_posix()
         released = {relocate(name): name for name in git("ls-tree", "-r", "--name-only", tag, "mods").splitlines()}
         if version_path not in released:
             continue
         version_source = git("show", f"{tag}:{released[version_path]}")
         current = int(re.search(r"\bCURRENT\s*=\s*(\d+)", version_source)[1])
-        current_paths = [str(path) for path in Path("mods").glob("*/src/main/java/**/upgrade/V*.java")]
+        current_paths = [path.as_posix() for path in Path("mods").glob("*/src/main/java/**/upgrade/V*.java")]
         for name in sorted(set(released) | set(current_paths)):
             match = STEP.search(name)
             if "/upgrade/" in name and match and int(match[1]) <= current:
