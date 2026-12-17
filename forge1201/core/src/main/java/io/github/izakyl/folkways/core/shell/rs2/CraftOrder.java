@@ -68,6 +68,7 @@ final class CraftOrder implements TakeNode.Order {
             }
             var job = result.getTask();
             task = job.getId();
+            TaskCompletions.watch(task);
             startedAt = level.getGameTime();
             crafting.start(job);
             return Optional.empty();
@@ -92,7 +93,11 @@ final class CraftOrder implements TakeNode.Order {
         if (elapsed <= 1 || crafting.getTask(task) != null) {
             return Optional.empty();
         }
+        boolean completed = TaskCompletions.finish(task);
         task = null;
+        if (!completed) {
+            return refuse(CraftRefusals.RS2.canceled());
+        }
         // RS1 returns crafted products to the network. Move only this order's quantity into
         // persisted custody before letting the resident begin the trip to collect it.
         var network = device.get().storage();
@@ -119,6 +124,7 @@ final class CraftOrder implements TakeNode.Order {
     private void cancel() {
         output.release();
         if (task != null) {
+            TaskCompletions.finish(task);
             crafting.cancel(task);
             task = null;
         }

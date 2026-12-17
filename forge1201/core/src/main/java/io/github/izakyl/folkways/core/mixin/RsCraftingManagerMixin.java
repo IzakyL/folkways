@@ -5,6 +5,7 @@ import com.refinedmods.refinedstorage.api.autocrafting.ICraftingPatternContainer
 import com.refinedmods.refinedstorage.api.autocrafting.task.ICraftingTask;
 import io.github.izakyl.folkways.core.shell.crafting.NetworkTask;
 import io.github.izakyl.folkways.core.shell.rs2.ColonyCrafter;
+import io.github.izakyl.folkways.core.shell.rs2.TaskCompletions;
 import java.util.List;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
@@ -25,7 +26,11 @@ public abstract class RsCraftingManagerMixin {
         target = "Lcom/refinedmods/refinedstorage/api/autocrafting/task/ICraftingTask;update()Z"))
     private boolean folkways$commission(ICraftingTask task) {
         try (var scope = new NetworkTask(task.getId())) {
-            return task.update();
+            boolean done = task.update();
+            if (done) {
+                TaskCompletions.completed(task.getId());
+            }
+            return done;
         }
     }
 }
