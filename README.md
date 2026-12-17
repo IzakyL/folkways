@@ -51,6 +51,7 @@ Every extension requires Core; Airline also requires Vanilla.
 | Folkways Assistant | `mods/assistant` | Core; install on both client and server         | An in-game chat assistant that reads your colony and answers questions through a language model you configure                                                 |
 | Folkways Talk      | `mods/talk`      | Core; install on both client and server         | Resident conversations grounded in colony life                                                                                                                 |
 | Folkways: Hostile Camps | `mods/hostile_camps` | Core | Hostile camps near active colonies, with biome-specific patterns, three growth stages, spawners and loot |
+| [Lootr and When Dungeons Arise](docs/INTEGRATIONS.md#lootr) | External mods | Core | Use **Loot area** in a bandit village to collect the ordering player’s personal loot and mine spawners |
 
 Damage, nearby blasts and crew landings put a camp on alert and bring in reinforcements. Destroying the last
 spawner clears the camp and stops reinforcements. The ruins, blast craters and remaining loot stay in the world.

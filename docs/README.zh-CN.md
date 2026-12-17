@@ -41,6 +41,7 @@ Folkways 是面向 **Minecraft 1.21.1 / NeoForge** 的殖民地模组。
 | Folkways Assistant | `mods/assistant` | Core；客户端和服务器都需安装                      | 游戏内聊天助手，通过你配置的语言模型读取殖民地并回答问题                                   |
 | Folkways Talk      | `mods/talk`      | Core；客户端和服务器都需安装                      | 反映殖民地生活的居民对话                                                                   |
 | Folkways: Hostile Camps | `mods/hostile_camps` | Core | 活跃殖民地附近的敌对营地，按生物群系使用不同图纸，分三阶段扩建，含刷怪笼与战利品 |
+| [Lootr 与 When Dungeons Arise](INTEGRATIONS.zh-CN.md#lootr) | 外部模组 | Core | 在强盗村使用**搜刮区域**，小队会收取下令玩家的个人战利品并挖掉刷怪笼 |
 
 营地受损、附近发生爆炸或乘员在附近空降时，营地会进入警戒状态，持续派出援军。
 摧毁最后一个刷怪笼即可清剿营地，阻断援军。废墟、弹坑和剩余的战利品都会留在原地。
