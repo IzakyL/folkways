@@ -53,6 +53,9 @@ sharedReplaceIn "person/**/*.java", "player.registryAccess()", "player.level().r
 def plugin = "person/PersonPlugin.java"
 sharedReplaceIn plugin, "PersonBody.register(modBus);", ""
 sharedReplaceIn plugin, "modBus.addListener(PersonBody::createAttributes);", ""
+// Mod constructors run in parallel. Core has installed its services by the declaration event.
+sharedReplaceIn plugin, "PackKeeps.add(LivingContent::rations);", "modBus.addListener((Declaring event) -> PackKeeps.add(LivingContent::rations));"
+sharedReplaceIn plugin, "Shelves.register(ModelLibrary.SHELF, ModelLibrary.SKINS);", "modBus.addListener((Declaring event) -> Shelves.register(ModelLibrary.SHELF, ModelLibrary.SKINS));"
 ["Declaring", "Registering", "RegisteringUi"].each { type ->
     sharedReplaceIn plugin, "modBus.addListener(${type}.class, event ->", "modBus.addListener((${type} event) ->"
 }
