@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.vanilla.person;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.front.ForgePanel;
 import io.github.izakyl.folkways.core.front.engine.item.BookGestures;
 import io.github.izakyl.folkways.core.front.engine.item.ColonyBookItem;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
@@ -32,6 +33,10 @@ public final class Workshops {
     private static final String OWNER = SITES.toString();
 
     private Workshops() {
+    }
+
+    public static void registerTargets() {
+        ForgePanel.markTarget((level, pos) -> level.hasChunkAt(pos) && supported(level, site(level, pos)));
     }
 
     public static void commands(RegisterCommandsEvent event) {

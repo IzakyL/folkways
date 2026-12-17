@@ -83,6 +83,7 @@ public final class FolkwaysVanillaMod {
         MinecraftForge.EVENT_BUS.addListener(ForgeImmigration::bed);
         MinecraftForge.EVENT_BUS.addListener(ForgeImmigration::tick);
         MinecraftForge.EVENT_BUS.addListener(ForgeImmigration::removed);
+        Workshops.registerTargets();
         MinecraftForge.EVENT_BUS.addListener(Workshops::commands);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, Workshops::mark);
     }
