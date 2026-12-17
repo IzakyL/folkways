@@ -31,23 +31,22 @@ final class HoverCard {
         int y = Mth.clamp(mouseY + OFFSET, PADDING, Math.max(PADDING, graphics.guiHeight() - laid.height() - PADDING));
         graphics.fill(x - PADDING, y - PADDING, x + laid.width() + PADDING, y + laid.height() + PADDING, BED);
         for (LookCardLayout.Piece piece : laid.pieces()) {
-            switch (piece) {
-                case LookCardLayout.Piece.Fill fill ->
-                    graphics.fill(x + fill.x0(), y + fill.y0(), x + fill.x1(), y + fill.y1(), fill.color());
-                case LookCardLayout.Piece.Icon icon ->
-                    graphics.blitSprite(icon.sprite(), x + icon.x(), y + icon.y(), icon.width(), icon.height());
-                case LookCardLayout.Piece.Item item -> {
-                    float scale = item.size() / 16.0F;
-                    graphics.pose().pushPose();
-                    graphics.pose().translate(x + item.x(), y + item.y(), 0.0F);
-                    graphics.pose().scale(scale, scale, 1.0F);
-                    graphics.renderItem(item.stack(), 0, 0);
-                    graphics.pose().popPose();
-                }
-                case LookCardLayout.Piece.Text text ->
-                    graphics.drawString(minecraft.font, text.text(), x + text.x(), y + text.y(), text.color(), false);
-                // In front of the item, as a slot lifts its count.
-                case LookCardLayout.Piece.Count count -> Signs.drawCount(graphics, minecraft.font, count.text(),
+            if (piece instanceof LookCardLayout.Piece.Fill fill) {
+                graphics.fill(x + fill.x0(), y + fill.y0(), x + fill.x1(), y + fill.y1(), fill.color());
+            } else if (piece instanceof LookCardLayout.Piece.Icon icon) {
+                graphics.blitSprite(icon.sprite(), x + icon.x(), y + icon.y(), icon.width(), icon.height());
+            } else if (piece instanceof LookCardLayout.Piece.Item item) {
+                float scale = item.size() / 16.0F;
+                graphics.pose().pushPose();
+                graphics.pose().translate(x + item.x(), y + item.y(), 0.0F);
+                graphics.pose().scale(scale, scale, 1.0F);
+                graphics.renderItem(item.stack(), 0, 0);
+                graphics.pose().popPose();
+            } else if (piece instanceof LookCardLayout.Piece.Text text) {
+                graphics.drawString(minecraft.font, text.text(), x + text.x(), y + text.y(), text.color(), false);
+                    // In front of the item, as a slot lifts its count.
+            } else if (piece instanceof LookCardLayout.Piece.Count count) {
+                Signs.drawCount(graphics, minecraft.font, count.text(),
                     x + count.x(), y + count.y(), count.color(), 200.0F);
             }
         }

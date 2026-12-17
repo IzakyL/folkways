@@ -434,12 +434,18 @@ public final class DraftPanel {
         private final UIElement row = Rows.row();
 
         private Knob(Schema.Setting setting) {
-            UIElement control = switch (setting) {
-                case Schema.Setting.Flag flag -> box(flag);
-                case Schema.Setting.Count count -> number(count);
-                case Schema.Setting.Choice choice -> one(choice);
-                case Schema.Setting.Items items -> any(items);
-            };
+            UIElement control;
+            if (setting instanceof Schema.Setting.Flag flag) {
+                control = box(flag);
+            } else if (setting instanceof Schema.Setting.Count count) {
+                control = number(count);
+            } else if (setting instanceof Schema.Setting.Choice choice) {
+                control = one(choice);
+            } else if (setting instanceof Schema.Setting.Items items) {
+                control = any(items);
+            } else {
+                throw new IllegalStateException("Unexpected setting: " + setting);
+            }
             Tokens.name(control, TOKEN + ".knob." + setting.key());
             ItemStack icon = stackOf(setting.icon());
             if (!icon.isEmpty()) {

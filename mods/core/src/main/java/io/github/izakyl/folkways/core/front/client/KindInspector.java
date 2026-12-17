@@ -267,16 +267,20 @@ final class KindInspector {
             row.addChildren(Rows.icon(icon));
         }
         row.addChildren(Rows.name(setting.name()));
-        UIElement control = switch (setting) {
-            case Schema.Setting.Flag flag -> flag(flag);
-            case Schema.Setting.Count count -> count(count);
-            case Schema.Setting.Choice choice -> choice(choice);
-            case Schema.Setting.Items ignored -> {
-                Label later = Rows.value(Component.translatable(TOKEN + ".on_card"));
-                later.textStyle(style -> style.textColor(Rows.QUIET));
-                yield later;
-            }
-        };
+        UIElement control;
+        if (setting instanceof Schema.Setting.Flag flag) {
+            control = flag(flag);
+        } else if (setting instanceof Schema.Setting.Count count) {
+            control = count(count);
+        } else if (setting instanceof Schema.Setting.Choice choice) {
+            control = choice(choice);
+        } else if (setting instanceof Schema.Setting.Items ignored) {
+            Label later = Rows.value(Component.translatable(TOKEN + ".on_card"));
+            later.textStyle(style -> style.textColor(Rows.QUIET));
+            control = later;
+        } else {
+            throw new IllegalStateException("Unexpected setting: " + setting);
+        }
         Tokens.name(control, TOKEN + ".setting." + setting.key());
         return row.addChildren(control);
     }

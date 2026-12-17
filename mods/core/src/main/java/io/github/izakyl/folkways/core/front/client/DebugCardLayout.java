@@ -91,17 +91,18 @@ final class DebugCardLayout {
     }
 
     private void row(ColonyLookCard.Row row) {
-        switch (row) {
-            case ColonyLookCard.Row.Text text -> text(Component.literal(text.text()), text.color());
-            case ColonyLookCard.Row.Goods goods -> {
-                List<Sign> signs = new ArrayList<>();
-                for (int index = 0; index < goods.stacks().size(); index++) {
-                    signs.add(new Sign.Ware(goods.stacks().get(index), goods.counts().get(index)));
-                }
-                signs(signs, 0);
+        if (row instanceof ColonyLookCard.Row.Text text) {
+            text(Component.literal(text.text()), text.color());
+        } else if (row instanceof ColonyLookCard.Row.Goods goods) {
+            List<Sign> signs = new ArrayList<>();
+            for (int index = 0; index < goods.stacks().size(); index++) {
+                signs.add(new Sign.Ware(goods.stacks().get(index), goods.counts().get(index)));
             }
-            case ColonyLookCard.Row.Signs signs -> signs(signs.signs(), 0);
-            default -> picture(LookCardLayout.of(font, List.of(row)));
+            signs(signs, 0);
+        } else if (row instanceof ColonyLookCard.Row.Signs signs) {
+            signs(signs.signs(), 0);
+        } else {
+            picture(LookCardLayout.of(font, List.of(row)));
         }
     }
 
@@ -159,16 +160,16 @@ final class DebugCardLayout {
             graphics.pose().translate(0, picture.y(), 0);
             graphics.pose().scale(picture.scale(), picture.scale(), 1.0F);
             for (var piece : picture.laid().pieces()) {
-                switch (piece) {
-                    case LookCardLayout.Piece.Text text ->
-                        graphics.drawString(font, text.text(), text.x(), text.y(), text.color());
-                    case LookCardLayout.Piece.Fill fill ->
-                        graphics.fill(fill.x0(), fill.y0(), fill.x1(), fill.y1(), fill.color());
-                    case LookCardLayout.Piece.Icon icon ->
-                        graphics.blitSprite(icon.sprite(), icon.x(), icon.y(), icon.width(), icon.height());
-                    case LookCardLayout.Piece.Item item -> graphics.renderItem(item.stack(), item.x(), item.y());
-                    case LookCardLayout.Piece.Count count ->
-                        Signs.drawCount(graphics, font, count.text(), count.x(), count.y(), count.color(), 200.0F);
+                if (piece instanceof LookCardLayout.Piece.Text text) {
+                    graphics.drawString(font, text.text(), text.x(), text.y(), text.color());
+                } else if (piece instanceof LookCardLayout.Piece.Fill fill) {
+                    graphics.fill(fill.x0(), fill.y0(), fill.x1(), fill.y1(), fill.color());
+                } else if (piece instanceof LookCardLayout.Piece.Icon icon) {
+                    graphics.blitSprite(icon.sprite(), icon.x(), icon.y(), icon.width(), icon.height());
+                } else if (piece instanceof LookCardLayout.Piece.Item item) {
+                    graphics.renderItem(item.stack(), item.x(), item.y());
+                } else if (piece instanceof LookCardLayout.Piece.Count count) {
+                    Signs.drawCount(graphics, font, count.text(), count.x(), count.y(), count.color(), 200.0F);
                 }
             }
             graphics.pose().popPose();

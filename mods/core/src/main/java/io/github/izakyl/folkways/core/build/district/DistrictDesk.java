@@ -141,32 +141,27 @@ final class DistrictDesk {
             }
             entry.add("offered", offered);
             entry.addProperty("icon", setting.icon().toString());
-            switch (setting) {
-                case Schema.Setting.Flag flag -> {
-                    entry.addProperty("type", "flag");
-                    entry.addProperty("default", flag.byDefault());
-                }
-                case Schema.Setting.Count count -> {
-                    entry.addProperty("type", "count");
-                    entry.addProperty("min", count.min());
-                    entry.addProperty("max", count.max());
-                    entry.addProperty("default", count.byDefault());
-                }
-                case Schema.Setting.Choice choice -> {
-                    entry.addProperty("type", "choice");
-                    JsonArray options = new JsonArray();
-                    choice.options().forEach(option -> options.add(option.toString()));
-                    entry.add("options", options);
-                    entry.addProperty("default", choice.byDefault().toString());
-                }
-                case Schema.Setting.Items items -> {
-                    entry.addProperty("type", "items");
-                    JsonArray held = new JsonArray();
-                    items.byDefault().stream().map(ItemFilter::write).forEach(held::add);
-                    entry.add("default", held);
-                    entry.addProperty("single", items.single());
-                    entry.addProperty("blocks", items.blocks());
-                }
+            if (setting instanceof Schema.Setting.Flag flag) {
+                entry.addProperty("type", "flag");
+                entry.addProperty("default", flag.byDefault());
+            } else if (setting instanceof Schema.Setting.Count count) {
+                entry.addProperty("type", "count");
+                entry.addProperty("min", count.min());
+                entry.addProperty("max", count.max());
+                entry.addProperty("default", count.byDefault());
+            } else if (setting instanceof Schema.Setting.Choice choice) {
+                entry.addProperty("type", "choice");
+                JsonArray options = new JsonArray();
+                choice.options().forEach(option -> options.add(option.toString()));
+                entry.add("options", options);
+                entry.addProperty("default", choice.byDefault().toString());
+            } else if (setting instanceof Schema.Setting.Items items) {
+                entry.addProperty("type", "items");
+                JsonArray held = new JsonArray();
+                items.byDefault().stream().map(ItemFilter::write).forEach(held::add);
+                entry.add("default", held);
+                entry.addProperty("single", items.single());
+                entry.addProperty("blocks", items.blocks());
             }
             settings.add(entry);
         }

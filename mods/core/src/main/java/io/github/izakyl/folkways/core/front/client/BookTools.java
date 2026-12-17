@@ -148,19 +148,25 @@ public final class BookTools {
         }
 
         int most() {
-            return switch (delegation.shape()) {
-                case Shape.Volume volume -> volume.maxCells();
-                case Shape.Path path -> path.maxPoints();
-                default -> Integer.MAX_VALUE;
-            };
+            var shape = delegation.shape();
+            if (shape instanceof Shape.Volume volume) {
+                return volume.maxCells();
+            } else if (shape instanceof Shape.Path path) {
+                return path.maxPoints();
+            } else {
+                return Integer.MAX_VALUE;
+            }
         }
 
         Component limit() {
-            return switch (delegation.shape()) {
-                case Shape.Volume volume -> Component.translatable("folkways.zoneconfig.cells", volume.maxCells());
-                case Shape.Path path -> Component.translatable("folkways.zoneconfig.points", path.maxPoints());
-                default -> Component.empty();
-            };
+            var shape = delegation.shape();
+            if (shape instanceof Shape.Volume volume) {
+                return Component.translatable("folkways.zoneconfig.cells", volume.maxCells());
+            } else if (shape instanceof Shape.Path path) {
+                return Component.translatable("folkways.zoneconfig.points", path.maxPoints());
+            } else {
+                return Component.empty();
+            }
         }
     }
 
@@ -537,16 +543,14 @@ public final class BookTools {
         Entry entry = found.get();
         target = entry.key();
         lastIn.put(entry.category().id(), entry.key());
-        switch (entry) {
-            // A kind is set in its inspector first, and handed over from there.
-            case Kind kind -> {
-                KindInspector.open(kind);
-                handedAt = Util.getMillis();
-            }
-            case Offer offer -> draft.get().offer(offer.idFor(gesture()), offer.name());
-            case Pointing ignored -> {
-                return false;
-            }
+        // A kind is set in its inspector first, and handed over from there.
+        if (entry instanceof Kind kind) {
+            KindInspector.open(kind);
+            handedAt = Util.getMillis();
+        } else if (entry instanceof Offer offer) {
+            draft.get().offer(offer.idFor(gesture()), offer.name());
+        } else if (entry instanceof Pointing ignored) {
+            return false;
         }
         return true;
     }

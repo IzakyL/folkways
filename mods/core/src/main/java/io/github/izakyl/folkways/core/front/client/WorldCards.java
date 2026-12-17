@@ -218,12 +218,16 @@ final class WorldCards {
         if (card.look().fixed() || card.rows().isEmpty()) {
             return card.anchor().toString();
         }
-        return switch (card.rows().getFirst()) {
-            case Row.Text title -> title.text();
-            case Row.Signs title when !title.signs().isEmpty()
-                && title.signs().getFirst() instanceof Signs.Sign.Word name -> name.text();
-            default -> card.anchor().toString();
-        };
+        var first = card.rows().getFirst();
+        if (first instanceof Row.Text title) {
+            return title.text();
+        } else if (first instanceof Row.Signs title
+            && !title.signs().isEmpty()
+                && title.signs().getFirst() instanceof Signs.Sign.Word name) {
+            return name.text();
+        } else {
+            return card.anchor().toString();
+        }
     }
 
     /**
@@ -366,29 +370,28 @@ final class WorldCards {
         }
 
         for (LookCardLayout.Piece piece : laid.pieces()) {
-            switch (piece) {
-                case LookCardLayout.Piece.Fill fill ->
-                    sprite(minecraft, buffers, matrix, GaugeIcons.FILL, fill.x0(), fill.y0(), fill.x1(), fill.y1(),
-                        fill.color());
-                case LookCardLayout.Piece.Icon icon ->
-                    sprite(minecraft, buffers, matrix, icon.sprite(), icon.x(), icon.y(), icon.x() + icon.width(),
-                        icon.y() + icon.height(), -1);
-                case LookCardLayout.Piece.Item item -> drawItem(minecraft, poseStack, buffers, item);
-                case LookCardLayout.Piece.Text text ->
-                    font.drawInBatch(text.text(), text.x(), text.y(),
-                        text.color() == ColonyLookCard.TEXT_COLOR ? ink.bodyColor() : text.color(), false, matrix,
-                        buffers, Font.DisplayMode.POLYGON_OFFSET, 0, LightTexture.FULL_BRIGHT);
-                case LookCardLayout.Piece.Count count -> {
-                    // Small in the item's corner and in front of it, as a slot draws its count over the stack.
-                    poseStack.pushPose();
-                    poseStack.translate(count.x() + Signs.countLeft(font, count.text(), COUNT_SCALE),
-                        count.y() + Signs.countTop(COUNT_SCALE), ITEM_LIFT + ITEM_DEPTH);
-                    poseStack.scale(COUNT_SCALE, COUNT_SCALE, 1.0F);
-                    font.drawInBatch(count.text(), 0, 0, count.color(), true,
-                        poseStack.last().pose(), buffers, Font.DisplayMode.POLYGON_OFFSET, 0,
-                        LightTexture.FULL_BRIGHT);
-                    poseStack.popPose();
-                }
+            if (piece instanceof LookCardLayout.Piece.Fill fill) {
+                sprite(minecraft, buffers, matrix, GaugeIcons.FILL, fill.x0(), fill.y0(), fill.x1(), fill.y1(),
+                    fill.color());
+            } else if (piece instanceof LookCardLayout.Piece.Icon icon) {
+                sprite(minecraft, buffers, matrix, icon.sprite(), icon.x(), icon.y(), icon.x() + icon.width(),
+                    icon.y() + icon.height(), -1);
+            } else if (piece instanceof LookCardLayout.Piece.Item item) {
+                drawItem(minecraft, poseStack, buffers, item);
+            } else if (piece instanceof LookCardLayout.Piece.Text text) {
+                font.drawInBatch(text.text(), text.x(), text.y(),
+                    text.color() == ColonyLookCard.TEXT_COLOR ? ink.bodyColor() : text.color(), false, matrix,
+                    buffers, Font.DisplayMode.POLYGON_OFFSET, 0, LightTexture.FULL_BRIGHT);
+            } else if (piece instanceof LookCardLayout.Piece.Count count) {
+                // Small in the item's corner and in front of it, as a slot draws its count over the stack.
+                poseStack.pushPose();
+                poseStack.translate(count.x() + Signs.countLeft(font, count.text(), COUNT_SCALE),
+                    count.y() + Signs.countTop(COUNT_SCALE), ITEM_LIFT + ITEM_DEPTH);
+                poseStack.scale(COUNT_SCALE, COUNT_SCALE, 1.0F);
+                font.drawInBatch(count.text(), 0, 0, count.color(), true,
+                    poseStack.last().pose(), buffers, Font.DisplayMode.POLYGON_OFFSET, 0,
+                    LightTexture.FULL_BRIGHT);
+                poseStack.popPose();
             }
         }
         poseStack.popPose();

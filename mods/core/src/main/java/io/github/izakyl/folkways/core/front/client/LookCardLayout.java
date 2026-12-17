@@ -75,14 +75,23 @@ final class LookCardLayout {
         int leftWidth = 0;
         int leftHeight = 0;
         for (Row row : words) {
-            leftWidth = Math.max(leftWidth, switch (row) {
-                case Row.Text text -> font.width(text.text());
-                case Row.Goods goods -> goodsWidth(font, goods);
-                case Row.Grid grid -> gridWidth(font, grid);
-                case Row.Signs signs -> Signs.lay(font, signs.signs()).width();
-                case Row.Bar bar -> 0;
-                case Row.Gauge gauge -> throw new IllegalStateException("gauges go on the right");
-            });
+            int width;
+            if (row instanceof Row.Text text) {
+                width = font.width(text.text());
+            } else if (row instanceof Row.Goods goods) {
+                width = goodsWidth(font, goods);
+            } else if (row instanceof Row.Grid grid) {
+                width = gridWidth(font, grid);
+            } else if (row instanceof Row.Signs signs) {
+                width = Signs.lay(font, signs.signs()).width();
+            } else if (row instanceof Row.Bar bar) {
+                width = 0;
+            } else if (row instanceof Row.Gauge gauge) {
+                throw new IllegalStateException("gauges go on the right");
+            } else {
+                throw new IllegalStateException("Unexpected row: " + row);
+            }
+            leftWidth = Math.max(leftWidth, width);
             leftHeight += pitch(row);
         }
         if (!words.isEmpty()) {
@@ -96,28 +105,23 @@ final class LookCardLayout {
         List<Piece> pieces = new ArrayList<>();
         int y = (height - leftHeight) / 2;
         for (Row row : words) {
-            switch (row) {
-                case Row.Text text -> {
-                    pieces.add(new Piece.Text(0, y, text.text(), text.color()));
-                    y += LINE_HEIGHT;
-                }
-                case Row.Bar bar -> {
-                    bar(pieces, 0, y, leftWidth, PROGRESS_HEIGHT, bar.fill(), PROGRESS_FILL, PROGRESS_TRACK);
-                    y += PROGRESS_ROW;
-                }
-                case Row.Goods goods -> {
-                    goods(pieces, font, goods, y);
-                    y += GOODS_ROW;
-                }
-                case Row.Grid grid -> {
-                    grid(pieces, font, grid, y);
-                    y += pitch(grid);
-                }
-                case Row.Signs signs -> {
-                    signs(pieces, font, signs, y);
-                    y += GOODS_ROW;
-                }
-                case Row.Gauge gauge -> throw new IllegalStateException("gauges go on the right");
+            if (row instanceof Row.Text text) {
+                pieces.add(new Piece.Text(0, y, text.text(), text.color()));
+                y += LINE_HEIGHT;
+            } else if (row instanceof Row.Bar bar) {
+                bar(pieces, 0, y, leftWidth, PROGRESS_HEIGHT, bar.fill(), PROGRESS_FILL, PROGRESS_TRACK);
+                y += PROGRESS_ROW;
+            } else if (row instanceof Row.Goods goods) {
+                goods(pieces, font, goods, y);
+                y += GOODS_ROW;
+            } else if (row instanceof Row.Grid grid) {
+                grid(pieces, font, grid, y);
+                y += pitch(grid);
+            } else if (row instanceof Row.Signs signs) {
+                signs(pieces, font, signs, y);
+                y += GOODS_ROW;
+            } else if (row instanceof Row.Gauge gauge) {
+                throw new IllegalStateException("gauges go on the right");
             }
         }
 
@@ -172,25 +176,39 @@ final class LookCardLayout {
     }
 
     private static int pitch(Row row) {
-        return switch (row) {
-            case Row.Text text -> LINE_HEIGHT;
-            case Row.Bar bar -> PROGRESS_ROW;
-            case Row.Goods goods -> GOODS_ROW;
-            case Row.Grid grid -> gridRows(grid) * GOODS_ROW;
-            case Row.Signs signs -> GOODS_ROW;
-            case Row.Gauge gauge -> GAUGE_PITCH;
-        };
+        if (row instanceof Row.Text text) {
+            return LINE_HEIGHT;
+        } else if (row instanceof Row.Bar bar) {
+            return PROGRESS_ROW;
+        } else if (row instanceof Row.Goods goods) {
+            return GOODS_ROW;
+        } else if (row instanceof Row.Grid grid) {
+            return gridRows(grid) * GOODS_ROW;
+        } else if (row instanceof Row.Signs signs) {
+            return GOODS_ROW;
+        } else if (row instanceof Row.Gauge gauge) {
+            return GAUGE_PITCH;
+        } else {
+            throw new IllegalStateException("Unexpected row: " + row);
+        }
     }
 
     private static int ink(Row row) {
-        return switch (row) {
-            case Row.Text text -> TEXT_INK;
-            case Row.Bar bar -> PROGRESS_HEIGHT;
-            case Row.Goods goods -> ITEM_SIZE;
-            case Row.Grid grid -> (gridRows(grid) - 1) * GOODS_ROW + ITEM_SIZE;
-            case Row.Signs signs -> Signs.HEIGHT;
-            case Row.Gauge gauge -> GaugeIcons.ICON;
-        };
+        if (row instanceof Row.Text text) {
+            return TEXT_INK;
+        } else if (row instanceof Row.Bar bar) {
+            return PROGRESS_HEIGHT;
+        } else if (row instanceof Row.Goods goods) {
+            return ITEM_SIZE;
+        } else if (row instanceof Row.Grid grid) {
+            return (gridRows(grid) - 1) * GOODS_ROW + ITEM_SIZE;
+        } else if (row instanceof Row.Signs signs) {
+            return Signs.HEIGHT;
+        } else if (row instanceof Row.Gauge gauge) {
+            return GaugeIcons.ICON;
+        } else {
+            throw new IllegalStateException("Unexpected row: " + row);
+        }
     }
 
     private static int goodsWidth(Font font, Row.Goods goods) {
@@ -244,13 +262,15 @@ final class LookCardLayout {
 
     private static void signs(List<Piece> pieces, Font font, Row.Signs signs, int y) {
         for (Signs.Placed placed : Signs.lay(font, signs.signs()).placed()) {
-            pieces.add(switch (placed) {
-                case Signs.Placed.Glyph glyph ->
-                    new Piece.Icon(glyph.x(), y + glyph.y(), glyph.width(), glyph.height(), Signs.onDark(glyph.sprite()));
-                case Signs.Placed.Item item -> new Piece.Item(item.x(), y + item.y(), ITEM_SIZE, item.stack());
-                case Signs.Placed.Text text -> new Piece.Text(text.x(), y + text.y(), text.text(), text.color());
-                case Signs.Placed.Count count -> new Piece.Count(count.x(), y + count.y(), count.text(), count.color());
-            });
+            if (placed instanceof Signs.Placed.Glyph glyph) {
+                pieces.add(new Piece.Icon(glyph.x(), y + glyph.y(), glyph.width(), glyph.height(), Signs.onDark(glyph.sprite())));
+            } else if (placed instanceof Signs.Placed.Item item) {
+                pieces.add(new Piece.Item(item.x(), y + item.y(), ITEM_SIZE, item.stack()));
+            } else if (placed instanceof Signs.Placed.Text text) {
+                pieces.add(new Piece.Text(text.x(), y + text.y(), text.text(), text.color()));
+            } else if (placed instanceof Signs.Placed.Count count) {
+                pieces.add(new Piece.Count(count.x(), y + count.y(), count.text(), count.color()));
+            }
         }
     }
 

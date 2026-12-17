@@ -44,11 +44,15 @@ final class ShapePicker {
 
     /** The element a candidate's row is named by, for whoever reads the screen. */
     static String token(BookTools.Entry entry) {
-        return TOKEN + "." + Tokens.of(switch (entry) {
-            case BookTools.Kind kind -> kind.delegation().id();
-            case BookTools.Offer offer -> offer.id();
-            case BookTools.Pointing ignored -> ResourceLocation.fromNamespaceAndPath("folkways_core", BookTools.POINT);
-        });
+        if (entry instanceof BookTools.Kind kind) {
+            return TOKEN + "." + Tokens.of(kind.delegation().id());
+        } else if (entry instanceof BookTools.Offer offer) {
+            return TOKEN + "." + Tokens.of(offer.id());
+        } else if (entry instanceof BookTools.Pointing ignored) {
+            return TOKEN + "." + Tokens.of(ResourceLocation.fromNamespaceAndPath("folkways_core", BookTools.POINT));
+        } else {
+            throw new IllegalStateException("Unexpected entry: " + entry);
+        }
     }
 
     private static UIElement body(Pane pane, Shape.Gesture gesture) {

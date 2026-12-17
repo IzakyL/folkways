@@ -264,14 +264,16 @@ public final class ColonyDebugState {
     }
 
     private static Vec3 position(Minecraft minecraft, DebugTarget endpoint, float partial) {
-        return switch (endpoint) {
-            case DebugTarget.Resident resident -> {
-                var entity = minecraft.level.getEntity(resident.entityId());
-                yield entity == null ? null : entity.getPosition(partial).add(0, entity.getBbHeight() * 0.5D, 0);
-            }
-            case DebugTarget.Block block -> Placed.at(minecraft.level, block.pos(), partial).centre();
-            case DebugTarget.None ignored -> null;
-        };
+        if (endpoint instanceof DebugTarget.Resident resident) {
+            var entity = minecraft.level.getEntity(resident.entityId());
+            return entity == null ? null : entity.getPosition(partial).add(0, entity.getBbHeight() * 0.5D, 0);
+        } else if (endpoint instanceof DebugTarget.Block block) {
+            return Placed.at(minecraft.level, block.pos(), partial).centre();
+        } else if (endpoint instanceof DebugTarget.None ignored) {
+            return null;
+        } else {
+            throw new IllegalStateException("Unexpected endpoint: " + endpoint);
+        }
     }
 
     @SubscribeEvent

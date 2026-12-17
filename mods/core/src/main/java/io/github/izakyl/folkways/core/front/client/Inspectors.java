@@ -53,10 +53,14 @@ final class Inspectors {
             this.title = title;
             this.height = height;
             this.body = body;
-            Optional<BlockPos> site = BookTools.shape().flatMap(shape -> switch (shape) {
-                case ZoneSelection.Marked box -> Optional.of(box.site());
-                case PathSelection.Drawn path -> Optional.of(path.site());
-                default -> Optional.empty();
+            Optional<BlockPos> site = BookTools.shape().flatMap(shape -> {
+                if (shape instanceof ZoneSelection.Marked box) {
+                    return Optional.of(box.site());
+                } else if (shape instanceof PathSelection.Drawn path) {
+                    return Optional.of(path.site());
+                } else {
+                    return Optional.empty();
+                }
             });
             var player = Minecraft.getInstance().player;
             spot = site.or(() -> player == null ? Optional.empty() : Aim.cell(player))

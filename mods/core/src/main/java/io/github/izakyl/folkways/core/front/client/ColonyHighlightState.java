@@ -442,23 +442,21 @@ public final class ColonyHighlightState {
     private static void drawPlacardFills(Level level, PoseStack poseStack, VertexConsumer fills,
             Vec3 camera, float partialTick) {
         for (Placard placard : Layer.WORKS.shown() ? PLACARDS : List.<Placard>of()) {
-            switch (placard.outline()) {
-                case Placard.Outline.Box box -> {
-                    AABB bounds = AABB.encapsulatingFullBlocks(box.min(), box.max());
-                    if (shownCentre(level, box.min(), bounds).distanceTo(camera) <= PLACARD_RANGE) {
-                        Placed.drawAt(level, poseStack, box.min(), partialTick, () ->
-                            LevelRenderer.addChainedFilledBoxVertices(poseStack, fills, bounds.minX, bounds.minY + 0.02D,
-                                bounds.minZ, bounds.maxX, bounds.minY + RIBBON_HEIGHT, bounds.maxZ,
-                                PLACARD_RGB[0], PLACARD_RGB[1], PLACARD_RGB[2], PLACARD_FILL));
-                    }
+            var outline = placard.outline();
+            if (outline instanceof Placard.Outline.Box box) {
+                AABB bounds = AABB.encapsulatingFullBlocks(box.min(), box.max());
+                if (shownCentre(level, box.min(), bounds).distanceTo(camera) <= PLACARD_RANGE) {
+                    Placed.drawAt(level, poseStack, box.min(), partialTick, () ->
+                        LevelRenderer.addChainedFilledBoxVertices(poseStack, fills, bounds.minX, bounds.minY + 0.02D,
+                            bounds.minZ, bounds.maxX, bounds.minY + RIBBON_HEIGHT, bounds.maxZ,
+                            PLACARD_RGB[0], PLACARD_RGB[1], PLACARD_RGB[2], PLACARD_FILL));
                 }
-                case Placard.Outline.Path path -> {
-                    for (BlockPos cell : ribbon(level, path.points())) {
-                        if (Placed.at(level, cell, partialTick).centre().distanceTo(camera) > PLACARD_RANGE) {
-                            continue;
-                        }
-                        ribbonCell(level, poseStack, fills, cell, PLACARD_RGB, RIBBON_FILL, partialTick);
+            } else if (outline instanceof Placard.Outline.Path path) {
+                for (BlockPos cell : ribbon(level, path.points())) {
+                    if (Placed.at(level, cell, partialTick).centre().distanceTo(camera) > PLACARD_RANGE) {
+                        continue;
                     }
+                    ribbonCell(level, poseStack, fills, cell, PLACARD_RGB, RIBBON_FILL, partialTick);
                 }
             }
         }
@@ -515,32 +513,30 @@ public final class ColonyHighlightState {
     private static void drawPlacardOutlines(Level level, PoseStack poseStack, VertexConsumer lines,
             Vec3 camera, float partialTick) {
         for (Placard placard : Layer.WORKS.shown() ? PLACARDS : List.<Placard>of()) {
-            switch (placard.outline()) {
-                case Placard.Outline.Box box -> {
-                    AABB bounds = AABB.encapsulatingFullBlocks(box.min(), box.max());
-                    if (shownCentre(level, box.min(), bounds).distanceTo(camera) <= PLACARD_RANGE) {
-                        Placed.drawAt(level, poseStack, box.min(), partialTick, () ->
-                            LevelRenderer.renderLineBox(poseStack, lines, bounds.inflate(0.02D),
-                                PLACARD_RGB[0], PLACARD_RGB[1], PLACARD_RGB[2], 1.0F));
-                    }
+            var outline = placard.outline();
+            if (outline instanceof Placard.Outline.Box box) {
+                AABB bounds = AABB.encapsulatingFullBlocks(box.min(), box.max());
+                if (shownCentre(level, box.min(), bounds).distanceTo(camera) <= PLACARD_RANGE) {
+                    Placed.drawAt(level, poseStack, box.min(), partialTick, () ->
+                        LevelRenderer.renderLineBox(poseStack, lines, bounds.inflate(0.02D),
+                            PLACARD_RGB[0], PLACARD_RGB[1], PLACARD_RGB[2], 1.0F));
                 }
-                case Placard.Outline.Path path -> {
-                    List<BlockPos> points = path.points();
-                    for (int at = 0; at < points.size(); at++) {
-                        BlockPos here = points.get(at);
-                        if (Placed.at(level, here, partialTick).centre().distanceTo(camera) > PLACARD_RANGE) {
-                            continue;
-                        }
-                        BlockPos before = at > 0 ? points.get(at - 1) : null;
-                        Placed.drawAt(level, poseStack, here, partialTick, () -> {
-                            LevelRenderer.renderLineBox(poseStack, lines, new AABB(here).inflate(0.02D),
-                                PLACARD_RGB[0], PLACARD_RGB[1], PLACARD_RGB[2], 1.0F);
-                            if (before != null && Placed.together(level, before, here)) {
-                                PathSelection.segment(poseStack, lines, surface(level, before),
-                                    surface(level, here), PLACARD_RGB, 1.0F);
-                            }
-                        });
+            } else if (outline instanceof Placard.Outline.Path path) {
+                List<BlockPos> points = path.points();
+                for (int at = 0; at < points.size(); at++) {
+                    BlockPos here = points.get(at);
+                    if (Placed.at(level, here, partialTick).centre().distanceTo(camera) > PLACARD_RANGE) {
+                        continue;
                     }
+                    BlockPos before = at > 0 ? points.get(at - 1) : null;
+                    Placed.drawAt(level, poseStack, here, partialTick, () -> {
+                        LevelRenderer.renderLineBox(poseStack, lines, new AABB(here).inflate(0.02D),
+                            PLACARD_RGB[0], PLACARD_RGB[1], PLACARD_RGB[2], 1.0F);
+                        if (before != null && Placed.together(level, before, here)) {
+                            PathSelection.segment(poseStack, lines, surface(level, before),
+                                surface(level, here), PLACARD_RGB, 1.0F);
+                        }
+                    });
                 }
             }
         }
@@ -592,13 +588,16 @@ public final class ColonyHighlightState {
             });
         }
         for (Placard placard : showWorkCards() ? PLACARDS : List.<Placard>of()) {
-            Vec3 anchor = switch (placard.outline()) {
-                case Placard.Outline.Box box -> {
-                    AABB bounds = AABB.encapsulatingFullBlocks(box.min(), box.max());
-                    yield new Vec3(bounds.getCenter().x, bounds.maxY + CARD_HEAD_ROOM, bounds.getCenter().z);
-                }
-                case Placard.Outline.Path path -> middleOf(path.points(), PATH_HEAD_ROOM);
-            };
+            var outline = placard.outline();
+            Vec3 anchor;
+            if (outline instanceof Placard.Outline.Box box) {
+                AABB bounds = AABB.encapsulatingFullBlocks(box.min(), box.max());
+                anchor = new Vec3(bounds.getCenter().x, bounds.maxY + CARD_HEAD_ROOM, bounds.getCenter().z);
+            } else if (outline instanceof Placard.Outline.Path path) {
+                anchor = middleOf(path.points(), PATH_HEAD_ROOM);
+            } else {
+                throw new IllegalStateException("Unexpected outline: " + outline);
+            }
             card(anchor, placard.lines(), camera);
         }
     }

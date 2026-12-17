@@ -46,12 +46,18 @@ final class DistrictKnobs {
         for (Schema.Setting setting : settings.schema().settings()) {
             Face face = settings.faces().getOrDefault(setting.key(), Face.plain());
             UIElement row = Rows.row();
-            UIElement control = switch (setting) {
-                case Schema.Setting.Flag flag -> flag(flag, values, changed);
-                case Schema.Setting.Count count -> count(count, values, changed);
-                case Schema.Setting.Choice choice -> choice(choice, face, values, changed, opened);
-                case Schema.Setting.Items items -> items(items, face, values, changed, opened);
-            };
+            UIElement control;
+            if (setting instanceof Schema.Setting.Flag flag) {
+                control = flag(flag, values, changed);
+            } else if (setting instanceof Schema.Setting.Count count) {
+                control = count(count, values, changed);
+            } else if (setting instanceof Schema.Setting.Choice choice) {
+                control = choice(choice, face, values, changed, opened);
+            } else if (setting instanceof Schema.Setting.Items items) {
+                control = items(items, face, values, changed, opened);
+            } else {
+                throw new IllegalStateException("Unexpected setting: " + setting);
+            }
             Tokens.name(control, token + "." + setting.key());
             ItemStack icon = stackOf(setting.icon());
             if (!icon.isEmpty() && !setting.icon().getPath().equals("paper")) {

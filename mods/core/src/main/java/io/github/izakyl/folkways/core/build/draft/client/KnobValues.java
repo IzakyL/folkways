@@ -31,11 +31,14 @@ public final class KnobValues implements Settings {
     public static KnobValues of(Schema schema) {
         KnobValues values = new KnobValues();
         for (Schema.Setting setting : schema.settings()) {
-            switch (setting) {
-                case Schema.Setting.Flag flag -> values.flags.put(flag.key(), flag.byDefault());
-                case Schema.Setting.Count count -> values.counts.put(count.key(), count.byDefault());
-                case Schema.Setting.Choice choice -> values.choices.put(choice.key(), choice.byDefault());
-                case Schema.Setting.Items items -> specOf(items.byDefault())
+            if (setting instanceof Schema.Setting.Flag flag) {
+                values.flags.put(flag.key(), flag.byDefault());
+            } else if (setting instanceof Schema.Setting.Count count) {
+                values.counts.put(count.key(), count.byDefault());
+            } else if (setting instanceof Schema.Setting.Choice choice) {
+                values.choices.put(choice.key(), choice.byDefault());
+            } else if (setting instanceof Schema.Setting.Items items) {
+                specOf(items.byDefault())
                     .ifPresent(spec -> values.lists.put(items.key(), spec));
             }
         }
@@ -50,14 +53,15 @@ public final class KnobValues implements Settings {
             if (!saved.contains(key) && setting instanceof Schema.Setting.Items) {
                 continue;
             }
-            switch (setting) {
-                case Schema.Setting.Flag flag -> values.flags.put(key, chosen.flag(key));
-                case Schema.Setting.Count count -> values.counts.put(key, chosen.count(key));
-                case Schema.Setting.Choice choice -> values.choices.put(key, chosen.choice(key));
-                case Schema.Setting.Items items -> {
-                    values.lists.remove(key);
-                    chosen.items(key).ifPresent(spec -> values.lists.put(key, spec));
-                }
+            if (setting instanceof Schema.Setting.Flag flag) {
+                values.flags.put(key, chosen.flag(key));
+            } else if (setting instanceof Schema.Setting.Count count) {
+                values.counts.put(key, chosen.count(key));
+            } else if (setting instanceof Schema.Setting.Choice choice) {
+                values.choices.put(key, chosen.choice(key));
+            } else if (setting instanceof Schema.Setting.Items items) {
+                values.lists.remove(key);
+                chosen.items(key).ifPresent(spec -> values.lists.put(key, spec));
             }
         }
         return values;

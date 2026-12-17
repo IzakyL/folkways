@@ -28,25 +28,32 @@ public final class ColonyLookCard {
         List<Row> rows = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) {
             int color = i == 0 ? TITLE_COLOR : TEXT_COLOR;
-            switch (lines.get(i)) {
-                case Line.Said said -> rows.add(new Row.Text((said.notice().component()).getString(), color));
-                case Line.Literal literal -> rows.add(new Row.Text(literal.text(), color));
-                case Line.Text text -> rows.add(text.after().isEmpty()
+            var line = lines.get(i);
+            if (line instanceof Line.Said said) {
+                rows.add(new Row.Text((said.notice().component()).getString(), color));
+            } else if (line instanceof Line.Literal literal) {
+                rows.add(new Row.Text(literal.text(), color));
+            } else if (line instanceof Line.Text text) {
+                rows.add(text.after().isEmpty()
                     ? new Row.Text(text.component().getString(), text.component().getStyle().getColor() == null
-                        ? color : 0xFF000000 | text.component().getStyle().getColor().getValue())
+                    ? color : 0xFF000000 | text.component().getStyle().getColor().getValue())
                     : new Row.Signs(named(text, color)));
-                case Line.Blocked blocked -> rows.add(blocked(blocked));
-                case Line.Told told -> rows.add(new Row.Signs(Signs.of(told.sentence(), color)));
-                case Line.Busy busy -> {
-                    Doing doing = busy.doing();
-                    rows.add(new Row.Signs(Signs.of(Sentence.of(doing))));
-                    doing.fraction(gameTime()).ifPresent(fill -> rows.add(new Row.Bar(fill)));
-                }
-                case Line.Gauge gauge ->
-                    rows.add(new Row.Gauge(gauge.meter(), (float) gauge.value() / gauge.max()));
-                case Line.Bar bar -> rows.add(new Row.Bar(bar.fill()));
-                case Line.Goods goods -> goods(goods).ifPresent(rows::add);
-                case Line.Contents contents -> contents(contents, rows);
+            } else if (line instanceof Line.Blocked blocked) {
+                rows.add(blocked(blocked));
+            } else if (line instanceof Line.Told told) {
+                rows.add(new Row.Signs(Signs.of(told.sentence(), color)));
+            } else if (line instanceof Line.Busy busy) {
+                Doing doing = busy.doing();
+                rows.add(new Row.Signs(Signs.of(Sentence.of(doing))));
+                doing.fraction(gameTime()).ifPresent(fill -> rows.add(new Row.Bar(fill)));
+            } else if (line instanceof Line.Gauge gauge) {
+                rows.add(new Row.Gauge(gauge.meter(), (float) gauge.value() / gauge.max()));
+            } else if (line instanceof Line.Bar bar) {
+                rows.add(new Row.Bar(bar.fill()));
+            } else if (line instanceof Line.Goods goods) {
+                goods(goods).ifPresent(rows::add);
+            } else if (line instanceof Line.Contents contents) {
+                contents(contents, rows);
             }
         }
         return rows;
