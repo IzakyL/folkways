@@ -22,7 +22,7 @@ public class BallisticsTest {
             Model model = new Model(5, .12, retention);
             List<Shot> shots = Ballistics.solve(model, target);
             assertEquals(2, shots.size());
-            assertTrue(shots.getFirst().aim().pitch() < shots.getLast().aim().pitch());
+            assertTrue(shots.get(0).aim().pitch() < shots.get(shots.size() - 1).aim().pitch());
             for (Shot shot : shots) {
                 assertPoint(target, integrate(model, shot.aim(), shot.ticks()));
                 assertPoint(target, Ballistics.position(model, shot.aim(), shot.ticks()));
@@ -47,37 +47,37 @@ public class BallisticsTest {
         assertTrue(Ballistics.solve(new Model(5, .12, 1), new Vec3(0, 200, 0)).isEmpty());
         assertTrue(Ballistics.solve(new Model(1, 0, 1), new Vec3(0, 0, 1201)).isEmpty());
         assertEquals(1200, Ballistics.solve(new Model(1, 0, 1), new Vec3(0, 0, 1200))
-            .getFirst().ticks(), ERROR);
+            .get(0).ticks(), ERROR);
         assertTrue(Ballistics.land(new Model(5, 0, .99), new Aim(0, 30), 0).isEmpty());
     }
 
     @Test
     public void verticalAndHorizontalShots() {
         Model model = new Model(5, .2, .99);
-        assertEquals(0, Ballistics.solve(model, new Vec3(0, 0, 0)).getFirst().ticks(), 0);
+        assertEquals(0, Ballistics.solve(model, new Vec3(0, 0, 0)).get(0).ticks(), 0);
         Vec3 above = new Vec3(0, 12, 0);
         var up = Ballistics.solve(model, above);
         assertEquals(1, up.size());
-        assertEquals(90, up.getFirst().aim().pitch(), ERROR);
-        assertPoint(above, integrate(model, up.getFirst().aim(), up.getFirst().ticks()));
+        assertEquals(90, up.get(0).aim().pitch(), ERROR);
+        assertPoint(above, integrate(model, up.get(0).aim(), up.get(0).ticks()));
         Vec3 below = new Vec3(0, -12, 0);
         var down = Ballistics.solve(model, below);
         assertEquals(2, down.size());
-        assertEquals(-90, down.getFirst().aim().pitch(), ERROR);
-        assertEquals(90, down.getLast().aim().pitch(), ERROR);
+        assertEquals(-90, down.get(0).aim().pitch(), ERROR);
+        assertEquals(90, down.get(down.size() - 1).aim().pitch(), ERROR);
         for (Shot shot : down) {
             assertPoint(below, integrate(model, shot.aim(), shot.ticks()));
         }
 
         Vec3 horizontal = new Vec3(0, 0, 3);
-        var flat = Ballistics.solve(model, horizontal).getFirst();
+        var flat = Ballistics.solve(model, horizontal).get(0);
         assertEquals(0, flat.aim().pitch(), ERROR);
         assertPoint(horizontal, integrate(model, flat.aim(), flat.ticks()));
         assertEquals(1, Ballistics.land(model, new Aim(0, 0), 0).orElseThrow().ticks(), ERROR);
 
         var straight = Ballistics.solve(new Model(5, 0, .99), new Vec3(0, 0, 100));
         assertEquals(1, straight.size());
-        assertEquals(0, straight.getFirst().aim().pitch(), ERROR);
+        assertEquals(0, straight.get(0).aim().pitch(), ERROR);
     }
 
     @Test

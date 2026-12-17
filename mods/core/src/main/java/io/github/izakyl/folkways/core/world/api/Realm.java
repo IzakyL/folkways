@@ -39,14 +39,14 @@ public sealed interface Realm {
     }
 
     default boolean isDimension(ResourceKey<Level> which) {
-        return this instanceof Dimension(ResourceKey<Level> id) && id.equals(which);
+        return this instanceof Dimension dimension && dimension.id().equals(which);
     }
 
     default CompoundTag save() {
-        return switch (this) {
-            case Dimension(ResourceKey<Level> id) -> Writer.of().id(TAG_DIMENSION, id.location()).tag();
-            case Frame(UUID structure) -> Writer.of().uuid(TAG_FRAME, structure).tag();
-        };
+        if (this instanceof Dimension dimension) {
+            return Writer.of().id(TAG_DIMENSION, dimension.id().location()).tag();
+        }
+        return Writer.of().uuid(TAG_FRAME, ((Frame) this).structure()).tag();
     }
 
     static Optional<Realm> load(Reader reader) {

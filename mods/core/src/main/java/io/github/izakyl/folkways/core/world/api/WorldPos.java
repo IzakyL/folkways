@@ -4,7 +4,6 @@ import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.base.persist.Writer;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -96,9 +95,8 @@ public record WorldPos(Realm realm, BlockPos cell) {
 
     @Override
     public String toString() {
-        return switch (realm) {
-            case Realm.Dimension(ResourceKey<Level> id) -> id.location() + "@" + cell.toShortString();
-            case Realm.Frame(UUID structure) -> structure + "@" + cell.toShortString();
-        };
+        Object id = realm instanceof Realm.Dimension dimension
+            ? dimension.id().location() : ((Realm.Frame) realm).structure();
+        return id + "@" + cell.toShortString();
     }
 }

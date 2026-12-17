@@ -15,8 +15,8 @@ public final class Kinematics {
             }
         }
 
-        private double clamp(double value) {
-            return Math.clamp(value, min, max);
+        double clamp(double value) {
+            return Math.min(max, Math.max(min, value));
         }
     }
 

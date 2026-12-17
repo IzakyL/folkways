@@ -80,7 +80,7 @@ public class ChainsTest {
         var samples = new ArrayList<Sample>();
         for (int i = 0; i < 24; i++) {
             Vec3 point = Chains.forward(arm, List.of(-0.28 * i)).tip();
-            samples.addFirst(new Sample(17 + i, point.add(noise(random))));
+            samples.add(0, new Sample(17 + i, point.add(noise(random))));
         }
 
         var fit = Chains.fitRevolute(samples);

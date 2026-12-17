@@ -959,7 +959,10 @@ final class Tours {
             }
             order.add(weave.vertex(seat.route.get(step)).plan().carrying());
         }
-        return PackLoad.fits(seat.hand, order);
+        Crew.Hand hand = seat.hand;
+        return hand.space() == null
+            ? PackLoad.fits(hand.packCapacity() - hand.packCells(), hand.packCapacity(), order)
+            : hand.space().fits(order);
     }
 
     // `join` is where on the seat's route the work could go beside work done from one of the same cells, -1 for

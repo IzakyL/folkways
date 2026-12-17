@@ -33,6 +33,6 @@ record Flow(From from, UUID to, ItemSpec goods, long count) {
 
     // The work it comes after, when it comes from work.
     public Optional<UUID> after() {
-        return from instanceof From.Work(UUID node) ? Optional.of(node) : Optional.empty();
+        return from instanceof From.Work work ? Optional.of(work.node()) : Optional.empty();
     }
 }

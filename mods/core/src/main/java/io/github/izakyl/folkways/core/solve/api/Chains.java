@@ -22,7 +22,7 @@ public final class Chains {
         Kinematics.Range limits();
 
         default double clamp(double value) {
-            return limits() == null ? value : Math.clamp(value, limits().min(), limits().max());
+            return limits() == null ? value : limits().clamp(value);
         }
     }
 
@@ -219,7 +219,7 @@ public final class Chains {
                 if (columns[i] != null) {
                     double step = dot(columns[i], correction);
                     if (chain.joints.get(i) instanceof Revolute) {
-                        step = Math.clamp(step, -1, 1);
+                        step = Math.min(1, Math.max(-1, step));
                     }
                     candidate[i] = chain.joints.get(i).clamp(values[i] + step);
                 }
@@ -395,7 +395,7 @@ public final class Chains {
             }
             this.samples = samples.stream().map(Chains::required).sorted(Comparator.comparingDouble(Sample::control))
                 .toList();
-            zero = this.samples.getFirst().control;
+            zero = this.samples.get(0).control;
             meanControl = finite(this.samples.stream().mapToDouble(sample -> sample.control - zero).average()
                 .orElseThrow());
             Vec3 mean = ZERO;

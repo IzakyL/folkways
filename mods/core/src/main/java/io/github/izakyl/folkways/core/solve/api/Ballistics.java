@@ -81,8 +81,8 @@ public final class Ballistics {
         if (hits.isEmpty()) {
             return List.of();
         }
-        Shot low = hits.getFirst();
-        Shot high = hits.getLast();
+        Shot low = hits.get(0);
+        Shot high = hits.get(hits.size() - 1);
         if (high.aim().pitch() - low.aim().pitch() <= ANGLE_EPSILON) {
             return List.of(hits.stream().min(Comparator.comparingDouble(Shot::ticks)).orElseThrow());
         }
