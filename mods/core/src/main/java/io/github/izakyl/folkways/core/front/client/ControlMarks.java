@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.front.client;
 
 import io.github.izakyl.folkways.core.front.api.ui.Inks;
+import io.github.izakyl.folkways.core.front.api.ui.Plates;
 import io.github.izakyl.folkways.core.front.api.ui.Signs.Sign;
 import io.github.izakyl.folkways.core.front.client.ColonyLookCard.Row;
 import java.util.ArrayList;
@@ -46,7 +47,8 @@ public final class ControlMarks {
     private static final float HIDDEN_ALPHA = 0.45F;
     /** How wide the pointer's line runs, in GUI pixels. */
     private static final int LINE_ROOM = 180;
-    private static final int OUTLINE = 0xE0080C0D;
+    /** The plate's glass, nearly opaque, about each mark so it reads on bright ground. */
+    private static final int OUTLINE = Plates.color(0.88F);
 
     /** What a mark is of: the facility, its card's rows, and whether it warns. */
     public record Tag(UUID id, boolean alarm) {
@@ -325,17 +327,16 @@ public final class ControlMarks {
             return;
         }
         LookCardLayout.Laid laid = LookCardLayout.line(minecraft.font, signs, LINE_ROOM);
-        int pad = 3;
-        int gap = DIAMOND + HOVER_GROW + 5;
+        int gap = DIAMOND + HOVER_GROW + 3 + Plates.PAD_X;
         int x = Math.round(drawn.x()) + gap;
-        if (x + laid.width() + pad > graphics.guiWidth()) {
+        if (x + laid.width() + Plates.PAD_X > graphics.guiWidth()) {
             x = Math.round(drawn.x()) - gap - laid.width();
         }
-        int y = Mth.clamp(Math.round(drawn.y()) - laid.height() / 2, pad,
-            Math.max(pad, graphics.guiHeight() - laid.height() - pad));
+        int y = Mth.clamp(Math.round(drawn.y()) - laid.height() / 2, Plates.PAD_Y,
+            Math.max(Plates.PAD_Y, graphics.guiHeight() - laid.height() - Plates.PAD_Y));
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 50);
-        HoverCard.draw(graphics, minecraft, laid, x, y, pad, Inks.HOVER);
+        HoverCard.draw(graphics, minecraft, laid, x, y);
         graphics.pose().popPose();
     }
 
@@ -409,7 +410,7 @@ public final class ControlMarks {
                 case Row.Grid grid -> List.of();
             };
             if (!next.isEmpty()) {
-                signs.add(new Sign.Word(" · ", ColonyLookCard.TEXT_COLOR));
+                signs.add(new Sign.Word(" · ", ColonyLookCard.NOTE_COLOR));
                 signs.addAll(next);
                 break;
             }

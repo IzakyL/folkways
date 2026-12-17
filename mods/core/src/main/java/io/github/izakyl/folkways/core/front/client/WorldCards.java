@@ -8,6 +8,7 @@ import com.mojang.blaze3d.vertex.VertexSorting;
 import io.github.izakyl.folkways.core.card.client.CardWindow;
 import io.github.izakyl.folkways.core.front.api.ui.ModeOverlays;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
+import io.github.izakyl.folkways.core.front.api.ui.Plates;
 import io.github.izakyl.folkways.core.front.api.ui.Signs;
 import io.github.izakyl.folkways.core.front.client.ColonyLookCard.Row;
 import io.github.izakyl.folkways.core.front.ui.screen.Desk;
@@ -50,10 +51,16 @@ final class WorldCards {
      * facility wears, which reads the same in every mode, each mode wearing its own side.
      */
     record Look(String name, float backgroundOpacity, int bodyColor) {
-        static final Look PLATE = new Look("plate", 0.4F, ColonyLookCard.TEXT_COLOR);
-        static final Look BUBBLE = new Look("bubble", 0.4F, ColonyLookCard.TEXT_COLOR);
-        static final Look PLACARD = new Look("placard", 0.62F, 0xFFDDDDDD);
-        static final Look INFO = new Look("info", 0.62F, 0xFFDDDDDD);
+        static final Look PLATE = new Look("plate", Plates.FAINT, ColonyLookCard.TEXT_COLOR);
+        static final Look BUBBLE = new Look("bubble", Plates.FAINT, ColonyLookCard.TEXT_COLOR);
+        // A facility's card and a placard stand on the plate its menu and its window stand on.
+        static final Look PLACARD = new Look("placard", Plates.OPACITY, ColonyLookCard.TEXT_COLOR);
+        static final Look INFO = new Look("info", Plates.OPACITY, ColonyLookCard.TEXT_COLOR);
+
+        /** How much of the world its plate hides, after the player's text background setting. */
+        float opacity(Minecraft minecraft) {
+            return fixed() ? Plates.opacity() : minecraft.options.getBackgroundOpacity(backgroundOpacity);
+        }
 
         boolean tail() {
             return this == BUBBLE;
@@ -65,8 +72,8 @@ final class WorldCards {
         }
     }
 
-    static final float PAD_X = 3.0F;
-    static final float PAD_Y = 2.0F;
+    private static final float PAD_X = Plates.PAD_X;
+    private static final float PAD_Y = Plates.PAD_Y;
     private static final float TAIL_HEIGHT = 5.0F;
     private static final float TAIL_HALF_WIDTH = 4.0F;
     private static final float ITEM_DEPTH = 1.0F;
@@ -156,7 +163,8 @@ final class WorldCards {
                 continue;
             }
             LookCardLayout.Laid laid = LookCardLayout.of(minecraft.font, queuedCard.rows());
-            Queued card = fitted(queuedCard, laid, view, camera, toView, screen);
+            Queued card = fitted(sized(queuedCard, camera, toView, screen,
+                minecraft.getWindow().getGuiScaledHeight()), laid, view, camera, toView, screen);
             Vec3[] spots = spots(view, card, laid);
             int hidden = hidden(minecraft.level, view.getPosition(), spots);
             if (hidden == spots.length) {
@@ -219,7 +227,7 @@ final class WorldCards {
     private static CardBackdrop.Ink ink(Minecraft minecraft, Camera view, Queued card, Vec3[] spots,
             CardBackdrop.Ink was) {
         double backdrop = CardBackdrop.luminance(minecraft, view.getPosition(), spots);
-        float opacity = minecraft.options.getBackgroundOpacity(card.look().backgroundOpacity());
+        float opacity = card.look().opacity(minecraft);
         CardBackdrop.Ink wanted = CardBackdrop.ink(backdrop, opacity, card.look().bodyColor());
         if (was == null) {
             return wanted;
@@ -308,6 +316,18 @@ final class WorldCards {
             .subtract(new Vec3(view.getLeftVector()).scale(right * depth)));
     }
 
+    /**
+     * From above, a facility's card is set in the interface's own pixels wherever it stands, so its words are as tall
+     * as those of its menu and its window beside it, at every interface scale.
+     */
+    private static Queued sized(Queued card, Vec3 camera, Quaternionf toView, float[] screen, int guiHeight) {
+        if (!Overhead.on() || !card.look().fixed() || guiHeight <= 0) {
+            return card;
+        }
+        float depth = -toView.transform(card.anchor().subtract(camera).toVector3f()).z();
+        return depth <= 0.0F ? card : card.withScale(depth * (screen[3] - screen[1]) / guiHeight);
+    }
+
     private static boolean overlaps(float[] a, float[] b) {
         return a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
     }
@@ -376,7 +396,7 @@ final class WorldCards {
         poseStack.translate(-laid.width() / 2.0F, -laid.height(), 0.0F);
         Matrix4f matrix = poseStack.last().pose();
 
-        int backgroundColor = Math.round(ink.backgroundOpacity() * fade * 255.0F) << 24;
+        int backgroundColor = Plates.color(ink.backgroundOpacity() * fade);
         VertexConsumer background = buffers.getBuffer(RenderType.textBackground());
         quad(background, matrix, -PAD_X, -PAD_Y, laid.width() + PAD_X,
             laid.height() + PAD_Y, backgroundColor);

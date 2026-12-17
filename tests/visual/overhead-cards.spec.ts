@@ -118,6 +118,39 @@ const LOOK_AT = defineTask<{ at: Vec }, boolean>({
 });
 
 
+// Opens the card window of the unit of this name the command view knows.
+const OPEN_CARD_WINDOW = defineTask<{ name: string }, boolean>({
+  name: "folkways.visual.overhead-cards.open-card-window", side: "client",
+  source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.card.client.CardWindow",
+      "io.github.izakyl.folkways.core.command.combat.net.ClientUnits"],
+    body: `
+var name = Args.of(ctx).string("name");
+for (var unit : ClientUnits.units()) {
+  if (unit.name().getString().equals(name) && unit.owner().isPresent()) {
+    CardWindow.open(unit.owner().get(), unit.id());
+    return true;
+  }
+}
+return false;`,
+  }),
+});
+
+// Where control mode's marks stand, in GUI pixels.
+const MARKS = defineTask<void, { edge: boolean; controls: boolean; x: number; y: number }[]>({
+  name: "folkways.visual.overhead-cards.marks", side: "client",
+  source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.front.client.ControlMarks"],
+    body: `
+var out = new ArrayList<Object>();
+for (var mark : ControlMarks.shown()) {
+  out.add(Map.of("edge", mark.edge(), "controls", mark.controls(), "x", mark.x(), "y", mark.y()));
+}
+return out;`,
+  }),
+});
+
+
 async function standingCard(client: MinecraftClient, timeoutMs = 8_000, window = DOCK) {
   const until = Date.now() + timeoutMs;
   for (;;) {
@@ -134,10 +167,14 @@ async function standingCard(client: MinecraftClient, timeoutMs = 8_000, window =
   }
 }
 
-/** Waits for the card standing beside the facility seen at `at`: centred over it, or under it, never on it. */
-async function standsBeside(client: MinecraftClient, at: { x: number; y: number }) {
+/**
+ * Waits for the card standing beside the facility seen where `where` projects it: centred over it, or under it, never
+ * on it. Selecting a facility centres the camera on it, so where it is seen is asked again each frame.
+ */
+async function standsBeside(client: MinecraftClient, where: () => Promise<{ x: number; y: number }>) {
   let stood = await standingCard(client);
-  for (const until = Date.now() + 8_000; Date.now() < until; stood = await standingCard(client)) {
+  let at = await where();
+  for (const until = Date.now() + 8_000; Date.now() < until; stood = await standingCard(client), at = await where()) {
     if (Math.abs(stood.dock.x + stood.dock.width / 2 - at.x) < 24) {
       break;
     }
@@ -221,10 +258,11 @@ test("view from above: each mode wears its info cards, and a facility picked sta
 
       // Building, a facility clicked stands its settings beside it, small; the camera stays where it is.
       // The door's leaf, closed along the west of its block.
-      const door = await client.run(PROJECT_POINT, { at: { x: gate.x + 0.1, y: gate.y + 1.5, z: gate.z + 0.5 } });
+      const leaf = { at: { x: gate.x + 0.1, y: gate.y + 1.5, z: gate.z + 0.5 } };
+      const door = await client.run(PROJECT_POINT, leaf);
       await input.click(client, { x: Math.round(door.x), y: Math.round(door.y) });
       await tick.sprint(server, 10);
-      let stood = await standsBeside(client, door);
+      let stood = await standsBeside(client, () => client.run(PROJECT_POINT, leaf));
       await expect.poll(async () => {
         await frames(client, 3);
         stood = await standingCard(client);
@@ -232,9 +270,9 @@ test("view from above: each mode wears its info cards, and a facility picked sta
       }, { message: "building, the gate's card holds its settings" }).toBe(true);
       expect(has(stood.elements, "folkways.card.button.open"), "its commands are the control mode's").toBe(false);
       expect(has(stood.elements, "folkways.card.readout.lever"), "what it tells is worn, not stood").toBe(false);
-      const after = await client.run(PROJECT_POINT, { at: { x: gate.x + 0.1, y: gate.y + 1.5, z: gate.z + 0.5 } });
-      expect(Math.abs(after.x - door.x) + Math.abs(after.y - door.y), "the click leaves the camera where it is")
-        .toBeLessThan(6);
+      // Selecting a facility centres the camera on it, turned as it was.
+      const after = await client.run(PROJECT_POINT, leaf);
+      expect(Math.abs(after.x - after.width / 2), "the camera centres on the facility picked").toBeLessThan(48);
       await input.move(client, { x: 2, y: 2 });
       await frames(client, 3);
       await run.shot(client, "build-control", { subject: "Build mode: the gate's settings stand beside it",
@@ -264,6 +302,15 @@ test("view from above: each mode wears its info cards, and a facility picked sta
       await run.shot(client, "control-info", { subject: "Control mode: every facility worked from above wears a mark",
         worldState: { mode: "control" }, hard: true });
 
+      // The pointer over a mark tells its card in a line beside it.
+      const marks = await client.run(MARKS);
+      const hovered = marks.find(mark => !mark.edge && !mark.controls) ?? marks.find(mark => !mark.edge);
+      expect(hovered, "control mode marks the colony's facilities").toBeDefined();
+      await input.move(client, { x: Math.round(hovered!.x), y: Math.round(hovered!.y) });
+      await frames(client, 4);
+      await run.shot(client, "control-hover", { subject: "Control mode: the pointer over a mark tells its card in a line",
+        worldState: { mode: "control", hover: true }, hard: true });
+
       // Clicked, the gate opens its menu beside it, its commands with their hotkeys, above every card of the world.
       const at = await client.run(PROJECT, { ...gate, y: gate.y + 1, entity: "" });
       await input.click(client, at, { button: "left" });
@@ -284,6 +331,19 @@ test("view from above: each mode wears its info cards, and a facility picked sta
       await frames(client, 3);
       await run.shot(client, "control-card-hidden", { subject: "Control mode: a gate hidden behind a wall keeps its menu on top",
         worldState: { mode: "control", facility: "gate", hidden: true }, hard: true });
+
+      // The gate's whole card in a window of its own over the view, on the same plate as its menu.
+      await input.key(client, { keyCode: KEY_ESCAPE });
+      await frames(client, 4);
+      expect(await client.run(OPEN_CARD_WINDOW, { name: "North gate" }), "the gate's card window opens").toBe(true);
+      await waitForPresent(server, client, "folkways.card.window");
+      await waitForPresent(server, client, CARD_BODY);
+      await tick.sprint(server, 10);
+      await frames(client, 6);
+      await input.move(client, { x: 2, y: 2 });
+      await frames(client, 3);
+      await run.shot(client, "card-window", { subject: "The gate's card in a window of its own over the view",
+        worldState: { mode: "control", facility: "gate", window: true }, hard: true });
     } catch (error) {
       pair?.failing(error);
       throw error;

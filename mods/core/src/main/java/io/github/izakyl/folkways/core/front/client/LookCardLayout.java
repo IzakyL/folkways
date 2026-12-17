@@ -1,5 +1,7 @@
 package io.github.izakyl.folkways.core.front.client;
 
+import io.github.izakyl.folkways.core.front.api.ui.Inks;
+import io.github.izakyl.folkways.core.front.api.ui.Plates;
 import io.github.izakyl.folkways.core.front.api.ui.Signs;
 import io.github.izakyl.folkways.core.front.client.ColonyLookCard.Row;
 import java.util.ArrayList;
@@ -15,7 +17,7 @@ import net.minecraft.world.item.ItemStack;
  * vitals stacked small on the right, the shorter column centred against the taller.
  */
 final class LookCardLayout {
-    private static final int LINE_HEIGHT = 10;
+    private static final int LINE_HEIGHT = Plates.LINE;
     /** How wide a line of words runs before it is parted, in the font's pixels. */
     static final int LINE_WIDTH = 150;
     /** What parts a long line, as a facility's description strings its figures together. */
@@ -31,8 +33,9 @@ final class LookCardLayout {
     private static final int GOODS_GAP = 5;
     private static final int GOODS_ROW = ITEM_SIZE + 2;
     static final int GRID_COLUMNS = 4;
-    static final int PROGRESS_TRACK = 0xFF3B3B3B;
-    static final int PROGRESS_FILL = 0xFFDDDDDD;
+    /** A meter's bed and fill, as a card's page draws them. */
+    static final int PROGRESS_TRACK = Inks.BED;
+    static final int PROGRESS_FILL = Inks.GOOD;
 
     private LookCardLayout() {
     }
