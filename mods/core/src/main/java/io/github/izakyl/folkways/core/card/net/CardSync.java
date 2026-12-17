@@ -49,13 +49,39 @@ public final class CardSync {
         if (CurrentColony.of(player).filter(colony -> colony.id().equals(watch.colony())).isEmpty()) {
             return;
         }
-        Set<UUID> watched = WATCHED.computeIfAbsent(player, ignored -> new LinkedHashSet<>());
-        if (!watch.open()) {
-            watched.remove(watch.facility());
-            SENT.getOrDefault(player, Map.of()).remove(watch.facility());
-        } else if (watched.size() < MOST_WATCHED) {
-            watched.add(watch.facility());
-            SENT.getOrDefault(player, new HashMap<>()).remove(watch.facility());
+        recordWatch(player, watch.facility(), watch.open());
+    }
+
+    static void recordWatch(ServerPlayer player, UUID facility, boolean open) {
+        if (!open) {
+            Set<UUID> watched = WATCHED.get(player);
+            if (watched != null) {
+                watched.remove(facility);
+                if (watched.isEmpty()) {
+                    WATCHED.remove(player);
+                }
+            }
+            forgetSent(player, facility);
+        } else {
+            Set<UUID> watched = WATCHED.computeIfAbsent(player, ignored -> new LinkedHashSet<>());
+            if (watched.size() < MOST_WATCHED) {
+                watched.add(facility);
+                forgetSent(player, facility);
+            }
+        }
+    }
+
+    static Set<UUID> watched(ServerPlayer player) {
+        return Set.copyOf(WATCHED.getOrDefault(player, Set.of()));
+    }
+
+    private static void forgetSent(ServerPlayer player, UUID facility) {
+        Map<UUID, byte[]> sent = SENT.get(player);
+        if (sent != null) {
+            sent.remove(facility);
+            if (sent.isEmpty()) {
+                SENT.remove(player);
+            }
         }
     }
 
@@ -85,6 +111,10 @@ public final class CardSync {
         }
         Set<UUID> looked = new LinkedHashSet<>(WATCHED.getOrDefault(player, Set.of()));
         LOOKING.forEach(source -> looked.addAll(source.apply(player)));
+        if (looked.isEmpty()) {
+            SENT.remove(player);
+            return List.of();
+        }
         Map<UUID, byte[]> sent = SENT.computeIfAbsent(player, ignored -> new HashMap<>());
         sent.keySet().retainAll(looked);
         List<CardStatus> due = new ArrayList<>();
