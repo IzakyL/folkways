@@ -1,0 +1,44 @@
+// Compile against the same Forge build as blockwright-forge.toml. The LDLib2
+// backport is distributed via Forgejo releases and requires Kotlin for Forge.
+rootProject.subprojects.findAll { it.name != "starlarkRuntime" }.each { mod ->
+    mod.repositories {
+        exclusiveContent {
+            forRepository {
+                ivy {
+                    url = "https://git.tysontheember.dev/TysonTheEmber/LDLib2/releases/download/"
+                    patternLayout { artifact "forge-1.20.1-v[revision]/[artifact]-[revision].[ext]" }
+                    metadataSources { artifact() }
+                }
+            }
+            filter { includeModule "com.lowdragmc.ldlib2", "ldlib2-forge-1.20.1" }
+        }
+        maven { url = "https://maven.createmod.net" }
+    }
+}
+
+def ponder = "net.createmod.ponder:Ponder-Forge-1.20.1"
+def flywheel = "dev.engine-room.flywheel:flywheel-forge-1.20.1"
+dependencies {
+    modApi "com.lowdragmc.ldlib2:ldlib2-forge-1.20.1:2.2.46.b"
+    modCompileOnly "${ponder}:1.0.92"
+    jarJar(ponder) {
+        version {
+            strictly "[1.0.92,2.0)"
+            prefer "1.0.92"
+        }
+        transitive = false
+    }
+    jarJar(flywheel) {
+        version {
+            strictly "[1.0.6,2.0)"
+            prefer "1.0.6"
+        }
+        transitive = false
+    }
+}
+
+processResources {
+    from(rootProject.file("../mods/core/src/main/resources")) {
+        include "META-INF/licenses/Ponder-LICENSE.txt", "META-INF/licenses/Flywheel-LICENSE.txt"
+    }
+}

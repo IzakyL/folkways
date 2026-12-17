@@ -21,3 +21,17 @@ mandatory = true
 versionRange = "[47.4.10,48)"
 ordering = "NONE"
 side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "ldlib2"
+mandatory = true
+versionRange = "[2.2.46.b,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "ponder"
+mandatory = true
+versionRange = "[1.0.92,2.0)"
+ordering = "AFTER"
+side = "CLIENT"

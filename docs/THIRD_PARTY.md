@@ -2,7 +2,7 @@
 
 ## Bundled in the mod jars
 
-These libraries are nested in a Folkways jar through NeoForge's Jar-in-Jar. Each one's
+These libraries are nested in a Folkways jar through the loader's Jar-in-Jar. Each one's
 license text ships in that jar under `META-INF/licenses/`, and in this repository under
 that mod's `src/main/resources/META-INF/licenses/`
 ([Core](../mods/core/src/main/resources/META-INF/licenses/),
@@ -12,7 +12,7 @@ that mod's `src/main/resources/META-INF/licenses/`
 | Component                | Version         | In                        | License    | Copyright         | Source                                                                                                |
 | ------------------------ | --------------- | ------------------------- | ---------- | ----------------- | ----------------------------------------------------------------------------------------------------- |
 | Starlark (Java)          | 4.2.1           | Folkways Core             | Apache-2.0 | The Bazel Authors | [bazelbuild/bazel](https://github.com/bazelbuild/bazel), packaged as `com.eed3si9n.starlark:starlark` and instrumented by Folkways for allocation limits |
-| Ponder                   | 1.0.82+mc1.21.1 | Folkways Core             | MIT        | The Create Team   | [Creators-of-Create/Ponder](https://github.com/Creators-of-Create/Ponder)                             |
+| Ponder                   | 1.0.82+mc1.21.1 (NeoForge), 1.0.92 (Forge) | Folkways Core             | MIT        | The Create Team   | [Creators-of-Create/Ponder](https://github.com/Creators-of-Create/Ponder)                             |
 | Flywheel                 | 1.0.6           | Folkways Core             | MIT        | Jozufozu          | [Engine-Room/Flywheel](https://github.com/Engine-Room/Flywheel)                                       |
 | Saecularia Caudices Core | 21.1.11         | Folkways Core             | MIT        | Communi Suggestu  | [Communi-Suggestu/Saecularia-Caudices](https://github.com/Communi-Suggestu/Saecularia-Caudices)       |
 

@@ -17,3 +17,11 @@ path = "forge1201/build/libs/folkways-core-forge-*.jar"
 
 [mods.folkways_vanilla]
 path = "forge1201/build/libs/folkways-vanilla-forge-*.jar"
+
+[mods.ldlib2]
+url = "https://git.tysontheember.dev/TysonTheEmber/LDLib2/releases/download/forge-1.20.1-v2.2.46.b/ldlib2-forge-1.20.1-2.2.46.b.jar"
+sha512 = "d51a5c73735523f6ab102b4a42099116abbf88e494742d38ff3b66af6b4dc1faf38b469ef7cb2aa83c582f3ffb68c1a9030f37c75b31cd093163b72d47093f3e"
+
+[mods.kotlinforforge]
+url = "https://cdn.modrinth.com/data/ordsPcFz/versions/mgARHmaN/kotlinforforge-4.13.0-all.jar"
+sha512 = "1a49bac34deb37bb21f8238deb121ab0bcd3dd03c4232da7fb49d7f9e14823c622f70c782d32069b85528371c534ae81dbdc17be5a578a8fcc635709e1792f90"
