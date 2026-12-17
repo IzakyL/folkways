@@ -140,3 +140,10 @@ mandatory = false
 versionRange = "[15.4.12,16)"
 ordering = "AFTER"
 side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "toms_storage"
+mandatory = false
+versionRange = "[1.7.1,2)"
+ordering = "AFTER"
+side = "BOTH"

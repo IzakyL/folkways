@@ -50,3 +50,4 @@ sharedReplaceIn accessories, "type.validators(), level, null, type, index, stack
 sharedReplaceIn accessories, "io.wispforest.accessories.networking.client.SyncEntireContainer.syncTo(body.mob(), packet ->",
     "AccessoriesSync.send(body.mob(), holder);"
 sharedReplaceIn accessories, "io.wispforest.accessories.networking.AccessoriesNetworking.sendToTrackingAndSelf(body.mob(), packet));", ""
+apply from: "toms.gradle"
