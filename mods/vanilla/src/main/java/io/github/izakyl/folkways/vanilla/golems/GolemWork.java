@@ -5,6 +5,7 @@ import io.github.izakyl.folkways.core.extension.api.Relating;
 import io.github.izakyl.folkways.core.resident.api.Participation;
 import io.github.izakyl.folkways.core.resident.api.Stake;
 import io.github.izakyl.folkways.core.shell.api.GolemKindIds;
+import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
 import java.util.List;
 import net.minecraft.resources.ResourceLocation;
@@ -28,7 +29,10 @@ public final class GolemWork {
         }
         relating.participation(GolemKindIds.METAL, Stake.vocation(BuildContent.VOCATION), Participation.OPTIONAL);
         relating.participation(GolemKindIds.HUMANOID, Stake.vocation(BuildContent.VOCATION), Participation.OPTIONAL);
-        allow(relating, GolemKindIds.HUMANOID, "crafting", "conducting", "dispatching");
+        allow(relating, GolemKindIds.HUMANOID, "crafting");
+        if (OptionalIntegrations.CREATE.enabled()) {
+            allow(relating, GolemKindIds.HUMANOID, "conducting", "dispatching");
+        }
         relating.barehanded(GolemKindIds.METAL, patrolling);
         relating.barehanded(GolemKindIds.DOG, patrolling);
     }
