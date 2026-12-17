@@ -23,6 +23,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BiPredicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -30,7 +32,13 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickItem;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -45,6 +53,9 @@ public final class ForgePanel {
         ResourceLocation.fromNamespaceAndPath(FolkwaysCoreMod.ID, "book"), () -> "1", "1"::equals, "1"::equals);
     static final UUID NONE = new UUID(0, 0);
     static final int PAGE_SIZE = 4;
+
+    private static final List<BiPredicate<Level, BlockPos>> MARK_TARGETS = new CopyOnWriteArrayList<>();
+    private static final List<BiPredicate<Level, BlockPos>> USE_TARGETS = new CopyOnWriteArrayList<>();
 
     private ForgePanel() {
     }
@@ -63,6 +74,38 @@ public final class ForgePanel {
         CHANNEL.messageBuilder(Request.class, 1, NetworkDirection.PLAY_TO_SERVER)
             .encoder(Request::write).decoder(Request::read)
             .consumerMainThread((request, context) -> handle(context.get().getSender(), request)).add();
+    }
+
+    public static void markTarget(BiPredicate<Level, BlockPos> target) {
+        MARK_TARGETS.add(target);
+    }
+
+    public static void useTarget(BiPredicate<Level, BlockPos> target) {
+        USE_TARGETS.add(target);
+    }
+
+    // Let Forge dispatch the actual interaction to the same block handlers as an unbound book.
+    // The crosshair only chooses the input path. The server rechecks every change.
+    public static boolean handles(Player player, HitResult hit, boolean use) {
+        if (!player.getMainHandItem().is(FolkwaysCoreMod.COLONY_BOOK.get())) {
+            return false;
+        }
+        if (hit == null || hit.getType() == HitResult.Type.MISS) {
+            return use && player.isShiftKeyDown();
+        }
+        if (!(hit instanceof BlockHitResult block)) {
+            return false;
+        }
+        Level level = player.level();
+        BlockPos pos = block.getBlockPos();
+        if (!level.hasChunkAt(pos)) {
+            return false;
+        }
+        var entity = level.getBlockEntity(pos);
+        if (entity instanceof ChestBlockEntity || entity instanceof BarrelBlockEntity) {
+            return !use || !player.getOffhandItem().isEmpty();
+        }
+        return (use ? USE_TARGETS : MARK_TARGETS).stream().anyMatch(target -> target.test(level, pos));
     }
 
     private static void use(RightClickItem event) {
