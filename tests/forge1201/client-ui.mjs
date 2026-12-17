@@ -20,6 +20,18 @@ return Map.of(
   }),
 });
 
+const terminalScreen = defineTask({
+  name: "folkways.forge.terminalScreen",
+  side: "client",
+  source: javaTask({
+    body: `
+var screen = Class.forName("appeng.client.gui.me.common.MEStorageScreen");
+return java.util.Arrays.stream(screen.getDeclaredFields())
+    .anyMatch(field -> field.getName().contains("folkways$recipes"));
+`,
+  }),
+});
+
 async function run(profile) {
   const id = randomUUID();
   const agentMod = process.env.FORGE_AGENT;
@@ -31,6 +43,7 @@ async function run(profile) {
   });
   try {
     const { server, client } = minecraft(pair);
+    if (profile === "storage_ae2") assert.equal(await client.run(terminalScreen), true);
     const registered = await client.run(offers);
     assert.ok(registered.box.includes("folkways_core:capture_blueprint"));
     assert.ok(registered.box.includes("folkways_core:draft"));

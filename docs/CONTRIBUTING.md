@@ -44,12 +44,18 @@ are in `forge1201/build/libs/`. Refresh the dependency catalog whenever
 [blockwright-forge.toml](../blockwright-forge.toml) changes. A Forge-enabled Blockwright CLI
 can also generate it with `blockwright mods sync --config blockwright-forge.toml`.
 
+Keep gameplay in `mods/`. The Forge build selects shared Java sources with `sharedJava` in
+`forge1201/<module>/*.gradle`. Check that new classes match a selection. Use `sharedReplaceIn` for
+simple API renames and put loader-specific behavior in `forge1201/<module>/src/main`. The files in
+`build/generated/forge` are regenerated. Run both Gradle checks after changing shared code.
+
 For live tests, build the Forge-enabled Blockwright development bundle as described in its
 CONTRIBUTING.md. Set `BLOCKWRIGHT_ROOT` to that checkout and put JDK 17 first on PATH.
 After accepting the Minecraft EULA, run `npm run test:forge` to test hauling and save reload,
 `npm run test:forge:production` for workshop orders and `xvfb-run -a npm run test:forge:client`
-for the Colony Book. Run `xvfb-run -a npm run test:forge:all` for all Forge suites or
-`npm run test:forge:all -- server` for the dedicated server suites. Use separate worlds for Forge and NeoForge.
+for the Colony Book. Run `xvfb-run -a npm run test:forge:all` for all Forge suites. Append
+`-- server`, `-- client` or `-- compatibility` to select dedicated server tests, client scenarios
+or client checks with optional mods. Server tests can run without Xvfb. Use separate worlds for Forge and NeoForge.
 
 ## Validation
 
