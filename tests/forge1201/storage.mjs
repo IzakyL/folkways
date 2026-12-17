@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { BlockwrightDriver, defineTask, javaTask, minecraft, world } from "./blockwright.mjs";
+import { BlockwrightDriver, defineTask, javaTask, minecraft, tick, world } from "./blockwright.mjs";
 
 const stores = {
   colossal: "colossalchests:uncolossal_chest",
@@ -37,7 +37,7 @@ if (BuiltInRegistries.BLOCK.getKey(block).getNamespace().equals("sophisticatedba
     pack.getClass().getMethod("setBackpack", ItemStack.class).invoke(pack, new ItemStack(item));
 }
 var port = StoreAccess.at(level, pos).orElseThrow();
-if (!(port instanceof CellPort)) {
+if (!(port instanceof CellPort) && !port.getClass().getSimpleName().equals("QioPort")) {
     throw new AssertionError("Missing native store for " + block);
 }
 var stack = new ItemStack(Items.APPLE, 12);
@@ -86,6 +86,37 @@ if (port.unavailable(level).isEmpty()) {
     throw new AssertionError("Offline storage exposed a live store");
 }
 return port.getClass().getSimpleName();
+`,
+  }),
+});
+
+const connectQio = defineTask({
+  name: "folkways.forge.connectQio",
+  side: "server",
+  source: javaTask({
+    imports: [
+      "mekanism.common.lib.frequency.Frequency",
+      "mekanism.common.lib.frequency.FrequencyType",
+      "mekanism.common.tile.qio.TileEntityQIODashboard",
+      "mekanism.common.tile.qio.TileEntityQIODriveArray",
+      "net.minecraft.core.BlockPos",
+      "net.minecraft.core.registries.BuiltInRegistries",
+      "net.minecraft.resources.ResourceLocation",
+      "net.minecraft.world.item.ItemStack",
+    ],
+    body: `
+var level = ctx.server().overworld();
+var dashboard = (TileEntityQIODashboard) level.getBlockEntity(new BlockPos(1, -60, 1));
+var array = (TileEntityQIODriveArray) level.getBlockEntity(new BlockPos(2, -60, 1));
+var owner = java.util.UUID.randomUUID();
+var frequency = new Frequency.FrequencyIdentity("warehouse", true);
+var drive = BuiltInRegistries.ITEM.get(new ResourceLocation("mekanism:qio_drive_base"));
+array.getDriveSlots().get(0).setStack(new ItemStack(drive));
+for (var tile : List.of(array, dashboard)) {
+    tile.setOwnerUUID(owner);
+    tile.setFrequency(FrequencyType.QIO, frequency, owner);
+}
+return true;
 `,
   }),
 });
@@ -140,6 +171,10 @@ for (const profile of selected.length ? selected : Object.keys(stores)) {
       if (profile === "ae2") assert.equal(await server.run(pattern), 4);
     } else if (profile === "qio") {
       assert.equal(await server.run(offline), "QioPort");
+      await world.command(server, "setblock 2 -60 1 mekanism:qio_drive_array");
+      await server.run(connectQio);
+      await tick.step(server, 30);
+      assert.equal(await server.run(transfer), 7);
     } else {
       assert.equal(await server.run(transfer), 7);
     }
