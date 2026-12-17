@@ -135,13 +135,12 @@ Jumping, flight and the Remote Controller are left to players.
 
 Airline adds airport drawing patterns, surveys, towers, runways, helipads, taxiways and stands. On NeoForge 1.21.1
 it requires Create 6.0.10 through 6.0.x and Sable 2.0.6, including support for moving airports on Sable structures.
-On Forge 1.20.1, fixed airports require Create 6.0.8 through 6.0.x. Moving airports also need a mod that provides
-structure positions and bounds through Folkways Core.
+On Forge 1.20.1, fixed airports require Create 6.0.8 through 6.0.x. To build an airport aboard a moving ship,
+also install Valkyrien Skies 2.4.11 and enable its integration in Core.
 
-Runways are numbered by heading
-and marked like real ones; connected pavement is taxiable, and unreachable stands or runways are reported. A tower is
-staffed while a resident sits in its seat. Superb Warfare departures and landings queue for the runway in request
-order; bookings are not saved.
+Runways are numbered by heading and marked like real ones. Connected pavement is taxiable, and unreachable
+stands or runways are reported. A tower is staffed while a resident sits in its seat. Superb Warfare departures
+and landings queue for the runway in request order. Bookings are not saved.
 
 ### AstikorCarts Redux
 
