@@ -56,7 +56,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public record Pattern(ResourceLocation id, Schema knobs, Face face, Set<String> accepts, List<String> phases,
-        Capture capture, String detail, int grain, Object draw, Optional<String> postSource, Optional<Footprint> footprint, Set<String> mounts, WayLimits wayLimits, Object ports) {
+        Capture capture, String detail, int grain, Object draw, Optional<String> postSource, Optional<Footprint> footprint,
+        Set<String> mounts, WayLimits wayLimits, Object ports, StarlarkCallable handles) {
 
     /** The constraints a path planner can satisfy before submitting a drawing. Zero means unspecified. */
     public record WayLimits(int minimum, int gradeRun, int landing, int widthMargin, int wetDepth, int wetLength) {
@@ -164,6 +165,10 @@ public record Pattern(ResourceLocation id, Schema knobs, Face face, Set<String> 
             if (ports != null && !(ports instanceof StarlarkCallable)) {
                 throw Starlark.errorf("ports must be a function");
             }
+            Object handles = module.getGlobal("handles");
+            if (handles != null && !(handles instanceof StarlarkCallable)) {
+                throw Starlark.errorf("handles must be a function");
+            }
             String detail = detail(module.getGlobal("detail"));
             Pattern pattern = new Pattern(id, schema(module.getGlobal(KNOBS)),
                 face(module, loaded.libraries()),
@@ -171,7 +176,7 @@ public record Pattern(ResourceLocation id, Schema knobs, Face face, Set<String> 
                 Capture.parse(module.getGlobal(CAPTURE)), detail, grain(module.getGlobal("grain"), detail), drawing,
                 module.getGlobal("on_built") == null ? Optional.empty() : Optional.of(source),
                 Optional.ofNullable((Footprint) module.getGlobal("footprint")), mounts(module.getGlobal("mounts")),
-                WayLimits.parse(module.getGlobal("way_limits")), ports);
+                WayLimits.parse(module.getGlobal("way_limits")), ports, (StarlarkCallable) handles);
             Set<ResourceLocation> unloaded = pattern.unloaded();
             if (!unloaded.isEmpty()) {
                 LOGGER.warn("{}: needs {}, which this game has not loaded", id, unloaded);
@@ -310,12 +315,39 @@ public record Pattern(ResourceLocation id, Schema knobs, Face face, Set<String> 
         return World.capture(level, area(hint));
     }
 
+    /** Editor-only handles retain the module closure, just like draw and ports. */
+    public Map<BlockPos, Schema.Setting.Count> controls(Commission commission) {
+        if (handles == null) {
+            return Map.of();
+        }
+        ScriptRuntime runtime = new ScriptRuntime(profile(FolkwaysConfig.drawSeconds()));
+        return ScriptRuntime.result(runtime.submit(() -> runtime.run(id, thread -> {
+            Derivation drawing = new Derivation(commission, area(commission.hint()), phases, face);
+            Object result = Starlark.call(thread, handles, List.of(new DraftSite(drawing)), Map.of());
+            if (!(result instanceof Map<?, ?> positions) || positions.size() > 128) {
+                throw Starlark.errorf("handles(site) must map up to 128 count keys to points");
+            }
+            Map<BlockPos, Schema.Setting.Count> found = new LinkedHashMap<>();
+            for (var entry : positions.entrySet()) {
+                if (!(entry.getKey() instanceof String key)
+                        || !(knobs.find(key).orElse(null) instanceof Schema.Setting.Count count)
+                        || !(entry.getValue() instanceof Point point) || found.put(point.pos(), count) != null) {
+                    throw Starlark.errorf("each handle needs a count key and a distinct point");
+                }
+            }
+            return Map.copyOf(found);
+        })));
+    }
+
     /** Room ports are evaluated in exactly the same unrotated, world-free site as its drawing. */
     public List<RoomPort> roomPorts(Settings settings) {
+        return portsAt(new Commission(new Hint.Zone(BlockPos.ZERO, BlockPos.ZERO), settings, 0));
+    }
+
+    public List<RoomPort> portsAt(Commission commission) {
         if (ports == null) {
             return List.of();
         }
-        Commission commission = new Commission(new Hint.Zone(BlockPos.ZERO, BlockPos.ZERO), settings, 0);
         ScriptRuntime runtime = new ScriptRuntime(profile(FolkwaysConfig.drawSeconds()));
         return ScriptRuntime.result(runtime.submit(() -> runtime.run(id, thread -> {
             Derivation drawing = new Derivation(commission, area(commission.hint()), phases, face);

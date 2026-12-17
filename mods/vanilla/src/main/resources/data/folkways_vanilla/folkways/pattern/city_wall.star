@@ -246,6 +246,9 @@ def plan(runs, lengths, square, gate_length, spacing, gated, points, clearway, m
                 middles.append({"run": i, "z": z, "joins": [i]})
     return towers + middles, gates, arches
 
+def handles(site):
+    return {"height": site.path.points[0] + point(0, site.count("height") + 2, 0)}
+
 def draw(site):
     points = site.path.points
     if len(points) < 2:

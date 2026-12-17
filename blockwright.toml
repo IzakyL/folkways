@@ -339,6 +339,33 @@ sable = { target = ["server", "client"] }
 create-aeronautics = { target = ["server", "client"] }
 let_it_walk = { target = ["server", "client"] }
 
+# The building editor routes Create shafts and RS2 cables. The airship editor shares the same scene.
+[profile.promo-editor.neoforge]
+jvm_args = ["-Xmx4G"]
+
+[profile.promo-editor.neoforge.server]
+world = "vanilla"
+properties = { "level-seed" = "folkways-promo", "view-distance" = "12", "spawn-monsters" = "false", "level-type" = "minecraft:flat", "generator-settings" = '{"biome":"minecraft:plains","features":false,"lakes":false,"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":3},{"block":"minecraft:grass_block","height":1}],"structure_overrides":[]}' }
+
+[profile.promo-editor.neoforge.client]
+game_args = ["--width", "1920", "--height", "1080"]
+options = { version = "3955", lang = "zh_cn", guiScale = "2", overrideWidth = "1920", overrideHeight = "1080", maxFps = "260", renderDistance = "12", graphicsMode = "1", entityShadows = "true", entityDistanceScaling = "4.0", biomeBlendRadius = "3", ao = "true", tutorialStep = "none", pauseOnLostFocus = "false", bobView = "false", fovEffectScale = "0.0", soundCategory_music = "0.0", soundCategory_record = "0.0", soundCategory_ambient = "0.0" }
+
+[profile.promo-editor.neoforge.client.display]
+device = "gpu"
+width = 1920
+height = 1080
+
+[profile.promo-editor.mods]
+refinedstorage = { target = ["server", "client"] }
+sodium = { target = ["client"] }
+iris = { target = ["client"] }
+sable = { target = ["server", "client"] }
+create-aeronautics = { target = ["server", "client"] }
+# The gun deck and magazine wait on Create Big Cannons.
+createbigcannons = { target = ["server", "client"] }
+ritchiesprojectilelib = { target = ["server", "client"] }
+
 # The assistant promo: the usual light, camera and sound, a Chinese client with the assistant on K, and Create Big
 # Cannons and Let it Walk! for the machines it calibrates.
 [profile.promo-assistant.neoforge]
@@ -535,6 +562,11 @@ jecharacters = { target = ["client"] }
 # The e2e pair with Sable on both sides, for the aboard twin of each spec and the Sable-only specs.
 [profile.sable.mods]
 sable = { target = ["server", "client"] }
+
+# The ship editor's checks: airship rooms need Sable and Create Aeronautics, nothing more.
+[profile.ship-editor.mods]
+sable = { target = ["server", "client"] }
+create-aeronautics = { target = ["server", "client"] }
 
 # The cookery integration runs against the real kitchen mod, on the ground and aboard a ship.
 [profile.cookery.mods]

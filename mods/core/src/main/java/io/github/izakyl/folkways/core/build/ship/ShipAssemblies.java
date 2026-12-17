@@ -36,7 +36,7 @@ import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
-/** World-free room drawing, snapping, validation and compilation. */
+/** World-free room drawing, snapping, validation and compilation for the ship editor. */
 public final class ShipAssemblies {
 
     private final Function<ResourceLocation, Pattern> patterns;
@@ -56,10 +56,14 @@ public final class ShipAssemblies {
     public record NetworkHint(ShipAssembly.End end, String reason) {
     }
 
+    /** Two rooms whose bounds meet beyond a shared wall, and the cells they both claim. */
+    public record Clash(UUID first, UUID second, BoundingBox where) {
+    }
+
     public record Check(List<String> problems, List<ShipAssembly.End> free, List<NetworkHint> hints,
-            List<NegotiatedRouter.Failure> routing) {
+            List<Clash> clashes, List<NegotiatedRouter.Failure> routing) {
         public Check(List<String> problems, List<ShipAssembly.End> free, List<NetworkHint> hints) {
-            this(problems, free, hints, List.of());
+            this(problems, free, hints, List.of(), List.of());
         }
     }
 
@@ -104,7 +108,7 @@ public final class ShipAssemblies {
     private record Drawing(ResourceLocation pattern, CompoundTag knobs) {
     }
 
-    // Snapping and checking can draw the same room many times.
+    // An editor asks for the same rooms again and again; a server instance lives for one call.
     private final Map<Drawing, Shape> drawn = new LinkedHashMap<>(16, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<Drawing, Shape> eldest) {
@@ -272,7 +276,7 @@ public final class ShipAssemblies {
         Check checked = check(routed.assembly(), rooms, style, loadedMods);
         failures.addAll(checked.problems());
         return new Inspection(failures.isEmpty() ? routed.assembly() : assembly,
-            new Check(List.copyOf(failures), checked.free(), checked.hints(), routed.failures()));
+            new Check(List.copyOf(failures), checked.free(), checked.hints(), checked.clashes(), routed.failures()));
     }
 
     private Check check(ShipAssembly assembly, Map<UUID, Geometry> rooms, ShipStyle style, Predicate<String> loadedMods) {
@@ -314,6 +318,7 @@ public final class ShipAssemblies {
                 }
             }
         }
+        List<Clash> clashes = new ArrayList<>();
         List<Geometry> all = List.copyOf(rooms.values());
         for (int i = 0; i < all.size(); i++) {
             Geometry a = all.get(i);
@@ -321,6 +326,7 @@ public final class ShipAssemblies {
                 Geometry b = all.get(j);
                 if (a.bounds().intersects(b.bounds()) && valid.stream().noneMatch(join -> sharesWall(a, b, join))) {
                     problems.add("Room overlap: " + a.room().id() + " / " + b.room().id());
+                    clashes.add(new Clash(a.room().id(), b.room().id(), common(a.bounds(), b.bounds())));
                 }
             }
         }
@@ -350,7 +356,7 @@ public final class ShipAssemblies {
             }
         }));
         hints.addAll(shaftHints(assembly, rooms, valid));
-        return new Check(List.copyOf(problems), List.copyOf(free), List.copyOf(hints));
+        return new Check(List.copyOf(problems), List.copyOf(free), List.copyOf(hints), List.copyOf(clashes), List.of());
     }
 
     private static List<NetworkHint> shaftHints(ShipAssembly assembly, Map<UUID, Geometry> rooms,
@@ -417,6 +423,12 @@ public final class ShipAssemblies {
         return room.cells().values().stream().anyMatch(cell -> cell.source().labels().contains(label));
     }
 
+    private static BoundingBox common(BoundingBox a, BoundingBox b) {
+        return new BoundingBox(Math.max(a.minX(), b.minX()), Math.max(a.minY(), b.minY()),
+            Math.max(a.minZ(), b.minZ()), Math.min(a.maxX(), b.maxX()), Math.min(a.maxY(), b.maxY()),
+            Math.min(a.maxZ(), b.maxZ()));
+    }
+
     private static boolean sharesWall(Geometry a, Geometry b, ShipAssembly.Join join) {
         RoomPort port;
         if (join.first().room().equals(a.room().id()) && join.second().room().equals(b.room().id())) {
@@ -447,6 +459,11 @@ public final class ShipAssemblies {
             return 1;
         }
         return 0;
+    }
+
+    /** The rooms' cells as they would be compiled, without refusing an invalid assembly; for previews. */
+    public Map<BlockPos, Draft.Cell> cells(Collection<Geometry> rooms) {
+        return merged(rooms);
     }
 
     private static Map<BlockPos, Draft.Cell> merged(Collection<Geometry> rooms) {

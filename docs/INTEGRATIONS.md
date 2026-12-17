@@ -128,7 +128,7 @@ item in any container within four blocks aboard, such as the bay's pod barrels o
 
 ### Airship combat rooms
 
-With Create, airships can include rooms for raids. Each room's station block is a facility control of
+With Create, the **Airship editor** also offers rooms for raids. Each room's station block is a facility control of
 its own, so you work it from its facility card like any other control: there is no separate order for strikes, drops
 or extraction. Fly the ship with the helm orders, then operate the rooms.
 
@@ -150,12 +150,16 @@ Residents walk onto and off ships and other sub-levels and keep working aboard w
 travel with the ship. Residents can hop between safe footholds within four blocks to cross between structures or to
 the shore.
 
-Drawings placed aboard are built into the ship. **Build as a Sable ship** creates a new, moored ship.
-This option is on by default when placing an airship blueprint.
-
-Airship rooms have typed ports. Free shaft and RS2 ports of the same type are routed automatically between rooms
-when at least two terminals are available. Shaft routes can insert reversers to match spin. AE2 routing is deferred.
-Compiled blueprints retain their assembly and completed terminals link to the helm.
+Drawings placed aboard are built into the ship. **Build as a Sable ship** creates a new, moored ship. Airship rooms have typed ports; compiled blueprints retain their assembly and completed terminals link to the helm. **New airship** on the **Blueprints** page opens the **Airship editor**, a full-screen view of the ship alone over a ground grid, flown as the overhead view is (the walking keys, jump and sneak, the middle button and the wheel). Pick a room from
+**Rooms** and it follows the pointer, snapping to a free port it fits (ports are coloured by type) or showing in red
+why it cannot go there; R tries the next way it fits, a click puts it down and Esc drops it. Click a placed room to
+adjust its size, **Move** it or **Remove** it. **Layers** switches the ports, wiring, refused places and centre of mass
+on and off; **Checks** and **Mass** open in their own windows, and with Sable they give the ship's mass and how far its
+centre of mass sits off the middle. A resize that would push
+rooms into each other is refused and the spot is marked in red. Free shaft and RS2 ports are automatically
+routed between rooms when at least two terminals are available; shaft routes can insert reversers to match spin. AE2 routing is deferred; routing failures are listed and congested cells shown in red. **Save blueprint** puts the ship on your shelf;
+**Edit** reopens a saved airship blueprint, and **Edit built airship** changes a ship already built: **Order changes** files the
+changed blocks as construction work. Placing an airship blueprint starts with **Build as a Sable ship** on.
 
 With Create Aeronautics, switch to **Control** in the overhead view. Select the colony's airship and right-click
 a ground point to fly there at the current altitude and hover. The card also offers **Hover**, **Climb 5 blocks**,

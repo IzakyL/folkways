@@ -41,6 +41,9 @@ RAIL = "minecraft:spruce_fence"
 GOLD = "minecraft:yellow_wool"
 IVORY = "minecraft:white_wool"
 
+def handles(site):
+    return {"height": across(site, -4, site.count("height") + 2, -4)}
+
 def tower(site, h):
     frame = {}
     for r in [-2, 2]:

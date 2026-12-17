@@ -13,7 +13,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Rotation;
 
-/** Room layout and routed nets, with coordinates relative to the assembly origin (not its bounding box). */
+/** Editor intent, with coordinates relative to the assembly origin (not its bounding box). */
 public record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets) {
 
     public ShipAssembly {

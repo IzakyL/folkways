@@ -30,14 +30,20 @@ public final class BuildPlugin {
         modBus.addListener(Registering.class, BuildContent::enroll);
         modBus.addListener(BuildPackets::registerPayloads);
         modBus.addListener(PatternPackets::registerPayloads);
+        modBus.addListener(ShipEditorPackets::registerPayloads);
         DistrictContent.install(modBus);
         ChangeCauses.install();
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event ->
             event.addListener((ResourceManagerReloadListener) ShipStyles::reload));
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event ->
-            event.addListener((ResourceManagerReloadListener) Patterns::reload));
-        NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event ->
-            event.addListener((ResourceManagerReloadListener) DistrictKinds::reload));
+            event.addListener((ResourceManagerReloadListener) resources -> {
+                Patterns.reload(resources);
+                DistrictKinds.reload(resources);
+                var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+                if (server != null) {
+                    PatternPackets.offerToEveryone(server);
+                }
+            }));
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event ->
             event.addListener((ResourceManagerReloadListener) RoomUses::reload));
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event ->
@@ -48,7 +54,10 @@ public final class BuildPlugin {
         if (FMLEnvironment.dist.isClient()) {
             modBus.addListener(DraftOffer::register);
             modBus.addListener(BlueprintCaptureOffer::register);
-            modBus.addListener(FMLClientSetupEvent.class, event -> event.enqueueWork(HeldBlueprints::install));
+            modBus.addListener(FMLClientSetupEvent.class, event -> event.enqueueWork(() -> {
+                HeldBlueprints.install();
+                io.github.izakyl.folkways.core.build.ship.client.ShipEditors.install();
+            }));
             modBus.addListener(BuildScene::declare);
         }
     }

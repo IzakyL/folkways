@@ -11,6 +11,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.BiPredicate;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -39,18 +41,28 @@ public final class DistrictLayout {
         return patternId(kind, name.replace("{style}", id == null ? style : id.getPath()));
     }
 
-    private static ResourceLocation template(DistrictKind kind, String role, String style) {
+    public static boolean anyFits(DistrictKind kind, String role, String style, Predicate<ResourceLocation> fits) {
+        for (Template template : kind.roles().getOrDefault(role, List.of())) {
+            var id = resolve(kind, template.name(), style);
+            if (id != null && fits.test(id)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static ResourceLocation template(DistrictKind kind, String role, String style) {
         return kind.roles().getOrDefault(role, List.of()).stream().max(Comparator.comparingInt(Template::weight))
             .map(template -> resolve(kind, template.name(), style)).orElse(null);
     }
 
-    static Variant variant(DistrictKind kind, String role, String style, long seed) {
-        return variant(kind, role, style, seed, id -> true);
+    public static Variant variant(DistrictKind kind, String role, String style, long seed) {
+        return variant(kind, role, style, seed, null, id -> true);
     }
 
     /** Draw once, then try the remaining templates in script order if the lot cannot host the draw. */
-    private static Variant variant(DistrictKind kind, String role, String style, long seed,
-            Predicate<ResourceLocation> fits) {
+    public static Variant variant(DistrictKind kind, String role, String style, long seed,
+            ResourceLocation choice, Predicate<ResourceLocation> fits) {
         var table = kind.roles().getOrDefault(role, List.of());
         if (table.isEmpty()) {
             return null;
@@ -61,14 +73,14 @@ public final class DistrictLayout {
         Template selected = null;
         for (Template template : table) {
             ticket -= template.weight();
-            if (ticket < 0) {
+            if (choice == null ? ticket < 0 : choice.equals(resolve(kind, template.name(), style))) {
                 selected = template;
                 break;
             }
         }
-        var id = resolve(kind, selected.name(), style);
+        var id = choice == null ? resolve(kind, selected.name(), style) : choice;
         if (id != null && fits.test(id)) {
-            return new Variant(id, selected.draw(random));
+            return new Variant(id, selected == null ? new CompoundTag() : selected.draw(random));
         }
         for (Template template : table) {
             if (template != selected) {
@@ -83,7 +95,7 @@ public final class DistrictLayout {
 
     public static Variant role(DistrictKind kind, Lot lot, String role, String style) {
         Predicate<ResourceLocation> accepts = id -> Patterns.find(id).filter(pattern -> fits(pattern, lot)).isPresent();
-        var drawn = variant(kind, role, style, lot.seed(), accepts);
+        var drawn = variant(kind, role, style, lot.seed(), null, accepts);
         if (drawn != null || lot.normal() == Direction.UP && !lot.local()) {
             return drawn;
         }
@@ -91,7 +103,7 @@ public final class DistrictLayout {
         return compact != null && accepts.test(compact) ? new Variant(compact, new CompoundTag()) : null;
     }
 
-    private static boolean fits(Pattern pattern, Lot lot) {
+    public static boolean fits(Pattern pattern, Lot lot) {
         if (pattern == null || !pattern.mounts().contains(lot.mount())) {
             return false;
         }
@@ -116,15 +128,20 @@ public final class DistrictLayout {
 
     /** Avoid parcels too small for every ordinary building in the chosen style. */
     public static DistrictPlanner.Parameters parameters(DistrictKind kind, CompoundTag knobs) {
-        String style = knobs.getString("style");
+        return parameters(kind, role -> {
+            var id = template(kind, role, knobs.getString("style"));
+            return id == null ? null : Patterns.find(id).orElse(null);
+        });
+    }
+
+    public static DistrictPlanner.Parameters parameters(DistrictKind kind, Function<String, Pattern> resolve) {
         var parameters = kind.lots();
         int width = parameters.lotWidth().min();
         int depth = parameters.lotDepth().min();
         int area = Integer.MAX_VALUE;
         for (var entry : kind.layout()) {
             for (String role : entry.weights().keySet()) {
-                var id = template(kind, role, style);
-                Pattern pattern = id == null ? null : Patterns.find(id).orElse(null);
+                Pattern pattern = resolve.apply(role);
                 if (pattern == null || !pattern.mounts().contains("floor") || pattern.footprint().isEmpty()) {
                     continue;
                 }
@@ -151,6 +168,11 @@ public final class DistrictLayout {
     public static List<Lot> assign(DistrictKind kind, CompoundTag knobs,
             DistrictPlan previous, List<Lot> lots) {
         String style = knobs.getString("style");
+        return assign(kind, previous, lots, (lot, role) -> role(kind, lot, role, style) != null);
+    }
+
+    public static List<Lot> assign(DistrictKind kind, DistrictPlan previous, List<Lot> lots,
+            BiPredicate<Lot, String> accepts) {
         List<Lot> result = new ArrayList<>(lots);
         Set<Lot> kept = Set.copyOf(previous.lots());
         for (var entry : kind.layout()) {
@@ -158,7 +180,7 @@ public final class DistrictLayout {
                 long quota = Math.round(lots.size() / (double) entry.per());
                 long remaining = quota - result.stream().filter(lot -> lot.role().equals(entry.role())).count();
                 var ordered = result.stream().filter(lot -> lot.role().isEmpty() && !kept.contains(lot))
-                    .filter(lot -> role(kind, lot, entry.role(), style) != null)
+                    .filter(lot -> accepts.test(lot, entry.role()))
                     .sorted(Comparator.comparingInt((Lot lot) -> lot.rect().area()).thenComparing(Lot::entry))
                     .limit(Math.max(0, remaining)).toList();
                 for (Lot lot : ordered) {
@@ -180,7 +202,7 @@ public final class DistrictLayout {
                                 continue;
                             }
                             weights.remove(role);
-                            if (role(kind, lot, role, style) != null) {
+                            if (accepts.test(lot, role)) {
                                 result.set(index, lot.withRole(role));
                                 weights.clear();
                             }
