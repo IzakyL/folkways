@@ -25,3 +25,46 @@ sha512 = "d51a5c73735523f6ab102b4a42099116abbf88e494742d38ff3b66af6b4dc1faf38b46
 [mods.kotlinforforge]
 url = "https://cdn.modrinth.com/data/ordsPcFz/versions/mgARHmaN/kotlinforforge-4.13.0-all.jar"
 sha512 = "1a49bac34deb37bb21f8238deb121ab0bcd3dd03c4232da7fb49d7f9e14823c622f70c782d32069b85528371c534ae81dbdc17be5a578a8fcc635709e1792f90"
+
+# Optional storage integrations. Keep the default server independent of every provider.
+[mods.storagedrawers]
+url = "https://cdn.modrinth.com/data/guitPqEi/versions/53npfO5m/StorageDrawers-forge-1.20.1-12.15.1.jar"
+sha512 = "920ff86c0de718bd25ee1d7c1e457defee5ce8b3a166769aba334f5dd669097ff2db46e16e37b85d983814f3d48d14af55985779b155b9932b46751ae30694eb"
+target = []
+
+[mods.functionalstorage]
+url = "https://cdn.modrinth.com/data/cO40ZIg3/versions/XJ0p2eID/functionalstorage-1.20.1-1.2.14.jar"
+sha512 = "f561c2fd4f223e22f485e192aa505ee29f7f4c3a7802c68ae90c698e70ab2c443d1407e0f35051a645926d03fc92380c2b9fa47f7edd5dcd604abfe8858bb486"
+target = []
+
+[mods.titanium]
+url = "https://cdn.modrinth.com/data/1Ro7m06l/versions/Hiz07O4L/titanium-1.20.1-3.8.37.jar"
+sha512 = "57e575c0ec506f3715bee91d134004813a3a18349b1628ff9644079d4917ff40d39a3f92e19ccf5e6ee1b1f92a6368536375ba773d86f0e562d409308c53401f"
+target = []
+
+[mods.sophisticatedcore]
+url = "https://cdn.modrinth.com/data/nmoqTijg/versions/dhjpc9g6/sophisticatedcore-1.20.1-1.5.47.2523.jar"
+sha512 = "92fbb2ba92749d7fdf5a8aa16e282da0389e2ea1eed4f792ddbfa580d35637b8b6d17efc9586443893c1cdb83ab5ccc11aeb543c5bb3d4d485660f3f7b572b8a"
+target = []
+
+[mods.sophisticatedstorage]
+url = "https://cdn.modrinth.com/data/hMlaZH8f/versions/i41v0lcg/sophisticatedstorage-1.20.1-1.5.29.2277.jar"
+sha512 = "f6157a64a364f44661e084f1c94a437b41dbb21a6a129378d94246ee10062833256cd48f23665780efbd521eda4cd1681007ca1d4bed96f1ac1809ec5f074c37"
+target = []
+
+[mods.sophisticatedbackpacks]
+url = "https://cdn.modrinth.com/data/TyCTlI4b/versions/WVSWWqHW/sophisticatedbackpacks-1.20.1-3.26.27.2293.jar"
+sha512 = "36f0ac4b20237f1e2fb5c5559f1cb2a528a45dc6e9e0a4ee8623ce1f435682083caff88cfdd223c11f2239c186a505f8d6b4ac7f35642aa48704f990a5a1abc8"
+target = []
+
+[profile.storage_drawers.mods]
+storagedrawers = { target = ["client", "server"] }
+[profile.storage_functional.mods]
+functionalstorage = { target = ["client", "server"] }
+titanium = { target = ["client", "server"] }
+[profile.storage_sophisticated.mods]
+sophisticatedstorage = { target = ["client", "server"] }
+sophisticatedcore = { target = ["client", "server"] }
+[profile.storage_backpacks.mods]
+sophisticatedbackpacks = { target = ["client", "server"] }
+sophisticatedcore = { target = ["client", "server"] }
