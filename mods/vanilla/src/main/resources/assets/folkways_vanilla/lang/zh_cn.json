@@ -1,4 +1,6 @@
 {
+  "folkways_vanilla.forge.workshop": "已登记工作地点 %s",
+  "folkways_vanilla.forge.unworkshop": "已移除工作地点 %s",
   "folkways.talk.event.folkways_vanilla.harvest": "收获",
   "folkways.talk.event.folkways_vanilla.felled": "砍伐",
   "folkways.talk.event.folkways_vanilla.catch": "捕获",

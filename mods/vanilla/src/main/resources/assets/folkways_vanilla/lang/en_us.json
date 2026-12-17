@@ -1,4 +1,6 @@
 {
+  "folkways_vanilla.forge.workshop": "Registered work site at %s",
+  "folkways_vanilla.forge.unworkshop": "Removed work site at %s",
   "folkways.talk.event.folkways_vanilla.harvest": "Harvested",
   "folkways.talk.event.folkways_vanilla.felled": "Felled",
   "folkways.talk.event.folkways_vanilla.catch": "Caught",

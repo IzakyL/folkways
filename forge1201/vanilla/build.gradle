@@ -1,3 +1,5 @@
 dependencies {
     api project(":core")
 }
+apply from: "jobs.gradle"
+apply from: "resident.gradle"
