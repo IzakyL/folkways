@@ -76,14 +76,14 @@ export async function checkCombat({ server, client }) {
   const command = async (operation, selection, shortcut) => {
     assert.equal(await client.run(order, { operation, resident }), true, operation);
     const route = operation === "move" || operation === "stop";
-    const { value: accepted } = await client.waitUntil({
+    const { value: reply } = await client.waitUntil({
       imports: [packets],
       check: route
-        ? "return CombatPackets.routePending() ? null : CombatPackets.route().orElseThrow().accepted();"
-        : "return CombatPackets.controlPending() ? null : CombatPackets.controls().orElseThrow().accepted();",
+        ? "return CombatPackets.routePending() ? null : Map.of(\"accepted\", CombatPackets.route().orElseThrow().accepted());"
+        : "return CombatPackets.controlPending() ? null : Map.of(\"accepted\", CombatPackets.controls().orElseThrow().accepted());",
       timeoutMs: 10_000,
     });
-    assert.equal(accepted, true, operation);
+    assert.equal(reply.accepted, true, operation);
     assert.deepEqual(await server.run(ownership, { resident }), {
       selection, shortcut, reserved: selection.length + shortcut.length > 0,
     }, operation);

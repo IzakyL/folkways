@@ -85,8 +85,7 @@ try {
   await world.command(server, [
     "item replace entity @p weapon.offhand with minecraft:air",
     "item replace entity @p weapon.mainhand with minecraft:red_bed",
-    "setblock 3 -61 2 minecraft:stone",
-    "setblock 3 -61 1 minecraft:stone",
+    "fill 2 -61 0 9 -61 5 minecraft:stone",
   ]);
   await client.settle({ barrier: true });
   await tick.step(server, 3);
@@ -102,6 +101,8 @@ try {
   await player.useBlock(client, bed);
   const recruits = await world.command(server, "execute if entity @e[type=folkways_vanilla:resident]");
   assert.equal(recruits.resultCode, 1);
+  // Recruits spawn on the bed. The route planner needs a walkable cell for its starting anchor.
+  await world.command(server, "tp @e[type=folkways_vanilla:resident] 4.5 -60 3.5");
   await checkCombat(mc);
   console.log("Colony Book founding, charter synchronization, registration, stocking and bed recruitment passed");
 } finally {
