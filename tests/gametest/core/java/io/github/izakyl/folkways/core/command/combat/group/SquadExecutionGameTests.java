@@ -516,11 +516,11 @@ public final class SquadExecutionGameTests {
                 helper.assertTrue(
                     !f.ownership.owns(f.player, people.getFirst())
                     && f.ownership.owns(f.player, people.getLast())
-                    && stopped.members().equals(Set.of(people.getLast().id())),
-                    "unselected survivors retain their ownership and actual group");
+                    && stopped.members().equals(Set.of(people.getFirst().id(), people.getLast().id())),
+                    "releasing one input lease leaves both members in the squad");
                 helper.assertTrue(
-                    f.commands.current(people.getFirst().id()).isEmpty(),
-                    "release relinquishes the released member's exact handle");
+                    people.stream().allMatch(body -> f.commands.current(body.id()).isPresent()),
+                    "the squad still owns both hold orders");
             })
             .thenSucceed();
     }
