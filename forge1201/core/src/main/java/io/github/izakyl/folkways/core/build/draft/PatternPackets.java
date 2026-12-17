@@ -7,6 +7,7 @@ import io.github.izakyl.folkways.core.library.LibraryCommand;
 import io.github.izakyl.folkways.core.front.api.Books;
 import io.github.izakyl.folkways.core.library.LooseFolder;
 import io.github.izakyl.folkways.core.library.Shelves;
+import io.netty.util.AttributeKey;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -30,8 +31,10 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class PatternPackets {
 
     private static final Map<ServerPlayer, Set<ResourceLocation>> TOLD = new WeakHashMap<>();
+    private static final AttributeKey<TemplateLibraryPacket.Receiver> RECEIVER =
+        AttributeKey.valueOf(PatternPackets.class, "templates");
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-        new ResourceLocation(FolkwaysCoreMod.ID, "patterns"), () -> "1", "1"::equals, "1"::equals);
+        new ResourceLocation(FolkwaysCoreMod.ID, "patterns"), () -> "2", "2"::equals, "2"::equals);
 
     private PatternPackets() {
     }
@@ -47,7 +50,13 @@ public final class PatternPackets {
         CHANNEL.messageBuilder(TemplateLibraryPacket.class, 0, NetworkDirection.PLAY_TO_CLIENT)
             .encoder(TemplateLibraryPacket::encode)
             .decoder(TemplateLibraryPacket::decode)
-            .consumerMainThread((packet, context) -> Templates.acceptFromServer(packet.files()))
+            .consumerMainThread((packet, context) -> {
+                var current = context.get().getNetworkManager().channel().attr(RECEIVER);
+                if (current.get() == null) {
+                    current.set(new TemplateLibraryPacket.Receiver());
+                }
+                current.get().accept(packet).ifPresent(Templates::acceptFromServer);
+            })
             .add();
         CHANNEL.messageBuilder(PatternLibraryPacket.class, 1, NetworkDirection.PLAY_TO_CLIENT)
             .encoder(PatternLibraryPacket::encode)
@@ -104,7 +113,7 @@ public final class PatternPackets {
     }
 
     private static void offerPieces(ServerPlayer player, Map<ResourceLocation, CompoundTag> files) {
-        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new TemplateLibraryPacket(files));
+        TemplateLibraryPacket.send(files, packet -> CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet));
         TOLD.put(player, Set.copyOf(files.keySet()));
     }
 

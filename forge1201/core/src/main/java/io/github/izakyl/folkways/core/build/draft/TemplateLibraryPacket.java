@@ -1,50 +1,117 @@
 package io.github.izakyl.folkways.core.build.draft;
 
+import io.netty.buffer.Unpooled;
+import io.netty.handler.codec.DecoderException;
+import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.zip.GZIPInputStream;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
-public record TemplateLibraryPacket(Map<ResourceLocation, CompoundTag> files) {
-
-    // Blueprints ride along with the pieces, so a library holds a few hundred and a file runs to a few megabytes.
+/** Forge caps each clientbound custom payload at 1 MiB. Transfer one template at a time in smaller slices. */
+record TemplateLibraryPacket(int index, int count, int offset, boolean lastSlice, byte[] bytes) {
     static final int MOST_PIECES = 256;
-    static final long MOST_BYTES = 8L << 20;
+    static final int MOST_BYTES = 8 << 20;
+    private static final int SLICE = 512 << 10;
 
-    public TemplateLibraryPacket {
-        files = Map.copyOf(files);
+    static void send(Map<ResourceLocation, CompoundTag> files, Consumer<TemplateLibraryPacket> sender) {
+        int count = Math.min(files.size(), MOST_PIECES);
+        if (count == 0) {
+            sender.accept(new TemplateLibraryPacket(0, 0, 0, true, new byte[0]));
+            return;
+        }
+        int index = 0;
+        for (var entry : files.entrySet()) {
+            var buffer = new FriendlyByteBuf(Unpooled.buffer());
+            try {
+                buffer.writeResourceLocation(entry.getKey());
+                buffer.writeNbt(entry.getValue());
+                while (buffer.isReadable()) {
+                    int offset = buffer.readerIndex();
+                    byte[] bytes = new byte[Math.min(SLICE, buffer.readableBytes())];
+                    buffer.readBytes(bytes);
+                    sender.accept(new TemplateLibraryPacket(index, count, offset, !buffer.isReadable(), bytes));
+                }
+            } finally {
+                buffer.release();
+            }
+            if (++index == count) {
+                break;
+            }
+        }
     }
 
     void encode(FriendlyByteBuf buffer) {
-        buffer.writeVarInt(Math.min(files.size(), MOST_PIECES));
-        int written = 0;
-        for (Map.Entry<ResourceLocation, CompoundTag> entry : files.entrySet()) {
-            if (written++ >= MOST_PIECES) {
-                return;
-            }
-            buffer.writeResourceLocation(entry.getKey());
-            buffer.writeNbt(entry.getValue());
-        }
+        buffer.writeVarInt(index);
+        buffer.writeVarInt(count);
+        buffer.writeVarInt(offset);
+        buffer.writeBoolean(lastSlice);
+        buffer.writeByteArray(bytes);
     }
 
     static TemplateLibraryPacket decode(FriendlyByteBuf buffer) {
-        int count = Math.min(buffer.readVarInt(), MOST_PIECES);
-        Map<ResourceLocation, CompoundTag> files = new LinkedHashMap<>();
-        for (int index = 0; index < count; index++) {
-            ResourceLocation id = buffer.readResourceLocation();
-            CompoundTag tag = (CompoundTag) buffer.readNbt(new NbtAccounter(MOST_BYTES));
-            if (tag != null) {
-                files.put(id, tag);
+        return new TemplateLibraryPacket(buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(),
+            buffer.readBoolean(), buffer.readByteArray(SLICE));
+    }
+
+    // One receiver per connection. A partial transfer is never visible to the pattern library.
+    static final class Receiver {
+        private final Map<ResourceLocation, CompoundTag> files = new LinkedHashMap<>();
+        private ByteArrayOutputStream pending;
+        private int count;
+
+        Optional<Map<ResourceLocation, CompoundTag>> accept(TemplateLibraryPacket slice) {
+            if (slice.index == 0 && slice.offset == 0) {
+                files.clear();
+                pending = null;
+                count = slice.count;
+                if (count == 0) {
+                    return Optional.of(Map.of());
+                }
             }
+            if (slice.count != count || count < 1 || count > MOST_PIECES || slice.index != files.size()
+                    || slice.index >= count || slice.offset != (pending == null ? 0 : pending.size())
+                    || slice.bytes.length == 0 || slice.offset + slice.bytes.length > MOST_BYTES + 65536) {
+                throw new DecoderException("Invalid template library slice");
+            }
+            if (!slice.lastSlice || pending != null) {
+                if (pending == null) {
+                    pending = new ByteArrayOutputStream();
+                }
+                pending.writeBytes(slice.bytes);
+                if (!slice.lastSlice) {
+                    return Optional.empty();
+                }
+            }
+            byte[] data = pending == null ? slice.bytes : pending.toByteArray();
+            pending = null;
+            var buffer = new FriendlyByteBuf(Unpooled.wrappedBuffer(data));
+            try {
+                var id = buffer.readResourceLocation();
+                CompoundTag tag = buffer.readNbt(new NbtAccounter(MOST_BYTES));
+                if (tag == null || buffer.isReadable() || files.putIfAbsent(id, tag) != null) {
+                    throw new DecoderException("Invalid template library entry");
+                }
+            } finally {
+                buffer.release();
+            }
+            if (files.size() < count) {
+                return Optional.empty();
+            }
+            Map<ResourceLocation, CompoundTag> complete = Map.copyOf(files);
+            files.clear();
+            count = 0;
+            return Optional.of(complete);
         }
-        return new TemplateLibraryPacket(files);
     }
 
     static CompoundTag readCompressed(InputStream input) throws IOException {

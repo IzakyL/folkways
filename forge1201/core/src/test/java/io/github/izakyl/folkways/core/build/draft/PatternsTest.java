@@ -1,11 +1,14 @@
 package io.github.izakyl.folkways.core.build.draft;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import io.netty.buffer.Unpooled;
+import io.netty.handler.codec.DecoderException;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
@@ -43,13 +46,38 @@ public final class PatternsTest {
         var stream = new ByteArrayOutputStream();
         NbtIo.writeCompressed(template, stream);
         var loaded = Templates.read(ID, () -> new ByteArrayInputStream(stream.toByteArray())).orElseThrow();
-        var buffer = new FriendlyByteBuf(Unpooled.buffer());
-        try {
-            new TemplateLibraryPacket(Map.of(ID, loaded)).encode(buffer);
-            assertEquals(template, TemplateLibraryPacket.decode(buffer).files().get(ID));
-        } finally {
-            buffer.release();
+        var large = new CompoundTag();
+        large.putByteArray("bytes", new byte[1_500_000]);
+        var files = Map.of(ID, loaded, new ResourceLocation("example", "large"), large);
+        var slices = new ArrayList<TemplateLibraryPacket>();
+        TemplateLibraryPacket.send(files, slices::add);
+        assertTrue(slices.size() > 2);
+        var receiver = new TemplateLibraryPacket.Receiver();
+        for (int i = 0; i < slices.size(); i++) {
+            var buffer = new FriendlyByteBuf(Unpooled.buffer());
+            try {
+                slices.get(i).encode(buffer);
+                assertTrue(buffer.readableBytes() < 1 << 20);
+                var result = receiver.accept(TemplateLibraryPacket.decode(buffer));
+                if (i == slices.size() - 1) {
+                    assertEquals(files, result.orElseThrow());
+                } else {
+                    assertTrue(result.isEmpty());
+                }
+            } finally {
+                buffer.release();
+            }
         }
+        TemplateLibraryPacket.send(Map.of(), packet -> assertEquals(Map.of(), receiver.accept(packet).orElseThrow()));
+    }
+
+    @Test
+    public void rejectsOutOfOrderAndExcessTemplateSlices() {
+        var receiver = new TemplateLibraryPacket.Receiver();
+        var missingPrefix = new TemplateLibraryPacket(0, 1, 1, true, new byte[1]);
+        assertThrows(DecoderException.class, () -> receiver.accept(missingPrefix));
+        var excess = new TemplateLibraryPacket(0, 257, 0, true, new byte[1]);
+        assertThrows(DecoderException.class, () -> receiver.accept(excess));
     }
 
     @Test
