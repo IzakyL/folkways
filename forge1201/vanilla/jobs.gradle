@@ -16,6 +16,7 @@ sharedJava "wares/mixin/*.java"
 sharedJava "world/GeometryCache.java"
 
 ["Declaring", "Registering", "Relating", "BuildCreativeModeTabContentsEvent"].each { type ->
+    sharedReplace "modBus.addListener(${type}.class, event ->", "modBus.addListener((${type} event) ->"
     sharedReplace "modBus.addListener(${type}.class, ", "modBus.addListener("
 }
 
