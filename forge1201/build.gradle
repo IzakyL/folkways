@@ -5,7 +5,15 @@ plugins {
 def release = new Properties()
 file("../gradle.properties").withInputStream { release.load(it) }
 
-subprojects {
+project(":starlarkRuntime") {
+    ext.maven_group = release.maven_group
+    ext.starlark_version = release.starlark_version
+    ext.java_release = "17"
+    layout.buildDirectory = rootProject.layout.buildDirectory.dir("starlarkRuntime")
+}
+
+def mods = subprojects.findAll { it.name != "starlarkRuntime" }
+configure(mods) {
     apply plugin: "java-library"
     apply plugin: "net.neoforged.moddev.legacyforge"
 
@@ -16,6 +24,7 @@ subprojects {
     tasks.withType(JavaCompile).configureEach {
         options.release = 17
         options.encoding = "UTF-8"
+        options.compilerArgs.addAll(["-Xmaxerrs", "3000"])
     }
 
     legacyForge { version = "1.20.1-47.4.10" }
@@ -24,20 +33,11 @@ subprojects {
         maven { url = "https://libraries.minecraft.net/" }
     }
 
-    def shared = rootProject.file("../mods/${name}/src/main")
-    ext.sharedJava = { pattern ->
-        compileJava.source(fileTree(new File(shared, "java")) {
-            include "io/github/izakyl/folkways/${project.name}/${pattern}"
-        })
-    }
+    apply from: rootProject.file("resources.gradle")
+    apply from: rootProject.file("shared.gradle")
     processResources {
         filesMatching("META-INF/mods.toml") {
             expand(version: project.version)
-        }
-        from(new File(shared, "resources")) {
-            include "assets/folkways_${project.name}/lang/*.json"
-            include "assets/folkways_core/models/item/colony_book*.json"
-            include "assets/folkways_core/textures/item/colony_book*.png"
         }
     }
     dependencies {
@@ -47,6 +47,6 @@ subprojects {
 }
 
 tasks.register("collectJars", Sync) {
-    subprojects.each { mod -> from(mod.tasks.named("reobfJar")) }
+    mods.each { mod -> from(mod.tasks.named("reobfJar")) }
     into layout.buildDirectory.dir("libs")
 }

@@ -1,30 +1,82 @@
 package io.github.izakyl.folkways.core.colony.api;
 
-import io.github.izakyl.folkways.core.base.persist.Reader;
-import io.github.izakyl.folkways.core.base.persist.Writer;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
+import io.github.izakyl.folkways.core.colony.charter.Charter;
+import io.github.izakyl.folkways.core.colony.charter.Charters;
+import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.saveddata.SavedData;
+import java.util.Optional;
+import java.util.UUID;
+import net.minecraft.server.MinecraftServer;
 
-// Experimental Forge saves use a separate, per-dimension registry.
-public final class Colonies extends SavedData {
+public final class Colonies {
+
+    public interface Source {
+
+        Optional<Colony> of(MinecraftServer server, UUID colony);
+
+        List<Colony> all(MinecraftServer server);
+
+        Colony mint(MinecraftServer server);
+
+        boolean razed(MinecraftServer server, UUID colony);
+    }
+
+    private static final Source NONE = new Source() {
+
+        @Override
+        public Optional<Colony> of(MinecraftServer server, UUID colony) {
+            return Optional.empty();
+        }
+
+        @Override
+        public List<Colony> all(MinecraftServer server) {
+            return List.of();
+        }
+
+        @Override
+        public Colony mint(MinecraftServer server) {
+            throw new IllegalStateException("nothing installed a place for colonies to be kept");
+        }
+
+        @Override
+        public boolean razed(MinecraftServer server, UUID colony) {
+            return false;
+        }
+    };
+
+    private static Source held = NONE;
+
     private static final int RADIUS = 64;
-    private final Map<UUID, Colony> colonies = new LinkedHashMap<>();
+    private final ServerLevel level;
 
-    Colonies() {
+    private Colonies(ServerLevel level) {
+        this.level = level;
     }
 
     public static Colonies get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(Colonies::load, Colonies::new, "folkways_forge_colonies");
+        return new Colonies(level);
+    }
+
+    private String dimension() {
+        return level.dimension().location().toString();
+    }
+
+    private List<Colony> local() {
+        return all(level.getServer()).stream()
+            .filter(colony -> dimension().equals(colony.kept(ForgeSites.SITES).getString("dimension")))
+            .toList();
+    }
+
+    public void publishStores() {
+        local().forEach(colony -> colony.publishStores(level));
     }
 
     public Optional<Colony> find(UUID id) {
-        return Optional.ofNullable(colonies.get(id));
+        return of(level.getServer(), id).filter(colony ->
+            dimension().equals(colony.kept(ForgeSites.SITES).getString("dimension")));
     }
 
     static boolean inRange(BlockPos center, BlockPos pos) {
@@ -32,33 +84,52 @@ public final class Colonies extends SavedData {
     }
 
     public Optional<Colony> nearest(BlockPos pos) {
-        return colonies.values().stream().filter(colony -> inRange(colony.center(), pos)).findFirst();
+        return local().stream().filter(colony -> inRange(colony.center(), pos)).findFirst();
     }
 
-    // Keep territories disjoint so founding another colony never strands a registered site.
+    static boolean available(List<Colony> existing, BlockPos center) {
+        return existing.stream().noneMatch(colony -> colony.center().distSqr(center) <= 4 * RADIUS * RADIUS);
+    }
+
+    static void settle(Colony colony, String dimension, UUID owner, BlockPos center) {
+        CompoundTag data = new CompoundTag();
+        data.putString("dimension", dimension);
+        data.putUUID("owner", owner);
+        data.putLong("center", center.asLong());
+        colony.keep(ForgeSites.SITES, data);
+        Charters.keep(colony, Charter.founded("", owner));
+    }
+
     public Optional<Colony> found(UUID owner, BlockPos center) {
-        for (Colony existing : colonies.values()) {
-            if (existing.center().distSqr(center) <= 4 * RADIUS * RADIUS) {
-                return Optional.empty();
-            }
+        if (!available(local(), center)) {
+            return Optional.empty();
         }
-        Colony colony = new Colony(UUID.randomUUID(), owner, center, this::setDirty);
-        colonies.put(colony.id(), colony);
-        setDirty();
+        Colony colony = mint(level.getServer());
+        settle(colony, dimension(), owner, center);
+        var player = level.getServer().getPlayerList().getPlayer(owner);
+        if (player != null) {
+            CurrentColony.choose(player, colony);
+        }
         return Optional.of(colony);
     }
 
-    @Override
-    public CompoundTag save(CompoundTag raw) {
-        return Writer.of(raw).children("colonies", colonies.values(), Colony::save).tag();
+    public static void install(Source source) {
+        held = source;
     }
 
-    static Colonies load(CompoundTag raw) {
-        Colonies registry = new Colonies();
-        for (Reader entry : Reader.of(raw).requiredChildren("colonies")) {
-            Colony colony = Colony.load(entry, registry::setDirty);
-            registry.colonies.put(colony.id(), colony);
-        }
-        return registry;
+    public static Optional<Colony> of(MinecraftServer server, UUID colony) {
+        return held.of(server, colony);
+    }
+
+    public static List<Colony> all(MinecraftServer server) {
+        return held.all(server);
+    }
+
+    public static Colony mint(MinecraftServer server) {
+        return held.mint(server);
+    }
+
+    public static boolean razed(MinecraftServer server, UUID colony) {
+        return held.razed(server, colony);
     }
 }

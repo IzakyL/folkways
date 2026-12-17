@@ -13,6 +13,7 @@ ext.sharedJava = { pattern -> patterns.add(prefix + pattern) }
 ext.sharedReplace = { String from, String to -> substitutions[from] = to }
 
 def adapt = tasks.register("adaptSharedJava", Sync) {
+    inputs.property("patterns", patterns)
     inputs.property("substitutions", substitutions)
     inputs.property("scopedSubstitutions", scopedSubstitutions)
     inputs.file(rootProject.file("shared.gradle"))
@@ -41,6 +42,7 @@ def adapt = tasks.register("adaptSharedJava", Sync) {
             line.replace("net.neoforged.neoforge.common.NeoForge", "net.minecraftforge.common.MinecraftForge")
                 .replace("NeoForge.EVENT_BUS", "MinecraftForge.EVENT_BUS")
                 .replace("net.neoforged.bus.api", "net.minecraftforge.eventbus.api")
+                .replace("net.neoforged.neoforge.event.tick.ServerTickEvent", "net.minecraftforge.event.TickEvent.ServerTickEvent")
                 .replace("net.neoforged.neoforge.", "net.minecraftforge.")
                 .replace("net.neoforged.fml.", "net.minecraftforge.fml.")
                 .replace("net.neoforged.api.distmarker.", "net.minecraftforge.api.distmarker.")

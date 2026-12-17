@@ -3,3 +3,8 @@ dependencies {
 }
 apply from: "jobs.gradle"
 apply from: "resident.gradle"
+apply from: "gecko.gradle"
+apply from: "cookery.gradle"
+apply from: "create.gradle"
+apply from: "weapons.gradle"
+apply from: "mobility.gradle"

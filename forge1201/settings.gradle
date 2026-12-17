@@ -7,4 +7,7 @@ pluginManagement {
 }
 
 rootProject.name = "folkways-forge"
-include "core", "vanilla"
+include "core", "vanilla", "airline"
+
+include "assistant", "talk", "starlarkRuntime"
+project(":starlarkRuntime").projectDir = file("../mods/core/starlark-runtime")

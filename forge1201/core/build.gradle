@@ -1,2 +1,54 @@
+apply from: rootProject.file("ldlib.gradle")
 apply from: "items.gradle"
 apply from: "planner.gradle"
+sharedJava "FolkwaysConfig.java"
+sharedJava "base/Ledger.java"
+sharedJava "colony/api/KitRules.java"
+sharedJava "colony/api/Equipment.java"
+sharedReplace ", () -> 1.0D, HASTE_STEP", ", HASTE_STEP"
+
+apply from: "resident.gradle"
+apply from: "work.gradle"
+apply from: "travel.gradle"
+apply from: "facility.gradle"
+apply from: "scripts.gradle"
+apply from: "talk.gradle"
+apply from: "ui.gradle"
+
+apply from: "claims.gradle"
+apply from: "colony.gradle"
+apply from: "labor.gradle"
+apply from: "extension.gradle"
+apply from: "front.gradle"
+apply from: "construction.gradle"
+apply from: "construction-net.gradle"
+apply from: "equipment.gradle"
+apply from: "combat.gradle"
+apply from: "state.gradle"
+apply from: "storage.gradle"
+
+dependencies {
+    compileOnly "io.github.llamalad7:mixinextras-common:0.5.0"
+    jarJar("io.github.llamalad7:mixinextras-forge") {
+        version {
+            strictly "[0.5.0,0.6)"
+            prefer "0.5.0"
+        }
+    }
+    testRuntimeOnly "org.slf4j:slf4j-api:2.0.9"
+    compileOnly "org.apache.logging.log4j:log4j-core:2.19.0"
+    testRuntimeOnly "org.apache.logging.log4j:log4j-core:2.19.0"
+}
+apply from: "cookery.gradle"
+apply from: "create.gradle"
+apply from: "weapons.gradle"
+apply from: "mobility.gradle"
+sharedJava "base/Published.java"
+sharedJava "shell/api/OptionalIntegrations.java"
+sharedReplaceIn "work/api/VanillaSchematics.java", "entity.loadWithComponents(data, level.registryAccess())", "entity.load(data)"
+sharedReplaceIn "shell/api/OptionalIntegrations.java", "1.6.0-neoforge+mc1.21.1", "1.6.0-forge+mc1.20.1"
+sharedReplaceIn "shell/api/OptionalIntegrations.java", "1.2.0-neoforge+mc1.21.1", "1.2.0-forge+mc1.20.1"
+sharedReplaceIn "shell/api/OptionalIntegrations.java", "[6.0.7,7.0)", "[6.0.8,6.1)"
+apply from: "refined.gradle"
+apply from: "frames.gradle"
+apply from: "cbc.gradle"
