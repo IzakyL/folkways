@@ -1,0 +1,2 @@
+// DefinitionComponents translates the item constraint to the loader's native representation.
+sharedJava "facility/api/DefinitionCodec.java"

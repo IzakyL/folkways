@@ -63,18 +63,30 @@ public final class DefinitionCodec {
     }
 
     public static Map<String, Object> extent(FacilityExtent extent) {
-        return Map.of("elements", extent.elements().stream().map(element -> switch (element) {
-            case FacilityExtent.Block block -> Map.of("space", space(block.pos().realm()), "block", pos(block.pos().cell()));
-            case FacilityExtent.Box box -> Map.of("space", space(box.realm()), "min", pos(box.min()), "max", pos(box.max()));
-            case FacilityExtent.Entity entity -> Map.of("entity", entity.id().toString());
-        }).toList());
+        return Map.of("elements", extent.elements().stream().map(DefinitionCodec::element).toList());
+    }
+
+    private static Map<String, Object> element(FacilityExtent.Element element) {
+        if (element instanceof FacilityExtent.Block block) {
+            return Map.of("space", space(block.pos().realm()), "block", pos(block.pos().cell()));
+        }
+        if (element instanceof FacilityExtent.Box box) {
+            return Map.of("space", space(box.realm()), "min", pos(box.min()), "max", pos(box.max()));
+        }
+        if (element instanceof FacilityExtent.Entity entity) {
+            return Map.of("entity", entity.id().toString());
+        }
+        throw new IllegalArgumentException("Unexpected value: " + element);
     }
 
     private static Map<String, String> space(Realm realm) {
-        return switch (realm) {
-            case Realm.Dimension dimension -> Map.of("dimension", dimension.id().location().toString());
-            case Realm.Frame frame -> Map.of("structure", frame.structure().toString());
-        };
+        if (realm instanceof Realm.Dimension dimension) {
+            return Map.of("dimension", dimension.id().location().toString());
+        }
+        if (realm instanceof Realm.Frame frame) {
+            return Map.of("structure", frame.structure().toString());
+        }
+        throw new IllegalArgumentException("Unexpected value: " + realm);
     }
 
     private static Realm space(Field field) {
@@ -149,33 +161,40 @@ public final class DefinitionCodec {
     }
 
     static Value value(Field field) {
-        return switch (field.value()) {
-            case String text -> new Value.Text(text);
-            case Boolean bool -> Value.of(bool);
-            case Number ignored -> Value.of(field.number());
-            case List<?> list -> list.stream().allMatch(Number.class::isInstance)
+        Object value = field.value();
+        if (value instanceof String text) {
+            return new Value.Text(text);
+        }
+        if (value instanceof Boolean bool) {
+            return Value.of(bool);
+        }
+        if (value instanceof Number) {
+            return Value.of(field.number());
+        }
+        if (value instanceof List<?> list) {
+            return list.stream().allMatch(Number.class::isInstance)
                 ? new Value.Vector(field.list(Field::number)) : new Value.Sequence(field.list(DefinitionCodec::value));
-            case Map<?, ?> map -> {
-                if (map.size() == 1 && field.has("pulse") && field.get("pulse").bool()) {
-                    yield Value.PULSE;
-                }
-                if (map.size() == 1 && field.has("items")) {
-                    yield new Value.Items(field.get("items").list(each -> ItemFilter.query(each.string())
-                        .orElseThrow(each::invalid)));
-                }
-                if (map.size() == 1 && field.has("snbt")) {
-                    Field data = field.get("snbt");
-                    try {
-                        yield new Value.Data(TagParser.parseTag(data.string()));
-                    } catch (CommandSyntaxException exception) {
-                        throw data.invalid();
-                    }
-                }
-                // Any other dict is an object of values, such as a recipe passed to a routine.
-                yield object(field.map(DefinitionCodec::value));
+        }
+        if (value instanceof Map<?, ?> map) {
+            if (map.size() == 1 && field.has("pulse") && field.get("pulse").bool()) {
+                return Value.PULSE;
             }
-            case null, default -> throw field.invalid();
-        };
+            if (map.size() == 1 && field.has("items")) {
+                return new Value.Items(field.get("items").list(each -> ItemFilter.query(each.string())
+                    .orElseThrow(each::invalid)));
+            }
+            if (map.size() == 1 && field.has("snbt")) {
+                Field data = field.get("snbt");
+                try {
+                    return new Value.Data(TagParser.parseTag(data.string()));
+                } catch (CommandSyntaxException exception) {
+                    throw data.invalid();
+                }
+            }
+            // Any other dict is an object of values, such as a recipe passed to a routine.
+            return object(field.map(DefinitionCodec::value));
+        }
+        throw field.invalid();
     }
 
     static <T> Map<String, Object> mapped(Map<String, T> map, Function<T, Object> convert) {
@@ -230,11 +249,16 @@ public final class DefinitionCodec {
     }
 
     private static Map<String, Object> post(PostDefinition post) {
-        Map<String, Object> stance = switch (post.stance()) {
-            case PostDefinition.Footing footing -> Map.of("footing", pos(footing.offset()));
-            case PostDefinition.SeatBlock seat -> Map.of("seat_block", pos(seat.offset()));
-            case PostDefinition.SeatEntity seat -> Map.of("seat_entity", seat.entity().toString(), "seat", seat.seat());
-        };
+        Map<String, Object> stance;
+        if (post.stance() instanceof PostDefinition.Footing footing) {
+            stance = Map.of("footing", pos(footing.offset()));
+        } else if (post.stance() instanceof PostDefinition.SeatBlock seat) {
+            stance = Map.of("seat_block", pos(seat.offset()));
+        } else if (post.stance() instanceof PostDefinition.SeatEntity seat) {
+            stance = Map.of("seat_entity", seat.entity().toString(), "seat", seat.seat());
+        } else {
+            throw new IllegalArgumentException("Unknown stance: " + post.stance());
+        }
         return Map.of("stance", stance, "controls", post.controls().stream().sorted().toList(),
             "staffing", post.staffing() == Post.Staffing.STANDING ? "standing" : "on_demand");
     }
@@ -392,23 +416,11 @@ public final class DefinitionCodec {
                     row.get("items").list(each -> FacilityWorkshop.spec(each.string(), true)))
                 : FacilityWorkshop.spec(row.get("item").string(), true);
             if (row.has("components")) {
-                spec = spec.withComponents(components(row.get("components")));
+                spec = spec.withComponents(DefinitionComponents.components(row.get("components")));
             }
             return new io.github.izakyl.folkways.core.work.api.Amount(spec, positive(row.get("count")));
         });
     }
-
-    /** A component map such as {@code {"createbigcannons:power": 4}}, as an item's data components are written. */
-    static net.minecraft.core.component.DataComponentMap components(Field field) {
-        var json = GSON_TREE.toJsonTree(field.object());
-        var ops = net.minecraft.core.RegistryAccess.fromRegistryOfRegistries(
-            net.minecraft.core.registries.BuiltInRegistries.REGISTRY).createSerializationContext(
-            com.mojang.serialization.JsonOps.INSTANCE);
-        return net.minecraft.core.component.DataComponentMap.CODEC.parse(ops, json).result()
-            .filter(map -> !map.isEmpty()).orElseThrow(field::invalid);
-    }
-
-    private static final com.google.gson.Gson GSON_TREE = new com.google.gson.Gson();
 
     private static FacilityWorkshop.Recipe recipe(Field row, Map<String, ItemSpec> nativeItems) {
         var outputs = items(row.get("outputs"), false, nativeItems);
@@ -510,45 +522,63 @@ public final class DefinitionCodec {
     }
 
     private static Tag encode(Object value) {
-        return switch (value) {
-            case Map<?, ?> map -> {
-                CompoundTag tag = new CompoundTag();
-                map.forEach((key, item) -> tag.put((String) key, encode(item)));
-                yield tag;
+        if (value instanceof Map<?, ?> map) {
+            CompoundTag tag = new CompoundTag();
+            map.forEach((key, item) -> tag.put((String) key, encode(item)));
+            return tag;
+        }
+        if (value instanceof List<?> list) {
+            ListTag tags = new ListTag();
+            for (Object item : list) {
+                CompoundTag entry = new CompoundTag();
+                entry.put("value", encode(item));
+                tags.add(entry);
             }
-            case List<?> list -> {
-                ListTag tags = new ListTag();
-                for (Object item : list) {
-                    CompoundTag entry = new CompoundTag();
-                    entry.put("value", encode(item));
-                    tags.add(entry);
-                }
-                yield tags;
-            }
-            case Boolean bool -> ByteTag.valueOf(bool);
-            case Integer number -> IntTag.valueOf(number);
-            case Long number -> LongTag.valueOf(number);
-            case Number number -> DoubleTag.valueOf(number.doubleValue());
-            case String string -> StringTag.valueOf(string);
-            case null, default -> throw new IllegalArgumentException("data");
-        };
+            return tags;
+        }
+        if (value instanceof Boolean bool) {
+            return ByteTag.valueOf(bool);
+        }
+        if (value instanceof Integer number) {
+            return IntTag.valueOf(number);
+        }
+        if (value instanceof Long number) {
+            return LongTag.valueOf(number);
+        }
+        if (value instanceof Number number) {
+            return DoubleTag.valueOf(number.doubleValue());
+        }
+        if (value instanceof String string) {
+            return StringTag.valueOf(string);
+        }
+        throw new IllegalArgumentException("data");
     }
 
     private static Object decode(Tag tag) {
-        return switch (tag) {
-            case CompoundTag map -> {
-                Map<String, Object> result = new LinkedHashMap<>();
-                map.getAllKeys().forEach(key -> result.put(key, decode(map.get(key))));
-                yield result;
-            }
-            case ListTag list -> list.stream().map(item -> decode(((CompoundTag) item).get("value"))).toList();
-            case ByteTag bool -> bool.getAsByte() != 0;
-            case IntTag number -> number.getAsInt();
-            case LongTag number -> number.getAsLong();
-            case NumericTag number -> number.getAsDouble();
-            case StringTag string -> string.getAsString();
-            case null, default -> throw new IllegalArgumentException("data");
-        };
+        if (tag instanceof CompoundTag map) {
+            Map<String, Object> result = new LinkedHashMap<>();
+            map.getAllKeys().forEach(key -> result.put(key, decode(map.get(key))));
+            return result;
+        }
+        if (tag instanceof ListTag list) {
+            return list.stream().map(item -> decode(((CompoundTag) item).get("value"))).toList();
+        }
+        if (tag instanceof ByteTag bool) {
+            return bool.getAsByte() != 0;
+        }
+        if (tag instanceof IntTag number) {
+            return number.getAsInt();
+        }
+        if (tag instanceof LongTag number) {
+            return number.getAsLong();
+        }
+        if (tag instanceof NumericTag number) {
+            return number.getAsDouble();
+        }
+        if (tag instanceof StringTag string) {
+            return string.getAsString();
+        }
+        throw new IllegalArgumentException("data");
     }
 
     record Field(String path, Object value) {
