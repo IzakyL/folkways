@@ -1,0 +1,28 @@
+sharedJava "FolkwaysVanillaConfig.java"
+sharedReplaceIn "FolkwaysVanillaConfig.java", ", () -> 1.0D, HASTE_STEP", ", HASTE_STEP"
+sharedReplaceIn "FolkwaysVanillaConfig.java", '() -> "minecraft:",', ''
+
+sharedJava "person/walk/*.java"
+
+// WalkNodeEvaluator reads through the path region directly in 1.20.1.
+sharedReplaceIn "person/walk/ResidentNodeEvaluator.java", "net.minecraft.world.level.pathfinder.PathfindingContext", "net.minecraft.world.level.BlockGetter"
+sharedReplaceIn "person/walk/ResidentNodeEvaluator.java", "PathfindingContext context", "BlockGetter context"
+sharedReplaceIn "person/walk/ResidentNodeEvaluator.java", "currentContext.level()", "level"
+sharedReplaceIn "person/walk/ResidentNodeEvaluator.java", "context.level()", "context"
+sharedReplaceIn "person/walk/ResidentNodeEvaluator.java", "currentContext", "level"
+sharedReplaceIn "person/walk/ResidentNodeEvaluator.java", "getCachedPathType(x, y, z)", "getCachedBlockType(mob, x, y, z)"
+sharedReplaceIn "person/walk/ResidentNodeEvaluator.java", "getPathType(", "getBlockPathType("
+sharedReplaceIn "person/walk/ResidentNodeEvaluator.java", "pathfinder.PathType;", "pathfinder.BlockPathTypes;"
+sharedReplaceIn "person/walk/ResidentNodeEvaluator.java", "PathType ", "BlockPathTypes "
+sharedReplaceIn "person/walk/ResidentNodeEvaluator.java", "PathType.", "BlockPathTypes."
+
+sharedReplaceIn "person/walk/OnFoot.java", "import io.github.izakyl.folkways.vanilla.damagecontrol.DamageControlContent;", ""
+sharedReplaceIn "person/walk/OnFoot.java", "import io.github.izakyl.folkways.vanilla.patrol.PatrolContent;", ""
+sharedReplaceIn "person/walk/OnFoot.java", "DamageControlContent.EXTINGUISHING", 'new ResourceLocation("folkways_vanilla", "extinguishing")'
+sharedReplaceIn "person/walk/OnFoot.java", "PatrolContent.VOCATION", 'new ResourceLocation("folkways_vanilla", "patrolling")'
+
+sharedReplaceIn "person/walk/*.java", "mob.getInBlockState()", "mob.level().getBlockState(mob.blockPosition())"
+sharedReplaceIn "person/walk/OpenDoorwayGoal.java", "import net.minecraft.sounds.SoundSource;",
+    "import net.minecraft.sounds.SoundSource; import io.github.izakyl.folkways.core.mixin.FenceGateSounds;"
+sharedReplaceIn "person/walk/OpenDoorwayGoal.java", "gate.openSound", '((FenceGateSounds) gate).folkways$openSound()'
+sharedReplaceIn "person/walk/OpenDoorwayGoal.java", "gate.closeSound", '((FenceGateSounds) gate).folkways$closeSound()'

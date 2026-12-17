@@ -63,8 +63,11 @@ public final class Immigration {
             return false;
         }
         resident.moveTo(position.x, position.y, position.z, 0, 0);
-        resident.join(colony, bed);
         if (!level.noCollision(resident) || !level.addFreshEntity(resident)) {
+            return false;
+        }
+        if (!resident.join(colony, bed)) {
+            resident.discard();
             return false;
         }
         if (bed != null) {

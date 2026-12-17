@@ -42,8 +42,8 @@ public final class BodyState implements BodyStateAccess, INBTSerializable<Compou
     }
 
     public Perks perks(ResidentKind kind) {
-        if (kind.growth() instanceof ResidentKind.Growth.Built(Map<String, Integer> ranks)) {
-            return BUILT.computeIfAbsent(kind, sort -> Perks.fixed(ranks));
+        if (kind.growth() instanceof ResidentKind.Growth.Built built) {
+            return BUILT.computeIfAbsent(kind, sort -> Perks.fixed(built.ranks()));
         }
         return perks;
     }

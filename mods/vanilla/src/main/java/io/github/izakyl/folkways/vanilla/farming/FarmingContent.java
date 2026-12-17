@@ -1,9 +1,7 @@
 package io.github.izakyl.folkways.vanilla.farming;
 
 import io.github.izakyl.folkways.core.effect.Flag;
-import io.github.izakyl.folkways.core.effect.Modifier;
 import io.github.izakyl.folkways.core.effect.Stat;
-import io.github.izakyl.folkways.core.effect.perk.Perk;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.front.api.Category;
 import io.github.izakyl.folkways.core.front.api.Delegation;
@@ -12,17 +10,14 @@ import io.github.izakyl.folkways.core.front.api.HoldingKind;
 import io.github.izakyl.folkways.core.front.api.Registering;
 import io.github.izakyl.folkways.core.front.api.Schema;
 import io.github.izakyl.folkways.core.front.api.Shape;
-import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.vocation.api.Vocation;
 import io.github.izakyl.folkways.core.vocation.api.VocationGroup;
-import io.github.izakyl.folkways.core.vocation.api.VocationSpec;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import java.util.List;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -42,29 +37,21 @@ public final class FarmingContent {
     public static final ResourceLocation ID =
         ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "farming");
 
-    public static final ResourceLocation VOCATION =
-        ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "farming");
+    public static final ResourceLocation VOCATION = FarmingTrade.VOCATION;
 
     public static final ResourceLocation PLOT =
         ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "farm");
 
-    public static final String QUICK_HANDS = "farming_quick_hands";
-    public static final String REPLANT = "farming_replant";
-
-    public static final String CHAIN_HARVEST = "farming_chain_harvest";
-    public static final String BOUNTIFUL = "farming_bountiful";
-    public static final String CARE = "farming_care";
-    public static final Stat CHAIN = stat("chain_harvest", 7);
-    public static final Stat HARVEST_BONUS = stat("harvest_bonus", 1);
-    public static final Stat SEED_SAVING = stat("seed_saving", 1);
-    public static final Stat GROWTH = stat("crop_growth", 1);
-
-    private static Stat stat(String name, double max) {
-        return new Stat(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", name), 0, 0, max);
-    }
-
-    // Whether a crop cut whole is sown again from its own seed as it is cut.
-    public static final Flag REPLANTS = new Flag(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "replants"));
+    public static final String QUICK_HANDS = FarmingTrade.QUICK_HANDS;
+    public static final String REPLANT = FarmingTrade.REPLANT;
+    public static final String CHAIN_HARVEST = FarmingTrade.CHAIN_HARVEST;
+    public static final String BOUNTIFUL = FarmingTrade.BOUNTIFUL;
+    public static final String CARE = FarmingTrade.CARE;
+    public static final Stat CHAIN = FarmingTrade.CHAIN;
+    public static final Stat HARVEST_BONUS = FarmingTrade.HARVEST_BONUS;
+    public static final Stat SEED_SAVING = FarmingTrade.SEED_SAVING;
+    public static final Stat GROWTH = FarmingTrade.GROWTH;
+    public static final Flag REPLANTS = FarmingTrade.REPLANTS;
 
     static final int CELL_TICKS = 10;
 
@@ -95,16 +82,6 @@ public final class FarmingContent {
         return Math.max(1, (int) Math.round(unit * Math.log1p(amount) / Math.log(2)));
     }
 
-    private static final VocationSpec SPEC = new VocationSpec(VOCATION,
-        List.of(
-            new Perk(QUICK_HANDS, 3, Perk.Grant.haste(VOCATION, FolkwaysVanillaConfig::farmingHaste)),
-            new Perk(CHAIN_HARVEST, 3, Perk.Grant.added(CHAIN, () -> List.of(1, 2, 4))),
-            new Perk(BOUNTIFUL, 3, Perk.Grant.added(HARVEST_BONUS, () -> List.of(.1, .2, .35))),
-            new Perk(REPLANT, 3, rank -> List.of(Modifier.grant(REPLANTS),
-                Modifier.add(SEED_SAVING, new double[] {0, .15, .3}[rank - 1]))),
-            new Perk(CARE, 3, Perk.Grant.added(GROWTH, () -> List.of(.1, .2, .35)))),
-        List.of(ItemSpec.of(ItemTags.HOES)));
-
     private static final Workload.Haste HASTE = Workload.Haste.of(VOCATION);
 
     public static double haste(Worker who) {
@@ -120,7 +97,7 @@ public final class FarmingContent {
                 bushes = true;
             }
         }
-        declaring.vocation(SPEC.ordered(100).grouped(VocationGroup.GATHERING));
+        declaring.vocation(FarmingTrade.SPEC.ordered(100).grouped(VocationGroup.GATHERING));
         declaring.colony(ID, scope -> {
             scope.activeWhileHeld(PLOT);
             FarmPresence state = new FarmPresence(scope.colony(), scope.server());

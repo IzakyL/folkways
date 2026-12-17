@@ -6,10 +6,12 @@
     "refmap": "folkways_core.refmap.json",
     "mixins": [
         "BlockEntityAccessor",
+        "CuriosResidentSlotsMixin",
         "BlockEntityMemberMixin",
         "LevelMixin",
         "EntityDataAccessor",
         "MobAccessor",
+        "FenceGateSounds",
         "GrowingPlantBlockAccess",
         "BlockStateInterestMixin",
         "FallingDamageMixin",

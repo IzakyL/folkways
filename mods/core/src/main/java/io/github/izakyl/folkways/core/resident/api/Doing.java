@@ -120,16 +120,13 @@ public record Doing(ResourceLocation what, Optional<ResourceLocation> toward, Op
         buffer.writeOptional(toward, FriendlyByteBuf::writeResourceLocation);
         buffer.writeOptional(about, FriendlyByteBuf::writeUtf);
         buffer.writeOptional(progress, (buf, at) -> {
-            switch (at) {
-                case Progress.Span(long from, long until) -> {
-                    buf.writeVarInt(0);
-                    buf.writeVarLong(from);
-                    buf.writeVarLong(until);
-                }
-                case Progress.Ground(float done) -> {
-                    buf.writeVarInt(1);
-                    buf.writeFloat(done);
-                }
+            if (at instanceof Progress.Span span) {
+                buf.writeVarInt(0);
+                buf.writeVarLong(span.from());
+                buf.writeVarLong(span.until());
+            } else if (at instanceof Progress.Ground ground) {
+                buf.writeVarInt(1);
+                buf.writeFloat(ground.done());
             }
         });
         wares.encode(buffer);

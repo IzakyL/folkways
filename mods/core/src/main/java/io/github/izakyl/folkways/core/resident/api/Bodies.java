@@ -6,15 +6,9 @@ import io.github.izakyl.folkways.core.effect.Stats;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 
 public final class Bodies {
 
@@ -28,11 +22,6 @@ public final class Bodies {
     }
 
     private static StateSource states;
-
-    private static final ResourceLocation SPEED_MODIFIER =
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "effect_speed");
-    private static final ResourceLocation REACH_MODIFIER =
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "effect_reach");
 
     private Bodies() {
     }
@@ -81,27 +70,10 @@ public final class Bodies {
         Effects effects = body.effects();
         body.pack().bind(body);
         body.pack().applyCapacityMultiplier(effects.value(Stats.PACK_ROOM));
-        modify(body, Attributes.BLOCK_INTERACTION_RANGE, REACH_MODIFIER, effects.value(Stats.REACH),
-            AttributeModifier.Operation.ADD_VALUE);
-        modify(body, Attributes.MOVEMENT_SPEED, SPEED_MODIFIER, effects.value(Stats.MOVE_SPEED) - 1.0,
-            AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+        BodyAttributes.carry(body, effects);
     }
 
-    // Takes off what effects put on the body's attributes. The pack keeps its cells, and what is in them.
     public static void shed(Body body) {
-        modify(body, Attributes.BLOCK_INTERACTION_RANGE, REACH_MODIFIER, 0.0, AttributeModifier.Operation.ADD_VALUE);
-        modify(body, Attributes.MOVEMENT_SPEED, SPEED_MODIFIER, 0.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
-    }
-
-    private static void modify(Body body, Holder<Attribute> attribute, ResourceLocation id, double amount,
-                               AttributeModifier.Operation operation) {
-        AttributeInstance instance = body.mob().getAttribute(attribute);
-        if (instance == null) {
-            return;
-        }
-        instance.removeModifier(id);
-        if (amount != 0.0) {
-            instance.addTransientModifier(new AttributeModifier(id, amount, operation));
-        }
+        BodyAttributes.shed(body);
     }
 }

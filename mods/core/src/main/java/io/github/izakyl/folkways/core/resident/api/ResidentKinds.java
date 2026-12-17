@@ -59,8 +59,8 @@ public final class ResidentKinds {
 
     public static void verify() {
         for (ResidentKind kind : KINDS.values()) {
-            if (kind.growth() instanceof ResidentKind.Growth.Built(Map<String, Integer> ranks)) {
-                verifyRanks(kind, ranks);
+            if (kind.growth() instanceof ResidentKind.Growth.Built built) {
+                verifyRanks(kind, built.ranks());
             }
         }
     }
