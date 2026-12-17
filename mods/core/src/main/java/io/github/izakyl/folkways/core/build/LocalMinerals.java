@@ -47,7 +47,7 @@ final class LocalMinerals {
             roll -= candidate.weight();
             if (roll < 0) return Optional.of(candidate.ore());
         }
-        return Optional.of(candidates.getLast().ore());
+        return Optional.of(candidates.get(candidates.size() - 1).ore());
     }
 
     static List<Candidate> candidates(ServerLevel level, BlockPos pos, BlockState stone) {

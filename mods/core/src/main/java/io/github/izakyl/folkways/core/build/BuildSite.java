@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.build;
 
+import com.google.common.collect.Lists;
 import io.github.izakyl.folkways.core.colony.api.Claim;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.PackKeeps;
@@ -1911,7 +1912,7 @@ final class BuildSite {
                 }
                 // Runtime access must start on the resident's lower working layer, not on the very
                 // wall or isolated platform it is meant to reach.
-                if (column.getLast().getY() > highestBase) {
+                if (column.get(column.size() - 1).getY() > highestBase) {
                     continue;
                 }
                 if (best == null || column.size() < best.size()) {
@@ -1920,7 +1921,7 @@ final class BuildSite {
             }
         }
         if (best != null) {
-            return Optional.of(List.copyOf(best.reversed()));
+            return Optional.of(List.copyOf(Lists.reverse(best)));
         }
         return ScaffoldAccess.find(level, focus, cell -> clearFor(level, cell), access ? 1 : WAY_DROP, TALLEST_WAY,
             cell -> accessOrigin == null || bases.contains(cell), this::readWay)

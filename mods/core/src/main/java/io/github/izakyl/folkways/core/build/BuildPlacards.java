@@ -24,10 +24,13 @@ final class BuildPlacards {
     }
 
     static Placard.Outline outline(Hint hint) {
-        return switch (hint) {
-            case Hint.Zone zone -> new Placard.Outline.Box(zone.min(), zone.max());
-            case Hint.Path path -> new Placard.Outline.Path(path.points());
-        };
+        if (hint instanceof Hint.Zone zone) {
+            return new Placard.Outline.Box(zone.min(), zone.max());
+        } else if (hint instanceof Hint.Path path) {
+            return new Placard.Outline.Path(path.points());
+        } else {
+            throw new IllegalArgumentException("Unexpected type: " + hint);
+        }
     }
 
     static List<Line> building(

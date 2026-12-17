@@ -1037,10 +1037,7 @@ public final class BuildPresence implements GhostSource {
     List<Commissioning.Order> orders() {
         return book.allBuildOrders().stream().map(order -> {
             Drafted drawing = drafted.get(order.id());
-            List<BlockPos> marks = drawing == null ? List.of() : switch (drawing.hint()) {
-                case Hint.Zone zone -> List.of(zone.min(), zone.max());
-                case Hint.Path path -> path.points();
-            };
+            List<BlockPos> marks = drawing == null ? List.of() : drawing.hint().marks();
             String pattern = drawing == null ? "blueprint"
                 : drawing.source().isPresent() ? "inline" : drawing.pattern().toString();
             Optional<Commissioning.Progress> progress = Optional.ofNullable(sites.get(order.id()))

@@ -80,8 +80,8 @@ final class LayAction extends BuildAction {
     // The cells the worker may stand in for this work, where the world keeps them.
     private List<BlockPos> stances(ServerLevel level) {
         List<BlockPos> cells = new ArrayList<>();
-        if (job().footings() instanceof Stances.Cells(Set<WorldPos> footings)) {
-            for (WorldPos footing : footings) {
+        if (job().footings() instanceof Stances.Cells positions) {
+            for (WorldPos footing : positions.cells()) {
                 WorldSpaces.storage(level, footing).ifPresent(cells::add);
             }
         }

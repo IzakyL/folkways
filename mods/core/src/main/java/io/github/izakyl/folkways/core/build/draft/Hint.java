@@ -26,6 +26,13 @@ public sealed interface Hint {
 
     String kind();
 
+    default List<BlockPos> marks() {
+        if (this instanceof Zone zone) {
+            return List.of(zone.min(), zone.max());
+        }
+        return ((Path) this).points();
+    }
+
     BoundingBox bounds();
 
     default CompoundTag save() {

@@ -155,47 +155,49 @@ public final class SurvivalCommissions implements Commissioning.Source {
         CompoundTag effective = Chosen.of(pattern.knobs(), ColonySettings.byDefault(pattern.knobs())).save();
         for (String key : saved.getAllKeys()) {
             Schema.Setting declared = pattern.knobs().find(key).orElseThrow(IllegalArgumentException::new);
-            ColonySettings.Value value = switch (declared) {
-                case Schema.Setting.Flag ignored -> {
-                    require(saved.contains(key, Tag.TAG_BYTE));
-                    yield new ColonySettings.Value.Flag(saved.getBoolean(key));
-                }
-                case Schema.Setting.Count ignored -> {
-                    require(saved.contains(key, Tag.TAG_INT));
-                    yield new ColonySettings.Value.Count(saved.getInt(key));
-                }
-                case Schema.Setting.Choice ignored -> {
-                    require(saved.contains(key, Tag.TAG_STRING));
-                    ResourceLocation chosen = ResourceLocation.tryParse(saved.getString(key));
-                    require(chosen != null);
-                    yield new ColonySettings.Value.Choice(chosen);
-                }
-                case Schema.Setting.Items ignored -> {
-                    require(saved.contains(key, Tag.TAG_COMPOUND));
-                    if (saved.getCompound(key).isEmpty()) {
-                        yield new ColonySettings.Value.Items(List.of());
-                    }
-                    ItemSpec spec = Reader.of(saved).child(key).flatMap(ItemSpec::load)
-                        .orElseThrow(IllegalArgumentException::new);
-                    yield new ColonySettings.Value.Items(filters(spec));
-                }
-            };
+            ColonySettings.Value value = setting(declared, saved, key);
             var valid = SettingChanges.validated(declared, value).orElseThrow(IllegalArgumentException::new);
-            switch (valid) {
-                case ColonySettings.Value.Flag flag -> effective.putBoolean(key, flag.value());
-                case ColonySettings.Value.Count count -> effective.putInt(key, count.value());
-                case ColonySettings.Value.Choice choice -> effective.putString(key, choice.value().toString());
-                case ColonySettings.Value.Items items -> {
-                    var chosen = ColonySettings.empty().with(key, items).items(key);
-                    if (chosen.isPresent()) {
-                        effective.put(key, chosen.get().save());
-                    } else {
-                        effective.remove(key);
-                    }
+            if (valid instanceof ColonySettings.Value.Flag flag) {
+                effective.putBoolean(key, flag.value());
+            } else if (valid instanceof ColonySettings.Value.Count count) {
+                effective.putInt(key, count.value());
+            } else if (valid instanceof ColonySettings.Value.Choice choice) {
+                effective.putString(key, choice.value().toString());
+            } else if (valid instanceof ColonySettings.Value.Items items) {
+                var chosen = ColonySettings.empty().with(key, items).items(key);
+                if (chosen.isPresent()) {
+                    effective.put(key, chosen.get().save());
+                } else {
+                    effective.remove(key);
                 }
             }
         }
         return Chosen.load(pattern.knobs(), effective);
+    }
+
+    private static ColonySettings.Value setting(Schema.Setting declared, CompoundTag saved, String key) {
+        if (declared instanceof Schema.Setting.Flag) {
+            require(saved.contains(key, Tag.TAG_BYTE));
+            return new ColonySettings.Value.Flag(saved.getBoolean(key));
+        } else if (declared instanceof Schema.Setting.Count) {
+            require(saved.contains(key, Tag.TAG_INT));
+            return new ColonySettings.Value.Count(saved.getInt(key));
+        } else if (declared instanceof Schema.Setting.Choice) {
+            require(saved.contains(key, Tag.TAG_STRING));
+            ResourceLocation chosen = ResourceLocation.tryParse(saved.getString(key));
+            require(chosen != null);
+            return new ColonySettings.Value.Choice(chosen);
+        } else if (declared instanceof Schema.Setting.Items) {
+            require(saved.contains(key, Tag.TAG_COMPOUND));
+            if (saved.getCompound(key).isEmpty()) {
+                return new ColonySettings.Value.Items(List.of());
+            }
+            ItemSpec spec = Reader.of(saved).child(key).flatMap(ItemSpec::load)
+                .orElseThrow(IllegalArgumentException::new);
+            return new ColonySettings.Value.Items(filters(spec));
+        } else {
+            throw new IllegalArgumentException("Unexpected type: " + declared);
+        }
     }
 
     private static List<ItemFilter> filters(ItemSpec spec) {
@@ -288,10 +290,8 @@ public final class SurvivalCommissions implements Commissioning.Source {
         BlockPos from = ready.corner();
         var size = draft.extent().size();
         BlockPos to = from.offset(size.getX() - 1, size.getY() - 1, size.getZ() - 1);
-        List<BlockPos> anchors = switch (hint) {
-            case Hint.Path path -> ready.resolvedPath().isEmpty() ? path.points() : ready.resolvedPath();
-            case Hint.Zone zone -> List.of(zone.min(), zone.max());
-        };
+        List<BlockPos> anchors = hint instanceof Hint.Path && !ready.resolvedPath().isEmpty()
+            ? ready.resolvedPath() : hint.marks();
         Optional<Commissioning.Drawing.RailConnections> connections = Optional.empty();
         if (pattern.equals(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "railway"))) {
             var reports = ready.reports();

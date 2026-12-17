@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.build;
 
+import com.google.common.collect.Lists;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -25,7 +26,7 @@ final class ScaffoldAccess {
 
     private record Across(List<BlockPos> cells) {
         BlockPos end() {
-            return cells.getLast();
+            return cells.get(cells.size() - 1);
         }
     }
 
@@ -59,7 +60,7 @@ final class ScaffoldAccess {
                     int score = support.size() + 2 * (across.cells().size() - 1);
                     if (score < bestScore) {
                         List<BlockPos> built = new ArrayList<>(support);
-                        List<BlockPos> bridge = across.cells().reversed();
+                        List<BlockPos> bridge = Lists.reverse(across.cells());
                         built.addAll(bridge.subList(1, bridge.size()));
                         best = List.copyOf(built);
                         bestScore = score;
@@ -98,6 +99,6 @@ final class ScaffoldAccess {
                 || !level.getBlockState(cell).isFaceSturdy(level, cell, Direction.UP) || !base.test(cell.above())) {
             return Optional.empty();
         }
-        return Optional.of(List.copyOf(down.reversed()));
+        return Optional.of(List.copyOf(Lists.reverse(down)));
     }
 }

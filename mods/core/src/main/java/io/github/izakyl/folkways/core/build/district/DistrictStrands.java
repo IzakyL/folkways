@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.build.district;
 
+import com.google.common.collect.Lists;
 import io.github.izakyl.folkways.core.build.district.DistrictPlan.Cell;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -47,7 +48,7 @@ public final class DistrictStrands {
             boolean pruned = false;
             for (List<Cell> chain : chains) {
                 Cell first = chain.getFirst();
-                Cell last = chain.getLast();
+                Cell last = chain.get(chain.size() - 1);
                 boolean firstEnd = degree.get(first) == 1;
                 boolean lastEnd = degree.get(last) == 1;
                 if (firstEnd == lastEnd) {
@@ -71,13 +72,13 @@ public final class DistrictStrands {
         for (List<Cell> chain : chains) {
             List<Cell> line = new ArrayList<>(chain);
             if (degree.getOrDefault(line.getFirst(), 0) <= 1) {
-                line = extend(band, line.reversed()).reversed();
+                line = Lists.reverse(extend(band, Lists.reverse(line)));
             }
-            if (degree.getOrDefault(line.getLast(), 0) <= 1) {
+            if (degree.getOrDefault(line.get(line.size() - 1), 0) <= 1) {
                 line = extend(band, line);
             }
             // A closed ring has no end to start from; it is drawn as two halves.
-            if (line.size() > 3 && line.getFirst().equals(line.getLast())) {
+            if (line.size() > 3 && line.getFirst().equals(line.get(line.size() - 1))) {
                 int middle = line.size() / 2;
                 lines.add(new ArrayList<>(line.subList(0, middle + 1)));
                 lines.add(new ArrayList<>(line.subList(middle, line.size())));
@@ -224,7 +225,7 @@ public final class DistrictStrands {
                 }
                 List<Cell> chain = walk(skeleton, degree, node, next, visited);
                 walked.add(List.of(node, next));
-                walked.add(List.of(chain.getLast(), chain.get(chain.size() - 2)));
+                walked.add(List.of(chain.get(chain.size() - 1), chain.get(chain.size() - 2)));
                 result.add(chain);
             }
         }
@@ -276,13 +277,13 @@ public final class DistrictStrands {
                 for (int j = i + 1; j < result.size(); j++) {
                     List<Cell> one = result.get(i);
                     List<Cell> other = result.get(j);
-                    if (one.getFirst().equals(one.getLast()) || other.getFirst().equals(other.getLast())) {
+                    if (one.getFirst().equals(one.get(one.size() - 1)) || other.getFirst().equals(other.get(other.size() - 1))) {
                         continue;
                     }
                     for (int flip = 0; flip < 4; flip++) {
-                        List<Cell> a = flip % 2 == 0 ? one : one.reversed();
-                        List<Cell> b = flip / 2 == 0 ? other : other.reversed();
-                        Cell joint = a.getLast();
+                        List<Cell> a = flip % 2 == 0 ? one : Lists.reverse(one);
+                        List<Cell> b = flip / 2 == 0 ? other : Lists.reverse(other);
+                        Cell joint = a.get(a.size() - 1);
                         if (!joint.equals(b.getFirst()) || degree.getOrDefault(joint, 0) < 3
                                 || !straightest(result, a, b, joint)) {
                             continue;
@@ -310,13 +311,13 @@ public final class DistrictStrands {
         for (List<Cell> chain : chains) {
             if (chain.getFirst().equals(joint)) {
                 leaving.add(chain);
-            } else if (chain.getLast().equals(joint)) {
-                leaving.add(chain.reversed());
+            } else if (chain.get(chain.size() - 1).equals(joint)) {
+                leaving.add(Lists.reverse(chain));
             }
         }
         for (int i = 0; i < leaving.size(); i++) {
             for (int j = i + 1; j < leaving.size(); j++) {
-                if (bend(leaving.get(i).reversed(), leaving.get(j)) < bend - 1e-9) {
+                if (bend(Lists.reverse(leaving.get(i)), leaving.get(j)) < bend - 1e-9) {
                     return false;
                 }
             }
@@ -326,7 +327,7 @@ public final class DistrictStrands {
 
     /** 1 minus the cosine of the turn from the end of one chain into the start of the next. */
     private static double bend(List<Cell> into, List<Cell> out) {
-        Cell joint = into.getLast();
+        Cell joint = into.get(into.size() - 1);
         Cell before = into.get(Math.max(0, into.size() - 6));
         Cell after = out.get(Math.min(out.size() - 1, 5));
         double ax = joint.x() - before.x();
@@ -344,7 +345,7 @@ public final class DistrictStrands {
     /** Thinning stops short of a stroke's end by half its width; carry the line on to the painted edge. */
     private static List<Cell> extend(Set<Cell> band, List<Cell> line) {
         List<Cell> result = new ArrayList<>(line);
-        Cell end = line.getLast();
+        Cell end = line.get(line.size() - 1);
         Cell back = line.get(Math.max(0, line.size() - 4));
         double dx = end.x() - back.x();
         double dz = end.z() - back.z();

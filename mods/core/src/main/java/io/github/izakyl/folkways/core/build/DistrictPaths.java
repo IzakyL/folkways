@@ -288,8 +288,8 @@ final class DistrictPaths {
             if (n - 1 - b < main.wayLimits().minimum()) {
                 b = n - 1;
             }
-            if (!bridges.isEmpty() && bridges.getLast()[1] + main.wayLimits().minimum() >= a) {
-                bridges.getLast()[1] = Math.max(bridges.getLast()[1], b);
+            if (!bridges.isEmpty() && bridges.get(bridges.size() - 1)[1] + main.wayLimits().minimum() >= a) {
+                bridges.get(bridges.size() - 1)[1] = Math.max(bridges.get(bridges.size() - 1)[1], b);
             } else {
                 bridges.add(new int[]{a, b});
             }
@@ -348,7 +348,7 @@ final class DistrictPaths {
         }
         result.removeIf(piece -> {
             boolean invalid = piece.pattern() != null && (piece.owned().isEmpty() || piece.points().size() < 2
-                || piece.points().getFirst().equals(piece.points().getLast()) && piece.points().size() == 2);
+                || piece.points().getFirst().equals(piece.points().get(piece.points().size() - 1)) && piece.points().size() == 2);
             if (invalid) {
                 LOGGER.debug("District {} piece {} skipped: no owned cells or degenerate path", district.id(), piece.key());
             }
@@ -390,7 +390,7 @@ final class DistrictPaths {
             double bx = after.x() - here.x();
             double bz = after.z() - here.z();
             double turn = (ax * bx + az * bz) / Math.max(1e-9, Math.hypot(ax, az) * Math.hypot(bx, bz));
-            if (turn < SHARP && at - cuts.getLast() >= MOST_ALONG / 4 && last - at >= MOST_ALONG / 4) {
+            if (turn < SHARP && at - cuts.get(cuts.size() - 1) >= MOST_ALONG / 4 && last - at >= MOST_ALONG / 4) {
                 cuts.add(at);
             }
         }
@@ -549,7 +549,7 @@ final class DistrictPaths {
             // A shore running alongside a road is not a river to span. Move the centre just far enough
             // inland to give all the travel lanes dry ground, while keeping the painted band's ownership.
             BlockPos head = points.getFirst();
-            BlockPos tail = points.getLast();
+            BlockPos tail = points.get(points.size() - 1);
             int width = piece.width();
             if (dryRun(district, head, tail, 1) && !dryRun(district, head, tail, width)) {
                 int dx = Integer.signum(tail.getZ() - head.getZ());
@@ -575,7 +575,7 @@ final class DistrictPaths {
         double length = pathLength(points);
         if (length < limits.minimum()) {
             BlockPos a = points.getFirst();
-            BlockPos b = points.getLast();
+            BlockPos b = points.get(points.size() - 1);
             int dx = Integer.signum(b.getX() - a.getX());
             int dz = Integer.signum(b.getZ() - a.getZ());
             if (dx != 0 || dz != 0) {
@@ -588,7 +588,7 @@ final class DistrictPaths {
         }
         if (limits.gradeRun() > 0 && length > 0) {
             BlockPos head = points.getFirst();
-            BlockPos tail = points.getLast();
+            BlockPos tail = points.get(points.size() - 1);
             // Corners consume part of the climbing distance in level landings. A gentle straight profile
             // is preferable to a rejected cliff cut. Keep both ends where the grade allows it.
             double run = Math.max(0, length - Math.max(0, points.size() - 2) * piece.width());
@@ -669,7 +669,7 @@ final class DistrictPaths {
         }
         List<BlockPos> points = new ArrayList<>(piece.points());
         BlockPos head = points.getFirst();
-        BlockPos tail = points.getLast();
+        BlockPos tail = points.get(points.size() - 1);
         Pattern pattern = piece.pattern();
         if (refusal.contains("water") && pattern.wayLimits().gradeRun() > 0) {
             int water = Integer.MIN_VALUE;
@@ -754,8 +754,8 @@ final class DistrictPaths {
         }
         // Even two endpoints may be too close: there is no inner corner left to remove.
         if (kept.size() < 2 || (kept.size() == 2
-                && Math.round(Math.hypot(line.get(kept.getLast()).x() - line.get(kept.getFirst()).x(),
-                    line.get(kept.getLast()).z() - line.get(kept.getFirst()).z())) < shortest)) {
+                && Math.round(Math.hypot(line.get(kept.get(kept.size() - 1)).x() - line.get(kept.getFirst()).x(),
+                    line.get(kept.get(kept.size() - 1)).z() - line.get(kept.getFirst()).z())) < shortest)) {
             return List.of();
         }
         // Thinning and simplifying a painted right angle can put it a block on the wrong side of square.
@@ -812,7 +812,7 @@ final class DistrictPaths {
     private static Piece piece(ServerLevel level, District district, Pattern pattern, Strand strand, int[] ground,
             int[] surface, boolean[] wet, int[] owner, int a, int b, List<Integer> corners, CompoundTag knobs) {
         return piece(level, district, pattern, strand, ground, surface, wet, owner, a, b, corners, knobs,
-            ground[corners.getFirst()], ground[corners.getLast()]);
+            ground[corners.getFirst()], ground[corners.get(corners.size() - 1)]);
     }
 
     private static Piece piece(ServerLevel level, District district, Pattern pattern, Strand strand, int[] ground,
@@ -820,7 +820,7 @@ final class DistrictPaths {
             int head, int tail) {
         List<Cell> line = strand.line();
         List<BlockPos> points = corners.stream().map(i -> new BlockPos(line.get(i).x(),
-            i.equals(corners.getFirst()) ? head : i.equals(corners.getLast()) ? tail : ground[i], line.get(i).z()))
+            i.equals(corners.getFirst()) ? head : i.equals(corners.get(corners.size() - 1)) ? tail : ground[i], line.get(i).z()))
             .toList();
         Set<Cell> owned = new HashSet<>();
         List<BlockPos> feet = new ArrayList<>();

@@ -241,7 +241,7 @@ public final class FieldFence {
             left.remove(start);
             Direction heading = null;
             while (run.size() < MOST_RUN) {
-                Cell last = run.getLast();
+                Cell last = run.get(run.size() - 1);
                 Direction step = null;
                 if (heading != null && left.contains(last.move(heading))) {
                     step = heading;
@@ -289,7 +289,7 @@ public final class FieldFence {
     /** Whether a gate stands open between its posts. */
     public static boolean gated(ServerLevel level, List<BlockPos> cells) {
         return level.getBlockState(cells.get(1)).is(BlockTags.FENCE_GATES)
-            && gatePost(level, cells.getFirst()) && gatePost(level, cells.getLast());
+            && gatePost(level, cells.getFirst()) && gatePost(level, cells.get(cells.size() - 1));
     }
 
     private static boolean gatePost(ServerLevel level, BlockPos at) {

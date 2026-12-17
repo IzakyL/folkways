@@ -10,14 +10,12 @@ import io.github.izakyl.folkways.core.work.api.ToolNeed;
 import io.github.izakyl.folkways.core.work.api.WorkNoise;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Xp;
-import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
@@ -35,8 +33,8 @@ final class CarveAction extends BuildAction {
     Outcome work(ServerLevel level, Worker who) {
         Map<BlockPos, BlockState> after = remaining(level, job().after(), false);
         List<BlockPos> stances = new ArrayList<>();
-        if (job().footings() instanceof Stances.Cells(Set<WorldPos> feet)) {
-            feet.forEach(foot -> WorldSpaces.storage(level, foot).ifPresent(stances::add));
+        if (job().footings() instanceof Stances.Cells positions) {
+            positions.cells().forEach(foot -> WorldSpaces.storage(level, foot).ifPresent(stances::add));
         }
         Map<BlockPos, BlockState> occupied = new LinkedHashMap<>();
         after.forEach((pos, state) -> occupied.put(pos, StructureCompat.of(state).isPresent()

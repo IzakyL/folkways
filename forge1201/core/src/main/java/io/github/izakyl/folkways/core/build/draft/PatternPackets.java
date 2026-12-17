@@ -4,7 +4,7 @@ import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.build.BlueprintShelf;
 import io.github.izakyl.folkways.core.build.district.DistrictKinds;
 import io.github.izakyl.folkways.core.library.LibraryCommand;
-import io.github.izakyl.folkways.core.colony.api.Colonies;
+import io.github.izakyl.folkways.core.front.api.Books;
 import io.github.izakyl.folkways.core.library.LooseFolder;
 import io.github.izakyl.folkways.core.library.Shelves;
 import java.util.Map;
@@ -82,7 +82,7 @@ public final class PatternPackets {
 
     public static boolean visible(ServerPlayer player, CompoundTag file) {
         return BlueprintShelf.visible(file, player.getUUID(), id ->
-            Colonies.of(player.server, id).filter(colony -> colony.canManage(player)).isPresent());
+            Books.keeps(player, id));
     }
 
     private static void tick(TickEvent.ServerTickEvent event) {

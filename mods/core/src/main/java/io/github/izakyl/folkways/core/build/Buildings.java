@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.build;
 
+import com.google.common.collect.Lists;
 import com.google.gson.JsonElement;
 import io.github.izakyl.folkways.core.build.api.BuildingCompletion.Result;
 import io.github.izakyl.folkways.core.base.persist.Reader;
@@ -133,7 +134,7 @@ public final class Buildings {
         List<String> skipped = new ArrayList<>();
         List<String> failed = new ArrayList<>();
         List<Building.Entry> remaining = new ArrayList<>();
-        for (Building.Entry entry : ledger.reversed()) {
+        for (Building.Entry entry : Lists.reverse(ledger)) {
             try {
                 if (!current.apply(entry.path()).equals(entry.after())) {
                     skipped.add(entry.path());
@@ -145,7 +146,7 @@ public final class Buildings {
                 remaining.add(entry);
             }
         }
-        return new UndoResult(List.copyOf(skipped), List.copyOf(failed), List.copyOf(remaining.reversed()));
+        return new UndoResult(List.copyOf(skipped), List.copyOf(failed), List.copyOf(Lists.reverse(remaining)));
     }
 
     public static UndoResult undo(Colony colony, Building building) {

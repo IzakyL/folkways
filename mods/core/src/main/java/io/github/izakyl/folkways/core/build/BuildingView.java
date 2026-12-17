@@ -94,14 +94,20 @@ public final class BuildingView implements StarlarkValue {
     @StarlarkMethod(name = "setting", doc = "Chosen setting.", parameters = {
         @Param(name = "key"), @Param(name = "default", defaultValue = "None", named = true)})
     public Object setting(String key, Object fallback) throws EvalException {
-        return switch (building.settings().get(key)) {
-            case ByteTag flag -> flag.getAsByte() != 0;
-            case IntTag count -> StarlarkInt.of(count.getAsInt());
-            case StringTag choice -> choice.getAsString();
-            case null -> fallback;
-            default -> ScriptValues.readPlain(NbtOps.INSTANCE.convertTo(JsonOps.INSTANCE, building.settings().get(key)),
+        var value = building.settings().get(key);
+        if (value == null) {
+            return fallback;
+        }
+        if (value instanceof ByteTag flag) {
+            return flag.getAsByte() != 0;
+        } else if (value instanceof IntTag count) {
+            return StarlarkInt.of(count.getAsInt());
+        } else if (value instanceof StringTag choice) {
+            return choice.getAsString();
+        } else {
+            return ScriptValues.readPlain(NbtOps.INSTANCE.convertTo(JsonOps.INSTANCE, value),
                 Mutability.IMMUTABLE);
-        };
+        }
     }
 
     @StarlarkMethod(name = "find", doc = "Cells matching all filters.", parameters = {

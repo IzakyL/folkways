@@ -4,39 +4,73 @@ dependencies {
 }
 
 sharedJava "script/api/*.java"
-fileTree(rootProject.file("../mods/core/src/main/java/io/github/izakyl/folkways/core/build/draft")) {
-    include "*.java"
-    exclude "*Packet*.java"
-}.each { source -> sharedJava "build/draft/${source.name}" }
+sharedJava "library/FileNames.java"
 sharedJava "library/Shelves.java"
-["DistrictPlan", "DistrictPlanner", "SurfaceCell", "SurfaceAtlas"].each { name ->
-    sharedJava "build/district/${name}.java"
-}
+sharedJava "library/LibraryCommand.java"
+sharedJava "front/api/PastDay.java"
 sharedJava "front/api/Schema.java"
 sharedJava "front/api/Settings.java"
 sharedJava "front/engine/colony/ColonySettings.java"
 sharedJava "card/api/notice/Notice.java"
-sharedJava "base/persist/upgrade/NamespaceIds.java"
+sharedJava "card/api/notice/NoticeKind.java"
+sharedJava "resident/api/RefusalKind.java"
 sharedJava "world/api/StructurePayload.java"
-["Joint", "Joints", "StructureCompat", "BlockData", "Voxelizer", "UnloadedBlock"].each { name ->
+["Joint", "Joints", "StructureCompat", "SchematicPrinter", "BlockData", "Voxelizer", "UnloadedBlock"].each { name ->
     sharedJava "work/api/${name}.java"
 }
 
-sharedJava "library/FileNames.java"
-sharedJava "build/LibraryPath.java"
-sharedJava "build/BlueprintShelf.java"
-sharedReplace 'NbtIo.writeCompressed(changed, file(old, ".nbt"))', 'NbtIo.writeCompressed(changed, file(old, ".nbt").toFile())'
-sharedReplace "NbtIo.readCompressed(bytes, NbtAccounter.create(TemplateLibraryPacket.MOST_BYTES))", "TemplateLibraryPacket.readCompressed(bytes)"
-sharedReplace "NbtAccounter.create(TemplateLibraryPacket.MOST_BYTES)", "new NbtAccounter(TemplateLibraryPacket.MOST_BYTES)"
-sharedJava "resident/api/RefusalKind.java"
-sharedJava "card/api/notice/NoticeKind.java"
-sharedJava "build/MissingBlocks.java"
-sharedJava "work/api/SchematicPrinter.java"
-["District", "StreetPaths", "DistrictKind", "DistrictKinds", "SiteGround", "SurfaceRoads"].each { name ->
-    sharedJava "build/district/${name}.java"
+// Construction, maintenance and road planning. Packets and client screens have their own adapters.
+def construction = rootProject.file("../mods/core/src/main/java/io/github/izakyl/folkways/core/build")
+fileTree(construction) {
+    include "*.java", "api/*.java", "draft/*.java", "district/*.java"
+    exclude "**/*Packet*.java", "BlueprintUploads.java", "BuildPlugin.java", "BlueprintCaptureOffer.java",
+        "BlueprintHandoffPanel.java", "BlueprintsPage.java", "HeldBlueprints.java", "BuildScene.java",
+        "SiteNameField.java", "district/DistrictDesk.java", "district/DistrictContent.java"
+}.each { source ->
+    def path = construction.toPath().relativize(source.toPath()).toString().replace(File.separator, "/")
+    sharedJava "build/${path}"
 }
-sharedReplace "layers.getLast().part()", "layers.get(layers.size() - 1).part()"
-sharedReplace "entity.loadWithComponents(data, level.registryAccess())", "entity.load(data)"
-sharedReplace "looker == null ? CollisionContext.empty() : CollisionContext.of(looker)", "looker"
-sharedJava "library/LibraryCommand.java"
-sharedReplace "segments.getLast()", "segments.get(segments.size() - 1)"
+
+sharedReplaceIn "build/**/*.java", 'NbtIo.writeCompressed(changed, file(old, ".nbt"))', 'NbtIo.writeCompressed(changed, file(old, ".nbt").toFile())'
+sharedReplaceIn "build/**/*.java", "NbtIo.readCompressed(bytes, NbtAccounter.create(TemplateLibraryPacket.MOST_BYTES))", "TemplateLibraryPacket.readCompressed(bytes)"
+sharedReplaceIn "build/**/*.java", "NbtAccounter.create(TemplateLibraryPacket.MOST_BYTES)", "new NbtAccounter(TemplateLibraryPacket.MOST_BYTES)"
+sharedReplaceIn "build/**/*.java", "layers.getLast().part()", "layers.get(layers.size() - 1).part()"
+sharedReplaceIn "work/api/BlockData.java", "entity.loadWithComponents(data, level.registryAccess())", "entity.load(data)"
+sharedReplaceIn "build/**/*.java", "looker == null ? CollisionContext.empty() : CollisionContext.of(looker)", "looker"
+sharedReplaceIn "build/**/*.java", "segments.getLast()", "segments.get(segments.size() - 1)"
+sharedReplaceIn "build/**/*.java", "Math.clamp(home.getAsInt()", "net.minecraft.util.Mth.clamp(home.getAsInt()"
+sharedReplaceIn "build/**/*.java", "RULES.addFirst(rule)", "RULES.add(0, rule)"
+sharedReplaceIn "build/BuildSite.java", "import net.minecraft.core.component.DataComponents;", ""
+sharedReplaceIn "build/BuildSite.java", "!stack.has(DataComponents.FOOD)", "!stack.isEdible()"
+sharedReplaceIn "build/BuildSite.java", "pack.getMaxStackSize(stack)", "Math.min(pack.getMaxStackSize(), stack.getMaxStackSize())"
+sharedReplaceIn "build/SchematicPlacement.java", "fresh.loadWithComponents(prepared, level.registryAccess())", "fresh.load(prepared)"
+["min", "max"].each { method ->
+    sharedReplaceIn "build/**/*.java", "BlockPos.${method}(", "io.github.izakyl.folkways.core.build.BlockBounds.${method}("
+    sharedReplaceIn "build/**/*.java", "BlockPos::${method}", "io.github.izakyl.folkways.core.build.BlockBounds::${method}"
+}
+sharedReplaceIn "build/BuildingPerks.java", "Holder<Enchantment> holder = level.registryAccess().registryOrThrow(Registries.ENCHANTMENT)", "Enchantment holder = Enchantments.BLOCK_FORTUNE;"
+sharedReplaceIn "build/BuildingPerks.java", ".getHolderOrThrow(Enchantments.FORTUNE);", ""
+["box", "moved"].each { bounds ->
+    sharedReplaceIn "build/Bystanders.java", "${bounds}.getBottomCenter()", "${bounds}.getCenter().with(net.minecraft.core.Direction.Axis.Y, ${bounds}.minY)"
+}
+sharedReplaceIn "build/LocalMinerals.java", ".getOrThrow().resolveY(context)", ".result().orElseThrow().resolveY(context)"
+sharedReplaceIn "build/ScaffoldAction.java", "Items.SCAFFOLDING.getDefaultMaxStackSize()", "Items.SCAFFOLDING.getMaxStackSize()"
+
+def creative = "build/CreativePrinting.java"
+sharedReplaceIn creative, "net.neoforged.neoforge.event.tick.ServerTickEvent;", "net.minecraftforge.event.TickEvent.ServerTickEvent;"
+sharedReplaceIn creative, "tick(ServerTickEvent.Post event)", "tick(ServerTickEvent event)"
+sharedReplaceIn creative, "var pending = PENDING.get(event.getServer());",
+    "if (event.phase != net.minecraftforge.event.TickEvent.Phase.END) return; var pending = PENDING.get(event.getServer());"
+
+def constructionTests = tasks.register("adaptConstructionTests", Sync) {
+    from(rootProject.file("../mods/core/src/test/java/io/github/izakyl/folkways/core/build")) {
+        include "BuildingTest.java", "MissingBlocksTest.java", "draft/*.java", "district/*.java"
+        filter { line ->
+            line.replace("ResourceLocation.parse(", "new ResourceLocation(").replace(".getFirst()", ".get(0)")
+        }
+    }
+    into layout.buildDirectory.dir("generated/forge/constructionTests")
+}
+sourceSets.test.java.srcDir(constructionTests)
+sharedReplaceIn "build/CreativePrinting.java", "net.neoforged.neoforge.event.tick.ServerTickEvent;", "net.minecraftforge.event.TickEvent.ServerTickEvent;"
+sharedReplaceIn "build/CreativePrinting.java", "tick(ServerTickEvent.Post event)", "tick(ServerTickEvent event)"

@@ -1072,7 +1072,7 @@ public final class DistrictGrowth {
                     List.of(start.subtract(draft.corner()))).getFirst();
                 marks.put("district:start", List.of(accessStart));
                 if (role.equals("surface_street")) {
-                    BlockPos access = ground.getLast();
+                    BlockPos access = ground.get(ground.size() - 1);
                     marks.put("district:access", List.of(access.subtract(draft.corner())));
                 } else if (normal != Direction.UP) {
                     district.plan().lots().stream().filter(lot -> lotKey(lot).equals(lotKey)).findFirst()
