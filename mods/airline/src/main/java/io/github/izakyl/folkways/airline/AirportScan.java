@@ -1,10 +1,8 @@
 package io.github.izakyl.folkways.airline;
 
-import dev.ryanhcode.sable.Sable;
 import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import io.github.izakyl.folkways.core.world.api.Interests;
-import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import dev.ryanhcode.sable.companion.math.BoundingBox3ic;
+import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -23,6 +21,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 // World access is metered on the server thread; pattern and graph work uses only the resulting copy.
 final class AirportScan {
@@ -53,7 +52,7 @@ final class AirportScan {
     private List<TowerCoverage.Facility> coverage = List.of();
     private final AirportRegistry registry;
     private final BlockPos tower;
-    private final BoundingBox3ic frameBounds;
+    private final BoundingBox frameBounds;
     private final List<TowerCoverage.Tower> towers;
     private boolean unchanged = true;
     private final Set<BlockPos> sight = new HashSet<>();
@@ -89,8 +88,7 @@ final class AirportScan {
     AirportScan(ServerLevel level, BlockPos tower) {
         this.level = level;
         this.tower = tower;
-        var frame = Sable.HELPER.getContaining(level, tower);
-        frameBounds = frame == null ? null : frame.getPlot().getBoundingBox();
+        frameBounds = storageBounds(level, tower);
         towers = TowerDuty.group(level, tower);
         int minX = towers.stream().mapToInt(value -> value.pos().getX()).min().orElse(tower.getX());
         int maxX = towers.stream().mapToInt(value -> value.pos().getX()).max().orElse(tower.getX());
@@ -162,8 +160,7 @@ final class AirportScan {
     }
 
     boolean metadataChanged() {
-        var frame = Sable.HELPER.getContaining(level, tower);
-        var bounds = frame == null ? null : frame.getPlot().getBoundingBox();
+        var bounds = storageBounds(level, tower);
         return !sameBounds(frameBounds, bounds) || !metadata(towers).equals(metadata(TowerDuty.group(level, tower)));
     }
 
@@ -172,12 +169,20 @@ final class AirportScan {
             value.colony(), false)).toList();
     }
 
-    private static boolean sameBounds(BoundingBox3ic a, BoundingBox3ic b) {
+    // Frame bounds are local, but scans and block watches use the level's storage coordinates.
+    private static BoundingBox storageBounds(ServerLevel level, BlockPos tower) {
+        return WorldSpaces.containing(level, tower)
+            .flatMap(frame -> frame.bounds().map(box -> box.moved(frame.storageOrigin().getX(),
+                frame.storageOrigin().getY(), frame.storageOrigin().getZ())))
+            .orElse(null);
+    }
+
+    private static boolean sameBounds(BoundingBox a, BoundingBox b) {
         return a == b || a != null && b != null && a.minX() == b.minX() && a.minY() == b.minY()
             && a.minZ() == b.minZ() && a.maxX() == b.maxX() && a.maxY() == b.maxY() && a.maxZ() == b.maxZ();
     }
 
-    private boolean reusable(List<TowerCoverage.Tower> next, BoundingBox3ic bounds) {
+    private boolean reusable(List<TowerCoverage.Tower> next, BoundingBox bounds) {
         return complete && !rebuild && rawSurface != null && sameBounds(frameBounds, bounds)
             && towers.stream().map(TowerCoverage.Tower::pos).toList()
                 .equals(next.stream().map(TowerCoverage.Tower::pos).toList());
@@ -588,7 +593,7 @@ final class AirportScan {
     }
 
     private boolean outsideFrame(BlockPos pos) {
-        return frameBounds != null && !frameBounds.contains(pos.getX(), pos.getY(), pos.getZ());
+        return frameBounds != null && !frameBounds.isInside(pos);
     }
 
     private void unloaded(BlockPos pos) {

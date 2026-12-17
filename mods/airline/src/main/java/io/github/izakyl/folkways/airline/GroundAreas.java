@@ -74,7 +74,7 @@ final class GroundAreas {
                     path.add(current);
                     current = labels.get(current).previous();
                 }
-                path = new ArrayList<>(path.reversed());
+                java.util.Collections.reverse(path);
                 edges.add(new GroundGraph.Edge(start.pos(), end, pathLength(path), path, label.span()));
             }
         }

@@ -11,8 +11,15 @@ import net.minecraft.world.level.block.Blocks;
 
 // The same exact patterns read either the world or an immutable, tick-budgeted copy of its concrete.
 interface AirportSurface {
-    TagKey<Block> RUNWAY_ACCESSORIES = TagKey.create(Registries.BLOCK,
-        ResourceLocation.fromNamespaceAndPath("folkways_airline", "runway_accessories"));
+    // A copied survey uses only material numbers and needs no live game registries.
+    final class Tags {
+        static final TagKey<Block> RUNWAY_ACCESSORIES = TagKey.create(Registries.BLOCK,
+            ResourceLocation.fromNamespaceAndPath("folkways_airline", "runway_accessories"));
+
+        private Tags() {
+        }
+    }
+
     int OTHER = 0;
     int GRAY = 1;
     int WHITE = 2;
@@ -32,7 +39,7 @@ interface AirportSurface {
     }
 
     static int material(BlockState state) {
-        if (state.is(Blocks.GRAY_CONCRETE) || state.is(RUNWAY_ACCESSORIES)) {
+        if (state.is(Blocks.GRAY_CONCRETE) || state.is(Tags.RUNWAY_ACCESSORIES)) {
             return GRAY;
         }
         if (state.is(Blocks.WHITE_CONCRETE)) {

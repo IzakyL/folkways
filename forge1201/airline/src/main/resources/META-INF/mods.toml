@@ -1,0 +1,44 @@
+modLoader = "javafml"
+loaderVersion = "[47,)"
+license = "MIT"
+
+[[mods]]
+modId = "folkways_airline"
+version = "${version}"
+displayName = "Folkways Airline"
+authors = "IzakyL"
+
+[[dependencies.folkways_airline]]
+modId = "minecraft"
+mandatory = true
+versionRange = "[1.20.1]"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.folkways_airline]]
+modId = "forge"
+mandatory = true
+versionRange = "[47.4.10,48)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.folkways_airline]]
+modId = "folkways_core"
+mandatory = true
+versionRange = "[${version}]"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_airline]]
+modId = "folkways_vanilla"
+mandatory = true
+versionRange = "[${version}]"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_airline]]
+modId = "create"
+mandatory = true
+versionRange = "[6.0.8,6.1)"
+ordering = "AFTER"
+side = "BOTH"

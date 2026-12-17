@@ -1,6 +1,6 @@
 package io.github.izakyl.folkways.airline;
 
-import dev.ryanhcode.sable.Sable;
+import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -20,7 +20,7 @@ public final class Runways {
         AirportSurface surface = AirportSurface.world(level);
         for (int y = 0; y <= 8; y++) {
             BlockPos start = pos.below(y);
-            if (!surface.pavement(start) || Sable.HELPER.getContaining(level, start) != null) {
+            if (!surface.pavement(start) || WorldSpaces.containing(level, start).isPresent()) {
                 continue;
             }
             Set<BlockPos> cells = new HashSet<>();

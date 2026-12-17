@@ -39,7 +39,7 @@ public final class AirportWatchGameTests {
         BuiltInRegistries.BLOCK.getTags().forEach(pair ->
             tags.put(pair.getFirst(), pair.getSecond().stream().toList()));
         var changed = new LinkedHashMap<>(tags);
-        changed.put(AirportSurface.RUNWAY_ACCESSORIES, List.of(Blocks.STONE_SLAB.builtInRegistryHolder()));
+        changed.put(AirportSurface.Tags.RUNWAY_ACCESSORIES, List.of(Blocks.STONE_SLAB.builtInRegistryHolder()));
         BuiltInRegistries.BLOCK.bindTags(changed);
         Interests.invalidate();
         try {

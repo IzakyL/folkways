@@ -165,7 +165,7 @@ final class AirportMap extends UIElement {
         addEventListener(UIEvents.HOVER_TOOLTIPS, event -> {
             if (overFit) {
                 event.hoverTooltips = HoverTooltips.empty().append(Component.translatable(MAP + "fit")
-                    .withColor(TIP_TITLE));
+                    .withStyle(style -> style.withColor(TIP_TITLE)));
             } else if (hovered != null) {
                 List<Component> all = new ArrayList<>(hovered.lines);
                 all.addAll(hovered.problems);
@@ -239,14 +239,14 @@ final class AirportMap extends UIElement {
                 Component.translatable(KEY + "facing." + tower.scanDirection().getName())));
             feature.lines.add(detail(MAP + "tower.reach", tower.pos().getY() - targetY, tower.radius(targetY)));
             feature.lines.add(Component.translatable(KEY + (tower.staffed() ? "staffed" : "unstaffed"))
-                .withColor(tower.staffed() ? TIP_STAFFED : TIP_WARN));
+                .withStyle(style -> style.withColor(tower.staffed() ? TIP_STAFFED : TIP_WARN)));
         }
         if (main == null) {
             main = add(Kind.TOWER, null, next.tower(), null);
             main.lines.add(title(MAP + "tower"));
         }
         // The airport as a whole speaks through the tower it was surveyed from.
-        main.lines.addAll(0, List.of(AirportColony.title(next).copy().withColor(TIP_TITLE)
+        main.lines.addAll(0, List.of(AirportColony.title(next).copy().withStyle(style -> style.withColor(TIP_TITLE))
             .withStyle(ChatFormatting.BOLD), detail(Component.translatable(KEY + state)),
             detail(Component.translatable(KEY + "counts", next.runways().size(), next.helipads().size(),
                 next.stands().size(), next.ground().nodes().size(), next.ground().edges().size()))));
@@ -337,17 +337,17 @@ final class AirportMap extends UIElement {
                     feature.lines.add(detail(MAP + "at", feature.point.toShortString()));
                 }
                 feature.problems.add(Component.translatable(MAP + "uncovered",
-                    Component.translatable(KEY + "coverage." + facility.reason())).withColor(TIP_WARN));
+                    Component.translatable(KEY + "coverage." + facility.reason())).withStyle(style -> style.withColor(TIP_WARN)));
             }
         }
         for (Airport.Problem problem : next.flaws()) {
-            owner(problem.pos()).problems.add(problem.text().copy().withColor(TIP_BAD));
+            owner(problem.pos()).problems.add(problem.text().copy().withStyle(style -> style.withColor(TIP_BAD)));
         }
         if (!warning.problems.isEmpty()) {
             warning.lines.add(title(KEY + "flaws"));
         }
         if (next.flaws().isEmpty()) {
-            main.lines.add(Component.translatable(KEY + "clear").withColor(TIP_GOOD));
+            main.lines.add(Component.translatable(KEY + "clear").withStyle(style -> style.withColor(TIP_GOOD)));
         }
     }
 
@@ -369,7 +369,7 @@ final class AirportMap extends UIElement {
     }
 
     private static Component title(String key, Object... args) {
-        return Component.translatable(key, args).withColor(TIP_TITLE).withStyle(ChatFormatting.BOLD);
+        return Component.translatable(key, args).withStyle(style -> style.withColor(TIP_TITLE)).withStyle(ChatFormatting.BOLD);
     }
 
     private static Component detail(String key, Object... args) {
@@ -377,7 +377,7 @@ final class AirportMap extends UIElement {
     }
 
     private static Component detail(MutableComponent text) {
-        return text.withColor(TIP_TEXT);
+        return text.withStyle(style -> style.withColor(TIP_TEXT));
     }
 
     private static Airport.Rectangle bounds(List<BlockPos> cells) {

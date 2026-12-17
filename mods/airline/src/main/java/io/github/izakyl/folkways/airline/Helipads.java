@@ -1,6 +1,6 @@
 package io.github.izakyl.folkways.airline;
 
-import dev.ryanhcode.sable.Sable;
+import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
@@ -14,7 +14,7 @@ public final class Helipads {
 
     public static Optional<Helipad> atCenter(Level level, BlockPos center) {
         if (!level.hasChunkAt(center) || level.isOutsideBuildHeight(center)
-                || Sable.HELPER.getContaining(level, center) != null) {
+                || WorldSpaces.containing(level, center).isPresent()) {
             return Optional.empty();
         }
         return atCenter(AirportSurface.world(level), center);
