@@ -30,6 +30,8 @@ try {
     "setblock 2 -60 3 crafting_table",
     "setblock 3 -60 3 furnace",
     "setblock 4 -60 3 stonecutter",
+    'execute if data block 2 -60 3 {id:"folkways_vanilla:work_site"}',
+    'execute if data block 4 -60 3 {id:"folkways_vanilla:work_site"}',
     "folkways found 2 -60 1",
     "folkways register 2 -60 2",
     "folkways register 7 -60 2",
@@ -54,7 +56,7 @@ try {
     "folkways stock 7 -60 2 iron_ingot 1",
   );
   await advance(100);
-  await command("execute if block 3 -60 3 furnace[lit=true]");
+  await command("execute if block 3 -60 3 furnace[lit=true]", "execute if data block 3 -60 3 FolkwaysFurnaceBatches[0]");
   await advance(300);
   await command(
     'execute if data block 7 -60 2 Items[{id:"minecraft:iron_ingot",Count:1b}]',

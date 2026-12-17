@@ -1,25 +1,21 @@
 package io.github.izakyl.folkways.vanilla.supply;
 
-import io.github.izakyl.folkways.core.item.api.ItemFilter;
+import io.github.izakyl.folkways.core.extension.api.Declaring;
+import io.github.izakyl.folkways.core.front.api.Delegation;
+import io.github.izakyl.folkways.core.front.api.Enrollment;
+import io.github.izakyl.folkways.core.front.api.Registering;
+import io.github.izakyl.folkways.core.front.api.Schema;
+import io.github.izakyl.folkways.core.front.api.Shape;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
-import java.util.ArrayList;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.player.Player;
+import java.util.List;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
@@ -27,6 +23,9 @@ import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
 public final class SupplyContent {
+    public static final ResourceLocation ID = new ResourceLocation("folkways_vanilla", "supply");
+    public static final ResourceLocation SOURCE = new ResourceLocation("folkways_vanilla", "creative_supply_box");
+    public static final ResourceLocation TAKING = new ResourceLocation("folkways_vanilla", "taking_supplies");
     private static final String NAME = "creative_supply_box";
     private static final DeferredRegister<Block> BLOCKS =
         DeferredRegister.create(ForgeRegistries.BLOCKS, FolkwaysVanillaMod.ID);
@@ -34,7 +33,8 @@ public final class SupplyContent {
         DeferredRegister.create(ForgeRegistries.ITEMS, FolkwaysVanillaMod.ID);
     private static final DeferredRegister<BlockEntityType<?>> ENTITIES =
         DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, FolkwaysVanillaMod.ID);
-    private static final RegistryObject<Block> BLOCK = BLOCKS.register(NAME, SupplyBlock::new);
+    private static final RegistryObject<Block> BLOCK = BLOCKS.register(NAME,
+        () -> new SupplyBlock(BlockBehaviour.Properties.copy(Blocks.BARREL).strength(-1, 3600000)));
     private static final RegistryObject<SupplyItem> ITEM =
         ITEMS.register(NAME, () -> new SupplyItem(BLOCK.get(), new Item.Properties()));
     static final RegistryObject<BlockEntityType<SupplyBox>> BLOCK_ENTITY =
@@ -47,7 +47,27 @@ public final class SupplyContent {
         BLOCKS.register(bus);
         ITEMS.register(bus);
         ENTITIES.register(bus);
+        bus.addListener(SupplyNetwork::register);
         bus.addListener(SupplyContent::creativeTab);
+        bus.addListener(SupplyContent::declare);
+        bus.addListener(SupplyContent::enroll);
+    }
+
+    private static void declare(Declaring event) {
+        event.colony(ID, scope -> {
+            scope.activeWhileHeld(SOURCE);
+            SupplyPresence state = new SupplyPresence(scope.colony(), scope.server());
+            scope.share(state);
+            scope.watch(SOURCE, state);
+            scope.tick(state::tick);
+            scope.closed(state::closed);
+        });
+    }
+
+    private static void enroll(Registering event) {
+        event.holding(SOURCE, colony -> colony.service(ID, SupplyPresence.class).map(state -> state));
+        event.enrollment(ID, new Enrollment(List.of(new Delegation(SOURCE,
+            new Shape.Block(state -> state.is(BLOCK.get())), ITEM.getId())), Schema.none()));
     }
 
     private static void creativeTab(BuildCreativeModeTabContentsEvent event) {
@@ -64,41 +84,5 @@ public final class SupplyContent {
         }
         box.generated(stack);
         return stack;
-    }
-
-    private static final class SupplyBlock extends Block implements EntityBlock {
-        SupplyBlock() {
-            super(Properties.copy(Blocks.BARREL).strength(-1, 3600000));
-        }
-
-        @Override
-        public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-            return new SupplyBox(pos, state);
-        }
-
-        @Override
-        public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player,
-                InteractionHand hand, BlockHitResult hit) {
-            if (!player.isCreative() || hand != InteractionHand.MAIN_HAND || !level.mayInteract(player, pos)
-                    || !(level.getBlockEntity(pos) instanceof SupplyBox box)) {
-                return InteractionResult.PASS;
-            }
-            if (!level.isClientSide) {
-                var stack = player.getItemInHand(hand);
-                var rules = new ArrayList<>(box.filters());
-                if (stack.isEmpty()) {
-                    box.configure(!box.allItems(), rules);
-                } else {
-                    var rule = ItemFilter.item(BuiltInRegistries.ITEM.getKey(stack.getItem()));
-                    if (!rules.remove(rule) && rules.size() < SupplyBox.MOST_RULES) {
-                        rules.add(rule);
-                    }
-                    box.configure(false, rules);
-                }
-                player.displayClientMessage(box.allItems() ? Component.translatable("folkways.supply.all")
-                    : Component.translatable("folkways.supply.filters", rules.size()), true);
-            }
-            return InteractionResult.sidedSuccess(level.isClientSide);
-        }
     }
 }

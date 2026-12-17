@@ -3,6 +3,8 @@ package io.github.izakyl.folkways.vanilla.person;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.front.engine.item.BookGestures;
+import io.github.izakyl.folkways.core.front.engine.item.ColonyBookItem;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
 import io.github.izakyl.folkways.vanilla.supply.SupplyBox;
 import java.util.Arrays;
@@ -48,7 +50,9 @@ public final class Workshops {
 
     public static void mark(LeftClickBlock event) {
         Level level = event.getLevel();
-        if (!event.getItemStack().is(FolkwaysCoreMod.COLONY_BOOK.get()) || !level.hasChunkAt(event.getPos())) {
+        if (!event.getItemStack().is(FolkwaysCoreMod.COLONY_BOOK.get())
+                || ColonyBookItem.gesture(event.getItemStack()) != BookGestures.DEFAULT
+                || !level.hasChunkAt(event.getPos())) {
             return;
         }
         BlockPos pos = site(level, event.getPos());

@@ -1,10 +1,97 @@
-sharedJava "farming/FarmingTrade.java"
-sharedJava "wares/CraftingTrade.java"
+sharedJava "ApproachCache.java"
+sharedJava "BuiltinPlugins.java"
+sharedJava "farming/*.java"
+sharedJava "orders/*.java"
+sharedJava "supply/SupplyBlock.java"
 sharedJava "supply/SupplyBox.java"
 sharedJava "supply/SupplyItem.java"
+sharedJava "supply/SupplyNetwork.java"
+sharedJava "supply/SupplyPanel.java"
+sharedJava "supply/SupplyPresence.java"
+sharedJava "supply/SupplyRefusal.java"
+sharedJava "supply/SupplyWorkshop.java"
+sharedJava "upgrade/*.java"
+sharedJava "wares/*.java"
+sharedJava "wares/mixin/*.java"
+sharedJava "world/GeometryCache.java"
+
+["Declaring", "Registering", "Relating", "BuildCreativeModeTabContentsEvent"].each { type ->
+    sharedReplace "modBus.addListener(${type}.class, ", "modBus.addListener("
+}
+
+dependencies {
+    modCompileOnly "net.createmod.ponder:Ponder-Forge-1.20.1:1.0.92"
+    annotationProcessor "org.spongepowered:mixin:0.8.5:processor"
+}
+mixin {
+    add sourceSets.main, "folkways_vanilla.refmap.json"
+}
+tasks.named("jar") {
+    manifest.attributes("MixinConfigs": "folkways_vanilla.mixins.json")
+}
+
+// In 1.20 a recipe owns its id and reads a container directly.
+sharedReplaceIn "wares/*.java", "import net.minecraft.world.item.crafting.RecipeHolder;", ""
+sharedReplaceIn "wares/*.java", "import net.minecraft.world.item.crafting.RecipeInput;", ""
+sharedReplaceIn "wares/*.java", "import net.minecraft.world.item.crafting.CraftingInput;", ""
+sharedReplaceIn "wares/*.java", "import net.minecraft.world.item.crafting.SingleRecipeInput;", ""
+sharedReplaceIn "wares/*.java", "import net.minecraft.world.item.crafting.SmithingRecipeInput;", ""
+["AbstractCookingRecipe", "CraftingRecipe", "StonecutterRecipe", "SmithingRecipe", "T"].each { type ->
+    sharedReplaceIn "wares/*.java", "RecipeHolder<${type}>", type
+}
+sharedReplaceIn "wares/*.java", "RecipeHolder<?>", "Recipe<?>"
+sharedReplaceIn "wares/*.java", "holder.id()", "holder.getId()"
+sharedReplaceIn "wares/*.java", "holder.value()", "holder"
+sharedReplaceIn "wares/*.java", "SingleRecipeInput", "net.minecraft.world.SimpleContainer"
+sharedReplaceIn "wares/*.java", "SmithingRecipeInput", "net.minecraft.world.SimpleContainer"
+sharedReplaceIn "wares/*.java", "RecipeInput", "net.minecraft.world.Container"
+sharedReplaceIn "wares/Assembly.java", '"getRemainingItems"', "CraftingInput.REMAINDERS"
+sharedReplaceIn "wares/Bookings.java", "batches.getLast()", "batches.get(batches.size() - 1)"
+sharedReplaceIn "wares/PackCraftNode.java", "limits.getMaxStackSize(stack)", "Math.min(limits.getMaxStackSize(), stack.getMaxStackSize())"
+sharedReplaceIn "wares/StationNoise.java", "SoundEvents.CRAFTER_CRAFT", "SoundEvents.WOOD_PLACE"
+sharedReplaceIn "wares/WaresBlockEntities.java", "import io.github.izakyl.folkways.core.base.persist.upgrade.RegistryAliases;", ""
+sharedReplaceIn "wares/WaresBlockEntities.java", "DeferredHolder<BlockEntityType<?>, ", "RegistryObject<"
+sharedReplaceIn "wares/WaresBlockEntities.java", "DeferredHolder;", "RegistryObject;"
+sharedReplaceIn "wares/WaresBlockEntities.java", "RegistryAliases.register(BLOCK_ENTITIES, modBus)", "BLOCK_ENTITIES.register(modBus)"
+sharedReplaceIn "wares/WaresPlugin.java", "io.github.izakyl.folkways.core.facility.api.DefinedFacilities.CoverageChanged.class, change ->", "(io.github.izakyl.folkways.core.facility.api.DefinedFacilities.CoverageChanged change) ->"
+sharedReplaceIn "wares/WaresPlugin.java", "RegisteringUi.class, event ->", "(RegisteringUi event) ->"
+sharedReplaceIn "wares/**/*.java", "Math.clamp(", "net.minecraft.util.Mth.clamp("
+sharedReplaceIn "wares/mixin/FurnaceRemovalMixin.java", "BaseContainerBlockEntity", "AbstractFurnaceBlockEntity"
+sharedReplaceIn "wares/mixin/FurnaceTrainingMixin.java", "HolderLookup.Provider registries, ", ""
+sharedReplaceIn "wares/mixin/FurnaceTrainingMixin.java", "loadAdditional", "load"
+sharedReplaceIn "wares/mixin/FurnaceTrainingMixin.java", "batches.removeFirst()", "batches.remove(0)"
+
+sharedReplaceIn "wares/**/*.java", "vanilla.wares.mixin", "vanilla.mixin"
+sharedReplaceIn "wares/Stations.java", "HolderLookup.Provider registries", "net.minecraft.core.RegistryAccess registries"
+
+sharedReplaceIn "farming/*.java", "isValidBonemealTarget(level, base, state)", "isValidBonemealTarget(level, base, state, false)"
+sharedReplaceIn "farming/BonemealBudget.java", "chosen.removeFirst()", "chosen.remove(0)"
+sharedReplaceIn "farming/HarvestNode.java", "stack.has(net.minecraft.core.component.DataComponents.FOOD)", "stack.isEdible()"
+sharedReplaceIn "farming/CropCare.java", "level.block.CropGrowEvent", "level.BlockEvent.CropGrowEvent"
+sharedReplaceIn "farming/CropCare.java", "computeIfAbsent(new SavedData.Factory<>(CropCare::new,", "computeIfAbsent(CropCare::load, CropCare::new,"
+sharedReplaceIn "farming/CropCare.java", "get(new SavedData.Factory<>(CropCare::new,", "get(CropCare::load,"
+sharedReplaceIn "farming/CropCare.java", "(tag, registries) -> load(tag)), ", ""
+sharedReplaceIn "farming/CropCare.java", "CompoundTag tag, HolderLookup.Provider registries", "CompoundTag tag"
+
 sharedReplaceIn "supply/SupplyBox.java", "saveAdditional(CompoundTag tag, HolderLookup.Provider lookup)", "saveAdditional(CompoundTag tag)"
 sharedReplaceIn "supply/SupplyBox.java", "super.saveAdditional(tag, lookup);", "super.saveAdditional(tag);"
 sharedReplaceIn "supply/SupplyBox.java", "protected void loadAdditional(CompoundTag tag, HolderLookup.Provider lookup)", "public void load(CompoundTag tag)"
 sharedReplaceIn "supply/SupplyBox.java", "super.loadAdditional(tag, lookup);", "super.load(tag);"
 sharedReplaceIn "supply/SupplyBox.java", "getUpdateTag(HolderLookup.Provider lookup)", "getUpdateTag()"
 sharedReplaceIn "supply/SupplyBox.java", "saveWithoutMetadata(lookup)", "saveWithoutMetadata()"
+sharedReplaceIn "supply/SupplyBlock.java", "protected InteractionResult useWithoutItem(", "public InteractionResult use("
+sharedReplaceIn "supply/SupplyBlock.java", "BlockHitResult hit)", "net.minecraft.world.InteractionHand hand, BlockHitResult hit)"
+sharedReplaceIn "supply/SupplyNetwork.java", "RegistryFriendlyByteBuf", "FriendlyByteBuf"
+sharedReplaceIn "supply/SupplyNetwork.java", "net.minecraft.network.codec.StreamCodec", "io.github.izakyl.folkways.core.forge.net.StreamCodec"
+sharedReplaceIn "supply/SupplyNetwork.java", "net.minecraft.network.protocol.common.custom.CustomPacketPayload", "io.github.izakyl.folkways.core.forge.net.CustomPacketPayload"
+sharedReplaceIn "supply/SupplyNetwork.java", "net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent", "io.github.izakyl.folkways.core.forge.net.RegisterPayloadHandlersEvent"
+sharedReplaceIn "supply/SupplyPanel.java", "net.neoforged.neoforge.network.PacketDistributor", "io.github.izakyl.folkways.core.forge.net.PacketDistributor"
+sharedReplaceIn "supply/SupplyNetwork.java", "CODEC = new StreamCodec<>() {", "CODEC = StreamCodec.of(Wire::encode, Wire::decode); private static final class Wire {"
+sharedReplaceIn "supply/SupplyNetwork.java", "public Configure decode(", "static Configure decode("
+sharedReplaceIn "supply/SupplyNetwork.java", "public void encode(", "static void encode("
+
+sharedReplaceIn "upgrade/V7_MoodMemories.java", "Math.clamp(", "net.minecraft.util.Mth.clamp("
+
+apply from: "husbandry.gradle"
+apply from: "defense.gradle"
+apply from: "toms.gradle"
