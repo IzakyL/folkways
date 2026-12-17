@@ -13,8 +13,8 @@ import java.util.List;
 import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 public final class WarfareWeapons {
 
@@ -74,8 +74,8 @@ public final class WarfareWeapons {
         Loadouts.register(LOADOUT, new Firearm());
     }
 
-    static void ticked(EntityTickEvent.Post event) {
-        if (!(event.getEntity() instanceof WeaponHands body) || body.mob().level().isClientSide()) {
+    public static void ticked(Entity entity) {
+        if (!(entity instanceof WeaponHands body) || body.mob().level().isClientSide()) {
             return;
         }
         boolean changed = false;

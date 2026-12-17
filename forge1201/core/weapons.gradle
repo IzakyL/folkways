@@ -1,0 +1,59 @@
+apply from: rootProject.file("weapons.gradle")
+sharedJava "shell/tacz/**/*.java"
+sharedJava "shell/epicfight/EpicFight*.java"
+sharedJava "shell/epicfight/api/*.java"
+sharedJava "shell/epicfight/client/*.java"
+sharedJava "shell/mixin/epicfight/*PairingGuardMixin.java"
+sharedJava "shell/warfare/*.java"
+sharedJava "shell/warfare/mixin/*.java"
+sharedReplaceIn "shell/api/OptionalIntegrations.java", "[21.17.3.1]", "[20.15.3]"
+sharedReplaceIn "shell/api/OptionalIntegrations.java", 'TACZ("tacz", "[1.1.8,)")', 'TACZ("tacz", "[1.2.0-hotfix2]")'
+
+// Forge gun identities are partial NBT requirements; mutable ammunition is not part of the key.
+def guns = "shell/tacz/TaczGuns.java"
+["net.minecraft.core.component.DataComponentMap", "net.minecraft.core.component.DataComponents",
+ "net.minecraft.world.item.component.CustomData"].each { type ->
+    sharedReplaceIn guns, "import ${type};", ""
+}
+sharedReplaceIn guns, "DataComponentMap.builder().set(DataComponents.CUSTOM_DATA, CustomData.of(data)).build()", "data"
+sharedReplaceIn "shell/tacz/TaczLoadouts.java", "Math.clamp((long) magazineSize(stack) * 3, 1, 4096)",
+    "(int) Math.max(1, Math.min((long) magazineSize(stack) * 3, 4096))"
+sharedReplaceIn "shell/tacz/TaczMixinPlugin.java", '"GunScriptAmmoMixin",', '"ResidentAmmoMixin", "GunScriptAmmoMixin",'
+
+def melee = "shell/epicfight/EpicFightWeaponAdapter.java"
+sharedReplaceIn melee, "capability.isWeaponCategory(WeaponCategories.RANGED)",
+    "capability.getWeaponCategory() == WeaponCategories.BOW || capability.getWeaponCategory() == WeaponCategories.CROSSBOW"
+["SHIELD", "PICKAXE", "SHOVEL", "HOE", "NOT_WEAPON"].each { category ->
+    sharedReplaceIn melee, "capability.isWeaponCategory(WeaponCategories.${category})",
+        "capability.getWeaponCategory() == WeaponCategories.${category}"
+}
+sharedReplaceIn melee, "!capability.isWeaponCategory(WeaponCategories.FIST)", "capability.getWeaponCategory() != WeaponCategories.FIST"
+sharedReplaceIn melee, "stack.is(Tags.Items.MELEE_WEAPON_TOOLS)", "stack.is(ItemTags.SWORDS) || stack.is(Tags.Items.TOOLS_TRIDENTS)"
+def attack = "shell/epicfight/EpicFightWeaponAttack.java"
+sharedReplaceIn attack, "patch.getAnimator().isPlaying(animation)", "Playing.matches(patch.getAnimator(), animation)"
+sharedReplaceIn attack, "if (!weapon.isEmpty() && weapon.getItem().hurtEnemy(weapon, victim, body)) {", "if (!weapon.isEmpty()) {"
+sharedReplaceIn attack, "weapon.getItem().postHurtEnemy", "weapon.getItem().hurtEnemy"
+sharedReplaceIn "shell/mixin/epicfight/MinecraftReloadPairingGuardMixin.java", 'ZLnet/minecraft/client/Minecraft$GameLoadCookie;', 'Z'
+
+def warfare = "shell/warfare/WarfareIntegration.java"
+sharedReplaceIn warfare, "Declaring.class, event ->", "(Declaring event) ->"
+sharedReplaceIn warfare, "NeoForge.EVENT_BUS.addListener((EntityTickEvent.Pre event) -> WarfareVehicles.tick(event.getEntity()));", ""
+sharedReplaceIn warfare, "NeoForge.EVENT_BUS.addListener((EntityTickEvent.Post event) -> WarfareWeapons.ticked(event.getEntity()));", ""
+sharedReplaceIn "shell/warfare/*.java", "import net.neoforged.neoforge.event.tick.EntityTickEvent;", ""
+sharedReplaceIn "shell/warfare/WarfareMixinPlugin.java", '"VehicleFireMixin",', '"VehicleTickMixin", "VehicleFireMixin",'
+def launches = "shell/warfare/VehicleCatapults.java"
+sharedReplaceIn launches, "net.neoforged.neoforge.event.tick.LevelTickEvent", "net.minecraftforge.event.TickEvent.LevelTickEvent"
+sharedReplaceIn launches, "LevelTickEvent.Post tick", "LevelTickEvent tick"
+sharedReplaceIn launches, "tick.getLevel() instanceof", "tick.phase == net.minecraftforge.event.TickEvent.Phase.END && tick.level instanceof"
+sharedReplaceIn "shell/warfare/VehicleController.java", "points.getLast()", "points.get(points.size() - 1)"
+["VehicleMotionMixin": "VehicleEntity", "CatapultMotionMixin": "CatapultShuttleEntity"].each { source, type ->
+    sharedReplaceIn "shell/warfare/mixin/${source}.java", "SynchedEntityData.Builder builder, ", ""
+    sharedReplaceIn "shell/warfare/mixin/${source}.java", "builder.define(", "((${type})(Object)this).getEntityData().define("
+}
+
+["VehicleFireMixin": "GunItem", "VehicleQueueMixin": "VehicleEntity"].each { source, type ->
+    sharedReplaceIn "shell/warfare/mixin/${source}.java", "@Mixin(${type}.class)", "@Mixin(value = ${type}.class, remap = false)"
+}
+sharedReplaceIn "shell/warfare/mixin/VehicleMotionMixin.java", '@Redirect(method = "travel",', '@Redirect(method = "travel", remap = false,'
+sharedReplaceIn "shell/warfare/mixin/CatapultMotionMixin.java", '@Invoker("towingTick")', '@Invoker(value = "towingTick", remap = false)'
+sharedReplaceIn "shell/warfare/mixin/BedrockTriangleWriterMixin.java", "@Mixin(targets", "@org.spongepowered.asm.mixin.Pseudo @Mixin(targets"

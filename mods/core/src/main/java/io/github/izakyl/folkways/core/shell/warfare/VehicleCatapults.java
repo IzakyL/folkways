@@ -47,8 +47,8 @@ public final class VehicleCatapults {
         }
     }
 
-    static void tick(LevelTickEvent.Post event) {
-        if (event.getLevel() instanceof ServerLevel level) {
+    static void tick(LevelTickEvent.Post tick) {
+        if (tick.getLevel() instanceof ServerLevel level) {
             var surveys = SURVEYS.get(level);
             if (surveys != null) {
                 surveys.values().removeIf(cached -> {

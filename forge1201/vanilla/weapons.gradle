@@ -1,0 +1,52 @@
+apply from: rootProject.file("weapons.gradle")
+sharedJava "tacz/TaczClient.java"
+sharedJava "tacz/TaczConfig.java"
+sharedJava "epicfight/**/*.java"
+sharedJava "warfare/**/*.java"
+dependencies {
+    compileOnly "io.github.llamalad7:mixinextras-common:0.5.0"
+    annotationProcessor "io.github.llamalad7:mixinextras-common:0.5.0"
+}
+
+sharedReplaceIn "tacz/TaczConfig.java", '() -> "tacz:m1911",', ""
+sharedReplaceIn "tacz/TaczConfig.java", '() -> "tacz:m1911=16",', ""
+
+def patch = "epicfight/ResidentEpicFightPatch.java"
+sharedReplaceIn patch, "super(original, Factions.VILLAGER);", "super(Factions.VILLAGER);"
+sharedReplaceIn patch, "public void preTick()", "public void tick(net.minecraftforge.event.entity.living.LivingEvent.LivingTickEvent event)"
+sharedReplaceIn patch, "super.preTick();", "super.tick(event);"
+sharedReplaceIn patch, "public static ResidentEpicFightPatch of(", "public boolean uninitialized() { return !isInitialized(); }\n\n    public static ResidentEpicFightPatch of("
+def render = "epicfight/client/EpicFightClient.java"
+sharedReplaceIn render, "yesman.epicfight.api.client.event.EpicFightClientEventHooks", "yesman.epicfight.api.client.forgeevent.PatchedRenderersEvent"
+sharedReplaceIn render, "EpicFightClientEventHooks.Registry.ADD_PATCHED_ENTITY.registerEvent(event ->", "modBus.addListener((PatchedRenderersEvent.Add event) ->"
+sharedReplaceIn render, ', "folkways_vanilla:resident");', ');'
+sharedReplaceIn "epicfight/client/ResidentGeoEventBridge.java", "RenderEngine.getInstance()", "yesman.epicfight.client.ClientEngine.getInstance().renderEngine"
+
+def ef = "epicfight/ResidentEpicFightIntegration.java"
+sharedReplaceIn ef, "yesman.epicfight.api.event.EpicFightEventHooks", "yesman.epicfight.api.forgeevent.EntityPatchRegistryEvent"
+sharedReplaceIn ef, "yesman.epicfight.registry.entries.EpicFightAttributes", "yesman.epicfight.world.entity.ai.attribute.EpicFightAttributes"
+sharedReplaceIn ef, "EpicFightEventHooks.Registry.ENTITY_PATCH.registerEvent(event ->", "modBus.addListener((EntityPatchRegistryEvent event) ->"
+sharedReplaceIn ef, "event.registerEntityPatch(PersonBody.RESIDENT.get(), ResidentEpicFightPatch::new);",
+    "event.getTypeEntry().put(PersonBody.RESIDENT.get(), entity -> () -> new ResidentEpicFightPatch((io.github.izakyl.folkways.vanilla.person.ResidentEntity) entity));"
+sharedReplaceIn ef, '}, ID + ":resident");', '});'
+sharedReplaceIn ef, "Holder<Attribute> attribute", "Attribute attribute"
+["WEIGHT", "IMPACT", "ARMOR_NEGATION", "MAX_STRIKES", "STUN_ARMOR", "ASSASSINATION_RESISTANCE",
+ "OFFHAND_ATTACK_SPEED", "OFFHAND_MAX_STRIKES", "OFFHAND_ARMOR_NEGATION", "OFFHAND_IMPACT"].each { name ->
+    def key = name == "ASSASSINATION_RESISTANCE" ? "EXECUTION_RESISTANCE" : name
+    sharedReplaceIn ef, "EpicFightAttributes.${name});", "EpicFightAttributes.${key}.get());"
+}
+
+def crew = "warfare/WarfareResidentIntegration.java"
+sharedReplaceIn crew, "Declaring.class, event ->", "(Declaring event) ->"
+sharedReplaceIn crew, "Declaring.class, Warfare", "Warfare"
+sharedReplaceIn crew, "Registering.class, Warfare", "Warfare"
+sharedReplaceIn "warfare/VehicleSupply.java", "import net.neoforged.neoforge.capabilities.Capabilities;",
+    "import net.minecraftforge.common.capabilities.ForgeCapabilities;"
+sharedReplaceIn "warfare/VehicleSupply.java", "getCapability(Capabilities.EnergyStorage.ITEM)", "getCapability(ForgeCapabilities.ENERGY).orElse(null)"
+sharedReplaceIn "warfare/WarfareCrew.java", "vehicle.registryAccess()", "vehicle.level().registryAccess()"
+sharedReplaceIn "warfare/WarfareClient.java", "getTimer().getGameTimeDeltaPartialTick(false)", "getFrameTime()"
+sharedReplaceIn "warfare/VehicleTactics.java", "route.getLast()", "route.get(route.size() - 1)"
+sharedReplaceIn "warfare/VehicleRunwayTraffic.java", "queue.getFirst()", "queue.iterator().next()"
+
+// ArtilleryEntity overrides vanilla baseTick. Its own turret methods keep their original names.
+sharedReplaceIn "warfare/mixin/*.java", 'method = "baseTick"', 'method = "m_6075_"'

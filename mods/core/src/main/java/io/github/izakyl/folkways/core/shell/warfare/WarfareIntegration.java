@@ -27,6 +27,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 public final class WarfareIntegration {
     private WarfareIntegration() {
@@ -57,9 +58,9 @@ public final class WarfareIntegration {
         Seating.register(WarfareSeating.ID, Seating.SPECIFIC, new WarfareSeating());
         NeoForge.EVENT_BUS.addListener(VehicleCatapults::tick);
         NeoForge.EVENT_BUS.addListener(VehicleCatapults::unload);
-        NeoForge.EVENT_BUS.addListener(WarfareVehicles::tick);
+        NeoForge.EVENT_BUS.addListener((EntityTickEvent.Pre event) -> WarfareVehicles.tick(event.getEntity()));
         NeoForge.EVENT_BUS.addListener(WarfareVehicles::left);
-        NeoForge.EVENT_BUS.addListener(WarfareWeapons::ticked);
+        NeoForge.EVENT_BUS.addListener((EntityTickEvent.Post event) -> WarfareWeapons.ticked(event.getEntity()));
         NeoForge.EVENT_BUS.addListener(WarfareExplosions::joined);
     }
     private static Optional<RuntimeFacilities.RuntimeFacility> facility(Colony colony, Entity entity) {

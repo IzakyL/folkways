@@ -121,7 +121,6 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
-import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
@@ -1234,7 +1233,7 @@ public final class VehicleCommandGameTests {
         Cleanup.on(helper, player::stopRiding);
         f.vehicle.setForwardInputDown(true);
         f.vehicle.setMouseMoveSpeedX(4);
-        WarfareVehicles.tick(new EntityTickEvent.Pre(f.vehicle));
+        WarfareVehicles.tick(f.vehicle);
         AtomicInteger calls = new AtomicInteger();
         DirectVehicleMotion.work(new EngineInfo.Wheel() {
             @Override
@@ -2528,7 +2527,7 @@ public final class VehicleCommandGameTests {
         Scene wreck = new Scene(helper, "lav_150", 96, 64, false);
         wreck.bindDriver();
         wreck.vehicle.setWreck(true);
-        WarfareVehicles.tick(new EntityTickEvent.Pre(wreck.vehicle));
+        WarfareVehicles.tick(wreck.vehicle);
         helper.assertFalse(wreck.body.getPersistentData().contains(VehicleSeats.SEAT), "wreck releases crew work");
         helper.assertTrue(VehicleSeats.owner(wreck.vehicle).isEmpty(), "wreck loses ownership");
         Scene removed = new Scene(helper, "lav_150", 96, 64, false);
@@ -2566,7 +2565,7 @@ public final class VehicleCommandGameTests {
         var crew = VehicleSeats.crew(first.vehicle);
         crew.putUUID("seat0", resident.id());
         first.vehicle.getPersistentData().put(VehicleSeats.CREW, crew);
-        WarfareVehicles.tick(new EntityTickEvent.Pre(first.vehicle));
+        WarfareVehicles.tick(first.vehicle);
         helper.assertTrue(VehicleSeats.assigned(first.vehicle, 0).isEmpty(), "loaded hull drops stale lease");
         helper.assertTrue(VehicleSeats.matches(resident, second.vehicle, 0), "cleanup preserves replacement");
         helper.succeed();

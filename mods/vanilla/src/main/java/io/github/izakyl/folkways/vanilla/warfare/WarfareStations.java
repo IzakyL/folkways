@@ -60,12 +60,12 @@ public final class WarfareStations {
     static Optional<Trajectories.Launch> launch(VehicleEntity vehicle, String weapon, Value angles) {
         double speed = vehicle.getProjectileVelocity(weapon);
         double gravity = vehicle.getProjectileGravity(weapon);
-        if (!(angles instanceof Value.Vector(List<Double> axes)) || axes.size() != 2 || !Double.isFinite(speed)
+        if (!(angles instanceof Value.Vector axes) || axes.values().size() != 2 || !Double.isFinite(speed)
                 || speed <= 0 || !Double.isFinite(gravity) || gravity < 0) {
             return Optional.empty();
         }
         return Optional.of(new Trajectories.Launch((vehicle instanceof MortarEntity ? vehicle.getEyePosition() : vehicle.getShootPos(weapon, 1)),
-            new Ballistics.Aim(axes.get(0), Mth.clamp(-axes.get(1), -90, 90)),
+            new Ballistics.Aim(axes.values().get(0), Mth.clamp(-axes.values().get(1), -90, 90)),
             new Ballistics.Model(speed, gravity, 1)));
     }
 

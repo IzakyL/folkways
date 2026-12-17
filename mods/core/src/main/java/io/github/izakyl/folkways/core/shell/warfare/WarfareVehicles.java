@@ -25,7 +25,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
-import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 public class WarfareVehicles implements Vehicles.Provider {
     private static WarfareVehicles provider = new WarfareVehicles();
@@ -315,12 +314,12 @@ public class WarfareVehicles implements Vehicles.Provider {
         }
     }
 
-    public static void tick(EntityTickEvent.Pre event) {
-        if (event.getEntity() instanceof VehicleEntity wreck && !wreck.level().isClientSide() && wreck.isWreck()) {
+    public static void tick(Entity ticking) {
+        if (ticking instanceof VehicleEntity wreck && !wreck.level().isClientSide() && wreck.isWreck()) {
             VehicleSeats.clear(wreck);
             return;
         }
-        if (event.getEntity() instanceof VehicleEntity vehicle && !vehicle.level().isClientSide()
+        if (ticking instanceof VehicleEntity vehicle && !vehicle.level().isClientSide()
             && provider().accepts(vehicle) && VehicleSeats.owner(vehicle).isPresent()) {
             VehicleController.of(vehicle).tick();
             vehicle.getPassengers().stream().filter(Mob.class::isInstance).map(Mob.class::cast)

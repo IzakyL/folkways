@@ -158,12 +158,12 @@ public record WarfareMount(VehicleEntity vehicle) implements Signal {
     /** Lays the gun and turns the writer to face along it. */
     @Override
     public Write write(ServerLevel level, Mob writer, Value value) {
-        if (!valid(level) || !manned(vehicle, writer) || !(value instanceof Value.Vector(List<Double> angles))
-            || angles.size() != 2) {
+        if (!valid(level) || !manned(vehicle, writer) || !(value instanceof Value.Vector angles)
+            || angles.values().size() != 2) {
             return Write.REFUSED;
         }
-        double yaw = angles.get(0);
-        double pitch = angles.get(1);
+        double yaw = angles.values().get(0);
+        double pitch = angles.values().get(1);
         writer.setYRot((float) yaw);
         writer.setYHeadRot((float) yaw);
         writer.setXRot((float) pitch);

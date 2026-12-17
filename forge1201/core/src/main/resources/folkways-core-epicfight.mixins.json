@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "io.github.izakyl.folkways.core.shell.mixin.epicfight",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "folkways_core.refmap.json",
+  "plugin": "io.github.izakyl.folkways.core.shell.epicfight.EpicFightMixinPlugin",
+  "client": [
+    "AnimationManagerPairingGuardMixin",
+    "MinecraftReloadPairingGuardMixin"
+  ]
+}
