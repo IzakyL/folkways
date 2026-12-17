@@ -21,3 +21,12 @@ sharedReplace "body.mob().setData(FolkwaysAttachments.LICENCES, licences);", ""
 sharedJava "base/persist/upgrade/KeepSteps.java"
 sharedJava "upgrade/*.java"
 sharedJava "shell/*/upgrade/*.java"
+
+sharedJava "mixin/ResidentTickMixin.java"
+sharedJava "mixin/ColonyDisplayMixin.java"
+sharedJava "mixin/BlockEntityUpgradeMixin.java"
+sharedReplaceIn "mixin/BlockEntityUpgradeMixin.java", '{"loadWithComponents", "loadCustomOnly"}', '"load"'
+sharedReplaceIn "mixin/BlockEntityUpgradeMixin.java", '{"saveWithoutMetadata", "saveCustomOnly"}', '"saveWithoutMetadata"'
+sharedReplaceIn "mixin/BlockEntityUpgradeMixin.java", "HolderLookup.Provider registries, ", ""
+sharedReplace '"NeoForgeData"', '"ForgeData"'
+sharedReplace '"neoforge:attachments"', '"ForgeCaps"'

@@ -3,8 +3,6 @@ apply from: "items.gradle"
 apply from: "planner.gradle"
 sharedJava "FolkwaysConfig.java"
 sharedJava "base/Ledger.java"
-sharedJava "colony/api/KitRules.java"
-sharedJava "colony/api/Equipment.java"
 sharedReplace ", () -> 1.0D, HASTE_STEP", ", HASTE_STEP"
 
 apply from: "resident.gradle"

@@ -55,6 +55,7 @@ import io.github.izakyl.folkways.core.shell.epicfight.EpicFightIntegration;
 import io.github.izakyl.folkways.core.shell.golems.GolemPlugin;
 import io.github.izakyl.folkways.core.shell.golems.upgrade.GolemsUpgrades;
 import io.github.izakyl.folkways.core.shell.storage.ForgeStorage;
+import io.github.izakyl.folkways.core.shell.structure.CreateObstacles;
 import io.github.izakyl.folkways.core.shell.tacz.TaczIntegration;
 import io.github.izakyl.folkways.core.shell.toms.TomsIntegration;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareIntegration;
@@ -79,6 +80,7 @@ import io.github.izakyl.folkways.core.work.internal.PickUp;
 import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import io.github.izakyl.folkways.core.world.api.Fields;
 import io.github.izakyl.folkways.core.world.api.HousingRooms;
+import io.github.izakyl.folkways.core.world.api.Structures;
 import io.github.izakyl.folkways.core.world.internal.LocalGrounds;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -103,7 +105,8 @@ public final class FolkwaysCoreMod {
     public static final String ID = "folkways_core";
     public static final String MOD_ID = ID;
     public static final String CORE_ID = ID;
-    public static final String NETWORK_VERSION = "1";
+    public static final String NETWORK_VERSION = ModList.get().getModContainerById(ID)
+        .orElseThrow().getModInfo().getVersion().toString();
     private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, ID);
     public static final RegistryObject<Item> COLONY_BOOK = ITEMS.register("colony_book", ColonyBook::new);
 
@@ -163,6 +166,7 @@ public final class FolkwaysCoreMod {
         }
         if (OptionalIntegrations.CREATE.enabled()) {
             CreateIntegration.install(bus, context);
+            Structures.install(CreateObstacles.class, new CreateObstacles());
         }
         if (OptionalIntegrations.CBC.enabled()) {
             CbcIntegration.install();
