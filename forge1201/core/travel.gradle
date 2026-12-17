@@ -16,6 +16,8 @@ sharedJava "inventory/api/port/*.java"
     "SlotPort", "Stands", "StoreTransfers", "StoreWrites", "Stores"
 ].each { name -> sharedJava "inventory/internal/${name}.java" }
 sharedJava "travel/**/*.java"
+// 1.20.1 schedules ticks in Util.getMillis(), but the shared budget measures elapsed nanoseconds.
+sharedReplaceIn "travel/internal/TickBudget.java", "server.getNextTickTime()", "server.getNextTickTime() * 1_000_000L"
 
 sharedReplace "Math.clamp(", "net.minecraft.util.Mth.clamp("
 sharedReplace "trail.getLast()", "trail.get(trail.size() - 1)"
