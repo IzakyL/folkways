@@ -1,0 +1,42 @@
+sharedJava "state/**/*.java"
+sharedJava "front/engine/operation/*.java"
+sharedJava "front/api/operation/Commissioning.java"
+sharedJava "front/api/read/Railways.java"
+
+["field.keys()", "keys", "order.marks()", "path", "fragment", "current", "points"].each { list ->
+    sharedReplace "${list}.getLast()", "${list}.get(${list}.size() - 1)"
+}
+["result", "snapshot.entries()", "rows", "plan.events()"].each { list ->
+    sharedReplace "${list}.reversed()", "com.google.common.collect.Lists.reverse(${list})"
+}
+
+sharedJava "front/engine/colony/ColonyLooks.java"
+sharedJava "front/engine/colony/ZoneDrafts.java"
+sharedJava "card/api/notice/*.java"
+sharedJava "card/client/*.java"
+sharedJava "world/client/*.java"
+
+sharedReplaceIn "state/api/ToolReply.java", "Component.Serializer.toJson(text, registries)", "Component.Serializer.toJson(text)"
+sharedReplaceIn "state/api/ToolReply.java", "Unpooled.buffer(), registries", "Unpooled.buffer()"
+sharedReplaceIn "state/api/ToolReply.java", "ComponentSerialization.STREAM_CODEC.encode(buffer, text)", "buffer.writeComponent(text)"
+sharedReplaceIn "state/internal/ActionTools.java", "body.mob().getCustomName(), context.server().registryAccess()", "body.mob().getCustomName()"
+sharedReplaceIn "state/internal/DraftTools.java", "player.registryAccess()", "player.level().registryAccess()"
+sharedReplaceIn "state/internal/Surveys.java", "held.removeFirst()", "held.remove(0)"
+sharedReplaceIn "state/internal/ActionSummaries.java", 'args.getAsJsonObject("parameters").isEmpty()', 'args.getAsJsonObject("parameters").size() == 0'
+sharedReplaceIn "state/internal/StateTools.java", "args.isEmpty()", "args.size() == 0"
+["first, last", "from, to"].each { corners ->
+    sharedReplaceIn "state/**/*.java", "BlockPos.min(${corners})", "io.github.izakyl.folkways.core.world.api.ForgeBounds.min(${corners})"
+    sharedReplaceIn "state/**/*.java", "BlockPos.max(${corners})", "io.github.izakyl.folkways.core.world.api.ForgeBounds.max(${corners})"
+}
+
+sharedReplaceIn "card/client/CardView.java", "ItemStack.parse(Minecraft.getInstance().level.registryAccess(), item)", "Optional.of(ItemStack.of((CompoundTag) item))"
+sharedReplaceIn "card/client/CardView.java", ".withColor(on ? SWITCHED_ON : SWITCHED_OFF)", ".withStyle(style -> style.withColor(on ? SWITCHED_ON : SWITCHED_OFF))"
+sharedReplaceIn "world/client/RoomsClient.java", "net.neoforged.neoforge.client.event.ClientTickEvent", "net.minecraftforge.event.TickEvent.ClientTickEvent"
+sharedReplaceIn "world/client/RoomsClient.java", "ClientTickEvent.Post event", "ClientTickEvent event"
+sharedReplaceIn "world/client/RoomsClient.java", "ClientRooms.tick();", "if (event.phase == net.minecraftforge.event.TickEvent.Phase.END) ClientRooms.tick();"
+sharedReplaceIn "world/client/RoomsClient.java", "EventBusSubscriber.Bus.GAME", "EventBusSubscriber.Bus.FORGE"
+sharedReplaceIn "world/client/RoomOverlay.java", ".addVertex(last,", ".vertex(last.pose(),"
+sharedReplaceIn "world/client/RoomOverlay.java", ".setColor(", ".color("
+sharedReplaceIn "world/client/RoomOverlay.java", ".setNormal(last, dx / length, dy / length, dz / length);", ".normal(last.normal(), dx / length, dy / length, dz / length).endVertex();"
+sharedReplaceIn "front/engine/colony/ZoneDrafts.java", "BlockPos.min(", "io.github.izakyl.folkways.core.world.api.ForgeBounds.min("
+sharedReplaceIn "front/engine/colony/ZoneDrafts.java", "BlockPos.max(", "io.github.izakyl.folkways.core.world.api.ForgeBounds.max("

@@ -587,33 +587,34 @@ public final class FacilityTools {
         JsonObject result = ToolText.position(at.at(), player.getServer());
         result.addProperty("part", at.part());
         candidate.entity().ifPresent(entity -> result.addProperty("entity", entity.toString()));
-        switch (candidate.kind()) {
-            case Rig.Signalled signal -> {
-                result.addProperty("kind", "signal");
-                result.add("type", JSON.toJsonTree(signalType(signal.type())));
-            }
-            case Rig.Sensed sensor -> {
-                result.addProperty("kind", "reading");
-                result.addProperty("maximum", sensor.maximum());
-            }
-            case Rig.Ported port -> {
-                result.addProperty("kind", "port");
-                result.addProperty("resource", port.resource().id().toString());
-            }
+        if (candidate.kind() instanceof Rig.Signalled signal) {
+            result.addProperty("kind", "signal");
+            result.add("type", JSON.toJsonTree(signalType(signal.type())));
+        } else if (candidate.kind() instanceof Rig.Sensed sensor) {
+            result.addProperty("kind", "reading");
+            result.addProperty("maximum", sensor.maximum());
+        } else if (candidate.kind() instanceof Rig.Ported port) {
+            result.addProperty("kind", "port");
+            result.addProperty("resource", port.resource().id().toString());
         }
         candidate.reading().ifPresent(value -> result.add("reading", JSON.toJsonTree(DefinitionCodec.readout(value))));
         return result;
     }
 
     private static Map<String, ?> signalType(SignalType type) {
-        return switch (type) {
-            case SignalType.Real real -> Map.of("kind", "real", "min", real.min(), "max", real.max(),
+        if (type instanceof SignalType.Real real) {
+            return Map.of("kind", "real", "min", real.min(), "max", real.max(),
                     "step", real.step());
-            case SignalType.Vector vector -> Map.of("kind", "vector",
+        } else if (type instanceof SignalType.Vector vector) {
+            return Map.of("kind", "vector",
                     "axes", vector.axes().stream().map(FacilityTools::signalType).toList());
-            case SignalType.Bool ignored -> Map.of("kind", "bool");
-            case SignalType.Pulse ignored -> Map.of("kind", "pulse");
-            case SignalType.Data ignored -> Map.of("kind", "data");
-        };
+        } else if (type instanceof SignalType.Bool) {
+            return Map.of("kind", "bool");
+        } else if (type instanceof SignalType.Pulse) {
+            return Map.of("kind", "pulse");
+        } else if (type instanceof SignalType.Data) {
+            return Map.of("kind", "data");
+        }
+        throw new IllegalArgumentException("Unknown variant " + type);
     }
 }

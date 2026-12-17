@@ -381,34 +381,39 @@ public final class CardView {
             if (!(element instanceof Card.Element.Readout)) {
                 table = null;
             }
-            switch (element) {
-                case Card.Element.Button button -> {
-                    CommandButton press = button(button, index, slot++);
-                    if (button.removes()) {
-                        removals.add(press);
-                    } else {
-                        command(press);
-                    }
+            if (element instanceof Card.Element.Button button) {
+                CommandButton press = button(button, index, slot++);
+                if (button.removes()) {
+                    removals.add(press);
+                } else {
+                    command(press);
                 }
-                case Card.Element.Target target -> command(target(target, index, slot++));
-                case Card.Element.Toggle toggle -> command(toggle(toggle, index, slot++));
-                case Card.Element.Choice choice -> choice(choice, index, slot++);
-                case Card.Element.Number number -> {
-                    number(number, index, slot);
-                    slot += 2;
-                }
-                case Card.Element.Flag flag -> flag(flag, index);
-                case Card.Element.Items items -> items(items, index);
-                case Card.Element.Readout readout -> readout(readout);
-                case Card.Element.Lines ignored -> add(lines());
-                case Card.Element.Rows rows -> add(rows(rows, index));
-                case Card.Element.Heading heading -> section(heading, index);
-                case Card.Element.Note note -> {
-                    Label words = Rows.note(note.text().component());
-                    Tokens.name(words, ID + "note." + index);
-                    add(words);
-                    grow(12 + 5);
-                }
+            } else if (element instanceof Card.Element.Target target) {
+                command(target(target, index, slot++));
+            } else if (element instanceof Card.Element.Toggle toggle) {
+                command(toggle(toggle, index, slot++));
+            } else if (element instanceof Card.Element.Choice choice) {
+                choice(choice, index, slot++);
+            } else if (element instanceof Card.Element.Number number) {
+                number(number, index, slot);
+                slot += 2;
+            } else if (element instanceof Card.Element.Flag flag) {
+                flag(flag, index);
+            } else if (element instanceof Card.Element.Items items) {
+                items(items, index);
+            } else if (element instanceof Card.Element.Readout readout) {
+                readout(readout);
+            } else if (element instanceof Card.Element.Lines ignored) {
+                add(lines());
+            } else if (element instanceof Card.Element.Rows rows) {
+                add(rows(rows, index));
+            } else if (element instanceof Card.Element.Heading heading) {
+                section(heading, index);
+            } else if (element instanceof Card.Element.Note note) {
+                Label words = Rows.note(note.text().component());
+                Tokens.name(words, ID + "note." + index);
+                add(words);
+                grow(12 + 5);
             }
         }
         close();
@@ -1218,16 +1223,15 @@ public final class CardView {
                 return;
             }
             event.stopPropagation();
-            switch (act) {
-                case Card.Act.Run run -> {
-                    if (source.equals("operators")) {
-                        send(new CardOrders.Press.Set(index, source,
-                            new Value.Text(run.routine() + "/" + ((Value.Bool) run.arguments().get("selected")).on())));
-                    } else {
-                        send(new CardOrders.Press.Act(index, source, at, number));
-                    }
+            if (act instanceof Card.Act.Run run) {
+                if (source.equals("operators")) {
+                    send(new CardOrders.Press.Set(index, source,
+                        new Value.Text(run.routine() + "/" + ((Value.Bool) run.arguments().get("selected")).on())));
+                } else {
+                    send(new CardOrders.Press.Act(index, source, at, number));
                 }
-                case Card.Act.Open open -> host.open(status.colony(), open.facility());
+            } else if (act instanceof Card.Act.Open open) {
+                host.open(status.colony(), open.facility());
             }
         });
         return press;
@@ -1236,45 +1240,64 @@ public final class CardView {
     // ---------------------------------------------------------------- values
 
     private static boolean lit(Value value) {
-        return switch (value) {
-            case Value.Text text -> !text.value().isEmpty();
-            case Value.Bool bool -> bool.on();
-            case Value.Real real -> real.value() != 0;
-            case Value.Vector vector -> vector.values().stream().anyMatch(each -> each != 0);
-            case Value.Sequence sequence -> !sequence.values().isEmpty();
-            case Value.Pulse ignored -> false;
-            case Value.Items items -> !items.filters().isEmpty();
-            case Value.Data data -> !data.tag().isEmpty();
-        };
+        if (value instanceof Value.Text text) {
+            return !text.value().isEmpty();
+        } else if (value instanceof Value.Bool bool) {
+            return bool.on();
+        } else if (value instanceof Value.Real real) {
+            return real.value() != 0;
+        } else if (value instanceof Value.Vector vector) {
+            return vector.values().stream().anyMatch(each -> each != 0);
+        } else if (value instanceof Value.Sequence sequence) {
+            return !sequence.values().isEmpty();
+        } else if (value instanceof Value.Pulse ignored) {
+            return false;
+        } else if (value instanceof Value.Items items) {
+            return !items.filters().isEmpty();
+        } else if (value instanceof Value.Data data) {
+            return !data.tag().isEmpty();
+        } else {
+            throw new IllegalStateException("Unexpected value: " + value);
+        }
     }
 
     private static double fraction(Value value, double[] range) {
         double span = range[1] - range[0];
-        double at = switch (value) {
-            case Value.Bool bool -> bool.on() ? range[1] : range[0];
-            case Value.Real real -> real.value();
-            default -> range[0];
-        };
+        double at;
+        if (value instanceof Value.Bool bool) {
+            at = bool.on() ? range[1] : range[0];
+        } else if (value instanceof Value.Real real) {
+            at = real.value();
+        } else {
+            at = range[0];
+        }
         return span <= 0 ? 0 : Math.max(0, Math.min(1, (at - range[0]) / span));
     }
 
     /** A reading in words. */
     public static Component text(Value value) {
-        return switch (value) {
-            case Value.Text text -> Component.literal(text.value());
-            case Value.Bool bool -> Component.translatable(bool.on() ? KEY + "value.on" : KEY + "value.off");
-            case Value.Real real -> Component.literal(number(real.value()));
-            case Value.Vector vector -> Component.literal(vector.values().stream().map(CardView::number)
+        if (value instanceof Value.Text text) {
+            return Component.literal(text.value());
+        } else if (value instanceof Value.Bool bool) {
+            return Component.translatable(bool.on() ? KEY + "value.on" : KEY + "value.off");
+        } else if (value instanceof Value.Real real) {
+            return Component.literal(number(real.value()));
+        } else if (value instanceof Value.Vector vector) {
+            return Component.literal(vector.values().stream().map(CardView::number)
                 .collect(Collectors.joining(", ", "(", ")")));
-            case Value.Sequence sequence -> Component.literal(sequence.values().toString());
-            case Value.Pulse ignored -> Component.translatable(KEY + "value.pulse");
-            case Value.Items items -> Component.literal(String.join(", ",
+        } else if (value instanceof Value.Sequence sequence) {
+            return Component.literal(sequence.values().toString());
+        } else if (value instanceof Value.Pulse ignored) {
+            return Component.translatable(KEY + "value.pulse");
+        } else if (value instanceof Value.Items items) {
+            return Component.literal(String.join(", ",
                 items.filters().stream().map(ItemFilter::describe).toList()));
-            case Value.Data data -> {
-                String snbt = data.tag().toString();
-                yield Component.literal(snbt.length() > 40 ? snbt.substring(0, 39) + "…" : snbt);
-            }
-        };
+        } else if (value instanceof Value.Data data) {
+            String snbt = data.tag().toString();
+            return Component.literal(snbt.length() > 40 ? snbt.substring(0, 39) + "…" : snbt);
+        } else {
+            throw new IllegalStateException("Unexpected value: " + value);
+        }
     }
 
     private static String number(double value) {
@@ -1307,13 +1330,17 @@ public final class CardView {
     }
 
     private static Component nameOf(Card.Element element) {
-        return switch (element) {
-            case Card.Element.Choice choice -> label(choice.label(), choice.param());
-            case Card.Element.Number number -> label(number.label(), number.param());
-            case Card.Element.Flag flag -> label(flag.label(), flag.param());
-            case Card.Element.Items items -> label(items.label(), items.param());
-            default -> Component.empty();
-        };
+        if (element instanceof Card.Element.Choice choice) {
+            return label(choice.label(), choice.param());
+        } else if (element instanceof Card.Element.Number number) {
+            return label(number.label(), number.param());
+        } else if (element instanceof Card.Element.Flag flag) {
+            return label(flag.label(), flag.param());
+        } else if (element instanceof Card.Element.Items items) {
+            return label(items.label(), items.param());
+        } else {
+            return Component.empty();
+        }
     }
 
     /** The item the card names for an element, or the element's own default when it names none or none known. */

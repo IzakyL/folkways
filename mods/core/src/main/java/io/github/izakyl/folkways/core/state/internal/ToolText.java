@@ -42,48 +42,43 @@ public final class ToolText {
         JsonArray rows = new JsonArray();
         for (Line line : lines) {
             JsonObject row = new JsonObject();
-            switch (line) {
-                case Line.Said said -> row.add("text", text(said.notice().component()));
-                case Line.Literal literal -> row.addProperty("text", literal.text());
-                case Line.Text named -> {
-                    row.add("text", text(named.component()));
-                    row.add("after", sentence(named.after()));
-                }
-                case Line.Blocked blocked -> {
-                    row.addProperty("kind", "blocked");
-                    row.addProperty("code", blocked.notice().key());
-                    row.add("text", text(blocked.notice().component()));
-                    blocked.told().ifPresent(told -> row.add("detail", sentence(told)));
-                }
-                case Line.Busy busy -> {
-                    row.addProperty("kind", "activity");
-                    row.addProperty("id", busy.doing().what().toString());
-                    row.add("text", text(Doings.said(busy.doing().what(), busy.doing().about()).component()));
-                    row.add("detail", sentence(Sentence.of(busy.doing())));
-                }
-                case Line.Gauge gauge -> {
-                    row.addProperty("meter", gauge.meter().icon().toString());
-                    row.addProperty("value", gauge.value());
-                    row.addProperty("max", gauge.max());
-                }
-                case Line.Bar bar -> {
-                    row.addProperty("value", bar.value());
-                    row.addProperty("max", bar.max());
-                }
-                case Line.Goods goods -> {
-                    JsonArray stacks = new JsonArray();
-                    goods.stacks().forEach(stack -> stacks.add(ware(stack.item().toString(), stack.count())));
-                    row.add("goods", stacks);
-                }
-                case Line.Contents contents -> {
-                    JsonArray stacks = new JsonArray();
-                    contents.stacks().forEach(stack -> stacks.add(ware(stack.item().toString(), stack.count())));
-                    row.add("goods", stacks);
-                    row.addProperty("more", contents.more());
-                    row.addProperty("used", contents.used());
-                    row.addProperty("total", contents.total());
-                }
-                case Line.Told told -> row.add("detail", sentence(told.sentence()));
+            if (line instanceof Line.Said said) {
+                row.add("text", text(said.notice().component()));
+            } else if (line instanceof Line.Literal literal) {
+                row.addProperty("text", literal.text());
+            } else if (line instanceof Line.Text named) {
+                row.add("text", text(named.component()));
+                row.add("after", sentence(named.after()));
+            } else if (line instanceof Line.Blocked blocked) {
+                row.addProperty("kind", "blocked");
+                row.addProperty("code", blocked.notice().key());
+                row.add("text", text(blocked.notice().component()));
+                blocked.told().ifPresent(told -> row.add("detail", sentence(told)));
+            } else if (line instanceof Line.Busy busy) {
+                row.addProperty("kind", "activity");
+                row.addProperty("id", busy.doing().what().toString());
+                row.add("text", text(Doings.said(busy.doing().what(), busy.doing().about()).component()));
+                row.add("detail", sentence(Sentence.of(busy.doing())));
+            } else if (line instanceof Line.Gauge gauge) {
+                row.addProperty("meter", gauge.meter().icon().toString());
+                row.addProperty("value", gauge.value());
+                row.addProperty("max", gauge.max());
+            } else if (line instanceof Line.Bar bar) {
+                row.addProperty("value", bar.value());
+                row.addProperty("max", bar.max());
+            } else if (line instanceof Line.Goods goods) {
+                JsonArray stacks = new JsonArray();
+                goods.stacks().forEach(stack -> stacks.add(ware(stack.item().toString(), stack.count())));
+                row.add("goods", stacks);
+            } else if (line instanceof Line.Contents contents) {
+                JsonArray stacks = new JsonArray();
+                contents.stacks().forEach(stack -> stacks.add(ware(stack.item().toString(), stack.count())));
+                row.add("goods", stacks);
+                row.addProperty("more", contents.more());
+                row.addProperty("used", contents.used());
+                row.addProperty("total", contents.total());
+            } else if (line instanceof Line.Told told) {
+                row.add("detail", sentence(told.sentence()));
             }
             rows.add(row);
         }
@@ -94,17 +89,19 @@ public final class ToolText {
         JsonArray tokens = new JsonArray();
         for (Sentence.Token token : sentence.tokens()) {
             JsonObject part = new JsonObject();
-            switch (token) {
-                case Sentence.Token.Word word -> part.add("text", text(word.notice().component()));
-                case Sentence.Token.Glyph glyph -> {
-                    part.addProperty("glyph", glyph.sprite().toString());
-                    if (glyph.otherwise().isPresent()) {
-                        part.add("text", text(glyph.otherwise().get().component()));
-                    }
+            if (token instanceof Sentence.Token.Word word) {
+                part.add("text", text(word.notice().component()));
+            } else if (token instanceof Sentence.Token.Glyph glyph) {
+                part.addProperty("glyph", glyph.sprite().toString());
+                if (glyph.otherwise().isPresent()) {
+                    part.add("text", text(glyph.otherwise().get().component()));
                 }
-                case Sentence.Token.Ware ware -> part = ware(ware.item().toString(), ware.count());
-                case Sentence.Token.Plus ignored -> part.addProperty("operator", "+");
-                case Sentence.Token.Yields ignored -> part.addProperty("operator", "yields");
+            } else if (token instanceof Sentence.Token.Ware ware) {
+                part = ware(ware.item().toString(), ware.count());
+            } else if (token instanceof Sentence.Token.Plus) {
+                part.addProperty("operator", "+");
+            } else if (token instanceof Sentence.Token.Yields) {
+                part.addProperty("operator", "yields");
             }
             tokens.add(part);
         }
@@ -117,28 +114,23 @@ public final class ToolText {
             JsonObject field = new JsonObject();
             field.addProperty("key", setting.key());
             field.add("name", text(Component.translatable(setting.nameKey())));
-            switch (setting) {
-                case Schema.Setting.Flag flag -> {
-                    field.addProperty("type", "boolean");
-                    field.addProperty("default", flag.byDefault());
-                }
-                case Schema.Setting.Count count -> {
-                    field.addProperty("type", "integer");
-                    field.addProperty("min", count.min());
-                    field.addProperty("max", count.max());
-                    field.addProperty("default", count.byDefault());
-                }
-                case Schema.Setting.Choice choice -> {
-                    field.addProperty("type", "choice");
-                    JsonArray choices = new JsonArray();
-                    choice.options().forEach(id -> choices.add(id.toString()));
-                    field.add("options", choices);
-                }
-                case Schema.Setting.Items items -> {
-                    field.addProperty("type", "item_queries");
-                    field.addProperty("single", items.single());
-                    field.addProperty("blocks_only", items.blocks());
-                }
+            if (setting instanceof Schema.Setting.Flag flag) {
+                field.addProperty("type", "boolean");
+                field.addProperty("default", flag.byDefault());
+            } else if (setting instanceof Schema.Setting.Count count) {
+                field.addProperty("type", "integer");
+                field.addProperty("min", count.min());
+                field.addProperty("max", count.max());
+                field.addProperty("default", count.byDefault());
+            } else if (setting instanceof Schema.Setting.Choice choice) {
+                field.addProperty("type", "choice");
+                JsonArray choices = new JsonArray();
+                choice.options().forEach(id -> choices.add(id.toString()));
+                field.add("options", choices);
+            } else if (setting instanceof Schema.Setting.Items items) {
+                field.addProperty("type", "item_queries");
+                field.addProperty("single", items.single());
+                field.addProperty("blocks_only", items.blocks());
             }
             fields.add(field);
         }
@@ -166,51 +158,59 @@ public final class ToolText {
     }
 
     static JsonElement value(ColonySettings.Value value) {
-        return switch (value) {
-            case ColonySettings.Value.Flag flag -> new JsonPrimitive(flag.value());
-            case ColonySettings.Value.Count count -> new JsonPrimitive(count.value());
-            case ColonySettings.Value.Choice choice -> new JsonPrimitive(choice.value().toString());
-            case ColonySettings.Value.Items items -> {
-                JsonArray entries = new JsonArray();
-                items.value().forEach(filter -> entries.add(filter.describe()));
-                yield entries;
-            }
-        };
+        if (value instanceof ColonySettings.Value.Flag flag) {
+            return new JsonPrimitive(flag.value());
+        } else if (value instanceof ColonySettings.Value.Count count) {
+            return new JsonPrimitive(count.value());
+        } else if (value instanceof ColonySettings.Value.Choice choice) {
+            return new JsonPrimitive(choice.value().toString());
+        } else if (value instanceof ColonySettings.Value.Items items) {
+            JsonArray entries = new JsonArray();
+            items.value().forEach(filter -> entries.add(filter.describe()));
+            return entries;
+        }
+        throw new IllegalArgumentException("Unknown variant " + value);
     }
 
     static Component valueWords(ColonySettings.Value value) {
-        return switch (value) {
-            case ColonySettings.Value.Flag flag -> Component.translatable(
+        if (value instanceof ColonySettings.Value.Flag flag) {
+            return Component.translatable(
                     flag.value() ? "folkways.action.on" : "folkways.action.off");
-            case ColonySettings.Value.Count count -> Component.literal(Integer.toString(count.value()));
-            case ColonySettings.Value.Choice choice -> Component.literal(choice.value().toString());
-            case ColonySettings.Value.Items items -> {
-                var words = Component.empty();
-                for (var filter : items.value()) {
-                    if (!words.getSiblings().isEmpty()) {
-                        words.append(", ");
-                    }
-                    words.append(filter.kind() == ItemFilter.Kind.ITEM
-                            ? Component.translatable(BuiltInRegistries.ITEM.get(filter.id()).getDescriptionId())
-                            : Component.literal(filter.describe()));
+        } else if (value instanceof ColonySettings.Value.Count count) {
+            return Component.literal(Integer.toString(count.value()));
+        } else if (value instanceof ColonySettings.Value.Choice choice) {
+            return Component.literal(choice.value().toString());
+        } else if (value instanceof ColonySettings.Value.Items items) {
+            var words = Component.empty();
+            for (var filter : items.value()) {
+                if (!words.getSiblings().isEmpty()) {
+                    words.append(", ");
                 }
-                yield words;
+                words.append(filter.kind() == ItemFilter.Kind.ITEM
+                        ? Component.translatable(BuiltInRegistries.ITEM.get(filter.id()).getDescriptionId())
+                        : Component.literal(filter.describe()));
             }
-        };
+            return words;
+        }
+        throw new IllegalArgumentException("Unknown variant " + value);
     }
 
     static Component words(Sentence sentence) {
         var words = Component.empty();
         for (Sentence.Token token : sentence.tokens()) {
             words.append(" ");
-            switch (token) {
-                case Sentence.Token.Word word -> words.append(word.notice().component());
-                case Sentence.Token.Glyph glyph -> words.append(glyph.otherwise().map(notice -> notice.component())
+            if (token instanceof Sentence.Token.Word word) {
+                words.append(word.notice().component());
+            } else if (token instanceof Sentence.Token.Glyph glyph) {
+                words.append(glyph.otherwise().map(notice -> notice.component())
                         .orElseGet(() -> Component.literal(glyph.sprite().toString())));
-                case Sentence.Token.Ware ware -> words.append(Component.translatable(
+            } else if (token instanceof Sentence.Token.Ware ware) {
+                words.append(Component.translatable(
                         BuiltInRegistries.ITEM.get(ware.item()).getDescriptionId())).append(" × " + ware.count());
-                case Sentence.Token.Plus ignored -> words.append("+");
-                case Sentence.Token.Yields ignored -> words.append("→");
+            } else if (token instanceof Sentence.Token.Plus) {
+                words.append("+");
+            } else if (token instanceof Sentence.Token.Yields) {
+                words.append("→");
             }
         }
         return words;
@@ -218,9 +218,10 @@ public final class ToolText {
 
     static JsonObject position(WorldPos at, MinecraftServer server) {
         JsonObject result = new JsonObject();
-        switch (at.realm()) {
-            case Realm.Dimension dimension -> result.addProperty("dimension", dimension.id().location().toString());
-            case Realm.Frame frame -> result.addProperty("frame", frame.structure().toString());
+        if (at.realm() instanceof Realm.Dimension dimension) {
+            result.addProperty("dimension", dimension.id().location().toString());
+        } else if (at.realm() instanceof Realm.Frame frame) {
+            result.addProperty("frame", frame.structure().toString());
         }
         at.level(server).ifPresent(level -> result.addProperty("dimension", level.dimension().location().toString()));
         result.addProperty("x", at.cell().getX());

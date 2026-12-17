@@ -159,28 +159,26 @@ public final class ActionTools {
     }
 
     static ColonySettings.Value value(Schema.Setting declared, JsonElement value) {
-        return switch (declared) {
-            case Schema.Setting.Flag ignored -> {
-                require(value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean(), "invalid_setting_value");
-                yield new ColonySettings.Value.Flag(value.getAsBoolean());
+        if (declared instanceof Schema.Setting.Flag) {
+            require(value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean(), "invalid_setting_value");
+            return new ColonySettings.Value.Flag(value.getAsBoolean());
+        } else if (declared instanceof Schema.Setting.Count) {
+            return new ColonySettings.Value.Count(integer(value));
+        } else if (declared instanceof Schema.Setting.Choice) {
+            require(value.isJsonPrimitive() && value.getAsJsonPrimitive().isString(), "invalid_setting_value");
+            ResourceLocation chosen = ResourceLocation.tryParse(value.getAsString());
+            require(chosen != null, "invalid_setting_value");
+            return new ColonySettings.Value.Choice(chosen);
+        } else if (declared instanceof Schema.Setting.Items) {
+            require(value.isJsonArray() && value.getAsJsonArray().size() <= 64, "invalid_setting_value");
+            List<ItemFilter> filters = new ArrayList<>();
+            for (JsonElement entry : value.getAsJsonArray()) {
+                require(entry.isJsonPrimitive() && entry.getAsJsonPrimitive().isString(), "invalid_setting_value");
+                filters.add(ItemFilter.query(entry.getAsString()).orElseThrow(() -> refused("invalid_item_query")));
             }
-            case Schema.Setting.Count ignored -> new ColonySettings.Value.Count(integer(value));
-            case Schema.Setting.Choice ignored -> {
-                require(value.isJsonPrimitive() && value.getAsJsonPrimitive().isString(), "invalid_setting_value");
-                ResourceLocation chosen = ResourceLocation.tryParse(value.getAsString());
-                require(chosen != null, "invalid_setting_value");
-                yield new ColonySettings.Value.Choice(chosen);
-            }
-            case Schema.Setting.Items ignored -> {
-                require(value.isJsonArray() && value.getAsJsonArray().size() <= 64, "invalid_setting_value");
-                List<ItemFilter> filters = new ArrayList<>();
-                for (JsonElement entry : value.getAsJsonArray()) {
-                    require(entry.isJsonPrimitive() && entry.getAsJsonPrimitive().isString(), "invalid_setting_value");
-                    filters.add(ItemFilter.query(entry.getAsString()).orElseThrow(() -> refused("invalid_item_query")));
-                }
-                yield new ColonySettings.Value.Items(filters);
-            }
-        };
+            return new ColonySettings.Value.Items(filters);
+        }
+        throw new IllegalArgumentException("Unknown variant " + declared);
     }
 
     private static OperationRegistry.Plan work(StateContext context, JsonObject args) {

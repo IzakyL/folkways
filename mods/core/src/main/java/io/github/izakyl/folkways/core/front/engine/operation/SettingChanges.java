@@ -37,23 +37,25 @@ public final class SettingChanges {
     }
 
     public static Optional<ColonySettings.Value> validated(Schema.Setting declared, ColonySettings.Value value) {
-        return switch (declared) {
-            case Schema.Setting.Flag ignored -> value instanceof ColonySettings.Value.Flag
+        if (declared instanceof Schema.Setting.Flag) {
+            return value instanceof ColonySettings.Value.Flag
                     ? Optional.of(value) : Optional.empty();
-            case Schema.Setting.Count count -> value instanceof ColonySettings.Value.Count set
+        } else if (declared instanceof Schema.Setting.Count count) {
+            return value instanceof ColonySettings.Value.Count set
                     ? Optional.of(new ColonySettings.Value.Count(Math.clamp(set.value(), count.min(), count.max())))
                     : Optional.empty();
-            case Schema.Setting.Choice choice -> value instanceof ColonySettings.Value.Choice set
+        } else if (declared instanceof Schema.Setting.Choice choice) {
+            return value instanceof ColonySettings.Value.Choice set
                     && choice.options().contains(set.value()) ? Optional.of(value) : Optional.empty();
-            case Schema.Setting.Items items -> {
-                if (!(value instanceof ColonySettings.Value.Items set)) {
-                    yield Optional.empty();
-                }
-                List<ItemFilter> kept = keptItems(items, set.value());
-                yield items.single() && kept.size() != 1 ? Optional.empty()
-                        : Optional.of(new ColonySettings.Value.Items(kept));
+        } else if (declared instanceof Schema.Setting.Items items) {
+            if (!(value instanceof ColonySettings.Value.Items set)) {
+                return Optional.empty();
             }
-        };
+            List<ItemFilter> kept = keptItems(items, set.value());
+            return items.single() && kept.size() != 1 ? Optional.empty()
+                    : Optional.of(new ColonySettings.Value.Items(kept));
+        }
+        throw new IllegalArgumentException("Unknown variant " + declared);
     }
 
     public static Schema schema(Colony colony, ResourceLocation scope, Optional<UUID> drawn) {

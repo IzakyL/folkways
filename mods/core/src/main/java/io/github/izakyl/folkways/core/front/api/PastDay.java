@@ -158,7 +158,9 @@ public final class PastDay {
         if (cells.isEmpty()) {
             return Map.of();
         }
-        BoundingBox box = BoundingBox.encapsulatingPositions(cells).orElseThrow().inflatedBy(0, REACH_Y, 0);
+        BoundingBox area = BoundingBox.encapsulatingPositions(cells).orElseThrow();
+        BoundingBox box = new BoundingBox(area.minX(), area.minY() - REACH_Y, area.minZ(),
+            area.maxX(), area.maxY() + REACH_Y, area.maxZ());
         WorldPos sample = zone.at(cells.iterator().next());
         return within(pos -> pos.sameRealm(sample) && box.isInside(pos.cell()), view.level().getGameTime() - TICKS);
     }

@@ -49,15 +49,19 @@ public interface Scope {
             @Override
             public boolean allows(Affected affected) {
                 return !affected.global() && !affected.extent().elements().isEmpty()
-                        && affected.extent().elements().stream().allMatch(element -> switch (element) {
-                            case FacilityExtent.Block block -> realm.equals(block.pos().realm())
+                        && affected.extent().elements().stream().allMatch(element -> {
+                            if (element instanceof FacilityExtent.Block block) {
+                                return realm.equals(block.pos().realm())
                                     && cells.contains(block.pos().cell());
-                            case FacilityExtent.Box box -> realm.equals(box.realm()) && bounds.isPresent()
+                            }
+                            if (element instanceof FacilityExtent.Box box) {
+                                return realm.equals(box.realm()) && bounds.isPresent()
                                     && bounds.get().isInside(box.min())
                                     && bounds.get().isInside(box.max())
                                     && (affected.creation() || BlockPos.betweenClosedStream(box.min(), box.max())
                                             .allMatch(cells::contains));
-                            case FacilityExtent.Entity ignored -> false;
+                            }
+                            return false;
                         });
             }
 

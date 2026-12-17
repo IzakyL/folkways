@@ -65,37 +65,30 @@ public final class LaborReasons {
 
     private static JsonObject resource(Resource resource, MinecraftServer server) {
         JsonObject row = new JsonObject();
-        switch (resource) {
-            case Resource.Transport transport -> {
-                row.addProperty("type", "transport");
-                row.addProperty("resource", transport.resource().toString());
-                row.addProperty("unit", transport.unit().toString());
-            }
-            case Resource.Lot lot -> {
-                row.addProperty("type", "lot");
-                row.add("where", ToolText.position(lot.where().pos(), server));
-                row.addProperty("goods", lot.spec().describe());
-            }
-            case Resource.Transit transit -> {
-                row.addProperty("type", "transit");
-                row.add("where", ToolText.position(transit.where().pos(), server));
-                row.addProperty("goods", transit.spec().describe());
-            }
-            case Resource.Space space -> {
-                row.addProperty("type", "space");
-                row.add("where", ToolText.position(space.where().pos(), server));
-                row.addProperty("goods", space.spec().describe());
-            }
-            case Resource.Cargo cargo -> {
-                row.addProperty("type", "cargo");
-                row.addProperty("resident", cargo.resident().toString());
-                row.addProperty("goods", cargo.spec().describe());
-            }
-            case Resource.Handed handed -> {
-                row.addProperty("type", "handed");
-                row.addProperty("producer", handed.by().toString());
-                row.addProperty("goods", handed.spec().describe());
-            }
+        if (resource instanceof Resource.Transport transport) {
+            row.addProperty("type", "transport");
+            row.addProperty("resource", transport.resource().toString());
+            row.addProperty("unit", transport.unit().toString());
+        } else if (resource instanceof Resource.Lot lot) {
+            row.addProperty("type", "lot");
+            row.add("where", ToolText.position(lot.where().pos(), server));
+            row.addProperty("goods", lot.spec().describe());
+        } else if (resource instanceof Resource.Transit transit) {
+            row.addProperty("type", "transit");
+            row.add("where", ToolText.position(transit.where().pos(), server));
+            row.addProperty("goods", transit.spec().describe());
+        } else if (resource instanceof Resource.Space space) {
+            row.addProperty("type", "space");
+            row.add("where", ToolText.position(space.where().pos(), server));
+            row.addProperty("goods", space.spec().describe());
+        } else if (resource instanceof Resource.Cargo cargo) {
+            row.addProperty("type", "cargo");
+            row.addProperty("resident", cargo.resident().toString());
+            row.addProperty("goods", cargo.spec().describe());
+        } else if (resource instanceof Resource.Handed handed) {
+            row.addProperty("type", "handed");
+            row.addProperty("producer", handed.by().toString());
+            row.addProperty("goods", handed.spec().describe());
         }
         return row;
     }

@@ -175,11 +175,14 @@ public final class DraftTools {
                         .orElseThrow(() -> new OperationRegistry.Refused("unknown_setting"));
                 var valid = SettingChanges.validated(declared, ActionTools.value(declared, entry.getValue()))
                         .orElseThrow(() -> new OperationRegistry.Refused("invalid_setting_value"));
-                switch (valid) {
-                    case ColonySettings.Value.Flag flag -> settings.flag(entry.getKey(), flag.value());
-                    case ColonySettings.Value.Count count -> settings.integer(entry.getKey(), count.value());
-                    case ColonySettings.Value.Choice choice -> settings.id(entry.getKey(), choice.value());
-                    case ColonySettings.Value.Items items -> settings.blob(entry.getKey(), ColonySettings.empty()
+                if (valid instanceof ColonySettings.Value.Flag flag) {
+                    settings.flag(entry.getKey(), flag.value());
+                } else if (valid instanceof ColonySettings.Value.Count count) {
+                    settings.integer(entry.getKey(), count.value());
+                } else if (valid instanceof ColonySettings.Value.Choice choice) {
+                    settings.id(entry.getKey(), choice.value());
+                } else if (valid instanceof ColonySettings.Value.Items items) {
+                    settings.blob(entry.getKey(), ColonySettings.empty()
                             .with(entry.getKey(), items).items(entry.getKey())
                             .map(spec -> spec.save()).orElseGet(CompoundTag::new));
                 }
