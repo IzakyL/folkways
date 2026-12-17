@@ -35,3 +35,73 @@ mandatory = true
 versionRange = "[1.0.92,2.0)"
 ordering = "AFTER"
 side = "CLIENT"
+
+[[dependencies.folkways_core]]
+modId = "curios"
+mandatory = false
+versionRange = "[5.14.1,6)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "accessories"
+mandatory = false
+versionRange = "[1.0.0-beta49,1.1)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "storagedrawers"
+mandatory = false
+versionRange = "[12.15.1,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "functionalstorage"
+mandatory = false
+versionRange = "[1.20.1-1.2.14,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "sophisticatedcore"
+mandatory = false
+versionRange = "[1.5.47.2523,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "sophisticatedstorage"
+mandatory = false
+versionRange = "[1.5.29.2277,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "sophisticatedbackpacks"
+mandatory = false
+versionRange = "[3.26.27.2293,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "kaleidoscope_cookery"
+mandatory = false
+versionRange = "[1.6.0-forge+mc1.20.1,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "kaleidoscope_tavern"
+mandatory = false
+versionRange = "[1.2.0-forge+mc1.20.1,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "create"
+mandatory = false
+versionRange = "[6.0.8,6.1)"
+ordering = "AFTER"
+side = "BOTH"

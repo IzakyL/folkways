@@ -6,7 +6,13 @@
     "refmap": "folkways_core.refmap.json",
     "mixins": [
         "BlockEntityAccessor",
+        "CombatInvulnerabilityMixin",
         "CuriosResidentSlotsMixin",
+        "AccessoriesResidentSlotsMixin",
+        "AccessoriesHolderAccessor",
+        "DrawerControllerAccessor",
+        "DrawerSlotAccessor",
+        "BackpackInventoryProviderAccessor",
         "BlockEntityMemberMixin",
         "LevelMixin",
         "EntityDataAccessor",
@@ -23,7 +29,15 @@
         "BlockWatchSectionMixin"
     ],
     "client": [
-        "ClientLanguageMixin"
+        "ClientLanguageMixin",
+        "DeskBackgroundMixin",
+        "DeskTooltipsMixin",
+        "LDLibFontsMixin",
+        "LocalPlayerMixin",
+        "OverheadProjectionMixin",
+        "PonderSceneRegistryMixin",
+        "PonderUIMixin",
+        "TextWindowElementMixin"
     ],
     "injectors": {
         "defaultRequire": 1
