@@ -3,8 +3,10 @@ import { randomUUID } from "node:crypto";
 import { BlockwrightDriver, defineTask, javaTask, minecraft, tick, world } from "./blockwright.mjs";
 import { checkItems } from "./items.mjs";
 import { checkFacilities } from "./facilities.mjs";
+import { prepareResident, checkResident } from "./residents.mjs";
 
 const instance = "haul-" + randomUUID();
+let residentId;
 
 async function run(reload, check) {
   const driver = new BlockwrightDriver();
@@ -66,11 +68,13 @@ await run(false, async server => {
   const pickup = await tick.sprint(server, 10);
   assert.equal(pickup.gameTime - pickup.startGameTime, 10);
   await world.command(server, carrying);
+  residentId = await prepareResident(server);
   console.log("Resident collected the matching stack");
 });
 
 await run(true, async server => {
   await tick.step(server, 2);
+  await checkResident(server, residentId);
   await world.command(server, carrying);
   const haul = await tick.sprint(server, 200);
   assert.equal(haul.gameTime - haul.startGameTime, 200);
