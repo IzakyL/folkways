@@ -4,9 +4,9 @@ accepts = ["zone"]
 knobs = [count("racks", 1, 2, default = 2, icon = "minecraft:tnt")]
 lang = {
     "en_us": {"title": "Bomb bay", "racks": "Bomb racks"},
-    "zh_cn": {"title": "炸弹舱", "racks": "挂弹架数量"},
-    "zh_hk": {"title": "炸彈艙", "racks": "掛彈架數量"},
-    "zh_tw": {"title": "炸彈艙", "racks": "掛彈架數量"},
+    "zh_cn": {"title": "炸弹舱", "racks": "炸弹挂架数量"},
+    "zh_hk": {"title": "炸彈艙", "racks": "炸彈掛架數量"},
+    "zh_tw": {"title": "炸彈艙", "racks": "炸彈掛架數量"},
 }
 
 def ports(site):

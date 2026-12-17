@@ -22,7 +22,7 @@ public final class DiningScene {
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
         var table = DiningTables.sample().orElseThrow();
-        scene.title("dining", "Dining: set a table for the colony");
+        scene.title("dining", "Dining areas");
         PonderScenery.openWorld(scene, util, 8);
         PonderScenery.grassGround(scene, util, 8);
         BlockPos store = util.grid().at(6, 1, 1);
@@ -39,16 +39,16 @@ public final class DiningScene {
         scene.idle(15);
         scene.overlay().showOutline(PonderPalette.BLUE, "area", util.select().fromTo(1, 0, 1, 6, 2, 5), 120);
         scene.overlay().showText(120)
-            .text("Mark out the tables and the chairs beside them, then right-click and choose Dining area. Use tables from a supported mod; bottom stairs work as chairs. Leave an aisle beside the chairs.")
+            .text("Include tables and chairs in the Dining area. Use supported mod tables; bottom stairs count as chairs. Leave an aisle.")
             .pointAt(util.vector().topOf(3, 1, 4)).placeNearTarget().attachKeyFrame();
         scene.idle(130);
         scene.overlay().showOutline(PonderPalette.GREEN, "table", util.select().fromTo(2, 1, 3, 4, 1, 3), 100);
         scene.overlay().showText(110)
-            .text("Table tops joined on one level form one table. Residents serve from any reachable edge and eat at any free chair.")
+            .text("Connected tops at the same height count as one table; any accessible edge and free seat work.")
             .pointAt(util.vector().topOf(3, 1, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
         scene.overlay().showText(120)
-            .text("On the card, choose Table food and Servings per tabletop block (1–4). Tables without storage hold one placed food, such as a cake.")
+            .text("Set Table food and 1–4 Servings per tabletop block. Tables without storage hold one placeable food, like cake.")
             .pointAt(util.vector().topOf(2, 1, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(130);
         var waiter = PonderScenery.body(scene, PersonBody.RESIDENT.get(), util.vector().topOf(6, 0, 2), 180);
@@ -64,13 +64,13 @@ public final class DiningScene {
             if (resident.getX() < 3) { resident.leisureMotion("dining"); }
         });
         scene.overlay().showText(110)
-            .text("Residents bring the food from storage, or have it made, and set the table. Hungry residents take a free seat and eat.")
+            .text("Residents fetch or order food for the table, then take free seats when hungry.")
             .pointAt(util.vector().topOf(2, 2, 3)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
         scene.world().modifyBlock(util.grid().at(2, 2, 3), state -> state.setValue(CakeBlock.BITES, 2), false);
         scene.overlay().showOutline(PonderPalette.INPUT, "store", util.select().position(store), 120);
         scene.overlay().showText(130)
-            .text("Bar drinks is a separate list. Supported bar counters in the area restock themselves, and diners fetch a drink with their meal. Plain bar cabinets need delivery orders.")
+            .text("Bar drinks is separate. Supported bar counters restock automatically; diners grab drinks. Plain bar cabinets need delivery orders.")
             .pointAt(util.vector().topOf(store)).placeNearTarget().attachKeyFrame();
         scene.idle(140);
     }

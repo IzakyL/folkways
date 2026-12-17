@@ -7,22 +7,22 @@ knobs = [
 ]
 lang = {
     "en_us": {
-        "title": "Mountain mine bandits · Shelter",
+        "title": "Mountain bandit mine · Shelter",
         "timber": "Timber",
         "masonry": "Masonry"
     },
     "zh_cn": {
-        "title": "山地矿洞强盗 · 棚屋",
+        "title": "山贼矿洞 · 棚屋",
         "timber": "木材",
         "masonry": "石料"
     },
     "zh_tw": {
-        "title": "山地礦洞強盜 · 棚屋",
+        "title": "山賊礦洞 · 棚屋",
         "timber": "木材",
         "masonry": "石料"
     },
     "zh_hk": {
-        "title": "山地礦洞強盜 · 棚屋",
+        "title": "山賊礦洞 · 棚屋",
         "timber": "木材",
         "masonry": "石料"
     }

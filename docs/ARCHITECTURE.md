@@ -74,11 +74,11 @@ affects other systems through contributions.
 - **State is the world.** A facility judges itself only from the blocks and readings it involves. When they are
   missing or wrong it reports an `invalidReason`, submits no nodes and publishes no contributions, but stays
   registered and recovers once the cause is gone. A failed routine is resubmitted and replans from fresh readings.
-  Drawn facilities are removed only by explicit deletion on their card, by the assistant or by a script.
-- **Operators.** Besides the resident's vocation, a facility's work must pass two independent UUID whitelists,
+  Drawn facilities are removed only by explicit deletion on their card, by the AI agent or by a script.
+- **Operators.** Besides the resident's trade, a facility's work must pass two independent UUID whitelists,
   facility-to-resident and resident-to-facility; an empty list is unrestricted.
 - **Shapes and sources.** Players draw facilities as a block, point, route or area (`Claimed`); a `Delegation`
-  declares the kind and a `HoldingKind` supplies the gameplay. Facilities also come from player or assistant
+  declares the kind and a `HoldingKind` supplies the gameplay. Facilities also come from player or AI agent
   definitions (`DefinedFacilities`), blocks recognized as workstations (`Prefabs`) and entities or services such as
   minecarts, trains and build orders (`RuntimeFacilities`).
 - **Lanes and control writes.** Lanes come only from facilities, never from block layout, and control writes belong
@@ -155,7 +155,7 @@ export a finished blueprint. `DesignPreview` samples districts on flat ground. O
 update the preview. District masks and seeds stay in the undo history for the session. Construction and
 district growth still read the level.
 
-When the player asks the assistant, its existing `run(script)` reads a snapshot under `client/view` and can leave
+When the player asks the AI agent, its `run(script)` reads a snapshot under `client/view` and can leave
 a proposal in `client/scratch/design`. The editor checks the revision before trying the suggestion. World changes
 cannot be confirmed from a design request.
 
@@ -193,7 +193,7 @@ record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // join
   pull one room two ways is refused. Nets keep their routed cells while their ends stay put, move with them when they
   all shift together, and are otherwise rerouted.
 - **Editor**: `core/build/ship/client` is a client-only editor. `ShipScene` draws the compiled ship in a dummy world
-  with ports, refusals, wiring and balance as switchable layers, handles on the picked room and a ghost of the room
+  with ports, blocked areas, wiring and the centre of mass as switchable layers, handles on the picked room and a ghost of the room
   in hand. The camera follows the `Overhead` controls. `ShipEditor` keeps the room hierarchy, source and checks
   in draggable windows. Starlark uses `room` for individual rooms, `attach` for joins at named
   ports and `route` for the assembled ship and its wiring. The client runs the same `ShipAssemblies` logic on the
@@ -234,7 +234,7 @@ can update incrementally instead of rescanning. Changes that are not block write
 
 Resident numbers change through `Effects`, a ledger of modifiers that each name their source. Mood, opinions and
 relationship standings are derived from current situations and remembered experiences; only experiences, family ties
-and two innate trait IDs are saved. Talk only renders these outcomes, drawing on recent events that domains record in
+and two trait IDs are saved. Talk only renders these outcomes, drawing on recent events that domains record in
 Core's in-memory `ColonyTopics` log.
 
 ### State tree and scripts
@@ -247,7 +247,7 @@ nodes/<name>        fields/<name>   residents/…   …
 ```
 
 Writes go into a `StateDraft` for preview and apply once confirmed; a `Scope` limits what may be written. The
-assistant's tools, buildings' `on_built` scripts and the Starlark runtime (`core/script`) all use this tree.
+agent's tools, buildings' `on_built` scripts and the Starlark runtime (`core/script`) all use this tree.
 
 ## Persistence
 

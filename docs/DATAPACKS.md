@@ -49,15 +49,15 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
 ### Building editor
 
 Open **Building editor** on **Blueprints**. Fly as in Overhead and press F to frame the drawing. A thin bar at the
-top holds **Leave**, **Library**, **Undo**, **Frame**, **Layers** and **Save**; the **Library** and the picked part's
+top holds **Leave**, **Library**, **Undo**, **Fit view**, **Layers** and **Save**; the **Library** and the picked part's
 settings are windows you can drag or close, and messages pass as short notes in a corner. Press ? for the keys.
 The library contains read-only templates, including those from data packs. Clicking a template puts the first part
 down at once; once something is drawn, the next one follows the pointer and snaps beside the face under it or onto
-the ground. R turns it, a click puts it down, Shift keeps it in hand, and Esc or the right button drops it. Click a
+the ground. R turns it, a click puts it down, hold Shift to place more, and press Esc or right-click to cancel. Click a
 placed part to pick it: arrows move it along each axis, knobs on its faces resize it, Del deletes it and
 **Duplicate** (Ctrl+D) puts a copy beside it. Choose **Create from template** to edit its Starlark in a separate
 draft, then select **Preview**. The list keeps drafts until you close the editor. Reopening the template always
-loads the original. **Block counts** and the **Assistant** open in windows of their own. Free shaft and RS2 ports use
+loads the original. **Block counts** and the **AI agent** open in windows of their own. Free shaft and RS2 ports use
 the same routing as airship rooms. In either editor, the **Wiring** layer under **Layers** (or X) traces those
 connections through walls and dims the rest. **Save** exports the blocks to the local blueprint folder; **Save script
 copy** writes a new local file. Both require a fresh name.
@@ -65,8 +65,8 @@ copy** writes a new local file. Both require a fresh name.
 A pattern can define `handles(site)` returning a dictionary from count keys to distinct points relative to the
 mark anchor. A district preview fills the view once with a sample area whose edges have size knobs. **Exclude
 cells** is a brush: drag over the ground to exclude or restore cells. The **Seed** lays the district out, can be
-undone, and **Reroll** draws a new one. Lot-based kinds also show streets and parcels, and each role picks its
-building from a weighted table. Click a lot to **Lock** its building or try **Another**. Under **Sample buildings**,
+undone, and **New seed** generates a new layout. Lot-based kinds also show streets and parcels, and each role picks its
+building from a weighted table. Click a lot to **Lock** its building or choose **Swap building**. Under **Sample buildings**,
 choose a building for each role or hide the buildings to edit covered cells. These choices apply only to the preview. District copies may set `pattern_namespace` to resolve relative pattern names
 in the original pack. Install the file on the server and reload it for use by live districts.
 
@@ -201,7 +201,7 @@ not change them.
 - New colonies draw from every name set merged.
 - To replace the built-in names, override `folkways_vanilla:default`.
 
-The `folkways:trait` registry loads innate human resident traits from `data/<ns>/folkways/trait/*.json`; each
+The `folkways:trait` registry loads traits for human residents from `data/<ns>/folkways/trait/*.json`; each
 resident draws two compatible ones. For example:
 
 ```json
@@ -276,7 +276,7 @@ Item filters in patterns and colony settings also accept any `#tag`.
 
 Spaces are defined in data-pack `folkways/space/*.json` files. `region` is `enclosed` (found from an `anchor` block
 tag, with functional block tags in `needs`), `facility` (a drawn facility kind, by `delegation`) or `excavation`;
-`serves` names the vocations, activities or uses it helps; `criteria` lists named world scorers, optionally with
+`serves` names the trades, activities or uses it helps; `criteria` lists named world scorers, optionally with
 parameters such as `{"scorer":"light","minimum":8}`. Vanilla ships bedroom, dining, kitchen, leisure, workshop,
 smithy, farm, pasture and mine spaces.
 

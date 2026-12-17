@@ -169,7 +169,7 @@ for (const scene of MIXED_SWEEPS) test(scene.stage.title(`a mixed ${scene.name} 
       const tree = await panelElements(client);
       const rows = { point: sweepRowTexts(tree, pointToken), chest: sweepRowTexts(tree, STORES) };
       expect(rows.point).toContain(scene.title);
-      expect(rows.chest).toContain("Storage");
+      expect(rows.chest).toContain("Store");
       expect(rows.point).toContain(count);
       expect(rows.chest).toContain(count);
       if (untick) {

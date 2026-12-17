@@ -42,7 +42,7 @@ public final class FarmingScene {
     }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("farming", "Farming: mark a plot, and it keeps going");
+        scene.title("farming", "Farms");
         PonderScenery.openWorld(scene, util, PLATE);
         PonderScenery.grassGround(scene, util, PLATE);
         scene.world().setBlocks(util.select().fromTo(0, 0, 0, 0, 0, PLATE - 1),
@@ -56,7 +56,7 @@ public final class FarmingScene {
 
         scene.overlay().showOutline(PonderPalette.GREEN, plot, plot, 100);
         scene.overlay().showText(90)
-            .text("Click two opposite corners, then right-click and choose Farm. On its card, choose the Crop, wheat here. Clear grass and Clear flowers start on.")
+            .text("Choose Farm and set its Crop. Clear grass and Clear flowers default to on.")
             .pointAt(util.vector().topOf(3, 0, 2))
             .placeNearTarget()
             .attachKeyFrame();
@@ -72,7 +72,7 @@ public final class FarmingScene {
             Blocks.FARMLAND.defaultBlockState().setValue(BlockStateProperties.MOISTURE, 7), false);
         scene.overlay().showOutline(PonderPalette.GREEN, wheatSoil, wheatSoil, 90);
         scene.overlay().showText(90)
-            .text("Residents hoe the ground inside. Farm must allow a hoe under Settings → Trade tools.")
+            .text("Farm needs an allowed hoe under Settings → Trade tools.")
             .pointAt(util.vector().topOf(2, 0, 1))
             .placeNearTarget()
             .attachKeyFrame();
@@ -82,7 +82,7 @@ public final class FarmingScene {
         resident.hold(scene, new ItemStack(Items.WHEAT_SEEDS, 4));
         scene.overlay().showOutline(PonderPalette.GREEN, wheatCrop, wheatCrop, 90);
         scene.overlay().showText(90)
-            .text("Then they sow, and come back when the crop is ripe. Crops that need no farmland, like cane or saplings, are planted without hoeing.")
+            .text("Residents harvest ripe crops. Crops like sugar cane and saplings don't need farmland.")
             .pointAt(util.vector().topOf(2, 1, 1))
             .placeNearTarget()
             .attachKeyFrame();
@@ -99,7 +99,7 @@ public final class FarmingScene {
         }
         resident.hold(scene, new ItemStack(Items.WHEAT, 4));
         scene.overlay().showText(90)
-            .text("Most crops leave bare soil when harvested, and the next round is sown in place.")
+            .text("Most harvested crops are replanted in the same spot.")
             .pointAt(util.vector().topOf(2, 0, 1))
             .placeNearTarget()
             .attachKeyFrame();
@@ -123,7 +123,7 @@ public final class FarmingScene {
         resident.hold(scene, new ItemStack(Items.SUGAR_CANE, 2));
         scene.overlay().showOutline(PonderPalette.BLUE, caneBase, util.select().position(caneBase), 90);
         scene.overlay().showText(90)
-            .text("Sugar cane is cut at three tall and bamboo at four, leaving the bottom stalk to regrow. Bamboo goes in two rows with an aisle between.")
+            .text("Harvest cane at 3 blocks, bamboo at 4, leaving the base. Bamboo has two rows per aisle.")
             .pointAt(util.vector().topOf(caneBase))
             .placeNearTarget()
             .attachKeyFrame();
@@ -148,7 +148,7 @@ public final class FarmingScene {
         resident.hold(scene, new ItemStack(Items.MELON_SLICE, 5));
         scene.overlay().showOutline(PonderPalette.BLUE, stem, util.select().position(stem), 90);
         scene.overlay().showText(90)
-            .text("For melons and pumpkins, only the fruit is taken and the stem grows more. Stems go one block in from the edge, leaving room for fruit.")
+            .text("Melon and pumpkin stems stay, one block inside the edge for fruit.")
             .pointAt(util.vector().topOf(stem))
             .placeNearTarget()
             .attachKeyFrame();
@@ -160,7 +160,7 @@ public final class FarmingScene {
         scene.idle(20);
         scene.overlay().showOutline(PonderPalette.OUTPUT, wood, wood, 120);
         scene.overlay().showText(90)
-            .text("A farm of saplings is a wood lot. Whole trees are felled with their leaves, and saplings are replanted. Dark oak, jungle and spruce can go in 2×2.")
+            .text("Wood lots harvest whole trees, including leaves, and replant. Dark oak, jungle and spruce support 2×2 planting.")
             .pointAt(util.vector().topOf(TRUNK, 3, TRUNK_Z))
             .placeNearTarget()
             .attachKeyFrame();
@@ -193,7 +193,7 @@ public final class FarmingScene {
         resident.hold(scene, new ItemStack(Items.WHEAT, 4));
         scene.overlay().showOutline(PonderPalette.GREEN, wheatCrop, wheatCrop, 90);
         scene.overlay().showText(90)
-            .text("A farmer with the Replant perk resows with seeds from the harvest. This only works for crops cut whole, like wheat.")
+            .text("Replant uses harvested seeds, only for whole-harvest crops like wheat.")
             .pointAt(util.vector().topOf(2, 1, 1))
             .placeNearTarget()
             .attachKeyFrame();

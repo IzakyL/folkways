@@ -3,10 +3,10 @@ load("folkways_vanilla:ship_kit.star", "LAMP", "across", "door", "doorway", "hul
 # A living cabin: a bed, a chest and a lamp behind a door, lit by windows on either side.
 accepts = ["zone"]
 lang = {
-    "en_us": {"title": "Ship cabin"},
-    "zh_cn": {"title": "船舱居室"},
-    "zh_hk": {"title": "船艙居室"},
-    "zh_tw": {"title": "船艙居室"},
+    "en_us": {"title": "Crew cabin"},
+    "zh_cn": {"title": "生活舱"},
+    "zh_hk": {"title": "生活艙"},
+    "zh_tw": {"title": "生活艙"},
 }
 
 def ports(site):

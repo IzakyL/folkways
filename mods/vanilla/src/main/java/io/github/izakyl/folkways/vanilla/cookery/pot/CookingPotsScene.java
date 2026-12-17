@@ -26,7 +26,7 @@ public final class CookingPotsScene {
     private CookingPotsScene() { }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("cookery_pots", "Pots and stockpots: ingredients, heat and bowls");
+        scene.title("cookery_pots", "Cooking pots");
         PonderScenery.openWorld(scene, util, 9);
         PonderScenery.grassGround(scene, util, 9);
         BlockPos pot = util.grid().at(2, 2, 2);
@@ -42,7 +42,7 @@ public final class CookingPotsScene {
         ItemStack book = PonderScenery.book(Shape.Gesture.POINT);
 
         scene.overlay().showControls(util.vector().topOf(pot), Pointing.DOWN, 60).leftClick().withItem(book);
-        scene.overlay().showText(95).text("Take in each pot as a kitchen station and keep its heat lit. Leave the stir-fry pot's handle side clear; residents stand there. Food you put in yourself is left alone.")
+        scene.overlay().showText(95).text("Take in each heated pot. Keep the stir-fry pot's handle side accessible. Your food stays untouched.")
             .pointAt(util.vector().topOf(pot)).placeNearTarget().attachKeyFrame();
         scene.idle(105);
         var resident = PonderScenery.body(scene, PersonBody.RESIDENT.get(), util.vector().topOf(4, 0, 4), 180);
@@ -52,12 +52,12 @@ public final class CookingPotsScene {
         scene.world().modifyBlock(pot, state -> state.setValue(PotBlock.HAS_OIL, true).setValue(PotBlock.SHOW_OIL, true), false);
         scene.idle(20);
         resident.hold(scene, new ItemStack(Items.BEEF, 3));
-        scene.overlay().showText(95).text("A stir-fry first checks it has all the food, one oil and any bowls. Then the resident adds the oil and ingredients.")
+        scene.overlay().showText(95).text("Stir-frying starts only with all ingredients, one oil and any required bowls.")
             .pointAt(util.vector().topOf(pot)).placeNearTarget().attachKeyFrame();
         scene.idle(105);
         resident.hold(scene, new ItemStack(ModItems.KITCHEN_SHOVEL.get()));
         for (int stir = 0; stir < 3; stir++) scene.idle(20);
-        scene.overlay().showText(95).text("The resident borrows a kitchen shovel and stirs as the recipe asks. Dishes that need bowls wait for all of them; others come out with the shovel.")
+        scene.overlay().showText(95).text("Stirring borrows a kitchen shovel. Serving waits for all required bowls; other dishes use the shovel.")
             .pointAt(util.vector().topOf(pot)).placeNearTarget().attachKeyFrame();
         scene.idle(105);
         resident.hold(scene, new ItemStack(Items.COOKED_BEEF, 3));
@@ -65,7 +65,7 @@ public final class CookingPotsScene {
         scene.idle(30);
         resident.hold(scene, FoodBiteRegistry.getItem(FoodBiteRegistry.DARK_CUISINE).getDefaultInstance());
         scene.overlay().showOutline(PonderPalette.RED, pot, util.select().position(pot), 100);
-        scene.overlay().showText(110).text("Collect stir-fry within 40 seconds or it burns; 20 seconds later it turns to charcoal. Burnt ingredients are not refunded.")
+        scene.overlay().showText(110).text("Stir-fry burns after 40 seconds, becomes charcoal 20 seconds later. Ingredients aren't refunded.")
             .pointAt(util.vector().topOf(pot)).placeNearTarget().attachKeyFrame();
         scene.idle(120);
         resident.hold(scene, ItemStack.EMPTY);
@@ -77,26 +77,26 @@ public final class CookingPotsScene {
         scene.idle(20);
         resident.hold(scene, new ItemStack(ModItems.STOCKPOT_LID.get()));
         scene.world().modifyBlock(stockpot, state -> state.setValue(StockpotBlock.HAS_LID, true), false);
-        scene.overlay().showText(95).text("A stockpot checks the soup base, food, lid and bowls first. The resident pours the base, adds the ingredients and closes the lid. It cooks only with heat and the lid on.")
+        scene.overlay().showText(95).text("Stockpots check soup base, ingredients, lid and bowls first. Cooking needs heat and a closed lid.")
             .pointAt(util.vector().topOf(stockpot)).placeNearTarget().attachKeyFrame();
         scene.idle(105);
         resident.hold(scene, new ItemStack(Items.BOWL, 3));
         scene.world().modifyBlock(stockpot, state -> state.setValue(StockpotBlock.HAS_LID, false), false);
         scene.idle(20);
         resident.hold(scene, new ItemStack(ModItems.COOKED_RICE.get(), 3));
-        scene.overlay().showText(100).text("Open the lid and serve each portion into its bowl: three rice portions take three bowls. The next batch starts once the pot is empty.")
+        scene.overlay().showText(100).text("One bowl per portion: three rice portions need three bowls. Empty before restarting.")
             .pointAt(util.vector().topOf(stockpot)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
         resident.walkTo(scene, util.vector().topOf(4, 0, 5));
         resident.hold(scene, ItemStack.EMPTY);
-        scene.overlay().showText(100).text("Recipes match as they do in Cookery, and flexible dishes keep their quality. A cancelled or reloaded batch is recovered without spending ingredients again.")
+        scene.overlay().showText(100).text("Cookery recipe matching and flexible dish quality stay unchanged. Canceling or reloading recovers batches without extra ingredients.")
             .pointAt(util.vector().topOf(store)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
         resident.walkTo(scene, util.vector().topOf(2, 0, 3));
         resident.lookAt(scene, util.vector().centerOf(pot));
         resident.hold(scene, FoodBiteRegistry.getItem(FoodBiteRegistry.SUSPICIOUS_STIR_FRY).getDefaultInstance());
         scene.overlay().showOutline(PonderPalette.RED, pot, util.select().position(pot), 150);
-        scene.overlay().showText(150).text("Normal orders use matching recipes. Only a Suspicious Stir-Fry or Dark Cuisine order uses unmatched ingredients, and only Dark Cuisine waits for burning. A normal dish that burns does not fill its order.")
+        scene.overlay().showText(150).text("Only Suspicious Stir-Fry and Dark Cuisine orders use unmatched ingredients; only Dark Cuisine waits for burning. Burnt food cannot fill normal orders.")
             .pointAt(util.vector().topOf(pot)).placeNearTarget().attachKeyFrame();
         scene.idle(80);
         resident.hold(scene, FoodBiteRegistry.getItem(FoodBiteRegistry.DARK_CUISINE).getDefaultInstance());

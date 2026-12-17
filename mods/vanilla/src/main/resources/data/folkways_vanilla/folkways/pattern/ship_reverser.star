@@ -5,9 +5,9 @@ load("folkways_vanilla:ship_kit.star", "BRASS", "COPPER", "GLASS", "across", "ax
 accepts = ["zone"]
 lang = {
     "en_us": {"title": "Reversing gearbox"},
-    "zh_cn": {"title": "反转齿轮舱"},
-    "zh_hk": {"title": "反轉齒輪艙"},
-    "zh_tw": {"title": "反轉齒輪艙"},
+    "zh_cn": {"title": "反向齿轮箱"},
+    "zh_hk": {"title": "反向齒輪箱"},
+    "zh_tw": {"title": "反向齒輪箱"},
 }
 
 def ports(site):

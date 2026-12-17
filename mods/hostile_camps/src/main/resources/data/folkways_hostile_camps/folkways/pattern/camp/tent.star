@@ -7,22 +7,22 @@ knobs = [
 ]
 lang = {
     "en_us": {
-        "title": "Bandit tent",
+        "title": "Bandit camp · Tent",
         "roof": "Roof",
         "timber": "Timber"
     },
     "zh_cn": {
-        "title": "强盗帐篷",
+        "title": "强盗营地 · 帐篷",
         "roof": "屋顶",
         "timber": "木材"
     },
     "zh_hk": {
-        "title": "強盜帳篷",
+        "title": "強盜營地 · 帳篷",
         "roof": "屋頂",
         "timber": "木材"
     },
     "zh_tw": {
-        "title": "強盜帳篷",
+        "title": "強盜營地 · 帳篷",
         "roof": "屋頂",
         "timber": "木材"
     }

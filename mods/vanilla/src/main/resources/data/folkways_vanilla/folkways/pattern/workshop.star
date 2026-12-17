@@ -11,20 +11,20 @@ knobs = [
 ]
 lang = {
     "en_us": {
-        "title": "Workshop row", "drive": "Create drive", "high": "Raised fan",
-        "reverse": "Reverse spin", "storage": "RS2 storage",
+        "title": "Workshop row", "drive": "Create fan", "high": "Raise fan",
+        "reverse": "Reverse rotation", "storage": "RS2 storage",
     },
     "zh_cn": {
-        "title": "联排机修工坊", "drive": "机械动力传动轴", "high": "抬高风扇",
-        "reverse": "反转方向", "storage": "RS2 仓储",
+        "title": "联排机修工坊", "drive": "机械动力鼓风机", "high": "抬高鼓风机",
+        "reverse": "反转鼓风机", "storage": "RS2 仓储",
     },
     "zh_hk": {
-        "title": "連排機修工坊", "drive": "機械動力傳動軸", "high": "升高風扇",
-        "reverse": "反轉方向", "storage": "RS2 倉儲",
+        "title": "連排機修工坊", "drive": "機械動力鼓風機", "high": "升高鼓風機",
+        "reverse": "反轉鼓風機", "storage": "RS2 倉儲",
     },
     "zh_tw": {
-        "title": "連排機修工坊", "drive": "機械動力傳動軸", "high": "升高風扇",
-        "reverse": "反轉方向", "storage": "RS2 倉儲",
+        "title": "連排機修工坊", "drive": "機械動力鼓風機", "high": "升高鼓風機",
+        "reverse": "反轉鼓風機", "storage": "RS2 倉儲",
     },
 }
 

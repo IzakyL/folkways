@@ -2,13 +2,13 @@
   "mod.folkways_hostile_camps.name": "Folkways: Hostile Camps",
   "folkways.hostile_camps.list": "Camps: %s",
   "folkways.hostile_camps.unknown_colony": "Unknown colony: %s",
-  "folkways.hostile_camps.spawn_failed": "No camp site found, or spawning requirements are not met.",
+  "folkways.hostile_camps.spawn_failed": "No suitable site found, or the camp cannot spawn yet.",
   "folkways.hostile_camps.spawned": "Spawned camp %s.",
   "folkways.hostile_camps.unknown_camp": "Unknown camp: %s",
   "folkways.hostile_camps.unchanged": "Camp %s cannot change state.",
   "folkways.hostile_camps.grow": "Advanced camp %s to the next stage.",
   "folkways.hostile_camps.clear": "Stopped tracking camp %s. Its blocks remain in place.",
-  "folkways.hostile_camps.status": "Camp %s | %s | colony %s | %s at %s | stage %s | %s | growth %s ticks | modules %s, pending %s, spawners %s, chests %s | created %s",
+  "folkways.hostile_camps.status": "Camp %s | %s | target colony %s | %s at %s | stage %s | %s | %s ticks of growth this stage | modules %s, pending %s, spawners %s, chests %s | created at tick %s",
   "folkways.hostile_camps.state.active": "Active",
   "folkways.hostile_camps.state.alert": "Alert",
   "folkways.hostile_camps.state.dormant": "Dormant",
@@ -18,5 +18,5 @@
   "folkways.hostile_camps.style.folkways_hostile_camps.swamp_stilts": "Swamp stilt shacks",
   "folkways.hostile_camps.style.folkways_hostile_camps.raider_dock": "Raider dock",
   "folkways.hostile_camps.style.folkways_hostile_camps.undead_ruin": "Undead ruins",
-  "folkways.hostile_camps.style.folkways_hostile_camps.mountain_mine": "Mountain mine bandits"
+  "folkways.hostile_camps.style.folkways_hostile_camps.mountain_mine": "Mountain bandit mine"
 }

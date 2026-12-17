@@ -83,7 +83,7 @@ public final class AnimationPairingReloadGuard {
                     discardAll("resource-reload-failed");
                     dropped++;
                     event("dropped", "resource-reload-failed", connection);
-                    rejection = "Epic Fight pairing stopped: client resource reload failed";
+                    rejection = "folkways.epicfight.pairing.reload_failed";
                 } else {
                     drainQueued = true;
                 }
@@ -92,7 +92,7 @@ public final class AnimationPairingReloadGuard {
                 dropped += PENDING.size() + 1;
                 PENDING.clear();
                 event("dropped", "queue-overflow", connection);
-                rejection = "Epic Fight pairing stopped: too many packets during client resource reload";
+                rejection = "folkways.epicfight.pairing.queue_full";
             } else if (rejection == null) {
                 PENDING.addLast(new Pending(manager, packet, mandatory, connection, session));
                 deferred++;
@@ -157,7 +157,7 @@ public final class AnimationPairingReloadGuard {
             }
         }
         if (toDisconnect != null) {
-            failConnection(toDisconnect, "Epic Fight pairing stopped: client resource reload failed");
+            failConnection(toDisconnect, "folkways.epicfight.pairing.reload_failed");
         } else if ("success".equals(reason)) {
             drain();
         }
@@ -174,7 +174,7 @@ public final class AnimationPairingReloadGuard {
                     Connection connection = PENDING.isEmpty() ? null : PENDING.peekFirst().connection();
                     discardAll("reload-failed-before-replay");
                     if (connection != null) {
-                        failConnection(connection, "Epic Fight pairing stopped: client resource reload failed");
+                        failConnection(connection, "folkways.epicfight.pairing.reload_failed");
                     }
                     return;
                 }
@@ -205,7 +205,7 @@ public final class AnimationPairingReloadGuard {
                     event("replay-failed", failure.getClass().getSimpleName(), pending.connection());
                 }
                 LOGGER.error("Epic Fight animation pairing replay failed", failure);
-                failConnection(pending.connection(), "Epic Fight pairing stopped: native animation replay failed");
+                failConnection(pending.connection(), "folkways.epicfight.pairing.replay_failed");
                 return;
             } finally {
                 REPLAYING.remove();
@@ -233,7 +233,7 @@ public final class AnimationPairingReloadGuard {
     private static void failConnection(Connection connection, String reason) {
         if (connection != null && connection.isConnected()) {
             LOGGER.error("{} (connection {})", reason, identity(connection));
-            connection.disconnect(Component.literal(reason));
+            connection.disconnect(Component.translatable(reason));
         }
     }
 

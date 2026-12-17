@@ -8,25 +8,25 @@ knobs = [
 ]
 lang = {
     "en_us": {
-        "title": "Mountain mine bandits · Enclosure",
+        "title": "Mountain bandit mine · Enclosure",
         "timber": "Timber",
         "deck": "Deck",
         "decoration": "Decoration"
     },
     "zh_cn": {
-        "title": "山地矿洞强盗 · 围场",
+        "title": "山贼矿洞 · 围场",
         "timber": "木材",
         "deck": "地板",
         "decoration": "装饰"
     },
     "zh_tw": {
-        "title": "山地礦洞強盜 · 圍場",
+        "title": "山賊礦洞 · 圍場",
         "timber": "木材",
         "deck": "地板",
         "decoration": "裝飾"
     },
     "zh_hk": {
-        "title": "山地礦洞強盜 · 圍場",
+        "title": "山賊礦洞 · 圍場",
         "timber": "木材",
         "deck": "地板",
         "decoration": "裝飾"

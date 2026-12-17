@@ -1,14 +1,14 @@
 {
   "mod.folkways_hostile_camps.name": "Folkways：敵對營地",
   "folkways.hostile_camps.list": "營地：%s",
-  "folkways.hostile_camps.unknown_colony": "未知殖民地：%s",
-  "folkways.hostile_camps.spawn_failed": "未找到合法選址，或不滿足營地出現條件。",
+  "folkways.hostile_camps.unknown_colony": "未知聚落：%s",
+  "folkways.hostile_camps.spawn_failed": "找不到合適的地點，或尚未滿足營地生成條件。",
   "folkways.hostile_camps.spawned": "已生成營地 %s。",
   "folkways.hostile_camps.unknown_camp": "未知營地：%s",
   "folkways.hostile_camps.unchanged": "營地 %s 無法改變狀態。",
-  "folkways.hostile_camps.grow": "已將營地 %s 推進到下一階段。",
-  "folkways.hostile_camps.clear": "已停止追蹤營地 %s，原有方塊保留。",
-  "folkways.hostile_camps.status": "營地 %s | %s | 目標殖民地 %s | %s，座標 %s | 階段 %s | %s | 成長 %s tick | 模組 %s，待放置 %s，生怪磚 %s，箱子 %s | 建立 %s",
+  "folkways.hostile_camps.grow": "營地 %s 已進入下一階段。",
+  "folkways.hostile_camps.clear": "已停止追蹤營地 %s，營地內的方塊仍在原處。",
+  "folkways.hostile_camps.status": "營地 %s | %s | 目標聚落 %s | %s，座標 %s | 階段 %s | %s | 本階段已發展 %s 刻 | 模組 %s，待放置 %s，生怪磚 %s，箱子 %s | 生成於第 %s 刻",
   "folkways.hostile_camps.state.active": "活躍",
   "folkways.hostile_camps.state.alert": "警戒",
   "folkways.hostile_camps.state.dormant": "休眠",
@@ -18,5 +18,5 @@
   "folkways.hostile_camps.style.folkways_hostile_camps.swamp_stilts": "沼澤高腳棚",
   "folkways.hostile_camps.style.folkways_hostile_camps.raider_dock": "掠奪者碼頭",
   "folkways.hostile_camps.style.folkways_hostile_camps.undead_ruin": "亡靈廢墟",
-  "folkways.hostile_camps.style.folkways_hostile_camps.mountain_mine": "山地礦洞強盜"
+  "folkways.hostile_camps.style.folkways_hostile_camps.mountain_mine": "山賊礦洞"
 }

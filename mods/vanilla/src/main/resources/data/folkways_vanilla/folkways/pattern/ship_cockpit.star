@@ -5,10 +5,10 @@ load("folkways_vanilla:ship_kit.star", "BACK", "BRASS", "COPPER", "LAMP", "acros
 accepts = ["zone"]
 knobs = [flag("gantry", default = False, icon = "minecraft:lightning_rod")]
 lang = {
-    "en_us": {"title": "Ship cockpit", "gantry": "Raised balloon mount"},
-    "zh_cn": {"title": "船只驾驶舱", "gantry": "高架气囊座"},
-    "zh_hk": {"title": "船隻駕駛艙", "gantry": "高架氣囊座"},
-    "zh_tw": {"title": "船隻駕駛艙", "gantry": "高架氣囊座"},
+    "en_us": {"title": "Cockpit", "gantry": "Raised balloon mount"},
+    "zh_cn": {"title": "驾驶舱", "gantry": "抬高气囊支架"},
+    "zh_hk": {"title": "駕駛艙", "gantry": "升高氣囊支架"},
+    "zh_tw": {"title": "駕駛艙", "gantry": "升高氣囊支架"},
 }
 
 def ports(site):

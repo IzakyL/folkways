@@ -27,7 +27,7 @@ public final class CookingChainScene {
     private CookingChainScene() { }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("cookery_chain", "One order, every step: wheat to noodles");
+        scene.title("cookery_chain", "Wheat to noodles");
         PonderScenery.openWorld(scene, util, 9);
         PonderScenery.grassGround(scene, util, 9);
         BlockPos mill = util.grid().at(2, 1, 2);
@@ -49,13 +49,13 @@ public final class CookingChainScene {
         ItemStack book = PonderScenery.book(Shape.Gesture.POINT);
 
         scene.overlay().showControls(util.vector().topOf(stockpot), Pointing.DOWN, 60).leftClick().withItem(book);
-        scene.overlay().showText(105).text("Order only the final dish, such as udon, and take in every station along the way. The colony plans the flour, dough and noodles itself.")
+        scene.overlay().showText(105).text("Order only the final dish. Take in every station; intermediates are planned automatically.")
             .pointAt(util.vector().topOf(store)).placeNearTarget().attachKeyFrame();
         scene.idle(115);
         var resident = PonderScenery.body(scene, PersonBody.RESIDENT.get(), util.vector().topOf(4, 0, 2), 90);
         resident.hold(scene, new ItemStack(Items.WHEAT));
         scene.overlay().showOutline(PonderPalette.GREEN, mill, util.select().fromTo(0, 0, 0, 4, 1, 4), 100);
-        scene.overlay().showText(220).text("The millstone grinds wheat into flour. Leave room to walk around it and a clear way out.")
+        scene.overlay().showText(220).text("Leave room to circle the millstone and walk out.")
             .pointAt(util.vector().topOf(mill)).placeNearTarget().attachKeyFrame();
         scene.idle(15);
         resident.hold(scene, ItemStack.EMPTY);
@@ -69,7 +69,7 @@ public final class CookingChainScene {
         scene.idle(20);
         resident.hold(scene, new ItemStack(ModItems.RAW_DOUGH.get()));
         scene.overlay().showOutline(PonderPalette.GREEN, table, util.select().position(table), 90);
-        scene.overlay().showText(95).text("At the crafting table, flour and a water bucket make dough. The empty bucket goes back to storage.")
+        scene.overlay().showText(95).text("Flour and a water bucket make dough. The empty bucket returns to storage.")
             .pointAt(util.vector().topOf(table)).placeNearTarget().attachKeyFrame();
         scene.idle(105);
         resident.walkTo(scene, util.vector().topOf(6, 0, 4));
@@ -78,7 +78,7 @@ public final class CookingChainScene {
         scene.idle(40);
         resident.hold(scene, new ItemStack(ModItems.RAW_NOODLES.get(), 3));
         scene.overlay().showOutline(PonderPalette.GREEN, board, util.select().position(board), 90);
-        scene.overlay().showText(95).text("A borrowed kitchen knife cuts the dough into three noodles on the chopping board. Then the knife goes back.")
+        scene.overlay().showText(95).text("One dough makes three noodles. The borrowed kitchen knife is returned.")
             .pointAt(util.vector().topOf(board)).placeNearTarget().attachKeyFrame();
         scene.idle(105);
         resident.walkTo(scene, util.vector().topOf(6, 0, 6));
@@ -89,7 +89,7 @@ public final class CookingChainScene {
         scene.idle(15);
         resident.hold(scene, new ItemStack(ModItems.STOCKPOT_LID.get()));
         scene.world().modifyBlock(stockpot, state -> state.setValue(StockpotBlock.HAS_LID, true), false);
-        scene.overlay().showText(100).text("The stockpot also needs its soup base, the other ingredients, a lid and a bowl.")
+        scene.overlay().showText(100).text("The stockpot needs soup base, ingredients, a lid and a bowl.")
             .pointAt(util.vector().topOf(stockpot)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
         resident.hold(scene, new ItemStack(Items.BOWL));
@@ -97,13 +97,13 @@ public final class CookingChainScene {
         scene.idle(20);
         resident.hold(scene, new ItemStack(ModItems.UDON_NOODLE.get()));
         resident.walkTo(scene, util.vector().topOf(1, 0, 6));
-        scene.overlay().showText(100).text("The order is done when the finished dish reaches storage. A missing ingredient or tool makes that step wait.")
+        scene.overlay().showText(100).text("Orders finish on delivery to storage. Missing ingredients or tools stall that step.")
             .pointAt(util.vector().topOf(store)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
         resident.hold(scene, new ItemStack(ModItems.RAW_NOODLES.get(), 2));
         scene.idle(20);
         resident.hold(scene, ItemStack.EMPTY);
-        scene.overlay().showText(105).text("Spare noodles stay for later orders. Drying, steaming and tea chains work the same way: give them stations, clear paths and raw ingredients.")
+        scene.overlay().showText(105).text("Spare noodles cover future orders. Drying, steaming and tea also need stations, paths and raw ingredients.")
             .pointAt(util.vector().topOf(table)).placeNearTarget().attachKeyFrame();
         scene.idle(115);
         scene.markAsFinished();

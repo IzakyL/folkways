@@ -64,9 +64,9 @@ Sophisticated Storage and Backpacks also need Sophisticated Core 1.5.33+; Functi
 Titanium 4.0.52+. AE2, Refined Storage and Tom’s Simple Storage are supported up to, but not including,
 their next major version; the other storage mods have no upper bound.
 
-Sneak and scroll to turn the Colony Book to a gesture: taking in registers or releases what you left-click,
-marking out frames a box and drawing draws a line; right-click a finished shape to choose the area or route it
-becomes. Where a **lesson** is mentioned, find it in the colony panel's **Lessons** tab.
+Sneak and scroll to switch Colony Book gestures. Left-click an object to take it in or release it.
+To select an area, left-click two opposite corners. To draw a path, left-click each point in turn.
+Right-click when finished to choose what the area or route is for. Where a **lesson** is mentioned, find it in the colony panel's **Lessons** tab.
 
 ## Building and transport
 
@@ -75,14 +75,14 @@ becomes. Where a **lesson** is mentioned, find it in the colony panel's **Lesson
 Residents keep out of moving contraptions. With Create installed:
 
 - **Schematics.** Place a schematic with Create's tools while holding the Colony Book in the other hand, then
-  choose **Hand Off**. Builders work through it like any other build order, even in creative, and **Auto damage
-  control** can look after the result.
+  choose **Hand Off**. Builders work through it like any other build order, even in creative, and **Auto repair**
+  can look after the result.
 - **Trains.** With the book in the off hand, use a Train Schedule on the driver's seat of a train without one.
   Residents with the **Drive** trade run it and others ride as passengers. It needs at least two named stations and
   only time-based waits; use an empty hand on the seat to take it back.
 - **Elevators.** Left-click a powered Create elevator's pulley with **Take in** picked. Residents walk in, ride
   and walk out; landings must be clear and walkable.
-- **Rail laying.** Draw a line with **Pattern** picked and choose **Railway**, or paint a **Railway** district.
+- **Rail laying.** Draw a path with **Pattern** picked and choose **Railway**, or paint a **Railway** district.
   Residents grade the route, tunnel, bridge and lay connected Create track; runs must be straight or 45° diagonal,
   with gentle grades and bends of 90° or less.
 - **Ordering through a package network.** With **Take in** picked, left-click a Stock Ticker or stock link to take
@@ -107,7 +107,7 @@ hydrant cabinet, or borrow an extinguisher and refill it with water from the zon
 ### Create Big Cannons
 
 Supports CBC 5.11.7 with Create 6.0.7 through 6.0.x and Ritchie’s Projectile Library 2.1.2. Residents work a Cannon
-Mount, autocannon or drop mortar as a player does by hand, once the colony assistant has made it a facility. Attach
+Mount, autocannon or drop mortar as a player does by hand, once the AI agent has made it a facility. Attach
 a Hand Crank to each axis a resident needs to aim. Residents load within CBC's own safety limits; breeches and the
 Cannon Loader are worked through the player's own levers and gearshifts, or loaded at the muzzle. Colony fire control
 avoids colony entities and blocks.
@@ -152,16 +152,25 @@ Residents walk onto and off ships and other sub-levels and keep working aboard w
 travel with the ship. Residents can hop between safe footholds within four blocks to cross between structures or to
 the shore.
 
-Drawings placed aboard are built into the ship. **Build as a Sable ship** creates a new, moored ship. Airship rooms have typed ports; compiled blueprints retain their assembly and completed terminals link to the helm. **New airship** on the **Blueprints** page opens the **Airship editor**, a full-screen view of the ship alone over a ground grid, flown as the overhead view is (the walking keys, jump and sneak, the middle button and the wheel). Pick a room from
-**Rooms** and it follows the pointer, snapping to a free port it fits (ports are coloured by type) or showing in red
-why it cannot go there; R tries the next way it fits, a click puts it down and Esc drops it. Click a placed room to
-adjust its size, **Move** it or **Remove** it. **Layers** switches the ports, wiring, refused places and centre of mass
-on and off; **Checks** and **Mass** open in their own windows, and with Sable they give the ship's mass and how far its
-centre of mass sits off the middle. A resize that would push
-rooms into each other is refused and the spot is marked in red. Free shaft and RS2 ports are automatically
-routed between rooms when at least two terminals are available; shaft routes can insert reversers to match spin. AE2 routing is deferred; routing failures are listed and congested cells shown in red. **Save blueprint** puts the ship on your shelf;
-**Edit** reopens a saved airship blueprint, and **Edit built airship** changes a ship already built: **Order changes** files the
-changed blocks as construction work. Placing an airship blueprint starts with **Build as a Sable ship** on.
+Structures built from drawings placed aboard become part of the ship. **Build as a Sable ship** creates a new,
+moored ship. This option is on by default for airship blueprints. Blueprints retain the room assembly, and
+terminals connect to the helm when construction finishes.
+
+Choose **New airship** on the **Blueprints** page to open the **Airship editor**. The full-screen view shows
+only your ship and a ground grid, with the same camera controls as the overhead view. Pick a room from **Rooms**.
+It follows the pointer and snaps to a compatible free port. Colours indicate port types. If the room won't fit,
+the preview turns red and explains why. Press R to cycle through connections, click to place or press Esc to cancel.
+Click a placed room to resize, **Move** or **Remove** it. If resizing would make rooms overlap, the editor keeps the
+original size and marks the conflict in red.
+
+Use **Layers** to show or hide ports, wiring, blocked areas and the centre of mass. **Checks** and **Mass** open in
+separate windows. With Sable installed, you can see the ship's mass and how far its centre of mass is from the
+middle. The editor automatically connects free shaft or RS2 ports when at least two of the same type are available.
+It can insert reversers to match shaft rotation. AE2 routing is currently unavailable. If routing fails, **Checks**
+lists the reasons and the preview highlights congested cells in red.
+
+Click **Save blueprint** to add the ship to your blueprints. Choose **Edit** to reopen a saved blueprint.
+To modify a finished ship, choose **Edit built airship**, then **Order refit** to have residents build your changes.
 
 With Create Aeronautics, switch to **Control** in the overhead view. Select the colony's airship and right-click
 a ground point to fly there at the current altitude and hover. The card also offers **Hover**, **Climb 5 blocks**,
@@ -177,7 +186,7 @@ loss of a drive can end automatic control.
 ### Let it Walk!
 
 Supports Let it Walk! 0.1.5 through 0.1.x on Sable 2.0.6 and Create 6.0.10. Residents stand, walk and sit on a
-walker's deck while it walks. Once the colony assistant has made a walker a facility, select it in **Control** mode
+walker's deck while it walks. Once the AI agent has made a walker a facility, select it in **Control** mode
 and right-click the ground; a resident at the Pilot Controls drives it there. The crew must already be aboard.
 Jumping, flight and the Remote Controller are left to players.
 
@@ -191,7 +200,7 @@ order; bookings are not saved.
 
 ### AstikorCarts Redux
 
-Draw a line and choose **Cart line**. Each point is a station, up to 16; pick the cart type and **Out and back** or
+Draw a path and choose **Cart line**. Each point is a station, up to 16; pick the cart type and **Out and back** or
 **Loop**. The colony makes or takes a cart and sets it at the first station. Hauling residents pull hand carts; supply
 carts need a tamed adult horse from a pasture. The cart stops at every station to load and unload colony deliveries.
 Routes need wide gateways and room at corners; jumps, drops and climbs are refused, and carts do not ride trains or
@@ -221,7 +230,7 @@ Minecarts are outside the search, and personal containers cannot be registered a
 
 ### Stores from storage mods
 
-Register a supported container with the Colony Book like any chest. Residents obey the mod's own locks, filters and
+Take in a supported container with the Colony Book like any chest. Residents obey the mod's own locks, filters and
 slot limits. An upgrade or mode that processes, converts, generates or voids items makes the container unusable; its
 outline and store page show why, and nothing is deleted. Modpacks can admit or refuse other containers with block
 tags ([Data packs](DATAPACKS.md#tags)).
@@ -237,13 +246,13 @@ their own. Residents may send goods through the network when that saves walking.
   **Colony goods**, to order anything the colony can make **Once** or **Keep in stock**, and **Colony orders**, to
   follow or cancel those requests.
 - **Colossal Chests:** a complete chest is one store.
-- **Mekanism QIO:** register a QIO Dashboard; it and its drives must be in one dimension. QIO crafting is not used.
+- **Mekanism QIO:** take in a QIO Dashboard; it and its drives must be in one dimension. QIO crafting is not used.
 
 ### Applied Energistics 2 and Refined Storage 2
 
-Register ME terminals, crafting terminals or ME chests (AE2), or Grids and item Storage Monitors (RS2); every device on
+Take in ME terminals, crafting terminals or ME chests (AE2), or Grids and item Storage Monitors (RS2); every device on
 one network shares one pool of colony stock, and residents can order network autocrafting there. Enable the
-**Network service** vocation (off by default) to let the network use colony Workshop recipes: residents collect the
+**Network crafting** trade (off by default) to let the network use colony Workshop recipes: residents collect the
 inputs, process them and return the products. A device's facility card, under **Facilities**, governs storing,
 taking, crafting orders and the **Item filter**, and under **Whole network** how many crafting CPUs colony orders may
 use.
@@ -264,7 +273,7 @@ stores and return surplus.
 
 ### Kaleidoscope Cookery
 
-Register appliances as **Kitchen stations** and keep the **Kitchen** page in view. Order the finished dish you want;
+Take in appliances as **Kitchen stations** and keep the **Kitchen** page in view. Order the finished dish you want;
 residents with the **Craft** trade plan every step in between. Residents also farm flooded rice plots and share kitchen
 tools. Heat sources must be lit and sheltered, and stir-fries burn if left too long. Residents serve dishes on native dining tables, shared by every chair around adjacent tables.
 
@@ -273,7 +282,7 @@ Lessons: twelve lessons in the **Kitchen** folder.
 ### Kaleidoscope Tavern
 
 Requires Kaleidoscope Cookery. Residents raise pergolas on grape plots, then press, ferment and
-bottle wine. Register bar counters inside a dining area and choose **Bar drinks**; residents
+bottle wine. Take in bar counters inside a dining area and choose **Bar drinks**; residents
 stock them and diners drink there. Barrels need a way onto their top, and the colony needs
 buckets and empty bottles in store.
 
@@ -350,37 +359,38 @@ the view stops at the edge of the rendered terrain. The zoom bar at the right ed
 (**3D**, **Tabletop**, **Map**) and can be dragged or clicked instead of scrolling. The integration uses Diorama’s
 experimental MapView API.
 
-## Colony assistant
+## AI agent
 
-With Folkways Assistant installed on both client and server, use the assistant icon on a colony screen,
-or bind **Open colony assistant** in Controls. Under **Settings**, start from a provider preset (such as OpenAI,
+Folkways Assistant provides an AI agent powered by a large language model (LLM).
+With the mod installed on both client and server, click the agent icon on a colony screen,
+or bind **Open AI agent** in Controls. Under **Settings**, start from a provider preset (such as OpenAI,
 Anthropic, Google Gemini, DeepSeek or a local model server) or Custom, edit the protocol, base URL and model, and set
 an API key if the endpoint needs one. Then ask things like "Why is Anna idle?" or "What is the colony short of?"
 
 - **Privacy.** The agent runs on your client and sends your questions and the colony data it reads to the provider
-  you configured. Credentials stay on the client, in `config/jpi-mini/`; assistant settings are in
+  you configured. Credentials stay on the client, in `config/jpi-mini/`; agent settings are in
   `config/folkways-assistant.json`.
-- **Changes.** The assistant presents changes group by group in a review window with **Locate**, **Confirm** and
-  **Reject**, and marks each pending change in the world until you decide. **Auto-approve: General settings** can
+- **Changes.** The agent presents changes group by group in the **Review changes** window with **Locate**,
+  **Confirm** and **Reject**, and marks each pending change in the world until you decide. **Auto-approve: General settings** can
   approve ordinary settings changes; facility definitions, facility parameters and colony scripts always need your
   confirmation. In creative, a build can also be finished at once.
-- **Images.** The assistant photographs nearby views to check its drafts; turn off **Model supports image input** in
+- **Images.** The agent photographs nearby views to check its drafts; turn off **Model supports images** in
   **Settings** for a text-only model.
 - **History.** Conversations are saved on this client per world or server and per player. Open **History** to resume
-  one, or ask the assistant to look up earlier sessions.
-- **Player-built facilities.** Ask the assistant to designate a machine, such as an iron gate worked by a lever or a
+  one, or ask the agent to look up earlier conversations.
+- **Player-built facilities.** Ask the agent to designate a machine, such as an iron gate worked by a lever or a
   door raised by a valve handle. It works out which control does what without moving the machine, marking what it
   reads in the world. A facility's card, from **Facilities** or **Control**, runs its routines, shows readings and
   changes parameters. Machines that turn goods into others can become workshops for orders, custom lifts and ferries
   can carry residents, and residents walk through such a gate while it is open. Saved facilities work for every
-  member, with or without the assistant.
+  member, with or without the agent.
 - **Vehicles.** Loaded colony vehicles, such as crewed Superb Warfare vehicles, hitched carts and Create trains, are
-  facilities the assistant can send to a destination.
+  facilities the agent can send to a destination.
 
 ## Resident talk
 
 Folkways Talk shows residents' everyday conversations and remarks about their mood as speech bubbles, drawn from
 what actually happened to them. Dialogue comes from templates by default. To have a language model write it, enable
-it in the Talk settings and pick a **Conversation profile** (shared with the assistant, or added under **Manage AI
+it in the Talk settings and pick a **Conversation profile** (shared with the agent, or added under **Manage AI
 profiles**). The client then sends visible speakers' state and nearby recent colony events to that provider. The
 model is instructed not to invent concrete details.

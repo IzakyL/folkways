@@ -7,10 +7,10 @@ knobs = [
     flag("side_doors", default = True, icon = "minecraft:spruce_door"),
 ]
 lang = {
-    "en_us": {"title": "Ship corridor", "length": "Length", "width": "Width", "side_doors": "Side doors"},
-    "zh_cn": {"title": "船内走廊", "length": "长度", "width": "宽度", "side_doors": "侧门"},
-    "zh_hk": {"title": "船內走廊", "length": "長度", "width": "闊度", "side_doors": "側門"},
-    "zh_tw": {"title": "船內走廊", "length": "長度", "width": "寬度", "side_doors": "側門"},
+    "en_us": {"title": "Corridor", "length": "Length", "width": "Width", "side_doors": "Side doors"},
+    "zh_cn": {"title": "舱内走廊", "length": "长度", "width": "宽度", "side_doors": "侧门"},
+    "zh_hk": {"title": "艙內走廊", "length": "長度", "width": "闊度", "side_doors": "側門"},
+    "zh_tw": {"title": "艙內走廊", "length": "長度", "width": "寬度", "side_doors": "側門"},
 }
 
 def ports(site):

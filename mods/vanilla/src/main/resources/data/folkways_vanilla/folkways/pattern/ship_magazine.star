@@ -5,8 +5,8 @@ knobs = [flag("windows", default = True, icon = "create:chute")]
 lang = {
     "en_us": {"title": "Magazine", "windows": "Chute windows"},
     "zh_cn": {"title": "弹药库", "windows": "溜槽观察窗"},
-    "zh_hk": {"title": "彈藥庫", "windows": "溜槽觀察窗"},
-    "zh_tw": {"title": "彈藥庫", "windows": "溜槽觀察窗"},
+    "zh_hk": {"title": "彈藥庫", "windows": "滑槽觀察窗"},
+    "zh_tw": {"title": "彈藥庫", "windows": "滑槽觀察窗"},
 }
 
 def ports(site):

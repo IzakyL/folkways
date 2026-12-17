@@ -27,7 +27,7 @@ public final class HeatScene {
     }
 
     public static void program(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("cookery_heat", "Kitchen heat: light, shelter and relight");
+        scene.title("cookery_heat", "Kitchen heat");
         PonderScenery.openWorld(scene, util, 7);
         PonderScenery.grassGround(scene, util, 7);
         BlockPos stove = util.grid().at(2, 1, 3);
@@ -41,7 +41,7 @@ public final class HeatScene {
         scene.idle(15);
         ItemStack book = PonderScenery.book(Shape.Gesture.POINT);
         scene.overlay().showControls(util.vector().topOf(stove), Pointing.DOWN, 60).leftClick().withItem(book);
-        scene.overlay().showText(80).text("Take in the stove as a kitchen station. The colony keeps it lit; the pot on top does the cooking.")
+        scene.overlay().showText(80).text("The colony keeps registered stoves lit; cooking happens in the pot.")
             .pointAt(util.vector().centerOf(stove)).placeNearTarget().attachKeyFrame();
         scene.idle(90);
         var resident = PonderScenery.body(scene, PersonBody.RESIDENT.get(), util.vector().topOf(1, 0, 5), 180);
@@ -50,23 +50,23 @@ public final class HeatScene {
         resident.lookAt(scene, util.vector().centerOf(stove));
         scene.overlay().showControls(util.vector().centerOf(stove), Pointing.UP, 50).rightClick().withItem(new ItemStack(Items.FLINT_AND_STEEL));
         scene.world().modifyBlock(stove, state -> state.setValue(StoveBlock.LIT, true), false);
-        scene.overlay().showText(90).text("Lighting uses one flint and steel use or one fire charge. A lit stove needs no more fuel.")
+        scene.overlay().showText(90).text("Lighting costs one flint and steel use or one fire charge. No further fuel needed.")
             .pointAt(util.vector().centerOf(stove)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
         scene.overlay().showOutline(PonderPalette.GREEN, magma, util.select().fromTo(magma, magma.above()), 80);
-        scene.overlay().showText(90).text("Any lit heat source works, and so do heat blocks such as magma.")
+        scene.overlay().showText(90).text("Any lit heat source or heat block, such as magma, works.")
             .pointAt(util.vector().centerOf(magma)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
         scene.world().modifyBlock(stove, state -> state.setValue(StoveBlock.LIT, false), false);
         scene.world().setBlock(util.grid().at(2, 4, 3), Blocks.WATER.defaultBlockState(), false);
         scene.world().showSection(util.select().position(util.grid().at(2, 4, 3)), Direction.DOWN);
-        scene.overlay().showText(90).text("Rain or water can put the stove out. Residents wait until it is dry instead of wasting fire starters.")
+        scene.overlay().showText(90).text("Rain or water extinguishes stoves. Residents wait until dry to relight.")
             .pointAt(util.vector().topOf(stove)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
         scene.world().setBlock(util.grid().at(2, 4, 3), Blocks.AIR.defaultBlockState(), false);
         scene.world().setBlock(util.grid().at(2, 4, 3), Blocks.STONE_SLAB.defaultBlockState(), false);
         scene.world().modifyBlock(stove, state -> state.setValue(StoveBlock.LIT, true), false);
-        scene.overlay().showText(90).text("Keep the stove's front and a standing spot clear. Once it is dry under shelter, residents relight it.")
+        scene.overlay().showText(90).text("Keep the stove front accessible. Residents relight it once dry under shelter.")
             .pointAt(util.vector().topOf(stove)).placeNearTarget().attachKeyFrame();
         scene.idle(100);
         scene.markAsFinished();

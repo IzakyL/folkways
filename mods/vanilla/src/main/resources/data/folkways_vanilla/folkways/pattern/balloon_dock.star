@@ -14,7 +14,7 @@ knobs = [
 lang = {
     "en_us": {
         "title": "Balloon mooring tower", "height": "Deck height", "balloon": "Moored balloon",
-        "color": "Envelope", "color.red": "Sunset", "color.blue": "Ocean", "color.green": "Orchard",
+        "color": "Balloon color", "color.red": "Sunset", "color.blue": "Ocean", "color.green": "Orchard",
     },
     "zh_cn": {
         "title": "热气球系泊塔", "height": "平台高度", "balloon": "停靠热气球",

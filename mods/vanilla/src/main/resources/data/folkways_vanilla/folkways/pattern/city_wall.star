@@ -65,7 +65,7 @@ lang = {
         "error.wall.stretch": "每段城墙至少 %s 格",
         "error.wall.corner": "转角过急，不得超过直角",
         "error.wall.gate_ground": "城门下方没有地面",
-        "error.wall.crowded": "敌台与城门过于拥挤，请加长城墙或加大间距",
+        "error.wall.crowded": "敌楼与城门过于拥挤，请加长城墙或加大间距",
     },
     "zh_hk": {
         "title": "城牆",
@@ -87,7 +87,7 @@ lang = {
         "error.wall.stretch": "每段城牆至少 %s 格",
         "error.wall.corner": "轉角過急，不得超過直角",
         "error.wall.gate_ground": "城門下方沒有地面",
-        "error.wall.crowded": "敵台與城門過於擁擠，請加長城牆或加大間距",
+        "error.wall.crowded": "敵樓與城門過於擁擠，請加長城牆或加大間距",
     },
     "zh_tw": {
         "title": "城牆",
@@ -109,7 +109,7 @@ lang = {
         "error.wall.stretch": "每段城牆至少 %s 格",
         "error.wall.corner": "轉角過急，不得超過直角",
         "error.wall.gate_ground": "城門下方沒有地面",
-        "error.wall.crowded": "敵臺與城門過於擁擠，請加長城牆或加大間距",
+        "error.wall.crowded": "敵樓與城門過於擁擠，請加長城牆或加大間距",
     },
 }
 

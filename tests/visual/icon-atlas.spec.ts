@@ -130,7 +130,7 @@ test("shipped GUI icons at native size on light and dark backgrounds", async ({}
     await client.run(SET_GUI_SCALE, { scale: 2 });
     for (const group of [
       { name: "doing", title: "Resident actions", ids: sprites(["doing"]) },
-      { name: "vocations", title: "Vocations and groups", ids: sprites(["vocation", "vocation_group"]) },
+      { name: "vocations", title: "Trades and groups", ids: sprites(["vocation", "vocation_group"]) },
       { name: "symbols", title: "Facilities, glyphs, HUD and storage", ids: sprites(["delegation", "glyph", "hud", "toms"]) },
       { name: "debug", title: "Debug card sections", ids: sprites(["debug"]) },
       { name: "buttons", title: "Assistant and standalone GUI textures", ids: rawTextures() },

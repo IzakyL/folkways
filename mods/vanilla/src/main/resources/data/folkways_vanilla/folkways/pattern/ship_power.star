@@ -6,10 +6,10 @@ load("folkways_vanilla:ship_kit.star", "BRASS", "COPPER", "LAMP", "RIGHT", "acro
 # crew walks in through the door to refuel it; a barrel beside it holds the fuel.
 accepts = ["zone"]
 lang = {
-    "en_us": {"title": "Ship power room"},
-    "zh_cn": {"title": "船只动力舱"},
-    "zh_hk": {"title": "船隻動力艙"},
-    "zh_tw": {"title": "船隻動力艙"},
+    "en_us": {"title": "Power room"},
+    "zh_cn": {"title": "动力舱"},
+    "zh_hk": {"title": "動力艙"},
+    "zh_tw": {"title": "動力艙"},
 }
 
 def ports(site):

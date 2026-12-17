@@ -4,9 +4,9 @@ mounts = ["floor", "wall", "ceiling"]
 footprint = footprint(width = (3, 64), depth = (3, 64), front = "street", turns = 2)
 lang = {
     "en_us": {"title": "Mounted cottage", "error.size": "Mark at least three blocks across"},
-    "zh_cn": {"title": "挂载小屋", "error.size": "请至少标记三格宽"},
-    "zh_hk": {"title": "掛載小屋", "error.size": "請至少標記三格寬"},
-    "zh_tw": {"title": "掛載小屋", "error.size": "請至少標記三格寬"},
+    "zh_cn": {"title": "附着小屋", "error.size": "请至少标记三格宽"},
+    "zh_hk": {"title": "附著小屋", "error.size": "請至少標記三格寬"},
+    "zh_tw": {"title": "附著小屋", "error.size": "請至少標記三格寬"},
 }
 
 def draw(site):

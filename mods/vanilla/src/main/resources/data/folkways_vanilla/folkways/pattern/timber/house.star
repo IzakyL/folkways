@@ -34,14 +34,14 @@ lang = {
         "error.material": "请为%s选择材料",
     },
     "zh_hk": {
-        "title": "木筋市镇住宅",
+        "title": "木筋市鎮住宅",
         "occupants": "住戶數", "occupants.1": "一人", "occupants.2": "兩人", "occupants.4": "四人",
         "wall": "灰泥牆", "roof": "瓦面", "beam": "樑柱", "base": "基座", "floor": "地板",
         "error.house.size": "請標記至少 13 × 13 格的區域",
         "error.material": "請為%s選擇材料",
     },
     "zh_tw": {
-        "title": "木筋市镇住宅",
+        "title": "木筋市鎮住宅",
         "occupants": "住戶數", "occupants.1": "一人", "occupants.2": "兩人", "occupants.4": "四人",
         "wall": "灰泥牆", "roof": "瓦面", "beam": "樑柱", "base": "基座", "floor": "地板",
         "error.house.size": "請標記至少 13 × 13 格的區域",

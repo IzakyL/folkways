@@ -75,7 +75,7 @@ public final class CookeryScenes {
         scene.world().showSection(util.select().fromTo(0, 0, 0, 6, 3, 6), Direction.DOWN);
         scene.idle(15);
         scene.overlay().showText(95)
-            .text("Take in the kitchen stations, a crafting table and storage. Leave a reachable standing spot beside each station.")
+            .text("Take in kitchen stations, a crafting table and a store. Keep every station accessible.")
             .pointAt(util.vector().topOf(board)).placeNearTarget().attachKeyFrame();
         scene.idle(105);
         scene.overlay().showControls(util.vector().topOf(store), Pointing.DOWN, 80).rightClick()

@@ -21,7 +21,7 @@ knobs = [
 ]
 lang = {
     "en_us": {
-        "title": "Huizhou two-storey house",
+        "title": "Huizhou two-story house",
         "occupants": "Residents", "occupants.1": "One", "occupants.2": "Two", "occupants.4": "Four",
         "wall": "White walls", "roof": "Roof tiles", "beam": "Timber", "base": "Foundation", "floor": "Floor",
         "error.house.size": "Mark a zone at least 15 by 13 blocks",

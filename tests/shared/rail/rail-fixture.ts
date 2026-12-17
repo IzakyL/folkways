@@ -299,13 +299,13 @@ async function playerCell(server: MinecraftServer, playerName: string): Promise<
   return at ? { x: Math.floor(at.x), y: Math.floor(at.y + 0.01), z: Math.floor(at.z) } : undefined;
 }
 
-export const TAKEN_ON = "The colony has taken this train on";
+export const TAKEN_ON = "Train taken into colony";
 // The same receipt as a client set to Chinese shows it: the promo films run in Chinese.
-const TAKEN_ON_ZH = "殖民地已接管这列列车";
+const TAKEN_ON_ZH = "列车已纳入聚落";
 
-export const GIVEN_BACK = "The train is no longer this colony's";
+export const GIVEN_BACK = "Train released from colony";
 
-export const NO_BOOK = "Hold this colony's book in your other hand";
+export const NO_BOOK = "Hold a colony book in your other hand";
 
 export type HandOver = {
   seat?: Vec;

@@ -1,4 +1,4 @@
-# Assistant tools
+# AI agent tools
 
 ## Inline building patterns
 <!-- guide:pattern -->
@@ -150,10 +150,10 @@ id = ls("residents")[0]
 set("residents/" + id + "/name", "Ada")
 ```
 
-## Assistant client data
+## AI agent client data
 <!-- guide: assistant-scratch -->
 
-The assistant runs Starlark through `run`. Use `print(help("client"))` for the client paths.
+The AI agent runs Starlark through `run`. Use `print(help("client"))` for the client paths.
 `client/view` records the player's viewpoint and crosshair target when they asked.
 `client/marks` records their Colony Book marks at the same moment. It gives the tool, dimension, last marking
 tick, the marked corners or path points, and the last marked cell (`site`). When creating a facility from
@@ -184,7 +184,7 @@ set("builds/site", {"pattern": "<pattern id>", "dimension": "minecraft:overworld
 capture(around="changes", views=["north", "southeast", "top"])
 ```
 
-## Assistant facilities
+## AI agent facilities
 <!-- guide: facilities -->
 
 Express the player's intended behavior in Starlark. Choose standard modules and library routines when they
@@ -418,9 +418,8 @@ A routine named `move` publishes `move.bounds` and `move.current`. A `keepout` m
 
 A facility can declare a `posts` map keyed by post name. Each `stance` gives a `seat_block` offset from the
 anchor, or a `seat_entity` UUID with an optional `seat` index; the block or entity must be tagged
-`folkways_core:seats`. In-reach signals and
-ports are covered automatically. Use the optional `controls` list to add named controls. Set
-`staffing: "standing"` for a standing post or `staffing: "on_demand"` for timed runs that need staffing.
+`folkways_core:seats`. The post automatically covers all signals and ports within reach. Use the optional `controls` list to add named controls. Set
+`staffing: "standing"` to keep the post staffed or `staffing: "on_demand"` for timed runs that need staffing.
 A card light can read `posts.<name>.staffed`. A staffed post executes `deliver` and `collect` from the
 occupant's pack. Regular hauling can bring missing goods to the occupant before delivery.
 

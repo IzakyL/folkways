@@ -123,13 +123,13 @@ final class FacilityCard implements UnitWindow.Panel, CardView.Host {
         UUID id = unit.id();
         crew = CrewGroup.frame(CREW);
         UIElement row = CrewGroup.row();
-        CommandButton board = button("board", net.minecraft.world.item.Items.MINECART, "board");
+        CommandButton board = button("board", net.minecraft.world.item.Items.MINECART);
         board.setOnClick(event -> {
             if (event.button == 0) {
                 owner.track(ClientUnits.board(id, List.of()), id);
             }
         });
-        leave = button("disembark", net.minecraft.world.item.Items.OAK_DOOR, "disembark");
+        leave = button("disembark", net.minecraft.world.item.Items.OAK_DOOR);
         leave.setActive(facility.staffed() > 0);
         leave.setOnClick(event -> {
             if (event.button == 0 && leave.isActive()) {
@@ -147,11 +147,11 @@ final class FacilityCard implements UnitWindow.Panel, CardView.Host {
     }
 
     /** The vehicle card's crew command, with the facility's own words for what it does. */
-    private static CommandButton button(String name, net.minecraft.world.item.Item icon, String title) {
+    private static CommandButton button(String name, net.minecraft.world.item.Item icon) {
         CommandButton press = new CommandButton(new ItemStack(icon));
-        Tokens.name(press, CREW + "." + name);
-        press.style(style -> style.tooltips(Component.translatable(UnitPanel.KEY + title),
-            Component.translatable(CREW + "." + name + ".tip")));
+        String key = CREW + "." + name;
+        Tokens.name(press, key);
+        press.style(style -> style.tooltips(Component.translatable(key), Component.translatable(key + ".tip")));
         return press;
     }
 

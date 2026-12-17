@@ -342,8 +342,8 @@ public final class MechanicsGameTests {
             helper.assertTrue(ScriptApi.help("guide:pastures", false, "fr_fr")
                     .equals(ScriptApi.help("guide:pastures", false, "en_us")), "unbundled languages use English");
             helper.assertTrue(english.contains("guide:groundwork-fallen-logs")
-                    && english.contains("guide:facilities — Assistant facilities")
-                    && chinese.contains("guide:facilities — 助手操作设施"), "gameplay and tool chapters share one index");
+                    && english.contains("guide:facilities — AI agent facilities")
+                    && chinese.contains("guide:facilities — AI 智能体操作设施"), "gameplay and tool chapters share one index");
             helper.assertTrue(ScriptApi.help("guide:gameplay", false, "en_us").contains("Colony Book opens"),
                     "the gameplay introduction is offered as its own chapter");
             helper.assertTrue(ScriptApi.help("guide:../../server.properties", false).startsWith("Unknown guide"),
