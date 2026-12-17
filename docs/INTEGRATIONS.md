@@ -231,6 +231,10 @@ Lesson: Golems: put your Modular Golems to work.
 
 ### TACZ and Superb Warfare (Core and Vanilla)
 
+On Forge 1.20.1 the optional combat profiles target TACZ 1.2.0-hotfix2, Superb Warfare 0.8.9.2 and Epic Fight 20.15.3.
+Use the Forge builds of these mods. The [Superb Warfare profile](../blockwright-forge.toml) also loads Kotlin for Forge
+4.13.0 and GeckoLib 4.8.6 on both sides.
+
 Put a supported gun in an **Equipment profile**'s inventory list, assign residents and keep matching ammunition in
 colony stores, then staff patrol routes or sentry posts or command residents directly. Residents load only real rounds
 and fire at the gun's own pace. Same-colony entities and member players cannot damage one another, and automatic fire

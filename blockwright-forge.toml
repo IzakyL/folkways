@@ -197,6 +197,7 @@ sha512 = "985e0a3f02deddfaec95db72a3761994030fc2b72ccd53e90c0265c59d9467e09fabac
 target = []
 
 [profile.warfare.mods]
+geckolib = { target = ["client", "server"] }
 superbwarfare = { target = ["server", "client"] }
 
 [mods.epicfight]
