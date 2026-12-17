@@ -1,6 +1,7 @@
 // Share the construction message types, size limits and server handlers with NeoForge.
 sharedJava "build/*Packet.java"
 sharedJava "build/BuildPackets.java"
+sharedJava "build/district/DistrictPackets.java"
 sharedJava "build/BlueprintUploads.java"
 sharedReplaceIn "build/CommissionPacket.java", "NbtAccounter.create(MAX_TAG_BYTES)", "new NbtAccounter(MAX_TAG_BYTES)"
 sharedReplaceIn "build/BuildPackets.java", "NbtIo.readCompressed(in,", "BuildNetwork.readCompressed(in,"
