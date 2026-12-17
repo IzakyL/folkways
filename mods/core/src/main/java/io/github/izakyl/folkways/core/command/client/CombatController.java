@@ -1655,38 +1655,35 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 continue;
             }
             for (var overlay : status.get().overlays()) {
-                switch (overlay) {
-                    case Operating.Overlay.Ring ring -> {
-                        CombatProjection.Pixel previous = null;
-                        for (int step = 0; step <= RING_STEPS; step++) {
-                            double angle = Math.PI * 2 * step / RING_STEPS;
-                            double x = ring.center().x + Math.cos(angle) * ring.radius();
-                            double z = ring.center().z + Math.sin(angle) * ring.radius();
-                            var pixel = projection.point(new Vec3(x, ground(minecraft, x, z, ring.center().y), z))
-                                .orElse(null);
-                            if (previous != null && pixel != null) {
-                                segment(graphics, previous.x(), previous.y(), pixel.x(), pixel.y(), DRAFT, budget);
-                            }
-                            previous = pixel;
+                if (overlay instanceof Operating.Overlay.Ring ring) {
+                    CombatProjection.Pixel previous = null;
+                    for (int step = 0; step <= RING_STEPS; step++) {
+                        double angle = Math.PI * 2 * step / RING_STEPS;
+                        double x = ring.center().x + Math.cos(angle) * ring.radius();
+                        double z = ring.center().z + Math.sin(angle) * ring.radius();
+                        var pixel = projection.point(new Vec3(x, ground(minecraft, x, z, ring.center().y), z))
+                            .orElse(null);
+                        if (previous != null && pixel != null) {
+                            segment(graphics, previous.x(), previous.y(), pixel.x(), pixel.y(), DRAFT, budget);
                         }
+                        previous = pixel;
                     }
-                    case Operating.Overlay.Path line -> {
-                        CombatProjection.Pixel previous = null;
-                        for (Vec3 point : line.points()) {
-                            var pixel = projection.point(point).orElse(null);
-                            if (previous != null && pixel != null) {
-                                segment(graphics, previous.x(), previous.y(), pixel.x(), pixel.y(), PATH, budget);
-                            }
-                            previous = pixel;
+                } else if (overlay instanceof Operating.Overlay.Path line) {
+                    CombatProjection.Pixel previous = null;
+                    for (Vec3 point : line.points()) {
+                        var pixel = projection.point(point).orElse(null);
+                        if (previous != null && pixel != null) {
+                            segment(graphics, previous.x(), previous.y(), pixel.x(), pixel.y(), PATH, budget);
                         }
-                        if (line.endsAtMark()) {
-                            projection.point(line.points().getLast()).ifPresent(at -> {
-                                outline(graphics, new CombatProjection.Rect(at.x() - 5, at.y() - 5, at.x() + 5,
-                                    at.y() + 5), PATH);
-                                outline(graphics, new CombatProjection.Rect(at.x() - 1, at.y() - 1, at.x() + 1,
-                                    at.y() + 1), PATH);
-                            });
-                        }
+                        previous = pixel;
+                    }
+                    if (line.endsAtMark()) {
+                        projection.point(line.points().getLast()).ifPresent(at -> {
+                            outline(graphics, new CombatProjection.Rect(at.x() - 5, at.y() - 5, at.x() + 5,
+                                at.y() + 5), PATH);
+                            outline(graphics, new CombatProjection.Rect(at.x() - 1, at.y() - 1, at.x() + 1,
+                                at.y() + 1), PATH);
+                        });
                     }
                 }
             }

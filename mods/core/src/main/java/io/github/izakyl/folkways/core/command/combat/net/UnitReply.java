@@ -275,20 +275,18 @@ public record UnitReply(long request, UUID colony, Vehicles.Result result, Optio
     private static void facility(RegistryFriendlyByteBuf b, UnitSnapshot.FacilityUnit facility) {
         b.writeVarInt(facility.extent().elements().size());
         for (var element : facility.extent().elements()) {
-            switch (element) {
-                case FacilityExtent.Block block -> {
-                    b.writeByte(0);
-                    block.pos().write(b);
-                }
-                case FacilityExtent.Box box -> {
-                    b.writeByte(1);
-                    new WorldPos(box.realm(), box.min()).write(b);
-                    b.writeBlockPos(box.max());
-                }
-                case FacilityExtent.Entity entity -> {
-                    b.writeByte(2);
-                    b.writeUUID(entity.id());
-                }
+            if (element instanceof FacilityExtent.Block block) {
+                b.writeByte(0);
+                block.pos().write(b);
+            } else if (element instanceof FacilityExtent.Box box) {
+                b.writeByte(1);
+                new WorldPos(box.realm(), box.min()).write(b);
+                b.writeBlockPos(box.max());
+            } else if (element instanceof FacilityExtent.Entity entity) {
+                b.writeByte(2);
+                b.writeUUID(entity.id());
+            } else {
+                throw new IllegalArgumentException("Unknown facility extent " + element);
             }
         }
         CardCodec.write(b, facility.card());

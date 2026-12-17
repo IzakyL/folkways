@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { defineTask, javaTask, launchPair, minecraft, player, tick, world } from "./blockwright.mjs";
+import { checkCombat } from "./combat.mjs";
 
 const inspect = defineTask({
   name: "folkways.forge.stock",
@@ -101,6 +102,7 @@ try {
   await player.useBlock(client, bed);
   const recruits = await world.command(server, "execute if entity @e[type=folkways_vanilla:resident]");
   assert.equal(recruits.resultCode, 1);
+  await checkCombat(mc);
   console.log("Colony Book founding, charter synchronization, registration, stocking and bed recruitment passed");
 } finally {
   await pair.close();

@@ -15,13 +15,11 @@ import java.util.function.Function;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.entity.EntityInvulnerabilityCheckEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.level.ExplosionEvent;
 
@@ -132,13 +130,6 @@ public final class ColonyDamage {
     public static void incoming(LivingIncomingDamageEvent event) {
         if (friendly(event.getEntity(), event.getSource())) {
             event.setCanceled(true);
-        }
-    }
-
-    @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void invulnerability(EntityInvulnerabilityCheckEvent event) {
-        if (!(event.getEntity() instanceof LivingEntity) && friendly(event.getEntity(), event.getSource())) {
-            event.setInvulnerable(true);
         }
     }
 
