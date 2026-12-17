@@ -1,0 +1,4 @@
+sharedJava "colony/api/Claimed.java"
+sharedJava "colony/internal/Claims.java"
+sharedJava "colony/internal/ColonyMemberWrites.java"
+sharedJava "mixin/LevelMixin.java"

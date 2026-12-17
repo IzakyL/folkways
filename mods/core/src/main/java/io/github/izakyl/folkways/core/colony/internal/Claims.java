@@ -104,33 +104,23 @@ public final class Claims implements ColonyChangeSource {
         }
         Claim claim = new Claim(UUID.randomUUID(), owner, what);
         put(claim);
-        switch (what) {
-            case Claimed.Block block -> {
-                blockEntity(server, block.cell()).ifPresent(entity -> ColonyMembership.join(entity, colony));
-                if (server != null) {
-                    WorldSpaces.resolve(server, block.cell()).filter(where -> where.level().isLoaded(where.cell()))
-                        .ifPresent(where -> blockTypes.put(claim.id(),
-                            BuiltInRegistries.BLOCK.getKey(where.level().getBlockState(where.cell()).getBlock())));
-                }
-            }
-            case Claimed.Entity entity -> joining.ifPresent(body -> {
-                WorkDefaultApplication.apply(ColonyData.find(server, colony)
-                    .map(data -> data.keeps().kept(WorkDefaults.ID)).orElseGet(CompoundTag::new), body);
-                body.joinColony(colony);
-                if (!body.mob().isRemoved()) {
-                    present.add(body.id());
-                }
-            });
-            case Claimed.Point point -> {
-                if (server != null) {
-                    WorldSpaces.resolve(server, point.cell()).filter(where -> where.level().isLoaded(where.cell()))
-                        .ifPresent(where -> blockTypes.put(claim.id(),
-                            BuiltInRegistries.BLOCK.getKey(where.level().getBlockState(where.cell()).getBlock())));
-                }
-            }
-            case Claimed.Area ignored -> { }
-            case Claimed.Line ignored -> { }
+        if (what instanceof Claimed.Block block) {
+            blockEntity(server, block.cell()).ifPresent(entity -> ColonyMembership.join(entity, colony));
         }
+        if (server != null) {
+            what.singleCell().flatMap(cell -> WorldSpaces.resolve(server, cell))
+                .filter(where -> where.level().isLoaded(where.cell()))
+                .ifPresent(where -> blockTypes.put(claim.id(),
+                    BuiltInRegistries.BLOCK.getKey(where.level().getBlockState(where.cell()).getBlock())));
+        }
+        joining.ifPresent(body -> {
+            WorkDefaultApplication.apply(ColonyData.find(server, colony)
+                .map(data -> data.keeps().kept(WorkDefaults.ID)).orElseGet(CompoundTag::new), body);
+            body.joinColony(colony);
+            if (!body.mob().isRemoved()) {
+                present.add(body.id());
+            }
+        });
         dirtyListener.run();
         return Optional.of(claim);
     }
@@ -171,19 +161,14 @@ public final class Claims implements ColonyChangeSource {
         }
         drop(gone);
         blockTypes.remove(id);
-        switch (gone.what()) {
-            case Claimed.Block block -> blockEntity(server, block.cell())
-                .filter(this::marked).ifPresent(ColonyMembership::leave);
-            case Claimed.Entity entity -> {
-                present.remove(entity.entity());
-                carriedOff.remove(entity.entity());
-                if (why != ClaimRelease.DIED && server != null) {
-                    bodyOf(server, entity.entity()).ifPresent(Body::leaveColony);
-                }
+        if (gone.what() instanceof Claimed.Block block) {
+            blockEntity(server, block.cell()).filter(this::marked).ifPresent(ColonyMembership::leave);
+        } else if (gone.what() instanceof Claimed.Entity entity) {
+            present.remove(entity.entity());
+            carriedOff.remove(entity.entity());
+            if (why != ClaimRelease.DIED && server != null) {
+                bodyOf(server, entity.entity()).ifPresent(Body::leaveColony);
             }
-            case Claimed.Point ignored -> { }
-            case Claimed.Area ignored -> { }
-            case Claimed.Line ignored -> { }
         }
         dirtyListener.run();
         releasedListener.accept(gone, why);
@@ -209,13 +194,10 @@ public final class Claims implements ColonyChangeSource {
     }
 
     boolean taken(Claimed what) {
-        return switch (what) {
-            case Claimed.Block block -> blocks.containsKey(block.cell());
-            case Claimed.Point point -> blocks.containsKey(point.cell());
-            case Claimed.Entity entity -> entities.containsKey(entity.entity());
-            case Claimed.Area ignored -> false;
-            case Claimed.Line ignored -> false;
-        };
+        if (what instanceof Claimed.Entity entity) {
+            return entities.containsKey(entity.entity());
+        }
+        return what.singleCell().filter(blocks::containsKey).isPresent();
     }
 
     public List<Claim> all() {
@@ -262,9 +244,9 @@ public final class Claims implements ColonyChangeSource {
     public List<Resident> residents() {
         List<Resident> found = new ArrayList<>();
         for (Claim claim : held.values()) {
-            if (claim.what() instanceof Claimed.Entity(UUID entity, ResourceLocation type)
-                    && ResidentKinds.of(type).isPresent()) {
-                found.add(new Resident(entity, type));
+            if (claim.what() instanceof Claimed.Entity heldEntity
+                    && ResidentKinds.of(heldEntity.type()).isPresent()) {
+                found.add(new Resident(heldEntity.entity(), heldEntity.type()));
             }
         }
         return List.copyOf(found);
@@ -460,12 +442,10 @@ public final class Claims implements ColonyChangeSource {
     private void put(Claim claim) {
         held.put(claim.id(), claim);
         watch(claim);
-        switch (claim.what()) {
-            case Claimed.Block block -> blocks.put(block.cell(), claim.id());
-            case Claimed.Point point -> blocks.put(point.cell(), claim.id());
-            case Claimed.Entity entity -> entities.put(entity.entity(), claim.id());
-            case Claimed.Area ignored -> { }
-            case Claimed.Line ignored -> { }
+        if (claim.what() instanceof Claimed.Entity entity) {
+            entities.put(entity.entity(), claim.id());
+        } else {
+            claim.what().singleCell().ifPresent(cell -> blocks.put(cell, claim.id()));
         }
     }
 
@@ -476,12 +456,10 @@ public final class Claims implements ColonyChangeSource {
             watch.close();
         }
         suspended.remove(claim.id());
-        switch (claim.what()) {
-            case Claimed.Block block -> blocks.remove(block.cell(), claim.id());
-            case Claimed.Point point -> blocks.remove(point.cell(), claim.id());
-            case Claimed.Entity entity -> entities.remove(entity.entity(), claim.id());
-            case Claimed.Area ignored -> { }
-            case Claimed.Line ignored -> { }
+        if (claim.what() instanceof Claimed.Entity entity) {
+            entities.remove(entity.entity(), claim.id());
+        } else {
+            claim.what().singleCell().ifPresent(cell -> blocks.remove(cell, claim.id()));
         }
     }
 
@@ -534,13 +512,20 @@ public final class Claims implements ColonyChangeSource {
         if (claim.visibility() != Visibility.SHOWN) {
             writer.string("visibility", claim.visibility().name());
         }
-        switch (claim.what()) {
-            case Claimed.Entity entity -> writer.uuid(TAG_ENTITY, entity.entity()).id(TAG_TYPE, entity.type());
-            case Claimed.Block block -> writer.blob(TAG_BLOCK, block.cell().save());
-            case Claimed.Point point -> writer.blob(TAG_POINT, point.cell().save());
-            case Claimed.Area area -> writer.children(TAG_AREA, byRealm(area.covered()).entrySet(),
+        Claimed what = claim.what();
+        if (what instanceof Claimed.Entity entity) {
+            writer.uuid(TAG_ENTITY, entity.entity()).id(TAG_TYPE, entity.type());
+        } else if (what instanceof Claimed.Block block) {
+            writer.blob(TAG_BLOCK, block.cell().save());
+        } else if (what instanceof Claimed.Point point) {
+            writer.blob(TAG_POINT, point.cell().save());
+        } else if (what instanceof Claimed.Area area) {
+            writer.children(TAG_AREA, byRealm(area.covered()).entrySet(),
                 group -> Writer.of().blob(TAG_REALM, group.getKey().save()).intArray(TAG_CELLS, packed(group.getValue())).tag());
-            case Claimed.Line line -> writer.children(TAG_LINE, line.points(), WorldPos::save);
+        } else if (what instanceof Claimed.Line line) {
+            writer.children(TAG_LINE, line.points(), WorldPos::save);
+        } else {
+            throw new IllegalArgumentException("Unknown claim shape " + what);
         }
         return writer.tag();
     }

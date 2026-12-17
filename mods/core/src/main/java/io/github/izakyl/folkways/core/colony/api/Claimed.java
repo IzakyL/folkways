@@ -22,11 +22,10 @@ public sealed interface Claimed {
 
     // A single registered site: blocks carry a block-entity mark, points are kept in the colony ledger.
     default Optional<WorldPos> singleCell() {
-        return switch (this) {
-            case Block block -> Optional.of(block.cell());
-            case Point point -> Optional.of(point.cell());
-            default -> Optional.empty();
-        };
+        if (this instanceof Block block) {
+            return Optional.of(block.cell());
+        }
+        return this instanceof Point point ? Optional.of(point.cell()) : Optional.empty();
     }
 
     // The same thing after the cells in `moved` were carried along with their realm.

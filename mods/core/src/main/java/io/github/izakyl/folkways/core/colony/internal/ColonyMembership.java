@@ -9,6 +9,10 @@ final class ColonyMembership {
     private ColonyMembership() {
     }
 
+    static boolean hasOwner(BlockEntity entity) {
+        return entity.hasAttachments() && entity.hasData(FolkwaysAttachments.COLONY_MEMBER);
+    }
+
     public static Optional<UUID> owner(BlockEntity blockEntity) {
         Optional<UUID> stored = blockEntity.getExistingDataOrNull(FolkwaysAttachments.COLONY_MEMBER);
         return stored == null ? Optional.empty() : stored;

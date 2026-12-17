@@ -5,7 +5,6 @@ import io.github.izakyl.folkways.core.world.api.ChangeCauses;
 import io.github.izakyl.folkways.core.world.api.RegionalHookMetrics;
 import io.github.izakyl.folkways.core.inventory.api.Stash;
 import io.github.izakyl.folkways.core.inventory.internal.StoreWrites;
-import io.github.izakyl.folkways.core.resident.internal.FolkwaysAttachments;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -100,7 +99,7 @@ public final class ColonyMemberWrites {
         if (!(entity.getLevel() instanceof ServerLevel level) || !level.getServer().isSameThread()) {
             return;
         }
-        if (!entity.isRemoved() && entity.hasAttachments() && entity.hasData(FolkwaysAttachments.COLONY_MEMBER)) {
+        if (!entity.isRemoved() && ColonyMembership.hasOwner(entity)) {
             MEMBERS.computeIfAbsent(level, ignored -> new LinkedHashMap<>()).put(entity.getBlockPos(), entity);
         } else {
             forgetMember(entity);
@@ -130,7 +129,7 @@ public final class ColonyMemberWrites {
         if (blockEntity == null) {
             return;
         }
-        if (!blockEntity.hasData(FolkwaysAttachments.COLONY_MEMBER)) {
+        if (!ColonyMembership.hasOwner(blockEntity)) {
             forgetMember(blockEntity);
             return;
         }
