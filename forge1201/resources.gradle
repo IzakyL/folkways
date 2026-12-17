@@ -25,11 +25,10 @@ processResources {
         includeEmptyDirs = false
         filteringCharset = "UTF-8"
 
-        // The Create Simulated control blocks and the Assistant sandbox are not registered on Forge.
+        // The Create Simulated control blocks are not registered on Forge.
         exclude "data/folkways_core/recipe/*typewriter*.json"
         exclude "data/folkways_core/loot_table/blocks/anonymous_typewriter.json"
         exclude "data/folkways_core/loot_table/blocks/control_terminal.json"
-        exclude "data/folkways_assistant/dimension_type/sandbox.json"
 
         filesMatching("assets/*/models/block/*.json") {
             filter { String line -> line.replace("neoforge:composite", "forge:composite") }

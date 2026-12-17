@@ -45,14 +45,12 @@ final class ScreenshotHistory {
                     changed = true;
                 }
             }
-            if (changed) {
-                result.set(index, switch (message) {
-                    case UserMessage user -> new UserMessage(content, user.timestamp());
-                    case ToolResultMessage tool -> ToolResultMessage.builder(tool.toolCallId(), tool.toolName())
-                            .content(content).details(tool.details()).isError(tool.isError())
-                            .timestamp(tool.timestamp()).build();
-                    default -> message;
-                });
+            if (changed && message instanceof UserMessage user) {
+                result.set(index, new UserMessage(content, user.timestamp()));
+            } else if (changed && message instanceof ToolResultMessage tool) {
+                result.set(index, ToolResultMessage.builder(tool.toolCallId(), tool.toolName())
+                    .content(content).details(tool.details()).isError(tool.isError())
+                    .timestamp(tool.timestamp()).build());
             }
         }
         return List.copyOf(result);

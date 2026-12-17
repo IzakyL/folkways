@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.shell.create.control;
 
 import com.simibubi.create.content.redstone.link.RedstoneLinkBlock;
 import com.simibubi.create.content.redstone.link.RedstoneLinkBlockEntity;
+import io.github.izakyl.folkways.core.facility.api.control.ProbeOutput;
 import io.github.izakyl.folkways.core.shell.create.dispatch.PackageNetworks;
 import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import io.github.izakyl.folkways.core.world.api.Interests;
@@ -24,7 +25,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-public final class Terminal extends BlockEntity {
+public final class Terminal extends BlockEntity implements ProbeOutput {
     static final ResourceLocation RECEIVER = ResourceLocation.fromNamespaceAndPath("create", "redstone_link");
     static final ResourceLocation CHAIN_GEARSHIFT =
         ResourceLocation.fromNamespaceAndPath("create", "adjustable_chain_gearshift");
@@ -179,6 +180,7 @@ public final class Terminal extends BlockEntity {
     }
 
     /** Drives a copied terminal during an assistant probe. */
+    @Override
     public boolean probeOutput(ServerLevel sandbox, int value) {
         if (level != sandbox || !sandbox.dimension().location().toString().equals("folkways_assistant:sandbox")
             || value < 0 || value > 15) {

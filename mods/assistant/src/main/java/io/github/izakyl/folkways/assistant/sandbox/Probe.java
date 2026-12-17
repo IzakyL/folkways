@@ -118,11 +118,9 @@ public final class Probe {
                 .orElseThrow(() -> new IllegalArgumentException("unloaded"));
             Realm realm = facility.anchor().realm();
             for (var element : facility.extent().elements()) {
-                boolean supported = switch (element) {
-                    case FacilityExtent.Block block -> realm.equals(block.pos().realm());
-                    case FacilityExtent.Box box -> realm.equals(box.realm());
-                    case FacilityExtent.Entity ignored -> true;
-                };
+                boolean supported = element instanceof FacilityExtent.Entity
+                    || element instanceof FacilityExtent.Block block && realm.equals(block.pos().realm())
+                    || element instanceof FacilityExtent.Box box && realm.equals(box.realm());
                 if (!supported) {
                     throw new IllegalArgumentException("unsupported_trial_extent");
                 }
@@ -147,6 +145,8 @@ public final class Probe {
 
     public sealed interface Input {
 
+        WorldPos at();
+
         /** Write a control as a resident would; an empty value presses a pulse. */
         record Write(WorldPos at, String part, Optional<Value> value) implements Input {
         }
@@ -157,6 +157,11 @@ public final class Probe {
 
         record Routine(FacilityDefinition facility, String name, Map<String, Value> args,
                        Map<String, String> libraries, Optional<BoundingBox> keep) implements Input {
+
+            @Override
+            public WorldPos at() {
+                return facility.anchor();
+            }
 
             public Routine {
                 args = Map.copyOf(args);
@@ -291,11 +296,7 @@ public final class Probe {
         this.graph = Mechanisms.graph(request.scan());
         graph.nodes().forEach(node -> node.entity().ifPresentOrElse(id -> entityIds.put(id, node.id()),
             () -> ids.put(node.at(), node.id())));
-        WorldPos at = switch (request.input()) {
-            case Input.Write write -> write.at();
-            case Input.Redstone redstone -> redstone.at();
-            case Input.Routine routine -> routine.facility().anchor();
-        };
+        WorldPos at = request.input().at();
         target = WorldSpaces.storage(source, at).orElseThrow(() -> new IllegalArgumentException("unloaded"));
         if (request.input() instanceof Input.Routine routine && !routine.args().containsKey("target")) {
             // A card pick hands its value over as `target` only; a trial under another name would pass while the card fails.
@@ -378,8 +379,8 @@ public final class Probe {
         Map<String, Integer> excluded = new LinkedHashMap<>();
         for (MechanismScan.Cell cell : cells) {
             BlockState state = source.getBlockState(cell.storage());
-            Optional<UUID> frame = cell.at().realm() instanceof Realm.Frame(UUID structure)
-                ? Optional.of(structure) : Optional.empty();
+            Optional<UUID> frame = cell.at().realm() instanceof Realm.Frame sourceFrame
+                ? Optional.of(sourceFrame.structure()) : Optional.empty();
             boolean aboard = frame.filter(carried::contains).isPresent();
             if (!aboard) {
                 spans.compute(frame, (key, box) -> box == null
@@ -474,42 +475,38 @@ public final class Probe {
         if (held.size() > MAX_CHUNKS) {
             throw new IllegalArgumentException("copy_too_large");
         }
-        switch (request.input()) {
-            case Input.Routine routine -> {
-                if (!routine.facility().routines().containsKey(routine.name())) {
-                    throw new IllegalArgumentException("unknown_routine");
-                }
-                if (routine.facility().anchor().realm() instanceof Realm.Frame frame && !carried.contains(frame.structure())) {
-                    throw new IllegalArgumentException("structure_trial_unavailable");
-                }
+        if (request.input() instanceof Input.Routine routine) {
+            if (!routine.facility().routines().containsKey(routine.name())) {
+                throw new IllegalArgumentException("unknown_routine");
             }
-            case Input.Write write -> {
-                if (blocks.stream().noneMatch(copied -> copied.pos().equals(target))) {
-                    throw new IllegalArgumentException("control_outside_copy");
-                }
-                Optional<Control> control = Controls.resolve(source, new ControlRef(write.at(), write.part()));
-                if (control.isEmpty()) {
-                    throw new IllegalArgumentException("unknown_control");
-                }
-                if (!(control.get() instanceof Signal signal)) {
-                    throw new IllegalArgumentException("not_a_signal");
-                }
-                value = write.value().orElse(signal.type() instanceof SignalType.Pulse ? Value.PULSE : null);
-                if (value == null) {
-                    throw new IllegalArgumentException("value_required");
-                }
-                signal.type().check(value).ifPresent(wrong -> {
-                    throw new IllegalArgumentException("invalid_value: " + wrong);
-                });
+            if (routine.facility().anchor().realm() instanceof Realm.Frame frame && !carried.contains(frame.structure())) {
+                throw new IllegalArgumentException("structure_trial_unavailable");
             }
-            case Input.Redstone redstone -> {
-                BlockState there = source.getBlockState(target);
-                if (!there.isAir() && !there.is(Blocks.REDSTONE_BLOCK)) {
-                    throw new IllegalArgumentException("redstone_cell_occupied");
-                }
-                if (regions.stream().noneMatch(region -> region.box().isInside(target))) {
-                    throw new IllegalArgumentException("control_outside_copy");
-                }
+        } else if (request.input() instanceof Input.Write write) {
+            if (blocks.stream().noneMatch(copied -> copied.pos().equals(target))) {
+                throw new IllegalArgumentException("control_outside_copy");
+            }
+            Optional<Control> control = Controls.resolve(source, new ControlRef(write.at(), write.part()));
+            if (control.isEmpty()) {
+                throw new IllegalArgumentException("unknown_control");
+            }
+            if (!(control.get() instanceof Signal signal)) {
+                throw new IllegalArgumentException("not_a_signal");
+            }
+            value = write.value().orElse(signal.type() instanceof SignalType.Pulse ? Value.PULSE : null);
+            if (value == null) {
+                throw new IllegalArgumentException("value_required");
+            }
+            signal.type().check(value).ifPresent(wrong -> {
+                throw new IllegalArgumentException("invalid_value: " + wrong);
+            });
+        } else if (request.input() instanceof Input.Redstone redstone) {
+            BlockState there = source.getBlockState(target);
+            if (!there.isAir() && !there.is(Blocks.REDSTONE_BLOCK)) {
+                throw new IllegalArgumentException("redstone_cell_occupied");
+            }
+            if (regions.stream().noneMatch(region -> region.box().isInside(target))) {
+                throw new IllegalArgumentException("control_outside_copy");
             }
         }
     }
@@ -736,8 +733,8 @@ public final class Probe {
             if (copied.block() == null || copied.carried()) {
                 continue;
             }
-            BlockEntity loaded = BlockEntity.loadStatic(copied.pos(), copied.state(), copied.block(),
-                sandbox.registryAccess());
+            BlockEntity loaded = BlockEntity.loadStatic(copied.pos(), copied.state(),
+                copied.block(), sandbox.registryAccess());
             if (loaded != null) {
                 sandbox.setBlockEntity(loaded);
             }
@@ -854,66 +851,60 @@ public final class Probe {
     }
 
     private void apply() {
-        switch (request.input()) {
-            case Input.Routine routine -> {
-                var facility = routine.facility();
-                Realm realm = switch (facility.anchor().realm()) {
-                    case Realm.Dimension ignored -> Realm.of(sandbox);
-                    case Realm.Frame frame -> new Realm.Frame(copiedIds.of(frame.structure()));
-                };
-                var anchor = new WorldPos(realm, facility.anchor().cell());
-                if (!anchor.in(sandbox)) {
-                    throw new IllegalArgumentException("structure_trial_unavailable");
-                }
-                Map<String, FacilityDefinition.Placed> controls = new LinkedHashMap<>();
-                facility.controls().forEach((name, part) -> controls.put(name, new FacilityDefinition.Placed(
-                    part.offset(), part.part(), part.carrier(), part.entity().map(copiedIds::of))));
-                var trial = new FacilityDefinition(copiedIds.of(facility.id()), anchor, controls, facility.routines(),
-                    facility.parameters(), facility.probes(), facility.name(),
-                    FacilityExtent.EMPTY, facility.card(),
-                    List.of(), Map.of(), Optional.empty(), List.of());
-                routineTrial = new RoutineTrial(sandbox, trial, routine.name(), routine.args(), routine.libraries(),
-                    (signal, value) -> Sandbox.write(sandbox, signal.anchor().block(sandbox), signal, value),
-                    this::observesTarget);
-                routineTrial.tick(0);
+        if (request.input() instanceof Input.Routine routine) {
+            var facility = routine.facility();
+            Realm realm = facility.anchor().realm() instanceof Realm.Frame frame
+                ? new Realm.Frame(copiedIds.of(frame.structure())) : Realm.of(sandbox);
+            var anchor = new WorldPos(realm, facility.anchor().cell());
+            if (!anchor.in(sandbox)) {
+                throw new IllegalArgumentException("structure_trial_unavailable");
             }
-            case Input.Write write -> {
-                Signal signal = signal(write).orElse(null);
-                if (signal == null) {
-                    written = "gone";
-                    notWorkable(write);
+            Map<String, FacilityDefinition.Placed> controls = new LinkedHashMap<>();
+            facility.controls().forEach((name, part) -> controls.put(name, new FacilityDefinition.Placed(
+                part.offset(), part.part(), part.carrier(), part.entity().map(copiedIds::of))));
+            var trial = new FacilityDefinition(copiedIds.of(facility.id()), anchor, controls, facility.routines(),
+                facility.parameters(), facility.probes(), facility.name(),
+                FacilityExtent.EMPTY, facility.card(),
+                List.of(), Map.of(), Optional.empty(), List.of());
+            routineTrial = new RoutineTrial(sandbox, trial, routine.name(), routine.args(), routine.libraries(),
+                (signal, value) -> Sandbox.write(sandbox, signal.anchor().block(sandbox), signal, value),
+                this::observesTarget);
+            routineTrial.tick(0);
+        } else if (request.input() instanceof Input.Write write) {
+            Signal signal = signal(write).orElse(null);
+            if (signal == null) {
+                written = "gone";
+                notWorkable(write);
+                return;
+            }
+            try {
+                rest = signal.commandFeedback().flatMap(read -> read.read(sandbox)).orElse(null);
+                if (signal.type() instanceof SignalType.Pulse) {
+                    Signal.Write first = signal.press(sandbox, null, settled -> written = name(settled));
+                    if (written == null) {
+                        written = first == Signal.Write.WRITTEN ? "pressed" : name(first);
+                    }
+                    doneAt = 0;
                     return;
                 }
-                try {
-                    rest = signal.commandFeedback().flatMap(read -> read.read(sandbox)).orElse(null);
-                    if (signal.type() instanceof SignalType.Pulse) {
-                        Signal.Write first = signal.press(sandbox, null, settled -> written = name(settled));
-                        if (written == null) {
-                            written = first == Signal.Write.WRITTEN ? "pressed" : name(first);
-                        }
-                        doneAt = 0;
-                        return;
-                    }
-                    Signal.Write first = Sandbox.write(sandbox, target, signal, value);
-                    written = name(first);
-                    continuing = first == Signal.Write.WRITTEN && signal.cost() instanceof Control.Cost.UntilRead;
-                    if (first == Signal.Write.WRITTEN && !continuing) {
-                        doneAt = 0;
-                    }
-                    if (first == Signal.Write.REFUSED) {
-                        notWorkable(write);
-                    }
-                } catch (RuntimeException failure) {
-                    written = "write_failed";
-                    notes.add("the control failed without a resident writer: " + failure.getClass().getSimpleName());
+                Signal.Write first = Sandbox.write(sandbox, target, signal, value);
+                written = name(first);
+                continuing = first == Signal.Write.WRITTEN && signal.cost() instanceof Control.Cost.UntilRead;
+                if (first == Signal.Write.WRITTEN && !continuing) {
+                    doneAt = 0;
                 }
+                if (first == Signal.Write.REFUSED) {
+                    notWorkable(write);
+                }
+            } catch (RuntimeException failure) {
+                written = "write_failed";
+                notes.add("the control failed without a resident writer: " + failure.getClass().getSimpleName());
             }
-            case Input.Redstone redstone -> {
-                sandbox.setBlock(target, redstone.on() ? Blocks.REDSTONE_BLOCK.defaultBlockState()
-                    : Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
-                written = redstone.on() ? "powered" : "unpowered";
-                doneAt = 0;
-            }
+        } else if (request.input() instanceof Input.Redstone redstone) {
+            sandbox.setBlock(target, redstone.on() ? Blocks.REDSTONE_BLOCK.defaultBlockState()
+                : Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            written = redstone.on() ? "powered" : "unpowered";
+            doneAt = 0;
         }
     }
 
@@ -1002,7 +993,7 @@ public final class Probe {
     }
 
     private void notWorkable(Input.Write write) {
-        if (write.at().realm() instanceof Realm.Frame(UUID structure) && !carried.contains(structure)) {
+        if (write.at().realm() instanceof Realm.Frame aboard && !carried.contains(aboard.structure())) {
             notes.add("the control belongs to a moving structure, which stayed fixed during the trial; "
                 + "it may need its structure to work");
         }
@@ -1171,28 +1162,26 @@ public final class Probe {
                 + (routine.has("reason") ? ": " + routine.get("reason").getAsString() : ""));
         }
         JsonObject input = new JsonObject();
-        switch (request.input()) {
-            case Input.Routine routine -> input.addProperty("routine", routine.name());
-            case Input.Write write -> {
-                input.addProperty("control", label(target));
-                input.addProperty("part", write.part());
-                input.add("value", JSON.toJsonTree(Mechanisms.describe(value)));
-                // What the control reads once the trial is over, such as where a limb's end came to rest.
-                signal(write).flatMap(Signal::feedback).flatMap(reading -> reading.read(sandbox))
-                    .ifPresent(now -> {
-                        var read = JSON.toJsonTree(Mechanisms.describe(now));
-                        input.add("reading", read);
-                        if (read.isJsonObject()) {
-                            read = read.deepCopy();
-                            read.getAsJsonObject().remove("snbt");
-                        }
-                        summary.add(write.part() + " reads " + read + " at the end");
-                    });
-            }
-            case Input.Redstone redstone -> {
-                input.addProperty("redstone", label(target));
-                input.addProperty("on", redstone.on());
-            }
+        if (request.input() instanceof Input.Routine routine) {
+            input.addProperty("routine", routine.name());
+        } else if (request.input() instanceof Input.Write write) {
+            input.addProperty("control", label(target));
+            input.addProperty("part", write.part());
+            input.add("value", JSON.toJsonTree(Mechanisms.describe(value)));
+            // What the control reads once the trial is over, such as where a limb's end came to rest.
+            signal(write).flatMap(Signal::feedback).flatMap(reading -> reading.read(sandbox))
+                .ifPresent(now -> {
+                    var read = JSON.toJsonTree(Mechanisms.describe(now));
+                    input.add("reading", read);
+                    if (read.isJsonObject()) {
+                        read = read.deepCopy();
+                        read.getAsJsonObject().remove("snbt");
+                    }
+                    summary.add(write.part() + " reads " + read + " at the end");
+                });
+        } else if (request.input() instanceof Input.Redstone redstone) {
+            input.addProperty("redstone", label(target));
+            input.addProperty("on", redstone.on());
         }
         input.addProperty("result", written == null ? "none" : written);
         if (doneAt != null) {
@@ -1387,17 +1376,13 @@ public final class Probe {
         // The structures the mechanism is on: those with a part of the graph, or the control, aboard.
         Set<UUID> scanned = new HashSet<>();
         graph.nodes().forEach(node -> {
-            if (node.at().realm() instanceof Realm.Frame(UUID structure)) {
-                scanned.add(structure);
+            if (node.at().realm() instanceof Realm.Frame aboard) {
+                scanned.add(aboard.structure());
             }
         });
-        WorldPos input = switch (request.input()) {
-            case Input.Write write -> write.at();
-            case Input.Redstone redstone -> redstone.at();
-            case Input.Routine routine -> routine.facility().anchor();
-        };
-        if (input.realm() instanceof Realm.Frame(UUID structure)) {
-            scanned.add(structure);
+        WorldPos input = request.input().at();
+        if (input.realm() instanceof Realm.Frame aboard) {
+            scanned.add(aboard.structure());
         }
         if (scanned.isEmpty()) {
             request.scan().frames().forEach(frame -> scanned.add(frame.id()));
@@ -1524,10 +1509,10 @@ public final class Probe {
     private JsonElement at(BlockPos pos) {
         WorldPos address = address(pos);
         BlockPos cell = address.cell();
-        if (address.realm() instanceof Realm.Frame(UUID structure)) {
+        if (address.realm() instanceof Realm.Frame aboard) {
             JsonObject at = new JsonObject();
             at.add("cell", JSON.toJsonTree(List.of(cell.getX(), cell.getY(), cell.getZ())));
-            at.addProperty("structure", structure.toString());
+            at.addProperty("structure", aboard.structure().toString());
             return at;
         }
         return JSON.toJsonTree(List.of(cell.getX(), cell.getY(), cell.getZ()));
@@ -1542,7 +1527,7 @@ public final class Probe {
         BlockPos cell = address.cell();
         String id = BuiltInRegistries.BLOCK.getKey(sandbox.getBlockState(pos).getBlock()).getPath() + "@"
             + cell.getX() + "," + cell.getY() + "," + cell.getZ();
-        return address.realm() instanceof Realm.Frame(UUID structure)
-            ? id + "~" + structure.toString().substring(0, 8) : id;
+        return address.realm() instanceof Realm.Frame aboard
+            ? id + "~" + aboard.structure().toString().substring(0, 8) : id;
     }
 }
