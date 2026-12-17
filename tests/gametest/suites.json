@@ -1,5 +1,6 @@
 {
   "sources": {
+    "hostile-camps": {"project": "hostile_camps", "owner": "hostile_camps", "sourceSet": "gametest", "directory": "hostile_camps"},
     "vanilla": {"project": "vanilla", "owner": "vanilla", "sourceSet": "gametest", "directory": "vanilla"},
     "airline": {"project": "airline", "owner": "airline", "sourceSet": "gametest", "directory": "airline"},
     "talk": {"project": "talk", "owner": "talk", "sourceSet": "gametest", "directory": "talk"},
@@ -54,6 +55,14 @@
     "warfare": {"project": "vanilla", "owner": "vanilla", "sourceSet": "warfareTest", "directory": "warfare"}
   },
   "suites": {
+    "hostile-camps": {
+      "modules": ["core", "vanilla", "assistant", "hostile_camps"],
+      "libs": ["create"],
+      "sources": ["core-fixtures", "hostile-camps"],
+      "namespaces": ["folkways_hostile_camps"],
+      "directory": "run/gametest/hostile-camps",
+      "properties": {"folkways.core.integrationTests": "false"}
+    },
     "core": {
       "modules": ["core", "vanilla", "assistant"],
       "libs": ["create"],

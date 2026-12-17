@@ -42,7 +42,7 @@ Players install these separately. Folkways only compiles against them.
 | Touhou Little Maid                                | code MIT, assets CC BY-NC-SA 4.0          | Optional: its maid models are drawn on residents straight from the player's own copy of that mod. Folkways ships none of them and a server sends only their ids |
 | [AstikorCarts Redux](https://github.com/jusipat/astikor-carts-redux) | MIT | Optional Core and Vanilla integration; native cargo carts and their storage. Installed separately, not bundled |
 | [Create: Warnautics](https://github.com/ssbaxys/create-warnautics) | GPL-3.0 | Optional runtime payload for the Vanilla bomb rack, found by registry id only. Not compiled against, not bundled |
-| [Lootr](https://github.com/LootrMinecraft/Lootr) | MIT | Optional runtime companion for per-player loot |
+| [Lootr](https://github.com/LootrMinecraft/Lootr) | MIT | Optional runtime companion for per-player camp loot; no Folkways code depends on it |
 | [Create: Radars](https://modrinth.com/mod/create-radars), [CBC: Firepower Components](https://modrinth.com/mod/cbc-firepower-components) | Radars: Arsenalists of Create source-available license; Firepower: MIT | Optional runtime companions for ship guns; no Folkways code depends on them, never bundled |
 
 TACZ and Superb Warfare (with Kotlin for Forge) and Create: FireFighting Additions are optional,

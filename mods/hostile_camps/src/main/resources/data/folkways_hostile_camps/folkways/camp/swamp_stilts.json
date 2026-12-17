@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "radius": {
+    "min": 10,
+    "max": 26
+  },
+  "biomes": [
+    "minecraft:swamp",
+    "minecraft:mangrove_swamp"
+  ],
+  "mobs": [
+    "minecraft:witch"
+  ],
+  "loot": "minecraft:chests/simple_dungeon",
+  "stages": [
+    {
+      "draws": [
+        {
+          "pool": [
+            {
+              "pattern": "folkways_hostile_camps:camp/swamp_stilts_shelter",
+              "weight": 1
+            }
+          ],
+          "count": 1
+        }
+      ]
+    },
+    {
+      "draws": [
+        {
+          "pool": [
+            {
+              "pattern": "folkways_hostile_camps:camp/swamp_stilts_yard",
+              "weight": 1
+            }
+          ],
+          "count": 1
+        },
+        {
+          "pool": [
+            {
+              "pattern": "folkways_hostile_camps:camp/swamp_stilts_lookout",
+              "weight": 1
+            }
+          ],
+          "count": 1
+        }
+      ]
+    },
+    {
+      "draws": [
+        {
+          "pool": [
+            {
+              "pattern": "folkways_hostile_camps:camp/swamp_stilts_keep",
+              "weight": 1
+            }
+          ],
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "shallowWater": true
+}
