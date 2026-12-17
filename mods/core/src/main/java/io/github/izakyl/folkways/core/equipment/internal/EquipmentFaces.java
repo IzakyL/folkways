@@ -135,7 +135,7 @@ final class EquipmentFaces {
                 return;
             }
             for (EquipmentSlot slot : EquipmentSlot.values()) {
-                if (slot != EquipmentSlot.BODY) {
+                if (slot.getType() == EquipmentSlot.Type.HAND || slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
                     figure.setItemSlot(slot, ItemStack.EMPTY);
                 }
             }

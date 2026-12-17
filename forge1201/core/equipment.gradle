@@ -1,0 +1,52 @@
+sharedJava "equipment/api/*.java"
+sharedJava "equipment/internal/*.java"
+
+def equipment = "equipment/internal/*.java"
+sharedReplaceIn equipment, "ItemStack.parseOptional(registries, ", "ItemStack.of("
+sharedReplaceIn equipment, "stack.copyWithCount(1).save(registries)", "stack.copyWithCount(1).save(new CompoundTag())"
+sharedReplaceIn equipment, "stack.save(server.registryAccess())", "stack.save(new CompoundTag())"
+sharedReplaceIn equipment, "display.saveOptional(registries)", "display.isEmpty() ? new CompoundTag() : display.save(new CompoundTag())"
+sharedReplaceIn equipment, "registries().createSerializationContext(NbtOps.INSTANCE)", "NbtOps.INSTANCE"
+sharedReplaceIn equipment, "player.registryAccess().createSerializationContext(NbtOps.INSTANCE)", "NbtOps.INSTANCE"
+sharedReplaceIn equipment, "registries.createSerializationContext(NbtOps.INSTANCE)", "NbtOps.INSTANCE"
+sharedReplaceIn equipment, "player.registryAccess()", "player.level().registryAccess()"
+sharedReplaceIn equipment, "server.registryAccess()", "server.level().registryAccess()"
+sharedReplaceIn equipment, ".getOrThrow()", ".getOrThrow(false, reason -> { })"
+sharedReplaceIn equipment, "EquipmentSlot.Type.HUMANOID_ARMOR", "EquipmentSlot.Type.ARMOR"
+sharedReplaceIn equipment, "import net.minecraft.world.item.JukeboxSong;", "import net.minecraft.world.item.RecordItem;"
+sharedReplaceIn equipment, "JukeboxSong.fromStack(registries, display)", "display.getItem() instanceof RecordItem disc"
+sharedReplaceIn equipment, ".<Component>map(song -> song.value().description()).orElseGet(display::getHoverName)", "? disc.getDisplayName() : display.getHoverName()"
+sharedReplaceIn equipment, "InventoryScreen.renderEntityInInventory(graphics, centreX, centreY, scale,",
+    "InventoryScreen.renderEntityInInventory(graphics, Math.round(centreX), Math.round(centreY + figure.getBbHeight() * scale / 2f), Math.round(scale),"
+sharedReplaceIn equipment, "new Vector3f(0f, figure.getBbHeight() / 2f, 0f),", ""
+["Declaring", "Registering", "RegisteringUi"].each { event ->
+    sharedReplaceIn equipment, "bus.addListener(${event}.class, event ->", "bus.addListener((${event} event) ->"
+}
+
+// Accessories 1.20.1 carries its serializer inside its own jar.
+def catalog = new groovy.json.JsonSlurper().parse(rootProject.file("../.blockwright/forge/mods.json"))
+["curios", "accessories"].each { id ->
+    if (!catalog[id]) {
+        throw new GradleException("Run blockwright mods sync --config blockwright-forge.toml to resolve ${id}")
+    }
+    dependencies.add("compileOnly", files(catalog[id]))
+}
+dependencies.add("compileOnly", zipTree(catalog.accessories.first()).matching {
+    include "META-INF/jars/endec-*.jar"
+})
+
+sharedJava "shell/WornGear.java"
+sharedJava "shell/curios/*.java"
+def curios = "shell/curios/CuriosIntegration.java"
+sharedReplaceIn curios, "CuriosApi.getCuriosInventory(body.mob())", "CuriosApi.getCuriosInventory(body.mob()).resolve()"
+sharedReplaceIn curios, "net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntity(body.mob(),",
+    "top.theillusivec4.curios.common.network.NetworkHandler.INSTANCE.send(net.minecraftforge.network.PacketDistributor.TRACKING_ENTITY.with(body::mob),"
+
+sharedJava "shell/accessories/*.java"
+def accessories = "shell/accessories/AccessoriesIntegration.java"
+sharedReplaceIn accessories, "core.shell.mixin.AccessoriesHolderAccessor", "core.mixin.AccessoriesHolderAccessor"
+sharedReplaceIn accessories, "holder.setValidTypes(types.keySet());", "containers.keySet().retainAll(types.keySet());"
+sharedReplaceIn accessories, "type.validators(), level, null, type, index, stack", "type.validators(), level, type, index, stack"
+sharedReplaceIn accessories, "io.wispforest.accessories.networking.client.SyncEntireContainer.syncTo(body.mob(), packet ->",
+    "AccessoriesSync.send(body.mob(), holder);"
+sharedReplaceIn accessories, "io.wispforest.accessories.networking.AccessoriesNetworking.sendToTrackingAndSelf(body.mob(), packet));", ""

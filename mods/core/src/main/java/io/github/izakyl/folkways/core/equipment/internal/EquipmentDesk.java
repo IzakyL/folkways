@@ -35,6 +35,7 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -370,13 +371,12 @@ final class EquipmentDesk {
         if (assigned > 0 && !preview.complete()) {
             footer = footer.copy().append(" · ").append(text("inventory_pending"));
         } else if (assigned > 0) {
-            footer = footer.copy().append(" · ").append(text("short", short1).copy().withColor(
-                (short1 > 0 ? State.SHORT.color : Inks.QUIET) & 0xFFFFFF)).append(" · ").append(text("transit", coming)
-                .copy().withColor((coming > 0 ? State.TRANSIT.color : Inks.QUIET) & 0xFFFFFF));
+            footer = footer.copy().append(" · ")
+                .append(tint(text("short", short1), short1 > 0 ? State.SHORT.color : Inks.QUIET))
+                .append(" · ").append(tint(text("transit", coming), coming > 0 ? State.TRANSIT.color : Inks.QUIET));
         }
         if (!EquipmentKits.problems(profile).isEmpty()) {
-            footer = footer.copy().append(" · ").append(text("kit_inert").copy().withColor(State.SHORT.color
-                & 0xFFFFFF));
+            footer = footer.copy().append(" · ").append(tint(text("kit_inert"), State.SHORT.color));
         }
         tag.put("footer", Pages.text(registries, footer));
     }
@@ -412,8 +412,12 @@ final class EquipmentDesk {
     }
 
     private static Component figure(String key, int value, boolean alert) {
-        return text("figure." + key).copy().withColor(Inks.QUIET & 0xFFFFFF).append(" ").append(Component.literal(
-            Integer.toString(value)).withColor((alert && value > 0 ? Inks.BAD : Inks.TEXT) & 0xFFFFFF));
+        return tint(text("figure." + key), Inks.QUIET).append(" ")
+            .append(tint(Component.literal(Integer.toString(value)), alert && value > 0 ? Inks.BAD : Inks.TEXT));
+    }
+
+    private static MutableComponent tint(Component text, int color) {
+        return text.copy().withStyle(style -> style.withColor(color & 0xFFFFFF));
     }
 
     private CompoundTag row(HolderLookup.Provider registries, EquipmentProfile.Entry entry, int assigned) {
