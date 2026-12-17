@@ -26,11 +26,9 @@ public final class AttachmentGridService implements IGridService, IGridServicePr
     }
 
     private static void changed(IGridNode node) {
-        var entity = switch (node.getOwner()) {
-            case BlockEntity block -> block;
-            case AEBasePart part -> part.getBlockEntity();
-            case null, default -> null;
-        };
+        var owner = node.getOwner();
+        BlockEntity entity = owner instanceof BlockEntity block ? block
+            : owner instanceof AEBasePart part ? part.getBlockEntity() : null;
         if (entity != null) {
             ExternalAttachments.blockChanged(node.getLevel(), entity.getBlockPos());
         }

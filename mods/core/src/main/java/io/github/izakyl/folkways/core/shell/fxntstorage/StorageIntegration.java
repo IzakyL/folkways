@@ -18,12 +18,8 @@ import net.fxnt.fxntstorage.backpack.upgrade.UpgradeType;
 import net.fxnt.fxntstorage.container.StorageBox;
 import net.fxnt.fxntstorage.container.StorageBoxEntity;
 import net.fxnt.fxntstorage.controller.StorageControllerEntity;
-import net.fxnt.fxntstorage.controller.StorageInterfaceEntity;
-import net.fxnt.fxntstorage.reserve_storage.ReserveStorageBox;
-import net.fxnt.fxntstorage.reserve_storage.ReserveStorageBoxEntity;
 import net.fxnt.fxntstorage.simple_storage.SimpleStorageBoxEntity;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
@@ -84,26 +80,7 @@ public final class StorageIntegration {
                     box.getItemHandler().setStackInSlot(0, prototype.copyWithCount(count));
                 }
             };
-            return Optional.of(new CellPort(PortIdentity.block(home), List.of(cell), () -> {
-                if (box.hasVoidUpgrade()) {
-                    return StorageTraits.voiding(box.getFilterItem());
-                }
-                if (!box.hasCompactingUpgrade()) {
-                    return StorageTraits.PLAIN;
-                }
-                var chain = box.compactingChain;
-                if (chain != null && chain.tiers() > 1) {
-                    return StorageTraits.compacting(chain.t0().getDefaultInstance(), chain.t1().getDefaultInstance());
-                }
-                return StorageTraits.compacting();
-            }, false));
-        }
-        if (entity instanceof ReserveStorageBoxEntity box) {
-            var cells = IntStream.range(0, ReserveStorageBoxEntity.getGhostSlotOffset())
-                .mapToObj(slot -> NativeCells.handler(box.getItemHandler(), slot, 1)).toList();
-            return Optional.of(new CellPort(PortIdentity.block(home), cells, () ->
-                box.getBlockState().getValue(ReserveStorageBox.VOID_UPGRADE)
-                    ? StorageTraits.voiding(ItemStack.EMPTY) : StorageTraits.PLAIN, true));
+            return Optional.of(new CellPort(PortIdentity.block(home), List.of(cell), () -> StorageTypes.traits(box), false));
         }
         if (entity instanceof BackpackEntity backpack) {
             var layout = BackpackSlotLayout.createLayout();
@@ -136,11 +113,6 @@ public final class StorageIntegration {
             return Optional.of(new ProxyPort(home, members, network != null && !members.isEmpty(),
                 Set.of(ItemPort.Operation.PUT)));
         }
-        String id = BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()).toString();
-        if (entity instanceof StorageInterfaceEntity || id.equals("fxntstorage:storage_interface_filtered")
-            || id.equals("fxntstorage:passer_block") || id.equals("fxntstorage:smart_passer_block")) {
-            return Optional.of(NativeCells.refused(home, "buffer"));
-        }
-        return Optional.empty();
+        return StorageTypes.other(home, entity, level.getBlockState(pos).getBlock());
     }
 }

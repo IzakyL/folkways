@@ -138,7 +138,8 @@ final class Transfers {
                                       boolean inserted) {
         boolean restored = true;
         var entries = new ArrayList<>(moved.entrySet());
-        for (var entry : entries.reversed()) {
+        java.util.Collections.reverse(entries);
+        for (var entry : entries) {
             long count = inserted
                 ? storage.extract(entry.getKey(), entry.getValue(), Actionable.MODULATE, source)
                 : storage.insert(entry.getKey(), entry.getValue(), Actionable.MODULATE, source);

@@ -2,7 +2,7 @@
 def catalog = rootProject.file("../.blockwright/forge/mods.json")
 def mods = new groovy.json.JsonSlurper().parse(catalog)
 ["storagedrawers", "functionalstorage", "titanium", "sophisticatedcore", "sophisticatedstorage",
- "sophisticatedbackpacks"].each { id ->
+ "sophisticatedbackpacks", "colossalchests", "cyclopscore", "fxntstorage", "mekanism", "ae2"].each { id ->
     if (!mods[id]) {
         throw new GradleException("Run blockwright mods sync --config blockwright-forge.toml to resolve ${id}")
     }
@@ -47,3 +47,41 @@ sharedReplaceIn music, "net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.Ba
 ["EntityLeaveLevelEvent", "LivingDeathEvent", "PlayerEvent.StartTracking", "ServerStoppedEvent"].each { event ->
     sharedReplaceIn music, "addListener(${event}.class, event ->", "addListener((${event} event) ->"
 }
+
+sharedJava "shell/colossalchests/*.java"
+sharedJava "shell/fxntstorage/StorageIntegration.java"
+sharedJava "shell/mekanism/*.java"
+sharedJava "shell/ae2/*.java"
+
+def ae = "shell/ae2/*.java"
+["Declaring", "Registering", "net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent", "ServerStoppingEvent"].each { event ->
+    sharedReplaceIn ae, "addListener(${event}.class, event ->", "addListener((${event} event) ->"
+}
+sharedReplaceIn ae, "import net.neoforged.neoforge.registries.DeferredItem;",
+    "import net.minecraftforge.registries.RegistryObject;"
+sharedReplaceIn ae, "DeferredRegister.Items ITEMS = DeferredRegister.createItems(",
+    "DeferredRegister<Item> ITEMS = DeferredRegister.create(net.minecraftforge.registries.ForgeRegistries.ITEMS, "
+sharedReplaceIn ae, "DeferredItem<Item> NETWORK_PATTERN = ITEMS.registerItem(", "RegistryObject<Item> NETWORK_PATTERN = ITEMS.register("
+sharedReplaceIn ae, '"network_pattern", Item::new, new Item.Properties().stacksTo(1))',
+    '"network_pattern", () -> new Item(new Item.Properties().stacksTo(1)))'
+sharedReplaceIn ae, "stack.save(server.registryAccess())", "stack.save(new CompoundTag())"
+
+def pattern = "shell/ae2/ColonyPattern.java"
+sharedReplaceIn pattern, "import net.minecraft.core.component.DataComponents;", ""
+sharedReplaceIn pattern, "import net.minecraft.world.item.component.CustomData;", ""
+sharedReplaceIn pattern, "stack.set(DataComponents.CUSTOM_DATA, CustomData.of(data));", "stack.setTag(data);"
+sharedReplaceIn pattern, "definition.get(DataComponents.CUSTOM_DATA).copyTag()", "definition.copyTag()"
+sharedReplaceIn pattern, "new IPatternDetailsDecoder() {", "new PatternDecoder() {"
+sharedReplaceIn pattern, "key.is(Ae2Integration.NETWORK_PATTERN.get())", "key.getItem() == Ae2Integration.NETWORK_PATTERN.get()"
+sharedReplaceIn pattern, "getDefinition().is(Ae2Integration.NETWORK_PATTERN.get())",
+    "getDefinition().getItem() == Ae2Integration.NETWORK_PATTERN.get()"
+sharedReplaceIn pattern, "public List<GenericStack> getOutputs()", "public GenericStack[] getOutputs()"
+sharedReplaceIn pattern, "return outputs;", "return outputs.toArray(GenericStack[]::new);"
+sharedReplaceIn ae, "AEKey.fromTagGeneric(server.registryAccess(), ", "AEKey.fromTagGeneric("
+sharedReplaceIn ae, "toTag(port.node().getLevel().registryAccess())", "toTag()"
+
+def qio = "shell/mekanism/QioPort.java"
+sharedReplaceIn qio, "drive.getKey().holder().getLevel() != level",
+    "!(drive.getKey().holder() instanceof net.minecraft.world.level.block.entity.BlockEntity host) || host.getLevel() != level"
+sharedReplaceIn qio, "frequency().getStoredByHash(key)", "frequency().getStored(key)"
+sharedReplaceIn "shell/fxntstorage/StorageIntegration.java", "type != UpgradeType.CRAFTING && ", ""

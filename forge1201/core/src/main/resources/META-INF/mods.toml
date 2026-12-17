@@ -105,3 +105,38 @@ mandatory = false
 versionRange = "[6.0.8,6.1)"
 ordering = "AFTER"
 side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "createbigcannons"
+mandatory = false
+versionRange = "[5.11.4]"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "colossalchests"
+mandatory = false
+versionRange = "[1.8.7,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "fxntstorage"
+mandatory = false
+versionRange = "[1.2.7,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "mekanism"
+mandatory = false
+versionRange = "[10.4.16,11)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_core]]
+modId = "ae2"
+mandatory = false
+versionRange = "[15.4.12,16)"
+ordering = "AFTER"
+side = "BOTH"

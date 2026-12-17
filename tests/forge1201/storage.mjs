@@ -3,6 +3,10 @@ import { randomUUID } from "node:crypto";
 import { BlockwrightDriver, defineTask, javaTask, minecraft, world } from "./blockwright.mjs";
 
 const stores = {
+  colossal: "colossalchests:uncolossal_chest",
+  createStorage: "fxntstorage:andesite_storage_box",
+  ae2: "ae2:interface",
+  qio: "mekanism:qio_dashboard",
   drawers: "storagedrawers:oak_full_drawers_2",
   functional: "functionalstorage:oak_2",
   sophisticated: "sophisticatedstorage:chest",
@@ -65,6 +69,52 @@ return contents.get(0).count();
   }),
 });
 
+const offline = defineTask({
+  name: "folkways.forge.networkPort",
+  side: "server",
+  source: javaTask({
+    imports: [
+      "io.github.izakyl.folkways.core.inventory.api.port.StoreAccess",
+      "net.minecraft.core.BlockPos",
+    ],
+    body: `
+var level = ctx.server().overworld();
+var port = StoreAccess.at(level, new BlockPos(1, -60, 1)).orElseThrow();
+if (port.unavailable(level).isEmpty()) {
+    throw new AssertionError("A buffer or unconfigured dashboard exposed a live store");
+}
+return port.getClass().getSimpleName();
+`,
+  }),
+});
+
+const pattern = defineTask({
+  name: "folkways.forge.ae2pattern",
+  side: "server",
+  source: javaTask({
+    imports: [
+      "io.github.izakyl.folkways.core.item.api.ItemSpec",
+      "io.github.izakyl.folkways.core.plan.api.WorkshopRecipes",
+      "io.github.izakyl.folkways.core.shell.ae2.ColonyPattern",
+      "io.github.izakyl.folkways.core.work.api.Amount",
+      "io.github.izakyl.folkways.core.work.api.Need",
+      "net.minecraft.world.item.Items",
+    ],
+    body: `
+var level = ctx.server().overworld();
+var recipe = new WorkshopRecipes.Recipe(
+    List.of(new Need(ItemSpec.of(Items.OAK_LOG), 1)),
+    List.of(new Amount(ItemSpec.of(Items.OAK_PLANKS), 4)));
+var original = ColonyPattern.of("oak", recipe, level).orElseThrow();
+var copy = ColonyPattern.DECODER.decodePattern(original.getDefinition().toStack(), level, false);
+if (!original.equals(copy) || copy.getInputs().length != 1) {
+    throw new AssertionError("AE2 lost a colony pattern during decoding");
+}
+return copy.getPrimaryOutput().amount();
+`,
+  }),
+});
+
 const selected = process.argv.slice(2);
 for (const profile of selected.length ? selected : Object.keys(stores)) {
   assert.ok(Object.hasOwn(stores, profile), "Unknown storage profile " + profile);
@@ -80,8 +130,15 @@ for (const profile of selected.length ? selected : Object.keys(stores)) {
     await game.waitForReady({ timeoutMs: 180_000 });
     const server = minecraft.server(game);
     await world.command(server, ["forceload add 0 0", "setblock 1 -60 1 " + stores[profile]]);
-    assert.equal(await server.run(transfer), 7);
-    console.log("Forge transfer passed for", profile);
+    if (profile === "ae2") {
+      assert.equal(await server.run(offline), "NetworkPort");
+      assert.equal(await server.run(pattern), 4);
+    } else if (profile === "qio") {
+      assert.equal(await server.run(offline), "QioPort");
+    } else {
+      assert.equal(await server.run(transfer), 7);
+    }
+    console.log("Forge storage checks passed for", profile);
   } finally {
     await game?.close();
     await driver.closeAsync();
