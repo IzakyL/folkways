@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.front.ForgePanel;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.person.living.LivingContent;
 import java.util.Map;
@@ -29,6 +30,10 @@ public final class ForgeImmigration {
     private static final Map<ResidentEntity, Hauling> HAULING = new WeakHashMap<>();
 
     private ForgeImmigration() {
+    }
+
+    static void registerBedUse() {
+        ForgePanel.useTarget((level, pos) -> level.getBlockState(pos).getBlock() instanceof BedBlock);
     }
 
     public static void commands(RegisterCommandsEvent event) {

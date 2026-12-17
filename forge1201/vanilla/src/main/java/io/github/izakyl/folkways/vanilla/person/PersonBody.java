@@ -27,6 +27,7 @@ public final class PersonBody {
     }
 
     public static void declare(Declaring declaring) {
+        ForgeImmigration.registerBedUse();
         Map<Stake, Participation> rows = new LinkedHashMap<>(Commands.rows());
         for (String urge : List.of("living", "fear", "breathing", "patrol", "sentry_posts", "damage_control")) {
             rows.put(Stake.urge(new ResourceLocation(FolkwaysVanillaMod.ID, urge)), Participation.ALWAYS);
