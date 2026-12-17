@@ -1,0 +1,8 @@
+def catalog = new groovy.json.JsonSlurper().parse(rootProject.file("../.blockwright/forge/mods.json"))
+dependencies.add("compileOnly", files(catalog.refinedstorage))
+dependencies.add("testRuntimeOnly", files(catalog.refinedstorage))
+
+["Depot", "Tally", "Rs2DevicePanel"].each { name -> sharedJava "shell/rs2/${name}.java" }
+sharedReplaceIn "shell/rs2/*.java", "com.refinedmods.refinedstorage.api.network.autocrafting.PatternProvider",
+    "com.refinedmods.refinedstorage.api.autocrafting.ICraftingManager"
+sharedReplaceIn "shell/rs2/*.java", "PatternProvider", "ICraftingManager"

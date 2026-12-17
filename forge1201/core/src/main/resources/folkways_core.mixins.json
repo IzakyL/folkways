@@ -13,6 +13,7 @@
         "DrawerControllerAccessor",
         "DrawerSlotAccessor",
         "Ae2CraftingInsertMixin",
+        "RsCraftingManagerMixin",
         "BackpackInventoryProviderAccessor",
         "BlockEntityMemberMixin",
         "LevelMixin",
