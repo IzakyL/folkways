@@ -174,7 +174,9 @@ storage boxes, placed backpacks and controllers. Its Forge build lacks reserve s
 upgrade for simple boxes.
 
 The network profiles use Mekanism 10.4.16, AE2 15.4.12 with GuideME 20.1.15, Tom’s Simple Storage 1.7.1
-and Refined Storage 1.12.4. The Refined Storage 2 instructions below apply to NeoForge 1.21.1.
+and Refined Storage 1.12.4. In Refined Storage 1, a colony starts an order only when the crafting queue is empty.
+Workshop processing patterns can have up to nine inputs and nine outputs, with 1–64 items per entry. Each ingredient
+uses a single matching item. The Refined Storage 2 instructions below apply to NeoForge 1.21.1.
 
 ### Stores from storage mods
 

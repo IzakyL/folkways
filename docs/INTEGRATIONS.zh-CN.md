@@ -146,7 +146,8 @@ Sophisticated Core 1.5.47，以及 Colossal Chests 1.8.7 与 CyclopsCore 1.22.5�
 放置的背包和控制器。该 Forge 版本没有储备箱，也没有简易储物箱的压缩升级。
 
 网络仓储配置使用 Mekanism 10.4.16、AE2 15.4.12 与 GuideME 20.1.15、Tom’s Simple Storage 1.7.1 和
-Refined Storage 1.12.4。下文中 Refined Storage 2 的说明适用于 NeoForge 1.21.1。
+Refined Storage 1.12.4。使用 Refined Storage 1 时，殖民地仅在合成队列为空时提交订单。工坊加工样板的输入和
+输出各最多 9 项，每项 1–64 个物品，每种原料选用一种匹配物品。下文中 Refined Storage 2 的说明适用于 NeoForge 1.21.1。
 
 ### 仓储模组的仓库
 
