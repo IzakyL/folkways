@@ -11,6 +11,11 @@ what the world cannot tell it: the player's intent (who holds what, how a facili
 out) and derived caches. Derived effects (contributions, nodes, waypoints) are never saved; their sources publish them
 again on startup.
 
+The experimental `forge1201/` build compiles selected Java 17-compatible sources from Core
+alongside Forge-specific item NBT, colony storage and a small resident hauling loop. The source
+lists in `forge1201/core/` define the shared boundary. The full planner, facilities and migration
+system described below still belong to the NeoForge build.
+
 ## Three foundations
 
 | Layer | Unit | In one line | Packages |

@@ -1,0 +1,19 @@
+[forge]
+minecraft_version = "1.20.1"
+loader_version = "47.4.10"
+jvm_args = ["-Xmx2G"]
+
+[forge.server]
+eula = true
+world = "flat"
+properties = { "online-mode" = "false", "level-seed" = "folkways-e2e", "allow-flight" = "true" }
+
+[forge.client]
+connect = "127.0.0.1:25565"
+options = { guiScale = "1", fullscreen = "false", overrideWidth = "1280", overrideHeight = "720" }
+
+[mods.folkways_core]
+path = "forge1201/build/libs/folkways-core-forge-*.jar"
+
+[mods.folkways_vanilla]
+path = "forge1201/build/libs/folkways-vanilla-forge-*.jar"

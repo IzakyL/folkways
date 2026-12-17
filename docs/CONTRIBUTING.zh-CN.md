@@ -32,6 +32,15 @@ npm run setup    # 下载 blockwright.toml 锁定的测试模组
 CI 运行在 Linux x64 上。[Blockwright](https://github.com/IzakyL/blockwright) 也把 Windows 11 x64 作为候选开发平台，
 在那里跑客户端测试需要已登录的桌面和支持 OpenGL 的 GPU。请注明测试所用平台。
 
+构建 Forge 预览版需要同时安装 JDK 17 和 21。首次在仓库根目录运行
+`./gradlew -p forge1201 check collectJars`，后续加上 `--offline`。两个 jar 输出到
+`forge1201/build/libs/`。预览版使用独立世界，暂不支持跨版本升级存档。
+
+联测前，按照支持 Forge 的 Blockwright 仓库中 CONTRIBUTING.md 的说明构建开发包。
+将 `BLOCKWRIGHT_ROOT` 指向该工作区，并把 JDK 17 放在 PATH 首位。接受 Minecraft EULA 后，
+运行 `npm run test:forge` 验证搬运途中存档和读档，运行 `xvfb-run -a npm run test:forge:client`
+验证殖民书操作。两者都使用 [Forge 配置](../blockwright-forge.toml)。
+
 ## 验证修改
 
 无需启动 Minecraft 的检查：

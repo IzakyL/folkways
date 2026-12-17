@@ -37,6 +37,15 @@ CI runs on Linux x64. [Blockwright](https://github.com/IzakyL/blockwright) also 
 development candidate, where client tests need a logged-in desktop with an OpenGL-capable GPU. Say which platform you
 tested on.
 
+For the Forge preview, install JDK 17 alongside JDK 21. From the repository root run
+`./gradlew -p forge1201 check collectJars` once, then add `--offline` on later builds. The two jars
+are in `forge1201/build/libs/`. The preview uses a separate world and has no cross-version upgrade path.
+
+For the live tests, build the Forge-enabled Blockwright development bundle as described in its
+CONTRIBUTING.md. Set `BLOCKWRIGHT_ROOT` to that checkout and put JDK 17 first on PATH.
+After accepting the Minecraft EULA, run `npm run test:forge` for a save and reload during hauling
+and `xvfb-run -a npm run test:forge:client` for the Colony Book. Both load [the Forge configuration](../blockwright-forge.toml).
+
 ## Validation
 
 Checks that do not launch Minecraft:

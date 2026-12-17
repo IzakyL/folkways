@@ -12,6 +12,13 @@ Folkways is a colony mod for **Minecraft 1.21.1** on **NeoForge**. Found a colon
 mark its blocks and work areas, and rank each resident's trades. The colony plans
 what to fetch, make, haul and build to keep the settlement running.
 
+**Forge 1.20.1 preview** — This branch also builds a small Core and Vanilla preview for Forge 47.4.10
+and Java 17. Use both Forge jars in a fresh world. Craft the Colony Book from one book and use it in the air to
+found a colony. Left-click chests or barrels to register them. Hold the desired stack in your off hand and use
+the book on the destination to set its target. Use the book on a bed to recruit a hauler. The preview has its
+own save data and no colony panel, other professions or third-party integrations. The rest of this guide
+describes NeoForge. See [development setup](docs/CONTRIBUTING.md#development-setup).
+
 **Pre-release:** saves, data pack formats and the Java API may change between
 versions. Back up your world before trying a nightly build.
 

@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { defineTask, javaTask, launchPair, minecraft, player, tick, world } from "./blockwright.mjs";
+
+const inspect = defineTask({
+  name: "folkways.forge.stock",
+  side: "server",
+  source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.colony.api.Colonies", "net.minecraft.core.BlockPos"],
+    body: `
+var pos = new BlockPos(1, -60, 1);
+var colony = Colonies.get(ctx.server().overworld()).nearest(pos).orElseThrow();
+if (!colony.chests().contains(pos)) return -1;
+return colony.target(pos).getCount();
+`,
+  }),
+});
+
+const agentMod = process.env.FORGE_AGENT;
+const id = randomUUID();
+const pair = await launchPair({
+  config: "blockwright-forge.toml",
+  loader: "forge",
+  server: { agentMod, instance: `book-server-${id}` },
+  client: { agentMod, instance: `book-client-${id}` },
+});
+try {
+  const mc = minecraft(pair);
+  const { server, client } = mc;
+  await world.command(server, [
+    "tp @p 1.5 -60 3.5",
+    "setblock 1 -60 1 minecraft:barrel",
+    "item replace entity @p weapon.mainhand with folkways_core:colony_book",
+  ]);
+  await tick.sprint(server, 10);
+  await client.settle({ barrier: true });
+  assert.equal((await player.useItem(client)).consumed, true);
+  assert.equal(await server.run(inspect), -1);
+  const barrel = { x: 1, y: -60, z: 1 };
+  await player.clickBlock(mc, barrel, { face: "south", button: "left" });
+  await client.settle({ barrier: true });
+  assert.equal(await server.run(inspect), 0);
+  await world.command(server, "item replace entity @p weapon.offhand with minecraft:bread 5");
+  await client.settle({ barrier: true });
+  await player.useBlock(client, barrel, { face: "south" });
+  assert.equal(await server.run(inspect), 5);
+  await world.command(server, [
+    "item replace entity @p weapon.offhand with minecraft:air",
+    "item replace entity @p weapon.mainhand with minecraft:red_bed",
+    "setblock 3 -61 2 minecraft:stone",
+    "setblock 3 -61 1 minecraft:stone",
+  ]);
+  await client.settle({ barrier: true });
+  await tick.step(server, 3);
+  assert.equal((await player.useBlock(client, { x: 3, y: -61, z: 2 })).consumed, true);
+  await world.command(server, [
+    "execute if block 3 -60 2 minecraft:red_bed",
+    "item replace entity @p weapon.mainhand with folkways_core:colony_book",
+  ]);
+  await client.settle({ barrier: true });
+  const bed = { x: 3, y: -60, z: 2 };
+  await player.useBlock(client, bed);
+  await tick.sprint(server, 10);
+  await player.useBlock(client, bed);
+  const recruits = await world.command(server, "execute if entity @e[type=folkways_vanilla:resident]");
+  assert.equal(recruits.resultCode, 1);
+  console.log("Colony Book founding, registration, stocking and bed recruitment passed");
+} finally {
+  await pair.close();
+}

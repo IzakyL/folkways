@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
+import { defineTask, javaTask } from "./blockwright.mjs";
 
 const items = defineTask({
   name: "folkways.forge.items",

@@ -1,0 +1,52 @@
+plugins {
+    id "net.neoforged.moddev.legacyforge" version "2.0.141" apply false
+}
+
+def release = new Properties()
+file("../gradle.properties").withInputStream { release.load(it) }
+
+subprojects {
+    apply plugin: "java-library"
+    apply plugin: "net.neoforged.moddev.legacyforge"
+
+    group = release.maven_group
+    version = release.mod_version
+    base.archivesName = "folkways-${name}-forge-1.20.1"
+    java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+    tasks.withType(JavaCompile).configureEach {
+        options.release = 17
+        options.encoding = "UTF-8"
+    }
+
+    legacyForge { version = "1.20.1-47.4.10" }
+    repositories {
+        mavenCentral()
+        maven { url = "https://libraries.minecraft.net/" }
+    }
+
+    def shared = rootProject.file("../mods/${name}/src/main")
+    ext.sharedJava = { pattern ->
+        compileJava.source(fileTree(new File(shared, "java")) {
+            include "io/github/izakyl/folkways/${project.name}/${pattern}"
+        })
+    }
+    processResources {
+        filesMatching("META-INF/mods.toml") {
+            expand(version: project.version)
+        }
+        from(new File(shared, "resources")) {
+            include "assets/folkways_${project.name}/lang/*.json"
+            include "assets/folkways_core/models/item/colony_book*.json"
+            include "assets/folkways_core/textures/item/colony_book*.png"
+        }
+    }
+    dependencies {
+        testImplementation fileTree(dir: new File(gradle.gradleHomeDir, "lib"),
+            include: ["junit-4.*.jar", "hamcrest-core-*.jar"])
+    }
+}
+
+tasks.register("collectJars", Sync) {
+    subprojects.each { mod -> from(mod.tasks.named("reobfJar")) }
+    into layout.buildDirectory.dir("libs")
+}

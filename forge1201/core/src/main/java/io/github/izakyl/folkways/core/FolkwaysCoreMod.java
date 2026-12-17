@@ -19,8 +19,8 @@ public final class FolkwaysCoreMod {
     private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, ID);
     public static final RegistryObject<Item> COLONY_BOOK = ITEMS.register("colony_book", ColonyBook::new);
 
-    public FolkwaysCoreMod() {
-        ITEMS.register(FMLJavaModLoadingContext.get().getModEventBus());
+    public FolkwaysCoreMod(FMLJavaModLoadingContext context) {
+        ITEMS.register(context.getModEventBus());
         MinecraftForge.EVENT_BUS.addListener(ColonyCommands::register);
         MinecraftForge.EVENT_BUS.addListener(ColonyBook::mark);
         MinecraftForge.EVENT_BUS.addListener(ColonyBook::stock);
