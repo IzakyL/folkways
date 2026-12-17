@@ -332,13 +332,15 @@ public final class NetworkPanel {
             }
             NetworkDeviceSettings settings = side.settings();
             var before = settings.at(site());
-            var next = switch (value) {
-                case Value.Items items -> before.filtering(items.filters());
-                case Value.Bool flag -> enabled(before, key) == flag.on() ? before : before.toggled(key);
-                case Value.Text text -> before.only() == text.value().equals("folkways_core:filter/only")
-                    ? before : before.toggled("filter_mode");
-                default -> before;
-            };
+            var next = before;
+            if (value instanceof Value.Items items) {
+                next = before.filtering(items.filters());
+            } else if (value instanceof Value.Bool flag && enabled(before, key) != flag.on()) {
+                next = before.toggled(key);
+            } else if (value instanceof Value.Text text
+                    && before.only() != text.value().equals("folkways_core:filter/only")) {
+                next = before.toggled("filter_mode");
+            }
             if (!before.equals(next)) {
                 settings.set(site(), next);
                 side.changed(level.orElseThrow());

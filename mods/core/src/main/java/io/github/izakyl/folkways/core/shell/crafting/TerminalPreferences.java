@@ -55,7 +55,7 @@ public final class TerminalPreferences {
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
         event.registrar(FolkwaysCoreMod.NETWORK_VERSION).playBidirectional(Setting.TYPE, Setting.CODEC,
-            (setting, context) -> {
+            (setting, context) -> context.enqueueWork(() -> {
                 if (context.player() instanceof ServerPlayer player) {
                     if (!setting.query()) {
                         set(player, setting.visible());
@@ -64,7 +64,7 @@ public final class TerminalPreferences {
                 } else {
                     visible = setting.visible();
                 }
-            });
+            }));
     }
 
     public record Setting(boolean visible, boolean query) implements CustomPacketPayload {

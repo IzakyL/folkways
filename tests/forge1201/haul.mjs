@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { BlockwrightDriver, defineTask, javaTask, minecraft, tick, world } from "./blockwright.mjs";
 import { checkItems } from "./items.mjs";
+import { checkFacilities } from "./facilities.mjs";
 
 const instance = "haul-" + randomUUID();
 
@@ -47,9 +48,10 @@ return Ballistics.position(model, shot.aim(), shot.ticks()).distanceTo(target);
 const carrying = 'execute if entity @e[type=folkways_vanilla:resident,nbt={HandItems:[{id:"minecraft:apple",Count:4b,tag:{lot:7}}]}]';
 await run(false, async server => {
   await checkItems(server);
+  await world.command(server, ["forceload add 0 0"]);
+  await checkFacilities(server);
   assert.ok(await server.run(solve) < 1e-6);
   await world.command(server, [
-    "forceload add 0 0",
     "fill 0 -61 0 10 -61 2 minecraft:stone",
     "setblock 0 -60 0 minecraft:chest",
     "setblock 10 -60 0 minecraft:chest",
