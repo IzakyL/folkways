@@ -211,7 +211,7 @@ public final class SentryPosts implements HoldingKind, ColonyPanel {
             return "full";
         }
         DefenseControl control = DefenseControl.of(colony);
-        if (control.current(resident).isPresent() || control.reserved(resident) || control.failedWaiting(resident)) {
+        if (control.current(resident).isPresent() || control.reserved(resident) || control.squadStandby(resident)) {
             return "controlled";
         }
         if (zone.delegation().equals(STATION) && stations(level, zone).isEmpty()) {

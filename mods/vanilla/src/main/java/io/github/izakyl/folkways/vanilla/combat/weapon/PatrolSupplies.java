@@ -309,7 +309,7 @@ public final class PatrolSupplies {
             return;
         }
         DefenseControl control = DefenseControl.of(colony);
-        if (order.isEmpty() && !control.failedWaiting(body.id())
+        if (order.isEmpty() && !control.squadStandby(body.id())
             && (duty == Long.MIN_VALUE || control.reserved(body.id()))) {
             duty = 0;
             until = Long.MAX_VALUE;
@@ -484,7 +484,7 @@ public final class PatrolSupplies {
         return authority.order() != null
             ? current.orElse(null) == authority.order() && authorized(authority.order())
             : current.isEmpty()
-            && !DefenseControl.of(colony).failedWaiting(body.id())
+            && !DefenseControl.of(colony).squadStandby(body.id())
             && duties.getOrDefault(body.id(), Long.MIN_VALUE) == authority.duty()
             && level.getGameTime() <= authority.until();
     }

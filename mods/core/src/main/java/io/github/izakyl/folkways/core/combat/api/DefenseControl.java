@@ -45,7 +45,7 @@ public interface DefenseControl {
         return false;
     }
 
-    default boolean failedWaiting(UUID resident) {
+    default boolean squadStandby(UUID resident) {
         return false;
     }
 }

@@ -11,6 +11,7 @@ import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.command.combat.command.ResidentCommands;
 import io.github.izakyl.folkways.core.command.combat.control.CombatSelectionOwnership;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
+import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -19,6 +20,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
@@ -77,7 +79,11 @@ public final class UnitGroups {
                         });
                     if (!group.members.isEmpty()) {
                         group.aboard = saved.uuid("aboard").orElse(null);
-                        group.formation = formation(saved).orElse(null);
+                        formation(saved).ifPresent(value -> group.formation = value);
+                        for (Reader pod : saved.children("pods")) {
+                            pod.uuid("resident").filter(group.members::contains).ifPresent(member ->
+                                pod.uuid("vehicle").ifPresent(vehicle -> group.pods.put(member, vehicle)));
+                        }
                         groups.put(id, group);
                     }
                 });
@@ -129,33 +135,14 @@ public final class UnitGroups {
             throw new IllegalArgumentException("invalid selection route");
         }
         people.forEach(this::validate);
-        UnitGroup group = new UnitGroup(this, UUID.randomUUID());
-        people.forEach(body -> group.members.add(body.id()));
-        group.validateSelection(people, route);
-        groups.put(group.id(), group);
-        try {
+        return apply(people, group -> {
+            group.validateSelection(people, route);
             if (patrol) {
                 group.patrol(route);
             } else {
                 group.move(route.getFirst());
             }
-        } catch (IllegalArgumentException | IllegalStateException rejected) {
-            groups.remove(group.id(), group);
-            throw rejected;
-        }
-        // New handles already own only the selected residents. Closing an old handle cannot
-        // cancel its replacement, and the old group's unselected members keep their handles.
-        for (Body body : people) {
-            UnitGroup previous = membership.put(body.id(), group);
-            if (previous != null) {
-                previous.removeMember(body.id());
-                if (previous.members.isEmpty()) {
-                    groups.remove(previous.id(), previous);
-                }
-            }
-        }
-        save();
-        return group;
+        });
     }
 
     /** Point intent: the click is the logical captain, with an optional prefix followed by a cycle. */
@@ -176,12 +163,9 @@ public final class UnitGroups {
     public UnitGroup lootSelection(List<Body> residents, BlockPos first, BlockPos second, @Nullable UUID issuer) {
         requireServerThread();
         var people = selection(residents);
-        UnitGroup group = exactSelection(people).orElseThrow(() -> new IllegalArgumentException("select one squad"));
         var task = new AreaLoot(this, people.getFirst(), first, second, issuer);
         PointRoute route = task.pickup(people).orElseThrow(() -> new IllegalArgumentException("no accessible loot in area"));
-        group.startPoints(route);
-        group.loot = task;
-        return group;
+        return apply(people, group -> group.startLoot(route, task));
     }
 
     /** Each Ctrl click is committed immediately; only the exact actual squad can extend its queue. */
@@ -213,27 +197,20 @@ public final class UnitGroups {
     public UnitGroup attackSelection(List<Body> residents, Entity target, ServerPlayer commander) {
         requireServerThread();
         List<Body> people = selection(residents);
-        UnitGroup group = exactSelection(people).orElseGet(() -> detachedSelection(people));
-        boolean fresh = !groups.containsKey(group.id());
-        // ResidentCommands validates the complete target batch before replacing any old handle.
-        List<ResidentCommands.Order> attacks = commands.attack(people, target, commander);
-        if (fresh) {
-            groups.put(group.id(), group);
-        }
-        group.startAttack(attacks);
-        transfer(people, group);
-        return group;
+        return apply(people, group -> group.startAttack(commands.attack(people, target, commander)));
     }
 
     /** Stopping always ends the old command, even when no local safe assembly cells exist. */
     public UnitGroup stopSelection(List<Body> residents) {
         requireServerThread();
         List<Body> people = selection(residents);
-        UnitGroup group = exactSelection(people).orElseGet(() -> detachedSelection(people));
-        groups.putIfAbsent(group.id(), group);
-        group.stop(people);
-        transfer(people, group);
-        return group;
+        return apply(people, group -> group.stop(people));
+    }
+
+    /** Change membership only. An existing complete squad keeps its current command. */
+    public UnitGroup form(List<Body> residents) {
+        requireServerThread();
+        return apply(selection(residents), group -> {});
     }
 
     private List<Body> selection(List<Body> residents) {
@@ -255,38 +232,30 @@ public final class UnitGroups {
                     && people.stream().allMatch(body -> membership.get(body.id()) == existing));
     }
 
-    private UnitGroup detachedSelection(List<Body> people) {
-        UnitGroup group = new UnitGroup(this, UUID.randomUUID());
-        people.forEach(body -> group.members.add(body.id()));
-        return group;
-    }
-
-    private void transfer(List<Body> people, UnitGroup group) {
-        for (Body body : people) {
-            UnitGroup previous = membership.put(body.id(), group);
-            if (previous != null && previous != group) {
-                previous.removeMember(body.id());
-                if (previous.members.isEmpty()) {
-                    groups.remove(previous.id(), previous);
-                }
-            }
+    /** Transfer membership only once the entire selection has passed command validation. */
+    private UnitGroup apply(List<Body> people, Consumer<UnitGroup> action) {
+        var existing = exactSelection(people);
+        if (existing.isPresent()) {
+            action.accept(existing.get());
+            return existing.get();
         }
-        save();
-    }
-
-    private boolean startSelectionPoints(List<Body> people, PointRoute route) {
         UnitGroup group = new UnitGroup(this, UUID.randomUUID());
+        ofResident(people.getFirst().id()).ifPresent(first -> group.formation = first.formation());
         people.forEach(body -> group.members.add(body.id()));
         groups.put(group.id(), group);
         try {
-            group.startPoints(route);
-        } catch (IllegalArgumentException | IllegalStateException rejected) {
-            groups.remove(group.id(), group);
+            action.accept(group);
+        } catch (RuntimeException rejected) {
+            groups.remove(group.id());
             throw rejected;
         }
         for (Body body : people) {
             UnitGroup previous = membership.put(body.id(), group);
-            if (previous != null) {
+            if (previous != null && previous != group) {
+                UUID pod = previous.pods.get(body.id());
+                if (pod != null) {
+                    group.pods.put(body.id(), pod);
+                }
                 previous.removeMember(body.id());
                 if (previous.members.isEmpty()) {
                     groups.remove(previous.id(), previous);
@@ -294,6 +263,11 @@ public final class UnitGroups {
             }
         }
         save();
+        return group;
+    }
+
+    private boolean startSelectionPoints(List<Body> people, PointRoute route) {
+        apply(people, group -> group.startPoints(route));
         return true;
     }
 
@@ -304,19 +278,46 @@ public final class UnitGroups {
     public UnitGroup embark(List<Body> residents, UUID vehicle) {
         requireServerThread();
         List<Body> people = selection(residents);
-        Deployment.Formation formation = Optional.ofNullable(membership.get(people.getFirst().id()))
-            .map(UnitGroup::formation).orElseGet(() -> new Deployment.Formation(2));
-        UnitGroup group = exactSelection(people).orElseGet(() -> detachedSelection(people));
-        groups.putIfAbsent(group.id(), group);
-        group.embark(vehicle);
-        group.formation = formation;
-        transfer(people, group);
-        return group;
+        UnitGroup result = apply(people, group -> group.embark(vehicle));
+        save();
+        return result;
+    }
+
+    public void launch(UUID resident, UUID vehicle) {
+        ofResident(resident).ifPresent(group -> {
+            group.release();
+            group.pods.put(resident, vehicle);
+            save();
+        });
+    }
+
+    public void landed(UUID vehicle, WorldPos centre, Vec3 front) {
+        for (UnitGroup group : aboard(vehicle)) {
+            if (group.pods.values().remove(vehicle)) {
+                if (group.pods.isEmpty()) {
+                    disembarked(group, centre, front);
+                } else {
+                    save();
+                }
+            }
+        }
+    }
+
+    // A removed pod won't send a landing event. Unloaded passengers may still be flying.
+    private void checkPods(UnitGroup group) {
+        for (var entry : Map.copyOf(group.pods).entrySet()) {
+            loaded(entry.getKey()).ifPresent(body -> {
+                Entity ride = body.mob().getVehicle();
+                if (ride == null || !ride.getUUID().equals(entry.getValue()) || ride.isRemoved()) {
+                    landed(entry.getValue(), WorldSpaces.at(body.mob()), body.mob().getLookAngle());
+                }
+            });
+        }
     }
 
     public List<UnitGroup> aboard(UUID vehicle) {
         requireServerThread();
-        return groups.values().stream().filter(group -> vehicle.equals(group.aboard)).toList();
+        return groups.values().stream().filter(group -> group.vehicles().contains(vehicle)).toList();
     }
 
     /** The squad is on its feet again: it holds a line around the centre in its kept formation, or waits if it can't. */
@@ -324,7 +325,7 @@ public final class UnitGroups {
         requireGroup(group);
         Deployment.Formation formation = group.formation();
         group.aboard = null;
-        group.formation = null;
+
         Vec3 facing = new Vec3(front.x, 0, front.z);
         facing = facing.lengthSqr() < 1.0E-6 ? new Vec3(0, 0, 1) : facing.normalize();
         double half = Math.max(1, group.members.size() - 1) * formation.spacing() / 2;
@@ -334,7 +335,7 @@ public final class UnitGroups {
             group.hold(new Deployment(centre.at(BlockPos.containing(mid.subtract(sideways))),
                 centre.at(BlockPos.containing(mid.add(sideways))), facing, formation));
         } catch (IllegalArgumentException | IllegalStateException crowded) {
-            group.release();
+            group.stop(group.members.stream().map(this::loaded).flatMap(Optional::stream).toList());
         }
         save();
     }
@@ -380,14 +381,21 @@ public final class UnitGroups {
         }
         group.members.add(body.id());
         membership.put(body.id(), group);
-        group.changed = true;
+        group.memberAdded();
         save();
     }
 
     void remove(UnitGroup group, UUID resident) {
         requireGroup(group);
+        boolean lastPod = group.pods.containsKey(resident) && group.pods.size() == 1;
         group.removeMember(resident);
         membership.remove(resident, group);
+        if (group.members.isEmpty()) {
+            groups.remove(group.id());
+        } else if (lastPod) {
+            group.members.stream().map(this::loaded).flatMap(Optional::stream).findFirst().ifPresent(body ->
+                disembarked(group, WorldSpaces.at(body.mob()), body.mob().getLookAngle()));
+        }
         save();
     }
 
@@ -423,7 +431,12 @@ public final class UnitGroups {
                     remove(group, member);
                 }
             }
-            group.tick();
+            if (!group.members.isEmpty()) {
+                if (!group.pods.isEmpty()) {
+                    checkPods(group);
+                }
+                group.tick();
+            }
         }
     }
 
@@ -448,7 +461,11 @@ public final class UnitGroups {
             group -> {
                 var row = Writer.of().uuid("id", group.id()).uuids("members", group.members)
                     .uuid("aboard", Optional.ofNullable(group.aboard));
-                if (group.aboard != null && group.formation != null) {
+                if (!group.pods.isEmpty()) {
+                    row.children("pods", group.pods.entrySet(), pod ->
+                        Writer.of().uuid("resident", pod.getKey()).uuid("vehicle", pod.getValue()).tag());
+                }
+                if (!group.formation.equals(new Deployment.Formation(2))) {
                     row.decimal("spacing", (float) group.formation.spacing())
                         .integer("columns", group.formation.columns());
                 }

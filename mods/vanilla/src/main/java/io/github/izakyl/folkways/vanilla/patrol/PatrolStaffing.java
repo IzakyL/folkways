@@ -269,7 +269,7 @@ public final class PatrolStaffing {
             return restriction;
         }
         DefenseControl control = DefenseControl.of(colony);
-        if (control.current(resident).isPresent() || control.reserved(resident) || control.failedWaiting(resident)) {
+        if (control.current(resident).isPresent() || control.reserved(resident) || control.squadStandby(resident)) {
             return "controlled";
         }
         return "filled";

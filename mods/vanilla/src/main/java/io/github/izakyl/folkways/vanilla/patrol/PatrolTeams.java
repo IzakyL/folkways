@@ -229,7 +229,7 @@ final class PatrolTeams {
 
     private Optional<Team> team(UUID resident) {
         DefenseControl control = DefenseControl.of(colony);
-        if (control.current(resident).isPresent() || control.reserved(resident) || control.failedWaiting(resident)) {
+        if (control.current(resident).isPresent() || control.reserved(resident) || control.squadStandby(resident)) {
             return Optional.empty();
         }
         return PatrolStaffing.of(colony).targetOf(resident).map(teams::get);
@@ -313,7 +313,7 @@ final class PatrolTeams {
         }
         DefenseControl control = DefenseControl.of(colony);
         return response.members().stream().allMatch(member -> !control.reserved(member)
-            && !control.failedWaiting(member) && control.current(member).isEmpty()
+            && !control.squadStandby(member) && control.current(member).isEmpty()
             && PatrolStaffing.of(colony).targetOf(member).map(teams::get).orElse(null) == team)
             && response.members().stream().anyMatch(member -> {
                 for (ServerLevel level : ServerLifecycleHooks.getCurrentServer().getAllLevels()) {
@@ -384,7 +384,7 @@ final class PatrolTeams {
         Team team = found.get();
         UUID resident = worker.resident().id();
         DefenseControl control = DefenseControl.of(colony);
-        if (control.current(resident).isPresent() || control.reserved(resident) || control.failedWaiting(resident)
+        if (control.current(resident).isPresent() || control.reserved(resident) || control.squadStandby(resident)
             || PatrolSupplies.of(colony).underway(resident)) {
             return List.of();
         }
