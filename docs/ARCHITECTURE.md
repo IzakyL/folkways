@@ -132,12 +132,19 @@ live under Vanilla's `folkways/pattern/`. `BuildOrders` and `BuildSite` break a 
 recorded baseline, and a finished construction gets a damage control zone by default. `Buildings` keeps a light record
 of each finished construction for its drawing's `on_built` script, whose changes can be undone and rerun.
 
-The **Building editor** and airship editor share a full-screen overhead camera in an isolated scene.
-`DesignPreview` composes local drafts and samples district layouts on flat ground. Only the current drawing
-request can replace the preview. Temporary parts, control points, masks and the district seed live in the editor
-session's undoable state. `EditorChrome` gives both editors the top bar, notes and key card, and `EditorLayers` the
-overlays that can be switched on one at a time over the scene.
-Export writes an ordinary blueprint or a script copy. Actual construction and district growth still read the level.
+The **Building editor** and **Airship editor** share an isolated, full-screen overhead scene with draggable windows
+and switchable overlays. In the building editor, **Hierarchy** links preview shapes to the Starlark calls
+that produced them. `ShapeEdits` can change a literal or append a transform to a scope. When a call produces
+several shapes, editing that call requires selecting **Shared call**. `KnobEdits` writes parameter changes to
+their defaults. The editor explains and refuses ambiguous edits.
+
+The selected pattern and the whole design have separate source windows. **Design script** uses `instance`
+for placed parts. Scripts can join named ports with `attach` and wire selected terminals with `route`.
+The editor replays the script before saving and checks it against the preview. `DesignSource` recovers separate
+parts only when it can reproduce the source exactly, preserving custom scripts as a whole. Players can also
+export a finished blueprint. `DesignPreview` samples districts on flat ground. Only the current request can
+update the preview. District masks and seeds stay in the undo history for the session. Construction and
+district growth still read the level.
 
 When the player asks the assistant, its existing `run(script)` reads a snapshot under `client/view` and can leave
 a proposal in `client/scratch/design`. The editor checks the revision before trying the suggestion. World changes
@@ -178,9 +185,10 @@ record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // join
   all shift together, and are otherwise rerouted.
 - **Editor**: `core/build/ship/client` is a client-only editor. `ShipScene` draws the compiled ship in a dummy world
   with ports, refusals, wiring and balance as switchable layers, handles on the picked room and a ghost of the room
-  in hand, and steers its camera as `Overhead` does; `ShipEditor` fills the screen with it and keeps the room tray,
-  the room card, the checks and the mass in draggable windows. The client runs
-  the same `ShipAssemblies` logic on the synced patterns and ship styles. `ShipEditorPackets` saves the result to the
+  in hand. The camera follows the `Overhead` controls. `ShipEditor` keeps the room hierarchy, source and checks
+  in draggable windows. Starlark uses `room` for individual rooms, `attach` for joins at named
+  ports and `route` for the assembled ship and its wiring. The client runs the same `ShipAssemblies` logic on the
+  synced patterns and ship styles. `ShipEditorPackets` saves the result to the
   player's blueprint shelf, or, for a built ship, hands it to `ShipConstruction.edit`. When Sable is installed,
   `SableBalance` sums Sable's own block masses for the mass and centre of mass shown among the checks.
 - **Terminals**: completed rooms' `terminal`-labelled receivers are linked wirelessly to the nearest

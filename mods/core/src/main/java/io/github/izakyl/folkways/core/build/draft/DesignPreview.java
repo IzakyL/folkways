@@ -8,6 +8,7 @@ import io.github.izakyl.folkways.core.build.district.DistrictPlan;
 import io.github.izakyl.folkways.core.build.district.DistrictPlanner;
 import io.github.izakyl.folkways.core.build.ship.RoomPort;
 import io.github.izakyl.folkways.core.build.ship.ShipAssembly;
+import io.github.izakyl.folkways.core.build.ship.ShipNets;
 import io.github.izakyl.folkways.core.work.api.Joint;
 import it.unimi.dsi.fastutil.HashCommon;
 import java.util.ArrayList;
@@ -18,6 +19,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.nbt.CompoundTag;
@@ -73,6 +75,39 @@ public final class DesignPreview {
         var extent = Extent.of(bounds.getXSpan(), bounds.getYSpan(), bounds.getZSpan()).orElseThrow();
         var cells = routed.stream().map(cell -> new Draft.Cell(cell.at().subtract(corner), cell.state())).toList();
         return Optional.of(new Part(new Draft(extent, cells), corner));
+    }
+
+    /** Paths and cell order may change during derivation. The resulting structure must stay the same. */
+    public static boolean sameDrawing(Draft expected, Draft actual) {
+        if (!expected.extent().equals(actual.extent()) || expected.cells().size() != actual.cells().size()
+                || !expected.joints().equals(actual.joints()) || !expected.unloaded().equals(actual.unloaded())) {
+            return false;
+        }
+        Map<BlockPos, Draft.Cell> cells = new java.util.HashMap<>();
+        for (var cell : expected.cells()) {
+            cells.put(cell.offset(), cell);
+        }
+        for (var cell : actual.cells()) {
+            var other = cells.remove(cell.offset());
+            if (other == null || !other.state().equals(cell.state()) || !other.payload().equals(cell.payload())) {
+                return false;
+            }
+        }
+        return cells.isEmpty();
+    }
+
+    public record Composition(Draft draft, List<ShipAssembly.Net> nets) {
+    }
+
+    /** The same routing and overlap rules apply to a live drawing and to its Starlark replay. */
+    public static Composition compose(List<Part> parts, boolean route, Predicate<String> loaded) {
+        if (!route || parts.stream().noneMatch(part -> !part.ports().isEmpty())) {
+            return new Composition(combine(parts), List.of());
+        }
+        var nets = ShipNets.connect(parts, loaded);
+        var pieces = new ArrayList<>(parts);
+        wiring(nets).ifPresent(pieces::add);
+        return new Composition(combine(pieces), nets);
     }
 
     /** Turn the temporary pieces into a single ordinary structure, including configured blocks and glue. */

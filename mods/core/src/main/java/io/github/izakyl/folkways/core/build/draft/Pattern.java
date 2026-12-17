@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.build.draft;
 
 import io.github.izakyl.folkways.core.build.ship.RoomPort;
+import io.github.izakyl.folkways.core.build.ship.ShipAssembly;
 import io.github.izakyl.folkways.core.front.api.Schema;
 import io.github.izakyl.folkways.core.front.api.Settings;
 import io.github.izakyl.folkways.core.card.api.notice.Notice;
@@ -32,6 +33,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -57,7 +59,52 @@ import org.slf4j.LoggerFactory;
 
 public record Pattern(ResourceLocation id, Schema knobs, Face face, Set<String> accepts, List<String> phases,
         Capture capture, String detail, int grain, Object draw, Optional<String> postSource, Optional<Footprint> footprint,
-        Set<String> mounts, WayLimits wayLimits, Object ports, StarlarkCallable handles) {
+        Set<String> mounts, WayLimits wayLimits, Object ports, StarlarkCallable handles,
+        Function<ResourceLocation, Optional<String>> libraries) {
+
+    // An instance runs inside its parent's worker and deadline. Waiting on another drawing worker can
+    // deadlock when all lanes are busy. The library resolver belongs to the currently executing pattern.
+    private static final int MAX_DEPTH = 8;
+
+    private static final class Active {
+        private final Pattern pattern;
+        private final int depth;
+        private int remaining = Lattice.maxCells();
+
+        private Active(Pattern pattern, Active parent) {
+            this.pattern = pattern;
+            this.depth = parent == null ? 1 : parent.depth + 1;
+        }
+    }
+
+    private static final ThreadLocal<Active> ACTIVE = new ThreadLocal<>();
+
+    // Limit even the Java-backed drawings kept in script variables and never returned to the fitter.
+    static void reserve(int cells) {
+        Active active = ACTIVE.get();
+        if (active != null && (active.remaining -= cells) < 0) {
+            throw new IllegalArgumentException("instances exceed the drawing cell limit");
+        }
+    }
+
+    static Pattern instance(ResourceLocation id, String source) throws EvalException {
+        Active active = ACTIVE.get();
+        if (active == null || active.depth >= MAX_DEPTH) {
+            throw Starlark.errorf("instance needs a drawing and supports up to eight nested patterns");
+        }
+        var libraries = active.pattern.libraries();
+        String code = source == null ? libraries.apply(id).orElse(null) : source;
+        if (code == null) {
+            throw Starlark.errorf("unknown pattern %s", id);
+        }
+        List<String> errors = new ArrayList<>();
+        return parse(id, code, libraries, errors::add, true).orElseThrow(() ->
+            Starlark.errorf("cannot load %s: %s", id, errors.isEmpty() ? "missing draw(site)" : errors.getFirst()));
+    }
+
+    private static <T> T evaluate(ScriptRuntime runtime, Supplier<T> work) {
+        return ACTIVE.get() == null ? ScriptRuntime.result(runtime.submit(work)) : work.get();
+    }
 
     /** The constraints a path planner can satisfy before submitting a drawing. Zero means unspecified. */
     public record WayLimits(int minimum, int gradeRun, int landing, int widthMargin, int wetDepth, int wetLength) {
@@ -144,7 +191,7 @@ public record Pattern(ResourceLocation id, Schema knobs, Face face, Set<String> 
         try {
             ScriptRuntime runtime = new ScriptRuntime(profile(FolkwaysConfig.drawSeconds()));
             ScriptRuntime.Loaded loaded =
-                ScriptRuntime.result(runtime.submit(() -> {
+                evaluate(runtime, () -> {
                     runtime.checkSource(source);
                     Map<ResourceLocation, Set<String>> deferred = new LinkedHashMap<>();
                     collectPostImports(id, source, libraries, deferred, new LinkedHashSet<>());
@@ -155,7 +202,7 @@ public record Pattern(ResourceLocation id, Schema knobs, Face face, Set<String> 
                         }
                         return libraries.apply(wanted).map(Footprint::prepareSource);
                     });
-                }));
+                });
             Module module = loaded.module();
             Object drawing = module.getGlobal(DRAW);
             if (drawing == null) {
@@ -176,7 +223,7 @@ public record Pattern(ResourceLocation id, Schema knobs, Face face, Set<String> 
                 Capture.parse(module.getGlobal(CAPTURE)), detail, grain(module.getGlobal("grain"), detail), drawing,
                 module.getGlobal("on_built") == null ? Optional.empty() : Optional.of(source),
                 Optional.ofNullable((Footprint) module.getGlobal("footprint")), mounts(module.getGlobal("mounts")),
-                WayLimits.parse(module.getGlobal("way_limits")), ports, (StarlarkCallable) handles);
+                WayLimits.parse(module.getGlobal("way_limits")), ports, (StarlarkCallable) handles, libraries);
             Set<ResourceLocation> unloaded = pattern.unloaded();
             if (!unloaded.isEmpty()) {
                 LOGGER.warn("{}: needs {}, which this game has not loaded", id, unloaded);
@@ -349,7 +396,7 @@ public record Pattern(ResourceLocation id, Schema knobs, Face face, Set<String> 
             return List.of();
         }
         ScriptRuntime runtime = new ScriptRuntime(profile(FolkwaysConfig.drawSeconds()));
-        return ScriptRuntime.result(runtime.submit(() -> runtime.run(id, thread -> {
+        return evaluate(runtime, () -> runtime.run(id, thread -> {
             Derivation drawing = new Derivation(commission, area(commission.hint()), phases, face);
             Object result = Starlark.call(thread, ports, List.of(new DraftSite(drawing)), Map.of());
             if (!(result instanceof Sequence<?> sequence)) {
@@ -365,20 +412,46 @@ public record Pattern(ResourceLocation id, Schema knobs, Face face, Set<String> 
                 found.add(port);
             }
             return List.copyOf(found);
-        })));
+        }));
     }
 
     public Drawn drawOn(Commission commission) {
+        if (ACTIVE.get() != null) {
+            return run(drawingRuntime(FolkwaysConfig.drawSeconds()), commission,
+                new Derivation(commission, area(commission.hint()), phases, face));
+        }
         return Drafting.draw(this, commission).join();
+    }
+
+    /** Only a single returned ship has a unique assembly that the ship editor can edit. */
+    public ShipAssembly ship() {
+        Commission site = new Commission(new Hint.Zone(BlockPos.ZERO, BlockPos.ZERO), Chosen.defaults(knobs), 0);
+        Profile drawingProfile = profile(FolkwaysConfig.drawSeconds());
+        ScriptRuntime runtime = new ScriptRuntime(drawingProfile.withLimits(0, drawingProfile.time(), 0));
+        return ScriptRuntime.result(runtime.submit(() -> {
+            Derivation drawing = new Derivation(site, area(site.hint()), phases, face);
+            Drawn result = run(runtime, site, drawing);
+            if (result instanceof Drawn.Refused refused) {
+                throw new IllegalArgumentException(refused.why() + " " + refused.detail());
+            }
+            if (drawing.ship() == null) {
+                throw new IllegalArgumentException("draw(site) must return a single route of rooms");
+            }
+            return drawing.ship().assembly();
+        }));
+    }
+
+    private static ScriptRuntime drawingRuntime(int seconds) {
+        // Drawings retain their time limit without a step budget of their own.
+        Profile loading = profile(seconds);
+        return new ScriptRuntime(loading.withLimits(0, loading.time(), 0));
     }
 
     CompletableFuture<Drawn> submitDrawing(Commission commission, int seconds) {
         Area area = area(commission.hint());
         Commission snapshot = new Commission(commission.hint(), commission.settings(),
             commission.world().snapshot(area), commission.facing(), commission.seed(), commission.normal(), commission.anchors());
-        // Drawings retain their time limit without a step budget of their own.
-        Profile loading = profile(seconds);
-        ScriptRuntime runtime = new ScriptRuntime(loading.withLimits(0, loading.time(), 0));
+        ScriptRuntime runtime = drawingRuntime(seconds);
         return runtime.submit(() -> {
             Derivation drawing = new Derivation(snapshot, area, phases, face);
             return run(runtime, snapshot, drawing);
@@ -386,6 +459,23 @@ public record Pattern(ResourceLocation id, Schema knobs, Face face, Set<String> 
     }
 
     private Drawn run(ScriptRuntime runtime, Commission commission, Derivation drawing) {
+        Active parent = ACTIVE.get();
+        if (parent != null && parent.depth >= MAX_DEPTH) {
+            throw new IllegalArgumentException("nested drawing depth exceeded");
+        }
+        ACTIVE.set(new Active(this, parent));
+        try {
+            return drawHere(runtime, commission, drawing);
+        } finally {
+            if (parent == null) {
+                ACTIVE.remove();
+            } else {
+                ACTIVE.set(parent);
+            }
+        }
+    }
+
+    private Drawn drawHere(ScriptRuntime runtime, Commission commission, Derivation drawing) {
         if (!mounts.contains(commission.mount())) {
             return Drawn.refused(DraftRefusal.WRONG_MOUNT);
         }

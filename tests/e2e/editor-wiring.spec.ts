@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { seedInstance } from "@izakyl/blockwright-client";
 import { input, media } from "@izakyl/blockwright-minecraft";
 import { clickElement, panelElements } from "../ldlib2";
@@ -53,6 +55,13 @@ test("building editor traces generated storage cables through walls and updates 
     await expect.poll(legend).toMatch(/Refined Storage × [1-9]/);
     await press("fit");
     await media.screenshot(client, { path: testInfo.outputPath("wiring.png"), hideGui: false });
+    await press("name");
+    await input.key(client, { text: "wired" });
+    await press("program");
+    await press("program.save");
+    const file = path.join(client.instance.instanceDir, "folkways", "pattern", "wired.star");
+    await expect.poll(() => existsSync(file)).toBe(true);
+    expect(readFileSync(file, "utf8")).toContain("route([part_1, part_2])");
     await press("undo");
     await expect.poll(legend).toContain("Refined Storage × 0");
     await input.key(client, { keyCode: 88 });
