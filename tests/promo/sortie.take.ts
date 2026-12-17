@@ -16,7 +16,7 @@ import { CENSUS, DUNGEON_PACK, FOOTINGS, PACKS, PLACE, type Box, type Census } f
 import { seatSquad, stageRooms, stations, stockRooms } from "./sky-rooms";
 import { FLIGHT, stageDeckHands } from "./sky-ship";
 import { BOUNDS, SORTIE_SCENE as SCENE } from "./sky-zeppelin";
-import { GROUND, GROUNDS, GUI_SCALE, SEAT, LOOT_AREA, LOOT_TRACE, MARKS, MENUS, PICK, PODS, READ, REALMS, STEER, RIDERS, STAND, UNITS,
+import { GROUND, GROUNDS, LANDING, GUI_SCALE, SEAT, LOOT_AREA, LOOT_TRACE, MARKS, MENUS, PICK, PODS, READ, REALMS, STEER, RIDERS, STAND, UNITS,
   VIEW_GLIDE, GROUP_DIAG, fitView, hullBox, type View } from "./sky-sortie";
 
 // The sortie's body, all of it from the player's own view from above: Diorama's map of the region zooms down onto the
@@ -54,7 +54,8 @@ const GUN = { x: 17.6, z: 1.9 };
 const RACK = { x: -0.4, z: -4.1 };
 const TUBES = [-7.4, -3.4, 0.6, 4.6];
 const TUBE_Z = 5.9;
-const WINCH = { x: -7.4, z: -4.1 };
+// The basket hangs two blocks east and one north of the station.
+const BASKET = { x: -5.4, z: -5.1 };
 // The middle of the keel corridor's floor in the gondola, relative to the hull's pose.
 const DECK = { x: 0.1, y: -9.8, z: 0.9 };
 // The view's usual angle: looking north.
@@ -675,23 +676,65 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       const centre = { x: waiting.reduce((t, p) => t + p.x, 0) / waiting.length,
         z: waiting.reduce((t, p) => t + p.z, 0) / waiting.length };
       // The basket comes down near the squad on a patch of open, level ground clear of the village.
-      let drop = { x: Math.round(area.minX) - 8, z: Math.round(centre.z) };
-      search: for (const r of [4, 8, 12, 16, 20, 24, 28]) {
-        for (const [dx, dz] of [[-1, 0], [-1, -1], [-1, 1], [0, -1], [0, 1], [1, 0], [1, -1], [1, 1]]) {
-          const at = { x: Math.round(centre.x) + dx * r, z: Math.round(centre.z) + dz * r };
-          if (insideSite(at.x, at.z, 4)) continue;
-          const cells: number[][] = [];
-          for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) cells.push([at.x + i, at.z + j]);
-          const heights = await server.run(GROUNDS, { at: cells });
-          if (Math.max(...heights) - Math.min(...heights) === 0 && heights[0] <= low.y + 3) {
-            drop = at;
-            break search;
-          }
-        }
+      // Sample the ground once so we can search between the compass rays as well.
+      const cells: number[][] = [];
+      const radius = 30;
+      const width = 2 * radius + 1;
+      for (let x = -radius; x <= radius; x++) for (let z = -radius; z <= radius; z++) {
+        cells.push([Math.round(centre.x) + x, Math.round(centre.z) + z]);
       }
+      const heights = await server.run(GROUNDS, { at: cells });
+      const levelPatch = (index: number, span: number) => {
+        const [x, z] = cells[index];
+        if (heights[index] > low.y + 5) return false;
+        if (Math.abs(x - Math.round(centre.x)) > radius - 3 || Math.abs(z - Math.round(centre.z)) > radius - 3) return false;
+        for (let i = -span; i <= span; i++) for (let j = -span; j <= span; j++) {
+          if (heights[index + i * width + j] !== heights[index]) return false;
+        }
+        return true;
+      };
+      const distance = (i: number) => Math.hypot(cells[i][0] - centre.x, cells[i][1] - centre.z);
+      const nearest = cells.map((_, i) => i).sort((a, b) => distance(a) - distance(b));
+      // Keep the pickup within walking distance even when only the basket floor fits a level patch.
+      const patches = nearest.filter(i => levelPatch(i, 1));
+      const rank = (i: number) => (insideSite(cells[i][0], cells[i][1], 4) ? 2 : 0) + (levelPatch(i, 2) ? 0 : 1);
+      patches.sort((a, b) => rank(a) - rank(b));
+      const sites = patches.map(i => [cells[i][0], heights[i], cells[i][1]]);
+      const patch = patches[await server.run(LANDING, { ids: squadIds, sites })];
+      if (patch === undefined) throw new Error("No reachable level landing site near the squad");
+      const drop = { x: cells[patch][0] + .5, z: cells[patch][1] + .5 };
       run.note("drop", drop);
-      const over = { x: drop.x - WINCH.x, z: drop.z - WINCH.z };
+      const over = { x: drop.x - BASKET.x, z: drop.z - BASKET.z };
       const floor = await ground([drop.x, drop.z]);
+      // Place the ground order before the hull and basket cover the pickup point.
+      const rendezvous = { ...drop, y: floor };
+      const assemble = async () => {
+        await closeMenus();
+        await recall();
+        await sleepMs(500);
+        await press("folkways.rts.unit.move");
+        await sleepMs(300);
+        await click(await project(rendezvous));
+        await rest();
+      };
+      await clip("board", "Recall the squad and assemble at the landing site", 9, async () => {
+        await view({ focus: rendezvous, distance: 38, yaw: YAW, pitch: 68 }, 1);
+        await sleepMs(1300);
+        await assemble();
+        await sleepMs(6800);
+      });
+      for (let i = 0; i < 120; i++) {
+        const people = await people_();
+        if (people.length === SQUAD_SIZE && people.every(p => Math.abs(p.x - drop.x) < 3.4
+          && Math.abs(p.z - drop.z) < 3.4 && Math.abs(p.y - floor) <= 1)) break;
+        if (i % 30 === 0) {
+          const state = await server.run(GROUP_DIAG, { colony: colony_id, resident: squadIds[0] });
+          run.note(`approach-${i}`, state);
+          if (state.phase === "IDLE" || state.phase === "HOLDING") await assemble();
+        }
+        await advance(10);
+      }
+      run.note("rendezvous", await people_());
       await click({ x: GUI.width * .3, y: GUI.height * .72 });
       run.note("staffed", await staff());
       await clip("return", "A helm order brings the winch over the squad", 7, async () => {
@@ -716,26 +759,13 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       for (let i = 0; i < 40 && (await read("winch", 0, "lower")).state !== "Text[value=down]"; i++) await advance(20);
       const basket = (await read("winch", 0, "lower")).basket?.match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [drop.x, floor, drop.z];
       run.note("lowered", basket);
-      // Up to the basket's near edge: its floor is a contraption, which no order can name as ground.
-      const beside = { x: basket[0], y: await ground([basket[0], basket[2] + 2]), z: basket[2] + 2 };
-      await clip("board", "Box the squad and send it to the basket", 9, async () => {
-        await sleepMs(500);
+      // The winch counts nearby mobs too. Wait for the four ordered residents on the basket floor.
+      const aboardBasket = async () => {
         const people = await people_();
-        await closeMenus();
-        // Over both the squad and the basket.
-        const xs = [...people.map(p => p.x), basket[0]], zs = [...people.map(p => p.z), basket[2]];
-        const reach = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs));
-        await view({ focus: { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: beside.y,
-          z: (Math.min(...zs) + Math.max(...zs)) / 2 }, distance: Math.max(36, 24 + reach * 1.6), yaw: YAW, pitch: 48 }, 1);
-        await sleepMs(1200);
-        await recall();
-        await sleepMs(700);
-        await click(await project(beside), "right");
-        await rest();
-        await sleepMs(7000);
-      });
-      const aboardBasket = `Real[value=${SQUAD_SIZE}.0]`;
-      for (let i = 0; i < 30 && (await read("winch", 0, "raise")).riders !== aboardBasket; i++) await advance(10);
+        return people.length === SQUAD_SIZE && people.every(p => Math.abs(p.y - basket[1]) <= .5
+          && Math.abs(p.x - basket[0]) < 1.5 && Math.abs(p.z - basket[2]) < 1.5);
+      };
+      for (let i = 0; i < 120 && !(await aboardBasket()); i++) await advance(10);
       run.note("by-basket", { basket, people: await people_(), winch: await read("winch", 0, "raise") });
       await clip("raise", "The winch's menu: raise the basket with the squad aboard, all the way into the hull", 16, async () => {
         await view(hoist, .9);

@@ -215,6 +215,31 @@ return top;` }),
 });
 
 
+/** Check the walk to the landing site before the basket obstructs the ground. */
+export const LANDING = defineTask<{ ids: string[]; sites: number[][] }, number>({
+  name: "folkways.promo.sortie-landing", side: "server",
+  source: javaTask({
+    imports: ["net.minecraft.core.BlockPos", "net.minecraft.world.entity.Mob"],
+    body: `
+var args = Args.of(ctx);
+var level = ctx.server().overworld();
+var squad = new ArrayList<Mob>();
+for (var raw : args.list("ids")) squad.add((Mob) level.getEntity(UUID.fromString((String) raw)));
+int index = 0;
+for (var raw : args.list("sites")) {
+    var site = (List<?>) raw;
+    var feet = new BlockPos(((Number) site.get(0)).intValue(), ((Number) site.get(1)).intValue(),
+        ((Number) site.get(2)).intValue());
+    if (squad.stream().allMatch(member -> {
+        var path = member.getNavigation().createPath(java.util.Set.of(feet), 0);
+        return path != null && path.canReach();
+    })) return index;
+    index++;
+}
+return -1;`,
+  }),
+});
+
 /** The top of each column, as GROUND reads one. */
 export const GROUNDS = defineTask<{ at: number[][] }, number[]>({
   name: "folkways.promo.sortie-grounds", side: "server",
