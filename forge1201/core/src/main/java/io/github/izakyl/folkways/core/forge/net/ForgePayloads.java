@@ -17,7 +17,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 /** A separate packet ID and codec table per direction. Only registered play payloads can be dispatched. */
 public final class ForgePayloads {
     private static final AttributeKey<PayloadFragment.Assembly> ASSEMBLY =
-        AttributeKey.valueOf(FolkwaysCoreMod.CORE_ID + ":assembly");
+        AttributeKey.valueOf(FolkwaysCoreMod.ID + ":assembly");
     static final RegisterPayloadHandlersEvent HANDLERS = new RegisterPayloadHandlersEvent();
     static SimpleChannel channel;
 
@@ -31,7 +31,7 @@ public final class ForgePayloads {
         ModLoader.get().postEventWrapContainerInModOrder(HANDLERS);
         String versions = HANDLERS.serverbound.versions() + "/" + HANDLERS.clientbound.versions();
         String protocol = UUID.nameUUIDFromBytes(versions.getBytes(StandardCharsets.UTF_8)).toString();
-        channel = NetworkRegistry.newSimpleChannel(new ResourceLocation(FolkwaysCoreMod.CORE_ID, "play"),
+        channel = NetworkRegistry.newSimpleChannel(new ResourceLocation(FolkwaysCoreMod.ID, "play"),
             () -> protocol, protocol::equals, protocol::equals);
         channel.messageBuilder(Serverbound.class, 0, NetworkDirection.PLAY_TO_SERVER)
             .encoder((message, buffer) -> message.fragment().write(buffer))
