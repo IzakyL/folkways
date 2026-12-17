@@ -52,7 +52,8 @@ public final class UnitGroup {
         STOPPED,
         ROUTE_NO_PATH,
         ROUTE_MEMBER_BLOCKED,
-        ROUTE_TIMED_OUT
+        ROUTE_TIMED_OUT,
+        PACKS_FULL
     }
 
     private final UnitGroups owner;

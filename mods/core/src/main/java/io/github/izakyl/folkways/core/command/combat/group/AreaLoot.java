@@ -71,16 +71,20 @@ final class AreaLoot {
     private final UnitGroups owner;
     private final ServerLevel level;
     private final BoundingBox area;
+    private final BlockPos origin;
     @Nullable private final UUID issuer;
     private final Set<BlockPos> skipped = new HashSet<>();
     // A stop the squad failed to reach, and where its leader stood then: worth one more try from elsewhere.
     private final Map<BlockPos, BlockPos> unreachable = new HashMap<>();
+    private final Map<BlockPos, BlockPos> failedFootings = new HashMap<>();
     private BlockPos stop;
+    private BlockPos footing;
 
     AreaLoot(UnitGroups owner, Body leader, BlockPos first, BlockPos second, @Nullable UUID issuer) {
         this.owner = owner;
         this.issuer = issuer;
         level = (ServerLevel) leader.mob().level();
+        origin = leader.mob().blockPosition();
         area = BoundingBox.fromCorners(first, second);
         if (area.getXSpan() > UnitGroups.MAX_LOOT_SIDE || area.getYSpan() > UnitGroups.MAX_LOOT_SIDE
                 || area.getZSpan() > UnitGroups.MAX_LOOT_SIDE) {
@@ -89,28 +93,41 @@ final class AreaLoot {
     }
 
     Optional<PointRoute> pickup(List<Body> squad) {
-        boolean room = squad.stream().anyMatch(this::hasSpace);
+        boolean room = !full(squad);
         var here = squad.getFirst().mob().blockPosition();
         var candidates = new ArrayList<BlockPos>();
+        var containers = new ArrayList<BlockPos>();
+        var retry = new ArrayList<BlockPos>();
         for (int x = area.minX() >> 4; x <= area.maxX() >> 4; x++) {
             for (int z = area.minZ() >> 4; z <= area.maxZ() >> 4; z++) {
                 var chunk = level.getChunkSource().getChunkNow(x, z);
                 if (chunk == null) continue;
                 chunk.getBlockEntities().forEach((pos, entity) -> {
-                    if (area.isInside(pos) && (room && entity instanceof Container || spawner(entity))) {
+                    if (!area.isInside(pos) || skipped.contains(pos)) return;
+                    var failedAt = unreachable.get(pos);
+                    boolean deferred = failedAt != null && failedAt.closerThan(here, RETRY_FROM);
+                    if (spawner(entity)) {
+                        // Try another side even if no other stop moved us away from the failed approach.
+                        if (deferred) {
+                            retry.add(pos);
+                            return;
+                        }
                         candidates.add(pos);
+                    } else if (!deferred && room && entity instanceof Container) {
+                        containers.add(pos);
                     }
                 });
             }
         }
+        // Clear threats outward from the entry point before a chain of pickups draws the squad away.
+        candidates.sort(Comparator.comparingDouble(origin::distSqr));
+        containers.sort(Comparator.comparingDouble(here::distSqr));
+        candidates.addAll(containers);
+        candidates.addAll(retry);
         if (candidates.isEmpty()) return Optional.empty();
-        candidates.sort(Comparator.comparingDouble(here::distSqr));
         var excluded = excluded();
         for (var pos : candidates) {
-            if (skipped.contains(pos) || unreachable.containsKey(pos) && unreachable.get(pos).closerThan(here, RETRY_FROM)
-                    || source(pos, excluded).isEmpty()) {
-                continue;
-            }
+            if (source(pos, excluded).isEmpty()) continue;
             var route = approach(squad, pos);
             if (route.isPresent()) {
                 stop = pos;
@@ -178,9 +195,19 @@ final class AreaLoot {
 
     /** Set an unreachable stop aside; it gets a second route once the squad has moved well away, then no more. */
     Optional<PointRoute> skip(List<Body> squad) {
+        // A blocked formation slot does not prevent a member already in reach from mining.
+        var target = source(stop, excluded()).orElse(null);
+        if (target != null && spawner(target)) {
+            var nearby = squad.stream().filter(body -> near(body, stop)).toList();
+            if (!nearby.isEmpty()) {
+                mine(nearby, target);
+                return pickup(squad);
+            }
+        }
         if (unreachable.containsKey(stop)) {
             skipped.add(stop);
         } else {
+            failedFootings.put(stop, footing);
             unreachable.put(stop, squad.getFirst().mob().blockPosition());
         }
         return pickup(squad);
@@ -225,6 +252,10 @@ final class AreaLoot {
         loot.removeAllItems().forEach(stack -> Block.popResource(level, stop, stack));
     }
 
+    boolean full(List<Body> squad) {
+        return squad.stream().noneMatch(this::hasSpace);
+    }
+
     private boolean hasSpace(Body body) {
         var pack = body.pack();
         for (int slot = 0; slot < pack.ownCells(); slot++) {
@@ -236,16 +267,20 @@ final class AreaLoot {
     private Optional<PointRoute> approach(List<Body> squad, BlockPos at) {
         var leader = squad.getFirst().mob().blockPosition();
         // A lid can tie with the adjacent floor and pull the formation onto a nearby wall.
+        var failed = failedFootings.get(at);
         var feet = Reach.footingsAround(level, at, 2, 2).stream()
             .filter(cell -> !cell.equals(at.above()))
             .filter(cell -> Reach.inSight(level, cell, at))
-            .sorted(Comparator.comparing((BlockPos cell) -> cell.getY() > at.getY())
+            .sorted(Comparator.comparing((BlockPos cell) -> cell.equals(failed))
+                .thenComparing(cell -> cell.getY() > at.getY())
                 .thenComparingDouble(at::distSqr)
                 .thenComparingDouble(leader::distSqr))
             .limit(8).toList();
         for (var cell : feet) {
             try {
-                return Optional.of(new PointRoute(owner, squad, WorldSpaces.at(level, cell)));
+                var route = new PointRoute(owner, squad, WorldSpaces.at(level, cell));
+                footing = cell;
+                return Optional.of(route);
             } catch (IllegalArgumentException crowded) {
                 // Try another side of the target.
             }

@@ -713,6 +713,7 @@
   "folkways.rts.result.partial_failure": "部分失敗",
   "folkways.rts.result.regroup_timed_out": "集合逾時",
   "folkways.rts.result.replaced": "命令已取代",
+  "folkways.rts.result.packs_full": "小隊背包已滿",
   "folkways.rts.result.route_member_blocked": "成員受阻",
   "folkways.rts.result.route_no_path": "無可行路徑",
   "folkways.rts.result.route_timed_out": "行軍逾時",

@@ -114,7 +114,6 @@ public final class AreaLootGameTests {
         var spawner = helper.absolutePos(new BlockPos(13, 1, 12));
         level.setBlockAndUpdate(top, Blocks.CHEST.defaultBlockState());
         level.setBlockAndUpdate(floor, Blocks.BARREL.defaultBlockState());
-        level.setBlockAndUpdate(spawner, Blocks.SPAWNER.defaultBlockState());
         var chest = Containers.at(level, top).orElseThrow();
         chest.setItem(0, new ItemStack(Items.EMERALD, 2));
         var barrel = Containers.at(level, floor).orElseThrow();
@@ -124,6 +123,7 @@ public final class AreaLootGameTests {
         var squad = List.of(member);
         groups.stopSelection(squad);
         var group = groups.lootSelection(squad, top, spawner);
+        level.setBlockAndUpdate(spawner, Blocks.SPAWNER.defaultBlockState());
         var command = group.commandId();
         helper.assertValueEqual(group.pointRoute().getFirst().cell(), top.east(), "the squad targets the pillar first");
         helper.onEachTick(labor::tick);
@@ -328,12 +328,17 @@ public final class AreaLootGameTests {
         var groups = UnitGroups.of(colony);
         groups.stopSelection(squad);
         var spawner = helper.absolutePos(new BlockPos(13, 1, 11));
-        level.setBlockAndUpdate(spawner, Blocks.SPAWNER.defaultBlockState());
         var group = groups.lootSelection(squad, at, spawner);
+        // The first pickup fills both packs. The next scan must still discover both threats.
+        level.setBlockAndUpdate(spawner, Blocks.SPAWNER.defaultBlockState());
+        level.setBlockAndUpdate(spawner.west(2), Blocks.SPAWNER.defaultBlockState());
         helper.onEachTick(labor::tick);
         helper.startSequence()
             .thenWaitUntil(() -> helper.assertTrue(group.routeComplete(), "the squad finishes mining with full packs"))
             .thenExecute(() -> {
+                helper.assertValueEqual(group.endReason(), UnitGroup.EndReason.PACKS_FULL, "the squad reports full packs");
+                helper.assertTrue(group.commandId().isEmpty(), "the loot order ended");
+                helper.assertTrue(level.isEmptyBlock(spawner.west(2)), "the nearer spawner was mined");
                 helper.assertTrue(level.isEmptyBlock(spawner), "full packs did not stop the squad mining");
                 helper.assertValueEqual(packed(squad, Items.DIAMOND), 5, "one pack took the diamonds");
                 helper.assertValueEqual(packed(squad, Items.GOLD_INGOT), 3, "the other pack took the gold");

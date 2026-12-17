@@ -713,6 +713,7 @@
   "folkways.rts.result.partial_failure": "partly failed",
   "folkways.rts.result.regroup_timed_out": "regroup timed out",
   "folkways.rts.result.replaced": "order replaced",
+  "folkways.rts.result.packs_full": "all packs are full",
   "folkways.rts.result.route_member_blocked": "a member is blocked",
   "folkways.rts.result.route_no_path": "no route found",
   "folkways.rts.result.route_timed_out": "route timed out",

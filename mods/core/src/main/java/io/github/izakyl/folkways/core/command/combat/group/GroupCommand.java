@@ -112,7 +112,7 @@ final class GroupCommand {
 
     /** Open routes keep their authored history for append/cycle matching after completing the final dwell. */
     boolean routeComplete() {
-        return points != null && points.complete();
+        return endReason == EndReason.PACKS_FULL || points != null && points.complete();
     }
 
     /** One authored point command, stable across appended points and internally replaced leg handles. */
@@ -937,6 +937,10 @@ final class GroupCommand {
         AreaLoot task = loot;
         loot = null;
         if (next.isEmpty()) {
+            if (task.full(loaded())) {
+                group.endCommand(EndReason.PACKS_FULL);
+                return true;
+            }
             return false;
         }
         // Keep the same command while moving between stops.
