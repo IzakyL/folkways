@@ -762,7 +762,7 @@ public final class UnitGroupGameTests {
             .thenWaitUntil(
             () ->
                 helper.assertTrue(
-                    group.phase() == UnitGroup.Phase.FAILED,
+                    group.phase() == UnitGroup.Phase.IDLE && group.endReason() == UnitGroup.EndReason.FAILED,
                     "an unreachable formation reports a bounded failure; phase=" + group.phase()))
             .thenExecute(
             () -> {

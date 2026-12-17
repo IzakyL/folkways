@@ -128,10 +128,9 @@ public final class AreaLootGameTests {
         helper.assertValueEqual(group.pointRoute().getFirst().cell(), top.east(), "the squad targets the pillar first");
         helper.onEachTick(labor::tick);
         helper.startSequence()
-            .thenWaitUntil(() -> helper.assertTrue(group.routeComplete() || group.phase() == UnitGroup.Phase.FAILED_WAITING,
+            .thenWaitUntil(() -> helper.assertTrue(group.routeComplete(),
                 "the squad finishes looting"))
             .thenExecute(() -> {
-                helper.assertTrue(group.phase() != UnitGroup.Phase.FAILED_WAITING, "the squad skipped the pillar");
                 helper.assertValueEqual(group.commandId(), command, "the same loot order continued");
                 helper.assertValueEqual(chest.countItem(Items.EMERALD), 2, "the unreachable chest was untouched");
                 helper.assertTrue(barrel.isEmpty(), "the reachable barrel was emptied");

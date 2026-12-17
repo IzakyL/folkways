@@ -5,6 +5,7 @@ import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
@@ -59,6 +60,56 @@ public final class SquadExecutionGameTests {
     @SubscribeEvent
     public static void register(RegisterGameTestsEvent event) {
         event.register(SquadExecutionGameTests.class);
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core")
+    public static void wholeSquadKeepsItsIdentityAcrossCommandKinds(GameTestHelper helper) {
+        Fixture f = new Fixture(helper);
+        List<Body> people = f.people(2);
+        UnitGroup squad = f.groups.form(people);
+        UUID id = squad.id();
+        helper.assertTrue(squad.commandId().isEmpty() && squad.phase() == UnitGroup.Phase.IDLE
+            && people.stream().allMatch(body -> f.commands.current(body.id()).isEmpty()),
+            "forming a squad issues no orders");
+
+        UnitGroup moving = f.groups.commandSelection(people.reversed(), List.of(f.line(12)), false);
+        helper.assertValueEqual(moving.id(), id, "a move preserves the squad even with reversed selection order");
+        var move = moving.commandId().orElseThrow();
+        helper.assertTrue(f.groups.form(people) == moving && moving.commandId().orElseThrow().equals(move),
+            "forming an existing squad leaves the active command alone");
+        f.groups.commandSelectionPoints(people, List.of(f.at(16, 10)), -1, true);
+        helper.assertTrue(squad.attackMove() && !squad.commandId().orElseThrow().equals(move),
+            "attack move replaces the move on the same squad");
+
+        BlockPos chest = f.lootChest();
+        helper.assertValueEqual(f.groups.lootSelection(people, chest, chest).id(), id, "loot keeps the squad");
+        helper.assertValueEqual(f.groups.attackSelection(people, f.enemy(15, 10), f.player).id(), id,
+            "attack keeps the squad");
+        helper.assertValueEqual(f.groups.stopSelection(people).id(), id, "stop keeps the squad");
+        helper.assertTrue(people.stream().allMatch(body -> f.groups.ofResident(body.id()).orElseThrow() == squad),
+            "every resident still belongs to the original squad");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core")
+    public static void subsetLootSplitsTheSquadAndDissolveFreesOnlyTheSplitMembers(GameTestHelper helper) {
+        Fixture f = new Fixture(helper);
+        List<Body> people = f.people(3);
+        UnitGroup original = f.groups.form(people);
+        BlockPos chest = f.lootChest();
+        List<Body> subset = people.subList(0, 2);
+        UnitGroup split = f.groups.lootSelection(subset, chest, chest);
+        helper.assertTrue(!split.id().equals(original.id())
+            && split.members().equals(Set.of(people.getFirst().id(), people.get(1).id()))
+            && original.members().equals(Set.of(people.getLast().id())),
+            "only the residents given the loot order transfer to a new squad");
+        f.groups.dissolve(split);
+        helper.assertTrue(f.groups.group(split.id()).isEmpty()
+            && subset.stream().allMatch(body -> f.groups.ofResident(body.id()).isEmpty()
+                && f.commands.current(body.id()).isEmpty())
+            && f.groups.ofResident(people.getLast().id()).orElseThrow() == original,
+            "dissolving the new squad frees its residents and leaves the old squad intact");
+        helper.succeed();
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 500)
@@ -306,7 +357,7 @@ public final class SquadExecutionGameTests {
             () ->
                 helper.assertTrue(
                     group.phase() == UnitGroup.Phase.HOLDING
-                    || group.phase() == UnitGroup.Phase.FAILED_WAITING,
+                    || group.phase() == UnitGroup.Phase.IDLE,
                     "one unreachable member cannot keep any survivor attacking indefinitely"))
             .thenExecute(
             () -> {
@@ -354,9 +405,10 @@ public final class SquadExecutionGameTests {
         f.ownership.trackGroup(f.player, stopped);
         helper.assertTrue(
             stopped == group
-            && stopped.phase() == UnitGroup.Phase.FAILED_WAITING
+            && stopped.phase() == UnitGroup.Phase.IDLE
+            && stopped.commandId().isEmpty()
             && stopped.endReason() == UnitGroup.EndReason.NO_SAFE_ANCHOR,
-            "unsafe footing reports a waiting failure while accepting stop");
+            "unsafe footing ends the stop command and leaves the squad idle");
         helper.assertTrue(
             attacks.stream().allMatch(order -> order.status() == ResidentCommands.Status.RELEASED)
             && people.stream()
@@ -365,6 +417,15 @@ public final class SquadExecutionGameTests {
                 f.commands.current(body.id()).isEmpty()
                     && f.ownership.owns(f.player, body)),
             "stop always cancels pursuing handles and retains selection ownership even without assembly cells");
+        helper.assertValueEqual(stopped.members(), Set.of(people.getFirst().id(), people.getLast().id()),
+            "a failed stop retains both members");
+        for (int x = 0; x <= 5; x++) {
+            for (int z = 4; z <= 12; z++) {
+                helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
+            }
+        }
+        helper.assertTrue(f.groups.stopSelection(people) == group && group.commandId().isPresent(),
+            "the same squad accepts a new stop on solid ground");
         helper.succeed();
     }
 
@@ -540,6 +601,13 @@ public final class SquadExecutionGameTests {
             }
             ownership.select(player, people.stream().map(Body::id).toList());
             return List.copyOf(people);
+        }
+
+        BlockPos lootChest() {
+            BlockPos chest = at(12, 7).block(level);
+            level.setBlockAndUpdate(chest, Blocks.CHEST.defaultBlockState());
+            Containers.at(level, chest).orElseThrow().setItem(0, new ItemStack(Items.DIAMOND));
+            return chest;
         }
 
         Zombie enemy(int x, int z) {

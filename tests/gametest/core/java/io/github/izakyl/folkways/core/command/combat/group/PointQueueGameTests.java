@@ -362,7 +362,7 @@ public final class PointQueueGameTests {
         scene.groups.commandSelectionPoints(scene.people, List.of(replacement), -1, false);
         UnitGroup next = scene.group();
         helper.assertTrue(
-            next != original
+            next == original
             && next.pointRoute().equals(List.of(replacement))
             && next.cycleStart() == -1
             && !next.pointQueueOpen(),

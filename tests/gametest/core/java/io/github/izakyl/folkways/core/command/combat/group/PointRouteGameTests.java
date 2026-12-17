@@ -81,7 +81,7 @@ public final class PointRouteGameTests {
                             && !Reach.standingAt(body.mob().position(), order.destination().block(scene.level)))
                         .isPresent()));
                 helper.assertTrue(
-                    group.get().phase() != UnitGroup.Phase.FAILED_WAITING,
+                    group.get().phase() != UnitGroup.Phase.IDLE,
                     "open grass must not fail while members are still making progress");
             });
         helper.startSequence()
@@ -168,8 +168,8 @@ public final class PointRouteGameTests {
             .thenWaitUntil(
             () ->
                 helper.assertTrue(
-                    group.phase() == UnitGroup.Phase.FAILED_WAITING,
-                    "a blocked mandatory point must finish bounded recovery in controlled failure"))
+                    group.phase() == UnitGroup.Phase.IDLE && group.commandId().isEmpty(),
+                    "a blocked mandatory point must end the command after bounded recovery"))
             .thenExecute(
             () -> {
                 helper.assertTrue(
@@ -190,7 +190,7 @@ public final class PointRouteGameTests {
             .thenWaitUntil(
             () ->
                 helper.assertTrue(
-                    scene.group().routeComplete(), "a new nearby command replaces failure waiting"))
+                    scene.group() == group && group.routeComplete(), "the same squad completes a new nearby command"))
             .thenExecute(scene::assertAtSlots)
             .thenSucceed();
     }
