@@ -8,8 +8,6 @@ import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.vanilla.combat.Threats;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
-import io.github.izakyl.folkways.vanilla.person.mixin.ProjectileWeaponInvoker;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
@@ -209,40 +207,15 @@ final class NativeWeaponAttack implements WeaponAttack {
             switch (kind) {
                 case MELEE -> {
                     body.swing(InteractionHand.MAIN_HAND);
-                    if (MountedMelee.hit(body, target)
-                        && !actual.isEmpty()
-                        && actual.getItem().hurtEnemy(actual, target, body)) {
-                        actual.getItem().postHurtEnemy(actual, target, body);
+                    if (MountedMelee.hit(body, target) && !actual.isEmpty()) {
+                        NativeProjectiles.wear(actual, target, body);
                     }
                 }
                 case BOW -> {
                     aim(target);
-                    List<ItemStack> projectiles =
-                        ProjectileWeaponInvoker.folkways$draw(actual, body.getProjectile(actual), body);
-                    if (!projectiles.isEmpty()) {
-                        ((ProjectileWeaponInvoker) actual.getItem())
-                            .folkways$shoot(
-                            level,
-                            body,
-                            InteractionHand.MAIN_HAND,
-                            actual,
-                            projectiles,
-                            BowItem.getPowerForTime(elapsed) * 3,
-                            1,
-                            elapsed >= BowItem.MAX_DRAW_DURATION,
-                            target);
-                    }
+                    NativeProjectiles.bow(level, body, actual, elapsed, target);
                 }
-                case CROSSBOW ->
-                ((CrossbowItem) actual.getItem())
-                    .performShooting(
-                    level,
-                    body,
-                    InteractionHand.MAIN_HAND,
-                    actual,
-                    CrossbowItem.MOB_ARROW_POWER,
-                    1,
-                    target);
+                case CROSSBOW -> NativeProjectiles.crossbow(level, body, actual, target);
             }
         }
         finish();

@@ -22,7 +22,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -30,7 +29,6 @@ import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ProjectileWeaponItem;
-import net.minecraft.world.item.component.ChargedProjectiles;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.Tags;
 
@@ -79,13 +77,12 @@ public final class ResidentWeapons {
         double horizontal = offset.horizontalDistance();
         var aim = new Ballistics.Aim(Math.toDegrees(Math.atan2(offset.z, offset.x)) - 90,
             Math.toDegrees(Math.atan2(offset.y + horizontal * .2, horizontal)));
-        var charged = weapon.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY);
-        boolean firework = charged.getItems().stream().anyMatch(stack -> stack.is(Items.FIREWORK_ROCKET));
-        double speed = weapon.getItem() instanceof CrossbowItem ? CrossbowItem.MOB_ARROW_POWER : 3;
+        boolean firework = NativeProjectiles.firework(weapon);
+        double speed = weapon.getItem() instanceof CrossbowItem ? NativeProjectiles.CROSSBOW_POWER : 3;
         var flight = new Ballistics.Model(speed, firework ? 0 : .05, firework ? 1 : .99);
         var path = Trajectories.trace(level, new Trajectories.Launch(muzzle, aim, flight), to);
         return path.endsAtMark() && ShotPlanning.avoidsColony(level, colony, body, path.points(), .35,
-            charged.getItems().size() > 1 ? Math.tan(Math.toRadians(10)) : .0173, firework ? 5 : 0);
+            NativeProjectiles.multishot(weapon) ? Math.tan(Math.toRadians(10)) : .0173, firework ? 5 : 0);
     }
 
     public static void install() {

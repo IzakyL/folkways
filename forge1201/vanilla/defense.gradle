@@ -1,0 +1,65 @@
+sharedJava "damagecontrol/*.java"
+sharedJava "patrol/*.java"
+sharedJava "combat/*.java"
+fileTree(rootProject.file("../mods/vanilla/src/main/java/io/github/izakyl/folkways/vanilla/combat/weapon")) {
+    include "*.java"
+    exclude "NativeProjectiles.java"
+}.each { source -> sharedJava "combat/weapon/${source.name}" }
+
+def ward = "patrol/Wards.java"
+sharedReplaceIn ward, "net.neoforged.neoforge.event.tick.LevelTickEvent", "net.minecraftforge.event.TickEvent.LevelTickEvent"
+sharedReplaceIn ward, "LevelTickEvent.Post event", "LevelTickEvent event"
+sharedReplaceIn ward, "event.getLevel() instanceof", "event.phase == net.minecraftforge.event.TickEvent.Phase.END && event.level instanceof"
+sharedReplaceIn "patrol/PatrolCombat.java", "LivingIncomingDamageEvent", "LivingHurtEvent"
+sharedReplaceIn "combat/NativeHostility.java", "net.neoforged.fml.common.EventBusSubscriber", "net.minecraftforge.fml.common.Mod.EventBusSubscriber"
+sharedReplaceIn "combat/NativeHostility.java", "EventBusSubscriber.Bus.GAME", "EventBusSubscriber.Bus.FORGE"
+
+["patrol/PatrolContent.java", "combat/weapon/ResidentWeapons.java"].each { file ->
+    sharedReplaceIn file, "Tags.Items.MELEE_WEAPON_TOOLS", "io.github.izakyl.folkways.vanilla.combat.weapon.NativeProjectiles.MELEE"
+}
+sharedReplaceIn "combat/weapon/NativeWeaponAttack.java", "CrossbowItem.getChargeDuration(weapon(), body)", "CrossbowItem.getChargeDuration(weapon())"
+sharedReplaceIn "combat/weapon/NativeWeaponAttack.java", "actual.getUseDuration(body)", "actual.getUseDuration()"
+sharedReplaceIn "combat/weapon/NativeWeaponAttack.java", "case CROSSBOW -> NativeProjectiles.crossbow(level, body, actual, target);",
+    "case CROSSBOW -> { aim(target); NativeProjectiles.crossbow(level, body, actual, target); }"
+sharedReplaceIn "combat/weapon/ResidentWeapons.java", "ResourceLocation.withDefaultNamespace(", "new ResourceLocation("
+
+["Declaring", "Registering"].each { type ->
+    sharedReplaceIn "damagecontrol/DamageControlPlugin.java", "bus.addListener(${type}.class, ", "bus.addListener("
+}
+sharedReplaceIn "damagecontrol/*.java", "RegistryFriendlyByteBuf", "FriendlyByteBuf"
+[
+    "net.minecraft.network.codec.StreamCodec",
+    "net.minecraft.network.protocol.common.custom.CustomPacketPayload",
+    "net.neoforged.neoforge.network.PacketDistributor",
+    "net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent"
+].each { name ->
+    sharedReplaceIn "damagecontrol/*.java", "import ${name};", "import io.github.izakyl.folkways.core.forge.net.${name.tokenize('.').last()};"
+}
+
+sharedReplaceIn "combat/weapon/ResidentWeapons.java", "getAllSupportedProjectiles(stack)", "getAllSupportedProjectiles()"
+sharedReplaceIn "combat/weapon/MountedMelee.java", 'private static final ResourceLocation CHARGE = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "mounted_charge");',
+    'private static final java.util.UUID CHARGE = java.util.UUID.nameUUIDFromBytes("folkways_vanilla:mounted_charge".getBytes(java.nio.charset.StandardCharsets.UTF_8));'
+sharedReplaceIn "combat/weapon/MountedMelee.java", "new AttributeModifier(CHARGE,", 'new AttributeModifier(CHARGE, "mounted_charge",'
+sharedReplaceIn "combat/weapon/MountedMelee.java", "ADD_MULTIPLIED_TOTAL", "MULTIPLY_TOTAL"
+sharedReplaceIn "patrol/PatrolStaffing.java", "Math.clamp(", "net.minecraft.util.Mth.clamp("
+sharedReplaceIn "damagecontrol/SuppressionMethods.java", "next.addFirst(method)", "next.add(0, method)"
+["min", "max"].each { bound ->
+    sharedReplaceIn "damagecontrol/DamageControlPresence.java", "BlockPos::${bound}",
+        "(a, b) -> new BlockPos(Math.${bound}(a.getX(), b.getX()), Math.${bound}(a.getY(), b.getY()), Math.${bound}(a.getZ(), b.getZ()))"
+}
+
+// In Forge 1.20.1 horse armor uses horse inventory slot 401, not a humanoid equipment slot.
+sharedReplaceIn "combat/weapon/*.java", "horse.getItemBySlot(EquipmentSlot.BODY)", "horse.getSlot(401).get()"
+sharedReplaceIn "combat/weapon/ResidentMounts.java", "horse.setItemSlot(EquipmentSlot.BODY, armor);", "if (!horse.getSlot(401).set(armor)) { giveBack(level, body, horse, armor); continue; }"
+sharedReplaceIn "combat/weapon/ResidentMounts.java", "horse.setItemSlot(EquipmentSlot.BODY, ", "horse.getSlot(401).set("
+sharedReplaceIn "combat/weapon/MountGear.java", "AnimalArmorItem armor", "HorseArmorItem;"
+sharedReplaceIn "combat/weapon/MountGear.java", "&& armor.getBodyType() == AnimalArmorItem.BodyType.EQUESTRIAN;", ""
+sharedReplaceIn "combat/weapon/MountGear.java", "import net.minecraft.world.item.AnimalArmorItem;", "import net.minecraft.world.item.HorseArmorItem;"
+def profile = "combat/weapon/LoadoutProfile.java"
+sharedReplaceIn profile, "EquipmentSlot.Type.HUMANOID_ARMOR", "EquipmentSlot.Type.ARMOR"
+sharedReplaceIn profile, "(kind == Kind.ARMOR || kind == Kind.HORSE_ARMOR)", "(kind == Kind.ARMOR)"
+sharedReplaceIn profile, "|| kind == Kind.HORSE_ARMOR && slot.orElseThrow() != EquipmentSlot.BODY", ""
+sharedReplaceIn profile, "Optional.of(EquipmentSlot.BODY)", "Optional.empty()"
+sharedReplaceIn profile, "entry.kind() == Kind.ARMOR || entry.kind() == Kind.HORSE_ARMOR).count()", "entry.kind() == Kind.ARMOR).count()"
+sharedReplaceIn profile, "|| entries.stream().filter(entry -> entry.kind() == Kind.MOUNT).count() > 1",
+    "|| entries.stream().filter(entry -> entry.kind() == Kind.HORSE_ARMOR).count() > 1 || entries.stream().filter(entry -> entry.kind() == Kind.MOUNT).count() > 1"
