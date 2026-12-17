@@ -1,0 +1,29 @@
+{
+    "required": true,
+    "minVersion": "0.8",
+    "package": "io.github.izakyl.folkways.core.mixin",
+    "compatibilityLevel": "JAVA_17",
+    "refmap": "folkways_core.refmap.json",
+    "mixins": [
+        "BlockEntityAccessor",
+        "BlockEntityMemberMixin",
+        "LevelMixin",
+        "EntityDataAccessor",
+        "MobAccessor",
+        "GrowingPlantBlockAccess",
+        "BlockStateInterestMixin",
+        "FallingDamageMixin",
+        "FluidDamageMixin",
+        "FireDamageMixin",
+        "BlockWatchChunkCacheMixin",
+        "BlockWatchChunkMixin",
+        "BlockWatchHolderMixin",
+        "BlockWatchSectionMixin"
+    ],
+    "client": [
+        "ClientLanguageMixin"
+    ],
+    "injectors": {
+        "defaultRequire": 1
+    }
+}

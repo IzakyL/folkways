@@ -63,9 +63,8 @@ public final class StoreTransfers {
     }
 
     private static boolean admits(List<StoreRule> rules, Pull pull) {
-        return switch (pull) {
-            case Pull.Exact exact -> StoreRule.admits(rules, exact.stack());
-            case Pull.Matching matching -> StoreRule.admits(rules, matching.spec());
-        };
+        return pull instanceof Pull.Exact exact
+            ? StoreRule.admits(rules, exact.stack())
+            : StoreRule.admits(rules, ((Pull.Matching) pull).spec());
     }
 }

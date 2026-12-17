@@ -20,6 +20,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
@@ -145,15 +146,19 @@ public final class SlotPort implements ItemPort {
         SimpleContainer taken = snapshot(accessible);
         List<ItemStack> moved = new ArrayList<>();
         for (Pull pull : requested) {
-            long left = switch (pull) {
-                case Pull.Exact exact -> exact.stack().getCount();
-                case Pull.Matching matching -> matching.count();
-            };
+            long left;
+            Predicate<ItemStack> matches;
+            if (pull instanceof Pull.Exact exact) {
+                ItemStack expected = exact.stack();
+                left = expected.getCount();
+                matches = stack -> ItemStack.isSameItemSameComponents(stack, expected);
+            } else {
+                Pull.Matching matching = (Pull.Matching) pull;
+                left = matching.count();
+                matches = stack -> Goods.matches(stack, matching.spec());
+            }
             while (left > 0) {
-                ItemStack lifted = Containers.extract(taken, stack -> switch (pull) {
-                    case Pull.Exact exact -> ItemStack.isSameItemSameComponents(stack, exact.stack());
-                    case Pull.Matching matching -> Goods.matches(stack, matching.spec());
-                }, (int) Math.min(left, Integer.MAX_VALUE));
+                ItemStack lifted = Containers.extract(taken, matches, (int) Math.min(left, Integer.MAX_VALUE));
                 if (lifted.isEmpty()) {
                     return new TransferResult.Refused(TransferResult.Why.NOTHING_TO_TAKE);
                 }
@@ -199,7 +204,6 @@ public final class SlotPort implements ItemPort {
                 return container.getMaxStackSize();
             }
 
-            @Override
             public int getMaxStackSize(ItemStack stack) {
                 return container.getMaxStackSize(stack);
             }

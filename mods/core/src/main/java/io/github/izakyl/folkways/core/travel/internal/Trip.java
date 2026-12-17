@@ -66,13 +66,16 @@ public final class Trip implements Conveyance {
         if (footings.isEmpty()) {
             return Optional.empty();
         }
-        return switch (ways.get().journey(who, Feet.of(body), footings, urgency)) {
-            case Faring.Yes(Journey journey) -> following(journey, moving, footings, speed, lost, feedback);
-            case Faring.Later ignored -> Optional.of(new Trip(List.of(new Stage(
+        Faring answer = ways.get().journey(who, Feet.of(body), footings, urgency);
+        if (answer instanceof Faring.Yes yes) {
+            return following(yes.by(), moving, footings, speed, lost, feedback);
+        }
+        if (answer instanceof Faring.Later) {
+            return Optional.of(new Trip(List.of(new Stage(
                 new Awaiting(ways, who, moving, speed, lost, urgency, feedback),
                 footings, Optional.empty(), false)), feedback));
-            case Faring.No ignored -> Optional.empty();
-        };
+        }
+        return Optional.empty();
     }
 
     private static Optional<Trip> following(Journey best, Locomotion moving,
@@ -169,17 +172,18 @@ public final class Trip implements Conveyance {
         @Override
         public Going step(ServerLevel level, Mob body, Set<WorldPos> to) {
             if (resolved == null) {
-                switch (ways.get().journey(who, Feet.of(body), to, urgency)) {
-                    case Faring.Later ignored -> { return Going.UNDERWAY; }
-                    case Faring.No ignored -> { return new Going.Failed(lost); }
-                    case Faring.Yes(Journey journey) -> {
-                        resolved = following(journey, moving, to, speed, lost, feedback).orElse(null);
-                        if (resolved == null) {
-                            return new Going.Failed(lost);
-                        }
-                        resolved.setOut(level, body, to);
-                    }
+                Faring answer = ways.get().journey(who, Feet.of(body), to, urgency);
+                if (answer instanceof Faring.Later) {
+                    return Going.UNDERWAY;
                 }
+                if (!(answer instanceof Faring.Yes yes)) {
+                    return new Going.Failed(lost);
+                }
+                resolved = following(yes.by(), moving, to, speed, lost, feedback).orElse(null);
+                if (resolved == null) {
+                    return new Going.Failed(lost);
+                }
+                resolved.setOut(level, body, to);
             }
             return resolved.step(level, body, to);
         }

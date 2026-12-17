@@ -1,0 +1,65 @@
+// The item and script adapters already supply Loaded and StructurePayload.
+[
+    "BlockChanges", "BlockEntities", "BlockWatch", "ChangeCauses", "ClimbableBlocks", "Closures",
+    "CopiedIds", "EntityData", "Fields", "Footing", "FrameCopies", "HousingRooms", "Interests",
+    "Keepouts", "ObstructedPathRegion", "Reach", "Realm", "RegionalHookMetrics", "RoomUses",
+    "SpaceCriteria", "Stances", "Stand", "StandGeometry", "Structures", "StructureSnapshots",
+    "WorldPos", "WorldSpaces"
+].each { name -> sharedJava "world/api/${name}.java" }
+sharedJava "world/internal/*.java"
+
+sharedJava "inventory/api/*.java"
+sharedJava "inventory/api/port/*.java"
+[
+    "InventoryIndex", "InventorySources", "ObservationBudget", "PortHooks", "ProxyStores", "SlotObservation",
+    "SlotPort", "Stands", "StoreTransfers", "StoreWrites", "Stores"
+].each { name -> sharedJava "inventory/internal/${name}.java" }
+sharedJava "travel/**/*.java"
+
+sharedReplace "Math.clamp(", "net.minecraft.util.Mth.clamp("
+sharedReplace "trail.getLast()", "trail.get(trail.size() - 1)"
+sharedReplace "walked.getLast()", "walked.get(walked.size() - 1)"
+sharedReplace "walked.removeLast()", "walked.remove(walked.size() - 1)"
+sharedReplace "inner.getMaxStackSize(stack)", "Math.min(inner.getMaxStackSize(), stack.getMaxStackSize())"
+sharedReplace "dirtySpaces.getFirst()", "dirtySpaces.element()"
+
+sharedReplace "MobSpawnEvent.PositionCheck.Result.FAIL", "net.minecraftforge.eventbus.api.Event.Result.DENY"
+["TagsUpdatedEvent", "LevelEvent.Unload", "ChunkEvent.Unload"].each { event ->
+    sharedReplace "addListener(${event}.class, event ->", "addListener((${event} event) ->"
+}
+sharedReplace "event.canGrief()", "Griefing.allowed(event)"
+sharedReplace "snapshot.getState() != snapshot.getCurrentState()", "snapshot.getReplacedBlock() != snapshot.getCurrentBlock()"
+sharedReplace "ClipContext.Fluid.NONE, CollisionContext.empty()", "ClipContext.Fluid.NONE, null"
+sharedReplace "AABB.encapsulatingFullBlocks(from, to)", "new AABB(from).minmax(new AABB(to))"
+
+sharedReplace "net.minecraft.world.level.chunk.status.ChunkStatus", "net.minecraft.world.level.chunk.ChunkStatus"
+sharedReplace "import net.minecraft.world.level.pathfinder.PathfindingContext;", ""
+sharedReplace "PathfindingContext context = new PathfindingContext(region, walker.body());", ""
+sharedReplace "import net.minecraft.world.level.pathfinder.PathType;", "import net.minecraft.world.level.pathfinder.BlockPathTypes;"
+sharedReplace "PathType type = evaluator.getPathTypeOfMob(context,", "BlockPathTypes type = evaluator.getBlockPathType(region,"
+sharedReplace "type == PathType.OPEN", "type == BlockPathTypes.OPEN"
+
+sharedJava "mixin/BlockWatchChunkCacheMixin.java"
+sharedJava "mixin/BlockWatchChunkMixin.java"
+sharedJava "build/mixin/GrowingPlantBlockAccess.java"
+sharedReplace "core.build.mixin.GrowingPlantBlockAccess", "core.mixin.GrowingPlantBlockAccess"
+sharedJava "build/mixin/*DamageMixin.java"
+sharedReplace "package io.github.izakyl.folkways.core.build.mixin;", "package io.github.izakyl.folkways.core.mixin;"
+sharedReplace 'method = "checkBurnOut"', 'method = "tryCatchFire", remap = false'
+
+dependencies {
+    annotationProcessor "org.spongepowered:mixin:0.8.5:processor"
+}
+mixin {
+    add sourceSets.main, "folkways_core.refmap.json"
+}
+tasks.named("jar") {
+    manifest.attributes("MixinConfigs": "folkways_core.mixins.json")
+}
+
+tasks.named("compileTestJava") {
+    source(fileTree(rootProject.file("../mods/core/src/test/java")) {
+        include "io/github/izakyl/folkways/core/world/api/*.java"
+        include "io/github/izakyl/folkways/core/travel/**/*.java"
+    })
+}

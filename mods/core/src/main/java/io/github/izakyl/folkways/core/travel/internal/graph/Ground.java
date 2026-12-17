@@ -10,12 +10,11 @@ import net.minecraft.server.level.ServerLevel;
 sealed interface Ground {
 
     static Optional<Ground> of(ServerLevel level, Realm realm) {
-        return switch (realm) {
-            case Realm.Dimension dimension -> dimension.id().equals(level.dimension())
-                ? Optional.of(new Open()) : Optional.empty();
-            case Realm.Frame frame -> WorldSpaces.frame(level, frame.structure())
-                .map(space -> new Aboard(level, realm, space.storageOrigin()));
-        };
+        if (realm instanceof Realm.Dimension dimension) {
+            return dimension.id().equals(level.dimension()) ? Optional.of(new Open()) : Optional.empty();
+        }
+        return WorldSpaces.frame(level, ((Realm.Frame) realm).structure())
+            .map(space -> new Aboard(level, realm, space.storageOrigin()));
     }
 
     BlockPos toStorage(BlockPos cell);

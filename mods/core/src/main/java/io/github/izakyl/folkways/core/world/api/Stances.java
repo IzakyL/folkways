@@ -42,7 +42,7 @@ public sealed interface Stances {
     }
 
     default Set<WorldPos> cells() {
-        return this instanceof Cells(Set<WorldPos> held) ? held : Set.of();
+        return this instanceof Cells held ? held.cells() : Set.of();
     }
 
     static Optional<Stances> of(Realm realm, Collection<BlockPos> cells) {

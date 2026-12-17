@@ -18,10 +18,8 @@ import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
@@ -105,8 +103,7 @@ public final class PortHooks implements Ports.Hooks {
             ListTag verdicts = bag.getList("verdicts", Tag.TAG_COMPOUND);
             verdicts.removeIf(tag -> WorldPos.load(Reader.of((CompoundTag) tag)).filter(at::equals).isPresent());
             CompoundTag verdict = at.save();
-            verdict.put("reason", ComponentSerialization.CODEC.encodeStart(
-                level.registryAccess().createSerializationContext(NbtOps.INSTANCE), reason).getOrThrow());
+            verdict.put("reason", VerdictReasons.save(level.getServer(), reason));
             verdicts.add(verdict);
             bag.put("verdicts", verdicts);
             colony.keep(OWNER, bag);
@@ -130,9 +127,8 @@ public final class PortHooks implements Ports.Hooks {
             for (Tag tag : colony.kept(OWNER).getList("verdicts", Tag.TAG_COMPOUND)) {
                 CompoundTag verdict = (CompoundTag) tag;
                 if (WorldPos.load(Reader.of(verdict)).filter(at::equals).isPresent()) {
-                    return ComponentSerialization.CODEC.parse(
-                        server.registryAccess().createSerializationContext(NbtOps.INSTANCE), verdict.get("reason"))
-                        .result().map(reason -> new PortObservation(at, reason));
+                    return VerdictReasons.load(server, verdict.get("reason"))
+                        .map(reason -> new PortObservation(at, reason));
                 }
             }
         }

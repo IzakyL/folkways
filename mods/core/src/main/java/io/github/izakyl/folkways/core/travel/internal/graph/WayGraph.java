@@ -192,13 +192,11 @@ public final class WayGraph implements Ways {
         Faring said = Faring.NO;
         for (Map.Entry<ResourceLocation, Sort> kind : sorts.entrySet()) {
             Faring answer = fromAnyFoot(kind.getKey(), kind.getValue(), goals);
-            switch (answer) {
-                case Faring.Yes ignored -> {
-                    return answer;
-                }
-                case Faring.Later ignored -> said = Faring.LATER;
-                case Faring.No ignored -> {
-                }
+            if (answer instanceof Faring.Yes) {
+                return answer;
+            }
+            if (answer instanceof Faring.Later) {
+                said = Faring.LATER;
             }
         }
         return said;
@@ -274,17 +272,13 @@ public final class WayGraph implements Ways {
         Asker quiet = new Asker(kind, Urgency.CHECKING, false);
         for (WorldPos foot : standing) {
             Faring answer = fare(quiet, sort, foot, goals);
-            switch (answer) {
-                case Faring.Yes ignored -> {
-                    return answer;
-                }
-                case Faring.Later ignored -> {
-                    said = Faring.LATER;
-                    if (waiting == null) {
-                        waiting = foot;
-                    }
-                }
-                case Faring.No ignored -> {
+            if (answer instanceof Faring.Yes) {
+                return answer;
+            }
+            if (answer instanceof Faring.Later) {
+                said = Faring.LATER;
+                if (waiting == null) {
+                    waiting = foot;
                 }
             }
         }
@@ -393,7 +387,8 @@ public final class WayGraph implements Ways {
             WorldPos start = leaving ? web.cellAt(chosen) : from;
             WorldPos end = closedAt(goal) ? web.cellAt(field.goal(chosen)) : goal;
             Faring answer = direct(new Asker(asker.kind(), asker.urgency(), asker.noting()), sort, start, Set.of(end));
-            if (answer instanceof Faring.Yes(Journey by)) {
+            if (answer instanceof Faring.Yes yes) {
+                Journey by = yes.by();
                 long extra = (long) walk(from, Set.of(start)) + walk(end, Set.of(goal));
                 long ticks = (long) by.ticks() + extra;
                 if (ticks < least) {

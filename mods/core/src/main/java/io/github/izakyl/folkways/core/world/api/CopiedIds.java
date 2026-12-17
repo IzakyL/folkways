@@ -44,32 +44,33 @@ public final class CopiedIds {
     }
 
     private Tag retag(Tag tag) {
-        return switch (tag) {
-            case CompoundTag compound -> {
-                CompoundTag copy = new CompoundTag();
-                for (String key : compound.getAllKeys()) {
-                    copy.put(key, retag(compound.get(key)));
-                }
-                for (String key : List.copyOf(copy.getAllKeys())) {
-                    if (key.endsWith("Most") && copy.get(key) instanceof LongTag most
-                            && copy.get(key.substring(0, key.length() - 4) + "Least") instanceof LongTag least) {
-                        UUID mapped = of(new UUID(most.getAsLong(), least.getAsLong()));
-                        copy.putLong(key, mapped.getMostSignificantBits());
-                        copy.putLong(key.substring(0, key.length() - 4) + "Least", mapped.getLeastSignificantBits());
-                    }
-                }
-                yield copy;
+        if (tag instanceof CompoundTag compound) {
+            CompoundTag copy = new CompoundTag();
+            for (String key : compound.getAllKeys()) {
+                copy.put(key, retag(compound.get(key)));
             }
-            case ListTag list -> {
-                ListTag copy = new ListTag();
-                list.forEach(element -> copy.add(retag(element)));
-                yield copy;
+            for (String key : List.copyOf(copy.getAllKeys())) {
+                if (key.endsWith("Most") && copy.get(key) instanceof LongTag most
+                        && copy.get(key.substring(0, key.length() - 4) + "Least") instanceof LongTag least) {
+                    UUID mapped = of(new UUID(most.getAsLong(), least.getAsLong()));
+                    copy.putLong(key, mapped.getMostSignificantBits());
+                    copy.putLong(key.substring(0, key.length() - 4) + "Least", mapped.getLeastSignificantBits());
+                }
             }
-            case IntArrayTag array when array.size() == 4 -> NbtUtils.createUUID(of(NbtUtils.loadUUID(array)));
-            case StringTag text -> uuid(text.getAsString()).map(id -> (Tag) StringTag.valueOf(of(id).toString()))
-                .orElse(text);
-            default -> tag.copy();
-        };
+            return copy;
+        }
+        if (tag instanceof ListTag list) {
+            ListTag copy = new ListTag();
+            list.forEach(element -> copy.add(retag(element)));
+            return copy;
+        }
+        if (tag instanceof IntArrayTag array && array.size() == 4) {
+            return NbtUtils.createUUID(of(NbtUtils.loadUUID(array)));
+        }
+        if (tag instanceof StringTag text) {
+            return uuid(text.getAsString()).map(id -> (Tag) StringTag.valueOf(of(id).toString())).orElse(text);
+        }
+        return tag.copy();
     }
 
     private static Optional<UUID> uuid(String text) {

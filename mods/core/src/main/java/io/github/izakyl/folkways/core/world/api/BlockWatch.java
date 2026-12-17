@@ -19,7 +19,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.TagsUpdatedEvent;
@@ -454,10 +453,7 @@ public final class BlockWatch {
         if (holder == null) {
             return null;
         }
-        if (holder.currentlyLoading != null) {
-            return holder.currentlyLoading;
-        }
-        return holder.getChunkIfPresent(ChunkStatus.FULL) instanceof LevelChunk chunk ? chunk : null;
+        return WatchedChunks.full(holder);
     }
 
     private static void attach(Section section, LevelChunk chunk) {

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.world.api;
 
+import com.google.common.base.Suppliers;
 import io.github.izakyl.folkways.core.base.Published;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -12,6 +13,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -37,7 +39,7 @@ public final class Fields {
 
     public static final Kind COMFORT = new Kind("comfort", -4, 4, 0x49c46a);
     public static final Kind SAFETY = new Kind("safety", 0, 4, 0x58a8ef);
-    private static final Map<Kind, Map<Integer, TagKey<Block>>> TAGS = new HashMap<>();
+    private static final Map<Kind, Supplier<Map<Integer, TagKey<Block>>>> TAGS = new HashMap<>();
     static final long FIELD_INTEREST = Interests.register("field_source",
         state -> TAGS.keySet().stream().anyMatch(kind -> strength(kind, state) != 0));
     private static final Map<String, Kind> KINDS = new LinkedHashMap<>();
@@ -49,10 +51,15 @@ public final class Fields {
     private static final Published<Source> PUBLISHED = new Published<>();
     private static final Map<ServerLevel, Map<BlockPos, Set<BlockPos>>> ROOMS = new WeakHashMap<>();
     private static final Map<ServerLevel, Cache> CACHES = new WeakHashMap<>();
-    private static final TagKey<Block> WORKSTATIONS = TagKey.create(Registries.BLOCK,
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "field/noisy_workstations"));
-    private static final Set<EntityType<?>> PASTURE = Set.of(EntityType.COW, EntityType.SHEEP,
-        EntityType.PIG, EntityType.CHICKEN, EntityType.HORSE);
+
+    // Field arithmetic and registration can run before the game's registries are bootstrapped.
+    private static final class Sources {
+        private static final TagKey<Block> WORKSTATIONS = TagKey.create(Registries.BLOCK,
+            ResourceLocation.fromNamespaceAndPath("folkways_core", "field/noisy_workstations"));
+        private static final Set<EntityType<?>> PASTURE = Set.of(EntityType.COW, EntityType.SHEEP,
+            EntityType.PIG, EntityType.CHICKEN, EntityType.HORSE);
+    }
+
     private record Noise(BlockPos at) { }
     private record Animals(long until, List<BlockPos> positions) { }
     private static final int SCAN_BUDGET = 128;
@@ -124,6 +131,10 @@ public final class Fields {
         if (kind.min() > kind.max() || KINDS.putIfAbsent(kind.name(), kind) != null) {
             throw new IllegalArgumentException("Invalid or duplicate field: " + kind.name());
         }
+        TAGS.put(kind, Suppliers.memoize(() -> tags(kind)));
+    }
+
+    private static Map<Integer, TagKey<Block>> tags(Kind kind) {
         Map<Integer, TagKey<Block>> tags = new LinkedHashMap<>();
         for (int strength = -4; strength <= 4; strength++) {
             if (strength != 0) {
@@ -131,7 +142,7 @@ public final class Fields {
                     ResourceLocation.fromNamespaceAndPath("folkways_core", "field/" + kind.name() + "/" + strength)));
             }
         }
-        TAGS.put(kind, tags);
+        return tags;
     }
 
     public static boolean sheltered(ServerLevel level, BlockPos at) {
@@ -144,7 +155,7 @@ public final class Fields {
     }
 
     public static void workCompleted(ServerLevel level, BlockPos at) {
-        if (level.getBlockState(at).is(WORKSTATIONS)) {
+        if (level.getBlockState(at).is(Sources.WORKSTATIONS)) {
             long now = level.getGameTime();
             event(level, new Noise(at.immutable()), new Source(COMFORT, at.immutable(), -2, 6, now, now + 1200, true));
         }
@@ -362,7 +373,7 @@ public final class Fields {
             BlockPos start = new BlockPos(section.getX() << 4, section.getY() << 4, section.getZ() << 4);
             AABB bounds = new AABB(start).expandTowards(15, 15, 15).inflate(8);
             List<BlockPos> positions = level.getEntitiesOfClass(Animal.class, bounds,
-                animal -> animal.isAlive() && PASTURE.contains(animal.getType())).stream()
+                animal -> animal.isAlive() && Sources.PASTURE.contains(animal.getType())).stream()
                 .map(Animal::blockPosition).toList();
             animals = new Animals(now + 100, positions);
             cache.animals.put(section, animals);
@@ -420,7 +431,7 @@ public final class Fields {
         BlockPos at = cells.stream().filter(pos -> level.getBlockState(pos).isAir())
             .min(Comparator.<BlockPos>comparingDouble(center::distSqr).thenComparing(Comparator.naturalOrder()))
             .orElse(cells.stream().findFirst().orElse(BlockPos.ZERO));
-        for (var entry : TAGS.get(COMFORT).entrySet()) {
+        for (var entry : TAGS.get(COMFORT).get().entrySet()) {
             if (entry.getKey() <= 0) {
                 continue;
             }
@@ -560,7 +571,7 @@ public final class Fields {
     }
 
     private static int strength(Kind kind, BlockState state) {
-        for (var entry : TAGS.get(kind).entrySet()) {
+        for (var entry : TAGS.get(kind).get().entrySet()) {
             if (state.is(entry.getValue())) {
                 return entry.getKey();
             }

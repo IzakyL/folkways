@@ -214,18 +214,23 @@ public final class StoreAccess {
     }
 
     private static Component reason(TransformHint hint) {
-        return switch (hint) {
-            case TransformHint.Discard discard -> Component.translatable(switch (discard.mode()) {
+        if (hint instanceof TransformHint.Discard discard) {
+            return Component.translatable(switch (discard.mode()) {
                 case UPGRADE -> "folkways.storage.unusable.void";
                 case NETWORK_EXCESS -> "folkways.rs2.voiding";
             });
-            case TransformHint.Convert ignored -> Component.translatable("folkways.storage.unusable.compacting");
-            case TransformHint.Compacting ignored -> Component.translatable("folkways.storage.unusable.compacting");
-            case TransformHint.Conversion ignored -> Component.translatable("folkways.storage.unusable.conversion");
-            case TransformHint.Source ignored -> Component.translatable("folkways.storage.unusable.infinite");
-            case TransformHint.UnknownUpgrade unknown -> Component.translatable("folkways.storage.unusable.upgrade",
-                unknown.upgrade().getHoverName());
-        };
+        }
+        if (hint instanceof TransformHint.Convert || hint instanceof TransformHint.Compacting) {
+            return Component.translatable("folkways.storage.unusable.compacting");
+        }
+        if (hint instanceof TransformHint.Conversion) {
+            return Component.translatable("folkways.storage.unusable.conversion");
+        }
+        if (hint instanceof TransformHint.Source) {
+            return Component.translatable("folkways.storage.unusable.infinite");
+        }
+        var unknown = (TransformHint.UnknownUpgrade) hint;
+        return Component.translatable("folkways.storage.unusable.upgrade", unknown.upgrade().getHoverName());
     }
 
     /** Read visible stock for the panel, including readable controls with unavailable writes. */

@@ -116,11 +116,10 @@ public final class Stores {
 
     // The container itself, beneath whatever view of it the rules gave.
     public static Container inner(Container container) {
-        return switch (container) {
-            case Kept kept -> inner(kept.inner());
-            case Watched watched -> inner(watched.inner());
-            default -> container;
-        };
+        if (container instanceof Kept kept) {
+            return inner(kept.inner());
+        }
+        return container instanceof Watched watched ? inner(watched.inner()) : container;
     }
 
     static Optional<Container> window(Container container, Optional<SlotWindow> window) {
@@ -197,7 +196,6 @@ public final class Stores {
             return inner.getMaxStackSize();
         }
 
-        @Override
         public int getMaxStackSize(ItemStack stack) {
             return inner.getMaxStackSize(stack);
         }
@@ -273,7 +271,6 @@ public final class Stores {
             return inner.getMaxStackSize();
         }
 
-        @Override
         public int getMaxStackSize(ItemStack stack) {
             return inner.getMaxStackSize(stack);
         }
