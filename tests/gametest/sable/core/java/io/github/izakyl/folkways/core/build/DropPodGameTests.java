@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
+import io.github.izakyl.folkways.core.command.combat.group.UnitGroup;
 import io.github.izakyl.folkways.core.command.combat.group.UnitGroups;
 import io.github.izakyl.folkways.core.facility.api.Controls;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
@@ -11,6 +12,7 @@ import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.util.List;
+import java.util.Set;
 import java.util.LinkedHashMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -336,6 +338,46 @@ public final class DropPodGameTests {
                     helper.assertTrue(rig.pod().liftOffset(0) == 0, "platform returns to ground level");
                     assertStanding(helper, rig.pod(), rider);
                     helper.assertTrue(groups.ofResident(rider.getUUID()).orElseThrow() == squad, "original squad retained");
+                }).thenSucceed();
+        });
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 120)
+    public static void squadFormsUpAfterTheLastPodUnloads(GameTestHelper helper) {
+        var rig = landingRig(helper, 244);
+        var secondGate = rig.deck().stored(rig.deck().deck().east(2).below());
+        var gate = tube(rig.level(), secondGate);
+        var second = load(helper, secondGate);
+        var colony = colony(helper);
+        var firstRider = resident(helper, colony, rig.pod().position());
+        var secondRider = resident(helper, colony, second.position());
+        board(helper, rig.pod(), firstRider);
+        board(helper, second, secondRider);
+        var groups = UnitGroups.of(colony);
+        var squad = groups.form(List.of(firstRider, secondRider));
+        var id = squad.id();
+        helper.runAtTickTime(10, () -> {
+            rig.launch(helper);
+            helper.startSequence().thenWaitUntil(() -> helper.assertTrue(rig.pod().landed(), "first impact"))
+                .thenExecute(() -> {
+                    gate.fire();
+                    helper.assertTrue(squad.vehicles().equals(Set.of(rig.pod().getUUID(), second.getUUID())),
+                        "both pods carry the same squad");
+                }).thenWaitUntil(() -> assertStanding(helper, rig.pod(), firstRider))
+                .thenExecute(() -> {
+                    helper.assertTrue(squad.vehicles().equals(Set.of(second.getUUID())), "waiting for second rider");
+                    helper.assertTrue(squad.destinations().isEmpty(), "no premature deployment");
+                }).thenWaitUntil(() -> assertStanding(helper, second, secondRider))
+                .thenExecute(() -> {
+                    for (var rider : List.of(firstRider, secondRider)) {
+                        helper.assertTrue(groups.ofResident(rider.getUUID()).orElseThrow().id().equals(id),
+                            "same squad after landing");
+                    }
+                    helper.assertTrue(squad.vehicles().isEmpty(), "both seats released");
+                    helper.assertTrue(squad.phase() == UnitGroup.Phase.LINE || squad.phase() == UnitGroup.Phase.HOLDING,
+                        "forming a line after landing: " + squad.phase());
+                    helper.assertTrue(squad.destinations().size() == 2 && squad.destinations().values().stream()
+                        .allMatch(at -> at.cell().closerThan(rig.floor(), 9)), "both slots near landing site");
                 }).thenSucceed();
         });
     }

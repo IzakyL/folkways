@@ -49,10 +49,19 @@ public final class CrewSelection {
         UnitGroups.of(colony).embark(squad, vehicle.getUUID());
     }
 
+    /** A single-seat launcher takes one member along without splitting their squad. */
+    public static void launch(Colony colony, UUID resident, UUID vehicle) {
+        UnitGroups.of(colony).launch(resident, vehicle);
+    }
+
+    /** Only the final pod to release its passenger starts a new deployment. */
+    public static void landed(Colony colony, UUID vehicle, WorldPos centre, Vec3 front) {
+        UnitGroups.of(colony).landed(vehicle, centre, front);
+    }
+
     /** Whether the resident rides with a squad embarked on the vehicle. */
     public static boolean embarked(Colony colony, UUID resident, UUID vehicle) {
-        return UnitGroups.of(colony).ofResident(resident).flatMap(UnitGroup::aboard).filter(vehicle::equals)
-            .isPresent();
+        return UnitGroups.of(colony).ofResident(resident).filter(group -> group.vehicles().contains(vehicle)).isPresent();
     }
 
     public static List<UnitGroup> aboard(Colony colony, UUID vehicle) {

@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.combat.api.CampSites;
 import io.github.izakyl.folkways.core.combat.api.ColonyDamage;
+import io.github.izakyl.folkways.core.command.api.CrewSelection;
 import io.github.izakyl.folkways.core.inventory.api.InventoryFeedback;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -278,6 +279,11 @@ public final class DropPodEntity extends Entity {
             rider.teleportTo(beside.x, beside.y, beside.z);
             rider.setDeltaMovement(Vec3.ZERO);
             rider.fallDistance = 0;
+            if (landed() && colony != null && kind() == PodBlock.Kind.CREW) {
+                Vec3 front = Vec3.atLowerCornerOf(facing().getNormal());
+                Colonies.of(server.getServer(), colony).ifPresent(owner ->
+                    CrewSelection.landed(owner, getUUID(), WorldSpaces.at(rider), front));
+            }
         }
     }
 
@@ -290,10 +296,18 @@ public final class DropPodEntity extends Entity {
     }
 
     public void launch(Vec3 start, Vec3 velocity, WorldPos gate) {
-        colony = getFirstPassenger() == null ? colony : Bodies.colonyOf(getFirstPassenger()).orElse(colony);
+        Entity rider = getFirstPassenger();
+        if (rider != null) {
+            rider.fallDistance = 0;
+            colony = Bodies.colonyOf(rider).orElse(colony);
+            // Residents may have formed their squad after boarding the docked pods.
+            if (level() instanceof ServerLevel server && colony != null && kind() == PodBlock.Kind.CREW) {
+                Colonies.of(server.getServer(), colony).ifPresent(owner ->
+                    CrewSelection.launch(owner, rider.getUUID(), getUUID()));
+            }
+        }
         launchGate = gate;
         setPos(start);
-        if (getFirstPassenger() != null) getFirstPassenger().fallDistance = 0;
         setDeltaMovement(velocity);
         entityData.set(PHASE, 1);
         anchor = null;
