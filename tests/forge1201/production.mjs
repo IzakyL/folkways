@@ -1,6 +1,34 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { BlockwrightDriver, minecraft, tick, world } from "./blockwright.mjs";
+import { BlockwrightDriver, defineTask, javaTask, minecraft, tick, world } from "./blockwright.mjs";
+
+const order = defineTask({
+  name: "folkways.forge.production.order",
+  side: "server",
+  source: javaTask({
+    imports: [
+      "io.github.izakyl.folkways.core.colony.api.Claimed",
+      "io.github.izakyl.folkways.core.colony.api.Colonies",
+      "io.github.izakyl.folkways.core.item.api.ItemSpec",
+      "io.github.izakyl.folkways.core.world.api.WorldPos",
+      "io.github.izakyl.folkways.vanilla.orders.Orders",
+      "io.github.izakyl.folkways.vanilla.wares.WaresContent",
+      "net.minecraft.core.BlockPos",
+      "net.minecraft.world.item.Items",
+    ],
+    body: `
+var level = ctx.server().overworld();
+var home = Colonies.all(ctx.server()).get(0);
+var input = WorldPos.of(level, new BlockPos(2, -60, 2));
+var output = WorldPos.of(level, new BlockPos(7, -60, 2));
+var table = WorldPos.of(level, new BlockPos(2, -60, 3));
+home.hold(WaresContent.STORE, new Claimed.Block(input)).orElseThrow();
+home.hold(WaresContent.STORE, new Claimed.Block(output)).orElseThrow();
+home.hold(WaresContent.STATION, new Claimed.Block(table)).orElseThrow();
+return !Orders.keep(home, level, output, ItemSpec.of(Items.STICK), 4).refused();
+`,
+  }),
+});
 
 const driver = new BlockwrightDriver();
 let game;
@@ -129,6 +157,27 @@ try {
     'execute if data block 7 -60 2 Items[{id:"minecraft:gold_ingot",Count:3b}]',
     'execute if data block 2 -60 5 {generated:{"minecraft:gold_ingot":3L}}',
   );
+
+  // Start with new stores under the shared planner. No Forge stock targets or workshops remain.
+  await command(
+    "folkways unregister 2 -60 2",
+    "folkways unregister 7 -60 2",
+    "folkways unworkshop 2 -60 3",
+    "folkways unworkshop 3 -60 3",
+    "folkways unworkshop 4 -60 3",
+    "folkways unworkshop 2 -60 4",
+    "folkways unworkshop 2 -60 5",
+    "setblock 2 -60 2 chest",
+    "setblock 7 -60 2 chest",
+    "item replace block 2 -60 2 container.0 with oak_planks 2",
+  );
+  assert.equal(await server.run(order), true);
+  const filled = 'execute if data block 7 -60 2 Items[{id:"minecraft:stick",Count:4b}]';
+  for (let attempt = 0; attempt < 10; attempt++) {
+    await tick.step(server, 40);
+    if ((await world.command(server, filled, { allowFailure: true })).success) break;
+  }
+  await command(filled, "execute unless data block 2 -60 2 Items[0]");
   assert.equal((await world.stop(server)).exited, true);
   console.log("Forge production passed");
 } finally {
