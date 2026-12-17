@@ -808,7 +808,11 @@ final class GroupCommand {
                     return;
                 }
             }
-            Optional<WorldPos> advance = points.advance(bodies);
+            // A narrow exit may have no intermediate formation slot. On the last retry, let
+            // everyone path directly to the stop, still requiring a path for every member below.
+            Optional<WorldPos> advance = pointPathRetries == POINT_PATH_RETRIES - 1
+                ? Optional.of(points.points.get(points.stop()))
+                : points.advance(bodies);
             if (advance.isEmpty()) {
                 pointPathFailure(Set.of(bodies.getFirst().id()), EndReason.ROUTE_NO_PATH);
                 return;
