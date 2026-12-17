@@ -683,8 +683,8 @@ public final class ColonyLabor implements WorkListener {
         plannedClaims = woven.claims();
         Set<UUID> withdrawn = new LinkedHashSet<>();
         for (Message message : batch) {
-            if (message instanceof Message.Withdrawn(var owner, UUID node)) {
-                withdrawn.add(node);
+            if (message instanceof Message.Withdrawn request) {
+                withdrawn.add(request.node());
             }
         }
         Set<UUID> regrew = new LinkedHashSet<>();
@@ -839,15 +839,25 @@ public final class ColonyLabor implements WorkListener {
     }
 
     private static UUID about(Message message) {
-        return switch (message) {
-            case Message.NotReady(UUID node, long readyAt) -> node;
-            case Message.Ready(UUID node) -> node;
-            case Message.Started(UUID node, var resident) -> node;
-            case Message.Finished(UUID node) -> node;
-            case Message.Failed(UUID node, var why) -> node;
-            case Message.Released(UUID node) -> node;
-            default -> null;
-        };
+        if (message instanceof Message.NotReady notReady) {
+            return notReady.node();
+        }
+        if (message instanceof Message.Ready ready) {
+            return ready.node();
+        }
+        if (message instanceof Message.Started started) {
+            return started.node();
+        }
+        if (message instanceof Message.Finished finished) {
+            return finished.node();
+        }
+        if (message instanceof Message.Failed failed) {
+            return failed.node();
+        }
+        if (message instanceof Message.Released released) {
+            return released.node();
+        }
+        return null;
     }
 
     public ResidentDebug debugResident(ServerLevel level, UUID resident) {
@@ -1126,14 +1136,22 @@ public final class ColonyLabor implements WorkListener {
     private List<Line> claimLines(ServerLevel level, List<Claim> claims) {
         Map<ClaimGroup, List<Claim>> groups = new LinkedHashMap<>();
         for (Claim claim : claims) {
-            Object item = switch (claim.on()) {
-                case Resource.Lot lot -> lot.spec();
-                case Resource.Transit transit -> transit.spec();
-                case Resource.Space space -> space.spec();
-                case Resource.Cargo cargo -> cargo.spec();
-                case Resource.Handed handed -> handed.spec();
-                case Resource.Transport transport -> transport.resource();
-            };
+            Object item;
+            if (claim.on() instanceof Resource.Lot lot) {
+                item = lot.spec();
+            } else if (claim.on() instanceof Resource.Transit transit) {
+                item = transit.spec();
+            } else if (claim.on() instanceof Resource.Space space) {
+                item = space.spec();
+            } else if (claim.on() instanceof Resource.Cargo cargo) {
+                item = cargo.spec();
+            } else if (claim.on() instanceof Resource.Handed handed) {
+                item = handed.spec();
+            } else if (claim.on() instanceof Resource.Transport transport) {
+                item = transport.resource();
+            } else {
+                throw new IllegalArgumentException("Unknown claim: " + claim);
+            }
             Component doing = node(claim.owner()).map(node -> job(node.spec()))
                 .orElseGet(() -> Component.literal(claim.owner().toString()));
             var key = new ClaimGroup(item, doing, debugAssignee(claim.owner()));
@@ -1250,17 +1268,25 @@ public final class ColonyLabor implements WorkListener {
     }
 
     private void executionChanged(Event event) {
-        switch (event) {
-            case Event.Started(UUID node, UUID resident) -> started(node, resident);
-            case Event.Failed(UUID node, RefusalKind why) -> failed(node, why);
-            case Event.Cancelled(Node node) -> inbox.raise(new Message.Withdrawn(node.spec().owner(), node.id()));
-            case Event.Released(UUID node) -> released(node);
-            case Event.Forgotten(UUID node) -> forgetPersonal(node);
-            case Event.Gone(UUID resident) -> gone(resident);
-            case Event.Read(UUID resident) -> survey.read(resident);
-            case Event.Refused(UUID resident, ResourceLocation urge, RefusalKind why, long now) ->
-                urgeRefused(resident, urge, why, now);
-            case Event.Balked(Node node, RefusalKind why, long now) -> stalls.met(node.spec(), why, now);
+        if (event instanceof Event.Started task) {
+            started(task.node(), task.resident());
+        } else if (event instanceof Event.Failed failure) {
+            failed(failure.node(), failure.why());
+        } else if (event instanceof Event.Cancelled cancellation) {
+            Node node = cancellation.node();
+            inbox.raise(new Message.Withdrawn(node.spec().owner(), node.id()));
+        } else if (event instanceof Event.Released release) {
+            released(release.node());
+        } else if (event instanceof Event.Forgotten forgotten) {
+            forgetPersonal(forgotten.node());
+        } else if (event instanceof Event.Gone departure) {
+            gone(departure.resident());
+        } else if (event instanceof Event.Read read) {
+            survey.read(read.resident());
+        } else if (event instanceof Event.Refused refusal) {
+            urgeRefused(refusal.resident(), refusal.urge(), refusal.why(), refusal.now());
+        } else if (event instanceof Event.Balked balk) {
+            stalls.met(balk.node().spec(), balk.why(), balk.now());
         }
     }
 
@@ -1573,14 +1599,9 @@ public final class ColonyLabor implements WorkListener {
         Set<UUID> carriedOff = colony.claims().carriedOff();
         Map<String, Integer> standing = new java.util.TreeMap<>();
         for (BodyRunner runner : runners.all()) {
-            String said;
-            if (carriedOff.contains(runner.resident())
-                    || level.getEntity(runner.resident()) instanceof net.minecraft.world.entity.Entity body
-                    && body.getVehicle() != null) {
-                said = "riding";
-            } else {
-                said = runner.census();
-            }
+            var body = level.getEntity(runner.resident());
+            boolean riding = carriedOff.contains(runner.resident()) || body != null && body.getVehicle() != null;
+            String said = riding ? "riding" : runner.census();
             standing.merge(said, 1, Integer::sum);
         }
         return new LaborCensus(submittedNodes, counted, planned, unassigned, missing, standing);

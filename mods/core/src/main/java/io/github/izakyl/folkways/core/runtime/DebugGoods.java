@@ -130,7 +130,9 @@ final class DebugGoods {
     private static Line legend(List<Integer> tints, List<String> keys) {
         List<Component> parts = new ArrayList<>();
         for (int at = 0; at < tints.size(); at++) {
-            parts.add(Component.literal("■ ").withColor(tints.get(at)).append(DebugText.text("legend." + keys.get(at))));
+            int tint = tints.get(at);
+            parts.add(Component.literal("■ ").withStyle(style -> style.withColor(tint))
+                .append(DebugText.text("legend." + keys.get(at))));
         }
         return Line.text(DebugText.join(parts));
     }

@@ -1,0 +1,13 @@
+sharedJava "runtime/*.java"
+
+// Forge fires twice per simulation tick. Only hand the completed tick to the planner.
+sharedReplaceIn "runtime/Labor.java", "net.neoforged.neoforge.event.tick.ServerTickEvent;", "net.minecraftforge.event.TickEvent.ServerTickEvent;"
+sharedReplaceIn "runtime/Labor.java", "onServerTick(ServerTickEvent.Post event)", "onServerTick(ServerTickEvent event)"
+sharedReplaceIn "runtime/Labor.java", "if (!server.tickRateManager().runsNormally())", "if (event.phase != net.minecraftforge.event.TickEvent.Phase.END)"
+sharedReplaceIn "runtime/Pipeline.java", "level.getServer().tickRateManager().runsNormally()", "level.getServer().isRunning()"
+
+tasks.named("compileTestJava") {
+    source(fileTree(rootProject.file("../mods/core/src/test/java")) {
+        include "io/github/izakyl/folkways/core/runtime/LaborPlanTest.java"
+    })
+}

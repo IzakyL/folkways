@@ -259,14 +259,25 @@ final class Readout {
     }
 
     static String name(Why why) {
-        return switch (why) {
-            case Why.Turned turned -> "TURNED:" + named(turned.why());
-            case Why.Cooling ignored -> "COOLING";
-            case Why.NoSource ignored -> "NO_SOURCE";
-            case Why.NoRoom ignored -> "NO_ROOM";
-            case Why.NoWay ignored -> "NO_WAY";
-            case Why.NoHand ignored -> "NO_HAND";
-        };
+        if (why instanceof Why.Turned turned) {
+            return "TURNED:" + named(turned.why());
+        }
+        if (why instanceof Why.Cooling) {
+            return "COOLING";
+        }
+        if (why instanceof Why.NoSource) {
+            return "NO_SOURCE";
+        }
+        if (why instanceof Why.NoRoom) {
+            return "NO_ROOM";
+        }
+        if (why instanceof Why.NoWay) {
+            return "NO_WAY";
+        }
+        if (why instanceof Why.NoHand) {
+            return "NO_HAND";
+        }
+        throw new IllegalArgumentException("Unknown reason: " + why);
     }
 
     private static String named(RefusalKind why) {

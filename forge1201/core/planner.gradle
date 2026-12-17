@@ -1,6 +1,6 @@
 sharedJava "solve/api/*.java"
 sharedJava "plan/**/*.java"
-sharedReplace "recipe.value().getResultItem(level.registryAccess())", "recipe.getResultItem(level.registryAccess())"
+sharedReplaceIn "plan/api/WorkshopRecipes.java", "recipe.value().getResultItem(level.registryAccess())", "recipe.getResultItem(level.registryAccess())"
 
 legacyForge.addModdingDependenciesTo sourceSets.test
 tasks.named("compileTestJava") {

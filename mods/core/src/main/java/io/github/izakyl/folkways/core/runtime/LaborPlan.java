@@ -78,12 +78,11 @@ public final class LaborPlan {
         tick = woven.tick() < 0 ? now : woven.tick();
         for (Message message : batch) {
             record(message, tick, dimension);
-            switch (message) {
-                case Message.Withdrawn withdrawn -> requested.remove(withdrawn.node());
-                case Message.Finished finished -> requested.remove(finished.node());
-                default -> { }
-            }
-            if (message instanceof Message.Submitted submitted) {
+            if (message instanceof Message.Withdrawn withdrawn) {
+                requested.remove(withdrawn.node());
+            } else if (message instanceof Message.Finished finished) {
+                requested.remove(finished.node());
+            } else if (message instanceof Message.Submitted submitted) {
                 submitted.work().nodes().forEach(node -> {
                     requested.put(node.id(), new Seed(node.spec(), node.worker().orElse(null)));
                 });
@@ -173,46 +172,55 @@ public final class LaborPlan {
     }
 
     private void record(Message message, long tick, ResourceKey<Level> dimension) {
-        UUID node = switch (message) {
-            case Message.Withdrawn withdrawn -> withdrawn.node();
-            case Message.NotReady pending -> pending.node();
-            case Message.Ready ready -> ready.node();
-            case Message.Started started -> started.node();
-            case Message.Finished finished -> finished.node();
-            case Message.Failed failed -> failed.node();
-            case Message.Released released -> released.node();
-            default -> null;
-        };
-        UUID resident = switch (message) {
-            case Message.Started started -> started.resident();
-            case Message.Left left -> left.resident();
-            case Message.Idle idle -> idle.resident();
-            case Message.PackBusy busy -> busy.resident();
-            default -> null;
-        };
-        RefusalKind why = message instanceof Message.Failed failed ? failed.why() : null;
-        Type type = switch (message) {
-            case Message.Submitted ignored -> Type.SUBMITTED;
-            case Message.Withdrawn ignored -> Type.WITHDRAWN;
-            case Message.Offered ignored -> Type.OFFERED;
-            case Message.NotReady ignored -> Type.NOT_READY;
-            case Message.Ready ignored -> Type.READY;
-            case Message.Started ignored -> Type.STARTED;
-            case Message.Finished ignored -> Type.FINISHED;
-            case Message.Failed ignored -> Type.FAILED;
-            case Message.Released ignored -> Type.RELEASED;
-            case Message.Left ignored -> Type.LEFT;
-            case Message.Idle ignored -> Type.IDLE;
-            case Message.PackBusy ignored -> Type.PACK_BUSY;
-            case Message.Answered ignored -> Type.ANSWERED;
-        };
+        UUID node = null;
+        UUID resident = null;
+        RefusalKind why = null;
+        Type type;
         if (message instanceof Message.Submitted submitted) {
             for (var task : submitted.work().nodes()) {
-                append(new Event(type, task.id(), null, null, tick, dimension));
+                append(new Event(Type.SUBMITTED, task.id(), null, null, tick, dimension));
             }
+            return;
+        } else if (message instanceof Message.Withdrawn withdrawn) {
+            type = Type.WITHDRAWN;
+            node = withdrawn.node();
+        } else if (message instanceof Message.Offered) {
+            type = Type.OFFERED;
+        } else if (message instanceof Message.NotReady notReady) {
+            type = Type.NOT_READY;
+            node = notReady.node();
+        } else if (message instanceof Message.Ready ready) {
+            type = Type.READY;
+            node = ready.node();
+        } else if (message instanceof Message.Started started) {
+            type = Type.STARTED;
+            node = started.node();
+            resident = started.resident();
+        } else if (message instanceof Message.Finished finished) {
+            type = Type.FINISHED;
+            node = finished.node();
+        } else if (message instanceof Message.Failed failed) {
+            type = Type.FAILED;
+            node = failed.node();
+            why = failed.why();
+        } else if (message instanceof Message.Released released) {
+            type = Type.RELEASED;
+            node = released.node();
+        } else if (message instanceof Message.Left left) {
+            type = Type.LEFT;
+            resident = left.resident();
+        } else if (message instanceof Message.Idle idle) {
+            type = Type.IDLE;
+            resident = idle.resident();
+        } else if (message instanceof Message.PackBusy packBusy) {
+            type = Type.PACK_BUSY;
+            resident = packBusy.resident();
+        } else if (message instanceof Message.Answered) {
+            type = Type.ANSWERED;
         } else {
-            append(new Event(type, node, resident, why, tick, dimension));
+            throw new IllegalArgumentException("Unknown message: " + message);
         }
+        append(new Event(type, node, resident, why, tick, dimension));
     }
 
     private void append(Event event) {

@@ -72,14 +72,20 @@ public record StoreDebug(boolean available, List<Difference> differences) {
             text("version", version.contents(), version.policy())));
         lines.addAll(DebugGoods.stored(one.entries(), claims));
         for (StoreRule rule : one.rules()) {
-            Component detail = switch (rule) {
-                case StoreRule.Reserve reserve -> text("reserve", goods(reserve.goods()));
-                case StoreRule.Admit admit -> text("admit", admit.only(),
-                    ComponentUtils.formatList(admit.goods(), StoreDebug::goods));
-                case StoreRule.Prefer prefer -> text("prefer", goods(prefer.goods()), prefer.priority());
-                case StoreRule.Access access -> text("access", access.take(), access.store());
-                case StoreRule.Slots slots -> text("slots", slots.from(), slots.to());
-            };
+            Component detail;
+            if (rule instanceof StoreRule.Reserve reserve) {
+                detail = text("reserve", goods(reserve.goods()));
+            } else if (rule instanceof StoreRule.Admit admit) {
+                detail = text("admit", admit.only(), ComponentUtils.formatList(admit.goods(), StoreDebug::goods));
+            } else if (rule instanceof StoreRule.Prefer prefer) {
+                detail = text("prefer", goods(prefer.goods()), prefer.priority());
+            } else if (rule instanceof StoreRule.Access access) {
+                detail = text("access", access.take(), access.store());
+            } else if (rule instanceof StoreRule.Slots slots) {
+                detail = text("slots", slots.from(), slots.to());
+            } else {
+                throw new IllegalArgumentException("Unknown rule: " + rule);
+            }
             lines.add(Line.text(detail));
         }
         if (!one.refused().isEmpty()) {
