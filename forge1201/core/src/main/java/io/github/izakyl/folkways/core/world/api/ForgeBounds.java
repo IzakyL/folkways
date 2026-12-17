@@ -1,9 +1,14 @@
 package io.github.izakyl.folkways.core.world.api;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.AABB;
 
 public final class ForgeBounds {
     private ForgeBounds() {
+    }
+
+    public static AABB blocks(BlockPos first, BlockPos second) {
+        return new AABB(first).minmax(new AABB(second));
     }
 
     public static BlockPos min(BlockPos a, BlockPos b) {
