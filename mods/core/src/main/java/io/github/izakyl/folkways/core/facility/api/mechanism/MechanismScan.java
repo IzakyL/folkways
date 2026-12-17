@@ -72,9 +72,9 @@ public final class MechanismScan {
 
     /** A box of a dimension, inclusive, and the moving structures that stand in it. */
     public static MechanismScan box(ServerLevel level, BlockPos from, BlockPos to) {
-        BlockPos min = BlockPos.min(from, to);
-        BlockPos max = BlockPos.max(from, to);
-        BoundingBox box = BoundingBox.fromCorners(min, max);
+        BoundingBox box = BoundingBox.fromCorners(from, to);
+        BlockPos min = new BlockPos(box.minX(), box.minY(), box.minZ());
+        BlockPos max = new BlockPos(box.maxX(), box.maxY(), box.maxZ());
         if (box.getXSpan() > MAX_SIDE || box.getYSpan() > MAX_SIDE || box.getZSpan() > MAX_SIDE) {
             throw new IllegalArgumentException("bounds_limit");
         }
@@ -205,7 +205,7 @@ public final class MechanismScan {
             frame.bounds().ifPresent(bounds -> {
                 BlockPos min = frame.storage(new BlockPos(bounds.minX(), bounds.minY(), bounds.minZ()));
                 BlockPos max = frame.storage(new BlockPos(bounds.maxX(), bounds.maxY(), bounds.maxZ()));
-                for (Entity entity : level.getEntities((Entity) null, AABB.encapsulatingFullBlocks(min, max),
+                for (Entity entity : level.getEntities((Entity) null, AABB.of(BoundingBox.fromCorners(min, max)),
                         entity -> !(entity instanceof ServerPlayer) && entity.isAlive() && !found.contains(entity))) {
                     found.add(entity);
                 }

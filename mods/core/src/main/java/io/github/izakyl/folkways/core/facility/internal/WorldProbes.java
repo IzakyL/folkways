@@ -1,7 +1,7 @@
 package io.github.izakyl.folkways.core.facility.internal;
 
 import io.github.izakyl.folkways.core.facility.api.Controls;
-import io.github.izakyl.folkways.core.facility.api.DefinitionCodec;
+import io.github.izakyl.folkways.core.facility.api.DefinitionValues;
 import io.github.izakyl.folkways.core.facility.api.control.ItemPort;
 import io.github.izakyl.folkways.core.facility.api.control.Readings;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
@@ -41,18 +41,20 @@ final class WorldProbes {
         Map<String, Value> properties = new LinkedHashMap<>();
         state.getProperties().forEach(property -> properties.put(property.getName(),
             property(state, property)));
-        return Optional.of(DefinitionCodec.object(Map.of(
+        return Optional.of(DefinitionValues.object(Map.of(
             "id", new Value.Text(BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString()),
-            "properties", DefinitionCodec.object(properties))));
+            "properties", DefinitionValues.object(properties))));
     }
 
     private static <T extends Comparable<T>> Value property(BlockState state, Property<T> property) {
         T value = state.getValue(property);
-        return switch (value) {
-            case Boolean flag -> Value.of(flag);
-            case Integer count -> Value.of(count);
-            default -> new Value.Text(property.getName(value));
-        };
+        if (value instanceof Boolean flag) {
+            return Value.of(flag);
+        }
+        if (value instanceof Integer count) {
+            return Value.of(count);
+        }
+        return new Value.Text(property.getName(value));
     }
 
     private static Optional<Value> items(ServerLevel level, WorldPos at, String name) {
@@ -68,7 +70,7 @@ final class WorldProbes {
                     (double) entry.count(), Double::sum));
                 Map<String, Value> counts = new LinkedHashMap<>();
                 totals.forEach((id, count) -> counts.put(id, Value.of(count)));
-                return Optional.of(DefinitionCodec.object(counts));
+                return Optional.of(DefinitionValues.object(counts));
             });
     }
 

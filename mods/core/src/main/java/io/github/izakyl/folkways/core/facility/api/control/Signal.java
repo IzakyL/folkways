@@ -20,7 +20,7 @@ public non-sealed interface Signal extends Control {
 
     /** The fixed wind-up for one write, in ticks. */
     default int writeTicks() {
-        return cost() instanceof Cost.Ticks(int ticks) ? ticks : 0;
+        return cost() instanceof Cost.Ticks fixed ? fixed.ticks() : 0;
     }
 
     /**

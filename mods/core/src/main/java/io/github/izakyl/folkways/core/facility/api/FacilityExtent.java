@@ -78,14 +78,11 @@ public record FacilityExtent(Set<Element> elements) {
 
     public Optional<WorldPos> firstBlock() {
         for (Element element : elements) {
-            switch (element) {
-                case Block block -> {
-                    return Optional.of(block.pos());
-                }
-                case Box box -> {
-                    return Optional.of(new WorldPos(box.realm(), box.min()));
-                }
-                case Entity ignored -> { }
+            if (element instanceof Block block) {
+                return Optional.of(block.pos());
+            }
+            if (element instanceof Box box) {
+                return Optional.of(new WorldPos(box.realm(), box.min()));
             }
         }
         return Optional.empty();
@@ -101,41 +98,57 @@ public record FacilityExtent(Set<Element> elements) {
     }
 
     public boolean overlaps(FacilityExtent other) {
-        return elements.stream().anyMatch(element -> switch (element) {
-            case Block block -> other.contains(block.pos());
-            case Entity entity -> other.contains(entity.id());
-            case Box box -> other.elements.stream().anyMatch(candidate -> switch (candidate) {
-                case Block block -> box.contains(block.pos());
-                case Box bounds -> box.realm().equals(bounds.realm()) && box.bounds().intersects(bounds.bounds());
-                case Entity ignored -> false;
-            });
+        return elements.stream().anyMatch(element -> {
+            if (element instanceof Block block) {
+                return other.contains(block.pos());
+            }
+            if (element instanceof Entity entity) {
+                return other.contains(entity.id());
+            }
+            Box box = (Box) element;
+            return other.elements.stream().anyMatch(candidate ->
+                candidate instanceof Block block && box.contains(block.pos())
+                || candidate instanceof Box bounds && box.realm().equals(bounds.realm())
+                    && box.bounds().intersects(bounds.bounds()));
         });
     }
 
     /** Rendering bounds in a single realm. Ownership queries use the elements directly. */
     public Optional<Box> bounds(Realm realm) {
-        return elements.stream().flatMap(element -> switch (element) {
-            case Block block when block.pos().realm().equals(realm) ->
-                Stream.of(new Box(realm, block.pos().cell(), block.pos().cell()));
-            case Box box when box.realm().equals(realm) -> Stream.of(box);
-            default -> Stream.empty();
-        }).reduce((a, b) -> new Box(realm, BlockPos.min(a.min(), b.min()), BlockPos.max(a.max(), b.max())));
+        return elements.stream().flatMap(element -> {
+            if (element instanceof Block block && block.pos().realm().equals(realm)) {
+                return Stream.of(new Box(realm, block.pos().cell(), block.pos().cell()));
+            }
+            return element instanceof Box box && box.realm().equals(realm) ? Stream.of(box) : Stream.<Box>empty();
+        }).reduce((a, b) -> {
+            BoundingBox low = BoundingBox.fromCorners(a.min(), b.min());
+            BoundingBox high = BoundingBox.fromCorners(a.max(), b.max());
+            return new Box(realm, new BlockPos(low.minX(), low.minY(), low.minZ()),
+                new BlockPos(high.maxX(), high.maxY(), high.maxZ()));
+        });
     }
 
     public List<WorldPos> cells() {
-        return elements.stream().flatMap(element -> switch (element) {
-            case Block block -> Stream.of(block.pos());
-            case Box box -> BlockPos.betweenClosedStream(box.min(), box.max())
-                .map(pos -> new WorldPos(box.realm(), pos));
-            case Entity ignored -> Stream.empty();
+        return elements.stream().flatMap(element -> {
+            if (element instanceof Block block) {
+                return Stream.of(block.pos());
+            }
+            if (element instanceof Box box) {
+                return BlockPos.betweenClosedStream(box.min(), box.max()).map(pos -> new WorldPos(box.realm(), pos));
+            }
+            return Stream.<WorldPos>empty();
         }).distinct().toList();
     }
 
     public boolean loaded(ServerLevel level) {
-        return elements.stream().allMatch(element -> switch (element) {
-            case Block block -> WorldSpaces.storage(level, block.pos()).filter(level::isLoaded).isPresent();
-            case Box box -> box.loaded(level);
-            case Entity entity -> level.getEntity(entity.id()) != null;
+        return elements.stream().allMatch(element -> {
+            if (element instanceof Block block) {
+                return WorldSpaces.storage(level, block.pos()).filter(level::isLoaded).isPresent();
+            }
+            if (element instanceof Box box) {
+                return box.loaded(level);
+            }
+            return level.getEntity(((Entity) element).id()) != null;
         });
     }
 

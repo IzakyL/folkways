@@ -103,6 +103,10 @@ public final class Facilities {
         return !protecting(level, pos).isEmpty();
     }
 
+    static boolean assignable(Colony colony, UUID facility) {
+        return Operations.find(colony, facility).filter(Operating::operatorAssignment).isPresent();
+    }
+
     public static Optional<Port<ItemStack>> part(ServerLevel level, PartEndpoint endpoint) {
         return LOADED.values().stream()
             .filter(installed -> installed.key.level() == level

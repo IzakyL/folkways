@@ -78,28 +78,33 @@ public sealed interface SignalType {
 
     /** Why the value cannot be written to a signal of this type; empty when it can. */
     default Optional<String> check(Value value) {
-        return switch (this) {
-            case Pulse ignored -> value instanceof Value.Pulse ? Optional.empty() : Optional.of("a pulse is pressed");
-            case Bool ignored -> value instanceof Value.Bool ? Optional.empty() : Optional.of("expected on or off");
-            case Real real -> value instanceof Value.Real(double number) ? real.check(number)
-                : Optional.of("expected a number");
-            case Vector(List<Real> axes) -> {
-                if (!(value instanceof Value.Vector(List<Double> values))) {
-                    yield Optional.of("expected " + axes.size() + " numbers");
-                }
-                if (values.size() != axes.size()) {
-                    yield Optional.of("expected " + axes.size() + " numbers, not " + values.size());
-                }
-                for (int i = 0; i < axes.size(); i++) {
-                    Optional<String> wrong = axes.get(i).check(values.get(i));
-                    if (wrong.isPresent()) {
-                        yield Optional.of("axis " + i + ": " + wrong.get());
-                    }
-                }
-                yield Optional.empty();
+        if (this instanceof Pulse) {
+            return value instanceof Value.Pulse ? Optional.empty() : Optional.of("a pulse is pressed");
+        }
+        if (this instanceof Bool) {
+            return value instanceof Value.Bool ? Optional.empty() : Optional.of("expected on or off");
+        }
+        if (this instanceof Real real) {
+            return value instanceof Value.Real number ? real.check(number.value()) : Optional.of("expected a number");
+        }
+        if (this instanceof Data) {
+            return value instanceof Value.Data ? Optional.empty() : Optional.of("expected data");
+        }
+        List<Real> axes = ((Vector) this).axes();
+        if (!(value instanceof Value.Vector vector)) {
+            return Optional.of("expected " + axes.size() + " numbers");
+        }
+        List<Double> values = vector.values();
+        if (values.size() != axes.size()) {
+            return Optional.of("expected " + axes.size() + " numbers, not " + values.size());
+        }
+        for (int i = 0; i < axes.size(); i++) {
+            Optional<String> wrong = axes.get(i).check(values.get(i));
+            if (wrong.isPresent()) {
+                return Optional.of("axis " + i + ": " + wrong.get());
             }
-            case Data ignored -> value instanceof Value.Data ? Optional.empty() : Optional.of("expected data");
-        };
+        }
+        return Optional.empty();
     }
 
     /**
@@ -107,25 +112,26 @@ public sealed interface SignalType {
      * a number agrees within half a step.
      */
     default boolean agrees(Value target, Value observed) {
-        return switch (this) {
-            case Pulse ignored -> true;
-            case Real real -> target instanceof Value.Real(double want) && observed instanceof Value.Real(double got)
-                && real.agrees(want, got);
-            case Vector(List<Real> axes) -> {
-                if (!(target instanceof Value.Vector(List<Double> want))
-                    || !(observed instanceof Value.Vector(List<Double> got))
-                    || want.size() != axes.size() || got.size() != axes.size()) {
-                    yield false;
-                }
-                for (int i = 0; i < axes.size(); i++) {
-                    if (!axes.get(i).agrees(want.get(i), got.get(i))) {
-                        yield false;
-                    }
-                }
-                yield true;
+        if (this instanceof Pulse) {
+            return true;
+        }
+        if (this instanceof Real real) {
+            return target instanceof Value.Real want && observed instanceof Value.Real got
+                && real.agrees(want.value(), got.value());
+        }
+        if (this instanceof Vector vector) {
+            List<Real> axes = vector.axes();
+            if (!(target instanceof Value.Vector want) || !(observed instanceof Value.Vector got)
+                    || want.values().size() != axes.size() || got.values().size() != axes.size()) {
+                return false;
             }
-            case Bool ignored -> target.equals(observed);
-            case Data ignored -> target.equals(observed);
-        };
+            for (int i = 0; i < axes.size(); i++) {
+                if (!axes.get(i).agrees(want.values().get(i), got.values().get(i))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return target.equals(observed);
     }
 }

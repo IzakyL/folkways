@@ -47,9 +47,10 @@ public sealed interface Value {
 
     /** A fixed-length group of numbers written at once, such as a gun mount's yaw and pitch. */
     static Optional<BlockPos> blockPosition(Value value) {
-        if (!(value instanceof Vector(List<Double> axes)) || SignalType.BLOCK_POSITION.check(value).isPresent()) {
+        if (!(value instanceof Vector vector) || SignalType.BLOCK_POSITION.check(value).isPresent()) {
             return Optional.empty();
         }
+        List<Double> axes = vector.values();
         return Optional.of(new BlockPos(
             axes.get(0).intValue(), axes.get(1).intValue(), axes.get(2).intValue()));
     }
@@ -108,42 +109,37 @@ public sealed interface Value {
 
     default CompoundTag save() {
         CompoundTag tag = new CompoundTag();
-        switch (this) {
-            case Text text -> {
-                tag.putString("type", "text");
-                tag.putString("value", text.value());
-            }
-            case Pulse ignored -> tag.putString("type", "pulse");
-            case Bool(boolean on) -> {
-                tag.putString("type", "bool");
-                tag.putBoolean("value", on);
-            }
-            case Real(double value) -> {
-                tag.putString("type", "real");
-                tag.putDouble("value", value);
-            }
-            case Vector(List<Double> values) -> {
-                tag.putString("type", "vector");
-                ListTag list = new ListTag();
-                values.forEach(each -> list.add(DoubleTag.valueOf(each)));
-                tag.put("value", list);
-            }
-            case Sequence(List<Value> values) -> {
-                tag.putString("type", "sequence");
-                ListTag list = new ListTag();
-                values.forEach(each -> list.add(each.save()));
-                tag.put("value", list);
-            }
-            case Items(List<ItemFilter> filters) -> {
-                tag.putString("type", "items");
-                ListTag list = new ListTag();
-                filters.forEach(each -> list.add(StringTag.valueOf(each.write())));
-                tag.put("value", list);
-            }
-            case Data(CompoundTag data) -> {
-                tag.putString("type", "data");
-                tag.put("value", data);
-            }
+        if (this instanceof Text text) {
+            tag.putString("type", "text");
+            tag.putString("value", text.value());
+        } else if (this instanceof Pulse) {
+            tag.putString("type", "pulse");
+        } else if (this instanceof Bool bool) {
+            tag.putString("type", "bool");
+            tag.putBoolean("value", bool.on());
+        } else if (this instanceof Real real) {
+            tag.putString("type", "real");
+            tag.putDouble("value", real.value());
+        } else if (this instanceof Vector vector) {
+            tag.putString("type", "vector");
+            ListTag list = new ListTag();
+            vector.values().forEach(each -> list.add(DoubleTag.valueOf(each)));
+            tag.put("value", list);
+        } else if (this instanceof Sequence sequence) {
+            tag.putString("type", "sequence");
+            ListTag list = new ListTag();
+            sequence.values().forEach(each -> list.add(each.save()));
+            tag.put("value", list);
+        } else if (this instanceof Items items) {
+            tag.putString("type", "items");
+            ListTag list = new ListTag();
+            items.filters().forEach(each -> list.add(StringTag.valueOf(each.write())));
+            tag.put("value", list);
+        } else if (this instanceof Data data) {
+            tag.putString("type", "data");
+            tag.put("value", data.tag());
+        } else {
+            throw new IllegalStateException("unknown value " + this);
         }
         return tag;
     }

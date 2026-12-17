@@ -1,7 +1,7 @@
 package io.github.izakyl.folkways.core.facility.api.mechanism;
 
 import io.github.izakyl.folkways.core.facility.api.Controls;
-import io.github.izakyl.folkways.core.facility.api.DefinitionCodec;
+import io.github.izakyl.folkways.core.facility.api.DefinitionValues;
 import io.github.izakyl.folkways.core.facility.api.control.SignalType;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.facility.api.mechanism.MechanismGraph.Link;
@@ -188,7 +188,7 @@ public final class Mechanisms {
                 List<String> via = new ArrayList<>(via(first));
                 via.add(relay.kind());
                 via.addAll(via(second));
-                details.put("via", via.size() > 6 ? List.of(via.getFirst(), "+" + (via.size() - 2), via.getLast()) : via);
+                details.put("via", via.size() > 6 ? List.of(via.getFirst(), "+" + (via.size() - 2), via.get(via.size() - 1)) : via);
                 details.put("relays", relays(first) + relays(second) + 1);
                 for (String flag : List.of("driven", "engaged")) {
                     if (Boolean.FALSE.equals(first.details().get(flag)) || Boolean.FALSE.equals(second.details().get(flag))) {
@@ -255,19 +255,20 @@ public final class Mechanisms {
 
     /** A signal type as plain data, as facility tools print it. */
     public static Map<String, Object> describe(SignalType type) {
-        return switch (type) {
-            case SignalType.Real real -> Map.of("kind", "real", "min", real.min(), "max", real.max(),
-                "step", real.step());
-            case SignalType.Vector vector -> Map.of("kind", "vector",
-                "axes", vector.axes().stream().map(Mechanisms::describe).toList());
-            case SignalType.Bool ignored -> Map.of("kind", "bool");
-            case SignalType.Pulse ignored -> Map.of("kind", "pulse");
-            case SignalType.Data ignored -> Map.of("kind", "data");
-        };
+        if (type instanceof SignalType.Real real) {
+            return Map.of("kind", "real", "min", real.min(), "max", real.max(), "step", real.step());
+        }
+        if (type instanceof SignalType.Vector vector) {
+            return Map.of("kind", "vector", "axes", vector.axes().stream().map(Mechanisms::describe).toList());
+        }
+        if (type instanceof SignalType.Bool) {
+            return Map.of("kind", "bool");
+        }
+        return Map.of("kind", type instanceof SignalType.Pulse ? "pulse" : "data");
     }
 
     /** A reading as plain data, as facility definitions write it. */
     public static Object describe(Value value) {
-        return DefinitionCodec.readout(value);
+        return DefinitionValues.readout(value);
     }
 }

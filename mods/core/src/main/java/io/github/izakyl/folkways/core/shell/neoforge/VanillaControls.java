@@ -77,12 +77,12 @@ public final class VanillaControls {
 
         @Override
         public Write write(ServerLevel level, Mob writer, Value value) {
-            if (!valid(level) || !(value instanceof Value.Bool(boolean on))) {
+            if (!valid(level) || !(value instanceof Value.Bool bool)) {
                 return Write.REFUSED;
             }
             BlockPos pos = anchor.block(level);
             BlockState state = level.getBlockState(pos);
-            if (state.getValue(LeverBlock.POWERED) != on) {
+            if (state.getValue(LeverBlock.POWERED) != bool.on()) {
                 ((LeverBlock) state.getBlock()).pull(state, level, pos, null);
             }
             return Write.WRITTEN;

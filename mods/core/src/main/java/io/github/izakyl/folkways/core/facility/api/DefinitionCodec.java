@@ -17,7 +17,6 @@ import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.ByteTag;
-import net.minecraft.nbt.CollectionTag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.IntTag;
@@ -118,81 +117,23 @@ public final class DefinitionCodec {
     }
 
     public static Object value(Value value) {
-        return switch (value) {
-            case Value.Text text -> text.value();
-            case Value.Bool bool -> bool.on();
-            case Value.Real real -> real.value();
-            case Value.Vector vector -> vector.values();
-            case Value.Sequence sequence -> sequence.values().stream().map(DefinitionCodec::value).toList();
-            case Value.Pulse ignored -> Map.of("pulse", true);
-            case Value.Items items -> Map.of("items", items.filters().stream().map(ItemFilter::describe).toList());
-            case Value.Data data -> isObject(data) ? mapped(fields(data), DefinitionCodec::value)
-                : Map.of("snbt", data.tag().toString());
-        };
+        return DefinitionValues.value(value);
     }
 
-    /**
-     * A value as plain data for a reader. Raw NBT also exposes its fields directly, so a script or a probe report
-     * can read {@code r["x"]}. The original SNBT is available under {@code snbt}.
-     */
     public static Object readout(Value value) {
-        if (!(value instanceof Value.Data data) || isObject(data)) {
-            return value(value);
-        }
-        var fields = new LinkedHashMap<String, Object>();
-        for (String key : data.tag().getAllKeys()) {
-            Object plain = plain(data.tag().get(key));
-            if (plain != null) {
-                fields.put(key, plain);
-            }
-        }
-        fields.put("snbt", data.tag().toString());
-        return fields;
+        return DefinitionValues.readout(value);
     }
 
     static Object plain(Tag tag) {
-        return switch (tag) {
-            case NumericTag number -> Double.isFinite(number.getAsDouble()) ? number.getAsDouble() : null;
-            case StringTag text -> text.getAsString();
-            case CompoundTag compound -> {
-                var map = new LinkedHashMap<String, Object>();
-                for (String key : compound.getAllKeys()) {
-                    Object plain = plain(compound.get(key));
-                    if (plain != null) {
-                        map.put(key, plain);
-                    }
-                }
-                yield map;
-            }
-            case CollectionTag<?> list -> {
-                List<Object> items = new ArrayList<>();
-                for (Tag item : list) {
-                    Object plain = plain(item);
-                    if (plain != null) {
-                        items.add(plain);
-                    }
-                }
-                yield items;
-            }
-            default -> null;
-        };
+        return DefinitionValues.plain(tag);
     }
 
     public static Value object(Map<String, Value> values) {
-        var tag = new CompoundTag();
-        tag.put("fields", Value.saveAll(values));
-        return new Value.Data(tag);
-    }
-
-    private static boolean isObject(Value.Data data) {
-        return data.tag().size() == 1 && data.tag().contains("fields", Tag.TAG_COMPOUND);
+        return DefinitionValues.object(values);
     }
 
     public static Map<String, Value> fields(Value value) {
-        if (!(value instanceof Value.Data data) || !data.tag().contains("fields", Tag.TAG_COMPOUND)) {
-            throw new IllegalArgumentException("expected an object");
-        }
-        return Value.loadAll(data.tag().getCompound("fields"));
+        return DefinitionValues.fields(value);
     }
 
     private static Vec3 point(Field field) {
