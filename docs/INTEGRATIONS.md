@@ -38,7 +38,7 @@ server and every client.
 | [Mekanism QIO](https://modrinth.com/mod/mekanism) 10.7.0+ | Core | A QIO network reached through dashboards |
 | [Applied Energistics 2](https://modrinth.com/mod/ae2) 19.0.20-beta–19.x | Core | Terminals as stores, network autocrafting orders, and colony workshops serving the network |
 | [Refined Storage 2](https://modrinth.com/mod/refined-storage) 2.0.9–2.x | Core | Grids as stores, network autocrafting orders, and colony workshops serving the network |
-| [GeckoLib](https://modrinth.com/mod/geckolib) 4.7.5+ | Vanilla, *client only* | Bedrock-format resident models |
+| [GeckoLib](https://modrinth.com/mod/geckolib) 4.7.5+ (NeoForge 1.21.1), [4.8.6,5) (Forge 1.20.1) | Vanilla, *client only* | Bedrock-format resident models |
 | [Touhou Little Maid](https://modrinth.com/mod/touhou-little-maid) 1.5+ | Vanilla | Maid models as resident looks |
 | [FTB Teams](https://www.curseforge.com/minecraft/mc-mods/ftb-teams-forge) 2101.1+ | Core | Hand a colony to a party |
 | [JEI](https://modrinth.com/mod/jei) / [EMI](https://modrinth.com/mod/emi) | Core, *client only* | Drag items into Folkways filters |

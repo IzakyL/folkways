@@ -157,7 +157,20 @@ final class Molang {
                 case "<" -> left.number < right.number;
                 default -> left.number > right.number;
             };
-            left = Value.binary(truth ? 1 : 0, left, sign, right, 5);
+            // GeckoLib 4.8 parses the equals sign in these comparisons as assignment. Negate
+            // the opposite comparison so both parsers accept the same animation expression.
+            String opposite = switch (sign) {
+                case "==" -> "!=";
+                case "<=" -> ">";
+                case ">=" -> "<";
+                default -> null;
+            };
+            if (opposite == null) {
+                left = Value.binary(truth ? 1 : 0, left, sign, right, 5);
+            } else {
+                Value reversed = Value.binary(truth ? 0 : 1, left, opposite, right, 5);
+                left = Value.of(truth, "!(" + reversed.written + ")");
+            }
         }
     }
 

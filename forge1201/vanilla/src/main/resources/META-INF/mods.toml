@@ -28,3 +28,31 @@ mandatory = true
 versionRange = "[${version}]"
 ordering = "AFTER"
 side = "BOTH"
+
+[[dependencies.folkways_vanilla]]
+modId = "geckolib"
+mandatory = false
+versionRange = "[4.8.6,5)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.folkways_vanilla]]
+modId = "kaleidoscope_cookery"
+mandatory = false
+versionRange = "[1.6.0-forge+mc1.20.1,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_vanilla]]
+modId = "kaleidoscope_tavern"
+mandatory = false
+versionRange = "[1.2.0-forge+mc1.20.1,)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_vanilla]]
+modId = "create"
+mandatory = false
+versionRange = "[6.0.8,6.1)"
+ordering = "AFTER"
+side = "BOTH"

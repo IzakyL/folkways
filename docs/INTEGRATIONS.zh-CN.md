@@ -36,7 +36,7 @@ Folkways 可以与不少模组配合使用。本页介绍各联动为殖民地�
 | [Mekanism QIO](https://modrinth.com/mod/mekanism) 10.7.0+ | Core | 经仪表盘存取 QIO 网络 |
 | [Applied Energistics 2](https://modrinth.com/mod/ae2) 19.0.20-beta–19.x | Core | 终端作为仓库、下单网络自动合成，以及殖民地工坊为网络加工 |
 | [Refined Storage 2](https://modrinth.com/mod/refined-storage) 2.0.9–2.x | Core | 网格作为仓库、下单网络自动合成，以及殖民地工坊为网络加工 |
-| [GeckoLib](https://modrinth.com/mod/geckolib) 4.7.5+ | Vanilla，仅客户端 | 基岩版格式的居民模型 |
+| [GeckoLib](https://modrinth.com/mod/geckolib) 4.7.5+（NeoForge 1.21.1），[4.8.6,5)（Forge 1.20.1） | Vanilla，仅客户端 | 基岩版格式的居民模型 |
 | [车万女仆 Touhou Little Maid](https://modrinth.com/mod/touhou-little-maid) 1.5+ | Vanilla | 女仆模型用作居民外观 |
 | [FTB Teams](https://www.curseforge.com/minecraft/mc-mods/ftb-teams-forge) 2101.1+ | Core | 把殖民地交给队伍 |
 | [JEI](https://modrinth.com/mod/jei) / [EMI](https://modrinth.com/mod/emi) | Core，仅客户端 | 把物品拖进 Folkways 的筛选格 |
