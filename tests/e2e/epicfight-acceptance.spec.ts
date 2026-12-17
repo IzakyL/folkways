@@ -157,20 +157,20 @@ test("Epic Fight V command pointer MOVE cancels a real pending native attack and
       expect(row.targetHealth).toBe(pending.targetHealth); expect(row.weaponDamage).toBe(9);
       expect(row.controller || row.authorized || row.using).toBe(false);
     }
-    // Upstream deliberately has no command buttons in CombatCards. RELEASE is the bound
-    // RTS keyboard command (J by default), shown by the active tool's hint panel.
+    // RELEASE (J by default) gives up selection ownership while the squad holds its position.
     const release = await pair.client.run(RELEASE_BINDING);
     evidence.push({ step: "actual upstream RELEASE keyboard binding and active tool hints", value: release });
     expect(release.active).toBe(true); expect(release.type).toBe("KEYSYM");
     expect(release.code).toBeGreaterThan(0); expect(release.hints).toContain(release.name);
     // The dock shows bound groups only, and with a selection the cell that binds it to a free group.
-    expect((await pair.client.run(INPUT_STATE)).buttons.every(button => button.slot >= 1 && button.slot <= 9)).toBe(true);
+    expect((await pair.client.run(INPUT_STATE)).buttons.every(button => button.slot >= 0 && button.slot <= 9)).toBe(true);
+    const holding = await pair.server.run(READ, scene);
     await input.key(pair.client, { keyCode: release.code });
     await waitInput(pair, scene, evidence, "real keyboard RELEASE clears server selection and control ownership", value =>
       value.selected.length === 0 && value.selection.length === 0 && !value.owned && !value.reserved);
     const released = await pair.server.run(READ, scene); physical(released);
-    expect(released.weaponPlace).toMatch(/^pack:/);
-    expect(released.order).toBe("NONE"); expect(released.controller || released.using || released.sprinting).toBe(false);
+    expect(released.weaponPlace).toBe(holding.weaponPlace);
+    expect(released.order).toBe("HOLD"); expect(released.controller || released.using || released.sprinting).toBe(false);
     evidence.push({ step: "final unique physical weapon after real RELEASE", value: released });
     // No synthetic STEP is invoked: the saved client render/animation/motion readings show what actually ran.
     await capture(pair.client, info, "epicfight-native-released-no-control-leak.png");

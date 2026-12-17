@@ -3,6 +3,7 @@ import {
   defineTask, input, javaTask, screen, tick,
   type MinecraftClient, type MinecraftServer,
 } from "@izakyl/blockwright-minecraft";
+import { movementFailures } from "../shared/combat/command-results";
 import { clickElement } from "../ldlib2";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { frames } from "../shared/harness/bw-helpers";
@@ -370,15 +371,12 @@ test("RTS real pointer and keyboard inputs select, bind, queue, stop, suspend an
     const attackMove = await routeAck(client, server, context, routeRequest, "MOVE", [attackPoint], -1, true);
     expect(attackMove.server.kind).toBe("ATTACK_MOVE");
     const attackSquad = attackMove.server.group;
-    expect(attackSquad).not.toBe("");
+    expect(attackSquad).toBe(squad);
     expect(same(attackMove.server.members, residents)).toBe(true);
     expect(attackMove.server.memberGroups).toEqual([attackSquad, attackSquad, attackSquad]);
     expect(attackMove.server.command).not.toBe(stopped.server.command);
     expect(attackMove.server.owned).toEqual([true, true, true]);
     expect(attackMove.server.reserved).toEqual([true, true, true]);
-    if (attackSquad !== squad) {
-      expect(await server.run(GROUP_EXISTS, { colony, group: squad }), "a new ground route removes the superseded empty squad").toBe(false);
-    }
     expectMode(attackMove.client, true);
     expect(same(attackMove.client.selected, residents)).toBe(true);
     routeRequest = attackMove.client.route.request;
@@ -465,7 +463,7 @@ test("RTS real pointer and keyboard inputs select, bind, queue, stop, suspend an
         && value.client.selected.length === 0 && value.server.selection.length === 0
         && value.server.groups.every(group => group.length === 0)
         && value.server.owned.every(owned => !owned) && value.server.reserved.every(reserved => !reserved)
-        && value.server.memberGroups.every(group => group === "") && value.server.orders.every(order => order === "NONE"));
+        && value.server.memberGroups.every(group => group === squad) && value.server.command === repeatedAttack.server.command);
     expect(released.client.overlay).toBe("");
     expect(released.client.failure).toBe("");
     expectMode(released.client, true);
@@ -480,6 +478,10 @@ test("RTS real pointer and keyboard inputs select, bind, queue, stop, suspend an
     const spread = await boxAround(client, origin, residents);
     await input.drag(client, { from: spread.from, to: spread.to, steps: 8, button: "left" });
     await selection(client, server, context, residents, before);
+    await clickElement(client, { id: "folkways.rts.unit.disband" });
+    await waitFor("disband ends orders and leaves the residents selected", client, server, context,
+      value => same(value.server.selection, residents) && same(value.client.selected, residents)
+        && value.server.memberGroups.every(group => group === "") && value.server.orders.every(order => order === "NONE"));
     before = (await client.run(READ_CLIENT)).control.request;
     await shiftClickThird();
     await selection(client, server, context, members, before);
@@ -655,7 +657,7 @@ async function waitFor(label: string, client: MinecraftClient, server: Minecraft
     await tick.sprint(server, ticks);
     await frames(client, 3);
     latest = { client: await client.run(READ_CLIENT), server: await server.run(READ_SERVER, context) };
-    expect(latest.server.phase, `${label}: genuine group failure, ${JSON.stringify(latest.server)}`).not.toBe("FAILED_WAITING");
+    expect(movementFailures.has(latest.server.result), `${label}: command failed, ${JSON.stringify(latest.server)}`).toBe(false);
     if (predicate(latest)) { return latest; }
   }
   throw new Error(`${label} did not converge: ${JSON.stringify(latest)}`);
@@ -679,16 +681,6 @@ async function routeAck(client: MinecraftClient, server: MinecraftServer, contex
   expect(accepted.client.failure, `${intent} acceptance must not create failure feedback`).toBe("");
   return accepted;
 }
-
-const GROUP_EXISTS = defineTask<{ colony: string; group: string }, boolean>({
-  name: "folkways.combat-rts-input.observe-superseded-squad", side: "server",
-  source: javaTask({
-    imports: ["java.util.UUID", "net.minecraft.server.MinecraftServer", "io.github.izakyl.folkways.core.colony.api.Colonies",
-      "io.github.izakyl.folkways.core.command.combat.group.UnitGroups"],
-    body: `var a=Args.of(ctx);var colony=Colonies.of((MinecraftServer)ctx.server(),UUID.fromString(a.string("colony"))).orElseThrow();
-return UnitGroups.of(colony).group(UUID.fromString(a.string("group"))).isPresent();`,
-  }),
-});
 
 const READ_SERVER = defineTask<Context, ServerState>({
   name: "folkways.combat-rts-input.observe-server", side: "server",

@@ -405,6 +405,11 @@ return out;
 ` }),
 });
 
+const READ_COMMAND = `
+var commandField = group.getClass().getDeclaredField("command");
+commandField.setAccessible(true);
+var command = commandField.get(group);`;
+
 /**
  * The box a squad's loot order covers, as the server holds it, then the stop it is working, if any; empty when the
  * squad is not looting.
@@ -419,9 +424,10 @@ var a = Args.of(ctx);
 var colony = Colonies.of(ctx.server(), UUID.fromString(a.string("colony"))).orElseThrow();
 var group = UnitGroups.of(colony).ofResident(UUID.fromString(a.string("resident"))).orElse(null);
 if (group == null) return List.of();
-var field = group.getClass().getDeclaredField("loot");
+${READ_COMMAND}
+var field = command.getClass().getDeclaredField("loot");
 field.setAccessible(true);
-var loot = field.get(group);
+var loot = field.get(command);
 if (loot == null) return List.of();
 var area = loot.getClass().getDeclaredField("area");
 area.setAccessible(true);
@@ -516,7 +522,7 @@ for (var raw : args.list("ids")) {
     var entity = level.getEntity(id);
     if (entity == null) { out.add(Map.of("id", raw, "x", 0, "y", 0, "z", 0, "alive", false, "squad", "")); continue; }
     out.add(Map.of("id", raw, "x", entity.getX(), "y", entity.getY(), "z", entity.getZ(), "alive", entity.isAlive(),
-        "squad", groups.ofResident(id).map(g -> g.id() + " aboard=" + g.aboard() + " phase=" + g.phase()).orElse("")));
+        "squad", groups.ofResident(id).map(g -> g.id() + " aboard=" + g.vehicles() + " phase=" + g.phase()).orElse("")));
 }
 return out;`,
   }),
@@ -597,10 +603,15 @@ var colony = Colonies.of(ctx.server(), UUID.fromString(a.string("colony"))).orEl
 var group = UnitGroups.of(colony).ofResident(UUID.fromString(a.string("resident"))).orElse(null);
 var out = new LinkedHashMap<String, String>();
 if (group == null) { out.put("group", "none"); return out; }
-for (var f : group.getClass().getDeclaredFields()) {
+out.put("group", group.id().toString());
+out.put("members", group.members().toString());
+out.put("aboard", group.vehicles().toString());
+out.put("endReason", group.endReason().name());
+${READ_COMMAND}
+for (var f : command.getClass().getDeclaredFields()) {
     if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
     f.setAccessible(true);
-    var v = f.get(group);
+    var v = f.get(command);
     if (f.getName().equals("orders")) {
         var parts = new ArrayList<String>();
         for (var e : ((Map<?, ?>) v).entrySet()) {
@@ -647,14 +658,12 @@ var colony = Colonies.of(ctx.server(), UUID.fromString(a.string("colony"))).orEl
 var group = UnitGroups.of(colony).ofResident(UUID.fromString(a.string("resident"))).orElse(null);
 if (group == null) return "no group";
 var out = new StringBuilder();
-for (var name : List.of("phase", "endReason", "pointPathRetries", "pointWaitingMembers", "failedMembers")) {
-  var f = group.getClass().getDeclaredField(name);
-  f.setAccessible(true);
-  out.append(name).append('=').append(f.get(group)).append(' ');
-}
-var lf = group.getClass().getDeclaredField("loot");
+out.append("phase=").append(group.phase()).append(" endReason=").append(group.endReason())
+    .append(" waiting=").append(group.waitingMembers()).append(" failedMembers=").append(group.failedMembers()).append(' ');
+${READ_COMMAND}
+var lf = command.getClass().getDeclaredField("loot");
 lf.setAccessible(true);
-var loot = lf.get(group);
+var loot = lf.get(command);
 if (loot != null) {
   for (var name : List.of("stop", "skipped", "unreachable")) {
     var f = loot.getClass().getDeclaredField(name);

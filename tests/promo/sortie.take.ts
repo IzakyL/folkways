@@ -541,8 +541,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
         await sleepMs(500);
         await click(await project({ x: lane.x + .5, y: lane.y, z: lane.z + .5 }));
         await sleepMs(1200);
-        // Ctrl+1 keeps the squad on the first group card: picking a station later drops the selection, and a squad
-        // left in no selection and on no card breaks up into its residents.
+        // Ctrl+1 lets the commander recall this squad after selecting a station.
         await input.key(client, { keyCode: KEY_1, modifiers: ["ctrl"] });
         await rest();
         await sleepMs(6800);

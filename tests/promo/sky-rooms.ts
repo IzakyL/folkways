@@ -319,7 +319,7 @@ for (int i = 0; i < count; i++) {
     pods.add(pod.getUUID().toString());
 }
 var groups = UnitGroups.of(colony);
-var squad = groups.stopSelection(List.copyOf(riders));
+var squad = groups.form(List.copyOf(riders));
 // Rations and arrows they will fetch for themselves from the nearest store once on the ground.
 var profiles = EquipmentProfiles.of(colony);
 var kit = profiles.create("突击小队");
