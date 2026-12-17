@@ -92,11 +92,12 @@ public final class Enrollments {
             throw new IllegalStateException(owner + " has already enrolled with the front");
         }
         for (Delegation delegation : enrollment.delegations()) {
-            int limit = switch (delegation.shape()) {
-                case Shape.Volume volume -> volume.maxCells();
-                case Shape.Path path -> path.maxPoints();
-                default -> 0;
-            };
+            int limit = 0;
+            if (delegation.shape() instanceof Shape.Volume volume) {
+                limit = volume.maxCells();
+            } else if (delegation.shape() instanceof Shape.Path path) {
+                limit = path.maxPoints();
+            }
             if (limit > 0) {
                 Mechanics.kind(new Mechanics.Kind(delegation.id(), Mechanics.named("delegation", delegation.id()),
                         Mechanics.named("mechanics.zone", delegation.id()),

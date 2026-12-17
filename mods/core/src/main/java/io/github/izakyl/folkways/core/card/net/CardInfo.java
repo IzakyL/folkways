@@ -37,15 +37,16 @@ public final class CardInfo {
         }
         List<Line> lines = new ArrayList<>();
         for (var indexed : elements) {
-            switch (indexed.element()) {
-                case Card.Element.Lines ignored -> lines.addAll(operating.facility().lines(level, readings));
-                case Card.Element.Readout readout ->
-                    readout(level, operating, readout, readings.get(readout.reading()), lines);
-                case Card.Element.Note note -> lines.add(Line.text(note.text().component()));
-                case Card.Element.Rows rows -> operating.facility().rows(level, rows.source(), readings).stream()
+            var cardElement = indexed.element();
+            if (cardElement instanceof Card.Element.Lines) {
+                lines.addAll(operating.facility().lines(level, readings));
+            } else if (cardElement instanceof Card.Element.Readout readout) {
+                readout(level, operating, readout, readings.get(readout.reading()), lines);
+            } else if (cardElement instanceof Card.Element.Note note) {
+                lines.add(Line.text(note.text().component()));
+            } else if (cardElement instanceof Card.Element.Rows rows) {
+                operating.facility().rows(level, rows.source(), readings).stream()
                     .limit(4).map(Card.Row::title).forEach(lines::add);
-                default -> {
-                }
             }
             if (lines.size() >= Placards.MAX_LINES) {
                 break;
@@ -91,44 +92,63 @@ public final class CardInfo {
     }
 
     private static boolean lit(Value value) {
-        return switch (value) {
-            case Value.Text text -> !text.value().isEmpty();
-            case Value.Bool bool -> bool.on();
-            case Value.Real real -> real.value() != 0;
-            case Value.Vector vector -> vector.values().stream().anyMatch(each -> each != 0);
-            case Value.Sequence sequence -> !sequence.values().isEmpty();
-            case Value.Pulse ignored -> false;
-            case Value.Items items -> !items.filters().isEmpty();
-            case Value.Data data -> !data.tag().isEmpty();
-        };
+        if (value instanceof Value.Text text) {
+            return !text.value().isEmpty();
+        } else if (value instanceof Value.Bool bool) {
+            return bool.on();
+        } else if (value instanceof Value.Real real) {
+            return real.value() != 0;
+        } else if (value instanceof Value.Vector vector) {
+            return vector.values().stream().anyMatch(each -> each != 0);
+        } else if (value instanceof Value.Sequence sequence) {
+            return !sequence.values().isEmpty();
+        } else if (value instanceof Value.Pulse) {
+            return false;
+        } else if (value instanceof Value.Items items) {
+            return !items.filters().isEmpty();
+        } else if (value instanceof Value.Data data) {
+            return !data.tag().isEmpty();
+        } else {
+            throw new IllegalArgumentException("Unknown value " + value);
+        }
     }
 
     private static double fraction(Value value, double[] range) {
         double span = range[1] - range[0];
-        double at = switch (value) {
-            case Value.Bool bool -> bool.on() ? range[1] : range[0];
-            case Value.Real real -> real.value();
-            default -> range[0];
-        };
+        double at;
+        if (value instanceof Value.Bool bool) {
+            at = bool.on() ? range[1] : range[0];
+        } else if (value instanceof Value.Real real) {
+            at = real.value();
+        } else {
+            at = range[0];
+        }
         return span <= 0 ? 0 : Math.max(0, Math.min(1, (at - range[0]) / span));
     }
 
     private static Component text(Value value) {
-        return switch (value) {
-            case Value.Text text -> Component.literal(text.value());
-            case Value.Bool bool -> Component.translatable(KEY + (bool.on() ? "on" : "off"));
-            case Value.Real real -> Component.literal(number(real.value()));
-            case Value.Vector vector -> Component.literal(vector.values().stream().map(CardInfo::number)
+        if (value instanceof Value.Text text) {
+            return Component.literal(text.value());
+        } else if (value instanceof Value.Bool bool) {
+            return Component.translatable(KEY + (bool.on() ? "on" : "off"));
+        } else if (value instanceof Value.Real real) {
+            return Component.literal(number(real.value()));
+        } else if (value instanceof Value.Vector vector) {
+            return Component.literal(vector.values().stream().map(CardInfo::number)
                 .collect(Collectors.joining(", ", "(", ")")));
-            case Value.Sequence sequence -> Component.literal(sequence.values().toString());
-            case Value.Pulse ignored -> Component.translatable(KEY + "pulse");
-            case Value.Items items -> Component.literal(String.join(", ",
+        } else if (value instanceof Value.Sequence sequence) {
+            return Component.literal(sequence.values().toString());
+        } else if (value instanceof Value.Pulse) {
+            return Component.translatable(KEY + "pulse");
+        } else if (value instanceof Value.Items items) {
+            return Component.literal(String.join(", ",
                 items.filters().stream().map(ItemFilter::describe).toList()));
-            case Value.Data data -> {
-                String snbt = data.tag().toString();
-                yield Component.literal(snbt.length() > 40 ? snbt.substring(0, 39) + "…" : snbt);
-            }
-        };
+        } else if (value instanceof Value.Data data) {
+            String snbt = data.tag().toString();
+            return Component.literal(snbt.length() > 40 ? snbt.substring(0, 39) + "…" : snbt);
+        } else {
+            throw new IllegalArgumentException("Unknown value " + value);
+        }
     }
 
     private static String number(double value) {

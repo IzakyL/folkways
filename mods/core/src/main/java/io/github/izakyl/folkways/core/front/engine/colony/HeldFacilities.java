@@ -108,13 +108,13 @@ public final class HeldFacilities {
         if (holding.site().isPresent()) {
             return holding.site();
         }
-        return switch (holding.what()) {
-            case Claimed.Area area -> area.covered().stream().findFirst();
-            case Claimed.Line line -> line.points().stream().findFirst();
-            case Claimed.Block block -> Optional.of(block.cell());
-            case Claimed.Point point -> Optional.of(point.cell());
-            default -> Optional.empty();
-        };
+        if (holding.what() instanceof Claimed.Area area) {
+            return area.covered().stream().findFirst();
+        }
+        if (holding.what() instanceof Claimed.Line line) {
+            return line.points().stream().findFirst();
+        }
+        return holding.what().singleCell();
     }
 
     public record Held(Colony colony, Claim holding, Delegation delegation) implements Operating, Facility {
@@ -134,14 +134,15 @@ public final class HeldFacilities {
             if (site().equals(pos)) {
                 return true;
             }
-            return switch (holding.what()) {
-                case Claimed.Area area -> area.covered().contains(pos);
-                case Claimed.Line line -> line.points().contains(pos);
-                case Claimed.Block block -> Facility.super.covers(level, pos)
-                    || pos.in(level) && block.cell().equals(WorldPos.of(level,
-                        ColonySites.anchor(level, pos.block(level))));
-                default -> Facility.super.covers(level, pos);
-            };
+            if (holding.what() instanceof Claimed.Area area) {
+                return area.covered().contains(pos);
+            }
+            if (holding.what() instanceof Claimed.Line line) {
+                return line.points().contains(pos);
+            }
+            return Facility.super.covers(level, pos)
+                || holding.what() instanceof Claimed.Block block && pos.in(level)
+                    && block.cell().equals(WorldPos.of(level, ColonySites.anchor(level, pos.block(level))));
         }
 
         @Override

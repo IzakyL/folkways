@@ -1,0 +1,90 @@
+sharedJava "card/api/Card.java"
+sharedJava "card/api/notice/Attempt.java"
+sharedJava "front/engine/Enrollments.java"
+sharedJava "front/engine/FrontLifecycle.java"
+[
+    "Admission", "Category", "ColonyPanel", "CoreSettings", "Delegation", "Endorsed", "Endorsement", "Enrollment", "FrontView",
+    "Fronts", "GhostSource", "HoldingKind", "MemberPointing", "PathView", "Placard", "Registering",
+    "ResidentLines", "Shape", "ZoneRing", "ZoneView"
+].each { name -> sharedJava "front/api/${name}.java" }
+[
+    "ColonyFront", "ColonyGround", "ColonyPath", "ColonySchemas", "ColonyScopes", "ColonySites",
+    "ColonyStalls", "ColonyStocks", "ColonyZone", "HeldFacilities", "LookNotice", "PanelFacilities", "SchemaCards"
+].each { name -> sharedJava "front/engine/colony/${name}.java" }
+
+sharedReplace "ModLoader.postEventWrapContainerInModOrder(registering)", "ModLoader.get().postEventWrapContainerInModOrder(registering)"
+
+sharedJava "front/api/Books.java"
+sharedJava "front/api/GhostRecipes.java"
+sharedJava "front/api/ui/Tokens.java"
+sharedJava "front/engine/item/BookLookup.java"
+sharedJava "front/engine/item/HeldBook.java"
+
+sharedJava "card/api/CardCodec.java"
+sharedReplace "ItemStack.OPTIONAL_STREAM_CODEC.encode(b, row.icon())", "b.writeItemStack(row.icon(), false)"
+sharedReplace "ItemStack.OPTIONAL_STREAM_CODEC.decode(b)", "b.readItem()"
+sharedReplace "out.writeVec3(at)", "out.writeDouble(at.x).writeDouble(at.y).writeDouble(at.z)"
+sharedReplace "in.readVec3()", "new net.minecraft.world.phys.Vec3(in.readDouble(), in.readDouble(), in.readDouble())"
+
+def codecs = "io.github.izakyl.folkways.core.forge.net.ByteBufCodecs"
+sharedReplace "net.minecraft.network.codec.ByteBufCodecs", codecs
+sharedReplace "BlockPos.STREAM_CODEC", "${codecs}.BLOCK_POS"
+sharedReplace "UUIDUtil.STREAM_CODEC", "${codecs}.UUID_CODEC"
+sharedReplace "ResourceLocation.STREAM_CODEC", "${codecs}.RESOURCE_LOCATION"
+sharedReplace "ComponentSerialization.STREAM_CODEC", "${codecs}.COMPONENT"
+sharedReplace "ComponentSerialization.TRUSTED_STREAM_CODEC", "${codecs}.COMPONENT"
+sharedReplace "StreamCodec<ByteBuf,", "StreamCodec<net.minecraft.network.FriendlyByteBuf,"
+sharedReplace "StreamCodec<io.netty.buffer.ByteBuf,", "StreamCodec<net.minecraft.network.FriendlyByteBuf,"
+sharedReplace "import net.minecraft.network.VarInt;", ""
+sharedReplace "VarInt.write(buffer, size)", "buffer.writeVarInt(size)"
+sharedReplace "VarInt.read(buffer)", "buffer.readVarInt()"
+sharedReplace "B extends ByteBuf,", "B extends net.minecraft.network.FriendlyByteBuf,"
+sharedReplace "b.writeOptional(site, GlobalPos.STREAM_CODEC)", "b.writeOptional(site, FriendlyByteBuf::writeGlobalPos)"
+sharedReplace "b.readOptional(GlobalPos.STREAM_CODEC)", "b.readOptional(FriendlyByteBuf::readGlobalPos)"
+
+fileTree(rootProject.file("../mods/core/src/main/java/io/github/izakyl/folkways/core/front/engine/net")) {
+    include "*.java"
+    exclude "VocationOrder.java"
+}.each { source -> sharedJava "front/engine/net/${source.name}" }
+sharedJava "front/engine/item/BookGestures.java"
+sharedJava "front/engine/item/ColonyBookItem.java"
+sharedJava "card/net/*.java"
+["BlockSweep", "DebugFocus", "Endorsements", "EndorsementRefusal", "MemberToggle", "Zone"].each { name ->
+    sharedJava "front/engine/colony/${name}.java"
+}
+sharedReplace "b.writeVec3(ring.center())", "${codecs}.writeVector(b, ring.center())"
+sharedReplace "line.points().forEach(b::writeVec3)", "line.points().forEach(point -> ${codecs}.writeVector(b, point))"
+sharedReplace "b.readVec3()", "${codecs}.readVector(b)"
+sharedReplace "FriendlyByteBuf::readVec3", "${codecs}::readVector"
+sharedReplace "event.getServer().getTickCount() % PERIOD != 0", "event.phase != net.minecraftforge.event.TickEvent.Phase.END || event.getServer().getTickCount() % PERIOD != 0"
+sharedReplace "event.getServer().getTickCount() % CLEANUP_INTERVAL_TICKS != 0", "event.phase != net.minecraftforge.event.TickEvent.Phase.END || event.getServer().getTickCount() % CLEANUP_INTERVAL_TICKS != 0"
+sharedJava "front/engine/authority/AtBody.java"
+sharedJava "front/engine/colony/ColonyViews.java"
+sharedReplace "import net.neoforged.neoforge.event.tick.ServerTickEvent;", "import net.minecraftforge.event.TickEvent.ServerTickEvent;"
+sharedReplaceIn "front/engine/net/FolkwaysUiNetworkEvents.java", "import net.neoforged.neoforge.network.handling.IPayloadHandler;", ""
+sharedReplaceIn "front/engine/net/FolkwaysUiNetworkEvents.java", "IPayloadHandler<T> asPlayer", "BiConsumer<T, IPayloadContext> asPlayer"
+sharedReplaceIn "front/engine/net/SetBookGesturePacket.java", "import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;", ""
+sharedReplaceIn "front/engine/net/SetBookGesturePacket.java", "NeoForgeStreamCodecs.enumCodec(InteractionHand.class)", "StreamCodec.of(FriendlyByteBuf::writeEnum, buffer -> buffer.readEnum(InteractionHand.class))"
+sharedReplaceIn "front/engine/net/RequestColonyOverviewPacket.java", "RequestColonyOverviewPacket::new).cast()", "RequestColonyOverviewPacket::new)"
+sharedReplaceIn "card/net/CardSync.java", "Unpooled.buffer(), player.registryAccess()", "Unpooled.buffer()"
+sharedReplaceIn "card/net/CardInfo.java", "status.withColor(0x9BDB7F)", "status.withStyle(style -> style.withColor(0x9BDB7F))"
+sharedReplaceIn "card/net/CardInfo.java", "ItemStack.parse(level.registryAccess(), item)", "java.util.Optional.of(ItemStack.of((net.minecraft.nbt.CompoundTag) item))"
+
+def book = "front/engine/item/ColonyBookItem.java"
+sharedReplaceIn book, "public final class ColonyBookItem", "public class ColonyBookItem"
+sharedReplaceIn book, "import io.github.izakyl.folkways.core.front.engine.registry.FolkwaysDataComponents;", ""
+sharedReplaceIn book, "stack.get(FolkwaysDataComponents.BOOK_GESTURE.get())", "io.github.izakyl.folkways.core.front.ForgeFront.gesture(stack)"
+sharedReplaceIn book, "stack.set(FolkwaysDataComponents.BOOK_GESTURE.get(), gesture)", "stack.getOrCreateTag().putString(\"folkways_core:gesture\", gesture.getSerializedName())"
+
+["min", "max"].each { op ->
+    ["min, max", "first, second"].each { pair ->
+        def (a, b) = pair.split(", ")
+        def coords = ["X", "Y", "Z"].collect { axis -> "Math.${op}(${a}.get${axis}(), ${b}.get${axis}())" }
+        sharedReplaceIn "front/engine/colony/Zone*.java", "BlockPos.${op}(${pair})", "new BlockPos(${coords.join(', ')})"
+    }
+}
+
+["front/engine/net/*.java", "card/net/*.java"].each { packet ->
+    sharedReplaceIn packet, "import net.minecraft.network.chat.ComponentSerialization;", ""
+    sharedReplaceIn packet, "tick(ServerTickEvent.Post event)", "tick(ServerTickEvent event)"
+}

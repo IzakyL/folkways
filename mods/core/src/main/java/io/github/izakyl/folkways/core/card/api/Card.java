@@ -127,14 +127,8 @@ public record Card(List<Element> build, List<Element> control, List<Overlay> ove
 
     public sealed interface Element {
         default Face face() {
-            return switch (this) {
-                case Lines ignored -> Face.INFO;
-                case Readout ignored -> Face.INFO;
-                case Rows ignored -> Face.INFO;
-                case Note ignored -> Face.INFO;
-                case Heading ignored -> Face.INFO;
-                default -> Face.CONTROL;
-            };
+            return this instanceof Lines || this instanceof Readout || this instanceof Rows
+                || this instanceof Note || this instanceof Heading ? Face.INFO : Face.CONTROL;
         }
 
         /**

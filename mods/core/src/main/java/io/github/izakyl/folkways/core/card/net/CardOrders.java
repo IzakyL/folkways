@@ -69,98 +69,92 @@ public final class CardOrders {
         Card.Element element = card.get(index);
         String name = press.name();
         List<DefinedFacilities.Problem> problems;
-        switch (press) {
-            case Press.Run ignored -> {
-                if (!(element instanceof Card.Element.Button button) || !button.routine().equals(name)) {
-                    return refused("hidden");
-                }
-                var disabled = operating.disabled(name, button.enabledWhen());
-                if (disabled.isPresent()) {
-                    return refused("disabled." + disabled.get());
-                }
-                problems = operating.run(player, name, Map.of());
+        if (press instanceof Press.Run) {
+            if (!(element instanceof Card.Element.Button button) || !button.routine().equals(name)) {
+                return refused("hidden");
             }
-            case Press.Pick pick -> {
-                if (!(element instanceof Card.Element.Target target) || !target.routine().equals(name)) {
-                    return refused("hidden");
-                }
-                if (!fits(target.pick(), pick.picked())) {
-                    return refused("pick");
-                }
-                var disabled = operating.disabled(name, target.enabledWhen());
-                if (disabled.isPresent()) {
-                    return refused("disabled." + disabled.get());
-                }
-                Map<String, Value> arguments = new LinkedHashMap<>(target.arguments());
-                arguments.put("target", pick.picked());
-                problems = operating.run(player, name, arguments);
+            var disabled = operating.disabled(name, button.enabledWhen());
+            if (disabled.isPresent()) {
+                return refused("disabled." + disabled.get());
             }
-            case Press.Choose choose -> {
-                if (!(element instanceof Card.Element.Choice choice) || !choice.param().equals(name)
-                    || choose.option() < 0 || choose.option() >= choice.options().size()) {
-                    return refused("hidden");
-                }
-                var disabled = operating.disabled(choice.run().orElse(""), choice.enabledWhen());
-                if (disabled.isPresent()) {
-                    return refused("disabled." + disabled.get());
-                }
-                Value selected = new Value.Text(choice.options().get(choose.option()));
-                problems = operating.setParameter(name, selected);
-                if (problems.isEmpty() && choice.run().isPresent()) {
-                    problems = operating.run(player, choice.run().get(), Map.of(name, selected));
-                }
+            problems = operating.run(player, name, Map.of());
+        } else if (press instanceof Press.Pick pick) {
+            if (!(element instanceof Card.Element.Target target) || !target.routine().equals(name)) {
+                return refused("hidden");
             }
-            case Press.Step step -> {
-                if (!(element instanceof Card.Element.Number number) || !number.param().equals(name)
-                    || step.direction() != 1 && step.direction() != -1) {
-                    return refused("hidden");
-                }
-                Value current = operating.parameters().get(name);
-                if (current == null || !number.accepts(current)) {
-                    return refused("parameter");
-                }
-                problems = operating.setParameter(name, number.adjust(current, step.direction()));
+            if (!fits(target.pick(), pick.picked())) {
+                return refused("pick");
             }
-            case Press.Set set -> {
-                boolean settable = element instanceof Card.Element.Flag || element instanceof Card.Element.Items
-                    || element instanceof Card.Element.Number number && number.typed();
-                if (!settable || !((Card.Element.Parameter) element).param().equals(name)) {
-                    return refused("hidden");
-                }
-                if (!((Card.Element.Parameter) element).accepts(set.value())) {
-                    return refused("parameter");
-                }
-                problems = operating.setParameter(name, set.value());
+            var disabled = operating.disabled(name, target.enabledWhen());
+            if (disabled.isPresent()) {
+                return refused("disabled." + disabled.get());
             }
-            case Press.Toggle toggle -> {
-                if (!(element instanceof Card.Element.Toggle switchable) || !switchable.trigger().equals(name)) {
-                    return refused("hidden");
-                }
-                problems = operating.toggle(name, toggle.on());
+            Map<String, Value> arguments = new LinkedHashMap<>(target.arguments());
+            arguments.put("target", pick.picked());
+            problems = operating.run(player, name, arguments);
+        } else if (press instanceof Press.Choose choose) {
+            if (!(element instanceof Card.Element.Choice choice) || !choice.param().equals(name)
+                || choose.option() < 0 || choose.option() >= choice.options().size()) {
+                return refused("hidden");
             }
-            case Press.Act act -> {
-                if (!(element instanceof Card.Element.Rows list) || !list.source().equals(name)) {
-                    return refused("hidden");
-                }
-                ServerLevel level = operating.loaded(player.getServer()).orElse(null);
-                if (level == null) {
-                    return refused("unloaded");
-                }
-                Map<String, Value> taken = new LinkedHashMap<>();
-                operating.facility().readings(level)
-                    .forEach((reading, source) -> source.read(level).ifPresent(value -> taken.put(reading, value)));
-                var rows = operating.facility().rows(level, list.source(), taken);
-                if (act.row() < 0 || act.row() >= rows.size() || act.act() < 0
-                    || act.act() >= rows.get(act.row()).acts().size()
-                    || !(rows.get(act.row()).acts().get(act.act()) instanceof Card.Act.Run run)) {
-                    return refused("hidden");
-                }
-                var disabled = operating.disabled(run.routine(), Map.of());
-                if (disabled.isPresent()) {
-                    return refused("disabled." + disabled.get());
-                }
-                problems = operating.run(player, run.routine(), run.arguments());
+            var disabled = operating.disabled(choice.run().orElse(""), choice.enabledWhen());
+            if (disabled.isPresent()) {
+                return refused("disabled." + disabled.get());
             }
+            Value selected = new Value.Text(choice.options().get(choose.option()));
+            problems = operating.setParameter(name, selected);
+            if (problems.isEmpty() && choice.run().isPresent()) {
+                problems = operating.run(player, choice.run().get(), Map.of(name, selected));
+            }
+        } else if (press instanceof Press.Step step) {
+            if (!(element instanceof Card.Element.Number number) || !number.param().equals(name)
+                || step.direction() != 1 && step.direction() != -1) {
+                return refused("hidden");
+            }
+            Value current = operating.parameters().get(name);
+            if (current == null || !number.accepts(current)) {
+                return refused("parameter");
+            }
+            problems = operating.setParameter(name, number.adjust(current, step.direction()));
+        } else if (press instanceof Press.Set set) {
+            boolean settable = element instanceof Card.Element.Flag || element instanceof Card.Element.Items
+                || element instanceof Card.Element.Number number && number.typed();
+            if (!settable || !((Card.Element.Parameter) element).param().equals(name)) {
+                return refused("hidden");
+            }
+            if (!((Card.Element.Parameter) element).accepts(set.value())) {
+                return refused("parameter");
+            }
+            problems = operating.setParameter(name, set.value());
+        } else if (press instanceof Press.Toggle toggle) {
+            if (!(element instanceof Card.Element.Toggle switchable) || !switchable.trigger().equals(name)) {
+                return refused("hidden");
+            }
+            problems = operating.toggle(name, toggle.on());
+        } else if (press instanceof Press.Act act) {
+            if (!(element instanceof Card.Element.Rows list) || !list.source().equals(name)) {
+                return refused("hidden");
+            }
+            ServerLevel level = operating.loaded(player.getServer()).orElse(null);
+            if (level == null) {
+                return refused("unloaded");
+            }
+            Map<String, Value> taken = new LinkedHashMap<>();
+            operating.facility().readings(level)
+                .forEach((reading, source) -> source.read(level).ifPresent(value -> taken.put(reading, value)));
+            var rows = operating.facility().rows(level, list.source(), taken);
+            if (act.row() < 0 || act.row() >= rows.size() || act.act() < 0
+                || act.act() >= rows.get(act.row()).acts().size()
+                || !(rows.get(act.row()).acts().get(act.act()) instanceof Card.Act.Run run)) {
+                return refused("hidden");
+            }
+            var disabled = operating.disabled(run.routine(), Map.of());
+            if (disabled.isPresent()) {
+                return refused("disabled." + disabled.get());
+            }
+            problems = operating.run(player, run.routine(), run.arguments());
+        } else {
+            throw new IllegalArgumentException("Unknown press " + press);
         }
         return problems.isEmpty() ? Optional.empty() : Optional.of(refusal(problems.getFirst()));
     }
@@ -179,11 +173,13 @@ public final class CardOrders {
     }
 
     private static boolean fits(Card.Pick kind, Value picked) {
-        return switch (picked) {
-            case Value.Text ignored -> kind.acceptsEntity(true);
-            case Value.Vector vector -> kind == Card.Pick.BOX ? vector.values().size() == 6
+        if (picked instanceof Value.Text) {
+            return kind.acceptsEntity(true);
+        } else if (picked instanceof Value.Vector vector) {
+            return kind == Card.Pick.BOX ? vector.values().size() == 6
                 : vector.values().size() == 3 && kind.acceptsPosition();
-            default -> false;
-        };
+        } else {
+            return false;
+        }
     }
 }

@@ -26,33 +26,29 @@ public record CardPress(long request, UUID colony, UUID facility, CardOrders.Pre
         b.writeUUID(facility);
         b.writeVarInt(press.index());
         b.writeUtf(press.name(), MAX);
-        switch (press) {
-            case CardOrders.Press.Run ignored -> b.writeByte(0);
-            case CardOrders.Press.Pick pick -> {
-                b.writeByte(1);
-                CardCodec.value(b, java.util.Optional.of(pick.picked()));
-            }
-            case CardOrders.Press.Choose choose -> {
-                b.writeByte(2);
-                b.writeVarInt(choose.option());
-            }
-            case CardOrders.Press.Step step -> {
-                b.writeByte(3);
-                b.writeBoolean(step.direction() > 0);
-            }
-            case CardOrders.Press.Set set -> {
-                b.writeByte(4);
-                CardCodec.value(b, java.util.Optional.of(set.value()));
-            }
-            case CardOrders.Press.Toggle toggle -> {
-                b.writeByte(5);
-                b.writeBoolean(toggle.on());
-            }
-            case CardOrders.Press.Act act -> {
-                b.writeByte(6);
-                b.writeVarInt(act.row());
-                b.writeVarInt(act.act());
-            }
+        if (press instanceof CardOrders.Press.Run) {
+            b.writeByte(0);
+        } else if (press instanceof CardOrders.Press.Pick pick) {
+            b.writeByte(1);
+            CardCodec.value(b, java.util.Optional.of(pick.picked()));
+        } else if (press instanceof CardOrders.Press.Choose choose) {
+            b.writeByte(2);
+            b.writeVarInt(choose.option());
+        } else if (press instanceof CardOrders.Press.Step step) {
+            b.writeByte(3);
+            b.writeBoolean(step.direction() > 0);
+        } else if (press instanceof CardOrders.Press.Set set) {
+            b.writeByte(4);
+            CardCodec.value(b, java.util.Optional.of(set.value()));
+        } else if (press instanceof CardOrders.Press.Toggle toggle) {
+            b.writeByte(5);
+            b.writeBoolean(toggle.on());
+        } else if (press instanceof CardOrders.Press.Act act) {
+            b.writeByte(6);
+            b.writeVarInt(act.row());
+            b.writeVarInt(act.act());
+        } else {
+            throw new IllegalArgumentException("Unknown press " + press);
         }
     }
 

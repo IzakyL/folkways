@@ -417,10 +417,13 @@ public final class FolkwaysUiNetworkEvents {
     }
 
     static BlockPos corner(Placard.Outline outline) {
-        return switch (outline) {
-            case Placard.Outline.Box box -> box.min();
-            case Placard.Outline.Path path -> path.points().getFirst();
-        };
+        if (outline instanceof Placard.Outline.Box box) {
+            return box.min();
+        } else if (outline instanceof Placard.Outline.Path path) {
+            return path.points().getFirst();
+        } else {
+            throw new IllegalArgumentException("Unknown outline " + outline);
+        }
     }
 
     private static void requestLookAt(RequestLookAtPacket packet, ServerPlayer player) {

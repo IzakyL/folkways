@@ -28,15 +28,14 @@ public final class CardCodec {
         elements(b, card.control());
         b.writeVarInt(card.overlays().size());
         for (Card.Overlay overlay : card.overlays()) {
-            switch (overlay) {
-                case Card.Overlay.Range range -> {
-                    b.writeByte(0);
-                    b.writeUtf(range.reading(), TEXT);
-                }
-                case Card.Overlay.Path path -> {
-                    b.writeByte(1);
-                    b.writeUtf(path.routine(), TEXT);
-                }
+            if (overlay instanceof Card.Overlay.Range range) {
+                b.writeByte(0);
+                b.writeUtf(range.reading(), TEXT);
+            } else if (overlay instanceof Card.Overlay.Path path) {
+                b.writeByte(1);
+                b.writeUtf(path.routine(), TEXT);
+            } else {
+                throw new IllegalArgumentException("Unknown card overlay " + overlay);
             }
         }
         for (Card.Side side : Card.Side.values()) {
@@ -65,91 +64,82 @@ public final class CardCodec {
     private static void elements(RegistryFriendlyByteBuf b, List<Card.Element> elements) {
         b.writeVarInt(elements.size());
         for (Card.Element element : elements) {
-            switch (element) {
-                case Card.Element.Button button -> {
-                    b.writeByte(0);
-                    b.writeUtf(button.routine(), TEXT);
-                    b.writeOptional(button.icon(), (out, icon) -> out.writeResourceLocation(icon));
-                    values(b, button.enabledWhen());
-                    label(b, button.label());
-                    b.writeBoolean(button.removes());
-                }
-                case Card.Element.Toggle toggle -> {
-                    b.writeByte(1);
-                    b.writeUtf(toggle.trigger(), TEXT);
-                    b.writeOptional(toggle.icon(), (out, icon) -> out.writeResourceLocation(icon));
-                }
-                case Card.Element.Readout readout -> {
-                    b.writeByte(2);
-                    b.writeUtf(readout.reading(), TEXT);
-                    b.writeEnum(readout.as());
-                    label(b, readout.label());
-                }
-                case Card.Element.Target target -> {
-                    b.writeByte(3);
-                    b.writeUtf(target.routine(), TEXT);
-                    b.writeEnum(target.pick());
-                    b.writeOptional(target.icon(), (out, icon) -> out.writeResourceLocation(icon));
-                    label(b, target.label());
-                    b.writeBoolean(target.defaultCommand());
-                    values(b, target.enabledWhen());
-                    values(b, target.arguments());
-                }
-                case Card.Element.Choice choice -> {
-                    b.writeByte(4);
-                    b.writeUtf(choice.param(), TEXT);
-                    strings(b, choice.options());
-                    strings(b, choice.labels());
-                    b.writeVarInt(choice.icons().size());
-                    choice.icons().forEach(b::writeUtf);
-                    b.writeOptional(choice.icon(), (out, icon) -> out.writeResourceLocation(icon));
-                    label(b, choice.label());
-                    b.writeOptional(choice.initial(), (out, initial) -> out.writeUtf(initial, TEXT));
-                    b.writeOptional(choice.run(), (out, run) -> out.writeUtf(run, TEXT));
-                    values(b, choice.enabledWhen());
-                }
-                case Card.Element.Number number -> {
-                    b.writeByte(5);
-                    b.writeUtf(number.param(), TEXT);
-                    b.writeDouble(number.min());
-                    b.writeDouble(number.max());
-                    b.writeDouble(number.step());
-                    b.writeOptional(number.icon(), (out, icon) -> out.writeResourceLocation(icon));
-                    label(b, number.label());
-                    b.writeOptional(number.initial(), (out, initial) -> out.writeDouble(initial));
-                    b.writeBoolean(number.typed());
-                }
-                case Card.Element.Flag flag -> {
-                    b.writeByte(7);
-                    b.writeUtf(flag.param(), TEXT);
-                    b.writeOptional(flag.icon(), (out, icon) -> out.writeResourceLocation(icon));
-                    label(b, flag.label());
-                    b.writeBoolean(flag.initial());
-                }
-                case Card.Element.Items items -> {
-                    b.writeByte(8);
-                    b.writeUtf(items.param(), TEXT);
-                    b.writeOptional(items.icon(), (out, icon) -> out.writeResourceLocation(icon));
-                    label(b, items.label());
-                    strings(b, items.initial().stream().map(ItemFilter::write).toList());
-                    b.writeBoolean(items.single());
-                    b.writeBoolean(items.blocks());
-                }
-                case Card.Element.Lines ignored -> b.writeByte(9);
-                case Card.Element.Rows rows -> {
-                    b.writeByte(10);
-                    b.writeUtf(rows.source(), TEXT);
-                    label(b, rows.whenEmpty());
-                }
-                case Card.Element.Heading heading -> {
-                    b.writeByte(11);
-                    label(b, Optional.of(heading.text()));
-                    b.writeEnum(heading.layout());
-                }
-                case Card.Element.Note note -> {
-                    b.writeByte(12);
-                    label(b, Optional.of(note.text()));
-                }
+            if (element instanceof Card.Element.Button button) {
+                b.writeByte(0);
+                b.writeUtf(button.routine(), TEXT);
+                b.writeOptional(button.icon(), (out, icon) -> out.writeResourceLocation(icon));
+                values(b, button.enabledWhen());
+                label(b, button.label());
+                b.writeBoolean(button.removes());
+            } else if (element instanceof Card.Element.Toggle toggle) {
+                b.writeByte(1);
+                b.writeUtf(toggle.trigger(), TEXT);
+                b.writeOptional(toggle.icon(), (out, icon) -> out.writeResourceLocation(icon));
+            } else if (element instanceof Card.Element.Readout readout) {
+                b.writeByte(2);
+                b.writeUtf(readout.reading(), TEXT);
+                b.writeEnum(readout.as());
+                label(b, readout.label());
+            } else if (element instanceof Card.Element.Target target) {
+                b.writeByte(3);
+                b.writeUtf(target.routine(), TEXT);
+                b.writeEnum(target.pick());
+                b.writeOptional(target.icon(), (out, icon) -> out.writeResourceLocation(icon));
+                label(b, target.label());
+                b.writeBoolean(target.defaultCommand());
+                values(b, target.enabledWhen());
+                values(b, target.arguments());
+            } else if (element instanceof Card.Element.Choice choice) {
+                b.writeByte(4);
+                b.writeUtf(choice.param(), TEXT);
+                strings(b, choice.options());
+                strings(b, choice.labels());
+                b.writeVarInt(choice.icons().size());
+                choice.icons().forEach(b::writeUtf);
+                b.writeOptional(choice.icon(), (out, icon) -> out.writeResourceLocation(icon));
+                label(b, choice.label());
+                b.writeOptional(choice.initial(), (out, initial) -> out.writeUtf(initial, TEXT));
+                b.writeOptional(choice.run(), (out, run) -> out.writeUtf(run, TEXT));
+                values(b, choice.enabledWhen());
+            } else if (element instanceof Card.Element.Number number) {
+                b.writeByte(5);
+                b.writeUtf(number.param(), TEXT);
+                b.writeDouble(number.min());
+                b.writeDouble(number.max());
+                b.writeDouble(number.step());
+                b.writeOptional(number.icon(), (out, icon) -> out.writeResourceLocation(icon));
+                label(b, number.label());
+                b.writeOptional(number.initial(), (out, initial) -> out.writeDouble(initial));
+                b.writeBoolean(number.typed());
+            } else if (element instanceof Card.Element.Flag flag) {
+                b.writeByte(7);
+                b.writeUtf(flag.param(), TEXT);
+                b.writeOptional(flag.icon(), (out, icon) -> out.writeResourceLocation(icon));
+                label(b, flag.label());
+                b.writeBoolean(flag.initial());
+            } else if (element instanceof Card.Element.Items items) {
+                b.writeByte(8);
+                b.writeUtf(items.param(), TEXT);
+                b.writeOptional(items.icon(), (out, icon) -> out.writeResourceLocation(icon));
+                label(b, items.label());
+                strings(b, items.initial().stream().map(ItemFilter::write).toList());
+                b.writeBoolean(items.single());
+                b.writeBoolean(items.blocks());
+            } else if (element instanceof Card.Element.Lines) {
+                b.writeByte(9);
+            } else if (element instanceof Card.Element.Rows rows) {
+                b.writeByte(10);
+                b.writeUtf(rows.source(), TEXT);
+                label(b, rows.whenEmpty());
+            } else if (element instanceof Card.Element.Heading heading) {
+                b.writeByte(11);
+                label(b, Optional.of(heading.text()));
+                b.writeEnum(heading.layout());
+            } else if (element instanceof Card.Element.Note note) {
+                b.writeByte(12);
+                label(b, Optional.of(note.text()));
+            } else {
+                throw new IllegalArgumentException("Unknown card element " + element);
             }
         }
     }
@@ -208,19 +198,18 @@ public final class CardCodec {
             b.writeOptional(row.at(), (out, at) -> out.writeBlockPos(at));
             b.writeVarInt(row.acts().size());
             for (Card.Act act : row.acts()) {
-                switch (act) {
-                    case Card.Act.Run run -> {
-                        b.writeByte(0);
-                        b.writeUtf(run.routine(), TEXT);
-                        values(b, run.arguments());
-                        label(b, Optional.of(run.label()));
-                        b.writeOptional(run.icon(), (out, icon) -> out.writeResourceLocation(icon));
-                    }
-                    case Card.Act.Open open -> {
-                        b.writeByte(1);
-                        b.writeUUID(open.facility());
-                        label(b, Optional.of(open.label()));
-                    }
+                if (act instanceof Card.Act.Run run) {
+                    b.writeByte(0);
+                    b.writeUtf(run.routine(), TEXT);
+                    values(b, run.arguments());
+                    label(b, Optional.of(run.label()));
+                    b.writeOptional(run.icon(), (out, icon) -> out.writeResourceLocation(icon));
+                } else if (act instanceof Card.Act.Open open) {
+                    b.writeByte(1);
+                    b.writeUUID(open.facility());
+                    label(b, Optional.of(open.label()));
+                } else {
+                    throw new IllegalArgumentException("Unknown card act " + act);
                 }
             }
         }
@@ -265,38 +254,35 @@ public final class CardCodec {
     }
 
     public static void value(RegistryFriendlyByteBuf b, Optional<Value> value) {
-        switch (value.orElse(null)) {
-            case null -> b.writeByte(0);
-            case Value.Bool bool -> {
-                b.writeByte(1);
-                b.writeBoolean(bool.on());
-            }
-            case Value.Real real -> {
-                b.writeByte(2);
-                b.writeDouble(real.value());
-            }
-            case Value.Vector vector -> {
-                b.writeByte(3);
-                b.writeVarInt(vector.values().size());
-                vector.values().forEach(b::writeDouble);
-            }
-            case Value.Pulse ignored -> b.writeByte(4);
-            case Value.Data data -> {
-                b.writeByte(5);
-                b.writeNbt(data.tag());
-            }
-            case Value.Text text -> {
-                b.writeByte(6);
-                b.writeUtf(text.value(), MAX_VALUE_TEXT);
-            }
-            case Value.Sequence sequence -> {
-                b.writeByte(7);
-                b.writeNbt(sequence.save());
-            }
-            case Value.Items items -> {
-                b.writeByte(8);
-                b.writeNbt(items.save());
-            }
+        Value item = value.orElse(null);
+        if (item == null) {
+            b.writeByte(0);
+        } else if (item instanceof Value.Bool bool) {
+            b.writeByte(1);
+            b.writeBoolean(bool.on());
+        } else if (item instanceof Value.Real real) {
+            b.writeByte(2);
+            b.writeDouble(real.value());
+        } else if (item instanceof Value.Vector vector) {
+            b.writeByte(3);
+            b.writeVarInt(vector.values().size());
+            vector.values().forEach(b::writeDouble);
+        } else if (item instanceof Value.Pulse) {
+            b.writeByte(4);
+        } else if (item instanceof Value.Data data) {
+            b.writeByte(5);
+            b.writeNbt(data.tag());
+        } else if (item instanceof Value.Text text) {
+            b.writeByte(6);
+            b.writeUtf(text.value(), MAX_VALUE_TEXT);
+        } else if (item instanceof Value.Sequence sequence) {
+            b.writeByte(7);
+            b.writeNbt(sequence.save());
+        } else if (item instanceof Value.Items items) {
+            b.writeByte(8);
+            b.writeNbt(items.save());
+        } else {
+            throw new IllegalArgumentException("Unknown card item " + item);
         }
     }
 

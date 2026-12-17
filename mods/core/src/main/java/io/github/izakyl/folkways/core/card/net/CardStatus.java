@@ -115,38 +115,39 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
         }
         for (int at = 0; at < card.elements().size(); at++) {
             final int index = at;
-            switch (card.elements().get(index)) {
-                case Card.Element.Readout readout -> named.add(readout.reading());
-                case Card.Element.Button button -> operating.disabled(button.routine(), button.enabledWhen())
+            var cardElement = card.elements().get(index);
+            if (cardElement instanceof Card.Element.Readout readout) {
+                named.add(readout.reading());
+            } else if (cardElement instanceof Card.Element.Button button) {
+                operating.disabled(button.routine(), button.enabledWhen())
                     .ifPresent(why -> disabled.put(button.routine(), why));
-                case Card.Element.Target target -> operating.disabled(target.routine(), target.enabledWhen())
+            } else if (cardElement instanceof Card.Element.Target target) {
+                operating.disabled(target.routine(), target.enabledWhen())
                     .ifPresent(why -> disabled.put(Card.Element.Target.statusKey(index), why));
-                case Card.Element.Choice choice -> operating.disabled(choice.run().orElse(""), choice.enabledWhen())
+            } else if (cardElement instanceof Card.Element.Choice choice) {
+                operating.disabled(choice.run().orElse(""), choice.enabledWhen())
                     .ifPresent(why -> disabled.put(Card.Element.Choice.statusKey(index), why));
-                case Card.Element.Rows list -> {
-                    if (list.source().equals("facility_children")) {
-                        rows.put(list.source(), children.stream().map(child -> Card.Row.of(
-                            ItemStack.EMPTY, Line.text(child.title()), List.of())
-                            .with(new Card.Act.Open(child.id(), new Card.Label("folkways.facility.child.open", true))))
-                            .toList());
-                    } else if (list.source().equals("operators")) {
-                        var selected = operating.operators(colony);
-                        rows.put(list.source(), colony.residents().stream().map(resident -> {
-                            UUID id = resident.id();
-                            Component name = io.github.izakyl.folkways.core.front.engine.colony.Residents
-                                .of(colony, server, id).map(body -> body.mob().getDisplayName())
-                                .orElse(Component.literal(id.toString()));
-                            boolean on = selected.contains(id);
-                            return Card.Row.of(ItemStack.EMPTY, Line.text(name), List.of()).with(new Card.Act.Run(
-                                id.toString(), Map.of("selected", Value.of(!on)),
-                                new Card.Label(on ? "folkways.operators.selected" : "folkways.operators.unselected", true),
-                                Optional.empty()));
-                        }).toList());
-                    } else if (level != null) {
-                        rows.put(list.source(), operating.facility().rows(level, list.source(), taken));
-                    }
-                }
-                default -> {
+            } else if (cardElement instanceof Card.Element.Rows list) {
+                if (list.source().equals("facility_children")) {
+                    rows.put(list.source(), children.stream().map(child -> Card.Row.of(
+                        ItemStack.EMPTY, Line.text(child.title()), List.of())
+                        .with(new Card.Act.Open(child.id(), new Card.Label("folkways.facility.child.open", true))))
+                        .toList());
+                } else if (list.source().equals("operators")) {
+                    var selected = operating.operators(colony);
+                    rows.put(list.source(), colony.residents().stream().map(resident -> {
+                        UUID id = resident.id();
+                        Component name = io.github.izakyl.folkways.core.front.engine.colony.Residents
+                            .of(colony, server, id).map(body -> body.mob().getDisplayName())
+                            .orElse(Component.literal(id.toString()));
+                        boolean on = selected.contains(id);
+                        return Card.Row.of(ItemStack.EMPTY, Line.text(name), List.of()).with(new Card.Act.Run(
+                            id.toString(), Map.of("selected", Value.of(!on)),
+                            new Card.Label(on ? "folkways.operators.selected" : "folkways.operators.unselected", true),
+                            Optional.empty()));
+                    }).toList());
+                } else if (level != null) {
+                    rows.put(list.source(), operating.facility().rows(level, list.source(), taken));
                 }
             }
         }
@@ -215,18 +216,17 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
         });
         b.writeVarInt(overlays.size());
         for (Operating.Overlay overlay : overlays) {
-            switch (overlay) {
-                case Operating.Overlay.Ring ring -> {
-                    b.writeByte(0);
-                    b.writeVec3(ring.center());
-                    b.writeDouble(ring.radius());
-                }
-                case Operating.Overlay.Path line -> {
-                    b.writeByte(1);
-                    b.writeBoolean(line.endsAtMark());
-                    b.writeVarInt(line.points().size());
-                    line.points().forEach(b::writeVec3);
-                }
+            if (overlay instanceof Operating.Overlay.Ring ring) {
+                b.writeByte(0);
+                b.writeVec3(ring.center());
+                b.writeDouble(ring.radius());
+            } else if (overlay instanceof Operating.Overlay.Path line) {
+                b.writeByte(1);
+                b.writeBoolean(line.endsAtMark());
+                b.writeVarInt(line.points().size());
+                line.points().forEach(b::writeVec3);
+            } else {
+                throw new IllegalArgumentException("Unknown overlay " + overlay);
             }
         }
         b.writeOptional(site, GlobalPos.STREAM_CODEC);

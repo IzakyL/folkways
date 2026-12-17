@@ -66,20 +66,19 @@ public final class Placards {
     }
 
     private static void writeOutline(FriendlyByteBuf buffer, Placard.Outline outline) {
-        switch (outline) {
-            case Placard.Outline.Box box -> {
-                buffer.writeVarInt(0);
-                buffer.writeBlockPos(box.min());
-                buffer.writeBlockPos(box.max());
-            }
-            case Placard.Outline.Path path -> {
-                List<BlockPos> points = path.points().size() > MAX_POINTS
-                    ? path.points().subList(0, MAX_POINTS)
-                    : path.points();
-                buffer.writeVarInt(1);
-                buffer.writeVarInt(points.size());
-                points.forEach(buffer::writeBlockPos);
-            }
+        if (outline instanceof Placard.Outline.Box box) {
+            buffer.writeVarInt(0);
+            buffer.writeBlockPos(box.min());
+            buffer.writeBlockPos(box.max());
+        } else if (outline instanceof Placard.Outline.Path path) {
+            List<BlockPos> points = path.points().size() > MAX_POINTS
+                ? path.points().subList(0, MAX_POINTS)
+                : path.points();
+            buffer.writeVarInt(1);
+            buffer.writeVarInt(points.size());
+            points.forEach(buffer::writeBlockPos);
+        } else {
+            throw new IllegalArgumentException("Unknown outline " + outline);
         }
     }
 

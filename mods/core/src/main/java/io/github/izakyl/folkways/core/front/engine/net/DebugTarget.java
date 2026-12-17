@@ -21,16 +21,16 @@ public sealed interface DebugTarget {
     }
 
     StreamCodec<RegistryFriendlyByteBuf, DebugTarget> STREAM_CODEC = StreamCodec.of((buffer, target) -> {
-        switch (target) {
-            case None ignored -> buffer.writeVarInt(0);
-            case Resident resident -> {
-                buffer.writeVarInt(1);
-                buffer.writeVarInt(resident.entityId());
-            }
-            case Block block -> {
-                buffer.writeVarInt(2);
-                buffer.writeBlockPos(block.pos());
-            }
+        if (target instanceof None) {
+            buffer.writeVarInt(0);
+        } else if (target instanceof Resident resident) {
+            buffer.writeVarInt(1);
+            buffer.writeVarInt(resident.entityId());
+        } else if (target instanceof Block block) {
+            buffer.writeVarInt(2);
+            buffer.writeBlockPos(block.pos());
+        } else {
+            throw new IllegalArgumentException("Unknown target " + target);
         }
     }, buffer -> switch (buffer.readVarInt()) {
         case 0 -> NONE;

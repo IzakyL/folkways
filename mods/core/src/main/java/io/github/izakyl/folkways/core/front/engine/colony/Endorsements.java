@@ -54,21 +54,22 @@ public final class Endorsements {
     }
 
     private static Attempt apply(Colony colony, Enrollments.Admitting admitting, Endorsed answer) {
-        return switch (answer) {
-            case Endorsed.Joins joins -> {
-                boolean admitted = true;
-                for (Body body : joins.bodies()) {
-                    admitted &= colony.hold(admitting.owner(), Claimed.Entity.of(body.mob())).isPresent();
-                }
-                yield admitted ? Attempt.went() : Attempt.refused(EndorsementRefusal.HELD_ELSEWHERE);
+        if (answer instanceof Endorsed.Joins joins) {
+            boolean admitted = true;
+            for (Body body : joins.bodies()) {
+                admitted &= colony.hold(admitting.owner(), Claimed.Entity.of(body.mob())).isPresent();
             }
-            case Endorsed.Leaves leaves -> {
-                colony.claimOf(leaves.body().id()).ifPresent(held -> colony.release(held.id(), ClaimRelease.LET_GO));
-                yield Attempt.went();
-            }
-            case Endorsed.Refused refused -> new Attempt.Refused(refused.why());
-            case Endorsed.Pending ignored -> new Attempt.Pending();
-        };
+            return admitted ? Attempt.went() : Attempt.refused(EndorsementRefusal.HELD_ELSEWHERE);
+        } else if (answer instanceof Endorsed.Leaves leaves) {
+            colony.claimOf(leaves.body().id()).ifPresent(held -> colony.release(held.id(), ClaimRelease.LET_GO));
+            return Attempt.went();
+        } else if (answer instanceof Endorsed.Refused refused) {
+            return new Attempt.Refused(refused.why());
+        } else if (answer instanceof Endorsed.Pending) {
+            return new Attempt.Pending();
+        } else {
+            throw new IllegalArgumentException("Unknown answer " + answer);
+        }
     }
 
     private static Optional<BlockPos> doorstep(ServerLevel level, ColonyView view) {
