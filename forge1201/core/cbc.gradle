@@ -1,0 +1,48 @@
+// Resolve the two runtime dependencies from the same optional profile used by Blockwright.
+def catalog = new groovy.json.JsonSlurper().parse(rootProject.file("../.blockwright/forge/mods.json"))
+["createbigcannons", "ritchiesprojectilelib"].each { id ->
+    if (!catalog[id]) {
+        throw new GradleException("Run blockwright mods sync --config blockwright-forge.toml to resolve ${id}")
+    }
+    def location = file(catalog[id].first())
+    def version = location.name.substring(id.length() + 1, location.name.length() - 4)
+    repositories {
+        exclusiveContent {
+            forRepository { flatDir { dirs location.parentFile } }
+            filter { includeModule "local.cbc", id }
+        }
+    }
+    dependencies.add("modCompileOnly", "local.cbc:${id}:${version}")
+}
+
+sharedJava "shell/cbc/**/*.java"
+sharedReplaceIn "shell/api/OptionalIntegrations.java", "[5.11.7]", "[5.11.4]"
+def cbc = "shell/cbc/*.java"
+sharedReplaceIn cbc, ", level.registryAccess())", ")"
+sharedReplaceIn cbc, "contents.addFirst(", "contents.add(0, "
+["mounted.tube()", "tube", "column"].each { list ->
+    sharedReplaceIn cbc, "${list}.getLast()", "${list}.get(${list}.size() - 1)"
+}
+def ballistics = "shell/cbc/CbcBallistics.java"
+sharedReplaceIn ballistics, "import rbasamoyai.createbigcannons.index.CBCDataComponents;", ""
+sharedReplaceIn ballistics, "BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(CBCDataComponents.POWER)",
+    'new net.minecraft.resources.ResourceLocation("createbigcannons", "power")'
+
+// CBC does not obfuscate its entry points. Forge's ServerLevel.addFreshEntity uses its SRG name.
+def shots = "shell/cbc/mixin/*ShotMixin.java"
+sharedReplaceIn shots, "@Mixin({MountedBigCannonContraption.class, MountedAutocannonContraption.class})",
+    "@Mixin(value = {MountedBigCannonContraption.class, MountedAutocannonContraption.class}, remap = false)"
+sharedReplaceIn shots, "@Mixin(MountedBigCannonContraption.class)",
+    "@Mixin(value = MountedBigCannonContraption.class, remap = false)"
+sharedReplaceIn shots, "ServerLevel;addFreshEntity(", "ServerLevel;m_7967_("
+
+def config = "folkways-core-cbc.mixins.json"
+processResources {
+    from(rootProject.file("../mods/core/src/main/resources")) {
+        include config
+        filter { line -> line.replace("JAVA_21", "JAVA_17") }
+    }
+}
+tasks.named("jar") {
+    manifest.attributes("MixinConfigs": [manifest.attributes["MixinConfigs"], config].join(","))
+}

@@ -23,6 +23,20 @@ public class DefinitionComponentsTest {
     }
 
     @Test
+    public void mapsCartridgePowerToTheNativeForgeTag() {
+        String power = "createbigcannons:power";
+        var field = new DefinitionCodec.Field("components", Map.of(power, 4L));
+        var tag = DefinitionComponents.components(field);
+        assertEquals(1, tag.size());
+        assertTrue(tag.contains("Power", Tag.TAG_INT));
+        assertEquals(4, tag.getInt("Power"));
+        assertThrows(IllegalArgumentException.class, () -> DefinitionComponents.components(
+            new DefinitionCodec.Field("components", Map.of(power, 4, "Power", 3))));
+        assertThrows(IllegalArgumentException.class, () -> DefinitionComponents.components(
+            new DefinitionCodec.Field("components", Map.of(power, 1.5))));
+    }
+
+    @Test
     public void rejectsEmptyConstraintsAndHeterogeneousTagLists() {
         assertThrows(IllegalArgumentException.class,
             () -> DefinitionComponents.components(new DefinitionCodec.Field("components", Map.of())));

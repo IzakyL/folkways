@@ -23,6 +23,15 @@ final class DefinitionComponents {
         if (tag.isEmpty()) {
             throw field.invalid();
         }
+        // Ballistics scripts use CBC's component id on both loaders. Forge CBC reads Power as an int.
+        String power = "createbigcannons:power";
+        if (tag.contains(power)) {
+            if (tag.contains("Power")) {
+                throw field.get(power).invalid();
+            }
+            tag.remove(power);
+            tag.putInt("Power", field.get(power).integer());
+        }
         return tag;
     }
 
