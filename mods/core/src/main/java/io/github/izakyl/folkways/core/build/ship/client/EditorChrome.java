@@ -85,8 +85,13 @@ final class EditorChrome {
         trail.layout(layout -> layout.gapAll(2).flexShrink(0).widthAuto());
         UIElement middle = Rows.strip().layout(layout -> layout.flexGrow(1).flexShrink(1).minWidth(0)
             .justifyContent(dev.vfyjxf.taffy.style.AlignContent.CENTER).gapAll(6));
+        // The editor's name keeps its width; a long summary beside it is what gives way, cut off inside the strip
+        // rather than written over the name and the buttons at the right end.
+        middle.setOverflowVisible(false);
         Label named = Rows.value(title.copy().withStyle(ChatFormatting.BOLD));
+        named.layout(layout -> layout.flexShrink(0));
         named.textStyle(style -> style.textColor(0xFF000000 | ShipLook.PICKED));
+        Tokens.name(named, KEY + "title");
         dot.layout(layout -> layout.width(5).height(5).flexShrink(0));
         Tokens.name(dot, KEY + "progress");
         summary.layout(layout -> layout.flexShrink(1).minWidth(0).widthAuto());

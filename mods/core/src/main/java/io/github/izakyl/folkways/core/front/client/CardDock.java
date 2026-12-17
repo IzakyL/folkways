@@ -275,7 +275,11 @@ final class CardDock implements Dock.Host {
         var mc = minecraft.getWindow();
         int width = mc.getGuiScaledWidth();
         int height = mc.getGuiScaledHeight();
-        float wide = Math.min(Math.min(Math.min(Dock.WIDTH, content.width()),
+        float preferred = content.width();
+        if (content.compact()) {
+            preferred = Math.max(preferred, Window.compactTitleWidth(content.title(), content.titleActions().size()) + 8);
+        }
+        float wide = Math.min(Math.min(Math.min(Dock.WIDTH, preferred),
             Math.max(STANDING_NARROWEST, width * STANDING_WIDE)), width - 2 * EDGE);
         float wanted = content.height() + (content.compact() ? COMPACT_TITLE_AND_PLATE : TITLE_AND_PLATE)
             + (content.inBook().isPresent() ? FOOTER : 0);

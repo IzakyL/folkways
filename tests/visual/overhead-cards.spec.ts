@@ -185,7 +185,7 @@ async function standsBeside(client: MinecraftClient, where: () => Promise<{ x: n
   expect(at.y < stood.dock.y || at.y > stood.dock.y + stood.dock.height,
     "the card stands over the facility, or under it where there is no room, never on it").toBe(true);
   expect(stood.dock.width, "the card standing beside a facility is compact").toBeLessThanOrEqual(170);
-  return stood;
+  return { ...stood, at };
 }
 
 /** Waits for the menu opened beside the facility seen at `at`: close by it, never over it. */
@@ -198,6 +198,9 @@ async function menuBeside(client: MinecraftClient, at: { x: number; y: number })
   expect(menu.width, "the menu is compact").toBeLessThanOrEqual(240);
   return stood;
 }
+
+/** How far a point on the screen stands from the middle of the 1280x720 view at GUI scale 2. */
+const offCentre = (at: { x: number; y: number }) => Math.hypot(at.x - 320, at.y - 180);
 
 const has = (elements: any[], id: string) => elements.some(element => element.id === id && element.visible);
 
@@ -256,13 +259,14 @@ test("view from above: each mode wears its info cards, and a facility picked sta
       await run.shot(client, "build-info", { subject: "Build mode: every facility wears its build side's information",
         worldState: { mode: "build" }, hard: true });
 
-      // Building, a facility clicked stands its settings beside it, small; the camera stays where it is.
+      // Building, a facility clicked stands its settings beside it, small, and the camera comes round to it.
       // The door's leaf, closed along the west of its block.
       const leaf = { at: { x: gate.x + 0.1, y: gate.y + 1.5, z: gate.z + 0.5 } };
       const door = await client.run(PROJECT_POINT, leaf);
       await input.click(client, { x: Math.round(door.x), y: Math.round(door.y) });
       await tick.sprint(server, 10);
-      let stood = await standsBeside(client, () => client.run(PROJECT_POINT, leaf));
+      const beside = await standsBeside(client, () => client.run(PROJECT_POINT, leaf));
+      let stood: Awaited<ReturnType<typeof standingCard>> = beside;
       await expect.poll(async () => {
         await frames(client, 3);
         stood = await standingCard(client);
@@ -270,9 +274,8 @@ test("view from above: each mode wears its info cards, and a facility picked sta
       }, { message: "building, the gate's card holds its settings" }).toBe(true);
       expect(has(stood.elements, "folkways.card.button.open"), "its commands are the control mode's").toBe(false);
       expect(has(stood.elements, "folkways.card.readout.lever"), "what it tells is worn, not stood").toBe(false);
-      // Selecting a facility centres the camera on it, turned as it was.
-      const after = await client.run(PROJECT_POINT, leaf);
-      expect(Math.abs(after.x - after.width / 2), "the camera centres on the facility picked").toBeLessThan(48);
+      expect(offCentre(beside.at), `the click brings the gate to the middle of the view, from ${Math.round(offCentre(door))}px off`)
+        .toBeLessThan(Math.min(40, offCentre(door)));
       await input.move(client, { x: 2, y: 2 });
       await frames(client, 3);
       await run.shot(client, "build-control", { subject: "Build mode: the gate's settings stand beside it",

@@ -3,6 +3,7 @@ import { defineTask, input, javaTask, media, tick } from "@izakyl/blockwright-mi
 import { waitForElement } from "../ldlib2";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { foundBookColony, layFloor, openRtsTool } from "../shared/combat/overhead";
+import { FREE, HOUSED, MARKS, MENUS, SET_UP, type Mark, type Menu } from "../shared/combat/readings";
 import { PREPARE_RESIDENTS, type Vec } from "../shared/combat/rts-fixtures";
 import { BUDGET } from "../shared/harness/budgets";
 import { frames } from "../shared/harness/bw-helpers";
@@ -10,13 +11,7 @@ import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { newRunId } from "../shared/harness/run-id";
 import { mustCommand } from "../shared/ui/world-ui";
 
-const FREE = ["Port", "Left", "Gearbox", "Right", "Starboard"];
-const HOUSED = ["Pump 1", "Pump 2", "Pump 3", "Pump 4"];
 const ALL = [...FREE, ...HOUSED];
-
-type Mark = { id: string; name: string; edge: boolean; controls: boolean; open: boolean; hidden: boolean; x: number;
-  y: number };
-type Menu = { id: string; title: string; displayed: boolean; left: number; top: number; right: number; bottom: number };
 
 const overlap = (one: Menu, other: Menu) =>
   one.left < other.right && other.left < one.right && one.top < other.bottom && other.top < one.bottom;
@@ -86,7 +81,8 @@ test("overhead marks open menus that stay, close those a new one would cover, an
     await expect.poll(open).toEqual(["Port"]);
     await waitForElement(client, { id: "folkways.card.choice.gear.low" });
     const portMenu = (await menus()).find(menu => menu.title === "Port")!;
-    expect(Math.min(Math.abs(portMenu.left - port.x), Math.abs(portMenu.right - port.x)),
+    expect(Math.hypot(Math.max(portMenu.left - port.x, 0, port.x - portMenu.right),
+      Math.max(portMenu.top - port.y, 0, port.y - portMenu.bottom)),
       "the menu stands by its mark").toBeLessThan(24);
     await input.move(client, { x: 4, y: 360 });
     await shoot(client, testInfo, "menu-one");
@@ -163,100 +159,6 @@ async function shoot(client: E2EPair["client"], testInfo: TestInfo, name: string
   await media.screenshot(client, { path, hideGui: false });
   await testInfo.attach(name, { path, contentType: "image/png" });
 }
-
-// Five levers in a row, and four inside a finished building, each a facility whose control side reads its lever.
-const SET_UP = defineTask<Vec & { colony: string }, boolean>({
-  name: "folkways.overhead-readings.set-up", side: "server",
-  source: javaTask({
-    imports: ["net.minecraft.server.MinecraftServer", "net.minecraft.core.BlockPos", "net.minecraft.core.Direction",
-      "net.minecraft.nbt.CompoundTag", "net.minecraft.world.level.block.Blocks",
-      "net.minecraft.world.level.block.LeverBlock", "net.minecraft.world.level.block.state.properties.AttachFace",
-      "io.github.izakyl.folkways.core.build.Building", "io.github.izakyl.folkways.core.build.Buildings",
-      "io.github.izakyl.folkways.core.build.Marks", "io.github.izakyl.folkways.core.colony.api.Colonies",
-      "io.github.izakyl.folkways.core.facility.api.DefinedFacilities",
-      "io.github.izakyl.folkways.core.world.api.WorldPos"],
-    body: `
-var args = Args.of(ctx);
-var server = (MinecraftServer) ctx.server();
-var level = server.overworld();
-var colony = Colonies.of(server, UUID.fromString(args.string("colony"))).orElseThrow();
-var facilities = DefinedFacilities.of(colony).orElseThrow();
-int x = (int) args.integer("x"), y = (int) args.integer("y"), z = (int) args.integer("z");
-var lever = Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR);
-var sites = new LinkedHashMap<String, BlockPos>();
-var free = List.of("Port", "Left", "Gearbox", "Right", "Starboard");
-for (int side = -2; side <= 2; side++) {
-  sites.put(free.get(side + 2), new BlockPos(x + side, y, z));
-}
-var housed = new ArrayList<BlockPos>();
-for (int at = 0; at < 4; at++) {
-  var pos = new BlockPos(x - 6 + at % 2 * 2, y, z + 6 + at / 2 * 2);
-  sites.put("Pump " + (at + 1), pos);
-  housed.add(pos);
-}
-var cells = new ArrayList<BlockPos>();
-for (int dx = -1; dx <= 3; dx++) for (int dz = -1; dz <= 3; dz++) {
-  cells.add(new BlockPos(x - 6 + dx, y, z + 6 + dz));
-}
-Buildings.completed(colony, new Building(UUID.randomUUID(), "pattern:folkways_core:test/pumphouse", new CompoundTag(),
-  "Pumphouse", WorldPos.of(level, new BlockPos(x - 7, y, z + 5)), Direction.NORTH, cells, Marks.EMPTY,
-  level.getGameTime()));
-for (var entry : sites.entrySet()) {
-  var pos = entry.getValue();
-  level.setBlockAndUpdate(pos, lever);
-  var data = Map.of(
-    "name", entry.getKey(),
-    "extent", Map.of("elements", List.of(Map.of("space", Map.of("dimension", level.dimension().location().toString()),
-      "min", List.of(pos.getX(), y, pos.getZ()), "max", List.of(pos.getX(), y, pos.getZ())))),
-    "controls", Map.of("lever", Map.of("part", "lever", "offset", List.of(0, 0, 0))),
-    "parameters", Map.of("gear", "low"),
-    "ui", Map.of("card", Map.of("control", List.of(Map.of("readout", "lever", "as", "light", "label", "Running"),
-      Map.of("choice", "gear", "label", "Gear", "icon", "minecraft:repeater", "options", List.of("low", "high"),
-        "labels", List.of("Low", "High"))))));
-  var problems = facilities.apply(facilities.preview(entry.getKey(), Optional.of(data)));
-  if (!problems.isEmpty()) {
-    throw new IllegalStateException(problems.toString());
-  }
-}
-return true;`,
-  }),
-});
-
-const MARKS = defineTask<Record<string, never>, Mark[]>({
-  name: "folkways.overhead-menus.marks", side: "client",
-  source: javaTask({
-    imports: ["io.github.izakyl.folkways.core.front.client.ControlMarks",
-      "io.github.izakyl.folkways.core.command.combat.net.ClientUnits"],
-    body: `
-var out = new ArrayList<Object>();
-for (var mark : ControlMarks.shown()) {
-  var row = new HashMap<String, Object>();
-  row.put("id", mark.id().toString());
-  row.put("name", ClientUnits.unit(mark.id()).map(unit -> unit.name().getString()).orElse(""));
-  row.put("edge", mark.edge()); row.put("controls", mark.controls()); row.put("open", mark.open());
-  row.put("hidden", mark.hidden()); row.put("x", mark.x()); row.put("y", mark.y());
-  out.add(row);
-}
-return out;`,
-  }),
-});
-
-const MENUS = defineTask<Record<string, never>, Menu[]>({
-  name: "folkways.overhead-menus.menus", side: "client",
-  source: javaTask({
-    imports: ["io.github.izakyl.folkways.core.front.client.ControlMenus"],
-    body: `
-var out = new ArrayList<Object>();
-for (var menu : ControlMenus.shown()) {
-  var row = new HashMap<String, Object>();
-  row.put("id", menu.id().toString()); row.put("title", menu.title()); row.put("displayed", menu.displayed());
-  row.put("left", menu.left()); row.put("top", menu.top()); row.put("right", menu.right());
-  row.put("bottom", menu.bottom());
-  out.add(row);
-}
-return out;`,
-  }),
-});
 
 const LOOK_AT = defineTask<Vec, boolean>({
   name: "folkways.overhead-readings.look-at", side: "client",

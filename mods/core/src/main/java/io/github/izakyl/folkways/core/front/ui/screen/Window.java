@@ -176,7 +176,13 @@ public final class Window implements Pane {
 
     /** The compact title bar with just its caption and close button, before the frame's padding. */
     public static float compactTitleWidth(Component title) {
-        return Minecraft.getInstance().font.width(title) + 2 * COMPACT_TITLE_PADDING + Rows.GAP + COMPACT_CLOSE_SIZE;
+        return compactTitleWidth(title, 0);
+    }
+
+    /** The compact title bar with its caption, this many small actions (as the dock's pin) and its close button. */
+    public static float compactTitleWidth(Component title, int actions) {
+        return Minecraft.getInstance().font.width(title) + 2 * COMPACT_TITLE_PADDING
+            + (actions + 1) * (Rows.GAP + COMPACT_CLOSE_SIZE);
     }
 
     /**

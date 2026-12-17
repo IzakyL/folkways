@@ -568,6 +568,13 @@ sable = { target = ["server", "client"] }
 sable = { target = ["server", "client"] }
 create-aeronautics = { target = ["server", "client"] }
 
+# The airship combat rooms on camera: the ship editor's mods, with Create Big Cannons for the gun deck.
+[profile.visual-ship-rooms.mods]
+sable = { target = ["server", "client"] }
+create-aeronautics = { target = ["server", "client"] }
+createbigcannons = { target = ["server", "client"] }
+ritchiesprojectilelib = { target = ["server", "client"] }
+
 # The cookery integration runs against the real kitchen mod, on the ground and aboard a ship.
 [profile.cookery.mods]
 kaleidoscope_cookery = { target = ["server", "client"] }
