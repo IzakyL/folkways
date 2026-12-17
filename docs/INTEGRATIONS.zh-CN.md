@@ -5,6 +5,10 @@
 Folkways 可以与不少模组配合使用。本页介绍各联动为殖民地带来什么、如何开始使用以及需要注意的地方。
 请先安装 **Core 和 Vanilla**；所有 Folkways jar 须来自同一次构建。除标注“仅客户端”的项目外，服务器和每个客户端都需要安装。
 
+下表未标明加载器的版本适用于 NeoForge。Forge 1.20.1 使用[独立联动配置](../blockwright-forge.toml)，
+其中机械动力为 6.0.8，马车为 AstikorCarts Redux 1.2.5，模块化傀儡为 2.7.9，雕凿工艺为 20.1.20。
+Forge 构建未包含 Create Simulated、Create: FireFighting Additions、Let it Walk!、Kaleidoscope Orchard 和 Sable。
+
 ## 一览
 
 | 模组 | Folkways jar | 联动内容 |
@@ -12,12 +16,13 @@ Folkways 可以与不少模组配合使用。本页介绍各联动为殖民地�
 | [机械动力 Create](https://modrinth.com/mod/create) [6.0.7,7.0) | Core / Vanilla | 蓝图施工、列车、电梯、铺设铁路、通过物流网络订货、供设施读取的鼓风机气流读数 |
 | Create Simulated 1.3.2+（Create Aeronautics 也内置），需同时安装机械动力 | Core | 控制中枢：用不记名打字机把控制终端交给一个居民座位操作 |
 | [机械动力：消防附加](https://modrinth.com/mod/create-firefighting-additions) 0.2.3-beta+ | Core / Vanilla | 损害管制使用灭火器和消防栓水带 |
-| [Create Big Cannons](https://modrinth.com/mod/create-big-cannons) 5.11.7 | Core | 炮架、自动炮和投弹迫击炮的设施控件和读数 |
+| [Create Big Cannons](https://modrinth.com/mod/create-big-cannons) 5.11.7 (NeoForge), 5.11.4 (Forge) | Core | 炮架、自动炮和投弹迫击炮的设施控件和读数 |
 | [Sable](https://modrinth.com/mod/sable) | Core | 居民在 Create Aeronautics 飞船等子世界结构上生活和工作 |
+| [Valkyrien Skies 2](https://modrinth.com/mod/valkyrien-skies/version/pOkdwuUh) 2.4.11 (Forge 1.20.1) | Core | 追踪移动船只上的方块和居民 |
 | [Let it Walk!](https://www.curseforge.com/minecraft/mc-mods/let-it-walk) [0.1.5,0.2) | Core | 步行机成为设施，居民把它开到指定地点 |
-| Sable 2.0.6 / Create [6.0.10,6.1) | Folkways Airline（必需） | 机场图纸、勘测、塔台和移动着陆设施 |
+| NeoForge 1.21.1 — Sable 2.0.6 和 Create [6.0.10,6.1) <br> Forge 1.20.1 — Create [6.0.8,6.1) | Folkways Airline（必需） | 机场图纸、勘测、塔台和移动着陆设施 |
 | [AstikorCarts Redux](https://modrinth.com/mod/astikorcarts-redux) 1.2.2+ | Core + Vanilla | 车站之间的马车线路 |
-| [Chisels & Bits](https://www.curseforge.com/minecraft/mc-mods/chisels-bits) 21.1.33 | Core | 雕刻建筑与体素细节样式 |
+| [Chisels & Bits](https://www.curseforge.com/minecraft/mc-mods/chisels-bits) 21.1.33 (NeoForge), 20.1.20 (Forge) | Core | 雕刻建筑与体素细节样式 |
 | [森罗厨房 Kaleidoscope Cookery](https://github.com/KaleidoscopeMods/KaleidoscopeCookery) 1.6.0+ | Core + Vanilla | 完整运作的殖民地厨房和水田 |
 | [森罗酒馆 Kaleidoscope Tavern](https://github.com/KaleidoscopeMods/KaleidoscopeTavern) 1.2.0+ | Core + Vanilla | 葡萄园、酿酒与吧台 |
 | [森罗物语：果园 Kaleidoscope Orchard](https://modrinth.com/mod/kaleidoscope-orchard) 0.0.2+ | Vanilla | 果树摘果或砍伐，蓝莓和草莓田 |
@@ -86,7 +91,8 @@ AE2、Refined Storage 与 Tom’s Simple Storage 支持到下一个大版本之�
 
 ### Create Big Cannons
 
-支持 CBC 5.11.7，搭配机械动力 6.0.7 至 6.0.x 和 Ritchie’s Projectile Library 2.1.2。聚落助手把火炮底座、自动炮或投弹迫击炮设为设施后，
+Forge 使用 CBC 5.11.4，搭配机械动力 6.0.8 和 Ritchie’s Projectile Library 2.1.1。
+NeoForge 使用 CBC 5.11.7，搭配机械动力 6.0.7 至 6.0.x 和 Ritchie’s Projectile Library 2.1.2。聚落助手把火炮底座、自动炮或投弹迫击炮设为设施后，
 居民就能像玩家亲手操作那样使用它。居民要转动哪一路轴，就给那一路接上手摇曲柄。居民在 CBC 自身的安全限制内装填；炮闩和火炮装载器通过玩家自己搭的拉杆和换挡器操作，
 或从炮口装填。聚落火控会避开聚落实体与方块。
 
@@ -94,6 +100,10 @@ AE2、Refined Storage 与 Tom’s Simple Storage 支持到下一个大版本之�
 
 居民可以走上走下飞船等子世界结构，结构移动时也能继续在上面工作，已登记的方块会随飞船一起移动。
 居民可以在相距四格以内的安全落脚点之间瞬移，以跨越结构之间或结构与岸边。
+
+### Valkyrien Skies 2
+
+在 Forge 1.20.1 上，服务端和客户端都安装 Valkyrien Skies 2.4.11 和 Kotlin for Forge。Core 会按船只的局部坐标记录方块，船只平移或转向时仍能定位这些方块。要停用联动，将 `config/folkways_core-integrations.toml` 中的 `valkyrienskies` 设为 `false` 后重启。
 
 ### Let it Walk!
 
@@ -103,7 +113,9 @@ AE2、Refined Storage 与 Tom’s Simple Storage 支持到下一个大版本之�
 
 ### 机场（Folkways Airline）
 
-Airline 提供机场图纸、勘测、塔台、跑道、直升机坪、滑行道和停机位，机场可建在 Sable 结构上随之移动；需要机械动力 6.0.10 至 6.0.x 与 Sable 2.0.6。
+Airline 提供机场图纸、勘测、塔台、跑道、直升机坪、滑行道和停机位。NeoForge 1.21.1 需要机械动力 6.0.10 至 6.0.x 与 Sable 2.0.6，机场可建在 Sable 结构上随之移动。
+Forge 1.20.1 的固定机场需要机械动力 6.0.8 至 6.0.x。移动机场还需要能通过 Folkways Core 提供结构位置和边界的模组。
+
 跑道按航向编号，标线与真实跑道相仿；相连道面即可滑行，无法到达的机位或跑道会报告。居民在塔台座位值守时塔台记为有人值守。
 卓越前线的出动与降落按申请先后排队使用跑道；预订不写入存档。
 
@@ -125,6 +137,16 @@ Airline 提供机场图纸、勘测、塔台、跑道、直升机坪、滑行道
 从旧的 Folkways × Chisels & Bits jar 升级时，请看[模组一览](README.zh-CN.md#模组一览)下方的说明。
 
 ## 仓储与随身装备
+
+### Forge 1.20.1 的仓储模组版本
+
+请选择 Minecraft 1.20.1 对应的 Forge 版本。[Forge 配置](../blockwright-forge.toml) 固定使用 Storage Drawers 12.15.1、
+Functional Storage 1.2.14 与 Titanium 3.8.37、Sophisticated Storage 1.5.29 和 Backpacks 3.26.27 与
+Sophisticated Core 1.5.47，以及 Colossal Chests 1.8.7 与 CyclopsCore 1.22.5。Create: Storage 1.2.7 支持储物箱、
+放置的背包和控制器。该 Forge 版本没有储备箱，也没有简易储物箱的压缩升级。
+
+网络仓储配置使用 Mekanism 10.4.16、AE2 15.4.12 与 GuideME 20.1.15、Tom’s Simple Storage 1.7.1 和
+Refined Storage 1.12.4。下文中 Refined Storage 2 的说明适用于 NeoForge 1.21.1。
 
 ### 仓储模组的仓库
 

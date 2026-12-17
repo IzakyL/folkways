@@ -11,10 +11,11 @@ what the world cannot tell it: the player's intent (who holds what, how a facili
 out) and derived caches. Derived effects (contributions, nodes, waypoints) are never saved; their sources publish them
 again on startup.
 
-The experimental `forge1201/` build compiles selected Java 17-compatible sources from Core
-alongside Forge-specific item NBT, colony storage and a small resident hauling loop. The source
-lists in `forge1201/core/` define the shared boundary. The full planner, facilities and migration
-system described below still belong to the NeoForge build.
+The `forge1201/` Gradle build selects shared sources from `mods/` for each of the five jars.
+It compiles the planner, colony registry, facilities, scripts and profession logic on Java 17.
+`shared.gradle` adapts API names in generated sources. Forge-specific code handles item NBT,
+capabilities, networking and registration. Keep gameplay changes in the shared sources and check
+both builds. Save files are local to one Minecraft version.
 
 ## Three foundations
 

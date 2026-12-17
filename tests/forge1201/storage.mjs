@@ -6,6 +6,7 @@ const stores = {
   colossal: "colossalchests:uncolossal_chest",
   createStorage: "fxntstorage:andesite_storage_box",
   ae2: "ae2:interface",
+  rs: "refinedstorage:grid",
   qio: "mekanism:qio_dashboard",
   drawers: "storagedrawers:oak_full_drawers_2",
   functional: "functionalstorage:oak_2",
@@ -81,7 +82,7 @@ const offline = defineTask({
 var level = ctx.server().overworld();
 var port = StoreAccess.at(level, new BlockPos(1, -60, 1)).orElseThrow();
 if (port.unavailable(level).isEmpty()) {
-    throw new AssertionError("A buffer or unconfigured dashboard exposed a live store");
+    throw new AssertionError("Offline storage exposed a live store");
 }
 return port.getClass().getSimpleName();
 `,
@@ -130,9 +131,9 @@ for (const profile of selected.length ? selected : Object.keys(stores)) {
     await game.waitForReady({ timeoutMs: 180_000 });
     const server = minecraft.server(game);
     await world.command(server, ["forceload add 0 0", "setblock 1 -60 1 " + stores[profile]]);
-    if (profile === "ae2") {
+    if (profile === "ae2" || profile === "rs") {
       assert.equal(await server.run(offline), "NetworkPort");
-      assert.equal(await server.run(pattern), 4);
+      if (profile === "ae2") assert.equal(await server.run(pattern), 4);
     } else if (profile === "qio") {
       assert.equal(await server.run(offline), "QioPort");
     } else {

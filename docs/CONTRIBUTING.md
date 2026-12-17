@@ -37,14 +37,18 @@ CI runs on Linux x64. [Blockwright](https://github.com/IzakyL/blockwright) also 
 development candidate, where client tests need a logged-in desktop with an OpenGL-capable GPU. Say which platform you
 tested on.
 
-For the Forge preview, install JDK 17 alongside JDK 21. From the repository root run
-`./gradlew -p forge1201 check collectJars` once, then add `--offline` on later builds. The two jars
-are in `forge1201/build/libs/`. The preview uses a separate world and has no cross-version upgrade path.
+For Forge 1.20.1 install JDK 17 alongside JDK 21. Run `python3 forge1201/setup.py` from the
+root with Python 3.11+ and curl, then `./gradlew -p forge1201 check collectJars` once.
+Use `./gradlew --offline -p forge1201 check collectJars` for subsequent builds. All five jars
+are in `forge1201/build/libs/`. Refresh the dependency catalog whenever
+[blockwright-forge.toml](../blockwright-forge.toml) changes. A Forge-enabled Blockwright CLI
+can also generate it with `blockwright mods sync --config blockwright-forge.toml`.
 
-For the live tests, build the Forge-enabled Blockwright development bundle as described in its
+For live tests, build the Forge-enabled Blockwright development bundle as described in its
 CONTRIBUTING.md. Set `BLOCKWRIGHT_ROOT` to that checkout and put JDK 17 first on PATH.
-After accepting the Minecraft EULA, run `npm run test:forge` for a save and reload during hauling
-and `xvfb-run -a npm run test:forge:client` for the Colony Book. Both load [the Forge configuration](../blockwright-forge.toml).
+After accepting the Minecraft EULA, run `npm run test:forge` to test hauling and save reload,
+`npm run test:forge:production` for workshop orders and `xvfb-run -a npm run test:forge:client`
+for the Colony Book. Use separate worlds for Forge and NeoForge.
 
 ## Validation
 

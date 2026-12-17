@@ -1,4 +1,4 @@
-name: Forge 1.20.1 preview
+name: Forge 1.20.1
 on:
   push:
   pull_request:
@@ -16,9 +16,14 @@ jobs:
             17
             21
       - uses: gradle/actions/setup-gradle@v5
+      - uses: actions/cache@v5
+        with:
+          path: .blockwright-store/cache
+          key: forge-mods-${{ hashFiles('blockwright-forge.toml') }}
+      - run: python3 forge1201/setup.py
       - run: ./gradlew -p forge1201 check collectJars
       - uses: actions/upload-artifact@v6
         with:
-          name: folkways-forge-1.20.1-preview
+          name: folkways-forge-1.20.1
           path: forge1201/build/libs/*.jar
           if-no-files-found: error

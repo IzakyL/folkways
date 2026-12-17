@@ -32,14 +32,16 @@ npm run setup    # 下载 blockwright.toml 锁定的测试模组
 CI 运行在 Linux x64 上。[Blockwright](https://github.com/IzakyL/blockwright) 也把 Windows 11 x64 作为候选开发平台，
 在那里跑客户端测试需要已登录的桌面和支持 OpenGL 的 GPU。请注明测试所用平台。
 
-构建 Forge 预览版需要同时安装 JDK 17 和 21。首次在仓库根目录运行
-`./gradlew -p forge1201 check collectJars`，后续加上 `--offline`。两个 jar 输出到
-`forge1201/build/libs/`。预览版使用独立世界，暂不支持跨版本升级存档。
+构建 Forge 1.20.1 需要 JDK 17 和 21。请用 Python 3.11 以上版本和 curl 在根目录执行
+`python3 forge1201/setup.py`，再运行一次 `./gradlew -p forge1201 check collectJars`。
+后续使用 `./gradlew --offline -p forge1201 check collectJars`。五个 jar 输出到 `forge1201/build/libs/`。
+[blockwright-forge.toml](../blockwright-forge.toml) 有变化时重新生成依赖清单。
+也可以使用支持 Forge 的 Blockwright CLI 运行 `blockwright mods sync --config blockwright-forge.toml` 生成清单。
 
-联测前，按照支持 Forge 的 Blockwright 仓库中 CONTRIBUTING.md 的说明构建开发包。
+联测前，按支持 Forge 的 Blockwright 仓库中 CONTRIBUTING.md 的说明构建开发包。
 将 `BLOCKWRIGHT_ROOT` 指向该工作区，并把 JDK 17 放在 PATH 首位。接受 Minecraft EULA 后，
-运行 `npm run test:forge` 验证搬运途中存档和读档，运行 `xvfb-run -a npm run test:forge:client`
-验证殖民书操作。两者都使用 [Forge 配置](../blockwright-forge.toml)。
+运行 `npm run test:forge` 验证搬运及读档，`npm run test:forge:production` 验证工坊订单，
+`xvfb-run -a npm run test:forge:client` 验证殖民书操作。请为 Forge 和 NeoForge 使用不同的世界。
 
 ## 验证修改
 

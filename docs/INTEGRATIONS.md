@@ -7,6 +7,10 @@ colony, how to start using it and what to expect. Install **Core and Vanilla** f
 jars must come from the same build. Unless a row says *client only*, install the mod on both the
 server and every client.
 
+Unqualified versions in the table refer to NeoForge. The [Forge 1.20.1 profiles](../blockwright-forge.toml)
+pin Create 6.0.8, AstikorCarts Redux 1.2.5, Modular Golems 2.7.9 and Chisels & Bits 20.1.20.
+The Forge build omits Create Simulated, Create: FireFighting Additions, Let it Walk!, Kaleidoscope Orchard and Sable.
+
 ## At a glance
 
 | Mod | Folkways jar | Adds |
@@ -14,12 +18,13 @@ server and every client.
 | [Create](https://modrinth.com/mod/create) [6.0.7,7.0) | Core / Vanilla | Schematic building, trains, elevators, rail laying, ordering through package networks, fan stream readings for facilities |
 | Create Simulated 1.3.2+ (also bundled with Create Aeronautics), with Create | Core | Control hubs: an Anonymous Typewriter linking Control Terminals to one resident seat |
 | [Create: FireFighting Additions](https://modrinth.com/mod/create-firefighting-additions) 0.2.3-beta+ | Core / Vanilla | Extinguishers and hydrant hoses for damage control |
-| [Create Big Cannons](https://modrinth.com/mod/create-big-cannons) 5.11.7 | Core | Facility controls and readings for cannon mounts, autocannons and drop mortars |
+| [Create Big Cannons](https://modrinth.com/mod/create-big-cannons) 5.11.7 (NeoForge), 5.11.4 (Forge) | Core | Facility controls and readings for cannon mounts, autocannons and drop mortars |
 | [Sable](https://modrinth.com/mod/sable) | Core | Residents live and work aboard sub-levels such as Create Aeronautics ships |
+| [Valkyrien Skies 2](https://modrinth.com/mod/valkyrien-skies/version/pOkdwuUh) 2.4.11 (Forge 1.20.1) | Core | Track blocks and residents aboard moving ships |
 | [Let it Walk!](https://www.curseforge.com/minecraft/mc-mods/let-it-walk) [0.1.5,0.2) | Core | Walkers as facilities that residents drive to a picked spot |
-| Sable 2.0.6 / Create [6.0.10,6.1) | Folkways Airline (required) | Airport patterns, surveys, towers and moving landing facilities |
+| NeoForge 1.21.1 — Sable 2.0.6 and Create [6.0.10,6.1) <br> Forge 1.20.1 — Create [6.0.8,6.1) | Folkways Airline (required) | Airport patterns, surveys, towers and moving landing facilities |
 | [AstikorCarts Redux](https://modrinth.com/mod/astikorcarts-redux) 1.2.2+ | Core + Vanilla | Cart lines between stations |
-| [Chisels & Bits](https://www.curseforge.com/minecraft/mc-mods/chisels-bits) 21.1.33 | Core | Carved builds and voxel-detail patterns |
+| [Chisels & Bits](https://www.curseforge.com/minecraft/mc-mods/chisels-bits) 21.1.33 (NeoForge), 20.1.20 (Forge) | Core | Carved builds and voxel-detail patterns |
 | [Kaleidoscope Cookery](https://github.com/KaleidoscopeMods/KaleidoscopeCookery) 1.6.0+ | Core + Vanilla | A working colony kitchen and rice paddies |
 | [Kaleidoscope Tavern](https://github.com/KaleidoscopeMods/KaleidoscopeTavern) 1.2.0+ | Core + Vanilla | Vineyards, winemaking and bar counters |
 | [Kaleidoscope Orchard](https://modrinth.com/mod/kaleidoscope-orchard) 0.0.2+ | Vanilla | Fruit trees picked or felled, blueberry and strawberry fields |
@@ -100,7 +105,8 @@ hydrant cabinet, or borrow an extinguisher and refill it with water from the zon
 
 ### Create Big Cannons
 
-Supports CBC 5.11.7 with Create 6.0.7 through 6.0.x and Ritchie’s Projectile Library 2.1.2. Residents work a Cannon
+On Forge use CBC 5.11.4 with Create 6.0.8 and Ritchie’s Projectile Library 2.1.1.
+On NeoForge use CBC 5.11.7 with Create 6.0.7 through 6.0.x and Ritchie’s Projectile Library 2.1.2. Residents work a Cannon
 Mount, autocannon or drop mortar as a player does by hand, once the colony assistant has made it a facility. Attach
 a Hand Crank to each axis a resident needs to aim. Residents load within CBC's own safety limits; breeches and the
 Cannon Loader are worked through the player's own levers and gearshifts, or loaded at the muzzle. Colony fire control
@@ -112,6 +118,12 @@ Residents walk onto and off ships and other sub-levels and keep working aboard w
 travel with the ship. Residents can hop between safe footholds within four blocks to cross between structures or to
 the shore.
 
+### Valkyrien Skies 2
+
+On Forge 1.20.1, install Valkyrien Skies 2.4.11 and Kotlin for Forge on the server and every client.
+Core tracks blocks relative to the ship so it can find them as the ship moves or turns.
+To disable this integration, set `valkyrienskies` to `false` in `config/folkways_core-integrations.toml` and restart.
+
 ### Let it Walk!
 
 Supports Let it Walk! 0.1.5 through 0.1.x on Sable 2.0.6 and Create 6.0.10. Residents stand, walk and sit on a
@@ -121,8 +133,12 @@ Jumping, flight and the Remote Controller are left to players.
 
 ### Airports (Folkways Airline)
 
-Airline adds airport drawing patterns, surveys, towers, runways, helipads, taxiways and stands, including moving
-airports on Sable structures. It requires Create 6.0.10 through 6.0.x and Sable 2.0.6. Runways are numbered by heading
+Airline adds airport drawing patterns, surveys, towers, runways, helipads, taxiways and stands. On NeoForge 1.21.1
+it requires Create 6.0.10 through 6.0.x and Sable 2.0.6, including support for moving airports on Sable structures.
+On Forge 1.20.1, fixed airports require Create 6.0.8 through 6.0.x. Moving airports also need a mod that provides
+structure positions and bounds through Folkways Core.
+
+Runways are numbered by heading
 and marked like real ones; connected pavement is taxiable, and unreachable stands or runways are reported. A tower is
 staffed while a resident sits in its seat. Superb Warfare departures and landings queue for the runway in request
 order; bookings are not saved.
@@ -149,6 +165,17 @@ construction selection tools saves a selected area as a blueprint, managed on th
 Upgrading from the older Folkways × Chisels & Bits jar: see the note under [Mods](../README.md#mods).
 
 ## Storage and carried equipment
+
+### Storage versions on Forge 1.20.1
+
+Use the Forge builds for Minecraft 1.20.1. The [Forge profiles](../blockwright-forge.toml) pin Storage Drawers 12.15.1,
+Functional Storage 1.2.14 with Titanium 3.8.37, Sophisticated Storage 1.5.29 and Backpacks 3.26.27 with
+Sophisticated Core 1.5.47, and Colossal Chests 1.8.7 with CyclopsCore 1.22.5. Create: Storage 1.2.7 supports
+storage boxes, placed backpacks and controllers. Its Forge build lacks reserve storage boxes and the compacting
+upgrade for simple boxes.
+
+The network profiles use Mekanism 10.4.16, AE2 15.4.12 with GuideME 20.1.15, Tom’s Simple Storage 1.7.1
+and Refined Storage 1.12.4. The Refined Storage 2 instructions below apply to NeoForge 1.21.1.
 
 ### Stores from storage mods
 
