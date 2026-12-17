@@ -82,10 +82,10 @@ public final class WriteAll implements Routine {
             if (part.isEmpty()) {
                 return Optional.of("no usable control " + wanted.getKey());
             }
-            if (!(part.get().kind() instanceof Rig.Signalled(SignalType type))) {
+            if (!(part.get().kind() instanceof Rig.Signalled signal)) {
                 return Optional.of(wanted.getKey() + " is not a signal");
             }
-            Optional<String> wrong = type.check(wanted.getValue());
+            Optional<String> wrong = signal.type().check(wanted.getValue());
             if (wrong.isPresent()) {
                 return Optional.of(wanted.getKey() + ": " + wrong.get());
             }

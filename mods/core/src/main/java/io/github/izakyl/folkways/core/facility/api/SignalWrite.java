@@ -76,16 +76,20 @@ final class SignalWrite implements Node {
         if (presses) {
             return (Workload.Continuous) this::pressing;
         }
-        return switch (part.cost()) {
-            case Control.Cost.Instant ignored -> Workload.Once.of(0);
-            case Control.Cost.Remote ignored -> Workload.Once.of(0);
-            case Control.Cost.Ticks(int ticks) -> Workload.Once.of(ticks);
+        var cost = part.cost();
+        if (cost instanceof Control.Cost.Instant || cost instanceof Control.Cost.Remote) {
+            return Workload.Once.of(0);
+        } else if (cost instanceof Control.Cost.Ticks ticks) {
+            return Workload.Once.of(ticks.ticks());
+        } else if (cost instanceof Control.Cost.UntilRead) {
             // A crank is turned until what it drives shows the target.
-            case Control.Cost.UntilRead ignored -> (Workload.Continuous) (level, who) ->
+            return (Workload.Continuous) (level, who) ->
                 signal(level).filter(signal -> signal.write(level, who.body(), target) == Signal.Write.WRITTEN)
                     .flatMap(Signal::commandFeedback).flatMap(reading -> reading.read(level))
                     .filter(read -> type.agrees(target, read)).isEmpty();
-        };
+        } else {
+            throw new IllegalStateException("unexpected value " + cost);
+        }
     }
 
     private boolean pressing(ServerLevel level, Worker worker) {
@@ -213,11 +217,13 @@ final class SignalWrite implements Node {
     @Override
     public Outcome commit(ServerLevel level, Worker who) {
         if (presses) {
+            if (settled == null) {
+                return Outcome.failed(FacilityRefusal.UNSETTLED);
+            }
             return switch (settled) {
                 case WRITTEN -> Outcome.done();
                 case BUSY -> Outcome.failed(FacilityRefusal.BUSY);
                 case REFUSED -> Outcome.failed(FacilityRefusal.REFUSED);
-                case null -> Outcome.failed(FacilityRefusal.UNSETTLED);
             };
         }
         Optional<Signal> signal = signal(level);

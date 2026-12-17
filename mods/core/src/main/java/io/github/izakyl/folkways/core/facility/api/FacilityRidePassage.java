@@ -36,7 +36,7 @@ public final class FacilityRidePassage implements Passage {
 
         boolean available(ServerLevel level) {
             return facility.projectionReadings(level).get(FacilityDefinition.Ride.conditionKey(index))
-                instanceof Value.Bool(boolean available) && available;
+                instanceof Value.Bool available && available.on();
         }
 
         @Override
@@ -47,7 +47,7 @@ public final class FacilityRidePassage implements Passage {
 
     static void project(FacilityDefinition facility, Map<String, Value> readings, List<Contribution> projected) {
         for (int index = 0; index < facility.rides().size(); index++) {
-            if (!(readings.get(FacilityDefinition.Ride.conditionKey(index)) instanceof Value.Bool(boolean on) && on)) {
+            if (!(readings.get(FacilityDefinition.Ride.conditionKey(index)) instanceof Value.Bool flag && flag.on())) {
                 continue;
             }
             Map<String, Stances.Cells> stops = new LinkedHashMap<>();

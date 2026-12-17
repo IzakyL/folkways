@@ -136,11 +136,16 @@ final class FacilityRides {
             return true;
         }
         for (FacilityExtent.Element element : facility.extent().elements()) {
-            Realm realm = switch (element) {
-                case FacilityExtent.Block block -> block.pos().realm();
-                case FacilityExtent.Box box -> box.realm();
-                case FacilityExtent.Entity ignored -> null;
-            };
+            Realm realm;
+            if (element instanceof FacilityExtent.Block block) {
+                realm = block.pos().realm();
+            } else if (element instanceof FacilityExtent.Box box) {
+                realm = box.realm();
+            } else if (element instanceof FacilityExtent.Entity) {
+                realm = null;
+            } else {
+                throw new IllegalStateException("unexpected value " + element);
+            }
             if (realm != null && WorldSpaces.relative(level, realm, body.position())
                     .map(feet -> facility.extent().contains(new WorldPos(realm, BlockPos.containing(feet))))
                     .orElse(false)) {

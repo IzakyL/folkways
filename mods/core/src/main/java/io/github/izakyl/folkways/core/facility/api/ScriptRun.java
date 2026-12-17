@@ -107,11 +107,12 @@ final class ScriptRun {
     static Set<String> writes(List<FacilityScripts.Action> actions) {
         Set<String> controls = new java.util.LinkedHashSet<>();
         for (var action : actions) {
-            switch (action.base()) {
-                case FacilityScripts.Write write -> controls.add(write.control());
-                case FacilityScripts.Library library -> Routines.of(library.routine())
+            var baseAction = action.base();
+            if (baseAction instanceof FacilityScripts.Write write) {
+                controls.add(write.control());
+            } else if (baseAction instanceof FacilityScripts.Library library) {
+                Routines.of(library.routine())
                     .ifPresent(routine -> controls.addAll(routine.writes(library.arguments())));
-                default -> { }
             }
         }
         return Set.copyOf(controls);
@@ -131,36 +132,36 @@ final class ScriptRun {
         Rig rig = facility.rig(level).orElseThrow();
         for (int index = 0; index < actions.size(); index++) {
             FacilityScripts.Action action = actions.get(index);
-            List<Node> next = switch (action.base()) {
-                case FacilityScripts.Write write -> {
-                    Rig.Part part = rig.part(write.control()).orElseThrow(() ->
-                        new IllegalArgumentException("no usable control " + write.control()));
-                    // A pulse is held until the control settles it, so a native action it starts is seen through.
-                    boolean press = write.value() instanceof Value.Pulse
-                        && part.kind() instanceof Rig.Signalled(SignalType.Pulse ignored)
-                        && part.cost() instanceof Control.Cost.Instant;
-                    yield List.of(press ? Routines.press(DefinedFacilities.ID, part)
-                        : Routines.write(DefinedFacilities.ID, part, write.value()));
-                }
-                case FacilityScripts.Await await -> {
-                    ScriptAwait.validate(level, facility, await);
-                    yield List.of(new ScriptAwait(facility, await));
-                }
-                case FacilityScripts.Library library -> List.of(Routines.libraryRun(level, facility,
+            List<Node> next;
+            var baseAction = action.base();
+            if (baseAction instanceof FacilityScripts.Write write) {
+                Rig.Part part = rig.part(write.control()).orElseThrow(() ->
+                    new IllegalArgumentException("no usable control " + write.control()));
+                // A pulse is held until the control settles it, so a native action it starts is seen through.
+                boolean press = write.value() instanceof Value.Pulse
+                    && part.kind() instanceof Rig.Signalled signal && signal.type() instanceof SignalType.Pulse
+                    && part.cost() instanceof Control.Cost.Instant;
+                next = List.of(press ? Routines.press(DefinedFacilities.ID, part)
+                    : Routines.write(DefinedFacilities.ID, part, write.value()));
+            } else if (baseAction instanceof FacilityScripts.Await await) {
+                ScriptAwait.validate(level, facility, await);
+                next = List.of(new ScriptAwait(facility, await));
+            } else if (baseAction instanceof FacilityScripts.Library library) {
+                next = List.of(Routines.libraryRun(level, facility,
                     library.routine().toString(), library.routine(), library.arguments(), DefinedFacilities.ID));
-                case FacilityScripts.Items items -> {
-                    Rig.Part part = rig.part(items.port()).orElseThrow(() ->
-                        new IllegalArgumentException("no usable port " + items.port()));
-                    if (!(part.kind() instanceof Rig.Ported port)
-                            || !port.resource().equals(ResourceKind.ITEM)) {
-                        throw new IllegalArgumentException("not an item port " + items.port());
-                    }
-                    yield items.collect() ? List.of(new ItemCollection(part, items.items(), items.all()))
-                        : items.items().stream().<Node>map(amount -> new ItemDeposit(DefinedFacilities.ID, part,
-                            new Need(amount.spec(), amount.count(), true))).toList();
+            } else if (baseAction instanceof FacilityScripts.Items items) {
+                Rig.Part part = rig.part(items.port()).orElseThrow(() ->
+                    new IllegalArgumentException("no usable port " + items.port()));
+                if (!(part.kind() instanceof Rig.Ported port)
+                        || !port.resource().equals(ResourceKind.ITEM)) {
+                    throw new IllegalArgumentException("not an item port " + items.port());
                 }
-                default -> throw new IllegalArgumentException("invalid action in batch");
-            };
+                next = items.collect() ? List.of(new ItemCollection(part, items.items(), items.all()))
+                    : items.items().stream().<Node>map(amount -> new ItemDeposit(DefinedFacilities.ID, part,
+                        new Need(amount.spec(), amount.count(), true))).toList();
+            } else {
+                throw new IllegalArgumentException("invalid action in batch");
+            }
             for (Node node : next) {
                 nodes.add(new ActionNode(node, action, index));
             }
@@ -235,13 +236,13 @@ final class ScriptRun {
     boolean batchEnded(Ending ending) {
         batch = null;
         writing = Set.of();
-        failure = switch (ending) {
-            case Ending.Done ignored -> null;
-            case Ending.Failed failed -> failed.why().translationKey();
-            case Ending.Dropped ignored -> "folkways.facility.script.script_interrupted";
-            case Ending.Replaced ignored -> "folkways.facility.script.script_interrupted";
-            case Ending.Revoked ignored -> "folkways.facility.script.script_interrupted";
-        };
+        if (ending instanceof Ending.Done) {
+            failure = null;
+        } else if (ending instanceof Ending.Failed failed) {
+            failure = failed.why().translationKey();
+        } else {
+            failure = "folkways.facility.script.script_interrupted";
+        }
         var next = ending instanceof Ending.Failed failed ? handlers.get(failed.node()) : null;
         handlers = Map.of();
         if (next == null) {

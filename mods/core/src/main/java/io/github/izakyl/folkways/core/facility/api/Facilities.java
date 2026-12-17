@@ -103,10 +103,6 @@ public final class Facilities {
         return !protecting(level, pos).isEmpty();
     }
 
-    static boolean assignable(Colony colony, UUID facility) {
-        return Operations.find(colony, facility).filter(Operating::operatorAssignment).isPresent();
-    }
-
     public static Optional<Port<ItemStack>> part(ServerLevel level, PartEndpoint endpoint) {
         return LOADED.values().stream()
             .filter(installed -> installed.key.level() == level
@@ -233,8 +229,8 @@ public final class Facilities {
     }
 
     public static void install() {
-        NeoForge.EVENT_BUS.addListener(LevelTickEvent.Pre.class, event -> {
-            if (event.getLevel() instanceof ServerLevel level) {
+        NeoForge.EVENT_BUS.addListener(LevelTickEvent.Pre.class, tick -> {
+            if (tick.getLevel() instanceof ServerLevel level) {
                 for (Installed installed : List.copyOf(LOADED.values())) {
                     if (installed.key.level() == level && LOADED.get(installed.key) == installed) {
                         if (installed.loaded()) {
@@ -626,20 +622,18 @@ public final class Facilities {
                 return true;
             });
             for (Contribution contribution : next) {
-                switch (contribution) {
-                    case Contribution.Keepout keepout -> installed.computeIfAbsent(keepout, unused ->
+                if (contribution instanceof Contribution.Keepout keepout) {
+                    installed.computeIfAbsent(keepout, unused ->
                         Keepouts.install(level, source, keepout.area()));
-                    case Contribution.Closure closure -> installed.computeIfAbsent(closure, unused ->
+                } else if (contribution instanceof Contribution.Closure closure) {
+                    installed.computeIfAbsent(closure, unused ->
                         Closures.close(level, source, closure.cell().realm(),
                             BoundingBox.fromCorners(closure.cell().cell(), closure.cell().cell()), closure.impassable()));
-                    case Contribution.Obstacle obstacle -> installed.computeIfAbsent(obstacle, unused ->
+                } else if (contribution instanceof Contribution.Obstacle obstacle) {
+                    installed.computeIfAbsent(obstacle, unused ->
                         Structures.install(level, source, obstacle.obstacles()));
-                    case Contribution.Protection protection -> installed.putIfAbsent(protection, () -> { });
-                    case Contribution.Hop ignored -> { }
-                    case Contribution.Workshop ignored -> { }
-                    case Contribution.Lane ignored -> { }
-                    case Contribution.Parts ignored -> { }
-                    case Contribution.Field ignored -> { }
+                } else if (contribution instanceof Contribution.Protection protection) {
+                    installed.putIfAbsent(protection, () -> { });
                 }
             }
         }

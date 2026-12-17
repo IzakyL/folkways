@@ -91,12 +91,17 @@ final class FacilitySamples {
             var elements = facility.card().elements(side);
             String path = "ui.card." + side.name().toLowerCase(java.util.Locale.ROOT);
             for (int i = 0; i < elements.size(); i++) {
-                var when = switch (elements.get(i)) {
-                    case Card.Element.Button button -> button.enabledWhen();
-                    case Card.Element.Target target -> target.enabledWhen();
-                    case Card.Element.Choice choice -> choice.enabledWhen();
-                    default -> Map.<String, Value>of();
-                };
+                Map<String, Value> when;
+                var element = elements.get(i);
+                if (element instanceof Card.Element.Button button) {
+                    when = button.enabledWhen();
+                } else if (element instanceof Card.Element.Target target) {
+                    when = target.enabledWhen();
+                } else if (element instanceof Card.Element.Choice choice) {
+                    when = choice.enabledWhen();
+                } else {
+                    when = Map.<String, Value>of();
+                }
                 addPredicate(scripts, path + "[" + i + "].enabled_when", when);
             }
         }

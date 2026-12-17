@@ -50,12 +50,14 @@ final class DefinitionValidation {
                 }
                 continue;
             }
-            FacilityExtent.Box box = switch (element) {
-                case FacilityExtent.Box bounds -> bounds;
-                case FacilityExtent.Block block ->
-                    new FacilityExtent.Box(block.pos().realm(), block.pos().cell(), block.pos().cell());
-                case FacilityExtent.Entity ignored -> throw new IllegalStateException();
-            };
+            FacilityExtent.Box box;
+            if (element instanceof FacilityExtent.Box bounds) {
+                box = bounds;
+            } else if (element instanceof FacilityExtent.Block block) {
+                box = new FacilityExtent.Box(block.pos().realm(), block.pos().cell(), block.pos().cell());
+            } else {
+                throw new IllegalStateException("unexpected value " + element);
+            }
             long x = (long) box.max().getX() - box.min().getX() + 1;
             long y = (long) box.max().getY() - box.min().getY() + 1;
             long z = (long) box.max().getZ() - box.min().getZ() + 1;
@@ -125,11 +127,17 @@ final class DefinitionValidation {
                     issues.add(new Problem(path + ".controls", "missing", control));
                 }
             }
-            boolean inside = switch (post.stance()) {
-                case PostDefinition.SeatEntity seat -> facility.extent().contains(seat.entity());
-                case PostDefinition.Footing footing -> postWithin(facility, footing.offset());
-                case PostDefinition.SeatBlock seat -> postWithin(facility, seat.offset());
-            };
+            boolean inside;
+            var stance = post.stance();
+            if (stance instanceof PostDefinition.SeatEntity seat) {
+                inside = facility.extent().contains(seat.entity());
+            } else if (stance instanceof PostDefinition.Footing footing) {
+                inside = postWithin(facility, footing.offset());
+            } else if (stance instanceof PostDefinition.SeatBlock seat) {
+                inside = postWithin(facility, seat.offset());
+            } else {
+                throw new IllegalStateException("unexpected value " + stance);
+            }
             if (!inside) {
                 issues.add(new Problem(path + ".stance", "outside", ""));
             } else if (post.resolve(level, facility, name, Set.of()).isEmpty()) {
@@ -346,80 +354,81 @@ final class DefinitionValidation {
                            ServerLevel level, Predicate<String> readings, Map<String, Control> controls) {
         for (int i = 0; i < elements.size(); i++) {
             String field = path + "[" + i + "]";
-            switch (elements.get(i)) {
-                case Card.Element.Button button -> {
-                    if (facility.triggers().stream().noneMatch(trigger -> trigger instanceof Trigger.Manual
-                            && trigger.routine().equals(button.routine()))) {
-                        issues.add(new Problem(field + ".button", "manual", button.routine()));
-                    } else {
-                        checkWithoutArguments(issues, field + ".button", level, facility, button.routine());
-                    }
-                    icon(issues, field, button.icon());
-                    predicates(issues, field + ".enabled_when", button.enabledWhen(), readings, controls);
+            var element = elements.get(i);
+            if (element instanceof Card.Element.Button button) {
+                if (facility.triggers().stream().noneMatch(trigger -> trigger instanceof Trigger.Manual
+                        && trigger.routine().equals(button.routine()))) {
+                    issues.add(new Problem(field + ".button", "manual", button.routine()));
+                } else {
+                    checkWithoutArguments(issues, field + ".button", level, facility, button.routine());
                 }
-                case Card.Element.Target target -> {
-                    if (facility.triggers().stream().noneMatch(trigger -> trigger instanceof Trigger.Manual
-                            && trigger.routine().equals(target.routine()))) {
-                        issues.add(new Problem(field + ".target", "manual", target.routine()));
-                    }
-                    if (target.label().filter(label -> label.text().length() > 256).isPresent()) {
-                        issues.add(new Problem(field + ".label", "invalid", ""));
-                    }
-                    icon(issues, field, target.icon());
-                    predicates(issues, field + ".enabled_when", target.enabledWhen(), readings, controls);
+                icon(issues, field, button.icon());
+                predicates(issues, field + ".enabled_when", button.enabledWhen(), readings, controls);
+            } else if (element instanceof Card.Element.Target target) {
+                if (facility.triggers().stream().noneMatch(trigger -> trigger instanceof Trigger.Manual
+                        && trigger.routine().equals(target.routine()))) {
+                    issues.add(new Problem(field + ".target", "manual", target.routine()));
                 }
-                case Card.Element.Toggle toggle -> {
-                    icon(issues, field, toggle.icon());
-                    FacilityDefinition.Switch entry = facility.switches().get(toggle.trigger());
-                    if (entry == null || !entry.trigger().switchable()) {
-                        issues.add(new Problem(field + ".toggle", "background", toggle.trigger()));
-                    }
+                if (target.label().filter(label -> label.text().length() > 256).isPresent()) {
+                    issues.add(new Problem(field + ".label", "invalid", ""));
                 }
-                case Card.Element.Parameter parameter -> {
-                    icon(issues, field, parameter.icon());
-                    if (parameter instanceof Card.Element.Choice choice) {
-                        choice(issues, field, choice, facility, readings, controls);
-                    }
-                    boolean valid = switch (parameter) {
-                        case Card.Element.Choice choice -> !choice.options().isEmpty()
-                            && choice.options().size() <= 256
-                            && Set.copyOf(choice.options()).size() == choice.options().size()
-                            && choice.options().stream().noneMatch(value -> value.isBlank() || value.length() > 256)
-                            && (choice.labels().isEmpty() || choice.labels().size() == choice.options().size())
-                            && choice.labels().stream().noneMatch(label -> label.length() > 256);
-                        case Card.Element.Number number -> Double.isFinite(number.min())
-                            && Double.isFinite(number.max()) && Double.isFinite(number.step())
-                            && number.min() <= number.max() && number.step() > 0
-                            && number.label().filter(label -> label.text().length() > 256).isEmpty()
-                            && number.initial().map(initial -> number.accepts(Value.of(initial))).orElse(true);
-                        case Card.Element.Flag flag -> flag.label().filter(label -> label.text().length() > 256).isEmpty();
-                        case Card.Element.Items items -> items.label().filter(label -> label.text().length() > 256).isEmpty()
-                            && items.accepts(new Value.Items(items.initial()));
-                    };
-                    if (!valid || parameter.param().length() > 256) {
-                        issues.add(new Problem(field, "parameter", parameter.param()));
-                    } else if (!parameter.accepts(facility.parameters().get(parameter.param()))) {
-                        issues.add(new Problem("parameters." + parameter.param(), "parameter", parameter.param()));
-                    }
+                icon(issues, field, target.icon());
+                predicates(issues, field + ".enabled_when", target.enabledWhen(), readings, controls);
+            } else if (element instanceof Card.Element.Toggle toggle) {
+                icon(issues, field, toggle.icon());
+                FacilityDefinition.Switch entry = facility.switches().get(toggle.trigger());
+                if (entry == null || !entry.trigger().switchable()) {
+                    issues.add(new Problem(field + ".toggle", "background", toggle.trigger()));
                 }
-                case Card.Element.Readout readout -> {
-                    if (!readings.test(readout.reading()) && facility.posts().keySet().stream()
-                            .noneMatch(name -> ("posts." + name + ".staffed").equals(readout.reading()))) {
-                        issues.add(new Problem(field + ".readout", "missing", readout.reading()));
-                    }
+            } else if (element instanceof Card.Element.Parameter parameter) {
+                icon(issues, field, parameter.icon());
+                if (parameter instanceof Card.Element.Choice choice) {
+                    choice(issues, field, choice, facility, readings, controls);
                 }
-                // Lines and rows come from a facility's Java code; a definition has none to show.
-                case Card.Element.Lines ignored -> issues.add(new Problem(field + ".lines", "unsupported", ""));
-                case Card.Element.Rows rows -> issues.add(new Problem(field + ".rows", "unsupported", rows.source()));
-                case Card.Element.Heading heading -> {
-                    if (heading.text().text().isBlank() || heading.text().text().length() > 256) {
-                        issues.add(new Problem(field + ".heading", "invalid", ""));
-                    }
+                boolean valid;
+                if (parameter instanceof Card.Element.Choice choice) {
+                    valid = !choice.options().isEmpty()
+                        && choice.options().size() <= 256
+                        && Set.copyOf(choice.options()).size() == choice.options().size()
+                        && choice.options().stream().noneMatch(value -> value.isBlank() || value.length() > 256)
+                        && (choice.labels().isEmpty() || choice.labels().size() == choice.options().size())
+                        && choice.labels().stream().noneMatch(label -> label.length() > 256);
+                } else if (parameter instanceof Card.Element.Number number) {
+                    valid = Double.isFinite(number.min())
+                        && Double.isFinite(number.max()) && Double.isFinite(number.step())
+                        && number.min() <= number.max() && number.step() > 0
+                        && number.label().filter(label -> label.text().length() > 256).isEmpty()
+                        && number.initial().map(initial -> number.accepts(Value.of(initial))).orElse(true);
+                } else if (parameter instanceof Card.Element.Flag flag) {
+                    valid = flag.label().filter(label -> label.text().length() > 256).isEmpty();
+                } else if (parameter instanceof Card.Element.Items items) {
+                    valid = items.label().filter(label -> label.text().length() > 256).isEmpty()
+                        && items.accepts(new Value.Items(items.initial()));
+                } else {
+                    throw new IllegalStateException("unexpected value " + parameter);
                 }
-                case Card.Element.Note note -> {
-                    if (note.text().text().isBlank() || note.text().text().length() > 512) {
-                        issues.add(new Problem(field + ".note", "invalid", ""));
-                    }
+                if (!valid || parameter.param().length() > 256) {
+                    issues.add(new Problem(field, "parameter", parameter.param()));
+                } else if (!parameter.accepts(facility.parameters().get(parameter.param()))) {
+                    issues.add(new Problem("parameters." + parameter.param(), "parameter", parameter.param()));
+                }
+            } else if (element instanceof Card.Element.Readout readout) {
+                if (!readings.test(readout.reading()) && facility.posts().keySet().stream()
+                        .noneMatch(name -> ("posts." + name + ".staffed").equals(readout.reading()))) {
+                    issues.add(new Problem(field + ".readout", "missing", readout.reading()));
+                }
+            // Lines and rows come from a facility's Java code. A definition has none to show.
+            } else if (element instanceof Card.Element.Lines) {
+                issues.add(new Problem(field + ".lines", "unsupported", ""));
+            } else if (element instanceof Card.Element.Rows rows) {
+                issues.add(new Problem(field + ".rows", "unsupported", rows.source()));
+            } else if (element instanceof Card.Element.Heading heading) {
+                if (heading.text().text().isBlank() || heading.text().text().length() > 256) {
+                    issues.add(new Problem(field + ".heading", "invalid", ""));
+                }
+            } else if (element instanceof Card.Element.Note note) {
+                if (note.text().text().isBlank() || note.text().text().length() > 512) {
+                    issues.add(new Problem(field + ".note", "invalid", ""));
                 }
             }
         }
@@ -457,18 +466,16 @@ final class DefinitionValidation {
         }
         for (int i = 0; i < facility.card().overlays().size(); i++) {
             String field = "ui.overlay[" + i + "]";
-            switch (facility.card().overlays().get(i)) {
-                case Card.Overlay.Range range -> {
-                    Value parameter = facility.parameters().get(range.reading());
-                    if (parameter == null ? !readings.test(range.reading())
-                            : !(parameter instanceof Value.Real real) || !(real.value() > 0)) {
-                        issues.add(new Problem(field + ".range", "missing", range.reading()));
-                    }
+            var overlay = facility.card().overlays().get(i);
+            if (overlay instanceof Card.Overlay.Range range) {
+                Value parameter = facility.parameters().get(range.reading());
+                if (parameter == null ? !readings.test(range.reading())
+                        : !(parameter instanceof Value.Real real) || !(real.value() > 0)) {
+                    issues.add(new Problem(field + ".range", "missing", range.reading()));
                 }
-                case Card.Overlay.Path path -> {
-                    if (!facility.routines().containsKey(path.routine()) || path.routine().length() > 256) {
-                        issues.add(new Problem(field + ".path", "missing", path.routine()));
-                    }
+            } else if (overlay instanceof Card.Overlay.Path path) {
+                if (!facility.routines().containsKey(path.routine()) || path.routine().length() > 256) {
+                    issues.add(new Problem(field + ".path", "missing", path.routine()));
                 }
             }
         }

@@ -1,18 +1,42 @@
+apply from: "definition-codec.gradle"
+fileTree(rootProject.file("../mods/core/src/main/java/io/github/izakyl/folkways/core/facility/api")) {
+    include "*.java"
+    exclude "DefinitionCodec.java", "DefinitionComponents.java"
+}.each { source -> sharedJava "facility/api/${source.name}" }
 sharedJava "facility/api/control/*.java"
-sharedJava "facility/api/Controls.java"
-sharedJava "facility/api/Ports.java"
-sharedJava "facility/api/Operators.java"
-sharedJava "transport/api/*.java"
-sharedJava "facility/api/DefinitionValues.java"
 sharedJava "facility/api/mechanism/*.java"
-sharedJava "facility/internal/WorldProbes.java"
+sharedJava "transport/api/*.java"
+sharedJava "mechanics/api/Mechanics.java"
+[
+    "FacilityGates", "FacilitySetup", "GatePassage", "RoutineRefinement",
+    "WorldProbes", "WriteAll", "WriteStages"
+].each { name -> sharedJava "facility/internal/${name}.java" }
 sharedJava "shell/neoforge/VanillaControls.java"
 sharedJava "shell/neoforge/VanillaMechanisms.java"
+
 sharedReplace ".pull(state, level, pos, null)", ".pull(state, level, pos)"
 sharedReplace ".press(state, level, pos, null)", ".press(state, level, pos)"
 sharedReplace "entity.saveWithFullMetadata(level.registryAccess())", "entity.saveWithFullMetadata()"
-sharedJava "facility/api/FacilityExtent.java"
-sharedJava "facility/api/Lease.java"
-sharedJava "facility/api/FacilityRefusal.java"
-sharedJava "facility/api/EnsureState.java"
-sharedJava "facility/api/Post.java"
+sharedReplace "net.minecraft.world.phys.shapes.CollisionContext.empty()));", "null));"
+sharedReplace "pack.getMaxStackSize(stack)", "pack.getMaxStackSize()"
+
+sharedReplace "net.neoforged.neoforge.event.tick.LevelTickEvent;", "net.minecraftforge.event.TickEvent.LevelTickEvent;"
+["Pre": "START", "Post": "END"].each { part, phase ->
+    sharedReplace "addListener(LevelTickEvent.${part}.class, tick -> {",
+        "addListener((LevelTickEvent tick) -> { if (tick.phase != net.minecraftforge.event.TickEvent.Phase.${phase}) return;"
+}
+sharedReplace "tick.getLevel() instanceof ServerLevel level", "tick.level instanceof ServerLevel level"
+["Declaring", "EntityJoinLevelEvent", "EntityLeaveLevelEvent", "ChunkEvent.Load", "ChunkEvent.Unload", "LevelEvent.Unload"].each { event ->
+    sharedReplace "addListener(${event}.class, event ->", "addListener((${event} event) ->"
+}
+sharedReplace "addListener(ChunkEvent.Load.class, ExternalAttachments::", "addListener(ExternalAttachments::"
+sharedReplace "addListener(ChunkEvent.Unload.class, ExternalAttachments::", "addListener(ExternalAttachments::"
+
+sharedReplace "import net.minecraft.world.item.crafting.RecipeHolder;", ""
+sharedReplace "recipe(RecipeHolder<?> holder, ResourceLocation station,", "recipe(Recipe<?> holder, ResourceLocation station,"
+sharedReplace "recipe.getResultItem(registries);", "recipe.getResultItem((net.minecraft.core.RegistryAccess) registries);"
+sharedReplace "var recipe = holder.value();", "var recipe = holder;"
+sharedReplace "new Processing(holder.id(), station", "new Processing(holder.getId(), station"
+sharedReplace "Comparator.comparing(holder -> holder.id())", "Comparator.comparing(holder -> holder.getId())"
+sharedReplace "RECIPE_TYPE.getKey(holder.value().getType())", "RECIPE_TYPE.getKey(holder.getType())"
+sharedReplace "Mechanics.duration(holder.value())", "Mechanics.duration(holder)"

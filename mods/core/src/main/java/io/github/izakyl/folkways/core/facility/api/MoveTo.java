@@ -78,7 +78,7 @@ public final class MoveTo implements Routine {
         }
         String part = driveName(call.arguments());
         Optional<Rig.Part> drive = drive(call);
-        if (drive.isEmpty() || !(drive.get().kind() instanceof Rig.Signalled(SignalType type))) {
+        if (drive.isEmpty() || !(drive.get().kind() instanceof Rig.Signalled signal)) {
             return Optional.of("no usable drive signal " + part);
         }
         Value target = call.arguments().get("target");
@@ -88,7 +88,7 @@ public final class MoveTo implements Routine {
         if (drive.get().cost() instanceof Control.Cost.Remote) {
             return Optional.empty(); // The native signal validated the target in snapshot.
         }
-        return type.check(target).map(wrong -> "target: " + wrong);
+        return signal.type().check(target).map(wrong -> "target: " + wrong);
     }
 
     @Override

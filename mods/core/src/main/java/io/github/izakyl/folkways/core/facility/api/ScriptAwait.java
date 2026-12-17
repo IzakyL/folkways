@@ -52,21 +52,22 @@ final class ScriptAwait implements Node {
     }
 
     private static boolean near(Value target, Value observed, double within) {
-        return switch (target) {
-            case Value.Real(double want) -> observed instanceof Value.Real(double got) && Math.abs(want - got) <= within;
-            case Value.Vector(java.util.List<Double> want) -> {
-                if (!(observed instanceof Value.Vector(java.util.List<Double> got)) || got.size() != want.size()) {
-                    yield false;
-                }
-                for (int i = 0; i < want.size(); i++) {
-                    if (Math.abs(want.get(i) - got.get(i)) > within) {
-                        yield false;
-                    }
-                }
-                yield true;
+        if (target instanceof Value.Real want) {
+            return observed instanceof Value.Real got && Math.abs(want.value() - got.value()) <= within;
+        } else if (target instanceof Value.Vector vector) {
+            var want = vector.values();
+            if (!(observed instanceof Value.Vector got) || got.values().size() != want.size()) {
+                return false;
             }
-            default -> target.equals(observed);
-        };
+            for (int i = 0; i < want.size(); i++) {
+                if (Math.abs(want.get(i) - got.values().get(i)) > within) {
+                    return false;
+                }
+            }
+            return true;
+        } else {
+            return target.equals(observed);
+        }
     }
 
     @Override

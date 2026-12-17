@@ -126,7 +126,7 @@ record PostTransfer(ControlRef from, ControlRef into, List<Amount> wanted, boole
             for (ItemStack stack : available) {
                 if (left > 0 && !stack.isEmpty() && Goods.matches(stack, amount.spec())) {
                     selected.add(stack.split((int) Math.min(left, stack.getCount())));
-                    left -= selected.getLast().getCount();
+                    left -= selected.get(selected.size() - 1).getCount();
                 }
             }
             if (left > 0) {

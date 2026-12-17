@@ -89,17 +89,23 @@ final class LaneTransport implements TransportMode {
                                            Map<String, ControlRef> controls) {
         var outlet = port(level, lane.to())
             .flatMap(out -> Rig.of(level, Map.of("to", out)).part("to"));
-        return outlet.flatMap(to -> switch (lane.from()) {
-            case PortInput input -> controls.entrySet().stream()
-                .filter(entry -> entry.getValue().equals(input.ref()))
-                .map(entry -> new PartEndpoint(facility, entry.getKey(), input.ref())).findFirst()
-                .flatMap(endpoint -> port(level, input.ref())
-                    .flatMap(in -> Rig.of(level, Map.of("from", in)).part("from"))
-                    .map(from -> new LaneTransport(level, facility, lane, Optional.of(endpoint), from, to)));
-            case WrittenInput input -> Control.reach(level, input.at()).map(stance ->
-                new LaneTransport(level, facility, lane, Optional.empty(),
-                    new Rig.Part("from", new ControlRef(input.at(), ID.toString()), new WorkSite.AtBlock(input.at()),
-                        stance, Control.Cost.INSTANT, new Rig.Ported(ResourceKind.ITEM), Optional.empty()), to));
+        return outlet.flatMap(to -> {
+            var inlet = lane.from();
+            if (inlet instanceof PortInput input) {
+                return controls.entrySet().stream()
+                    .filter(entry -> entry.getValue().equals(input.ref()))
+                    .map(entry -> new PartEndpoint(facility, entry.getKey(), input.ref())).findFirst()
+                    .flatMap(endpoint -> port(level, input.ref())
+                        .flatMap(in -> Rig.of(level, Map.of("from", in)).part("from"))
+                        .map(from -> new LaneTransport(level, facility, lane, Optional.of(endpoint), from, to)));
+            } else if (inlet instanceof WrittenInput input) {
+                return Control.reach(level, input.at()).map(stance ->
+                    new LaneTransport(level, facility, lane, Optional.empty(),
+                        new Rig.Part("from", new ControlRef(input.at(), ID.toString()), new WorkSite.AtBlock(input.at()),
+                            stance, Control.Cost.INSTANT, new Rig.Ported(ResourceKind.ITEM), Optional.empty()), to));
+            } else {
+                throw new IllegalStateException("unexpected value " + inlet);
+            }
         });
     }
 

@@ -4,8 +4,7 @@ import io.github.izakyl.folkways.core.facility.api.control.SignalType;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.Test;
@@ -41,15 +40,14 @@ public class FacilityControlsTest {
     }
 
     @Test
-    public void bothOperatorListsMustAllowTheAssignment() {
-        var worker = UUID.randomUUID();
-        var other = UUID.randomUUID();
-        var mill = UUID.randomUUID();
-        var furnace = UUID.randomUUID();
-        Operators operators = new Operators(Map.of(mill, Set.of(worker)), Map.of(worker, Set.of(mill)));
-        assertTrue(operators.permissions(worker).allows(mill));
-        assertFalse(operators.permissions(other).allows(mill));
-        assertFalse(operators.permissions(worker).allows(furnace));
-        assertTrue(operators.permissions(other).allows(furnace));
+    public void triggerSettingsAndBackoffSurviveReload() {
+        var retry = new Trigger.Retry(6, 35);
+        var conditional = new Trigger.Condition("pump", Map.of("powered", Value.of(true)),
+            Optional.empty(), 60, 80, 2, Optional.empty(), retry);
+        for (Trigger trigger : List.of(conditional, new Trigger.Schedule("pump", 9000, retry),
+                new Trigger.Manual("pump", retry), new Trigger.Demand("pump"), new Trigger.Standing("pump"))) {
+            assertEquals(trigger, Trigger.load(trigger.save()));
+        }
+        assertEquals(140L, Trigger.load(conditional.save()).retry().delay(2));
     }
 }

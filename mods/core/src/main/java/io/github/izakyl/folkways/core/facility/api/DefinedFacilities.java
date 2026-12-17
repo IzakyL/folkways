@@ -514,14 +514,19 @@ public final class DefinedFacilities {
                 suggested.add(new FacilityExtent.Block(WorldPos.of(level, pos.block(level))));
             }
             for (Control control : controls.values()) {
-                Candidate candidate = switch (control) {
-                    case Signal signal -> new Candidate(signal.ref(), new Rig.Signalled(signal.type()),
+                Candidate candidate;
+                if (control instanceof Signal signal) {
+                    candidate = new Candidate(signal.ref(), new Rig.Signalled(signal.type()),
                         signal.feedback().flatMap(reading -> reading.read(level)), signal.entityId());
-                    case Port<?> port -> new Candidate(port.ref(), new Rig.Ported(port.resource()),
+                } else if (control instanceof Port<?> port) {
+                    candidate = new Candidate(port.ref(), new Rig.Ported(port.resource()),
                         Optional.empty(), port.entityId());
-                    case Motion motion -> new Candidate(motion.ref(), new Rig.Sensed(motion.maximum()),
+                } else if (control instanceof Motion motion) {
+                    candidate = new Candidate(motion.ref(), new Rig.Sensed(motion.maximum()),
                         Optional.of(Value.of(motion.position())), motion.entityId());
-                };
+                } else {
+                    throw new IllegalStateException("unexpected value " + control);
+                }
                 candidate.entity().ifPresent(id -> suggested.add(new FacilityExtent.Entity(id)));
                 candidates.add(candidate);
             }
@@ -924,11 +929,15 @@ public final class DefinedFacilities {
         }
         entry.runs.remove(id);
         entry.rides.ended(id, ending instanceof Ending.Done);
-        rideResult(entry, routine, switch (ending) {
-            case Ending.Done ignored -> null;
-            case Ending.Failed failed -> failed.why().translationKey();
-            default -> FacilityRefusal.GONE.translationKey();
-        });
+        String result;
+        if (ending instanceof Ending.Done) {
+            result = null;
+        } else if (ending instanceof Ending.Failed failed) {
+            result = failed.why().translationKey();
+        } else {
+            result = FacilityRefusal.GONE.translationKey();
+        }
+        rideResult(entry, routine, result);
     }
 
     void cancelRide(Entry entry, UUID id) {
@@ -961,13 +970,17 @@ public final class DefinedFacilities {
             failed(entry, key, request, new Routine.Failure(why.translationKey(), retryable));
             return;
         }
-        finished(entry, key, switch (ending) {
-            case Ending.Done ignored -> "done";
-            case Ending.Dropped ignored -> "dropped";
-            case Ending.Revoked ignored -> "revoked";
-            case Ending.Replaced ignored -> throw new IllegalStateException();
-            case Ending.Failed ignored -> throw new IllegalStateException();
-        });
+        String result;
+        if (ending instanceof Ending.Done) {
+            result = "done";
+        } else if (ending instanceof Ending.Dropped) {
+            result = "dropped";
+        } else if (ending instanceof Ending.Revoked) {
+            result = "revoked";
+        } else {
+            throw new IllegalStateException("unexpected value " + ending);
+        }
+        finished(entry, key, result);
     }
 
     void finished(Entry entry, String key, String ending) {

@@ -119,23 +119,23 @@ public sealed interface Trigger {
     default CompoundTag save() {
         CompoundTag tag = new CompoundTag();
         tag.putString("routine", routine());
-        switch (this) {
-            case Manual ignored -> tag.putString("kind", "manual");
-            case Standing ignored -> tag.putString("kind", "standing");
-            case Demand ignored -> tag.putString("kind", "demand");
-            case Condition condition -> {
-                tag.putString("kind", "condition");
-                tag.put("when", Value.saveAll(condition.when()));
-                condition.source().ifPresent(id -> tag.putString("source", id.toString()));
-                condition.script().ifPresent(source -> tag.putString("script", source));
-                tag.putInt("hysteresis", condition.hysteresis());
-                tag.putInt("period", condition.period());
-                tag.putInt("cooldown", condition.cooldown());
-            }
-            case Schedule schedule -> {
-                tag.putString("kind", "schedule");
-                tag.putInt("dayTime", schedule.dayTime());
-            }
+        if (this instanceof Manual) {
+            tag.putString("kind", "manual");
+        } else if (this instanceof Standing) {
+            tag.putString("kind", "standing");
+        } else if (this instanceof Demand) {
+            tag.putString("kind", "demand");
+        } else if (this instanceof Condition condition) {
+            tag.putString("kind", "condition");
+            tag.put("when", Value.saveAll(condition.when()));
+            condition.source().ifPresent(id -> tag.putString("source", id.toString()));
+            condition.script().ifPresent(source -> tag.putString("script", source));
+            tag.putInt("hysteresis", condition.hysteresis());
+            tag.putInt("period", condition.period());
+            tag.putInt("cooldown", condition.cooldown());
+        } else if (this instanceof Schedule schedule) {
+            tag.putString("kind", "schedule");
+            tag.putInt("dayTime", schedule.dayTime());
         }
         if (!retry().equals(Retry.DEFAULT)) {
             tag.putInt("retries", retry().retries());

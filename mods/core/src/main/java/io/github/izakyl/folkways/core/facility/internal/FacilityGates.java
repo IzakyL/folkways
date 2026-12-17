@@ -24,7 +24,7 @@ final class FacilityGates {
             FacilityDefinition.Gate gate = facility.gates().get(index);
             Set<WorldPos> cells = gate.cells().stream().map(facility.anchor()::at).collect(Collectors.toUnmodifiableSet());
             Set<String> axes = gate.axes().orElseGet(() -> crossingAxes(gate.cells()));
-            boolean open = readings.get(Integer.toString(index)) instanceof Value.Bool(boolean on) && on;
+            boolean open = readings.get(Integer.toString(index)) instanceof Value.Bool flag && flag.on();
             for (WorldPos cell : cells) {
                 projected.add(new Contribution.Closure(cell, !open));
                 if (!open || cells.contains(cell.at(cell.cell().below()))) {

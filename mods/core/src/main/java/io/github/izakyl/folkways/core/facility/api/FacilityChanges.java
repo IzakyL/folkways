@@ -71,29 +71,27 @@ public final class FacilityChanges {
         LongSet chunks = new LongOpenHashSet();
         add(level, site, chunks);
         for (FacilityExtent.Element element : extent.elements()) {
-            switch (element) {
-                case FacilityExtent.Block block -> add(level, block.pos(), chunks);
-                case FacilityExtent.Box box -> {
-                    if (!box.realm().isDimension(level.dimension())) {
-                        continue;
-                    }
-                    int minX = box.min().getX() >> 4;
-                    int minZ = box.min().getZ() >> 4;
-                    int maxX = box.max().getX() >> 4;
-                    int maxZ = box.max().getZ() >> 4;
-                    if (maxX - minX >= MOST_CHUNKS || maxZ - minZ >= MOST_CHUNKS) {
-                        chunks.add(ChunkPos.asLong(minX, minZ));
-                        chunks.add(ChunkPos.asLong(maxX, maxZ));
-                        continue;
-                    }
-                    for (int x = minX; x <= maxX; x++) {
-                        for (int z = minZ; z <= maxZ; z++) {
-                            chunks.add(ChunkPos.asLong(x, z));
-                        }
+            if (element instanceof FacilityExtent.Block block) {
+                add(level, block.pos(), chunks);
+            } else if (element instanceof FacilityExtent.Box box) {
+                if (!box.realm().isDimension(level.dimension())) {
+                    continue;
+                }
+                int minX = box.min().getX() >> 4;
+                int minZ = box.min().getZ() >> 4;
+                int maxX = box.max().getX() >> 4;
+                int maxZ = box.max().getZ() >> 4;
+                if (maxX - minX >= MOST_CHUNKS || maxZ - minZ >= MOST_CHUNKS) {
+                    chunks.add(ChunkPos.asLong(minX, minZ));
+                    chunks.add(ChunkPos.asLong(maxX, maxZ));
+                    continue;
+                }
+                for (int x = minX; x <= maxX; x++) {
+                    for (int z = minZ; z <= maxZ; z++) {
+                        chunks.add(ChunkPos.asLong(x, z));
                     }
                 }
-                case FacilityExtent.Entity ignored -> {
-                }
+            } else if (element instanceof FacilityExtent.Entity) {
             }
         }
         return chunks;

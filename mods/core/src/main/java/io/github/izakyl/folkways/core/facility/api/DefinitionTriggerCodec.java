@@ -16,22 +16,25 @@ final class DefinitionTriggerCodec {
     }
 
     static Map<String, Object> trigger(FacilityDefinition.Switch entry) {
-        Map<String, Object> fields = switch (entry.trigger()) {
-            case Trigger.Manual manual -> Map.of("kind", "manual", "routine", manual.routine());
-            case Trigger.Condition condition -> {
-                Map<String, Object> data = new LinkedHashMap<>(Map.of("kind", "condition",
-                    "routine", condition.routine(),
-                    "when", mapped(condition.when(), DefinitionCodec::value),
-                    "period", condition.period(), "cooldown", condition.cooldown(),
-                    "hysteresis", condition.hysteresis(), "enabled", entry.enabled()));
-                condition.source().ifPresent(id -> data.put("source", id.toString()));
-                condition.script().ifPresent(source -> data.put("when", source));
-                yield Map.copyOf(data);
-            }
-            case Trigger.Schedule schedule -> Map.of("kind", "schedule", "routine", schedule.routine(),
+        Map<String, Object> fields;
+        var trigger = entry.trigger();
+        if (trigger instanceof Trigger.Manual manual) {
+            fields = Map.of("kind", "manual", "routine", manual.routine());
+        } else if (trigger instanceof Trigger.Condition condition) {
+            Map<String, Object> data = new LinkedHashMap<>(Map.of("kind", "condition",
+                "routine", condition.routine(),
+                "when", mapped(condition.when(), DefinitionCodec::value),
+                "period", condition.period(), "cooldown", condition.cooldown(),
+                "hysteresis", condition.hysteresis(), "enabled", entry.enabled()));
+            condition.source().ifPresent(id -> data.put("source", id.toString()));
+            condition.script().ifPresent(source -> data.put("when", source));
+            fields = Map.copyOf(data);
+        } else if (trigger instanceof Trigger.Schedule schedule) {
+            fields = Map.of("kind", "schedule", "routine", schedule.routine(),
                 "dayTime", schedule.dayTime(), "enabled", entry.enabled());
-            default -> throw new IllegalArgumentException("triggers");
-        };
+        } else {
+            throw new IllegalArgumentException("triggers");
+        }
         Trigger.Retry retry = entry.trigger().retry();
         if (retry.equals(Trigger.Retry.DEFAULT)) {
             return fields;

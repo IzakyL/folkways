@@ -181,24 +181,25 @@ public final class RoutineTrial implements AutoCloseable {
     }
 
     private Work start(FacilityScripts.Action action, int tick) {
-        return switch (action) {
-            case FacilityScripts.Write write -> writer(write.control(), write.value(), false);
-            case FacilityScripts.Await await -> {
-                ScriptAwait.validate(level, facility, await);
-                yield age -> waitFor(ScriptAwait.matches(level, facility, await), age, await.timeout());
-            }
-            case FacilityScripts.Library library -> library(library.routine(), library.arguments(), tick);
-            case FacilityScripts.Items items -> {
-                transfer(items);
-                yield age -> true;
-            }
-            case FacilityScripts.Terminal terminal -> {
-                end(terminal.failure() == null ? "done" : terminal.retryable() ? "failed" : "failed_permanent",
-                    terminal.failure());
-                yield age -> true;
-            }
-            case FacilityScripts.WithHandler ignored -> throw new IllegalArgumentException("nested action handler");
-        };
+        if (action instanceof FacilityScripts.Write write) {
+            return writer(write.control(), write.value(), false);
+        } else if (action instanceof FacilityScripts.Await await) {
+            ScriptAwait.validate(level, facility, await);
+            return age -> waitFor(ScriptAwait.matches(level, facility, await), age, await.timeout());
+        } else if (action instanceof FacilityScripts.Library library) {
+            return library(library.routine(), library.arguments(), tick);
+        } else if (action instanceof FacilityScripts.Items items) {
+            transfer(items);
+            return age -> true;
+        } else if (action instanceof FacilityScripts.Terminal terminal) {
+            end(terminal.failure() == null ? "done" : terminal.retryable() ? "failed" : "failed_permanent",
+                terminal.failure());
+            return age -> true;
+        } else if (action instanceof FacilityScripts.WithHandler) {
+            throw new IllegalArgumentException("nested action handler");
+        } else {
+            throw new IllegalStateException("unexpected value " + action);
+        }
     }
 
     private Work library(ResourceLocation id, Map<String, Value> args, int tick) {
@@ -346,15 +347,18 @@ public final class RoutineTrial implements AutoCloseable {
     }
 
     private void record(int tick, FacilityScripts.Action action) {
-        switch (action) {
-            case FacilityScripts.Write write -> log(tick, "write", write.control(), DefinitionCodec.readout(write.value()));
-            case FacilityScripts.Await await -> log(tick, "await", await.reading(), DefinitionCodec.readout(await.value()));
-            case FacilityScripts.Library library -> log(tick, FacilityScripts.kind(action), null,
+        if (action instanceof FacilityScripts.Write write) {
+            log(tick, "write", write.control(), DefinitionCodec.readout(write.value()));
+        } else if (action instanceof FacilityScripts.Await await) {
+            log(tick, "await", await.reading(), DefinitionCodec.readout(await.value()));
+        } else if (action instanceof FacilityScripts.Library library) {
+            log(tick, FacilityScripts.kind(action), null,
                 library.routine().toString());
-            case FacilityScripts.Items items -> log(tick, FacilityScripts.kind(action), items.port(), null);
-            case FacilityScripts.Terminal terminal -> log(tick, terminal.failure() == null ? "done"
+        } else if (action instanceof FacilityScripts.Items items) {
+            log(tick, FacilityScripts.kind(action), items.port(), null);
+        } else if (action instanceof FacilityScripts.Terminal terminal) {
+            log(tick, terminal.failure() == null ? "done"
                 : terminal.retryable() ? "fail" : "fail_permanent", null, terminal.failure());
-            case FacilityScripts.WithHandler ignored -> { }
         }
     }
 

@@ -82,8 +82,8 @@ public final class ExternalAttachments {
                         BlockWatch.Handle::close);
                 }
             });
-            NeoForge.EVENT_BUS.addListener(LevelTickEvent.Post.class, event -> {
-                if (event.getLevel() instanceof ServerLevel level) {
+            NeoForge.EVENT_BUS.addListener(LevelTickEvent.Post.class, tick -> {
+                if (tick.getLevel() instanceof ServerLevel level) {
                     var cache = LEVELS.get(level);
                     if (cache != null) {
                         // Native grid, interface configuration and proxy changes can occur without a block write.

@@ -135,13 +135,13 @@ public final class Routines {
     }
 
     public static Node write(UUID id, ResourceLocation owner, Rig.Part part, Value target) {
-        if (!(part.kind() instanceof Rig.Signalled(SignalType type))) {
+        if (!(part.kind() instanceof Rig.Signalled signal)) {
             throw new IllegalArgumentException(part.name() + " is not a signal");
         }
-        type.check(target).ifPresent(wrong -> {
+        signal.type().check(target).ifPresent(wrong -> {
             throw new IllegalArgumentException(part.name() + ": " + wrong);
         });
-        return new SignalWrite(id, owner, part, type, target);
+        return new SignalWrite(id, owner, part, signal.type(), target);
     }
 
     public static Node deposit(ResourceLocation owner, Rig.Part part, Need need) {
@@ -150,14 +150,15 @@ public final class Routines {
 
     /** A pulse its writer holds until the control settles the action it started, such as a queued native shot. */
     public static Node press(ResourceLocation owner, Rig.Part part) {
-        if (!(part.kind() instanceof Rig.Signalled(SignalType.Pulse type))) {
+        if (!(part.kind() instanceof Rig.Signalled signal) || !(signal.type() instanceof SignalType.Pulse type)) {
             throw new IllegalArgumentException(part.name() + " requires a pulse signal");
         }
         return new SignalWrite(UUID.randomUUID(), owner, part, type, Value.PULSE, List.of(), true);
     }
 
     public static Node pulse(UUID id, ResourceLocation owner, Rig.Part part, List<Expect> expected) {
-        if (!(part.kind() instanceof Rig.Signalled(SignalType.Pulse type)) || expected.isEmpty()) {
+        if (!(part.kind() instanceof Rig.Signalled signal) || !(signal.type() instanceof SignalType.Pulse type)
+                || expected.isEmpty()) {
             throw new IllegalArgumentException(part.name() + " requires a pulse signal and expected readings");
         }
         return new SignalWrite(id, owner, part, type, Value.PULSE, expected);

@@ -73,7 +73,7 @@ public record Operators(Map<UUID, Set<UUID>> facilities, Map<UUID, Set<UUID>> re
         Operators current = read(colony);
         Set<UUID> previous = current.facilities.getOrDefault(facility, Set.of());
         if (((!current.facilities.containsKey(facility) || !previous.containsAll(residents))
-                && !Facilities.assignable(colony, facility))
+                && !assignable(colony, facility))
                 || residents.stream().anyMatch(id -> !previous.contains(id) && !resident(colony, id))) {
             return false;
         }
@@ -85,11 +85,15 @@ public record Operators(Map<UUID, Set<UUID>> facilities, Map<UUID, Set<UUID>> re
         Operators current = read(colony);
         Set<UUID> previous = current.residents.getOrDefault(resident, Set.of());
         if (!resident(colony, resident)
-                || facilities.stream().anyMatch(id -> !previous.contains(id) && !Facilities.assignable(colony, id))) {
+                || facilities.stream().anyMatch(id -> !previous.contains(id) && !assignable(colony, id))) {
             return false;
         }
         write(colony, new Operators(current.facilities, with(current.residents, resident, facilities)));
         return true;
+    }
+
+    private static boolean assignable(Colony colony, UUID facility) {
+        return Operations.find(colony, facility).filter(Operating::operatorAssignment).isPresent();
     }
 
     private static boolean resident(Colony colony, UUID id) {

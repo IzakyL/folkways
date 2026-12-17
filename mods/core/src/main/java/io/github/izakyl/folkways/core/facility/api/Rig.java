@@ -105,8 +105,8 @@ public record Rig(Map<String, Part> parts, Map<String, FacilityDefinition.Carrie
 
         /** Whether the feedback already shows the target, so that writing it again would change nothing. */
         public boolean shows(Value target) {
-            return kind instanceof Signalled(SignalType type) && !(type instanceof SignalType.Pulse)
-                && feedback.filter(read -> type.agrees(target, read)).isPresent();
+            return kind instanceof Signalled signal && !(signal.type() instanceof SignalType.Pulse)
+                && feedback.filter(read -> signal.type().agrees(target, read)).isPresent();
         }
     }
 
@@ -134,11 +134,16 @@ public record Rig(Map<String, Part> parts, Map<String, FacilityDefinition.Carrie
     }
 
     private static Optional<Part> part(ServerLevel level, String name, Control control) {
-        Kind kind = switch (control) {
-            case Signal signal -> new Signalled(signal.type());
-            case Port<?> port -> new Ported(port.resource());
-            case Motion motion -> new Sensed(motion.maximum());
-        };
+        Kind kind;
+        if (control instanceof Signal signal) {
+            kind = new Signalled(signal.type());
+        } else if (control instanceof Port<?> port) {
+            kind = new Ported(port.resource());
+        } else if (control instanceof Motion motion) {
+            kind = new Sensed(motion.maximum());
+        } else {
+            throw new IllegalStateException("unexpected value " + control);
+        }
         Optional<Value> feedback = control instanceof Signal signal
             ? signal.commandFeedback().flatMap(reading -> reading.read(level))
             : control instanceof Motion motion ? Optional.of(Value.of(motion.position())) : Optional.empty();
@@ -147,8 +152,8 @@ public record Rig(Map<String, Part> parts, Map<String, FacilityDefinition.Carrie
             stance = Optional.of(Stances.WHEREVER);
         }
         return stance.map(stances -> new Part(name, control.ref(),
-            stances instanceof Stances.Seat(UUID entity, int seat)
-                ? new WorkSite.AtSeat(entity, seat, control.anchor()) : new WorkSite.AtBlock(control.anchor()),
+            stances instanceof Stances.Seat seat
+                ? new WorkSite.AtSeat(seat.entity(), seat.seat(), control.anchor()) : new WorkSite.AtBlock(control.anchor()),
             stances, control.cost(), kind, feedback));
     }
 }

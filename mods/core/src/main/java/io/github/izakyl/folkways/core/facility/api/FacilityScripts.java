@@ -354,14 +354,22 @@ final class FacilityScripts {
     }
 
     static String kind(Action action) {
-        return switch (action.base()) {
-            case Write ignored -> "write";
-            case Await ignored -> "await";
-            case Library library -> library.routine().equals(Routines.WRITE_SEQUENCE) ? "write_sequence" : "run";
-            case Terminal ignored -> "terminal";
-            case Items items -> items.collect() ? "collect" : "deliver";
-            case WithHandler ignored -> throw new IllegalArgumentException("nested action wrapper");
-        };
+        var baseAction = action.base();
+        if (baseAction instanceof Write) {
+            return "write";
+        } else if (baseAction instanceof Await) {
+            return "await";
+        } else if (baseAction instanceof Library library) {
+            return library.routine().equals(Routines.WRITE_SEQUENCE) ? "write_sequence" : "run";
+        } else if (baseAction instanceof Terminal) {
+            return "terminal";
+        } else if (baseAction instanceof Items items) {
+            return items.collect() ? "collect" : "deliver";
+        } else if (baseAction instanceof WithHandler) {
+            throw new IllegalArgumentException("nested action wrapper");
+        } else {
+            throw new IllegalStateException("unexpected value " + baseAction);
+        }
     }
 
     record Write(String control, Value value) implements Action {

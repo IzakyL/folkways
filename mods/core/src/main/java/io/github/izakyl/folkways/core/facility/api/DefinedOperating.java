@@ -132,22 +132,21 @@ record DefinedOperating(DefinedFacilities service, FacilityDefinition facility) 
         Map<String, Reading> sources = facility.readings(level);
         List<Overlay> overlays = new ArrayList<>();
         for (Card.Overlay overlay : facility.card().overlays()) {
-            switch (overlay) {
-                case Card.Overlay.Range range -> radius(level, range.reading(), sources)
+            if (overlay instanceof Card.Overlay.Range range) {
+                radius(level, range.reading(), sources)
                     .flatMap(radius -> center(level).map(center -> new Overlay.Ring(center, radius)))
                     .ifPresent(overlays::add);
-                case Card.Overlay.Path path -> {
-                    var use = facility.routines().get(path.routine());
-                    if (use != null) {
-                        var line = use.routine().equals(Routines.SCRIPT)
-                            ? FacilitySamples.path(facility, path.routine())
-                            : Routines.of(use.routine()).flatMap(routine ->
-                                routine.path(level, facility, use.resolve(facility.parameters())));
-                        line
-                            .map(points -> points.struck(level))
-                            .map(points -> new Overlay.Path(thin(points.points()), points.endsAtMark()))
-                            .ifPresent(overlays::add);
-                    }
+            } else if (overlay instanceof Card.Overlay.Path path) {
+                var use = facility.routines().get(path.routine());
+                if (use != null) {
+                    var line = use.routine().equals(Routines.SCRIPT)
+                        ? FacilitySamples.path(facility, path.routine())
+                        : Routines.of(use.routine()).flatMap(routine ->
+                            routine.path(level, facility, use.resolve(facility.parameters())));
+                    line
+                        .map(points -> points.struck(level))
+                        .map(points -> new Overlay.Path(thin(points.points()), points.endsAtMark()))
+                        .ifPresent(overlays::add);
                 }
             }
         }
@@ -178,8 +177,9 @@ record DefinedOperating(DefinedFacilities service, FacilityDefinition facility) 
         var published = FacilitySamples.readings(facility);
         for (var routine : facility.routines().entrySet()) {
             if (routine.getValue().routine().equals(Routines.SCRIPT)
-                    && published.get(routine.getKey() + ".center") instanceof Value.Vector(List<Double> xyz)
-                    && xyz.size() == 3) {
+                    && published.get(routine.getKey() + ".center") instanceof Value.Vector vector
+                    && vector.values().size() == 3) {
+                var xyz = vector.values();
                 return Optional.of(new Vec3(xyz.get(0), xyz.get(1), xyz.get(2)));
             }
         }
@@ -199,7 +199,7 @@ record DefinedOperating(DefinedFacilities service, FacilityDefinition facility) 
         for (int i = 0; i < PATH_POINTS - 1; i++) {
             kept.add(path.get((int) ((long) i * (path.size() - 1) / (PATH_POINTS - 1))));
         }
-        kept.add(path.getLast());
+        kept.add(path.get(path.size() - 1));
         return kept;
     }
 }

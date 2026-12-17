@@ -115,11 +115,14 @@ final class PostRuns {
                     .findFirst());
             return post.map(place -> new Action(place.key(), sequence.clock())).orElse(null);
         }
-        PostTransfer transfer = switch (node) {
-            case ItemDeposit deposit -> deposit.transfer();
-            case ItemCollection collection -> collection.transfer();
-            default -> null;
-        };
+        PostTransfer transfer;
+        if (node instanceof ItemDeposit deposit) {
+            transfer = deposit.transfer();
+        } else if (node instanceof ItemCollection collection) {
+            transfer = collection.transfer();
+        } else {
+            transfer = null;
+        }
         if (transfer != null) {
             return resolved.stream().filter(post -> transfer.controls().stream()
                     .allMatch(ref -> post.covers(level, ref)) && posts.staffed(level, post))

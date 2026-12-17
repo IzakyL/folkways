@@ -24,9 +24,14 @@ final class DefinitionCardCodec {
             "build", ui.build().stream().map(DefinitionCardCodec::element).toList(),
             "control", ui.control().stream().map(DefinitionCardCodec::element).toList()));
         if (!ui.overlays().isEmpty()) {
-            data.put("overlay", ui.overlays().stream().<Object>map(overlay -> switch (overlay) {
-                case Card.Overlay.Range range -> Map.of("range", range.reading());
-                case Card.Overlay.Path path -> Map.of("path", path.routine());
+            data.put("overlay", ui.overlays().stream().<Object>map(overlay -> {
+                if (overlay instanceof Card.Overlay.Range range) {
+                    return Map.of("range", range.reading());
+                } else if (overlay instanceof Card.Overlay.Path path) {
+                    return Map.of("path", path.routine());
+                } else {
+                    throw new IllegalStateException("unexpected value " + overlay);
+                }
             }).toList());
         }
         if (!ui.places().equals(Card.Places.ON_TOP)) {
@@ -98,92 +103,85 @@ final class DefinitionCardCodec {
 
     static Map<String, Object> element(Card.Element element) {
         Map<String, Object> data = new LinkedHashMap<>();
-        switch (element) {
-            case Card.Element.Button button -> {
-                data.put("button", button.routine());
-                button.label().ifPresent(label -> data.put("label", label.text()));
-                button.icon().ifPresent(icon -> data.put("icon", icon.toString()));
-                if (!button.enabledWhen().isEmpty()) {
-                    data.put("enabled_when", DefinitionCodec.predicateData(button.enabledWhen()));
-                }
+        if (element instanceof Card.Element.Button button) {
+            data.put("button", button.routine());
+            button.label().ifPresent(label -> data.put("label", label.text()));
+            button.icon().ifPresent(icon -> data.put("icon", icon.toString()));
+            if (!button.enabledWhen().isEmpty()) {
+                data.put("enabled_when", DefinitionCodec.predicateData(button.enabledWhen()));
             }
-            case Card.Element.Target target -> {
-                data.put("target", target.routine());
-                data.put("pick", target.pick().key());
-                target.icon().ifPresent(icon -> data.put("icon", icon.toString()));
-                target.label().ifPresent(label -> data.put("label", label.text()));
-                if (target.defaultCommand()) {
-                    data.put("default", true);
-                }
-                if (!target.enabledWhen().isEmpty()) {
-                    data.put("enabled_when", DefinitionCodec.predicateData(target.enabledWhen()));
-                }
+        } else if (element instanceof Card.Element.Target target) {
+            data.put("target", target.routine());
+            data.put("pick", target.pick().key());
+            target.icon().ifPresent(icon -> data.put("icon", icon.toString()));
+            target.label().ifPresent(label -> data.put("label", label.text()));
+            if (target.defaultCommand()) {
+                data.put("default", true);
             }
-            case Card.Element.Toggle toggle -> {
-                data.put("toggle", toggle.trigger());
-                toggle.icon().ifPresent(icon -> data.put("icon", icon.toString()));
+            if (!target.enabledWhen().isEmpty()) {
+                data.put("enabled_when", DefinitionCodec.predicateData(target.enabledWhen()));
             }
-            case Card.Element.Choice choice -> {
-                data.put("choice", choice.param());
-                data.put("options", choice.options());
-                if (!choice.labels().isEmpty()) {
-                    data.put("labels", choice.labels());
-                }
-                if (!choice.icons().isEmpty()) {
-                    data.put("icons", choice.icons());
-                }
-                choice.icon().ifPresent(icon -> data.put("icon", icon.toString()));
-                choice.label().ifPresent(label -> data.put("label", label.text()));
-                choice.initial().ifPresent(initial -> data.put("default", initial));
-                choice.run().ifPresent(run -> data.put("run", run));
-                if (!choice.enabledWhen().isEmpty()) {
-                    data.put("enabled_when", DefinitionCodec.predicateData(choice.enabledWhen()));
-                }
+        } else if (element instanceof Card.Element.Toggle toggle) {
+            data.put("toggle", toggle.trigger());
+            toggle.icon().ifPresent(icon -> data.put("icon", icon.toString()));
+        } else if (element instanceof Card.Element.Choice choice) {
+            data.put("choice", choice.param());
+            data.put("options", choice.options());
+            if (!choice.labels().isEmpty()) {
+                data.put("labels", choice.labels());
             }
-            case Card.Element.Number number -> {
-                data.put("number", number.param());
-                data.put("min", number.min());
-                data.put("max", number.max());
-                data.put("step", number.step());
-                number.icon().ifPresent(icon -> data.put("icon", icon.toString()));
-                number.label().ifPresent(label -> data.put("label", label.text()));
-                number.initial().ifPresent(initial -> data.put("default", initial));
-                if (number.typed()) {
-                    data.put("typed", true);
-                }
+            if (!choice.icons().isEmpty()) {
+                data.put("icons", choice.icons());
             }
-            case Card.Element.Flag flag -> {
-                data.put("flag", flag.param());
-                flag.icon().ifPresent(icon -> data.put("icon", icon.toString()));
-                flag.label().ifPresent(label -> data.put("label", label.text()));
-                data.put("default", flag.initial());
+            choice.icon().ifPresent(icon -> data.put("icon", icon.toString()));
+            choice.label().ifPresent(label -> data.put("label", label.text()));
+            choice.initial().ifPresent(initial -> data.put("default", initial));
+            choice.run().ifPresent(run -> data.put("run", run));
+            if (!choice.enabledWhen().isEmpty()) {
+                data.put("enabled_when", DefinitionCodec.predicateData(choice.enabledWhen()));
             }
-            case Card.Element.Items items -> {
-                data.put("items", items.param());
-                items.icon().ifPresent(icon -> data.put("icon", icon.toString()));
-                items.label().ifPresent(label -> data.put("label", label.text()));
-                if (!items.initial().isEmpty()) {
-                    data.put("default", items.initial().stream().map(ItemFilter::describe).toList());
-                }
-                if (items.single()) {
-                    data.put("single", true);
-                }
-                if (items.blocks()) {
-                    data.put("blocks", true);
-                }
+        } else if (element instanceof Card.Element.Number number) {
+            data.put("number", number.param());
+            data.put("min", number.min());
+            data.put("max", number.max());
+            data.put("step", number.step());
+            number.icon().ifPresent(icon -> data.put("icon", icon.toString()));
+            number.label().ifPresent(label -> data.put("label", label.text()));
+            number.initial().ifPresent(initial -> data.put("default", initial));
+            if (number.typed()) {
+                data.put("typed", true);
             }
-            case Card.Element.Lines ignored -> data.put("lines", true);
-            case Card.Element.Rows rows -> {
-                data.put("rows", rows.source());
-                rows.whenEmpty().ifPresent(label -> data.put("empty", label.text()));
+        } else if (element instanceof Card.Element.Flag flag) {
+            data.put("flag", flag.param());
+            flag.icon().ifPresent(icon -> data.put("icon", icon.toString()));
+            flag.label().ifPresent(label -> data.put("label", label.text()));
+            data.put("default", flag.initial());
+        } else if (element instanceof Card.Element.Items items) {
+            data.put("items", items.param());
+            items.icon().ifPresent(icon -> data.put("icon", icon.toString()));
+            items.label().ifPresent(label -> data.put("label", label.text()));
+            if (!items.initial().isEmpty()) {
+                data.put("default", items.initial().stream().map(ItemFilter::describe).toList());
             }
-            case Card.Element.Heading heading -> data.put("heading", heading.text().text());
-            case Card.Element.Note note -> data.put("note", note.text().text());
-            case Card.Element.Readout readout -> {
-                data.put("readout", readout.reading());
-                data.put("as", readout.as().name().toLowerCase(Locale.ROOT));
-                readout.label().ifPresent(label -> data.put("label", label.text()));
+            if (items.single()) {
+                data.put("single", true);
             }
+            if (items.blocks()) {
+                data.put("blocks", true);
+            }
+        } else if (element instanceof Card.Element.Lines) {
+            data.put("lines", true);
+        } else if (element instanceof Card.Element.Rows rows) {
+            data.put("rows", rows.source());
+            rows.whenEmpty().ifPresent(label -> data.put("empty", label.text()));
+        } else if (element instanceof Card.Element.Heading heading) {
+            data.put("heading", heading.text().text());
+        } else if (element instanceof Card.Element.Note note) {
+            data.put("note", note.text().text());
+        } else if (element instanceof Card.Element.Readout readout) {
+            data.put("readout", readout.reading());
+            data.put("as", readout.as().name().toLowerCase(Locale.ROOT));
+            readout.label().ifPresent(label -> data.put("label", label.text()));
         }
         return Map.copyOf(data);
     }

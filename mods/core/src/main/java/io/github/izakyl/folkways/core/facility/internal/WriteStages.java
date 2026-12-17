@@ -74,8 +74,8 @@ final class WriteStages implements Routine {
     public boolean ready(ServerLevel level, FacilityDefinition facility, Map<String, Value> arguments) {
         var rig = facility.rig(level).orElseThrow();
         return writes(arguments).stream().allMatch(name -> rig.part(name).filter(part ->
-            part.feedback().isPresent() || part.kind() instanceof Rig.Signalled(
-                SignalType.Pulse ignored)).isPresent());
+            part.feedback().isPresent() || part.kind() instanceof Rig.Signalled signal
+                && signal.type() instanceof SignalType.Pulse).isPresent());
     }
 
     @Override

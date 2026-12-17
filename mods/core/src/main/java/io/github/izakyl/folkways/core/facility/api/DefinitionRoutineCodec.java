@@ -71,11 +71,16 @@ final class DefinitionRoutineCodec {
     }
 
     static Object argumentData(Routine.Argument argument) {
-        return switch (argument) {
-            case Routine.Argument.Literal literal -> value(literal.value());
-            case Routine.Argument.Parameter parameter -> Map.of("param", parameter.name());
-            case Routine.Argument.ObjectValue object -> mapped(object.entries(), DefinitionRoutineCodec::argumentData);
-            case Routine.Argument.Array array -> array.entries().stream().map(DefinitionRoutineCodec::argumentData).toList();
-        };
+        if (argument instanceof Routine.Argument.Literal literal) {
+            return value(literal.value());
+        } else if (argument instanceof Routine.Argument.Parameter parameter) {
+            return Map.of("param", parameter.name());
+        } else if (argument instanceof Routine.Argument.ObjectValue object) {
+            return mapped(object.entries(), DefinitionRoutineCodec::argumentData);
+        } else if (argument instanceof Routine.Argument.Array array) {
+            return array.entries().stream().map(DefinitionRoutineCodec::argumentData).toList();
+        } else {
+            throw new IllegalStateException("unexpected value " + argument);
+        }
     }
 }
