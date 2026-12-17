@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.shell.toms;
 
+import com.tom.storagemod.block.AbstractStorageTerminalBlock;
 import com.tom.storagemod.gui.StorageTerminalMenu;
 import com.tom.storagemod.tile.InventoryCableConnectorBlockEntity;
 import com.tom.storagemod.tile.InventoryConnectorBlockEntity;
@@ -10,7 +11,6 @@ import com.tom.storagemod.util.InfoHandler;
 import com.tom.storagemod.util.MultiItemHandler;
 import io.github.izakyl.folkways.core.facility.api.Ports;
 import io.github.izakyl.folkways.core.facility.api.control.ItemPort;
-import io.github.izakyl.folkways.core.shell.mixin.toms.TomsTerminalAccessor;
 import io.github.izakyl.folkways.core.shell.storage.NativeCells;
 import io.github.izakyl.folkways.core.shell.storage.ProxyPort;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -23,6 +23,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -84,11 +85,30 @@ public final class TomsIntegration {
             }
             access = cable.getCapability(ForgeCapabilities.ITEM_HANDLER).orElse(null);
         } else if (entity instanceof StorageTerminalBlockEntity terminal) {
-            access = ((TomsTerminalAccessor) terminal).folkways$handler();
+            // The terminal refreshes its item cache only while someone has the menu open.
+            // Probe the same facing capability so residents can also work at a closed terminal.
+            var state = terminal.getBlockState();
+            Direction facing = switch (state.getValue(AbstractStorageTerminalBlock.TERMINAL_POS)) {
+                case UP -> Direction.UP;
+                case DOWN -> Direction.DOWN;
+                default -> state.getValue(AbstractStorageTerminalBlock.FACING);
+            };
+            BlockPos attached = pos.relative(facing);
+            var target = level.hasChunkAt(attached) ? level.getBlockEntity(attached) : null;
+            if (target instanceof InventoryCableConnectorBlockEntity cable
+                    && (cable.isRemote() || cable.getBeaconLevel() > 0)) {
+                return Optional.of(NativeCells.refused(home, "remote"));
+            }
+            access = target == null ? null
+                : target.getCapability(ForgeCapabilities.ITEM_HANDLER, facing.getOpposite()).orElse(null);
         } else {
             return Optional.empty();
         }
-        if (access == null || !(IProxy.resolve(access) instanceof MultiItemHandler merged)) {
+        access = IProxy.resolve(access);
+        if (access instanceof FilteredInventoryHandler) {
+            return Optional.of(NativeCells.refused(home, "filtered"));
+        }
+        if (!(access instanceof MultiItemHandler merged)) {
             return Optional.of(NativeCells.refused(home, "disconnected"));
         }
         List<WorldPos> members = new ArrayList<>();
