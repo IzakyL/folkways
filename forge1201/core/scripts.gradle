@@ -63,14 +63,15 @@ sharedReplaceIn creative, "var pending = PENDING.get(event.getServer());",
     "if (event.phase != net.minecraftforge.event.TickEvent.Phase.END) return; var pending = PENDING.get(event.getServer());"
 
 def constructionTests = tasks.register("adaptConstructionTests", Sync) {
+    inputs.file(project.file("scripts.gradle"))
     from(rootProject.file("../mods/core/src/test/java/io/github/izakyl/folkways/core/build")) {
         include "BuildingTest.java", "MissingBlocksTest.java", "draft/*.java", "district/*.java"
         filter { line ->
             line.replace("ResourceLocation.parse(", "new ResourceLocation(").replace(".getFirst()", ".get(0)")
+                // A frame address exercises the same save path without starting the game registries.
+                .replace("WorldPos.of(Level.OVERWORLD,", "new WorldPos(new io.github.izakyl.folkways.core.world.api.Realm.Frame(UUID.randomUUID()),")
         }
     }
     into layout.buildDirectory.dir("generated/forge/constructionTests")
 }
 sourceSets.test.java.srcDir(constructionTests)
-sharedReplaceIn "build/CreativePrinting.java", "net.neoforged.neoforge.event.tick.ServerTickEvent;", "net.minecraftforge.event.TickEvent.ServerTickEvent;"
-sharedReplaceIn "build/CreativePrinting.java", "tick(ServerTickEvent.Post event)", "tick(ServerTickEvent event)"
