@@ -210,7 +210,20 @@ public final class UnitGroups {
     /** Change membership only. An existing complete squad keeps its current command. */
     public UnitGroup form(List<Body> residents) {
         requireServerThread();
-        return apply(selection(residents), group -> {});
+        List<Body> people = residents.stream().distinct().toList();
+        if (people.isEmpty()) {
+            throw new IllegalArgumentException("a squad requires members");
+        }
+        for (Body body : people) {
+            // A docked passenger need not be available for an on-foot order or spatial lookup.
+            if (!Vehicles.carried(body)) {
+                validate(body);
+            } else if (!body.mob().isAlive() || body.mob().isRemoved() || body.mob().getServer() != server
+                || body.colonyId().filter(colony.id()::equals).isEmpty() || colony.claimOf(body.id()).isEmpty()) {
+                throw new IllegalArgumentException("passengers must belong to this colony");
+            }
+        }
+        return apply(people, group -> {});
     }
 
     private List<Body> selection(List<Body> residents) {
