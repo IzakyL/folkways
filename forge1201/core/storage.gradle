@@ -85,3 +85,8 @@ sharedReplaceIn qio, "drive.getKey().holder().getLevel() != level",
     "!(drive.getKey().holder() instanceof net.minecraft.world.level.block.entity.BlockEntity host) || host.getLevel() != level"
 sharedReplaceIn qio, "frequency().getStoredByHash(key)", "frequency().getStored(key)"
 sharedReplaceIn "shell/fxntstorage/StorageIntegration.java", "type != UpgradeType.CRAFTING && ", ""
+
+sharedJava "shell/crafting/mixin/Ae2CommissionMixin.java"
+sharedJava "shell/crafting/mixin/Ae2TerminalScreenMixin.java"
+sharedReplaceIn "shell/crafting/mixin/Ae2*.java", "package io.github.izakyl.folkways.core.shell.crafting.mixin;",
+    "package io.github.izakyl.folkways.core.mixin;"

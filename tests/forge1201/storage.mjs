@@ -104,6 +104,9 @@ const pattern = defineTask({
     ],
     body: `
 var level = ctx.server().overworld();
+// An interface alone need not load the CPU or terminal. Force both mixin targets through Forge.
+Class.forName("appeng.crafting.execution.CraftingCpuLogic");
+Class.forName("appeng.menu.me.common.MEStorageMenu");
 var recipe = new WorkshopRecipes.Recipe(
     List.of(new Need(ItemSpec.of(Items.OAK_LOG), 1)),
     List.of(new Amount(ItemSpec.of(Items.OAK_PLANKS), 4)));

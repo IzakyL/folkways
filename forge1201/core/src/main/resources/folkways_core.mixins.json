@@ -18,6 +18,8 @@
         "DrawerControllerAccessor",
         "DrawerSlotAccessor",
         "Ae2CraftingInsertMixin",
+        "Ae2CommissionMixin",
+        "Ae2TerminalMenuMixin",
         "RsCraftingManagerMixin",
         "BackpackInventoryProviderAccessor",
         "BlockEntityMemberMixin",
@@ -36,6 +38,7 @@
         "BlockWatchSectionMixin"
     ],
     "client": [
+        "Ae2TerminalScreenMixin",
         "ClientLanguageMixin",
         "DeskBackgroundMixin",
         "DeskTooltipsMixin",
