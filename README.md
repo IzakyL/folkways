@@ -56,7 +56,12 @@ Every extension requires Core; Airline also requires Vanilla.
 Damage, nearby blasts and crew landings put a camp on alert and bring in reinforcements. Destroying the last
 spawner clears the camp and stops reinforcements. The ruins, blast craters and remaining loot stay in the world.
 
-In Core's overhead view, select a squad, choose **Loot area** and click two opposite corners of the area
+In Core's overhead view, giving a new order to a whole squad keeps its ID. Ordering a subset of the squad or
+a mix of units forms a new squad from the selected members. Clearing the selection or closing the card
+leaves the squad intact. If an order fails, the squad stands by for another order. To release the
+members, select the whole squad and choose **Disband squad** on its card.
+
+To loot an area, select a squad, choose **Loot area** and click two opposite corners of the area
 you want to loot. In loaded chunks, squad members loot containers and mine monster spawners, keeping the loot in
 empty slots in their own packs. They skip trial spawners, colony property, protected blocks and containers they
 cannot access. Once all packs are full, the squad stops collecting items but still mines the remaining spawners.

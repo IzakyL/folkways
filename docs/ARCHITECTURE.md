@@ -123,6 +123,15 @@ region. A crossing joins regions as soon as it appears. A short grace period kee
 plans. Under squad control, residents fetch personal supplies themselves from the nearest suitable store in their
 region. If none has what they need, the need stays unmet.
 
+### Squads and orders
+
+In `core/command/combat/group`, `UnitGroup` keeps the squad ID, roster, formation and vehicles carrying members.
+`UnitGroups.form` reuses an exact roster or moves the selected members into a new squad without issuing an order.
+Only disbanding a squad or removing its last member deletes it.
+
+Each squad carries a replaceable order with its own execution phase, deployment, route and looting progress.
+When the order ends, the squad stands by and the card can show the reason (`EndReason`).
+
 ### Construction and drawings
 
 `core/build` turns a drawing into blocks. Drawings are blueprints (captured or uploaded structures) and patterns:
