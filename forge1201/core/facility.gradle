@@ -7,6 +7,7 @@ sharedJava "facility/api/control/*.java"
 sharedJava "facility/api/mechanism/*.java"
 sharedJava "transport/api/*.java"
 sharedJava "mechanics/api/Mechanics.java"
+sharedJava "item/api/IngredientSpecs.java"
 [
     "FacilityGates", "FacilitySetup", "GatePassage", "RoutineRefinement",
     "WorldProbes", "WriteAll", "WriteStages"

@@ -15,6 +15,11 @@ const items = defineTask({
       "net.minecraft.world.SimpleContainer",
       "net.minecraft.world.item.ItemStack",
       "net.minecraft.world.item.Items",
+      "net.minecraft.world.item.crafting.Ingredient",
+      "net.minecraftforge.common.crafting.DifferenceIngredient",
+      "net.minecraftforge.common.crafting.IntersectionIngredient",
+      "net.minecraftforge.common.crafting.PartialNBTIngredient",
+      "net.minecraftforge.common.crafting.StrictNBTIngredient",
     ],
     body: `
 BlockPos pos = new BlockPos(-501, -60, 702);
@@ -44,6 +49,23 @@ if (!Goods.includes(subset, exact) || Goods.includes(exact, subset)
     || !Goods.matches(west, subset) || Goods.matches(west, exact)
     || !Goods.matches(Goods.display(exact), exact)) {
     throw new AssertionError("Recursive and exact item constraints disagree");
+}
+var strict = StrictNBTIngredient.of(apples);
+var lot = new CompoundTag();
+lot.putInt("id", 5);
+var batch = new CompoundTag();
+batch.put("lot", lot);
+var partial = PartialNBTIngredient.of(Items.APPLE, batch);
+var fruit = Ingredient.of(Items.APPLE, Items.MELON_SLICE);
+var either = Ingredient.of(Items.BREAD, Items.APPLE);
+for (Ingredient ingredient : List.of(strict, partial, IntersectionIngredient.of(fruit, partial),
+        DifferenceIngredient.of(either, Ingredient.of(Items.BREAD)))) {
+    ItemSpec spec = IngredientSpecs.of(ingredient).orElseThrow();
+    for (var stack : List.of(apples, west, new ItemStack(Items.APPLE), new ItemStack(Items.BREAD))) {
+        if (Goods.matches(stack, spec) != ingredient.test(stack)) {
+            throw new AssertionError("Recipe and planner disagree for " + ingredient.toJson());
+        }
+    }
 }
 CompoundContainer stock = new CompoundContainer(new SimpleContainer(apples), new SimpleContainer(west));
 if (Goods.countIn(stock, subset) != 8 || Goods.countIn(stock, exact) != 4) {
