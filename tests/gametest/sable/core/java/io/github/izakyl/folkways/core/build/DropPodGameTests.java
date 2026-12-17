@@ -354,9 +354,10 @@ public final class DropPodGameTests {
         board(helper, rig.pod(), firstRider);
         board(helper, second, secondRider);
         var groups = UnitGroups.of(colony);
-        var squad = groups.form(List.of(firstRider, secondRider));
-        var id = squad.id();
+        // Wait for the forced chunks around the remote deck to start tracking both passengers.
         helper.runAtTickTime(10, () -> {
+            var squad = groups.form(List.of(firstRider, secondRider));
+            var id = squad.id();
             rig.launch(helper);
             helper.startSequence().thenWaitUntil(() -> helper.assertTrue(rig.pod().landed(), "first impact"))
                 .thenExecute(() -> {
