@@ -49,10 +49,10 @@ public final class OptionQuery {
     }
 
     public Optional<String> lone() {
-        if (alternatives.size() != 1 || alternatives.getFirst().size() != 1) {
+        if (alternatives.size() != 1 || alternatives.get(0).size() != 1) {
             return Optional.empty();
         }
-        Term only = alternatives.getFirst().getFirst();
+        Term only = alternatives.get(0).get(0);
         if (only instanceof Tag tag && tag.words().glob() == null) {
             return Optional.of("#" + tag.words().text());
         }

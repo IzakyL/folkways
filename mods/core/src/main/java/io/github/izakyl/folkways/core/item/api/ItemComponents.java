@@ -105,7 +105,7 @@ public final class ItemComponents {
         return true;
     }
 
-    void apply(ItemStack stack) {
+    ItemStack apply(ItemStack stack) {
         if (exact) {
             for (DataComponentType<?> type : Set.copyOf(stack.getComponents().keySet())) {
                 if (!values.containsKey(type)) {
@@ -114,6 +114,7 @@ public final class ItemComponents {
             }
         }
         stack.applyComponents(values());
+        return stack;
     }
 
     boolean overlaps(ItemComponents other) {

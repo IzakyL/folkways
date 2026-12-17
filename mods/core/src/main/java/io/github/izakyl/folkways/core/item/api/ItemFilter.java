@@ -50,7 +50,7 @@ public record ItemFilter(Kind kind, String text) {
         if (kind == Kind.QUERY) {
             throw new IllegalStateException("a query names no one id: " + text);
         }
-        return ResourceLocation.parse(text);
+        return ResourceLocation.tryParse(text);
     }
 
     public String describe() {

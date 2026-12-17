@@ -14,7 +14,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.Container;
 import net.minecraft.world.CompoundContainer;
-import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -84,14 +83,7 @@ public final class Containers {
         if (container instanceof Contents contents) {
             return contents.known();
         }
-        if (container instanceof RandomizableContainer loot && loot.getLootTable() != null) {
-            return false;
-        }
-        if (container instanceof CompoundContainer) {
-            var halves = (Parts) container;
-            return known(halves.folkways$first()) && known(halves.folkways$second());
-        }
-        return true;
+        return ItemStacks.known(container);
     }
 
     public static Optional<Container> at(Level level, BlockPos pos) {
@@ -183,7 +175,7 @@ public final class Containers {
             if (stack.isEmpty() || !which.test(stack)) {
                 continue;
             }
-            if (!taken.isEmpty() && !ItemStack.isSameItemSameComponents(taken, stack)) {
+            if (!taken.isEmpty() && !ItemStacks.same(taken, stack)) {
                 continue;
             }
             ItemStack moved = from.removeItem(slot, Math.min(max - taken.getCount(), stack.getCount()));
@@ -207,10 +199,10 @@ public final class Containers {
             return inserting.insert(stack);
         }
         ItemStack left = stack.copy();
-        int cap = capacity(into, stack);
+        int cap = ItemStacks.capacity(into, stack);
         for (int slot = 0; slot < into.getContainerSize() && !left.isEmpty(); slot++) {
             ItemStack there = into.getItem(slot);
-            if (there.isEmpty() || !ItemStack.isSameItemSameComponents(there, left)
+            if (there.isEmpty() || !ItemStacks.same(there, left)
                 || !accepts(into, slot, left)) {
                 continue;
             }
@@ -314,9 +306,5 @@ public final class Containers {
             samples = known;
         }
         return known;
-    }
-
-    private static int capacity(Container into, ItemStack stack) {
-        return into.getMaxStackSize(stack);
     }
 }

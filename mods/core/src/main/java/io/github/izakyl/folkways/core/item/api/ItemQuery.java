@@ -64,10 +64,10 @@ public final class ItemQuery {
         return query.lone().flatMap(word -> {
             OptionQuery.Known world = known();
             if (word.startsWith("#") && world.tags().contains(word.substring(1))) {
-                return Optional.of(ItemFilter.tag(ResourceLocation.parse(word.substring(1))));
+                return Optional.of(ItemFilter.tag(ResourceLocation.tryParse(word.substring(1))));
             }
             if (world.items().contains(word)) {
-                return Optional.of(ItemFilter.item(ResourceLocation.parse(word)));
+                return Optional.of(ItemFilter.item(ResourceLocation.tryParse(word)));
             }
             return Optional.empty();
         });

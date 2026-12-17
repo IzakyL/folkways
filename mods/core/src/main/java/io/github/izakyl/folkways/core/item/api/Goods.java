@@ -149,7 +149,7 @@ public final class Goods {
 
     /** Concrete stock identity; item-kind needs use ItemSpec.of instead. */
     public static ItemSpec specOf(ItemStack stack) {
-        return stack.getComponentsPatch().isEmpty()
+        return ItemStacks.isDefault(stack)
             ? DEFAULT_SPECS.computeIfAbsent(stack.getItem(), item -> ItemSpec.exact(new ItemStack(item)))
             : ItemSpec.exact(stack);
     }
@@ -251,8 +251,7 @@ public final class Goods {
 
     private static ItemStack display(Item item, ItemSpec spec) {
         ItemStack stack = item.getDefaultInstance();
-        spec.components().ifPresent(components -> components.apply(stack));
-        return stack;
+        return spec.components().map(components -> components.apply(stack)).orElse(stack);
     }
 
     public static java.util.Optional<ItemSpec> accepting(java.util.function.Predicate<ItemStack> slot) {

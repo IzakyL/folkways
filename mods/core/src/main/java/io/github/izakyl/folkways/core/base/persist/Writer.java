@@ -76,7 +76,7 @@ public final class Writer {
     }
 
     public Writer blockPos(String key, BlockPos value) {
-        tag.put(key, NbtUtils.writeBlockPos(value));
+        tag.putIntArray(key, new int[] {value.getX(), value.getY(), value.getZ()});
         return this;
     }
 

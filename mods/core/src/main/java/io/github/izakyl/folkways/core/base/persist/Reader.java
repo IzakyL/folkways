@@ -52,7 +52,7 @@ public final class Reader {
     }
 
     public Optional<BlockPos> blockPos(String key) {
-        return tag.contains(key, Tag.TAG_INT_ARRAY) ? NbtUtils.readBlockPos(tag, key) : Optional.empty();
+        return intArray(key).filter(pos -> pos.length == 3).map(pos -> new BlockPos(pos[0], pos[1], pos[2]));
     }
 
     public Optional<byte[]> byteArray(String key) {
