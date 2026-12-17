@@ -130,11 +130,14 @@ final class Splits {
         int repeats = 0;
         List<Integer> floats = new ArrayList<>();
         for (int index = 0; index < shares.size(); index++) {
-            switch (shares.get(index)) {
-                case Share.Fixed each -> fixed += each.cells();
-                case Share.Relative each -> fixed += (int) Math.floor(each.fraction() * span);
-                case Share.Floating ignored -> floats.add(index);
-                case Share.Repeat ignored -> repeats++;
+            if (shares.get(index) instanceof Share.Fixed each) {
+                fixed += each.cells();
+            } else if (shares.get(index) instanceof Share.Relative each) {
+                fixed += (int) Math.floor(each.fraction() * span);
+            } else if (shares.get(index) instanceof Share.Floating) {
+                floats.add(index);
+            } else if (shares.get(index) instanceof Share.Repeat) {
+                repeats++;
             }
         }
         if (repeats > 1) {
@@ -159,11 +162,14 @@ final class Splits {
         for (int index = 0; index < shares.size(); index++) {
             String name = names == null ? "" : names.get(index);
             List<Cut> cuts = new ArrayList<>();
-            switch (shares.get(index)) {
-                case Share.Fixed each -> cuts.add(new Cut(each.cells(), name, false));
-                case Share.Relative each -> cuts.add(new Cut((int) Math.floor(each.fraction() * span), name, false));
-                case Share.Floating ignored -> cuts.add(new Cut(floatSizes[floatSeen++], name, false));
-                case Share.Repeat each -> leftover = tile(remaining, each, name, cuts);
+            if (shares.get(index) instanceof Share.Fixed each) {
+                cuts.add(new Cut(each.cells(), name, false));
+            } else if (shares.get(index) instanceof Share.Relative each) {
+                cuts.add(new Cut((int) Math.floor(each.fraction() * span), name, false));
+            } else if (shares.get(index) instanceof Share.Floating) {
+                cuts.add(new Cut(floatSizes[floatSeen++], name, false));
+            } else if (shares.get(index) instanceof Share.Repeat each) {
+                leftover = tile(remaining, each, name, cuts);
             }
             made.add(cuts);
         }

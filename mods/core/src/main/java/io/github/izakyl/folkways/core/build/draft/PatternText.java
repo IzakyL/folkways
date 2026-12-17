@@ -67,10 +67,13 @@ public final class PatternText {
     public static Component component(Notice notice) {
         Object[] args = new Object[notice.args().size()];
         for (int i = 0; i < args.length; i++) {
-            args[i] = switch (notice.args().get(i)) {
-                case Notice.Arg.Literal literal -> literal.text();
-                case Notice.Arg.Named named -> translated(named.key());
-            };
+            if (notice.args().get(i) instanceof Notice.Arg.Literal literal) {
+                args[i] = literal.text();
+            } else if (notice.args().get(i) instanceof Notice.Arg.Named named) {
+                args[i] = translated(named.key());
+            } else {
+                throw new IllegalArgumentException("Unexpected type: " + notice.args().get(i));
+            }
         }
         return Component.translatableWithFallback(notice.key(), word(Face.FALLBACK, notice.key())
             .orElse(notice.key()), args);

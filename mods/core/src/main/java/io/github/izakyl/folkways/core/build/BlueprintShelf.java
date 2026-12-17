@@ -14,6 +14,7 @@ import net.minecraft.resources.ResourceLocation;
 
 /** Ownership is stored with captured structures; older shelf files remain public and read-only. */
 public final class BlueprintShelf {
+    public static final int MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
     private static final String OWNER = "folkways_owner";
     private static final String SHARED = "folkways_shared_colony";
     private static final String KEY = "folkways.blueprints.";

@@ -62,7 +62,7 @@ public final class AllocationBudget implements AutoCloseable {
     }
 
     private static long allocatedBytes() {
-        return ALLOCATIONS == null ? -1 : ALLOCATIONS.getThreadAllocatedBytes(Thread.currentThread().threadId());
+        return ALLOCATIONS == null ? -1 : ALLOCATIONS.getCurrentThreadAllocatedBytes();
     }
 
     public static void checkpoint() {

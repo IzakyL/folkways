@@ -34,28 +34,23 @@ final class Fitter {
         Map<Integer, List<Rewrite>> rewrites = new HashMap<>();
         for (int index = 0; index < parts.size(); index++) {
             Massing.Part part = parts.get(index);
-            switch (part.skin()) {
-                case Skin.Cleared ignored -> {
+            if (part.skin() instanceof Skin.Fitted fitted) {
+                Optional<Palette> palette = Palette.resolve(fitted.materials(), fitted.fit().partial(), drawing);
+                if (palette.isEmpty()) {
+                    return Drawn.refused(DraftRefusal.NOTHING_TO_BUILD_WITH, part.role());
                 }
-                case Skin.Fitted fitted -> {
-                    Optional<Palette> palette = Palette.resolve(fitted.materials(), fitted.fit().partial(), drawing);
-                    if (palette.isEmpty()) {
+                palettes.put(index, palette.get());
+            } else if (part.skin() instanceof Skin.Stamped stamped) {
+                List<Rewrite> resolved = new ArrayList<>();
+                for (Swap swap : stamped.swaps()) {
+                    Palette.missing(swap.from(), drawing);
+                    Optional<Palette> into = Palette.resolve(swap.into(), false, drawing);
+                    if (into.isEmpty()) {
                         return Drawn.refused(DraftRefusal.NOTHING_TO_BUILD_WITH, part.role());
                     }
-                    palettes.put(index, palette.get());
+                    resolved.add(new Rewrite(Palette.blocksOf(swap.from()), into.get()));
                 }
-                case Skin.Stamped stamped -> {
-                    List<Rewrite> resolved = new ArrayList<>();
-                    for (Swap swap : stamped.swaps()) {
-                        Palette.missing(swap.from(), drawing);
-                        Optional<Palette> into = Palette.resolve(swap.into(), false, drawing);
-                        if (into.isEmpty()) {
-                            return Drawn.refused(DraftRefusal.NOTHING_TO_BUILD_WITH, part.role());
-                        }
-                        resolved.add(new Rewrite(Palette.blocksOf(swap.from()), into.get()));
-                    }
-                    rewrites.put(index, resolved);
-                }
+                rewrites.put(index, resolved);
             }
         }
 
@@ -183,18 +178,22 @@ final class Fitter {
 
     private static Optional<BlockState> state(Skin skin, Palette palette, List<Rewrite> rewrites, BlockPos at,
             int octants, long hash) {
-        return switch (skin) {
-            case Skin.Cleared ignored -> Optional.of(AIR);
-            case Skin.Fitted fitted -> switch (fitted.fit()) {
+        if (skin instanceof Skin.Cleared) {
+            return Optional.of(AIR);
+        } else if (skin instanceof Skin.Fitted fitted) {
+            return switch (fitted.fit()) {
                 case SOLID -> Octants.count(octants) * 2 >= 8
                     ? Optional.of(palette.nearest(Octants.FULL, fitted.axis(), hash))
                     : Optional.empty();
                 case CONNECTED -> Optional.empty();
                 case STEPPED, LAYERED -> palette.stepped(octants, fitted.axis(), hash);
             };
-            case Skin.Stamped stamped -> Optional.ofNullable(stamped.cells().get(at))
+        } else if (skin instanceof Skin.Stamped stamped) {
+            return Optional.ofNullable(stamped.cells().get(at))
                 .map(written -> rewritten(written, rewrites, hash));
-        };
+        } else {
+            throw new IllegalArgumentException("Unexpected type: " + skin);
+        }
     }
 
     private static BlockState rewritten(BlockState written, List<Rewrite> rewrites, long hash) {

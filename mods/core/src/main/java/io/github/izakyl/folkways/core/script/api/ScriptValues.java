@@ -297,33 +297,30 @@ public final class ScriptValues {
             throw Starlark.errorf("script data exceeds %d nested containers", MAX_DEPTH);
         }
         count(1);
-        return switch (value) {
-            case Boolean bool -> bool;
-            case String text -> {
-                count(text.length());
-                yield text;
+        if (value instanceof Boolean bool) {
+            return bool;
+        } else if (value instanceof String text) {
+            count(text.length());
+            return text;
+        } else if (value instanceof Number number) {
+            double real = number.doubleValue();
+            return real == Math.rint(real) && Math.abs(real) < 0x1p63
+                ? StarlarkInt.of((long) real) : StarlarkFloat.of(real);
+        } else if (value instanceof List<?> list) {
+            List<Object> converted = new ArrayList<>();
+            for (Object item : list) {
+                converted.add(snapshotValue(item, scope, depth + 1));
             }
-            case Number number -> {
-                double real = number.doubleValue();
-                yield real == Math.rint(real) && Math.abs(real) < 0x1p63
-                    ? StarlarkInt.of((long) real) : StarlarkFloat.of(real);
+            return StarlarkList.copyOf(scope, converted);
+        } else if (value instanceof Map<?, ?> map) {
+            Dict<String, Object> converted = Dict.of(scope);
+            for (var entry : map.entrySet()) {
+                converted.putEntry((String) entry.getKey(), snapshotValue(entry.getValue(), scope, depth + 1));
             }
-            case List<?> list -> {
-                List<Object> converted = new ArrayList<>();
-                for (Object item : list) {
-                    converted.add(snapshotValue(item, scope, depth + 1));
-                }
-                yield StarlarkList.copyOf(scope, converted);
-            }
-            case Map<?, ?> map -> {
-                Dict<String, Object> converted = Dict.of(scope);
-                for (var entry : map.entrySet()) {
-                    converted.putEntry((String) entry.getKey(), snapshotValue(entry.getValue(), scope, depth + 1));
-                }
-                yield converted;
-            }
-            case null, default -> throw Starlark.errorf("invalid snapshot value");
-        };
+            return converted;
+        } else {
+            throw Starlark.errorf("invalid snapshot value");
+        }
     }
 
     private void count(int characters) {

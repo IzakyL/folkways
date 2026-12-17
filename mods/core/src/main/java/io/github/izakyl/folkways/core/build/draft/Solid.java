@@ -319,7 +319,7 @@ public sealed interface Solid {
         public boolean holds(double x, double y, double z) {
             Vec3 p = frame.local(x, y, z);
             if (flatEnds && (beyondEnd(p, points.getFirst(), points.get(1))
-                    || beyondEnd(p, points.getLast(), points.get(points.size() - 2)))) {
+                    || beyondEnd(p, points.get(points.size() - 1), points.get(points.size() - 2)))) {
                 return false;
             }
             double nearest = Double.POSITIVE_INFINITY;

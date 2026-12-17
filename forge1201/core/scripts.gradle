@@ -1,0 +1,42 @@
+dependencies {
+    api project(":starlarkRuntime")
+    jarJar project(":starlarkRuntime")
+}
+
+sharedJava "script/api/*.java"
+fileTree(rootProject.file("../mods/core/src/main/java/io/github/izakyl/folkways/core/build/draft")) {
+    include "*.java"
+    exclude "*Packet*.java"
+}.each { source -> sharedJava "build/draft/${source.name}" }
+sharedJava "library/Shelves.java"
+["DistrictPlan", "DistrictPlanner", "SurfaceCell", "SurfaceAtlas"].each { name ->
+    sharedJava "build/district/${name}.java"
+}
+sharedJava "front/api/Schema.java"
+sharedJava "front/api/Settings.java"
+sharedJava "front/engine/colony/ColonySettings.java"
+sharedJava "card/api/notice/Notice.java"
+sharedJava "base/persist/upgrade/NamespaceIds.java"
+sharedJava "world/api/StructurePayload.java"
+["Joint", "Joints", "StructureCompat", "BlockData", "Voxelizer", "UnloadedBlock"].each { name ->
+    sharedJava "work/api/${name}.java"
+}
+
+sharedJava "library/FileNames.java"
+sharedJava "build/LibraryPath.java"
+sharedJava "build/BlueprintShelf.java"
+sharedReplace 'NbtIo.writeCompressed(changed, file(old, ".nbt"))', 'NbtIo.writeCompressed(changed, file(old, ".nbt").toFile())'
+sharedReplace "NbtIo.readCompressed(bytes, NbtAccounter.create(TemplateLibraryPacket.MOST_BYTES))", "TemplateLibraryPacket.readCompressed(bytes)"
+sharedReplace "NbtAccounter.create(TemplateLibraryPacket.MOST_BYTES)", "new NbtAccounter(TemplateLibraryPacket.MOST_BYTES)"
+sharedJava "resident/api/RefusalKind.java"
+sharedJava "card/api/notice/NoticeKind.java"
+sharedJava "build/MissingBlocks.java"
+sharedJava "work/api/SchematicPrinter.java"
+["District", "StreetPaths", "DistrictKind", "DistrictKinds", "SiteGround", "SurfaceRoads"].each { name ->
+    sharedJava "build/district/${name}.java"
+}
+sharedReplace "layers.getLast().part()", "layers.get(layers.size() - 1).part()"
+sharedReplace "entity.loadWithComponents(data, level.registryAccess())", "entity.load(data)"
+sharedReplace "looker == null ? CollisionContext.empty() : CollisionContext.of(looker)", "looker"
+sharedJava "library/LibraryCommand.java"
+sharedReplace "segments.getLast()", "segments.get(segments.size() - 1)"

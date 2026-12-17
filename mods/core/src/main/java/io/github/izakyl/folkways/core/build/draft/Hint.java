@@ -29,20 +29,21 @@ public sealed interface Hint {
     BoundingBox bounds();
 
     default CompoundTag save() {
-        return switch (this) {
-            case Zone zone -> Writer.of().string(TAG_KIND, ZONE).blockPos(TAG_MIN, zone.min())
+        if (this instanceof Zone zone) {
+            return Writer.of().string(TAG_KIND, ZONE).blockPos(TAG_MIN, zone.min())
                 .blockPos(TAG_MAX, zone.max()).tag();
-            case Path path -> {
-                int[] cells = new int[path.points().size() * 3];
-                for (int at = 0; at < path.points().size(); at++) {
-                    BlockPos point = path.points().get(at);
-                    cells[at * 3] = point.getX();
-                    cells[at * 3 + 1] = point.getY();
-                    cells[at * 3 + 2] = point.getZ();
-                }
-                yield Writer.of().string(TAG_KIND, PATH).intArray(TAG_POINTS, cells).tag();
+        } else if (this instanceof Path path) {
+            int[] cells = new int[path.points().size() * 3];
+            for (int at = 0; at < path.points().size(); at++) {
+                BlockPos point = path.points().get(at);
+                cells[at * 3] = point.getX();
+                cells[at * 3 + 1] = point.getY();
+                cells[at * 3 + 2] = point.getZ();
             }
-        };
+            return Writer.of().string(TAG_KIND, PATH).intArray(TAG_POINTS, cells).tag();
+        } else {
+            throw new IllegalArgumentException("Unexpected type: " + this);
+        }
     }
 
     static Optional<Hint> load(CompoundTag saved) {

@@ -222,15 +222,15 @@ public final class StdSweep implements StarlarkValue {
 
     private static List<Double> axis(double low, double high, List<Double> spots, double start,
             double nearFace, double farFace) throws EvalException {
-        if (spots.getFirst() - low > MAX_APPROACH || high - spots.getLast() > MAX_APPROACH) {
+        if (spots.getFirst() - low > MAX_APPROACH || high - spots.get(spots.size() - 1) > MAX_APPROACH) {
             throw Starlark.errorf("sweep target is too far from its snapshot");
         }
         var values = new TreeSet<>(spots);
         for (int n = 1; n <= Math.ceil(spots.getFirst() - low); n++) {
             values.add(Math.max(low, spots.getFirst() - n));
         }
-        for (int n = 1; n <= Math.ceil(high - spots.getLast()); n++) {
-            values.add(Math.min(high, spots.getLast() + n));
+        for (int n = 1; n <= Math.ceil(high - spots.get(spots.size() - 1)); n++) {
+            values.add(Math.min(high, spots.get(spots.size() - 1) + n));
         }
         values.addAll(List.of(start, nearFace, farFace));
         return values.stream().filter(p -> p >= low && p <= high).toList();
@@ -543,7 +543,7 @@ public final class StdSweep implements StarlarkValue {
             if (direction == null || chain.joints().size() < 2) {
                 return null;
             }
-            var cross = direction.cross(chain.joints().getLast().axis());
+            var cross = direction.cross(chain.joints().get(chain.joints().size() - 1).axis());
             double length = cross.length();
             return length > EPSILON ? cross.scale(1 / length) : null;
         }

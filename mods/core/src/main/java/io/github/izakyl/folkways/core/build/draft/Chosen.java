@@ -26,12 +26,14 @@ public final class Chosen implements Settings {
         Chosen chosen = new Chosen();
         for (Schema.Setting setting : schema.settings()) {
             String key = setting.key();
-            switch (setting) {
-                case Schema.Setting.Flag flag -> chosen.flags.put(key, picked.flag(key));
-                case Schema.Setting.Count count ->
-                    chosen.counts.put(key, checked(count, picked.count(key)));
-                case Schema.Setting.Choice choice -> chosen.choices.put(key, checked(choice, picked.choice(key)));
-                case Schema.Setting.Items items -> picked.items(key).ifPresent(spec -> chosen.lists.put(key, spec));
+            if (setting instanceof Schema.Setting.Flag flag) {
+                chosen.flags.put(key, picked.flag(key));
+            } else if (setting instanceof Schema.Setting.Count count) {
+                chosen.counts.put(key, checked(count, picked.count(key)));
+            } else if (setting instanceof Schema.Setting.Choice choice) {
+                chosen.choices.put(key, checked(choice, picked.choice(key)));
+            } else if (setting instanceof Schema.Setting.Items items) {
+                picked.items(key).ifPresent(spec -> chosen.lists.put(key, spec));
             }
         }
         return chosen;
@@ -47,16 +49,15 @@ public final class Chosen implements Settings {
         Chosen read = new Chosen();
         for (Schema.Setting setting : schema.settings()) {
             String key = setting.key();
-            switch (setting) {
-                case Schema.Setting.Flag flag -> read.flags.put(key, reader.flag(key).orElseThrow());
-                case Schema.Setting.Count count ->
-                    read.counts.put(key, checked(count, reader.integer(key).orElseThrow()));
-                case Schema.Setting.Choice choice ->
-                    read.choices.put(key, checked(choice, reader.id(key).orElseThrow()));
-                case Schema.Setting.Items items -> {
-                    if (saved.contains(key)) {
-                        read.lists.put(key, ItemSpec.load(reader.child(key).orElseThrow()).orElseThrow());
-                    }
+            if (setting instanceof Schema.Setting.Flag flag) {
+                read.flags.put(key, reader.flag(key).orElseThrow());
+            } else if (setting instanceof Schema.Setting.Count count) {
+                read.counts.put(key, checked(count, reader.integer(key).orElseThrow()));
+            } else if (setting instanceof Schema.Setting.Choice choice) {
+                read.choices.put(key, checked(choice, reader.id(key).orElseThrow()));
+            } else if (setting instanceof Schema.Setting.Items items) {
+                if (saved.contains(key)) {
+                    read.lists.put(key, ItemSpec.load(reader.child(key).orElseThrow()).orElseThrow());
                 }
             }
         }
@@ -73,18 +74,19 @@ public final class Chosen implements Settings {
         Chosen read = new Chosen();
         for (Schema.Setting setting : schema.settings()) {
             String key = setting.key();
-            switch (setting) {
-                case Schema.Setting.Flag flag -> read.flags.put(key, reader.flag(key).orElse(flag.byDefault()));
-                case Schema.Setting.Count count -> read.counts.put(key,
+            if (setting instanceof Schema.Setting.Flag flag) {
+                read.flags.put(key, reader.flag(key).orElse(flag.byDefault()));
+            } else if (setting instanceof Schema.Setting.Count count) {
+                read.counts.put(key,
                     Math.max(count.min(), Math.min(count.max(), reader.integer(key).orElse(count.byDefault()))));
-                case Schema.Setting.Choice choice -> read.choices.put(key, within(choice, reader.id(key).orElse(null)));
-                case Schema.Setting.Items items -> {
-                    if (saved.contains(key)) {
-                        Reader itemsRead = reader.child(key).orElseThrow();
-                        // KnobValues.save writes an empty compound for an explicitly cleared remembered list.
-                        if (!itemsRead.keys().isEmpty()) {
-                            read.lists.put(key, ItemSpec.load(itemsRead).orElseThrow());
-                        }
+            } else if (setting instanceof Schema.Setting.Choice choice) {
+                read.choices.put(key, within(choice, reader.id(key).orElse(null)));
+            } else if (setting instanceof Schema.Setting.Items items) {
+                if (saved.contains(key)) {
+                    Reader itemsRead = reader.child(key).orElseThrow();
+                    // KnobValues.save writes an empty compound for an explicitly cleared remembered list.
+                    if (!itemsRead.keys().isEmpty()) {
+                        read.lists.put(key, ItemSpec.load(itemsRead).orElseThrow());
                     }
                 }
             }

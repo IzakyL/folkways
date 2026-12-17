@@ -99,7 +99,7 @@ public final class DistrictPlanner {
             externalStreets.stream().filter(road -> Direction.Plane.HORIZONTAL.stream()
                 .anyMatch(side -> free.contains(road.move(side)) || streets.contains(road.move(side))))
                 .forEach(exits::add);
-            Set<Cell> links = DistrictReach.connect(exits, (from, to) ->
+            Set<Cell> links = StreetPaths.connect(exits, (from, to) ->
                 free.contains(to) || streets.contains(to) || exits.contains(to) ? 1 : -1);
             streets.addAll(links);
         }

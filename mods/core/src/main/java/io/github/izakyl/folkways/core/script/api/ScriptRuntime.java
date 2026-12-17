@@ -48,10 +48,14 @@ public final class ScriptRuntime {
     public <T> CompletableFuture<T> submit(Supplier<T> work) {
         try {
             return profile.lane().workers.submit(work, profile.time().toNanos(), TimeUnit.NANOSECONDS)
-                .thenApply(result -> switch (result) {
-                    case Workers.Done<T> done -> done.value();
-                    case Workers.Timeout<T> timeout -> throw new ScriptFault(ScriptFault.Kind.TIMEOUT, "", null);
-                    case Workers.Failed<T> failed -> throw fault(failed.cause());
+                .thenApply(result -> {
+                    if (result instanceof Workers.Done<T> done) {
+                        return done.value();
+                    }
+                    if (result instanceof Workers.Failed<T> failed) {
+                        throw fault(failed.cause());
+                    }
+                    throw new ScriptFault(ScriptFault.Kind.TIMEOUT, "", null);
                 });
         } catch (RejectedExecutionException busy) {
             throw new ScriptFault(ScriptFault.Kind.BUSY, "Script lane is busy", null);

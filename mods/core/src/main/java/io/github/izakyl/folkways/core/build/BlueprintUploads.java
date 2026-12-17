@@ -13,7 +13,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 public final class BlueprintUploads {
 
     // The most a whole file may run to, slices and all.
-    public static final int MOST_BYTES = 2 * 1024 * 1024;
+    public static final int MOST_BYTES = BlueprintShelf.MAX_UPLOAD_BYTES;
 
     private static final Map<UUID, Pending> pending = new ConcurrentHashMap<>();
 

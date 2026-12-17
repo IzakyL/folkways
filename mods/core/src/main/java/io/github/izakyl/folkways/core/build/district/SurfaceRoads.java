@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.function.BiPredicate;
@@ -108,7 +109,7 @@ public record SurfaceRoads(Map<BlockPos, Street> streets) {
         if (lot.normal() != Direction.UP) {
             return frontage(lot);
         }
-        BlockPos near = Districts.stance(level, lot.anchors(), lot.frontage());
+        BlockPos near = stance(level, lot.anchors(), lot.frontage());
         return surfaces.stream().filter(anchor -> anchor.face() == Direction.UP
                 && anchor.column().equals(lot.frontage()))
             .min(Comparator.comparingInt(anchor -> Math.abs(anchor.block().getY() + 1 - near.getY())))
@@ -173,7 +174,7 @@ public record SurfaceRoads(Map<BlockPos, Street> streets) {
             nearby.add(at.below());
         }
         nearby.remove(street.parent());
-        nearby.addFirst(street.parent());
+        nearby.add(0, street.parent());
         return nearby;
     }
 
@@ -307,7 +308,8 @@ public record SurfaceRoads(Map<BlockPos, Street> streets) {
                 for (Candidate at = candidate; at != null; at = parent.get(at)) {
                     path.add(at);
                 }
-                return path.reversed();
+                java.util.Collections.reverse(path);
+                return path;
             }
             List<BlockPos> nextCells = neighbors(candidate.at());
             if (allowLadders && candidate.ladder()) {
@@ -387,7 +389,7 @@ public record SurfaceRoads(Map<BlockPos, Street> streets) {
                 extent.maxX(), extent.maxY(), extent.maxZ()).map(BlockPos::immutable).forEach(walkOccupied::add);
         }
         for (Cell cell : floorRoads) {
-            BlockPos at = Districts.stance(level, surfaces, cell);
+            BlockPos at = stance(level, surfaces, cell);
             offer(level, candidates, occupied, walkOccupied, at, new SurfaceCell(at.below(), Direction.UP), -1);
         }
         Map<SurfaceCell, Integer> owners = new HashMap<>();
@@ -401,7 +403,7 @@ public record SurfaceRoads(Map<BlockPos, Street> streets) {
             .forEach(anchor -> floor.putIfAbsent(anchor.column(), anchor));
         Map<Cell, BlockPos> floorStances = new HashMap<>();
         floor.forEach((cell, anchor) -> floorStances.put(cell, anchor.block().above()));
-        Map<Cell, Integer> raised = DistrictReach.raisedHeights(floorStances);
+        Map<Cell, Integer> raised = StreetPaths.raisedHeights(floorStances);
         for (SurfaceCell anchor : surfaces.stream().sorted().toList()) {
             int chart = owners.getOrDefault(anchor, -2);
             if (anchor.face() == Direction.UP) {
@@ -503,5 +505,56 @@ public record SurfaceRoads(Map<BlockPos, Street> streets) {
         }
         roads.replaceAll((at, road) -> braced(level, at, road, occupied, reservedAir));
         return new SurfaceRoads(roads);
+    }
+
+    // The painted floor by column, for the set stance was last asked about on this thread: planning a district
+    // asks it for every cell of every lot it tries, and a scan of the whole set each time stalls the server.
+    private static final ThreadLocal<Map.Entry<Set<SurfaceCell>, Map<Cell, SurfaceCell>>> FLOOR_BY_COLUMN =
+        new ThreadLocal<>();
+
+    private static Optional<SurfaceCell> floorAt(Set<SurfaceCell> surfaces, Cell cell) {
+        var cached = FLOOR_BY_COLUMN.get();
+        Map<Cell, SurfaceCell> index;
+        if (cached != null && cached.getKey() == surfaces) {
+            index = cached.getValue();
+        } else {
+            index = new HashMap<>();
+            for (SurfaceCell surface : surfaces) {
+                if (surface.face() == Direction.UP) {
+                    index.merge(surface.column(), surface, (one, other) -> one.compareTo(other) <= 0 ? one : other);
+                }
+            }
+            FLOOR_BY_COLUMN.set(Map.entry(surfaces, index));
+        }
+        SurfaceCell own = index.get(cell);
+        // A set changed since it was indexed is read afresh.
+        if (own != null && !surfaces.contains(own)) {
+            FLOOR_BY_COLUMN.remove();
+            return floorAt(surfaces, cell);
+        }
+        return Optional.ofNullable(own);
+    }
+
+    /** Keep the painted floor if it still supports weight; find nearby footing for connections and changed ground. */
+    public static BlockPos stance(ServerLevel level, Set<SurfaceCell> surfaces, Cell cell) {
+        var anchor = floorAt(surfaces, cell).or(() -> surfaces.stream().filter(surface -> surface.face() == Direction.UP)
+            .min(java.util.Comparator.comparingInt((SurfaceCell surface) -> surface.column().distance(cell))
+                .thenComparing(java.util.Comparator.naturalOrder())));
+        if (anchor.isEmpty()) {
+            return StreetPaths.stance(level, cell);
+        }
+        BlockPos at = new BlockPos(cell.x(), anchor.get().block().getY() + 1, cell.z());
+        if (anchor.get().column().equals(cell) && Footing.holdsAbove(level, at.below())) {
+            return at;
+        }
+        for (int distance = 0; distance <= SiteGround.MAX_FOUNDATION; distance++) {
+            for (int offset : new int[]{-distance, distance}) {
+                BlockPos candidate = at.offset(0, offset, 0);
+                if (Footing.withFeetAt(level, candidate)) {
+                    return candidate;
+                }
+            }
+        }
+        return at;
     }
 }

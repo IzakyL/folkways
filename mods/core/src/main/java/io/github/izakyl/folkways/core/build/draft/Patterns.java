@@ -126,10 +126,14 @@ public final class Patterns {
     }
 
     public static long seedOf(Pattern pattern, Hint hint) {
-        long spot = switch (hint) {
-            case Hint.Zone zone -> zone.min().hashCode();
-            case Hint.Path path -> path.points().hashCode();
-        };
+        long spot;
+        if (hint instanceof Hint.Zone zone) {
+            spot = zone.min().hashCode();
+        } else if (hint instanceof Hint.Path path) {
+            spot = path.points().hashCode();
+        } else {
+            throw new IllegalArgumentException("Unexpected type: " + hint);
+        }
         return spot * 31L + pattern.id().hashCode();
     }
 }

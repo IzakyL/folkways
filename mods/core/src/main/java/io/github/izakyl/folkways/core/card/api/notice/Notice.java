@@ -53,10 +53,13 @@ public record Notice(String key, List<Arg> args) {
     public Component component() {
         Object[] resolved = new Object[args.size()];
         for (int i = 0; i < resolved.length; i++) {
-            resolved[i] = switch (args.get(i)) {
-                case Arg.Literal literal -> literal.text();
-                case Arg.Named named -> Component.translatable(named.key());
-            };
+            if (args.get(i) instanceof Arg.Literal literal) {
+                resolved[i] = literal.text();
+            } else if (args.get(i) instanceof Arg.Named named) {
+                resolved[i] = Component.translatable(named.key());
+            } else {
+                throw new IllegalArgumentException("Unexpected type: " + args.get(i));
+            }
         }
         return Component.translatable(key, resolved);
     }
@@ -76,9 +79,10 @@ public record Notice(String key, List<Arg> args) {
         ListTag saved = new ListTag();
         for (Arg arg : args) {
             CompoundTag entry = new CompoundTag();
-            switch (arg) {
-                case Arg.Literal literal -> entry.putString("text", literal.text());
-                case Arg.Named named -> entry.putString("named", named.key());
+            if (arg instanceof Arg.Literal literal) {
+                entry.putString("text", literal.text());
+            } else if (arg instanceof Arg.Named named) {
+                entry.putString("named", named.key());
             }
             saved.add(entry);
         }
@@ -100,15 +104,12 @@ public record Notice(String key, List<Arg> args) {
     public static void encodeArgs(FriendlyByteBuf buffer, List<Arg> args) {
         buffer.writeVarInt(args.size());
         for (Arg arg : args) {
-            switch (arg) {
-                case Arg.Literal literal -> {
-                    buffer.writeBoolean(true);
-                    buffer.writeUtf(literal.text(), MAX_ARG);
-                }
-                case Arg.Named named -> {
-                    buffer.writeBoolean(false);
-                    buffer.writeUtf(named.key(), MAX_ARG);
-                }
+            if (arg instanceof Arg.Literal literal) {
+                buffer.writeBoolean(true);
+                buffer.writeUtf(literal.text(), MAX_ARG);
+            } else if (arg instanceof Arg.Named named) {
+                buffer.writeBoolean(false);
+                buffer.writeUtf(named.key(), MAX_ARG);
             }
         }
     }

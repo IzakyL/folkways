@@ -18,19 +18,26 @@ final class Facets {
     }
 
     static Scope roomOf(Solid solid) {
-        return switch (solid) {
-            case Solid.Oriented box -> room(box.frame(), box.size(), box.size().getY());
-            case Solid.Hollow walls -> room(walls.frame(), walls.size(), walls.size().getY());
-            case Solid.Ellipsoid ball -> room(ball.frame(), ball.size(), ball.size().getY());
-            case Solid.Cylinder drum -> room(drum.frame(), drum.size(), drum.size().getY());
-            case Solid.Gable roof -> room(roof.frame(), roof.size(),
+        if (solid instanceof Solid.Oriented box) {
+            return room(box.frame(), box.size(), box.size().getY());
+        } else if (solid instanceof Solid.Hollow walls) {
+            return room(walls.frame(), walls.size(), walls.size().getY());
+        } else if (solid instanceof Solid.Ellipsoid ball) {
+            return room(ball.frame(), ball.size(), ball.size().getY());
+        } else if (solid instanceof Solid.Cylinder drum) {
+            return room(drum.frame(), drum.size(), drum.size().getY());
+        } else if (solid instanceof Solid.Gable roof) {
+            return room(roof.frame(), roof.size(),
                 roof.thickness() + (int) Math.ceil(roof.peak()));
-            case Solid.Shed roof -> room(roof.frame(), roof.size(),
+        } else if (solid instanceof Solid.Shed roof) {
+            return room(roof.frame(), roof.size(),
                 roof.thickness() + (int) Math.ceil(roof.peak()));
-            case Solid.Hip roof -> room(roof.frame(), roof.size(),
+        } else if (solid instanceof Solid.Hip roof) {
+            return room(roof.frame(), roof.size(),
                 roof.thickness() + (int) Math.ceil(roof.peak()));
-            default -> Scope.over(solid.bounds());
-        };
+        } else {
+            return Scope.over(solid.bounds());
+        }
     }
 
     private static Scope room(Frame frame, Vec3i size, int height) {
@@ -38,29 +45,41 @@ final class Facets {
     }
 
     static List<String> offered(Solid solid) {
-        return switch (solid) {
-            case Solid.Oriented ignored -> ALL;
-            case Solid.Hollow ignored -> ALL;
-            case Solid.Gable ignored -> List.of("slopes", "ridge");
-            case Solid.Shed ignored -> List.of("slopes", "ridge");
-            case Solid.Hip ignored -> List.of("slopes");
-            case Solid.Prism ignored -> List.of("sides", "top", "bottom");
-            default -> List.of();
-        };
+        if (solid instanceof Solid.Oriented) {
+            return ALL;
+        } else if (solid instanceof Solid.Hollow) {
+            return ALL;
+        } else if (solid instanceof Solid.Gable) {
+            return List.of("slopes", "ridge");
+        } else if (solid instanceof Solid.Shed) {
+            return List.of("slopes", "ridge");
+        } else if (solid instanceof Solid.Hip) {
+            return List.of("slopes");
+        } else if (solid instanceof Solid.Prism) {
+            return List.of("sides", "top", "bottom");
+        } else {
+            return List.of();
+        }
     }
 
     static List<Scope> of(Solid solid, String selector, int thick, boolean mirrored) throws EvalException {
         String wanted = selector.toLowerCase(Locale.ROOT);
-        return switch (solid) {
-            case Solid.Oriented box -> box(box.frame(), box.size(), mirrored, wanted, thick);
-            case Solid.Hollow walls -> box(walls.frame(), walls.size(), mirrored, wanted, thick);
-            case Solid.Gable roof -> gable(roof, wanted, thick, mirrored);
-            case Solid.Shed roof -> shed(roof, wanted, thick, mirrored);
-            case Solid.Hip roof -> hip(roof, wanted, thick, mirrored);
-            case Solid.Prism plan -> prism(plan, wanted, thick, mirrored);
-            default -> throw Starlark.errorf("this shape has no faces to take: comp works on a scope, a box,"
+        if (solid instanceof Solid.Oriented box) {
+            return box(box.frame(), box.size(), mirrored, wanted, thick);
+        } else if (solid instanceof Solid.Hollow walls) {
+            return box(walls.frame(), walls.size(), mirrored, wanted, thick);
+        } else if (solid instanceof Solid.Gable roof) {
+            return gable(roof, wanted, thick, mirrored);
+        } else if (solid instanceof Solid.Shed roof) {
+            return shed(roof, wanted, thick, mirrored);
+        } else if (solid instanceof Solid.Hip roof) {
+            return hip(roof, wanted, thick, mirrored);
+        } else if (solid instanceof Solid.Prism plan) {
+            return prism(plan, wanted, thick, mirrored);
+        } else {
+            throw Starlark.errorf("this shape has no faces to take: comp works on a scope, a box,"
                 + " a roof or something stood up from an outline, which offer %s", offered(solid));
-        };
+        }
     }
 
     private record Cut(int[] low, int[] size, int turns) {}

@@ -1024,55 +1024,8 @@ public final class Districts {
         return new SurfaceCell(DistrictReach.stance(level, cell).below(), Direction.UP);
     }
 
-    // The painted floor by column, for the set stance was last asked about on this thread: planning a district
-    // asks it for every cell of every lot it tries, and a scan of the whole set each time stalls the server.
-    private static final ThreadLocal<Map.Entry<Set<SurfaceCell>, Map<Cell, SurfaceCell>>> FLOOR_BY_COLUMN =
-        new ThreadLocal<>();
-
-    private static Optional<SurfaceCell> floorAt(Set<SurfaceCell> surfaces, Cell cell) {
-        var cached = FLOOR_BY_COLUMN.get();
-        Map<Cell, SurfaceCell> index;
-        if (cached != null && cached.getKey() == surfaces) {
-            index = cached.getValue();
-        } else {
-            index = new HashMap<>();
-            for (SurfaceCell surface : surfaces) {
-                if (surface.face() == Direction.UP) {
-                    index.merge(surface.column(), surface, (one, other) -> one.compareTo(other) <= 0 ? one : other);
-                }
-            }
-            FLOOR_BY_COLUMN.set(Map.entry(surfaces, index));
-        }
-        SurfaceCell own = index.get(cell);
-        // A set changed since it was indexed is read afresh.
-        if (own != null && !surfaces.contains(own)) {
-            FLOOR_BY_COLUMN.remove();
-            return floorAt(surfaces, cell);
-        }
-        return Optional.ofNullable(own);
-    }
-
-    /** Keep the painted floor if it still supports weight; find nearby footing for connections and changed ground. */
     public static BlockPos stance(ServerLevel level, Set<SurfaceCell> surfaces, Cell cell) {
-        var anchor = floorAt(surfaces, cell).or(() -> surfaces.stream().filter(surface -> surface.face() == Direction.UP)
-            .min(java.util.Comparator.comparingInt((SurfaceCell surface) -> surface.column().distance(cell))
-                .thenComparing(java.util.Comparator.naturalOrder())));
-        if (anchor.isEmpty()) {
-            return DistrictReach.stance(level, cell);
-        }
-        BlockPos at = new BlockPos(cell.x(), anchor.get().block().getY() + 1, cell.z());
-        if (anchor.get().column().equals(cell) && Footing.holdsAbove(level, at.below())) {
-            return at;
-        }
-        for (int distance = 0; distance <= SiteGround.MAX_FOUNDATION; distance++) {
-            for (int offset : new int[]{-distance, distance}) {
-                BlockPos candidate = at.offset(0, offset, 0);
-                if (Footing.withFeetAt(level, candidate)) {
-                    return candidate;
-                }
-            }
-        }
-        return at;
+        return SurfaceRoads.stance(level, surfaces, cell);
     }
 
     public static boolean occupied(ServerLevel level, Cell cell) {

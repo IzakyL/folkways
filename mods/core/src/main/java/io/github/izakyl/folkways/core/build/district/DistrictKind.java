@@ -192,11 +192,14 @@ public record DistrictKind(ResourceLocation id, Layer layer, Schema knobs, Face 
         var tag = new net.minecraft.nbt.CompoundTag();
         for (var entry : dictionary(value, "fixed").entrySet()) {
             String key = (String) entry.getKey();
-            switch (entry.getValue()) {
-                case Boolean flag -> tag.putBoolean(key, flag);
-                case StarlarkInt count -> tag.putInt(key, count.toInt(key));
-                case String text -> tag.putString(key, text);
-                default -> throw Starlark.errorf("fixed knob %s is a boolean, an integer or a string", key);
+            if (entry.getValue() instanceof Boolean flag) {
+                tag.putBoolean(key, flag);
+            } else if (entry.getValue() instanceof StarlarkInt count) {
+                tag.putInt(key, count.toInt(key));
+            } else if (entry.getValue() instanceof String text) {
+                tag.putString(key, text);
+            } else {
+                throw Starlark.errorf("fixed knob %s is a boolean, an integer or a string", key);
             }
         }
         return tag;

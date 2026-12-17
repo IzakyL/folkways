@@ -13,7 +13,7 @@ import io.github.izakyl.folkways.core.work.api.Joints;
 import io.github.izakyl.folkways.core.work.api.StructureCompat;
 import io.github.izakyl.folkways.core.work.api.Voxelizer;
 import io.github.izakyl.folkways.core.FolkwaysConfig;
-import io.github.izakyl.folkways.core.build.BlueprintUploads;
+import io.github.izakyl.folkways.core.build.BlueprintShelf;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigInteger;
@@ -402,7 +402,7 @@ public record Pattern(ResourceLocation id, Schema knobs, Face face, Set<String> 
             NbtIo.writeCompressed(DraftTemplate.of(draft,
                 SharedConstants.getCurrentVersion().getDataVersion().getVersion()), written);
             Drafting.checkTime();
-            return BlueprintUploads.fits(written.toByteArray());
+            return written.size() <= BlueprintShelf.MAX_UPLOAD_BYTES;
         } catch (IOException failed) {
             return false;
         }
