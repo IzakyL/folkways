@@ -5,24 +5,123 @@ sharedReplaceIn "FolkwaysVanillaConfig.java", '() -> "minecraft:",', ''
 sharedJava "person/walk/*.java"
 
 // WalkNodeEvaluator reads through the path region directly in 1.20.1.
-sharedReplaceIn "person/walk/ResidentNodeEvaluator.java", "net.minecraft.world.level.pathfinder.PathfindingContext", "net.minecraft.world.level.BlockGetter"
-sharedReplaceIn "person/walk/ResidentNodeEvaluator.java", "PathfindingContext context", "BlockGetter context"
-sharedReplaceIn "person/walk/ResidentNodeEvaluator.java", "currentContext.level()", "level"
-sharedReplaceIn "person/walk/ResidentNodeEvaluator.java", "context.level()", "context"
-sharedReplaceIn "person/walk/ResidentNodeEvaluator.java", "currentContext", "level"
-sharedReplaceIn "person/walk/ResidentNodeEvaluator.java", "getCachedPathType(x, y, z)", "getCachedBlockType(mob, x, y, z)"
-sharedReplaceIn "person/walk/ResidentNodeEvaluator.java", "getPathType(", "getBlockPathType("
-sharedReplaceIn "person/walk/ResidentNodeEvaluator.java", "pathfinder.PathType;", "pathfinder.BlockPathTypes;"
-sharedReplaceIn "person/walk/ResidentNodeEvaluator.java", "PathType ", "BlockPathTypes "
-sharedReplaceIn "person/walk/ResidentNodeEvaluator.java", "PathType.", "BlockPathTypes."
-
-sharedReplaceIn "person/walk/OnFoot.java", "import io.github.izakyl.folkways.vanilla.damagecontrol.DamageControlContent;", ""
-sharedReplaceIn "person/walk/OnFoot.java", "import io.github.izakyl.folkways.vanilla.patrol.PatrolContent;", ""
-sharedReplaceIn "person/walk/OnFoot.java", "DamageControlContent.EXTINGUISHING", 'new ResourceLocation("folkways_vanilla", "extinguishing")'
-sharedReplaceIn "person/walk/OnFoot.java", "PatrolContent.VOCATION", 'new ResourceLocation("folkways_vanilla", "patrolling")'
+["person/walk/ResidentNodeEvaluator.java", "person/ride/HorseNavigation.java"].each { evaluator ->
+    sharedReplaceIn evaluator, "net.minecraft.world.level.pathfinder.PathfindingContext", "net.minecraft.world.level.BlockGetter"
+    sharedReplaceIn evaluator, "PathfindingContext context", "BlockGetter context"
+    sharedReplaceIn evaluator, "currentContext.level()", "level"
+    sharedReplaceIn evaluator, "context.level()", "context"
+    sharedReplaceIn evaluator, "currentContext", "level"
+    sharedReplaceIn evaluator, "getCachedPathType(x, y, z)", "getCachedBlockType(mob, x, y, z)"
+    sharedReplaceIn evaluator, "getPathType(", "getBlockPathType("
+    sharedReplaceIn evaluator, "pathfinder.PathType;", "pathfinder.BlockPathTypes;"
+    sharedReplaceIn evaluator, "PathType ", "BlockPathTypes "
+    sharedReplaceIn evaluator, "PathType.", "BlockPathTypes."
+}
 
 sharedReplaceIn "person/walk/*.java", "mob.getInBlockState()", "mob.level().getBlockState(mob.blockPosition())"
 sharedReplaceIn "person/walk/OpenDoorwayGoal.java", "import net.minecraft.sounds.SoundSource;",
     "import net.minecraft.sounds.SoundSource; import io.github.izakyl.folkways.core.mixin.FenceGateSounds;"
 sharedReplaceIn "person/walk/OpenDoorwayGoal.java", "gate.openSound", '((FenceGateSounds) gate).folkways$openSound()'
 sharedReplaceIn "person/walk/OpenDoorwayGoal.java", "gate.closeSound", '((FenceGateSounds) gate).folkways$closeSound()'
+
+fileTree(rootProject.file("../mods/vanilla/src/main/java/io/github/izakyl/folkways/vanilla/person")) {
+    include "**/*.java"
+    exclude "walk/**", "mixin/**", "PersonBody.java", "ResidentGeo*.java", "ResidentArmorRendering.java", "ResidentSkin*.java",
+        "ResidentMotion*.java", "ResidentRenderer.java", "ResidentWeaponPoses.java", "ResidentAnimation.java",
+        "CastLineRenderer.java", "CarriedDish.java", "look/*Molang.java", "look/ModelPacks.java"
+}.visit { entry ->
+    if (!entry.directory) sharedJava "person/${entry.relativePath}"
+}
+
+def resident = "person/ResidentEntity.java"
+sharedReplaceIn resident, "defineSynchedData(SynchedEntityData.Builder builder)", "defineSynchedData()"
+sharedReplaceIn resident, "super.defineSynchedData(builder);", "super.defineSynchedData();"
+sharedReplaceIn resident, "builder.define(", "entityData.define("
+sharedReplaceIn resident, "Attributes.BLOCK_INTERACTION_RANGE", "net.minecraftforge.common.ForgeMod.BLOCK_REACH.get()"
+sharedReplaceIn resident, "canBeLeashed()", "canBeLeashed(net.minecraft.world.entity.player.Player player)"
+sharedReplaceIn resident, "onAddedToLevel()", "onAddedToWorld()"
+sharedReplaceIn resident, "onRemovedFromLevel()", "onRemovedFromWorld()"
+sharedReplaceIn resident, "super.load(tag);", "super.load(tag); if (ForgeImmigration.hauling(this)) return;"
+sharedReplaceIn resident, "stopUsingItem();", "ForgeImmigration.forgetCargo(this); stopUsingItem();"
+sharedReplaceIn resident, "if (!hasActiveAttack() && weaponDrawn())", "if (!hasActiveAttack() && weaponDrawn() && !ForgeImmigration.hauling(this))"
+sharedReplaceIn resident, "dropCustomDeathLoot(ServerLevel level, DamageSource damageSource,", "dropCustomDeathLoot(DamageSource damageSource, int looting,"
+sharedReplaceIn resident, "dropCustomDeathLoot(level, damageSource,", "dropCustomDeathLoot(damageSource, looting,"
+sharedReplaceIn "person/**/*.java", "Math.clamp(", "net.minecraft.util.Mth.clamp("
+sharedReplaceIn "person/**/*.java", "ResourceLocation.withDefaultNamespace(", "new ResourceLocation("
+sharedReplaceIn "person/**/*.java", "player.registryAccess()", "player.level().registryAccess()"
+
+def plugin = "person/PersonPlugin.java"
+sharedReplaceIn plugin, "PersonBody.register(modBus);", ""
+sharedReplaceIn plugin, "modBus.addListener(PersonBody::createAttributes);", ""
+["Declaring", "Registering", "RegisteringUi"].each { type ->
+    sharedReplaceIn plugin, "modBus.addListener(${type}.class, event ->", "modBus.addListener((${type} event) ->"
+}
+["ServerStoppingEvent", "ServerStoppedEvent"].each { type ->
+    sharedReplaceIn plugin, "addListener(${type}.class, event ->", "addListener((${type} event) ->"
+}
+
+sharedReplaceIn resident, "projectile.getAllSupportedProjectiles(weapon)", "projectile.getAllSupportedProjectiles()"
+def parking = "person/ride/HorseParking.java"
+["cell", "entry.getValue()", "approach.getNode(i).asBlockPos()", "at"].each { point ->
+    sharedReplaceIn parking, "${point}.getBottomCenter()", "net.minecraft.world.phys.Vec3.atBottomCenterOf(${point})"
+}
+sharedReplaceIn "person/name/NamePool.java", "Codec.string(1, MAX_LENGTH)", "NameCodec.bounded(MAX_LENGTH)"
+sharedReplaceIn "person/fear/FearPresence.java", "DamageTypeTags.PANIC_CAUSES", "io.github.izakyl.folkways.core.combat.api.Panic.CAUSES"
+
+def living = "person/living/*.java"
+sharedReplaceIn living, "LivingDamageEvent.Post", "LivingDamageEvent"
+sharedReplaceIn living, "event.getNewDamage()", "event.getAmount()"
+sharedReplaceIn living, "MobSpawnType.EVENT, null)", "MobSpawnType.EVENT, null, null)"
+sharedReplaceIn living, ".nutrition()", ".getNutrition()"
+sharedReplaceIn living, ".saturationModifier(0.1F)", ".saturationMod(0.1F)"
+sharedReplaceIn living, "food.saturation()", "food.getNutrition() * food.getSaturationModifier() * 2"
+sharedReplaceIn living, "food.usingConvertsTo().map(ItemStack::copy)", "stack.getCraftingRemainingItem();"
+sharedReplaceIn living, ".orElseGet(stack::getCraftingRemainingItem);", ""
+sharedReplaceIn living, ", level.registryAccess())", ")"
+sharedReplaceIn living, "events.addFirst(", "events.add(0, "
+sharedReplaceIn living, "events.removeLast()", "events.remove(events.size() - 1)"
+sharedReplaceIn living, "net.minecraft.util.Mth.clamp(now - lastTick, 0, 200)", "Math.min(200L, Math.max(0L, now - lastTick))"
+sharedReplaceIn "person/living/client/MoodFaceParticle.java", "net.neoforged.fml.common.EventBusSubscriber", "net.minecraftforge.fml.common.Mod.EventBusSubscriber"
+def food = "person/living/FoodSafety.java"
+sharedReplaceIn food, "import net.minecraft.core.component.DataComponents;", ""
+sharedReplaceIn food, "import net.minecraft.world.item.component.SuspiciousStewEffects;", ""
+sharedReplaceIn food, "food.effects()", "food.getEffects()"
+sharedReplaceIn food, "anyMatch(effect ->", "anyMatch(pair ->"
+sharedReplaceIn food, "effect.probability()", "pair.getSecond()"
+sharedReplaceIn food, "effect.effect().getEffect().value()", "pair.getFirst().getEffect()"
+sharedReplaceIn food, "return stack.getOrDefault(DataComponents.SUSPICIOUS_STEW_EFFECTS, SuspiciousStewEffects.EMPTY)", "return StewEffects.safe(stack);"
+sharedReplaceIn food, ".effects().stream().noneMatch(effect -> effect.effect().value().getCategory() == MobEffectCategory.HARMFUL);", ""
+
+def looks = "person/look/*.java"
+def network = "io.github.izakyl.folkways.core.forge.net"
+[
+    "net.minecraft.network.codec.StreamCodec",
+    "net.minecraft.network.codec.ByteBufCodecs",
+    "net.minecraft.network.protocol.common.custom.CustomPacketPayload",
+    "net.neoforged.neoforge.network.PacketDistributor",
+    "net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent",
+    "net.neoforged.neoforge.network.handling.IPayloadContext"
+].each { name ->
+    sharedReplaceIn looks, name, "${network}.${name.tokenize('.').last()}"
+}
+sharedReplaceIn looks, "RegistryFriendlyByteBuf", "FriendlyByteBuf"
+sharedReplaceIn looks, "StreamCodec<io.netty.buffer.ByteBuf, ResidentLook>", "StreamCodec<FriendlyByteBuf, ResidentLook>"
+sharedReplaceIn looks, "ByteBufCodecs.fromCodec(ResidentLook.CODEC)", "StreamCodec.of((buf, look) -> buf.writeJsonWithCodec(ResidentLook.CODEC, look), buf -> buf.readJsonWithCodec(ResidentLook.CODEC))"
+sharedReplaceIn looks, "player.connection.hasChannel(ModelLibraryPacket.TYPE)", "player.connection != null"
+sharedReplaceIn looks, "!player.connection.hasChannel(ModelAssetPacket.TYPE)", "player.connection == null"
+sharedReplaceIn looks, "net.neoforged.neoforgespi.language", "net.minecraftforge.forgespi.language"
+sharedReplaceIn looks, "Variant::codec", "variant -> variant.codec().codec()"
+sharedReplaceIn looks, "!bones.isEmpty()", "bones.size() > 0"
+sharedReplaceIn looks, "!kept.isEmpty()", "kept.size() > 0"
+sharedReplaceIn looks, "codec.parse(JsonOps.INSTANCE, parsed).getOrThrow()", "codec.parse(JsonOps.INSTANCE, parsed).getOrThrow(false, reason -> { throw new IllegalArgumentException(reason); })"
+sharedReplaceIn looks, "entries.getLast()", "entries.get(entries.size() - 1)"
+sharedReplaceIn looks, "new PathPackResources(info, root)", "new PathPackResources(info, root, true)"
+sharedReplaceIn looks, "import net.minecraft.server.packs.PackLocationInfo;", ""
+sharedReplaceIn looks, "Made(PackLocationInfo info)", "Made(String info)"
+sharedReplaceIn looks, "PackLocationInfo location()", "String packId()"
+sharedReplaceIn looks, "getPackVersion(PackType.CLIENT_RESOURCES), Optional.empty()", "getPackVersion(PackType.CLIENT_RESOURCES)"
+sharedReplaceIn looks, "x + width / 2f, y + height / 2f, scale,", "Math.round(x + width / 2f), Math.round(y + height / 2f + scale * wearer.getBbHeight() / 2f), Math.round(scale),"
+sharedReplaceIn looks, "new Vector3f(0f, wearer.getBbHeight() / 2f, 0f),", ""
+
+sharedJava "person/mixin/PathNavigationMixin.java"
+sharedReplaceIn "person/mixin/PathNavigationMixin.java", "vanilla.person.mixin", "vanilla.mixin"

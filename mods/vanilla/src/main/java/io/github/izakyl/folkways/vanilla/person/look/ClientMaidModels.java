@@ -14,12 +14,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackLocationInfo;
 import net.minecraft.server.packs.PackResources;
-import net.minecraft.server.packs.PackSelectionConfig;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.metadata.MetadataSectionSerializer;
 import net.minecraft.server.packs.metadata.pack.PackMetadataSection;
-import net.minecraft.server.packs.repository.Pack;
-import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.server.packs.resources.IoSupplier;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
@@ -46,26 +43,7 @@ public final class ClientMaidModels {
         if (event.getPackType() != PackType.CLIENT_RESOURCES || !ModList.get().isLoaded(MaidLooks.MOD)) {
             return;
         }
-        Pack pack = Pack.readMetaAndCreate(
-            new PackLocationInfo(PACK_ID, Component.translatable("folkways.models.maids"),
-                PackSource.BUILT_IN, Optional.empty()),
-            new Pack.ResourcesSupplier() {
-                @Override
-                public PackResources openPrimary(PackLocationInfo info) {
-                    return new Made(info);
-                }
-
-                @Override
-                public PackResources openFull(PackLocationInfo info, Pack.Metadata metadata) {
-                    invalidate();
-                    return new Made(info);
-                }
-            },
-            PackType.CLIENT_RESOURCES,
-            new PackSelectionConfig(true, Pack.Position.TOP, false));
-        if (pack != null) {
-            event.addRepositorySource(consumer -> consumer.accept(pack));
-        }
+        ModelPacks.add(event, PACK_ID, "folkways.models.maids", Made::new, ClientMaidModels::invalidate);
     }
 
     // Kept only as long as memory allows: the files are asked for at each resource reload and not between.

@@ -17,10 +17,8 @@ final class Immigration implements Admission {
 
     @Override
     public Optional<Endorsed> answer(Endorsement asked) {
-        return Optional.of(switch (asked) {
-            case Endorsement.Called called -> admit(called);
-            case Endorsement.Pointed pointed -> dismiss(pointed);
-        });
+        return Optional.of(asked instanceof Endorsement.Called called
+            ? admit(called) : dismiss((Endorsement.Pointed) asked));
     }
 
     private static Endorsed dismiss(Endorsement.Pointed pointed) {

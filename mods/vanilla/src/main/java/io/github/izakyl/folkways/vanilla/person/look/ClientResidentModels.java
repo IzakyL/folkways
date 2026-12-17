@@ -15,14 +15,8 @@ import java.util.Set;
 import java.util.stream.Stream;
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
-import net.minecraft.server.packs.PackLocationInfo;
-import net.minecraft.server.packs.PackResources;
-import net.minecraft.server.packs.PackSelectionConfig;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.PathPackResources;
-import net.minecraft.server.packs.repository.Pack;
-import net.minecraft.server.packs.repository.PackSource;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import net.neoforged.fml.loading.FMLPaths;
@@ -61,25 +55,7 @@ public final class ClientResidentModels {
         if (!writeMetadata(root)) {
             return;
         }
-        Pack pack = Pack.readMetaAndCreate(
-            new PackLocationInfo(PACK_ID, Component.translatable("folkways.models.pack"),
-                PackSource.BUILT_IN, Optional.empty()),
-            new Pack.ResourcesSupplier() {
-                @Override
-                public PackResources openPrimary(PackLocationInfo info) {
-                    return new PathPackResources(info, root);
-                }
-
-                @Override
-                public PackResources openFull(PackLocationInfo info, Pack.Metadata metadata) {
-                    return new PathPackResources(info, root);
-                }
-            },
-            PackType.CLIENT_RESOURCES,
-            new PackSelectionConfig(true, Pack.Position.TOP, false));
-        if (pack != null) {
-            event.addRepositorySource(consumer -> consumer.accept(pack));
-        }
+        ModelPacks.add(event, PACK_ID, "folkways.models.pack", info -> new PathPackResources(info, root), () -> { });
     }
 
     public static void handleLibrary(ModelLibraryPacket packet) {

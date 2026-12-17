@@ -11,23 +11,26 @@ import io.github.izakyl.folkways.core.resident.api.Stake;
 import io.github.izakyl.folkways.core.travel.api.Passages;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
-import io.github.izakyl.folkways.vanilla.person.walk.BreathingPresence;
-import io.github.izakyl.folkways.vanilla.person.walk.Walking;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EntityType;
+import net.minecraftforge.registries.RegistryObject;
 
 public final class PersonBody {
     public static final ResourceLocation ID = new ResourceLocation(FolkwaysVanillaMod.ID, "resident");
+
+    public static final RegistryObject<EntityType<ResidentEntity>> RESIDENT = FolkwaysVanillaMod.RESIDENT;
 
     private PersonBody() {
     }
 
     public static void declare(Declaring declaring) {
-        declaring.locomotion(Walking.INSTANCE);
-        BreathingPresence.declare(declaring);
         Map<Stake, Participation> rows = new LinkedHashMap<>(Commands.rows());
-        rows.put(Stake.urge(BreathingPresence.ID), Participation.ALWAYS);
+        for (String urge : List.of("living", "fear", "breathing", "patrol", "sentry_posts", "damage_control")) {
+            rows.put(Stake.urge(new ResourceLocation(FolkwaysVanillaMod.ID, urge)), Participation.ALWAYS);
+        }
         declaring.residentKind(ResidentKind.growing(ID, Locomotions.named(Locomotions.WALKING))
             .taking(rows).withWorkDefaults());
     }
