@@ -23,7 +23,8 @@ public final class Placards {
     /**
      * What is noted of a thing of the colony's at its site: the card it wears while building, {@code build}, and the
      * one it wears while it is worked, {@code control}, each its card's information on that side; empty when that
-     * side tells nothing. A facility's note says where its card stands, {@code at}, in the level's storage
+     * side tells nothing except that a control mark with no readings still shows the facility's name.
+     * A facility's note says where its card stands, {@code at}, in the level's storage
      * coordinates; a zone's and a path's stand where their cards always have. One that {@code warns} says what is
      * wrong with it, and is worn in the player's own eyes too.
      */
