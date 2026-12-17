@@ -79,6 +79,14 @@ public final class UnitOrders {
             return FacilityOrders.crew(player, colony, request);
         }
         var group = UnitGroups.of(colony).group(request.unit());
+        if (request.operation() == UnitRequest.Operation.DISBAND) {
+            var selected = SelectionOrders.route(player, colony.id(), request.residents());
+            if (selected.isEmpty() || !selected.get().id().equals(request.unit())) {
+                return Vehicles.Result.refused("unauthorized");
+            }
+            UnitGroups.of(colony).dissolve(selected.get());
+            return Vehicles.Result.success();
+        }
         if (request.operation() == UnitRequest.Operation.LAUNCH) {
             var ready = launchers(player, colony, group.orElseThrow());
             if (ready.isEmpty()) return Vehicles.Result.refused("unavailable");
@@ -91,7 +99,7 @@ public final class UnitOrders {
         }
         if (request.operation() == UnitRequest.Operation.LOOT) {
             var corners = request.order().points();
-            if (group.isEmpty() || !group.get().members().containsAll(request.residents())
+            if (request.residents().isEmpty()
                     || request.order().target().isPresent() || corners.size() != 2
                     || corners.stream().anyMatch(point -> !FacilityOrders.loaded(player.serverLevel(), point))) {
                 return Vehicles.Result.refused("unavailable");
@@ -197,7 +205,7 @@ public final class UnitOrders {
                 yield Vehicles.Result.success();
             }
             case ROSTER -> Vehicles.Result.success();
-            case LAUNCH, LOOT, PROFILE_SAVE, PROFILE_DELETE, PROFILE_BIND, FACILITY_RUN, FACILITY_TOGGLE, FACILITY_TARGET,
+            case DISBAND, LAUNCH, LOOT, PROFILE_SAVE, PROFILE_DELETE, PROFILE_BIND, FACILITY_RUN, FACILITY_TOGGLE, FACILITY_TARGET,
                 FACILITY_PARAMETER, FACILITY_CHOICE ->
                 Vehicles.Result.refused("unavailable");
         };
@@ -258,8 +266,11 @@ public final class UnitOrders {
         }
         residents.stream().map(resident -> UnitGroups.of(colony).ofResident(resident.id()))
             .flatMap(Optional::stream).distinct()
-            .filter(group -> group.aboard().isEmpty())
             .forEach(group -> {
+                boolean launchable = !launchers(player, colony, group).isEmpty();
+                if (!group.aboard().isEmpty() && !launchable) {
+                    return;
+                }
                 var people = group.members().stream().map(id -> player.serverLevel().getEntity(id))
                     .filter(Objects::nonNull).flatMap(entity -> Bodies.of(entity).stream()).toList();
                 var position = people.isEmpty() ? WorldSpaces.at(player) : WorldSpaces.at(people.getFirst().mob());
@@ -277,7 +288,7 @@ public final class UnitOrders {
                         people.stream().mapToDouble(body -> body.mob().getMaxHealth()).sum(),
                         0, 0, Map.of(), "folkways.rts.phase."
                             + group.phase().name().toLowerCase(java.util.Locale.ROOT)), weapons, rules, Optional.empty(), false,
-                        Vehicles.Altitude.DEFAULT, Optional.empty(), false, !launchers(player, colony, group).isEmpty()));
+                        Vehicles.Altitude.DEFAULT, Optional.empty(), false, launchable));
             });
         // Owned hulls remain available at distance; unowned hulls are restricted to actual entity tracking.
         for (Entity entity : player.serverLevel().getAllEntities()) {

@@ -69,16 +69,7 @@ public final class CombatSelectionOwnership {
         }
 
         public void release(UUID resident) {
-            // A newer group, a new point route on this group, or a book-page deployment owns its
-            // own controls.
-            if (current(resident)) {
-                // remove closes only this group's actual handle, whose identity cannot cancel an
-                // individual replacement.
-                group.remove(resident);
-                if (group.members().isEmpty()) {
-                    UnitGroups.of(colony).dissolve(group);
-                }
-            }
+            // The squad owns its orders independently of selection and shortcut leases.
         }
     }
 
@@ -208,6 +199,10 @@ public final class CombatSelectionOwnership {
             : Set.copyOf(context.selection);
         Set<UUID> next = group.equals(requested) ? Set.of() : requested;
         if (!group.equals(next)) {
+            if (slot == PLAYER_GROUP && !next.isEmpty()) {
+                // Escort orders take over from this selection's previous squad order.
+                UnitGroups.of(colony).form(next.stream().map(context.bodies::get).toList()).release();
+            }
             group.clear();
             group.addAll(next);
             if (slot == PLAYER_GROUP) {
@@ -363,7 +358,7 @@ public final class CombatSelectionOwnership {
         requireThread();
         prune();
         Context context = contexts.get(player.getUUID());
-        UUID command = group.commandId().orElseThrow(() -> new IllegalArgumentException("not an active group command"));
+        UUID command = group.commandId().orElse(null);
         if (context == null
             || !authorized(player)
             || !valid(context)
@@ -378,11 +373,15 @@ public final class CombatSelectionOwnership {
                     .isEmpty())) {
             throw new IllegalArgumentException("RTS group is not controlled by this session");
         }
-        TrackedControl control = new GroupControl(group, command);
         if (context.groups.get(PLAYER_GROUP).removeAll(group.members())) {
             changed(player.getUUID());
         }
-        group.members().forEach(id -> context.controls.put(id, control));
+        if (command == null) {
+            group.members().forEach(context.controls::remove);
+        } else {
+            TrackedControl control = new GroupControl(group, command);
+            group.members().forEach(id -> context.controls.put(id, control));
+        }
         activate(context);
     }
 
@@ -555,7 +554,7 @@ public final class CombatSelectionOwnership {
         changed(context.player.getUUID());
     }
 
-    /** Following a passenger into the vehicle window must not disband their squad on deselection. */
+    /** Drop the on-foot input reference when following a passenger into the vehicle window. */
     public void passenger(UUID resident) {
         requireThread();
         Context context = contexts.get(owners.get(resident));
@@ -621,6 +620,12 @@ public final class CombatSelectionOwnership {
                     continue;
                 }
                 if (!valid(context)) {
+                    // Authority loss ends the tracked generation, preserving membership for the new keeper.
+                    context.controls.forEach((resident, control) -> {
+                        if (control instanceof GroupControl tracked && tracked.current(resident)) {
+                            tracked.group.release();
+                        }
+                    });
                     clear(player.getUUID());
                     continue;
                 }
@@ -706,13 +711,6 @@ public final class CombatSelectionOwnership {
                 }
                 try {
                     commands.validate(body, destination);
-                    UnitGroups groups = UnitGroups.of(colony);
-                    groups.ofResident(id).ifPresent(previous -> {
-                        previous.remove(id);
-                        if (previous.members().isEmpty()) {
-                            groups.dissolve(previous);
-                        }
-                    });
                     ResidentCommands.Order order = commands.guard(body, destination, facing).deliberateGuard();
                     context.controls.put(id, new PlayerGuard(commands, order));
                 } catch (IllegalArgumentException | IllegalStateException rejected) {

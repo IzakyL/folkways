@@ -128,8 +128,7 @@ final class UnitPanel implements UnitWindow.Panel {
                 default -> special(Vehicles.Action.valueOf(order.toUpperCase(Locale.ROOT)), host);
             });
         }
-        // A squad keeps settings of its own; a vehicle's come from its profile, picked in the crew group.
-        if (unit != null && unit.kind() == UnitSnapshot.Kind.SQUAD) {
+        if (!people.isEmpty() && !anyVehicle) {
             CommandButton loot = icon("loot", Items.CHEST, Component.translatable(KEY + "loot"),
                 Component.translatable(KEY + "loot.tip", UnitGroups.MAX_LOOT_SIDE));
             if (host.armed() == CombatController.Command.LOOT) {
@@ -137,6 +136,8 @@ final class UnitPanel implements UnitWindow.Panel {
             }
             act(loot, "loot", () -> host.arm(CombatController.Command.LOOT));
             movement.addChildren(loot);
+        }
+        if (unit != null && unit.kind() == UnitSnapshot.Kind.SQUAD) {
             CommandButton more = icon("details", Items.BOOK, Component.translatable(KEY + "details"),
                 Component.translatable(KEY + "details.tip"));
             if (owner.detailsOpen()) {
@@ -172,6 +173,12 @@ final class UnitPanel implements UnitWindow.Panel {
             }
         });
         seats.addChildren(board);
+        if (unit != null && unit.kind() == UnitSnapshot.Kind.SQUAD && people.equals(Set.copyOf(unit.members()))) {
+            CommandButton disband = icon("disband", Items.SHEARS, Component.translatable(KEY + "disband"),
+                Component.translatable(KEY + "disband.tip"));
+            act(disband, "disband", () -> owner.track(ClientUnits.disband(unit.id(), unit.members()), unit.id()));
+            seats.addChildren(disband);
+        }
         if (unit != null && unit.kind() == UnitSnapshot.Kind.SQUAD && unit.launchable()) {
             CommandButton launch = icon("launch", Items.FIREWORK_ROCKET, Component.translatable(KEY + "launch"),
                 Component.translatable(KEY + "launch.tip"));

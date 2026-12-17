@@ -831,9 +831,11 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         }
         var corners = List.of(WorldPos.of(minecraft.level, boxCorner), WorldPos.of(minecraft.level, hit.get()));
         if (armed == Command.LOOT) {
-            focus().filter(unit -> unit.kind() == UnitSnapshot.Kind.SQUAD).ifPresentOrElse(
-                squad -> window.track(ClientUnits.loot(squad.id(), List.copyOf(selected), corners), squad.id()),
-                () -> fail("folkways.rts.select_first"));
+            if (selected.isEmpty()) {
+                fail("folkways.rts.select_first");
+            } else {
+                window.track(ClientUnits.loot(List.copyOf(selected), corners), selected.iterator().next());
+            }
         } else {
             var pick = facilityPick;
             window.track(ClientUnits.targetFacility(pick.facility(), pick.index(), pick.target().routine(),
@@ -2029,8 +2031,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         }
         if (state.waiting() > 0
             && ("waiting_for_member".equals(state.phase())
-            || "reforming".equals(state.phase())
-            || "failed_waiting".equals(state.phase()))) {
+            || "reforming".equals(state.phase()))) {
             return Component.translatable("folkways.rts.status_waiting", summary, state.waiting());
         }
         return summary;
