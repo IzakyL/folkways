@@ -33,7 +33,8 @@ var pos = new BlockPos(1, -60, 1);
 var block = level.getBlockState(pos).getBlock();
 if (BuiltInRegistries.BLOCK.getKey(block).getNamespace().equals("sophisticatedbackpacks")) {
     var pack = level.getBlockEntity(pos);
-    pack.getClass().getMethod("setBackpack", ItemStack.class).invoke(pack, new ItemStack(block));
+    var item = BuiltInRegistries.ITEM.get(BuiltInRegistries.BLOCK.getKey(block));
+    pack.getClass().getMethod("setBackpack", ItemStack.class).invoke(pack, new ItemStack(item));
 }
 var port = StoreAccess.at(level, pos).orElseThrow();
 if (!(port instanceof CellPort)) {
