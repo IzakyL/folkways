@@ -68,3 +68,25 @@ sophisticatedcore = { target = ["client", "server"] }
 [profile.storage_backpacks.mods]
 sophisticatedbackpacks = { target = ["client", "server"] }
 sophisticatedcore = { target = ["client", "server"] }
+
+[mods.astikorcartsredux]
+url = "https://cdn.modrinth.com/data/mnLFouB0/versions/I8Wr3Oid/astikorcartsredux-1.2.5.jar"
+sha512 = "f844b6992e87f1ca139ad1277cffa7c8f15a6523c536d16abc67b1fcca1663aea0572020f69ad0439b6834b6cda3d4bf72af72e40c54ed00ff5e8d420aaa662b"
+target = []
+
+[mods.modulargolems]
+url = "https://cdn.modrinth.com/data/gtGDlsAD/versions/RAtrfHCZ/modulargolems-2.7.9.jar"
+sha512 = "46f9052b27676e58e5b0fe354a738fd28cd75f3b86ccee9631fa5855acd16dce3881066f4f0e04de69da0ce292d32052846b3aa1c352f59e92313b184b9c99fa"
+target = []
+
+[mods.l2library]
+url = "https://cdn.modrinth.com/data/4Vh3BQ3F/versions/YAcKaSOm/l2library-2.5.8.jar"
+sha512 = "2311fc390cb73c18e59cc92f1f92c2cb1c0b5103c5360597166b0e852f8bbe286737dfb3b977d25dc51cc88b268065950f13f2818b466124aba31fdf8cd7235a"
+target = []
+
+[profile.carts.mods]
+astikorcartsredux = { target = ["server", "client"] }
+
+[profile.golems.mods]
+modulargolems = { target = ["server", "client"] }
+l2library = { target = ["server", "client"] }
