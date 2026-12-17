@@ -1,5 +1,6 @@
 apply from: rootProject.file("jpimini.gradle")
 apply from: rootProject.file("network.gradle")
+legacyForge.addModdingDependenciesTo sourceSets.test
 
 apply from: "sandbox.gradle"
 
