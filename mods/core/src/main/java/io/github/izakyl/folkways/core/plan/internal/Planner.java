@@ -88,60 +88,65 @@ public final class Planner {
         boolean retry = false;
         Map<UUID, UUID> touring = null;
         for (Message message : inbox) {
-            switch (message) {
-                case Message.Submitted(var owner, var work) -> weaver.submit(owner, work);
-                case Message.Withdrawn(var owner, UUID node) -> weaver.withdraw(owner, node);
-                case Message.NotReady(UUID node, long readyAt) -> {
-                    if (weaver.contains(node) && !inHand.containsValue(node)) {
-                        readyTimes.put(node, readyAt);
-                    }
+            if (message instanceof Message.Submitted submitted) {
+                weaver.submit(submitted.owner(), submitted.work());
+            } else if (message instanceof Message.Withdrawn withdrawn) {
+                weaver.withdraw(withdrawn.owner(), withdrawn.node());
+            } else if (message instanceof Message.NotReady notReady) {
+                UUID node = notReady.node();
+                if (weaver.contains(node) && !inHand.containsValue(node)) {
+                    readyTimes.put(node, notReady.readyAt());
                 }
-                case Message.Ready(UUID node) -> readyTimes.remove(node);
-                case Message.Started(UUID node, UUID resident) -> {
-                    readyTimes.remove(node);
-                    inHand.put(resident, node);
-                    weaver.heldBy(node, resident, false);
-                }
-                case Message.Finished(UUID node) -> {
-                    readyTimes.remove(node);
-                    UUID worker = inHand.entrySet().stream().filter(held -> node.equals(held.getValue()))
-                        .map(Map.Entry::getKey).findFirst().orElse(null);
-                    letGo(node);
-                    if (worker == null) {
-                        if (touring == null) {
-                            touring = new HashMap<>();
-                            for (Tour tour : tours.values()) {
-                                for (UUID planned : tour.nodes()) {
-                                    touring.put(planned, tour.resident());
-                                }
+            } else if (message instanceof Message.Ready ready) {
+                readyTimes.remove(ready.node());
+            } else if (message instanceof Message.Started starting) {
+                UUID resident = starting.resident();
+                UUID node = starting.node();
+                readyTimes.remove(node);
+                inHand.put(resident, node);
+                weaver.heldBy(node, resident, false);
+            } else if (message instanceof Message.Finished finished) {
+                UUID node = finished.node();
+                readyTimes.remove(node);
+                UUID worker = inHand.entrySet().stream().filter(held -> node.equals(held.getValue()))
+                    .map(Map.Entry::getKey).findFirst().orElse(null);
+                letGo(node);
+                if (worker == null) {
+                    if (touring == null) {
+                        touring = new HashMap<>();
+                        for (Tour tour : tours.values()) {
+                            for (UUID planned : tour.nodes()) {
+                                touring.put(planned, tour.resident());
                             }
                         }
-                        worker = touring.get(node);
                     }
-                    if (worker != null) {
-                        weaver.heldBy(node, worker, true);
-                    }
-                    cooldowns.behind(node).ifPresent(cooldowns::succeeded);
-                    weaver.finished(node);
+                    worker = touring.get(node);
                 }
-                case Message.Failed(UUID node, var why) -> {
-                    readyTimes.remove(node);
-                    letGo(node);
-                    cooldowns.behind(node).ifPresent(cooldowns::failed);
-                    weaver.failed(node, why);
+                if (worker != null) {
+                    weaver.heldBy(node, worker, true);
                 }
-                case Message.Released(UUID node) -> {
-                    letGo(node);
-                    weaver.released(node);
-                }
-                case Message.Left(UUID resident) -> {
-                    inHand.remove(resident);
-                    weaver.left(resident);
-                }
-                case Message.Idle(UUID resident) -> weaver.stow(resident);
-                case Message.PackBusy(UUID resident) -> weaver.stow(resident);
-                case Message.Offered ignored -> retry = true;
-                case Message.Answered ignored -> retry = true;
+                cooldowns.behind(node).ifPresent(cooldowns::succeeded);
+                weaver.finished(node);
+            } else if (message instanceof Message.Failed failed) {
+                UUID node = failed.node();
+                readyTimes.remove(node);
+                letGo(node);
+                cooldowns.behind(node).ifPresent(cooldowns::failed);
+                weaver.failed(node, failed.why());
+            } else if (message instanceof Message.Released released) {
+                UUID node = released.node();
+                letGo(node);
+                weaver.released(node);
+            } else if (message instanceof Message.Left left) {
+                UUID resident = left.resident();
+                inHand.remove(resident);
+                weaver.left(resident);
+            } else if (message instanceof Message.Idle idle) {
+                weaver.stow(idle.resident());
+            } else if (message instanceof Message.PackBusy packBusy) {
+                weaver.stow(packBusy.resident());
+            } else if (message instanceof Message.Offered || message instanceof Message.Answered) {
+                retry = true;
             }
         }
         // A withdrawn request can remove its running dependencies without a Finished message.

@@ -218,11 +218,10 @@ final class Routing implements Refinement {
             }
             result = part;
         }
-        return switch (result) {
-            case TransportEstimate.Best best -> OptionalLong.of(best.route().cost());
-            case TransportEstimate.Pending ignored -> OptionalLong.empty();
-            case TransportEstimate.Unreachable ignored -> OptionalLong.of(Costs.UNREACHABLE);
-        };
+        if (result instanceof TransportEstimate.Best best) {
+            return OptionalLong.of(best.route().cost());
+        }
+        return result instanceof TransportEstimate.Pending ? OptionalLong.empty() : OptionalLong.of(Costs.UNREACHABLE);
     }
 
     private long expand(Transfer transfer, Plan plan) {
@@ -342,7 +341,7 @@ final class Routing implements Refinement {
             }
             current = leg.output;
         }
-        return legs.getLast().quote().mode().equals(DirectTransport.ID) || finish(current, transfer, plan);
+        return legs.get(legs.size() - 1).quote().mode().equals(DirectTransport.ID) || finish(current, transfer, plan);
     }
 
     private static boolean stale(Plan plan, TransportEstimate.Route chosen, TransportEstimate.Leg step) {
@@ -441,32 +440,34 @@ final class Routing implements Refinement {
     }
 
     private static TransportEndpoint source(From from, Plan plan) {
-        return switch (from) {
-            case From.Stocked stocked -> endpoint("source", stocked.where().pos(), plan.around(stocked.where()),
+        if (from instanceof From.Stocked stocked) {
+            return endpoint("source", stocked.where().pos(), plan.around(stocked.where()),
                 TransportEndpoint.Form.INVENTORY);
-            case From.LeftBy left -> endpoint("source", left.out().pos(), plan.around(left.out()),
-                TransportEndpoint.Form.INVENTORY);
-            case From.Made made -> plan.putsInto(made.maker()).isEmpty()
+        }
+        if (from instanceof From.LeftBy left) {
+            return endpoint("source", left.out().pos(), plan.around(left.out()), TransportEndpoint.Form.INVENTORY);
+        }
+        if (from instanceof From.Made made) {
+            return plan.putsInto(made.maker()).isEmpty()
                 ? endpoint("source", plan.node(made.maker()).spec().site().where(), plan.stands(made.maker()),
                     TransportEndpoint.Form.PACK)
                 : endpoint("source", plan.putsInto(made.maker()).getFirst().pos(),
                     plan.around(plan.putsInto(made.maker()).getFirst()), TransportEndpoint.Form.INVENTORY);
-            case From.Carried carried -> {
-                var hand = plan.crew().hands().stream().filter(one -> one.id().equals(carried.hand()))
-                    .findFirst().orElseThrow();
-                yield endpoint("source", hand.at(), Set.of(new Stand(hand.at())), TransportEndpoint.Form.PACK);
-            }
-        };
+        }
+        From.Carried carried = (From.Carried) from;
+        var hand = plan.crew().hands().stream().filter(one -> one.id().equals(carried.hand()))
+            .findFirst().orElseThrow();
+        return endpoint("source", hand.at(), Set.of(new Stand(hand.at())), TransportEndpoint.Form.PACK);
     }
 
     private static TransportEndpoint destination(To to, Plan plan) {
-        return switch (to) {
-            case To.Stored stored -> endpoint("destination", stored.into().pos(), plan.putting(stored.into()),
+        if (to instanceof To.Stored stored) {
+            return endpoint("destination", stored.into().pos(), plan.putting(stored.into()),
                 TransportEndpoint.Form.INVENTORY);
-            case To.Feeding feeding -> endpoint("destination",
-                plan.node(feeding.edge().consumer()).spec().site().where(), plan.stands(feeding.edge().consumer()),
-                TransportEndpoint.Form.PACK);
-        };
+        }
+        To.Feeding feeding = (To.Feeding) to;
+        return endpoint("destination", plan.node(feeding.edge().consumer()).spec().site().where(),
+            plan.stands(feeding.edge().consumer()), TransportEndpoint.Form.PACK);
     }
 
     private long carry(Transfer transfer, Plan plan) {
@@ -701,7 +702,7 @@ final class Routing implements Refinement {
             Set<UUID> seen = new HashSet<>();
             List<UUID> pending = new ArrayList<>(List.of(made.maker()));
             while (!pending.isEmpty()) {
-                UUID at = pending.removeLast();
+                UUID at = pending.remove(pending.size() - 1);
                 if (seen.add(at)) {
                     pending.addAll(after.getOrDefault(at, Set.of()));
                 }

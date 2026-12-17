@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.plan.internal;
 
+import com.google.common.collect.Iterables;
 import io.github.izakyl.folkways.core.FolkwaysConfig;
 import io.github.izakyl.folkways.core.facility.api.Operators;
 import io.github.izakyl.folkways.core.inventory.api.Stash;
@@ -397,7 +398,7 @@ public final class Weaver {
             if (nodes.containsKey(edge.consumer())) {
                 long left = deliverBooked(edge, finished.getValue());
                 if (left > 0) {
-                    reopened.addFirst(edge.covering(left));
+                    reopened.add(0, edge.covering(left));
                 }
             }
         }
@@ -451,8 +452,9 @@ public final class Weaver {
 
     private void rollBack() {
         LOGGER.warn("rolling back {} growths of a weave that did not finish", madeNow.size());
-        for (Expansion grown : List.copyOf(madeNow).reversed()) {
-            undo(grown, Ending.DROPPED);
+        List<Expansion> snapshot = List.copyOf(madeNow);
+        for (int index = snapshot.size() - 1; index >= 0; index--) {
+            undo(snapshot.get(index), Ending.DROPPED);
         }
         madeNow.clear();
     }
@@ -792,14 +794,19 @@ public final class Weaver {
     }
 
     private static Optional<RefusalKind> told(Why why) {
-        return switch (why) {
-            case Why.NoSource ignored -> Optional.of(LaborRefusal.NO_SOURCE);
-            case Why.NoRoom ignored -> Optional.of(LaborRefusal.NO_ROOM_FOR);
-            case Why.NoWay ignored -> Optional.of(LaborRefusal.NO_WAY_FOR);
-            case Why.NoHand ignored -> Optional.of(LaborRefusal.NO_ONE_MAKES);
-            case Why.Turned ignored -> Optional.empty();
-            case Why.Cooling ignored -> Optional.empty();
-        };
+        if (why instanceof Why.NoSource) {
+            return Optional.of(LaborRefusal.NO_SOURCE);
+        }
+        if (why instanceof Why.NoRoom) {
+            return Optional.of(LaborRefusal.NO_ROOM_FOR);
+        }
+        if (why instanceof Why.NoWay) {
+            return Optional.of(LaborRefusal.NO_WAY_FOR);
+        }
+        if (why instanceof Why.NoHand) {
+            return Optional.of(LaborRefusal.NO_ONE_MAKES);
+        }
+        return Optional.empty();
     }
 
     // Where a stall is told: the asked work itself when the key is an ask, else the standing node the edge feeds. A
@@ -895,9 +902,11 @@ public final class Weaver {
             }
         }
         for (Claim put : grown.claims) {
-            if (!put.owner().equals(carrier) || !(put.on() instanceof Resource.Space(Stash where, ItemSpec spec))) {
+            if (!put.owner().equals(carrier) || !(put.on() instanceof Resource.Space space)) {
                 continue;
             }
+            Stash where = space.where();
+            ItemSpec spec = space.spec();
             long left = put.amount();
             for (Claim draw : grown.claims) {
                 if (left > 0 && next.contains(draw.owner()) && draw.on().equals(new Resource.Lot(where, spec))) {
@@ -1036,7 +1045,7 @@ public final class Weaver {
     private void repair() {
         List<Edge> resting = new ArrayList<>();
         while (!reopened.isEmpty()) {
-            Edge edge = reopened.removeFirst();
+            Edge edge = reopened.remove(0);
             if (!nodes.containsKey(edge.consumer())) {
                 continue;
             }
@@ -1045,13 +1054,14 @@ public final class Weaver {
             if (fill(edge) > 0) {
                 List<Gap> gaps = List.copyOf(noted.subList(mark, noted.size()));
                 PoolClaims pool = grownBy.get(edge.consumer()).pool;
-                if (pool == null && noted.getLast().why() instanceof Why.Cooling) {
+                Why reason = noted.get(noted.size() - 1).why();
+                if (pool == null && reason instanceof Why.Cooling) {
                     gapsOf.put(edge.id(), gaps);
                     resting.add(edge);
                     continue;
                 }
                 endedGaps.addAll(gaps);
-                RefusalKind why = told(noted.getLast().why()).orElse(LaborRefusal.NO_SOURCE);
+                RefusalKind why = told(reason).orElse(LaborRefusal.NO_SOURCE);
                 lose(edge.consumer(), pool == null ? Ending.DROPPED : new Ending.Failed(edge.consumer(), why));
             }
         }
@@ -1127,7 +1137,7 @@ public final class Weaver {
                 remember(work);
                 var gaps = List.copyOf(noted.subList(mark, noted.size()));
                 if (grown.pool != null) {
-                    Gap gap = gaps.isEmpty() ? null : gaps.getLast();
+                    Gap gap = gaps.isEmpty() ? null : gaps.get(gaps.size() - 1);
                     RefusalKind why = told(gap == null ? lastWhy : gap.why()).orElse(LaborRefusal.NO_SOURCE);
                     var failure = new Ending.Failed(gap == null ? id : gap.consumer(), why);
                     going.add(new Gone(goal.nodes().getFirst(), failure));
@@ -1253,8 +1263,8 @@ public final class Weaver {
         }
         if (left > 0 && !restoring && joinable(edge.spec())) {
             List<Source> ranked = sources(edge, left, whole);
-            if (!ranked.isEmpty() && ranked.getFirst() instanceof Source.Offered(Costs.Offer cheapest)) {
-                left -= joined(edge, cheapest, left);
+            if (!ranked.isEmpty() && ranked.getFirst() instanceof Source.Offered offered) {
+                left -= joined(edge, offered.offer(), left);
             } else {
                 joinsWent.merge(ranked.isEmpty() ? "no source" : "a lot is cheaper", 1, Integer::sum);
             }
@@ -1264,10 +1274,9 @@ public final class Weaver {
         while (left > 0 && grew) {
             grew = false;
             for (Source source : sources(edge, left, whole)) {
-                long got = switch (source) {
-                    case Source.Lot(Stock.Lot lot) -> fromStore(edge, lot, left);
-                    case Source.Offered(Costs.Offer offer) -> make(edge, left, List.of(), offer);
-                };
+                long got = source instanceof Source.Lot lot
+                    ? fromStore(edge, lot.lot(), left)
+                    : make(edge, left, List.of(), ((Source.Offered) source).offer());
                 if (got > 0) {
                     left -= got;
                     grew = true;
@@ -1342,8 +1351,8 @@ public final class Weaver {
             }
         }
         if (!groups.isEmpty()) {
-            ranked.replaceAll(one -> one.source() instanceof Source.Offered(Costs.Offer offer) && offer.from().alike()
-                ? new Ranked(one.source(), cheapest.get(offer.from().key()), one.kind(), one.plenty(), one.name(),
+            ranked.replaceAll(one -> one.source() instanceof Source.Offered offered && offered.offer().from().alike()
+                ? new Ranked(one.source(), cheapest.get(offered.offer().from().key()), one.kind(), one.plenty(), one.name(),
                     one.group(), one.byHand())
                 : one);
         }
@@ -1833,8 +1842,9 @@ public final class Weaver {
             }
             int mark = noted.size();
             if (!open(grown, edge.upstream())) {
-                madeShort = "inputs: " + (noted.size() > mark ? noted.getLast().spec().describe() + " x"
-                    + noted.getLast().count() + " " + noted.getLast().why() : lastWhy);
+                Gap gap = noted.size() > mark ? noted.get(noted.size() - 1) : null;
+                madeShort = "inputs: " + (gap == null ? lastWhy
+                    : gap.spec().describe() + " x" + gap.count() + " " + gap.why());
                 undo(grown, Ending.DROPPED);
                 return 0;
             }
@@ -2380,7 +2390,7 @@ public final class Weaver {
                         why = lastWhy;
                         break;
                     }
-                    UUID stow = grown.nodes.getLast();
+                    UUID stow = Iterables.getLast(grown.nodes);
                     if (before != null) {
                         grown.link(new Before(before, stow));
                     }
@@ -2779,19 +2789,16 @@ public final class Weaver {
     private List<Placement.Draw> drawsOf(UUID node) {
         List<Placement.Draw> draws = new ArrayList<>();
         for (Claim claim : claims.since(node, 0)) {
-            switch (claim.on()) {
-                case Resource.Transit(Stash where, ItemSpec spec) ->
-                    draws.add(new Placement.Draw(Optional.of(where), spec, claim.amount()));
-                case Resource.Lot(Stash where, ItemSpec spec) ->
-                    draws.add(new Placement.Draw(Optional.of(where), spec, claim.amount()));
-                case Resource.Cargo(UUID resident, ItemSpec spec) ->
-                    draws.add(new Placement.Draw(Optional.empty(), spec, claim.amount(), Optional.of(resident), Optional.empty()));
-                case Resource.Handed(UUID by, ItemSpec spec) ->
-                    draws.add(new Placement.Draw(Optional.empty(), spec, claim.amount(), Optional.empty(), Optional.of(by)));
-                case Resource.Transport ignored -> {
-                }
-                case Resource.Space space -> {
-                }
+            if (claim.on() instanceof Resource.Transit transit) {
+                draws.add(new Placement.Draw(Optional.of(transit.where()), transit.spec(), claim.amount()));
+            } else if (claim.on() instanceof Resource.Lot lot) {
+                draws.add(new Placement.Draw(Optional.of(lot.where()), lot.spec(), claim.amount()));
+            } else if (claim.on() instanceof Resource.Cargo cargo) {
+                draws.add(new Placement.Draw(Optional.empty(), cargo.spec(), claim.amount(),
+                    Optional.of(cargo.resident()), Optional.empty()));
+            } else if (claim.on() instanceof Resource.Handed handed) {
+                draws.add(new Placement.Draw(Optional.empty(), handed.spec(), claim.amount(),
+                    Optional.empty(), Optional.of(handed.by())));
             }
         }
         return draws;

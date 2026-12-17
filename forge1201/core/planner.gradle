@@ -1,22 +1,12 @@
-// Planner components that operate on inventory snapshots and work identifiers.
 sharedJava "solve/api/*.java"
-sharedJava "world/api/Realm.java"
-sharedJava "world/api/WorldPos.java"
-sharedJava "world/api/WorldSpaces.java"
-sharedJava "inventory/api/Stash.java"
-sharedJava "resident/api/RefusalKind.java"
-sharedJava "work/api/Amount.java"
-sharedJava "plan/api/Before.java"
-[
-    "Asks", "Bonds", "Choice", "Claim", "Claims", "Cooldowns", "Diagnosis", "Flow",
-    "PackLoad", "RefinementBudget", "Refused", "Resource", "Schedule", "Shortfall",
-    "Span", "Tour", "Unassigned", "Why"
-].each { name -> sharedJava "plan/internal/${name}.java" }
+sharedJava "plan/**/*.java"
+sharedReplace "recipe.value().getResultItem(level.registryAccess())", "recipe.getResultItem(level.registryAccess())"
 
 legacyForge.addModdingDependenciesTo sourceSets.test
 tasks.named("compileTestJava") {
     source(fileTree(rootProject.file("../mods/core/src/test/java")) {
         include "io/github/izakyl/folkways/core/solve/api/*.java"
         include "io/github/izakyl/folkways/core/plan/internal/ClaimsTest.java"
+        include "io/github/izakyl/folkways/core/plan/internal/PlannerTest.java"
     })
 }

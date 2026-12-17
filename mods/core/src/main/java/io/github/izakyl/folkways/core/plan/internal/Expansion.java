@@ -15,7 +15,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.SequencedSet;
 import java.util.Set;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -68,7 +67,7 @@ final class Expansion {
     // What the growth answers: the edge it feeds, or - with no edge - what was asked of the plan itself.
     final Edge serves;
     final UUID asked;
-    final SequencedSet<UUID> nodes = new LinkedHashSet<>();
+    final LinkedHashSet<UUID> nodes = new LinkedHashSet<>();
     final List<Before> links = new ArrayList<>();
     final List<Flow> flows = new ArrayList<>();
     final List<Set<UUID>> together = new ArrayList<>();

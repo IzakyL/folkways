@@ -130,10 +130,11 @@ public final class TransportEstimate {
                     complete = false;
                     continue;
                 }
-                if (!(answer instanceof QuoteResult.Available(TransportQuote trunk, boolean known))) {
+                if (!(answer instanceof QuoteResult.Available available)) {
                     continue;
                 }
-                complete &= known;
+                TransportQuote trunk = available.quote();
+                complete &= available.complete();
                 if (!trunk.mode().equals(offering.mode().id()) || !trunk.link().equals(link)
                         || !trunk.batch().equals(sent)) {
                     throw new IllegalArgumentException("quote does not answer this request");
@@ -191,9 +192,9 @@ public final class TransportEstimate {
                 if (answer instanceof QuoteResult.Unknown) {
                     return Carry.LATER;
                 }
-                if (answer instanceof QuoteResult.Available(TransportQuote quote, boolean known)
-                        && quote.covered() == batch.count()) {
-                    return new Carry(false, Optional.of(quote), known);
+                if (answer instanceof QuoteResult.Available available
+                        && available.quote().covered() == batch.count()) {
+                    return new Carry(false, Optional.of(available.quote()), available.complete());
                 }
                 return Carry.NONE;
             }

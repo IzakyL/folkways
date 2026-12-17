@@ -28,18 +28,22 @@ import net.minecraft.world.item.ItemStack;
 public final class Carry {
 
     public long lay(Transfer transfer, Laying plan) {
-        return switch (transfer.to()) {
-            case To.Feeding(Edge edge) -> switch (transfer.from()) {
-                case From.Stocked(Stash where) ->
-                    fromStash(plan, where, edge, transfer.goods(), transfer.count(), false);
-                case From.Made(UUID maker, long yield, boolean shared) ->
-                    fromMaker(plan, maker, yield, shared, edge, transfer.goods(), transfer.count());
-                case From.LeftBy(List<UUID> suppliers, Stash out) ->
-                    leftBy(plan, suppliers, out, edge, transfer.goods(), transfer.count());
-                case From.Carried(UUID hand, List<ItemStack> stacks) -> fromHand(plan, hand, stacks, edge.consumer());
-            };
-            case To.Stored(Stash into) -> stow(plan, transfer.from(), into);
-        };
+        From from = transfer.from();
+        if (transfer.to() instanceof To.Stored stored) {
+            return stow(plan, from, stored.into());
+        }
+        Edge edge = ((To.Feeding) transfer.to()).edge();
+        if (from instanceof From.Stocked stocked) {
+            return fromStash(plan, stocked.where(), edge, transfer.goods(), transfer.count(), false);
+        }
+        if (from instanceof From.Made made) {
+            return fromMaker(plan, made.maker(), made.yield(), made.shared(), edge, transfer.goods(), transfer.count());
+        }
+        if (from instanceof From.LeftBy left) {
+            return leftBy(plan, left.suppliers(), left.out(), edge, transfer.goods(), transfer.count());
+        }
+        From.Carried carried = (From.Carried) from;
+        return fromHand(plan, carried.hand(), carried.stacks(), edge.consumer());
     }
 
     // The consumer's work takes the goods it is fed out of the pack they came in, unless it is a receipt, which keeps
@@ -74,9 +78,11 @@ public final class Carry {
 
     // Carried goods put away into a store, by whoever carries them.
     private static long stow(Laying plan, From from, Stash into) {
-        if (!(from instanceof From.Carried(UUID hand, List<ItemStack> stacks))) {
+        if (!(from instanceof From.Carried carried)) {
             throw new IllegalArgumentException("only carried goods are put away: " + from);
         }
+        UUID hand = carried.hand();
+        List<ItemStack> stacks = carried.stacks();
         TransferNode put = TransferNode.at(Endpoint.pack(hand), Endpoint.store(into),
             new Manifest(stacks, List.of()), plan.putting(into)).orElseThrow();
         Laying.Mark mark = plan.mark();

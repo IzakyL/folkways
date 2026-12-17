@@ -140,7 +140,7 @@ final class Tours {
         }
 
         void resume(int now) {
-            Placed last = when.isEmpty() ? null : when.getLast();
+            Placed last = when.isEmpty() ? null : when.get(when.size() - 1);
             cursor = last == null ? hand.at() : last.at().cell();
             clock = Math.max(now, last == null ? 0 : last.finish());
             base = last == null ? hand.packCapacity() - hand.packCells() : last.base();
@@ -369,7 +369,8 @@ final class Tours {
             if (refused == null || laid.isEmpty() || !loaded(laid)) {
                 continue;
             }
-            for (UUID back : laid.reversed()) {
+            for (int index = laid.size() - 1; index >= 0; index--) {
+                UUID back = laid.get(index);
                 unsettle(seats.get(seatOf.get(back)), back);
                 laidNow.remove(back);
                 waiting.put(back, new Unassigned(back, refused.why(), id));
@@ -415,7 +416,8 @@ final class Tours {
     // walk. Work in a ring, which the order leaves for last, counts what is known of it by then.
     private Map<UUID, Long> hanging(List<UUID> order) {
         Map<UUID, Long> hanging = new HashMap<>(order.size() * 2);
-        for (UUID id : order.reversed()) {
+        for (int index = order.size() - 1; index >= 0; index--) {
+            UUID id = order.get(index);
             long longest = 0;
             for (UUID onward : weave.after(id)) {
                 longest = Math.max(longest, hanging.getOrDefault(onward, 0L));
@@ -1057,7 +1059,7 @@ final class Tours {
         // journey's origin must all follow the same, individually known way.
         for (WorldPos goal : goals.isEmpty() ? List.of(seat.cursor) : goals) {
             Faring exact = goals.size() <= 1 ? fare : travel(seat, node, List.of(goal));
-            if (!(exact instanceof Faring.Yes(Journey by))) {
+            if (!(exact instanceof Faring.Yes yes)) {
                 if (exact instanceof Faring.Later) {
                     why = worse(why, Unassigned.Reason.WAY_PENDING);
                     if (pending.isEmpty()) {
@@ -1066,6 +1068,7 @@ final class Tours {
                 }
                 continue;
             }
+            Journey by = yes.by();
             int there = seat.clock + ticks(by, seat.hand.pace());
             int start = Math.max(there, earliestAfter(node.id()));
             int finish = start + labor(seat, node, seat.hand.pace());
@@ -1082,7 +1085,7 @@ final class Tours {
     // Work that joins the work before it on the route shares that work's wind-up.
     private int labor(Seat seat, Vertex node, double pace) {
         return seat.route.isEmpty() ? work(node.node().spec(), pace)
-            : labor(weave.vertex(seat.route.getLast()), node, pace);
+            : labor(weave.vertex(seat.route.get(seat.route.size() - 1)), node, pace);
     }
 
     private int labor(Vertex done, Vertex node, double pace) {
@@ -1479,7 +1482,7 @@ final class Tours {
 
     private void strip(Seat seat, int from) {
         while (seat.route.size() > from) {
-            unsettle(seat, seat.route.getLast());
+            unsettle(seat, seat.route.get(seat.route.size() - 1));
         }
     }
 
