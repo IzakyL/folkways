@@ -1,0 +1,29 @@
+apply from: rootProject.file("jpimini.gradle")
+apply from: rootProject.file("network.gradle")
+
+apply from: "sandbox.gradle"
+
+sharedJava "tool/**/*.java"
+sharedJava "AssistantMod.java"
+sharedJava "net/*.java"
+["AskOffer", "AssistantClient", "AssistantModels", "AssistantPanel", "AssistantPreferences",
+ "AssistantSession", "AssistantSettings", "AssistantTranscript", "Composer", "SessionHistory", "ToolProxy"].each {
+    sharedJava "client/${it}.java"
+}
+sharedReplace "fml.common.EventBusSubscriber", "fml.common.Mod.EventBusSubscriber"
+sharedReplace 'row.get("component").getAsString(), registries', 'row.get("component").getAsString()'
+sharedReplace 'row.get("result").getAsString(), registries', 'row.get("result").getAsString()'
+sharedReplace "Component.Serializer.toJson(line, registries)", "Component.Serializer.toJson(line)"
+sharedReplace "Component.Serializer.toJson(result, registries)", "Component.Serializer.toJson(result)"
+sharedReplace "points.getLast()", "points.get(points.size() - 1)"
+sharedReplace "container.getChildren().getLast()", "container.getChildren().get(container.getChildren().size() - 1)"
+sharedReplace "content.addFirst(", "content.add(0, "
+
+sharedReplace "entity.saveWithFullMetadata(player.registryAccess())", "entity.saveWithFullMetadata()"
+sharedReplace "Component.Serializer.toJson(component, player.registryAccess())", "Component.Serializer.toJson(component)"
+sharedReplace "player.registryAccess()", "player.level().registryAccess()"
+sharedReplace "player.clientInformation().language()", "player.getLanguage()"
+sharedReplace "BlockPos.min(", "io.github.izakyl.folkways.core.build.BlockBounds.min("
+sharedReplace "BlockPos.max(", "io.github.izakyl.folkways.core.build.BlockBounds.max("
+sharedReplaceIn "net/ToolResponse.java", ".cast();", ";"
+sharedReplace "net.minecraft.network.codec.ByteBufCodecs", "io.github.izakyl.folkways.core.forge.net.ByteBufCodecs"

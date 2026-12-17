@@ -78,6 +78,8 @@
   "folkways.talk.settings.notice": "啟用後會自動把可見對話者的狀態傳送給為對話選擇的設定檔。",
   "folkways.talk.settings.base_url": "服務網址",
   "folkways.talk.settings.model": "模型",
+  "folkways.talk.settings.fallback": "AI 無法使用時顯示範本對話",
+  "folkways.talk.settings.wait": "AI 等候秒數",
   "folkways.talk.settings.concurrent": "最大同時請求數",
   "folkways.talk.settings.daily_cap": "每日請求上限",
   "folkways.talk.settings.api_key": "API 金鑰",

@@ -115,12 +115,14 @@ final class Places {
             if (boxes.size() >= MAX_BOXES) {
                 break;
             }
-            Optional<AABB> box = switch (element) {
-                case FacilityExtent.Block block -> world(level, block.pos().realm(), block.pos().cell(),
-                        block.pos().cell());
-                case FacilityExtent.Box bounds -> world(level, bounds.realm(), bounds.min(), bounds.max());
-                case FacilityExtent.Entity ignored -> Optional.empty();
-            };
+            Optional<AABB> box;
+            if (element instanceof FacilityExtent.Block block) {
+                box = world(level, block.pos().realm(), block.pos().cell(), block.pos().cell());
+            } else if (element instanceof FacilityExtent.Box bounds) {
+                box = world(level, bounds.realm(), bounds.min(), bounds.max());
+            } else {
+                continue;
+            }
             box.ifPresent(found -> {
                 JsonArray row = new JsonArray();
                 for (double value : new double[] {found.minX, found.minY, found.minZ, found.maxX, found.maxY,

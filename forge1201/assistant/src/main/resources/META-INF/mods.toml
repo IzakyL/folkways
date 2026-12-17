@@ -1,0 +1,41 @@
+modLoader = "javafml"
+loaderVersion = "[47,)"
+license = "MIT"
+issueTrackerURL = "https://github.com/IzakyL/folkways/issues"
+
+[[mods]]
+modId = "folkways_assistant"
+version = "${version}"
+displayName = "Folkways Assistant"
+displayURL = "https://github.com/IzakyL/folkways"
+description = "An in-game colony assistant for players."
+authors = "IzakyL"
+
+[[dependencies.folkways_assistant]]
+modId = "minecraft"
+mandatory = true
+versionRange = "[1.20.1]"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.folkways_assistant]]
+modId = "forge"
+mandatory = true
+versionRange = "[47.4.10,48)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.folkways_assistant]]
+modId = "folkways_core"
+mandatory = true
+reason = "The colony engine and screens used by this extension are provided by Folkways Core."
+versionRange = "[${version}]"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.folkways_assistant]]
+modId = "jpimini"
+mandatory = true
+versionRange = "[0.1.2,0.2.0)"
+ordering = "AFTER"
+side = "BOTH"

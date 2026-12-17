@@ -1,0 +1,2 @@
+sharedJava "front/api/read/Residents.java"
+sharedJava "colony/api/ColonyTopics.java"

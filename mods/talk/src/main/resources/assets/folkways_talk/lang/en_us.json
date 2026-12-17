@@ -78,6 +78,8 @@
   "folkways.talk.settings.notice": "Enabling AI automatically sends visible speakers’ state to the profile chosen for conversations.",
   "folkways.talk.settings.base_url": "Base URL",
   "folkways.talk.settings.model": "Model",
+  "folkways.talk.settings.fallback": "Use templates if AI is unavailable",
+  "folkways.talk.settings.wait": "AI timeout in seconds",
   "folkways.talk.settings.concurrent": "Maximum concurrent requests",
   "folkways.talk.settings.daily_cap": "Daily request cap",
   "folkways.talk.settings.api_key": "API key",

@@ -78,6 +78,8 @@
   "folkways.talk.settings.notice": "启用后会自动将可见对话者的状态发送给为对话选择的配置。",
   "folkways.talk.settings.base_url": "服务地址",
   "folkways.talk.settings.model": "模型",
+  "folkways.talk.settings.fallback": "AI 不可用时显示模板对话",
+  "folkways.talk.settings.wait": "AI 等待秒数",
   "folkways.talk.settings.concurrent": "最大并发请求数",
   "folkways.talk.settings.daily_cap": "每日请求上限",
   "folkways.talk.settings.api_key": "API 密钥",

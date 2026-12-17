@@ -183,11 +183,7 @@ final class MechanismReads {
             }
             checkScan(scope, request.scan());
             if (scope != null) {
-                WorldPos at = switch (request.input()) {
-                    case Probe.Input.Write write -> write.at();
-                    case Probe.Input.Redstone redstone -> redstone.at();
-                    case Probe.Input.Routine routine -> routine.facility().anchor();
-                };
+                WorldPos at = CalibrationTrace.control(request.input());
                 var level = request.scan().level();
                 require(WorldSpaces.storage(level, at).filter(pos -> scope.contains(level, pos)).isPresent());
             }
@@ -347,9 +343,10 @@ final class MechanismReads {
     private static JsonObject render(MechanismGraph graph, MechanismScan scan) {
         JsonObject data = new JsonObject();
         JsonObject space = new JsonObject();
-        switch (scan.realm()) {
-            case Realm.Dimension dimension -> space.addProperty("dimension", dimension.id().location().toString());
-            case Realm.Frame frame -> space.addProperty("structure", frame.structure().toString());
+        if (scan.realm() instanceof Realm.Dimension dimension) {
+            space.addProperty("dimension", dimension.id().location().toString());
+        } else if (scan.realm() instanceof Realm.Frame frame) {
+            space.addProperty("structure", frame.structure().toString());
         }
         data.add("space", space);
         var box = scan.box();
@@ -365,8 +362,8 @@ final class MechanismReads {
             row.addProperty("block", node.block().toString());
             BlockPos cell = node.at().cell();
             row.add("at", JSON.toJsonTree(List.of(cell.getX(), cell.getY(), cell.getZ())));
-            if (node.at().realm() instanceof Realm.Frame(UUID structure) && !(scan.realm() instanceof Realm.Frame)) {
-                row.addProperty("structure", structure.toString());
+            if (node.at().realm() instanceof Realm.Frame frame && !(scan.realm() instanceof Realm.Frame)) {
+                row.addProperty("structure", frame.structure().toString());
             }
             node.entity().ifPresent(id -> row.addProperty("entity", id.toString()));
             node.state().forEach((key, value) -> row.add(key, JSON.toJsonTree(value)));

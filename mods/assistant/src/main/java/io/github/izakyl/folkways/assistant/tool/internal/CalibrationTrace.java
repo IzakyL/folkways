@@ -125,6 +125,16 @@ final class CalibrationTrace {
         ToolNetwork.mark(player, mark.toString());
     }
 
+    static WorldPos control(Probe.Input input) {
+        if (input instanceof Probe.Input.Write write) {
+            return write.at();
+        }
+        if (input instanceof Probe.Input.Redstone redstone) {
+            return redstone.at();
+        }
+        return ((Probe.Input.Routine) input).facility().anchor();
+    }
+
     private static JsonObject probe(UUID id, Probe.Request request, String phase) {
         ServerLevel level = request.scan().level();
         JsonObject mark = new JsonObject();
@@ -132,11 +142,7 @@ final class CalibrationTrace {
         mark.addProperty("phase", phase);
         mark.addProperty("id", id.toString());
         mark.addProperty("dimension", level.dimension().location().toString());
-        WorldPos control = switch (request.input()) {
-            case Probe.Input.Write write -> write.at();
-            case Probe.Input.Redstone redstone -> redstone.at();
-            case Probe.Input.Routine routine -> routine.facility().anchor();
-        };
+        WorldPos control = control(request.input());
         at(level, control).ifPresent(at -> mark.add("control", at));
         return mark;
     }

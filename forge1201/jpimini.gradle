@@ -1,0 +1,17 @@
+repositories {
+    exclusiveContent {
+        forRepository { maven { url = "https://jitpack.io" } }
+        filter { includeGroup "com.github.IzakyL.jpi-mini" }
+    }
+}
+
+dependencies {
+    api project(":core")
+    jarJar(implementation("com.github.IzakyL.jpi-mini:jpi-mini-mc")) {
+        version {
+            strictly "[0.1.2,0.2.0)"
+            prefer "0.1.2"
+        }
+        transitive = false
+    }
+}
