@@ -54,7 +54,7 @@ public final class SquadDropTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 80)
-    public static void squadAndHoldOrderSurviveLaunchAndLanding(GameTestHelper helper) {
+    public static void squadReplacesOldHoldWithLandingDeployment(GameTestHelper helper) {
         var colony = colony(helper);
         var player = keeper(helper, colony);
         var rider = resident(helper, colony, 2);
@@ -75,12 +75,16 @@ public final class SquadDropTests {
             launcher.fire();
             helper.assertTrue(!pod.docked() && rider.getVehicle() == pod, "rider in flight");
             helper.assertTrue(groups.ofResident(rider.id()).orElseThrow() == squad, "squad in flight");
+            helper.assertTrue(squad.vehicles().contains(pod.getUUID()) && orders.current(rider.id()).isEmpty(),
+                "launch registers the pod and ends the old hold");
         });
         helper.runAtTickTime(40, () -> {
             helper.assertTrue(pod.landed() && rider.isAlive() && !rider.isPassenger(), "rider disembarked");
             helper.assertTrue(groups.ofResident(rider.id()).orElseThrow() == squad, "same squad on the ground");
-            helper.assertTrue(orders.current(rider.id()).orElseThrow() == hold && hold.destination().equals(slot),
-                "the original hold remains active");
+            var landing = orders.current(rider.id()).orElseThrow();
+            helper.assertTrue(squad.vehicles().isEmpty() && landing != hold
+                && landing.destination().cell().closerThan(rider.blockPosition(), 4),
+                "the squad takes a fresh position by the landing site");
             helper.succeed();
         });
     }
