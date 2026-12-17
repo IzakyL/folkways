@@ -340,19 +340,16 @@ public final class CreateMechanisms implements Mechanisms.Provider {
             return;
         }
         into.put("speed", round(kinetic.getSpeed()));
-        switch (kinetic) {
-            case LinearActuatorBlockEntity actuator -> {
-                into.put("offset", round(actuator.offset));
-                into.put("running", actuator.running);
-            }
-            case MechanicalBearingBlockEntity bearing -> {
-                into.put("angle", round(bearing.getInterpolatedAngle(0)));
-                into.put("running", bearing.isRunning());
-            }
-            case HandCrankBlockEntity crank -> into.put("turning", crank.inUse > 0);
-            case EncasedFanBlockEntity fan -> into.put("air_processing", CreateFans.processing(fan));
-            default -> {
-            }
+        if (kinetic instanceof LinearActuatorBlockEntity actuator) {
+            into.put("offset", round(actuator.offset));
+            into.put("running", actuator.running);
+        } else if (kinetic instanceof MechanicalBearingBlockEntity bearing) {
+            into.put("angle", round(bearing.getInterpolatedAngle(0)));
+            into.put("running", bearing.isRunning());
+        } else if (kinetic instanceof HandCrankBlockEntity crank) {
+            into.put("turning", crank.inUse > 0);
+        } else if (kinetic instanceof EncasedFanBlockEntity fan) {
+            into.put("air_processing", CreateFans.processing(fan));
         }
     }
 

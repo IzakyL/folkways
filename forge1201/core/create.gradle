@@ -1,0 +1,62 @@
+apply from: rootProject.file("create.gradle")
+sharedJava "base/FolkwaysMixinPlugin.java"
+sharedJava "shell/create/CreateMod.java"
+sharedJava "shell/create/FolkwaysCreateConfig.java"
+["actuator", "build", "dispatch", "elevator", "kinetic", "rail", "transport"].each { group ->
+    sharedJava "shell/create/${group}/**/*.java"
+}
+def createMixins = ["actuator", "build", "dispatch", "rail"].collect { "folkways-core-create-${it}.mixins.json" }
+processResources {
+    from(rootProject.file("../mods/core/src/main/resources")) {
+        include createMixins
+        filter { line -> line.replace("JAVA_21", "JAVA_17").replace('"CarriageRidersMixin",', '"CarriageRidersMixin", "CarriageTickMixin",') }
+    }
+}
+tasks.named("jar") {
+    manifest.attributes("MixinConfigs": ([manifest.attributes["MixinConfigs"]] + createMixins).join(","))
+}
+
+def plugin = "base/FolkwaysMixinPlugin.java"
+sharedReplaceIn plugin, "import net.neoforged.fml.ModLoadingException;", ""
+sharedReplaceIn plugin, "import net.neoforged.fml.ModLoadingIssue;", ""
+sharedReplaceIn plugin, "net.neoforged.neoforgespi.language", "net.minecraftforge.forgespi.language"
+sharedReplaceIn plugin, "List<ModLoadingIssue>", "List<String>"
+sharedReplaceIn plugin, "ModLoadingIssue.error(", "("
+sharedReplaceIn plugin, "new ModLoadingException(fatal)", 'new IllegalStateException(String.join("; ", fatal))'
+sharedReplaceIn "shell/create/build/CreateSchematicPlacement.java", "segments.getLast()", "segments.get(segments.size() - 1)"
+
+def create = "shell/create/**/*.java"
+def data = "io.github.izakyl.folkways.core.shell.create.ForgeCreateData"
+// Catnip Pair.getFirst() is unrelated to the Java 21 sequenced collection method.
+["edge.getTurn().axes", "facing", "station.edgeLocation", "candidate.edgeLocation", "floor", "request"].each { pair ->
+    sharedReplaceIn create, "${pair}.getFirst()", "${data}.first(${pair})"
+}
+sharedReplaceIn create, "PackageItem.hasOrderData(", "${data}.hasOrderData("
+sharedReplaceIn create, "ServerTickEvent.Post event) {", "ServerTickEvent event) { if (event.phase != net.minecraftforge.event.TickEvent.Phase.END) return;"
+sharedReplaceIn create, "addListener(ServerStoppedEvent.class, event ->", "addListener((ServerStoppedEvent event) ->"
+sharedReplaceIn create, "AABB.encapsulatingFullBlocks(min, max)", "new AABB(min).minmax(new AABB(max))"
+sharedReplaceIn create, "AABB.encapsulatingFullBlocks(min, max.above())", "new AABB(min).minmax(new AABB(max.above()))"
+def elevator = "shell/create/elevator/ElevatorShafts.java"
+sharedReplaceIn elevator, "net.neoforged.neoforge.event.tick.LevelTickEvent", "net.minecraftforge.event.TickEvent.LevelTickEvent"
+sharedReplaceIn elevator, "LevelTickEvent.Post tick", "LevelTickEvent tick"
+sharedReplaceIn elevator, "if (tick.getLevel() instanceof", "if (tick.phase == net.minecraftforge.event.TickEvent.Phase.END && tick.level instanceof"
+def rides = "shell/create/rail/passage/Ridership.java"
+sharedReplaceIn rides, "import net.neoforged.neoforge.event.tick.EntityTickEvent;", ""
+sharedReplaceIn rides, "recoverPassengers(EntityTickEvent.Post event)", "recoverPassengers(Entity entity)"
+sharedReplaceIn rides, "event.getEntity() instanceof CarriageContraptionEntity", "entity instanceof CarriageContraptionEntity"
+
+def placement = "shell/create/build/CreateSchematicPlacement.java"
+sharedReplaceIn placement, "BlockPos.min(", "io.github.izakyl.folkways.core.world.api.ForgeBounds.min("
+sharedReplaceIn placement, "BlockHelper.prepareBlockEntityData(level, state, entity)", "BlockHelper.prepareBlockEntityData(state, entity)"
+sharedReplaceIn placement, "BlockEntity.loadStatic(pos, state, data, level.registryAccess())", "BlockEntity.loadStatic(pos, state, data)"
+sharedReplaceIn placement, "charged.addFirst(", "charged.add(0, "
+
+// Create names are stable between development and runtime. Its calls into Minecraft use SRG.
+["LinearActuatorBlockEntity", "PackagePortBlockEntity", "StationBlockEntity", "StockTickerBlockEntity",
+ "GlobalStation", "ToolType", "TrainMapManager", "EdgePointStorage", "TrackGraph",
+ "AbstractContraptionEntity", "Train"].each { owner ->
+    sharedReplaceIn create, "@Mixin(${owner}.class)", "@Mixin(value = ${owner}.class, remap = false)"
+}
+def riders = "shell/create/rail/domain/mixin/CarriageRidersMixin.java"
+sharedReplaceIn riders, "@Mixin(targets =", "@Mixin(remap = false, targets ="
+sharedReplaceIn riders, "Entity;discard()V", "Entity;m_146870_()V"

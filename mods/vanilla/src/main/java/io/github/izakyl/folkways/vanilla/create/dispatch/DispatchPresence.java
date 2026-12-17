@@ -631,7 +631,11 @@ public final class DispatchPresence implements ResidentLines, MemberPointing, Co
     private Set<WorldPos> posts(ServerLevel level) {
         Set<WorldPos> found = new LinkedHashSet<>();
         for (Claim holding : colony.claims(DispatchContent.PORT)) {
-            if (holding.what() instanceof Claimed.Block(WorldPos cell) && cell.in(level) && level.isLoaded(cell.block(level))
+            if (!(holding.what() instanceof Claimed.Block block)) {
+                continue;
+            }
+            WorldPos cell = block.cell();
+            if (cell.in(level) && level.isLoaded(cell.block(level))
                     && PackageNetworks.get().isPostbox(level.getBlockState(cell.block(level)))) {
                 found.add(cell);
             }

@@ -52,7 +52,7 @@ public final class CreateFans {
             @Override
             public Optional<Value> read(ServerLevel level, WorldPos at, Map<String, Value> config) {
                 BlockPos pos = at.block(level);
-                FanProcessingType type = config.get("type") instanceof Value.Text(String text) ? type(text)
+                FanProcessingType type = config.get("type") instanceof Value.Text text ? type(text.value())
                     : stream(level, pos).map(Stream::type).orElse(null);
                 return Optional.of(Value.of(type == null ? 0 : unprocessed(level, pos, type)));
             }
@@ -60,8 +60,8 @@ public final class CreateFans {
             @Override
             public boolean valid(Map<String, Value> config) {
                 return config.keySet().stream().allMatch("type"::equals)
-                    && (!config.containsKey("type") || config.get("type") instanceof Value.Text(String text)
-                        && type(text) != null);
+                    && (!config.containsKey("type") || config.get("type") instanceof Value.Text text
+                        && type(text.value()) != null);
             }
         });
         Readings.registerHints(CreateFans::hints);

@@ -140,8 +140,8 @@ public final class ElevatorShafts {
         }
     }
 
-    static void tick(LevelTickEvent.Post event) {
-        if (event.getLevel() instanceof ServerLevel level) {
+    static void tick(LevelTickEvent.Post tick) {
+        if (tick.getLevel() instanceof ServerLevel level) {
             refresh(level);
         }
     }

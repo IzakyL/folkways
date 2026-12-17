@@ -131,7 +131,7 @@ public final class CreateCranks {
 
         @Override
         public Write write(ServerLevel level, Mob writer, Value value) {
-            if (!(value instanceof Value.Real(double number)) || TYPE.check(value).isPresent()) {
+            if (!(value instanceof Value.Real number) || TYPE.check(value).isPresent()) {
                 return Write.REFUSED;
             }
             HandCrankBlockEntity crank = crank(level, anchor).orElse(null);
@@ -140,7 +140,7 @@ public final class CreateCranks {
             }
             long now = level.getGameTime();
             prune(now);
-            int turns = (int) Math.rint(number);
+            int turns = (int) Math.rint(number.value());
             Key key = new Key(level.dimension(), crank.getBlockPos());
             Job job = JOBS.get(key);
             if (job != null && (job.target != turns || job.finishedAt >= 0 && now - job.finishedAt > SHOWN)) {

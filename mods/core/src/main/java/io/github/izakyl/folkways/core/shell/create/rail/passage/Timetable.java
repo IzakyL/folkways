@@ -97,9 +97,9 @@ record Timetable(List<String> calls, long[] arrive, long[] leave, long[] departs
 
     @Override
     public boolean equals(Object other) {
-        return other instanceof Timetable(List<String> stops, long[] arrives, long[] leaves, long[] counts)
-            && calls.equals(stops) && Arrays.equals(arrive, arrives) && Arrays.equals(leave, leaves)
-            && Arrays.equals(departs, counts);
+        return other instanceof Timetable that
+            && calls.equals(that.calls) && Arrays.equals(arrive, that.arrive) && Arrays.equals(leave, that.leave)
+            && Arrays.equals(departs, that.departs);
     }
 
     @Override

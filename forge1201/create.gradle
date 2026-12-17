@@ -1,0 +1,21 @@
+// Use the exact Create distribution pinned in the optional Forge test profile.
+def catalog = rootProject.file("../.blockwright/forge/mods.json")
+def mods = new groovy.json.JsonSlurper().parse(catalog)
+if (!mods.create) {
+    throw new GradleException("Run blockwright mods sync --config blockwright-forge.toml to resolve Create")
+}
+def createJar = file(mods.create.first())
+def registrate = tasks.register("extractCreateRegistrate", Sync) {
+    from(zipTree(createJar)) { include "META-INF/jarjar/Registrate-*.jar" }
+    into layout.buildDirectory.dir("create-deps")
+}
+repositories {
+    exclusiveContent {
+        forRepository { flatDir { dirs createJar.parentFile } }
+        filter { includeModule "local.create", "create-1.20.1" }
+    }
+}
+dependencies {
+    modCompileOnly "local.create:create-1.20.1:6.0.8"
+    compileOnly files(registrate.map { fileTree(it.destinationDir) { include "**/*.jar" } })
+}
