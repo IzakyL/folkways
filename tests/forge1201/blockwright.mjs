@@ -7,7 +7,7 @@ const root = process.env.BLOCKWRIGHT_ROOT;
 const sdk = createRequire(root ? resolve(root, "package.json") : import.meta.url);
 const load = name => import(pathToFileURL(sdk.resolve("@izakyl/blockwright-" + name)));
 export const { BlockwrightDriver, launchPair } = await load("client");
-export const { defineTask, javaTask, minecraft, player, tick, world } = await load("minecraft");
+export const { defineTask, input, javaTask, minecraft, player, tick, world } = await load("minecraft");
 if (!BlockwrightDriver.prototype.launch) {
   throw new Error("Set BLOCKWRIGHT_ROOT to a Blockwright development build with Forge support.");
 }

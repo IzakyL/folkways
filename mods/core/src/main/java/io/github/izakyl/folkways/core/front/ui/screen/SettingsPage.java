@@ -209,24 +209,25 @@ public final class SettingsPage implements Draw {
 
     static UIElement control(Player player, ResourceLocation scope, Schema.Setting setting) {
         Scope where = new Scope.AtColony(scope);
-        UIElement control = switch (setting) {
-            case Schema.Setting.Items items -> opener(player, scope, items);
-            case Schema.Setting.Count count -> {
-                TextField field = ScreenControls.count(count.min(), count.max());
-                field.bind(DataBindingBuilder.string(
-                    () -> Integer.toString(countOf(player, where, count)),
-                    typed -> setCount(player, where, count, typed)).build());
-                yield field;
-            }
-            case Schema.Setting.Choice choice -> picker(player, where, choice);
-            case Schema.Setting.Flag flag -> {
-                Toggle toggle = ScreenControls.tick();
-                toggle.bind(DataBindingBuilder.bool(
-                    () -> flagOf(player, where, flag),
-                    on -> setFlag(player, where, flag, on)).build());
-                yield toggle;
-            }
-        };
+        UIElement control;
+        if (setting instanceof Schema.Setting.Items items) {
+            control = opener(player, scope, items);
+        } else if (setting instanceof Schema.Setting.Count count) {
+            TextField field = ScreenControls.count(count.min(), count.max());
+            field.bind(DataBindingBuilder.string(
+                () -> Integer.toString(countOf(player, where, count)),
+                typed -> setCount(player, where, count, typed)).build());
+            control = field;
+        } else if (setting instanceof Schema.Setting.Choice choice) {
+            control = picker(player, where, choice);
+        } else {
+            Schema.Setting.Flag flag = (Schema.Setting.Flag) setting;
+            Toggle toggle = ScreenControls.tick();
+            toggle.bind(DataBindingBuilder.bool(
+                () -> flagOf(player, where, flag),
+                on -> setFlag(player, where, flag, on)).build());
+            control = toggle;
+        }
         Tokens.name(control, (setting instanceof Schema.Setting.Items
             ? "folkways.settings.open." : "folkways.settings.value.") + setting.key());
         return control;
@@ -337,15 +338,19 @@ public final class SettingsPage implements Draw {
         if (held == null) {
             return Component.empty();
         }
-        return switch (setting) {
-            case Schema.Setting.Flag flag -> Component.translatable(
-                flagOf(held, flag) ? "folkways.action.on" : "folkways.action.off");
-            case Schema.Setting.Count count -> Component.literal(Integer.toString(countOf(held, count)));
-            case Schema.Setting.Choice choice -> Picker.labelOf(choiceOf(held, choice));
-            case Schema.Setting.Items items -> items.single()
-                ? itemsOf(held, items).stream().findFirst().map(ItemPicker::labelOf).orElse(Component.empty())
-                : Component.translatable("folkways.settings.rules", itemsOf(held, items).size());
-        };
+        if (setting instanceof Schema.Setting.Flag flag) {
+            return Component.translatable(flagOf(held, flag) ? "folkways.action.on" : "folkways.action.off");
+        }
+        if (setting instanceof Schema.Setting.Count count) {
+            return Component.literal(Integer.toString(countOf(held, count)));
+        }
+        if (setting instanceof Schema.Setting.Choice choice) {
+            return Picker.labelOf(choiceOf(held, choice));
+        }
+        Schema.Setting.Items items = (Schema.Setting.Items) setting;
+        return items.single()
+            ? itemsOf(held, items).stream().findFirst().map(ItemPicker::labelOf).orElse(Component.empty())
+            : Component.translatable("folkways.settings.rules", itemsOf(held, items).size());
     }
 
     static void setCount(Player player, Scope where, Schema.Setting.Count count, String typed) {
@@ -415,18 +420,25 @@ public final class SettingsPage implements Draw {
     }
 
     private static Optional<ColonySettings> filled(Player player, Scope where) {
-        return Pages.colonyOf(player).flatMap(colony -> switch (where) {
-            case Scope.AtColony at -> Optional.of(ColonyFront.of(colony).settings(at.scope()));
-            case Scope.OnZone on -> zoneOf(colony, on.zone()).map(ColonyZone::settings);
-            case Scope.OnPath on -> ColonyFront.of(colony).path(on.path()).map(io.github.izakyl.folkways.core.front.engine.colony.ColonyPath::settings);
+        return Pages.colonyOf(player).flatMap(colony -> {
+            if (where instanceof Scope.AtColony at) {
+                return Optional.of(ColonyFront.of(colony).settings(at.scope()));
+            }
+            if (where instanceof Scope.OnZone on) {
+                return zoneOf(colony, on.zone()).map(ColonyZone::settings);
+            }
+            Scope.OnPath path = (Scope.OnPath) where;
+            return ColonyFront.of(colony).path(path.path()).map(io.github.izakyl.folkways.core.front.engine.colony.ColonyPath::settings);
         });
     }
 
     private static void write(Colony colony, Scope where, String key, ColonySettings.Value value) {
-        switch (where) {
-            case Scope.AtColony at -> SettingChanges.set(colony, at.scope(), Optional.empty(), key, value);
-            case Scope.OnPath on -> SettingChanges.set(colony, on.delegation(), Optional.of(on.path()), key, value);
-            case Scope.OnZone on -> SettingChanges.set(colony, on.delegation(), Optional.of(on.zone()), key, value);
+        if (where instanceof Scope.AtColony at) {
+            SettingChanges.set(colony, at.scope(), Optional.empty(), key, value);
+        } else if (where instanceof Scope.OnPath on) {
+            SettingChanges.set(colony, on.delegation(), Optional.of(on.path()), key, value);
+        } else if (where instanceof Scope.OnZone on) {
+            SettingChanges.set(colony, on.delegation(), Optional.of(on.zone()), key, value);
         }
     }
 

@@ -87,24 +87,24 @@ public final class Signs {
     public static List<Sign> of(Sentence sentence, int ink) {
         List<Sign> signs = new ArrayList<>();
         for (Sentence.Token token : sentence.tokens()) {
-            switch (token) {
-                case Sentence.Token.Glyph glyph -> {
-                    Optional<SpriteContents> drawn = drawn(glyph.sprite());
-                    if (drawn.isPresent()) {
-                        signs.add(new Sign.Mark(glyph.sprite(), drawn.get().width(), drawn.get().height()));
-                    } else {
-                        glyph.otherwise().ifPresent(words -> signs.add(word(words, ink)));
-                    }
+            if (token instanceof Sentence.Token.Glyph glyph) {
+                Optional<SpriteContents> drawn = drawn(glyph.sprite());
+                if (drawn.isPresent()) {
+                    signs.add(new Sign.Mark(glyph.sprite(), drawn.get().width(), drawn.get().height()));
+                } else {
+                    glyph.otherwise().ifPresent(words -> signs.add(word(words, ink)));
                 }
-                case Sentence.Token.Ware ware -> {
-                    ItemStack stack = ware.stack(Minecraft.getInstance().level.registryAccess());
-                    if (!stack.isEmpty()) {
-                        signs.add(new Sign.Ware(stack, ware.count() > 1L ? compact(ware.count()) : ""));
-                    }
+            } else if (token instanceof Sentence.Token.Ware ware) {
+                ItemStack stack = ware.stack(Minecraft.getInstance().level.registryAccess());
+                if (!stack.isEmpty()) {
+                    signs.add(new Sign.Ware(stack, ware.count() > 1L ? compact(ware.count()) : ""));
                 }
-                case Sentence.Token.Plus plus -> signs.add(PLUS);
-                case Sentence.Token.Yields yields -> signs.add(YIELDS);
-                case Sentence.Token.Word word -> signs.add(word(word.notice(), ink));
+            } else if (token instanceof Sentence.Token.Plus) {
+                signs.add(PLUS);
+            } else if (token instanceof Sentence.Token.Yields) {
+                signs.add(YIELDS);
+            } else if (token instanceof Sentence.Token.Word word) {
+                signs.add(word(word.notice(), ink));
             }
         }
         return List.copyOf(signs);
@@ -148,18 +148,16 @@ public final class Signs {
         for (Sign sign : signs.subList(0, shown)) {
             x += gap(before, sign);
             before = sign;
-            switch (sign) {
-                case Sign.Mark mark ->
-                    placed.add(new Placed.Glyph(x, (ITEM_SIZE - mark.height() + 1) / 2, mark.width(), mark.height(),
-                        mark.sprite()));
-                case Sign.Ware ware -> {
-                    placed.add(new Placed.Item(x, 0, ware.stack()));
-                    if (!ware.count().isEmpty()) {
-                        placed.add(new Placed.Count(x, 0, ware.count(), COUNT_COLOR));
-                    }
+            if (sign instanceof Sign.Mark mark) {
+                placed.add(new Placed.Glyph(x, (ITEM_SIZE - mark.height() + 1) / 2, mark.width(), mark.height(),
+                    mark.sprite()));
+            } else if (sign instanceof Sign.Ware ware) {
+                placed.add(new Placed.Item(x, 0, ware.stack()));
+                if (!ware.count().isEmpty()) {
+                    placed.add(new Placed.Count(x, 0, ware.count(), COUNT_COLOR));
                 }
-                case Sign.Word word ->
-                    placed.add(new Placed.Text(x, (ITEM_SIZE - TEXT_INK) / 2, word.text(), word.color()));
+            } else if (sign instanceof Sign.Word word) {
+                placed.add(new Placed.Text(x, (ITEM_SIZE - TEXT_INK) / 2, word.text(), word.color()));
             }
             x += width(font, sign);
         }
@@ -172,17 +170,18 @@ public final class Signs {
 
     public static void draw(GuiGraphics graphics, Font font, Laid laid, int x, int y) {
         for (Placed placed : laid.placed()) {
-            switch (placed) {
+            if (placed instanceof Placed.Glyph glyph) {
                 // Use the shared glyph, or a vocation's optional dark-background variant.
-                case Placed.Glyph glyph -> graphics.blitSprite(onDark(glyph.sprite()),
-                    x + glyph.x(), y + glyph.y(), glyph.width(), glyph.height());
-                case Placed.Item item -> drawItem(graphics, item.stack(), x + item.x(), y + item.y());
+                graphics.blitSprite(onDark(glyph.sprite()), x + glyph.x(), y + glyph.y(), glyph.width(), glyph.height());
+            } else if (placed instanceof Placed.Item item) {
+                drawItem(graphics, item.stack(), x + item.x(), y + item.y());
+            } else if (placed instanceof Placed.Text text) {
                 // Words lie bare on the glass; only a count, white over its item, keeps the shadow it needs.
-                case Placed.Text text -> LDLibFonts.drawText(graphics, font, Component.literal(text.text()),
+                LDLibFonts.drawText(graphics, font, Component.literal(text.text()),
                     x + text.x(), y + text.y(), text.color(), false);
+            } else if (placed instanceof Placed.Count count) {
                 // The item's drawer cleared the depth behind it, so the count needs no lift to show.
-                case Placed.Count count -> drawCount(graphics, font, count.text(), x + count.x(), y + count.y(),
-                    count.color(), 0.0F);
+                drawCount(graphics, font, count.text(), x + count.x(), y + count.y(), count.color(), 0.0F);
             }
         }
     }
@@ -332,11 +331,10 @@ public final class Signs {
     }
 
     private static int width(Font font, Sign sign) {
-        return switch (sign) {
-            case Sign.Mark mark -> mark.width();
-            case Sign.Ware ware -> ITEM_SIZE;
-            case Sign.Word word -> font.width(word.text());
-        };
+        if (sign instanceof Sign.Mark mark) {
+            return mark.width();
+        }
+        return sign instanceof Sign.Word word ? font.width(word.text()) : ITEM_SIZE;
     }
 
     private static Sign word(Notice notice, int ink) {

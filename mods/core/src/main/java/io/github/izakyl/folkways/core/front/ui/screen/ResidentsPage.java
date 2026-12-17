@@ -644,14 +644,12 @@ public final class ResidentsPage implements Draw {
     private static String plain(Sentence sentence) {
         List<String> words = new ArrayList<>();
         for (Sentence.Token token : sentence.tokens()) {
-            switch (token) {
-                case Sentence.Token.Word word -> words.add(word.notice().component().getString());
-                case Sentence.Token.Ware ware -> words.add(
-                    BuiltInRegistries.ITEM.get(ware.item()).getDescription().getString());
-                case Sentence.Token.Glyph glyph -> glyph.otherwise()
-                    .ifPresent(notice -> words.add(notice.component().getString()));
-                default -> {
-                }
+            if (token instanceof Sentence.Token.Word word) {
+                words.add(word.notice().component().getString());
+            } else if (token instanceof Sentence.Token.Ware ware) {
+                words.add(BuiltInRegistries.ITEM.get(ware.item()).getDescription().getString());
+            } else if (token instanceof Sentence.Token.Glyph glyph) {
+                glyph.otherwise().ifPresent(notice -> words.add(notice.component().getString()));
             }
         }
         return String.join(" ", words);

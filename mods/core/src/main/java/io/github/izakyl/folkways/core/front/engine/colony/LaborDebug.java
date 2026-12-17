@@ -201,20 +201,28 @@ public final class LaborDebug {
             if (!result.getSiblings().isEmpty()) {
                 result.append(", ");
             }
-            Component entry = switch (claim.on()) {
-                case Resource.Transport(var resource, var unit) -> Component.translatable(
-                    "folkways.debug.suspended.claim.transport", resource.toString(), claim.amount(), unit.toString());
-                case Resource.Transit(var stash, var goods) -> Component.translatable("folkways.debug.suspended.claim.lot",
-                    goods.describe(), claim.amount(), stash.toString());
-                case Resource.Lot(var stash, var goods) -> Component.translatable("folkways.debug.suspended.claim.lot",
-                    goods.describe(), claim.amount(), stash.toString());
-                case Resource.Space(var stash, var goods) -> Component.translatable("folkways.debug.suspended.claim.space",
-                    goods.describe(), claim.amount(), stash.toString());
-                case Resource.Cargo(var resident, var goods) -> Component.translatable("folkways.debug.suspended.claim.cargo",
-                    goods.describe(), claim.amount(), resident.toString());
-                case Resource.Handed(var producer, var goods) -> Component.translatable("folkways.debug.suspended.claim.handed",
-                    goods.describe(), claim.amount(), producer.toString());
-            };
+            Component entry;
+            Resource on = claim.on();
+            if (on instanceof Resource.Transport transport) {
+                entry = Component.translatable("folkways.debug.suspended.claim.transport",
+                    transport.resource().toString(), claim.amount(), transport.unit().toString());
+            } else if (on instanceof Resource.Transit transit) {
+                entry = Component.translatable("folkways.debug.suspended.claim.lot",
+                    transit.spec().describe(), claim.amount(), transit.where().toString());
+            } else if (on instanceof Resource.Lot lot) {
+                entry = Component.translatable("folkways.debug.suspended.claim.lot",
+                    lot.spec().describe(), claim.amount(), lot.where().toString());
+            } else if (on instanceof Resource.Space space) {
+                entry = Component.translatable("folkways.debug.suspended.claim.space",
+                    space.spec().describe(), claim.amount(), space.where().toString());
+            } else if (on instanceof Resource.Cargo cargo) {
+                entry = Component.translatable("folkways.debug.suspended.claim.cargo",
+                    cargo.spec().describe(), claim.amount(), cargo.resident().toString());
+            } else {
+                Resource.Handed handed = (Resource.Handed) on;
+                entry = Component.translatable("folkways.debug.suspended.claim.handed",
+                    handed.spec().describe(), claim.amount(), handed.by().toString());
+            }
             result.append(entry);
         }
         return result;
