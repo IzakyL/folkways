@@ -48,7 +48,8 @@ For live tests, build the Forge-enabled Blockwright development bundle as descri
 CONTRIBUTING.md. Set `BLOCKWRIGHT_ROOT` to that checkout and put JDK 17 first on PATH.
 After accepting the Minecraft EULA, run `npm run test:forge` to test hauling and save reload,
 `npm run test:forge:production` for workshop orders and `xvfb-run -a npm run test:forge:client`
-for the Colony Book. Use separate worlds for Forge and NeoForge.
+for the Colony Book. Run `xvfb-run -a npm run test:forge:all` for all Forge suites or
+`npm run test:forge:all -- server` for the dedicated server suites. Use separate worlds for Forge and NeoForge.
 
 ## Validation
 

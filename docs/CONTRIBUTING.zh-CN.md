@@ -41,7 +41,8 @@ CI 运行在 Linux x64 上。[Blockwright](https://github.com/IzakyL/blockwright
 联测前，按支持 Forge 的 Blockwright 仓库中 CONTRIBUTING.md 的说明构建开发包。
 将 `BLOCKWRIGHT_ROOT` 指向该工作区，并把 JDK 17 放在 PATH 首位。接受 Minecraft EULA 后，
 运行 `npm run test:forge` 验证搬运及读档，`npm run test:forge:production` 验证工坊订单，
-`xvfb-run -a npm run test:forge:client` 验证殖民书操作。请为 Forge 和 NeoForge 使用不同的世界。
+`xvfb-run -a npm run test:forge:client` 验证殖民书操作。运行 `xvfb-run -a npm run test:forge:all` 执行全部 Forge 测试套件，
+也可用 `npm run test:forge:all -- server` 单独执行服务端测试。请为 Forge 和 NeoForge 使用不同的世界。
 
 ## 验证修改
 
