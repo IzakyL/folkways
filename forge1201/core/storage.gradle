@@ -1,0 +1,49 @@
+// Resolve the same checksum-pinned jars used by the Forge integration profiles.
+def catalog = rootProject.file("../.blockwright/forge/mods.json")
+def mods = new groovy.json.JsonSlurper().parse(catalog)
+["storagedrawers", "functionalstorage", "titanium", "sophisticatedcore", "sophisticatedstorage",
+ "sophisticatedbackpacks"].each { id ->
+    if (!mods[id]) {
+        throw new GradleException("Run blockwright mods sync --config blockwright-forge.toml to resolve ${id}")
+    }
+    dependencies.add("compileOnly", files(mods[id]))
+}
+
+sharedJava "shell/storage/*.java"
+sharedJava "shell/storage/drawers/*.java"
+sharedJava "shell/storage/functional/CompactingPort.java"
+sharedJava "shell/storage/functional/FunctionalIntegration.java"
+[
+    "SophisticatedPort", "SophisticatedWorkstations", "StorageIntegration", "BackpacksIntegration",
+    "BackpackKits", "BackpackLayers", "LoadedBodies", "ResidentJukebox", "ResidentBackpacks"
+].each { name -> sharedJava "shell/storage/sophisticated/${name}.java" }
+
+sharedReplaceIn "shell/storage/**/*.java", "ItemStack.hashItemAndComponents(",
+    "io.github.izakyl.folkways.core.shell.storage.ForgeStorage.hash("
+def drawers = "shell/storage/drawers/DrawersIntegration.java"
+sharedReplaceIn drawers, "BlockEntityControllerIO", "BlockEntitySlave"
+sharedReplaceIn drawers, "core.shell.mixin.Drawer", "core.mixin.Drawer"
+sharedReplaceIn "shell/storage/functional/FunctionalIntegration.java",
+    "inventory.getSlotLimit(slot, stack)", "DrawerLimits.forItem(inventory, slot, stack)"
+
+def kits = "shell/storage/sophisticated/BackpackKits.java"
+sharedReplaceIn kits, "import net.minecraft.core.component.DataComponents;", "import net.minecraft.world.item.RecordItem;"
+sharedReplaceIn kits, ".getDefaultInstance().has(DataComponents.JUKEBOX_PLAYABLE)", " instanceof RecordItem"
+sharedReplaceIn kits, ".successful()", ".isSuccessful()"
+sharedReplaceIn kits, "BackpackWrapper.fromStack(root)", "Backpacks.of(root)"
+
+def packs = "shell/storage/sophisticated/ResidentBackpacks.java"
+def music = "shell/storage/sophisticated/ResidentJukebox.java"
+sharedReplaceIn packs, "core.shell.mixin.BackpackInventoryProviderAccessor", "core.mixin.BackpackInventoryProviderAccessor"
+sharedReplaceIn packs, "BackpackWrapper.fromStack(stack)", "Backpacks.of(stack)"
+sharedReplaceIn music, "net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.BackpackWrapper.fromStack(stack)",
+    "Backpacks.of(stack)"
+[music, packs].each { path ->
+    sharedReplaceIn path, "net.neoforged.neoforge.event.tick.LevelTickEvent;", "net.minecraftforge.event.TickEvent.LevelTickEvent;"
+    sharedReplaceIn path, "LevelTickEvent.Post event", "LevelTickEvent event"
+    sharedReplaceIn path, "if (!(event.getLevel() instanceof ServerLevel level)",
+        "if (event.phase != net.minecraftforge.event.TickEvent.Phase.END || !(event.level instanceof ServerLevel level)"
+}
+["EntityLeaveLevelEvent", "LivingDeathEvent", "PlayerEvent.StartTracking", "ServerStoppedEvent"].each { event ->
+    sharedReplaceIn music, "addListener(${event}.class, event ->", "addListener((${event} event) ->"
+}

@@ -7,6 +7,7 @@
     "WorldPos", "WorldSpaces"
 ].each { name -> sharedJava "world/api/${name}.java" }
 sharedJava "world/internal/*.java"
+sharedJava "base/Published.java"
 
 sharedJava "inventory/api/*.java"
 sharedJava "inventory/api/port/*.java"
@@ -21,6 +22,8 @@ sharedReplace "trail.getLast()", "trail.get(trail.size() - 1)"
 sharedReplace "walked.getLast()", "walked.get(walked.size() - 1)"
 sharedReplace "walked.removeLast()", "walked.remove(walked.size() - 1)"
 sharedReplace "inner.getMaxStackSize(stack)", "Math.min(inner.getMaxStackSize(), stack.getMaxStackSize())"
+sharedReplaceIn "inventory/internal/SlotPort.java", "container.getMaxStackSize(stack)",
+    "Math.min(container.getMaxStackSize(), stack.getMaxStackSize())"
 sharedReplace "dirtySpaces.getFirst()", "dirtySpaces.element()"
 
 sharedReplace "MobSpawnEvent.PositionCheck.Result.FAIL", "net.minecraftforge.eventbus.api.Event.Result.DENY"

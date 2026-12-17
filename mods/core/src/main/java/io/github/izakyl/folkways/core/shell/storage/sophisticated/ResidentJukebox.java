@@ -13,12 +13,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import net.minecraft.core.Holder;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.JukeboxSong;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
@@ -26,10 +23,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.p3pp3rf1y.sophisticatedcore.upgrades.jukebox.PlayDiscPayload;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.jukebox.ServerStorageSoundHandler;
-import net.p3pp3rf1y.sophisticatedcore.upgrades.jukebox.StopDiscPlaybackPayload;
 
 /** Runtime playlists read from the discs actually installed in worn backpacks. */
 final class ResidentJukebox {
@@ -40,14 +34,14 @@ final class ResidentJukebox {
         final UUID sound = UUID.randomUUID();
         final EquipmentProfile profile;
         final List<KitProvider.Held> held;
-        final List<Holder<JukeboxSong>> songs;
+        final List<BackpackSong> songs;
         final Set<UUID> audience = new HashSet<>();
         int track;
         long until;
         Vec3 position;
 
         Playback(ServerLevel level, EquipmentProfile profile, List<KitProvider.Held> held,
-                 List<Holder<JukeboxSong>> songs) {
+                 List<BackpackSong> songs) {
             this.level = level;
             this.profile = profile;
             this.held = held;
@@ -116,7 +110,7 @@ final class ResidentJukebox {
         }
         var profile = EquipmentKits.profile(body);
         var held = KitProviders.held(body);
-        List<Holder<JukeboxSong>> songs = songs(level, body);
+        List<BackpackSong> songs = songs(level, body);
         if (!body.mob().isAlive() || body.mob().isRemoved() || profile.isEmpty() || songs.isEmpty()) {
             stop(body.id());
             return;
@@ -141,7 +135,7 @@ final class ResidentJukebox {
         sync(body, playing);
     }
 
-    private static List<Holder<JukeboxSong>> songs(ServerLevel level, Body body) {
+    private static List<BackpackSong> songs(ServerLevel level, Body body) {
         for (var stack : KitProviders.activeRoots(body)) {
             if (!BackpackKits.backpack(BuiltInRegistries.ITEM.getKey(stack.getItem()))) {
                 continue;
@@ -155,13 +149,10 @@ final class ResidentJukebox {
                     || !jukebox.isEnabled()) {
                     continue;
                 }
-                List<Holder<JukeboxSong>> songs = new ArrayList<>();
+                List<BackpackSong> songs = new ArrayList<>();
                 var discs = jukebox.getDiscInventory();
                 for (int slot = 0; slot < discs.getSlots(); slot++) {
-                    var playable = discs.getStackInSlot(slot).get(DataComponents.JUKEBOX_PLAYABLE);
-                    if (playable != null) {
-                        playable.song().unwrap(level.registryAccess()).ifPresent(songs::add);
-                    }
+                    BackpackSong.of(level, discs.getStackInSlot(slot)).ifPresent(songs::add);
                 }
                 if (!songs.isEmpty()) {
                     return songs;
@@ -174,9 +165,9 @@ final class ResidentJukebox {
     private static void start(Body body, Playback playing) {
         var song = playing.songs.get(playing.track);
         playing.position = body.mob().position();
-        playing.until = playing.level.getGameTime() + song.value().lengthInTicks();
+        playing.until = playing.level.getGameTime() + song.ticks();
         ServerStorageSoundHandler.startPlayingDisc(playing.level, playing.position, playing.sound,
-            body.mob().getId(), song, () -> { });
+            body.mob().getId(), song.value(), () -> { });
         playing.audience.clear();
         nearby(body).forEach(player -> playing.audience.add(player.getUUID()));
     }
@@ -191,15 +182,14 @@ final class ResidentJukebox {
         for (var player : nearby(body)) {
             near.add(player.getUUID());
             if (playing.audience.add(player.getUUID())) {
-                PacketDistributor.sendToPlayer(player, new PlayDiscPayload(playing.sound,
-                    playing.songs.get(playing.track), body.mob().getId()));
+                playing.songs.get(playing.track).send(player, playing.sound, body.mob().getId());
             }
         }
         for (var id : Set.copyOf(playing.audience)) {
             if (!near.contains(id)) {
                 var player = playing.level.getServer().getPlayerList().getPlayer(id);
                 if (player != null) {
-                    PacketDistributor.sendToPlayer(player, new StopDiscPlaybackPayload(playing.sound));
+                    BackpackSong.stop(player, playing.sound);
                 }
                 playing.audience.remove(id);
             }
@@ -215,7 +205,7 @@ final class ResidentJukebox {
         for (var id : playing.audience) {
             var player = playing.level.getServer().getPlayerList().getPlayer(id);
             if (player != null) {
-                PacketDistributor.sendToPlayer(player, new StopDiscPlaybackPayload(playing.sound));
+                BackpackSong.stop(player, playing.sound);
             }
         }
     }

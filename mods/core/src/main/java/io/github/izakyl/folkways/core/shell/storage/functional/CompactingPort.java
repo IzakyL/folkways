@@ -82,16 +82,13 @@ record CompactingPort(WorldPos anchor, CompactingInventoryHandler handler) imple
         return transfer(level, window, simulate, staged -> {
             List<ItemStack> moved = new ArrayList<>();
             for (Pull pull : requested) {
-                long left = switch (pull) {
-                    case Pull.Exact exact -> exact.stack().getCount();
-                    case Pull.Matching matching -> matching.count();
-                };
+                long left = pull instanceof Pull.Exact exact
+                    ? exact.stack().getCount() : ((Pull.Matching) pull).count();
                 for (int slot = 0; slot < staged.getSlots() && left > 0; slot++) {
                     ItemStack visible = staged.getStackInSlot(slot);
-                    boolean matches = switch (pull) {
-                        case Pull.Exact exact -> ItemStack.isSameItemSameComponents(visible, exact.stack());
-                        case Pull.Matching matching -> Goods.matches(visible, matching.spec());
-                    };
+                    boolean matches = pull instanceof Pull.Exact exact
+                        ? ItemStack.isSameItemSameComponents(visible, exact.stack())
+                        : Goods.matches(visible, ((Pull.Matching) pull).spec());
                     if (!matches) {
                         continue;
                     }
@@ -137,37 +134,10 @@ record CompactingPort(WorldPos anchor, CompactingInventoryHandler handler) imple
             return new TransferResult.Refused(TransferResult.Why.NOT_ALLOWED);
         }
         // Stage native insertion and extraction against a detached copy to retain its conversion arithmetic.
-        int compactingSlots = handler.getSlots() - (handler.isVoid() ? 1 : 0);
-        var staged = new CompactingInventoryHandler(compactingSlots) {
-            @Override
-            public void onChange() {
-            }
-
-            @Override
-            public float getMultiplier() {
-                return handler.getMultiplier();
-            }
-
-            @Override
-            public boolean isVoid() {
-                return handler.isVoid();
-            }
-
-            @Override
-            public boolean isCreative() {
-                return handler.isCreative();
-            }
-
-            @Override
-            public boolean isLocked() {
-                return handler.isLocked();
-            }
-        };
-        var registries = level.registryAccess();
-        staged.deserializeNBT(registries, handler.serializeNBT(registries));
+        var staged = CompactingCopies.stage(level, handler);
         TransferResult result = action.apply(staged);
         if (result.done() && !simulate) {
-            handler.deserializeNBT(registries, staged.serializeNBT(registries));
+            CompactingCopies.copy(level, staged, handler);
             handler.onChange();
             Ports.changed(level, anchor.block(level));
         }
