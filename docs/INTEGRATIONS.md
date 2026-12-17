@@ -114,18 +114,18 @@ avoids colony entities and blocks.
 
 ### Drop pods
 
-With Create, Vanilla adds the **Drop Launch Gate**, **Crew Pod** and **Supply Pod**, usable aboard Sable ships.
-In **Control**, select a gate in a built drop pod bay to see the predicted landing point and launch the pod.
-When squad members are in ready gates aboard an airship, **Launch** on the squad card fires just those gates.
+With Create, Vanilla adds the **Launch Tube**, **Crew Pod** and **Supply Pod**, usable aboard Sable ships.
+In **Control**, select a launch tube in a drop pod bay to see the predicted landing point and launch the pod.
+On an airship, **Launch** on the squad card launches only ready Crew Pods carrying members of that squad.
 Members who ride in separate Crew Pods stay in the same squad. They regroup at the landing site once the
 last pod lands. A destroyed pod no longer holds up the squad.
 
-After landing, a Supply Pod serves as a temporary store for the launcher's colony. Residents can collect supplies
+After landing, a Supply Pod serves as a temporary store for the launch tube's colony. Residents can collect supplies
 there until the pod expires. Breaking the pod or letting it expire drops the remaining items.
 
 Residents stand in the Crew Pod. On impact, the pod sinks into the ground, its roof slides open and a platform lifts the resident to the surface. From a hovering ship, pods descend at three blocks per tick, matching the default Liberate speed.
 Vanilla optionally supports Create: Liberate 26.2.607-fix1 for the **Emplacement Pod**.
-Each gate fires on its own through its `fire` control. An empty gate reloads itself within two seconds from a pod
+Each launch tube has its own `fire` control. An empty tube reloads itself within two seconds from a pod
 item in any container within four blocks aboard, such as the bay's pod barrels or a nearby cargo hold.
 
 ### Airship combat rooms
