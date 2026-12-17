@@ -11,6 +11,7 @@ import io.github.izakyl.folkways.core.resident.api.Stake;
 import io.github.izakyl.folkways.core.effect.perk.GlobalPerks;
 import io.github.izakyl.folkways.core.front.api.Registering;
 import io.github.izakyl.folkways.core.shell.api.GolemKindIds;
+import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import io.github.izakyl.folkways.core.shell.golems.domain.GolemContent;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -62,7 +63,9 @@ public final class GolemKinds {
         rows.put(Stake.urge(GOLEM), Participation.ALWAYS);
         rows.putAll(Commands.rows());
         rows.put(Stake.vocation(HAULING), Participation.OPTIONAL);
-        rows.put(Stake.passage(TRAIN), Participation.OPTIONAL);
+        if (OptionalIntegrations.CREATE.enabled()) {
+            rows.put(Stake.passage(TRAIN), Participation.OPTIONAL);
+        }
         return rows;
     }
 
