@@ -7,11 +7,11 @@ import net.minecraft.world.entity.vehicle.ContainerEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 
-final class ItemStacks {
+public final class ItemStacks {
     private ItemStacks() {
     }
 
-    static boolean isDefault(ItemStack stack) {
+    public static boolean isDefault(ItemStack stack) {
         return !stack.hasTag() && !stack.save(new CompoundTag()).contains("ForgeCaps");
     }
 
@@ -19,7 +19,7 @@ final class ItemStacks {
         return ItemStack.isSameItemSameTags(first, second);
     }
 
-    static int capacity(Container into, ItemStack stack) {
+    public static int capacity(Container into, ItemStack stack) {
         return Math.min(into.getMaxStackSize(), stack.getMaxStackSize());
     }
 

@@ -43,7 +43,6 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
-import net.neoforged.neoforge.common.SpecialPlantable;
 
 /**
  * Folkways placement and default schematic rules, based on Create 6.0.10.
@@ -197,11 +196,8 @@ public class VanillaSchematics implements SchematicPrinter.Adapter {
         }
         if (block == Blocks.COMPOSTER) {
             state = Blocks.COMPOSTER.defaultBlockState();
-        } else if (block != Blocks.SEA_PICKLE && block instanceof SpecialPlantable plantable) {
+        } else if (block != Blocks.SEA_PICKLE && SchematicPlants.place(level, pos, state, stack)) {
             alreadyPlaced = true;
-            if (plantable.canPlacePlantAtPosition(stack, level, pos, null)) {
-                plantable.spawnPlantAtPosition(stack, level, pos, null);
-            }
         } else if (state.is(BlockTags.CAULDRONS)) {
             state = Blocks.CAULDRON.defaultBlockState();
         }

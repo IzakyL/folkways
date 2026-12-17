@@ -42,7 +42,7 @@ public sealed interface WorkSite {
 
         @Override
         public boolean equals(Object other) {
-            return other instanceof AtEntity(UUID who, WorldPos ignored) && entity.equals(who);
+            return other instanceof AtEntity at && entity.equals(at.entity());
         }
 
         @Override
@@ -60,8 +60,7 @@ public sealed interface WorkSite {
 
         @Override
         public boolean equals(Object other) {
-            return other instanceof AtSeat(UUID which, int index, WorldPos ignored)
-                && seat == index && vehicle.equals(which);
+            return other instanceof AtSeat at && seat == at.seat() && vehicle.equals(at.vehicle());
         }
 
         @Override

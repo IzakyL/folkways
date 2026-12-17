@@ -23,11 +23,11 @@ public final class WorkStances {
     }
 
     public static Optional<BlockPos> stanceHolding(LivingEntity body, Stances stances) {
-        if (!(stances instanceof Stances.Cells(Set<WorldPos> footings))) {
+        if (!(stances instanceof Stances.Cells cells)) {
             return Optional.of(body.blockPosition());
         }
         Vec3 position = Bodies.of(body).map(who -> who.locomotion().feet(who.mob())).orElse(body.position());
-        for (WorldPos footing : footings) {
+        for (WorldPos footing : cells.cells()) {
             Optional<Vec3> feet = WorldSpaces.relative(body.level(), footing.realm(), position);
             if (feet.isPresent() && Reach.standingAt(feet.get(), footing.cell())) {
                 return Optional.of(footing.cell());

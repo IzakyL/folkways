@@ -80,7 +80,7 @@ public final class DebugText {
     /** A header: bold, coloured, and recognised by the client for its icon. */
     public static Line section(String key, Object... args) {
         return Line.text(text("section." + key, args).withStyle(ChatFormatting.BOLD)
-            .withColor(SECTION_COLOR));
+            .withStyle(style -> style.withColor(SECTION_COLOR)));
     }
 
     /** The sprite for a section header line, if the line is one. */
@@ -98,7 +98,7 @@ public final class DebugText {
     /** A {@code value.<key>} word coloured by what the state means. */
     public static MutableComponent word(String key) {
         String name = key.toLowerCase(Locale.ROOT);
-        return Component.translatable(PREFIX + "value." + name).withColor(tone(name));
+        return Component.translatable(PREFIX + "value." + name).withStyle(style -> style.withColor(tone(name)));
     }
 
     public static MutableComponent yes(boolean value) {
@@ -106,27 +106,27 @@ public final class DebugText {
     }
 
     public static MutableComponent value(Object value) {
-        return Component.literal(String.valueOf(value)).withColor(VALUE);
+        return Component.literal(String.valueOf(value)).withStyle(style -> style.withColor(VALUE));
     }
 
     public static MutableComponent where(String at) {
-        return Component.literal(at).withColor(WHERE);
+        return Component.literal(at).withStyle(style -> style.withColor(WHERE));
     }
 
     public static MutableComponent work(Component work) {
-        return work.copy().withColor(WORK);
+        return work.copy().withStyle(style -> style.withColor(WORK));
     }
 
     public static MutableComponent item(Component item) {
-        return item.copy().withColor(ITEM);
+        return item.copy().withStyle(style -> style.withColor(ITEM));
     }
 
     public static MutableComponent name(Component name) {
-        return name.copy().withColor(NAME);
+        return name.copy().withStyle(style -> style.withColor(NAME));
     }
 
     public static MutableComponent tone(Component text, int color) {
-        return text.copy().withColor(color);
+        return text.copy().withStyle(style -> style.withColor(color));
     }
 
     /** Parts joined by a dim " · ". */
@@ -144,12 +144,10 @@ public final class DebugText {
     }
 
     private static Object arg(Object arg) {
-        return switch (arg) {
-            case Boolean value -> yes(value);
-            case Number number -> value(number);
-            case String string -> value(string);
-            default -> arg;
-        };
+        if (arg instanceof Boolean value) {
+            return yes(value);
+        }
+        return arg instanceof Number || arg instanceof String ? value(arg) : arg;
     }
 
     private static int tone(String word) {

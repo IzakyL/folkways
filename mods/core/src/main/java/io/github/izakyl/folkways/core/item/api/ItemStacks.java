@@ -5,7 +5,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.item.ItemStack;
 
-final class ItemStacks {
+public final class ItemStacks {
     private ItemStacks() {
     }
 
@@ -17,7 +17,7 @@ final class ItemStacks {
         return ItemStack.isSameItemSameComponents(first, second);
     }
 
-    static int capacity(Container into, ItemStack stack) {
+    public static int capacity(Container into, ItemStack stack) {
         return into.getMaxStackSize(stack);
     }
 

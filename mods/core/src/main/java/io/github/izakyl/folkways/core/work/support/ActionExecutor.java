@@ -5,7 +5,6 @@ import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.Doing;
-import io.github.izakyl.folkways.core.resident.api.RefusalKind;
 import io.github.izakyl.folkways.core.resident.api.ResidentKinds;
 import io.github.izakyl.folkways.core.work.api.ActionHandle;
 import io.github.izakyl.folkways.core.work.api.ActionServices;
@@ -29,7 +28,6 @@ import io.github.izakyl.folkways.core.work.api.WorkYield;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.core.world.api.ChangeCauses;
-import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -169,23 +167,23 @@ public final class ActionExecutor implements ActionHandle {
     }
 
     private void setOff(HoldingContext context) {
-        switch (walking.start(context, services)) {
-            case HoldingStep.Done ignored -> {
-                if (joining) {
-                    windupTicks = 0;
-                }
-                startWork(context);
+        HoldingStep step = walking.start(context, services);
+        if (step instanceof HoldingStep.Done) {
+            if (joining) {
+                windupTicks = 0;
             }
-            case HoldingStep.Failed failure -> result = failure;
-            default -> { }
+            startWork(context);
+        } else if (step instanceof HoldingStep.Failed failure) {
+            result = failure;
         }
     }
 
     private void carry(HoldingContext context) {
-        switch (walking.tick(context, services)) {
-            case HoldingStep.Done ignored -> startWork(context);
-            case HoldingStep.Failed failure -> result = failure;
-            default -> { }
+        HoldingStep step = walking.tick(context, services);
+        if (step instanceof HoldingStep.Done) {
+            startWork(context);
+        } else if (step instanceof HoldingStep.Failed failure) {
+            result = failure;
         }
     }
 
@@ -254,12 +252,13 @@ public final class ActionExecutor implements ActionHandle {
         if (effort instanceof WorkEffort.None) {
             return;
         }
-        double done = switch (effort) {
-            case WorkEffort.Total total -> total.amount() * (windupTicks > 0
+        double done;
+        if (effort instanceof WorkEffort.Total total) {
+            done = total.amount() * (windupTicks > 0
                 ? Math.min(1.0D, (double) windup / windupTicks) : committing ? 1.0D : 0.0D);
-            case WorkEffort.PerTick rate -> rate.amount() * windup;
-            case WorkEffort.None ignored -> 0;
-        };
+        } else {
+            done = ((WorkEffort.PerTick) effort).amount() * windup;
+        }
         WorkExertion.performed(body.mob(), done, windup, 0);
     }
 
@@ -325,7 +324,7 @@ public final class ActionExecutor implements ActionHandle {
             beats.add(working);
         }
         for (BlockPos store : into) {
-            if (beats.getLast().store()) {
+            if (beats.get(beats.size() - 1).store()) {
                 beats.add(working);
             }
             beats.add(new Beat(Optional.of(store), true));
@@ -359,20 +358,19 @@ public final class ActionExecutor implements ActionHandle {
         for (WorkNoise noise : outcome.noises()) {
             noise.sound(context.level(), body.mob());
         }
-        switch (outcome) {
-            case Outcome.Done done -> {
-                Wear.from(context.level(), body, current.spec(), context.worker(),
-                    item -> services.toolBroke(context, item));
-                if (current instanceof Node node) {
-                    workIdentity().ifPresent(body::completedWork);
-                    WorkYield.gave(body.mob(), node, done.made());
-                }
-                context.settlement().stow(done.made());
-                done.xp().ifPresent(gained ->
-                    Bodies.worked(body, gained.vocation(), windup, context.level().getRandom()));
-                result = new HoldingStep.Done();
+        if (outcome instanceof Outcome.Done done) {
+            Wear.from(context.level(), body, current.spec(), context.worker(),
+                item -> services.toolBroke(context, item));
+            if (current instanceof Node node) {
+                workIdentity().ifPresent(body::completedWork);
+                WorkYield.gave(body.mob(), node, done.made());
             }
-            case Outcome.Failed(List<WorkNoise> ignored, RefusalKind why) -> result = new HoldingStep.Failed(why);
+            context.settlement().stow(done.made());
+            done.xp().ifPresent(gained ->
+                Bodies.worked(body, gained.vocation(), windup, context.level().getRandom()));
+            result = new HoldingStep.Done();
+        } else if (outcome instanceof Outcome.Failed failed) {
+            result = new HoldingStep.Failed(failed.why());
         }
         releaseBody(context);
     }
@@ -438,8 +436,8 @@ public final class ActionExecutor implements ActionHandle {
     }
 
     private BlockPos cellOf(Body body) {
-        return current.spec().site() instanceof WorkSite.AtBlock(WorldPos pos)
-            ? WorldSpaces.world(body.mob().level(), pos)
+        return current.spec().site() instanceof WorkSite.AtBlock block
+            ? WorldSpaces.world(body.mob().level(), block.pos())
                 .map(BlockPos::containing).orElse(body.mob().blockPosition())
             : body.mob().blockPosition();
     }

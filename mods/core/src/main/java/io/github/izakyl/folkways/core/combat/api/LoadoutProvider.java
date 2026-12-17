@@ -76,7 +76,8 @@ public interface LoadoutProvider {
     }
 
     default int suggestedAmount(ItemStack weapon) {
-        return Math.clamp((long) magazineSize(weapon) * Math.max(1, 160 / Math.max(1, cycleTicks(weapon))), 1, 4096);
+        long rounds = (long) magazineSize(weapon) * Math.max(1, 160 / Math.max(1, cycleTicks(weapon)));
+        return (int) Math.max(1, Math.min(rounds, 4096));
     }
 
 }

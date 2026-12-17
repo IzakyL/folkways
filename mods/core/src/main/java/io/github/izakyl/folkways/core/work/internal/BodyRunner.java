@@ -276,25 +276,20 @@ public final class BodyRunner {
     }
 
     private void advance(ServerLevel level, Body body, HoldingStep step) {
-        switch (step) {
-            case HoldingStep.Running ignored -> { }
-            case HoldingStep.Yielded ignored -> {
-                if (soft != null) {
-                    finishPreempt(level, body, soft.result(), soft.reason(), false);
-                    startPending(level, body);
-                }
-            }
-            case HoldingStep.Done ignored -> {
-                handIn(level, body, current);
-                clear();
+        if (step instanceof HoldingStep.Yielded) {
+            if (soft != null) {
+                finishPreempt(level, body, soft.result(), soft.reason(), false);
                 startPending(level, body);
             }
-            case HoldingStep.Failed(RefusalKind why) -> {
-                release(level, body, PreemptReason.OTHER);
-                failed(level, body, current, why);
-                clear();
-                startPending(level, body);
-            }
+        } else if (step instanceof HoldingStep.Done) {
+            handIn(level, body, current);
+            clear();
+            startPending(level, body);
+        } else if (step instanceof HoldingStep.Failed failure) {
+            release(level, body, PreemptReason.OTHER);
+            failed(level, body, current, failure.why());
+            clear();
+            startPending(level, body);
         }
     }
 

@@ -17,6 +17,7 @@ import io.github.izakyl.folkways.core.facility.api.control.TransferResult;
 import io.github.izakyl.folkways.core.inventory.internal.Stores;
 import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.item.api.Goods;
+import io.github.izakyl.folkways.core.item.api.ItemStacks;
 import io.github.izakyl.folkways.core.plan.api.Delivery;
 import io.github.izakyl.folkways.core.plan.api.Grown;
 import io.github.izakyl.folkways.core.resident.api.Body;
@@ -115,8 +116,8 @@ public final class TransferNode implements Node, Staged {
 
     // A transfer worked at its store from one of `stands`; none when there is nowhere to stand or nothing to move.
     public static Optional<TransferNode> at(Endpoint from, Endpoint to, Manifest goods, Set<Stand> stands) {
-        Stash store = from instanceof Endpoint.Store(Stash stash) ? stash
-            : to instanceof Endpoint.Store(Stash stash) ? stash : null;
+        Stash store = from instanceof Endpoint.Store source ? source.stash()
+            : to instanceof Endpoint.Store destination ? destination.stash() : null;
         if (store == null || goods.isEmpty() || stands.isEmpty()) {
             return Optional.empty();
         }
@@ -287,7 +288,7 @@ public final class TransferNode implements Node, Staged {
 
     // The store a delivery puts its goods into, for a put that is one.
     public Optional<Stash> delivers() {
-        return handed && to instanceof Endpoint.Store(Stash stash) ? Optional.of(stash) : Optional.empty();
+        return handed && to instanceof Endpoint.Store store ? Optional.of(store.stash()) : Optional.empty();
     }
 
     // The manifest can also be bound after planning, when a preceding transfer commits its exact stacks.
@@ -338,13 +339,14 @@ public final class TransferNode implements Node, Staged {
     }
 
     private Optional<Container> inventory(Endpoint endpoint, ServerLevel level, Worker who) {
-        return switch (endpoint) {
-            case Endpoint.Store store -> Stores.at(level, store.stash().pos(), ordered && endpoint == to);
-            case Endpoint.Part ignored -> Optional.empty();
-            case Endpoint.Pack pack -> pack.resident().isEmpty()
-                || pack.resident().get().equals(who.resident().id())
-                ? Optional.of(who.pack()) : Optional.empty();
-        };
+        if (endpoint instanceof Endpoint.Store store) {
+            return Stores.at(level, store.stash().pos(), ordered && endpoint == to);
+        }
+        if (endpoint instanceof Endpoint.Pack pack && (pack.resident().isEmpty()
+                || pack.resident().get().equals(who.resident().id()))) {
+            return Optional.of(who.pack());
+        }
+        return Optional.empty();
     }
 
     // The core lifts the planned goods out of the source; all of them or none.
@@ -656,7 +658,7 @@ public final class TransferNode implements Node, Staged {
 
         private int limit(int slot, ItemStack stack) {
             return source instanceof io.github.izakyl.folkways.core.resident.api.Pack pack
-                ? pack.slotLimit(slot, stack) : source.getMaxStackSize(stack);
+                ? pack.slotLimit(slot, stack) : ItemStacks.capacity(source, stack);
         }
 
         @Override

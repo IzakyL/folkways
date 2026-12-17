@@ -160,57 +160,46 @@ public sealed interface Line {
         List<Line> capped = lines.size() > max ? lines.subList(0, max) : lines;
         buffer.writeVarInt(capped.size());
         for (Line line : capped) {
-            switch (line) {
-                case Said said -> {
-                    buffer.writeVarInt(0);
-                    said.notice().encode(buffer);
-                }
-                case Literal literal -> {
-                    buffer.writeVarInt(1);
-                    buffer.writeUtf(literal.text(), Notice.MAX_ARG);
-                }
-                case Blocked blocked -> {
-                    buffer.writeVarInt(2);
-                    blocked.notice().encode(buffer);
-                    buffer.writeOptional(blocked.told(), (buf, told) -> told.encode(buf));
-                    ComponentSerialization.OPTIONAL_STREAM_CODEC.encode(buffer, blocked.display());
-                }
-                case Busy busy -> {
-                    buffer.writeVarInt(3);
-                    busy.doing().encode(buffer);
-                }
-                case Gauge gauge -> {
-                    buffer.writeVarInt(4);
-                    gauge.meter().encode(buffer);
-                    buffer.writeVarInt(gauge.value());
-                    buffer.writeVarInt(gauge.max());
-                }
-                case Bar bar -> {
-                    buffer.writeVarInt(5);
-                    buffer.writeVarInt(bar.value());
-                    buffer.writeVarInt(bar.max());
-                }
-                case Goods goods -> {
-                    buffer.writeVarInt(6);
-                    writeStacks(buffer, goods.stacks());
-                    buffer.writeInt(goods.tint());
-                }
-                case Told told -> {
-                    buffer.writeVarInt(7);
-                    told.sentence().encode(buffer);
-                }
-                case Text text -> {
-                    buffer.writeVarInt(8);
-                    ComponentSerialization.STREAM_CODEC.encode(buffer, text.component());
-                    text.after().encode(buffer);
-                }
-                case Contents contents -> {
-                    buffer.writeVarInt(9);
-                    writeStacks(buffer, contents.stacks());
-                    buffer.writeVarInt(contents.more());
-                    buffer.writeVarInt(contents.used());
-                    buffer.writeVarInt(contents.total());
-                }
+            if (line instanceof Said said) {
+                buffer.writeVarInt(0);
+                said.notice().encode(buffer);
+            } else if (line instanceof Literal literal) {
+                buffer.writeVarInt(1);
+                buffer.writeUtf(literal.text(), Notice.MAX_ARG);
+            } else if (line instanceof Blocked blocked) {
+                buffer.writeVarInt(2);
+                blocked.notice().encode(buffer);
+                buffer.writeOptional(blocked.told(), (buf, told) -> told.encode(buf));
+                ComponentSerialization.OPTIONAL_STREAM_CODEC.encode(buffer, blocked.display());
+            } else if (line instanceof Busy busy) {
+                buffer.writeVarInt(3);
+                busy.doing().encode(buffer);
+            } else if (line instanceof Gauge gauge) {
+                buffer.writeVarInt(4);
+                gauge.meter().encode(buffer);
+                buffer.writeVarInt(gauge.value());
+                buffer.writeVarInt(gauge.max());
+            } else if (line instanceof Bar bar) {
+                buffer.writeVarInt(5);
+                buffer.writeVarInt(bar.value());
+                buffer.writeVarInt(bar.max());
+            } else if (line instanceof Goods goods) {
+                buffer.writeVarInt(6);
+                writeStacks(buffer, goods.stacks());
+                buffer.writeInt(goods.tint());
+            } else if (line instanceof Told told) {
+                buffer.writeVarInt(7);
+                told.sentence().encode(buffer);
+            } else if (line instanceof Text text) {
+                buffer.writeVarInt(8);
+                ComponentSerialization.STREAM_CODEC.encode(buffer, text.component());
+                text.after().encode(buffer);
+            } else if (line instanceof Contents contents) {
+                buffer.writeVarInt(9);
+                writeStacks(buffer, contents.stacks());
+                buffer.writeVarInt(contents.more());
+                buffer.writeVarInt(contents.used());
+                buffer.writeVarInt(contents.total());
             }
         }
     }

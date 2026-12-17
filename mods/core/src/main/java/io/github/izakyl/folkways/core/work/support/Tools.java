@@ -17,7 +17,6 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.ItemAbilities;
-import net.neoforged.neoforge.common.ItemAbility;
 
 public final class Tools {
 
@@ -81,12 +80,19 @@ public final class Tools {
                 .filter(goods -> io.github.izakyl.folkways.core.item.api.Goods.matches(stack, goods)).isEmpty()) {
             return false;
         }
-        return switch (need) {
-            case ToolNeed.None ignored -> true;
-            case ToolNeed.Ability(ItemAbility ability) -> !stack.isEmpty() && stack.canPerformAction(ability);
-            case ToolNeed.SuitableFor(var state) -> !stack.isEmpty() && suitable(stack, state);
-            case ToolNeed.Tagged(var tag) -> !stack.isEmpty() && stack.is(tag);
-        };
+        if (need instanceof ToolNeed.None) {
+            return true;
+        }
+        if (stack.isEmpty()) {
+            return false;
+        }
+        if (need instanceof ToolNeed.Ability use) {
+            return stack.canPerformAction(use.ability());
+        }
+        if (need instanceof ToolNeed.SuitableFor block) {
+            return suitable(stack, block.state());
+        }
+        return need instanceof ToolNeed.Tagged tagged && stack.is(tagged.tag());
     }
 
     private static boolean suitable(ItemStack stack, BlockState state) {

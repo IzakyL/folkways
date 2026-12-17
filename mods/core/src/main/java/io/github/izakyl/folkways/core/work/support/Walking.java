@@ -5,7 +5,6 @@ import io.github.izakyl.folkways.core.resident.api.Conveyance;
 import io.github.izakyl.folkways.core.resident.api.Doing;
 import io.github.izakyl.folkways.core.resident.api.Doings;
 import io.github.izakyl.folkways.core.resident.api.Going;
-import io.github.izakyl.folkways.core.resident.api.RefusalKind;
 import io.github.izakyl.folkways.core.work.api.ActionServices;
 import io.github.izakyl.folkways.core.work.api.HoldingContext;
 import io.github.izakyl.folkways.core.work.api.HoldingStep;
@@ -151,24 +150,21 @@ public final class Walking {
                 return new HoldingStep.Done();
             }
         }
-        return switch (carrying.step(context.level(), body.mob(), goals())) {
-            case Going.Arrived ignored -> {
-                release(body);
-                if (footing instanceof Stances.Seat seat) {
-                    yield seated(body, seat, true, services)
-                        .orElseGet(() -> new HoldingStep.Failed(services.noWay()));
-                }
-                yield new HoldingStep.Done();
+        Going step = carrying.step(context.level(), body.mob(), goals());
+        if (step instanceof Going.Arrived) {
+            release(body);
+            if (footing instanceof Stances.Seat seat) {
+                return seated(body, seat, true, services)
+                    .orElseGet(() -> new HoldingStep.Failed(services.noWay()));
             }
-            case Going.Failed(RefusalKind why) -> {
-                release(body);
-                yield new HoldingStep.Failed(services.travelFailure(why));
-            }
-            case Going.Underway ignored -> {
-                underway(body);
-                yield new HoldingStep.Running();
-            }
-        };
+            return new HoldingStep.Done();
+        }
+        if (step instanceof Going.Failed failure) {
+            release(body);
+            return new HoldingStep.Failed(services.travelFailure(failure.why()));
+        }
+        underway(body);
+        return new HoldingStep.Running();
     }
 
     public void release(Body body) {

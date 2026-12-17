@@ -262,10 +262,10 @@ public final class Phases {
             LOGGER.error("node {} threw asked about failing with {}", node, why, broken);
             return false;
         }
-        if (!(answer instanceof Recourse.Wait(int ticks))) {
+        if (!(answer instanceof Recourse.Wait wait)) {
             return false;
         }
-        entry.waitUntil = entry.level.getGameTime() + ticks;
+        entry.waitUntil = entry.level.getGameTime() + wait.ticks();
         return true;
     }
 

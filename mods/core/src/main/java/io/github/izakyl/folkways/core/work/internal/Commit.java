@@ -45,11 +45,12 @@ public final class Commit {
 
     private static Outcome execute(ServerLevel level, WorkAction node, Worker who) {
         if (node instanceof Staged staged) {
-            return switch (staged.draw(level, who)) {
-                case Staged.Short(var why) -> Outcome.failed(why);
-                case Staged.Taken(List<ItemStack> goods) -> settle(level, node, who, goods,
-                    () -> staged.restore(level, who, goods));
-            };
+            Staged.Drawn drawn = staged.draw(level, who);
+            if (drawn instanceof Staged.Short missing) {
+                return Outcome.failed(missing.why());
+            }
+            List<ItemStack> goods = ((Staged.Taken) drawn).goods();
+            return settle(level, node, who, goods, () -> staged.restore(level, who, goods));
         }
         List<Drawn> drawn = new ArrayList<>();
         List<Owed> owed = owed(who.placement());
@@ -90,14 +91,13 @@ public final class Commit {
             undo.run();
             throw broken;
         }
-        switch (outcome) {
-            case Outcome.Done done -> {
-                if (node instanceof Node planned && who.placement() != null && who.placement().settlement() != null) {
-                    who.placement().settlement().drawn(planned.id());
-                }
-                done.unused().forEach(stack -> giveBack(who, stack));
+        if (outcome instanceof Outcome.Done done) {
+            if (node instanceof Node planned && who.placement() != null && who.placement().settlement() != null) {
+                who.placement().settlement().drawn(planned.id());
             }
-            case Outcome.Failed ignored -> undo.run();
+            done.unused().forEach(stack -> giveBack(who, stack));
+        } else {
+            undo.run();
         }
         return outcome;
     }

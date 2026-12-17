@@ -203,24 +203,22 @@ public record Sentence(List<Token> tokens) {
     public void encode(FriendlyByteBuf buffer) {
         buffer.writeVarInt(tokens.size());
         for (Token token : tokens) {
-            switch (token) {
-                case Token.Glyph glyph -> {
-                    buffer.writeVarInt(0);
-                    buffer.writeResourceLocation(glyph.sprite());
-                    buffer.writeOptional(glyph.otherwise(), (buf, notice) -> notice.encode(buf));
-                }
-                case Token.Ware ware -> {
-                    buffer.writeVarInt(ware.appearance().isPresent() ? 5 : 1);
-                    buffer.writeResourceLocation(ware.item());
-                    buffer.writeVarLong(ware.count());
-                    ware.appearance().ifPresent(data -> buffer.writeNbt(data.copyTag()));
-                }
-                case Token.Plus plus -> buffer.writeVarInt(2);
-                case Token.Yields yields -> buffer.writeVarInt(3);
-                case Token.Word word -> {
-                    buffer.writeVarInt(4);
-                    word.notice().encode(buffer);
-                }
+            if (token instanceof Token.Glyph glyph) {
+                buffer.writeVarInt(0);
+                buffer.writeResourceLocation(glyph.sprite());
+                buffer.writeOptional(glyph.otherwise(), (buf, notice) -> notice.encode(buf));
+            } else if (token instanceof Token.Ware ware) {
+                buffer.writeVarInt(ware.appearance().isPresent() ? 5 : 1);
+                buffer.writeResourceLocation(ware.item());
+                buffer.writeVarLong(ware.count());
+                ware.appearance().ifPresent(data -> buffer.writeNbt(data.copyTag()));
+            } else if (token instanceof Token.Plus) {
+                buffer.writeVarInt(2);
+            } else if (token instanceof Token.Yields) {
+                buffer.writeVarInt(3);
+            } else if (token instanceof Token.Word word) {
+                buffer.writeVarInt(4);
+                word.notice().encode(buffer);
             }
         }
     }
@@ -250,19 +248,19 @@ public record Sentence(List<Token> tokens) {
         ListTag saved = new ListTag();
         for (Token token : tokens) {
             CompoundTag entry = new CompoundTag();
-            switch (token) {
-                case Token.Glyph glyph -> {
-                    entry.putString("glyph", glyph.sprite().toString());
-                    glyph.otherwise().ifPresent(notice -> entry.put("otherwise", notice.save()));
-                }
-                case Token.Ware ware -> {
-                    entry.putString("ware", ware.item().toString());
-                    entry.putLong("count", ware.count());
-                    ware.appearance().ifPresent(data -> entry.put("stack", data.copyTag()));
-                }
-                case Token.Plus plus -> entry.putBoolean("plus", true);
-                case Token.Yields yields -> entry.putBoolean("yields", true);
-                case Token.Word word -> entry.put("word", word.notice().save());
+            if (token instanceof Token.Glyph glyph) {
+                entry.putString("glyph", glyph.sprite().toString());
+                glyph.otherwise().ifPresent(notice -> entry.put("otherwise", notice.save()));
+            } else if (token instanceof Token.Ware ware) {
+                entry.putString("ware", ware.item().toString());
+                entry.putLong("count", ware.count());
+                ware.appearance().ifPresent(data -> entry.put("stack", data.copyTag()));
+            } else if (token instanceof Token.Plus) {
+                entry.putBoolean("plus", true);
+            } else if (token instanceof Token.Yields) {
+                entry.putBoolean("yields", true);
+            } else if (token instanceof Token.Word word) {
+                entry.put("word", word.notice().save());
             }
             saved.add(entry);
         }
