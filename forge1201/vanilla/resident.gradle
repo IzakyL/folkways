@@ -41,9 +41,12 @@ sharedReplaceIn resident, "Attributes.BLOCK_INTERACTION_RANGE", "net.minecraftfo
 sharedReplaceIn resident, "canBeLeashed()", "canBeLeashed(net.minecraft.world.entity.player.Player player)"
 sharedReplaceIn resident, "onAddedToLevel()", "onAddedToWorld()"
 sharedReplaceIn resident, "onRemovedFromLevel()", "onRemovedFromWorld()"
-sharedReplaceIn resident, "super.load(tag);", "super.load(tag); if (ForgeImmigration.hauling(this)) return;"
-sharedReplaceIn resident, "stopUsingItem();", "ForgeImmigration.forgetCargo(this); stopUsingItem();"
-sharedReplaceIn resident, "if (!hasActiveAttack() && weaponDrawn())", "if (!hasActiveAttack() && weaponDrawn() && !ForgeImmigration.hauling(this))"
+// Cargo occupies the real hand across autosaves, combat cleanup and restarts. Neither a
+// presentation copy nor a drawn weapon can replace it before delivery.
+sharedReplaceIn resident, "return !handIsPresentation &&", "return !ForgeImmigration.hauling(this) && !handIsPresentation &&"
+sharedReplaceIn resident, "|| weaponDrawn() || hasActiveAttack()", "|| ForgeImmigration.hauling(this) || weaponDrawn() || hasActiveAttack()"
+sharedReplaceIn resident, "void presentHeldItem(ItemStack copy) {", "void presentHeldItem(ItemStack copy) { if (ForgeImmigration.hauling(this)) return;"
+sharedReplaceIn resident, "void clearHandPresentation() {", "void clearHandPresentation() { if (ForgeImmigration.hauling(this)) return;"
 sharedReplaceIn resident, "dropCustomDeathLoot(ServerLevel level, DamageSource damageSource,", "dropCustomDeathLoot(DamageSource damageSource, int looting,"
 sharedReplaceIn resident, "dropCustomDeathLoot(level, damageSource,", "dropCustomDeathLoot(damageSource, looting,"
 sharedReplaceIn "person/**/*.java", "Math.clamp(", "net.minecraft.util.Mth.clamp("
@@ -70,6 +73,11 @@ def parking = "person/ride/HorseParking.java"
 }
 sharedReplaceIn "person/name/NamePool.java", "Codec.string(1, MAX_LENGTH)", "NameCodec.bounded(MAX_LENGTH)"
 sharedReplaceIn "person/fear/FearPresence.java", "DamageTypeTags.PANIC_CAUSES", "io.github.izakyl.folkways.core.combat.api.Panic.CAUSES"
+
+def leisure = "person/living/Leisure.java"
+def busy = "who.body() instanceof ResidentEntity resident && io.github.izakyl.folkways.vanilla.person.ForgeImmigration.busy(view.level(), colony, resident)"
+sharedReplaceIn leisure, "if (active.cancelled ||", "if (active.cancelled || (!active.restBreak && ${busy}) ||"
+sharedReplaceIn leisure, "if (now < nextTry.getOrDefault", "if ((!restBreak && ${busy}) || now < nextTry.getOrDefault"
 
 def living = "person/living/*.java"
 sharedReplaceIn living, "LivingDamageEvent.Post", "LivingDamageEvent"

@@ -5,8 +5,11 @@ import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.front.ForgePanel;
+import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
+import io.github.izakyl.folkways.vanilla.farming.FarmingTrade;
 import io.github.izakyl.folkways.vanilla.person.living.LivingContent;
+import io.github.izakyl.folkways.vanilla.wares.CraftingTrade;
 import java.util.Map;
 import java.util.WeakHashMap;
 import javax.annotation.Nullable;
@@ -14,7 +17,10 @@ import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
@@ -92,6 +98,46 @@ public final class ForgeImmigration {
             LivingContent.arrivalBed(colony, resident.id(), WorldPos.of(level, bed));
         }
         return true;
+    }
+
+    // The planner sees stock and workshop commands only through this bridge. Leave room for
+    // ordinary breaks and urgent work, but don't start an idle stroll during an outstanding order.
+    public static boolean busy(ServerLevel level, Colony colony, ResidentEntity resident) {
+        if (hauling(resident)) {
+            return true;
+        }
+        var licences = resident.licences();
+        boolean stock = licences.of(Vocations.required(Vocations.HAULING)).isPresent()
+            || licences.of(Vocations.required(CraftingTrade.CRAFTING)).isPresent();
+        if (stock && needsStock(level, colony)) {
+            return true;
+        }
+        if (licences.of(Vocations.required(FarmingTrade.VOCATION)).isEmpty()) {
+            return false;
+        }
+        for (BlockPos site : Workshops.sites(colony)) {
+            if (!level.hasChunkAt(site)) {
+                continue;
+            }
+            BlockState state = level.getBlockState(site);
+            if ((state.is(Blocks.DIRT) || state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.FARMLAND))
+                    && Farming.work(level, site, resident, new Supplies(level, colony, site)) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean needsStock(ServerLevel level, Colony colony) {
+        for (BlockPos pos : colony.chests()) {
+            ItemStack target = colony.target(pos);
+            if (!target.isEmpty() && colony.hasStorage(level, pos)
+                    && level.getBlockEntity(pos) instanceof Container store
+                    && Hauling.count(store, target) < target.getCount()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static void tick(LivingEvent.LivingTickEvent event) {

@@ -214,7 +214,7 @@ final class Hauling {
         return false;
     }
 
-    private static int count(Container store, ItemStack target) {
+    static int count(Container store, ItemStack target) {
         int count = 0;
         for (int slot = 0; slot < store.getContainerSize(); slot++) {
             ItemStack stack = store.getItem(slot);
