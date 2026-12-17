@@ -13,6 +13,7 @@ import io.github.izakyl.folkways.core.front.api.Shape;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
 import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
+import io.github.izakyl.folkways.vanilla.cookery.orchard.OrchardSupport;
 import java.util.List;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
@@ -55,9 +56,7 @@ public final class CookeryContent {
         KitchenMechanics.declare();
         io.github.izakyl.folkways.vanilla.cookery.farming.CookeryCrops.register();
         io.github.izakyl.folkways.vanilla.cookery.farming.CookerySickle.register();
-        if (OptionalIntegrations.ORCHARD.enabled()) {
-            io.github.izakyl.folkways.vanilla.cookery.orchard.OrchardSupport.register();
-        }
+        if (OptionalIntegrations.ORCHARD.enabled()) { OrchardSupport.register(); }
         io.github.izakyl.folkways.vanilla.cookery.gear.CookeryGear.register(
             colony -> Fronts.of(colony).settings(ID).flag("wear_farmer_armor"),
             (colony, item) -> Fronts.of(colony).settings(ID).items("clothing")

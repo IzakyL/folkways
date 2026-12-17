@@ -75,46 +75,39 @@ final class KitchenMechanics {
         List<ItemStack> outputs = List.of(holder.value().getResultItem(registries));
         Ingredient carrier = Ingredient.EMPTY;
         ResourceLocation soup = null;
-        switch (holder.value()) {
-            case PotRecipe recipe -> {
-                carrier = recipe.carrier();
-                extra.add(new Need(ItemSpec.of(TagMod.OIL), 1));
+        if (holder.value() instanceof PotRecipe recipe) {
+            carrier = recipe.carrier();
+            extra.add(new Need(ItemSpec.of(TagMod.OIL), 1));
+        } else if (holder.value() instanceof FlexPotRecipe recipe) {
+            carrier = recipe.carrier();
+            extra.add(new Need(ItemSpec.of(TagMod.OIL), 1));
+        } else if (holder.value() instanceof StockpotRecipe recipe) {
+            carrier = recipe.carrier();
+            soup = recipe.soupBase();
+        } else if (holder.value() instanceof FlexStockpotRecipe recipe) {
+            carrier = recipe.carrier();
+            soup = recipe.soupBase();
+        } else if (holder.value() instanceof ChoppingBoardRecipe recipe) {
+            outputs = recipe.getResults();
+        } else if (holder.value() instanceof MillstoneRecipe recipe) {
+            outputs = recipe.results().stream().filter(output -> output.chance() >= 1)
+                    .map(output -> output.stack()).toList();
+            conditions.add(Component.translatable("folkways.mechanics.byproducts"));
+        } else if (holder.value() instanceof TeapotRecipe recipe) {
+            if (recipe.ingredientCount() != 1) {
+                return Optional.empty();
             }
-            case FlexPotRecipe recipe -> {
-                carrier = recipe.carrier();
-                extra.add(new Need(ItemSpec.of(TagMod.OIL), 1));
+            ingredients = List.of(recipe.ingredient());
+            var bucket = BuiltInRegistries.FLUID.get(recipe.teaFluid()).getBucket();
+            if (bucket == Items.AIR) {
+                return Optional.empty();
             }
-            case StockpotRecipe recipe -> {
-                carrier = recipe.carrier();
-                soup = recipe.soupBase();
-            }
-            case FlexStockpotRecipe recipe -> {
-                carrier = recipe.carrier();
-                soup = recipe.soupBase();
-            }
-            case ChoppingBoardRecipe recipe -> outputs = recipe.getResults();
-            case MillstoneRecipe recipe -> {
-                outputs = recipe.results().stream().filter(output -> output.chance() >= 1)
-                        .map(output -> output.stack()).toList();
-                conditions.add(Component.translatable("folkways.mechanics.byproducts"));
-            }
-            case TeapotRecipe recipe -> {
-                if (recipe.ingredientCount() != 1) {
-                    return Optional.empty();
-                }
-                ingredients = List.of(recipe.ingredient());
-                var bucket = BuiltInRegistries.FLUID.get(recipe.teaFluid()).getBucket();
-                if (bucket == Items.AIR) {
-                    return Optional.empty();
-                }
-                extra.add(new Need(Goods.specOf(bucket.getDefaultInstance()), 1));
-                outputs = List.of(recipe.result().copyWithCount(TeapotRecipe.OUTPUT_COUNT));
-            }
-            case BambooTrayRecipe recipe -> conditions.add(Component.translatable(
+            extra.add(new Need(Goods.specOf(bucket.getDefaultInstance()), 1));
+            outputs = List.of(recipe.result().copyWithCount(TeapotRecipe.OUTPUT_COUNT));
+        } else if (holder.value() instanceof BambooTrayRecipe recipe) {
+            conditions.add(Component.translatable(
                     recipe.getSubtype() == BambooTrayRecipe.Subtype.WETTING
                             ? "folkways.mechanics.wetting" : "folkways.mechanics.drying"));
-            default -> {
-            }
         }
         if (soup != null) {
             var base = SoupBaseManager.getSoupBase(soup);

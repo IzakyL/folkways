@@ -1,0 +1,45 @@
+package io.github.izakyl.folkways.vanilla.cookery;
+
+import io.netty.buffer.Unpooled;
+import net.minecraft.nbt.ByteArrayTag;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+
+/** The recipe serializer is the canonical snapshot for 1.20.1, where recipes have no data codec. */
+public final class KitchenData {
+    private KitchenData() {
+    }
+
+    @SuppressWarnings("unchecked")
+    public static <R extends Recipe<?>> ByteArrayTag snapshot(R recipe) {
+        var buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            ((RecipeSerializer<R>) recipe.getSerializer()).toNetwork(buffer, recipe);
+            byte[] bytes = new byte[buffer.readableBytes()];
+            buffer.readBytes(bytes);
+            return new ByteArrayTag(bytes);
+        } finally {
+            buffer.release();
+        }
+    }
+
+    static FoodProperties serving(FoodProperties nativeBite, double ratio) {
+        var food = new FoodProperties.Builder()
+            .nutrition((int) Math.round(nativeBite.getNutrition() * ratio))
+            .saturationMod(nativeBite.getSaturationModifier());
+        if (nativeBite.canAlwaysEat()) {
+            food.alwaysEat();
+        }
+        if (nativeBite.isFastFood()) {
+            food.fast();
+        }
+        for (var effect : nativeBite.getEffects()) {
+            var instance = effect.getFirst();
+            food.effect(() -> new net.minecraft.world.effect.MobEffectInstance(instance.getEffect(),
+                (int) Math.round(instance.getDuration() * ratio), instance.getAmplifier()), effect.getSecond());
+        }
+        return food.build();
+    }
+}

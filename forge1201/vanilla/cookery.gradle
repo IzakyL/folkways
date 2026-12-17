@@ -1,0 +1,111 @@
+apply from: rootProject.file("cookery.gradle")
+
+def kitchen = rootProject.file("../mods/vanilla/src/main/java/io/github/izakyl/folkways/vanilla/cookery")
+fileTree(kitchen) {
+    include "**/*.java"
+    exclude "CookeryDining.java", "orchard/**", "tavern/mixin/BarCounterBlockMixin.java"
+}.each { source ->
+    def path = kitchen.toPath().relativize(source.toPath()).toString().replace(File.separator, "/")
+    sharedJava "cookery/${path}"
+}
+// Orchard ships only for NeoForge. Keep the Cookery and Tavern stations independently selectable.
+sharedReplaceIn "cookery/CookeryContent.java", "import io.github.izakyl.folkways.vanilla.cookery.orchard.OrchardSupport;", ""
+sharedReplaceIn "cookery/CookeryContent.java", "if (OptionalIntegrations.ORCHARD.enabled()) { OrchardSupport.register(); }", ""
+sharedReplaceIn "cookery/**/*.java", "import net.minecraft.world.item.crafting.RecipeHolder;", ""
+sharedReplaceIn "cookery/**/*.java", "RecipeHolder<ChoppingBoardRecipe>", "ChoppingBoardRecipe"
+sharedReplaceIn "cookery/**/*.java", "RecipeHolder<?>", "net.minecraft.world.item.crafting.Recipe<?>"
+sharedReplaceIn "cookery/**/*.java", "holder.value()", "holder"
+sharedReplaceIn "cookery/**/*.java", "holder.id()", "holder.getId()"
+sharedReplaceIn "cookery/**/*.java", "net.minecraft.world.item.crafting.SingleRecipeInput", "net.minecraft.world.SimpleContainer"
+sharedReplaceIn "cookery/**/*.java", "new SingleRecipeInput(", "new SimpleContainer("
+sharedReplaceIn "cookery/KitchenMechanics.java", "HolderLookup.Provider registries", "net.minecraft.core.RegistryAccess registries"
+sharedReplaceIn "cookery/CookeryPlugin.java", "Declaring.class, CookeryContent", "CookeryContent"
+sharedReplaceIn "cookery/CookeryPlugin.java", "Registering.class, CookeryContent", "CookeryContent"
+sharedReplaceIn "cookery/CookeryPlugin.java", "io.github.izakyl.folkways.core.extension.api.Relating.class, event ->", "(io.github.izakyl.folkways.core.extension.api.Relating event) ->"
+
+def recipes = "cookery/**/*.java"
+sharedReplaceIn recipes, "com.github.ysbbbbbb.kaleidoscopecookery.crafting.container.SimpleInput", "net.minecraft.world.SimpleContainer"
+sharedReplaceIn recipes, "SimpleInput", "SimpleContainer"
+sharedReplaceIn recipes, "new SimpleContainer(inputs)", "new SimpleContainer(inputs.toArray(ItemStack[]::new))"
+sharedReplaceIn recipes, "new SimpleContainer(List.of(input))", "new SimpleContainer(input)"
+sharedReplaceIn recipes, "StockpotInput", "StockpotContainer"
+sharedReplaceIn recipes, "TeapotInput", "TeapotContainer"
+sharedReplaceIn "cookery/stockpot/StockpotLoad.java", "pot.getInput()", "pot.getContainer()"
+sharedReplaceIn recipes, "actual.get().id()", "actual.get().getId()"
+sharedReplaceIn recipes, "actual.get().value()", "actual.get()"
+sharedReplaceIn recipes, "recipe.value().get", "recipe.get"
+sharedReplaceIn recipes, "ingredient.isCustom()", "!ingredient.isVanilla()"
+sharedReplaceIn recipes, "new PotRecipe(200,", "new PotRecipe(proceduralId(mode), 200,"
+sharedReplaceIn recipes, "new PotRecipe(flex.time()", "new PotRecipe(flex.id(), flex.time()"
+sharedReplaceIn recipes, "new StockpotRecipe(flex.ingredients()", "new StockpotRecipe(flex.id(), flex.ingredients()"
+["Pot", "Stockpot"].each { pot ->
+    def plan = "cookery/${pot.toLowerCase()}/${pot}Plan.java"
+    ["Flex": "flex", "": "fixed"].each { type, value ->
+        sharedReplaceIn plan, "${type}${pot}RecipeSerializer.CODEC.codec()", "io.github.izakyl.folkways.vanilla.cookery.KitchenData.snapshot(${value});"
+        sharedReplaceIn plan, ".encodeStart(RegistryOps.create(NbtOps.INSTANCE, level.registryAccess()), ${value}).getOrThrow();", ""
+    }
+}
+sharedReplaceIn "cookery/pot/PotBatch.java", "Ingredient.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow()", "Ingredient.fromJson(com.google.gson.JsonParser.parseString(tag.getAsString()))"
+
+sharedReplaceIn recipes, ".saveOptional(level.registryAccess())", ".save(new net.minecraft.nbt.CompoundTag())"
+sharedReplaceIn recipes, ".save(level.registryAccess())", ".save(new net.minecraft.nbt.CompoundTag())"
+sharedReplaceIn recipes, ".save(server.overworld().registryAccess())", ".save(new net.minecraft.nbt.CompoundTag())"
+sharedReplaceIn recipes, ".save(who.body().registryAccess())", ".save(new net.minecraft.nbt.CompoundTag())"
+["level", "server.overworld()", "body.mob()"].each { scope ->
+    sharedReplaceIn recipes, "ItemStack.parseOptional(${scope}.registryAccess(),", "ItemStack.of("
+}
+sharedReplaceIn recipes, "saveWithoutMetadata(level.registryAccess())", "saveWithoutMetadata()"
+sharedReplaceIn recipes, "saveCustomOnly(level.registryAccess())", "saveWithoutMetadata()"
+sharedReplaceIn recipes, "saveWithFullMetadata(level.registryAccess())", "saveWithFullMetadata()"
+["contents.copy()", "before", "oldData", "data"].each { nbt ->
+    sharedReplaceIn recipes, "loadWithComponents(${nbt}, level.registryAccess())", "load(${nbt})"
+}
+sharedReplaceIn recipes, ", saved, level.registryAccess())", ", saved)"
+sharedReplaceIn recipes, ".hurtAndBreak(1, level, who.body(),", ".hurtAndBreak(1, who.body(),"
+sharedReplaceIn recipes, "Math.clamp(", "net.minecraft.util.Mth.clamp("
+sharedReplaceIn recipes, "parts.getLast()", "parts.get(parts.size() - 1)"
+sharedReplaceIn recipes, "parts(level, at).getLast()", "com.google.common.collect.Iterables.getLast(parts(level, at))"
+sharedReplaceIn "cookery/tray/TrayWork.java", "Math.ceilDiv(left, 19)", "(-Math.floorDiv(-left, 19))"
+sharedReplaceIn "cookery/millstone/MillstoneStation.java", "CollisionContext.empty()", "null"
+sharedReplaceIn "cookery/CookeryContent.java", "io.github.izakyl.folkways.core.facility.api.DefinedFacilities.CoverageChanged.class, changed ->",
+    "(io.github.izakyl.folkways.core.facility.api.DefinedFacilities.CoverageChanged changed) ->"
+
+def sickle = "cookery/farming/CookerySickle.java"
+sharedReplaceIn sickle, "level.registryAccess().registryOrThrow(Registries.ENCHANTMENT)", "sickle.getEnchantmentLevel(ModEnchantments.SWEEP.get());"
+sharedReplaceIn sickle, ".getHolder(ModEnchantments.SWEEP).map(sickle::getEnchantmentLevel).orElse(0);", ""
+sharedReplaceIn sickle, ".post(event).isCanceled()", ".post(event)"
+sharedReplaceIn sickle, ".hurtAndBreak(wear, level, who.body(),", ".hurtAndBreak(wear, who.body(),"
+sharedReplaceIn "cookery/farming/ResidentSickleHarvestEvent.java", "import net.neoforged.bus.api.ICancellableEvent;", ""
+sharedReplaceIn "cookery/farming/ResidentSickleHarvestEvent.java", "public final class ResidentSickleHarvestEvent extends Event implements ICancellableEvent", "@net.minecraftforge.eventbus.api.Cancelable public final class ResidentSickleHarvestEvent extends Event"
+
+sharedReplaceIn "cookery/teapot/TeapotStation.java", "net.neoforged.neoforge.capabilities.Capabilities", "net.minecraftforge.common.capabilities.ForgeCapabilities"
+sharedReplaceIn "cookery/teapot/TeapotStation.java", "candidate.getCapability(Capabilities.FluidHandler.ITEM)", "candidate.getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM).orElse(null)"
+sharedReplaceIn "cookery/teapot/TeapotWork.java", "TeapotItem.getPourOut(actualPot, level)", "TeapotItem.getPourOut(actualPot)"
+sharedReplaceIn "cookery/teapot/TeaCups.java", "TeapotItem.getPourOut(pot, level)", "TeapotItem.getPourOut(pot)"
+sharedReplaceIn "cookery/teapot/TeaCups.java", "TeapotItem.pourOut(pot, level)", "TeapotItem.pourOut(pot)"
+
+def counter = "cookery/tavern/TavernCounterBlockEntity.java"
+sharedReplaceIn counter, ", HolderLookup.Provider registries", ""
+sharedReplaceIn counter, "HolderLookup.Provider registries", ""
+sharedReplaceIn counter, ", registries)", ")"
+sharedReplaceIn counter, "protected void loadAdditional(", "public void load("
+sharedReplaceIn counter, "super.loadAdditional(", "super.load("
+sharedReplaceIn counter, "saveWithoutMetadata(registries)", "saveWithoutMetadata()"
+sharedReplaceIn "cookery/tavern/TavernStation.java", ".map(h -> h.value())", ""
+sharedReplaceIn "cookery/tavern/TavernStation.java", "h.id()", "h.getId()"
+sharedReplaceIn "cookery/tavern/TavernCounterClient.java", "net.neoforged.fml.common.EventBusSubscriber", "net.minecraftforge.fml.common.Mod.EventBusSubscriber"
+def counters = "cookery/tavern/TavernCounters.java"
+sharedReplaceIn counters, "DeferredHolder<BlockEntityType<?>, ", "RegistryObject<"
+sharedReplaceIn counters, "DeferredHolder;", "RegistryObject;"
+sharedReplaceIn counters, "import io.github.izakyl.folkways.core.base.persist.upgrade.RegistryAliases;", ""
+sharedReplaceIn counters, 'RegistryAliases.alias(TYPES, "folkways_cookery:tavern_counter", COUNTER.getId());', "net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(TavernAliases::remap);"
+sharedReplaceIn counters, "RegistryAliases.register(TYPES, bus)", "TYPES.register(bus)"
+sharedReplaceIn "cookery/**/StationStack.java", "ItemStack.hashItemAndComponents(stack)", "java.util.Objects.hash(stack.getItem(), stack.getTag())"
+sharedReplaceIn "cookery/stockpot/StockpotPlan.java", "byKey(id).filter(holder ->", "byKey(id).<net.minecraft.world.item.crafting.Recipe<?>>map(found -> found).filter(holder ->"
+sharedReplaceIn "cookery/stockpot/StockpotBatch.java", "pot.getInputs(), level.registryAccess())", "pot.getInputs())"
+
+// These redirects target Mojang methods called from third-party methods, which have remapping disabled.
+sharedReplaceIn "cookery/millstone/mixin/*.java", "LivingEntity;distanceToSqr(", "LivingEntity;m_20238_("
+sharedReplaceIn "cookery/millstone/mixin/*.java", "LivingEntity;moveTo(", "LivingEntity;m_7678_("
+sharedReplaceIn "cookery/spit/mixin/*.java", "LivingEntity;hurt(", "LivingEntity;m_6469_("
+sharedReplaceIn "cookery/tray/mixin/*.java", "Level;isRainingAt(", "Level;m_46758_("

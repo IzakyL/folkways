@@ -1,0 +1,14 @@
+apply from: rootProject.file("cookery.gradle")
+
+sharedJava "shell/cookery/*/*.java"
+sharedReplaceIn "shell/api/OptionalIntegrations.java", "1.6.0-neoforge+mc1.21.1", "1.6.0-forge+mc1.20.1"
+sharedReplaceIn "shell/api/OptionalIntegrations.java", "1.2.0-neoforge+mc1.21.1", "1.2.0-forge+mc1.20.1"
+sharedReplaceIn "shell/cookery/**/*.java", "net.minecraft.world.item.crafting.SingleRecipeInput", "net.minecraft.world.SimpleContainer"
+sharedReplaceIn "shell/cookery/**/*.java", "new SingleRecipeInput(", "new SimpleContainer("
+sharedReplaceIn "shell/cookery/**/*.java", "net/neoforged/neoforge/items/", "net/minecraftforge/items/"
+sharedReplaceIn "shell/cookery/api/StoveIgnition.java", "ignition.hurtAndBreak(1, level, user,", "ignition.hurtAndBreak(1, user,"
+sharedReplaceIn "shell/cookery/oil/PlacedOilStore.java", "pot.createHandler()", "pot.getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER).orElse(null)"
+sharedReplaceIn "shell/cookery/oil/PlacedOilStore.java", "@Override public int getMaxStackSize(ItemStack stack)", "public int getMaxStackSize(ItemStack stack)"
+def table = "shell/cookery/mixin/TableBlockEntityRenderMixin.java"
+sharedReplaceIn table, "@Mixin(TableBlockEntityRender.class)", "@Mixin(value = TableBlockEntityRender.class, remap = false)"
+sharedReplaceIn table, "ItemRenderer;renderStatic(", "ItemRenderer;m_269128_("
