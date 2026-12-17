@@ -16,6 +16,38 @@ return colony.target(pos).getCount();
   }),
 });
 
+const charter = defineTask({
+  name: "folkways.forge.charter",
+  side: "server",
+  source: javaTask({
+    imports: [
+      "io.github.izakyl.folkways.core.colony.charter.Charters",
+      "io.github.izakyl.folkways.core.colony.charter.CurrentColony",
+    ],
+    body: `
+var founder = ctx.server().getPlayerList().getPlayers().get(0);
+var colony = CurrentColony.of(founder).orElseThrow();
+var charter = Charters.of(ctx.server(), colony);
+if (!charter.founder(founder.getUUID()) || !charter.name().equals("Oak Village")) return "";
+return colony.id().toString();
+`,
+  }),
+});
+
+const selected = defineTask({
+  name: "folkways.forge.selected",
+  side: "client",
+  source: javaTask({
+    imports: [
+      "io.github.izakyl.folkways.core.colony.charter.CurrentColony",
+      "net.minecraft.client.Minecraft",
+    ],
+    body: `
+return CurrentColony.id(((Minecraft) ctx.client()).player).orElseThrow().toString();
+`,
+  }),
+});
+
 const agentMod = process.env.FORGE_AGENT;
 const id = randomUUID();
 const pair = await launchPair({
@@ -36,6 +68,11 @@ try {
   await client.settle({ barrier: true });
   assert.equal((await player.useItem(client)).consumed, true);
   assert.equal(await server.run(inspect), -1);
+  await world.command(server, "execute as @p run folkways charter rename Oak Village");
+  const idOnServer = await server.run(charter);
+  assert.notEqual(idOnServer, "");
+  await client.settle({ barrier: true });
+  assert.equal(await client.run(selected), idOnServer);
   const barrel = { x: 1, y: -60, z: 1 };
   await player.clickBlock(mc, barrel, { face: "south", button: "left" });
   await client.settle({ barrier: true });
@@ -64,7 +101,7 @@ try {
   await player.useBlock(client, bed);
   const recruits = await world.command(server, "execute if entity @e[type=folkways_vanilla:resident]");
   assert.equal(recruits.resultCode, 1);
-  console.log("Colony Book founding, registration, stocking and bed recruitment passed");
+  console.log("Colony Book founding, charter synchronization, registration, stocking and bed recruitment passed");
 } finally {
   await pair.close();
 }

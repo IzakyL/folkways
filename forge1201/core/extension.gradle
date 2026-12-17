@@ -1,0 +1,20 @@
+sharedJava "extension/api/*.java"
+["Charter", "CharterRefusal", "Charters", "CurrentColony", "Invitations", "Teams", "FtbTeams"].each { name ->
+    sharedJava "colony/charter/${name}.java"
+}
+sharedReplace "public static void tick(ServerTickEvent.Post event)", "public static void tick(ServerTickEvent event)"
+sharedReplace "import io.github.izakyl.folkways.core.front.engine.net.CurrentColonyPacket;", ""
+sharedReplace "import io.github.izakyl.folkways.core.front.engine.registry.FolkwaysPlayerAttachments;", ""
+sharedReplace "import net.neoforged.neoforge.network.PacketDistributor;", "import net.minecraftforge.network.PacketDistributor;"
+sharedReplace "player.setData(FolkwaysPlayerAttachments.CURRENT_COLONY, ", "PlayerChoice.set(player, "
+sharedReplace "player.getData(FolkwaysPlayerAttachments.CURRENT_COLONY)", "PlayerChoice.get(player)"
+sharedReplace "PacketDistributor.sendToPlayer(player, new CurrentColonyPacket(now));", "PlayerChoice.send(player, now);"
+
+repositories {
+    maven { url = "https://maven.ftb.dev/releases"; content { includeGroup "dev.ftb.mods" } }
+    maven { url = "https://maven.architectury.dev"; content { includeGroup "dev.architectury" } }
+}
+dependencies {
+    compileOnly("dev.ftb.mods:ftb-teams-forge:2001.3.2") { transitive = false }
+    compileOnly("dev.architectury:architectury-forge:9.2.14") { transitive = false }
+}
