@@ -1207,7 +1207,6 @@ curios-liberate = { target = ["server", "client"] }
 geckolib = { target = ["server", "client"] }
 createbigcannons = { target = ["server", "client"] }
 ritchiesprojectilelib = { target = ["server", "client"] }
-folkways_hostile_camps = { target = ["server", "client"] }
 diorama = { target = ["client"] }
 
 # The sortie's raid: the promo-sortie set over a When Dungeons Arise structure, its loot chests per player through
