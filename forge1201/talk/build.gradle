@@ -1,26 +1,3 @@
 apply from: rootProject.file("jpimini.gradle")
-apply from: rootProject.file("network.gradle")
+
 legacyForge.addModdingDependenciesTo sourceSets.test
-
-["Persona", "Personas", "TalkConfig", "TalkLines", "TalkNetwork", "TalkPacket", "Topics"].each { sharedJava "${it}.java" }
-sharedJava "client/*.java"
-sharedReplace "fml.common.EventBusSubscriber", "fml.common.Mod.EventBusSubscriber"
-sharedReplaceIn "Persona.java", ".validate(", ".comapFlatMap("
-sharedReplace "DataResult.success(match));", "DataResult.success(match), value -> value);"
-sharedReplace "DataResult.success(text)).fieldOf", "DataResult.success(text), value -> value).fieldOf"
-sharedReplace "getPartialTick().getGameTimeDeltaPartialTick(false)", "getPartialTick()"
-sharedReplace "net.neoforged.neoforge.client.gui.ConfigurationScreen", "io.github.izakyl.folkways.talk.client.ConfigurationScreen"
-sharedReplace "net.neoforged.neoforge.client.gui.IConfigScreenFactory", "net.minecraftforge.client.ConfigScreenHandler.ConfigScreenFactory"
-sharedReplace "IConfigScreenFactory.class, TalkSettingsScreen::new", "ConfigScreenFactory.class, () -> new ConfigScreenFactory((mc, parent) -> new TalkSettingsScreen(container, parent))"
-sharedReplace "renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick)", "renderBackground(GuiGraphics graphics)"
-sharedReplace "super.renderBackground(graphics, mouseX, mouseY, partialTick)", "super.renderBackground(graphics)"
-sharedReplace "super.render(graphics,", "renderBackground(graphics); super.render(graphics,"
-["IntValue", "BooleanValue"].each { type ->
-    sharedReplaceIn "TalkConfig.java", "private static final ModConfigSpec.${type}", "public static final ForgeConfigSpec.${type}"
-}
-
-sharedReplace "import net.minecraft.network.chat.ComponentSerialization;", "import io.github.izakyl.folkways.core.forge.net.ByteBufCodecs;"
-sharedReplace "ComponentSerialization.STREAM_CODEC", "ByteBufCodecs.COMPONENT"
-["firstEntity", "secondEntity"].each { entity ->
-    sharedReplace "chunkMap.getPlayersWatching(${entity})", "chunkMap.getPlayers(${entity}.chunkPosition(), false)"
-}

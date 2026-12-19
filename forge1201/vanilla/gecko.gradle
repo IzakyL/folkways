@@ -16,11 +16,6 @@ dependencies {
     modCompileOnly library
 }
 
-[
-    "CarriedDish", "CastLineRenderer", "ResidentAnimation", "ResidentGeo*", "ResidentRenderer",
-    "ResidentSkin*", "ResidentMotion*", "ResidentWeaponPoses", "look/Molang", "look/ResidentMolang"
-].each { name -> sharedJava "person/${name}.java" }
-
 // GeckoLib embeds its expression library via JarJar, but the Java compiler must see
 // the nested types referenced by animation keyframes on the compile classpath.
 configurations.create("geckoDistribution")
@@ -40,35 +35,3 @@ dependencies {
     testImplementation library
     testImplementation mathLibrary
 }
-
-def gecko = "person/ResidentGeo*.java"
-sharedReplaceIn gecko, "geckolib.animatable.instance.", "geckolib.core.animatable.instance."
-sharedReplaceIn gecko, "geckolib.animation.keyframe.", "geckolib.core.keyframe."
-sharedReplaceIn gecko, "geckolib.animation.PlayState", "geckolib.core.object.PlayState"
-sharedReplaceIn gecko, "geckolib.animation.", "geckolib.core.animation."
-sharedReplaceIn gecko, "geckolib.constant.dataticket.", "geckolib.core.object."
-sharedReplaceIn gecko, "geckolib.loading.math.MathParser", "geckolib.core.molang.MolangParser"
-sharedReplaceIn gecko, "MathParser.setVariable(", "MolangParser.INSTANCE.setValue("
-sharedReplaceIn gecko, "int overlay, int colour)", "int overlay, float r, float g, float b, float a)"
-sharedReplaceIn gecko, "light, overlay, colour)", "light, overlay, r, g, b, a)"
-sharedReplaceIn gecko, "resident.getVehicleAttachmentPoint(resident.getVehicle()).y", "-resident.getMyRidingOffset()"
-sharedReplaceIn gecko, "extends GeoModel<Crew>", "extends ResidentGeoModel"
-sharedReplaceIn gecko, "for (GeoBone bone : getAnimationProcessor()", "for (var bone : getAnimationProcessor()"
-sharedReplaceIn gecko, "getRegisteredBones().stream()", "getRegisteredBones().stream().map(GeoBone.class::cast)"
-sharedReplaceIn gecko, "for (GeoBone bone : backend.getGeoModel().getAnimationProcessor().getRegisteredBones()) {",
-    "for (var candidate : backend.getGeoModel().getAnimationProcessor().getRegisteredBones()) { if (!(candidate instanceof GeoBone bone)) continue;"
-def blend = "person/ResidentGeoBlend.java"
-sharedReplaceIn blend, "geckolib.cache.object.GeoBone", "geckolib.core.animatable.model.CoreGeoBone"
-sharedReplaceIn blend, "Iterable<GeoBone>", "Iterable<CoreGeoBone>"
-sharedReplaceIn blend, "for (GeoBone bone :", "for (CoreGeoBone bone :"
-
-def castLine = "person/CastLineRenderer.java"
-sharedReplaceIn castLine, "getProperty(new ItemStack(Items.FISHING_ROD),", "getProperty(Items.FISHING_ROD,"
-sharedReplaceIn castLine, ".addVertex(pose.last(),", ".vertex(pose.last().pose(),"
-sharedReplaceIn castLine, ".addVertex(pose,", ".vertex(pose.pose(),"
-sharedReplaceIn castLine, ".setColor(", ".color("
-sharedReplaceIn castLine, ".setUv(", ".uv("
-sharedReplaceIn castLine, ".setOverlay(", ".overlayCoords("
-sharedReplaceIn castLine, ".setLight(", ".uv2("
-sharedReplaceIn castLine, ".setNormal(pose.last(), normal.x, normal.y, normal.z);", ".normal(pose.last().normal(), normal.x, normal.y, normal.z).endVertex();"
-sharedReplaceIn castLine, ".setNormal(pose, 0.0F, 1.0F, 0.0F);", ".normal(pose.normal(), 0.0F, 1.0F, 0.0F).endVertex();"

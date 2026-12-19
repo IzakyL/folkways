@@ -3,40 +3,6 @@ dependencies {
     compileOnly files(mods.astikorcartsredux, mods.modulargolems, mods.l2library)
 }
 
-sharedJava "shell/api/GolemKindIds.java"
-sharedReplaceIn "shell/api/OptionalIntegrations.java", "[3.1.43]", "[2.7.9]"
-sharedReplaceIn "shell/api/OptionalIntegrations.java", "[1.2.2,)", "[1.2.5]"
-
-sharedJava "shell/golems/*.java"
-sharedJava "shell/golems/domain/*.java"
-sharedJava "shell/golems/resident/*.java"
-["Declaring", "Registering"].each { event ->
-    sharedReplaceIn "shell/golems/GolemPlugin.java", "addListener(${event}.class, event ->", "addListener((${event} event) ->"
-}
-sharedReplaceIn "shell/golems/GolemScene.java", "ResourceLocation.withDefaultNamespace(", "new ResourceLocation("
-sharedReplaceIn "shell/golems/resident/GolemEvents.java", "event.tick.EntityTickEvent", "event.entity.living.LivingEvent"
-sharedReplaceIn "shell/golems/resident/GolemEvents.java", "EntityTickEvent.Post", "LivingEvent.LivingTickEvent"
-sharedReplaceIn "shell/golems/resident/GolemAi.java", 'getDeclaredMethod("registerGoals")', 'getDeclaredMethod("m_8099_")'
-
-sharedJava "shell/carts/*.java"
-sharedJava "shell/carts/api/*.java"
-sharedJava "shell/carts/mixin/*.java"
-sharedReplaceIn "shell/carts/CartClearance.java", "net.minecraft.world.level.pathfinder.PathfindingContext", "net.minecraft.world.level.BlockGetter"
-sharedReplaceIn "shell/carts/CartClearance.java", "PathfindingContext context", "BlockGetter context"
-sharedReplaceIn "shell/carts/CartClearance.java", "context.level()", "context"
-sharedReplaceIn "shell/carts/CartClearance.java", "PathType", "BlockPathTypes"
-sharedReplaceIn "shell/carts/CartPlowing.java", "Value.Bool(boolean enabled)", "Value.Bool enabled"
-sharedReplaceIn "shell/carts/CartPlowing.java", 'folkways$setPlowing(enabled);', 'folkways$setPlowing(enabled.on());'
-
-// Forge has no post-tick event for nonliving entities. Call from the drawn cart mixin.
-sharedReplaceIn "shell/carts/CartIntegration.java", "import net.neoforged.neoforge.event.tick.EntityTickEvent;", ""
-sharedReplaceIn "shell/carts/CartIntegration.java", "NeoForge.EVENT_BUS.addListener(CartIntegration::stockTick);", ""
-sharedReplaceIn "shell/carts/CartIntegration.java", "EntityTickEvent.Post event", "Entity entity"
-sharedReplaceIn "shell/carts/CartIntegration.java", "event.getEntity()", "entity"
-sharedReplaceIn "shell/carts/mixin/CargoCartMixin.java", '"defineSynchedData"', '"m_8097_"'
-sharedReplaceIn "shell/carts/mixin/CargoCartMixin.java", "SynchedEntityData.Builder builder, ", ""
-sharedReplaceIn "shell/carts/mixin/CargoCartMixin.java", "builder.define(", "((AbstractCargoCart) (Object) this).getEntityData().define("
-
 processResources.from(rootProject.file("../mods/core/src/main/resources")) {
     include "folkways-core-carts.mixins.json"
     filter { line -> line.replace("JAVA_21", "JAVA_17").replace('"CargoCartMixin",', '"CargoCartMixin", "CartStockMixin",') }

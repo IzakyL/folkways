@@ -5,42 +5,6 @@ dependencies {
     modCompileOnly "net.createmod.ponder:Ponder-Forge-1.20.1:1.0.92"
 }
 
-sharedJava "*.java"
-def mod = "FolkwaysAirlineMod.java"
-sharedReplaceIn mod, "public FolkwaysAirlineMod(IEventBus bus, ModContainer container) {",
-    "public FolkwaysAirlineMod(net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext context) { IEventBus bus = context.getModEventBus();"
-sharedReplaceIn mod, "addListener(Registering.class, AirportColony::enroll)", "addListener(AirportColony::enroll)"
-
-def content = "AirlineContent.java"
-sharedReplaceIn content, "net.neoforged.neoforge.registries.DeferredBlock", "net.minecraftforge.registries.RegistryObject"
-sharedReplaceIn content, "import net.neoforged.neoforge.registries.DeferredHolder;", "import net.minecraft.world.level.block.Block;"
-sharedReplaceIn content, "DeferredRegister.Blocks", "DeferredRegister<Block>"
-sharedReplaceIn content, "DeferredRegister.Items", "DeferredRegister<Item>"
-sharedReplaceIn content, "DeferredRegister.createBlocks(", "DeferredRegister.create(Registries.BLOCK, "
-sharedReplaceIn content, "DeferredRegister.createItems(", "DeferredRegister.create(Registries.ITEM, "
-sharedReplaceIn content, "DeferredBlock<", "RegistryObject<"
-sharedReplaceIn content, "DeferredHolder<BlockEntityType<?>, ", "RegistryObject<"
-sharedReplaceIn content, "Properties.ofFullCopy(", "Properties.copy("
-sharedReplaceIn content, "bus.addListener(BuildCreativeModeTabContentsEvent.class, event ->", "bus.addListener((BuildCreativeModeTabContentsEvent event) ->"
-
-sharedReplaceIn "Airports.java", "net.neoforged.neoforge.event.tick.ServerTickEvent", "net.minecraftforge.event.TickEvent.ServerTickEvent"
-sharedReplaceIn "Airports.java", "static void tick(ServerTickEvent.Post event) {",
-    "static void tick(ServerTickEvent event) { if (event.phase != net.minecraftforge.event.TickEvent.Phase.END) return;"
-
-def block = "AirportTowerBlock.java"
-sharedReplaceIn block, "protected InteractionResult useWithoutItem(", "public InteractionResult use("
-sharedReplaceIn block, "BlockHitResult hit)", "net.minecraft.world.InteractionHand hand, BlockHitResult hit)"
-sharedReplaceIn block, "protected void onRemove(", "public void onRemove("
-
-def registry = "AirportRegistry.java"
-sharedReplaceIn registry, "new SavedData.Factory<>(AirportRegistry::new,", "AirportRegistry::load,"
-sharedReplaceIn registry, "(tag, registries) -> load(tag)),", "AirportRegistry::new,"
-sharedReplaceIn registry, "save(CompoundTag tag, HolderLookup.Provider registries)", "save(CompoundTag tag)"
-
-def map = "AirportMap.java"
-sharedReplaceIn map, "buffer.addVertex(", "buffer.vertex("
-sharedReplaceIn map, ".setColor(color);", ".color(color).endVertex();"
-
 processResources {
     filesMatching("data/folkways_airline/recipe/airport_tower.json") {
         filter { line -> line.replace('"id":', '"item":') }

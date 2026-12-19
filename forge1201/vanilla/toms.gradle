@@ -1,35 +1,5 @@
 def catalog = new groovy.json.JsonSlurper().parse(rootProject.file("../.blockwright/forge/mods.json"))
 dependencies.add("compileOnly", files(catalog.toms_storage))
-def toms = "toms/*.java"
-["TomsOrderNetwork", "TomsOrderRefusal", "TomsOrderScreen", "TomsOrders", "TomsOrdersClient",
- "TomsOrdersPlugin", "TomsRequestsScreen", "TomsWindow"].each { source ->
-    sharedJava "toms/${source}.java"
-}
-sharedReplaceIn toms, "storagemod.screen", "storagemod.gui"
-sharedReplaceIn toms, "storagemod.menu", "storagemod.gui"
-sharedReplaceIn toms, "storagemod.inventory", "storagemod.util"
-sharedReplaceIn toms, "TerminalItemStack", "StoredItemStack"
-sharedReplaceIn toms, "menu.storageSlotList", '((io.github.izakyl.folkways.core.shell.mixin.toms.TomsMenuAccessor) menu).folkways$slots()'
-def net = "io.github.izakyl.folkways.core.forge.net"
-sharedReplaceIn toms, "RegistryFriendlyByteBuf", "FriendlyByteBuf"
-sharedReplaceIn toms, "net.minecraft.network.codec.", "${net}."
-sharedReplaceIn toms, "net.minecraft.network.protocol.common.custom.CustomPacketPayload", "${net}.CustomPacketPayload"
-sharedReplaceIn toms, "net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent", "${net}.RegisterPayloadHandlersEvent"
-sharedReplaceIn toms, "net.neoforged.neoforge.network.PacketDistributor", "${net}.PacketDistributor"
-sharedReplaceIn toms, "import net.minecraft.network.chat.ComponentSerialization;", ""
-sharedReplaceIn toms, "ComponentSerialization.TRUSTED_STREAM_CODEC", "${net}.ByteBufCodecs.COMPONENT"
-sharedReplaceIn toms, "CODEC = new StreamCodec<>() {", "CODEC = StreamCodec.of(Wire::encode, Wire::decode); private static final class Wire {"
-["Board", "Ask"].each { name ->
-    sharedReplaceIn toms, "public ${name} decode(", "static ${name} decode("
-}
-sharedReplaceIn toms, "public void encode(", "static void encode("
-sharedReplaceIn toms, "net.neoforged.neoforge.client.event.ClientTickEvent", "net.minecraftforge.event.TickEvent.ClientTickEvent"
-sharedReplaceIn toms, "ServerStoppedEvent.class, event ->", "(ServerStoppedEvent event) ->"
-sharedReplaceIn toms, "ClientTickEvent.Pre.class, event -> mixIn()", "(ClientTickEvent event) -> { if (event.phase == net.minecraftforge.event.TickEvent.Phase.START) mixIn(); }"
-["RegisterPayloadHandlersEvent", "ScreenEvent.Init.Post", "ScreenEvent.Render.Pre", "ScreenEvent.Render.Post",
- "ScreenEvent.MouseButtonPressed.Pre", "ItemTooltipEvent"].each { event ->
-    sharedReplaceIn toms, "addListener(${event}.class, ", "addListener("
-}
 
 processResources {
     from(rootProject.file("../mods/vanilla/src/main/resources")) {
@@ -39,9 +9,3 @@ processResources {
         }
     }
 }
-sharedReplaceIn toms, "delivered.addFirst(", "delivered.add(0, "
-sharedReplaceIn toms, "delivered.removeLast()", "delivered.remove(delivered.size() - 1)"
-sharedReplaceIn toms, "renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float delta)", "renderBackground(GuiGraphics graphics)"
-sharedReplaceIn toms, "double scrollX, double scrollY", "double scrollY"
-sharedReplaceIn toms, "screen.getMenu() instanceof StorageTerminalMenu shown", "(Object) screen.getMenu() instanceof StorageTerminalMenu shown"
-sharedReplaceIn toms, '"icons/deny"', '"textures/gui/filter_buttons.png"'

@@ -3,39 +3,10 @@ dependencies {
     compileOnly files(mods.astikorcartsredux)
 }
 
-sharedJava "carts/**/*.java"
-sharedJava "golems/GolemWork.java"
-sharedReplaceIn "golems/GolemWork.java", "bus.addListener(Relating.class, ", "bus.addListener("
-["Declaring", "Registering"].each { event ->
-    sharedReplaceIn "carts/CartsPlugin.java", "addListener(${event}.class, event ->", "addListener((${event} event) ->"
-}
-sharedReplaceIn "carts/CartsPlugin.java", "ResourceLocation.withDefaultNamespace(", "new ResourceLocation("
-sharedReplaceIn "carts/CartEvents.java", "event.tick.EntityTickEvent", "event.entity.living.LivingEvent"
-sharedReplaceIn "carts/CartEvents.java", "EntityTickEvent.Pre", "LivingEvent.LivingTickEvent"
-sharedReplaceIn "carts/Line.java", "course.getLast()", "course.get(course.size() - 1)"
-sharedReplaceIn "carts/Line.java", "course.removeLast()", "course.remove(course.size() - 1)"
-sharedReplaceIn "carts/*.java", "points.getLast()", "points.get(points.size() - 1)"
-sharedReplaceIn "carts/*.java", "net.minecraft.world.level.pathfinder.PathfindingContext", "net.minecraft.world.level.BlockGetter"
-sharedReplaceIn "carts/*.java", "PathfindingContext context", "BlockGetter context"
-sharedReplaceIn "carts/*.java", "currentContext", "level"
-sharedReplaceIn "carts/*.java", "getPathType(", "getBlockPathType("
-sharedReplaceIn "carts/*.java", "pathfinder.PathType;", "pathfinder.BlockPathTypes;"
-sharedReplaceIn "carts/*.java", "PathType ", "BlockPathTypes "
-sharedReplaceIn "carts/*.java", "PathType.", "BlockPathTypes."
-sharedReplaceIn "carts/mixin/DrawnCartMixin.java", '"tick", "setPulling"', '"m_8119_", "setPulling"'
-
 processResources.from(rootProject.file("../mods/vanilla/src/main/resources")) {
     include "folkways-vanilla-carts.mixins.json"
     filter { line -> line.replace("JAVA_21", "JAVA_17") }
 }
 tasks.named("jar") {
     manifest.attributes("MixinConfigs": manifest.attributes["MixinConfigs"] + ",folkways-vanilla-carts.mixins.json")
-}
-
-sharedReplaceIn "carts/HorseCartNavigation.java", "ServerLevel) level)", "ServerLevel) HorseCartNavigation.this.level)"
-sharedReplaceIn "carts/HorseCartNavigation.java", "Math.clamp(", "net.minecraft.util.Mth.clamp("
-def stations = ["get(1)", "getFirst()", "get(behind)", "get(state.nextMark)", "get(before)"]
-def positions = ["at.at().cell()", "mark.at().cell()", "hitch"] + stations.collect { "line.course().${it}.at().cell()" }
-positions.each { point ->
-    sharedReplaceIn "carts/*.java", "${point}.getBottomCenter()", "net.minecraft.world.phys.Vec3.atBottomCenterOf(${point})"
 }

@@ -15,5 +15,3 @@ dependencies {
     compileOnly files(skies, file(catalog.kotlinforforge.first()))
     compileOnly files(libraries.map { fileTree(it.destinationDir) { include "**/*.jar" } })
 }
-sharedReplaceIn "shell/api/OptionalIntegrations.java", "public enum OptionalIntegrations {",
-    'public enum OptionalIntegrations { VALKYRIEN_SKIES("valkyrienskies", "[2.4.11]"),'

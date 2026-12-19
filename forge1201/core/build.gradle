@@ -1,29 +1,9 @@
 apply from: rootProject.file("ldlib.gradle")
-apply from: "items.gradle"
-apply from: "planner.gradle"
-sharedJava "FolkwaysConfig.java"
-sharedJava "base/Ledger.java"
-sharedReplace ", () -> 1.0D, HASTE_STEP", ", HASTE_STEP"
 
-apply from: "resident.gradle"
-apply from: "work.gradle"
-apply from: "travel.gradle"
-apply from: "facility.gradle"
-apply from: "scripts.gradle"
-apply from: "talk.gradle"
-apply from: "ui.gradle"
-
-apply from: "claims.gradle"
-apply from: "colony.gradle"
-apply from: "labor.gradle"
-apply from: "extension.gradle"
-apply from: "front.gradle"
-apply from: "construction.gradle"
-apply from: "construction-net.gradle"
-apply from: "equipment.gradle"
-apply from: "combat.gradle"
-apply from: "state.gradle"
-apply from: "storage.gradle"
+repositories {
+    maven { url = "https://maven.ftb.dev/releases"; content { includeGroup "dev.ftb.mods" } }
+    maven { url = "https://maven.architectury.dev"; content { includeGroup "dev.architectury" } }
+}
 
 dependencies {
     compileOnly "io.github.llamalad7:mixinextras-common:0.5.0"
@@ -36,17 +16,38 @@ dependencies {
     testRuntimeOnly "org.slf4j:slf4j-api:2.0.9"
     compileOnly "org.apache.logging.log4j:log4j-core:2.19.0"
     testRuntimeOnly "org.apache.logging.log4j:log4j-core:2.19.0"
+    api project(":starlarkRuntime")
+    jarJar project(":starlarkRuntime")
+    annotationProcessor "org.spongepowered:mixin:0.8.5:processor"
+    annotationProcessor "io.github.llamalad7:mixinextras-common:0.5.0"
+    compileOnly("dev.ftb.mods:ftb-teams-forge:2001.3.2") { transitive = false }
+    compileOnly("dev.architectury:architectury-forge:9.2.14") { transitive = false }
 }
-apply from: "cookery.gradle"
+
+mixin {
+    add sourceSets.main, "folkways_core.refmap.json"
+}
+tasks.named("jar") {
+    manifest.attributes("MixinConfigs": "folkways_core.mixins.json")
+}
+
+apply from: "integrations.gradle"
+apply from: "toms.gradle"
+apply from: rootProject.file("cookery.gradle")
 apply from: "create.gradle"
-apply from: "weapons.gradle"
+apply from: rootProject.file("weapons.gradle")
 apply from: "mobility.gradle"
-sharedJava "base/Published.java"
-sharedJava "shell/api/OptionalIntegrations.java"
-sharedReplaceIn "work/api/VanillaSchematics.java", "entity.loadWithComponents(data, level.registryAccess())", "entity.load(data)"
-sharedReplaceIn "shell/api/OptionalIntegrations.java", "1.6.0-neoforge+mc1.21.1", "1.6.0-forge+mc1.20.1"
-sharedReplaceIn "shell/api/OptionalIntegrations.java", "1.2.0-neoforge+mc1.21.1", "1.2.0-forge+mc1.20.1"
-sharedReplaceIn "shell/api/OptionalIntegrations.java", "[6.0.7,7.0)", "[6.0.8,6.1)"
-apply from: "refined.gradle"
 apply from: "frames.gradle"
 apply from: "cbc.gradle"
+
+legacyForge.addModdingDependenciesTo sourceSets.test
+tasks.named("compileTestJava") {
+    source(fileTree(rootProject.file("../mods/core/src/test/java")) {
+        include "io/github/izakyl/folkways/core/solve/api/*.java"
+        include "io/github/izakyl/folkways/core/plan/internal/ClaimsTest.java"
+        include "io/github/izakyl/folkways/core/plan/internal/PlannerTest.java"
+        include "io/github/izakyl/folkways/core/runtime/LaborPlanTest.java"
+        include "io/github/izakyl/folkways/core/world/api/*.java"
+        include "io/github/izakyl/folkways/core/travel/**/*.java"
+    })
+}

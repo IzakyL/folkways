@@ -34,7 +34,10 @@ configure(mods) {
     }
 
     apply from: rootProject.file("resources.gradle")
-    apply from: rootProject.file("shared.gradle")
+    sourceSets.main.java {
+        srcDir rootProject.file("../common/${project.name}/src/main/java")
+        srcDir rootProject.file("../mods/${project.name}/src/main/java")
+    }
     processResources {
         filesMatching("META-INF/mods.toml") {
             expand(version: project.version)

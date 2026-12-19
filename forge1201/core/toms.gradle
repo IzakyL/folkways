@@ -3,35 +3,7 @@ dependencies.add("compileOnly", files(catalog.toms_storage, catalog.chiselsandbi
 dependencies.add("compileOnly", zipTree(catalog.chiselsandbits.first()).matching {
     include "META-INF/jarjar/scena-core-*.jar", "META-INF/jarjar/lz4-*.jar"
 })
-sharedJava "shell/toms/TomsTerminalScreens.java"
-sharedReplaceIn "shell/toms/TomsTerminalScreens.java", "storagemod.screen", "storagemod.gui"
-sharedReplaceIn "shell/toms/TomsTerminalScreens.java", "shell.mixin.Toms", "shell.mixin.toms.Toms"
-sharedReplaceIn "shell/api/OptionalIntegrations.java", "[21.1.33]", "[20.1.20]"
+
 tasks.named("jar") {
     manifest.attributes("MixinConfigs": manifest.attributes["MixinConfigs"] + ",folkways-core-toms.mixins.json,folkways-core-chiselsandbits.mixins.json")
 }
-
-def bits = "shell/chiselsandbits"
-["CandBConfig", "CandBIntegration", "CandBMaterials", "CandBModels", "CandBSchematicBridge", "CandBVoxelizer", "SchematicBits"].each { source ->
-    sharedJava "${bits}/${source}.java"
-}
-sharedReplaceIn "${bits}/CandBIntegration.java", "net.neoforged.fml.ModContainer", "net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext"
-sharedReplaceIn "${bits}/CandBIntegration.java", "ModContainer container", "FMLJavaModLoadingContext container"
-sharedReplaceIn "${bits}/CandBVoxelizer.java", "mod.chiselsandbits.api.blockinformation.BlockInformation", "mod.chiselsandbits.blockinformation.BlockInformation"
-sharedReplaceIn "${bits}/CandBVoxelizer.java", "mod.chiselsandbits.api.block.storage.StateEntryStorage", "mod.chiselsandbits.block.entities.storage.SimpleStateEntryStorage"
-sharedReplaceIn "${bits}/CandBVoxelizer.java", "StateEntryStorage storage = new StateEntryStorage", "SimpleStateEntryStorage storage = new SimpleStateEntryStorage"
-sharedReplaceIn "${bits}/CandBMaterials.java", "StateEntryStorage", "IStateEntryStorage"
-sharedReplaceIn "${bits}/CandBMaterials.java", ".blockState()", ".getBlockState()"
-sharedReplaceIn "${bits}/CandBMaterials.java", ".variant()", ".getVariant()"
-["CandBMaterials", "SchematicBits"].each { source ->
-    sharedReplaceIn "${bits}/${source}.java", "BlockInformation", "IBlockInformation"
-}
-sharedReplaceIn "${bits}/SchematicBits.java", "boolean folkways\$valid();", 'boolean folkways$valid(); mod.chiselsandbits.api.block.storage.IStateEntryStorage folkways$storage();'
-["checked(entity)", "checked(carving)", "carving", "entity"].each { source ->
-    sharedReplaceIn "${bits}/*.java", "${source}.payload().storage()", "((SchematicBits) ${source}).folkways\$storage()"
-}
-def bridge = "${bits}/CandBSchematicBridge.java"
-sharedReplaceIn bridge, "entity.loadWithComponents(data, registries)", "entity.load(data)"
-sharedReplaceIn bridge, "entity.loadWithComponents(CandBStructureCodec.encode(storage),", "entity.load(CandBStructureCodec.encode(storage));"
-sharedReplaceIn bridge, "entity.getLevel() == null ? net.minecraft.core.RegistryAccess.EMPTY : entity.getLevel().registryAccess());", ""
-sharedReplaceIn "${bits}/CandBModels.java", "manager.get(snapshot, primary,", "manager.get(snapshot, (mod.chiselsandbits.blockinformation.BlockInformation) primary,"
