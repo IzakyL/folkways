@@ -3,7 +3,6 @@
 def aliases = [
     "CuriosEntityManager": "CuriosSlotResources",
     "appeng.client.gui.Icon": "appeng.util.Icon",
-    "body.mob().spawnAtLocation(stack)": "body.mob().spawnAtLocation((net.minecraft.server.level.ServerLevel) body.mob().level(), stack)",
     "golem.getServer()": "golem.level().getServer()",
     "golem.getRemainingPersistentAngerTime()": "golem.getPersistentAngerEndTime()",
     "golem.setRemainingPersistentAngerTime(0)": "golem.setPersistentAngerEndTime(net.minecraft.world.entity.NeutralMob.NO_ANGER_END_TIME)",
@@ -22,4 +21,31 @@ aliases.each { original, mapped ->
     stonecutter.replacements.regex(true) { rule ->
         rule.replace(java.util.regex.Pattern.quote(original), mapped)
     }
+}
+
+// Render stages are event subclasses. The extracted camera supplies culling and projection.
+def camera = "event.getLevelRenderState().cameraRenderState"
+def eventAliases = [
+    "event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS": "event instanceof RenderLevelStageEvent.AfterTranslucentBlocks",
+    "event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS": "!(event instanceof RenderLevelStageEvent.AfterTranslucentBlocks)",
+    "event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES": "event instanceof RenderLevelStageEvent.AfterOpaqueFeatures",
+    "event.getCamera().getPosition()": "${camera}.pos",
+    "event.getFrustum()": "${camera}.cullFrustum",
+    "event.getModelViewMatrix()": "new org.joml.Matrix4f(event.getModelViewMatrix())",
+    "event.getProjectionMatrix()": "${camera}.projectionMatrix",
+    "event.getPartialTick().getGameTimeDeltaPartialTick(false)": "net.minecraft.client.Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false)",
+    "VanillaGuiLayers.EXPERIENCE_BAR": "VanillaGuiLayers.CONTEXTUAL_INFO_BAR_BACKGROUND",
+    "VanillaGuiLayers.JUMP_METER": "VanillaGuiLayers.CONTEXTUAL_INFO_BAR",
+    "RenderHighlightEvent.Block": "ExtractBlockOutlineRenderStateEvent",
+    "import net.neoforged.neoforge.client.event.RenderHighlightEvent;": "import net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent;",
+    "RenderTooltipEvent.Color": "RenderTooltipEvent.Texture"
+]
+eventAliases.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/event\.setBackground\(DeskTooltips\.PLATE\);\s+event\.setBorderStart\(0\);\s+event\.setBorderEnd\(0\);/,
+        'event.setTexture(net.minecraft.resources.Identifier.fromNamespaceAndPath("folkways_core", "desk"));')
 }

@@ -38,6 +38,7 @@ def boundaries = tasks.register("checkPlatformBoundaries") {
         ("loader/${loader}"): other,
         (platformName): other
     ]
+    if (minecraft_version.startsWith("26.")) forbidden["minecraft/26"] = loaders.values()
     if (project.ext.has("mappedSources")) forbidden["minecraft/1.21.1"] = loaders.values()
     if (inheritFabric) {
         forbidden["fabric1211"] = other

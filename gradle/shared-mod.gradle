@@ -35,6 +35,7 @@ if (rootProject.inheritFabric) {
     layers.add(new File(base, "fabric1211"))
     layers.add(new File(mods, "minecraft/26.1.2"))
 }
+if (game.startsWith("26.")) layers.add(new File(mods, "minecraft/26"))
 layers.add(new File(mods, "minecraft/${game}"))
 layers.add(new File(base, "loader/${loader}"))
 layers.add(projectDir.parentFile)

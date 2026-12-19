@@ -22,6 +22,8 @@ def source_roots(platform):
     inherited = ("mods/minecraft/1.21.1",) if platform == "neoforge2612" else ()
     if platform in ("fabric12111", "fabric2641"):
         inherited = ("mods/minecraft/1.21.1", "mods/fabric1211", "mods/minecraft/26.1.2")
+    if version.startswith("26."):
+        inherited += ("mods/minecraft/26",)
     return ("mods", "common", platform, "mods/common", *inherited, f"mods/minecraft/{version}",
             f"mods/loader/{loader}", f"mods/{platform}")
 

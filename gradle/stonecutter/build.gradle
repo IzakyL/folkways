@@ -9,10 +9,15 @@ plugins {
 // substitutions on legacy targets, which may have unrelated identifiers.
 def modern = project.name in ["1.21.11", "26.1.2", "26.4.1"]
 def minecraft26 = project.name.startsWith("26.")
+if (minecraft26) {
+    apply from: rootProject.file("gui.gradle")
+}
 if (project.name == "26.1.2") {
     apply from: rootProject.file("neoforge.gradle")
 }
 if (modern) {
+    apply from: rootProject.file("building.gradle")
+    apply from: rootProject.file("gameplay.gradle")
     def names = [
         "MetadataSectionSerializer": "MetadataSectionType",
         "BushBlock": "VegetationBlock",
@@ -102,6 +107,9 @@ if (modern) {
         // Match the UUID and list operations in Writer, CopiedIds and ItemComponents
         // as expressions. Other types (notably Gson) still use getAsLong/getAsString.
         ".getCompound(": ".getCompoundOrEmpty(",
+        "NbtUtils.createUUID(task)": "new net.minecraft.nbt.IntArrayTag(net.minecraft.core.UUIDUtil.uuidToIntArray(task))",
+        "NbtUtils.loadUUID(task)": "net.minecraft.core.UUIDUtil.uuidFromIntArray(((net.minecraft.nbt.IntArrayTag) task).getAsIntArray())",
+        "((AbstractCookingRecipe) recipe).getCookingTime()": "((AbstractCookingRecipe) recipe).cookingTime()",
         "NbtUtils.createUUID(value)": "new net.minecraft.nbt.IntArrayTag(net.minecraft.core.UUIDUtil.uuidToIntArray(value))",
         "most.getAsLong(), least.getAsLong()": "most.longValue(), least.longValue()",
         "uuid(text.getAsString())": "uuid(text.value())",
@@ -250,7 +258,7 @@ if (modern) {
     def receiver = /(\w+(?:\.\w+\(\w*\))*)/
     def field = /("[^"\r\n]*"|\w+(?:\.\w+\(\))*)/
     def types = [BYTE: 'Byte', INT: 'Int', LONG: 'Long', INT_ARRAY: 'IntArray',
-                 LONG_ARRAY: 'LongArray', STRING: 'String', COMPOUND: 'Compound', LIST: 'List']
+                 LONG_ARRAY: 'LongArray', BYTE_ARRAY: 'ByteArray', STRING: 'String', COMPOUND: 'Compound', LIST: 'List']
     types.each { id, type ->
         migrations[/\b${receiver}\.contains\(${field}, (?:net\.minecraft\.nbt\.)?Tag\.TAG_${id}\)/] =
             '($1.get($2) instanceof net.minecraft.nbt.' + type + 'Tag)'

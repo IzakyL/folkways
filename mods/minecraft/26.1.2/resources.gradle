@@ -41,3 +41,15 @@ processResources {
     }
     from(convertRecipes)
 }
+
+// KeyMapping.Category derives its label from an identifier on modern clients.
+if (project.name == "core" && project.minecraft_version.startsWith("26.")) {
+    processResources {
+        filesMatching("assets/folkways_core/lang/*.json") {
+            filter { line ->
+                line.replace('"key.categories.folkways"', '"key.category.folkways_core.general"')
+                    .replace('"key.categories.folkways_core.', '"key.category.folkways_core.')
+            }
+        }
+    }
+}
