@@ -1,0 +1,38 @@
+// RecipeManager now exposes keyed holders, and only crafting recipes own
+// remainders. Select the default method rather than the static utility with
+// the same erased signature when checking for custom remainder handling.
+def display = "io.github.izakyl.folkways.core.plan.api.RecipeDisplays"
+def context = "net.minecraft.world.item.crafting.display.SlotDisplayContext.fromLevel(level)"
+def aliases = [
+    "server.overworld().getRecipeManager()": "server.overworld().recipeAccess()",
+    "source.getAllRecipesFor(type).stream()": "RecipeSlots.recipes(source, type)",
+    "new RecipeIndex.Entry<>(holder.id(), holder.value())": "new RecipeIndex.Entry<>(holder.id().identifier(), holder.value())",
+    "java.util.Arrays.stream(Recipe.class.getDeclaredMethods())": "java.util.Arrays.stream(CraftingRecipe.class.getDeclaredMethods()).filter(java.lang.reflect.Method::isDefault)",
+    "method.getParameterTypes()[0] == RecipeInput.class": "method.getParameterTypes()[0] == CraftingInput.class",
+    "getMethod(REMAINDERS, RecipeInput.class)": "getMethod(REMAINDERS, CraftingInput.class)",
+    ".getDeclaringClass() == Recipe.class": ".getDeclaringClass() == CraftingRecipe.class",
+    "return recipe.getResultItem(level.registryAccess());": "return ${display}.result(recipe, ${context});",
+    "ItemStack result = holder.value().getResultItem(level.registryAccess());": "ItemStack result = resultOf(holder.value());",
+    "java.util.Arrays.stream(ingredient.getItems())": "ingredient.items().map(item -> item.value().getDefaultInstance())",
+    "List.copyOf(holder.value().getIngredients())": "holder.value().placementInfo().ingredients()",
+    "Optional<Ingredient> ingredient = recipe.getIngredients().stream()":
+        "Optional<Ingredient> ingredient = recipe.placementInfo().ingredients().stream()",
+    "recipe.getCookingTime()": "recipe.cookingTime()",
+    "recipe.isIncomplete()": "recipe.placementInfo().isImpossibleToPlace()",
+    "Optional.of(recipe::isTemplateIngredient)": "recipe.templateIngredient().<Predicate<ItemStack>>map(value -> value)",
+    "Optional.of(recipe::isBaseIngredient)": "Optional.of(recipe.baseIngredient())",
+    "Optional.of(recipe::isAdditionIngredient)": "recipe.additionIngredient().<Predicate<ItemStack>>map(value -> value)"
+]
+if (project.name.startsWith("26.")) {
+    aliases[".assemble(input, level.registryAccess())"] = ".assemble(input)"
+    aliases[".assemble(single, level.registryAccess())"] = ".assemble(single)"
+}
+aliases.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped.toString())
+    }
+}
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/recipe\.getIngredients\(\)\.stream\(\)\s*\.map\(ingredient -> Optional\.of\(ingredient\)\.filter\(slot -> !slot\.isEmpty\(\)\)\)\.toList\(\)/,
+        "RecipeSlots.grid(recipe)")
+}

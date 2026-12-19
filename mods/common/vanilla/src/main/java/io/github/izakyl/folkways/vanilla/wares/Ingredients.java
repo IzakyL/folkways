@@ -5,11 +5,25 @@ import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.SmithingRecipe;
 
 final class Ingredients {
 
     private Ingredients() {
+    }
+
+    static List<Optional<Ingredient>> grid(CraftingRecipe recipe) {
+        return recipe.getIngredients().stream()
+            .map(ingredient -> Optional.of(ingredient).filter(slot -> !slot.isEmpty())).toList();
+    }
+
+    static List<Optional<Predicate<ItemStack>>> smith(SmithingRecipe recipe) {
+        return List.of(Optional.of(recipe::isTemplateIngredient), Optional.of(recipe::isBaseIngredient),
+            Optional.of(recipe::isAdditionIngredient));
     }
 
     static Optional<ItemSpec> specOf(Ingredient ingredient) {

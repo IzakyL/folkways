@@ -60,50 +60,41 @@ interface Assembly {
 
     default List<Amount> remainders() { return List.of(); }
 
-    static Assembly grid(RecipeIndex.Entry<CraftingRecipe> holder, List<Ingredient> grid, int width, int height) {
+    static Assembly grid(RecipeIndex.Entry<CraftingRecipe> holder,
+            List<Optional<Ingredient>> grid, int width, int height) {
         return rewarded(holder.id(), gridBase(holder, grid, width, height));
     }
 
-    private static Assembly gridBase(RecipeIndex.Entry<CraftingRecipe> holder, List<Ingredient> grid, int width, int height) {
-        Assembly making = (level, pool) -> {
-            List<Predicate<ItemStack>> slots = new ArrayList<>();
-            List<Integer> slotOf = new ArrayList<>();
-            for (int slot = 0; slot < grid.size(); slot++) {
-                if (!grid.get(slot).isEmpty()) {
-                    slots.add(grid.get(slot));
-                    slotOf.add(slot);
+    private static Assembly gridBase(RecipeIndex.Entry<CraftingRecipe> holder,
+            List<Optional<Ingredient>> grid, int width, int height) {
+        Assembly making = (level, pool) -> draw(pool, grid).flatMap(taken -> {
+            // Shapeless recipes need not fill the whole grid.
+            List<ItemStack> shaped = new ArrayList<>(taken);
+            while (shaped.size() < width * height) {
+                shaped.add(ItemStack.EMPTY);
+            }
+            var input = RecipeInputs.grid(width, height,
+                shaped.stream().map(ItemStack::copy).toList());
+            CraftingRecipe recipe = holder.value();
+            if (!recipe.matches(input, level)) {
+                putBack(pool, taken);
+                return Optional.empty();
+            }
+            ItemStack result = recipe.assemble(input, level.registryAccess());
+            if (result.isEmpty()) {
+                putBack(pool, taken);
+                return Optional.empty();
+            }
+            List<ItemStack> made = new ArrayList<>();
+            made.add(result);
+            NonNullList<ItemStack> left = recipe.getRemainingItems(input);
+            for (ItemStack remaining : left) {
+                if (!remaining.isEmpty()) {
+                    made.add(remaining.copy());
                 }
             }
-            return draw(pool, slots).flatMap(taken -> {
-                // A shapeless recipe's ingredients need not fill the grid they are laid out on: the rest is empty.
-                List<ItemStack> shaped = new ArrayList<>(
-                    Collections.nCopies(Math.max(grid.size(), width * height), ItemStack.EMPTY));
-                for (int index = 0; index < taken.size(); index++) {
-                    shaped.set(slotOf.get(index), taken.get(index));
-                }
-                var input = RecipeInputs.grid(width, height,
-                    shaped.stream().map(ItemStack::copy).toList());
-                CraftingRecipe recipe = holder.value();
-                if (!recipe.matches(input, level)) {
-                    putBack(pool, taken);
-                    return Optional.empty();
-                }
-                ItemStack result = recipe.assemble(input, level.registryAccess());
-                if (result.isEmpty()) {
-                    putBack(pool, taken);
-                    return Optional.empty();
-                }
-                List<ItemStack> made = new ArrayList<>();
-                made.add(result);
-                NonNullList<ItemStack> left = recipe.getRemainingItems(input);
-                for (ItemStack remaining : left) {
-                    if (!remaining.isEmpty()) {
-                        made.add(remaining.copy());
-                    }
-                }
-                return Optional.of(List.copyOf(made));
-            });
-        };
+            return Optional.of(List.copyOf(made));
+        });
         List<Amount> remainders = containerRemainders(holder.value(), grid, width, height);
         return new Assembly() {
             public Optional<List<ItemStack>> runOnce(ServerLevel level, Container pool) { return making.runOnce(level, pool); }
@@ -113,12 +104,13 @@ interface Assembly {
 
     // Ask the same native method used at commit time. Its default implementation handles slots
     // independently; an override may depend on the complete input, so inspect all its possible grids.
-    private static List<Amount> containerRemainders(CraftingRecipe recipe, List<Ingredient> grid, int width, int height) {
+    private static List<Amount> containerRemainders(CraftingRecipe recipe,
+            List<Optional<Ingredient>> grid, int width, int height) {
         List<List<ItemStack>> choices = new ArrayList<>();
-        for (Ingredient ingredient : grid) {
-            choices.add(ingredient.isEmpty() ? List.of(ItemStack.EMPTY)
-                : java.util.Arrays.stream(ingredient.getItems()).filter(stack -> !stack.isEmpty())
-                    .map(stack -> stack.copyWithCount(1)).toList());
+        for (Optional<Ingredient> slot : grid) {
+            choices.add(slot.map(ingredient -> java.util.Arrays.stream(ingredient.getItems())
+                .filter(stack -> !stack.isEmpty()).map(stack -> stack.copyWithCount(1)).toList())
+                .orElseGet(() -> List.of(ItemStack.EMPTY)));
         }
         if (choices.stream().anyMatch(List::isEmpty)) { return List.of(); }
         Map<ItemSpec, Long> budget = new LinkedHashMap<>();
@@ -182,7 +174,8 @@ interface Assembly {
     }
 
     private static Assembly stonecutBase(RecipeIndex.Entry<StonecutterRecipe> holder, ItemSpec input) {
-        return (level, pool) -> draw(pool, List.of(stack -> matches(stack, input)))
+        Predicate<ItemStack> accepts = stack -> matches(stack, input);
+        return (level, pool) -> draw(pool, List.of(Optional.of(accepts)))
             .flatMap(taken -> {
                 var single = RecipeInputs.single(taken.get(0).copy());
                 if (!holder.value().matches(single, level)) {
@@ -204,8 +197,7 @@ interface Assembly {
 
     private static Assembly smithBase(RecipeIndex.Entry<SmithingRecipe> holder) {
         SmithingRecipe recipe = holder.value();
-        List<Predicate<ItemStack>> slots =
-            List.of(recipe::isTemplateIngredient, recipe::isBaseIngredient, recipe::isAdditionIngredient);
+        var slots = Ingredients.smith(recipe);
         return (level, pool) -> draw(pool, slots).flatMap(taken -> {
             var input = RecipeInputs.smith(
                 taken.get(0).copy(), taken.get(1).copy(), taken.get(2).copy());
@@ -222,10 +214,15 @@ interface Assembly {
         });
     }
 
-    private static Optional<List<ItemStack>> draw(Container pool, List<Predicate<ItemStack>> slots) {
+    private static <P extends Predicate<ItemStack>> Optional<List<ItemStack>> draw(Container pool,
+            List<Optional<P>> slots) {
         List<ItemStack> taken = new ArrayList<>(slots.size());
-        for (Predicate<ItemStack> slot : slots) {
-            ItemStack drawn = Containers.extract(pool, slot, 1);
+        for (Optional<P> slot : slots) {
+            if (slot.isEmpty()) {
+                taken.add(ItemStack.EMPTY);
+                continue;
+            }
+            ItemStack drawn = Containers.extract(pool, slot.get(), 1);
             if (drawn.isEmpty()) {
                 putBack(pool, taken);
                 return Optional.empty();
@@ -237,7 +234,9 @@ interface Assembly {
 
     private static void putBack(Container pool, List<ItemStack> taken) {
         for (ItemStack stack : taken) {
-            Containers.insert(pool, stack);
+            if (!stack.isEmpty()) {
+                Containers.insert(pool, stack);
+            }
         }
     }
 

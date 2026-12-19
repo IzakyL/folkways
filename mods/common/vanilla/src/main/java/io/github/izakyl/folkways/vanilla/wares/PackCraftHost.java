@@ -149,8 +149,8 @@ final class PackCraftHost implements StationHost {
 
         private Optional<Job> grid(RecipeIndex.Entry<CraftingRecipe> holder) {
             CraftingRecipe recipe = holder.value();
-            List<Ingredient> grid = List.copyOf(recipe.getIngredients());
-            Optional<List<Ingredients.Demand>> demands = Ingredients.demandsOf(grid);
+            List<Optional<Ingredient>> grid = Ingredients.grid(recipe);
+            var demands = Ingredients.demandsOf(grid.stream().flatMap(Optional::stream).toList());
             ItemStack result = recipes.resultOf(recipe);
             if (demands.isEmpty() || result.isEmpty()) {
                 return Optional.empty();
@@ -186,10 +186,11 @@ final class PackCraftHost implements StationHost {
                 return Optional.empty();
             }
             List<Ingredients.Demand> demands = new ArrayList<>();
-            for (Predicate<ItemStack> slot : List.<Predicate<ItemStack>>of(
-                    recipe::isTemplateIngredient, recipe::isBaseIngredient,
-                    recipe::isAdditionIngredient)) {
-                Optional<ItemSpec> spec = Goods.accepting(slot);
+            for (var slot : Ingredients.smith(recipe)) {
+                if (slot.isEmpty()) {
+                    continue;
+                }
+                Optional<ItemSpec> spec = Goods.accepting(slot.get());
                 if (spec.isEmpty()) {
                     return Optional.empty();
                 }
