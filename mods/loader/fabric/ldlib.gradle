@@ -1,0 +1,8 @@
+// Loom remaps the synchronized mod. Its nested Taffy jar uses no Minecraft
+// symbols and Fabric Loader supplies it at runtime.
+dependencies {
+    modCompileOnly project.ldlibBundle
+    compileOnly zipTree(project.ldlibBundle.singleFile).matching {
+        include "META-INF/jars/taffy-*.jar"
+    }
+}
