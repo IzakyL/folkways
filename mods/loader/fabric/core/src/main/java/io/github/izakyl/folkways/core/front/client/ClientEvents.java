@@ -12,7 +12,6 @@ import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.TooltipComponentCallback;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.minecraft.client.Minecraft;
@@ -61,21 +60,7 @@ public final class ClientEvents implements ClientModInitializer {
             }
             return null;
         });
-        WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, hit) -> !Overhead.on());
-        WorldRenderEvents.AFTER_TRANSLUCENT.register(context -> {
-            if (!ShadowPass.active()) {
-                var frame = new OverlayFrame(context.matrixStack(), context.camera().getPosition(),
-                    OverlayTiming.partialTick(context));
-                FolkwaysClientGameEvents.render(frame, context.frustum(), OverlayTiming.view(context),
-                    context.projectionMatrix());
-            }
-        });
-        WorldRenderEvents.AFTER_ENTITIES.register(context -> {
-            if (!ShadowPass.active()) {
-                ZoneSelection.render(new OverlayFrame(context.matrixStack(), context.camera().getPosition(),
-                    OverlayTiming.partialTick(context)));
-            }
-        });
+        OverlayTiming.install();
     }
 
     public static boolean useBook(InteractionHand hand) {

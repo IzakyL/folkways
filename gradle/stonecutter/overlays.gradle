@@ -1,5 +1,6 @@
 // Translucent lines carry their width per vertex on modern render pipelines.
 def layers = [
+    'method = "serverAiStep"': 'method = "applyInput"',
     ".setNormal(pose, nx, ny, nz);": ".setNormal(pose, nx, ny, nz).setLineWidth(1f);",
     "buffers.getBuffer(WarningLines.TYPE)": "io.github.izakyl.folkways.core.front.api.ui.OverlayVertices.width(buffers.getBuffer(WarningLines.TYPE), 3.5f)",
     "PathSelection.segment(stack, buffers.getBuffer(type),":
@@ -17,4 +18,7 @@ layers.each { original, mapped ->
 
 if (project.name == "26.4.1") {
     apply from: rootProject.file("overlay2641.gradle")
+}
+if (project.name in ["1.21.11", "26.4.1"]) {
+    apply from: rootProject.file("fabric-events.gradle")
 }

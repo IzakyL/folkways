@@ -1,10 +1,9 @@
 package io.github.izakyl.folkways.core.build.district.client;
 
-import io.github.izakyl.folkways.core.front.client.ShadowPass;
+import io.github.izakyl.folkways.core.front.client.OverlayFrame;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -18,11 +17,10 @@ public final class DistrictClient {
         DistrictControls.install();
         ClientTickEvents.END_CLIENT_TICK.register(client -> DistrictControls.tick());
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> DistrictControls.logout());
-        WorldRenderEvents.AFTER_TRANSLUCENT.register(context -> {
-            if (!ShadowPass.active()) {
-                DistrictOverlay.render(context.matrixStack(), context.camera().getPosition());
-            }
-        });
+    }
+
+    public static void render(OverlayFrame frame) {
+        DistrictOverlay.render(frame.poseStack(), frame.camera());
     }
 
     public static void attach(Screen screen, Consumer<GuiEventListener> add) {

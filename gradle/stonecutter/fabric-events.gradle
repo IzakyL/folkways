@@ -1,0 +1,33 @@
+// Modern Fabric supplies input events instead of separate coordinates and codes.
+def events = [
+    "(target, x, y, button) ->": "(target, click) ->",
+    "!window.pressed(target, x, y, button)": "!window.pressed(target, click.x(), click.y(), click.button())",
+    "!window.released(target, x, y, button)": "!window.released(target, click.x(), click.y(), click.button())",
+    "(target, key, scan, modifiers) ->": "(target, key) ->",
+    "!window.keyed(target, key, scan, modifiers)": "!window.keyed(target, key.key(), key.scancode(), key.modifiers())",
+    "!FolkwaysClientGameEvents.closeWindow(target, key)": "!FolkwaysClientGameEvents.closeWindow(target, key.key())",
+    'folkways$dragDistrict(double x, double y, int button, double dx, double dy,':
+        'folkways$dragDistrict(net.minecraft.client.input.MouseButtonEvent click, double dx, double dy,',
+    "DistrictClient.dragged((Screen) (Object) this, x, y, button, dx, dy)":
+        "DistrictClient.dragged((Screen) (Object) this, click.x(), click.y(), click.button(), dx, dy)"
+]
+if (project.name == "26.4.1") {
+    events.putAll([
+        "!window.keyed(target, key, scan, modifiers)": "!window.keyed(target, key.key(), key.keycode(), key.modifiers())",
+        "client.screen == screen": "client.gui.screen() == screen",
+        "net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper":
+            "net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper",
+        "KeyBindingHelper.registerKeyBinding(": "KeyMappingHelper.registerKeyMapping(",
+        "net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback":
+            "net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry",
+        "HudRenderCallback.EVENT.register((graphics, delta) ->": 'HudElementRegistry.addLast(net.minecraft.resources.Identifier.parse("folkways_core:hints"), graphics ->',
+        "TooltipComponentCallback": "ClientTooltipComponentCallback",
+        "ScreenEvents.afterRender(screen).register((target, graphics, x, y, delta) ->":
+            "ScreenEvents.afterExtract(screen).register((target, graphics) ->"
+    ])
+}
+events.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), java.util.regex.Matcher.quoteReplacement(mapped))
+    }
+}
