@@ -1,3 +1,5 @@
+import { isForge } from "../harness/platform";
+import { stackNbt } from "../../platforms/items";
 import { scrollCellIntoView, wheelCell } from "../ui/site-panel";
 import { BOOK_TABS, cardRows, panelSection } from "../ui/book-cards";
 import { showVocationColumn } from "../ui/vocation-groups";
@@ -61,7 +63,7 @@ export function toolChestItems(tools: readonly string[], residents: number, firs
   const entries: string[] = [];
   for (let resident = 0; resident < residents; resident++) {
     for (const tool of tools) {
-      entries.push(`{Slot:${firstSlot + entries.length}b,id:"${tool}",count:1}`);
+      entries.push(`{Slot:${firstSlot + entries.length}b,${stackNbt(tool, 1)}}`);
     }
   }
   return entries.join(",");
@@ -322,7 +324,8 @@ export async function razeFoundingSet(server: MinecraftServer, origin: Vec, stag
 
 /** Whether the player has a colony they act for: the one any colony book in hand reaches. */
 export function actsForColony(server: MinecraftServer, playerName: string): Promise<boolean> {
-  return probe(server, `if data entity ${playerName} "neoforge:attachments"."folkways_core:current_colony"`);
+  const tag = isForge() ? "ForgeData.PlayerPersisted" : '"neoforge:attachments"';
+  return probe(server, `if data entity ${playerName} ${tag}."folkways_core:current_colony"`);
 }
 
 export async function createColonyViaBook(server: MinecraftServer, client: MinecraftClient, playerName: string, standBlock: Vec,
@@ -545,7 +548,7 @@ const PRIORITY_NOTCHES = 4;
 async function vocationHandle(server: MinecraftServer, vocation: string): Promise<string> {
   const parsed = await reflect.invoke(server, {
     target: { kind: "static", className: "net.minecraft.resources.ResourceLocation" },
-    method: "parse",
+    method: "tryParse",
     args: [vocation],
     argTypes: ["java.lang.String"],
     returnHandle: true,
@@ -553,7 +556,7 @@ async function vocationHandle(server: MinecraftServer, vocation: string): Promis
   });
   const id = parsed?.handle;
   if (!id) {
-    throw new Error(`vocation ${vocation}: ResourceLocation.parse returned no handle (${JSON.stringify(parsed)})`);
+    throw new Error(`vocation ${vocation}: ResourceLocation.tryParse returned no handle (${JSON.stringify(parsed)})`);
   }
   const required = await reflect.invoke(server, {
     target: { kind: "static", className: "io.github.izakyl.folkways.core.vocation.api.Vocations" },
@@ -855,7 +858,8 @@ export async function countResidents(server: MinecraftServer): Promise<number> {
 }
 
 export async function isColonyMember(server: MinecraftServer, target: Vec, stage: Stage = GROUND): Promise<boolean> {
-  if (await world.probe(server, `if data block ${commandPos(stage.at(target))} "neoforge:attachments"."folkways_core:colony_member"`)) return true;
+  const tag = isForge() ? 'ForgeData."folkways_core:colony"' : '"neoforge:attachments"."folkways_core:colony_member"';
+  if (await world.probe(server, `if data block ${commandPos(stage.at(target))} ${tag}`)) return true;
   // Native points have no block entity to carry NBT. Read the actual public colony ledger.
   return (await runColonyTask(server, POINT_MEMBERSHIP, { target: stage.at(target) })).member === true;
 }

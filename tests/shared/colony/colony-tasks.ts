@@ -1,3 +1,4 @@
+import { isForge } from "../harness/platform";
 import { defineTask, javaTask, type MinecraftServer, type TaskTemplate } from "@izakyl/blockwright-minecraft";
 
 // The colony's own entry points, run on the server as Blockwright tasks: each is a module-level template
@@ -148,8 +149,10 @@ private static boolean ours(ServerLevel level, BlockPos at, String colonyId) {
     if (blockEntity == null) {
         return false;
     }
-    Optional<UUID> stored = blockEntity.getExistingDataOrNull(FolkwaysAttachments.COLONY_MEMBER);
-    UUID owner = stored == null ? null : stored.orElse(null);
+    ${isForge() ? `var data = io.github.izakyl.folkways.core.world.api.BlockEntities.data(blockEntity);
+    UUID owner = data.hasUUID("folkways_core:colony") ? data.getUUID("folkways_core:colony") : null;`
+    : `Optional<UUID> stored = blockEntity.getExistingDataOrNull(FolkwaysAttachments.COLONY_MEMBER);
+    UUID owner = stored == null ? null : stored.orElse(null);`}
     return owner != null && colonyId.equals(String.valueOf(owner));
 }
 ` + LOOKUPS,

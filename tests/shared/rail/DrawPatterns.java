@@ -24,29 +24,36 @@ import blockwright.minecraft.core.Sync;
 // blueprint (answers every cell and state, and each joint as ["joint", from xyz, to xyz])}],
 // keep [[x, z]..] columns where the guarded roles may not stand, guard [role..], spare [[x, y, z]..] cells nothing is set in.
 public final class Task {
+    static ResourceLocation parseId(String name) {
+        return Objects.requireNonNull(ResourceLocation.tryParse(name), name);
+    }
+
     static final class Knobs implements Settings {
         final Map<String, Object> values = new HashMap<>();
 
         Knobs(Schema schema, Map<?, ?> given) {
             for (Schema.Setting setting : schema.settings()) {
                 Object set = given.get(setting.key());
-                switch (setting) {
-                    case Schema.Setting.Flag flag -> values.put(flag.key(), set == null ? flag.byDefault() : (Boolean) set);
-                    case Schema.Setting.Count count -> values.put(count.key(), set == null ? count.byDefault()
+                if (setting instanceof Schema.Setting.Flag flag) {
+                    values.put(flag.key(), set == null ? flag.byDefault() : (Boolean) set);
+                } else if (setting instanceof Schema.Setting.Count count) {
+                    values.put(count.key(), set == null ? count.byDefault()
                         : Math.max(count.min(), Math.min(count.max(), ((Number) set).intValue())));
-                    case Schema.Setting.Choice choice -> values.put(choice.key(), set == null ? choice.byDefault()
+                } else if (setting instanceof Schema.Setting.Choice choice) {
+                    values.put(choice.key(), set == null ? choice.byDefault()
                         : choice.options().stream().filter(o -> o.getPath().equals(set) || o.toString().equals(set))
                             .findFirst().orElseThrow(() -> new IllegalArgumentException(choice.key() + " has no option " + set)));
-                    case Schema.Setting.Items items -> {
-                        List<ItemSpec> specs = new ArrayList<>();
-                        if (set == null) {
-                            for (ItemFilter f : items.byDefault())
-                                specs.add(f.tag() ? ItemSpec.of(TagKey.create(Registries.ITEM, f.id())) : ItemSpec.of(f.id()));
-                        } else {
-                            for (Object id : (List<?>) set) specs.add(ItemSpec.of(ResourceLocation.parse((String) id)));
-                        }
-                        values.put(items.key(), ItemSpec.anyOf(specs));
+                } else if (setting instanceof Schema.Setting.Items items) {
+                    List<ItemSpec> specs = new ArrayList<>();
+                    if (set == null) {
+                        for (ItemFilter f : items.byDefault())
+                            specs.add(f.tag() ? ItemSpec.of(TagKey.create(Registries.ITEM, f.id())) : ItemSpec.of(f.id()));
+                    } else {
+                        for (Object value : (List<?>) set) specs.add(ItemSpec.of(parseId((String) value)));
                     }
+                    values.put(items.key(), ItemSpec.anyOf(specs));
+                } else {
+                    throw new IllegalArgumentException("Unknown setting " + setting);
                 }
             }
         }
@@ -69,7 +76,7 @@ public final class Task {
         Map<ResourceLocation, String> sources = new HashMap<>();
         Map<String, String> given = args.stringMap("sources");
         if (given == null) throw Fail.invalid("args.sources is required ({id: .star text})");
-        given.forEach((id, text) -> sources.put(ResourceLocation.parse(id), text));
+        given.forEach((id, text) -> sources.put(parseId(id), text));
         Map<ResourceLocation, Pattern> patterns = new HashMap<>();
         Set<Long> keep = new HashSet<>();
         List<Object> columns = args.list("keep");
@@ -94,7 +101,7 @@ public final class Task {
         int laid = 0;
         for (Object one : drawings) {
             @SuppressWarnings("unchecked") var drawing = (Map<String, Object>) one;
-            var id = ResourceLocation.parse((String) drawing.get("pattern"));
+            var id = parseId((String) drawing.get("pattern"));
             Pattern pattern = patterns.computeIfAbsent(id, key -> Pattern.parse(key, sources.get(key),
                 lib -> Optional.ofNullable(sources.get(lib))).orElseThrow());
             List<BlockPos> points = new ArrayList<>();

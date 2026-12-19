@@ -1,3 +1,4 @@
+import { isForge } from "../harness/platform";
 import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
 
 // Tasks that set up and read resident conversations, shared by the talk e2e and visual suites.
@@ -108,7 +109,7 @@ var mc = Minecraft.getInstance(); var locale = Args.of(ctx).string("locale");
 mc.getLanguageManager().setSelected(locale); mc.options.languageCode = locale; mc.reloadResourcePacks(); return true;
 ` }) });
 export const ENABLE = defineTask<{ enabled: boolean }, boolean>({ name: "folkways.talk.e2e.enabled", side: "client", source: javaTask({
-  imports: ["io.github.izakyl.folkways.talk.TalkConfig", "net.neoforged.neoforge.common.ModConfigSpec"], body: `
+  imports: ["io.github.izakyl.folkways.talk.TalkConfig", isForge() ? "net.minecraftforge.common.ForgeConfigSpec" : "net.neoforged.neoforge.common.ModConfigSpec"], body: `
 var f = TalkConfig.class.getDeclaredField("RESIDENT_TALK"); f.setAccessible(true);
-((ModConfigSpec.BooleanValue)f.get(null)).set(Args.of(ctx).flag("enabled", true)); return TalkConfig.residentTalk();
+((${isForge() ? "ForgeConfigSpec" : "ModConfigSpec"}.BooleanValue)f.get(null)).set(Args.of(ctx).flag("enabled", true)); return TalkConfig.residentTalk();
 ` }) });

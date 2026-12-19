@@ -1,3 +1,4 @@
+import { java } from "../../platforms/java";
 import { defineTask, javaTask, player, screen, tick, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { clickElement } from "../../ldlib2";
 import { chooseInSelector, optInViaBook } from "./colony-founding";
@@ -42,14 +43,14 @@ if (colonies.size() != 1) throw new IllegalStateException("order draft needs exa
 var chest = (Map<?,?>) args.value("chest");
 var cell = new BlockPos(((Number)chest.get("x")).intValue(), ((Number)chest.get("y")).intValue(),
     ((Number)chest.get("z")).intValue());
-var level = actors.getFirst().serverLevel();
+var level = actors.get(0).serverLevel();
 var into = WorldPos.of(level, Containers.anchor(level, cell));
-var held = HeldFacilities.at(level, colonies.getFirst(), cell).orElseThrow();
+var held = HeldFacilities.at(level, colonies.get(0), cell).orElseThrow();
 var settings = ColonySettings.ofParameters(held.parameters());
 var items = settings.items("item").map(Goods::members).orElse(Set.of()).stream()
     .map(item -> BuiltInRegistries.ITEM.getKey(item).toString()).sorted().toList();
-var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(args.string("item"))).getDefaultInstance();
-var filed = Orders.targets(colonies.getFirst()).stream()
+var item = BuiltInRegistries.ITEM.get(${java.parseId}(args.string("item"))).getDefaultInstance();
+var filed = Orders.targets(colonies.get(0)).stream()
     .filter(target -> target.into().equals(into) && Goods.matches(item, target.goods()))
     .map(target -> Map.of("high", target.high(), "standing", target.standing())).toList();
 return Map.of("count", settings.count("count"), "low", settings.count("low"), "items", items, "filed", filed);

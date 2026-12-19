@@ -1,3 +1,5 @@
+import { isForge } from "../harness/platform";
+import { java } from "../../platforms/java";
 import { defineTask, input, javaTask, player, screen, tick, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { runColonyTask, type ColonyTaskValue } from "../colony/colony-tasks";
 import { frames } from "../harness/bw-helpers";
@@ -5,6 +7,8 @@ import { frames } from "../harness/bw-helpers";
 // Ordering from the colony at a Tom's Simple Storage terminal (Vanilla's `vanilla.toms`), shared by the client
 // spec and the promo takes. A button in the terminal's left column mixes the goods the colony can make into the grid
 // at count 0; clicking one opens the order window. A second button opens this network's requests.
+
+const prefix = isForge() ? "ts." : "";
 
 type Vec = { x: number; y: number; z: number };
 
@@ -69,10 +73,10 @@ var t = (Map<?, ?>) args.value("terminal");
 BlockPos terminal = new BlockPos(((Number) t.get("x")).intValue(), ((Number) t.get("y")).intValue(),
     ((Number) t.get("z")).intValue());
 BlockPos connector = terminal.south();
-level.setBlockAndUpdate(connector, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("toms_storage:inventory_connector")).defaultBlockState());
+level.setBlockAndUpdate(connector, BuiltInRegistries.BLOCK.get(${java.parseId}("toms_storage:${prefix}inventory_connector")).defaultBlockState());
 level.setBlockAndUpdate(connector.east(), Blocks.BARREL.defaultBlockState());
 level.setBlockAndUpdate(connector.east(2), Blocks.BARREL.defaultBlockState());
-level.setBlockAndUpdate(terminal, BuiltInRegistries.BLOCK.get(ResourceLocation.parse("toms_storage:storage_terminal"))
+level.setBlockAndUpdate(terminal, BuiltInRegistries.BLOCK.get(${java.parseId}("toms_storage:${prefix}storage_terminal"))
     .defaultBlockState().setValue(AbstractStorageTerminalBlock.FACING, Direction.SOUTH));
 BlockPos chest = connector.west(2);
 BlockPos furnace = connector.west(3);
@@ -82,7 +86,7 @@ var stock = (Map<?, ?>) args.value("stock");
 int slot = 0;
 for (var entry : stock.entrySet()) {
     ((Container) level.getBlockEntity(chest)).setItem(slot++, new ItemStack(
-        BuiltInRegistries.ITEM.get(ResourceLocation.parse(String.valueOf(entry.getKey()))),
+        BuiltInRegistries.ITEM.get(${java.parseId}(String.valueOf(entry.getKey()))),
         ((Number) entry.getValue()).intValue()));
 }
 Colony colony = CurrentColony.of(player).orElseGet(() -> {

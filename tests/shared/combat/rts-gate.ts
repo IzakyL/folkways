@@ -1,3 +1,4 @@
+import { java } from "../../platforms/java";
 import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
 import type { Vec } from "./rts-fixtures";
 
@@ -39,7 +40,7 @@ var lower = Blocks.IRON_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Dire
 level.setBlock(door, lower, 2);
 level.setBlockAndUpdate(door.above(), lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
 level.setBlockAndUpdate(lever, Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR));
-var targetRoutine = ResourceLocation.parse("folkways_core:e2e_gate_target");
+var targetRoutine = ${java.parseId}("folkways_core:e2e_gate_target");
 Routines.register(new Routine() {
   public ResourceLocation id() { return targetRoutine; }
 
@@ -90,11 +91,11 @@ if (args.flag("visualReadouts", false)) {
   var chest = (ChestBlockEntity) level.getBlockEntity(chestPos);
   chest.setItem(0, new ItemStack(Items.IRON_INGOT, 24));
   chest.setItem(1, new ItemStack(Items.REDSTONE, 12));
-  var contents = ResourceLocation.parse("folkways_core:visual_gate_contents");
-  var progress = ResourceLocation.parse("folkways_core:visual_gate_progress");
-  var status = ResourceLocation.parse("folkways_core:visual_gate_status");
+  var contents = ${java.parseId}("folkways_core:visual_gate_contents");
+  var progress = ${java.parseId}("folkways_core:visual_gate_progress");
+  var status = ${java.parseId}("folkways_core:visual_gate_status");
   Readings.register(contents, (world, at) -> world.getBlockEntity(at.block(world)) instanceof ChestBlockEntity store
-      ? Optional.of(new Value.Data(store.saveWithoutMetadata(world.registryAccess()))) : Optional.empty());
+      ? Optional.of(new Value.Data(store.${java.saveBlock})) : Optional.empty());
   Readings.register(progress, (world, at) -> world.getBlockEntity(at.block(world)) instanceof ChestBlockEntity store
       ? Optional.of(Value.of(store.getItem(0).getCount() / 64.0)) : Optional.empty());
   Readings.register(status, (world, at) -> Optional.of(new Value.Text("Stocked")));

@@ -1,6 +1,7 @@
 // Patterns commissioned the way a player draws them: a zone framed or a path marked, the knobs set, and the colony's
 // build site files what the pattern draws there. Each site's answer
 // says whether it was filed and what the colony said.
+import { java } from "../../platforms/java";
 import { defineTask, javaTask, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { runColonyTask } from "./colony-tasks";
 
@@ -42,7 +43,7 @@ for(var raw:args.list("sites")){
   Hint hint=site.containsKey("points")
     ? new Hint.Path(((List<?>)site.get("points")).stream().map(Task::pos).toList())
     : new Hint.Zone(pos(site.get("min")),pos(site.get("max")));
-  var id=ResourceLocation.parse(String.valueOf(site.get("pattern")));
+  var id=${java.parseId}(String.valueOf(site.get("pattern")));
   filed=filed.thenCompose(done->Commissions.commission(level,colony,id,hint.save(),defaults(id,site.containsKey("knobs")?(Map<?,?>)site.get("knobs"):Map.of()),
     Direction.NORTH,String.valueOf(site.get("name")),Optional.empty(),args.string("by")))
     .thenAccept(result->said.add(Map.of("pattern",String.valueOf(site.get("pattern")),"filed",result.filed(),"said",result.message().getString())));
@@ -72,7 +73,7 @@ static CompoundTag defaults(ResourceLocation id,Map<?,?> picked){
     if(!(setting instanceof Schema.Setting.Items items))continue;
     var specs=new ArrayList<ItemSpec>();
     if(picked.get(items.key()) instanceof List<?> ids){
-      for(var one:ids)specs.add(ItemSpec.of(ResourceLocation.parse(String.valueOf(one))));
+      for(var one:ids)specs.add(ItemSpec.of(${java.parseId}(String.valueOf(one))));
     }else{
       for(var filter:items.byDefault())specs.add(filter.tag()?ItemSpec.of(TagKey.create(Registries.ITEM,filter.id())):ItemSpec.of(filter.id()));
     }

@@ -1,3 +1,4 @@
+import { java } from "../../platforms/java";
 import { defineTask, javaTask, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { clickElement, panelElements } from "../../ldlib2";
 import { frames } from "../harness/bw-helpers";
@@ -11,7 +12,7 @@ const GROUP_OF = defineTask<{ vocation: string }, { group: string | null }>({
     imports: ["net.minecraft.resources.ResourceLocation", "io.github.izakyl.folkways.core.vocation.api.Vocations",
       "io.github.izakyl.folkways.core.vocation.api.VocationGroup"],
     body: `
-var group = Vocations.of(ResourceLocation.parse(Args.of(ctx).string("vocation"))).orElseThrow().group();
+var group = Vocations.of(${java.parseId}(Args.of(ctx).string("vocation"))).orElseThrow().group();
 var map = new HashMap<String, Object>();
 map.put("group", group.equals(VocationGroup.OTHER) ? null : group.id().toString().replace(':', '.').replace('/', '.'));
 return map;

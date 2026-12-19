@@ -1,3 +1,4 @@
+import { isForge } from "../harness/platform";
 import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
 
 export type Vec = { x: number; y: number; z: number };
@@ -38,6 +39,11 @@ return ids.stream().map(Object::toString).toList();`,
   }),
 });
 
+// The Forge agent maps Mojang names to SRG. The published NeoForge agent uses Mojang names directly.
+function guiField(name: string) {
+  return isForge() ? `dev.blockwright.api.MemberNames.field(guiClass, "${name}")` : JSON.stringify(name);
+}
+
 export const READ_CLIENT = defineTask<void, ClientState>({
   name: "folkways.combat-rts-input.observe-client-and-rendered-hits", side: "client",
   source: javaTask({
@@ -46,9 +52,10 @@ export const READ_CLIENT = defineTask<void, ClientState>({
     body: `
 var out=new LinkedHashMap<String,Object>();var control=CombatPackets.controls().orElse(null);var route=CombatPackets.route().orElse(null);var state=CombatPackets.state();
 var gui = net.minecraft.client.Minecraft.getInstance().gui;
-var overlay = net.minecraft.client.gui.Gui.class.getDeclaredField("overlayMessageString");
+var guiClass = net.minecraft.client.gui.Gui.class;
+var overlay = guiClass.getDeclaredField(${guiField("overlayMessageString")});
 overlay.setAccessible(true);
-var overlayTime = net.minecraft.client.gui.Gui.class.getDeclaredField("overlayMessageTime");
+var overlayTime = guiClass.getDeclaredField(${guiField("overlayMessageTime")});
 overlayTime.setAccessible(true);
 var message = (net.minecraft.network.chat.Component) overlay.get(gui);
 out.put("overlay", overlayTime.getInt(gui) > 0 && message != null ? message.getString() : "");

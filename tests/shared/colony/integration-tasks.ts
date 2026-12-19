@@ -1,3 +1,4 @@
+import { java } from "../../platforms/java";
 import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
 
 // Server tasks behind the Create and Modular Golems integrations, shared by the benches and the promo takes.
@@ -80,9 +81,9 @@ for (var rawName : names) {
         var p = (Map<?, ?>) positions.get(index);
         position = new Vec3(((Number) p.get("x")).doubleValue() + 0.5, ((Number) p.get("y")).doubleValue(), ((Number) p.get("z")).doubleValue() + 0.5);
     }
-    var id = ResourceLocation.parse("modulargolems:" + name + "_golem_holder");
+    var id = ${java.parseId}("modulargolems:" + name + "_golem_holder");
     var holder = (GolemHolder<?, ?>) BuiltInRegistries.ITEM.get(id);
-    var stack = holder.withUniformMaterial(ResourceLocation.parse("modulargolems:iron"));
+    var stack = holder.withUniformMaterial(${java.parseId}("modulargolems:iron"));
     boolean summoned = holder.summon(stack, level, position, player, golem -> {
         var body = Bodies.of(golem).orElseThrow();
         var attempt = Endorsements.pointed(level, colony, player, body).orElseThrow();
@@ -97,7 +98,7 @@ for (var rawName : names) {
         if (args.value("pack") instanceof List<?> pack) for (int slot = 0; slot < pack.size(); slot++) {
             var kit = (Map<?, ?>) pack.get(slot);
             body.pack().setItem(slot, new net.minecraft.world.item.ItemStack(
-                BuiltInRegistries.ITEM.get(ResourceLocation.parse(String.valueOf(kit.get("item")))),
+                BuiltInRegistries.ITEM.get(${java.parseId}(String.valueOf(kit.get("item")))),
                 ((Number) kit.get("count")).intValue()));
         }
         uuids.add(golem.getUUID().toString());
@@ -133,7 +134,7 @@ var args = Args.of(ctx);
 var level = server.overworld();
 var colony = ColonyGround.of(server, UUID.fromString(args.string("colony_id"))).orElseThrow();
 var front = ColonyFront.of(colony);
-var beat = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "patrol");
+var beat = ${java.makeId}("folkways_vanilla", "patrol");
 var settings = ColonySettings.byDefault(ColonySchemas.ofDelegation(beat));
 var drawn = new ArrayList<Object>();
 for (var rawRoute : args.list("routes")) {
@@ -303,7 +304,7 @@ var args = Args.of(ctx);
 var link = BlockEntityBehaviour.get(level, pos(args.value("link")), LogisticallyLinkedBehaviour.TYPE);
 int stock = 0;
 for (var lot : LogisticsManager.getSummaryOfNetwork(link.freqId, true).getStacks()) {
-    if (lot.stack.is(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(String.valueOf(args.has("input_item") ? args.value("input_item") : "minecraft:oak_log"))))) stock += lot.count;
+    if (lot.stack.is(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.tryParse(String.valueOf(args.has("input_item") ? args.value("input_item") : "minecraft:oak_log"))))) stock += lot.count;
 }
 var chest = (Container) level.getBlockEntity(pos(args.value("target")));
 var store = (Container) level.getBlockEntity(pos(args.has("store") ? args.value("store") : args.value("target")));
@@ -313,7 +314,7 @@ for (int i = 0; i < store.getContainerSize(); i++) {
     if (store.getItem(i).is(Items.CHEST)) chests += store.getItem(i).getCount();
 }
 for (int i = 0; i < chest.getContainerSize(); i++) {
-    if (chest.getItem(i).is(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(String.valueOf(args.has("output_item") ? args.value("output_item") : "minecraft:oak_planks"))))) delivered += chest.getItem(i).getCount();
+    if (chest.getItem(i).is(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.tryParse(String.valueOf(args.has("output_item") ? args.value("output_item") : "minecraft:oak_planks"))))) delivered += chest.getItem(i).getCount();
 }
 var colony = ColonyGround.of(server, UUID.fromString(args.string("colony_id"))).orElseThrow();
 int seated = 0;

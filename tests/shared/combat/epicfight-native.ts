@@ -1,3 +1,6 @@
+import { isForge } from "../harness/platform";
+import { parseItem, saveItem, setCustomName } from "../../platforms/items";
+import { java } from "../../platforms/java";
 import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
 import type { Vec } from "./rts-fixtures";
 
@@ -20,9 +23,9 @@ export type InputState = { combat: boolean; roster: number; selected: string[]; 
   buttons: Array<{ slot: number; x: number; y: number; width: number; height: number }> };
 
 export const IMPORTS = ["java.util.Set", "java.util.Optional", "java.util.UUID", "java.util.List", "java.util.Map", "java.util.ArrayList", "java.util.LinkedHashMap",
-  "net.neoforged.fml.ModList",
+  java.modList,
   "net.minecraft.server.MinecraftServer", "net.minecraft.core.BlockPos", "net.minecraft.resources.ResourceLocation", "net.minecraft.resources.ResourceKey",
-  "net.minecraft.core.registries.BuiltInRegistries", "net.minecraft.core.component.DataComponents", "net.minecraft.network.chat.Component",
+  "net.minecraft.core.registries.BuiltInRegistries", "net.minecraft.network.chat.Component",
   "net.minecraft.world.entity.EntityType", "net.minecraft.world.entity.EquipmentSlot", "net.minecraft.world.entity.Mob", "net.minecraft.world.entity.item.ItemEntity",
   "net.minecraft.world.entity.ai.attributes.Attributes", "net.minecraft.world.item.Items", "net.minecraft.world.item.ItemStack", "net.minecraft.world.phys.Vec3",
   "io.github.izakyl.folkways.core.colony.api.Colonies", "io.github.izakyl.folkways.core.colony.api.Claimed", "io.github.izakyl.folkways.core.world.api.WorldPos",
@@ -35,10 +38,10 @@ var a=Args.of(ctx);var level=((MinecraftServer)ctx.server()).overworld();
 var colony=a.string("colony").isEmpty()?Colonies.mint(level.getServer()):Colonies.of(level.getServer(),UUID.fromString(a.string("colony"))).orElseThrow();
 if(!a.string("colony").isEmpty())for(var original:List.copyOf(colony.residents())){var loaded=level.getEntity(original.id());if(loaded!=null)loaded.discard();}
 var body=PersonBody.RESIDENT.get().create(level);body.moveTo(a.integer("x")+2.5,a.integer("y"),a.integer("z")+6.5,-90,0);
-body.setLookId(ResourceKey.create(ResidentLooks.REGISTRY,ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "steve_wide")));
-var item=BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse(a.string("weapon"))).orElseThrow();var weapon=new ItemStack(item);
-weapon.setDamageValue(9);weapon.set(DataComponents.CUSTOM_NAME,Component.literal("Native acceptance "+a.string("weapon")));
-body.getPersistentData().put("epicfight_acceptance_original",weapon.save(level.registryAccess()));body.pack().insert(weapon);body.pack().insert(new ItemStack(Items.BREAD,16));
+body.setLookId(ResourceKey.create(ResidentLooks.REGISTRY,${java.makeId}("folkways_vanilla", "steve_wide")));
+var item=BuiltInRegistries.ITEM.getOptional(${java.parseId}(a.string("weapon"))).orElseThrow();var weapon=new ItemStack(item);
+weapon.setDamageValue(9);${setCustomName("weapon", 'Component.literal("Native acceptance "+a.string("weapon"))')};
+body.getPersistentData().put("epicfight_acceptance_original",${saveItem("weapon")});body.pack().insert(weapon);body.pack().insert(new ItemStack(Items.BREAD,16));
 if(!level.addFreshEntity(body))throw new IllegalStateException("resident must load before colony admission");
 colony.hold(PersonContent.ID,Claimed.Entity.of(body)).orElseThrow();body.joinColony(colony.id());
 var target=EntityType.ZOMBIE.create(level);target.setNoAi(true);target.setPersistenceRequired();target.moveTo(body.getX()+(a.flag("autonomous",false)?4.0:1.2),body.getY(),body.getZ());
@@ -56,10 +59,10 @@ export const READ = defineTask<Scene, Reading>({ name: "folkways.epicfight.accep
 var a=Args.of(ctx);var level=((MinecraftServer)ctx.server()).overworld();var colony=Colonies.of(level.getServer(),UUID.fromString(a.string("colony"))).orElseThrow();
 var body=(ResidentEntity)level.getEntity(UUID.fromString(a.string("resident")));var target=(Mob)level.getEntity(UUID.fromString(a.string("monster")));
 if(body==null||target==null)throw new IllegalStateException("actual resident and hostile must remain loaded");
-var patch=ResidentEpicFightPatch.of(body);var expected=ItemStack.parseOptional(level.registryAccess(),body.getPersistentData().getCompound("epicfight_acceptance_original"));
+var patch=ResidentEpicFightPatch.of(body);var expected=${parseItem('body.getPersistentData().getCompound("epicfight_acceptance_original")')};
 var stacks=new ArrayList<ItemStack>(body.pack().contents());if(body.weaponDrawn())stacks.add(body.getMainHandItem());
 for(var entity:level.getEntitiesOfClass(ItemEntity.class,body.getBoundingBox().inflate(48)))stacks.add(entity.getItem());
-int count=0;boolean components=true;int damage=-1;for(var stack:stacks)if(stack.is(expected.getItem())){count+=stack.getCount();damage=stack.getDamageValue();var normalized=stack.copy();normalized.setDamageValue(expected.getDamageValue());components&=ItemStack.isSameItemSameComponents(normalized,expected);}
+int count=0;boolean components=true;int damage=-1;for(var stack:stacks)if(stack.is(expected.getItem())){count+=stack.getCount();damage=stack.getDamageValue();var normalized=stack.copy();normalized.setDamageValue(expected.getDamageValue());components&=ItemStack.${isForge() ? "isSameItemSameTags" : "isSameItemSameComponents"}(normalized,expected);}
 var field=ResidentEntity.class.getDeclaredField("weaponAttack");field.setAccessible(true);var controller=(WeaponAttack)field.get(body);
 var out=new LinkedHashMap<String,Object>();out.put("tick",level.getGameTime());out.put("patch",patch!=null);out.put("rts",ModList.get().isLoaded("folkways_vanilla"));out.put("controller",controller!=null);out.put("drawn",body.weaponDrawn());out.put("attackType",controller==null?"":controller.getClass().getName());out.put("attackState",controller==null?"NONE":controller.state().name());
 out.put("animation",patch==null?"":patch.getAnimator().getPlayerFor(null).getRealAnimation().toString());out.put("attackAnimation",patch!=null&&patch.getAnimator().getPlayerFor(null).getRealAnimation().get() instanceof AttackAnimation);
@@ -72,13 +75,13 @@ var order=DefenseControl.of(colony).current(body.id()).orElse(null);String mode=
 if(order!=null){mode=order.getClass().getMethod("mode").invoke(order).toString();status=order.getClass().getMethod("status").invoke(order).toString();orderId=order.getClass().getMethod("id").invoke(order).toString();}
 out.put("order",mode);out.put("orderStatus",status);out.put("orderId",orderId);
 String place="missing";if(body.weaponDrawn()&&body.getMainHandItem().is(expected.getItem()))place="mainhand";
-var inventory=new ArrayList<Map<String,Object>>();for(int i=0;i<body.pack().getContainerSize();i++){var stack=body.pack().getItem(i);if(stack.isEmpty())continue;if(stack.is(expected.getItem()))place="pack:"+i;inventory.add(Map.of("place","pack:"+i,"count",stack.getCount(),"damage",stack.getDamageValue(),"serialized",stack.save(level.registryAccess()).toString()));}
-for(var slot:EquipmentSlot.values()){var stack=body.getItemBySlot(slot);if(!stack.isEmpty())inventory.add(Map.of("place",slot.getName(),"count",stack.getCount(),"damage",stack.getDamageValue(),"serialized",stack.save(level.registryAccess()).toString()));}
+var inventory=new ArrayList<Map<String,Object>>();for(int i=0;i<body.pack().getContainerSize();i++){var stack=body.pack().getItem(i);if(stack.isEmpty())continue;if(stack.is(expected.getItem()))place="pack:"+i;inventory.add(Map.of("place","pack:"+i,"count",stack.getCount(),"damage",stack.getDamageValue(),"serialized",${saveItem("stack")}.toString()));}
+for(var slot:EquipmentSlot.values()){var stack=body.getItemBySlot(slot);if(!stack.isEmpty())inventory.add(Map.of("place",slot.getName(),"count",stack.getCount(),"damage",stack.getDamageValue(),"serialized",${saveItem("stack")}.toString()));}
 out.put("weaponPlace",place);out.put("items",inventory);out.put("staffed",!a.string("duty").isEmpty()&&PatrolStaffing.of(colony).members(UUID.fromString(a.string("duty"))).contains(body.id()));
 out.put("x",body.getX());out.put("y",body.getY());out.put("z",body.getZ());out.put("debug","doing="+body.doing()+",balk="+body.balk()+",target="+target.position()+",pack="+body.pack().contents()+",source="+target.getLastDamageSource());return out;` }) });
 
 export const RENDER = defineTask<Scene, Render>({ name: "folkways.epicfight.acceptance.observe-real-draw", side: "client", source: javaTask({ imports: [
-  "net.minecraft.client.Minecraft", "net.neoforged.fml.ModList", "io.github.izakyl.folkways.vanilla.person.ResidentEntity",
+  "net.minecraft.client.Minecraft", java.modList, "io.github.izakyl.folkways.vanilla.person.ResidentEntity",
   "io.github.izakyl.folkways.vanilla.person.look.ResidentLooks", "io.github.izakyl.folkways.vanilla.epicfight.ResidentEpicFightPatch",
   "io.github.izakyl.folkways.vanilla.epicfight.client.ResidentRenderEvidence", "yesman.epicfight.api.animation.types.AttackAnimation"], body: `
 var a=Args.of(ctx);var mc=Minecraft.getInstance();var out=new LinkedHashMap<String,Object>();out.put("present",false);out.put("patch",false);out.put("draws",0L);out.put("tick",-1L);out.put("mesh","");out.put("texture","");out.put("expectedTexture","");out.put("sourceRenderer","");out.put("entryScale",0);out.put("animation","");out.put("attackAnimation",false);out.put("motion","");out.put("rts",ModList.get().isLoaded("folkways_vanilla"));

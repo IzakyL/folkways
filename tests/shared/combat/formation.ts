@@ -1,5 +1,6 @@
 // A four-resident squad patrolling a route of formation stops, for the formation specs: setup, a server reading of
 // the group and its members, release and cleanup. Each spec builds its own ground and enemies around it.
+import { java } from "../../platforms/java";
 import { expect } from "@playwright/test";
 import { defineTask, javaTask, tick, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 
@@ -28,7 +29,7 @@ const IMPORTS = [
   "io.github.izakyl.folkways.core.world.api.Reach", "io.github.izakyl.folkways.vanilla.person.PersonBody",
   "io.github.izakyl.folkways.vanilla.person.PersonContent", "io.github.izakyl.folkways.vanilla.person.ResidentEntity",
   "io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfiles", "io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfile",
-  "io.github.izakyl.folkways.core.item.api.ItemSpec", "net.neoforged.neoforge.common.Tags",
+  "io.github.izakyl.folkways.core.item.api.ItemSpec",
   "io.github.izakyl.folkways.core.command.combat.command.ResidentCommands",
   "io.github.izakyl.folkways.core.command.combat.group.UnitGroups", "io.github.izakyl.folkways.core.command.combat.group.Deployment",
 ];
@@ -47,7 +48,7 @@ var colony = Colonies.mint(level.getServer());
 var bodies = new ArrayList<Body>();
 var profiles = LoadoutProfiles.of(colony);
 var melee = args.flag("melee", false)
-  ? Optional.of(profiles.add(profiles.create("Melee").id(), LoadoutProfile.Entry.weapon(ItemSpec.of(Tags.Items.MELEE_WEAPON_TOOLS))).id()) : Optional.<UUID>empty();
+  ? Optional.of(profiles.add(profiles.create("Melee").id(), LoadoutProfile.Entry.weapon(${java.melee})).id()) : Optional.<UUID>empty();
 for (int n = 0; n < 4; n++) {
   var resident = PersonBody.RESIDENT.get().create(level);
   resident.moveTo(x + 2.5, y, z + 7.5 + n * 2);

@@ -1,9 +1,10 @@
+import { isForge } from "../harness/platform";
 import { gzipSync } from "node:zlib";
 import { writeFileSync, existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 
-export const DATA_VERSION = 3955;
+export const DATA_VERSION = isForge() ? 3465 : 3955;
 
 export const SCHEMA_VERSION = 2;
 

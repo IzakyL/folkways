@@ -1,3 +1,5 @@
+import { isForge } from "../harness/platform";
+import { bodyStatePath, stackCount } from "../../platforms/items";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { isMinecraftError, player, tick, world, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
@@ -27,8 +29,8 @@ const REPO_ROOT = process.cwd();
 
 const RESIDENT_TYPE = "folkways_vanilla:resident";
 
-const PACK_NBT_PATH = '"neoforge:attachments"."folkways_core:body_state".Pack';
-const PACK_QUERY_PATH = "neoforge:attachments.folkways_core:body_state.Pack";
+const PACK_NBT_PATH = bodyStatePath(true) + ".Pack";
+const PACK_QUERY_PATH = bodyStatePath() + ".Pack";
 
 export async function packHasItem(server: MinecraftServer, itemId: string) {
   return probe(
@@ -38,6 +40,7 @@ export async function packHasItem(server: MinecraftServer, itemId: string) {
 }
 
 export async function blockHasItem(server: MinecraftServer, at: Vec, itemId: string) {
+  if (isForge()) return probe(server, `if data block ${commandPos(at)} Items[{id:"${itemId}"}]`);
   return probe(server, `if items block ${commandPos(at)} container.* ${itemId}`);
 }
 
@@ -67,7 +70,7 @@ export async function countInResidentPacks(server: MinecraftServer) {
     for (const entry of (resident.nbt as any)?.Items ?? []) {
       const id = entry?.Stack?.id;
       if (typeof id !== "string") continue;
-      const count = typeof entry.Stack.count === "number" ? entry.Stack.count : 1;
+      const count = stackCount(entry.Stack);
       counts[id] = (counts[id] ?? 0) + count;
       totals[id] = (totals[id] ?? 0) + count;
     }
@@ -89,7 +92,7 @@ export async function readResidentPack(server: MinecraftServer, uuid: string) {
   for (const entry of items) {
     const id = entry?.Stack?.id;
     if (typeof id !== "string") continue;
-    counts[id] = (counts[id] ?? 0) + (typeof entry.Stack.count === "number" ? entry.Stack.count : 1);
+    counts[id] = (counts[id] ?? 0) + stackCount(entry.Stack);
   }
   return { read: true, carried: Object.keys(counts), counts, error: null };
 }

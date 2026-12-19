@@ -1,3 +1,4 @@
+import { bodyStateNbt } from "../../platforms/items";
 import { errorSummary } from "@izakyl/blockwright-client";
 import { screen, tick, world, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { type Vec } from "./colony-founding";
@@ -164,7 +165,7 @@ export async function looseItemExists(server: MinecraftServer, itemId: string) {
 }
 
 const PERKS_IN = (inner: string) =>
-  `{"neoforge:attachments":{"folkways_core:body_state":{Perks:${inner}}}}`;
+  `{${bodyStateNbt(`Perks:${inner}`)}}`;
 
 export async function grantPerkToAllResidents(server: MinecraftServer, perksNbt: string) {
   return mustCommand(
