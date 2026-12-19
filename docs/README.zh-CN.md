@@ -38,15 +38,16 @@ Folkways 是面向 **NeoForge 1.21.1** 和 **Forge 1.20.1** 的殖民地模组�
 
 ## 模组一览
 
-本仓库构建五个模组，`mods/` 下每个目录对应一个，产物为 `folkways-<目录名>-*.jar`。所有扩展都需要 Core；Airline 还需要 Vanilla。
+两个版本各自构建五个模组，产物为 `folkways-<模块名>-*.jar`。每个模块在 `mods/common/` 下存放共享代码和资源，
+在 `mods/neoforge1211/` 和 `mods/forge1201/` 下分别存放版本适配。所有扩展都需要 Core，Airline 还需要 Vanilla。
 
-| 模组               | 目录             | 额外依赖                                          | 作用                                                                                       |
+| 模组               | 模块名           | 额外依赖                                          | 作用                                                                                       |
 | ------------------ | ---------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Folkways Core      | `mods/core`      | —                                                 | 殖民地引擎：自行规划工作的居民、寻路、殖民书和管理面板、直接指挥和编队、施工与蓝图         |
-| Folkways Vanilla   | `mods/vanilla`   | Core                                              | 居民在原版方块中的工种：种植、畜牧、捕鱼、制作、搬运；内置建造样式；武器、装备和巡逻       |
-| Folkways Airline   | `mods/airline`   | Core、Vanilla、机械动力 6.0.10–6.0.x、Sable 2.0.6 | 机场图纸、勘测、塔台、跑道、直升机坪、滑行道和停机位，机场可建在 Sable 结构上随之移动      |
-| Folkways Assistant | `mods/assistant` | Core；客户端和服务器都需安装                      | 游戏内聊天助手，通过你配置的语言模型读取殖民地并回答问题                                   |
-| Folkways Talk      | `mods/talk`      | Core；客户端和服务器都需安装                      | 反映殖民地生活的居民对话                                                                   |
+| Folkways Core      | `core`           | —                                                 | 殖民地引擎：自行规划工作的居民、寻路、殖民书和管理面板、直接指挥和编队、施工与蓝图         |
+| Folkways Vanilla   | `vanilla`        | Core                                              | 居民在原版方块中的工种：种植、畜牧、捕鱼、制作、搬运；内置建造样式；武器、装备和巡逻       |
+| Folkways Airline   | `airline`        | Core、Vanilla、机械动力 6.0.10–6.0.x、Sable 2.0.6 | 机场图纸、勘测、塔台、跑道、直升机坪、滑行道和停机位，机场可建在 Sable 结构上随之移动      |
+| Folkways Assistant | `assistant`      | Core；客户端和服务器都需安装                      | 游戏内聊天助手，通过你配置的语言模型读取殖民地并回答问题                                   |
+| Folkways Talk      | `talk`           | Core；客户端和服务器都需安装                      | 反映殖民地生活的居民对话                                                                   |
 
 第三方模组联动内置于 Core 和 Vanilla，见[模组联动](INTEGRATIONS.zh-CN.md)。从以前以独立 jar 发布联动的构建升级时，请移除旧的
 `folkways-golems-*.jar`、`folkways-epicfight-*.jar`、`folkways-carving-*.jar`、`folkways-chiselsandbits-*.jar`、

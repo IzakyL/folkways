@@ -23,9 +23,14 @@ java {
     withSourcesJar()
 }
 
-sourceSets.main.java {
-    srcDir rootProject.file("common/${project.name}/src/main/java")
-    srcDir rootProject.file("neoforge1211/${project.name}/src/main/java")
+def sharedSources = rootProject.file("mods/common/${project.name}/src")
+sourceSets {
+    main {
+        java.srcDir new File(sharedSources, "main/java")
+        resources.srcDir new File(sharedSources, "main/resources")
+    }
+    test.java.srcDir new File(sharedSources, "test/java")
+    test.resources.srcDir new File(sharedSources, "test/resources")
 }
 
 neoForge { version = project.neoforge_version }

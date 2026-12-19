@@ -20,10 +20,10 @@ jobs:
         with:
           path: .blockwright-store/cache
           key: forge-mods-${{ hashFiles('blockwright-forge.toml') }}
-      - run: python3 forge1201/setup.py
-      - run: ./gradlew -p forge1201 check collectJars
+      - run: python3 mods/forge1201/setup.py
+      - run: ./gradlew -p mods/forge1201 check collectJars
       - uses: actions/upload-artifact@v6
         with:
           name: folkways-forge-1.20.1
-          path: forge1201/build/libs/*.jar
+          path: mods/forge1201/build/libs/*.jar
           if-no-files-found: error

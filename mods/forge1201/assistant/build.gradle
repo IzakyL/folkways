@@ -1,0 +1,19 @@
+apply from: rootProject.file("jpimini.gradle")
+
+legacyForge.addModdingDependenciesTo sourceSets.test
+
+dependencies {
+    annotationProcessor "org.spongepowered:mixin:0.8.5:processor"
+}
+mixin {
+    add sourceSets.main, "folkways_assistant.refmap.json"
+}
+tasks.named("jar") {
+    manifest.attributes("MixinConfigs": "folkways-assistant.mixins.json")
+}
+processResources {
+    from(rootProject.file("../common/assistant/src/main/resources")) {
+        include "folkways-assistant.mixins.json"
+        filter { line -> line.replace('"JAVA_21",', '"JAVA_17", "refmap": "folkways_assistant.refmap.json",') }
+    }
+}

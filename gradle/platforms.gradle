@@ -1,0 +1,33 @@
+// Shared code can name Minecraft classes. Only loader adapters may use loader APIs.
+def boundaries = tasks.register("checkPlatformBoundaries") {
+    group = "verification"
+    def forbidden = [
+        common: ["net.neoforged.", "net.minecraftforge."],
+        neoforge1211: ["net.minecraftforge."],
+        forge1201: ["net.neoforged."]
+    ]
+    def sources = ["common", platformName].collectEntries { name ->
+        [(name): fileTree(new File(platformRoot, name)) { include "*/src/main/java/**/*.java", "*/src/test/java/**/*.java" }]
+    }
+    inputs.files(sources.values())
+    doLast {
+        sources.each { name, files ->
+            files.each { file ->
+                def text = file.getText("UTF-8")
+                forbidden[name].each { prefix ->
+                    if (text.contains(prefix)) {
+                        throw new GradleException("${file} depends on ${prefix} outside its platform")
+                    }
+                }
+            }
+        }
+    }
+}
+tasks.register("checkNamespaces", Exec) {
+    group = "verification"
+    description = "Checks content namespaces and all four translation catalogs."
+    workingDir platformRoot.parentFile
+    commandLine "python3", "tests/architecture/namespaces.py", "--platform", platformName
+}
+
+tasks.named("check") { dependsOn boundaries, "checkNamespaces" }

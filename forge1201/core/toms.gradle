@@ -1,9 +1,0 @@
-def catalog = new groovy.json.JsonSlurper().parse(rootProject.file("../.blockwright/forge/mods.json"))
-dependencies.add("compileOnly", files(catalog.toms_storage, catalog.chiselsandbits))
-dependencies.add("compileOnly", zipTree(catalog.chiselsandbits.first()).matching {
-    include "META-INF/jarjar/scena-core-*.jar", "META-INF/jarjar/lz4-*.jar"
-})
-
-tasks.named("jar") {
-    manifest.attributes("MixinConfigs": manifest.attributes["MixinConfigs"] + ",folkways-core-toms.mixins.json,folkways-core-chiselsandbits.mixins.json")
-}

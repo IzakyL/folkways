@@ -27,20 +27,20 @@ npm run setup    # 下载 blockwright.toml 锁定的测试模组
 ```
 
 修改 [`blockwright.toml`](../blockwright.toml) 后重新执行 setup；第一次构建之后，Gradle 一律使用 `--offline`。
-模组 jar 汇总到 `build/libs/`；每个模组是 `mods/` 下的一个 Gradle 子项目。
+根构建将 NeoForge 的模组 jar 汇总到 `build/libs/`。每个模组是 `mods/neoforge1211/` 下的一个 Gradle 子项目。
 
 CI 运行在 Linux x64 上。[Blockwright](https://github.com/IzakyL/blockwright) 也把 Windows 11 x64 作为候选开发平台，
 在那里跑客户端测试需要已登录的桌面和支持 OpenGL 的 GPU。请注明测试所用平台。
 
 构建 Forge 1.20.1 需要 JDK 17 和 21。请用 Python 3.11 以上版本和 curl 在根目录执行
-`python3 forge1201/setup.py`，再运行一次 `./gradlew -p forge1201 check collectJars`。
-后续使用 `./gradlew --offline -p forge1201 check collectJars`。五个 jar 输出到 `forge1201/build/libs/`。
+`python3 mods/forge1201/setup.py`，再运行一次 `./gradlew -p mods/forge1201 check collectJars`。
+后续使用 `./gradlew --offline -p mods/forge1201 check collectJars`。五个 jar 输出到 `mods/forge1201/build/libs/`。
 [blockwright-forge.toml](../blockwright-forge.toml) 有变化时重新生成依赖清单。
 也可以使用支持 Forge 的 Blockwright CLI 运行 `blockwright mods sync --config blockwright-forge.toml` 生成清单。
 
-独立于游戏的逻辑与接口放在 `common/<模块>/src/main/java`。运行 `./gradlew -p common check` 即可只用 JDK 验证。
-共享的 Minecraft 适配代码放在 `mods/`，加载器专用实现分别放在 `neoforge1211/<模块>/src/main/java` 和
-`forge1201/<模块>/src/main/java`。修改共享代码后，两套构建都要检查。
+共享代码放在 `mods/common/<模块>/src/main/java`，使用 Java 17 支持的语法和标准库，可以直接调用两个版本都支持的 Minecraft API。
+将版本和加载器差异分别封装在 `mods/neoforge1211/<模块>/src/main/java` 和 `mods/forge1201/<模块>/src/main/java`。
+每套构建都会直接编译共享源码。改动共享代码后，运行下文两套 Gradle 检查。
 
 双版本联测前，按支持 Forge 的 Blockwright 仓库中 CONTRIBUTING.md 的说明构建开发包。将 `BLOCKWRIGHT_ROOT` 指向该工作区，
 每次重新构建 SDK 后运行 `npm run setup:sdk`，只在当前工作区的 `tests/node_modules` 部署开发包。
@@ -58,7 +58,8 @@ CI 运行在 Linux x64 上。[Blockwright](https://github.com/IzakyL/blockwright
 ```sh
 npm run test:unit
 npm run typecheck
-./gradlew check
+./gradlew --offline check
+./gradlew --offline -p mods/forge1201 check
 ```
 
 行为变更应新增或更新测试，玩家可观察到的行为优先用黑盒 e2e 测试覆盖。然后运行所改模组的 GameTests：
@@ -129,7 +130,7 @@ master 上的步骤冻结不可改，修正需新增版本和步骤；`check` �
 
 ### 翻译与建筑样式
 
-- 模组拥有的玩家可见文本加入 `mods/<目录>/src/main/resources/assets/<命名空间>/lang/` 下的四份语言文件：
+- 模组拥有的玩家可见文本加入 `mods/common/<模块>/src/main/resources/assets/<命名空间>/lang/` 下的四份语言文件：
   `en_us`、`zh_cn`、`zh_hk` 和 `zh_tw`，使用各地区 Minecraft 的术语，不能只做简繁转换。
 - 文本传到客户端前保留为 `Component`；在服务器调用 `getString()` 会丢失玩家的语言选择。
 - 样式自身的文本（标题、控件、材料、拒绝提示）放在它的 `lang` 字典里；内置样式和共享库提供四种语言。

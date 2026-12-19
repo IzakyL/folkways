@@ -50,16 +50,17 @@ versions. Back up your world before trying a nightly build.
 
 ## Mods
 
-This repository builds five mods, one per directory under `mods/`. Each ships as
-`folkways-<directory>-*.jar`. Every extension requires Core; Airline also requires Vanilla.
+Each version builds five mods as `folkways-<module>-*.jar`. Each module has a directory under `mods/common/`
+for shared code and resources and matching directories under `mods/neoforge1211/` and `mods/forge1201/`
+for platform adaptations. Every extension requires Core. Airline also requires Vanilla.
 
-| Mod                | Directory        | Also requires                                   | What it does                                                                                                                                                   |
+| Mod                | Module           | Also requires                                   | What it does                                                                                                                                                   |
 | ------------------ | ---------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Folkways Core      | `mods/core`      | —                                               | The colony engine: residents who plan their own work, their pathfinding, the Colony Book and panel, direct commands and squads, construction and blueprints |
-| Folkways Vanilla   | `mods/vanilla`   | Core                                            | Residents and their trades among vanilla blocks: farming, herding, fishing, crafting, hauling; built-in building patterns; weapons, equipment and patrols      |
-| Folkways Airline   | `mods/airline`   | Core, Vanilla, Create 6.0.10–6.0.x, Sable 2.0.6 | Airport patterns, surveys, towers, runways, helipads, taxiways and stands, including moving airports on Sable structures                                      |
-| Folkways Assistant | `mods/assistant` | Core; install on both client and server         | An in-game chat assistant that reads your colony and answers questions through a language model you configure                                                 |
-| Folkways Talk      | `mods/talk`      | Core; install on both client and server         | Resident conversations grounded in colony life                                                                                                                 |
+| Folkways Core      | `core`           | —                                               | The colony engine: residents who plan their own work, their pathfinding, the Colony Book and panel, direct commands and squads, construction and blueprints |
+| Folkways Vanilla   | `vanilla`        | Core                                            | Residents and their trades among vanilla blocks: farming, herding, fishing, crafting, hauling; built-in building patterns; weapons, equipment and patrols      |
+| Folkways Airline   | `airline`        | Core, Vanilla, Create 6.0.10–6.0.x, Sable 2.0.6 | Airport patterns, surveys, towers, runways, helipads, taxiways and stands, including moving airports on Sable structures                                      |
+| Folkways Assistant | `assistant`      | Core; install on both client and server         | An in-game chat assistant that reads your colony and answers questions through a language model you configure                                                 |
+| Folkways Talk      | `talk`           | Core; install on both client and server         | Resident conversations grounded in colony life                                                                                                                 |
 
 Third-party integrations are built into Core and Vanilla; see [Integrations](docs/INTEGRATIONS.md). When upgrading
 from builds that shipped them as separate jars, remove the old `folkways-golems-*.jar`, `folkways-epicfight-*.jar`,

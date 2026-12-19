@@ -1,0 +1,13 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+        maven { url = "https://maven.neoforged.net/releases" }
+    }
+}
+
+rootProject.name = "folkways-forge"
+include "core", "vanilla", "airline"
+
+include "assistant", "talk", "starlarkRuntime"
+project(":starlarkRuntime").projectDir = file("../common/core/starlark-runtime")

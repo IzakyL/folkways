@@ -30,7 +30,6 @@ jobs:
           key: blockwright-mods-${{ hashFiles('blockwright.toml') }}
       - run: npm ci
       - run: npm run setup
-      - run: ./gradlew -p common check
       - name: Build
         shell: bash
         run: |

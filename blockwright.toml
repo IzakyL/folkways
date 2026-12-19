@@ -248,9 +248,8 @@ target = []
 [coverage]
 mods = ["folkways_core", "folkways_vanilla"]
 sources = [
-    "common/core/src/main/java", "common/vanilla/src/main/java",
-    "mods/core/src/main/java", "mods/vanilla/src/main/java",
-    "neoforge1211/core/src/main/java", "neoforge1211/vanilla/src/main/java",
+    "mods/common/core/src/main/java", "mods/common/vanilla/src/main/java",
+    "mods/neoforge1211/core/src/main/java", "mods/neoforge1211/vanilla/src/main/java",
 ]
 
 [profile.bench.neoforge]

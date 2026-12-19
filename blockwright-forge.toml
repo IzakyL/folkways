@@ -13,16 +13,16 @@ connect = "127.0.0.1:25565"
 options = { guiScale = "1", fullscreen = "false", overrideWidth = "1280", overrideHeight = "720" }
 
 [mods.folkways_core]
-path = "forge1201/build/libs/folkways-core-forge-*.jar"
+path = "mods/forge1201/build/libs/folkways-core-forge-*.jar"
 
 [mods.folkways_vanilla]
-path = "forge1201/build/libs/folkways-vanilla-forge-*.jar"
+path = "mods/forge1201/build/libs/folkways-vanilla-forge-*.jar"
 
 [mods.folkways_assistant]
-path = "forge1201/build/libs/folkways-assistant-forge-*.jar"
+path = "mods/forge1201/build/libs/folkways-assistant-forge-*.jar"
 
 [mods.folkways_talk]
-path = "forge1201/build/libs/folkways-talk-forge-*.jar"
+path = "mods/forge1201/build/libs/folkways-talk-forge-*.jar"
 
 [mods.geckolib]
 url = "https://cdn.modrinth.com/data/8BmcQJ2H/versions/l8N3pwg6/geckolib-forge-1.20.1-4.8.6.jar"
@@ -300,7 +300,7 @@ ae2 = { target = ["client", "server"] }
 guideme = { target = ["client", "server"] }
 
 [mods.folkways_airline]
-path = "forge1201/build/libs/folkways-airline-forge-*.jar"
+path = "mods/forge1201/build/libs/folkways-airline-forge-*.jar"
 target = []
 
 [profile.airline.mods]

@@ -11,14 +11,15 @@ what the world cannot tell it: the player's intent (who holds what, how a facili
 out) and derived caches. Derived effects (contributions, nodes, waypoints) are never saved; their sources publish them
 again on startup.
 
-The two platforms build the same five mods. `common/<module>/src/main/java` contains the independent Java 17
-domain code, including scheduling data, reservation accounting and solver math. Its standalone build has no
-Minecraft, loader or mod dependencies. Game-facing code that compiles unchanged on both platforms lives in
-`mods/<module>/src/main/java`. It can use Minecraft types but cannot depend on either loader.
+Both platforms build the same five mods. Each mod shares code and resources under `mods/common/<module>/`.
+The shared code in `src/main/java` stays compatible with Java 17 and can use Minecraft types and methods
+available on both versions. Scheduling, reservations and dining compile alongside the game code that uses them.
 
-Each build adds one platform source tree, `neoforge1211/` or `forge1201/`. Both provide the same entry points
-for identifiers, stack equality and game directories. Registration, event handlers, persistence and third-party
-adapters can differ. Neither build reads Java from the other platform or rewrites Java sources. Keep saves separate.
+Each build compiles the shared sources together with its own adapters. NeoForge uses `mods/neoforge1211/<module>/`
+and Forge uses `mods/forge1201/<module>/`. Where APIs differ, expose the same method signatures on both platforms,
+for example to create identifiers, compare item stacks or read food properties. Where types differ, define a shared
+type and convert it on each platform. Neither build reads Java from the other platform or rewrites Java sources.
+Keep saves separate.
 
 ## Three foundations
 

@@ -38,7 +38,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -125,8 +124,7 @@ public final class SurveyGameTests {
                 ToolReply reply = ToolRegistry.READS.execute(fixture.player, "surveys", new JsonObject());
                 helper.assertTrue(reply.data().getAsJsonArray("surveys").size() == 4, "list confirmed corridors");
             });
-            ScriptHost.logout(new PlayerEvent.PlayerLoggedOutEvent(
-                    fixture.player));
+            ScriptHost.logout(fixture.player);
             helper.assertTrue(Surveys.of(context(fixture)).isEmpty(), "disconnect clears corridors");
         }
         helper.succeed();

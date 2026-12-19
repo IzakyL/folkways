@@ -31,22 +31,23 @@ npm run setup    # downloads the fixtures pinned in blockwright.toml
 ```
 
 Rerun setup after changing [`blockwright.toml`](../blockwright.toml), and keep Gradle `--offline` after the first
-build. Mod jars are gathered in `build/libs/`; each mod is a Gradle project under `mods/`.
+build. The root build gathers NeoForge jars in `build/libs/`. Each mod is a Gradle project under `mods/neoforge1211/`.
 
 CI runs on Linux x64. [Blockwright](https://github.com/IzakyL/blockwright) also supports Windows 11 x64 as a
 development candidate, where client tests need a logged-in desktop with an OpenGL-capable GPU. Say which platform you
 tested on.
 
-For Forge 1.20.1 install JDK 17 alongside JDK 21. Run `python3 forge1201/setup.py` from the
-root with Python 3.11+ and curl, then `./gradlew -p forge1201 check collectJars` once.
-Use `./gradlew --offline -p forge1201 check collectJars` for subsequent builds. All five jars
-are in `forge1201/build/libs/`. Refresh the dependency catalog whenever
+For Forge 1.20.1 install JDK 17 alongside JDK 21. Run `python3 mods/forge1201/setup.py` from the
+root with Python 3.11+ and curl, then `./gradlew -p mods/forge1201 check collectJars` once.
+Use `./gradlew --offline -p mods/forge1201 check collectJars` for subsequent builds. All five jars
+are in `mods/forge1201/build/libs/`. Refresh the dependency catalog whenever
 [blockwright-forge.toml](../blockwright-forge.toml) changes. A Forge-enabled Blockwright CLI
 can also generate it with `blockwright mods sync --config blockwright-forge.toml`.
 
-Put game-independent logic and contracts in `common/<module>/src/main/java`. Run `./gradlew -p common check`
-to verify them with just the JDK. Shared Minecraft bindings belong under `mods/`. Put loader-specific implementations
-in `neoforge1211/<module>/src/main/java` and `forge1201/<module>/src/main/java`. Check both builds after shared changes.
+Put shared code in `mods/common/<module>/src/main/java`. Use Java 17 language and library features and any
+Minecraft APIs available on both versions. Isolate version and loader differences in
+`mods/neoforge1211/<module>/src/main/java` and `mods/forge1201/<module>/src/main/java`.
+Each platform compiles the shared sources directly. Run both Gradle checks below after shared changes.
 
 For both versions, build the Forge-enabled Blockwright development bundle as described in its CONTRIBUTING.md.
 Set `BLOCKWRIGHT_ROOT` to that checkout and run `npm run setup:sdk` after each SDK rebuild. This stages the SDK in
@@ -66,7 +67,8 @@ Checks that do not launch Minecraft:
 ```sh
 npm run test:unit
 npm run typecheck
-./gradlew check
+./gradlew --offline check
+./gradlew --offline -p mods/forge1201 check
 ```
 
 Add or update tests for behavioral changes, preferring a black-box e2e spec for behavior a player can observe. Then
@@ -146,7 +148,7 @@ this. Nothing checks that a format change came with a version bump, so reviews r
 
 ### Translations and patterns
 
-- Add mod-owned player-facing strings to all four catalogs under `mods/<dir>/src/main/resources/assets/<namespace>/lang/`:
+- Add mod-owned player-facing strings to all four catalogs under `mods/common/<module>/src/main/resources/assets/<namespace>/lang/`:
   `en_us`, `zh_cn`, `zh_hk` and `zh_tw`, using each region's Minecraft terms rather than converting characters.
 - Keep text as a `Component` until it reaches the client; `getString()` on the server loses the player's language.
 - A pattern's own words (titles, controls, materials, refusals) go in its `lang` dictionary; built-in patterns and

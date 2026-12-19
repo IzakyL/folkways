@@ -17,11 +17,11 @@ dependencyResolutionManagement {
 
 rootProject.name = "folkways"
 
-// Each Folkways mod is a project of its own under mods/; the root runs them together for the game tests.
+// Each Folkways mod is a project of its own under mods/neoforge1211/; the root runs them together for the game tests.
 ["core", "vanilla",
     "airline", "assistant", "talk"].each { name ->
     include ":${name}"
-    project(":${name}").projectDir = file("mods/${name}")
+    project(":${name}").projectDir = file("mods/neoforge1211/${name}")
 }
 
 // Client fixture used only by the offscreen combat promo profile.
@@ -30,4 +30,4 @@ project(":capture").projectDir = file("tests/promo/capture")
 
 // The pinned Starlark evaluator with allocation checks at its interpreter boundary.
 include ":starlarkRuntime"
-project(":starlarkRuntime").projectDir = file("mods/core/starlark-runtime")
+project(":starlarkRuntime").projectDir = file("mods/common/core/starlark-runtime")

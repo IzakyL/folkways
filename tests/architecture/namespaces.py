@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Check module resource namespaces and the translation keys referenced by production code."""
 
+import argparse
 import json
 import re
 from pathlib import Path
 
-from source_tree import java_sources
+from source_tree import PLATFORMS, java_sources
 
 
-def main():
+def check(platform):
     errors = []
     catalogs = {}
     resource_roots = [*Path("mods/common").glob("*/src/main/resources"),
@@ -34,7 +35,7 @@ def main():
     for locale, words in catalogs.items():
         for key in catalogs["en_us"].keys() ^ words.keys():
             errors.append(f"{locale}: translation key set differs: {key}")
-    sources = {path: path.read_text() for path in java_sources().values()}
+    sources = {path: path.read_text() for path in java_sources(platform=platform).values()}
     constants = {}
     for path, source in sources.items():
         for name, value in re.findall(r'String\s+(\w+)\s*=\s*"([a-z0-9_]+)"', source):
@@ -43,6 +44,7 @@ def main():
         if "upgrade" in path.parts:
             continue
         # Recognize both the platform factory and direct game calls in registry declarations.
+        source = source.replace("new ResourceLocation(", "ResourceLocation.fromNamespaceAndPath(")
         source = source.replace("PlatformIds.of(", "ResourceLocation.fromNamespaceAndPath(")
         # Shared trait and immigration registries deliberately use the folkways data-pack library paths.
         namespace_source = source.replace('ResourceLocation.fromNamespaceAndPath("folkways", "trait")', "") \
@@ -80,8 +82,12 @@ def main():
             errors.append(f"{path}: legacy namespace directory")
     if errors:
         raise SystemExit("\n".join(sorted(set(errors))))
-    print(f"Content namespaces and four translation catalogs: OK ({len(catalogs['en_us'])} keys each)")
+    print(f"{platform} content namespaces and four translation catalogs: OK ({len(catalogs['en_us'])} keys each)")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--platform", choices=PLATFORMS)
+    selected = parser.parse_args().platform
+    for platform in ([selected] if selected else PLATFORMS):
+        check(platform)

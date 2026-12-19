@@ -223,12 +223,6 @@ tasks.register("checkDataUpgrades", Exec) {
     commandLine "python3", "tests/architecture/data-upgrades.py"
 }
 
-tasks.register("checkNamespaces", Exec) {
-    group = "verification"
-    description = "Checks content namespaces and all four translation catalogs."
-    commandLine "python3", "tests/architecture/namespaces.py"
-}
-
 tasks.register("checkV5Namespaces", Exec) {
     group = "verification"
     description = "Checks the frozen V5 table against live IDs and successors of retired GUI sprites."
@@ -244,7 +238,7 @@ tasks.register("compileGameTests") {
 }
 
 tasks.named("check") {
-    dependsOn "checkNamespaces", "checkV5Namespaces"
+    dependsOn "checkV5Namespaces"
     dependsOn "lintScaffold", "checkCorePackages", "checkDataUpgrades"
     modProjects.each { dependsOn ":${it}:check" }
     dependsOn "compileGameTests"
@@ -347,3 +341,7 @@ tasks.register("exportAirlineGameTestLaunch") {
         ])
     }
 }
+
+ext.platformName = "neoforge1211"
+ext.platformRoot = file("mods")
+apply from: "gradle/platforms.gradle"
