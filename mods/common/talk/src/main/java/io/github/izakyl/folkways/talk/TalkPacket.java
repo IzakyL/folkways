@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.base.net.NativeFields;
 import io.github.izakyl.folkways.core.base.net.PacketCodec;
 import io.github.izakyl.folkways.core.base.net.PlayPayload;
+import io.github.izakyl.folkways.core.base.net.PacketFields;
 import io.github.izakyl.folkways.core.colony.api.ColonyTopics;
 import io.github.izakyl.folkways.core.front.api.read.Residents;
 import java.util.ArrayList;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 public record TalkPacket(UUID session, long duration, Speaker first, Speaker second, String interaction,
@@ -47,6 +49,47 @@ public record TalkPacket(UUID session, long duration, Speaker first, Speaker sec
         }
     }
 
+    private static final PacketCodec<FriendlyByteBuf, List<Component>> TEXTS =
+        NativeFields.COMPONENT.apply(PacketFields.list());
+    private static final PacketCodec<FriendlyByteBuf, List<ResourceLocation>> PERSONA =
+        PacketFields.RESOURCE_LOCATION.apply(PacketFields.list());
+    private static final PacketCodec<FriendlyByteBuf, List<Residents.Reason>> REASONS =
+        PacketCodec.<FriendlyByteBuf, Residents.Reason>of((out, reason) -> {
+            out.writeUtf(reason.key());
+            out.writeVarInt(reason.amount());
+        }, in -> new Residents.Reason(in.readUtf(), in.readVarInt())).apply(PacketFields.list());
+    private static final PacketCodec<FriendlyByteBuf, List<Residents.SocialMemory>> MEMORIES =
+        PacketCodec.<FriendlyByteBuf, Residents.SocialMemory>of((out, memory) -> {
+            out.writeUtf(memory.kind());
+            out.writeVarInt(memory.amount());
+            out.writeVarLong(memory.ageTicks());
+        }, in -> new Residents.SocialMemory(in.readUtf(), in.readVarInt(), in.readVarLong())).apply(PacketFields.list());
+    private static final PacketCodec<FriendlyByteBuf, List<Residents.Relationship>> RELATIONSHIPS =
+        PacketCodec.<FriendlyByteBuf, Residents.Relationship>of((buf, relation) -> {
+            buf.writeUUID(relation.resident());
+            buf.writeVarInt(relation.opinion());
+            buf.writeUtf(relation.label());
+            buf.writeUtf(relation.family());
+            buf.writeUtf(relation.housing());
+            REASONS.encode(buf, relation.reasons());
+            MEMORIES.encode(buf, relation.memories());
+        }, buf -> new Residents.Relationship(buf.readUUID(), buf.readVarInt(),
+            buf.readUtf(), buf.readUtf(), buf.readUtf(), REASONS.decode(buf), MEMORIES.decode(buf)))
+            .apply(PacketFields.list());
+    private static final PacketCodec<FriendlyByteBuf, List<ColonyTopics.Selected>> TOPICS =
+        PacketCodec.<FriendlyByteBuf, ColonyTopics.Selected>of((buf, topic) -> {
+            buf.writeResourceLocation(topic.kind());
+            buf.writeEnum(topic.content().type());
+            buf.writeResourceLocation(topic.content().id());
+            buf.writeVarLong(topic.content().count());
+            buf.writeOptional(topic.place(), (out, place) -> NativeFields.COMPONENT.encode(buf, place));
+            buf.writeUtf(topic.when());
+            buf.writeBoolean(topic.participated());
+        }, buf -> new ColonyTopics.Selected(buf.readResourceLocation(),
+            new ColonyTopics.Content(buf.readEnum(ColonyTopics.ContentType.class), buf.readResourceLocation(), buf.readVarLong()),
+            buf.readOptional(in -> NativeFields.COMPONENT.decode(buf)), buf.readUtf(), buf.readBoolean()))
+            .apply(PacketFields.list());
+
     public static final Type<TalkPacket> TYPE = new Type<>(
         PlatformIds.of(TalkMod.ID, "talk"));
     public static final PacketCodec<FriendlyByteBuf, TalkPacket> CODEC = PacketCodec.of(
@@ -60,20 +103,10 @@ public record TalkPacket(UUID session, long duration, Speaker first, Speaker sec
                 buf.writeUtf(reason.key(), 256);
                 buf.writeVarInt(reason.amount());
             });
-            buffer.writeCollection(packet.colonyTopics(), (buf, topic) -> {
-                buf.writeResourceLocation(topic.kind());
-                buf.writeEnum(topic.content().type());
-                buf.writeResourceLocation(topic.content().id());
-                buf.writeVarLong(topic.content().count());
-                buf.writeOptional(topic.place(), (out, place) -> NativeFields.COMPONENT.encode(buffer, place));
-                buf.writeUtf(topic.when());
-                buf.writeBoolean(topic.participated());
-            });
+            TOPICS.encode(buffer, packet.colonyTopics());
         }, buffer -> new TalkPacket(buffer.readUUID(), buffer.readVarLong(), readSpeaker(buffer), readSpeaker(buffer), buffer.readUtf(),
             buffer.readOptional(buf -> new Residents.Reason(buf.readUtf(256), buf.readVarInt())),
-            buffer.readCollection(ArrayList::new, buf -> new ColonyTopics.Selected(buf.readResourceLocation(),
-                new ColonyTopics.Content(buf.readEnum(ColonyTopics.ContentType.class), buf.readResourceLocation(), buf.readVarLong()),
-                buf.readOptional(in -> NativeFields.COMPONENT.decode(buffer)), buf.readUtf(), buf.readBoolean()))));
+            TOPICS.decode(buffer)));
 
     private static void writeSpeaker(FriendlyByteBuf buffer, Speaker speaker) {
         buffer.writeUUID(speaker.id());
@@ -103,29 +136,14 @@ public record TalkPacket(UUID session, long duration, Speaker first, Speaker sec
             }
             buffer.writeBoolean(snapshot.doing().isPresent());
             snapshot.doing().ifPresent(buffer::writeResourceLocation);
-            buffer.writeCollection(snapshot.workSpeed(), (ignored, component) -> NativeFields.COMPONENT.encode(buffer, component));
-            buffer.writeCollection(snapshot.restRate(), (ignored, component) -> NativeFields.COMPONENT.encode(buffer, component));
+            TEXTS.encode(buffer, snapshot.workSpeed());
+            TEXTS.encode(buffer, snapshot.restRate());
             buffer.writeOptional(snapshot.room(), (ignored, component) -> NativeFields.COMPONENT.encode(buffer, component));
             buffer.writeOptional(snapshot.bedroom(), (ignored, component) -> NativeFields.COMPONENT.encode(buffer, component));
             buffer.writeDouble(snapshot.safety());
             buffer.writeOptional(snapshot.lastWork(), (ignored, component) -> NativeFields.COMPONENT.encode(buffer, component));
-            buffer.writeCollection(snapshot.persona(), (ignored, id) -> buffer.writeResourceLocation(id));
-            buffer.writeCollection(snapshot.relationships(), (buf, relation) -> {
-                buf.writeUUID(relation.resident());
-                buf.writeVarInt(relation.opinion());
-                buf.writeUtf(relation.label());
-                buf.writeUtf(relation.family());
-                buf.writeUtf(relation.housing());
-                buf.writeCollection(relation.reasons(), (out, reason) -> {
-                    out.writeUtf(reason.key());
-                    out.writeVarInt(reason.amount());
-                });
-                buf.writeCollection(relation.memories(), (out, memory) -> {
-                    out.writeUtf(memory.kind());
-                    out.writeVarInt(memory.amount());
-                    out.writeVarLong(memory.ageTicks());
-                });
-            });
+            PERSONA.encode(buffer, snapshot.persona());
+            RELATIONSHIPS.encode(buffer, snapshot.relationships());
             buffer.writeOptional(snapshot.lookId(), (buf, look) -> buf.writeResourceLocation(look));
             buffer.writeOptional(speaker.additionalPersona(), (buf, persona) -> {
                 buf.writeResourceLocation(persona.id());
@@ -159,17 +177,13 @@ public record TalkPacket(UUID session, long duration, Speaker first, Speaker sec
         Optional<ResourceLocation> doing = buffer.readBoolean() ? Optional.of(buffer.readResourceLocation())
             : Optional.empty();
         var snapshot = new Residents.Snapshot(id, name, trades, mood, reasons, events, doing,
-            buffer.readCollection(ArrayList::new, ignored -> NativeFields.COMPONENT.decode(buffer)),
-            buffer.readCollection(ArrayList::new, ignored -> NativeFields.COMPONENT.decode(buffer)),
+            TEXTS.decode(buffer),
+            TEXTS.decode(buffer),
             buffer.readOptional(ignored -> NativeFields.COMPONENT.decode(buffer)),
             buffer.readOptional(ignored -> NativeFields.COMPONENT.decode(buffer)), buffer.readDouble(),
             buffer.readOptional(ignored -> NativeFields.COMPONENT.decode(buffer)),
-            buffer.readCollection(ArrayList::new, ignored -> buffer.readResourceLocation()),
-            buffer.readCollection(ArrayList::new, buf -> new Residents.Relationship(buf.readUUID(), buf.readVarInt(),
-                buf.readUtf(), buf.readUtf(), buf.readUtf(), buf.readCollection(ArrayList::new,
-                    in -> new Residents.Reason(in.readUtf(), in.readVarInt())),
-                buf.readCollection(ArrayList::new, in -> new Residents.SocialMemory(in.readUtf(), in.readVarInt(),
-                    in.readVarLong())))),
+            PERSONA.decode(buffer),
+            RELATIONSHIPS.decode(buffer),
             buffer.readOptional(buf -> buf.readResourceLocation()));
         var persona = buffer.readOptional(buf -> new PersonaContext(buf.readResourceLocation(),
             buf.readUtf(Persona.MAX_DESCRIPTION)));
