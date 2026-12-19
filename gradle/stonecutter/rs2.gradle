@@ -10,11 +10,7 @@ def aliases = [
     "void receivedExternalIteration(Pattern pattern)":
         "void receivedExternalIteration(Pattern pattern, com.refinedmods.refinedstorage.api.autocrafting.task.ExternalPatternSinkId sink)",
     "network.getComponent(AutocraftingNetworkComponent.class).getProviderByPattern(pattern)":
-        "network.getComponent(AutocraftingNetworkComponent.class).getProviderById(sink)",
-    "new GridData(data.active(), data.resources(), Set.copyOf(visible))":
-        "new GridData(data.active(), data.resources(), Set.copyOf(visible), data.currentlyAutocrafting())",
-    "grid.isGridActive(), List.of(), grid.getAutocraftableResources()":
-        "grid.isGridActive(), List.of(), grid.getAutocraftableResources(), grid.getCurrentlyAutocrafting()"
+        "network.getComponent(AutocraftingNetworkComponent.class).getProviderById(sink)"
 ]
 aliases.each { original, mapped ->
     stonecutter.replacements.regex(true) { rule ->
