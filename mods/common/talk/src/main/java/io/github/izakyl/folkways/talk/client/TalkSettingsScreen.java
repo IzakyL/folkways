@@ -114,11 +114,11 @@ final class TalkSettingsScreen extends TalkScreen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.drawCenteredString(font, title, width / 2, height / 2 - 80, 0xFFFFFF);
+        graphics.drawCenteredString(font, title, width / 2, height / 2 - 80, 0xFFFFFFFF);
         // The AI notice describes visibility; concurrency and the daily cap are in Configure.
         graphics.drawWordWrap(font, Component.translatable("folkways.talk.settings.notice"),
-            width / 2 - 150, height / 2 - 65, 300, 0xFFFFFF);
-        graphics.drawCenteredString(font, status, width / 2, height / 2 + 66, 0xFFFFFF);
+            width / 2 - 150, height / 2 - 65, 300, 0xFFFFFFFF);
+        graphics.drawCenteredString(font, status, width / 2, height / 2 + 66, 0xFFFFFFFF);
     }
 
     @Override

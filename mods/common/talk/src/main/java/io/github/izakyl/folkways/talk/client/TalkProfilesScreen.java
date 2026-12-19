@@ -182,7 +182,7 @@ final class TalkProfilesScreen extends TalkScreen {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.drawCenteredString(font, title, width / 2, 10, 0xFFFFFF);
+        graphics.drawCenteredString(font, title, width / 2, 10, 0xFFFFFFFF);
         graphics.drawWordWrap(font, Component.translatable("folkways.talk.profiles.notice"),
             width / 2 - 150, 22, 300, Inks.QUIET);
         int left = width / 2 - 150;
@@ -191,15 +191,15 @@ final class TalkProfilesScreen extends TalkScreen {
         }
         if (name != null && editing != null) {
             graphics.drawString(font, Component.translatable("folkways.talk.profiles.name"), left, TOP + ROW * 3 + 5,
-                0xFFFFFF);
+                0xFFFFFFFF);
             graphics.drawString(font, Component.translatable("folkways.talk.settings.base_url"), left,
-                TOP + ROW * 4 + 5, 0xFFFFFF);
+                TOP + ROW * 4 + 5, 0xFFFFFFFF);
             graphics.drawString(font, Component.translatable("folkways.talk.settings.model"), left,
-                TOP + ROW * 5 + 5, 0xFFFFFF);
+                TOP + ROW * 5 + 5, 0xFFFFFFFF);
             graphics.drawString(font, Component.translatable("folkways.talk.settings.api_key"), left,
-                TOP + ROW * 6 + 5, 0xFFFFFF);
+                TOP + ROW * 6 + 5, 0xFFFFFFFF);
         }
-        graphics.drawCenteredString(font, status, width / 2, TOP + ROW * 10, 0xFFFFFF);
+        graphics.drawCenteredString(font, status, width / 2, TOP + ROW * 10, 0xFFFFFFFF);
     }
 
     @Override

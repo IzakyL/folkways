@@ -7,6 +7,7 @@ import io.github.izakyl.jpi.ai.CancellationToken;
 import java.awt.image.BufferedImage;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -148,7 +149,6 @@ final class ScreenshotCapture {
         CameraType cameraType = minecraft.options.getCameraType();
         var previousHit = minecraft.hitResult;
         var previousEntity = minecraft.crosshairPickEntity;
-        BufferedImage image = null;
         String pose = "Camera: dimension=" + minecraft.level.dimension().location() + " position=("
                 + position.x + "," + position.y + "," + position.z + ") yaw=" + yaw + " pitch=" + pitch
                 + " fov=" + camera.fov() + (camera.view() == null ? "" : " view=" + camera.view());
@@ -158,32 +158,17 @@ final class ScreenshotCapture {
             captureFov = camera.fov();
             var view = minecraft.gameRenderer.getMainCamera();
             Entity old = original == null ? minecraft.player : original;
+            minecraft.options.setCameraType(CameraType.FIRST_PERSON);
             view.setup(minecraft.level, old, false, false, partial);
             double eyeOffset = view.getPosition().y - Mth.lerp((double) partial, old.yo, old.getY());
             Marker eye = new Marker(EntityType.MARKER, minecraft.level);
             eye.moveTo(position.x, position.y - eyeOffset, position.z, yaw, pitch);
             eye.setOldPosAndRot();
-            minecraft.options.setCameraType(CameraType.FIRST_PERSON);
             minecraft.setCameraEntity(eye);
             minecraft.levelRenderer.needsUpdate();
             frame.render(minecraft);
             frame.render(minecraft);
-            try (NativeImage source = Screenshot.takeScreenshot(minecraft.getMainRenderTarget())) {
-                double scale = Math.min(1.0,
-                        (double) camera.size() / Math.max(source.getWidth(), source.getHeight()));
-                int width = Math.max(1, (int) Math.round(source.getWidth() * scale));
-                int height = Math.max(1, (int) Math.round(source.getHeight() * scale));
-                try (NativeImage resized = new NativeImage(width, height, false)) {
-                    source.resizeSubRectTo(0, 0, source.getWidth(), source.getHeight(), resized);
-                    image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-                    for (int y = 0; y < height; y++) {
-                        for (int x = 0; x < width; x++) {
-                            int color = resized.getPixelRGBA(x, y);
-                            image.setRGB(x, y, (color & 255) << 16 | color & 0xff00 | color >>> 16 & 255);
-                        }
-                    }
-                }
-            }
+            readFrame(minecraft, source -> complete(request, camera, pose, source));
         } catch (RuntimeException failure) {
             request.result().complete(ScreenshotImage.error("screenshot_failed"));
         } finally {
@@ -194,15 +179,43 @@ final class ScreenshotCapture {
             minecraft.crosshairPickEntity = previousEntity;
             minecraft.levelRenderer.needsUpdate();
         }
-        if (image != null) {
-            BufferedImage captured = image;
-            CompletableFuture.supplyAsync(() -> {
-                try {
-                    return ScreenshotImage.encode(captured, pose, camera.size());
-                } catch (Exception failure) {
-                    return ScreenshotImage.error("screenshot_failed");
+    }
+
+    private static void readFrame(Minecraft minecraft, Consumer<NativeImage> receive) {
+        receive.accept(Screenshot.takeScreenshot(minecraft.getMainRenderTarget()));
+    }
+
+    // New renderers deliver the pixels asynchronously, after the original camera has been restored.
+    private static void complete(Pending request, CaptureRequest camera, String pose, NativeImage source) {
+        BufferedImage image;
+        try (source) {
+            if (request.result().isDone()) {
+                return;
+            }
+            double scale = Math.min(1.0,
+                    (double) camera.size() / Math.max(source.getWidth(), source.getHeight()));
+            int width = Math.max(1, (int) Math.round(source.getWidth() * scale));
+            int height = Math.max(1, (int) Math.round(source.getHeight() * scale));
+            try (NativeImage resized = new NativeImage(width, height, false)) {
+                source.resizeSubRectTo(0, 0, source.getWidth(), source.getHeight(), resized);
+                image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+                for (int y = 0; y < height; y++) {
+                    for (int x = 0; x < width; x++) {
+                        int color = resized.getPixelRGBA(x, y);
+                        image.setRGB(x, y, (color & 255) << 16 | color & 0xff00 | color >>> 16 & 255);
+                    }
                 }
-            }).thenAccept(request.result()::complete);
+            }
+        } catch (RuntimeException failure) {
+            request.result().complete(ScreenshotImage.error("screenshot_failed"));
+            return;
         }
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                return ScreenshotImage.encode(image, pose, camera.size());
+            } catch (Exception failure) {
+                return ScreenshotImage.error("screenshot_failed");
+            }
+        }).thenAccept(request.result()::complete);
     }
 }
