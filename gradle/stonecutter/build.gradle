@@ -19,6 +19,10 @@ if (project.name == "26.1.2") {
         "net.createmod.ponder.foundation.ui.PonderUI": "net.createmod.ponder.impl.client.gui.PonderUI",
         "net.createmod.ponder.foundation.registration.PonderSceneRegistry":
             "net.createmod.ponder.impl.client.registration.PonderSceneRegistry",
+        "GuiGraphics": "GuiGraphicsExtractor",
+        "FarmBlock": "FarmlandBlock",
+        "net.minecraft.client.renderer.LightTexture": "net.minecraft.util.LightCoordsUtil",
+        "net.minecraft.client.player.Input": "net.minecraft.client.player.ClientInput",
         "ResourceLocation": "Identifier",
         "ResourceLocationException": "IdentifierException",
         "readResourceLocation": "readIdentifier",
@@ -38,6 +42,8 @@ if (project.name == "26.1.2") {
         }
     }
     def expressions = [
+        "LightTexture.FULL_BRIGHT": "LightCoordsUtil.FULL_BRIGHT",
+        "void input(LocalPlayer player, Input input)": "void input(LocalPlayer player, ClientInput input)",
         // Match the UUID and list operations in Writer, CopiedIds and ItemComponents
         // as expressions. Other types (notably Gson) still use getAsLong/getAsString.
         "tag.putUUID(key, value)": "tag.store(key, net.minecraft.core.UUIDUtil.CODEC, value)",
