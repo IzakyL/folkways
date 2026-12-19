@@ -1,6 +1,5 @@
 import { rules } from "../platforms/game-rules";
 import { stackNbt } from "../platforms/items";
-import { java } from "../platforms/java";
 // Exploratory probe (not a regression test): a colony with several kinds of work and more residents than any one
 // kind needs, run on the real clock with off-thread planning as players have it, sampling who is idle and why.
 import { test } from "@playwright/test";
@@ -28,8 +27,13 @@ const PROBE = defineTask<{ colony_id: string; chest?: number[]; stores?: number[
   source: javaTask({
     imports: [
       "io.github.izakyl.folkways.core.runtime.Labor",
-      "io.github.izakyl.folkways.core.runtime.LaborSnapshot",
-      "net.minecraft.resources.ResourceLocation",
+      "io.github.izakyl.folkways.core.front.engine.colony.ColonyGround",
+      "io.github.izakyl.folkways.core.work.api.Node",
+      "io.github.izakyl.folkways.core.plan.internal.Crew",
+      "io.github.izakyl.folkways.core.work.support.Tools",
+      "io.github.izakyl.folkways.core.plan.internal.WeaveView",
+      "io.github.izakyl.folkways.core.resident.api.Bodies",
+      "io.github.izakyl.folkways.core.base.PlatformIds",
     ],
     body: `
 var level = ctx.server().overworld();
@@ -50,8 +54,8 @@ out.put("shortages", String.valueOf(snap.shortages()));
 out.put("examples", String.join(" | ", snap.examples()));
 out.put("heartbeat", labor.consumeHeartbeat());
 out.put("stalls", String.join("\\n", labor.stalls()));
-var col = io.github.izakyl.folkways.core.front.engine.colony.ColonyGround.of(ctx.server(), colony).orElseThrow();
-var presence = col.service(${java.parseId}("folkways_core:build"), Object.class).orElse(null);
+var col = ColonyGround.of(ctx.server(), colony).orElseThrow();
+var presence = col.service(PlatformIds.parse("folkways_core:build"), Object.class).orElse(null);
 if (presence != null) {
   var sb = new StringBuilder();
   var sitesField = presence.getClass().getDeclaredField("sites"); sitesField.setAccessible(true);
@@ -75,27 +79,27 @@ if (presence != null) {
       var b = st.getClass().getDeclaredField("batch"); b.setAccessible(true);
       var d = st.getClass().getDeclaredField("did"); d.setAccessible(true);
       sb.append(" stay[batch=").append(((Collection<?>) b.get(st)).size()).append(",did=").append(d.get(st))
-        .append(",at=").append(((io.github.izakyl.folkways.core.work.api.Node) st).spec().site().where())
-        .append(",tools=").append(((io.github.izakyl.folkways.core.work.api.Node) st).spec().tools()).append(']');
+        .append(",at=").append(((Node) st).spec().site().where())
+        .append(",tools=").append(((Node) st).spec().tools()).append(']');
     }
     sb.append("\\n");
     var sf = labor.getClass().getDeclaredField("survey"); sf.setAccessible(true);
     var survey = sf.get(labor);
     var hf = survey.getClass().getDeclaredField("hands"); hf.setAccessible(true);
     for (var st : ((Map<?, ?>) stays.get(bsite)).values()) {
-      var spec = ((io.github.izakyl.folkways.core.work.api.Node) st).spec();
+      var spec = ((Node) st).spec();
       sb.append("  fit ").append(spec.site().where()).append(':');
       for (var h : ((Map<?, ?>) hf.get(survey)).values()) {
-        var hand = (io.github.izakyl.folkways.core.plan.internal.Crew.Hand) h;
-        boolean ok = io.github.izakyl.folkways.core.work.support.Tools.canPrepare(hand.who().kind(), spec, hand.tools(), hand.toolRules());
+        var hand = (Crew.Hand) h;
+        boolean ok = Tools.canPrepare(hand.who().kind(), spec, hand.tools(), hand.toolRules());
         sb.append(' ').append(hand.id().toString(), 0, 8).append(ok ? "=ok" : "=no").append("[").append(hand.tools().size())
-          .append(hand.tools().stream().anyMatch(t -> t.getItem() instanceof net.minecraft.world.item.PickaxeItem) ? "P" : "")
+          .append(hand.tools().stream().anyMatch(t -> t.is(net.minecraft.tags.ItemTags.PICKAXES)) ? "P" : "")
           .append(hand.personalOnly() ? ",personal" : "").append(hand.takes(spec.vocation()) ? "" : ",nolicence").append(']');
       }
       sb.append("\\n");
       var gf = labor.getClass().getDeclaredField("graph"); gf.setAccessible(true);
-      var graph = (io.github.izakyl.folkways.core.plan.internal.WeaveView) gf.get(labor);
-      var sid = ((io.github.izakyl.folkways.core.work.api.Node) st).id();
+      var graph = (WeaveView) gf.get(labor);
+      var sid = ((Node) st).id();
       sb.append("   group of ").append(sid.toString(), 0, 8).append(" has=").append(graph.has(sid)).append(':');
       for (var member : graph.group(sid)) {
         var vx = graph.vertex(member);
@@ -107,8 +111,8 @@ if (presence != null) {
           .append(" tools=").append(ms.tools().stream().map(t -> (t.required() ? "!" : "?") + t.need()).toList())
           .append(" fit=");
         for (var h : ((Map<?, ?>) hf.get(survey)).values()) {
-          var hand = (io.github.izakyl.folkways.core.plan.internal.Crew.Hand) h;
-          boolean ok = io.github.izakyl.folkways.core.work.support.Tools.canPrepare(hand.who().kind(), ms, hand.tools(), hand.toolRules()) && hand.takes(ms.vocation());
+          var hand = (Crew.Hand) h;
+          boolean ok = Tools.canPrepare(hand.who().kind(), ms, hand.tools(), hand.toolRules()) && hand.takes(ms.vocation());
           if (ok) sb.append(hand.id().toString(), 0, 4).append(',');
         }
       }
@@ -119,7 +123,7 @@ if (presence != null) {
 }
 var tools = new StringBuilder();
 for (var ent : level.getAllEntities()) {
-  var body = io.github.izakyl.folkways.core.resident.api.Bodies.of(ent);
+  var body = Bodies.of(ent);
   if (body.isEmpty()) continue;
   tools.append(ent.getUUID().toString(), 0, 8).append(':');
   var pack = body.get().pack();
@@ -267,7 +271,7 @@ const ADD_FARM = defineTask<{ colony_id: string; cells: number[] }, Record<strin
       "io.github.izakyl.folkways.core.front.engine.colony.ColonyGround",
       "io.github.izakyl.folkways.core.front.engine.colony.ColonySettings",
       "net.minecraft.core.BlockPos",
-      "net.minecraft.resources.ResourceLocation",
+      "io.github.izakyl.folkways.core.base.PlatformIds",
     ],
     body: `
 var server = ctx.server();
@@ -278,7 +282,7 @@ var cells = new LinkedHashSet<BlockPos>();
 for (int i = 0; i + 2 < raw.size(); i += 3) {
   cells.add(new BlockPos(((Number) raw.get(i)).intValue(), ((Number) raw.get(i + 1)).intValue(), ((Number) raw.get(i + 2)).intValue()));
 }
-var zone = ColonyFront.of(colony).addZone(server.overworld(), ${java.parseId}("folkways_vanilla:farm"), cells, ColonySettings.empty());
+var zone = ColonyFront.of(colony).addZone(server.overworld(), PlatformIds.parse("folkways_vanilla:farm"), cells, ColonySettings.empty());
 return Map.of("ok", true, "added", zone.isPresent(), "cells", cells.size());
 `,
   }),

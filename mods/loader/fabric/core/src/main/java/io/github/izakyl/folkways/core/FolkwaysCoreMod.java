@@ -28,6 +28,7 @@ import io.github.izakyl.folkways.core.inventory.internal.PortHooks;
 import io.github.izakyl.folkways.core.library.LibraryCommand;
 import io.github.izakyl.folkways.core.resident.internal.FolkwaysAttachments;
 import io.github.izakyl.folkways.core.runtime.DebugHistory;
+import io.github.izakyl.folkways.core.runtime.InventoryEvents;
 import io.github.izakyl.folkways.core.runtime.Labor;
 import io.github.izakyl.folkways.core.runtime.RecentErrors;
 import io.github.izakyl.folkways.core.shell.carts.upgrade.CartsUpgrades;
@@ -93,6 +94,7 @@ public final class FolkwaysCoreMod implements ModInitializer {
         PlatformModEvent.listen(Declaring.class, FacilitySetup::declare);
         RtsIntegration.install();
         EquipmentIntegration.install();
+        InventoryEvents.install();
         StdBallistics.install();
         PlatformModEvent.listen(Declaring.class, CoreBootstrap::declare);
 

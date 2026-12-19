@@ -46,7 +46,7 @@ var colony=Colonies.all(ctx.server()).get(0);
 var args=Args.of(ctx);
 var cell=new BlockPos(((Number)args.value("x")).intValue(),((Number)args.value("y")).intValue(),((Number)args.value("z")).intValue());
 var player=ctx.server().getPlayerList().getPlayers().get(0);
-var settings=ColonySettings.ofParameters(HeldFacilities.at(player.serverLevel(),colony,cell).orElseThrow().parameters());
+var settings=ColonySettings.ofParameters(HeldFacilities.at((net.minecraft.server.level.ServerLevel) player.level(),colony,cell).orElseThrow().parameters());
 return settings.items("item").map(Goods::members).orElse(Set.of()).stream()
  .map(item->BuiltInRegistries.ITEM.getKey(item).toString()).toList();
 ` }),

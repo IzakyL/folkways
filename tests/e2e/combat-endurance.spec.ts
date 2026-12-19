@@ -1,3 +1,4 @@
+import { combat } from "../platforms/combat";
 import { rules } from "../platforms/game-rules";
 import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
@@ -25,6 +26,7 @@ type Scene = {
 type Reading = {
   residentPresent: boolean;
   residentHealth: number;
+  inventoryState: string;
   x: number;
   z: number;
   order: string;
@@ -165,9 +167,10 @@ test("GUARD survives two combat rounds, returns to its slot, then resumes real w
 });
 
 const IMPORTS = [
+  "io.github.izakyl.folkways.core.base.PlatformIds",
   "java.util.UUID", "java.util.Set", "java.util.LinkedHashMap", "java.util.Map", "java.util.List",
   "net.minecraft.server.MinecraftServer", "net.minecraft.server.level.ServerLevel", "net.minecraft.core.BlockPos",
-  "net.minecraft.resources.ResourceLocation", "net.minecraft.core.registries.BuiltInRegistries",
+  "net.minecraft.core.registries.BuiltInRegistries",
   "net.minecraft.world.entity.EntityType", "net.minecraft.world.entity.Mob",
   "net.minecraft.world.entity.ai.attributes.Attributes", "net.minecraft.world.item.ItemStack", "net.minecraft.world.item.Items",
   "net.minecraft.world.phys.Vec3",
@@ -190,19 +193,20 @@ var level = ((MinecraftServer)ctx.server()).overworld();
 int x = Integer.parseInt(args.string("x")), y = Integer.parseInt(args.string("y")), z = Integer.parseInt(args.string("z"));
 int workX = Integer.parseInt(args.string("workX")), workY = Integer.parseInt(args.string("workY")), workZ = Integer.parseInt(args.string("workZ"));
 var colony = Colonies.mint(level.getServer());
-var body = PersonBody.RESIDENT.get().create(level);
-body.moveTo(x + 2.5, y, z + 2.5);
+var body = PersonBody.RESIDENT.get().create(${combat.spawn});
+body.${combat.move}(x + 2.5, y, z + 2.5);
 body.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1024.0);
 body.setHealth(1024.0F);
 body.pack().insert(new ItemStack(Items.IRON_SWORD));
 body.setPersistenceRequired();
 level.addFreshEntity(body);
 colony.hold(PersonContent.ID, Claimed.Entity.of(body)).orElseThrow();
-body.joinColony(colony.id());
+// Creation precedes enrollment, so the entity's level-entry callback ran before it had a colony.
+colony.entered(body);
 var profiles = LoadoutProfiles.of(colony);
 var melee = profiles.add(profiles.create("Melee").id(), LoadoutProfile.Entry.weapon(${java.melee}));
 profiles.assign(List.of(body.id()), Optional.of(melee.id()));
-ResourceLocation ground = ${java.makeId}("folkways_vanilla", "ground");
+var ground = PlatformIds.of("folkways_vanilla", "ground");
 var settings = ColonySettings.byDefault(ColonySchemas.ofDelegation(ground))
     .with("clear", new ColonySettings.Value.Flag(true));
 var zone = ColonyFront.of(colony).addZone(level, ground, Set.of(new BlockPos(workX, workY, workZ)), settings)
@@ -229,14 +233,14 @@ var order = commands.current(resident.id()).orElseGet(() ->
   commands.guard(resident, WorldSpaces.at(resident), new Vec3(1, 0, 0)));
 if (order.mode() != ResidentCommands.Mode.GUARD) throw new IllegalStateException("existing resident order is not GUARD");
 var home = WorldSpaces.world(level, order.destination()).orElseThrow();
-Mob enemy = EntityType.ZOMBIE.create(level);
+Mob enemy = EntityType.ZOMBIE.create(${combat.spawn});
 enemy.setNoAi(true);
 // Keep the nighttime target visible under the light-dependent sight rules.
 enemy.setGlowingTag(true);
 enemy.setPersistenceRequired();
 enemy.getAttribute(Attributes.MAX_HEALTH).setBaseValue(60.0);
 enemy.setHealth(60.0F);
-enemy.moveTo(resident.getX() + 8.5, resident.getY(), resident.getZ() + .5);
+enemy.${combat.move}(resident.getX() + 8.5, resident.getY(), resident.getZ() + .5);
 level.addFreshEntity(enemy);
 return Map.of("enemy", enemy.getUUID().toString(), "order", order.id().toString(),
   "homeX", home.x, "homeY", home.y, "homeZ", home.z);
@@ -258,6 +262,8 @@ var hand = resident.getMainHandItem();
 int swordCount = resident.pack().count(Items.IRON_SWORD) + (drawn && hand.is(Items.IRON_SWORD) ? hand.getCount() : 0);
 var damage = enemy == null ? null : enemy.getLastDamageSource();
 var result = new LinkedHashMap<String, Object>();
+var observed = colony.inventory().snapshot().residents().get(resident.id());
+result.put("inventoryState", observed == null ? "ABSENT" : observed.state().name());
 result.put("residentPresent", true); result.put("residentHealth", resident.getHealth());
 result.put("x", resident.getX()); result.put("z", resident.getZ());
 result.put("order", current.map(value -> value.id().toString()).orElse("NONE"));

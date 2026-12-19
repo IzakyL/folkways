@@ -29,7 +29,7 @@ export const COMMISSION = defineTask<Record<string, any>, Record<string, any>>({
       "net.minecraft.core.BlockPos",
       "net.minecraft.core.Direction",
       "net.minecraft.nbt.CompoundTag",
-      "net.minecraft.resources.ResourceLocation",
+      java.idClass,
       "java.util.concurrent.CompletableFuture",
     ],
     body: `
@@ -53,7 +53,7 @@ return filed.thenApply(done->Sync.stamp(Map.of("ok",true,"said",said)));
     members: `
 static BlockPos pos(Object raw){var m=(Map<?,?>)raw;
   return new BlockPos(((Number)m.get("x")).intValue(),((Number)m.get("y")).intValue(),((Number)m.get("z")).intValue());}
-static CompoundTag defaults(ResourceLocation id,Map<?,?> picked){
+static CompoundTag defaults(${java.idType} id,Map<?,?> picked){
   var tag=new CompoundTag();
   for(var setting:Patterns.find(id).orElseThrow().knobs().settings()){
     if(setting instanceof Schema.Setting.Choice choice&&picked.containsKey(choice.key())){

@@ -87,7 +87,6 @@ export const MODE_PROBE = defineTask<void, Modes>({
       "io.github.izakyl.folkways.core.front.api.ui.OverheadTools",
       "io.github.izakyl.folkways.core.front.api.ui.ModeOverlays",
       "io.github.izakyl.folkways.core.front.client.ColonyHighlightState",
-      "net.minecraft.resources.ResourceLocation",
     ],
     body: `
 var alpha = new LinkedHashMap<String, Float>();
@@ -133,7 +132,6 @@ export const PREPARE_MODE_LAYERS = defineTask<Scene, boolean>({
       "io.github.izakyl.folkways.core.world.api.ChangeCauses",
       "io.github.izakyl.folkways.vanilla.damagecontrol.DamageControlContent",
       "net.minecraft.core.BlockPos",
-      "net.minecraft.resources.ResourceLocation",
       "net.minecraft.server.MinecraftServer",
       "net.minecraft.server.level.ServerLevel",
       "net.minecraft.world.level.block.Blocks",

@@ -13,6 +13,12 @@ export const dataPack = {
 };
 
 export const java = {
+  idClass: usesValueInput() ? "net.minecraft.resources.Identifier" : "net.minecraft.resources.ResourceLocation",
+  idType: usesValueInput() ? "Identifier" : "ResourceLocation",
+  parcelSlots: target().loader === "fabric" ? "getSlotCount()" : "getSlots()",
+  parcelHasOrder: is1201()
+    ? 'stack.hasTag() && stack.getTag().contains("Fragment", net.minecraft.nbt.Tag.TAG_COMPOUND)'
+    : "PackageItem.hasOrderData(stack)",
   pendingReloadField: isForge()
     ? 'dev.blockwright.api.MemberNames.field(Minecraft.class, "pendingReload")'
     : '"pendingReload"',
@@ -28,6 +34,10 @@ export const java = {
         ItemSpec.of(net.minecraft.tags.ItemTags.AXES), ItemSpec.of(net.minecraft.world.item.Items.TRIDENT)))`
     : `ItemSpec.of(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,
         io.github.izakyl.folkways.core.base.PlatformIds.of("c", "tools/melee_weapon")))`,
+  // Missing keys are expected while a probe waits for its asynchronous reply.
+  tagString(key: string) {
+    return usesValueInput() ? `getStringOr("${key}", "")` : `getString("${key}")`;
+  },
   itemHandler(pos: string) {
     if (target().loader === "fabric") {
       return `io.github.izakyl.folkways.core.facility.internal.StorageSlots.find(level, ${pos}, null)`;

@@ -175,8 +175,10 @@ export function cellTextIn(elements: Element[], token: string): string | null {
     return null;
   }
   for (let at = press.index + 1; at < elements.length && elements[at].depth > press.depth; at++) {
-    if (/(^|\.)Label$/.test(elements[at].className)) {
-      return elements[at].text ?? "";
+    // Elementa keeps the hidden default label before the cell’s own label after Button.noText().
+    const child = elements[at];
+    if (child.displayed && child.visible && /(^|\.)Label$/.test(child.className)) {
+      return child.text ?? "";
     }
   }
   return null;

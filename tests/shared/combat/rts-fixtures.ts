@@ -1,4 +1,4 @@
-import { isForge } from "../harness/platform";
+import { combat } from "../../platforms/combat";
 import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
 
 export type Vec = { x: number; y: number; z: number };
@@ -32,33 +32,23 @@ for(int i=0;i<ids.size();i++){
   mob.getNavigation().stop();
   double x = ids.size() <= 3 ? -4+i*4+0.5 : (i%5-2)*2+0.5;
   double z = ids.size() <= 3 ? 6.5 : 5.5+(i/5)*2;
-  mob.moveTo(a.integer("x")+x,a.integer("y"),a.integer("z")+z,0,0);
+  mob.${combat.move}(a.integer("x")+x,a.integer("y"),a.integer("z")+z,0,0);
   mob.setHealth(mob.getMaxHealth());
 }
 return ids.stream().map(Object::toString).toList();`,
   }),
 });
 
-// The Forge agent maps Mojang names to SRG. The published NeoForge agent uses Mojang names directly.
-function guiField(name: string) {
-  return isForge() ? `dev.blockwright.api.MemberNames.field(guiClass, "${name}")` : JSON.stringify(name);
-}
-
 export const READ_CLIENT = defineTask<void, ClientState>({
   name: "folkways.combat-rts-input.observe-client-and-rendered-hits", side: "client",
   source: javaTask({
-    imports: ["java.util.List", "java.util.Map", "java.util.Set", "java.util.LinkedHashMap", "java.util.ArrayList",
+    imports: ["dev.blockwright.api.access.GuiAccessor", "java.util.List", "java.util.Map", "java.util.Set", "java.util.LinkedHashMap", "java.util.ArrayList",
       "io.github.izakyl.folkways.core.front.api.ui.OverheadTools", "io.github.izakyl.folkways.core.command.combat.net.CombatPackets"],
     body: `
 var out=new LinkedHashMap<String,Object>();var control=CombatPackets.controls().orElse(null);var route=CombatPackets.route().orElse(null);var state=CombatPackets.state();
-var gui = net.minecraft.client.Minecraft.getInstance().gui;
-var guiClass = net.minecraft.client.gui.Gui.class;
-var overlay = guiClass.getDeclaredField(${guiField("overlayMessageString")});
-overlay.setAccessible(true);
-var overlayTime = guiClass.getDeclaredField(${guiField("overlayMessageTime")});
-overlayTime.setAccessible(true);
-var message = (net.minecraft.network.chat.Component) overlay.get(gui);
-out.put("overlay", overlayTime.getInt(gui) > 0 && message != null ? message.getString() : "");
+var hud = (GuiAccessor) net.minecraft.client.Minecraft.getInstance().${combat.hud};
+var message = hud.blockwright$overlayMessage();
+out.put("overlay", hud.blockwright$overlayMessageTime() > 0 && message != null ? message.getString() : "");
 out.put("roster",CombatPackets.roster().size());out.put("controlPending",CombatPackets.controlPending());out.put("routePending",CombatPackets.routePending());
 out.put("control",control==null?Map.of("request",0L,"accepted",false,"operation","","selection",List.of(),"groups",List.of()):
   Map.of("request",control.request(),"accepted",control.accepted(),"operation",control.operation().name(),
@@ -84,7 +74,7 @@ if(combat){
   out.put("failureKey", failure != null && failure.getContents() instanceof
     net.minecraft.network.chat.contents.TranslatableContents translated ? translated.getKey() : "");
   out.put("failureUntil", until);
-  out.put("failureRemaining", Math.max(0, until - net.minecraft.Util.getMillis()));
+  out.put("failureRemaining", Math.max(0, until - ${combat.millis}));
   var selected=type.getDeclaredField("selected");selected.setAccessible(true);out.put("selected",((Set<?>)selected.get(handler)).stream().map(Object::toString).toList());
   var points=type.getDeclaredField("route");points.setAccessible(true);out.put("cachedPoints",((List<?>)points.get(handler)).size());
   var command=type.getDeclaredField("routeCommandId");command.setAccessible(true);out.put("cachedCommand",String.valueOf(command.get(handler)));
@@ -162,12 +152,12 @@ return Map.of("x", ((Number) x.invoke(pixel)).doubleValue(), "y", ((Number) y.in
 export const RESIZE = defineTask<{ width: number; height: number; scale: number }, boolean>({
   name: "folkways.combat-rts-input.resize-for-visual-review", side: "client",
   source: javaTask({
-    imports: ["net.minecraft.client.Minecraft", "org.lwjgl.glfw.GLFW"],
+    imports: ["net.minecraft.client.Minecraft"],
     body: `var a = Args.of(ctx);
 var mc = Minecraft.getInstance();
-GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), (int) a.integer("width"), (int) a.integer("height"));
+mc.getWindow().setWindowed((int) a.integer("width"), (int) a.integer("height"));
 mc.options.guiScale().set((int) a.integer("scale"));
-mc.resizeDisplay();
+${combat.resize};
 return true;`,
   }),
 });

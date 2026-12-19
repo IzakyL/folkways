@@ -1,3 +1,4 @@
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { reflect, world } from "@izakyl/blockwright-minecraft";
 import { PERSON_KIND, writeColonyDat, type ColonySpec } from "../shared/colony/colony-nbt";
@@ -52,7 +53,7 @@ async function serviceTally(server: any, registry: string): Promise<number> {
 
 async function serviceOf(server: any, registry: string, domain: string) {
   const id = await reflect.invoke(server, {
-    target: { kind: "static", className: "net.minecraft.resources.ResourceLocation" },
+    target: { kind: "static", className: java.idClass },
     method: "tryParse", args: [domain], argTypes: ["java.lang.String"],
     returnHandle: true, limits: { maxDepth: 1, maxNodes: 8 },
   });
@@ -65,7 +66,7 @@ async function serviceOf(server: any, registry: string, domain: string) {
     target: { kind: "handle", handle: registry },
     path: "colonies()[0].works()", method: "service",
     args: [{ $handle: id.handle }, { $handle: type.handle }],
-    argTypes: ["net.minecraft.resources.ResourceLocation", "java.lang.Class"],
+    argTypes: [java.idClass, "java.lang.Class"],
     returnHandle: true, limits: { maxDepth: 1, maxNodes: 16 },
   });
   const inside = await reflect.invoke(server, {

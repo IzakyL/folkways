@@ -26,7 +26,7 @@ import { introspect } from "../shared/harness/bw-helpers";
 import { newRunId } from "../shared/harness/run-id";
 
 const RESIDENT_TYPE = "folkways_vanilla:resident";
-const CONFIG_PATH = "blockwright.toml";
+const CONFIG_PATH = "blockwright.toml#create";
 
 type Vec = { x: number; y: number; z: number };
 

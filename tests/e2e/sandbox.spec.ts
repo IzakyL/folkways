@@ -1,3 +1,4 @@
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick, world } from "@izakyl/blockwright-minecraft";
 import { launchPair } from "../shared/harness/pair";
@@ -48,7 +49,7 @@ return java.util.Map.of(
     "powered", copy.getBlockState(pos).is(Blocks.REDSTONE_BLOCK) && copy.hasNeighborSignal(pos.east()),
     "clean", copy.getBlockState(pos).isAir() && copy.getBlockState(pos.east()).isAir(),
     "busy", Sandbox.busy(),
-    "report", io.github.izakyl.folkways.core.world.api.PersistentTags.get(player).getString("test_probe"));
+    "report", io.github.izakyl.folkways.core.world.api.PersistentTags.get(player).${java.tagString("test_probe")});
 `,
   }),
 });

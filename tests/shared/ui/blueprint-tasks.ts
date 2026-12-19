@@ -69,7 +69,6 @@ export const RAISE_BLUEPRINT = defineTask<NamedBlueprint & { anchor: number[] },
     imports: [
       "io.github.izakyl.folkways.core.build.PlaceBlueprintPacket",
       "net.minecraft.core.BlockPos",
-      "net.minecraft.resources.ResourceLocation",
       "net.minecraft.world.level.block.Mirror",
       "net.minecraft.world.level.block.Rotation",
       java.packets,
@@ -96,7 +95,6 @@ export const RAISE_PATTERN = defineTask<ColonyArgs & { pattern: string; min: num
       "io.github.izakyl.folkways.core.build.draft.client.KnobValues",
       "net.minecraft.core.BlockPos",
       "net.minecraft.core.Direction",
-      "net.minecraft.resources.ResourceLocation",
       java.packets,
     ],
     members: position,
@@ -168,7 +166,6 @@ export const BLUEPRINT_MATCH = defineTask<{ name: string; anchor: number[]; exca
       "io.github.izakyl.folkways.core.build.StructureNbt",
       "io.github.izakyl.folkways.core.build.draft.Templates",
       "net.minecraft.core.BlockPos",
-      "net.minecraft.resources.ResourceLocation",
     ],
     members: position,
     body: `

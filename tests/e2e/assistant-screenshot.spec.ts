@@ -200,7 +200,12 @@ test("local assistant uses a bounded camera and reads the captured player view",
     const draft = (row: number) => {
       const points = [{ x: origin.x - 6, y: origin.y + 2, z: row },
         { x: origin.x + 6, y: origin.y + 2, z: row }];
-      return `set("builds/${pattern}-${row}", {"pattern": "folkways_vanilla:${pattern}", "dimension": "minecraft:overworld", "points": ${JSON.stringify(points)}})`;
+      // A sandstone deck stays legible against the grey stone pad through the translucent preview.
+      const plan = {
+        pattern: `folkways_vanilla:${pattern}`, dimension: "minecraft:overworld", points,
+        settings: pattern === "road" ? { surface: ["minecraft:sandstone"], edge: ["minecraft:deepslate_bricks"] } : undefined,
+      };
+      return `set("builds/${pattern}-${row}", ${JSON.stringify(plan)})`;
     };
     const firstRow = origin.z - 4;
     const secondRow = origin.z + 4;

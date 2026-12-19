@@ -70,7 +70,6 @@ const MEMORY = defineTask<void, Record<string, boolean>>({
       "io.github.izakyl.folkways.core.FolkwaysClientConfig",
       "io.github.izakyl.folkways.core.front.api.Schema",
       "io.github.izakyl.folkways.core.build.draft.client.KnobValues",
-      "net.minecraft.resources.ResourceLocation",
       "net.minecraft.nbt.CompoundTag",
       java.runtime,
       "java.nio.file.Files",
@@ -94,8 +93,8 @@ try {
     try (var input = Files.newInputStream(path)) { disk.load(input); }
     boolean persisted = disk.getProperty("pattern/folkways_vanilla:memory_a").equals(a.toString())
         && disk.getProperty("pattern/folkways_vanilla:memory_b").equals(b.toString());
-    boolean isolated = readMemory(load, "pattern/folkways_vanilla:memory_a").orElseThrow().getInt("width") == 99
-        && readMemory(load, "pattern/folkways_vanilla:memory_b").orElseThrow().getInt("width") == -9
+    boolean isolated = readMemory(load, "pattern/folkways_vanilla:memory_a").orElseThrow().equals(a)
+        && readMemory(load, "pattern/folkways_vanilla:memory_b").orElseThrow().equals(b)
         && readMemory(load, "folkways_vanilla:memory_a").isEmpty();
     var stone = ${java.parseId}("minecraft:stone");
     var dirt = ${java.parseId}("minecraft:dirt");

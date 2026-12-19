@@ -1,3 +1,4 @@
+import { combat } from "../../platforms/combat";
 // A four-resident squad patrolling a route of formation stops, for the formation specs: setup, a server reading of
 // the group and its members, release and cleanup. Each spec builds its own ground and enemies around it.
 import { java } from "../../platforms/java";
@@ -22,6 +23,7 @@ export type SquadReading = {
 };
 
 const IMPORTS = [
+  "io.github.izakyl.folkways.core.base.PlatformIds",
   "net.minecraft.server.MinecraftServer", "net.minecraft.core.BlockPos", "net.minecraft.world.phys.Vec3",
   "net.minecraft.world.entity.Mob", "net.minecraft.world.item.ItemStack", "net.minecraft.world.item.Items",
   "io.github.izakyl.folkways.core.colony.api.Colonies", "io.github.izakyl.folkways.core.colony.api.Claimed",
@@ -50,12 +52,12 @@ var profiles = LoadoutProfiles.of(colony);
 var melee = args.flag("melee", false)
   ? Optional.of(profiles.add(profiles.create("Melee").id(), LoadoutProfile.Entry.weapon(${java.melee})).id()) : Optional.<UUID>empty();
 for (int n = 0; n < 4; n++) {
-  var resident = PersonBody.RESIDENT.get().create(level);
-  resident.moveTo(x + 2.5, y, z + 7.5 + n * 2);
+  var resident = PersonBody.RESIDENT.get().create(${combat.spawn});
+  resident.${combat.move}(x + 2.5, y, z + 7.5 + n * 2);
   resident.pack().insert(new ItemStack(n % 2 == 0 ? Items.IRON_SWORD : Items.IRON_AXE));
   level.addFreshEntity(resident);
   colony.hold(PersonContent.ID, Claimed.Entity.of(resident)).orElseThrow();
-  resident.joinColony(colony.id());
+  colony.entered(resident);
   if (melee.isPresent()) profiles.assign(List.of(resident.id()), melee);
   bodies.add(resident);
 }

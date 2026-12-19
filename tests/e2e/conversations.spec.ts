@@ -12,6 +12,7 @@ const start = defineTask<void, boolean>({
   side: "client",
   source: javaTask({
     imports: [
+      "io.github.izakyl.folkways.core.world.api.PersistentTags",
       "io.github.izakyl.folkways.assistant.net.ToolNetwork",
       "io.github.izakyl.folkways.assistant.net.ToolRequest",
       java.packets,
@@ -19,7 +20,7 @@ const start = defineTask<void, boolean>({
       "net.minecraft.client.Minecraft",
     ],
     body: `
-var state = io.github.izakyl.folkways.core.world.api.PersistentTags.get(((Minecraft) ctx.client()).player);
+var state = PersistentTags.get(((Minecraft) ctx.client()).player);
 var id = java.util.UUID.randomUUID();
 ToolNetwork.receivers(response -> {
     if (response.requestId().equals(id)) {
@@ -62,17 +63,17 @@ const inspect = defineTask<void, Replies>({
   name: "folkways.conversations.inspect",
   side: "client",
   source: javaTask({
-    imports: ["net.minecraft.client.Minecraft"],
+    imports: ["net.minecraft.client.Minecraft", "io.github.izakyl.folkways.core.world.api.PersistentTags"],
     body: `
-var state = io.github.izakyl.folkways.core.world.api.PersistentTags.get(((Minecraft) ctx.client()).player);
-var scratch = state.getString("assistant_scratch");
+var state = PersistentTags.get(((Minecraft) ctx.client()).player);
+var scratch = state.${java.tagString("assistant_scratch")};
 var copied = 0;
 if (!scratch.isEmpty() && !scratch.equals("null")) {
     var object = com.google.gson.JsonParser.parseString(scratch).getAsJsonObject();
     if (object.has("copied")) copied = object.get("copied").getAsString().length();
 }
-return java.util.Map.of("talk", state.getString("talk_reply"),
-    "result", state.getString("assistant_reply"), "copied", copied);
+return java.util.Map.of("talk", state.${java.tagString("talk_reply")},
+    "result", state.${java.tagString("assistant_reply")}, "copied", copied);
 `,
   }),
 });

@@ -1,4 +1,4 @@
-import { java } from "../../platforms/java";
+import { benchEvents } from "../../platforms/bench-events";
 import { defineTask, javaTask, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { runColonyTask } from "../../shared/colony/colony-tasks";
 
@@ -16,7 +16,7 @@ const INSTALL = defineTask<Record<string, never>, Record<string, any>>({
   source: javaTask({
     imports: [
       "net.minecraft.core.BlockPos",
-      java.eventPriority,
+      ...benchEvents.workImports,
       "io.github.izakyl.folkways.core.base.GameRuntime",
       "io.github.izakyl.folkways.core.resident.api.Doing",
       "io.github.izakyl.folkways.core.work.api.WorkExertion",
@@ -31,7 +31,7 @@ var exertion = Collections.synchronizedList(new ArrayList<String>());
 var tap = new ConcurrentHashMap<String, Object>();
 var yields = Collections.synchronizedList(new ArrayList<String>());
 tap.put("work", work); tap.put("exertion", exertion); tap.put("yield", yields);
-${java.eventBus}.addListener(EventPriority.LOWEST, false, WorkProgress.class, event -> {
+${benchEvents.onWork}WorkProgress.class, event -> {
   long now = GameRuntime.currentServer().overworld().getGameTime();
   var node = event.node();
   var spec = node.spec();
@@ -41,11 +41,11 @@ ${java.eventBus}.addListener(EventPriority.LOWEST, false, WorkProgress.class, ev
     + event.worker().map(UUID::toString).orElse("") + "," + site.getX() + "," + site.getY() + "," + site.getZ() + "," + focus + ","
     + spec.doing() + "," + wares(node.wares().used()) + "," + wares(node.wares().made()));
 });
-${java.eventBus}.addListener(EventPriority.LOWEST, false, WorkExertion.class, event -> {
+${benchEvents.onWork}WorkExertion.class, event -> {
   long now = GameRuntime.currentServer().overworld().getGameTime();
   exertion.add(now + "," + event.body().getUUID() + "," + event.workDone() + "," + event.activeTicks() + "," + event.distance());
 });
-${java.eventBus}.addListener(EventPriority.LOWEST, false, WorkYield.class, event -> {
+${benchEvents.onWork}WorkYield.class, event -> {
   long now = GameRuntime.currentServer().overworld().getGameTime();
   var node = event.node();
   var made = new StringBuilder();

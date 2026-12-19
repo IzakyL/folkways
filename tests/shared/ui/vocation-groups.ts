@@ -9,8 +9,10 @@ const GROUP_OF = defineTask<{ vocation: string }, { group: string | null }>({
   name: "folkways.vocation-groups.group-of",
   side: "server",
   source: javaTask({
-    imports: ["net.minecraft.resources.ResourceLocation", "io.github.izakyl.folkways.core.vocation.api.Vocations",
-      "io.github.izakyl.folkways.core.vocation.api.VocationGroup"],
+    imports: [
+      "io.github.izakyl.folkways.core.vocation.api.Vocations",
+      "io.github.izakyl.folkways.core.vocation.api.VocationGroup",
+    ],
     body: `
 var group = Vocations.of(${java.parseId}(Args.of(ctx).string("vocation"))).orElseThrow().group();
 var map = new HashMap<String, Object>();

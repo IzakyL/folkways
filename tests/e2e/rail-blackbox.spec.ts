@@ -22,7 +22,7 @@ import { seededServer } from "../shared/harness/mod-settings";
 import { BUDGET } from "../shared/harness/budgets";
 import { newRunId } from "../shared/harness/run-id";
 
-const CONFIG_PATH = "blockwright.toml";
+const CONFIG_PATH = "blockwright.toml#create";
 const REPORT_PATH = reportPath("e2e", "rail-handover-report");
 
 const RAIL_LINE = 24;

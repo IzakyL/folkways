@@ -1,3 +1,4 @@
+import { combat, letterCode } from "../platforms/combat";
 import { rules } from "../platforms/game-rules";
 import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
@@ -290,9 +291,9 @@ test("RTS real pointer and keyboard inputs select, bind, queue, stop, suspend an
     expect(loop.server.group).toBe(squad);
     expect(loop.server.command, "append/closure keeps the accepted generation").toBe(generation);
 
-    const keys = await client.run(KEY_SETTINGS, { stop: 72 });
-    expect(keys.codes).toEqual([71, 77, 72, 66, 78, 76, 79, 67, 88, 73, 74, ...FACILITY_KEYS]);
-    expect(keys.categories).toEqual(Array(11 + FACILITY_KEYS.length).fill("key.categories.folkways_core.rts"));
+    const keys = await client.run(KEY_SETTINGS, { stop: letterCode(72) });
+    expect(keys.codes).toEqual([71, 77, 72, 66, 78, 76, 79, 67, 88, 73, 74, ...FACILITY_KEYS].map(letterCode));
+    expect(keys.categories).toEqual(Array(11 + FACILITY_KEYS.length).fill(combat.expectedCategory));
     expect(keys.hintBindings.filter(Boolean)).toEqual(["key.folkways.rts.release_control"]);
     expect((await client.run(READ_CLIENT)).buttons.some(hit =>
       ["ATTACK_MOVE", "STOP", "RELEASE"].includes(hit.kind))).toBe(false);
@@ -420,8 +421,8 @@ test("RTS real pointer and keyboard inputs select, bind, queue, stop, suspend an
         && value.server.group === inFlight.server.group && value.server.command === inFlight.server.command);
     expectMode(modeReturn.client, false);
     routeRequest = (await client.run(READ_CLIENT)).route.request;
-    const rebound = await client.run(KEY_SETTINGS, { stop: 75 });
-    expect(rebound.codes).toEqual([71, 77, 75, 66, 78, 76, 79, 67, 88, 73, 74, ...FACILITY_KEYS]);
+    const rebound = await client.run(KEY_SETTINGS, { stop: letterCode(75) });
+    expect(rebound.codes).toEqual([71, 77, 75, 66, 78, 76, 79, 67, 88, 73, 74, ...FACILITY_KEYS].map(letterCode));
     expect(rebound.hintBindings.filter(Boolean)).toEqual(["key.folkways.rts.release_control"]);
     await input.key(client, { keyCode: 72 });
     expect((await client.run(READ_CLIENT)).route.request, "old H binding must stop issuing commands").toBe(routeRequest);
@@ -708,7 +709,7 @@ var group=ids.stream().map(groups::ofResident).flatMap(java.util.Optional::strea
 var out=new LinkedHashMap<String,Object>();
 out.put("selection",snapshot.selection().stream().map(Object::toString).toList());
 out.put("groups",snapshot.groups().stream().map(g->g.stream().map(Object::toString).toList()).toList());
-out.put("owned",ids.stream().map(id->{var entity=player.serverLevel().getEntity(id);return entity!=null&&Bodies.of(entity).filter(body->ownership.owns(player,body)).isPresent();}).toList());
+out.put("owned",ids.stream().map(id->{var entity=((net.minecraft.server.level.ServerLevel) player.level()).getEntity(id);return entity!=null&&Bodies.of(entity).filter(body->ownership.owns(player,body)).isPresent();}).toList());
 out.put("reserved",ids.stream().map(ownership::reserved).toList());
 out.put("memberGroups",ids.stream().map(id->groups.ofResident(id).map(g->g.id().toString()).orElse("")).toList());
 out.put("orders",ids.stream().map(id->commands.current(id).map(o->o.mode().name()+":"+o.status().name()).orElse("NONE")).toList());
@@ -731,16 +732,16 @@ const KEY_SETTINGS = defineTask<{ stop: number }, {
       "com.mojang.blaze3d.platform.InputConstants", "net.minecraft.client.KeyMapping",
       "io.github.izakyl.folkways.core.command.client.CombatKeys", "io.github.izakyl.folkways.core.front.api.ui.OverheadTools"],
     body: `
-CombatKeys.STOP.setKey(InputConstants.Type.KEYSYM.getOrCreate((int) Args.of(ctx).integer("stop")));
+CombatKeys.STOP.setKey(${combat.keyboard}.getOrCreate((int) Args.of(ctx).integer("stop")));
 KeyMapping.resetMapping();
 var keys = CombatKeys.ALL;
 var conflicts = Arrays.stream(Minecraft.getInstance().options.keyMappings)
-    .filter(k -> !keys.contains(k) && keys.stream().anyMatch(r -> r.getKey().equals(k.getKey())))
-    .map(k -> k.getName() + ":" + k.getKey().getName()).toList();
+    .filter(k -> !keys.contains(k) && keys.stream().anyMatch(r -> r.saveString().equals(k.saveString())))
+    .map(k -> k.getName() + ":" + k.saveString()).toList();
 var hints = OverheadTools.selectedHandler().orElseThrow().cues().stream()
     .map(c -> c.binding() == null ? "" : c.binding()).toList();
-return Map.of("codes", keys.stream().map(k -> k.getKey().getValue()).toList(),
-    "categories", keys.stream().map(KeyMapping::getCategory).toList(), "conflicts", conflicts, "hintBindings", hints);`,
+return Map.of("codes", keys.stream().map(k -> InputConstants.getKey(k.saveString()).getValue()).toList(),
+    "categories", keys.stream().map(k -> ${combat.category}).toList(), "conflicts", conflicts, "hintBindings", hints);`,
   }),
 });
 

@@ -7,6 +7,10 @@ final class ServerClock {
     }
 
     static long nextTickNanos(MinecraftServer server) {
-        return server.getNextTickTime();
+        // During /tick sprint vanilla sets the deadline to the start of this tick.
+        // Keep the normal per-tick allowance so inventory and pathfinding can still advance.
+        var rate = server.tickRateManager();
+        long deadline = server.getNextTickTime();
+        return rate.isSprinting() ? deadline + rate.nanosecondsPerTick() : deadline;
     }
 }

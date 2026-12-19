@@ -3,6 +3,7 @@ import { defineTask, javaTask, media, screen, tick, world } from "@izakyl/blockw
 import { panelElements, scrollElementIntoView } from "../ldlib2";
 import { BOOK_TABS, facilityAt, openBlockCard, textUnder, waitForPresent } from "../shared/ui/book-cards";
 import { clickTab } from "../shared/ui/colony-pages";
+import { java } from "../platforms/java";
 import { LDLIB2 } from "../ldlib2/module";
 import { PANEL_ROUTES } from "../ldlib2/routes";
 import {
@@ -19,7 +20,7 @@ const REASON = "Unsafe test container";
 const UNUSABLE = defineTask<Vec, boolean>({
   name: "folkways.store-usability.fixture", side: "server",
   source: javaTask({ imports: ["java.lang.reflect.Proxy", "net.minecraft.core.BlockPos",
-    "net.minecraft.resources.ResourceLocation", "net.minecraft.network.chat.Component",
+    "net.minecraft.network.chat.Component",
     "io.github.izakyl.folkways.core.facility.api.control.ItemPort",
     "io.github.izakyl.folkways.core.facility.api.Ports",
     "io.github.izakyl.folkways.core.inventory.api.port.StoreAccess"], body: `
@@ -34,7 +35,7 @@ var unusable = (ItemPort) Proxy.newProxyInstance(ItemPort.class.getClassLoader()
         }
         return method.invoke(original, values);
     });
-Ports.registerItem(ResourceLocation.tryBuild("folkways_core", "e2e_unusable"),
+Ports.registerItem(${java.makeId}("folkways_core", "e2e_unusable"),
     Ports.SPECIFIC + 1, (world, at) -> world == level && at.equals(pos)
         ? Optional.of(unusable) : Optional.empty());
 return true;

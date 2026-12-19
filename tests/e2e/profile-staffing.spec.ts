@@ -94,7 +94,7 @@ const IMPORTS = ["io.github.izakyl.folkways.core.front.api.ui.Pages",
 const SETUP = defineTask<{ player: string }, Scene>({ name: "folkways.staffing.ui-setup", side: "server",
   source: javaTask({ imports: IMPORTS, body: `
 var player=ctx.server().getPlayerList().getPlayerByName(Args.of(ctx).string("player"));
-var colony=Pages.colonyOf(player).orElseThrow();var level=player.serverLevel();
+var colony=Pages.colonyOf(player).orElseThrow();var level=(net.minecraft.server.level.ServerLevel) player.level();
 var profiles=LoadoutProfiles.of(colony);
 var melee=profiles.create("Melee guard");var ranged=profiles.create("Bow guard");
 profiles.add(melee.id(),LoadoutProfile.Entry.weapon(ItemSpec.of(Items.IRON_SWORD)));
@@ -108,7 +108,7 @@ var route=colony.hold(PatrolContent.BEAT,new Claimed.Line(List.of(WorldPos.of(le
 var cells=new LinkedHashSet<WorldPos>();
 for(int x=0;x<2;x++){for(int z=0;z<2;z++){cells.add(WorldPos.of(level,at.below().offset(x,0,z)));}}
 var zone=colony.hold(SentryPosts.ZONE,new Claimed.Area(cells)).orElseThrow();
-return Map.of("player",player.getGameProfile().getName(),"route",route.id().toString(),"zone",zone.id().toString(),
+return Map.of("player",player.getName().getString(),"route",route.id().toString(),"zone",zone.id().toString(),
  "melee",melee.id().toString(),"ranged",ranged.id().toString());` }) });
 const READ = defineTask<Scene, { count: number; allowed: number; filled: number }>({
   name: "folkways.staffing.ui-read", side: "server", source: javaTask({ imports: IMPORTS, body: `

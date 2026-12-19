@@ -94,7 +94,7 @@ test("shared integration scenarios resolve to a declared profile or a reviewed u
       const profiles = [
         "talk", "assistant-live", "assistant-screenshot", "conversations", "rts",
         "jei", "emi", "jech", "jech5", "shoulder", "diorama", "iris", "appleskin",
-        "ftbteams", "sable", "carving", "accessories", "curios", "golems", "carts",
+        "ftbteams", "sable", "create", "carving", "accessories", "curios", "golems", "carts",
         "storage_toms", "storage_drawers", "storage_functional", "storage_colossal",
         "storage_sophisticated", "storage_backpacks", "storage_qio", "storage_createStorage",
         "ae2", platform === "forge1201" ? "storage_rs" : "rs2",

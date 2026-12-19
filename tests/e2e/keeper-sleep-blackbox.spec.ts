@@ -25,6 +25,7 @@ test("a keeper worn out at the desk gets up and goes to bed", async ({}, testInf
   const evidence: any = {};
   try {
     pair = await launchPair({
+      config: "blockwright.toml#create",
       server: { trace: tracePath("e2e", "keeper-sleep-server"), instance: seededServer(`keeper-sleep-server-${runId}`) },
       client: { trace: tracePath("e2e", "keeper-sleep-client"), instance: `keeper-sleep-client-${runId}` },
       snapshot: () => ({ entityTypes: [RESIDENT_TYPE] }),

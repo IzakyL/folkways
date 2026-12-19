@@ -103,7 +103,6 @@ const connectQio = defineTask<void, boolean>({
       "mekanism.common.tile.qio.TileEntityQIODriveArray",
       "net.minecraft.core.BlockPos",
       "net.minecraft.core.registries.BuiltInRegistries",
-      "net.minecraft.resources.ResourceLocation",
       "net.minecraft.world.item.ItemStack",
     ],
     body: `
@@ -112,7 +111,7 @@ var dashboard = (TileEntityQIODashboard) level.getBlockEntity(new BlockPos(1, -6
 var array = (TileEntityQIODriveArray) level.getBlockEntity(new BlockPos(2, -60, 1));
 var owner = java.util.UUID.randomUUID();
 var frequency = ${qio.frequency};
-var drive = BuiltInRegistries.ITEM.get(${java.parseId}("mekanism:qio_drive_base"));
+var drive = BuiltInRegistries.ITEM.getOptional(${java.parseId}("mekanism:qio_drive_base")).orElseThrow();
 array.getDriveSlots().get(0).setStack(new ItemStack(drive));
 for (var tile : List.of(array, dashboard)) {
     ${qio.owner};

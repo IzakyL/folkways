@@ -46,7 +46,7 @@ var colony=Pages.colonyOf(p).orElseThrow().id();
 if(((Boolean)ctx.arg("other")).booleanValue())colony=UUID.randomUUID();
 String key = (String) ctx.arg("key");
 for (int i = 0; i < ((Number) ctx.arg("count")).intValue(); i++) {
-    new LaborIncident(colony, p.serverLevel().dimension(), key,
+    new LaborIncident(colony, p.level().dimension(), key,
         Component.translatable("folkways.debug.incident.refused", Component.literal(key))).post();
 }
 return true;
@@ -65,7 +65,7 @@ const CLEAR_QUEUED = defineTask<Record<string, never>, boolean>({
 var p=ctx.server().getPlayerList().getPlayers().get(0);
 LaborDebug.set(p,true);
 for (int i = 0; i < 2; i++) {
-    new LaborIncident(Pages.colonyOf(p).orElseThrow().id(), p.serverLevel().dimension(),
+    new LaborIncident(Pages.colonyOf(p).orElseThrow().id(), p.level().dimension(),
         "discard-probe", Component.literal("discard-probe")).post();
 }
 LaborDebug.set(p,false);return !LaborDebug.enabled(p);

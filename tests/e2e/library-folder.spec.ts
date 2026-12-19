@@ -167,7 +167,7 @@ const READ_LIBRARY = defineTask<void, {
       "io.github.izakyl.folkways.vanilla.person.look.ResidentLook",
       "io.github.izakyl.folkways.vanilla.person.look.ResidentLooks",
       "java.nio.file.Files",
-      "net.minecraft.resources.ResourceLocation",
+      "io.github.izakyl.folkways.core.base.PlatformIds",
     ],
     body: `
 var shelves = new java.util.ArrayList<String>();
@@ -182,16 +182,16 @@ for (Shelves.Shelf shelf : Shelves.all()) {
 }
 java.util.Collections.sort(shelves);
 ResidentLook look = ResidentLooks.pool(ctx.server().registryAccess())
-    .get(${java.makeId}("local", "skin/villagers/wren"));
+    .get(PlatformIds.of("local", "skin/villagers/wren"));
 return Map.of(
     "root", Shelves.root().toAbsolutePath().toString(),
     "shelves", shelves,
-    "pattern", Patterns.find(${java.makeId}("local", "folder_slab")).isPresent(),
+    "pattern", Patterns.find(PlatformIds.of("local", "folder_slab")).isPresent(),
     "blueprint", java.util.List.of(
-        Templates.blueprint(${java.makeId}("local", "blueprint/hut")).isPresent(),
-        Patterns.find(${java.makeId}("local", "blueprint/hut")).isPresent()),
+        Templates.blueprint(PlatformIds.of("local", "blueprint/hut")).isPresent(),
+        Patterns.find(PlatformIds.of("local", "blueprint/hut")).isPresent()),
     "skin", look == null ? "missing" : ((ResidentLook.Skin) look.appearance()).arms().getSerializedName(),
-    "encodedPattern", Patterns.find(${java.makeId}("local", FileNames.encodePath("Bad Name"))).isPresent(),
+    "encodedPattern", Patterns.find(PlatformIds.of("local", FileNames.encodePath("Bad Name"))).isPresent(),
     "patternPacks", patternPacks);
 `,
   }),
@@ -221,7 +221,7 @@ const TRANSLATE = defineTask<{ first: string; second: string }, {
       "net.minecraft.client.resources.language.ClientLanguage",
       "net.minecraft.locale.Language",
       "net.minecraft.network.chat.Component",
-      "net.minecraft.resources.ResourceLocation",
+      "io.github.izakyl.folkways.core.base.PlatformIds",
     ],
     body: `
 var mc = Minecraft.getInstance();
@@ -230,8 +230,8 @@ String previousCode = manager.getSelected();
 Language previousLanguage = Language.getInstance();
 try {
     var args = Args.of(ctx);
-    var first = Pattern.parse(${java.parseId}("local:i18n_first"), args.string("first")).orElseThrow();
-    var second = Pattern.parse(${java.parseId}("local:i18n_second"), args.string("second")).orElseThrow();
+    var first = Pattern.parse(PlatformIds.parse("local:i18n_first"), args.string("first")).orElseThrow();
+    var second = Pattern.parse(PlatformIds.parse("local:i18n_second"), args.string("second")).orElseThrow();
     var components = new java.util.ArrayList<Component>();
     var keys = new java.util.ArrayList<String>();
     for (var pattern : java.util.List.of(first, second)) {

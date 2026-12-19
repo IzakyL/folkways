@@ -1,3 +1,4 @@
+import { java } from "../../platforms/java";
 import { blockColonyPath, playerColonyPath } from "../../platforms/items";
 import { stackNbt } from "../../platforms/items";
 import { scrollCellIntoView, wheelCell } from "../ui/site-panel";
@@ -548,7 +549,7 @@ const PRIORITY_NOTCHES = 4;
 
 async function vocationHandle(server: MinecraftServer, vocation: string): Promise<string> {
   const parsed = await reflect.invoke(server, {
-    target: { kind: "static", className: "net.minecraft.resources.ResourceLocation" },
+    target: { kind: "static", className: java.idClass },
     method: "tryParse",
     args: [vocation],
     argTypes: ["java.lang.String"],
@@ -557,13 +558,13 @@ async function vocationHandle(server: MinecraftServer, vocation: string): Promis
   });
   const id = parsed?.handle;
   if (!id) {
-    throw new Error(`vocation ${vocation}: ResourceLocation.tryParse returned no handle (${JSON.stringify(parsed)})`);
+    throw new Error(`vocation ${vocation}: ${java.idType}.tryParse returned no handle (${JSON.stringify(parsed)})`);
   }
   const required = await reflect.invoke(server, {
     target: { kind: "static", className: "io.github.izakyl.folkways.core.vocation.api.Vocations" },
     method: "required",
     args: [{ $handle: id }],
-    argTypes: ["net.minecraft.resources.ResourceLocation"],
+    argTypes: [java.idClass],
     returnHandle: true,
     limits: { maxDepth: 1 },
   });

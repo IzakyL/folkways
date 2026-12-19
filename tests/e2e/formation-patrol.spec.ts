@@ -1,3 +1,4 @@
+import { combat } from "../platforms/combat";
 import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick } from "@izakyl/blockwright-minecraft";
@@ -122,12 +123,12 @@ var level = ((MinecraftServer)ctx.server()).overworld();
 var colony = Colonies.of(level.getServer(), UUID.fromString(args.string("colony"))).orElseThrow();
 var group = UnitGroups.of(colony).group(UUID.fromString(args.string("group"))).orElseThrow();
 if (group.patrolStop() != 1) throw new IllegalStateException("the patrol must be at its second stop before contact");
-var enemy = EntityType.ZOMBIE.create(level);
+var enemy = EntityType.ZOMBIE.create(${combat.spawn});
 enemy.setNoAi(true); enemy.setPersistenceRequired();
 enemy.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.CARVED_PUMPKIN));
 // Extra fixture health leaves time to observe the first hit before four real melee weapons defeat it.
 enemy.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100); enemy.setHealth(100);
-enemy.moveTo(args.integer("x") + 25.5, args.integer("y"), args.integer("z") + 10.5);
+enemy.${combat.move}(args.integer("x") + 25.5, args.integer("y"), args.integer("z") + 10.5);
 level.addFreshEntity(enemy);
 return enemy.getUUID().toString();
 `,

@@ -40,7 +40,9 @@ public final class PastureShearingGameTests {
         event.register(PastureShearingGameTests.class);
     }
 
-    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 1800)
+    // Run the live flock and its two workers separately from the other colonies in the default batch.
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 1800,
+        batch = "pasture_shearing")
     public static void herdersShearTheWholePenWithoutAWoolStore(GameTestHelper helper) {
         var level = helper.getLevel();
         var colony = Colonies.mint(level.getServer());
@@ -106,6 +108,8 @@ public final class PastureShearingGameTests {
         });
         helper.succeedWhen(() -> helper.assertTrue(sheep.stream().allMatch(Sheep::isSheared),
             "every sheep should be sheared, but only " + sheep.stream().filter(Sheep::isSheared).count()
-                + " of " + sheep.size() + " were"));
+                + " of " + sheep.size() + " were; unsheared at " + sheep.stream()
+                    .filter(animal -> !animal.isSheared())
+                    .map(animal -> helper.relativePos(animal.blockPosition())).toList()));
     }
 }

@@ -6,7 +6,10 @@
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
-    "client": ["io.github.izakyl.folkways.vanilla.person.PersonClient"],
+    "client": [
+      "io.github.izakyl.folkways.vanilla.person.PersonClient",
+      "io.github.izakyl.folkways.vanilla.damagecontrol.DamageControlMarks::install"
+    ],
     "folkways": [
       "io.github.izakyl.folkways.vanilla.toms.TomsOrdersPlugin",
       "io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod"

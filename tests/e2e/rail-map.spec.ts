@@ -18,7 +18,7 @@ import { newRunId } from "../shared/harness/run-id";
 import { frames, softly } from "../shared/harness/bw-helpers";
 import { runColonyTask } from "../shared/colony/colony-tasks";
 
-const CONFIG_PATH = "blockwright.toml";
+const CONFIG_PATH = "blockwright.toml#create";
 
 const RAIL_LINE = 24;
 const RESIDENT_COUNT = 1;

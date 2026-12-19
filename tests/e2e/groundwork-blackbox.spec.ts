@@ -216,7 +216,7 @@ const DRAW_ZONE = defineTask<{ colony_id: string; works: string; fill_block: str
       "io.github.izakyl.folkways.core.front.engine.colony.ColonySchemas",
       "io.github.izakyl.folkways.core.front.engine.colony.ColonySettings",
       "net.minecraft.core.BlockPos",
-      "net.minecraft.resources.ResourceLocation",
+      java.idClass,
       "java.util.Arrays",
       "io.github.izakyl.folkways.core.item.api.ItemFilter",
     ],
@@ -224,7 +224,7 @@ const DRAW_ZONE = defineTask<{ colony_id: string; works: string; fill_block: str
 Args args = Args.of(ctx);
 var colony = ColonyGround.of(ctx.server(), UUID.fromString(args.string("colony_id")))
     .orElseThrow(() -> Fail.notFound("no colony"));
-ResourceLocation ground = ${java.makeId}("folkways_vanilla", "ground");
+${java.idType} ground = ${java.makeId}("folkways_vanilla", "ground");
 List<?> box = (List<?>) ctx.arg("box");
 int[] c = new int[6];
 for (int i = 0; i < 6; i++) {
@@ -259,21 +259,20 @@ const GROUND_ORDERS = defineTask<{ colony_id: string }, Record<string, any>>({
       "io.github.izakyl.folkways.core.front.engine.colony.ColonyFront",
       "io.github.izakyl.folkways.core.front.engine.colony.ColonyGround",
       "io.github.izakyl.folkways.core.build.BuildContent",
-      "net.minecraft.nbt.Tag",
+      "io.github.izakyl.folkways.core.base.persist.Reader",
     ],
     body: `
 Args args = Args.of(ctx);
 var colony = ColonyGround.of(ctx.server(), UUID.fromString(args.string("colony_id")))
     .orElseThrow(() -> Fail.notFound("no colony"));
-var book = colony.kept(BuildContent.ID).getCompound("book");
+var book = Reader.of(colony.kept(BuildContent.ID)).child("book").orElseThrow();
 Set<String> blocks = new java.util.TreeSet<String>();
 int synthetic = 0;
-for (Tag entry : book.getList("blueprints", Tag.TAG_COMPOUND)) {
-    var drawing = (net.minecraft.nbt.CompoundTag) entry;
-    if (!drawing.getBoolean("singleUse")) continue;
+for (var drawing : book.children("blueprints")) {
+    if (!drawing.flag("singleUse").orElse(false)) continue;
     synthetic++;
-    for (Tag cell : drawing.getList("blocks", Tag.TAG_COMPOUND)) {
-        String block = ((net.minecraft.nbt.CompoundTag) cell).getCompound("state").getString("Name");
+    for (var cell : drawing.children("blocks")) {
+        String block = cell.child("state").flatMap(state -> state.string("Name")).orElseThrow();
         if (!block.equals("minecraft:air")) blocks.add(block);
     }
 }
@@ -282,7 +281,7 @@ for (var zone : ColonyFront.of(colony).zones()) {
     if (zone.settings().flag("clear") || zone.settings().flag("fill")) zones++;
 }
 Map<String, Object> out = new LinkedHashMap<String, Object>();
-out.put("orders", book.getList("buildOrders", Tag.TAG_COMPOUND).size());
+out.put("orders", book.children("buildOrders").size());
 out.put("constructionZones", zones);
 out.put("synthetic", synthetic);
 out.put("blocks", new ArrayList<String>(blocks));

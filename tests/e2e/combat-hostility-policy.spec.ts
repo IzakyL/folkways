@@ -1,5 +1,7 @@
+import { usesValueInput } from "../shared/harness/platform";
+import { combat } from "../platforms/combat";
 import { rules } from "../platforms/game-rules";
-import { dataPack, java } from "../platforms/java";
+import { dataPack } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -27,7 +29,7 @@ const IMPORTS = [
   "net.minecraft.world.entity.EntityType",
   "net.minecraft.world.entity.Mob",
   "net.minecraft.world.entity.EquipmentSlot",
-  "net.minecraft.world.entity.projectile.AbstractArrow",
+  combat.arrow,
   "net.minecraft.world.item.ItemStack",
   "net.minecraft.world.item.Items",
   "net.minecraft.tags.DamageTypeTags",
@@ -142,7 +144,10 @@ test("resident hostility follows native behavior and live data-pack policy", asy
     const tagRoot = path.join(packRoot, "data", "folkways_vanilla", "tags", dataPack.entityTags);
     mkdirSync(tagRoot, { recursive: true });
     writeFileSync(path.join(packRoot, "pack.mcmeta"), JSON.stringify({
-      pack: { pack_format: pack.format, description: "Folkways hostility policy e2e" },
+      pack: {
+        ...(usesValueInput() ? { min_format: pack.format, max_format: pack.format } : { pack_format: pack.format }),
+        description: "Folkways hostility policy e2e",
+      },
     }, null, 2) + "\n");
     const writeTag = (name: string, values: string[]) => writeFileSync(
       path.join(tagRoot, `${name}.json`), JSON.stringify({ replace: false, values }, null, 2) + "\n",
@@ -229,7 +234,7 @@ const DATAPACK_DIR = defineTask<void, { dir?: unknown; format?: unknown }>({
     body: `
 return Map.of(
   "dir", ctx.server().getWorldPath(LevelResource.DATAPACK_DIR).toAbsolutePath().toString(),
-  "format", SharedConstants.getCurrentVersion().getPackVersion(PackType.SERVER_DATA));
+  "format", SharedConstants.getCurrentVersion().${usesValueInput() ? "packVersion(PackType.SERVER_DATA).major()" : "getPackVersion(PackType.SERVER_DATA)"});
 `,
   }),
 });
@@ -250,15 +255,15 @@ const READ_TAGS = defineTask<void, TagState>({
   side: "server",
   source: javaTask({
     imports: [
+      "io.github.izakyl.folkways.core.base.PlatformIds",
       "net.minecraft.core.registries.Registries",
-      "net.minecraft.resources.ResourceLocation",
       "net.minecraft.tags.TagKey",
       "net.minecraft.world.entity.EntityType",
     ],
     body: `
-var probe = TagKey.create(Registries.ENTITY_TYPE, ${java.makeId}("folkways_vanilla", "policy_probe"));
-var residentEnemies = TagKey.create(Registries.ENTITY_TYPE, ${java.makeId}("folkways_vanilla", "resident_enemies"));
-var ignored = TagKey.create(Registries.ENTITY_TYPE, ${java.makeId}("folkways_vanilla", "ignored_resident_enemies"));
+var probe = TagKey.create(Registries.ENTITY_TYPE, PlatformIds.of("folkways_vanilla", "policy_probe"));
+var residentEnemies = TagKey.create(Registries.ENTITY_TYPE, PlatformIds.of("folkways_vanilla", "resident_enemies"));
+var ignored = TagKey.create(Registries.ENTITY_TYPE, PlatformIds.of("folkways_vanilla", "ignored_resident_enemies"));
 return Map.of("probe", EntityType.BAT.is(probe), "silverfish", EntityType.SILVERFISH.is(residentEnemies),
   "spiderIgnored", EntityType.SPIDER.is(ignored));
 `,
@@ -276,20 +281,20 @@ String kind = args.string("kind");
 // The default-policy cases stand the resident a little further off, and only the worker that must flee thinks.
 boolean byDefault = List.of("zombie", "skeleton", "flee").contains(kind);
 var colony = Colonies.mint(level.getServer());
-var resident = PersonBody.RESIDENT.get().create(level);
+var resident = PersonBody.RESIDENT.get().create(${combat.spawn});
 resident.setNoAi(!kind.equals("flee"));
-resident.moveTo(x + (byDefault ? 12.5 : 10.5), y, z + .5);
+resident.${combat.move}(x + (byDefault ? 12.5 : 10.5), y, z + .5);
 level.addFreshEntity(resident);
 colony.hold(PersonContent.ID, Claimed.Entity.of(resident)).orElseThrow();
 Mob monster = switch (kind) {
-  case "zombie", "flee" -> EntityType.ZOMBIE.create(level);
-  case "skeleton" -> EntityType.SKELETON.create(level);
-  case "spider" -> EntityType.SPIDER.create(level);
-  case "silverfish" -> EntityType.SILVERFISH.create(level);
-  case "creeper" -> EntityType.CREEPER.create(level);
+  case "zombie", "flee" -> EntityType.ZOMBIE.create(${combat.spawn});
+  case "skeleton" -> EntityType.SKELETON.create(${combat.spawn});
+  case "spider" -> EntityType.SPIDER.create(${combat.spawn});
+  case "silverfish" -> EntityType.SILVERFISH.create(${combat.spawn});
+  case "creeper" -> EntityType.CREEPER.create(${combat.spawn});
   default -> throw new IllegalArgumentException("unknown hostility fixture: " + kind);
 };
-monster.moveTo(x + 2.5, y, z + .5);
+monster.${combat.move}(x + 2.5, y, z + .5);
 monster.setPersistenceRequired();
 if (byDefault) monster.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.CARVED_PUMPKIN));
 if (kind.equals("skeleton")) monster.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));

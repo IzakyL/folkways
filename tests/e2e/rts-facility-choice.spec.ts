@@ -1,3 +1,4 @@
+import { java } from "../platforms/java";
 import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, media, tick } from "@izakyl/blockwright-minecraft";
@@ -166,15 +167,15 @@ String name = "Gearbox";
 const SET_UP_GEARBOX = defineTask<Vec & { colony: string }, boolean>({
   name: "folkways.rts-facility-choice.set-up", side: "server",
   source: javaTask({
-    imports: [...SERVER_IMPORTS, "net.minecraft.resources.ResourceLocation",
+    imports: [...SERVER_IMPORTS, java.idClass,
       "io.github.izakyl.folkways.core.facility.api.Routine", "io.github.izakyl.folkways.core.facility.api.Routines",
       "io.github.izakyl.folkways.core.facility.api.control.Value", "io.github.izakyl.folkways.core.plan.api.Refinement",
       "net.minecraft.world.level.block.state.properties.AttachFace"],
     body: SCENE + `
 level.setBlockAndUpdate(lever, Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR));
-var shift = ResourceLocation.tryParse("folkways_core:e2e_choice_shift");
+var shift = ${java.idType}.tryParse("folkways_core:e2e_choice_shift");
 Routines.register(new Routine() {
-  public ResourceLocation id() { return shift; }
+  public ${java.idType} id() { return shift; }
 
   public Optional<Refinement.Change> expand(Call call) {
     if (!(call.arguments().get("gear") instanceof Value.Text gear)) {
