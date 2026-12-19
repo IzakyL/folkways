@@ -248,7 +248,7 @@ test("the book's debug toggle sends bounded diagnostics only while enabled, and 
       await clickTab(client, "folkways.tab.settings");
       let elements = await panelElements(client);
       const menu = element(elements, "folkways.navigation.menu");
-      expect(menu.displayed).toBe(item.folded);
+      expect(menu.displayed, `${item.name} at ${display.guiWidth} × ${display.guiHeight} GUI units`).toBe(item.folded);
       if (!item.folded) {
         columns(elements);
         continue;
