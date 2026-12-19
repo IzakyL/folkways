@@ -26,9 +26,10 @@ configure(platformMods) { mod ->
             platformOverrides.addAll([
                 "io/github/izakyl/folkways/core/base/GameVersion.java",
                 "io/github/izakyl/folkways/core/base/StackIdentity.java",
-                "io/github/izakyl/folkways/core/base/persist/WorldData.java",
                 "io/github/izakyl/folkways/core/base/persist/Reader.java",
-                "io/github/izakyl/folkways/core/base/persist/Required.java"
+                "io/github/izakyl/folkways/core/base/persist/Required.java",
+                "io/github/izakyl/folkways/core/base/persist/WorldData.java",
+                "io/github/izakyl/folkways/core/world/api/BlockEntityData.java"
             ])
         }
     }

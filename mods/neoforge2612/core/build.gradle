@@ -6,7 +6,8 @@ ext.platformOverrides = [
     "base/persist/Required.java",
     "base/persist/WorldData.java",
     "item/api/NativeIngredients.java",
-    "resident/api/ResidentData.java"
+    "resident/api/ResidentData.java",
+    "world/api/BlockEntityData.java"
 ].collect { "${corePath}/${it}".toString() }
 
 // LDLib2 ships Taffy as a nested jar, which javac cannot read directly.
