@@ -1,5 +1,5 @@
 import { rules } from "../platforms/game-rules";
-import { bodyStateNbt, stackNbt } from "../platforms/items";
+import { bodyStateNbt, sleepingBedY, stackNbt } from "../platforms/items";
 import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { tick, world } from "@izakyl/blockwright-minecraft";
@@ -95,7 +95,7 @@ for (const stage of twins()) test(stage.title("a resident eats out of his own pa
       await tick.sprint(server, BURST_TICKS);
       const [packsRead, asleepRead, chestRead] = await settledAll<any>([
         () => countInResidentPacks(server),
-        // A sleeper's SleepingY is the bed block's own, where the level stores it.
+        // Compare the saved bed position in the level's coordinates.
         () => sleepersInBed(server, stage.at(beds[0]).y, RESIDENT_COUNT),
         () => countInChests(server, held, FOOD_ITEM),
       ]);
@@ -144,10 +144,8 @@ async function countInChests(server: any, chests: any[], item: string) {
 }
 
 async function sleepersInBed(server: any, bedY: number, most: number) {
-  const condition = `execute if entity @e[type=${RESIDENT_TYPE},nbt={SleepingY:${bedY}},limit=${most}]`;
-  const outcome = await tryCommand(server, condition);
-  if (outcome.status !== "ok") {
-    throw new Error(`sleepersInBed probe could not be evaluated: ${condition} -> ${JSON.stringify(outcome)}`);
-  }
-  return outcome.resultCode ?? 0;
+  const { entities } = await world.entities(server, {
+    dimension: "minecraft:overworld", types: [RESIDENT_TYPE], nbt: true, limit: most,
+  });
+  return entities.filter(resident => sleepingBedY(resident.nbt) === bedY).length;
 }

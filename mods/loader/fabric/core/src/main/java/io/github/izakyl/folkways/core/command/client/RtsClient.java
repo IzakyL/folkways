@@ -1,7 +1,7 @@
 package io.github.izakyl.folkways.core.command.client;
 
-import io.github.izakyl.folkways.core.command.client.mixin.ScreenChildren;
 import io.github.izakyl.folkways.core.front.client.Overhead;
+import java.util.function.Consumer;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -9,6 +9,8 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.player.Input;
 
 public final class RtsClient implements ClientModInitializer {
@@ -26,7 +28,6 @@ public final class RtsClient implements ClientModInitializer {
                 return;
             }
             var window = CONTROLLER.window();
-            window.attach(screen, ((ScreenChildren) screen).folkways$children()::add);
             ScreenMouseEvents.allowMouseClick(screen).register((target, x, y, button) ->
                 !window.attachedTo(target) || !window.pressed(x, y, button));
             ScreenMouseEvents.allowMouseRelease(screen).register((target, x, y, button) ->
@@ -34,6 +35,10 @@ public final class RtsClient implements ClientModInitializer {
             ScreenMouseEvents.allowMouseScroll(screen).register((target, x, y, dx, dy) ->
                 !window.attachedTo(target) || !window.scrolled(x, y, dx, dy));
         });
+    }
+
+    public static void attach(Screen screen, Consumer<GuiEventListener> add) {
+        CONTROLLER.window().attach(screen, add);
     }
 
     public static void movePlayer(Input input) {

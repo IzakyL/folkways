@@ -102,14 +102,15 @@ for (const stage of twins()) test(stage.title("view from above: the book's box g
     evidence.corner = await boxSelection(client);
     expect(evidence.corner.corners, "a left click under the mouse sets the first corner").toHaveLength(1);
 
-    await input.click(client, { x: centre.x + 60, y: centre.y - 30 });
+    // The inspector opens above the selection. Draw downwards so the wheel lands on the floor, outside the card.
+    await input.click(client, { x: centre.x + 60, y: centre.y + 30 });
     await tick.sprint(server, 3);
     evidence.marked = await boxSelection(client);
     const marked = evidence.marked.size;
     expect(marked).toHaveLength(3);
     expect(marked[0] * marked[2], "the two clicks were on different cells of the floor").toBeGreaterThan(1);
 
-    await input.move(client, { x: centre.x + 30, y: centre.y - 15 });
+    await input.move(client, { x: centre.x + 30, y: centre.y + 15 });
     evidence.push = await heldScroll(server, client, [KEY_LEFT_CONTROL], -2);
     const pushed = evidence.push.box.size;
     expect(pushed).toHaveLength(3);

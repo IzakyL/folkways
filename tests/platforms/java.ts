@@ -9,6 +9,10 @@ export const epicFight = {
 
 export const dataPack = {
   format: gameVersion().packFormat,
+  serverFormat: usesValueInput() ? "packVersion(PackType.SERVER_DATA).major()" : "getPackVersion(PackType.SERVER_DATA)",
+  metadata(format: number) {
+    return usesValueInput() ? { min_format: format, max_format: format } : { pack_format: format };
+  },
   entityTags: is1201() ? "entity_types" : "entity_type",
 };
 

@@ -34,6 +34,12 @@ export function stackCount(stack: { count?: number; Count?: number }) {
   return stack.Count ?? stack.count ?? 1;
 }
 
+// Newer LivingEntity saves a single BlockPos instead of SleepingX/Y/Z.
+export function sleepingBedY(nbt: unknown): number | undefined {
+  const entity = nbt as { SleepingY?: number; sleeping_pos?: number[] } | undefined;
+  return usesValueInput() ? entity?.sleeping_pos?.[1] : entity?.SleepingY;
+}
+
 export function playerColonyPath() {
   const root = {
     forge: "ForgeData.PlayerPersisted",

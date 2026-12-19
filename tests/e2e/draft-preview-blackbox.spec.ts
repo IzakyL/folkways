@@ -72,6 +72,7 @@ const MEMORY = defineTask<void, Record<string, boolean>>({
       "io.github.izakyl.folkways.core.build.draft.client.KnobValues",
       "net.minecraft.nbt.CompoundTag",
       java.runtime,
+      "io.github.izakyl.folkways.core.base.PlatformIds",
       "java.nio.file.Files",
     ],
     body: `
@@ -96,8 +97,8 @@ try {
     boolean isolated = readMemory(load, "pattern/folkways_vanilla:memory_a").orElseThrow().equals(a)
         && readMemory(load, "pattern/folkways_vanilla:memory_b").orElseThrow().equals(b)
         && readMemory(load, "folkways_vanilla:memory_a").isEmpty();
-    var stone = ${java.parseId}("minecraft:stone");
-    var dirt = ${java.parseId}("minecraft:dirt");
+    var stone = PlatformIds.parse("minecraft:stone");
+    var dirt = PlatformIds.parse("minecraft:dirt");
     var schema = new Schema(List.of(
         new Schema.Setting.Count("width", "", stone, 2, 8, 4),
         new Schema.Setting.Flag("flag", "", stone, true),

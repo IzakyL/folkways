@@ -1,3 +1,4 @@
+import { java } from "../../platforms/java";
 import { usesValueInput } from "../harness/platform";
 import { defineTask, input, javaTask, screen, type MinecraftClient } from "@izakyl/blockwright-minecraft";
 import { frames } from "../harness/bw-helpers";
@@ -107,7 +108,7 @@ if (player == null) {
     throw Fail.notFound("no online player named " + args.string("player"));
 }
 var colony = CurrentColony.of(player).orElseThrow(() -> Fail.notFound("the player acts for no colony"));
-var level = player.serverLevel();
+var level = player.${usesValueInput() ? "level" : "serverLevel"}();
 int floor = (int) args.number("floor");
 int above = (int) args.number("above");
 var out = new ArrayList<Object>();
@@ -127,13 +128,13 @@ for (var district : Districts.all(colony)) {
     var lotKeys = district.plan().lots().stream().filter(lot -> !lot.role().isEmpty())
         .map(DistrictGrowth::lotKey).collect(java.util.stream.Collectors.toSet());
     var buildingsOnLots = Buildings.all(colony).stream()
-        .filter(building -> building.settings().getString("district:id").equals(district.id().toString()))
-        .filter(building -> lotKeys.contains(building.settings().getString("district:lot")))
+        .filter(building -> building.settings().${java.tagString("district:id")}.equals(district.id().toString()))
+        .filter(building -> lotKeys.contains(building.settings().${java.tagString("district:lot")}))
         .filter(building -> building.cells().stream().anyMatch(at -> at.getY() >= floor
             && !level.getBlockState(at).isAir()))
         .toList();
     long houses = buildingsOnLots.stream().filter(building -> {
-        String role = building.settings().getString("district:role");
+        String role = building.settings().${java.tagString("district:role")};
         return role.equals("home") || role.equals("small_home");
     }).count();
     out.add(Map.of("id", district.id().toString(), "kind", district.kind().toString(), "columns", columns,

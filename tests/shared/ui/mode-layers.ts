@@ -84,6 +84,7 @@ export const MODE_PROBE = defineTask<void, Modes>({
   side: "client",
   source: javaTask({
     imports: [
+      "io.github.izakyl.folkways.core.base.PlatformIds",
       "io.github.izakyl.folkways.core.front.api.ui.OverheadTools",
       "io.github.izakyl.folkways.core.front.api.ui.ModeOverlays",
       "io.github.izakyl.folkways.core.front.client.ColonyHighlightState",
@@ -91,7 +92,7 @@ export const MODE_PROBE = defineTask<void, Modes>({
     body: `
 var alpha = new LinkedHashMap<String, Float>();
 for (String name : List.of("build", "rts")) {
-    alpha.put(name, ModeOverlays.alpha(${java.makeId}("folkways_core", name)));
+    alpha.put(name, ModeOverlays.alpha(PlatformIds.of("folkways_core", name)));
 }
 var aimed = Class.forName("io.github.izakyl.folkways.core.front.client.ToolOverlay").getDeclaredMethod("aimed");
 aimed.setAccessible(true);

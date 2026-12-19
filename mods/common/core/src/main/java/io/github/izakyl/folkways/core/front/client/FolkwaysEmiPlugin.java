@@ -12,7 +12,6 @@ import io.github.izakyl.folkways.core.front.ui.screen.Desk;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.item.ItemStack;
 
 @EmiEntrypoint
@@ -40,7 +39,7 @@ public final class FolkwaysEmiPlugin implements EmiPlugin {
     private static final class DemandSlotDragHandler implements EmiDragDropHandler<Screen> {
         @Override
         public boolean dropStack(Screen screen, EmiIngredient dragged, int x, int y) {
-            if (!(screen instanceof AbstractContainerScreen<?> containerScreen)) {
+            if (ModularUI.of(screen) == null) {
                 return false;
             }
             List<EmiStack> stacks = dragged.getEmiStacks();
@@ -51,14 +50,14 @@ public final class FolkwaysEmiPlugin implements EmiPlugin {
             if (stack.isEmpty()) {
                 return false;
             }
-            return FilterTargets.drop(containerScreen, stack, x, y);
+            return FilterTargets.drop(screen, stack, x, y);
         }
 
         @Override
         public void render(Screen screen, EmiIngredient dragged, GuiGraphics graphics, int x, int y, float delta) {
-            if (screen instanceof AbstractContainerScreen<?> containerScreen) {
+            if (ModularUI.of(screen) != null) {
                 List<EmiStack> stacks = dragged.getEmiStacks();
-                FilterTargets.renderHint(containerScreen, graphics,
+                FilterTargets.renderHint(screen, graphics,
                     stacks.isEmpty() ? ItemStack.EMPTY : stacks.get(0).getItemStack());
             }
         }

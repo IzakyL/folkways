@@ -138,7 +138,8 @@ function watching(server: MinecraftServer, scene: Scene, seen: Reading[], invari
       invariant(value);
       if (done(value)) return value;
     }
-    throw new Error(`${stage} timed out: ${JSON.stringify(seen.at(-1))}`);
+    const report = await server.run(SUPPLY_REPORT, scene).catch(String);
+    throw new Error(`${stage} timed out: ${JSON.stringify(seen.at(-1))}\n${JSON.stringify(report)}`);
   };
 }
 
@@ -156,6 +157,21 @@ const IMPORTS = [
   "io.github.izakyl.folkways.core.item.api.ItemSpec",
   "io.github.izakyl.folkways.core.command.combat.command.ResidentCommands", "io.github.izakyl.folkways.vanilla.combat.weapon.PatrolSupplies",
 ];
+
+const SUPPLY_REPORT = defineTask<Scene, Record<string, string>>({
+  name: "folkways.combat.supplies.report", side: "server",
+  source: javaTask({ imports: [...IMPORTS, "io.github.izakyl.folkways.core.runtime.Labor"], body: `
+var args = Args.of(ctx); var server = (MinecraftServer)ctx.server(); var level = server.overworld();
+var colony = Colonies.of(server, UUID.fromString(args.string("colony"))).orElseThrow();
+var resident = UUID.fromString(args.string("resident"));
+var stock = WorldSpaces.at(level, new BlockPos((int)args.number("stockX"), (int)args.number("stockY"), (int)args.number("stockZ")));
+var inventory = colony.inventory().snapshot();
+var labor = Labor.site(colony.id(), level.dimension()).orElseThrow();
+return Map.of("coverage", inventory.coverage().toString(),
+ "observedStock", inventory.store(stock).map(store -> store.entries().toString()).orElse("missing"),
+ "resident", labor.debugResident(level, resident).toString(), "site", labor.debugSite(level, stock).toString());
+` }),
+});
 
 const SETUP = defineTask<Omit<Scene, "resident"> & { bow: boolean }, Scene>({
   name: "folkways.combat.supplies.setup", side: "server",

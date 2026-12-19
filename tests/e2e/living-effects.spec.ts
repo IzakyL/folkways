@@ -1,3 +1,4 @@
+import { usesValueInput } from "../shared/harness/platform";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, reflect, tick, world } from "@izakyl/blockwright-minecraft";
 import { foundColonyFast, foundingBox, waitForGroundedPlayer } from "../shared/colony/colony-founding";
@@ -97,10 +98,10 @@ var read = LivingContent.reading(body);
 var lines = new ArrayList<String>();
 if (read.contains("room")) { lines.add(Pages.readText(level.registryAccess(), read.get("room")).getString()); }
 if (read.contains("advice")) { lines.add(Pages.readText(level.registryAccess(), read.get("advice")).getString()); }
-if (read.contains("mood")) { lines.add(Component.translatable("folkways.mood.title").getString() + " " + read.getInt("mood")); }
-var reasons = read.getCompound("reasons");
-for (var reason : new TreeSet<>(reasons.getAllKeys())) {
-  lines.add(Component.translatable("folkways.mood.reason." + reason, String.valueOf(reasons.getInt(reason))).getString());
+if (read.contains("mood")) { lines.add(Component.translatable("folkways.mood.title").getString() + " " + read.${usesValueInput() ? 'getIntOr("mood", 0)' : 'getInt("mood")'}); }
+var reasons = read.${usesValueInput() ? "getCompoundOrEmpty" : "getCompound"}("reasons");
+for (var reason : new TreeSet<>(reasons.${usesValueInput() ? "keySet" : "getAllKeys"}())) {
+  lines.add(Component.translatable("folkways.mood.reason." + reason, String.valueOf(reasons.${usesValueInput() ? 'getIntOr(reason, 0)' : 'getInt(reason)'})).getString());
 }
 return Map.of("lines", String.join("\\n", lines));
 `,

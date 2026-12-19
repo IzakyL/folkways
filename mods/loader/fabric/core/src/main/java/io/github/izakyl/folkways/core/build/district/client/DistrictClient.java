@@ -24,8 +24,11 @@ public final class DistrictClient {
     }
 
     public static void attach(Screen screen, Consumer<GuiEventListener> add) {
+        DistrictWindow.WINDOW.attach(screen, add);
+    }
+
+    public static void listen(Screen screen) {
         var window = DistrictWindow.WINDOW;
-        window.attach(screen, add);
         ScreenMouseEvents.allowMouseClick(screen).register((target, x, y, button) ->
             !window.pressed(target, x, y, button));
         ScreenMouseEvents.allowMouseRelease(screen).register((target, x, y, button) ->

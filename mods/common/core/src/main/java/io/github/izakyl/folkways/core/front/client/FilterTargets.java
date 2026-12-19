@@ -6,7 +6,7 @@ import io.github.izakyl.folkways.core.front.api.ui.ItemDrops;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.item.ItemStack;
 
@@ -47,7 +47,7 @@ public final class FilterTargets {
         }
     }
 
-    public static List<Target> of(AbstractContainerScreen<?> screen) {
+    public static List<Target> of(Screen screen) {
         List<Target> targets = new ArrayList<>();
         for (ItemDrops.Target target : ItemDrops.shown(ModularUI.of(screen))) {
             var element = target.element();
@@ -57,7 +57,7 @@ public final class FilterTargets {
         return List.copyOf(targets);
     }
 
-    public static boolean drop(AbstractContainerScreen<?> screen, ItemStack stack, int mouseX, int mouseY) {
+    public static boolean drop(Screen screen, ItemStack stack, int mouseX, int mouseY) {
         if (stack.isEmpty()) {
             return false;
         }
@@ -83,7 +83,7 @@ public final class FilterTargets {
         return false;
     }
 
-    public static void renderHint(AbstractContainerScreen<?> screen, GuiGraphics graphics, ItemStack dragged) {
+    public static void renderHint(Screen screen, GuiGraphics graphics, ItemStack dragged) {
         if (dragged.isEmpty()) {
             return;
         }

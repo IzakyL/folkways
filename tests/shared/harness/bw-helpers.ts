@@ -55,7 +55,8 @@ export function distance(a: Vec3, b: Vec3): number {
 
 /** Lets the client catch up with the server and draw `count` more frames, with or without a screen open. */
 export async function frames(client: MinecraftClient, count: number): Promise<void> {
-  await client.settle({ frames: count, requireNoScreen: false });
+  // Longer camera transitions can take more than five seconds on software renderers.
+  await client.settle({ frames: count, requireNoScreen: false, timeoutMs: Math.max(5_000, count * 100) });
 }
 
 export type ScreenRead = { status: "ok"; screen: screen.Info | null };

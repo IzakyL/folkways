@@ -4,7 +4,6 @@ import io.github.izakyl.folkways.core.build.BlueprintCaptureOffer;
 import io.github.izakyl.folkways.core.build.HeldBlueprints;
 import io.github.izakyl.folkways.core.build.district.client.DistrictClient;
 import io.github.izakyl.folkways.core.build.draft.client.DraftOffer;
-import io.github.izakyl.folkways.core.command.client.mixin.ScreenChildren;
 import io.github.izakyl.folkways.core.front.api.ui.Cues;
 import io.github.izakyl.folkways.core.front.ui.screen.BookCards;
 import io.github.izakyl.folkways.core.shell.WornGear;
@@ -52,7 +51,7 @@ public final class ClientEvents implements ClientModInitializer {
         });
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (Overhead.activeScreen() && client.screen == screen) {
-                DistrictClient.attach(screen, ((ScreenChildren) screen).folkways$children()::add);
+                DistrictClient.listen(screen);
             }
             ScreenKeyboardEvents.allowKeyPress(screen).register((target, key, scan, modifiers) ->
                 !FolkwaysClientGameEvents.closeWindow(target, key));

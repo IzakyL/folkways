@@ -1,3 +1,4 @@
+import { sleepingBedY } from "../platforms/items";
 import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
@@ -88,7 +89,7 @@ test("a keeper worn out at the desk gets up and goes to bed", async ({}, testInf
       await tick.sprint(server, 100);
       const one = (await world.entities(server, { dimension: "minecraft:overworld", types: [RESIDENT_TYPE], nbt: true, limit: 4 }))
         .entities[0] as any;
-      slept = one?.nbt?.SleepingY !== undefined;
+      slept = sleepingBedY(one?.nbt) !== undefined;
       samples.push({
         ticks: ticks + 100, at: one?.position, riding: one?.nbt?.RootVehicle !== undefined, slept,
         doing: await readDoing(server, one.uuid).catch(error => String(error).slice(0, 120)),

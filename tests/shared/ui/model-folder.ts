@@ -1,3 +1,4 @@
+import { dataPack } from "../../platforms/java";
 import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { defineTask, javaTask, reflect, world, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
@@ -28,20 +29,20 @@ const DATAPACK_DIR = defineTask<void, { dir?: unknown; format?: unknown }>({
     body: `
 return Map.of(
     "dir", ctx.server().getWorldPath(LevelResource.DATAPACK_DIR).toAbsolutePath().toString(),
-    "format", SharedConstants.getCurrentVersion().getPackVersion(PackType.SERVER_DATA));
+    "format", SharedConstants.getCurrentVersion().${dataPack.serverFormat});
 `,
   }),
 });
 
 async function modelPackRoot(server: MinecraftServer) {
   const value = await server.run(DATAPACK_DIR, undefined, { timeoutMs: 20_000 });
-  if (typeof value?.dir !== "string") {
+  if (typeof value?.dir !== "string" || typeof value.format !== "number") {
     throw new Error(`cannot read the server world's datapacks folder: ${JSON.stringify(value)}`);
   }
   const pack = path.join(value.dir, MODEL_PACK);
   mkdirSync(pack, { recursive: true });
   writeFileSync(path.join(pack, "pack.mcmeta"), JSON.stringify({
-    pack: { pack_format: value.format, description: "Folkways e2e resident models" },
+    pack: { ...dataPack.metadata(value.format), description: "Folkways e2e resident models" },
   }, null, 2) + "\n");
   return path.join(pack, "data", "folkways_vanilla", "folkways", "resident_model");
 }

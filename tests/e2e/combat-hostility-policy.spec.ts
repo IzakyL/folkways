@@ -1,4 +1,3 @@
-import { usesValueInput } from "../shared/harness/platform";
 import { combat } from "../platforms/combat";
 import { rules } from "../platforms/game-rules";
 import { dataPack } from "../platforms/java";
@@ -145,7 +144,7 @@ test("resident hostility follows native behavior and live data-pack policy", asy
     mkdirSync(tagRoot, { recursive: true });
     writeFileSync(path.join(packRoot, "pack.mcmeta"), JSON.stringify({
       pack: {
-        ...(usesValueInput() ? { min_format: pack.format, max_format: pack.format } : { pack_format: pack.format }),
+        ...dataPack.metadata(pack.format),
         description: "Folkways hostility policy e2e",
       },
     }, null, 2) + "\n");
@@ -234,7 +233,7 @@ const DATAPACK_DIR = defineTask<void, { dir?: unknown; format?: unknown }>({
     body: `
 return Map.of(
   "dir", ctx.server().getWorldPath(LevelResource.DATAPACK_DIR).toAbsolutePath().toString(),
-  "format", SharedConstants.getCurrentVersion().${usesValueInput() ? "packVersion(PackType.SERVER_DATA).major()" : "getPackVersion(PackType.SERVER_DATA)"});
+  "format", SharedConstants.getCurrentVersion().${dataPack.serverFormat});
 `,
   }),
 });

@@ -160,12 +160,20 @@ for (const stage of twins()) test(stage.title("cookery farming: native rice, far
     expect(initial.totals[BONE_MEAL] ?? 0, "all bone meal must come from the real composter").toBe(0);
     await server.run(SET_WHEAT_RESERVE, { count: PROTECTED_WHEAT });
     let level7Seen = false, level8Seen = false, collectedSeen = false;
+    let pendingTicks = 0;
     const observations: unknown[] = [];
     for (let elapsed = 0; elapsed <= PRODUCTION_TICKS;) {
       const sample = await state(server, stage, layout);
       const stock = await inventory(server, stage, containers);
-      expect(sample.complete, "all fixture inventory must stay loaded").toBe(true);
-      expect(sample.wheatPhysical, "standing orders protect their full high-water count before any seed enters compost").toBeGreaterThanOrEqual(PROTECTED_WHEAT);
+      // An item replacement or transfer invalidates the budget until the next inventory observation.
+      // Keep checking the actual loaded containers and resident pack during that interval.
+      if (sample.complete) {
+        pendingTicks = 0;
+        expect(sample.wheatPhysical, "standing orders protect their full high-water count before any seed enters compost").toBeGreaterThanOrEqual(PROTECTED_WHEAT);
+      } else {
+        expect(sample.wheatCompostable, "pending inventory permits no seed consumption").toBe(0);
+        expect(pendingTicks, "inventory observations must catch up after a transfer").toBeLessThan(100);
+      }
       expect(stock.totals[WHEAT_SEED] ?? 0, "physical chest, pack and drop accounting also retains the protected wheat").toBeGreaterThanOrEqual(PROTECTED_WHEAT);
       expect(stock.totals[HAT], "composting never consumes or copies the shared hat").toBe(1);
       expect(sample.hatResidents, "composting and dry-bank rice work need no borrowed clothes").toHaveLength(0);
@@ -173,12 +181,14 @@ for (const stage of twins()) test(stage.title("cookery farming: native rice, far
       level8Seen ||= sample.compost === 8;
       collectedSeen ||= level8Seen && sample.compost < 7;
       observations.push({ elapsed, ...sample, totals: stock.totals });
-      if (level7Seen && level8Seen && collectedSeen && (stock.totals[BONE_MEAL] ?? 0) > 0) break;
+      if (sample.complete && level7Seen && level8Seen && collectedSeen && (stock.totals[BONE_MEAL] ?? 0) > 0) break;
       const step = sample.compost >= 6 ? 5 : 10;
+      if (!sample.complete) pendingTicks += step;
       await tick.sprint(server, step);
       elapsed += step;
     }
     evidence.compostCycle = { level7Seen, level8Seen, collectedSeen, observations };
+    expect(pendingTicks, "final inventory observation must be complete").toBe(0);
     expect(level7Seen, "native compost reaches the scheduled maturing stage").toBe(true);
     expect(level8Seen, "the native scheduled tick reaches collectable compost").toBe(true);
     expect(collectedSeen, "a resident extracts the real bone meal and empties the composter").toBe(true);

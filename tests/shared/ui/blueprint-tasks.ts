@@ -71,13 +71,14 @@ export const RAISE_BLUEPRINT = defineTask<NamedBlueprint & { anchor: number[] },
       "net.minecraft.core.BlockPos",
       "net.minecraft.world.level.block.Mirror",
       "net.minecraft.world.level.block.Rotation",
+      "io.github.izakyl.folkways.core.base.PlatformIds",
       java.packets,
     ],
     members: position,
     body: `
 var args = Args.of(ctx);
 Packets.sendToServer(new PlaceBlueprintPacket(UUID.fromString(args.string("colony")),
-    ${java.parseId}("local:blueprint/" + args.string("name")), args.string("name"),
+    PlatformIds.parse("local:blueprint/" + args.string("name")), args.string("name"),
     pos(args, "anchor"), false, Rotation.NONE, Mirror.NONE, true));
 return Map.of("sent", true);
 `,
@@ -95,12 +96,13 @@ export const RAISE_PATTERN = defineTask<ColonyArgs & { pattern: string; min: num
       "io.github.izakyl.folkways.core.build.draft.client.KnobValues",
       "net.minecraft.core.BlockPos",
       "net.minecraft.core.Direction",
+      "io.github.izakyl.folkways.core.base.PlatformIds",
       java.packets,
     ],
     members: position,
     body: `
 var args = Args.of(ctx);
-var id = ${java.parseId}(args.string("pattern"));
+var id = PlatformIds.parse(args.string("pattern"));
 var pattern = Patterns.find(id).orElseThrow();
 var settings = Chosen.of(pattern.knobs(), KnobValues.of(pattern.knobs())).save();
 var hint = new Hint.Zone(pos(args, "min"), pos(args, "max"));
