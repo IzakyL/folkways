@@ -1,6 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person.walk;
 
-import io.github.izakyl.folkways.core.shell.mixin.GateTypeAccessor;
+import io.github.izakyl.folkways.vanilla.person.walk.mixin.GateTypeAccessor;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.level.block.FenceGateBlock;
 

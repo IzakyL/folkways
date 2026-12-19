@@ -60,7 +60,7 @@ configure(platformMods) {
     processResources {
         def metadata = [version: project.version, minecraft: project.minecraft_version, javaVersion: project.java_release]
         inputs.properties(metadata)
-        filesMatching(["fabric.mod.json", "folkways-fabric.mixins.json"]) {
+        filesMatching(["fabric.mod.json", "folkways-fabric.mixins.json", "folkways-vanilla-fabric.mixins.json"]) {
             expand metadata
         }
     }

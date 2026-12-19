@@ -1,0 +1,6 @@
+{
+  "required": true,
+  "package": "io.github.izakyl.folkways.vanilla.person.walk.mixin",
+  "compatibilityLevel": "JAVA_${javaVersion}",
+  "mixins": ["GateTypeAccessor"]
+}

@@ -10,6 +10,7 @@
       "io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod"
     ]
   },
+  "mixins": ["folkways-vanilla-fabric.mixins.json"],
   "depends": {
     "fabricloader": ">=0.17.3",
     "minecraft": "${minecraft}",
