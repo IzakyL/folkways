@@ -1,0 +1,30 @@
+// Preserve the old tag defaults and permission level 2 across the newer game APIs.
+def names = [
+    "whitelist.getString(index)": 'whitelist.getStringOr(index, "")',
+    "query.getAsString()": "query.value()",
+    "raw.contains(RawTags.PERSISTENT, Tag.TAG_COMPOUND)": "(raw.get(RawTags.PERSISTENT) instanceof CompoundTag)",
+    "persistent.getInt(versionKey)": "persistent.getIntOr(versionKey, 0)",
+    "player.hasPermissions(2)": "player.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER)",
+    "isSingleplayerOwner(player.getGameProfile())": "isSingleplayerOwner(new net.minecraft.server.players.NameAndId(player.getGameProfile()))",
+    "EquipmentSuppliers.preview(colony, profile, server.getServer())": "EquipmentSuppliers.preview(colony, profile, server.level().getServer())",
+    "server.getServer().getAllLevels()": "server.level().getServer().getAllLevels()"
+]
+if (project.name.startsWith("26.")) {
+    names["JukeboxSong.fromStack(registries, display)"] = "JukeboxSong.fromStack(display)"
+    names["charged.getItems()"] = project.name == "26.4.1" ? "charged.itemCopies().toList()" : "charged.itemCopies()"
+    names["graphics.renderItemDecorations("] = "graphics.itemDecorations("
+}
+names.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/BuiltInRegistries\.ITEM\.get(?:Value)?\(item\)\.getDescription\(\)/,
+        "BuiltInRegistries.ITEM.getValue(item).getDefaultInstance().getHoverName()")
+}
+// The figure is already followed by a stratum boundary. GUI extraction cannot clear GL depth.
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/RenderSystem\.clear\(org\.lwjgl\.opengl\.GL11\.GL_DEPTH_BUFFER_BIT, [^;]+\);/,
+        "// The next GUI stratum has its own depth ordering.")
+}
