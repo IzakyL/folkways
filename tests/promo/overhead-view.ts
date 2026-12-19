@@ -16,8 +16,8 @@ export type Cell = [number, number];
 
 // The game is in Chinese (blockwright.toml#promo-land): its buttons are found by what they say there.
 export const SAYS: Record<string, string> = Object.assign({},
-  ...readdirSync(path.join(REPO_ROOT, "mods"))
-    .map(mod => path.join(REPO_ROOT, `mods/${mod}/src/main/resources/assets/folkways_${mod}/lang/zh_cn.json`))
+  ...readdirSync(path.join(REPO_ROOT, "mods", "common"))
+    .map(mod => path.join(REPO_ROOT, `mods/common/${mod}/src/main/resources/assets/folkways_${mod}/lang/zh_cn.json`))
     .filter(file => existsSync(file))
     .map(file => JSON.parse(readFileSync(file, "utf8"))));
 

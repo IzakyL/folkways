@@ -17,7 +17,7 @@ import { sleepMs, take } from "./promo-kit";
 // whole machine with the card on screen throughout.
 
 const ZH: Record<string, string> = JSON.parse(readFileSync(
-  "mods/assistant/src/main/resources/assets/folkways_assistant/lang/zh_cn.json", "utf8"));
+  "mods/common/assistant/src/main/resources/assets/folkways_assistant/lang/zh_cn.json", "utf8"));
 const QUESTION = "这是个吊桥 转手轮就能放下来 帮我做成设施 加开门和关门两个按钮 让居民去转";
 
 test("assistant: calibrate a valve-driven drawbridge and lower it through a resident", async ({}, testInfo) => {

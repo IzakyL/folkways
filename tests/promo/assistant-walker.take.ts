@@ -19,7 +19,7 @@ import type { Vec } from "../shared/colony/colony-founding";
 // is sent across the meadow, fires on a bunker, walks on and fires on the other bunker twice.
 
 const ZH: Record<string, string> = JSON.parse(readFileSync(
-  "mods/assistant/src/main/resources/assets/folkways_assistant/lang/zh_cn.json", "utf8"));
+  "mods/common/assistant/src/main/resources/assets/folkways_assistant/lang/zh_cn.json", "utf8"));
 const QUESTION = "背上有驾驶台和炮 做成设施 我想在 RTS 里让它走过去 对着目标开炮";
 
 test("assistant: calibrate a cannon walker and command it in RTS", async ({}, testInfo) => {

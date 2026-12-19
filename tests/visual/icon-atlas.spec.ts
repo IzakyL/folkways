@@ -15,7 +15,7 @@ import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
 // Read the shipped assets so newly introduced icons cannot silently be left out of the review sheet.
 function sprites(folders: string[]) {
   return ["core", "vanilla"].flatMap(mod => folders.flatMap(folder => {
-    const dir = path.join(REPO_ROOT, "mods", mod, "src/main/resources/assets",
+    const dir = path.join(REPO_ROOT, "mods", "common", mod, "src/main/resources/assets",
       `folkways_${mod}`, "textures/gui/sprites", folder);
     if (!existsSync(dir)) {
       return [];
@@ -33,7 +33,7 @@ function rawTextures() {
     ["core", "gui/desk"],
     ["assistant", "gui/assistant"],
   ].flatMap(([mod, folder]) => {
-    const dir = path.join(REPO_ROOT, "mods", mod, "src/main/resources/assets", `folkways_${mod}`, "textures", folder);
+    const dir = path.join(REPO_ROOT, "mods", "common", mod, "src/main/resources/assets", `folkways_${mod}`, "textures", folder);
     return readdirSync(dir, { withFileTypes: true })
       .filter(file => file.isFile() && file.name.endsWith(".png"))
       .map(file => `folkways_${mod}:textures/${folder}/${file.name}`);

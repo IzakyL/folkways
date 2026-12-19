@@ -150,7 +150,7 @@ float y = field.apply("originY") + ((float) args.integer("z") + 0.5f - field.app
 return Map.of("x", (double) x, "y", (double) y, "scale", (double) scale);
 ` }),
 });
-const catalog = JSON.parse(await readFile("mods/airline/src/main/resources/assets/folkways_airline/lang/en_us.json", "utf8"));
+const catalog = JSON.parse(await readFile("mods/common/airline/src/main/resources/assets/folkways_airline/lang/en_us.json", "utf8"));
 const pageKeys = Object.keys(catalog).filter(key => key.startsWith("folkways.airline.airport."));
 assert(pageKeys.length > 0, "tower translation catalog is populated");
 const translations = defineTask({

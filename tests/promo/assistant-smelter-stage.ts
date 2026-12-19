@@ -114,7 +114,7 @@ async function running(server: MinecraftServer, ms: number) {
 }
 
 const ZH: Record<string, string> = JSON.parse(readFileSync(
-  "mods/vanilla/src/main/resources/assets/folkways_vanilla/lang/zh_cn.json", "utf8"));
+  "mods/common/vanilla/src/main/resources/assets/folkways_vanilla/lang/zh_cn.json", "utf8"));
 /** The terminal's order widgets as the promo client (zh_cn) labels them. */
 export const ORDER_LABELS: TomsLabels = {
   show: ZH["folkways.toms.orders.show"],

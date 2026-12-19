@@ -178,7 +178,7 @@ for (const locale of LOCALES) for (const installation of INSTALLATIONS) test("co
     if (locale !== "en_us") {
       await client.run(SET_LANGUAGE, { locale });
       await waitForResourceReload(client);
-      const catalog = JSON.parse(readFileSync("mods/vanilla/src/main/resources/assets/folkways_vanilla/lang/" + locale + ".json", "utf8"));
+      const catalog = JSON.parse(readFileSync("mods/common/vanilla/src/main/resources/assets/folkways_vanilla/lang/" + locale + ".json", "utf8"));
       await expect.poll(async () => client.run(READ_LANGUAGE), { timeout: 30_000 }).toEqual({
         locale, title: catalog["folkways_vanilla.ponder.cookery_orders.header"],
       });

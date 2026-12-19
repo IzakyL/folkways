@@ -18,7 +18,7 @@ import { sleepMs, take } from "./promo-kit";
 // to the depot, the ore cooks in the stream, and the ingots go back to the store, the card on screen throughout.
 
 const ZH: Record<string, string> = JSON.parse(readFileSync(
-  "mods/assistant/src/main/resources/assets/folkways_assistant/lang/zh_cn.json", "utf8"));
+  "mods/common/assistant/src/main/resources/assets/folkways_assistant/lang/zh_cn.json", "utf8"));
 const QUESTION = "鼓风机吹熔岩 能把置物台上的矿烧成锭 拉杆控制离合器 做成工坊吧 仓库缺锭的时候让居民把矿放上去 烧好了再收回仓库";
 
 test("assistant: calibrate a fan smelter and smelt an order through a resident", async ({}, testInfo) => {

@@ -19,7 +19,7 @@ import { panelElements } from "../ldlib2";
 // the assistant calibrates the spider's walk as well, as it does for every machine it makes a facility of.
 
 const ZH: Record<string, string> = JSON.parse(readFileSync(
-  "mods/assistant/src/main/resources/assets/folkways_assistant/lang/zh_cn.json", "utf8"));
+  "mods/common/assistant/src/main/resources/assets/folkways_assistant/lang/zh_cn.json", "utf8"));
 const QUESTION = "前面机械臂上有三个钻头 做成设施 RTS 里点挖掘 框一块就挖掉";
 const { low: LOW, high: HIGH } = DIG_BOX;
 

@@ -17,7 +17,7 @@ import { sleepMs, take } from "./promo-kit";
 // camera, and the second shot flies along the finished section from the station to the junction.
 
 const ZH: Record<string, string> = JSON.parse(readFileSync(
-  "mods/assistant/src/main/resources/assets/folkways_assistant/lang/zh_cn.json", "utf8"));
+  "mods/common/assistant/src/main/resources/assets/folkways_assistant/lang/zh_cn.json", "utf8"));
 const QUESTION = `${STATION_NAME}还没接上西边的干线 帮我修一段接过去 从站线西头出来 拐个弯并进干线 往北走`;
 // FOLKWAYS_PROMO_RAIL_PREDEFINE=1 skips the conversation and commissions the route directly, to work on the stage and
 // the second shot without asking the model.
