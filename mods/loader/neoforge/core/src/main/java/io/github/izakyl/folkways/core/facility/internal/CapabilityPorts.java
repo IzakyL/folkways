@@ -9,6 +9,7 @@ import java.util.Optional;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -40,22 +41,55 @@ final class CapabilityPorts {
         return at.in(level) && level.isLoaded(at.block(level));
     }
 
-    record Items(IItemHandler handler) {
+    record Items(IItemHandler handler) implements ItemTransfers.Slots {
         boolean valid(ServerLevel level, WorldPos anchor, Direction side) {
             return loaded(level, anchor);
         }
 
-        IItemHandler current(ServerLevel level, WorldPos anchor, Direction side) {
-            return handler;
+        ItemTransfers current(ServerLevel level, WorldPos anchor, Direction side) {
+            return this;
+        }
+
+        @Override
+        public int getSlots() {
+            return handler.getSlots();
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot) {
+            return handler.getStackInSlot(slot);
+        }
+
+        @Override
+        public ItemStack insertItem(int slot, ItemStack offered, boolean simulate) {
+            return handler.insertItem(slot, offered, simulate);
+        }
+
+        @Override
+        public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            return handler.extractItem(slot, amount, simulate);
         }
     }
 
-    record Energy(IEnergyStorage handler) {
-        boolean valid(ServerLevel level, WorldPos anchor) {
+    record Energy(IEnergyStorage handler) implements BlockCapabilities.EnergyAccess {
+        @Override
+        public boolean valid(ServerLevel level, WorldPos anchor) {
             return loaded(level, anchor);
         }
 
-        IEnergyStorage current(ServerLevel level, WorldPos anchor) {
+        @Override
+        public int receive(ServerLevel level, WorldPos anchor, int offered, boolean simulate) {
+            var storage = current(level, anchor);
+            return storage == null || !storage.canReceive() ? 0 : storage.receiveEnergy(offered, simulate);
+        }
+
+        @Override
+        public int extract(ServerLevel level, WorldPos anchor, int wanted, boolean simulate) {
+            var storage = current(level, anchor);
+            return storage == null || !storage.canExtract() ? 0 : storage.extractEnergy(wanted, simulate);
+        }
+
+        private IEnergyStorage current(ServerLevel level, WorldPos anchor) {
             return handler;
         }
     }

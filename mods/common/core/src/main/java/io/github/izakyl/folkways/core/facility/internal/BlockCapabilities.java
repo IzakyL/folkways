@@ -9,7 +9,6 @@ import io.github.izakyl.folkways.core.facility.api.control.Reading;
 import io.github.izakyl.folkways.core.facility.api.control.FluidResource;
 import io.github.izakyl.folkways.core.facility.api.control.ResourceKind;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
-import io.github.izakyl.folkways.core.item.api.ItemStacks;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.ArrayList;
 import java.util.List;
@@ -68,14 +67,7 @@ final class BlockCapabilities {
             if (handler == null) {
                 return List.of();
             }
-            List<ItemStack> stacks = new ArrayList<>();
-            for (int slot = 0; slot < handler.getSlots(); slot++) {
-                ItemStack stack = handler.getStackInSlot(slot);
-                if (!stack.isEmpty()) {
-                    stacks.add(stack.copy());
-                }
-            }
-            return List.copyOf(stacks);
+            return handler.contents();
         }
 
         @Override
@@ -91,11 +83,7 @@ final class BlockCapabilities {
             if (handler == null) {
                 return ItemStack.EMPTY;
             }
-            ItemStack left = offered.copy();
-            for (int slot = 0; slot < handler.getSlots() && !left.isEmpty(); slot++) {
-                left = handler.insertItem(slot, left, simulate);
-            }
-            return offered.copyWithCount(offered.getCount() - left.getCount());
+            return handler.deposit(offered, simulate);
         }
 
         @Override
@@ -104,17 +92,19 @@ final class BlockCapabilities {
             if (handler == null) {
                 return ItemStack.EMPTY;
             }
-            int left = wanted.getCount();
-            for (int slot = 0; slot < handler.getSlots() && left > 0; slot++) {
-                if (ItemStacks.same(handler.getStackInSlot(slot), wanted)) {
-                    left -= handler.extractItem(slot, left, simulate).getCount();
-                }
-            }
-            return wanted.copyWithCount(wanted.getCount() - left);
+            return handler.draw(wanted, simulate);
         }
     }
 
-    private record Energy(WorldPos anchor, CapabilityPorts.Energy access) implements Port<Integer> {
+    interface EnergyAccess {
+        boolean valid(ServerLevel level, WorldPos anchor);
+
+        int receive(ServerLevel level, WorldPos anchor, int offered, boolean simulate);
+
+        int extract(ServerLevel level, WorldPos anchor, int wanted, boolean simulate);
+    }
+
+    private record Energy(WorldPos anchor, EnergyAccess access) implements Port<Integer> {
 
         @Override
         public ResourceKind<Integer> resource() {
@@ -131,8 +121,7 @@ final class BlockCapabilities {
             if (offered <= 0) {
                 return 0;
             }
-            var storage = access.current(level, anchor);
-            return storage == null || !storage.canReceive() ? 0 : storage.receiveEnergy(offered, simulate);
+            return access.receive(level, anchor, offered, simulate);
         }
 
         @Override
@@ -140,8 +129,7 @@ final class BlockCapabilities {
             if (wanted <= 0) {
                 return 0;
             }
-            var storage = access.current(level, anchor);
-            return storage == null || !storage.canExtract() ? 0 : storage.extractEnergy(wanted, simulate);
+            return access.extract(level, anchor, wanted, simulate);
         }
     }
 }
