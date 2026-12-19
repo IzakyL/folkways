@@ -53,6 +53,17 @@ url = "https://cdn.modrinth.com/data/u6dRKJwZ/versions/dkQWGdoW/jei-1.20.1-fabri
 sha512 = "b6195f000053e138c2952350c927ee1237d440914b0428cfeea10b92c47dffd68162ddc24f4612d7f34d74d475fd4edfb6e01b585b607d16034be37b4b12da5a"
 target = ["client"]
 
+# Create already bundles Forge Config API Port for Shoulder Surfing.
+[mods.shouldersurfing]
+url = "https://cdn.modrinth.com/data/kepjj2sy/versions/O1oYj7cx/ShoulderSurfing-Fabric-1.20.1-5.2.0.jar"
+sha512 = "2d242febcedaa530917aeef657e5ce60792cd2d7bf71d9a57ec9b334aac31792aff00951b913895d6c0ccbeda90dee578148622c233c8a891125112c5c35e1c2"
+target = []
+
+[mods.jecharacters]
+url = "https://cdn.modrinth.com/data/I7k4B65h/versions/6DwOKSTi/jecharacters-1.20.1-fabric-4.6.12.jar"
+sha512 = "6187728791638ac30993929e92def9d6c894a83231a2ac5538552e0df072db3ed61d5fb51778ff12f1b4ae1e09030115d662861164323bc98fb6f5b0bc7e8062"
+target = []
+
 [profile.rts.mods]
 folkways_vanilla = { target = ["server", "client"] }
 
@@ -70,3 +81,9 @@ create = { target = ["server", "client"] }
 [profile.rts-create.mods]
 folkways_vanilla = { target = ["server", "client"] }
 create = { target = ["server", "client"] }
+
+[profile.shoulder.mods]
+shouldersurfing = { target = ["client"] }
+
+[profile.jech.mods]
+jecharacters = { target = ["client"] }

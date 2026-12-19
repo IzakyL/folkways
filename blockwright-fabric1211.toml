@@ -57,6 +57,22 @@ url = "https://cdn.modrinth.com/data/u6dRKJwZ/versions/NLrbFQDk/jei-1.21.1-fabri
 sha512 = "3fc2bc434ef2b0fee3c0a47415c3c0af9e6eb6b38a6a3357d8f8dc4110d3de068e34ae07e9c4120250e905dd1dda8a621db08570a67cda71bb78ec3ba35ae04d"
 target = ["client"]
 
+# Ponder already bundles Forge Config API Port for Shoulder Surfing.
+[mods.shouldersurfing]
+url = "https://cdn.modrinth.com/data/kepjj2sy/versions/d5sfjhdD/ShoulderSurfing-Fabric-1.21.1-5.2.0.jar"
+sha512 = "c28385c500716d9ffd30b79d7baf34543eb9d26b048c18a77f8a3c5131f2181b75e32228969a8bf527c6b54e596ca7576ea04b3a8f5eeab396fb44d2a62eec66"
+target = []
+
+[mods.jecharacters]
+url = "https://cdn.modrinth.com/data/I7k4B65h/versions/FSmEjYyr/jecharacters-1.21.1-fabric-4.5.30.jar"
+sha512 = "2b4d8f82a4c1068848aa47d335f47610b881bb6cf5cd3ca9a7db5dd5d8fd793f9c1650b553e3ada46344e4b8d8dfdeb3db5202960aad72e5788d4cd1c69e3cc9"
+target = []
+
+[mods.pinin]
+from = "jecharacters"
+entry = "META-INF/jars/PinIn-*.jar"
+target = []
+
 [profile.rts.mods]
 folkways_vanilla = { target = ["server", "client"] }
 
@@ -67,3 +83,9 @@ jei = { target = [] }
 [profile.jei.mods]
 jei = { target = ["client"] }
 emi = { target = [] }
+
+[profile.shoulder.mods]
+shouldersurfing = { target = ["client"] }
+
+[profile.jech.mods]
+jecharacters = { target = ["client"] }

@@ -31,5 +31,19 @@ path = "mods/fabric2641/build/libs/folkways-talk-fabric-26.4.1-*.jar"
 url = "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.170.0+26.4.1/fabric-api-0.170.0+26.4.1.jar"
 sha512 = "578441b06a128316751ee0747384d63dafac2d9af04d512ddce71fca07d23c704e457203760b9e35401e448f59962ad1899cd5edc580e1c207190e3f27c5baa9"
 
+[mods.shouldersurfing]
+url = "https://cdn.modrinth.com/data/kepjj2sy/versions/bxggH06Z/ShoulderSurfing-Fabric-26.4.1-5.4.1.jar"
+sha512 = "d588acc7b8c001557786b0ddbfd68d59480ead3c26d85558d36708f7b7ced3958524c7365510086669a7fd7b133c28729bfbaba5e2faed4feef26b70235d0a9e"
+target = []
+
+[mods.forgeconfigapiport]
+url = "https://cdn.modrinth.com/data/ohNO6lps/versions/SzVdWkgY/forgeconfigapiport-v26.4.2-mc26.4.x%2Bfabric.jar"
+sha512 = "547c98ad5a7bce92086c3bc2dff0cea331227fa856edfdc70a44e7ae49de95042c923d59a79d13ab9aa17de022b7d6dee9722b0cae5302ebb33aadfffd59c6a8"
+target = []
+
 [profile.rts.mods]
 folkways_vanilla = { target = ["server", "client"] }
+
+[profile.shoulder.mods]
+shouldersurfing = { target = ["client"] }
+forgeconfigapiport = { target = ["client"] }
