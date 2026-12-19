@@ -1,13 +1,6 @@
-plugins {
-    id "fabric-loom"
-}
-
-ext.gameSources = "neoforge1211"
-ext.fabricApi = "0.116.19+1.21.1"
-ext.overrides = ["WorldData.java", "ItemStacks.java", "NativeIngredients.java"]
-apply from: new File(rootProject.platformRoot, "fabric/core.gradle")
-
-sourceSets.main.java {
-    include "io/github/izakyl/folkways/core/base/net/*.java"
-    exclude "io/github/izakyl/folkways/core/base/net/PlayChannel.java"
+dependencies {
+    api project(":starlarkRuntime")
+    include project(":starlarkRuntime")
+    api("org.apache.maven:maven-artifact:3.9.9") { transitive = false }
+    include "org.apache.maven:maven-artifact:3.9.9"
 }

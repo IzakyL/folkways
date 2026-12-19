@@ -1,6 +1,0 @@
-{
-  "required": true,
-  "package": "io.github.izakyl.folkways.core.shell.mixin",
-  "compatibilityLevel": "JAVA_${javaVersion}",
-  "mixins": ["CompoundContainerAccessor", "ItemDropMixin"]
-}

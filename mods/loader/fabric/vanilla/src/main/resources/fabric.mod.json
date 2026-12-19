@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "folkways_vanilla",
+  "version": "${version}",
+  "name": "Folkways Vanilla",
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "folkways": [
+      "io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.17.3",
+    "minecraft": "${minecraft}",
+    "java": ">=${javaVersion}",
+    "fabric-api": "*",
+    "folkways_core": "${version}"
+  }
+}

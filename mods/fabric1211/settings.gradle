@@ -7,4 +7,5 @@ pluginManagement {
 }
 
 rootProject.name = "folkways-fabric1211"
-include ":core"
+ext.platformDirectory = settingsDir
+apply from: new File(platformDirectory, "../../gradle/modules.gradle")

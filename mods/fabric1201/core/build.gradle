@@ -1,8 +1,6 @@
-plugins {
-    id "fabric-loom"
+dependencies {
+    api project(":starlarkRuntime")
+    include project(":starlarkRuntime")
+    api("org.apache.maven:maven-artifact:3.9.9") { transitive = false }
+    include "org.apache.maven:maven-artifact:3.9.9"
 }
-
-ext.gameSources = "forge1201"
-ext.fabricApi = "0.92.6+1.20.1"
-ext.overrides = ["ItemStacks.java", "NativeIngredients.java"]
-apply from: new File(rootProject.platformRoot, "fabric/core.gradle")

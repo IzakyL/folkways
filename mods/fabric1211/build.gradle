@@ -2,15 +2,5 @@ plugins {
     id "fabric-loom" version "1.11.8" apply false
 }
 
-ext.platformRoot = file("..")
-ext.repositoryDir = file("../..")
-
-apply plugin: "base"
-
-tasks.register("collectJars", Sync) {
-    from { project(":core").tasks.named("remapJar") }
-    into layout.buildDirectory.dir("libs")
-}
-
-tasks.named("check") { dependsOn ":core:check" }
-tasks.named("build") { dependsOn "collectJars" }
+ext.platformName = "fabric1211"
+apply from: "../loader/fabric/platform.gradle"

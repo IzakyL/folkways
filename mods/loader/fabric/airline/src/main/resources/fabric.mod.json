@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "folkways_airline",
+  "version": "${version}",
+  "name": "Folkways Airline",
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "folkways": [
+      "io.github.izakyl.folkways.airline.FolkwaysAirlineMod"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.17.3",
+    "minecraft": "${minecraft}",
+    "java": ">=${javaVersion}",
+    "fabric-api": "*",
+    "folkways_core": "${version}",
+    "folkways_vanilla": "${version}",
+    "create": "*"
+  }
+}

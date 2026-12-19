@@ -15,6 +15,18 @@ options = { guiScale = "1", fullscreen = "false", overrideWidth = "1280", overri
 [mods.folkways_core]
 path = "mods/fabric1201/build/libs/folkways-core-fabric-1.20.1-*.jar"
 
+[mods.folkways_vanilla]
+path = "mods/fabric1201/build/libs/folkways-vanilla-fabric-1.20.1-*.jar"
+
+[mods.folkways_airline]
+path = "mods/fabric1201/build/libs/folkways-airline-fabric-1.20.1-*.jar"
+
+[mods.folkways_assistant]
+path = "mods/fabric1201/build/libs/folkways-assistant-fabric-1.20.1-*.jar"
+
+[mods.folkways_talk]
+path = "mods/fabric1201/build/libs/folkways-talk-fabric-1.20.1-*.jar"
+
 [mods.fabric_api]
 url = "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.92.6+1.20.1/fabric-api-0.92.6+1.20.1.jar"
 sha512 = "2bd2ed0cee22305b7ff49597c103a57c8fbe5f64be54a906796d48b589862626c951ff4cbf5cb1ed764a4d6479d69c3077594e693b7a291240eeea2bb3132b0c"

@@ -1,0 +1,17 @@
+def localJpi = gradle.startParameter.offline && file(
+    "${System.getProperty('user.home')}/.m2/repository/io/github/izakyl/jpi-mini-mc/0.1.2/jpi-mini-mc-0.1.2.jar").isFile()
+repositories {
+    if (localJpi) {
+        mavenLocal { content { includeGroup "io.github.izakyl" } }
+    }
+    exclusiveContent {
+        forRepository { maven { url = "https://jitpack.io" } }
+        filter { includeGroup "com.github.IzakyL.jpi-mini" }
+    }
+}
+def groupId = localJpi ? "io.github.izakyl" : "com.github.IzakyL.jpi-mini"
+dependencies {
+    api project(path: ":core", configuration: "namedElements")
+    implementation("${groupId}:jpi-mini-mc:0.1.2") { transitive = false }
+    include "${groupId}:jpi-mini-mc:0.1.2"
+}

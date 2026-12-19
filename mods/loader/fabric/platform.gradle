@@ -1,0 +1,67 @@
+apply plugin: "base"
+ext.platformRoot = file("..")
+ext.archiveTask = "remapJar"
+apply from: "../../gradle/platforms.gradle"
+
+project(":starlarkRuntime") {
+    layout.buildDirectory = rootProject.layout.buildDirectory.dir("starlarkRuntime")
+}
+
+configure(platformMods) {
+    apply plugin: "java-library"
+    apply plugin: "fabric-loom"
+    ext.modName = "folkways-${name}"
+    ext.loaderName = "fabric"
+    // These Minecraft classes have extra constructors or fields on Forge and NeoForge.
+    if (name == "core") {
+        ext.platformOverrides = ["io/github/izakyl/folkways/core/item/api/ItemStacks.java"]
+        if (minecraft_version == "1.21.1") {
+            platformOverrides.add("io/github/izakyl/folkways/core/base/persist/WorldData.java")
+        }
+    }
+    apply from: rootProject.file("../../gradle/shared-mod.gradle")
+
+    if (minecraft_version == "1.20.1") {
+        apply from: rootProject.file("../minecraft/1.20.1/resources.gradle")
+    } else {
+        sourceSets.main.resources.srcDir new File(rootProject.platformRoot, "common/${name}/src/main/resources")
+    }
+
+    repositories {
+        maven {
+            url = "https://maven.neoforged.net/releases/"
+            content {
+                includeGroup "org.apache.maven"
+                includeGroup "com.google.code.findbugs"
+            }
+        }
+    }
+    dependencies {
+        minecraft "com.mojang:minecraft:${minecraft_version}"
+        mappings loom.officialMojangMappings()
+        modImplementation "net.fabricmc:fabric-loader:0.17.3"
+        modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api}"
+        compileOnly "com.google.code.findbugs:jsr305:3.0.2"
+        testImplementation fileTree(dir: new File(gradle.gradleHomeDir, "lib"),
+            include: ["junit-4.*.jar", "hamcrest-core-*.jar"])
+    }
+
+    // The same synchronized Fabric dependencies are used at compile time and by Blockwright.
+    def manifest = new File(rootProject.repositoryDir, ".blockwright/fabric/${minecraft_version}/mods.json")
+    if (manifest.isFile()) {
+        def mods = new groovy.json.JsonSlurper().parse(manifest)
+        mods.each { id, paths ->
+            if (id != "fabric_api" && !id.startsWith("folkways_")) {
+                dependencies.add("modCompileOnly", files(paths))
+            }
+        }
+    }
+
+    processResources {
+        def metadata = [version: project.version, minecraft: project.minecraft_version, javaVersion: project.java_release]
+        inputs.properties(metadata)
+        filesMatching(["fabric.mod.json", "folkways-fabric.mixins.json"]) {
+            expand metadata
+        }
+    }
+}
