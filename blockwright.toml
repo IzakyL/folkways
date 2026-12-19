@@ -527,6 +527,22 @@ folkways_vanilla = { target = ["server", "client"] }
 folkways_vanilla = { target = ["server", "client"] }
 create = { target = ["server", "client"] }
 
+# Shared client compatibility scenarios. Exercise each recipe browser on its own.
+[profile.emi.mods]
+emi = { target = ["client"] }
+jei = { target = [] }
+
+[profile.jei.mods]
+emi = { target = [] }
+jei = { target = ["client"] }
+
+[profile.golems.mods]
+modulargolems = { target = ["server", "client"] }
+l2library = { target = ["server", "client"] }
+
+[profile.create.mods]
+create = { target = ["server", "client"] }
+
 # The e2e pair with Shoulder Surfing Reloaded on the client, for the book's aim under its camera.
 [profile.shoulder.mods]
 shouldersurfing = { target = ["client"] }
