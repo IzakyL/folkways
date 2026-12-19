@@ -60,6 +60,7 @@ configure(platformMods) { mod ->
     }
     if (name == "airline") {
         ext.platformOverrides = ["io/github/izakyl/folkways/airline/TowerLifecycle.java"]
+        if (modern) platformOverrides.add("io/github/izakyl/folkways/airline/MapVertices.java")
     }
     if (name == "vanilla") {
         if (!modern) apply from: rootProject.file("../loader/fabric/cookery-scenes.gradle")
