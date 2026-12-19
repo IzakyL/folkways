@@ -33,8 +33,8 @@ def run(target, launcher):
     if 'eula=true' not in (base / 'eula.txt').read_text().splitlines():
         raise ValueError("Use a test server with an accepted Minecraft EULA")
     jars = list((Path('mods') / target / 'build/kilt/libs').glob('folkways-*.jar'))
-    if len(jars) != 5:
-        raise ValueError("Build all five test jars first")
+    if len(jars) != 6:
+        raise ValueError("Build all five test jars and the Starlark runtime first")
     with tempfile.TemporaryDirectory(prefix='folkways-kilt-') as directory:
         work = Path(directory)
         shutil.copy2(launcher, work)
@@ -67,9 +67,12 @@ def run(target, launcher):
         ready = False
         passed = False
         registered = False
+        budget_failures = []
         try:
             for line in process.stdout:
                 print(line, end='', flush=True)
+                if 'Script exceeded its cumulative JVM allocation limit' in line:
+                    budget_failures.append(line.strip())
                 if 'Done (' in line and 'For help' in line and not ready:
                     ready = True
                     commands = ['forceload add 0 0', 'help folkways']
@@ -93,6 +96,8 @@ def run(target, launcher):
             if process.poll() is None:
                 process.terminate()
             process.wait(timeout=30)
+        if budget_failures:
+            raise RuntimeError('\n'.join(budget_failures))
         if process.returncode or not ready or not registered or not passed:
             raise RuntimeError(f'{target} Kilt smoke failed, server exit {process.returncode}')
 

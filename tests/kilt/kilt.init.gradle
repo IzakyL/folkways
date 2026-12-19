@@ -9,6 +9,20 @@ gradle.projectsEvaluated {
         throw new GradleException("Select -p mods/forge1201 or -p mods/neoforge1211 for Kilt")
     }
     def core = root.project(":core")
+    // Starlark contains no Minecraft references. Loading it directly avoids
+    // Kilt rewriting Method.getName during Starlark's annotation discovery.
+    // Keep the instrumented interpreter and all its allocation checks.
+    def runtime = root.project(":starlarkRuntime")
+    core.configurations.jarJar.dependencies.removeAll { it.name == runtime.name }
+    def library = runtime.tasks.named("jar", Jar) {
+        manifest.attributes.remove("FMLModType")
+        from(new File(root.repositoryDir, "tests/kilt/fabric.mod.json")) {
+            expand(version: runtime.version)
+        }
+    }
+    root.tasks.named("collectJars") {
+        from(library)
+    }
     def base = core.tasks.named("compileJava", JavaCompile)
     // Porting Lib adds these fields at runtime. The native Mixin processor
     // cannot validate them against a plain Minecraft compile classpath.
