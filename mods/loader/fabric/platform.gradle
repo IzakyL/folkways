@@ -79,9 +79,17 @@ configure(platformMods) { mod ->
     if (manifest.isFile()) {
         def mods = new groovy.json.JsonSlurper().parse(manifest)
         mods.each { id, paths ->
+            if (minecraft_version == "1.21.1" && id in ["ponder", "sophisticatedcore"]) {
+                mod.dependencies.add("modCompileOnly", zipTree(mod.files(paths).singleFile).matching {
+                    include "META-INF/jars/forgeconfigapiport-*.jar", "META-INF/jars/transfer-*.jar", "META-INF/jars/core-*.jar"
+                })
+            }
             if (id == "create" && minecraft_version == "1.20.1") {
                 mod.ext.createBundle = mod.files(paths)
                 mod.apply from: rootProject.file("../loader/fabric/create.gradle")
+            } else if (minecraft_version == "1.20.1" && id == "geckolib") {
+                mod.ext.geckolibBundle = mod.files(paths)
+                mod.apply from: rootProject.file("../loader/fabric/geckolib.gradle")
             } else if (!modern && id == "ldlib2") {
                 mod.ext.ldlibBundle = mod.files(paths)
                 mod.apply from: rootProject.file("../loader/fabric/ldlib.gradle")
@@ -99,7 +107,11 @@ configure(platformMods) { mod ->
             expand metadata
         }
         // Loom also parses the input descriptors, so keep them valid before expansion.
-        if (mod.name == "core" && !modern) {
+        if (mod.name == "core") {
+            def missing = mod.absentIntegrations
+            inputs.property("missingIntegrations", missing.sort())
+            if ("kaleidoscope_cookery" in missing) exclude "folkways_core.cookery.mixins.json"
+            if ("chiselsandbits" in missing) exclude "folkways-chiselsandbits-fabric.mixins.json"
             doLast {
                 def update = { name, configure ->
                     def file = new File(destinationDir, name)
@@ -107,13 +119,44 @@ configure(platformMods) { mod ->
                     configure(descriptor)
                     file.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(descriptor)) + "\n", "UTF-8")
                 }
-                update("folkways-world-fabric.mixins.json") {
-                    it.mixins.addAll(["EntityUpgradeMixin", "BlockEntityUpgradeMixin"])
-                }
-                if (mod.minecraft_version == "1.20.1") {
-                    update("fabric.mod.json") {
-                        it.entrypoints.client.add("io.github.izakyl.folkways.core.front.api.ui.GlyphReload")
+                if (!modern) {
+                    update("folkways-world-fabric.mixins.json") {
+                        it.mixins.addAll(["EntityUpgradeMixin", "BlockEntityUpgradeMixin"])
                     }
+                }
+                update("folkways-fabric.mixins.json") {
+                    if (!missing.contains("accessories")) {
+                        it.mixins.addAll(["AccessoriesResidentSlotsMixin", "AccessoriesHolderAccessor"])
+                    }
+                    if (!missing.contains("storagedrawers")) {
+                        it.mixins.addAll(["DrawerControllerAccessor", "DrawerSlotAccessor"])
+                    }
+                }
+                update("fabric.mod.json") {
+                    def shell = "io.github.izakyl.folkways.core.shell"
+                    def hooks = []
+                    if ("emi" in missing) it.entrypoints.remove("emi")
+                    if (!missing.contains("accessories")) {
+                        it.entrypoints.folkways_accessories = ["${shell}.accessories.AccessoriesIntegration::install"]
+                    }
+                    if (!missing.contains("storagedrawers")) {
+                        it.entrypoints.folkways_storagedrawers = ["${shell}.storage.drawers.DrawersIntegration::install"]
+                    }
+                    if (!missing.contains("chiselsandbits")) {
+                        it.mixins.add("folkways-chiselsandbits-fabric.mixins.json")
+                        hooks.add("${shell}.chiselsandbits.CandBIntegration::install")
+                    }
+                    if (!missing.contains("kaleidoscope_cookery")) {
+                        it.mixins.add("folkways_core.cookery.mixins.json")
+                        hooks.add("${shell}.cookery.FabricCookery")
+                    }
+                    if (!missing.contains("ae2")) hooks.add("${shell}.ae2.FabricNetworks")
+                    if (!missing.contains("refinedstorage")) hooks.add("${shell}.rs2.FabricNetworks")
+                    if (mod.minecraft_version == "1.20.1") {
+                        it.entrypoints.client.add("io.github.izakyl.folkways.core.front.api.ui.GlyphReload")
+                        hooks.add("${shell}.structure.FabricFrames")
+                    }
+                    if (hooks) it.entrypoints.folkways = hooks
                 }
             }
         }

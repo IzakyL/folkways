@@ -1,5 +1,6 @@
 """Production Java sources compiled together for a selected platform."""
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -41,6 +42,11 @@ def java_sources(ref=None, platform="neoforge1211"):
         paths = (Path(line) for line in listing.splitlines() if line.endswith(".java"))
     else:
         paths = (path for root in roots for path in Path(root).glob("*/src/main/java/**/*.java"))
+    omitted = ()
+    if not ref and platform not in ("neoforge1211", "forge1201"):
+        integrations = json.loads(Path("gradle/integrations.json").read_text())
+        omitted = tuple("io/github/izakyl/folkways/" + path for integration in integrations.values()
+                        if platform not in integration["ports"] for path in integration["paths"])
     sources = {}
     for path in paths:
         root = module_root(path)
@@ -48,6 +54,9 @@ def java_sources(ref=None, platform="neoforge1211"):
             continue
         relative = path.relative_to(root)
         if relative.parts[1:4] != ("src", "main", "java"):
+            continue
+        package = Path(*relative.parts[4:]).as_posix()
+        if package.startswith(omitted) and "/upgrade/" not in package:
             continue
         logical = Path("mods", relative)
         if logical in sources:

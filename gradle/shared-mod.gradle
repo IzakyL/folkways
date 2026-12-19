@@ -46,8 +46,18 @@ def originalRoot = { root ->
     }
     return root
 }
+// The two original builds select their own integrations through their existing layers.
+// Keep save upgrades even when the third-party mod has no release for this port.
+def target = rootProject.platformName
+def integrations = new groovy.json.JsonSlurper().parse(new File(rootProject.repositoryDir, "gradle/integrations.json"))
+def absent = target in ["neoforge1211", "forge1201"] ? [:] :
+    integrations.findAll { id, integration -> !integration.ports.contains(target) }
+ext.absentIntegrations = absent.keySet() as Set
+def omitted = absent.values().collectMany { it.paths }.collect { "io/github/izakyl/folkways/" + it }
+def unavailable = { path -> !path.contains("/upgrade/") && omitted.any { path.startsWith(it) } }
 sourceSets {
     main.java.setSrcDirs(roots.collect { new File(it, "main/java") })
+    if (omitted) main.java.exclude { !it.directory && unavailable(it.path) }
     test.java.setSrcDirs(roots.collect { new File(it, "test/java") })
     test.resources.srcDir new File(mods, "common/${project.name}/src/test/resources")
     def resources = ["minecraft/${game}", "loader/${loader}"]
@@ -106,6 +116,7 @@ def verifySources = tasks.register("checkModuleSources") {
                 throw new GradleException("${project.path} ${sourceSet} overrides do not match overlapping sources. " +
                     "Undeclared ${duplicates - allowed}, unused ${allowed - duplicates}")
             }
+            if (sourceSet == "main") selected.keySet().removeAll { unavailable(it) }
             def expected = selected.values() as Set
             def actual = tasks.named(compiler).get().source.files
             if (actual != expected) {

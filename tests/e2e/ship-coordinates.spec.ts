@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "@playwright/test";
 import { defineTask, javaTask, tick, world } from "@izakyl/blockwright-minecraft";
 import { withServer } from "../shared/harness/server";
-import { isForge } from "../shared/harness/platform";
+import { is1201 } from "../shared/harness/platform";
 import { moveShip } from "../platforms/vs2";
 
 const create = defineTask({
@@ -69,7 +69,7 @@ return "";
 });
 
 test("Valkyrien Skies frame identity survives translation and rotation", async () => {
-  test.skip(!isForge(), "This fixture creates and teleports a Valkyrien Skies 2 ship.");
+  test.skip(!is1201(), "This fixture creates and teleports a Valkyrien Skies 2 ship.");
   await withServer("frames", { forge: "vs2" }, async server => {
     await world.command(server, "forceload add 0 0");
     await tick.sprint(server, 5);

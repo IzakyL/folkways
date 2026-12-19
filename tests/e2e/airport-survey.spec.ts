@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "@playwright/test";
 import { defineTask, javaTask, tick, world } from "@izakyl/blockwright-minecraft";
 import { withServer } from "../shared/harness/server";
-import { isForge } from "../shared/harness/platform";
+import { is1201 } from "../shared/harness/platform";
 import { moveShip } from "../platforms/vs2";
 
 const imports = [
@@ -105,8 +105,8 @@ return "";
 
 for (const moving of [false, true]) {
   test(`airport survey and removal on ${moving ? "a Valkyrien Skies ship" : "the ground"}`, async () => {
-    test.skip(moving && !isForge(), "This fixture creates and teleports a Valkyrien Skies 2 ship.");
-    const profiles = { forge: moving ? "airline_vs2" : "airline", neoforge: "airline" };
+    test.skip(moving && !is1201(), "This fixture creates and teleports a Valkyrien Skies 2 ship.");
+    const profiles = { forge: moving ? "airline_vs2" : "airline", neoforge: moving ? "airline_vs2" : "airline" };
     await withServer("airline", profiles, async server => {
       await world.command(server, [
         "forceload add 0 0",
