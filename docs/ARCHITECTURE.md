@@ -21,9 +21,10 @@ Each project composes four source directories under `mods/`. Keep saves separate
 | `loader/<loader>/<module>` | Registration, event dispatch, networking and loader-specific hooks |
 | `<platform>/<module>` | Dependencies, metadata and exceptions specific to one game and loader combination |
 
-The 1.20.1 and 1.21.1 targets compile their source trees directly. For NeoForge 26.1.2 the included
-Stonecutter build processes the common, 1.21.1 Minecraft and NeoForge source trees in a separate build directory.
-The 26.1.2 adapters supply changed implementations. Use Stonecutter for mechanical name changes only.
+Minecraft 1.20.1 and 1.21.1 use their source trees directly. Fabric 1.21.11, Fabric 26.4.1 and NeoForge 26.1.2
+use Stonecutter to preprocess shared code, the 1.21.1 game adapters and the selected loader in a separate build
+directory. The two newer Fabric ports also reuse the Fabric 1.21.1 adapters and the game adapters in
+`minecraft/26.1.2`. Use Stonecutter for mechanical API changes and small adapters for changes in behavior.
 Declare each overlapping Java path in the module's `platformOverrides`. The last matching layer wins.
 `checkSourceLayout` compares the compiler inputs with the full original source trees and rejects missing
 files and undeclared or stale overrides. Keep the planner, orders and resident behavior shared.
@@ -32,8 +33,9 @@ Shared play packets define field order and limits with `PacketCodec` and `Packet
 Each platform supplies `NativeFields` for version-specific formats such as text components and NBT.
 `PlayChannel` connects shared handlers to the loader and schedules their work on the game thread.
 
-Shared settings declare the config paths, defaults and validation rules once. Each loader builds and registers
-its native spec through its own config class. Mixins with matching injection points can share their Java source
+Shared settings declare config paths, defaults and validation rules once. Forge and NeoForge register native specs.
+Fabric stores one JSON file per settings class under `config/folkways/`.
+Mixins with matching injection points can share their Java source
 and configuration lists. Forge adds its reference map and Java compatibility level when packaging these lists.
 
 ## Three foundations

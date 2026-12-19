@@ -40,7 +40,8 @@ Folkways 是面向 **NeoForge 1.21.1** 和 **Forge 1.20.1** 的殖民地模组�
 
 Forge 1.20.1 和 NeoForge 1.21.1 各构建五个模组，产物为 `folkways-<模块名>-*.jar`。
 各目标共享 `mods/common/` 中的玩法，并组合[游戏版本和加载器适配](ARCHITECTURE.zh-CN.md)。
-Fabric 1.20.1、Fabric 1.21.1 和 NeoForge 26.1.2 尚在移植，暂无可玩构建。
+Fabric 1.20.1、1.21.1、1.21.11、26.4.1 和 NeoForge 26.1.2 尚在移植。
+这五个目标均未通过编译，暂无可玩构建。
 所有扩展都需要 Core，Airline 还需要 Vanilla。
 
 | 模组               | 模块名           | 额外依赖                                          | 作用                                                                                       |

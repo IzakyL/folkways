@@ -52,7 +52,8 @@ versions. Back up your world before trying a nightly build.
 
 Forge 1.20.1 and NeoForge 1.21.1 each build five mods as `folkways-<module>-*.jar`.
 All targets share gameplay in `mods/common/` and select [game and loader adapters](docs/ARCHITECTURE.md).
-The Fabric 1.20.1, Fabric 1.21.1 and NeoForge 26.1.2 ports are incomplete and have no playable builds.
+NeoForge 26.1.2 and Fabric versions 1.20.1, 1.21.1, 1.21.11 and 26.4.1 are still in development.
+All five ports currently fail compilation and have no playable builds.
 Every extension requires Core. Airline also requires Vanilla.
 
 | Mod                | Module           | Also requires                                   | What it does                                                                                                                                                   |

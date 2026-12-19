@@ -11,10 +11,15 @@ code in `mods/<platform>/<module>/`. All targets use the same five modules and S
 Do not edit Stonecutter outputs under `gradle/stonecutter/build/`. Declare each source replacement explicitly in
 `platformOverrides`. See the [architecture](docs/ARCHITECTURE.md) and [build checks](docs/CONTRIBUTING.md).
 The root build targets NeoForge 1.21.1. Check shared changes with `./gradlew --offline check` and
-`./gradlew --offline -p mods/forge1201 check`. Use `checkSourceLayout` for the three in-progress ports.
-Keep shared module and build rules in `gradle/`.
+`./gradlew --offline -p mods/forge1201 check`. The five incomplete ports are `fabric1201`, `fabric1211`,
+`fabric12111`, `fabric2641` and `neoforge2612`. Follow the [setup commands](docs/CONTRIBUTING.md#development-setup)
+to sync Fabric dependencies and run `checkSourceLayout processResources` with JDK 25 and the loader wrapper
+(`mods/loader/fabric/gradlew` or `mods/neoforge2612/gradlew`). All five still fail full compilation.
 
-Write shared Playwright scenarios in `tests/e2e` and keep platform-specific probes in `tests/platforms`.
+All seven Playwright projects collect the same specs in `tests/e2e`. Keep platform-specific probes in
+`tests/platforms`. Select a working target with `npm run test:e2e -- --project=neoforge1211` or
+`--project=forge1201`. Missing integration profiles must fail visibly.
+
 GameTests and their resources live in `tests/gametest/<suite>/`, with shared fixtures in `tests/gametest/fixtures/`.
 Locale catalogs live in `mods/common/*/src/main/resources/assets/*/lang/`. The root `README.md` is the only
 documentation page outside `docs/`. Its Chinese counterpart is `docs/README.zh-CN.md`.

@@ -41,24 +41,32 @@ CI 运行在 Linux x64 上。[Blockwright](https://github.com/IzakyL/blockwright
 也可以使用支持 Forge 的 Blockwright CLI 运行 `blockwright mods sync --config blockwright-forge.toml` 生成清单。
 
 按[源码分层说明](ARCHITECTURE.zh-CN.md)选择目录。共享代码兼容 Java 17，修改后运行下文两套完整构建。
-移植中的目标用 JDK 21 分别检查，将 `JAVA25_HOME` 指向 JDK 25。首次运行去掉 `--offline` 下载插件。
+准备七个目标的测试环境时，参照 Blockwright 的 `CONTRIBUTING.md` 中的 “Versioned development agents”，
+在该仓库依次执行 `npm run build:native`、`npm run build:agents -- --all` 和 `npm run build:dev`。
+将 `BLOCKWRIGHT_ROOT` 指向该工作区，每次构建 SDK 后在 Folkways 中
+执行 `npm run setup:sdk`，将开发包部署到当前工作区的 `tests/node_modules`。
+
+将 `JAVA17_HOME`、`JAVA21_HOME` 和 `JAVA25_HOME` 分别指向 Minecraft 1.20.1、1.21.x 和 26.x 所用的 JDK。
+根目录 wrapper 使用 JDK 21，保持 `JAVA_HOME` 指向该版本。Fabric 和 NeoForge 26 的 wrapper 使用 JDK 25。
+首次运行去掉 `--offline` 下载依赖。修改 Fabric 清单后重新同步。
 
 ```sh
 ./gradlew --offline -p gradle/stonecutter check
-./gradlew --offline -p mods/fabric1201 checkSourceLayout processResources
-./gradlew --offline -p mods/fabric1211 checkSourceLayout processResources
+for target in fabric1201 fabric1211 fabric12111 fabric2641; do
+  node tests/shared/blockwright-cli.mjs mods sync --config "blockwright-$target.toml"
+  JAVA_HOME="$JAVA25_HOME" mods/loader/fabric/gradlew --offline -p "mods/$target" checkSourceLayout processResources
+done
 JAVA_HOME="$JAVA25_HOME" mods/neoforge2612/gradlew --offline -p mods/neoforge2612 checkSourceLayout processResources
 ```
 
-这些任务检查源码选择、预处理和资源打包。使用相同包装器和平台目录运行 `check collectJars` 才会进行完整构建。
-Fabric 仍需接入 LDLib2、机械动力等原生联动。NeoForge 26 仍需适配游戏 API 与联动。
-三个目标目前均未通过完整编译。请勿缩减源码范围或发布未完成的产物。
+这些任务检查源码选择、预处理和资源打包。将 `checkSourceLayout processResources` 换成 `check collectJars`
+可运行完整构建。上述五个目标均未通过完整编译。请勿缩减源码范围或发布未完成的产物。
 
-双版本联测前，按支持 Forge 的 Blockwright 仓库中 CONTRIBUTING.md 的说明构建开发包。将 `BLOCKWRIGHT_ROOT` 指向该工作区，
-每次重新构建 SDK 后运行 `npm run setup:sdk`，只在当前工作区的 `tests/node_modules` 部署开发包。
-将 `JAVA17_HOME` 和 `JAVA21_HOME` 分别指向两个游戏 JDK。接受 Minecraft EULA 后，在无显示器的 Linux 上运行
-`xvfb-run -a npm run test:e2e`。Playwright 默认一次只启动一组游戏。追加 `-- --project=forge1201`
-或 `-- --project=neoforge1211` 可选择单个平台，追加 `-- 用例文件名` 可在两端跑同一用例。请分开使用存档。
+七个 Playwright 项目共用同一套用例。运行 `npm run test:e2e -- --list` 可检查用例收集结果。
+接受 Minecraft EULA 后，在无显示器的 Linux 上运行 `xvfb-run -a npm run test:e2e -- --project=neoforge1211`。
+测试 Forge 时使用 `--project=forge1201`，也可以同时传入两个项目参数和用例文件名，在两端运行同一用例。
+请分开使用存档。Fabric 26.4.1 需要 Vulkan。省略项目参数会包含上述五个移植中的目标。这些目标的 Blockwright 清单尚未定义联动配置，
+请求缺失的 profile 会在启动时报错。
 
 在 `tests/e2e` 中只写一份场景和断言，使用共享的双端或独立服务端启动工具。API 差异放在 `tests/platforms`。
 仅在缺少 VS2、Forge 库存命令等特有功能时注明原因并跳过对应场景。`npm run test:sable` 还会在 Sable 上运行共享场景的船上版本。
