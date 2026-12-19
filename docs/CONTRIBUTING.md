@@ -72,8 +72,9 @@ do not publish their artifacts.
 Playwright collects the same specs for all seven projects. Run `npm run test:e2e -- --list` to check discovery.
 After accepting the Minecraft EULA, run `xvfb-run -a npm run test:e2e -- --project=neoforge1211` on headless
 Linux. Use `--project=forge1201` for Forge or pass both project flags and a spec filename for the same case on
-both. Keep separate worlds. Fabric 26.4.1 needs Vulkan. Without a project flag the run includes all five incomplete ports above. Their
-Blockwright manifests currently have no integration profiles. Requesting a missing profile fails at launch.
+both. Keep separate worlds. Fabric 26.4.1 needs Vulkan. Without a project flag the run includes all five
+incomplete ports above. The Fabric manifests define isolated recipe browser profiles where a compatible
+artifact exists. Requesting a missing profile fails at launch.
 
 Write one scenario and one set of assertions in `tests/e2e`. Use the shared pair or dedicated-server harness.
 Keep API differences in `tests/platforms`. Explicitly identify absent features such as VS2 or Forge stock commands

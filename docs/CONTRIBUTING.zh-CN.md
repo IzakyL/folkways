@@ -65,8 +65,8 @@ JAVA_HOME="$JAVA25_HOME" mods/neoforge2612/gradlew --offline -p mods/neoforge261
 七个 Playwright 项目共用同一套用例。运行 `npm run test:e2e -- --list` 可检查用例收集结果。
 接受 Minecraft EULA 后，在无显示器的 Linux 上运行 `xvfb-run -a npm run test:e2e -- --project=neoforge1211`。
 测试 Forge 时使用 `--project=forge1201`，也可以同时传入两个项目参数和用例文件名，在两端运行同一用例。
-请分开使用存档。Fabric 26.4.1 需要 Vulkan。省略项目参数会包含上述五个移植中的目标。这些目标的 Blockwright 清单尚未定义联动配置，
-请求缺失的 profile 会在启动时报错。
+请分开使用存档。Fabric 26.4.1 需要 Vulkan。省略项目参数会包含上述五个移植中的目标。
+有兼容版本的配方浏览器在 Fabric 清单中各有独立的测试配置。请求缺失的 profile 会在启动时报错。
 
 在 `tests/e2e` 中只写一份场景和断言，使用共享的双端或独立服务端启动工具。API 差异放在 `tests/platforms`。
 仅在缺少 VS2、Forge 库存命令等特有功能时注明原因并跳过对应场景。`npm run test:sable` 还会在 Sable 上运行共享场景的船上版本。

@@ -44,6 +44,7 @@ url = "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-
 sha512 = "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7"
 
 [mods.emi]
+target = ["client"]
 url = "https://cdn.modrinth.com/data/fRiHVvU7/versions/YbXDHf8W/emi-1.1.24%2B1.20.1%2Bfabric.jar"
 sha512 = "2e1fbbbb961a90f525f6938361288505d5928b9a54e7e932afa7de63aeb1962f6a04b77540729922ee48a425d01bbe8c00d1a18ce6cd766dfa513b6ed0cf1f1b"
 
@@ -51,3 +52,21 @@ sha512 = "2e1fbbbb961a90f525f6938361288505d5928b9a54e7e932afa7de63aeb1962f6a04b7
 url = "https://cdn.modrinth.com/data/u6dRKJwZ/versions/dkQWGdoW/jei-1.20.1-fabric-15.40.0.176.jar"
 sha512 = "b6195f000053e138c2952350c927ee1237d440914b0428cfeea10b92c47dffd68162ddc24f4612d7f34d74d475fd4edfb6e01b585b607d16034be37b4b12da5a"
 target = ["client"]
+
+[profile.rts.mods]
+folkways_vanilla = { target = ["server", "client"] }
+
+[profile.emi.mods]
+emi = { target = ["client"] }
+jei = { target = [] }
+
+[profile.jei.mods]
+jei = { target = ["client"] }
+emi = { target = [] }
+
+[profile.create.mods]
+create = { target = ["server", "client"] }
+
+[profile.rts-create.mods]
+folkways_vanilla = { target = ["server", "client"] }
+create = { target = ["server", "client"] }

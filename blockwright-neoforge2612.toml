@@ -29,3 +29,6 @@ path = "mods/neoforge2612/build/libs/folkways-airline-neoforge-26.1.2-*.jar"
 
 [mods.ldlib2]
 path = "mods/neoforge2612/build/deps/ldlib2-*.jar"
+
+[profile.rts.mods]
+folkways_vanilla = { target = ["server", "client"] }
