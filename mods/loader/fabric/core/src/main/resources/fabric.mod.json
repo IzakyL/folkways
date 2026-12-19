@@ -7,7 +7,7 @@
   "environment": "*",
   "entrypoints": {
     "client": [
-      "io.github.izakyl.folkways.core.command.client.RtsClient"
+      "io.github.izakyl.folkways.core.command.client.RtsClient"${glyphReload}
     ],
     "emi": [
       "io.github.izakyl.folkways.core.front.client.FolkwaysEmiPlugin"

@@ -1,7 +1,6 @@
 package io.github.izakyl.folkways.core.front.api.ui;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
@@ -9,23 +8,16 @@ import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
 
 // 1.20.1 has no GUI sprite atlas. Render the same PNGs as individual textures.
-@Mod.EventBusSubscriber(modid = FolkwaysCoreMod.ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class UiGlyphs {
     private static final Map<ResourceLocation, Optional<Size>> SIZES = new HashMap<>();
 
     private UiGlyphs() {
     }
 
-    @SubscribeEvent
-    public static void reload(RegisterClientReloadListenersEvent event) {
-        event.registerReloadListener((ResourceManagerReloadListener) manager -> SIZES.clear());
+    public static void clearSizes() {
+        SIZES.clear();
     }
 
     record Size(int width, int height) {

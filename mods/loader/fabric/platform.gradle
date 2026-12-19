@@ -90,6 +90,8 @@ configure(platformMods) { mod ->
                         loader: loaderVersion, javaVersion: project.java_release]
         // Modern versions replaced raw CompoundTag entity I/O with ValueInput and ValueOutput.
         metadata.rawHooks = modern ? "" : ', "EntityUpgradeMixin", "BlockEntityUpgradeMixin"'
+        metadata.glyphReload = minecraft_version == "1.20.1" ?
+            ', "io.github.izakyl.folkways.core.front.api.ui.GlyphReload"' : ""
         inputs.properties(metadata)
         filesMatching(["fabric.mod.json", "folkways*fabric.mixins.json"]) {
             expand metadata
