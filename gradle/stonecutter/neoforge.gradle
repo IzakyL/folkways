@@ -70,6 +70,13 @@ stonecutter.replacements.regex(true) { rule ->
         "CardRender.drawItem(poseStack, buffers, stack);")
 }
 
+// Both directions now require a handler, including configuration payloads.
+def payloadHandlers = [
+    "Order.TYPE, Order.STREAM_CODEC, VocationOrder::received)":
+        "Order.TYPE, Order.STREAM_CODEC, VocationOrder::received, VocationOrder::received)",
+    "registrar.playBidirectional(type, codec, handler)": "registrar.playBidirectional(type, codec, handler, handler)"
+]
+
 // NeoForge rejects subscriptions to the abstract base event. The shared
 // overlay handler listens at two stages, the remaining listeners at one.
 def stageListeners = [
@@ -86,7 +93,7 @@ def stageListeners = [
 
     private static void onRenderLevel(RenderLevelStageEvent event) {"""
 ]
-stageListeners.each { original, mapped ->
+(stageListeners + payloadHandlers).each { original, mapped ->
     stonecutter.replacements.regex(true) { rule ->
         rule.replace(java.util.regex.Pattern.quote(original), mapped)
     }

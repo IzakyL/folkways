@@ -11,6 +11,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.handling.IPayloadHandler;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 /** Play handlers run on the game thread, with the sending player resolved by the loader. */
@@ -47,12 +48,13 @@ public final class PlayChannel {
     /** Use the same payload in both directions and reply on the requesting connection. */
     public <T extends PlayPayload> void bidirectional(PlayPayload.Type<T> type, PacketCodec<FriendlyByteBuf, T> codec,
             BiFunction<T, ServerPlayer, T> server, Consumer<T> client) {
-        registrar.playBidirectional(type, codec, (packet, context) -> context.enqueueWork(() -> {
+        IPayloadHandler<T> handler = (packet, context) -> context.enqueueWork(() -> {
             if (context.player() instanceof ServerPlayer player) {
                 context.reply(server.apply(packet, player));
             } else {
                 client.accept(packet);
             }
-        }));
+        });
+        registrar.playBidirectional(type, codec, handler);
     }
 }
