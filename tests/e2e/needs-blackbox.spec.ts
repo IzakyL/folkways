@@ -55,7 +55,7 @@ for (const stage of twins()) test(stage.title("a resident eats out of his own pa
     const origin = { x: Math.round(grounded.pos.x) + 4, y: Math.round(grounded.pos.y), z: Math.round(grounded.pos.z) + 4 };
     await stage.lay(server, foundingBox(origin));
     const founding = await foundColonyFast(server, client, playerName, {
-      origin, residentCount: RESIDENT_COUNT, stage,
+      origin, residentCount: RESIDENT_COUNT, stage, withBeds: true,
     });
     const beds = founding.bedFeet;
 

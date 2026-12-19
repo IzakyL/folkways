@@ -112,7 +112,7 @@ test("one resident walks about a small colony at work, card up, while cycling th
       y: Math.round(grounded.pos.y),
       z: Math.round(grounded.pos.z) + 4,
     };
-    const founding = await foundColonyFast(server, client, playerName, { origin, residentCount: 1, creativeAdmission: true });
+    const founding = await foundColonyFast(server, client, playerName, { origin, residentCount: 1 });
     const colony_id = String(founding.evidence.colonyId);
     run.note("colony", { origin, colony_id, residents: founding.residents });
     await clearWalls(server, origin);

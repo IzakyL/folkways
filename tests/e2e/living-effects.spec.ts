@@ -30,7 +30,7 @@ for (const stage of twins()) test(stage.title("residents use idle activities and
     await stage.lay(server, box);
     const at = (x: number, y: number, z: number) => commandPos(stage.at({ x, y, z }));
     await tryCommand(server, `fill ${at(box.min.x, origin.y - 1, box.min.z)} ${at(box.max.x, origin.y - 1, box.max.z)} minecraft:stone`);
-    await foundColonyFast(server, client, player.name, { origin, residentCount: 2, stage });
+    await foundColonyFast(server, client, player.name, { origin, residentCount: 2, stage, withBeds: true });
     // Complete a survey before building, so the test exercises the periodic refresh of command changes.
     await tick.sprint(server, 100);
     const residents = await world.entities(server, { dimension: "minecraft:overworld", types: ["folkways_vanilla:resident"], limit: 10 });

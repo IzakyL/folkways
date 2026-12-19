@@ -193,7 +193,7 @@ async function stageLine(pair: PromoPair, run: ReturnType<typeof take>) {
   const origin: Vec = {
     x: Math.round(grounded.pos.x) + 4, y: Math.round(grounded.pos.y), z: Math.round(grounded.pos.z) + 4,
   };
-  const founding = await foundColonyFast(server, client, playerName, { origin, residentCount: RESIDENTS, creativeAdmission: true });
+  const founding = await foundColonyFast(server, client, playerName, { origin, residentCount: RESIDENTS });
   run.note("colony", { origin, residents: founding.residents, colonyId: founding.evidence.colonyId });
   const crew = await residents(server);
   expect(crew).toHaveLength(RESIDENTS);

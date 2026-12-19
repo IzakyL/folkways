@@ -124,20 +124,11 @@ export type FoundingResult = {
   evidence: any;
 };
 
-export async function foundColonyWithResidents(
-  server: MinecraftServer,
-  client: MinecraftClient,
-  playerName: string,
-  layout: FoundingLayout,
-): Promise<FoundingResult> {
-  const origin = layout.origin;
-  const foodItem = layout.foodItem ?? DEFAULT_FOOD;
-  const n = layout.residentCount;
-  const stage = layout.stage ?? GROUND;
-  const evidence: any = { origin, residentCount: n, foodItem, steps: [] };
-
+async function prepareFoundingSet(
+  server: MinecraftServer, playerName: string, origin: Vec, stage: Stage, bedCount: number,
+) {
   const bedFeet: Vec[] = [];
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < bedCount; i++) {
     bedFeet.push({ x: origin.x + i * 2, y: origin.y, z: origin.z });
   }
   const foodChest: Vec = { x: origin.x - 2, y: origin.y, z: origin.z };
@@ -159,12 +150,43 @@ export async function foundColonyWithResidents(
   await tryCommand(server, `item replace entity ${playerName} weapon.mainhand with ${BOOK_ITEM}`);
   await tick.sprint(server, 5);
 
-  evidence.steps.push(await createColonyViaBook(server, client, playerName, standBlock, stage));
+  return { bedFeet, foodChest, standBlock };
+}
 
+async function placeBeds(server: MinecraftServer, stage: Stage, bedFeet: Vec[]) {
   for (const foot of bedFeet) {
     await tryCommand(server, `setblock ${commandPos(stage.at(foot))} minecraft:red_bed[part=foot,facing=east]`);
     await tryCommand(server, `setblock ${commandPos(stage.at({ x: foot.x + 1, y: foot.y, z: foot.z }))} minecraft:red_bed[part=head,facing=east]`);
   }
+}
+
+async function stockFoundingChest(
+  server: MinecraftServer, stage: Stage, foodChest: Vec, foodItem: string, residents: number,
+) {
+  const foodStacks = Math.max(2, Math.ceil((residents * 16) / 64));
+  for (let slot = 0; slot < foodStacks; slot++) {
+    await tryCommand(server, `item replace block ${commandPos(stage.at(foodChest))} container.${slot} with ${foodItem} 64`);
+  }
+  await tick.sprint(server, 5);
+}
+
+export async function foundColonyWithResidents(
+  server: MinecraftServer,
+  client: MinecraftClient,
+  playerName: string,
+  layout: FoundingLayout,
+): Promise<FoundingResult> {
+  const origin = layout.origin;
+  const foodItem = layout.foodItem ?? DEFAULT_FOOD;
+  const n = layout.residentCount;
+  const stage = layout.stage ?? GROUND;
+  const evidence: any = { origin, residentCount: n, foodItem, steps: [] };
+
+  const { bedFeet, foodChest, standBlock } = await prepareFoundingSet(server, playerName, origin, stage, n);
+
+  evidence.steps.push(await createColonyViaBook(server, client, playerName, standBlock, stage));
+
+  await placeBeds(server, stage, bedFeet);
   await tick.sprint(server, 3);
   for (const foot of bedFeet) {
     evidence.steps.push(await optInViaBook(server, client, playerName, foot, "bed", stage));
@@ -173,11 +195,7 @@ export async function foundColonyWithResidents(
   await tryCommand(server, `setblock ${commandPos(stage.at(foodChest))} minecraft:chest{Items:[]}`);
   await tick.sprint(server, 3);
   evidence.steps.push(await optInViaBook(server, client, playerName, foodChest, "chest", stage));
-  const foodStacks = Math.max(2, Math.ceil((n * 16) / 64));
-  for (let slot = 0; slot < foodStacks; slot++) {
-    await tryCommand(server, `item replace block ${commandPos(stage.at(foodChest))} container.${slot} with ${foodItem} 64`);
-  }
-  await tick.sprint(server, 5);
+  await stockFoundingChest(server, stage, foodChest, foodItem, n);
 
   const residents = await admitSettlers(server, client, playerName, standBlock, n, n * 2 + 4, evidence, stage);
   evidence.finalResidents = residents;
@@ -208,11 +226,12 @@ async function shelterFoundingBeds(server: MinecraftServer, origin: Vec, count: 
   await tick.sprint(server, 20);
 }
 
+/** Recruit in creative by default. withBeds stages housing and uses the player's current admission rules. */
 export async function foundColonyFast(
   server: MinecraftServer,
   client: MinecraftClient,
   playerName: string,
-  layout: FoundingLayout & { creativeAdmission?: boolean },
+  layout: FoundingLayout & { withBeds?: boolean },
 ): Promise<FoundingResult> {
   const origin = layout.origin;
   const foodItem = layout.foodItem ?? DEFAULT_FOOD;
@@ -220,29 +239,8 @@ export async function foundColonyFast(
   const stage = layout.stage ?? GROUND;
   const evidence: any = { origin, residentCount: n, foodItem, path: "task", steps: [] };
 
-  const bedFeet: Vec[] = [];
-  const bedCount = layout.creativeAdmission ? 0 : n;
-  for (let i = 0; i < bedCount; i++) {
-    bedFeet.push({ x: origin.x + i * 2, y: origin.y, z: origin.z });
-  }
-  const foodChest: Vec = { x: origin.x - 2, y: origin.y, z: origin.z };
-  const standBlock: Vec = { x: origin.x - 4, y: origin.y, z: origin.z };
-
-  const minX = origin.x - FOUNDING_PAD;
-  const maxX = origin.x + FOUNDING_PAD;
-  const minZ = origin.z - FOUNDING_PAD;
-  const maxZ = origin.z + FOUNDING_PAD;
-  const fill = (from: Vec, to: Vec, block: string) =>
-    tryCommand(server, `fill ${commandPos(stage.at(from))} ${commandPos(stage.at(to))} ${block}`);
-  await fill({ x: minX, y: origin.y, z: minZ }, { x: maxX, y: origin.y + FOUNDING_HEIGHT, z: maxZ }, "minecraft:air");
-  await fill({ x: minX, y: origin.y, z: minZ }, { x: maxX, y: origin.y + WALL_HEIGHT, z: minZ }, "minecraft:smooth_stone");
-  await fill({ x: minX, y: origin.y, z: maxZ }, { x: maxX, y: origin.y + WALL_HEIGHT, z: maxZ }, "minecraft:smooth_stone");
-  await fill({ x: minX, y: origin.y, z: minZ }, { x: minX, y: origin.y + WALL_HEIGHT, z: maxZ }, "minecraft:smooth_stone");
-  await fill({ x: maxX, y: origin.y, z: minZ }, { x: maxX, y: origin.y + WALL_HEIGHT, z: maxZ }, "minecraft:smooth_stone");
-
-  await tryCommand(server, `give ${playerName} ${BOOK_ITEM}`);
-  await tryCommand(server, `item replace entity ${playerName} weapon.mainhand with ${BOOK_ITEM}`);
-  await tick.sprint(server, 5);
+  const bedCount = layout.withBeds ? n : 0;
+  const { bedFeet, foodChest, standBlock } = await prepareFoundingSet(server, playerName, origin, stage, bedCount);
 
   const bind = await runColonyTask(server, BIND_COLONY, { player: playerName });
   const colonyId = String(bind.colony_id);
@@ -258,10 +256,7 @@ export async function foundColonyFast(
     await shelterFoundingBeds(server, origin, n, stage);
   }
 
-  for (const foot of bedFeet) {
-    await tryCommand(server, `setblock ${commandPos(stage.at(foot))} minecraft:red_bed[part=foot,facing=east]`);
-    await tryCommand(server, `setblock ${commandPos(stage.at({ x: foot.x + 1, y: foot.y, z: foot.z }))} minecraft:red_bed[part=head,facing=east]`);
-  }
+  await placeBeds(server, stage, bedFeet);
   await tryCommand(server, `setblock ${commandPos(stage.at(foodChest))} minecraft:chest{Items:[]}`);
   await tick.sprint(server, 3);
 
@@ -281,14 +276,12 @@ export async function foundColonyFast(
     }
   }
 
-  const foodStacks = Math.max(2, Math.ceil((n * 16) / 64));
-  for (let slot = 0; slot < foodStacks; slot++) {
-    await tryCommand(server, `item replace block ${commandPos(stage.at(foodChest))} container.${slot} with ${foodItem} 64`);
-  }
-  await tick.sprint(server, 5);
+  await stockFoundingChest(server, stage, foodChest, foodItem, n);
 
   let residents: number;
-  if (layout.creativeAdmission) {
+  if (n === 0) {
+    residents = await countResidents(server);
+  } else if (!layout.withBeds) {
     const admitted = await runColonyTask(server, ADMIT_CREATIVE, { player: playerName, colony_id: colonyId, count: n });
     evidence.steps.push({ step: "admit", via: "creative", ...admitted });
     await tick.sprint(server, 20);

@@ -39,7 +39,7 @@ test("colony orders arrive through a Create logistics network", async ({}, testI
     const origin = { x: Math.round(grounded.pos.x), y: Math.round(grounded.pos.y), z: Math.round(grounded.pos.z) };
     const at = (x: number, z: number, dy = 0) => ({ x: origin.x + x, y: origin.y + dy, z: origin.z + z });
     // The colony stand sits far behind the yard, out of shot.
-    const founded = await foundColonyFast(server, client, player, { origin: at(0, -46), residentCount: RESIDENTS, creativeAdmission: true });
+    const founded = await foundColonyFast(server, client, player, { origin: at(0, -46), residentCount: RESIDENTS });
     const colony_id = founded.evidence.colonyId;
     await cinematicWorld(server);
     for (const [x0, x1] of [[-44, -2], [-1, 40]])

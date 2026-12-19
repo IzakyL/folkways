@@ -181,7 +181,7 @@ for (const stage of twins()) test(stage.title("founding fast and founding throug
     // Both foundings on the one stage: aboard, one ship long enough for the two of them.
     await stage.lay(server, cover(foundingBox(fastAt), foundingBox(panelAt)));
     const fastFounding = await foundColonyFast(server, client, playerName,
-      { origin: fastAt, residentCount: RESIDENTS, stage });
+      { origin: fastAt, residentCount: RESIDENTS, stage, withBeds: true });
     evidence.fast_founding = fastFounding.evidence;
     const fast = await dump(server, playerName, fastAt);
     evidence.fast = fast;

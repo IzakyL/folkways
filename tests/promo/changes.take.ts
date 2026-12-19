@@ -82,7 +82,7 @@ test("what is new: UI and pickers, maid models, .nbt blueprints, groundwork, swe
 
     const o: Vec = { x: Math.round(grounded.pos.x) + 4, y: Math.round(grounded.pos.y), z: Math.round(grounded.pos.z) + 4 };
     await tryCommand(server, `gamemode survival ${player}`);
-    const founded = await foundColonyFast(server, client, player, { origin: o, residentCount: 6, creativeAdmission: true });
+    const founded = await foundColonyFast(server, client, player, { origin: o, residentCount: 6 });
     const colony_id = String(founded.evidence.colonyId);
     run.note("founded", { origin: o, residents: founded.residents, stand: founded.standBlock, colony_id });
     const residents = await residentsOf(server);

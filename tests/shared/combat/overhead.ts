@@ -37,7 +37,7 @@ export async function openRtsTool(client: MinecraftClient) {
  */
 export async function foundBookColony(server: MinecraftServer, client: MinecraftClient, player: string,
   origin: { x: number; y: number; z: number }, residentCount: number) {
-  const founding = await foundColonyFast(server, client, player, { origin, residentCount, creativeAdmission: true });
+  const founding = await foundColonyFast(server, client, player, { origin, residentCount });
   await openColonyPanelViaBook(server, client, player, founding.standBlock);
   await screen.dismiss(client);
   return { ...founding, colony: String(founding.evidence.colonyId) };

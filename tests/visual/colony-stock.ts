@@ -9,7 +9,7 @@ import { commandPos, tryCommand } from "../shared/harness/bw-helpers";
 
 // A freshly founded colony shows every page empty: no stations, no zones, no orders, no sites, and every
 // resident at the same priority with no levels. This lays a little of everything inside the founding pad
-// (east of the beds, which run from origin.x along origin.z) so each page has rows to draw.
+// so each page has rows to draw.
 
 export type Stocked = {
   stores: Vec[];

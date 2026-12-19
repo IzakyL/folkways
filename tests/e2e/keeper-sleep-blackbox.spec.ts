@@ -36,7 +36,7 @@ test("a keeper worn out at the desk gets up and goes to bed", async ({}, testInf
     await tryCommand(server, "time set day");
     const origin = { x: Math.round(grounded.pos.x) + 4, y: Math.round(grounded.pos.y), z: Math.round(grounded.pos.z) + 4 };
     const at = (x: number, z: number, dy = 0) => ({ x: origin.x + x, y: origin.y + dy, z: origin.z + z });
-    const founded = await foundColonyFast(server, client, player, { origin, residentCount: 1 });
+    const founded = await foundColonyFast(server, client, player, { origin, residentCount: 1, withBeds: true });
     const colony_id = founded.evidence.colonyId;
     evidence.beds = founded.bedFeet;
 

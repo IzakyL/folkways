@@ -53,7 +53,7 @@ test("a colony aboard a Sable ship comes back whole after the server saves, stop
     const before = await readColony(server, colonyId, ITEM);
     evidence.before = before;
     evidence.aboard_before = await residentsAboard(server, colonyId);
-    expect(before.cells.filter((cell) => cell.frame).length, "the colony holds its beds and stores aboard").toBeGreaterThan(0);
+    expect(before.cells.filter((cell) => cell.frame).length, "the colony holds its stores aboard").toBeGreaterThan(0);
     await tryCommand(server, "save-all flush");
     await pair.teardown();
 
