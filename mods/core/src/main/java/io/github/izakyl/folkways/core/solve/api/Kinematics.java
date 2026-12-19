@@ -2,21 +2,20 @@ package io.github.izakyl.folkways.core.solve.api;
 
 import net.minecraft.world.phys.Vec3;
 
+import static io.github.izakyl.folkways.core.solve.api.SolverVectors.game;
+import static io.github.izakyl.folkways.core.solve.api.SolverVectors.vector;
+
 /** Independent actuator travel along three axes in the same frame as the target. */
 public final class Kinematics {
 
     private Kinematics() {
     }
 
-    public record Range(double min, double max) {
+    public record Range(double min, double max) implements AxisTravel.Range {
         public Range {
             if (!Double.isFinite(min) || !Double.isFinite(max) || min > max) {
                 throw new IllegalArgumentException("Invalid axis range");
             }
-        }
-
-        double clamp(double value) {
-            return Math.min(max, Math.max(min, value));
         }
     }
 
@@ -24,7 +23,7 @@ public final class Kinematics {
     }
 
     /** An actuator's zero position, signed displacement per unit of travel, and travel limits. */
-    public record Axis(double origin, double displacement, Range travel) {
+    public record Axis(double origin, double displacement, Range travel) implements AxisTravel.Axis {
         public Axis {
             if (!Double.isFinite(origin) || !Double.isFinite(displacement) || displacement == 0) {
                 throw new IllegalArgumentException("Invalid axis calibration");
@@ -38,35 +37,18 @@ public final class Kinematics {
         public double coordinate(double extension) {
             return origin + extension * displacement;
         }
-
-        private double extension(double coordinate) {
-            return (coordinate - origin) / displacement;
-        }
     }
 
     /** Computes actuator travel from a target measured in the actuators' coordinate frame. */
     public static Target solve(Axis x, Axis y, Axis z, Vec3 target) {
-        if (!Double.isFinite(target.x) || !Double.isFinite(target.y) || !Double.isFinite(target.z)) {
-            throw new IllegalArgumentException("Expected finite coordinates");
-        }
-        double extensionX = x.extension(target.x);
-        double extensionY = y.extension(target.y);
-        double extensionZ = z.extension(target.z);
-        double clippedX = x.travel().clamp(extensionX);
-        double clippedY = y.travel().clamp(extensionY);
-        double clippedZ = z.travel().clamp(extensionZ);
-        return new Target(new Vec3(clippedX, clippedY, clippedZ), extensionX == clippedX && extensionY == clippedY
-            && extensionZ == clippedZ);
+        return target(AxisTravel.solve(x, y, z, vector(target)));
     }
 
     public static Target solve(Range x, Range y, Range z, Vec3 target) {
-        if (!Double.isFinite(target.x) || !Double.isFinite(target.y) || !Double.isFinite(target.z)) {
-            throw new IllegalArgumentException("Expected finite coordinates");
-        }
-        double clippedX = x.clamp(target.x);
-        double clippedY = y.clamp(target.y);
-        double clippedZ = z.clamp(target.z);
-        return new Target(new Vec3(clippedX, clippedY, clippedZ), clippedX == target.x && clippedY == target.y
-            && clippedZ == target.z);
+        return target(AxisTravel.solve(x, y, z, vector(target)));
+    }
+
+    private static Target target(AxisTravel.Target result) {
+        return new Target(game(result.travel()), result.reachable());
     }
 }
