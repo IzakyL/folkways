@@ -1,6 +1,12 @@
-plugins {
-    id "fabric-loom" version "1.11.8" apply false
+buildscript {
+    repositories {
+        maven { url = "https://maven.fabricmc.net/" }
+        mavenCentral()
+    }
+    dependencies {
+        classpath "net.fabricmc:fabric-loom:1.20.2"
+    }
 }
 
-ext.platformName = "fabric1211"
+ext.platformName = projectDir.name
 apply from: "../loader/fabric/platform.gradle"

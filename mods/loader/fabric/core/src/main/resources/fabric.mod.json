@@ -14,7 +14,7 @@
     "folkways-fabric.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=0.17.3",
+    "fabricloader": ">=${loader}",
     "minecraft": "${minecraft}",
     "java": ">=${javaVersion}",
     "fabric-api": "*",

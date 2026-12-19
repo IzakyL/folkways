@@ -1,28 +1,42 @@
 apply plugin: "base"
 ext.platformRoot = file("..")
-ext.archiveTask = "remapJar"
+// 26.x ships official names. Earlier versions need an intermediary remap.
+def remap = !minecraft_version.startsWith("26.")
+def modern = minecraft_version in ["1.21.11", "26.4.1"]
+def loaderVersion = modern ? "0.20.1" : "0.17.3"
+ext.archiveTask = remap ? "remapJar" : "jar"
 apply from: "../../gradle/platforms.gradle"
 
 project(":starlarkRuntime") {
     layout.buildDirectory = rootProject.layout.buildDirectory.dir("starlarkRuntime")
 }
 
-configure(platformMods) {
+configure(platformMods) { mod ->
     apply plugin: "java-library"
-    apply plugin: "fabric-loom"
+    apply plugin: remap ? "net.fabricmc.fabric-loom-remap" : "net.fabricmc.fabric-loom"
     ext.modName = "folkways-${name}"
     ext.loaderName = "fabric"
     // These Minecraft classes have extra constructors or fields on Forge and NeoForge.
     if (name == "core") {
         ext.platformOverrides = ["io/github/izakyl/folkways/core/item/api/ItemStacks.java"]
-        if (minecraft_version == "1.21.1") {
+        if (minecraft_version != "1.20.1") {
             platformOverrides.add("io/github/izakyl/folkways/core/base/persist/WorldData.java")
+        }
+        if (modern) {
+            platformOverrides.addAll([
+                "io/github/izakyl/folkways/core/base/GameVersion.java",
+                "io/github/izakyl/folkways/core/base/StackIdentity.java",
+                "io/github/izakyl/folkways/core/base/persist/Reader.java",
+                "io/github/izakyl/folkways/core/base/persist/Required.java"
+            ])
         }
     }
     apply from: rootProject.file("../../gradle/shared-mod.gradle")
 
     if (minecraft_version == "1.20.1") {
         apply from: rootProject.file("../minecraft/1.20.1/resources.gradle")
+    } else if (modern) {
+        apply from: rootProject.file("../minecraft/26.1.2/resources.gradle")
     } else {
         sourceSets.main.resources.srcDir new File(rootProject.platformRoot, "common/${name}/src/main/resources")
     }
@@ -38,9 +52,12 @@ configure(platformMods) {
     }
     dependencies {
         minecraft "com.mojang:minecraft:${minecraft_version}"
-        mappings loom.officialMojangMappings()
-        modImplementation "net.fabricmc:fabric-loader:0.17.3"
-        modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api}"
+        if (remap) {
+            mappings loom.officialMojangMappings()
+        }
+        def scope = remap ? "modImplementation" : "implementation"
+        add(scope, "net.fabricmc:fabric-loader:${loaderVersion}")
+        add(scope, "net.fabricmc.fabric-api:fabric-api:${fabric_api}")
         compileOnly "com.google.code.findbugs:jsr305:3.0.2"
         testImplementation fileTree(dir: new File(gradle.gradleHomeDir, "lib"),
             include: ["junit-4.*.jar", "hamcrest-core-*.jar"])
@@ -51,14 +68,21 @@ configure(platformMods) {
     if (manifest.isFile()) {
         def mods = new groovy.json.JsonSlurper().parse(manifest)
         mods.each { id, paths ->
-            if (id != "fabric_api" && !id.startsWith("folkways_")) {
-                dependencies.add("modCompileOnly", files(paths))
+            if (id == "create" && minecraft_version == "1.20.1") {
+                mod.ext.createBundle = mod.files(paths)
+                mod.apply from: rootProject.file("../loader/fabric/create.gradle")
+            } else if (!modern && id == "ldlib2") {
+                mod.ext.ldlibBundle = mod.files(paths)
+                mod.apply from: rootProject.file("../loader/fabric/ldlib.gradle")
+            } else if (id != "fabric_api" && id != "fabric_language_kotlin" && !id.startsWith("folkways_")) {
+                mod.dependencies.add(remap ? "modCompileOnly" : "compileOnly", mod.files(paths))
             }
         }
     }
 
     processResources {
-        def metadata = [version: project.version, minecraft: project.minecraft_version, javaVersion: project.java_release]
+        def metadata = [version: project.version, minecraft: project.minecraft_version,
+                        loader: loaderVersion, javaVersion: project.java_release]
         inputs.properties(metadata)
         filesMatching(["fabric.mod.json", "folkways-fabric.mixins.json", "folkways-vanilla-fabric.mixins.json"]) {
             expand metadata

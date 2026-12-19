@@ -11,7 +11,7 @@ repositories {
 }
 def groupId = localJpi ? "io.github.izakyl" : "com.github.IzakyL.jpi-mini"
 dependencies {
-    api project(path: ":core", configuration: "namedElements")
+    api(rootProject.archiveTask == "jar" ? project(":core") : project(path: ":core", configuration: "namedElements"))
     implementation("${groupId}:jpi-mini-mc:0.1.2") { transitive = false }
     include "${groupId}:jpi-mini-mc:0.1.2"
 }
