@@ -9,7 +9,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -55,9 +54,15 @@ final class TomsOrderScreen extends TomsWindow {
             addStep(-STEPS[i], x + i * (STEP_WIDTH + 1), row);
         }
         int box = x + 3 * (STEP_WIDTH + 1) + 2;
-        amount = new EditBox(font, box + 1, row + 1, 38, 18, Component.translatable(KEY + ".amount"));
+        amount = new EditBox(font, box + 1, row + 1, 38, 18, Component.translatable(KEY + ".amount")) {
+            @Override
+            public void insertText(String text) {
+                if (text.chars().allMatch(Character::isDigit)) {
+                    super.insertText(text);
+                }
+            }
+        };
         amount.setMaxLength(4);
-        amount.setFilter(text -> text.chars().allMatch(Character::isDigit));
         amount.setValue(Integer.toString(count));
         amount.setResponder(text -> {
             try {
@@ -88,7 +93,7 @@ final class TomsOrderScreen extends TomsWindow {
 
     private void addStep(int step, int x, int y) {
         addRenderableWidget(Button.builder(Component.literal((step > 0 ? "+" : "") + step), button -> {
-            count = Mth.clamp(count + step, 1, MOST);
+            count = Math.max(1, Math.min(count + step, MOST));
             amount.setValue(Integer.toString(count));
         }).bounds(x, y, STEP_WIDTH, 20).build());
     }
