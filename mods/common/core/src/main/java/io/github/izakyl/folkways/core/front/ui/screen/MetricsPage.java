@@ -1,7 +1,5 @@
 package io.github.izakyl.folkways.core.front.ui.screen;
 
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.IDataSource;
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.texture.ItemStackTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.data.Horizontal;
@@ -18,13 +16,14 @@ import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.front.api.ui.Draw;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
+import io.github.izakyl.folkways.core.front.api.ui.PanelClient;
+import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Signs;
 import io.github.izakyl.folkways.core.front.api.ui.TextSearch;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyMetrics;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.BitSet;
 import java.util.List;
 import java.util.Locale;
@@ -64,8 +63,6 @@ public final class MetricsPage implements Draw {
     private List<ColonyMetrics.Held> matched = List.of();
     private BitSet matchingItems = new BitSet();
     private boolean filtering;
-    private String filterRequest = "";
-    private int searchSequence;
 
     private final List<UIElement> slots = new ArrayList<>();
     private final List<Label> counts = new ArrayList<>();
@@ -76,6 +73,15 @@ public final class MetricsPage implements Draw {
 
     public static MetricsPage create() {
         return new MetricsPage();
+    }
+
+    @Override
+    public void connect(PanelSession session) {
+        session.action("stock.refresh", () -> reading = null);
+        session.action("stock.previous", () -> movePage(-1));
+        session.action("stock.next", () -> movePage(1));
+        session.action("stock.filter", this::filter);
+        session.watch("stock.page", () -> stockTag(session.player()));
     }
 
     @Override
@@ -106,7 +112,7 @@ public final class MetricsPage implements Draw {
         scroller.addScrollViewChild(table);
         refresh = named("folkways.metrics.refresh", new Button()
             .setText(Component.translatable("folkways.metrics.refresh"))
-            .setOnServerClick(event -> reading = null));
+            .setOnClick(event -> PanelClient.send("stock.refresh")));
         TextField search = new TextField();
         search.layout(layout -> layout.flexGrow(1).flexShrink(1).minWidth(0));
         search.textFieldStyle(style -> style.placeholder(
@@ -121,21 +127,13 @@ public final class MetricsPage implements Draw {
             Rows.strip().addChildren(search,
                 named("folkways.metrics.previous", new Button()
                     .setText(Component.literal("<"))
-                    .setOnServerClick(event -> movePage(-1))),
+                    .setOnClick(event -> PanelClient.send("stock.previous"))),
                 named("folkways.metrics.next", new Button()
                     .setText(Component.literal(">"))
-                    .setOnServerClick(event -> movePage(1)))));
+                    .setOnClick(event -> PanelClient.send("stock.next")))));
         page.layout(layout -> layout.flexGrow(1).flexShrink(1).minHeight(0));
 
-        // Names are read in the client's language. Send a compact registry-id mask, so the server can
-        // keep the stock pages bounded instead of sending the whole inventory or resolving English names.
-        var filter = DataBindingBuilder.stringC2S(this::filter).build();
-        filter.setRemoteDataSource(IDataSource.of(ignored -> { }, () -> filterRequest));
-        page.addSyncValue(filter.getSyncValue());
-        page.addSyncValue(DataBindingBuilder.tagS2C(() -> stockTag(player))
-            .onSyncReceived(tag -> fill(tag, player.level().registryAccess()))
-            .build()
-            .getSyncValue());
+        PanelClient.watch("stock.page", tag -> fill(tag, player.level().registryAccess()));
         return page;
     }
 
@@ -150,15 +148,14 @@ public final class MetricsPage implements Draw {
     }
 
     private ColonyMetrics reading(Player player) {
-        if (reading != null && reading.complete()) {
-            return reading;
-        }
         Optional<Colony> colony = Pages.colonyOf(player);
         Optional<ServerLevel> level = Pages.levelOf(player);
         if (colony.isEmpty() || level.isEmpty()) {
             return ColonyMetrics.EMPTY;
         }
-        reading = ColonyMetrics.of(level.get().getServer(), colony.get());
+        if (reading == null || !reading.complete()) {
+            reading = ColonyMetrics.of(level.get().getServer(), colony.get());
+        }
         return reading;
     }
 
@@ -201,11 +198,12 @@ public final class MetricsPage implements Draw {
         return matched;
     }
 
-    // Called by the client's text input; the dedicated server never resolves a translated item name.
+    // Resolve translated names locally. Send only a registry-id mask so the server can keep pages bounded.
+    // An absent mask clears the filter; an empty mask is a search with no matches.
     private void search(String typed) {
         String query = typed == null ? "" : typed.strip().toLowerCase(Locale.ROOT);
         if (query.isEmpty()) {
-            filterRequest = ++searchSequence + "|0";
+            PanelClient.send("stock.filter");
             return;
         }
         List<Predicate<String>> words = java.util.Arrays.stream(query.split("\\s+"))
@@ -225,29 +223,23 @@ public final class MetricsPage implements Draw {
                 found.set(BuiltInRegistries.ITEM.getId(item));
             }
         }
-        filterRequest = ++searchSequence + "|1|" + Base64.getEncoder().encodeToString(found.toByteArray());
+        CompoundTag request = new CompoundTag();
+        request.putByteArray("items", found.toByteArray());
+        PanelClient.send("stock.filter", request);
     }
 
-    private void filter(String sealed) {
-        int bytes = (BuiltInRegistries.ITEM.size() + 7) / 8;
-        if (sealed == null || sealed.length() > (bytes + 2) / 3 * 4 + 32) return;
-        String[] parts = sealed.split("\\|", 3);
-        if (parts.length == 2 && parts[1].equals("0")) {
-            filtering = false;
-            matchingItems.clear();
-        } else if (parts.length == 3 && parts[1].equals("1")) {
-            try {
-                byte[] decoded = Base64.getDecoder().decode(parts[2]);
-                if (decoded.length > bytes) return;
-                BitSet found = BitSet.valueOf(decoded);
-                if (found.length() > BuiltInRegistries.ITEM.size()) return;
-                matchingItems = found;
-                filtering = true;
-            } catch (IllegalArgumentException malformed) {
-                return;
-            }
+    private void filter(CompoundTag request) {
+        if (request.contains("items", Tag.TAG_BYTE_ARRAY)) {
+            byte[] mask = request.getByteArray("items");
+            int size = BuiltInRegistries.ITEM.size();
+            if (mask.length > (size + 7) / 8) return;
+            BitSet found = BitSet.valueOf(mask);
+            if (found.length() > size) return;
+            matchingItems = found;
+            filtering = true;
         } else {
-            return;
+            matchingItems.clear();
+            filtering = false;
         }
         offset = 0;
         matchedReading = null;

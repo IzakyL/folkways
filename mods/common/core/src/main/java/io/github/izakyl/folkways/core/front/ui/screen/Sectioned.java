@@ -9,14 +9,18 @@ import io.github.izakyl.folkways.core.front.api.ColonyPanel;
 import io.github.izakyl.folkways.core.front.api.ui.Draw;
 import io.github.izakyl.folkways.core.front.api.ui.Editor;
 import io.github.izakyl.folkways.core.front.api.ui.Pane;
+import io.github.izakyl.folkways.core.front.api.ui.PanelClient;
+import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.front.api.ui.Windows;
 import io.github.izakyl.folkways.core.front.ui.UiRegistrations;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
@@ -51,6 +55,21 @@ final class Sectioned implements Draw {
     // A page whose content takes its full height, scrolled with the editors and sections by one bar.
     static Sectioned flowing(Draw page, ColonyPanel.Page sections) {
         return new Sectioned(page, sections, true);
+    }
+
+    @Override
+    public void connect(PanelSession session) {
+        page.connect(session);
+        new PanelSections(sections).connect(session);
+        // Only registered editors can be requested. Keep their state until this book closes.
+        Set<ResourceLocation> connected = new HashSet<>();
+        for (Editor editor : editors) {
+            session.action(openKey(editor), () -> {
+                if (connected.add(editor.id())) {
+                    editor.draw().get().connect(session);
+                }
+            });
+        }
     }
 
     @Override
@@ -91,6 +110,10 @@ final class Sectioned implements Draw {
         return shown;
     }
 
+    private String openKey(Editor editor) {
+        return "editor.open." + sections.name().toLowerCase(Locale.ROOT) + "." + editor.id();
+    }
+
     // One button per editor, wrapping onto further lines when the page is narrow.
     private UIElement launchers(Player player) {
         UIElement strip = Rows.strip();
@@ -102,8 +125,6 @@ final class Sectioned implements Draw {
             open.addChildren(Rows.icon(SettingsPage.iconOf(editor.icon())),
                 Rows.worn(Component.translatable(editor.nameKey())));
             open.setOnClick(event -> editor(player, editor).open());
-            // The same click installs the server's bindings in the same order as the client's.
-            open.setOnServerClick(event -> editor(player, editor));
             Tokens.name(open, "folkways.book.open." + Tokens.of(editor.id()));
             strip.addChildren(open);
         }
@@ -127,8 +148,8 @@ final class Sectioned implements Draw {
     }
 
     private Pane editor(Player player, Editor editor) {
-        // Keep the bindings for this book's lifetime. They deliver changes to the editor's data in place.
         return opened.computeIfAbsent(editor.id(), id -> {
+            PanelClient.send(openKey(editor));
             Draw drawn = editor.draw().get();
             UIElement content = drawn.build(player);
             List<UIElement> actions = drawn.actions();

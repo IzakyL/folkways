@@ -1,6 +1,5 @@
 package io.github.izakyl.folkways.core.front.ui.screen;
 
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
@@ -13,6 +12,8 @@ import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.front.api.ColonyPanel;
 import io.github.izakyl.folkways.core.front.api.ui.Draw;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
+import io.github.izakyl.folkways.core.front.api.ui.PanelClient;
+import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.front.engine.colony.Residents;
@@ -36,9 +37,14 @@ final class OverviewPage implements Draw {
     private static final int PERIOD = 20;
     private static final int FIGURE_HEIGHT = 26;
 
-    private final BookFacilities.Reader facilities = new BookFacilities.Reader();
     private long readAt = -PERIOD;
     private CompoundTag figures = new CompoundTag();
+
+    @Override
+    public void connect(PanelSession session) {
+        new PanelSections(ColonyPanel.Page.OVERVIEW).connect(session);
+        session.watch("overview.figures", () -> figures(session.player()));
+    }
 
     @Override
     public UIElement build(Player player) {
@@ -66,29 +72,28 @@ final class OverviewPage implements Draw {
         UIElement page = Rows.page().addChildren(scroller);
         page.layout(layout -> layout.flexGrow(1).flexShrink(1).minHeight(0));
 
-        page.addSyncValue(DataBindingBuilder.tagS2C(() -> figures(player))
-            .onSyncReceived(tag -> {
-                if (tag instanceof CompoundTag data) {
-                    residents.set(Component.literal(Integer.toString(data.getInt("residents"))));
-                    idle.set(Component.literal(Integer.toString(data.getInt("idle"))));
-                    stores.set(data.getInt("stores") == 0 ? Component.literal("-")
-                        : Component.literal(data.getInt("observed") + "/" + data.getInt("stores")));
-                    idle.warn(data.getInt("idle") > 0 && data.getInt("idle") == data.getInt("residents"));
-                }
-            }).build().getSyncValue());
+        PanelClient.watch("overview.figures", tag -> {
+            if (tag instanceof CompoundTag data) {
+                residents.set(Component.literal(Integer.toString(data.getInt("residents"))));
+                idle.set(Component.literal(Integer.toString(data.getInt("idle"))));
+                stores.set(data.getInt("stores") == 0 ? Component.literal("-")
+                    : Component.literal(data.getInt("observed") + "/" + data.getInt("stores")));
+                idle.warn(data.getInt("idle") > 0 && data.getInt("idle") == data.getInt("residents"));
+            }
+        });
         int[] trouble = {0};
-        page.addSyncValue(DataBindingBuilder.tagS2C(() -> facilities.tag(player))
-            .onSyncReceived(tag -> {
-                BookFacilities.Listing listing = BookFacilities.parse(player.level().registryAccess(), tag);
-                troubled.clearAllChildren();
-                List<BookFacilities.Entry> shown = listing.entries().stream()
-                    .filter(BookFacilities.Entry::trouble).toList();
-                shown.forEach(entry -> troubled.addChildren(BookFacilities.row(listing.colony(), entry)));
-                trouble[0] = shown.size();
-                listed.set(Component.literal(Integer.toString(listing.entries().size() + listing.more())));
-                problems.set(Component.literal(Integer.toString(shown.size())));
-                problems.warn(!shown.isEmpty());
-            }).build().getSyncValue());
+        // The facilities page publishes the full listing once for both views.
+        PanelClient.watch(BookFacilities.SNAPSHOT, tag -> {
+            BookFacilities.Listing listing = BookFacilities.parse(player.level().registryAccess(), tag);
+            troubled.clearAllChildren();
+            List<BookFacilities.Entry> shown = listing.entries().stream()
+                .filter(BookFacilities.Entry::trouble).toList();
+            shown.forEach(entry -> troubled.addChildren(BookFacilities.row(listing.colony(), entry)));
+            trouble[0] = shown.size();
+            listed.set(Component.literal(Integer.toString(listing.entries().size() + listing.more())));
+            problems.set(Component.literal(Integer.toString(shown.size())));
+            problems.warn(!shown.isEmpty());
+        });
         // The page ticks it: the line hides itself while anything needs attention, and a hidden element does not tick.
         content.addEventListener(UIEvents.TICK, event -> {
             boolean quiet = trouble[0] == 0 && !sections.any();

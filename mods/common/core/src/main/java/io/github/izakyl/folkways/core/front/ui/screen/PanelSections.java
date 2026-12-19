@@ -1,6 +1,5 @@
 package io.github.izakyl.folkways.core.front.ui.screen;
 
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import dev.vfyjxf.taffy.style.FlexDirection;
@@ -10,6 +9,8 @@ import io.github.izakyl.folkways.core.card.net.CardStatus;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.front.api.ColonyPanel;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
+import io.github.izakyl.folkways.core.front.api.ui.PanelClient;
+import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.front.engine.colony.PanelFacilities;
@@ -35,8 +36,7 @@ final class PanelSections {
     private static final int PERIOD = 20;
 
     private final ColonyPanel.Page page;
-    private final UIElement element = new UIElement()
-        .layout(layout -> layout.flexDirection(FlexDirection.COLUMN).widthPercent(100).gapAll(5).flexShrink(0));
+    private UIElement element;
     private final Map<UUID, Section> sections = new LinkedHashMap<>();
     private UIElement host;
     private UUID colony;
@@ -63,15 +63,22 @@ final class PanelSections {
         this.page = page;
     }
 
+    private String key() {
+        return "sections." + page.name().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    void connect(PanelSession session) {
+        session.watch(key(), () -> tag(session.player()));
+    }
+
     /** Builds the sections' element, to be placed in {@code host}, an element shown whenever the page is. */
     UIElement build(Player player, UIElement host) {
         this.host = host;
-        Tokens.name(element, "folkways.book.sections." + page.name().toLowerCase(java.util.Locale.ROOT));
+        element = new UIElement()
+            .layout(layout -> layout.flexDirection(FlexDirection.COLUMN).widthPercent(100).gapAll(5).flexShrink(0));
+        Tokens.name(element, "folkways.book." + key());
         element.setDisplay(false);
-        host.addSyncValue(DataBindingBuilder.tagS2C(() -> tag(player))
-            .onSyncReceived(tag -> listed(player, tag))
-            .build()
-            .getSyncValue());
+        PanelClient.watch(key(), tag -> listed(player, tag));
         host.addEventListener(UIEvents.TICK, event -> draw());
         return element;
     }

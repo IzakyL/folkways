@@ -48,10 +48,11 @@ import net.minecraft.world.item.Items;
 
 /**
  * The colony's facilities as the book lists them: each one's name, icon and kind, the status line that says most
- * (what stands in its way, else its first), and where it is. The server reads them at most once a second for each page
- * that lists them; the client draws each as a row that opens the facility's card, or shows its place.
+ * (what stands in its way, else its first), and where it is. The server reads them at most once a second per open
+ * book; the client draws each as a row that opens the facility's card, or shows its place.
  */
 final class BookFacilities {
+    static final String SNAPSHOT = "facilities.list";
     static final int MOST = 200;
     private static final int PERIOD = 20;
     private static final int TITLE_SHARE = 40;

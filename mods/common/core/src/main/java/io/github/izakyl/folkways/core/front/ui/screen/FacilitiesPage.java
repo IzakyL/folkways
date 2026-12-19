@@ -1,12 +1,13 @@
 package io.github.izakyl.folkways.core.front.ui.screen;
 
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Toggle;
 import io.github.izakyl.folkways.core.front.api.ui.Draw;
+import io.github.izakyl.folkways.core.front.api.ui.PanelClient;
+import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import java.util.ArrayList;
@@ -30,7 +31,6 @@ import net.minecraft.world.entity.player.Player;
  */
 final class FacilitiesPage implements Draw {
 
-    private final BookFacilities.Reader reader = new BookFacilities.Reader();
     private BookFacilities.Listing listing = BookFacilities.Listing.NONE;
     private boolean troubleOnly;
 
@@ -38,6 +38,12 @@ final class FacilitiesPage implements Draw {
     private Label empty;
     private Label unmatched;
     private Label more;
+
+    @Override
+    public void connect(PanelSession session) {
+        BookFacilities.Reader reader = new BookFacilities.Reader();
+        session.watch(BookFacilities.SNAPSHOT, () -> reader.tag(session.player()));
+    }
 
     @Override
     public UIElement build(Player player) {
@@ -64,11 +70,10 @@ final class FacilitiesPage implements Draw {
         scroller.addScrollViewChild(Rows.page().addChildren(empty, unmatched, table, more));
         UIElement page = Rows.page().addChildren(filters, scroller);
         page.layout(layout -> layout.flexGrow(1).flexShrink(1).minHeight(0));
-        page.addSyncValue(DataBindingBuilder.tagS2C(() -> reader.tag(player))
-            .onSyncReceived(tag -> {
-                listing = BookFacilities.parse(player.level().registryAccess(), tag);
-                show();
-            }).build().getSyncValue());
+        PanelClient.watch(BookFacilities.SNAPSHOT, tag -> {
+            listing = BookFacilities.parse(player.level().registryAccess(), tag);
+            show();
+        });
         return page;
     }
 
