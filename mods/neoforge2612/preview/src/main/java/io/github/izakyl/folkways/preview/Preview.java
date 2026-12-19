@@ -1,6 +1,12 @@
 package io.github.izakyl.folkways.preview;
 
+import io.github.izakyl.folkways.core.item.api.Containers;
+import io.github.izakyl.folkways.core.item.api.Goods;
+import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.commands.arguments.item.ItemArgument;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.neoforged.bus.api.IEventBus;
@@ -27,6 +33,21 @@ public final class Preview {
         var root = Commands.literal("folkways").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS));
         StorageCommands.register(root, event.getBuildContext(), StockOrders::get,
             (item, count) -> item.createItemStack(count));
+        root.then(Commands.literal("count")
+            .then(Commands.argument("pos", BlockPosArgument.blockPos())
+                .then(Commands.argument("item", ItemArgument.item(event.getBuildContext())).executes(command -> {
+                    var source = command.getSource();
+                    var pos = BlockPosArgument.getLoadedBlockPos(command, "pos");
+                    var container = Containers.at(source.getLevel(), pos);
+                    if (container.isEmpty()) {
+                        source.sendFailure(Component.translatable("commands.data.block.invalid"));
+                        return 0;
+                    }
+                    var sample = ItemArgument.getItem(command, "item").createItemStack(1);
+                    long count = Goods.countIn(container.get(), ItemSpec.exact(sample));
+                    source.sendSuccess(() -> Component.literal(Long.toString(count)), false);
+                    return (int) Math.min(Integer.MAX_VALUE, count);
+                }))));
         root.then(Commands.literal("recruit").executes(command -> {
             var source = command.getSource();
             return Resident.recruit(source.getLevel(), source.getPosition());

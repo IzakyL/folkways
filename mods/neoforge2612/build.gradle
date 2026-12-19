@@ -54,21 +54,57 @@ def mapped = tasks.register("mapMinecraftSources", Sync) {
         }.replace("net.minecraft.Util", "net.minecraft.util.Util")
             .replace("net.minecraft.client.renderer.RenderType", "net.minecraft.client.renderer.rendertype.RenderType")
             .replace("net.minecraft.world.level.BlockAndTintGetter", "net.minecraft.client.renderer.block.BlockAndTintGetter")
-            .replace("net.minecraft.core.component.DataComponentPredicate", "net.minecraft.core.component.predicates.DataComponentPredicate")
             .replace("net.minecraft.world.entity.animal.horse.AbstractHorse", "net.minecraft.world.entity.animal.equine.AbstractHorse")
+            .replace("DataComponentPredicate", "DataComponentExactPredicate")
+            .replace(".dimension().location()", ".dimension().identifier()")
+            .replace("dimension.id().location()", "dimension.id().identifier()")
+            .replace(".getAllKeys()", ".keySet()")
+            .replace("BuiltInRegistries.ITEM.getTag(tag)", "BuiltInRegistries.ITEM.get(tag)")
+            .replace("BuiltInRegistries.ITEM.getTagNames()", "BuiltInRegistries.ITEM.getTags().map(set -> set.key())")
+    }
+    filesMatching("**/base/persist/Writer.java") {
+        filter { String line ->
+            line.replace("tag.putUUID(key, ", "tag.store(key, net.minecraft.core.UUIDUtil.CODEC, ")
+                .replace("NbtUtils.createUUID(value)", "new net.minecraft.nbt.IntArrayTag(net.minecraft.core.UUIDUtil.uuidToIntArray(value))")
+        }
+    }
+    filesMatching("**/item/api/ItemComponents.java") {
+        filter { String line ->
+            line.replace(".getElementType()", ".getFirst().getId()")
+        }
+    }
+    filesMatching("**/world/api/CopiedIds.java") {
+        filter { String line ->
+            line.replace(".getAsLong()", ".longValue()")
+                .replace("text.getAsString()", "text.value()")
+                .replace("NbtUtils.createUUID(of(NbtUtils.loadUUID(array)))",
+                    "new IntArrayTag(net.minecraft.core.UUIDUtil.uuidToIntArray(of(net.minecraft.core.UUIDUtil.uuidFromIntArray(array.getAsIntArray()))))")
+        }
     }
 }
 
 sourceSets {
     main {
-        java.srcDirs = [adapters, mapped,
-                        "preview/src/main/java", "../preview/src/main/java"]
+        java.srcDirs = [adapters, mapped, "preview/src/main/java", "../preview/src/main/java"]
         java.include "${core}/base/Ledger.java", "${core}/base/GameBounds.java", "${core}/base/Published.java",
             "${core}/base/GameRuntime.java", "${core}/base/Platform*.java", "${core}/base/StackIdentity.java",
             "${core}/base/net/*Codec.java", "${core}/base/net/PacketFields.java",
             "${core}/base/net/PlayPayload.java", "${core}/base/net/NativeFields.java",
             "${core}/solve/**", "${core}/travel/internal/graph/StrongComponents.java",
             "io/github/izakyl/folkways/preview/**"
+
+        java.include "${core}/shell/mixin/CompoundContainerAccessor.java"
+        java.include "${core}/base/persist/*.java", "${core}/world/api/Loaded.java"
+        java.include "${core}/item/api/*.java"
+        java.include "${core}/world/api/CopiedIds.java"
+        java.include "${core}/world/api/Realm.java", "${core}/world/api/WorldPos.java", "${core}/world/api/WorldSpaces.java"
+        java.include "${core}/inventory/api/Stash.java", "${core}/resident/api/RefusalKind.java"
+        java.include "${core}/work/api/Amount.java", "${core}/plan/api/Before.java"
+        ["Asks", "Bonds", "Choice", "Claim", "Claims", "Cooldowns", "Diagnosis", "Flow", "PackLoad",
+         "RefinementBudget", "Refused", "Resource", "Schedule", "Shortfall", "Span", "Tour", "Unassigned", "Why"].each { type ->
+            java.include "${core}/plan/internal/${type}.java"
+        }
+        java.exclude "**/WorldData.java", "**/NativeIngredients.java", "**/IngredientSpecs.java"
         resources.srcDir "preview/src/main/resources"
     }
     test {

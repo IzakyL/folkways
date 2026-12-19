@@ -17,3 +17,6 @@ versionRange = "[26.1.2]"
 modId = "neoforge"
 type = "required"
 versionRange = "[26.1.2.130,26.2)"
+
+[[mixins]]
+config = "folkways-preview.mixins.json"
