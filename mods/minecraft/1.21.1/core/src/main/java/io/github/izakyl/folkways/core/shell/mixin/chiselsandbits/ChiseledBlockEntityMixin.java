@@ -33,7 +33,7 @@ abstract class ChiseledBlockEntityMixin extends BlockEntity implements Schematic
     @Unique private boolean folkways$pendingStatistics;
     @Unique private Map<BlockInformation, Integer> folkways$counts = Map.of();
 
-    @Inject(method = "setLevel", at = @At("RETURN"), require = 1)
+    @Inject(method = { "setLevel", "method_31662" }, at = @At("RETURN"), require = 1)
     private void folkways$finishStatistics(net.minecraft.world.level.Level level, CallbackInfo ci) {
         if (folkways$pendingStatistics) {
             var self = (ChiseledBlockEntity) (Object) this;
@@ -43,7 +43,7 @@ abstract class ChiseledBlockEntityMixin extends BlockEntity implements Schematic
         }
     }
 
-    @Inject(method = "setChanged", at = @At("HEAD"), require = 1)
+    @Inject(method = { "setChanged", "method_5431" }, at = @At("HEAD"), require = 1)
     private void folkways$invalidateCounts(CallbackInfo ci) {
         folkways$counts = Map.of();
     }
@@ -58,7 +58,7 @@ abstract class ChiseledBlockEntityMixin extends BlockEntity implements Schematic
         return folkways$counts;
     }
 
-    @Inject(method = "saveAdditional", at = @At("RETURN"), require = 1)
+    @Inject(method = { "saveAdditional", "method_11007" }, at = @At("RETURN"), require = 1)
     private void folkways$saveResolution(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
         if (storage.getSize() != 16) {
             tag.putInt("folkways_core:resolution", storage.getSize());
@@ -66,7 +66,7 @@ abstract class ChiseledBlockEntityMixin extends BlockEntity implements Schematic
         }
     }
 
-    @Inject(method = "loadAdditional", at = @At("HEAD"), cancellable = true, require = 1)
+    @Inject(method = { "loadAdditional", "method_11014" }, at = @At("HEAD"), cancellable = true, require = 1)
     private void folkways$readSchematic(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci) {
         BlockEntity self = (BlockEntity) (Object) this;
         if (!tag.getBoolean("folkways_core:schematic")) {

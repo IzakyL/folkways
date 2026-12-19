@@ -4,23 +4,40 @@ import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.work.api.Need;
 import io.github.izakyl.folkways.core.work.api.StructureCompat;
+import io.github.izakyl.folkways.core.work.api.Voxelizer;
 import io.github.izakyl.folkways.core.world.api.BlockEntityData;
 import io.github.izakyl.folkways.core.world.api.StructurePayload;
 import java.util.List;
 import java.util.Optional;
+import mod.chiselsandbits.block.ChiseledBlock;
 import mod.chiselsandbits.block.entities.ChiseledBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class CandBSchematicBridge implements StructureCompat.Handler {
+    static CandBSchematicBridge setup() {
+        Voxelizer.register(new CandBVoxelizer());
+        CandBSchematicBridge bridge = new CandBSchematicBridge();
+        BuiltInRegistries.BLOCK.forEach(bridge::register);
+        return bridge;
+    }
+
+    void register(Block block) {
+        if (block instanceof ChiseledBlock) {
+            StructureCompat.register(block, this);
+        }
+    }
+
     @Override
     public ResourceLocation id() {
         return PlatformIds.of("folkways_core", "chiselsandbits");

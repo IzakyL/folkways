@@ -1,3 +1,12 @@
 dependencies {
     api project(path: ":core", configuration: "namedElements")
 }
+
+processResources {
+    from(rootProject.file("../common/vanilla/src/main/resources")) {
+        include "chiselsandbits/**"
+        filesMatching("**/pack.mcmeta") {
+            filter { line -> line.replace('"pack_format": 48', '"pack_format": 15') }
+        }
+    }
+}

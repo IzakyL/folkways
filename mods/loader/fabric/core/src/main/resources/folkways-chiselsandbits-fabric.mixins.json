@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.izakyl.folkways.core.shell.mixin.chiselsandbits",
+  "plugin": "io.github.izakyl.folkways.core.shell.chiselsandbits.CandBMixinPlugin",
+  "compatibilityLevel": "JAVA_${javaVersion}",
+  "mixins": ["ChiseledBlockEntityMixin", "MutableStatisticsMixin"],
+  "injectors": { "defaultRequire": 1 }
+}
