@@ -3,7 +3,7 @@ ext.platformRoot = file("..")
 // 26.x ships official names. Earlier versions need an intermediary remap.
 def remap = !minecraft_version.startsWith("26.")
 def modern = minecraft_version in ["1.21.11", "26.4.1"]
-def loaderVersion = modern ? "0.20.1" : "0.17.3"
+def loaderVersion = "0.20.1"
 ext.archiveTask = remap ? "remapJar" : "jar"
 apply from: "../../gradle/platforms.gradle"
 
@@ -30,6 +30,9 @@ configure(platformMods) { mod ->
                 "io/github/izakyl/folkways/core/base/persist/Required.java"
             ])
         }
+    }
+    if (name == "vanilla" && minecraft_version == "26.4.1") {
+        ext.platformOverrides = ["io/github/izakyl/folkways/vanilla/farming/CropRules.java"]
     }
     apply from: rootProject.file("../../gradle/shared-mod.gradle")
 
@@ -84,7 +87,7 @@ configure(platformMods) { mod ->
         def metadata = [version: project.version, minecraft: project.minecraft_version,
                         loader: loaderVersion, javaVersion: project.java_release]
         inputs.properties(metadata)
-        filesMatching(["fabric.mod.json", "folkways-fabric.mixins.json", "folkways-vanilla-fabric.mixins.json"]) {
+        filesMatching(["fabric.mod.json", "folkways*fabric.mixins.json"]) {
             expand metadata
         }
     }
