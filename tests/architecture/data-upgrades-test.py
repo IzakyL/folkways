@@ -130,6 +130,26 @@ public final class ComponentCodecs {}
         self.git("commit", "-qm", "move sources")
         self.git("tag", "v0.3.0")
         self.check()
+        old = self.root / "mods/neoforge1211"
+        for tree, tag in [("mods/minecraft/1.21.1", "v0.4.0"), ("mods/loader/neoforge", "v0.5.0")]:
+            other = self.root / tree / moved.relative_to(old)
+            other.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(moved, other)
+            self.check(False)  # Same logical source in two active layers.
+            moved.unlink()
+            moved = other
+            old = self.root / tree
+            self.check()
+            self.git("add", ".")
+            self.git("commit", "-qm", "split shared sources")
+            self.git("tag", tag)
+
+        # Unrelated game and loader trees must not participate in this check.
+        for tree in ("mods/minecraft/1.20.1", "mods/loader/fabric", "mods/neoforge2612"):
+            other = self.root / tree / moved.relative_to(old)
+            other.parent.mkdir(parents=True, exist_ok=True)
+            other.write_text("// unrelated")
+        self.check()
         moved.write_text(moved.read_text() + "// changed\n")
         self.check(False)
 

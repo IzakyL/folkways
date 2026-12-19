@@ -8,7 +8,7 @@ import subprocess
 from collections import Counter
 from pathlib import Path
 
-from source_tree import ROOTS, java_sources
+from source_tree import java_sources, module_root, source_roots
 
 
 # Revision used to write the published V4 save fixture. Keep this revision after the consolidation lands.
@@ -40,8 +40,9 @@ def ensure(ref):
 def files(ref):
     if ref:
         ensure(ref)
-        for name in git("ls-tree", "-r", "--name-only", ref, *ROOTS, "tests/gametest").splitlines():
-            if not name.startswith("mods/forge1201/"):
+        roots = source_roots("neoforge1211")
+        for name in git("ls-tree", "-r", "--name-only", ref, *roots, "tests/gametest").splitlines():
+            if name.startswith("tests/gametest/") or module_root(Path(name)) in roots:
                 yield Path(name)
     else:
         yield from Path("mods/common").glob("*/src/main/resources/**/*")

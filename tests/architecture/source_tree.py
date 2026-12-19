@@ -4,29 +4,56 @@ import subprocess
 from pathlib import Path
 
 
-# Historical tags used mods/<module> and later two additional top-level roots.
-# Stable logical names let the frozen-migration checks compare across both moves.
-ROOTS = ("mods", "common", "neoforge1211")
-PLATFORMS = ("neoforge1211", "forge1201")
+PLATFORMS = {
+    "neoforge1211": ("1.21.1", "neoforge"),
+    "forge1201": ("1.20.1", "forge"),
+    "fabric1201": ("1.20.1", "fabric"),
+    "fabric1211": ("1.21.1", "fabric"),
+    "neoforge2612": ("26.1.2", "neoforge"),
+}
+
+
+def source_roots(platform):
+    version, loader = PLATFORMS[platform]
+    # Historical tags used mods/<module> and later two additional top-level roots.
+    inherited = ("mods/minecraft/1.21.1",) if platform == "neoforge2612" else ()
+    return ("mods", "common", platform, "mods/common", *inherited, f"mods/minecraft/{version}",
+            f"mods/loader/{loader}", f"mods/{platform}")
+
+
+def module_root(path):
+    """The directory containing the module, or None for a non-source path."""
+    if "src" not in path.parts:
+        return None
+    index = path.parts.index("src")
+    return Path(*path.parts[:index - 1]).as_posix() if index > 0 else None
 
 
 def java_sources(ref=None, platform="neoforge1211"):
     """Map stable module paths to physical files, including in pre-split revisions."""
-    roots = ("mods", "common", platform)
-    platform_roots = ("mods/common", f"mods/{platform}")
+    roots = source_roots(platform)
     if ref:
         listing = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", ref, *roots], text=True)
         paths = (Path(line) for line in listing.splitlines() if line.endswith(".java"))
     else:
-        paths = (path for root in (*roots, *platform_roots)
-                 for path in Path(root).glob("*/src/main/java/**/*.java"))
+        paths = (path for root in roots for path in Path(root).glob("*/src/main/java/**/*.java"))
     sources = {}
     for path in paths:
-        start = 2 if "/".join(path.parts[:2]) in platform_roots else 1
-        if path.parts[start + 1:start + 4] != ("src", "main", "java"):
+        root = module_root(path)
+        if root not in roots:
             continue
-        logical = Path("mods", *path.parts[start:])
+        relative = path.relative_to(root)
+        if relative.parts[1:4] != ("src", "main", "java"):
+            continue
+        logical = Path("mods", relative)
         if logical in sources:
+            previous = module_root(sources[logical])
+            # Gradle validates the platformOverrides declaration. Resolve the same
+            # winner here even for historical trees, which Git lists alphabetically.
+            if platform not in ("neoforge1211", "forge1201") and previous != root:
+                if roots.index(root) > roots.index(previous):
+                    sources[logical] = path
+                continue
             raise SystemExit(f"Duplicate Java source: {sources[logical]} and {path}")
         sources[logical] = path
     return sources

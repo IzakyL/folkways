@@ -7,7 +7,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from source_tree import java_sources
+from source_tree import PLATFORMS, java_sources
 
 
 PREFIX = "io.github.izakyl.folkways.core."
@@ -123,8 +123,8 @@ def domain(path):
     return len(parts) > 1 and parts[0] not in INFRASTRUCTURE
 
 
-def sources(ref, source=SOURCE):
-    for logical, path in sorted(java_sources(ref).items()):
+def sources(ref, platform, source=SOURCE):
+    for logical, path in sorted(java_sources(ref, platform).items()):
         if logical.is_relative_to(source):
             text = subprocess.check_output(["git", "show", f"{ref}:{path}"], text=True) if ref else path.read_text()
             yield str(logical), text
@@ -167,13 +167,14 @@ def components(graph):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ref", help="Inspect a git revision instead of the working tree")
+    parser.add_argument("--platform", choices=PLATFORMS, default="neoforge1211")
     parser.add_argument("--json", action="store_true", help="Include dependency edges and source locations")
     parser.add_argument("--check", action="store_true", help="Fail on domain cycles or forbidden dependencies")
     args = parser.parse_args()
     units = []
     types = {}
     violations = []
-    for path, source in sources(args.ref):
+    for path, source in sources(args.ref, args.platform):
         code = NON_CODE.sub(lambda match: "\n" * match.group().count("\n"), source)
         for match in re.finditer(r"\bio\.github\.izakyl\.folkways\.vanilla\.", code):
             line = code.count("\n", 0, match.start()) + 1
@@ -210,7 +211,7 @@ def main():
                     edge = f"{package.removeprefix(PREFIX)} -> {target.removeprefix(PREFIX)}"
                     violations.append(f"API dependency {edge}: {', '.join(evidence[edge])}")
     for module in ["vanilla"]:
-        for path, source in sources(args.ref, f"mods/{module}/src/main/java"):
+        for path, source in sources(args.ref, args.platform, f"mods/{module}/src/main/java"):
             code = NON_CODE.sub(lambda match: "\n" * match.group().count("\n"), source)
             for match in REFERENCE.finditer(code):
                 name = match.group()
