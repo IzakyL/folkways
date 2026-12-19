@@ -18,5 +18,5 @@ fields.each { original, mapped ->
 
 // This port has no JECharacters provider. Keep the default literal matcher.
 stonecutter.replacements.regex(true) { rule ->
-    rule.replace(/if \(OptionalIntegrations\.JECHARACTERS\.enabled\(\)\) \{\s*JechSearch\.install\(GameRuntime\.modVersion\("jecharacters"\)\);\s*\}/, "")
+    rule.replace(/if \(OptionalIntegrations\.JECHARACTERS\.enabled\(\)\) \{\s*JechSearch\.install\(GameRuntime\.modVersion\("jecharacters"\)\);\s*\}/, "// Use the default literal matcher.")
 }
