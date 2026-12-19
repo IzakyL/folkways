@@ -54,10 +54,11 @@ def run(target, launcher):
         shutil.copy2(base / 'eula.txt', work)
         (work / 'server.properties').write_text(
             'server-ip=127.0.0.1\nserver-port=0\nlevel-type=minecraft:flat\n'
-            'generator-settings={"layers":[{"block":"minecraft:stone","height":4}]}\n'
+            'generator-settings={"biome":"minecraft:plains","layers":[{"block":"minecraft:stone","height":4}]}\n'
         )
+        heap = '-Xmx3200M' if target == 'neoforge1211' else '-Xmx2500M'
         process = subprocess.Popen(
-            ['java', '-XX:ActiveProcessorCount=4', '-Xmx2500M', '-jar', launcher.name, 'nogui'],
+            ['java', '-XX:ActiveProcessorCount=4', heap, '-jar', launcher.name, 'nogui'],
             cwd=work, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT, text=True,
         )
@@ -82,7 +83,7 @@ def run(target, launcher):
                         commands.append('execute if loaded 0 -60 0 run say spawn-loaded')
                     process.stdin.write('\n'.join([*commands, 'stop', '']))
                     process.stdin.flush()
-                if '/folkways ' in line:
+                if ready and '/folkways library' in line:
                     registered = True
                 if '[Server] resident-present' in line or '[Server] spawn-loaded' in line:
                     passed = True
