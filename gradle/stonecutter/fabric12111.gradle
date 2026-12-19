@@ -44,3 +44,8 @@ stonecutter.replacements.regex(true) { rule ->
     rule.replace(/minecraft\.getItemRenderer\(\)\.renderStatic\(stack, ItemDisplayContext\.GUI, (?:LightCoordsUtil|LightTexture)\.FULL_BRIGHT,\s+OverlayTexture\.NO_OVERLAY, poseStack, buffers, minecraft\.level, 0\);/,
         "CardRender.drawItem(poseStack, buffers, stack);")
 }
+
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/CallbackInfoReturnable<Double> callback\) \{\s*AssistantSetup\.fov\(callback::setReturnValue\);/,
+        "CallbackInfoReturnable<Float> callback) { AssistantSetup.fov(value -> callback.setReturnValue((float) value));")
+}

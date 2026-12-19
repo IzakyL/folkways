@@ -5,11 +5,7 @@ def events = [
     "!window.released(target, x, y, button)": "!window.released(target, click.x(), click.y(), click.button())",
     "(target, key, scan, modifiers) ->": "(target, key) ->",
     "!window.keyed(target, key, scan, modifiers)": "!window.keyed(target, key.key(), key.scancode(), key.modifiers())",
-    "!FolkwaysClientGameEvents.closeWindow(target, key)": "!FolkwaysClientGameEvents.closeWindow(target, key.key())",
-    'folkways$dragDistrict(double x, double y, int button, double dx, double dy,':
-        'folkways$dragDistrict(net.minecraft.client.input.MouseButtonEvent click, double dx, double dy,',
-    "DistrictClient.dragged((Screen) (Object) this, x, y, button, dx, dy)":
-        "DistrictClient.dragged((Screen) (Object) this, click.x(), click.y(), click.button(), dx, dy)"
+    "!FolkwaysClientGameEvents.closeWindow(target, key)": "!FolkwaysClientGameEvents.closeWindow(target, key.key())"
 ]
 if (project.name == "26.4.1") {
     events.putAll([
@@ -49,4 +45,19 @@ stonecutter.replacements.regex(true) { rule ->
 }
 stonecutter.replacements.string(true) { rule ->
     rule.replace("CastLineDrawing.install();", "// FishingRodCastMixin supplies the cast predicate.")
+}
+
+// ServerExplosion now applies damage and removes blocks in one operation.
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/(?s)@Mixin\(Explosion\.class\)\s*abstract class SandboxExplosionMixin \{.*?\n\}/,
+        java.util.regex.Matcher.quoteReplacement('''@Mixin(net.minecraft.world.level.ServerExplosion.class)
+abstract class SandboxExplosionMixin {
+    @Inject(method = "explode", at = @At("HEAD"), cancellable = true)
+    private void folkways$suppressDamage(org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Integer> result) {
+        if (Sandbox.is(((net.minecraft.world.level.ServerExplosion) (Object) this).level())) {
+            SandboxPlatform.suppressedExplosion();
+            result.setReturnValue(0);
+        }
+    }
+}'''))
 }

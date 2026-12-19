@@ -53,3 +53,14 @@ def verifyMetadata = tasks.register("checkFabricMetadata") {
 
 tasks.named("check") { dependsOn verifyMetadata }
 tasks.named("jar") { dependsOn verifyMetadata }
+
+// Modern ServerChunkCache ticks every block-ticking chunk independently of the
+// list of chunks where players are close enough for mob spawning.
+if (project.name == "assistant" && rootProject.inheritFabric) {
+    processResources {
+        inputs.file(rootProject.file("../loader/fabric/metadata.gradle"))
+        filesMatching("folkways-assistant-fabric.mixins.json") {
+            filter { line -> line.replace(', "SandboxTickMixin"', '') }
+        }
+    }
+}
