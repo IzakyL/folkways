@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.vanilla.person.living;
 
 import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.item.api.ItemDrops;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -86,7 +87,7 @@ public final class DiningDrinks {
         }
         List<ItemStack> left = new ArrayList<>(used.items());
         if (!used.result().isEmpty()) { left.add(used.result()); }
-        var history = diner.getPersistentData();
+        var history = PersistentTags.get(diner);
         history.putLong("folkways_vanilla:last_table_drink", level.getGameTime());
         history.putInt("folkways_vanilla:table_drinks", history.getInt("folkways_vanilla:table_drinks") + 1);
         return List.copyOf(left);

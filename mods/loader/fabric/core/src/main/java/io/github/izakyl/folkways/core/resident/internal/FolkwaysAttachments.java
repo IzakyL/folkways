@@ -7,6 +7,7 @@ import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.BodyStateAccess;
 import io.github.izakyl.folkways.core.resident.api.Licences;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -28,6 +29,7 @@ public final class FolkwaysAttachments implements Bodies.StateSource {
     }
 
     public static void register() {
+        PersistentTags.install();
         Bodies.install(new FolkwaysAttachments());
         ServerPlayerEvents.COPY_FROM.register((original, replacement, alive) -> {
             CompoundTag data = original.getAttached(PLAYER_DATA);

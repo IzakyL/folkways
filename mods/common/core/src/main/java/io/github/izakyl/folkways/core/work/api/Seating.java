@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.work.api;
 
 import io.github.izakyl.folkways.core.base.persist.Required;
 import io.github.izakyl.folkways.core.world.api.EntityData;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.core.world.api.Reach;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldEvents;
@@ -153,7 +154,7 @@ public final class Seating {
         CompoundTag marker = new CompoundTag();
         marker.putUUID("token", held.token());
         marker.putUUID("entity", held.entity());
-        body.getPersistentData().put(MARKER, marker);
+        PersistentTags.get(body).put(MARKER, marker);
     }
 
     /** Whether the body sits in this seat, seated there by the engine. */
@@ -177,9 +178,9 @@ public final class Seating {
         if (body.getVehicle() != null && body.getVehicle().getUUID().equals(held.entity())) {
             body.stopRiding();
         }
-        CompoundTag marker = body.getPersistentData().getCompound(MARKER);
+        CompoundTag marker = PersistentTags.get(body).getCompound(MARKER);
         if (marker.hasUUID("token") && marker.getUUID("token").equals(held.token())) {
-            body.getPersistentData().remove(MARKER);
+            PersistentTags.get(body).remove(MARKER);
         }
     }
 

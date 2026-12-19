@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import io.github.izakyl.folkways.core.world.api.Interests;
 import io.github.izakyl.folkways.core.world.api.Keepouts;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.core.world.api.WorldEvents;
 import io.github.izakyl.folkways.vanilla.world.GeometryCache;
 import java.util.HashMap;
@@ -283,7 +284,7 @@ public final class DiningTables {
         if (body.level() != level || body.isPassenger() || !available(level, chair, body)) { return false; }
         for (Seat adapter : SEATS.values()) {
             if (adapter.matches(level, chair) && adapter.sit(level, chair, body)) {
-                if (body.getVehicle() != null) { body.getPersistentData().putUUID(SEAT_MARKER, body.getVehicle().getUUID()); }
+                if (body.getVehicle() != null) { PersistentTags.get(body).putUUID(SEAT_MARKER, body.getVehicle().getUUID()); }
                 return true;
             }
         }
@@ -291,7 +292,7 @@ public final class DiningTables {
         return false;
     }
     public static void stand(Mob body) {
-        var data = body.getPersistentData();
+        var data = PersistentTags.get(body);
         UUID vehicle = data.hasUUID(SEAT_MARKER) ? data.getUUID(SEAT_MARKER) : null;
         data.remove(SEAT_MARKER);
         if (vehicle != null && body.getVehicle() != null && vehicle.equals(body.getVehicle().getUUID())) {

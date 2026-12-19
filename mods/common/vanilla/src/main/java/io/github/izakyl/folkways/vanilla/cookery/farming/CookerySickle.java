@@ -13,6 +13,7 @@ import io.github.izakyl.folkways.core.work.api.WorkNoise;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Xp;
 import io.github.izakyl.folkways.core.work.support.Tools;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenTools;
 import io.github.izakyl.folkways.vanilla.farming.FarmRefusal;
 import io.github.izakyl.folkways.vanilla.farming.FarmingContent;
@@ -66,7 +67,7 @@ public final class CookerySickle implements HarvestMethod {
     public Outcome harvest(ServerLevel level, Worker who, Block crop, List<BlockPos> approved) {
         ItemStack sickle = who.held(SICKLE);
         if (!(sickle.getItem() instanceof SickleItem)) return Outcome.failed(FarmRefusal.NO_SICKLE);
-        if (who.body().getPersistentData().getLong(READY_AT) > level.getGameTime()) {
+        if (PersistentTags.get(who.body()).getLong(READY_AT) > level.getGameTime()) {
             return Outcome.failed(FarmRefusal.SICKLE_COOLDOWN);
         }
         int sweep = KitchenTools.sweep(level, sickle);
@@ -124,7 +125,7 @@ public final class CookerySickle implements HarvestMethod {
             int wear = switch (sweep) { case 1 -> 2; case 2 -> 4; case 3 -> 8; default -> 1; };
             KitchenTools.wear(level, who.body(), sickle, wear);
             who.pack().setChanged();
-            who.body().getPersistentData().putLong(READY_AT, level.getGameTime() + 10L);
+            PersistentTags.get(who.body()).putLong(READY_AT, level.getGameTime() + 10L);
             heard.add(WorkNoise.voice(SoundEvents.PLAYER_ATTACK_SWEEP));
         }
         return new Outcome.Done(heard, made, worked == 0 ? Optional.empty()

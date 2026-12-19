@@ -14,6 +14,7 @@ import io.github.izakyl.folkways.core.plan.api.Refinement;
 import io.github.izakyl.folkways.core.plan.api.Workshop;
 import io.github.izakyl.folkways.core.work.api.Need;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
@@ -64,7 +65,7 @@ public final class TrayStation implements Appliance {
         var tray = tray(level, at).orElse(null);
         if (tray == null) { return Optional.empty(); }
         return Optional.of(List.of(tray, tray.getBlockState(),
-            tray.getPersistentData().getCompound("folkways.cookery.tray").copy(),
+            PersistentTags.get(tray).getCompound("folkways.cookery.tray").copy(),
             new StationStack(tray.getItem(0)), new StationStack(tray.getItem(1)),
             new StationStack(tray.getItem(2)), new StationStack(tray.getItem(3))));
     }

@@ -8,6 +8,7 @@ import io.github.izakyl.folkways.core.front.api.PastDay;
 import io.github.izakyl.folkways.core.plan.api.Workshop;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
@@ -126,7 +127,7 @@ final class Herd {
                 work.put(Job.GLEAN, glean(level, pen, enclosure, produce)));
             milk(level, workable, now, udders);
             work.put(Job.NURTURE, workable.stream().filter(Animal::isBaby)
-                .filter(beast -> !beast.getPersistentData().getBoolean(BreedingPerks.NURTURED))
+                .filter(beast -> !PersistentTags.get(beast).getBoolean(BreedingPerks.NURTURED))
                 .map(beast -> quarry(level, beast)).toList());
             int surplus = adults - pen.target();
             if (surplus > 0) {

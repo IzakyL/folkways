@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.vanilla.pasture;
 import io.github.izakyl.folkways.core.base.persist.Required;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.world.api.HousingRooms;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import java.util.HashSet;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
@@ -32,7 +33,7 @@ public final class BreedingPerks {
         // Save world-space footprint; the birth callback needs no live colony reference.
         mark.putLongArray("floor", pen.floor().stream().mapToLong(pos ->
             pen.anchor().at(pos).block(level).asLong()).toArray());
-        animal.getPersistentData().put(MARK, mark);
+        PersistentTags.get(animal).put(MARK, mark);
     }
 
     public static void cooldown(Entity entity) {
@@ -49,13 +50,13 @@ public final class BreedingPerks {
                 || !(first.level() instanceof ServerLevel level) || child == null) {
             return;
         }
-        CompoundTag mark = first.getPersistentData().getCompound(MARK);
+        CompoundTag mark = PersistentTags.get(first).getCompound(MARK);
         if (!valid(mark, level, second)) {
-            mark = second.getPersistentData().getCompound(MARK);
+            mark = PersistentTags.get(second).getCompound(MARK);
             if (!valid(mark, level, first)) { return; }
         }
-        first.getPersistentData().remove(MARK);
-        second.getPersistentData().remove(MARK);
+        PersistentTags.get(first).remove(MARK);
+        PersistentTags.get(second).remove(MARK);
         tamed(child, first);
         Set<Long> footprint = new HashSet<>();
         AABB bounds = null;

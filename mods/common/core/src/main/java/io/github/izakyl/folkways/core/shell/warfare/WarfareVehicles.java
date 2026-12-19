@@ -10,6 +10,7 @@ import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.combat.api.WeaponRules;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.core.world.api.WorldEvents;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
@@ -173,7 +174,7 @@ public class WarfareVehicles implements Vehicles.Provider {
 
     @Override
     public Map<String, WeaponRules.Rule> rules(Entity entity) {
-        return WeaponRules.read(entity.getPersistentData().getCompound(WeaponRules.TAG));
+        return WeaponRules.read(PersistentTags.get(entity).getCompound(WeaponRules.TAG));
     }
 
     @Override

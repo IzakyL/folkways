@@ -27,6 +27,7 @@ import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.work.api.Disposition;
 import io.github.izakyl.folkways.core.work.api.Urge;
 import io.github.izakyl.folkways.core.work.api.Worker;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -150,7 +151,7 @@ public final class WarfareCrew extends WarfareVehicles {
         if (result.accepted()) {
             VehicleController.of(vehicle).cancel();
             VehicleSeats.clear(vehicle);
-            vehicle.getPersistentData().remove(Vehicles.RELEASE_IDLE);
+            PersistentTags.get(vehicle).remove(Vehicles.RELEASE_IDLE);
         }
         return result;
     }
@@ -198,7 +199,7 @@ public final class WarfareCrew extends WarfareVehicles {
     }
 
     static List<Urge> urges(Worker who) {
-        CompoundTag loan = who.body().getPersistentData().getCompound(VehicleSeats.SEAT);
+        CompoundTag loan = PersistentTags.get(who.body()).getCompound(VehicleSeats.SEAT);
         if (!loan.hasUUID("vehicle") || !(who.body().level() instanceof ServerLevel level)) {
             return List.of();
         }
@@ -210,18 +211,18 @@ public final class WarfareCrew extends WarfareVehicles {
             if (level.getGameTime() - loan.getLong("absentSince") < 200) {
                 return List.of(Urge.reserve(ID));
             }
-            who.body().getPersistentData().remove(VehicleSeats.SEAT);
+            PersistentTags.get(who.body()).remove(VehicleSeats.SEAT);
             return List.of();
         }
         loan.remove("absentSince");
         int seat = loan.getInt("seat");
         if (vehicle.isWreck() || vehicle.isRemoved()) {
             VehicleSeats.clear(vehicle);
-            who.body().getPersistentData().remove(VehicleSeats.SEAT);
+            PersistentTags.get(who.body()).remove(VehicleSeats.SEAT);
             return List.of();
         }
         if (!VehicleSeats.assigned(vehicle, seat).filter(who.resident().id()::equals).isPresent()) {
-            who.body().getPersistentData().remove(VehicleSeats.SEAT);
+            PersistentTags.get(who.body()).remove(VehicleSeats.SEAT);
             return List.of();
         }
         if (who.body().getVehicle() != vehicle && level.getGameTime() - loan.getLong("assignedAt") >= 1200) {

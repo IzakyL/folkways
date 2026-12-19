@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.cookery;
 
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenPrefab.Appliance;
 import com.github.ysbbbbbb.kaleidoscopecookery.api.blockentity.IStockpot;
 import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.ChoppingBoardBlockEntity;
@@ -96,7 +97,7 @@ final class BuiltinKitchenStations {
             if (!(level.getBlockEntity(at.block(level)) instanceof StockpotBlockEntity pot)) {
                 return Optional.empty();
             }
-            boolean claimed = pot.getPersistentData().contains("folkways.cookery.stockpot");
+            boolean claimed = PersistentTags.get(pot).contains("folkways.cookery.stockpot");
             if (claimed && pot.getStatus() == IStockpot.PUT_SOUP_BASE && pot.isEmpty()) {
                 return Optional.empty();
             }

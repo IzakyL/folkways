@@ -9,6 +9,7 @@ import io.github.izakyl.folkways.core.work.api.Need;
 import io.github.izakyl.folkways.core.work.api.Outcome;
 import io.github.izakyl.folkways.core.work.api.Readiness;
 import io.github.izakyl.folkways.core.work.api.Worker;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryContent;
@@ -83,7 +84,7 @@ final class StockpotLoad extends StockpotAction {
         }
         Optional<StockpotBlockEntity> found = pot(level);
         if (bookings.first(at, turn) && found.isPresent() && StockpotBatch.claimed(found.get())) {
-            var owner = found.get().getPersistentData().getCompound(StockpotBatch.KEY);
+            var owner = PersistentTags.get(found.get()).getCompound(StockpotBatch.KEY);
             if (!StockpotBatch.ours(found.get(), colony) || !owner.hasUUID("batch")
                     || !batch.equals(owner.getUUID("batch"))) {
                 return Optional.of(CookeryRefusal.STATION_CHANGED);

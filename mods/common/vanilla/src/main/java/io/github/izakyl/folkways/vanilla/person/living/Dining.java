@@ -27,6 +27,7 @@ import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.core.work.support.WorkerTopics;
 import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import io.github.izakyl.folkways.core.world.api.Footing;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
@@ -632,7 +633,7 @@ final class Dining {
         Optional<BarDrink> active = drinks.values().stream().filter(drink -> drink.who.body() == who.body()).findFirst();
         if (active.isPresent()) { return Optional.of(new Urge(LivingPresence.EAT, Urge.SPARE, false, active::get)); }
         if (unsafe(who.body()) || who.body().isPassenger()) { return Optional.empty(); }
-        var history = who.body().getPersistentData();
+        var history = PersistentTags.get(who.body());
         if (history.contains("folkways_vanilla:last_table_drink")
                 && view.level().getGameTime() - history.getLong("folkways_vanilla:last_table_drink") < Mood.DAY / 4) { return Optional.empty(); }
         for (var cabinet : supplies.cabinets().stream().sorted(Comparator.comparingDouble(one -> one.at().distSqr(who.body().blockPosition()))).toList()) {
@@ -711,7 +712,7 @@ final class Dining {
                         if (refusal(cabinet.level()).isPresent()) { finish(); return; }
                         if (!body.isPassenger()) { DiningTables.sit(cabinet.level(), seat.chair, who.body()); }
                         if (body instanceof ResidentEntity person) { person.leisureMotion("drinking"); }
-                        body.getPersistentData().putBoolean("folkways_vanilla:dining_drinking", true);
+                        PersistentTags.get(body).putBoolean("folkways_vanilla:dining_drinking", true);
                         io.github.izakyl.folkways.core.resident.api.Bodies.of(who.body()).ifPresent(actor -> actor.presentHeldItem(bottle));
                         who.body().getLookControl().setLookAt(cabinet.at().getX() + .5, cabinet.at().getY() + 1, cabinet.at().getZ() + .5);
                     }
@@ -755,10 +756,10 @@ final class Dining {
                     supplies.observe(cabinet, stock);
                     return Outcome.failed(LivingRefusal.NOTHING_TO_EAT);
                 }
-                int before = who.body().getPersistentData().getInt("folkways_vanilla:table_drinks");
+                int before = PersistentTags.get(who.body()).getInt("folkways_vanilla:table_drinks");
                 List<ItemStack> left = DiningDrinks.consume(level, who.body(), stock, slot);
                 supplies.observe(cabinet, stock);
-                if (who.body().getPersistentData().getInt("folkways_vanilla:table_drinks") == before) { return Outcome.failed(LivingRefusal.NOTHING_TO_EAT); }
+                if (PersistentTags.get(who.body()).getInt("folkways_vanilla:table_drinks") == before) { return Outcome.failed(LivingRefusal.NOTHING_TO_EAT); }
                 served = true;
                 living.drank(who.resident().id(), level.getGameTime());
                 return new Outcome.Done(List.of(), left, Optional.empty());
@@ -774,7 +775,7 @@ final class Dining {
             drinks.remove(token, this);
             Runnable stand = () -> {
                 DiningTables.stand(who.body());
-                who.body().getPersistentData().remove("folkways_vanilla:dining_drinking");
+                PersistentTags.get(who.body()).remove("folkways_vanilla:dining_drinking");
                 io.github.izakyl.folkways.core.resident.api.Bodies.of(who.body()).ifPresent(actor -> actor.clearHandPresentation());
                 if (who.body() instanceof ResidentEntity person && person.leisureMotion().equals("drinking")) { person.leisureMotion(""); }
             };
@@ -930,7 +931,7 @@ final class Dining {
             meals.remove(token, this);
             Runnable stand = () -> {
                 DiningTables.stand(who.body());
-                who.body().getPersistentData().remove("folkways_vanilla:dining_drinking");
+                PersistentTags.get(who.body()).remove("folkways_vanilla:dining_drinking");
                 io.github.izakyl.folkways.core.resident.api.Bodies.of(who.body()).ifPresent(body -> body.clearHandPresentation());
                 if (who.body() instanceof ResidentEntity person && person.leisureMotion().equals("dining")) { person.leisureMotion(""); }
             };

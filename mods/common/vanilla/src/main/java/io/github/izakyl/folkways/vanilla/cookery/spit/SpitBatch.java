@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.vanilla.cookery.spit;
 import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.ShawarmaSpitBlockEntity;
 import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.world.api.BlockEntities;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
@@ -22,7 +23,7 @@ final class SpitBatch {
         tag.putString("recipe", batch.recipe().toString());
         tag.put("input", StackIdentity.saveOptional(level.registryAccess(), spit.cookingItem));
         tag.put("output", StackIdentity.saveOptional(level.registryAccess(), spit.cookedItem));
-        spit.getPersistentData().put(KEY, tag);
+        PersistentTags.get(spit).put(KEY, tag);
         spit.setChanged();
     }
 
@@ -52,7 +53,7 @@ final class SpitBatch {
     }
 
     static void clear(ShawarmaSpitBlockEntity spit) {
-        spit.getPersistentData().remove(KEY);
+        PersistentTags.get(spit).remove(KEY);
         spit.setChanged();
     }
 }

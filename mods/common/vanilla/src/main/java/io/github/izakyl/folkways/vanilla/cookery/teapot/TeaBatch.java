@@ -6,6 +6,7 @@ import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.TeapotBlockEn
 import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.facility.api.control.InProgress;
 import io.github.izakyl.folkways.core.world.api.BlockEntities;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -36,7 +37,7 @@ final class TeaBatch {
         tag.put("output", StackIdentity.saveOptional(level.registryAccess(), batch.output())); tag.putInt("time", batch.time()); tag.putBoolean("loaded", batch.loaded());
         tag.putBoolean("mystery", batch.mode() == TeapotStation.Mode.MYSTERY);
         tag.put("state", NbtUtils.writeBlockState(pot.getBlockState().setValue(TeapotBlock.VARIANT, TeapotBlock.COMMON)));
-        pot.getPersistentData().put(KEY, tag); pot.setChanged();
+        PersistentTags.get(pot).put(KEY, tag); pot.setChanged();
     }
 
     static Optional<Batch> read(TeapotBlockEntity pot, ServerLevel level) {
@@ -84,5 +85,5 @@ final class TeaBatch {
         return tag.hasUUID("colony") && tag.getUUID("colony").equals(colony);
     }
 
-    static void clear(TeapotBlockEntity pot) { pot.getPersistentData().remove(KEY); pot.setChanged(); }
+    static void clear(TeapotBlockEntity pot) { PersistentTags.get(pot).remove(KEY); pot.setChanged(); }
 }

@@ -8,6 +8,7 @@ import io.github.izakyl.folkways.core.shell.warfare.DirectVehicleMotion;
 import io.github.izakyl.folkways.core.shell.warfare.VehicleCatapults;
 import io.github.izakyl.folkways.core.shell.warfare.VehicleSeats;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareAirfields;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -33,7 +34,7 @@ final class VehicleAirports implements WarfareAirfields {
     static void home(VehicleEntity vehicle, String airport) {
         var state = VehicleSeats.crew(vehicle);
         state.putString(HOME, airport);
-        vehicle.getPersistentData().put(VehicleSeats.CREW, state);
+        PersistentTags.get(vehicle).put(VehicleSeats.CREW, state);
     }
 
     @Override

@@ -6,6 +6,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.combat.api.LandingSites;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.core.world.api.Realm;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
@@ -343,11 +344,11 @@ public final class VehicleController {
         if (departure != null) {
             tag.putString("departure", departure.id());
         }
-        vehicle.getPersistentData().put("folkways_core:controller", tag);
+        PersistentTags.get(vehicle).put("folkways_core:controller", tag);
     }
 
     private void restore() {
-        CompoundTag tag = vehicle.getPersistentData().getCompound("folkways_core:controller");
+        CompoundTag tag = PersistentTags.get(vehicle).getCompound("folkways_core:controller");
         if (tag.isEmpty()) {
             return;
         }

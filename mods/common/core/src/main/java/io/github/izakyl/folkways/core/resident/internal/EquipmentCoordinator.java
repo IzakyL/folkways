@@ -7,6 +7,7 @@ import io.github.izakyl.folkways.core.colony.api.Equipment.Provider;
 import io.github.izakyl.folkways.core.colony.api.Equipment;
 import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.resident.api.Body;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -89,9 +90,9 @@ public final class EquipmentCoordinator implements Equipment.Access {
                 // Native equipping already happened; keeping the one physical item is safer than refunding it.
                 org.slf4j.LoggerFactory.getLogger("folkways-equipment").warn("equipment changed before its event failed", broken);
             }
-            CompoundTag held = body.mob().getPersistentData().getCompound(TAG);
+            CompoundTag held = PersistentTags.get(body.mob()).getCompound(TAG);
             held.putString(demand.slot().getName(), BuiltInRegistries.ITEM.getKey(taken.getItem()).toString());
-            body.mob().getPersistentData().put(TAG, held);
+            PersistentTags.get(body.mob()).put(TAG, held);
             // Mob's native armor death drops own the real item; no duplicate shadow lives in the pack.
             body.mob().setDropChance(demand.slot(), 2.0F);
             changed = true;
@@ -115,7 +116,7 @@ public final class EquipmentCoordinator implements Equipment.Access {
 
     @Override
     public boolean managed(Body body, EquipmentSlot slot) {
-        CompoundTag held = body.mob().getPersistentData().getCompound(TAG);
+        CompoundTag held = PersistentTags.get(body.mob()).getCompound(TAG);
         ItemStack stack = body.mob().getItemBySlot(slot);
         return !stack.isEmpty() && held.getString(slot.getName())
             .equals(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
@@ -131,9 +132,9 @@ public final class EquipmentCoordinator implements Equipment.Access {
             }
             org.slf4j.LoggerFactory.getLogger("folkways-equipment").warn("equipment removed before its event failed", broken);
         }
-        CompoundTag held = body.mob().getPersistentData().getCompound(TAG);
+        CompoundTag held = PersistentTags.get(body.mob()).getCompound(TAG);
         held.remove(slot.getName());
-        body.mob().getPersistentData().put(TAG, held);
+        PersistentTags.get(body.mob()).put(TAG, held);
         giveBack(body, stack);
         return true;
     }

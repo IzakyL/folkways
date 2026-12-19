@@ -4,6 +4,7 @@ import com.github.ysbbbbbb.kaleidoscopecookery.block.kitchen.SteamerBlock;
 import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.SteamerBlockEntity;
 import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.world.api.BlockEntities;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.Optional;
 import java.util.UUID;
@@ -46,7 +47,7 @@ final class SteamerBatch {
         tag.putInt("capOffset", cap.at().getY() - steamer.getBlockPos().getY());
         tag.put("capOriginal", structure(cap.original()));
         tag.put("capExpected", structure(cap.expected()));
-        steamer.getPersistentData().put(KEY, tag);
+        PersistentTags.get(steamer).put(KEY, tag);
         steamer.setChanged();
     }
 
@@ -150,7 +151,7 @@ final class SteamerBatch {
     }
 
     static void clear(SteamerBlockEntity steamer) {
-        steamer.getPersistentData().remove(KEY);
+        PersistentTags.get(steamer).remove(KEY);
         steamer.setChanged();
     }
 }

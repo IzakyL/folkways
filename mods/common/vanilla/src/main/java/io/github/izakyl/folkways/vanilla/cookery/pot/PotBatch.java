@@ -7,6 +7,7 @@ import com.github.ysbbbbbb.kaleidoscopecookery.init.registry.FoodBiteRegistry;
 import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.work.api.Need;
 import io.github.izakyl.folkways.core.world.api.BlockEntities;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenData;
 import java.util.List;
 import java.util.Optional;
@@ -39,7 +40,7 @@ record PotBatch(UUID colony, UUID id, PotPlan plan, CompoundTag inputs, ItemStac
         saved.put("definition", plan.definition().copy());
         saved.put("inputs", inputs.copy());
         saved.put("result", StackIdentity.save(level.registryAccess(), result));
-        pot.getPersistentData().put(KEY, saved);
+        PersistentTags.get(pot).put(KEY, saved);
         pot.setChanged();
     }
 
@@ -102,7 +103,7 @@ record PotBatch(UUID colony, UUID id, PotPlan plan, CompoundTag inputs, ItemStac
         return carrier.isEmpty() ? List.of() : PotPlan.goods(carrier).map(goods -> List.of(new Need(goods, count, true))).orElseGet(List::of);
     }
 
-    static void clear(PotBlockEntity pot) { pot.getPersistentData().remove(KEY); pot.setChanged(); }
+    static void clear(PotBlockEntity pot) { PersistentTags.get(pot).remove(KEY); pot.setChanged(); }
 
     private static CompoundTag inputs(PotBlockEntity pot, ServerLevel level) {
         NonNullList<ItemStack> saved = NonNullList.withSize(pot.getInputs().size(), ItemStack.EMPTY);

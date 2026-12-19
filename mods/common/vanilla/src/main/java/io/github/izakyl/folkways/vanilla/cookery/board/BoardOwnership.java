@@ -4,6 +4,7 @@ import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.ChoppingBoard
 import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.world.api.BlockEntities;
 import io.github.izakyl.folkways.core.world.api.BlockEntityData;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -30,7 +31,7 @@ final class BoardOwnership {
         tag.putUUID("batch", batch.id());
         tag.putString("recipe", batch.recipe().toString());
         tag.put("fingerprint", fingerprint(board, level));
-        board.getPersistentData().put(KEY, tag);
+        PersistentTags.get(board).put(KEY, tag);
         board.setChanged();
     }
 
@@ -54,7 +55,7 @@ final class BoardOwnership {
     }
 
     static void clear(ChoppingBoardBlockEntity board) {
-        board.getPersistentData().remove(KEY);
+        PersistentTags.get(board).remove(KEY);
         board.setChanged();
     }
 

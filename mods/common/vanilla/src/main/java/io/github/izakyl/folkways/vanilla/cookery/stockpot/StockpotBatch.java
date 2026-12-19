@@ -5,6 +5,7 @@ import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.StockpotBlock
 import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.work.api.Readiness;
 import io.github.izakyl.folkways.core.world.api.BlockEntities;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenData;
 import io.github.izakyl.folkways.vanilla.cookery.stockpot.mixin.StockpotTimer;
 import java.util.Optional;
@@ -42,7 +43,7 @@ record StockpotBatch(UUID colony, UUID id, StockpotPlan plan, CompoundTag inputs
         tag.put("inputs", inputs.copy());
         tag.put("lid", KitchenData.saveLid(level, lid));
         tag.putBoolean("replace_lid", replaceLid);
-        pot.getPersistentData().put(KEY, tag);
+        PersistentTags.get(pot).put(KEY, tag);
         pot.setChanged();
     }
 
@@ -118,7 +119,7 @@ record StockpotBatch(UUID colony, UUID id, StockpotPlan plan, CompoundTag inputs
     }
 
     static void clear(StockpotBlockEntity pot) {
-        pot.getPersistentData().remove(KEY);
+        PersistentTags.get(pot).remove(KEY);
         pot.setChanged();
     }
 

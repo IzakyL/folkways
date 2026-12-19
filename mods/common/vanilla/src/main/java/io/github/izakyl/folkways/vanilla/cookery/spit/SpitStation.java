@@ -15,6 +15,7 @@ import io.github.izakyl.folkways.core.plan.api.Workshop;
 import io.github.izakyl.folkways.core.work.api.Need;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
@@ -86,7 +87,7 @@ public final class SpitStation implements Appliance {
         for (WorldPos part : slots(level, at)) {
             var spit = spit(level, part).orElseThrow();
             state.add(List.of(spit, spit.getBlockState(),
-                spit.getPersistentData().getCompound("folkways.cookery.spit").copy(),
+                PersistentTags.get(spit).getCompound("folkways.cookery.spit").copy(),
                 new StationStack(spit.cookingItem), new StationStack(spit.cookedItem), spit.cookTime <= 0));
         }
         return Optional.of(List.copyOf(state));

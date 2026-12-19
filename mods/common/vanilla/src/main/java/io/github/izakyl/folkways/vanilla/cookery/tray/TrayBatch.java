@@ -5,6 +5,7 @@ import com.github.ysbbbbbb.kaleidoscopecookery.crafting.recipe.BambooTrayRecipe;
 import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.world.api.BlockEntities;
 import io.github.izakyl.folkways.core.world.api.BlockEntityData;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
@@ -25,7 +26,7 @@ final class TrayBatch {
         tag.putString("subtype", batch.subtype().getSerializedName()); tag.putInt("time", batch.time());
         tag.put("input", StackIdentity.saveOptional(level.registryAccess(), batch.input()));
         tag.put("output", StackIdentity.saveOptional(level.registryAccess(), batch.output()));
-        tray.getPersistentData().put(KEY, tag); tray.setChanged();
+        PersistentTags.get(tray).put(KEY, tag); tray.setChanged();
     }
 
     static Optional<Batch> read(BambooTrayBlockEntity tray, ServerLevel level) {
@@ -63,5 +64,5 @@ final class TrayBatch {
         return tag.hasUUID("colony") && tag.getUUID("colony").equals(colony);
     }
 
-    static void clear(BambooTrayBlockEntity tray) { tray.getPersistentData().remove(KEY); tray.setChanged(); }
+    static void clear(BambooTrayBlockEntity tray) { PersistentTags.get(tray).remove(KEY); tray.setChanged(); }
 }

@@ -4,6 +4,7 @@ import com.github.ysbbbbbb.kaleidoscopetavern.init.ModFluids;
 import com.github.ysbbbbbb.kaleidoscopetavern.init.ModItems;
 import io.github.izakyl.folkways.core.facility.api.control.InProgress;
 import io.github.izakyl.folkways.core.world.api.BlockEntities;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.List;
 import java.util.Optional;
@@ -27,7 +28,7 @@ final class TavernBatch {
         CompoundTag tag = new CompoundTag();
         tag.putUUID("colony", batch.colony()); tag.putUUID("batch", batch.id()); tag.putBoolean("barrel", batch.barrel());
         tag.putInt("remaining", batch.remaining()); tag.putInt("bottle", batch.bottle());
-        be.getPersistentData().put(KEY, tag); be.setChanged();
+        PersistentTags.get(be).put(KEY, tag); be.setChanged();
     }
 
     static Optional<Batch> read(ServerLevel level, WorldPos at, boolean barrel) {
@@ -81,6 +82,6 @@ final class TavernBatch {
 
     static void clear(ServerLevel level, WorldPos at) {
         var be = level.getBlockEntity(at.block(level));
-        if (be != null) { be.getPersistentData().remove(KEY); be.setChanged(); }
+        if (be != null) { PersistentTags.get(be).remove(KEY); be.setChanged(); }
     }
 }

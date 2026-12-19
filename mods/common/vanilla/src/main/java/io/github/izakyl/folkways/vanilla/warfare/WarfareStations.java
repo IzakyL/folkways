@@ -16,6 +16,7 @@ import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareBallistics;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareMount;
 import io.github.izakyl.folkways.core.solve.api.Ballistics;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.vanilla.combat.WeaponStations;
 import io.github.izakyl.folkways.vanilla.patrol.SentryPosts;
 import java.util.IdentityHashMap;
@@ -45,7 +46,7 @@ public final class WarfareStations {
     }
 
     private static WarfareStation station(VehicleEntity vehicle) {
-        vehicle.getPersistentData().remove(RETIRED_PENDING);
+        PersistentTags.get(vehicle).remove(RETIRED_PENDING);
         return new WarfareStation(vehicle);
     }
 

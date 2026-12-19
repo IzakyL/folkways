@@ -13,6 +13,7 @@ import io.github.izakyl.folkways.core.shell.warfare.VehicleGuns;
 import io.github.izakyl.folkways.core.shell.warfare.VehicleSeats;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareAirfields;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareVehicles;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
@@ -173,7 +174,7 @@ final class VehicleTactics {
     private void releaseIdleCrew() {
         boolean idle = pilot.currentOrder().action() == Vehicles.Action.STOP
             || pilot.routeFinished() && pilot.holding() && pilot.target().isEmpty();
-        if (!vehicle.getPersistentData().getBoolean(Vehicles.RELEASE_IDLE) || !idle || !VehicleController.atRest(vehicle)
+        if (!PersistentTags.get(vehicle).getBoolean(Vehicles.RELEASE_IDLE) || !idle || !VehicleController.atRest(vehicle)
             || pilot.inFlightManeuver()) {
             idleTicks = 0;
             return;

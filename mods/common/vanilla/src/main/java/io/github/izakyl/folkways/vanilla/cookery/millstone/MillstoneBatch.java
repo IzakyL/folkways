@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.vanilla.cookery.millstone;
 import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.MillstoneBlockEntity;
 import io.github.izakyl.folkways.core.world.api.BlockEntities;
 import io.github.izakyl.folkways.core.world.api.BlockEntityData;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -44,12 +45,12 @@ final class MillstoneBatch {
         tag.putString("recipe", batch.recipe().toString());
         tag.putBoolean("ready", batch.ready());
         tag.put("fingerprint", fingerprint(mill, level));
-        mill.getPersistentData().put(KEY, tag);
+        PersistentTags.get(mill).put(KEY, tag);
         mill.setChanged();
     }
 
     static void clear(MillstoneBlockEntity mill) {
-        mill.getPersistentData().remove(KEY);
+        PersistentTags.get(mill).remove(KEY);
         mill.setChanged();
     }
 

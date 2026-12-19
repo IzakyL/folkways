@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.colony.charter.Charters;
 import io.github.izakyl.folkways.core.facility.api.Facilities;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.world.api.EntityData;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -32,8 +33,8 @@ public final class ColonyDamage {
     }
 
     public static void mark(Entity projectile, UUID colony) {
-        if (shotColony(projectile).isEmpty() && !projectile.getPersistentData().hasUUID(WARFARE_SHOOTER)) {
-            projectile.getPersistentData().putUUID(SHOT_COLONY, colony);
+        if (shotColony(projectile).isEmpty() && !PersistentTags.get(projectile).hasUUID(WARFARE_SHOOTER)) {
+            PersistentTags.get(projectile).putUUID(SHOT_COLONY, colony);
         }
     }
 

@@ -20,6 +20,7 @@ import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.core.world.api.BlockEntities;
 import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import io.github.izakyl.folkways.core.world.api.Footing;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.core.world.api.Reach;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -261,16 +262,16 @@ public final class MillstoneDrive {
         CompoundTag data = new CompoundTag();
         data.put("station", at.save());
         data.putUUID("colony", colony);
-        actor.getPersistentData().put(EXIT, data);
+        PersistentTags.get(actor).put(EXIT, data);
     }
 
-    static boolean exiting(Mob actor) { return actor.getPersistentData().contains(EXIT); }
+    static boolean exiting(Mob actor) { return PersistentTags.get(actor).contains(EXIT); }
 
     static boolean leave(ServerLevel level, Mob actor) {
         if (!exiting(actor)) { return true; }
         Exit exit = EXITS.get(actor.getUUID());
         if (exit == null) {
-            CompoundTag data = actor.getPersistentData().getCompound(EXIT);
+            CompoundTag data = PersistentTags.get(actor).getCompound(EXIT);
             Optional<WorldPos> at = Reader.of(data).child("station").flatMap(WorldPos::load);
             if (at.isEmpty() || !data.hasUUID("colony")) { return false; }
             exit = new Exit(at.get(), data.getUUID("colony"), actor, null, false);
@@ -297,7 +298,7 @@ public final class MillstoneDrive {
             exit.path.release(level, actor);
             EXITS.remove(actor.getUUID());
             LEASES.remove(actor.getUUID());
-            actor.getPersistentData().remove(EXIT);
+            PersistentTags.get(actor).remove(EXIT);
             return true;
         }
         if (state instanceof Going.Failed) {
@@ -348,7 +349,7 @@ public final class MillstoneDrive {
         if (!exiting(actor) || !actor.isAlive() || actor.isPassenger() || exit != null && exit.awaited) {
             return List.of();
         }
-        CompoundTag saved = actor.getPersistentData().getCompound(EXIT);
+        CompoundTag saved = PersistentTags.get(actor).getCompound(EXIT);
         UUID savedColony = Required.uuid(saved, "colony");
         if (!savedColony.equals(new UUID(0, 0)) && !savedColony.equals(colony.id())) {
             return List.of();
@@ -388,7 +389,7 @@ public final class MillstoneDrive {
         if (exit != null && exit.path != null && actor.level() instanceof ServerLevel level) {
             exit.path.release(level, actor);
         }
-        actor.getPersistentData().remove(EXIT);
+        PersistentTags.get(actor).remove(EXIT);
     }
 
     public static void tick(ServerLevel level, UUID colony) {

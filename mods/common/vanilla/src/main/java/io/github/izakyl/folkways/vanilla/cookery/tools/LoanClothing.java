@@ -7,6 +7,7 @@ import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.work.api.Worker;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.nbt.CompoundTag;
@@ -26,7 +27,7 @@ final class LoanClothing {
     }
 
     static boolean borrowedSlot(Mob body, EquipmentSlot slot) {
-        return body.getPersistentData().getCompound(KEY).hasUUID(slot.getName());
+        return PersistentTags.get(body).getCompound(KEY).hasUUID(slot.getName());
     }
 
     static Optional<EquipmentSlot> slot(TaskTools service, Mob body, KitchenTools.Lease lease) {
@@ -35,7 +36,7 @@ final class LoanClothing {
     }
 
     private static Optional<EquipmentSlot> slot(ItemStack expected, Mob body, KitchenTools.Lease lease) {
-        CompoundTag worn = body.getPersistentData().getCompound(KEY);
+        CompoundTag worn = PersistentTags.get(body).getCompound(KEY);
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             if (!worn.hasUUID(slot.getName()) || !worn.getUUID(slot.getName()).equals(lease.id())) { continue; }
             ItemStack actual = body.getItemBySlot(slot);
@@ -63,8 +64,8 @@ final class LoanClothing {
                 return false;
             }
         }
-        CompoundTag worn = who.body().getPersistentData().getCompound(KEY);
-        CompoundTag items = who.body().getPersistentData().getCompound(ITEMS);
+        CompoundTag worn = PersistentTags.get(who.body()).getCompound(KEY);
+        CompoundTag items = PersistentTags.get(who.body()).getCompound(ITEMS);
         for (var entry : clothes.entrySet()) {
             KitchenTools.Lease lease = entry.getValue();
             if (slot(service, who.body(), lease).filter(entry.getKey()::equals).isPresent()) { continue; }
@@ -76,8 +77,8 @@ final class LoanClothing {
             items.put(entry.getKey().getName(), StackIdentity.save(who.body().level().registryAccess(), actual));
             service.stock.equipped(lease, entry.getKey(), actual);
         }
-        if (!worn.isEmpty()) { who.body().getPersistentData().put(KEY, worn); }
-        if (!items.isEmpty()) { who.body().getPersistentData().put(ITEMS, items); }
+        if (!worn.isEmpty()) { PersistentTags.get(who.body()).put(KEY, worn); }
+        if (!items.isEmpty()) { PersistentTags.get(who.body()).put(ITEMS, items); }
         who.pack().setChanged();
         service.colony.inventoryFeedback().changedResident(who.resident().id());
         service.persist();
@@ -94,7 +95,7 @@ final class LoanClothing {
         var slot = slot(service, body.mob(), lease);
         if (slot.isEmpty()) {
             for (EquipmentSlot equipment : EquipmentSlot.values()) {
-                CompoundTag marked = body.mob().getPersistentData().getCompound(KEY);
+                CompoundTag marked = PersistentTags.get(body.mob()).getCompound(KEY);
                 if (marked.hasUUID(equipment.getName()) && marked.getUUID(equipment.getName()).equals(lease.id())) {
                     unmark(body.mob(), equipment);
                     service.stock.staleResident(lease.resident());
@@ -137,8 +138,8 @@ final class LoanClothing {
             .filter(id -> Colonies.razed(level.getServer(), id)).isPresent()).ifPresent(body -> {
                 // The colony's service may have closed while this body was unloaded. Its saved identity
                 // snapshot permits only the original physical garment to leave the native slot on reload.
-                CompoundTag worn = body.mob().getPersistentData().getCompound(KEY);
-                CompoundTag items = body.mob().getPersistentData().getCompound(ITEMS);
+                CompoundTag worn = PersistentTags.get(body.mob()).getCompound(KEY);
+                CompoundTag items = PersistentTags.get(body.mob()).getCompound(ITEMS);
                 for (EquipmentSlot slot : EquipmentSlot.values()) {
                     if (!worn.hasUUID(slot.getName())) { continue; }
                     ItemStack expected = StackIdentity.readOptional(level.registryAccess(),
@@ -171,10 +172,10 @@ final class LoanClothing {
 
     private static void unmark(Mob body, EquipmentSlot slot) {
         for (String key : java.util.List.of(KEY, ITEMS)) {
-            CompoundTag held = body.getPersistentData().getCompound(key);
+            CompoundTag held = PersistentTags.get(body).getCompound(key);
             held.remove(slot.getName());
-            if (held.isEmpty()) { body.getPersistentData().remove(key); }
-            else { body.getPersistentData().put(key, held); }
+            if (held.isEmpty()) { PersistentTags.get(body).remove(key); }
+            else { PersistentTags.get(body).put(key, held); }
         }
     }
 }

@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.base.net.PacketCodec;
 import io.github.izakyl.folkways.core.base.net.PacketFields;
 import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.base.net.PlayPayload;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,14 +24,14 @@ public final class TerminalPreferences {
     }
 
     public static boolean visible(ServerPlayer player) {
-        CompoundTag data = player.getPersistentData().getCompound("PlayerPersisted");
+        CompoundTag data = PersistentTags.get(player).getCompound("PlayerPersisted");
         return !data.contains(KEY) || data.getBoolean(KEY);
     }
 
     public static void set(ServerPlayer player, boolean show) {
-        CompoundTag data = player.getPersistentData().getCompound("PlayerPersisted");
+        CompoundTag data = PersistentTags.get(player).getCompound("PlayerPersisted");
         data.putBoolean(KEY, show);
-        player.getPersistentData().put("PlayerPersisted", data);
+        PersistentTags.get(player).put("PlayerPersisted", data);
         if (player.containerMenu instanceof Menu menu) {
             menu.folkways$refresh();
         }

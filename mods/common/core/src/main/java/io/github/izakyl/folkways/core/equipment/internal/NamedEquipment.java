@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
 import io.github.izakyl.folkways.core.equipment.api.GearSlots;
 import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.resident.api.Body;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import java.util.List;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -17,7 +18,7 @@ final class NamedEquipment {
     }
 
     static void reconcile(Body body, List<EquipmentProfile.Entry> entries) {
-        CompoundTag managed = body.mob().getPersistentData().getCompound(TAG);
+        CompoundTag managed = PersistentTags.get(body.mob()).getCompound(TAG);
         for (var gear : GearSlots.all()) {
             if (!gear.personal() || GearSlots.equipment(gear.id()).isPresent()) {
                 continue;
@@ -56,6 +57,6 @@ final class NamedEquipment {
                 }
             }
         }
-        body.mob().getPersistentData().put(TAG, managed);
+        PersistentTags.get(body.mob()).put(TAG, managed);
     }
 }

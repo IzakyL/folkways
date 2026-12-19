@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.world.api.Footing;
 import io.github.izakyl.folkways.core.world.api.HousingRooms;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -96,7 +97,7 @@ final class ColonyPets {
                 pet.moveTo(x + 0.5, y, z + 0.5, level.random.nextFloat() * 360, 0);
                 LivingPlatform.finalizePetSpawn(level, pet, at);
                 pet.setPersistenceRequired();
-                pet.getPersistentData().putUUID(COLONY, colony.id());
+                PersistentTags.get(pet).putUUID(COLONY, colony.id());
                 if (level.addFreshEntity(pet)) { pets.add(pet.getUUID()); }
                 return;
             }
@@ -129,7 +130,7 @@ final class ColonyPets {
     }
 
     static boolean belongsTo(Entity entity, Colony colony) {
-        CompoundTag data = entity.getPersistentData();
+        CompoundTag data = PersistentTags.get(entity);
         return data.hasUUID(COLONY) && data.getUUID(COLONY).equals(colony.id());
     }
 

@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.facility.api.Posts;
 import io.github.izakyl.folkways.core.facility.api.control.PostKey;
 import io.github.izakyl.folkways.core.work.api.Worker;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
@@ -28,7 +29,7 @@ public final class VehicleSeats {
     }
 
     public static CompoundTag crew(VehicleEntity vehicle) {
-        return vehicle.getPersistentData().getCompound(CREW);
+        return PersistentTags.get(vehicle).getCompound(CREW);
     }
 
     public static Optional<UUID> owner(VehicleEntity vehicle) {
@@ -67,7 +68,7 @@ public final class VehicleSeats {
     }
 
     public static boolean matches(LivingEntity body, VehicleEntity vehicle, int seat) {
-        CompoundTag loan = body.getPersistentData().getCompound(SEAT);
+        CompoundTag loan = PersistentTags.get(body).getCompound(SEAT);
         return loan.hasUUID("vehicle") && loan.getUUID("vehicle").equals(vehicle.getUUID())
             && loan.getInt("seat") == seat;
     }
@@ -76,11 +77,11 @@ public final class VehicleSeats {
         for (int seat = 0; seat < vehicle.getMaxPassengers(); seat++) {
             release(vehicle, seat);
         }
-        vehicle.getPersistentData().remove(CREW);
+        PersistentTags.get(vehicle).remove(CREW);
     }
 
     public static void assign(VehicleEntity vehicle, Body body, int seat) {
-        CompoundTag previous = body.mob().getPersistentData().getCompound(SEAT);
+        CompoundTag previous = PersistentTags.get(body.mob()).getCompound(SEAT);
         if (previous.hasUUID("vehicle") && !previous.getUUID("vehicle").equals(vehicle.getUUID())
             && body.mob().level() instanceof ServerLevel level
             && level.getEntity(previous.getUUID("vehicle")) instanceof VehicleEntity old
@@ -95,13 +96,13 @@ public final class VehicleSeats {
         }
         crew.putUUID("owner", body.colonyId().orElseThrow());
         crew.putUUID("seat" + seat, body.id());
-        vehicle.getPersistentData().put(CREW, crew);
+        PersistentTags.get(vehicle).put(CREW, crew);
         WarfareAirfields.get().home(vehicle);
         CompoundTag loan = new CompoundTag();
         loan.putUUID("vehicle", vehicle.getUUID());
         loan.putInt("seat", seat);
         loan.putLong("assignedAt", vehicle.level().getGameTime());
-        body.mob().getPersistentData().put(SEAT, loan);
+        PersistentTags.get(body.mob()).put(SEAT, loan);
     }
 
     public static void release(VehicleEntity vehicle, int seat) {
@@ -110,12 +111,12 @@ public final class VehicleSeats {
         assigned(vehicle, seat).map(id -> ((ServerLevel) vehicle.level()).getEntity(id))
             .filter(LivingEntity.class::isInstance).map(LivingEntity.class::cast)
             .filter(entity -> matches(entity, vehicle, seat))
-            .ifPresent(entity -> entity.getPersistentData().remove(SEAT));
+            .ifPresent(entity -> PersistentTags.get(entity).remove(SEAT));
         crew.remove("seat" + seat);
         if (crew.isEmpty()) {
-            vehicle.getPersistentData().remove(CREW);
+            PersistentTags.get(vehicle).remove(CREW);
         } else {
-            vehicle.getPersistentData().put(CREW, crew);
+            PersistentTags.get(vehicle).put(CREW, crew);
         }
     }
 }

@@ -8,6 +8,7 @@ import io.github.izakyl.folkways.core.shell.create.rail.domain.SeatRef;
 import io.github.izakyl.folkways.core.shell.create.rail.domain.TransitNetwork;
 import io.github.izakyl.folkways.core.shell.create.transport.ContraptionSeats;
 import io.github.izakyl.folkways.core.shell.create.transport.PassengerLanding;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -52,18 +53,18 @@ public final class Ridership {
     }
 
     public static Optional<String> destinationOf(Entity rider) {
-        CompoundTag tag = rider.getPersistentData();
+        CompoundTag tag = PersistentTags.get(rider);
         return tag.contains(TAG_DESTINATION, Tag.TAG_STRING)
             ? Optional.of(tag.getString(TAG_DESTINATION))
             : Optional.empty();
     }
 
     public static void setDestination(Entity rider, String station) {
-        rider.getPersistentData().putString(TAG_DESTINATION, station);
+        PersistentTags.get(rider).putString(TAG_DESTINATION, station);
     }
 
     public static void clearDestination(Entity rider) {
-        rider.getPersistentData().remove(TAG_DESTINATION);
+        PersistentTags.get(rider).remove(TAG_DESTINATION);
         DRIVING.remove(rider);
     }
 

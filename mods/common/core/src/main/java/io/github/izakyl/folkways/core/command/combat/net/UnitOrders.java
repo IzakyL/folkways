@@ -13,6 +13,7 @@ import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.command.combat.control.CombatSelectionOwnership;
 import io.github.izakyl.folkways.core.command.combat.group.UnitGroups;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -109,9 +110,9 @@ public final class UnitOrders {
                 ? provider.releaseOwnership(unit) : Vehicles.Result.refused("unauthorized");
             case RELEASE_IDLE -> {
                 if (request.index() == 1) {
-                    unit.getPersistentData().putBoolean(Vehicles.RELEASE_IDLE, true);
+                    PersistentTags.get(unit).putBoolean(Vehicles.RELEASE_IDLE, true);
                 } else {
-                    unit.getPersistentData().remove(Vehicles.RELEASE_IDLE);
+                    PersistentTags.get(unit).remove(Vehicles.RELEASE_IDLE);
                 }
                 yield Vehicles.Result.success();
             }
@@ -160,9 +161,9 @@ public final class UnitOrders {
                     yield Vehicles.Result.refused("unavailable");
                 }
                 var rules = new LinkedHashMap<>(WeaponRules.read(
-                    unit.getPersistentData().getCompound(WeaponRules.TAG)));
+                    PersistentTags.get(unit).getCompound(WeaponRules.TAG)));
                 rules.put(request.weapon(), request.rule());
-                unit.getPersistentData().put(WeaponRules.TAG, WeaponRules.write(rules));
+                PersistentTags.get(unit).put(WeaponRules.TAG, WeaponRules.write(rules));
                 yield Vehicles.Result.success();
             }
             case ROSTER -> Vehicles.Result.success();
@@ -235,7 +236,7 @@ public final class UnitOrders {
                 WorldSpaces.at(entity), provider.owner(entity), List.of(), provider.seats(entity),
                 provider.capabilities(entity), provider.status(entity), provider.weapons(entity),
                 vehicleRules(provider, entity), provider.readiness(entity, colony),
-                entity.getPersistentData().getBoolean(Vehicles.RELEASE_IDLE), Vehicles.altitude(entity),
+                PersistentTags.get(entity).getBoolean(Vehicles.RELEASE_IDLE), Vehicles.altitude(entity),
                 DefinedFacilities.of(colony).flatMap(facilities -> facilities.facility(entity.getUUID()).map(facility ->
                     new UnitSnapshot.FacilityUnit(facility.extent(), facility.card(), facilities.triggerStates(facility.name()),
                         Map.of())))));

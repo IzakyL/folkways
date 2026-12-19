@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.combat.api;
 
 import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -82,8 +83,8 @@ public final class VehicleProfiles {
     }
 
     public Optional<VehicleProfile> assigned(Entity hull) {
-        return hull.getPersistentData().hasUUID(BINDING)
-            ? get(hull.getPersistentData().getUUID(BINDING)) : Optional.empty();
+        return PersistentTags.get(hull).hasUUID(BINDING)
+            ? get(PersistentTags.get(hull).getUUID(BINDING)) : Optional.empty();
     }
 
     public void bind(Entity hull, UUID profile, ResourceLocation type) {
@@ -91,6 +92,6 @@ public final class VehicleProfiles {
         if (!value.type().equals(type)) {
             throw new IllegalArgumentException("wrong vehicle type");
         }
-        hull.getPersistentData().putUUID(BINDING, profile);
+        PersistentTags.get(hull).putUUID(BINDING, profile);
     }
 }

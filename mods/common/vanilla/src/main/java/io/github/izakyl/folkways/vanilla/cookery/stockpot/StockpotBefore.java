@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.vanilla.cookery.stockpot;
 
 import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.StockpotBlockEntity;
 import io.github.izakyl.folkways.core.world.api.BlockEntityData;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -11,7 +12,7 @@ record StockpotBefore(BlockPos at, BlockState state, CompoundTag contents) {
 
     static StockpotBefore of(ServerLevel level, StockpotBlockEntity pot) {
         // Force even an empty persistent-data compound into the snapshot, so a new claim is undone on failure.
-        pot.getPersistentData();
+        PersistentTags.get(pot);
         return new StockpotBefore(pot.getBlockPos(), pot.getBlockState(),
             BlockEntityData.save(level.registryAccess(), pot));
     }

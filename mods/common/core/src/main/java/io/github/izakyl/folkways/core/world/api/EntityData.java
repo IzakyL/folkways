@@ -12,8 +12,8 @@ public final class EntityData {
     private EntityData() {
     }
 
-    /** Existing NeoForge persistent data, or null; unlike getPersistentData this never creates a tag. */
+    /** Existing persistent data, or null. Reading it never creates a tag. */
     public static CompoundTag existing(Entity entity) {
-        return ((Access) entity).folkways$persistentData();
+        return PersistentTags.existing(entity);
     }
 }

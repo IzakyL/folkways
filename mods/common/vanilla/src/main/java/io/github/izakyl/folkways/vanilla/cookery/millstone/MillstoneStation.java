@@ -18,6 +18,7 @@ import io.github.izakyl.folkways.core.work.api.Amount;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.world.api.BlockClips;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.core.world.api.Reach;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -87,7 +88,7 @@ public final class MillstoneStation implements Appliance {
 
     public Optional<Object> freezeSignature(ServerLevel level, WorldPos at) {
         var mill = mill(level, at).orElse(null);
-        if (mill == null || mill.getPersistentData().contains(MillstoneBatch.KEY)) { return Optional.empty(); }
+        if (mill == null || PersistentTags.get(mill).contains(MillstoneBatch.KEY)) { return Optional.empty(); }
         return Optional.of(List.of(mill, mill.getBlockState(), mill.hasEntity(),
             !mill.hasEntity() || MillstoneDrive.external(level, mill),
             mill.getInput().isEmpty(), mill.isOutputEmpty()));

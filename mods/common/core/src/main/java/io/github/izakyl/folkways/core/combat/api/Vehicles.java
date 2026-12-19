@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.core.combat.api;
 import io.github.izakyl.folkways.core.card.api.notice.Notice;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.resident.api.Body;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -58,7 +59,7 @@ public final class Vehicles {
 
     /** The persisted altitude band of an aircraft; Cruise until one is chosen. */
     public static Altitude altitude(Entity entity) {
-        String saved = entity.getPersistentData().getString(ALTITUDE);
+        String saved = PersistentTags.get(entity).getString(ALTITUDE);
         for (Altitude band : Altitude.values()) {
             if (band.name().equals(saved)) {
                 return band;
@@ -69,9 +70,9 @@ public final class Vehicles {
 
     public static void altitude(Entity entity, Altitude band) {
         if (band == Altitude.DEFAULT) {
-            entity.getPersistentData().remove(ALTITUDE);
+            PersistentTags.get(entity).remove(ALTITUDE);
         } else {
-            entity.getPersistentData().putString(ALTITUDE, band.name());
+            PersistentTags.get(entity).putString(ALTITUDE, band.name());
         }
     }
 
@@ -225,7 +226,7 @@ public final class Vehicles {
         }
 
         default Map<String, WeaponRules.Rule> rules(Entity entity) {
-            return WeaponRules.read(entity.getPersistentData().getCompound(WeaponRules.TAG));
+            return WeaponRules.read(PersistentTags.get(entity).getCompound(WeaponRules.TAG));
         }
 
         boolean accepts(Entity entity);

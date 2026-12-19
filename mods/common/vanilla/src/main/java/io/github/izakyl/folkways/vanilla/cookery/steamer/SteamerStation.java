@@ -19,6 +19,7 @@ import io.github.izakyl.folkways.core.work.api.Need;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.world.api.BlockEntities;
+import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
@@ -99,7 +100,7 @@ public final class SteamerStation implements Appliance {
                 items.add(steamer.getCookingTime()[slot]);
             }
             state.add(List.of(steamer, steamer.getBlockState(), accessible(level, part.block(level)),
-                steamer.getPersistentData().getCompound("folkways.cookery.steamer").copy(), List.copyOf(items)));
+                PersistentTags.get(steamer).getCompound("folkways.cookery.steamer").copy(), List.copyOf(items)));
         }
         return Optional.of(List.copyOf(state));
     }

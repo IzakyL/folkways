@@ -13,7 +13,7 @@ public final class BlockEntities {
     }
 
     public static CompoundTag data(BlockEntity entity) {
-        CompoundTag data = ((Data) entity).folkways$persistentData();
+        CompoundTag data = PersistentTags.existing(entity);
         return data == null ? new CompoundTag() : data;
     }
 }
