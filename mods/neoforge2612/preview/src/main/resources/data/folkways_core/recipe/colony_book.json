@@ -1,0 +1,6 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": ["minecraft:book"],
+  "result": { "id": "folkways_core:colony_book", "count": 1 }
+}

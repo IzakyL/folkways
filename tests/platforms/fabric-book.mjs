@@ -1,4 +1,4 @@
-// Run under a display with a Fabric-enabled development SDK and the matching JDK.
+// Run under a display with a multi-loader development SDK and the matching JDK.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { delimiter, join } from "node:path";
@@ -6,15 +6,19 @@ import { launchPair } from "@izakyl/blockwright-client";
 import { minecraft, player, screen, tick, world } from "@izakyl/blockwright-minecraft";
 
 const target = process.argv[2];
-assert.ok(["fabric1201", "fabric1211"].includes(target), "Choose fabric1201 or fabric1211");
-const home = target === "fabric1201" ? process.env.JAVA17_HOME : process.env.JAVA21_HOME;
+const runtimes = { fabric1201: 17, fabric1211: 21, neoforge2612: 25 };
+assert.ok(Object.hasOwn(runtimes, target), "Choose one of " + Object.keys(runtimes).join(", "));
+const neoforge = target === "neoforge2612";
+const agentMod = neoforge ? process.env.NEOFORGE_AGENT : process.env.FABRIC_AGENT;
+const resident = neoforge ? "folkways_preview:resident" : "folkways_vanilla:resident";
+const home = process.env[`JAVA${runtimes[target]}_HOME`];
 if (home) process.env.PATH = join(home, "bin") + delimiter + process.env.PATH;
 const id = randomUUID();
 const pair = await launchPair({
-  loader: "fabric",
+  loader: neoforge ? "neoforge" : "fabric",
   config: `blockwright-${target}.toml`,
-  server: { agentMod: process.env.FABRIC_AGENT, instance: `book-server-${id}` },
-  client: { agentMod: process.env.FABRIC_AGENT, instance: `book-client-${id}` },
+  server: { agentMod, instance: `book-server-${id}` },
+  client: { agentMod, instance: `book-client-${id}` },
 });
 
 try {
@@ -66,7 +70,7 @@ try {
     await player.useBlock(client, { x: 3, y: -60, z: 2 });
     await tick.sprint(server, 10);
   }
-  const residents = await world.command(server, "execute if entity @e[type=folkways_vanilla:resident]");
+  const residents = await world.command(server, `execute if entity @e[type=${resident}]`);
   assert.equal(residents.resultCode, 1);
   console.log(target, "Colony Book, storage, stock, overview and bed recruitment passed");
 } finally {

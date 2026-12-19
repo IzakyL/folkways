@@ -19,6 +19,7 @@ sourceSets.main.java {
     srcDir new File(rootProject.platformRoot, "preview/src/main/java")
     include "io/github/izakyl/folkways/preview/StorageCommands.java"
     include "io/github/izakyl/folkways/preview/Hauling.java"
+    include "io/github/izakyl/folkways/preview/Book*.java"
     include "${corePath}/fabric/**"
     include "${corePath}/shell/mixin/CompoundContainerAccessor.java"
     include "${corePath}/shell/mixin/ItemDropMixin.java"

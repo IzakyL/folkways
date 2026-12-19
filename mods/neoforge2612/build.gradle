@@ -143,3 +143,11 @@ tasks.named("jar") {
 tasks.named("runServer") {
     standardInput = System.in
 }
+
+processResources {
+    from("../common/core/src/main/resources") {
+        include "assets/folkways_core/lang/*.json"
+        include "assets/folkways_core/models/item/colony_book_shape.json"
+        include "assets/folkways_core/textures/item/colony_book*.png"
+    }
+}

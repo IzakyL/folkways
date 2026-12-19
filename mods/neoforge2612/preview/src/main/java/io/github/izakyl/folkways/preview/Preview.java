@@ -25,6 +25,7 @@ public final class Preview {
 
     public Preview(IEventBus bus) {
         ENTITIES.register(bus);
+        ColonyBook.register(bus);
         bus.addListener((EntityAttributeCreationEvent event) -> event.put(RESIDENT.get(), Resident.attributes().build()));
         NeoForge.EVENT_BUS.addListener(Preview::register);
     }
