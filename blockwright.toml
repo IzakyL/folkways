@@ -1147,3 +1147,7 @@ target = []
 
 [profile.diorama.mods]
 diorama = { target = ["client"] }
+
+[profile.conversations.mods]
+folkways_assistant = { target = ["server", "client"] }
+folkways_talk = { target = ["server", "client"] }

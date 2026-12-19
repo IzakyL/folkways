@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
-import { BlockwrightDriver, defineTask, javaTask, minecraft, tick, world } from "./blockwright.mjs";
-import { moveShip } from "./ship.mjs";
+import { test } from "@playwright/test";
+import { defineTask, javaTask, tick, world } from "@izakyl/blockwright-minecraft";
+import { withServer } from "../shared/harness/server";
+import { isForge } from "../shared/harness/platform";
+import { moveShip } from "../platforms/vs2";
 
 const imports = [
   "io.github.izakyl.folkways.airline.Airports",
@@ -11,7 +13,7 @@ const imports = [
 ];
 
 const inspect = defineTask({
-  name: "folkways.forge.airline.inspect",
+  name: "folkways.airline.inspect",
   side: "server",
   source: javaTask({
     imports,
@@ -30,7 +32,7 @@ return Helipads.atCenter(level, new BlockPos(8, -60, 8)).orElseThrow().size();
 });
 
 const cleared = defineTask({
-  name: "folkways.forge.airline.cleared",
+  name: "folkways.airline.cleared",
   side: "server",
   source: javaTask({
     imports,
@@ -43,9 +45,8 @@ return Helipads.atCenter(level, new BlockPos(8, -60, 8)).isEmpty()
   }),
 });
 
-const moving = process.argv.includes("--vs2");
 const copyToShip = defineTask({
-  name: "folkways.forge.airline.copyToShip",
+  name: "folkways.airline.copyToShip",
   side: "server",
   source: javaTask({
     imports: [
@@ -76,7 +77,7 @@ return level.setBlockAndUpdate(tower, level.getBlockState(new BlockPos(1, -59, 8
 });
 
 const shipSurvey = defineTask({
-  name: "folkways.forge.airline.shipSurvey",
+  name: "folkways.airline.shipSurvey",
   side: "server",
   source: javaTask({
     imports: [...imports, "io.github.izakyl.folkways.core.world.api.WorldSpaces"],
@@ -102,52 +103,42 @@ return "";
   }),
 });
 
-const driver = new BlockwrightDriver();
-let game;
-try {
-  game = await driver.launch("server", {
-    config: moving ? "blockwright-forge.toml#airline_vs2" : "blockwright-forge.toml#airline",
-    loader: "forge",
-    instance: "airline-" + randomUUID(),
-    agentMod: process.env.FORGE_AGENT,
+for (const moving of [false, true]) {
+  test(`airport survey and removal on ${moving ? "a Valkyrien Skies ship" : "the ground"}`, async () => {
+    test.skip(moving && !isForge(), "This fixture creates and teleports a Valkyrien Skies 2 ship.");
+    const profiles = { forge: moving ? "airline_vs2" : "airline", neoforge: "airline" };
+    await withServer("airline", profiles, async server => {
+      await world.command(server, [
+        "forceload add 0 0",
+        "fill 5 -60 5 11 -60 11 white_concrete",
+        "fill 6 -60 6 10 -60 10 gray_concrete",
+        "fill 7 -60 6 7 -60 10 white_concrete",
+        "fill 9 -60 6 9 -60 10 white_concrete",
+        "setblock 8 -60 8 white_concrete",
+        "setblock 1 -60 8 stone",
+        "setblock 1 -59 8 folkways_airline:airport_tower[facing=west]",
+      ]);
+      await tick.sprint(server, 20);
+      assert.equal(await server.run(inspect), 7);
+      if (moving) {
+        assert.equal(await server.run(copyToShip), true);
+        let frame;
+        for (let attempt = 0; attempt < 50; attempt++) {
+          await tick.sprint(server, 10);
+          frame = await server.run(shipSurvey);
+          if (frame) break;
+        }
+        assert.ok(frame, "Ship survey did not complete");
+        await server.run(moveShip);
+        await tick.sprint(server, 10);
+        assert.equal(await server.run(shipSurvey), frame);
+      }
+      await world.command(server, [
+        "setblock 8 -60 8 gray_concrete",
+        "setblock 1 -59 8 air",
+      ]);
+      await tick.sprint(server, 5);
+      assert.equal(await server.run(cleared), true);
+    });
   });
-  console.log("Starting", game.instanceDir);
-  await game.waitForReady({ timeoutMs: 180_000 });
-  const server = minecraft.server(game);
-  await world.command(server, [
-    "forceload add 0 0",
-    "fill 5 -60 5 11 -60 11 white_concrete",
-    "fill 6 -60 6 10 -60 10 gray_concrete",
-    "fill 7 -60 6 7 -60 10 white_concrete",
-    "fill 9 -60 6 9 -60 10 white_concrete",
-    "setblock 8 -60 8 white_concrete",
-    "setblock 1 -60 8 stone",
-    "setblock 1 -59 8 folkways_airline:airport_tower[facing=west]",
-  ]);
-  await tick.sprint(server, 20);
-  assert.equal(await server.run(inspect), 7);
-  if (moving) {
-    assert.equal(await server.run(copyToShip), true);
-    let frame;
-    for (let attempt = 0; attempt < 50; attempt++) {
-      await tick.sprint(server, 10);
-      frame = await server.run(shipSurvey);
-      if (frame) break;
-    }
-    assert.ok(frame, "Ship survey did not complete");
-    await server.run(moveShip);
-    await tick.sprint(server, 10);
-    assert.equal(await server.run(shipSurvey), frame);
-    console.log("Forge Airline ship survey and pad identity passed after translation and rotation");
-  }
-  await world.command(server, [
-    "setblock 8 -60 8 gray_concrete",
-    "setblock 1 -59 8 air",
-  ]);
-  await tick.sprint(server, 5);
-  assert.equal(await server.run(cleared), true);
-  console.log("Forge Airline tower registration, naming, helipad detection and removal passed");
-} finally {
-  await game?.close();
-  await driver.closeAsync();
 }

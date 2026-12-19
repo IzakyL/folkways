@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { defineTask, javaTask, tick } from "./blockwright.mjs";
+import { defineTask, javaTask, tick } from "@izakyl/blockwright-minecraft";
 
 const packets = "io.github.izakyl.folkways.core.command.combat.net.CombatPackets";
 const order = defineTask({

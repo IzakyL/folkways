@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
-import { BlockwrightDriver, defineTask, javaTask, minecraft, tick, world } from "./blockwright.mjs";
-import { moveShip } from "./ship.mjs";
+import { test } from "@playwright/test";
+import { defineTask, javaTask, tick, world } from "@izakyl/blockwright-minecraft";
+import { withServer } from "../shared/harness/server";
+import { isForge } from "../shared/harness/platform";
+import { moveShip } from "../platforms/vs2";
 
 const create = defineTask({
   name: "folkways.forge.frames.create",
@@ -26,7 +28,7 @@ return level.setBlockAndUpdate(new BlockPos(center.x(), center.y(), center.z()),
   }),
 });
 
-const verify = defineTask({
+const verify = defineTask<void, string>({
   name: "folkways.forge.frames.verify",
   side: "server",
   source: javaTask({
@@ -66,35 +68,24 @@ return "";
   }),
 });
 
-const driver = new BlockwrightDriver();
-let game;
-try {
-  game = await driver.launch("server", {
-    config: "blockwright-forge.toml#vs2",
-    loader: "forge",
-    instance: "frames-" + randomUUID(),
-    agentMod: process.env.FORGE_AGENT,
-  });
-  await game.waitForReady({ timeoutMs: 180_000 });
-  const server = minecraft.server(game);
-  await world.command(server, "forceload add 0 0");
-  await tick.sprint(server, 5);
-  assert.equal(await server.run(create), true);
-  let id;
-  for (let attempt = 0; attempt < 30; attempt++) {
+test("Valkyrien Skies frame identity survives translation and rotation", async () => {
+  test.skip(!isForge(), "This fixture creates and teleports a Valkyrien Skies 2 ship.");
+  await withServer("frames", { forge: "vs2" }, async server => {
+    await world.command(server, "forceload add 0 0");
     await tick.sprint(server, 5);
-    id = await server.run(verify);
-    if (id) break;
-  }
-  assert.ok(id, "No loaded VS2 frame contained the placed block");
-  await server.run(moveShip);
-  await tick.sprint(server, 10);
-  const [beforeId, beforeX] = id.split("/");
-  const [afterId, afterX] = (await server.run(verify)).split("/");
-  assert.equal(afterId, beforeId);
-  assert.equal(Number(afterX) - Number(beforeX), 8);
-  console.log("VS2 frame identity, dimensions and coordinate transforms passed");
-} finally {
-  await game?.close();
-  await driver.closeAsync();
-}
+    assert.equal(await server.run(create), true);
+    let id;
+    for (let attempt = 0; attempt < 30; attempt++) {
+      await tick.sprint(server, 5);
+      id = await server.run(verify);
+      if (id) break;
+    }
+    assert.ok(id, "No loaded VS2 frame contained the placed block");
+    await server.run(moveShip);
+    await tick.sprint(server, 10);
+    const [beforeId, beforeX] = id.split("/");
+    const [afterId, afterX] = (await server.run(verify)).split("/");
+    assert.equal(afterId, beforeId);
+    assert.equal(Number(afterX) - Number(beforeX), 8);
+  });
+});

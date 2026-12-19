@@ -403,3 +403,7 @@ target = []
 [profile.tacz_models.mods]
 tacz = { target = ["server", "client"] }
 touhou_little_maid = { target = ["server", "client"] }
+
+[profile.conversations.mods]
+folkways_assistant = { target = ["server", "client"] }
+folkways_talk = { target = ["server", "client"] }

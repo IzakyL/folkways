@@ -1,4 +1,4 @@
-import { defineTask, javaTask } from "./blockwright.mjs";
+import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
 
 export const moveShip = defineTask({
   name: "folkways.forge.frames.move",
