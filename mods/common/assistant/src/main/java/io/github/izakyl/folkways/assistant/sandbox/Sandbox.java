@@ -7,7 +7,6 @@ import io.github.izakyl.folkways.core.facility.api.control.Value;
 import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
 import io.github.izakyl.folkways.assistant.AssistantMod;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -22,7 +21,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.TicketType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -57,9 +55,6 @@ public final class Sandbox {
 
     private static final ResourceKey<DimensionType> TYPE = ResourceKey.create(Registries.DIMENSION_TYPE,
         LEVEL.location());
-
-    static final TicketType<ChunkPos> TICKET = TicketType.create(AssistantMod.ID + ":sandbox",
-        Comparator.comparingLong(ChunkPos::toLong));
 
     private static Probe active;
 
@@ -143,7 +138,7 @@ public final class Sandbox {
         WorldData data = server.getWorldData();
         ServerLevel level = new ServerLevel(server, Util.backgroundExecutor(), storage,
             new DerivedLevelData(data, data.overworldData()), LEVEL, new LevelStem(type.get(), new FlatLevelSource(flat)),
-            SandboxPlatform.QUIET, false, BiomeManager.obfuscateSeed(data.worldGenOptions().seed()), List.of(), false,
+            SandboxWorld.progress(), false, BiomeManager.obfuscateSeed(server.overworld().getSeed()), List.of(), false,
             server.overworld().getRandomSequences());
         level.noSave = true;
         SandboxPlatform.register(server, level);

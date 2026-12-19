@@ -168,7 +168,7 @@ public final class AirportPage implements Draw {
             return false;
         }
         WorldPos cell = WorldPos.of(server.serverLevel(), pos);
-        for (Colony colony : Colonies.all(server.getServer())) {
+        for (Colony colony : Colonies.all(server.level().getServer())) {
             if (colony.claimAt(cell).isPresent()) {
                 return Books.keeps(server, colony.id());
             }

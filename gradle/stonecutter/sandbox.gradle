@@ -1,0 +1,32 @@
+// A probe holds each chunk once. Level constructors lost the progress listener,
+// then the random sequence argument and finally the biome seed.
+def names = [
+    "LEVEL.location()": "LEVEL.identifier()",
+    "registries.registryOrThrow(Registries.DIMENSION_TYPE)": "registries.lookupOrThrow(Registries.DIMENSION_TYPE)",
+    ".getHolder(TYPE)": ".get(TYPE)",
+    "registries.registryOrThrow(Registries.BIOME).getHolderOrThrow(Biomes.THE_VOID)":
+        "registries.lookupOrThrow(Registries.BIOME).getOrThrow(Biomes.THE_VOID)",
+    "SandboxWorld.progress(), ": " ",
+    "!entity.save(tag)": "!io.github.izakyl.folkways.core.world.api.EntitySnapshot.save(entity, tag)",
+    "EntityType.loadEntityRecursive(entities.get(index), sandbox, entity -> entity)":
+        "EntityType.loadEntityRecursive(entities.get(index), sandbox, net.minecraft.world.entity.EntitySpawnReason.LOAD, entity -> entity)",
+    "Component.Serializer.toJson(text, registries)":
+        "net.minecraft.network.chat.ComponentSerialization.CODEC.encodeStart(registries.createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE), text).getOrThrow().toString()",
+    "Component.Serializer.fromJson(text, registries)":
+        "net.minecraft.network.chat.ComponentSerialization.CODEC.parse(registries.createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE), com.google.gson.JsonParser.parseString(text)).getOrThrow()"
+]
+["add", "remove"].each { action ->
+    def force = project.name == "26.1.2" ? ", true" : ""
+    names[action + "RegionTicket(SandboxWorld.TICKET, chunk, 2, chunk" + force + ")"] =
+        action + "TicketWithRadius(SandboxWorld.TICKET, chunk, 2)"
+}
+if (project.name.startsWith("26.")) {
+    names["new ChunkPos(BlockPos.containing(pose.get().position()))"] = "ChunkPos.containing(BlockPos.containing(pose.get().position()))"
+    names["List.of(), false,\n            server.overworld().getRandomSequences()"] = "List.of(), false"
+}
+if (project.name == "26.4.1") {
+    names["false, BiomeManager.obfuscateSeed(server.overworld().getSeed()), "] = " "
+}
+names.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule -> rule.replace(java.util.regex.Pattern.quote(original), mapped) }
+}

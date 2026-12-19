@@ -13,6 +13,15 @@ public final class EntitySnapshot {
     private EntitySnapshot() {
     }
 
+    public static boolean save(Entity entity, CompoundTag target) {
+        try (var problems = new ProblemReporter.ScopedCollector(entity.problemPath(), LOGGER)) {
+            var output = TagValueOutput.createWithContext(problems, entity.registryAccess());
+            if (!entity.save(output)) return false;
+            target.merge(output.buildResult());
+            return true;
+        }
+    }
+
     public static CompoundTag saveWithoutId(Entity entity) {
         try (var problems = new ProblemReporter.ScopedCollector(entity.problemPath(), LOGGER)) {
             var output = TagValueOutput.createWithContext(problems, entity.registryAccess());

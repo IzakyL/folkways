@@ -11,6 +11,7 @@ def modern = project.name in ["1.21.11", "26.1.2", "26.4.1"]
 def minecraft26 = project.name.startsWith("26.")
 if (minecraft26) {
     apply from: rootProject.file("gui.gradle")
+    apply from: rootProject.file("skin.gradle")
 }
 if (project.name == "26.1.2") {
     apply from: rootProject.file("neoforge.gradle")
@@ -22,6 +23,11 @@ if (modern) {
     apply from: rootProject.file("commands.gradle")
     apply from: rootProject.file("recipes.gradle")
     apply from: rootProject.file("people.gradle")
+    apply from: rootProject.file("assistant.gradle")
+    apply from: rootProject.file("sandbox.gradle")
+    apply from: rootProject.file("airline.gradle")
+    apply from: rootProject.file("overlays.gradle")
+    apply from: rootProject.file("geo.gradle")
     def names = [
         "MetadataSectionSerializer": "MetadataSectionType",
         "BushBlock": "VegetationBlock",

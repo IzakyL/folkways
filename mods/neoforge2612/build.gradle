@@ -34,10 +34,19 @@ configure(platformMods) {
     ext.modId = "folkways_${name}"
     ext.modName = "folkways-${name}"
     ext.loaderName = "neoforge"
+    if (name == "airline") {
+        ext.platformOverrides = ["io/github/izakyl/folkways/airline/MapVertices.java"]
+    }
+    if (name == "assistant") {
+        ext.platformOverrides = ["io/github/izakyl/folkways/assistant/sandbox/SandboxWorld.java"]
+    }
     apply from: rootProject.file("../../gradle/shared-mod.gradle")
     apply from: rootProject.file("../minecraft/26.1.2/resources.gradle")
 
-    neoForge { version = project.neoforge_version }
+    neoForge {
+        version = project.neoforge_version
+        addModdingDependenciesTo sourceSets.test
+    }
     repositories {
         maven { url = "https://maven.createmod.net" }
         exclusiveContent {

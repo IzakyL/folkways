@@ -5,7 +5,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.event.HoverTooltips;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import java.util.ArrayList;
@@ -14,7 +13,6 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -23,7 +21,6 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
-import org.joml.Matrix4f;
 
 /**
  * The airport drawn as a chart, north up, scaled to fit whatever room the page gives it. Everything the survey
@@ -481,32 +478,31 @@ final class AirportMap extends UIElement {
         pan(mouse[0], mouse[1]);
         graphics.flush();
         context.enableScissor(x, y, width, height);
-        Matrix4f pose = graphics.pose().last().pose();
-        VertexConsumer buffer = graphics.bufferSource().getBuffer(RenderType.gui());
-        grid(buffer, pose, x, y, width, height);
+        MapVertices buffer = new MapVertices(graphics);
+        grid(buffer, x, y, width, height);
         for (TowerCoverage.Tower tower : airport.towers()) {
-            wedge(buffer, pose, tower, tower.staffed() ? STAFFED : UNSTAFFED);
+            wedge(buffer, tower, tower.staffed() ? STAFFED : UNSTAFFED);
         }
         for (Airport.Rectangle area : pavement) {
-            fill(buffer, pose, sx(area.minX()), sz(area.minZ()), sx(area.maxX() + 1), sz(area.maxZ() + 1),
+            fill(buffer, sx(area.minX()), sz(area.minZ()), sx(area.maxX() + 1), sz(area.maxZ() + 1),
                 0xFF827B6C);
         }
         float stroke = Math.max(1.5f, Math.min(3f, scale * 1.2f));
         for (Feature feature : features) {
             if (feature.kind == Kind.TAXIWAY) {
-                path(buffer, pose, feature.path, stroke, TAXIWAY);
+                path(buffer, feature.path, stroke, TAXIWAY);
             }
         }
         for (Feature feature : features) {
             switch (feature.kind) {
-                case RUNWAY -> runway(buffer, pose, feature);
-                case STAND -> stand(buffer, pose, feature);
+                case RUNWAY -> runway(buffer, feature);
+                case STAND -> stand(buffer, feature);
                 case PAD -> {
                     float[] at = center(feature.point);
                     float radius = padRadius(feature);
-                    circle(buffer, pose, at[0], at[1], radius, PAD);
+                    circle(buffer, at[0], at[1], radius, PAD);
                     if (radius >= 5) {
-                        ring(buffer, pose, at[0], at[1], radius - 1.75f, 0.75f, 0xAAF4EBD2);
+                        ring(buffer, at[0], at[1], radius - 1.75f, 0.75f, 0xAAF4EBD2);
                     }
                 }
                 default -> {
@@ -516,18 +512,18 @@ final class AirportMap extends UIElement {
         for (TowerCoverage.Facility facility : airport.coverage()) {
             if (!facility.covered()) {
                 var area = facility.area();
-                outline(buffer, pose, sx(area.minX()) - 1, sz(area.minZ()) - 1, sx(area.maxX() + 1) + 1,
+                outline(buffer, sx(area.minX()) - 1, sz(area.minZ()) - 1, sx(area.maxX() + 1) + 1,
                     sz(area.maxZ() + 1) + 1, 1, FLAW);
             }
         }
         for (Feature feature : features) {
             if (feature.kind == Kind.NODE) {
-                node(buffer, pose, feature, stroke);
+                node(buffer, feature, stroke);
             }
         }
         for (Feature feature : features) {
             if (feature.kind == Kind.TOWER) {
-                tower(buffer, pose, feature);
+                tower(buffer, feature);
             }
         }
         boolean inside = isHover() && context.mouseX >= x && context.mouseX < x + width && context.mouseY >= y
@@ -535,25 +531,25 @@ final class AirportMap extends UIElement {
         overFit = inside && !fitted && !dragging && overFit(context.mouseX, context.mouseY);
         hovered = inside && !dragging && !overFit ? hit(context.mouseX, context.mouseY, stroke, x, y, width) : null;
         if (hovered != null && hovered.kind != Kind.WARNING) {
-            highlight(buffer, pose, hovered, stroke);
+            highlight(buffer, hovered, stroke);
         }
         for (Feature feature : features) {
             if (!feature.problems.isEmpty()) {
                 float[] at = badge(feature);
-                circle(buffer, pose, at[0], at[1], 4, LIGHT);
-                circle(buffer, pose, at[0], at[1], 3.25f, FLAW);
+                circle(buffer, at[0], at[1], 4, LIGHT);
+                circle(buffer, at[0], at[1], 3.25f, FLAW);
             }
         }
         if (!warning.problems.isEmpty()) {
             float[] at = warningAt(x, y, width);
-            circle(buffer, pose, at[0], at[1], 6.5f, hovered == warning ? HIGHLIGHT : LIGHT);
-            circle(buffer, pose, at[0], at[1], 5.5f, FLAW);
+            circle(buffer, at[0], at[1], 6.5f, hovered == warning ? HIGHLIGHT : LIGHT);
+            circle(buffer, at[0], at[1], 5.5f, FLAW);
         }
         if (!fitted) {
-            fitButton(buffer, pose);
+            fitButton(buffer);
         }
-        int bar = furniture(buffer, pose, x, y, height);
-        graphics.flush();
+        int bar = furniture(buffer, x, y, height);
+        buffer.submit(graphics);
         labels(graphics, font, x, y, width, height, bar);
         graphics.flush();
         context.disableScissor();
@@ -598,10 +594,10 @@ final class AirportMap extends UIElement {
     }
 
     // Four corner ticks in a small plate at the foot of the chart: back to the whole airport.
-    private void fitButton(VertexConsumer buffer, Matrix4f pose) {
+    private void fitButton(MapVertices buffer) {
         float[] at = fitAt();
-        fill(buffer, pose, at[0] - 7, at[1] - 7, at[0] + 7, at[1] + 7, overFit ? DARK : STAND_EDGE);
-        fill(buffer, pose, at[0] - 6, at[1] - 6, at[0] + 6, at[1] + 6, overFit ? STAND_EDGE : LIGHT);
+        fill(buffer, at[0] - 7, at[1] - 7, at[0] + 7, at[1] + 7, overFit ? DARK : STAND_EDGE);
+        fill(buffer, at[0] - 6, at[1] - 6, at[0] + 6, at[1] + 6, overFit ? STAND_EDGE : LIGHT);
         int ink = overFit ? LIGHT : DARK;
         for (int across : new int[] {-1, 1}) {
             for (int down : new int[] {-1, 1}) {
@@ -609,8 +605,8 @@ final class AirportMap extends UIElement {
                 float cz = at[1] + down * 3.5f;
                 float ix = cx - across * 2.5f;
                 float iz = cz - down * 2.5f;
-                fill(buffer, pose, Math.min(cx, ix), cz - 0.5f, Math.max(cx, ix), cz + 0.5f, ink);
-                fill(buffer, pose, cx - 0.5f, Math.min(cz, iz), cx + 0.5f, Math.max(cz, iz), ink);
+                fill(buffer, Math.min(cx, ix), cz - 0.5f, Math.max(cx, ix), cz + 0.5f, ink);
+                fill(buffer, cx - 0.5f, Math.min(cz, iz), cx + 0.5f, Math.max(cz, iz), ink);
             }
         }
     }
@@ -764,17 +760,17 @@ final class AirportMap extends UIElement {
         return step;
     }
 
-    private void grid(VertexConsumer buffer, Matrix4f pose, float x, float y, float width, float height) {
+    private void grid(MapVertices buffer, float x, float y, float width, float height) {
         int step = gridStep();
         for (int line = (int) Math.ceil(minX / step) * step; sx(line) < x + width; line += step) {
-            fill(buffer, pose, sx(line), y, sx(line) + 0.5f, y + height, GRID);
+            fill(buffer, sx(line), y, sx(line) + 0.5f, y + height, GRID);
         }
         for (int line = (int) Math.ceil(minZ / step) * step; sz(line) < y + height; line += step) {
-            fill(buffer, pose, x, sz(line), x + width, sz(line) + 0.5f, GRID);
+            fill(buffer, x, sz(line), x + width, sz(line) + 0.5f, GRID);
         }
     }
 
-    private void wedge(VertexConsumer buffer, Matrix4f pose, TowerCoverage.Tower tower, int color) {
+    private void wedge(MapVertices buffer, TowerCoverage.Tower tower, int color) {
         int radius = tower.radius(targetY);
         if (radius <= 0) {
             return;
@@ -793,102 +789,102 @@ final class AirportMap extends UIElement {
             float qx = at[0] + (float) Math.cos(angle) * reach;
             float qy = at[1] + (float) Math.sin(angle) * reach;
             if (step > 0) {
-                quad(buffer, pose, at[0], at[1], px, py, qx, qy, qx, qy, shade);
-                line(buffer, pose, px, py, qx, qy, 1, edge);
+                quad(buffer, at[0], at[1], px, py, qx, qy, qx, qy, shade);
+                line(buffer, px, py, qx, qy, 1, edge);
             }
             px = qx;
             py = qy;
         }
         for (double angle : new double[] {facing - half, facing + half}) {
-            dashed(buffer, pose, at[0], at[1], at[0] + (float) Math.cos(angle) * reach,
+            dashed(buffer, at[0], at[1], at[0] + (float) Math.cos(angle) * reach,
                 at[1] + (float) Math.sin(angle) * reach, edge);
         }
     }
 
-    private void runway(VertexConsumer buffer, Matrix4f pose, Feature feature) {
+    private void runway(MapVertices buffer, Feature feature) {
         Runway runway = (Runway) feature.source;
         float[] a = center(runway.firstThreshold());
         float[] b = center(runway.secondThreshold());
         float stroke = Math.max(4, runway.width() * scale);
-        line(buffer, pose, a[0] - (float) runway.dx() * scale / 2,
+        line(buffer, a[0] - (float) runway.dx() * scale / 2,
             a[1] - (float) runway.dz() * scale / 2, b[0] + (float) runway.dx() * scale / 2,
             b[1] + (float) runway.dz() * scale / 2, stroke, RUNWAY);
-        dashed(buffer, pose, a[0], a[1], b[0], b[1], RUNWAY_MARK);
+        dashed(buffer, a[0], a[1], b[0], b[1], RUNWAY_MARK);
         float nx = (float) (-runway.dz() * (stroke / 2 - 1));
         float nz = (float) (runway.dx() * (stroke / 2 - 1));
-        line(buffer, pose, a[0] - nx, a[1] - nz, a[0] + nx, a[1] + nz, 1, RUNWAY_MARK);
-        line(buffer, pose, b[0] - nx, b[1] - nz, b[0] + nx, b[1] + nz, 1, RUNWAY_MARK);
+        line(buffer, a[0] - nx, a[1] - nz, a[0] + nx, a[1] + nz, 1, RUNWAY_MARK);
+        line(buffer, b[0] - nx, b[1] - nz, b[0] + nx, b[1] + nz, 1, RUNWAY_MARK);
     }
 
-    private void stand(VertexConsumer buffer, Matrix4f pose, Feature feature) {
+    private void stand(MapVertices buffer, Feature feature) {
         float[] box = box(feature);
-        fill(buffer, pose, box[0], box[1], box[2], box[3], STAND);
-        outline(buffer, pose, box[0], box[1], box[2], box[3], 0.75f, STAND_EDGE);
+        fill(buffer, box[0], box[1], box[2], box[3], STAND);
+        outline(buffer, box[0], box[1], box[2], box[3], 0.75f, STAND_EDGE);
         // The stop line, where the nose rests.
         float line = 1.25f;
         switch (((Airport.Stand) feature.source).facing()) {
-            case NORTH -> fill(buffer, pose, box[0], box[1], box[2], box[1] + line, DARK);
-            case SOUTH -> fill(buffer, pose, box[0], box[3] - line, box[2], box[3], DARK);
-            case WEST -> fill(buffer, pose, box[0], box[1], box[0] + line, box[3], DARK);
-            default -> fill(buffer, pose, box[2] - line, box[1], box[2], box[3], DARK);
+            case NORTH -> fill(buffer, box[0], box[1], box[2], box[1] + line, DARK);
+            case SOUTH -> fill(buffer, box[0], box[3] - line, box[2], box[3], DARK);
+            case WEST -> fill(buffer, box[0], box[1], box[0] + line, box[3], DARK);
+            default -> fill(buffer, box[2] - line, box[1], box[2], box[3], DARK);
         }
     }
 
-    private void node(VertexConsumer buffer, Matrix4f pose, Feature feature, float stroke) {
+    private void node(MapVertices buffer, Feature feature, float stroke) {
         float[] at = center(feature.point);
         GroundGraph.Node node = (GroundGraph.Node) feature.source;
         if (node.kinds().contains(GroundGraph.Kind.HOLDING_POINT)) {
             float size = stroke / 2 + 1.5f;
-            fill(buffer, pose, at[0] - size, at[1] - size, at[0] + size, at[1] + size, HOLDING);
+            fill(buffer, at[0] - size, at[1] - size, at[0] + size, at[1] + size, HOLDING);
         } else if (node.kinds().contains(GroundGraph.Kind.RUNWAY_ENTRY)) {
-            circle(buffer, pose, at[0], at[1], stroke / 2 + 1.75f, DARK);
-            circle(buffer, pose, at[0], at[1], stroke / 2 + 0.75f, LIGHT);
+            circle(buffer, at[0], at[1], stroke / 2 + 1.75f, DARK);
+            circle(buffer, at[0], at[1], stroke / 2 + 0.75f, LIGHT);
         } else {
-            circle(buffer, pose, at[0], at[1], stroke / 2 + 0.75f, JUNCTION);
+            circle(buffer, at[0], at[1], stroke / 2 + 0.75f, JUNCTION);
         }
     }
 
-    private void tower(VertexConsumer buffer, Matrix4f pose, Feature feature) {
+    private void tower(MapVertices buffer, Feature feature) {
         float[] at = center(feature.point);
         TowerCoverage.Tower tower = (TowerCoverage.Tower) feature.source;
         int color = tower == null || tower.staffed() ? STAFFED : UNSTAFFED;
         if (tower != null) {
-            line(buffer, pose, at[0], at[1], at[0] + tower.scanDirection().getStepX() * 9,
+            line(buffer, at[0], at[1], at[0] + tower.scanDirection().getStepX() * 9,
                 at[1] + tower.scanDirection().getStepZ() * 9, 1.5f, LIGHT);
         }
         float size = 4.5f;
-        quad(buffer, pose, at[0], at[1] - size - 1, at[0] - size - 1, at[1], at[0], at[1] + size + 1,
+        quad(buffer, at[0], at[1] - size - 1, at[0] - size - 1, at[1], at[0], at[1] + size + 1,
             at[0] + size + 1, at[1], DARK);
-        quad(buffer, pose, at[0], at[1] - size, at[0] - size, at[1], at[0], at[1] + size, at[0] + size, at[1], color);
-        circle(buffer, pose, at[0], at[1], 1.25f, LIGHT);
+        quad(buffer, at[0], at[1] - size, at[0] - size, at[1], at[0], at[1] + size, at[0] + size, at[1], color);
+        circle(buffer, at[0], at[1], 1.25f, LIGHT);
     }
 
-    private void highlight(VertexConsumer buffer, Matrix4f pose, Feature feature, float stroke) {
+    private void highlight(MapVertices buffer, Feature feature, float stroke) {
         switch (feature.kind) {
             case TOWER, NODE -> {
                 float[] at = center(feature.point);
-                ring(buffer, pose, at[0], at[1], feature.kind == Kind.TOWER ? 8 : stroke / 2 + 3.5f, 1, HIGHLIGHT);
+                ring(buffer, at[0], at[1], feature.kind == Kind.TOWER ? 8 : stroke / 2 + 3.5f, 1, HIGHLIGHT);
             }
             case END -> {
                 float[] at = endLabel((Runway) feature.source, feature.point);
-                ring(buffer, pose, at[0], at[1], 7.5f, 1, HIGHLIGHT);
+                ring(buffer, at[0], at[1], 7.5f, 1, HIGHLIGHT);
             }
             case PAD -> {
                 float[] at = center(feature.point);
-                ring(buffer, pose, at[0], at[1], padRadius(feature) + 1.75f, 1, HIGHLIGHT);
+                ring(buffer, at[0], at[1], padRadius(feature) + 1.75f, 1, HIGHLIGHT);
             }
             case STAND, RUNWAY, AREA -> {
                 float[] box = box(feature);
-                outline(buffer, pose, box[0] - 1.5f, box[1] - 1.5f, box[2] + 1.5f, box[3] + 1.5f, 1, HIGHLIGHT);
+                outline(buffer, box[0] - 1.5f, box[1] - 1.5f, box[2] + 1.5f, box[3] + 1.5f, 1, HIGHLIGHT);
             }
-            case TAXIWAY -> path(buffer, pose, feature.path, stroke + 0.5f, HIGHLIGHT);
+            case TAXIWAY -> path(buffer, feature.path, stroke + 0.5f, HIGHLIGHT);
             default -> {
             }
         }
     }
 
     // The scale bar along the foot and the north arrow at the head; returns the bar's length in blocks.
-    private int furniture(VertexConsumer buffer, Matrix4f pose, float x, float y, float height) {
+    private int furniture(MapVertices buffer, float x, float y, float height) {
         int blocks = gridStep();
         while (blocks * scale > 80 && blocks > 1) {
             blocks /= 2;
@@ -896,13 +892,13 @@ final class AirportMap extends UIElement {
         float left = x + 8;
         float base = y + height - 7;
         float right = left + blocks * scale;
-        fill(buffer, pose, left, base - 1, right, base, Rows.QUIET);
-        fill(buffer, pose, left, base - 4, left + 1, base, Rows.QUIET);
-        fill(buffer, pose, right - 1, base - 4, right, base, Rows.QUIET);
+        fill(buffer, left, base - 1, right, base, Rows.QUIET);
+        fill(buffer, left, base - 4, left + 1, base, Rows.QUIET);
+        fill(buffer, right - 1, base - 4, right, base, Rows.QUIET);
         float nx = x + 11;
         float ny = y + 6;
-        quad(buffer, pose, nx, ny, nx - 4, ny + 10, nx, ny + 7.5f, nx, ny + 7.5f, Rows.QUIET);
-        quad(buffer, pose, nx, ny, nx, ny + 7.5f, nx + 4, ny + 10, nx + 4, ny + 10, 0xFFB8A27A);
+        quad(buffer, nx, ny, nx - 4, ny + 10, nx, ny + 7.5f, nx, ny + 7.5f, Rows.QUIET);
+        quad(buffer, nx, ny, nx, ny + 7.5f, nx + 4, ny + 10, nx + 4, ny + 10, 0xFFB8A27A);
         return blocks;
     }
 
@@ -972,28 +968,28 @@ final class AirportMap extends UIElement {
         return List.copyOf(rows);
     }
 
-    private void path(VertexConsumer buffer, Matrix4f pose, List<BlockPos> path, float stroke, int color) {
+    private void path(MapVertices buffer, List<BlockPos> path, float stroke, int color) {
         for (int index = 0; index < path.size(); index++) {
             float[] b = center(path.get(index));
-            fill(buffer, pose, b[0] - stroke / 2, b[1] - stroke / 2, b[0] + stroke / 2, b[1] + stroke / 2, color);
+            fill(buffer, b[0] - stroke / 2, b[1] - stroke / 2, b[0] + stroke / 2, b[1] + stroke / 2, color);
             if (index > 0) {
                 float[] a = center(path.get(index - 1));
-                line(buffer, pose, a[0], a[1], b[0], b[1], stroke, color);
+                line(buffer, a[0], a[1], b[0], b[1], stroke, color);
             }
         }
     }
 
-    private static void dashed(VertexConsumer buffer, Matrix4f pose, float x0, float y0, float x1, float y1,
+    private static void dashed(MapVertices buffer, float x0, float y0, float x1, float y1,
                                int color) {
         float length = (float) Math.hypot(x1 - x0, y1 - y0);
         for (float at = 0; at < length; at += 6) {
             float end = Math.min(length, at + 3);
-            line(buffer, pose, x0 + (x1 - x0) * at / length, y0 + (y1 - y0) * at / length,
+            line(buffer, x0 + (x1 - x0) * at / length, y0 + (y1 - y0) * at / length,
                 x0 + (x1 - x0) * end / length, y0 + (y1 - y0) * end / length, 1, color);
         }
     }
 
-    private static void line(VertexConsumer buffer, Matrix4f pose, float x0, float y0, float x1, float y1,
+    private static void line(MapVertices buffer, float x0, float y0, float x1, float y1,
                              float width, int color) {
         float length = (float) Math.hypot(x1 - x0, y1 - y0);
         if (length == 0) {
@@ -1001,30 +997,30 @@ final class AirportMap extends UIElement {
         }
         float nx = -(y1 - y0) / length * width / 2;
         float ny = (x1 - x0) / length * width / 2;
-        quad(buffer, pose, x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny, color);
+        quad(buffer, x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny, color);
     }
 
-    private static void outline(VertexConsumer buffer, Matrix4f pose, float x0, float y0, float x1, float y1,
+    private static void outline(MapVertices buffer, float x0, float y0, float x1, float y1,
                                 float width, int color) {
-        fill(buffer, pose, x0, y0, x1, y0 + width, color);
-        fill(buffer, pose, x0, y1 - width, x1, y1, color);
-        fill(buffer, pose, x0, y0 + width, x0 + width, y1 - width, color);
-        fill(buffer, pose, x1 - width, y0 + width, x1, y1 - width, color);
+        fill(buffer, x0, y0, x1, y0 + width, color);
+        fill(buffer, x0, y1 - width, x1, y1, color);
+        fill(buffer, x0, y0 + width, x0 + width, y1 - width, color);
+        fill(buffer, x1 - width, y0 + width, x1, y1 - width, color);
     }
 
-    private static void circle(VertexConsumer buffer, Matrix4f pose, float x, float y, float radius, int color) {
+    private static void circle(MapVertices buffer, float x, float y, float radius, int color) {
         int steps = 20;
         for (int step = 0; step < steps; step++) {
             double a = Math.PI * 2 * step / steps;
             double b = Math.PI * 2 * (step + 1) / steps;
             float bx = x + (float) Math.cos(b) * radius;
             float by = y + (float) Math.sin(b) * radius;
-            quad(buffer, pose, x, y, x + (float) Math.cos(a) * radius, y + (float) Math.sin(a) * radius, bx, by,
+            quad(buffer, x, y, x + (float) Math.cos(a) * radius, y + (float) Math.sin(a) * radius, bx, by,
                 bx, by, color);
         }
     }
 
-    private static void ring(VertexConsumer buffer, Matrix4f pose, float x, float y, float radius, float width,
+    private static void ring(MapVertices buffer, float x, float y, float radius, float width,
                              int color) {
         int steps = 24;
         float outer = radius + width / 2;
@@ -1032,29 +1028,29 @@ final class AirportMap extends UIElement {
         for (int step = 0; step < steps; step++) {
             double a = Math.PI * 2 * step / steps;
             double b = Math.PI * 2 * (step + 1) / steps;
-            quad(buffer, pose, x + (float) Math.cos(a) * inner, y + (float) Math.sin(a) * inner,
+            quad(buffer, x + (float) Math.cos(a) * inner, y + (float) Math.sin(a) * inner,
                 x + (float) Math.cos(a) * outer, y + (float) Math.sin(a) * outer,
                 x + (float) Math.cos(b) * outer, y + (float) Math.sin(b) * outer,
                 x + (float) Math.cos(b) * inner, y + (float) Math.sin(b) * inner, color);
         }
     }
 
-    private static void fill(VertexConsumer buffer, Matrix4f pose, float x0, float y0, float x1, float y1,
+    private static void fill(MapVertices buffer, float x0, float y0, float x1, float y1,
                              int color) {
-        quad(buffer, pose, x0, y0, x0, y1, x1, y1, x1, y0, color);
+        quad(buffer, x0, y0, x0, y1, x1, y1, x1, y0, color);
     }
 
     // GuiGraphics.fill winds its corners one way; every quad here is turned to match in case faces are culled.
-    private static void quad(VertexConsumer buffer, Matrix4f pose, float ax, float ay, float bx, float by,
+    private static void quad(MapVertices buffer, float ax, float ay, float bx, float by,
                              float cx, float cy, float dx, float dy, int color) {
         float area = (ax * by - bx * ay) + (bx * cy - cx * by) + (cx * dy - dx * cy) + (dx * ay - ax * dy);
         if (area > 0) {
-            quad(buffer, pose, dx, dy, cx, cy, bx, by, ax, ay, color);
+            quad(buffer, dx, dy, cx, cy, bx, by, ax, ay, color);
             return;
         }
-        MapVertices.emit(buffer, pose, ax, ay, color);
-        MapVertices.emit(buffer, pose, bx, by, color);
-        MapVertices.emit(buffer, pose, cx, cy, color);
-        MapVertices.emit(buffer, pose, dx, dy, color);
+        buffer.emit(ax, ay, color);
+        buffer.emit(bx, by, color);
+        buffer.emit(cx, cy, color);
+        buffer.emit(dx, dy, color);
     }
 }

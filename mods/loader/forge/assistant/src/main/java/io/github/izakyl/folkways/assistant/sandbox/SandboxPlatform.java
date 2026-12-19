@@ -1,12 +1,9 @@
 package io.github.izakyl.folkways.assistant.sandbox;
 
 import io.github.izakyl.folkways.assistant.AssistantMod;
-import javax.annotation.Nullable;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.progress.ChunkProgressListener;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.storage.LevelStorageSource;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -21,33 +18,15 @@ import net.minecraftforge.event.TickEvent.ServerTickEvent;
 
 @EventBusSubscriber(modid = AssistantMod.ID)
 public final class SandboxPlatform {
-    static final ChunkProgressListener QUIET = new ChunkProgressListener() {
-        @Override
-        public void updateSpawnPos(ChunkPos center) {
-        }
-
-        @Override
-        public void onStatusChange(ChunkPos chunk, @Nullable ChunkStatus status) {
-        }
-
-        @Override
-        public void start() {
-        }
-
-        @Override
-        public void stop() {
-        }
-    };
-
     private SandboxPlatform() {
     }
 
     static void hold(ServerLevel level, ChunkPos chunk) {
-        level.getChunkSource().addRegionTicket(Sandbox.TICKET, chunk, 2, chunk, true);
+        level.getChunkSource().addRegionTicket(SandboxWorld.TICKET, chunk, 2, chunk, true);
     }
 
     static void release(ServerLevel level, ChunkPos chunk) {
-        level.getChunkSource().removeRegionTicket(Sandbox.TICKET, chunk, 2, chunk, true);
+        level.getChunkSource().removeRegionTicket(SandboxWorld.TICKET, chunk, 2, chunk, true);
     }
 
     static LevelStorageSource.LevelStorageAccess storage(MinecraftServer server) {
