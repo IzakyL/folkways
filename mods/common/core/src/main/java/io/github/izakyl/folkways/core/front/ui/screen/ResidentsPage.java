@@ -527,7 +527,7 @@ public final class ResidentsPage implements Draw {
             return Optional.empty();
         }
         return authority(player)
-            .flatMap(acting -> acting.resident(serverPlayer.server, resident));
+            .flatMap(acting -> acting.resident(serverPlayer.level().getServer(), resident));
     }
 
     private static Optional<ColonyAuthority> authority(Player player) {
@@ -645,7 +645,7 @@ public final class ResidentsPage implements Draw {
             if (token instanceof Sentence.Token.Word word) {
                 words.add(word.notice().component().getString());
             } else if (token instanceof Sentence.Token.Ware ware) {
-                words.add(BuiltInRegistries.ITEM.get(ware.item()).getDescription().getString());
+                words.add(BuiltInRegistries.ITEM.get(ware.item()).getDefaultInstance().getHoverName().getString());
             } else if (token instanceof Sentence.Token.Glyph glyph) {
                 glyph.otherwise().ifPresent(notice -> words.add(notice.component().getString()));
             }
