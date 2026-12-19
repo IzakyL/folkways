@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.script.api.Workers;
 import io.github.izakyl.folkways.core.state.api.OperationRegistry;
 import io.github.izakyl.folkways.core.state.api.QueryRegistry;
@@ -15,7 +16,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.BlockGetter;
@@ -73,7 +73,7 @@ public final class SurveyReads {
 
     static ServerLevel level(StateContext context, String name) {
         ServerLevel level = context.server().getLevel(ResourceKey.create(Registries.DIMENSION,
-                ResourceLocation.parse(name)));
+                PlatformIds.parse(name)));
         if (level == null) {
             throw new OperationRegistry.Refused("unloaded");
         }
@@ -180,7 +180,7 @@ public final class SurveyReads {
             return row;
         }
         // A gap before ground still makes the column unknown, rather than exposing a lower authorized band.
-        ReadScope.Interval interval = intervals.getFirst();
+        ReadScope.Interval interval = intervals.get(0);
         String surface = null;
         LoadedBlocks blocks = new LoadedBlocks(level, scope);
         for (int y = (int) interval.max(); y >= interval.min(); y--) {

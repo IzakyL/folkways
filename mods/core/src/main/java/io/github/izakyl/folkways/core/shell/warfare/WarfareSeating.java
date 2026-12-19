@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.shell.warfare;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.work.api.Seating;
 import io.github.izakyl.folkways.core.world.api.Footing;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -20,7 +21,7 @@ import net.minecraft.world.phys.Vec3;
  */
 final class WarfareSeating implements Seating.Adapter {
 
-    static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_core", "warfare/seats");
+    static final ResourceLocation ID = PlatformIds.of("folkways_core", "warfare/seats");
 
     @Override
     public boolean seats(Entity seat) {

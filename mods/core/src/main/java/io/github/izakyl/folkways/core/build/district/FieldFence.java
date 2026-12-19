@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.build.district;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.build.district.DistrictPlan.Cell;
 import io.github.izakyl.folkways.core.colony.api.Claim;
 import io.github.izakyl.folkways.core.colony.api.Colony;
@@ -36,7 +37,7 @@ public final class FieldFence {
 
     /** What a field fence is built of, and so what may be taken down where the fence no longer runs. */
     public static final TagKey<Block> MATERIALS = TagKey.create(Registries.BLOCK,
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "field_fence"));
+        PlatformIds.of("folkways_core", "field_fence"));
     /** Road frontage this long opens a further gate. */
     private static final int GATE_SPACING = 20;
     /** How far a field without a road beside it looks for the way its gate should face. */
@@ -289,7 +290,7 @@ public final class FieldFence {
     /** Whether a gate stands open between its posts. */
     public static boolean gated(ServerLevel level, List<BlockPos> cells) {
         return level.getBlockState(cells.get(1)).is(BlockTags.FENCE_GATES)
-            && gatePost(level, cells.getFirst()) && gatePost(level, cells.get(cells.size() - 1));
+            && gatePost(level, cells.get(0)) && gatePost(level, cells.get(cells.size() - 1));
     }
 
     private static boolean gatePost(ServerLevel level, BlockPos at) {

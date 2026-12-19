@@ -1,9 +1,9 @@
 package io.github.izakyl.folkways.core.build.district;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
@@ -16,9 +16,9 @@ public final class SiteGround {
     public static final int MAX_SLOPE = 2;
     public static final int MAX_FOUNDATION = 6;
     public static final TagKey<Block> REPLACEABLE = TagKey.create(Registries.BLOCK,
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "site_replaceable"));
+        PlatformIds.of("folkways_core", "site_replaceable"));
     public static final TagKey<Block> VEGETATION = TagKey.create(Registries.BLOCK,
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "site_vegetation"));
+        PlatformIds.of("folkways_core", "site_vegetation"));
 
     private SiteGround() {
     }

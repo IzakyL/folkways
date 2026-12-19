@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.create.dispatch;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.card.api.notice.NoticeKind;
 import java.util.Locale;
 import java.util.Optional;
@@ -37,7 +38,7 @@ public enum NetworkFlaw implements NoticeKind {
 
     /** The Create block the network lacks for this flaw, where it is one. */
     public Optional<ResourceLocation> lacking() {
-        return Optional.ofNullable(lacking).map(path -> ResourceLocation.fromNamespaceAndPath("create", path));
+        return Optional.ofNullable(lacking).map(path -> PlatformIds.of("create", path));
     }
 
     @Override

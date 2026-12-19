@@ -347,7 +347,7 @@ final class AirportScan {
             }
             ends = airport.ends();
             problems.addAll(airport.flaws());
-            across = ends.isEmpty() ? 0 : -ends.getFirst().runway().width() / 2;
+            across = ends.isEmpty() ? 0 : -ends.get(0).runway().width() / 2;
         }
         if (sightCursor < sightCells.size()) {
             BlockPos pos = sightCells.get(sightCursor++);

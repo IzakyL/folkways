@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.front.api.ui;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.front.api.Category;
 import java.util.ArrayList;
@@ -262,7 +263,7 @@ public final class OverheadTools {
         }
     }
 
-    public static final ResourceLocation GENERAL = ResourceLocation.fromNamespaceAndPath("folkways_core", "general");
+    public static final ResourceLocation GENERAL = PlatformIds.of("folkways_core", "general");
     private static final Map<ResourceLocation, Lens> lenses = new LinkedHashMap<>();
     private static final Map<ResourceLocation, ResourceLocation> toolLenses = new HashMap<>();
     private static final Map<ResourceLocation, ResourceLocation> zoneLenses = new HashMap<>();
@@ -295,13 +296,13 @@ public final class OverheadTools {
         return zoneLenses.getOrDefault(delegation, GENERAL);
     }
 
-    public static final ResourceLocation BUILD = ResourceLocation.fromNamespaceAndPath("folkways_core", "build");
+    public static final ResourceLocation BUILD = PlatformIds.of("folkways_core", "build");
     private static final Map<ResourceLocation, Mode> modes = new LinkedHashMap<>();
     private static ResourceLocation mode = BUILD;
 
     static {
         registerMode(new Mode(BUILD, "folkways.overhead.mode.build",
-            ResourceLocation.withDefaultNamespace("bricks")));
+            PlatformIds.vanilla("bricks")));
     }
 
     private static volatile List<Tool> tools = List.of();

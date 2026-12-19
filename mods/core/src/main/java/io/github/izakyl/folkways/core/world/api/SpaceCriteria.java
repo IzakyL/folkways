@@ -516,7 +516,7 @@ final class SpaceCriteria {
                 return switch (name) {
                     case "hydration", "farmland", "light", "shelter", "grass" ->
                         (int) Math.round(4 * sum / Math.max(1, count));
-                    case "comfort", "safety" -> Math.clamp((int) Math.round(sum / Math.max(1, count)), 0, 4);
+                    case "comfort", "safety" -> net.minecraft.util.Mth.clamp((int) Math.round(sum / Math.max(1, count)), 0, 4);
                     case "variety" -> Math.min(4, crops.size());
                     case "bees", "water", "access", "enclosure" -> found && !escaped ? 4 : 0;
                     case "crowding" -> Math.min(4, feet.size() / Math.max(1, animals.size())

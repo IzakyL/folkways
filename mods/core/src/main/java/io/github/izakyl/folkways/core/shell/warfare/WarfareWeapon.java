@@ -6,6 +6,7 @@ import com.atsuishio.superbwarfare.data.gun.GunData;
 import com.atsuishio.superbwarfare.data.gun.GunProp;
 import com.atsuishio.superbwarfare.data.gun.ShootParameters;
 import com.atsuishio.superbwarfare.item.gun.GunItem;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.combat.api.WeaponAdapter;
 import io.github.izakyl.folkways.core.combat.api.WeaponAttack;
 import io.github.izakyl.folkways.core.combat.api.WeaponHands;
@@ -40,7 +41,7 @@ public final class WarfareWeapon implements WeaponAdapter {
     }
 
     public ResourceLocation id() {
-        return ResourceLocation.fromNamespaceAndPath("folkways_core", "warfare/" + gun.getPath());
+        return PlatformIds.of("folkways_core", "warfare/" + gun.getPath());
     }
 
     public ResourceLocation nativeId() {

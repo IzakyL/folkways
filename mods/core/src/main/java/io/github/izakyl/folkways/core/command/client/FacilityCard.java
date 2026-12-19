@@ -41,17 +41,17 @@ final class FacilityCard implements UnitWindow.Panel, CardView.Host {
 
     FacilityCard(UnitWindow owner, List<UnitSnapshot.Unit> facilities) {
         this.owner = owner;
-        this.unit = facilities.size() == 1 && facilities.getFirst().facility().isPresent() ? facilities.getFirst() : null;
+        this.unit = facilities.size() == 1 && facilities.get(0).facility().isPresent() ? facilities.get(0) : null;
         this.view = unit == null ? null : CardView.of(ClientUnits.facilityStatus(unit.id()).orElseGet(this::known),
             this);
     }
 
     boolean refresh(List<UnitSnapshot.Unit> facilities) {
-        if (unit == null || facilities.size() != 1 || facilities.getFirst().facility().isEmpty()
-            || !unit.id().equals(facilities.getFirst().id())) {
+        if (unit == null || facilities.size() != 1 || facilities.get(0).facility().isEmpty()
+            || !unit.id().equals(facilities.get(0).id())) {
             return false;
         }
-        unit = facilities.getFirst();
+        unit = facilities.get(0);
         // The window also refreshes on camera mode changes, which change the keys with the same status.
         view = view.redraw(ClientUnits.facilityStatus(unit.id()).orElseGet(this::known));
         return true;

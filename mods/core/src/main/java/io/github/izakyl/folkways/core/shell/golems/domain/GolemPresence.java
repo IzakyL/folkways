@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.shell.golems.domain;
 
 import dev.xkmc.modulargolems.content.config.GolemMaterial;
 import dev.xkmc.modulargolems.content.entity.common.AbstractGolemEntity;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.card.api.notice.Notice;
 import io.github.izakyl.folkways.core.card.api.notice.Sentence;
@@ -20,7 +21,7 @@ import net.minecraft.world.entity.Mob;
 
 final class GolemPresence implements ResidentLines {
 
-    static final ResourceLocation MEND = ResourceLocation.fromNamespaceAndPath("folkways_core", "mend");
+    static final ResourceLocation MEND = PlatformIds.of("folkways_core", "mend");
 
     private static final double MEND_BELOW = 0.6;
 

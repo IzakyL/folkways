@@ -211,7 +211,7 @@ final class WaresPresence implements GhostSource, HoldingKind {
 
     public List<Grown> goals(ColonyView view) {
         return upkeep.goals(view.level()).stream().map(goal -> colony
-            .claimAt(goal.nodes().getFirst().spec().site().where()).map(claim -> goal.atFacility(claim.id()))
+            .claimAt(goal.nodes().get(0).spec().site().where()).map(claim -> goal.atFacility(claim.id()))
             .orElse(goal)).toList();
     }
 

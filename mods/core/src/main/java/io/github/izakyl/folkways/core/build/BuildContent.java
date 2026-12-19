@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.build;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.effect.Modifier;
 import io.github.izakyl.folkways.core.effect.Scope;
@@ -25,15 +26,15 @@ import net.minecraft.tags.ItemTags;
 
 public final class BuildContent {
 
-    public static final ResourceLocation BUILDING = ResourceLocation.fromNamespaceAndPath("folkways_core", "building");
+    public static final ResourceLocation BUILDING = PlatformIds.of("folkways_core", "building");
 
-    public static final ResourceLocation CLEARING = ResourceLocation.fromNamespaceAndPath("folkways_core", "clearing");
+    public static final ResourceLocation CLEARING = PlatformIds.of("folkways_core", "clearing");
 
     public static final ResourceLocation ID =
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "build");
+        PlatformIds.of("folkways_core", "build");
 
     public static final ResourceLocation VOCATION =
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "building");
+        PlatformIds.of("folkways_core", "building");
 
     public static final String QUICK_HANDS = "building_quick_hands";
 

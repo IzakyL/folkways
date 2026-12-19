@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.colony.internal;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.base.persist.Writer;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -130,7 +131,7 @@ public final class Keeps implements ColonyChangeSource {
         bags.keySet().forEach(owner -> revisions.put(owner, ++revision));
         bags.clear();
         for (String key : reader.keys()) {
-            ResourceLocation owner = ResourceLocation.parse(key);
+            ResourceLocation owner = PlatformIds.parse(key);
             bags.put(owner, reader.blob(key).orElseThrow());
             revisions.put(owner, ++revision);
         }

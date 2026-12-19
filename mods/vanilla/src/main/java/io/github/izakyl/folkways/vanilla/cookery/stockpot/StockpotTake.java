@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.vanilla.cookery.stockpot;
 import com.github.ysbbbbbb.kaleidoscopecookery.api.blockentity.IStockpot;
 import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.StockpotBlockEntity;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModItems;
+import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.plan.api.Grown;
 import io.github.izakyl.folkways.core.resident.api.RefusalKind;
 import io.github.izakyl.folkways.core.work.api.Amount;
@@ -132,10 +133,10 @@ class StockpotTake extends StockpotAction {
             KitchenDelivery.Result opened = KitchenDelivery.run(level, pot.getBlockPos(), who, ItemStack.EMPTY,
                 () -> pot.onLitClick(level, who.body(), ItemStack.EMPTY));
             if (!opened.success() || opened.outputs().size() != 1
-                    || !opened.outputs().getFirst().is(ModItems.STOCKPOT_LID.get())) {
+                    || !opened.outputs().get(0).is(ModItems.STOCKPOT_LID.get())) {
                 return rolledBack(level, before);
             }
-            ItemStack lid = opened.outputs().getFirst();
+            ItemStack lid = opened.outputs().get(0);
             List<ItemStack> unused = new ArrayList<>(supplied.get().unused());
             for (int serving = 0; serving < plan.portions(); serving++) {
                 ItemStack carrier = plan.carrier().isPresent() ? supplied.get().slots().get(serving) : ItemStack.EMPTY;
@@ -143,7 +144,7 @@ class StockpotTake extends StockpotAction {
                 KitchenDelivery.Result taken = KitchenDelivery.run(level, pot.getBlockPos(), who, carrier,
                     () -> pot.takeOutProduct(level, who.body(), carrier));
                 long dishes = taken.outputs().stream()
-                    .filter(stack -> ItemStack.isSameItemSameComponents(stack, batch.get().result(level)))
+                    .filter(stack -> StackIdentity.same(stack, batch.get().result(level)))
                     .mapToInt(ItemStack::getCount).sum();
                 if (!taken.success() || pot.getTakeoutCount() != remaining - 1 || dishes != 1) {
                     return rolledBack(level, before);

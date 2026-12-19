@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.core.build.district.client;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.build.district.SurfaceCell;
 import io.github.izakyl.folkways.core.build.draft.Face;
 import io.github.izakyl.folkways.core.front.api.Schema;
@@ -180,7 +181,7 @@ final class DistrictData {
             }
             faces.put(key, new Face(Map.of(key, offered), words));
             ResourceLocation icon = Optional.ofNullable(ResourceLocation.tryParse(string(setting, "icon", "")))
-                .orElse(ResourceLocation.withDefaultNamespace("paper"));
+                .orElse(PlatformIds.vanilla("paper"));
             try {
                 switch (string(setting, "type", "")) {
                     case "flag" -> read.add(new Schema.Setting.Flag(key, name, icon,
@@ -196,7 +197,7 @@ final class DistrictData {
                         ResourceLocation fallback = ResourceLocation.tryParse(string(setting, "default", ""));
                         if (!options.isEmpty()) {
                             read.add(new Schema.Setting.Choice(key, name, icon, options,
-                                options.contains(fallback) ? fallback : options.getFirst()));
+                                options.contains(fallback) ? fallback : options.get(0)));
                         }
                     }
                     case "items" -> {

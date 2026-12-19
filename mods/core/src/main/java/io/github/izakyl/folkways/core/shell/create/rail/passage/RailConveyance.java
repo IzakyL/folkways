@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.shell.create.rail.passage;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.resident.api.Going;
 import io.github.izakyl.folkways.core.resident.api.RefusalKind;
 import io.github.izakyl.folkways.core.shell.create.rail.domain.Boarding;
@@ -20,9 +21,9 @@ import net.minecraft.world.entity.Mob;
 final class RailConveyance extends SeatedConveyance<SeatRef> {
 
     private static final net.minecraft.resources.ResourceLocation BOARDING =
-        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("folkways_core", "boarding");
+        PlatformIds.of("folkways_core", "boarding");
     private static final net.minecraft.resources.ResourceLocation RIDING =
-        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("folkways_core", "riding");
+        PlatformIds.of("folkways_core", "riding");
 
     private final RailLegs.Leg leg;
     private Long alightingDeparture;

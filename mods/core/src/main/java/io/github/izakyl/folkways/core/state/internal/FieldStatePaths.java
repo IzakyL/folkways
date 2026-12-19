@@ -33,7 +33,7 @@ final class FieldStatePaths {
             FieldStatePaths::prepare);
         registry.registerCreation("fields/*", keys -> { }, FieldStatePaths::operation, FieldStatePaths::operation,
             (context, keys, value) -> Scope.Affected.local(FacilityExtent.blocks(
-                List.of(value.isJsonNull() ? source(context, entries(context.colony()).get(keys.getFirst()).value()).at()
+                List.of(value.isJsonNull() ? source(context, entries(context.colony()).get(keys.get(0)).value()).at()
                     : source(context, value).at()))));
         registry.captureWith((context, values, aliases) -> entries(context.colony()).forEach((name, entry) ->
             values.put("fields/" + StateRegistry.segment(name), entry.value().deepCopy())));
@@ -41,7 +41,7 @@ final class FieldStatePaths {
 
     private static StateRegistry.Operation operation(List<String> keys, JsonElement value) {
         JsonObject args = new JsonObject();
-        args.addProperty("name", keys.getFirst());
+        args.addProperty("name", keys.get(0));
         if (!value.isJsonNull()) {
             args.add("value", StateTools.object(value));
         }

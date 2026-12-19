@@ -5,6 +5,7 @@ import com.github.ysbbbbbb.kaleidoscopecookery.block.decoration.TableBlock;
 import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.decoration.TableBlockEntity;
 import com.github.ysbbbbbb.kaleidoscopecookery.entity.SitEntity;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.world.api.Interests;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryDining;
 import io.github.izakyl.folkways.vanilla.person.living.DiningDrinks;
@@ -27,7 +28,7 @@ public final class CookeryDiningTables {
     private CookeryDiningTables() { }
     public static synchronized void register() {
         if (registered) { return; }
-        ResourceLocation id = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "cookery_dining");
+        ResourceLocation id = PlatformIds.of("folkways_vanilla", "cookery_dining");
         DiningTables.register(id, new DiningTables.Table() {
             private final long interest = Interests.register("cookery_dining_table",
                 state -> state.getBlock() instanceof TableBlock);
@@ -60,7 +61,7 @@ public final class CookeryDiningTables {
                 if (!matches(level, at) || body.isPassenger() || !available(level, at, body)) { return false; }
                 var existing = level.getEntitiesOfClass(SitEntity.class, new AABB(at));
                 boolean created = existing.isEmpty();
-                SitEntity seat = created ? new SitEntity(level, at, 0.5125) : existing.getFirst();
+                SitEntity seat = created ? new SitEntity(level, at, 0.5125) : existing.get(0);
                 seat.setYRot(level.getBlockState(at).getValue(ChairBlock.FACING).toYRot());
                 if (created && !level.addFreshEntity(seat)) { return false; }
                 if (!body.startRiding(seat, true)) { if (created) { seat.discard(); } return false; }

@@ -51,7 +51,7 @@ final class Sweep {
     static Swept from(PathNavigationRegion region, Mob sizing, NodeEvaluator evaluator,
                       Set<BlockPos> arriving, LongPredicate landing, LongPredicate shut, BlockPos aim, boolean wide,
                       int limit) {
-        limit = Math.clamp(limit, 1, MOST_VISITED);
+        limit = net.minecraft.util.Mth.clamp(limit, 1, MOST_VISITED);
         LongOpenHashSet goals = new LongOpenHashSet(arriving.size());
         for (BlockPos one : arriving) {
             goals.add(one.asLong());

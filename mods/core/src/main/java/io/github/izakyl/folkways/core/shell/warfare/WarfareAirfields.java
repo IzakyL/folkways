@@ -85,7 +85,7 @@ public interface WarfareAirfields {
     public static double distance(VehicleEntity vehicle, LandingSites.Site site) {
         var pose = site.pose(vehicle.level()).orElseThrow();
         double along = site.kind() == LandingSites.Kind.RUNWAY_END
-            ? Math.clamp(vehicle.position().subtract(pose.position()).dot(pose.forward()), 0, site.length()) : 0;
+            ? net.minecraft.util.Mth.clamp(vehicle.position().subtract(pose.position()).dot(pose.forward()), 0, site.length()) : 0;
         return pose.position().add(pose.forward().scale(along)).distanceToSqr(vehicle.position());
     }
 

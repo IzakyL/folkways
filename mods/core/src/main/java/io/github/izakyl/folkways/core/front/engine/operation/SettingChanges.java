@@ -42,7 +42,7 @@ public final class SettingChanges {
                     ? Optional.of(value) : Optional.empty();
         } else if (declared instanceof Schema.Setting.Count count) {
             return value instanceof ColonySettings.Value.Count set
-                    ? Optional.of(new ColonySettings.Value.Count(Math.clamp(set.value(), count.min(), count.max())))
+                    ? Optional.of(new ColonySettings.Value.Count(net.minecraft.util.Mth.clamp(set.value(), count.min(), count.max())))
                     : Optional.empty();
         } else if (declared instanceof Schema.Setting.Choice choice) {
             return value instanceof ColonySettings.Value.Choice set

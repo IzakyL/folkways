@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person.living;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.inventory.api.InventoryDiscovery;
 import io.github.izakyl.folkways.core.inventory.api.InventoryProviders;
@@ -15,7 +16,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.level.Level;
 
 final class DiningInventory implements InventoryProviders.Provider {
-    static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "dining_tables");
+    static final ResourceLocation ID = PlatformIds.of("folkways_vanilla", "dining_tables");
     private record Key(UUID colony, ResourceKey<Level> dimension) { }
     private record Membership(long revision, List<WorldPos> positions, boolean complete) { }
     private static final Map<Key, Membership> MEMBERS = new HashMap<>();

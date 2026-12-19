@@ -70,7 +70,7 @@ public final class FilterTargets {
         ModularUI ui = ModularUI.of(screen);
         UIElement hit = ui == null ? null : ui.hitTestAtScreen(mouseX, mouseY);
         under.stream().filter(target -> target instanceof Element element && holds(element.target().element(), hit))
-            .findFirst().orElse(under.getFirst()).drop(stack);
+            .findFirst().orElse(under.get(0)).drop(stack);
         return true;
     }
 

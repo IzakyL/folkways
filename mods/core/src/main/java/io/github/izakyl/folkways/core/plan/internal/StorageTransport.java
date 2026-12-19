@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.plan.internal;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.inventory.api.Stash;
 import io.github.izakyl.folkways.core.transport.api.BatchRequest;
 import io.github.izakyl.folkways.core.transport.api.LayResult;
@@ -24,8 +25,8 @@ import net.minecraft.resources.ResourceLocation;
 public record StorageTransport(Stash store, Stock stock, Set<Stand> putting, Set<Stand> taking)
         implements TransportMode {
 
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_core", "storage");
-    private static final ResourceLocation ITEMS = ResourceLocation.fromNamespaceAndPath("folkways_core", "items");
+    public static final ResourceLocation ID = PlatformIds.of("folkways_core", "storage");
+    private static final ResourceLocation ITEMS = PlatformIds.of("folkways_core", "items");
 
     interface Laying extends TransportLaying {
         boolean storage(StorageTransport mode, TransportQuote quote);

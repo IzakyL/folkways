@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.card.api.notice.Doings;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.card.api.notice.Sentence;
@@ -20,7 +21,6 @@ import java.util.stream.Collectors;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 
 public final class ToolText {
@@ -142,7 +142,7 @@ public final class ToolText {
         result.addProperty("item", id);
         result.addProperty("count", count);
         result.add("name", text(Component.translatable(
-                BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)).getDescriptionId())));
+                BuiltInRegistries.ITEM.get(PlatformIds.parse(id)).getDescriptionId())));
         return result;
     }
 

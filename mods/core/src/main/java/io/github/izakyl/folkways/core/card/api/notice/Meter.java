@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.card.api.notice;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
@@ -8,7 +9,7 @@ public record Meter(ResourceLocation icon, int color) {
 
     // Every body has health, whoever supplies it.
     public static final Meter HEALTH =
-        new Meter(ResourceLocation.withDefaultNamespace("hud/heart/full"), 0xFFE0383E);
+        new Meter(PlatformIds.vanilla("hud/heart/full"), 0xFFE0383E);
 
     void encode(FriendlyByteBuf buffer) {
         buffer.writeResourceLocation(icon);

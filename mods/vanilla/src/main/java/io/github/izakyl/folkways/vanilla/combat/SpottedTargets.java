@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.combat;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.combat.api.FireControl;
 import io.github.izakyl.folkways.core.combat.api.SpottedTargets.Spot;
@@ -26,7 +27,7 @@ import net.minecraft.world.level.Level;
 
 /** Transient observations. Only a successful sight report may refresh a position or its age. */
 public final class SpottedTargets {
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "spotted_targets");
+    public static final ResourceLocation ID = PlatformIds.of("folkways_vanilla", "spotted_targets");
 
     private record Key(ResourceKey<Level> dimension, UUID target) {
     }

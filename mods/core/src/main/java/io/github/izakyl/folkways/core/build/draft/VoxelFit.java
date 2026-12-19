@@ -121,7 +121,7 @@ final class VoxelFit {
             return new Cell(Blocks.AIR.defaultBlockState(), StructurePayload.EMPTY);
         }
         int count = size * size * size;
-        if (parts.size() == 1 && layers.getFirst().mask().cardinality() == count) {
+        if (parts.size() == 1 && layers.get(0).mask().cardinality() == count) {
             return null;
         }
         int[] owners = new int[count];

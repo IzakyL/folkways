@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person.living;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.card.api.notice.NoticeKind;
 import java.util.Locale;
 import net.minecraft.resources.ResourceLocation;
@@ -23,7 +24,7 @@ public enum LivingNeed implements NoticeKind {
     }
 
     public ResourceLocation icon() {
-        return ResourceLocation.withDefaultNamespace(switch (this) {
+        return PlatformIds.vanilla(switch (this) {
             case BED, AVERAGE_BEDROOM_GRADE -> "red_bed";
             case FOOD -> "bread";
             case AVERAGE_MOOD -> "sunflower";

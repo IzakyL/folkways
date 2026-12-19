@@ -75,7 +75,7 @@ final class AssistantPreferences {
             entries.add(Profile.preset(Profile.OPENAI_COMPATIBLE));
         }
         if (selectedId == null || entries.stream().noneMatch(entry -> entry.id().equals(selectedId))) {
-            selectedId = entries.getFirst().id();
+            selectedId = entries.get(0).id();
         }
     }
 
@@ -188,7 +188,7 @@ final class AssistantPreferences {
                     keys.remove(entry.id());
                     deleted.add(entry.id());
                     if (entry.id().equals(selectedId)) {
-                        selectedId = entries.getFirst().id();
+                        selectedId = entries.get(0).id();
                     }
                     fill();
                 }

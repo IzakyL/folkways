@@ -54,7 +54,7 @@ public final class Cadence {
     }
 
     public static Cron claim(Colony colony, int period) {
-        return claim(colony, period, 1).getFirst();
+        return claim(colony, period, 1).get(0);
     }
 
     // count crons of one period, each placed against every cron already running and the ones placed before it.

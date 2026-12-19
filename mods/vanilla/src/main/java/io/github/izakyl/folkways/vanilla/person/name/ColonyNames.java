@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person.name;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.base.persist.Required;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import java.util.ArrayList;
@@ -17,7 +18,7 @@ import net.minecraft.resources.ResourceLocation;
 public final class ColonyNames {
 
     public static final ResourceLocation OWNER =
-        ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "resident_name");
+        PlatformIds.of("folkways_vanilla", "resident_name");
 
     private static final String TAG_NAMES = "names";
     private static final String TAG_SURNAMES = "surnames";

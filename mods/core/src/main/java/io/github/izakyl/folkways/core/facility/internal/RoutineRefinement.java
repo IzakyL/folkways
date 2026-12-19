@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.facility.internal;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.facility.api.Routines;
 import io.github.izakyl.folkways.core.facility.api.Run;
 import io.github.izakyl.folkways.core.facility.api.ScriptBatch;
@@ -14,7 +15,7 @@ import net.minecraft.resources.ResourceLocation;
 // snapshot the run carries.
 final class RoutineRefinement implements Refinement {
 
-    static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_core", "routine");
+    static final ResourceLocation ID = PlatformIds.of("folkways_core", "routine");
 
     @Override
     public ResourceLocation id() {

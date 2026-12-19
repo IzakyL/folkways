@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.cookery;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Closing;
 import io.github.izakyl.folkways.core.facility.api.Contribution;
 import io.github.izakyl.folkways.core.facility.api.Facility;
@@ -52,7 +53,7 @@ public record KitchenPrefab(UUID id, WorldPos site, Appliance appliance,
         this(id, site, appliance, level -> Optional.empty());
     }
 
-    static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "cookery/appliance");
+    static final ResourceLocation ID = PlatformIds.of("folkways_vanilla", "cookery/appliance");
 
     static void register() {
         Prefabs.register(ID, (level, pos) -> KitchenStations.find(level.getBlockState(pos))
@@ -82,7 +83,7 @@ public record KitchenPrefab(UUID id, WorldPos site, Appliance appliance,
 
     @Override
     public List<Contribution> projections(ServerLevel level, Map<String, Value> readings) {
-        var protection = geometry(level).getFirst();
+        var protection = geometry(level).get(0);
         return offer.apply(level).<List<Contribution>>map(workshop ->
             List.of(protection, new Contribution.Workshop(workshop))).orElseGet(() -> List.of(protection));
     }

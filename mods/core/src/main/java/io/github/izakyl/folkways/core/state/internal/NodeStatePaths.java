@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.core.state.internal;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.build.Buildings;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.FacilityExtent;
@@ -23,7 +24,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 
 final class NodeStatePaths {
@@ -38,14 +38,14 @@ final class NodeStatePaths {
             NodeStatePaths::prepare);
         registry.registerCreation("nodes/*", keys -> { }, NodeStatePaths::operation, NodeStatePaths::operation,
             (context, keys, value) -> Scope.Affected.local(FacilityExtent.blocks(List.of(
-                at(context, value.isJsonNull() ? value(context.colony(), keys.getFirst()) : value)))));
+                at(context, value.isJsonNull() ? value(context.colony(), keys.get(0)) : value)))));
         registry.captureWith((context, values, aliases) -> nodes(context.colony()).forEach((name, entry) ->
             values.put("nodes/" + StateRegistry.segment(name), entry.value().deepCopy())));
     }
 
     private static StateRegistry.Operation operation(List<String> keys, JsonElement value) {
         JsonObject args = new JsonObject();
-        args.addProperty("name", keys.getFirst());
+        args.addProperty("name", keys.get(0));
         if (!value.isJsonNull()) {
             var object = StateTools.object(value);
             kind(object);
@@ -58,7 +58,7 @@ final class NodeStatePaths {
         if (!(value.get("kind") instanceof com.google.gson.JsonPrimitive kind) || !kind.isString()) {
             throw new OperationRegistry.Refused("invalid_node_kind");
         }
-        return NodeKinds.of(ResourceLocation.parse(kind.getAsString()))
+        return NodeKinds.of(PlatformIds.parse(kind.getAsString()))
             .filter(NodeKinds.Kind::direct).orElseThrow(() -> new OperationRegistry.Refused("invalid_node_kind"));
     }
 
@@ -79,7 +79,7 @@ final class NodeStatePaths {
             : at.isJsonObject() ? at.getAsJsonObject().get("dimension") : null;
         if (dimension != null) {
             return WorldPos.of(ResourceKey.create(Registries.DIMENSION,
-                ResourceLocation.parse(dimension.getAsString())), cell);
+                PlatformIds.parse(dimension.getAsString())), cell);
         }
         if (context.actor() instanceof Actor.Building actor) {
             return Buildings.all(context.colony()).stream().filter(building -> building.id().equals(actor.id()))

@@ -58,8 +58,8 @@ public final class WayGraphDebug {
         if (!level.getServer().isSameThread()) {
             throw new IllegalStateException("waypoint diagnostics require the server thread");
         }
-        Reader reader = new Reader(level, centre, Math.clamp(radius, 0, RADIUS),
-            Math.clamp(maxPoints, 0, MAX_POINTS), Math.clamp(maxEdges, 0, MAX_EDGES));
+        Reader reader = new Reader(level, centre, net.minecraft.util.Mth.clamp(radius, 0, RADIUS),
+            net.minecraft.util.Mth.clamp(maxPoints, 0, MAX_POINTS), net.minecraft.util.Mth.clamp(maxEdges, 0, MAX_EDGES));
         // Crossings belong to their owners, not to the nets: they are read whole, outside every cap, so no busy
         // walking net can crowd them out. Coincident kinds merge.
         int crossings = 0;

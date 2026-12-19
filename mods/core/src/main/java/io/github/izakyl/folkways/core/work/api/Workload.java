@@ -1,13 +1,14 @@
 package io.github.izakyl.folkways.core.work.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.effect.Stats;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 
 public sealed interface Workload {
 
-    ResourceLocation DIG = ResourceLocation.fromNamespaceAndPath("folkways_core", "dig");
-    ResourceLocation PLACE = ResourceLocation.fromNamespaceAndPath("folkways_core", "place");
+    ResourceLocation DIG = PlatformIds.of("folkways_core", "dig");
+    ResourceLocation PLACE = PlatformIds.of("folkways_core", "place");
 
     // Wind up once, then change the world in one commit that either all happens or none of it does.
     record Once(int baseTicks, Haste haste) implements Workload {

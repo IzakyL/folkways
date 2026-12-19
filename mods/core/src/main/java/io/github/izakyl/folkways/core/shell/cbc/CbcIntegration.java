@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.shell.cbc;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.facility.api.Controls;
 import io.github.izakyl.folkways.core.facility.api.Ports;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
@@ -71,7 +72,7 @@ public final class CbcIntegration {
     }
 
     static ResourceLocation id(String part) {
-        return ResourceLocation.fromNamespaceAndPath("folkways_core", "cbc/" + part);
+        return PlatformIds.of("folkways_core", "cbc/" + part);
     }
 
     static boolean attached(ServerLevel level, WorldPos pos, CannonMountBlockEntity mount) {

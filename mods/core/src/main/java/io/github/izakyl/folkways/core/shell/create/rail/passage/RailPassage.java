@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.shell.create.rail.passage;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.resident.api.Conveyance;
 import io.github.izakyl.folkways.core.shell.create.rail.RailOperations;
@@ -18,7 +19,7 @@ public final class RailPassage implements Passage {
     private int lastLaid = -1;
 
     public static final ResourceLocation ID =
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "train");
+        PlatformIds.of("folkways_core", "train");
 
     @Override
     public ResourceLocation id() {

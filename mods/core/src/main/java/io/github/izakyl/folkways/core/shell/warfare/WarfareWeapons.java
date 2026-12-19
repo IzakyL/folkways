@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.shell.warfare;
 
 import com.atsuishio.superbwarfare.data.gun.GunData;
 import com.atsuishio.superbwarfare.data.gun.GunProp;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.combat.api.LoadoutProvider;
 import io.github.izakyl.folkways.core.combat.api.Loadouts;
@@ -18,7 +19,7 @@ import net.minecraft.world.item.ItemStack;
 
 public final class WarfareWeapons {
 
-    public static final ResourceLocation LOADOUT = ResourceLocation.fromNamespaceAndPath("folkways_core", "warfare/firearm");
+    public static final ResourceLocation LOADOUT = PlatformIds.of("folkways_core", "warfare/firearm");
 
     private static List<WarfareWeapon> roster = List.of();
 
@@ -106,6 +107,6 @@ public final class WarfareWeapons {
     }
 
     static ResourceLocation nativeId(String path) {
-        return ResourceLocation.fromNamespaceAndPath("superbwarfare", path);
+        return PlatformIds.of("superbwarfare", path);
     }
 }

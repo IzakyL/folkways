@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.create.dispatch;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.plan.api.Grown;
@@ -45,9 +46,9 @@ import net.minecraft.resources.ResourceLocation;
 record Counter(UUID key, WorkSite site, List<Desk> desks, Map<UUID, CollectNode> collecting, Eta eta,
                PackNode.Posting posting, int reachTicks) implements TransportMode {
 
-    static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(DispatchContent.ID.getNamespace(),
+    static final ResourceLocation ID = PlatformIds.of(DispatchContent.ID.getNamespace(),
         "hand_post");
-    private static final ResourceLocation PARCELS = ResourceLocation.fromNamespaceAndPath(
+    private static final ResourceLocation PARCELS = PlatformIds.of(
         DispatchContent.ID.getNamespace(), "parcels");
 
     // A packager to pack at, the port it sends from, and every pick-up point that port reaches.
@@ -174,7 +175,7 @@ record Counter(UUID key, WorkSite site, List<Desk> desks, Map<UUID, CollectNode>
     }
 
     private static ResourceLocation name(String kind, String of) {
-        return ResourceLocation.fromNamespaceAndPath(ID.getNamespace(), ID.getPath() + "/" + kind + "/"
+        return PlatformIds.of(ID.getNamespace(), ID.getPath() + "/" + kind + "/"
             + UUID.nameUUIDFromBytes(of.getBytes(StandardCharsets.UTF_8)));
     }
 

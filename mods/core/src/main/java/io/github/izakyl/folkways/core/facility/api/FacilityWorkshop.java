@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.facility.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.work.api.Amount;
 import io.github.izakyl.folkways.core.work.api.Need;
@@ -75,7 +76,7 @@ public record FacilityWorkshop(Trigger.Demand trigger, List<Recipe> explicit) {
 
     static ItemSpec spec(String text, boolean tags) {
         boolean tag = text.startsWith("#");
-        ResourceLocation id = ResourceLocation.parse(tag ? text.substring(1) : text);
+        ResourceLocation id = PlatformIds.parse(tag ? text.substring(1) : text);
         if (tag && tags) {
             return ItemSpec.of(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM, id));
         }

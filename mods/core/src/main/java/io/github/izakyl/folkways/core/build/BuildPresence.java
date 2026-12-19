@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.build;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.build.district.DistrictPlan.Cell;
 import io.github.izakyl.folkways.core.build.district.Districts;
 import io.github.izakyl.folkways.core.build.district.DistrictReach;
@@ -1118,14 +1119,14 @@ public final class BuildPresence implements GhostSource {
 
         @Override
         public Optional<ResourceLocation> icon() {
-            return Optional.of(ResourceLocation.withDefaultNamespace("bricks"));
+            return Optional.of(PlatformIds.vanilla("bricks"));
         }
 
         @Override
         public Card card() {
             if (AutomaticMaintenance.find(colony, id()).filter(AutomaticMaintenance.Status::orderCard).isPresent()) {
                 return new Card(List.of(new Card.Element.Lines(),
-                    new Card.Element.Button(ACKNOWLEDGE, Optional.of(ResourceLocation.withDefaultNamespace("paper")),
+                    new Card.Element.Button(ACKNOWLEDGE, Optional.of(PlatformIds.vanilla("paper")),
                         Map.of(), Optional.of(new Card.Label("folkways.action.close", true)))),
                     List.of(), List.of(), Card.Places.ON_TOP);
             }
@@ -1133,7 +1134,7 @@ public final class BuildPresence implements GhostSource {
                 return ListedFacility.super.card();
             }
             return new Card(List.of(new Card.Element.Lines(),
-                new Card.Element.Button(CANCEL, Optional.of(ResourceLocation.withDefaultNamespace("barrier")),
+                new Card.Element.Button(CANCEL, Optional.of(PlatformIds.vanilla("barrier")),
                     Map.of(), Optional.of(new Card.Label("folkways.action.cancel", true)))),
                 List.of(), List.of(), Card.Places.ON_TOP);
         }

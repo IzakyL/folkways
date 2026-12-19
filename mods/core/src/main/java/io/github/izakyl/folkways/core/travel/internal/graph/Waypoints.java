@@ -140,7 +140,7 @@ final class Waypoints {
     void room(long area, int places, int layers) {
         long skeleton = Math.max(1L, area / ((long) SPACING * SPACING)) * 4L;
         long floor = Math.min((long) FEWEST_POINTS * Math.max(1, layers), MOST_POINTS_EVER);
-        mostPoints = (int) Math.clamp(skeleton + 2L * places, floor, MOST_POINTS_EVER);
+        mostPoints = (int) net.minecraft.util.Mth.clamp(skeleton + 2L * places, floor, MOST_POINTS_EVER);
         mostAttached = mostPoints * ATTACHED_PER_POINT;
     }
 

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.front.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.vocation.api.Vocation;
@@ -12,7 +13,7 @@ import net.minecraft.resources.ResourceLocation;
 public final class CoreSettings {
 
     public static final ResourceLocation CORE =
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "colony");
+        PlatformIds.of("folkways_core", "colony");
 
     public static final String TOOL_KEY = "tool";
 
@@ -44,6 +45,6 @@ public final class CoreSettings {
     }
 
     private static ResourceLocation vanilla(String path) {
-        return ResourceLocation.withDefaultNamespace(path);
+        return PlatformIds.vanilla(path);
     }
 }

@@ -50,7 +50,7 @@ public final class StoveWorkshops {
         Key key = new Key(colony, at);
         Kept kept = ACTIVE.get(key);
         if (kept == null) { return List.of(); }
-        Node node = kept.goal().nodes().getFirst();
+        Node node = kept.goal().nodes().get(0);
         if (bookings.valid(at, node.id(), kept.generation()) && bookings.first(at, node.id())) {
             return List.of(kept.goal());
         }
@@ -151,7 +151,7 @@ public final class StoveWorkshops {
             return lit ? Outcome.done() : Outcome.failed(CookeryRefusal.NOTHING_TO_WORK_WITH);
         }
         public void ended(ServerLevel level, Ending how) {
-            ACTIVE.computeIfPresent(new Key(colony, at), (key, kept) -> kept.goal().nodes().getFirst() == this ? null : kept);
+            ACTIVE.computeIfPresent(new Key(colony, at), (key, kept) -> kept.goal().nodes().get(0) == this ? null : kept);
             if (hold != null) {
                 hold.release(how);
                 hold = null;

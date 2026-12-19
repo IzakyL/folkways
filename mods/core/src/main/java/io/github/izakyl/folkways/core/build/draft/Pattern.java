@@ -122,7 +122,7 @@ public record Pattern(ResourceLocation id, Schema knobs, Face face, Set<String> 
     public static Pattern inline(ResourceLocation id, String source) {
         var diagnostics = new ArrayList<String>();
         return parse(id, source, INSTALLED, diagnostics::add, true).orElseThrow(() ->
-            new IllegalArgumentException(diagnostics.isEmpty() ? "Define draw(site)." : diagnostics.getFirst()));
+            new IllegalArgumentException(diagnostics.isEmpty() ? "Define draw(site)." : diagnostics.get(0)));
     }
 
     public static Optional<Pattern> parse(ResourceLocation id, String source,

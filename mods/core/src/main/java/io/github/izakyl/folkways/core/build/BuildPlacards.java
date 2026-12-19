@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.build;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.front.api.Placard;
@@ -16,7 +17,7 @@ import net.minecraft.resources.ResourceLocation;
 
 final class BuildPlacards {
     private static final String NEEDS = "folkways.card.build.needs";
-    private static final ResourceLocation BUILDING_GLYPH = ResourceLocation.fromNamespaceAndPath(
+    private static final ResourceLocation BUILDING_GLYPH = PlatformIds.of(
         BuildContent.BUILDING.getNamespace(), "doing/" + BuildContent.BUILDING.getPath());
     private static final String PROGRESS = "folkways.page.build.progress";
 

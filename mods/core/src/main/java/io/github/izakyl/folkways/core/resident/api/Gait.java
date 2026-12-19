@@ -1,9 +1,9 @@
 package io.github.izakyl.folkways.core.resident.api;
 
 import io.github.izakyl.folkways.core.FolkwaysConfig;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
@@ -11,7 +11,7 @@ import net.minecraft.world.level.block.Block;
 public final class Gait {
 
     public static final TagKey<Block> FAST_WALK = TagKey.create(Registries.BLOCK,
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "fast_walk"));
+        PlatformIds.of("folkways_core", "fast_walk"));
 
     public static double multiplier(BlockGetter level, BlockPos feet) {
         return level.getBlockState(feet).is(FAST_WALK) || level.getBlockState(feet.below()).is(FAST_WALK)

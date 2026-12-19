@@ -1,15 +1,15 @@
 package io.github.izakyl.folkways.vanilla.cookery;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.world.api.Keepouts;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 
 final class KitchenFootings {
     private static final TagKey<Block> APPLIANCES = TagKey.create(Registries.BLOCK,
-        ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "kitchen/appliance_tops"));
+        PlatformIds.of("folkways_vanilla", "kitchen/appliance_tops"));
 
     private KitchenFootings() {
     }

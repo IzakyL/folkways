@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.build.draft;
 
 import com.google.common.collect.ImmutableMap;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.front.api.Schema;
 import io.github.izakyl.folkways.core.card.api.notice.Notice;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
@@ -901,7 +902,7 @@ public final class Vocabulary implements StarlarkValue {
                     if (state.isPresent()) {
                         BlockPos at = new BlockPos(x, y, depth - 1 - row);
                         cells.put(at, state.get());
-                        if (absent.containsKey(mark) && missing.contains(ResourceLocation.parse(absent.get(mark).getString("Name")))) {
+                        if (absent.containsKey(mark) && missing.contains(PlatformIds.parse(absent.get(mark).getString("Name")))) {
                             unloaded.put(at, new UnloadedBlock(at, absent.get(mark), List.of()));
                         }
                     }
@@ -1677,7 +1678,7 @@ public final class Vocabulary implements StarlarkValue {
     private static CompoundTag unknownState(String written) {
         CompoundTag state = new CompoundTag();
         int bracket = written.indexOf('[');
-        state.putString("Name", ResourceLocation.parse(bracket < 0 ? written : written.substring(0, bracket)).toString());
+        state.putString("Name", PlatformIds.parse(bracket < 0 ? written : written.substring(0, bracket)).toString());
         if (bracket >= 0 && written.endsWith("]")) {
             CompoundTag properties = new CompoundTag();
             for (String property : written.substring(bracket + 1, written.length() - 1).split(",")) {

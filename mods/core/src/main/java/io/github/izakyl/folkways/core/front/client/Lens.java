@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.front.client;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
 import io.github.izakyl.folkways.core.world.api.Fields;
 import java.util.Objects;
@@ -15,7 +16,7 @@ public final class Lens {
     }
 
     static ResourceLocation fieldId(Fields.Kind kind) {
-        return ResourceLocation.fromNamespaceAndPath("folkways_core", "field/" + kind.name());
+        return PlatformIds.of("folkways_core", "field/" + kind.name());
     }
 
     public static boolean shows(ResourceLocation id) {

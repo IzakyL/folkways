@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.wares;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.plan.api.Before;
 import io.github.izakyl.folkways.core.plan.api.Grown;
@@ -35,7 +36,7 @@ record Smelt(NodeSpec spec, WorldPos at, Block block, Stances stances, ItemSpec 
     static final Refinement SMELTING = new Refinement() {
         @Override
         public ResourceLocation id() {
-            return ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "smelting");
+            return PlatformIds.of("folkways_vanilla", "smelting");
         }
 
         @Override

@@ -230,7 +230,7 @@ public final class RoutineTrial implements AutoCloseable {
             public boolean tick(int age) {
                 while (next < sequence.size() && sequence.get(next).tick() <= age) {
                     var step = sequence.get(next++);
-                    String control = step.controls().getFirst();
+                    String control = step.controls().get(0);
                     log(tick + age, "write", control, DefinitionCodec.readout(step.value()));
                     write(signal(control), step.value());
                 }

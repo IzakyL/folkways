@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.pasture;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.plan.api.Grown;
@@ -24,7 +25,6 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BeehiveBlock;
 import net.minecraft.world.level.block.CampfireBlock;
@@ -62,7 +62,7 @@ final class Apiaries {
             zones.add(zone.id());
             dimensions.put(zone.id(), view.dimension());
             boolean bottles = zone.settings().choice(PastureContent.PRODUCT.key())
-                .equals(ResourceLocation.withDefaultNamespace("honey_bottle"));
+                .equals(PlatformIds.vanilla("honey_bottle"));
             int hives = 0;
             int ripe = 0;
             int unsafe = 0;

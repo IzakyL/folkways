@@ -156,7 +156,7 @@ public final class CardOrders {
         } else {
             throw new IllegalArgumentException("Unknown press " + press);
         }
-        return problems.isEmpty() ? Optional.empty() : Optional.of(refusal(problems.getFirst()));
+        return problems.isEmpty() ? Optional.empty() : Optional.of(refusal(problems.get(0)));
     }
 
     private static Optional<Notice> refused(String reason) {

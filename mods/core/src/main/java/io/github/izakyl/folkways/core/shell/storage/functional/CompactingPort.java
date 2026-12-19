@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.shell.storage.functional;
 
 import com.buuz135.functionalstorage.inventory.CompactingInventoryHandler;
 import com.buuz135.functionalstorage.util.CompactingUtil;
+import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.facility.api.Ports;
 import io.github.izakyl.folkways.core.facility.api.control.ItemPort;
 import io.github.izakyl.folkways.core.facility.api.control.PortIdentity;
@@ -87,7 +88,7 @@ record CompactingPort(WorldPos anchor, CompactingInventoryHandler handler) imple
                 for (int slot = 0; slot < staged.getSlots() && left > 0; slot++) {
                     ItemStack visible = staged.getStackInSlot(slot);
                     boolean matches = pull instanceof Pull.Exact exact
-                        ? ItemStack.isSameItemSameComponents(visible, exact.stack())
+                        ? StackIdentity.same(visible, exact.stack())
                         : Goods.matches(visible, ((Pull.Matching) pull).spec());
                     if (!matches) {
                         continue;

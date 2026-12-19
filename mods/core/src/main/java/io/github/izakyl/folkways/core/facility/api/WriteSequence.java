@@ -198,7 +198,7 @@ public final class WriteSequence implements Routine {
                     stance = stance.flatMap(shared -> common(shared, part.stances()));
                 }
                 if (step.amount() == null) {
-                    Rig.Part part = rig.part(step.controls().getFirst()).orElseThrow(WriteSequence::invalid);
+                    Rig.Part part = rig.part(step.controls().get(0)).orElseThrow(WriteSequence::invalid);
                     if (!(part.kind() instanceof Rig.Signalled signal) || signal.type().check(step.value()).isPresent()) {
                         throw invalid();
                     }

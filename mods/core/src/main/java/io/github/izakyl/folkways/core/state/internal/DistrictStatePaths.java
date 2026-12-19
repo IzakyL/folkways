@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.build.DistrictGrowth;
 import io.github.izakyl.folkways.core.build.BuildPresence;
 import io.github.izakyl.folkways.core.build.district.District;
@@ -33,7 +34,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 
 final class DistrictStatePaths {
 
@@ -52,10 +52,10 @@ final class DistrictStatePaths {
         var action = QueryRegistry.spec("district_action", "Control district realization.",
             ActionTools.fields("id:string", "do:string"), "id", "do");
         registry.operations().register(new OperationRegistry.Spec(action, "building", false), DistrictStatePaths::action);
-        registry.registerRead("districts/*", keys -> UUID.fromString(keys.getFirst()));
-        registry.registerCreation("districts/*/paint/*", keys -> UUID.fromString(keys.getFirst()), (keys, value) -> {
+        registry.registerRead("districts/*", keys -> UUID.fromString(keys.get(0)));
+        registry.registerCreation("districts/*/paint/*", keys -> UUID.fromString(keys.get(0)), (keys, value) -> {
             JsonObject arguments = StateTools.object(value).deepCopy();
-            arguments.addProperty("id", keys.getFirst());
+            arguments.addProperty("id", keys.get(0));
             return new StateRegistry.Operation("paint_district", arguments);
         }, null, StateRegistry.Footprint.GLOBAL);
         registry.captureWith(DistrictStatePaths::capture);
@@ -98,10 +98,10 @@ final class DistrictStatePaths {
             throw new OperationRegistry.Refused("out_of_scope");
         }
         UUID id = UUID.fromString(args.get("id").getAsString());
-        var kind = DistrictKinds.find(ResourceLocation.parse(args.get("kind").getAsString()))
+        var kind = DistrictKinds.find(PlatformIds.parse(args.get("kind").getAsString()))
             .orElseThrow(() -> new OperationRegistry.Refused("unknown_district_kind"));
         var level = context.server().getLevel(ResourceKey.create(Registries.DIMENSION,
-            ResourceLocation.parse(args.get("dimension").getAsString())));
+            PlatformIds.parse(args.get("dimension").getAsString())));
         if (level == null) {
             throw new OperationRegistry.Refused("invalid_arguments");
         }

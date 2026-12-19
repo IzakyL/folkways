@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.shell.create.rail.passage;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.shell.create.rail.domain.TransitNetwork;
 import io.github.izakyl.folkways.core.shell.create.rail.domain.TransitSnapshot;
 import io.github.izakyl.folkways.core.travel.api.Hop;
@@ -35,7 +36,7 @@ public final class RailLegs {
     }
 
     static ResourceLocation serviceOf(UUID train) {
-        return ResourceLocation.fromNamespaceAndPath(RailPassage.ID.getNamespace(), "train/" + train);
+        return PlatformIds.of(RailPassage.ID.getNamespace(), "train/" + train);
     }
 
     static List<Leg> of(TransitSnapshot taken) {

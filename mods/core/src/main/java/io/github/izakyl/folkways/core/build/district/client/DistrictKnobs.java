@@ -5,6 +5,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Toggle;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.build.draft.Face;
 import io.github.izakyl.folkways.core.build.draft.client.KnobValues;
 import io.github.izakyl.folkways.core.front.api.Schema;
@@ -133,7 +134,7 @@ final class DistrictKnobs {
         press.setOnClick(event -> opened.accept(Picker.open(press, name(choice, face), rows,
             values.choice(choice.key()).toString(),
             picked -> {
-                values.choose(choice, ResourceLocation.parse(picked));
+                values.choose(choice, PlatformIds.parse(picked));
                 show.run();
                 changed.run();
             })));
@@ -152,8 +153,8 @@ final class DistrictKnobs {
                 press.addChildren(Rows.worn(Rows.placeholder(Component.translatable("folkways.draft.empty"))));
                 return;
             }
-            press.addChildren(Rows.icon(ItemPicker.iconOf(held.getFirst())));
-            press.addChildren(Rows.worn(held.size() == 1 ? ItemPicker.labelOf(held.getFirst())
+            press.addChildren(Rows.icon(ItemPicker.iconOf(held.get(0))));
+            press.addChildren(Rows.worn(held.size() == 1 ? ItemPicker.labelOf(held.get(0))
                 : Component.literal("+" + (held.size() - 1))));
         };
         press.setOnClick(event -> {
@@ -162,8 +163,8 @@ final class DistrictKnobs {
                 List<Picker.Row> offered = new ArrayList<>();
                 for (Face.Option option : face.offered(items.key())) {
                     String key = option.key();
-                    ItemFilter filter = key.startsWith("#") ? ItemFilter.tag(ResourceLocation.parse(key.substring(1)))
-                        : ItemFilter.item(ResourceLocation.parse(key));
+                    ItemFilter filter = key.startsWith("#") ? ItemFilter.tag(PlatformIds.parse(key.substring(1)))
+                        : ItemFilter.item(PlatformIds.parse(key));
                     if (!filter.tag() && !BuiltInRegistries.ITEM.containsKey(filter.id())) {
                         continue;
                     }

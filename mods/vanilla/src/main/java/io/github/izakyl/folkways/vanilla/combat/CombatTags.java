@@ -1,7 +1,7 @@
 package io.github.izakyl.folkways.vanilla.combat;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
 
@@ -16,6 +16,6 @@ public final class CombatTags {
     }
 
     private static TagKey<EntityType<?>> tag(String name) {
-        return TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath("folkways_vanilla", name));
+        return TagKey.create(Registries.ENTITY_TYPE, PlatformIds.of("folkways_vanilla", name));
     }
 }

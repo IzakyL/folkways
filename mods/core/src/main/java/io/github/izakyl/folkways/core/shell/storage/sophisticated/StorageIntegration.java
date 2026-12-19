@@ -1,11 +1,11 @@
 package io.github.izakyl.folkways.core.shell.storage.sophisticated;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.facility.api.Ports;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.shell.storage.ProxyPort;
 import java.util.List;
 import java.util.Optional;
-import net.minecraft.resources.ResourceLocation;
 import net.p3pp3rf1y.sophisticatedstorage.block.ControllerBlockEntity;
 import net.p3pp3rf1y.sophisticatedstorage.block.StorageBlockEntity;
 import net.p3pp3rf1y.sophisticatedstorage.block.StorageIOBlockEntity;
@@ -19,7 +19,7 @@ public final class StorageIntegration {
         SophisticatedWorkstations.install("sophisticated_storage", (level, pos) ->
             level.getBlockEntity(pos) instanceof StorageBlockEntity storage
                 ? Optional.of(storage.getStorageWrapper()) : Optional.empty());
-        Ports.registerItem(ResourceLocation.fromNamespaceAndPath("folkways_core", "sophisticated_storage"),
+        Ports.registerItem(PlatformIds.of("folkways_core", "sophisticated_storage"),
             Ports.SPECIFIC, (level, pos) -> {
                 var entity = level.getBlockEntity(pos);
                 if (entity instanceof StorageBlockEntity storage) {

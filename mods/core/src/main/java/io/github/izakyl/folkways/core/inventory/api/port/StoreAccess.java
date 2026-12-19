@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.inventory.api.port;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.facility.api.control.PortObservation;
 import io.github.izakyl.folkways.core.facility.api.control.TransformHint;
 import io.github.izakyl.folkways.core.facility.api.control.SlotWindow;
@@ -21,7 +22,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.Level;
@@ -31,15 +31,15 @@ import net.minecraft.world.level.block.Block;
 public final class StoreAccess {
 
     public static final TagKey<Block> ALLOWED = TagKey.create(Registries.BLOCK,
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "store/allowed"));
+        PlatformIds.of("folkways_core", "store/allowed"));
     public static final TagKey<Block> REFUSED = TagKey.create(Registries.BLOCK,
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "store/refused"));
+        PlatformIds.of("folkways_core", "store/refused"));
 
     /**
      * Client-side prediction for native blocks without inventories or block entities.
      */
     public static final TagKey<Block> CANDIDATES = TagKey.create(Registries.BLOCK,
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "store/candidates"));
+        PlatformIds.of("folkways_core", "store/candidates"));
 
     private static final List<java.util.function.BiPredicate<ServerLevel, BlockPos>> LOCAL_RULES =
         new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -108,7 +108,7 @@ public final class StoreAccess {
 
     private static final List<TagKey<Block>> NETWORK_ACCESS = List.of("take", "put", "craft").stream()
         .map(name -> TagKey.create(Registries.BLOCK,
-            ResourceLocation.fromNamespaceAndPath("folkways_core", "network_access/" + name)))
+            PlatformIds.of("folkways_core", "network_access/" + name)))
         .toList();
 
     /**

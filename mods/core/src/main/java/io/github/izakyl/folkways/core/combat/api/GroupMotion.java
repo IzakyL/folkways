@@ -104,7 +104,7 @@ public final class GroupMotion {
                 }
             }
             phase = Phase.MOVING;
-            boolean cohesive = at(bodies.getFirst(), route.captain(), 2)
+            boolean cohesive = at(bodies.get(0), route.captain(), 2)
                 && bodies.stream().allMatch(body -> at(body, destinations.get(body.id()), 3));
             if (!cohesive) {
                 await(bodies);

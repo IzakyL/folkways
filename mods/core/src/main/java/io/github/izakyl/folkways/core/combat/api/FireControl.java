@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.combat.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyContext;
 import io.github.izakyl.folkways.core.combat.api.SpottedTargets.Spot;
@@ -22,7 +23,7 @@ import net.minecraft.world.phys.Vec3;
 /** Colony fire control. Sources and live unit snapshots are used on the server thread. */
 public final class FireControl {
 
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_core", "fire_control");
+    public static final ResourceLocation ID = PlatformIds.of("folkways_core", "fire_control");
     public static final int PERIOD = 10;
     public static final int FOCUS_TICKS = 100;
     private static final double CLUSTER_RADIUS_SQUARED = 16;

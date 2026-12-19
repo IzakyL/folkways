@@ -12,6 +12,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
 import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.card.client.CardView;
 import io.github.izakyl.folkways.core.front.api.ui.Draw;
 import io.github.izakyl.folkways.core.front.api.ui.Inks;
@@ -42,7 +43,7 @@ public final class ColonyShell
     implements FolkwaysUI, PlayerUIMenuType.PlayerUIHolder, ColonyAuthority.Panel {
 
     public static final ResourceLocation ID =
-        ResourceLocation.fromNamespaceAndPath(FolkwaysCoreMod.MOD_ID, "colony");
+        PlatformIds.of(FolkwaysCoreMod.MOD_ID, "colony");
     private static final Map<Player, ResourceLocation> REQUESTED_PAGE = new WeakHashMap<>();
     private static final Map<Player, UUID> REQUESTED_FOCUS = new WeakHashMap<>();
 
@@ -241,7 +242,7 @@ public final class ColonyShell
         return new ModularUI(UI.of(root,
             List.of(StylesheetManager.INSTANCE.getStylesheetSafe(StylesheetManager.MC),
                 StylesheetManager.INSTANCE.getStylesheetSafe(
-                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("folkways_core", "lss/desk.lss"))),
+                    PlatformIds.of("folkways_core", "lss/desk.lss"))),
             screen -> screen), player);
     }
 

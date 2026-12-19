@@ -50,7 +50,7 @@ public final class PatternTimes {
     public int estimate(String network, Map<String, Long> runs) {
         double total = runs.entrySet().stream()
             .mapToDouble(entry -> entry.getValue() * single(network, entry.getKey())).sum();
-        return (int) Math.clamp(Math.ceil(total), 1, Integer.MAX_VALUE);
+        return (int) net.minecraft.util.Mth.clamp(Math.ceil(total), 1, Integer.MAX_VALUE);
     }
 
     private double single(String network, String pattern) {

@@ -58,6 +58,6 @@ final class Rest {
     }
 
     void load(Reader reader) {
-        tired = Math.clamp(reader.decimal(TAG_TIRED).orElseThrow(), FLOOR, SPENT);
+        tired = net.minecraft.util.Mth.clamp(reader.decimal(TAG_TIRED).orElseThrow(), FLOOR, SPENT);
     }
 }

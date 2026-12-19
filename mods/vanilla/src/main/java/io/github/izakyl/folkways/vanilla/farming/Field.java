@@ -327,7 +327,7 @@ final class Field {
                 }
             }
         }
-        BlockPos first = bases.getFirst();
+        BlockPos first = bases.get(0);
         inspectedRoom.add(first);
         return room.get(first, level, List.of(tree, bases), () -> {
             Set<BlockPos> dependencies = new LinkedHashSet<>();

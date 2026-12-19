@@ -176,7 +176,7 @@ final class Survey {
             return new Plant(List.of(), cell);
         }
         List<BlockPos> plant = Foraging.cells(level, cell, cells, reads);
-        return new Plant(plant, !plant.isEmpty() && Foraging.vine(level.getBlockState(cell)) ? plant.getLast() : cell);
+        return new Plant(plant, !plant.isEmpty() && Foraging.vine(level.getBlockState(cell)) ? plant.get(plant.size() - 1) : cell);
     }
 
     // A tree is felled from the foot of its trunk in the box, whole, the way a wood lot fells one. A log with no

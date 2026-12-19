@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.vocation.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import java.util.List;
 import java.util.Objects;
@@ -9,10 +10,10 @@ import net.minecraft.resources.ResourceLocation;
 public final class Vocations {
 
     public static final ResourceLocation NETWORK_SERVICE =
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "network_service");
+        PlatformIds.of("folkways_core", "network_service");
 
     public static final ResourceLocation HAULING =
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "hauling");
+        PlatformIds.of("folkways_core", "hauling");
 
     public interface Access {
 

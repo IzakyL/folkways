@@ -70,7 +70,7 @@ public final class Lattice {
             }
             lattice.voxels.cells().forEach((cell, layers) -> {
                 if (!covered.containsKey(cell.longValue())) {
-                    covered.put(cell.longValue(), layers.getLast().part() << MASK_BITS);
+                    covered.put(cell.longValue(), layers.get(layers.size() - 1).part() << MASK_BITS);
                 }
             });
             if (covered.size() > most) {

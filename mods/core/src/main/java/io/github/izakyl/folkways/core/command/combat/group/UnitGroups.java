@@ -101,7 +101,7 @@ public final class UnitGroups {
         }
         var provider = Vehicles.of(vehicle).orElseThrow();
         Vehicles.Result result = append
-            ? provider.appendPoint(vehicle, order.points().getFirst(), order.action() == Vehicles.Action.ATTACK_MOVE)
+            ? provider.appendPoint(vehicle, order.points().get(0), order.action() == Vehicles.Action.ATTACK_MOVE)
             : cycle >= 0 ? provider.cycle(vehicle, cycle) : provider.order(vehicle, order);
         if (result.accepted()) {
             var route = provider.status(vehicle).route();
@@ -130,7 +130,7 @@ public final class UnitGroups {
             if (patrol) {
                 group.patrol(route);
             } else {
-                group.move(route.getFirst());
+                group.move(route.get(0));
             }
         } catch (IllegalArgumentException | IllegalStateException rejected) {
             groups.remove(group.id(), group);
@@ -169,7 +169,7 @@ public final class UnitGroups {
             throw new IllegalArgumentException("point queues require members");
         }
         people.forEach(this::validate);
-        UnitGroup existing = membership.get(people.getFirst().id());
+        UnitGroup existing = membership.get(people.get(0).id());
         Set<UUID> selected = people.stream().map(Body::id).collect(Collectors.toSet());
         if (existing != null
             && existing.hasPointQueue()
@@ -223,7 +223,7 @@ public final class UnitGroups {
     }
 
     private Optional<UnitGroup> exactSelection(List<Body> people) {
-        UnitGroup group = membership.get(people.getFirst().id());
+        UnitGroup group = membership.get(people.get(0).id());
         Set<UUID> selected = people.stream().map(Body::id).collect(Collectors.toSet());
         return Optional.ofNullable(group)
             .filter(

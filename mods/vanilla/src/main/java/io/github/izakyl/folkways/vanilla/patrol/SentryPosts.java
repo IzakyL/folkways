@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.patrol;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colony;
@@ -56,10 +57,10 @@ import net.minecraft.world.phys.Vec3;
 
 /** Executes aggregate staffing; active duties and station leases belong to the loaded world. */
 public final class SentryPosts implements HoldingKind, ColonyPanel {
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "sentry_posts");
-    public static final ResourceLocation ZONE = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "sentry");
+    public static final ResourceLocation ID = PlatformIds.of("folkways_vanilla", "sentry_posts");
+    public static final ResourceLocation ZONE = PlatformIds.of("folkways_vanilla", "sentry");
 
-    public static final ResourceLocation STATION = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "weapon_station");
+    public static final ResourceLocation STATION = PlatformIds.of("folkways_vanilla", "weapon_station");
 
     private static final String WITHDRAW = "withdraw_station";
     private static final String STATION_ID = "station";
@@ -250,7 +251,7 @@ public final class SentryPosts implements HoldingKind, ColonyPanel {
             SentryWatch running = active.get(resident);
             fighting |= running != null && running.status().equals("fighting");
             double weight = fighting && worker.body().getHealth() > worker.body().getMaxHealth() * .35 ? 2.5 : 1.5;
-            var intent = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "sentry/" + post.key().name());
+            var intent = PlatformIds.of("folkways_vanilla", "sentry/" + post.key().name());
             var watch = (SentryWatch) post.station();
             return List.of(service.urge(post, () -> watch.ready(view.level()), intent, weight, true, Disposition.END));
         }).orElseGet(List::of);

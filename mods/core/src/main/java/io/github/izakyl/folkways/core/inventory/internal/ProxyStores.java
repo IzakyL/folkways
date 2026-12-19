@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.inventory.internal;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.colony.api.Claim;
 import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
@@ -28,7 +29,7 @@ import net.minecraft.server.MinecraftServer;
 public final class ProxyStores {
 
     private static final ResourceLocation OWNER =
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "store_proxies");
+        PlatformIds.of("folkways_core", "store_proxies");
 
     private final Colony colony;
     private boolean releasing;

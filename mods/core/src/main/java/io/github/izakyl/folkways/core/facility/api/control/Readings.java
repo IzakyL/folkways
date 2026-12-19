@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.facility.api.control;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -19,7 +20,7 @@ import net.minecraft.server.level.ServerLevel;
 public final class Readings {
 
     /** Reads `on`/`off` from a block's `powered` property, or its redstone signal when it has none. */
-    public static final ResourceLocation POWERED = ResourceLocation.fromNamespaceAndPath("folkways_core", "powered");
+    public static final ResourceLocation POWERED = PlatformIds.of("folkways_core", "powered");
 
     @FunctionalInterface
     public interface Probe {

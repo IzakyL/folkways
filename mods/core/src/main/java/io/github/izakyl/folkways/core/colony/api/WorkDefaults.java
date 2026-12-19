@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.colony.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.base.persist.Required;
 import io.github.izakyl.folkways.core.resident.api.Participation;
 import io.github.izakyl.folkways.core.resident.api.Participations;
@@ -14,7 +15,7 @@ import net.minecraft.resources.ResourceLocation;
 
 public final class WorkDefaults {
 
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_core", "work_defaults");
+    public static final ResourceLocation ID = PlatformIds.of("folkways_core", "work_defaults");
 
     private WorkDefaults() {
     }

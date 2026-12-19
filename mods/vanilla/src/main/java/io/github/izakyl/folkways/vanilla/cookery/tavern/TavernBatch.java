@@ -72,10 +72,10 @@ final class TavernBatch {
             .filter(barrel -> read(level, at, true).filter(batch -> batch.colony().equals(colony)
                 && batch.id().equals(id) && batch.bottle() == 0).isPresent())
             .map(barrel -> {
-                double stage = barrel.isBrewing() ? Math.clamp(
+                double stage = barrel.isBrewing() ? net.minecraft.util.Mth.clamp(
                     1 - barrel.getBrewTime() / (double) Math.max(1, barrel.getBrewTimeForLevel()), 0, 1) : 0;
                 return new InProgress<>(List.of(new ItemStack(ModItems.GRAPE_BUCKET.get(), 4)),
-                    Math.clamp((barrel.getBrewLevel() + stage) / 2, 0, 1));
+                    net.minecraft.util.Mth.clamp((barrel.getBrewLevel() + stage) / 2, 0, 1));
             });
     }
 

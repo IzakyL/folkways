@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.facility.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import java.util.Map;
 import java.util.Objects;
@@ -153,7 +154,7 @@ public sealed interface Trigger {
             case "standing" -> new Standing(routine);
             case "demand" -> new Demand(routine);
             case "condition" -> new Condition(routine, Value.loadAll(tag.getCompound("when")),
-                tag.contains("source") ? Optional.of(ResourceLocation.parse(tag.getString("source"))) : Optional.empty(),
+                tag.contains("source") ? Optional.of(PlatformIds.parse(tag.getString("source"))) : Optional.empty(),
                 tag.getInt("period"), tag.getInt("cooldown"), tag.getInt("hysteresis"),
                 tag.contains("script") ? Optional.of(tag.getString("script")) : Optional.empty(), retry);
             case "schedule" -> new Schedule(routine, tag.getInt("dayTime"), retry);

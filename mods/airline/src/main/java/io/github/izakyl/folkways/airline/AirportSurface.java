@@ -1,8 +1,8 @@
 package io.github.izakyl.folkways.airline;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -14,7 +14,7 @@ interface AirportSurface {
     // A copied survey uses only material numbers and needs no live game registries.
     final class Tags {
         static final TagKey<Block> RUNWAY_ACCESSORIES = TagKey.create(Registries.BLOCK,
-            ResourceLocation.fromNamespaceAndPath("folkways_airline", "runway_accessories"));
+            PlatformIds.of("folkways_airline", "runway_accessories"));
 
         private Tags() {
         }

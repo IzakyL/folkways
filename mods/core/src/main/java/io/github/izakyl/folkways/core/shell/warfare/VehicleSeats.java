@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.shell.warfare;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.facility.api.Posts;
 import io.github.izakyl.folkways.core.facility.api.control.PostKey;
@@ -19,7 +20,7 @@ import net.minecraft.world.entity.LivingEntity;
 
 /** Stable (hull UUID, seat index, resident UUID) leases, independent of a hull's changing position. */
 public final class VehicleSeats {
-    public static final ResourceLocation POST_SOURCE = ResourceLocation.parse("folkways_vanilla:vehicle_control");
+    public static final ResourceLocation POST_SOURCE = PlatformIds.parse("folkways_vanilla:vehicle_control");
     public static final String CREW = "folkways_core:vehicle_crew";
     public static final String SEAT = "folkways_core:vehicle_seat";
 

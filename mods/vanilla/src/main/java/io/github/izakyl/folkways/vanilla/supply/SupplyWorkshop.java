@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.supply;
 
+import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.item.api.Goods;
@@ -91,7 +92,7 @@ record SupplyWorkshop(UUID key, Colony colony, WorldPos at, Stances stances, Sup
             if (!Containers.accepts(pack, slot, goods)) continue;
             ItemStack there = pack.getItem(slot);
             if (there.isEmpty()) free += cap;
-            else if (ItemStack.isSameItemSameComponents(there, goods)) free += Math.max(0, cap - there.getCount());
+            else if (StackIdentity.same(there, goods)) free += Math.max(0, cap - there.getCount());
         }
         return free;
     }

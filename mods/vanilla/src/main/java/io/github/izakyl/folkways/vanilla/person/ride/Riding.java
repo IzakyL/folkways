@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person.ride;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.resident.api.Conveyance;
 import io.github.izakyl.folkways.core.resident.api.Locomotion;
 import io.github.izakyl.folkways.core.resident.api.RefusalKind;
@@ -13,7 +14,7 @@ import net.minecraft.world.phys.Vec3;
 
 public final class Riding implements Locomotion {
     public static final Riding INSTANCE = new Riding();
-    private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "riding");
+    private static final ResourceLocation ID = PlatformIds.of("folkways_vanilla", "riding");
 
     private Riding() {
     }

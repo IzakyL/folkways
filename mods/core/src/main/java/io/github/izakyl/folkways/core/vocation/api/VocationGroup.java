@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.vocation.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import java.util.List;
 import net.minecraft.resources.ResourceLocation;
 
@@ -27,6 +28,6 @@ public record VocationGroup(ResourceLocation id, int order) {
     }
 
     private static VocationGroup core(String path, int order) {
-        return new VocationGroup(ResourceLocation.fromNamespaceAndPath("folkways_core", path), order);
+        return new VocationGroup(PlatformIds.of("folkways_core", path), order);
     }
 }

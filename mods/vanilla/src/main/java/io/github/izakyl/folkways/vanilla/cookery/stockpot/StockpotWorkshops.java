@@ -38,7 +38,7 @@ public final class StockpotWorkshops {
         RecoveryKey key = new RecoveryKey(colony, at);
         Grown active = RECOVERING.get(key);
         if (active == null) { return List.of(); }
-        if (bookings.first(at, active.nodes().getFirst().id())) { return List.of(active); }
+        if (bookings.first(at, active.nodes().get(0).id())) { return List.of(active); }
         RECOVERING.remove(key, active);
         return List.of();
     }

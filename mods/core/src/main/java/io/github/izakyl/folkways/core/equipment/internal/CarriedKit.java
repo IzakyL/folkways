@@ -313,7 +313,7 @@ public final class CarriedKit {
             return entry.items();
         }
         List<ItemSpec> usable = seen.stream().filter(fits).map(ItemSpec::exact).distinct().toList();
-        return usable.isEmpty() ? entry.items() : usable.size() == 1 ? usable.getFirst() : ItemSpec.anyOf(usable);
+        return usable.isEmpty() ? entry.items() : usable.size() == 1 ? usable.get(0) : ItemSpec.anyOf(usable);
     }
 
     private Node receipt(Body body, EquipmentProfile.Entry entry, int count, EntryKey key) {

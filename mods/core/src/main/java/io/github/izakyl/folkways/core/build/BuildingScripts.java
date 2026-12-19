@@ -208,7 +208,7 @@ final class BuildingScripts {
                         var cards = building.marks().cells().getOrDefault("label:card", List.of());
                         if (!cards.isEmpty()) {
                             colony.site(java.util.UUID.fromString(result.data().get("holding_id").getAsString()),
-                                building.anchor().at(cards.getFirst()));
+                                building.anchor().at(cards.get(0)));
                         }
                     }
                     String path = result.data().has("holding_id") && change.path().startsWith("facilities/")

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person.walk;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.work.api.Urge;
 import java.util.List;
@@ -9,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Mob;
 
 public final class BreathingPresence {
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "breathing");
+    public static final ResourceLocation ID = PlatformIds.of("folkways_vanilla", "breathing");
 
     private final Map<Mob, Breathing> bodies = new WeakHashMap<>();
 

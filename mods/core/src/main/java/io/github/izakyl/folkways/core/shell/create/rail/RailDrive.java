@@ -7,6 +7,7 @@ import com.simibubi.create.content.trains.graph.EdgePointType;
 import com.simibubi.create.content.trains.schedule.ScheduleRuntime;
 import com.simibubi.create.content.trains.schedule.destination.DestinationInstruction;
 import com.simibubi.create.content.trains.station.GlobalStation;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.Controls;
 import io.github.izakyl.folkways.core.colony.api.Visibility;
@@ -33,7 +34,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -45,12 +45,12 @@ public record RailDrive(CarriageContraptionEntity entity, Train train) implement
 
     public static void install() {
         RuntimeFacilities.register(RailDrive::facility);
-        Controls.register(ResourceLocation.parse("folkways_core:rail/drive"), Controls.SPECIFIC,
+        Controls.register(PlatformIds.parse("folkways_core:rail/drive"), Controls.SPECIFIC,
             (level, cell) -> !cell.in(level) ? List.of()
                 : level.getEntitiesOfClass(CarriageContraptionEntity.class, new AABB(cell.block(level)).inflate(2),
                     entity -> WorldSpaces.at(entity).equals(cell)).stream().flatMap(entity -> drive(entity).stream())
                     .<Signal>map(drive -> drive).toList());
-        Seating.register(ResourceLocation.parse("folkways_core:rail/seats"), Seating.SPECIFIC, new RailSeating());
+        Seating.register(PlatformIds.parse("folkways_core:rail/seats"), Seating.SPECIFIC, new RailSeating());
     }
 
     private static Optional<RailDrive> drive(CarriageContraptionEntity entity) {
@@ -74,7 +74,7 @@ public record RailDrive(CarriageContraptionEntity entity, Train train) implement
                 loaded.add(each);
             }
         }));
-        if (loaded.isEmpty() || loaded.getFirst() != carriage) {
+        if (loaded.isEmpty() || loaded.get(0) != carriage) {
             return Optional.empty();
         }
         Map<String, Control> controls = new LinkedHashMap<>();

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.create.dispatch;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.SupplySources;
@@ -36,22 +37,22 @@ import net.minecraft.server.level.ServerLevel;
 
 public final class DispatchContent {
 
-    public static final ResourceLocation COLLECTING = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "collecting");
+    public static final ResourceLocation COLLECTING = PlatformIds.of("folkways_vanilla", "collecting");
 
-    public static final ResourceLocation TIDYING = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "tidying");
+    public static final ResourceLocation TIDYING = PlatformIds.of("folkways_vanilla", "tidying");
 
-    public static final ResourceLocation PACKING = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "packing");
+    public static final ResourceLocation PACKING = PlatformIds.of("folkways_vanilla", "packing");
 
-    public static final ResourceLocation KEEPING_POST = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "keeping_post");
+    public static final ResourceLocation KEEPING_POST = PlatformIds.of("folkways_vanilla", "keeping_post");
 
     public static final ResourceLocation ID =
-        ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "dispatch");
+        PlatformIds.of("folkways_vanilla", "dispatch");
 
     public static final ResourceLocation PORT =
-        ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "port");
+        PlatformIds.of("folkways_vanilla", "port");
 
     public static final ResourceLocation VOCATION =
-        ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "dispatching");
+        PlatformIds.of("folkways_vanilla", "dispatching");
 
     public static final String QUICK_HANDS = "dispatch_quick_hands";
 
@@ -97,7 +98,7 @@ public final class DispatchContent {
             .map(DispatchPresence::operations).orElseGet(List::of));
         registering.enrollment(ID, new Enrollment(
             List.of(new Delegation(PORT, new Shape.Block(state -> PackageNetworks.get().isPostbox(state)),
-                ResourceLocation.fromNamespaceAndPath("create", "white_postbox"))),
+                PlatformIds.of("create", "white_postbox"))),
             Schema.none()));
     }
 

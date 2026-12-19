@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.shell.carts;
 
 import com.jusipat.astikorcartsredux.entity.PlowEntity;
+import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
 import io.github.izakyl.folkways.core.facility.api.control.ResourceKind;
 import io.github.izakyl.folkways.core.item.api.Containers;
@@ -67,7 +68,7 @@ record CartTools(PlowEntity plow) implements Port<ItemStack> {
             return ItemStack.EMPTY;
         }
         return Containers.extract(simulate ? snapshot() : plow,
-            stack -> ItemStack.isSameItemSameComponents(stack, wanted), wanted.getCount());
+            stack -> StackIdentity.same(stack, wanted), wanted.getCount());
     }
 
     private SimpleContainer snapshot() {

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.build;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.work.api.Amount;
 import io.github.izakyl.folkways.core.work.api.BlockData;
@@ -78,9 +79,9 @@ record BuildJob(Kind kind, WorldPos focus, Stances footings,
 
     static final int LAY_TICKS = 10;
 
-    static final ItemSpec SCAFFOLDING = ItemSpec.of(ResourceLocation.withDefaultNamespace("scaffolding"));
+    static final ItemSpec SCAFFOLDING = ItemSpec.of(PlatformIds.vanilla("scaffolding"));
 
-    static final ItemSpec BUCKET = ItemSpec.of(ResourceLocation.withDefaultNamespace("bucket"));
+    static final ItemSpec BUCKET = ItemSpec.of(PlatformIds.vanilla("bucket"));
 
     BuildJob {
         before = Collections.unmodifiableMap(new LinkedHashMap<>(before));

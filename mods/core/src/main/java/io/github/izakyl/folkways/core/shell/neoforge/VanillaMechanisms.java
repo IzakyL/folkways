@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.shell.neoforge;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.facility.api.Controls;
 import io.github.izakyl.folkways.core.facility.api.Ports;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
@@ -18,7 +19,6 @@ import java.util.Set;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.block.DiodeBlock;
@@ -48,7 +48,7 @@ public final class VanillaMechanisms implements Mechanisms.Provider {
     private static final int WIRE_REACH = 48;
 
     public static void install() {
-        Mechanisms.register(ResourceLocation.fromNamespaceAndPath("folkways_core", "vanilla"), new VanillaMechanisms());
+        Mechanisms.register(PlatformIds.of("folkways_core", "vanilla"), new VanillaMechanisms());
     }
 
     @Override

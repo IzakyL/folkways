@@ -7,6 +7,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.build.draft.client.KnobValues;
 import io.github.izakyl.folkways.core.front.api.ui.Picker;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
@@ -26,7 +27,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 
 /**
  * The district settings window and its pickers, on an LDLib2 desk whose widget receives input before the brush,
@@ -61,7 +61,7 @@ final class DistrictWindow {
             ui = new ModularUI(UI.of(root, List.of(
                 StylesheetManager.INSTANCE.getStylesheetSafe(StylesheetManager.MC),
                 StylesheetManager.INSTANCE.getStylesheetSafe(
-                    ResourceLocation.fromNamespaceAndPath("folkways_core", "lss/desk.lss")))),
+                    PlatformIds.of("folkways_core", "lss/desk.lss")))),
                 Minecraft.getInstance().player);
         }
         ui.setScreenAndInit(target);

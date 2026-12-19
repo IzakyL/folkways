@@ -419,7 +419,7 @@ final class FacilityScriptRuns {
 
     private void applyStep(Entry entry, ServerLevel level, ScriptRun run, FacilityScripts.Step step) {
         var actions = step.actions();
-        if (actions.size() == 1 && actions.getFirst().base() instanceof FacilityScripts.Terminal terminal) {
+        if (actions.size() == 1 && actions.get(0).base() instanceof FacilityScripts.Terminal terminal) {
             endScript(entry, run, terminal.failure(), terminal.retryable());
             return;
         }

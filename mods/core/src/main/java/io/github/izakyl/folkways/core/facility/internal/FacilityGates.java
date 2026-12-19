@@ -51,7 +51,7 @@ final class FacilityGates {
         if (cells.isEmpty()) {
             return Set.of();
         }
-        BlockPos first = cells.getFirst();
+        BlockPos first = cells.get(0);
         boolean spansX = cells.stream().anyMatch(cell -> cell.getX() != first.getX());
         boolean spansZ = cells.stream().anyMatch(cell -> cell.getZ() != first.getZ());
         if (spansX != spansZ) {

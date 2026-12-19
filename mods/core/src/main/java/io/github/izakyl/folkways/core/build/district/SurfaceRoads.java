@@ -452,7 +452,7 @@ public record SurfaceRoads(Map<BlockPos, Street> streets) {
                     .min(Comparator.comparingInt((Candidate candidate) -> floorRoads.contains(
                         new Cell(candidate.at().getX(), candidate.at().getZ())) ? 0 : 1)
                         .thenComparing(Candidate::at)).orElseGet(() ->
-                        candidates.get(targets.stream().min(BlockPos::compareTo).orElseThrow()).getFirst());
+                        candidates.get(targets.stream().min(BlockPos::compareTo).orElseThrow()).get(0));
                 selected.put(seed.at(), seed);
                 roads.put(seed.at(), new Street(seed.anchor(), seed.anchor().face() == Direction.UP ? ""
                     : seed.anchor().face() == Direction.DOWN ? "ceiling" : "wall", seed.at()));
@@ -484,7 +484,7 @@ public record SurfaceRoads(Map<BlockPos, Street> streets) {
                 reservedAir.addAll(seed.clearance());
                 continue;
             }
-            Candidate before = path.getFirst();
+            Candidate before = path.get(0);
             for (Candidate candidate : path.subList(1, path.size())) {
                 BlockPos at = candidate.at();
                 Direction face = candidate.anchor().face();

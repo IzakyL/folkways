@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.script.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
@@ -8,7 +9,7 @@ import net.minecraft.resources.ResourceLocation;
 
 public final class ColonyScripts {
 
-    private static final ResourceLocation ID = ResourceLocation.parse("folkways_core:scripts");
+    private static final ResourceLocation ID = PlatformIds.parse("folkways_core:scripts");
 
     private ColonyScripts() {
     }

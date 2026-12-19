@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.effect;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import net.minecraft.resources.ResourceLocation;
 
 // What the core reads off every resident. A plugin keeps its own stats and flags beside its content.
@@ -45,6 +46,6 @@ public final class Stats {
     }
 
     private static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath("folkways_core", path);
+        return PlatformIds.of("folkways_core", path);
     }
 }

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.shell.mekanism;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.facility.api.Ports;
 import io.github.izakyl.folkways.core.facility.api.control.ItemPort;
 import io.github.izakyl.folkways.core.shell.storage.NativeCells;
@@ -11,7 +12,6 @@ import mekanism.common.tile.qio.TileEntityQIODashboard;
 import mekanism.common.tile.qio.TileEntityQIODriveArray;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
@@ -26,11 +26,11 @@ public final class QioIntegration {
 
     private static TagKey<Block> tag(String name) {
         return TagKey.create(Registries.BLOCK,
-            ResourceLocation.fromNamespaceAndPath("folkways_core", "network_access/" + name));
+            PlatformIds.of("folkways_core", "network_access/" + name));
     }
 
     public static void install() {
-        Ports.registerItem(ResourceLocation.fromNamespaceAndPath("folkways_core", "qio"),
+        Ports.registerItem(PlatformIds.of("folkways_core", "qio"),
             Ports.SPECIFIC, QioIntegration::at);
     }
 

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.front.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -13,7 +14,7 @@ import net.minecraft.resources.ResourceLocation;
 public record Delegation(ResourceLocation id, Shape shape, Schema schema, ResourceLocation icon,
     Supplier<Optional<Component>> availability, ResourceLocation category) {
 
-    private static final ResourceLocation PLAIN = ResourceLocation.withDefaultNamespace("paper");
+    private static final ResourceLocation PLAIN = PlatformIds.vanilla("paper");
 
     public Delegation(ResourceLocation id, Shape shape, Schema schema, ResourceLocation icon,
             Supplier<Optional<Component>> availability) {

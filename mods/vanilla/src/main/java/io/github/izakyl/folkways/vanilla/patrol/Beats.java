@@ -59,7 +59,7 @@ final class Beats {
             GeometryCache<WorldPos, Optional<BlockPos>> cache, Set<WorldPos> active) {
         int spacing = Math.max(MIN_SPACING, FolkwaysVanillaConfig.patrolWardRadius());
         List<BlockPos> marks = new ArrayList<>();
-        marks.add(points.getFirst());
+        marks.add(points.get(0));
         for (int at = 1; at < points.size(); at++) {
             BlockPos from = points.get(at - 1);
             BlockPos to = points.get(at);

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.script.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
@@ -22,7 +23,7 @@ final class ScriptStd {
         if (!SOURCES.containsKey(name) || (name.equals("building") && !label.equals("@folkways//building"))) {
             return null;
         }
-        return ResourceLocation.fromNamespaceAndPath(NAMESPACE, name);
+        return PlatformIds.of(NAMESPACE, name);
     }
 
     static boolean isStandard(ResourceLocation id) {

@@ -192,7 +192,7 @@ final class WorkshopScriptWork implements RunBoundary {
 
     private void apply(FacilityScripts.Step step) {
         var actions = step.actions();
-        if (actions.size() == 1 && actions.getFirst().base() instanceof FacilityScripts.Terminal result) {
+        if (actions.size() == 1 && actions.get(0).base() instanceof FacilityScripts.Terminal result) {
             terminal = result;
             return;
         }

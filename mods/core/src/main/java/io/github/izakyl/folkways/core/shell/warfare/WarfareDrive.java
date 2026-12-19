@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.shell.warfare;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.SignalType;
@@ -21,7 +22,7 @@ import net.minecraft.world.phys.AABB;
 /** Ground destinations for the hull's existing native controller. */
 public record WarfareDrive(VehicleEntity vehicle) implements Signal {
 
-    static final ResourceLocation ID = ResourceLocation.parse("folkways_core:warfare/drive");
+    static final ResourceLocation ID = PlatformIds.parse("folkways_core:warfare/drive");
 
     static List<Signal> at(ServerLevel level, WorldPos cell) {
         return !cell.in(level) ? List.of()

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person.look;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.base.persist.Writer;
 import io.github.izakyl.folkways.core.colony.api.Colony;
@@ -20,7 +21,7 @@ public record LookPool(
     public static final LookPool UNTOUCHED = new LookPool(Optional.empty(), Set.of(), Set.of());
 
     public static final ResourceLocation OWNER =
-        ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "resident_look");
+        PlatformIds.of("folkways_vanilla", "resident_look");
 
     private static final String TAG_EXCLUDED = "excluded";
     private static final String TAG_INCLUDED = "included";

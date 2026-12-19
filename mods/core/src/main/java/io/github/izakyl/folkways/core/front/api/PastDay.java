@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.front.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.base.persist.Writer;
 import io.github.izakyl.folkways.core.colony.api.Colony;
@@ -172,7 +173,7 @@ public final class PastDay {
             return Sentence.EMPTY;
         }
         Map<ResourceLocation, Long> made = madeOn(zone, view);
-        ResourceLocation glyph = ResourceLocation.fromNamespaceAndPath(zone.delegation().getNamespace(),
+        ResourceLocation glyph = PlatformIds.of(zone.delegation().getNamespace(),
             "delegation/" + zone.delegation().getPath());
         if (made.isEmpty()) {
             return Sentence.of(Sentence.glyph(glyph, new Notice(NOTHING, List.of())),

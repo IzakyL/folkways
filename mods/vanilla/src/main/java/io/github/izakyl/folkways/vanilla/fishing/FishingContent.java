@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.fishing;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.effect.Modifier;
 import io.github.izakyl.folkways.core.effect.Scope;
 import io.github.izakyl.folkways.core.effect.Stat;
@@ -26,22 +27,22 @@ import net.minecraft.resources.ResourceLocation;
 
 public final class FishingContent {
 
-    public static final ResourceLocation FISHING = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "fishing");
+    public static final ResourceLocation FISHING = PlatformIds.of("folkways_vanilla", "fishing");
 
     public static final ResourceLocation ID =
-        ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "fishing");
+        PlatformIds.of("folkways_vanilla", "fishing");
 
     public static final ResourceLocation VOCATION =
-        ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "fishing");
+        PlatformIds.of("folkways_vanilla", "fishing");
 
     public static final ResourceLocation FISHERY =
-        ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "fish");
+        PlatformIds.of("folkways_vanilla", "fish");
 
     public static final String QUICK_HANDS = "fishing_quick_hands";
 
     public static final Stat EXTRA_FISH =
         new Stat(
-            ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "extra_fish"), 0, 0, 1);
+            PlatformIds.of("folkways_vanilla", "extra_fish"), 0, 0, 1);
 
     public static final String SCHOOL = "fishing_school";
     public static final String TREASURE = "fishing_treasure";
@@ -52,7 +53,7 @@ public final class FishingContent {
     public static final Stat RARE_FISH = stat("rare_fish", 3);
 
     private static Stat stat(String name, double max) {
-        return new Stat(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", name), 0, 0, max);
+        return new Stat(PlatformIds.of("folkways_vanilla", name), 0, 0, max);
     }
 
     private static final VocationSpec SPEC = new VocationSpec(VOCATION, List.of(
@@ -64,7 +65,7 @@ public final class FishingContent {
         new Perk(WATER_SENSE, 3, Perk.Grant.perRank(RARE_FISH, 1)),
         new Perk(ROD_CARE, 3, rank -> List.of(new Modifier.Multiply(Stats.TOOL_WEAR,
             new double[] {.85, .7, .55}[rank - 1], Scope.trade(VOCATION))))),
-        List.of(ItemSpec.of(ResourceLocation.withDefaultNamespace("fishing_rod"))));
+        List.of(ItemSpec.of(PlatformIds.vanilla("fishing_rod"))));
 
     private static final Workload.Haste HASTE = Workload.Haste.of(VOCATION);
 
@@ -88,7 +89,7 @@ public final class FishingContent {
             colony -> colony.service(ID, FishingPresence.class).map(HoldingKind.class::cast));
         registering.enrollment(ID,
             new Enrollment(List.of(new Delegation(FISHERY, new Shape.Volume(cap()),
-                ResourceLocation.withDefaultNamespace("fishing_rod")).in(Category.FOOD)), Schema.none()));
+                PlatformIds.vanilla("fishing_rod")).in(Category.FOOD)), Schema.none()));
     }
 
     static Vocation trade() {

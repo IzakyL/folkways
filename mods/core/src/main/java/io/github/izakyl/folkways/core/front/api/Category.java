@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.front.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -17,8 +18,8 @@ import net.minecraft.resources.ResourceLocation;
 public record Category(ResourceLocation id, String nameKey, ResourceLocation icon, int order) {
 
     /** Taking blocks, animals and residents into the colony: the book's pointing, and what takes a box in at once. */
-    public static final Category TAKING = new Category(ResourceLocation.fromNamespaceAndPath("folkways_core", "taking"),
-        "folkways.category.taking", ResourceLocation.fromNamespaceAndPath("folkways_core", "colony_book"), 0);
+    public static final Category TAKING = new Category(PlatformIds.of("folkways_core", "taking"),
+        "folkways.category.taking", PlatformIds.of("folkways_core", "colony_book"), 0);
     public static final Category FOOD = core("food", "wheat", 10);
     public static final Category LIVING = core("living", "red_bed", 20);
     public static final Category LOGISTICS = core("logistics", "chest_minecart", 30);
@@ -63,7 +64,7 @@ public record Category(ResourceLocation id, String nameKey, ResourceLocation ico
         .thenComparing(category -> category.id().toString());
 
     private static Category core(String path, String icon, int order) {
-        return new Category(ResourceLocation.fromNamespaceAndPath("folkways_core", path), "folkways.category." + path,
-            ResourceLocation.withDefaultNamespace(icon), order);
+        return new Category(PlatformIds.of("folkways_core", path), "folkways.category." + path,
+            PlatformIds.vanilla(icon), order);
     }
 }

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.shell.colossalchests;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.facility.api.Ports;
 import io.github.izakyl.folkways.core.facility.api.control.PortIdentity;
 import io.github.izakyl.folkways.core.facility.api.control.ItemPort;
@@ -9,7 +10,6 @@ import io.github.izakyl.folkways.core.shell.storage.StorageTraits;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import org.cyclops.colossalchests.GeneralConfig;
@@ -28,7 +28,7 @@ public final class ChestsIntegration {
     }
 
     public static void install() {
-        Ports.registerItem(ResourceLocation.fromNamespaceAndPath("folkways_core", "colossal_chests"),
+        Ports.registerItem(PlatformIds.of("folkways_core", "colossal_chests"),
             Ports.SPECIFIC, ChestsIntegration::at);
     }
 

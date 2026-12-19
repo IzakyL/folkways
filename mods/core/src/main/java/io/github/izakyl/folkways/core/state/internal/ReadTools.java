@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.core.state.internal;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.card.api.notice.Notice;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
@@ -39,7 +40,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
@@ -256,7 +256,7 @@ public final class ReadTools {
 
     private static Optional<WorldSpaces.Block> block(StateContext context, JsonObject at) {
         ResourceKey<Level> dimension = ResourceKey.create(Registries.DIMENSION,
-                ResourceLocation.parse(at.get("dimension").getAsString()));
+                PlatformIds.parse(at.get("dimension").getAsString()));
         ServerLevel level = context.server().getLevel(dimension);
         BlockPos pos = new BlockPos(at.get("x").getAsInt(), at.get("y").getAsInt(), at.get("z").getAsInt());
         return level == null || !level.hasChunkAt(pos) ? Optional.empty()

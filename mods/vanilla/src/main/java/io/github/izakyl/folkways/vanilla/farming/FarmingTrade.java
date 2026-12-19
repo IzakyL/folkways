@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.farming;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.effect.Flag;
 import io.github.izakyl.folkways.core.effect.Modifier;
 import io.github.izakyl.folkways.core.effect.Stat;
@@ -13,7 +14,7 @@ import net.minecraft.tags.ItemTags;
 
 public final class FarmingTrade {
     public static final ResourceLocation VOCATION =
-        ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "farming");
+        PlatformIds.of("folkways_vanilla", "farming");
 
     public static final String QUICK_HANDS = "farming_quick_hands";
     public static final String REPLANT = "farming_replant";
@@ -27,11 +28,11 @@ public final class FarmingTrade {
     public static final Stat GROWTH = stat("crop_growth", 1);
 
     private static Stat stat(String name, double max) {
-        return new Stat(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", name), 0, 0, max);
+        return new Stat(PlatformIds.of("folkways_vanilla", name), 0, 0, max);
     }
 
     // Whether a crop cut whole is sown again from its own seed as it is cut.
-    public static final Flag REPLANTS = new Flag(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "replants"));
+    public static final Flag REPLANTS = new Flag(PlatformIds.of("folkways_vanilla", "replants"));
 
     public static final VocationSpec SPEC = new VocationSpec(VOCATION,
         List.of(

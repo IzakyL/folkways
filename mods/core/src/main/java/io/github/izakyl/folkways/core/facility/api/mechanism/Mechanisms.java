@@ -188,7 +188,7 @@ public final class Mechanisms {
                 List<String> via = new ArrayList<>(via(first));
                 via.add(relay.kind());
                 via.addAll(via(second));
-                details.put("via", via.size() > 6 ? List.of(via.getFirst(), "+" + (via.size() - 2), via.get(via.size() - 1)) : via);
+                details.put("via", via.size() > 6 ? List.of(via.get(0), "+" + (via.size() - 2), via.get(via.size() - 1)) : via);
                 details.put("relays", relays(first) + relays(second) + 1);
                 for (String flag : List.of("driven", "engaged")) {
                     if (Boolean.FALSE.equals(first.details().get(flag)) || Boolean.FALSE.equals(second.details().get(flag))) {

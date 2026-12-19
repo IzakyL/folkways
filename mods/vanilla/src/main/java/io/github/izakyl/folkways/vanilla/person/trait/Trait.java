@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.vanilla.person.trait;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.effect.Modifier;
 import io.github.izakyl.folkways.core.effect.Scope;
 import io.github.izakyl.folkways.core.effect.Stats;
@@ -22,7 +23,7 @@ public record Trait(String translation, List<Change> modifiers, Map<String, Doub
             detail.append(net.minecraft.network.chat.Component.translatableWithFallback(
                 "folkways.trait.modifier." + change.op(), "%s " + change.op() + " %s",
                 net.minecraft.network.chat.Component.translatableWithFallback(
-                    "folkways.trait.stat." + ResourceLocation.parse(change.stat()).getPath(), change.stat()),
+                    "folkways.trait.stat." + PlatformIds.parse(change.stat()).getPath(), change.stat()),
                 change.value()));
             change.trade().ifPresent(id -> detail.append(" (" + id + ")"));
             change.activity().ifPresent(id -> detail.append(" (" + id + ")"));
@@ -51,7 +52,7 @@ public record Trait(String translation, List<Change> modifiers, Map<String, Doub
         public Modifier modifier() {
             Scope scope = new Scope(trade, activity);
             if (op.equals("grant") || op.equals("forbid")) {
-                var flag = new io.github.izakyl.folkways.core.effect.Flag(ResourceLocation.parse(stat));
+                var flag = new io.github.izakyl.folkways.core.effect.Flag(PlatformIds.parse(stat));
                 return op.equals("grant") ? new Modifier.Grant(flag, scope) : new Modifier.Forbid(flag, scope);
             }
             var target = Stats.EXPLAINED.stream().filter(s -> s.id().toString().equals(stat)).findFirst().orElseThrow();

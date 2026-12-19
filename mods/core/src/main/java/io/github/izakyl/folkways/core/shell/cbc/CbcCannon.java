@@ -147,8 +147,8 @@ record CbcCannon(PitchOrientedContraptionEntity entity, MountedBigCannonContrapt
     boolean loaded() {
         var dir = cannon.initialOrientation();
         var bore = bore();
-        if (bore.size() < 2 || !propellant(bore.getFirst())
-                || !((BigCannonPropellantBlock) bore.getFirst().state().getBlock()).canBeIgnited(bore.getFirst(), dir)) {
+        if (bore.size() < 2 || !propellant(bore.get(0))
+                || !((BigCannonPropellantBlock) bore.get(0).state().getBlock()).canBeIgnited(bore.get(0), dir)) {
             return false;
         }
         for (var info : bore) {

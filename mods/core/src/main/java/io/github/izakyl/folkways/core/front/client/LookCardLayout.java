@@ -95,7 +95,7 @@ final class LookCardLayout {
             leftHeight += pitch(row);
         }
         if (!words.isEmpty()) {
-            leftHeight -= pitch(words.getLast()) - ink(words.getLast());
+            leftHeight -= pitch(words.get(words.size() - 1)) - ink(words.get(words.size() - 1));
         }
         int rightHeight = gauges.isEmpty() ? 0 : gauges.size() * GAUGE_PITCH - (GAUGE_PITCH - GaugeIcons.ICON);
         int height = Math.max(leftHeight, rightHeight);
@@ -276,7 +276,7 @@ final class LookCardLayout {
 
     /** The filled part and the track beside it, never overlapping, so neither depends on draw order. */
     private static void bar(List<Piece> pieces, int x, int y, int width, int height, float fill, int color, int track) {
-        int split = x + Math.round(width * Math.clamp(fill, 0.0F, 1.0F));
+        int split = x + Math.round(width * net.minecraft.util.Mth.clamp(fill, 0.0F, 1.0F));
         if (split > x) {
             pieces.add(new Piece.Fill(x, y, split, y + height, color));
         }

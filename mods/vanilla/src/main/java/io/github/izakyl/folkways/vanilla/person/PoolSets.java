@@ -5,6 +5,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import dev.vfyjxf.taffy.style.FlexWrap;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import java.util.ArrayList;
@@ -86,7 +87,7 @@ public final class PoolSets {
                         continue;
                     }
                     CompoundTag row = rows.getCompound(slot);
-                    ResourceLocation id = ResourceLocation.parse(row.getString(ID));
+                    ResourceLocation id = PlatformIds.parse(row.getString(ID));
                     Object[] counts = Arrays.stream(row.getIntArray(COUNTS)).boxed().toArray();
                     press.setText(nameOf(id));
                     press.style(style -> style.tooltips(

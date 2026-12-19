@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.inventory.api;
 
+import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.facility.api.control.SlotSnapshot;
 import io.github.izakyl.folkways.core.facility.api.control.PortReader.Entry;
 import io.github.izakyl.folkways.core.facility.api.control.Room;
@@ -22,7 +23,7 @@ public final class StoreReadings {
             }
             int matching = -1;
             for (int at = 0; at < entries.size(); at++) {
-                if (ItemStack.isSameItemSameComponents(entries.get(at).prototype(), stack)) {
+                if (StackIdentity.same(entries.get(at).prototype(), stack)) {
                     matching = at;
                     break;
                 }
@@ -99,6 +100,6 @@ public final class StoreReadings {
     public static boolean same(List<Entry> one, List<Entry> other) {
         return one.size() == other.size() && one.stream().allMatch(entry -> other.stream().anyMatch(candidate ->
             entry.count() == candidate.count()
-                && ItemStack.isSameItemSameComponents(entry.prototype(), candidate.prototype())));
+                && StackIdentity.same(entry.prototype(), candidate.prototype())));
     }
 }

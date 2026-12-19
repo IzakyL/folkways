@@ -133,7 +133,7 @@ record Step(BuildJob.Kind kind, BlockPos focus, Map<BlockPos, BlockState> before
             empty.put(cell, Blocks.AIR.defaultBlockState());
             raised.put(cell, ScaffoldAction.state());
         }
-        return new Step(BuildJob.Kind.RAISE, column.getFirst(), empty, raised);
+        return new Step(BuildJob.Kind.RAISE, column.get(0), empty, raised);
     }
 
     static Step lower(List<BlockPos> column) {
@@ -143,7 +143,7 @@ record Step(BuildJob.Kind kind, BlockPos focus, Map<BlockPos, BlockState> before
             raised.put(cell, ScaffoldAction.state());
             empty.put(cell, Blocks.AIR.defaultBlockState());
         }
-        return new Step(BuildJob.Kind.LOWER, column.getFirst(), raised, empty);
+        return new Step(BuildJob.Kind.LOWER, column.get(0), raised, empty);
     }
 
     BuildJob job(BuildTarget target, Stances footings) {

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.plan.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.transport.api.TransportEndpoint;
 import io.github.izakyl.folkways.core.work.api.NodeSpec;
@@ -13,7 +14,7 @@ import net.minecraft.resources.ResourceLocation;
 public record TransportIntent(NodeSpec spec, TransportEndpoint from, TransportEndpoint to, ItemSpec goods,
                               long count, long readyAt) implements Intent {
 
-    public static final ResourceLocation OWNER = ResourceLocation.fromNamespaceAndPath("folkways_core", "transport");
+    public static final ResourceLocation OWNER = PlatformIds.of("folkways_core", "transport");
 
     public static TransportIntent of(TransportEndpoint from, TransportEndpoint to, ItemSpec goods,
                                      long count, long readyAt) {

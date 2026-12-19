@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.talk;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 public final class TalkLines {
 
     public record Line(TalkPacket.Speaker speaker, String key) {
@@ -23,7 +24,7 @@ public final class TalkLines {
         if (index % 2 == 1 && speaker.snapshot().isPresent()) {
             var persona = speaker.snapshot().get().persona();
             for (String trait : java.util.List.of("cheerful", "gloomy", "reserved", "chatty")) {
-                if (persona.contains(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("folkways_vanilla", trait))) {
+                if (persona.contains(PlatformIds.of("folkways_vanilla", trait))) {
                     key = "folkways.talk.persona." + trait + "." + sign;
                     break;
                 }

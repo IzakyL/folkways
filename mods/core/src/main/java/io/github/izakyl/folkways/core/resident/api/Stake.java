@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.resident.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import java.util.Objects;
 import net.minecraft.resources.ResourceLocation;
 
@@ -47,6 +48,6 @@ public record Stake(ResourceLocation kind, ResourceLocation id) {
     }
 
     private static ResourceLocation kind(String path) {
-        return ResourceLocation.fromNamespaceAndPath("folkways_core", path);
+        return PlatformIds.of("folkways_core", path);
     }
 }

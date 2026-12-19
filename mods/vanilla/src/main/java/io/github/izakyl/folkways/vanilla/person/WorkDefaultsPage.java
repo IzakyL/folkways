@@ -88,7 +88,7 @@ public final class WorkDefaultsPage implements Draw {
     static void editDefault(Player player, ResourceLocation trade, boolean toggle, int notches) {
         authority(player).ifPresent(acting -> {
             WorkPriorities.Rule current = WorkDefaults.of(acting.colony(), PersonBody.ID).of(trade);
-            int level = Math.clamp(current.priority().number() + Integer.signum(notches), 1, 4);
+            int level = net.minecraft.util.Mth.clamp(current.priority().number() + Integer.signum(notches), 1, 4);
             WorkDefaults.set(acting.colony(), PersonBody.ID, trade, toggle ? !current.allowed() : current.allowed(), level);
         });
     }

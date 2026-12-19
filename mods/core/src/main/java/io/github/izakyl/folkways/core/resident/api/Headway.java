@@ -23,7 +23,7 @@ public final class Headway {
         if (began == 0.0D) {
             return Optional.of(1.0F);
         }
-        return Optional.of((float) Math.clamp(1.0D - closest / began, 0.0D, 1.0D));
+        return Optional.of((float) net.minecraft.util.Mth.clamp(1.0D - closest / began, 0.0D, 1.0D));
     }
 
     public void forget() {

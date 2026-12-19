@@ -1,10 +1,11 @@
 package io.github.izakyl.folkways.core.command.combat.group;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import net.minecraft.resources.ResourceLocation;
 
 public final class GroupContent {
-    static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_core", "unit_groups");
+    static final ResourceLocation ID = PlatformIds.of("folkways_core", "unit_groups");
 
     private GroupContent() {
     }

@@ -264,7 +264,7 @@ public final class FarmPresence implements HoldingKind {
             List<Grown> work = new ArrayList<>();
             field.chores().forEach(chores -> chores.goals(view.level(), work));
             for (Grown goal : work) {
-                var ground = goal.nodes().getFirst().spec().site().where();
+                var ground = goal.nodes().get(0).spec().site().where();
                 var owner = zones.getOrDefault(key, List.of()).stream()
                     .filter(zone -> ground.in(view.level()) && zone.cells().contains(ground.block(view.level())))
                     .map(ZoneView::id).findFirst();
@@ -290,7 +290,7 @@ public final class FarmPresence implements HoldingKind {
                 seeds.stream()
                 .filter(seed -> Fronts.of(colony).stocked(level.getServer(), ItemSpec.of(seed)) > 0)
                 .findFirst()
-                .orElse(seeds.getFirst());
+                .orElse(seeds.get(0));
             crop = Optional.of(crop.get().using(preferred));
         }
         Settings settings = zone.settings();

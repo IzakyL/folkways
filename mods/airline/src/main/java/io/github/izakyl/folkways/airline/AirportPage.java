@@ -113,7 +113,7 @@ public final class AirportPage implements Draw {
         }
         List<BlockPos> towers = held(player, level.get());
         if (selected == null || !towers.contains(selected)) {
-            selected = towers.isEmpty() ? null : towers.getFirst();
+            selected = towers.isEmpty() ? null : towers.get(0);
         }
         return Optional.ofNullable(selected);
     }

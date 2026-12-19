@@ -59,7 +59,7 @@ public final class ColonyPath implements PathView {
         if (!(holding.what() instanceof Claimed.Line line)) {
             return Optional.empty();
         }
-        ServerLevel level = line.points().getFirst().level(server).orElse(null);
+        ServerLevel level = line.points().get(0).level(server).orElse(null);
         if (level == null) {
             return Optional.empty();
         }

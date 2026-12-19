@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.build.district;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.build.draft.Face;
 import io.github.izakyl.folkways.core.build.draft.Pattern;
 import io.github.izakyl.folkways.core.build.draft.Patterns;
@@ -175,7 +176,7 @@ public record DistrictKind(ResourceLocation id, Layer layer, Schema knobs, Face 
                 mounted == null ? parameters : parameters(dictionary(mounted, "mounted_lots")),
                 module.getGlobal("grading") instanceof String grading ? grading : "",
                 strings(module.getGlobal("mounted_streets")),
-                module.getGlobal("field") instanceof String field ? ResourceLocation.parse(field) : null,
+                module.getGlobal("field") instanceof String field ? PlatformIds.parse(field) : null,
                 module.getGlobal("fence") instanceof String fence ? fence : "",
                 module.getGlobal("bridge") instanceof String bridge ? bridge : "",
                 module.getGlobal("breadth") instanceof String breadth ? breadth : "width",

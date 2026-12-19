@@ -42,7 +42,7 @@ public final class Joints {
         Optional<List<ItemStack>> cost(ServerLevel level, BlockPos from, BlockPos to);
 
         default Preview preview(ServerLevel level, Map<BlockPos, BlockState> cells, List<Joint> joints) {
-            return joints.isEmpty() ? new Preview.Ready(List.of()) : new Preview.Refused(joints.getFirst());
+            return joints.isEmpty() ? new Preview.Ready(List.of()) : new Preview.Refused(joints.get(0));
         }
 
         boolean joined(Level level, BlockPos from, BlockPos to);

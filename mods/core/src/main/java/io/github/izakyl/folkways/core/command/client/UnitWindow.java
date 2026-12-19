@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.command.client;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.card.client.CardView;
 import io.github.izakyl.folkways.core.front.api.ui.Dock;
@@ -30,7 +31,6 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 
 /**
  * The selection's bottom-right command card, and the details window (seats, weapons, stock) it opens on
@@ -201,7 +201,7 @@ final class UnitWindow {
             ui = new ModularUI(UI.of(root, List.of(
                 StylesheetManager.INSTANCE.getStylesheetSafe(StylesheetManager.MC),
                 StylesheetManager.INSTANCE.getStylesheetSafe(
-                    ResourceLocation.fromNamespaceAndPath("folkways_core", "lss/desk.lss")))),
+                    PlatformIds.of("folkways_core", "lss/desk.lss")))),
                 Minecraft.getInstance().player);
             drawn = null;
             detailDrawn = null;
@@ -329,7 +329,7 @@ final class UnitWindow {
     private void facilities(Set<UUID> selection) {
         List<UnitSnapshot.Unit> facilities = host.selectedFacilities().stream().map(ClientUnits::unit)
             .flatMap(Optional::stream).filter(unit -> unit.kind() == UnitSnapshot.Kind.FACILITY).toList();
-        var live = facilities.size() == 1 ? ClientUnits.facilityStatus(facilities.getFirst().id()) : Optional.empty();
+        var live = facilities.size() == 1 ? ClientUnits.facilityStatus(facilities.get(0).id()) : Optional.empty();
         Object signature = Arrays.asList("facility", selection, facilities, live, Overhead.edgeScroll());
         if (!Objects.equals(signature, drawn)) {
             drawn = signature;

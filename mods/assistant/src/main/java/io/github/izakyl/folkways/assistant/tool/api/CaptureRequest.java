@@ -181,8 +181,8 @@ public record CaptureRequest(Vec3 position, Vec3 lookAt, Float yaw, Float pitch,
         if (points.isEmpty()) {
             return null;
         }
-        int[] min = points.getFirst().clone();
-        int[] max = points.getFirst().clone();
+        int[] min = points.get(0).clone();
+        int[] max = points.get(0).clone();
         for (int[] point : points) {
             for (int axis = 0; axis < 3; axis++) {
                 min[axis] = Math.min(min[axis], point[axis]);

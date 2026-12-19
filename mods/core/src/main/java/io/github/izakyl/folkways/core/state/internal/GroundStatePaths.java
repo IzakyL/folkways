@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.build.Building;
 import io.github.izakyl.folkways.core.build.Buildings;
 import io.github.izakyl.folkways.core.colony.api.Claim;
@@ -52,23 +53,23 @@ public final class GroundStatePaths {
         var edit = QueryRegistry.spec("building_action", "Undo, rerun or delete a completed building.",
                 ActionTools.fields("id:string", "do:string"), "id", "do");
         actions.registerInternal(new OperationRegistry.Spec(edit, "building", true), GroundStatePaths::buildingAction);
-        registry.register("buildings/*", keys -> buildingId(keys.getFirst()), null,
-                (keys, value) -> action(keys.getFirst(), "delete"), GroundStatePaths::buildingExtent);
-        registry.registerCreation("buildings/*/actions/*", keys -> buildingId(keys.getFirst()), (keys, value) -> {
+        registry.register("buildings/*", keys -> buildingId(keys.get(0)), null,
+                (keys, value) -> action(keys.get(0), "delete"), GroundStatePaths::buildingExtent);
+        registry.registerCreation("buildings/*/actions/*", keys -> buildingId(keys.get(0)), (keys, value) -> {
             var args = StateTools.object(value);
             if (args.size() != 1 || !(args.get("do") instanceof JsonPrimitive verb) || !verb.isString()
                     || !List.of("undo", "rerun").contains(verb.getAsString())) {
                 throw new OperationRegistry.Refused("invalid_arguments");
             }
-            return action(keys.getFirst(), verb.getAsString());
+            return action(keys.get(0), verb.getAsString());
         }, null, GroundStatePaths::buildingExtent);
-        registry.register("buildings/*/name", keys -> buildingId(keys.getFirst()), (keys, value) -> {
+        registry.register("buildings/*/name", keys -> buildingId(keys.get(0)), (keys, value) -> {
             JsonObject args = new JsonObject();
-            args.addProperty("id", keys.getFirst());
+            args.addProperty("id", keys.get(0));
             args.add("name", value);
             return new StateRegistry.Operation("rename_building", args);
         }, null, (context, keys, value) -> {
-            Building record = building(context, keys.getFirst());
+            Building record = building(context, keys.get(0));
             return Scope.Affected.local(FacilityExtent.blocks(record.cells().stream()
                     .map(record.anchor()::at).toList()));
         });
@@ -88,7 +89,7 @@ public final class GroundStatePaths {
     }
 
     private static Scope.Affected buildingExtent(StateContext context, List<String> keys, JsonElement value) {
-        Building record = building(context, keys.getFirst());
+        Building record = building(context, keys.get(0));
         return Scope.Affected.local(FacilityExtent.blocks(record.cells().stream().map(record.anchor()::at).toList()));
     }
 
@@ -140,9 +141,9 @@ public final class GroundStatePaths {
 
     private static WorldPos parse(List<String> keys) {
         try {
-            ResourceLocation dimension = ResourceLocation.parse(keys.getFirst());
+            ResourceLocation dimension = PlatformIds.parse(keys.get(0));
             String[] parts = keys.get(1).split(",", -1);
-            if (!dimension.toString().equals(keys.getFirst()) || parts.length != 3) {
+            if (!dimension.toString().equals(keys.get(0)) || parts.length != 3) {
                 throw new IllegalArgumentException();
             }
             BlockPos cell = new BlockPos(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]),
@@ -162,7 +163,7 @@ public final class GroundStatePaths {
 
     private static JsonObject blockArguments(List<String> keys) {
         JsonObject args = new JsonObject();
-        args.addProperty("dimension", keys.getFirst());
+        args.addProperty("dimension", keys.get(0));
         args.addProperty("cell", keys.get(1));
         return args;
     }

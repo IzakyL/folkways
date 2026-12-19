@@ -1,9 +1,9 @@
 package io.github.izakyl.folkways.core.world.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -16,7 +16,7 @@ public final class Footing {
     private static final double NEARLY_FULL = 14.0D / 16.0D;
 
     public static final TagKey<Block> NO_FOOTING = TagKey.create(Registries.BLOCK,
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "no_footing"));
+        PlatformIds.of("folkways_core", "no_footing"));
 
     private Footing() {
     }

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.shell.crafting;
 
+import io.github.izakyl.folkways.core.base.StackIdentity;
 import net.minecraft.network.chat.Component;
 import io.github.izakyl.folkways.core.facility.api.control.TransformHint;
 import io.github.izakyl.folkways.core.facility.api.control.SlotWindow;
@@ -64,8 +65,8 @@ public record CraftedPort(ItemPort delegate, Insert insert) implements ItemPort 
                 || window.isPresent() || goods.isEmpty()) {
             return new TransferResult.Refused(TransferResult.Why.NOT_ALLOWED);
         }
-        ItemStack item = goods.getFirst();
-        if (goods.stream().anyMatch(stack -> !ItemStack.isSameItemSameComponents(stack, item))) {
+        ItemStack item = goods.get(0);
+        if (goods.stream().anyMatch(stack -> !StackIdentity.same(stack, item))) {
             return new TransferResult.Refused(TransferResult.Why.NOT_ALLOWED);
         }
         long count = goods.stream().mapToLong(ItemStack::getCount).sum();

@@ -54,7 +54,7 @@ final class Immigration implements Admission {
         if (!creative) {
             people.take();
             if (!beds.isEmpty()) {
-                LivingContent.arrivalBed(called.colony(), person.id(), beds.getFirst());
+                LivingContent.arrivalBed(called.colony(), person.id(), beds.get(0));
             }
         }
         if (relative == null) {

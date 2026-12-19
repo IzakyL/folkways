@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.front.api.read;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
 
 public final class Railways {
 
-    public static final ResourceLocation RAIL = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "rail");
+    public static final ResourceLocation RAIL = PlatformIds.of("folkways_vanilla", "rail");
 
     public record Station(UUID id, String name, ResourceLocation dimension, BlockPos at, UUID graph,
             boolean servedByColonyTrain) {

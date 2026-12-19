@@ -7,6 +7,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
 import com.mojang.blaze3d.platform.InputConstants;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.front.api.ui.Confirms;
 import io.github.izakyl.folkways.core.front.api.ui.Dock;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
@@ -120,7 +121,7 @@ final class CardDock implements Dock.Host {
             ui = new ModularUI(UI.of(root, List.of(
                 StylesheetManager.INSTANCE.getStylesheetSafe(StylesheetManager.MC),
                 StylesheetManager.INSTANCE.getStylesheetSafe(
-                    ResourceLocation.fromNamespaceAndPath("folkways_core", "lss/desk.lss")))),
+                    PlatformIds.of("folkways_core", "lss/desk.lss")))),
                 Minecraft.getInstance().player);
             // What was shown when the view last closed is shown again; it went with its widget.
             if (content != null) {

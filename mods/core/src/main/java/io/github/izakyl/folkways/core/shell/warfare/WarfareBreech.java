@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.shell.warfare;
 
 import com.atsuishio.superbwarfare.entity.vehicle.MortarEntity;
 import com.atsuishio.superbwarfare.item.projectile.MortarShellItem;
+import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
 import io.github.izakyl.folkways.core.facility.api.control.ResourceKind;
 import io.github.izakyl.folkways.core.world.api.Stances;
@@ -30,7 +31,7 @@ public record WarfareBreech(MortarEntity mortar) implements Port<ItemStack> {
 
     /** Whether the mortar is idle: no countdown running and nothing in the tube. */
     public boolean idle() {
-        return mortar.getEntityData().get(MortarEntity.FIRE_TIME) == 0 && mortar.getItems().getFirst().isEmpty();
+        return mortar.getEntityData().get(MortarEntity.FIRE_TIME) == 0 && mortar.getItems().get(0).isEmpty();
     }
 
     @Override
@@ -88,9 +89,9 @@ public record WarfareBreech(MortarEntity mortar) implements Port<ItemStack> {
     /** Takes back a shell waiting in the tube of a mortar that is not counting down. */
     @Override
     public ItemStack draw(ServerLevel level, Mob writer, ItemStack wanted, boolean simulate) {
-        ItemStack held = mortar.getItems().getFirst();
+        ItemStack held = mortar.getItems().get(0);
         if (wanted.isEmpty() || !valid(level) || mortar.getEntityData().get(MortarEntity.FIRE_TIME) != 0
-            || !ItemStack.isSameItemSameComponents(held, wanted)) {
+            || !StackIdentity.same(held, wanted)) {
             return ItemStack.EMPTY;
         }
         if (!simulate) {

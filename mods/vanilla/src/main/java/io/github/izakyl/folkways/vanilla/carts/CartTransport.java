@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.vanilla.carts;
 
 import io.github.izakyl.folkways.core.FolkwaysConfig;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.resident.api.RefusalKind;
 import io.github.izakyl.folkways.core.transport.api.BatchRequest;
@@ -32,8 +33,8 @@ import net.minecraft.resources.ResourceLocation;
 // whether or not it carries anything, so a batch waits for the cart as for a train.
 record CartTransport(CartLines lines, List<Running> running) implements TransportMode {
 
-    static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "cart_line");
-    private static final ResourceLocation CELLS = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "cart_cells");
+    static final ResourceLocation ID = PlatformIds.of("folkways_vanilla", "cart_line");
+    private static final ResourceLocation CELLS = PlatformIds.of("folkways_vanilla", "cart_cells");
 
     // A line whose cart stands ready, and how many of the cart's cells no batch has taken.
     record Running(Line line, UUID cart, int free) {
@@ -168,7 +169,7 @@ record CartTransport(CartLines lines, List<Running> running) implements Transpor
     }
 
     private static ResourceLocation name(String of) {
-        return ResourceLocation.fromNamespaceAndPath(ID.getNamespace(), ID.getPath() + "/"
+        return PlatformIds.of(ID.getNamespace(), ID.getPath() + "/"
             + UUID.nameUUIDFromBytes(of.getBytes(StandardCharsets.UTF_8)));
     }
 

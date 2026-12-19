@@ -35,7 +35,7 @@ public final class SeedReserves {
     }
 
     public static Item canonical(Item item) {
-        return alternatives(item).getFirst();
+        return alternatives(item).get(0);
     }
 
     public static List<List<Item>> purposes(Set<Item> seeds) {

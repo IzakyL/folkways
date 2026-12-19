@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.build.district;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.build.draft.Pattern;
 import io.github.izakyl.folkways.core.build.draft.Patterns;
 import io.github.izakyl.folkways.core.build.district.DistrictPlan.Lot;
@@ -20,7 +21,7 @@ public final class DistrictLayout {
 
     public static Pattern pattern(DistrictKind kind, String written) {
         var id = written.contains(":") ? ResourceLocation.tryParse(written)
-            : written.isEmpty() ? null : ResourceLocation.fromNamespaceAndPath(kind.id().getNamespace(), written);
+            : written.isEmpty() ? null : PlatformIds.of(kind.id().getNamespace(), written);
         return id == null ? null : Patterns.find(id).orElse(null);
     }
 

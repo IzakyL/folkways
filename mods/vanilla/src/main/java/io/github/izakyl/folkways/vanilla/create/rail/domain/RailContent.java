@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.create.rail.domain;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.effect.perk.Perk;
@@ -26,17 +27,17 @@ import net.minecraft.server.MinecraftServer;
 public final class RailContent {
 
 
-    public static final ResourceLocation DRIVING = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "driving");
+    public static final ResourceLocation DRIVING = PlatformIds.of("folkways_vanilla", "driving");
 
-    public static final ResourceLocation BOARDING = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "boarding");
+    public static final ResourceLocation BOARDING = PlatformIds.of("folkways_vanilla", "boarding");
 
-    public static final ResourceLocation RIDING = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "riding");
+    public static final ResourceLocation RIDING = PlatformIds.of("folkways_vanilla", "riding");
 
     public static final ResourceLocation ID =
-        ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "rail");
+        PlatformIds.of("folkways_vanilla", "rail");
 
     public static final ResourceLocation VOCATION =
-        ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "conducting");
+        PlatformIds.of("folkways_vanilla", "conducting");
 
     public static final String QUICK_HANDS = "conducting_quick_hands";
 

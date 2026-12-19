@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.resident.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.inventory.api.StoreWorkstations;
 import java.util.Map;
 import java.util.Set;
@@ -8,9 +9,9 @@ import net.minecraft.resources.ResourceLocation;
 public record KitCapabilities(Map<ResourceLocation, Double> abilities,
                               Set<StoreWorkstations.Capability> workstations) {
     public static final ResourceLocation PICKUP_RADIUS =
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "pickup_radius");
+        PlatformIds.of("folkways_core", "pickup_radius");
     public static final ResourceLocation AUTO_FEED =
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "auto_feed");
+        PlatformIds.of("folkways_core", "auto_feed");
     public static final KitCapabilities NONE = new KitCapabilities(Map.of(), Set.of());
 
     public KitCapabilities {

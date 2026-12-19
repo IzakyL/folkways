@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.build;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.base.persist.Writer;
 import io.github.izakyl.folkways.core.build.api.BuildingCompletion;
@@ -25,7 +26,7 @@ import net.minecraft.server.level.ServerLevel;
 
 /** Outstanding automatic damage control, independent of the district and completed building records. */
 public final class AutomaticMaintenance {
-    private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_core", "automatic_maintenance");
+    private static final ResourceLocation ID = PlatformIds.of("folkways_core", "automatic_maintenance");
 
     private record Cached(long revision, List<Status> records) {
     }

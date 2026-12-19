@@ -208,7 +208,7 @@ final class Tours {
         if (origin < 0L) {
             origin = tick;
         }
-        this.now = (int) Math.clamp(tick - origin, 0L, Integer.MAX_VALUE);
+        this.now = (int) net.minecraft.util.Mth.clamp(tick - origin, 0L, Integer.MAX_VALUE);
         this.weave = weave;
         this.fresh = fresh;
         this.ways = ways;
@@ -639,7 +639,7 @@ final class Tours {
         List<List<WorldPos>> rest = field.rest();
         // When the rest of the work's group may start at the soonest, for what it waits on laid elsewhere.
         int held = rest.isEmpty() ? 0 : heldUntil(id);
-        WorldPos first = goals.isEmpty() ? null : goals.getFirst();
+        WorldPos first = goals.isEmpty() ? null : goals.get(0);
         int pending = 0;
         int joins = 0;
         // The nearest hand whose way there is not known yet: the one way worth asking for.
@@ -781,7 +781,7 @@ final class Tours {
                 continue;
             }
             int head = !seat.route.isEmpty()
-                && seat.hand.id().equals(fitness.heldBy.get(seat.route.getFirst())) ? 1 : 0;
+                && seat.hand.id().equals(fitness.heldBy.get(seat.route.get(0))) ? 1 : 0;
             for (int at = seat.route.size() - 1; at >= head; at--) {
                 improving(1);
                 if (endless(seat, at) || !fitsWith(seat, carried, at)) {
@@ -923,7 +923,7 @@ final class Tours {
                 continue;
             }
             ticks += crow(from, goals);
-            from = goals.getFirst();
+            from = goals.get(0);
         }
         return (int) Math.round(ticks / Math.max(0.1, pace));
     }
@@ -989,7 +989,7 @@ final class Tours {
         List<Amount> carried = node.plan().carrying();
         List<WorldPos> goals = destinations(node);
         List<List<WorldPos>> rest = rest(id);
-        WorldPos first = goals.isEmpty() ? null : goals.getFirst();
+        WorldPos first = goals.isEmpty() ? null : goals.get(0);
         List<Candidate> candidates = new ArrayList<>();
         for (Seat seat : seats) {
             improving(1);
@@ -1275,7 +1275,7 @@ final class Tours {
             return false;
         }
         Score was = score(seats);
-        int head = longest.hand.id().equals(fitness.heldBy.get(longest.route.getFirst())) ? 1 : 0;
+        int head = longest.hand.id().equals(fitness.heldBy.get(longest.route.get(0))) ? 1 : 0;
         Set<UUID> tried = new HashSet<>();
         int looked = 0;
         for (int at = longest.route.size() - 1; at >= head && looked < SHED_LOOKS; at--) {
@@ -1293,7 +1293,7 @@ final class Tours {
             }
             tried.addAll(moving);
             looked++;
-            int from = longest.route.indexOf(moving.getFirst());
+            int from = longest.route.indexOf(moving.get(0));
             if (from < head || !movable(moving) || !takenBySomeone(moving, others)) {
                 continue;
             }
@@ -1329,7 +1329,7 @@ final class Tours {
             steps.add(weave.vertex(id).spec());
         }
         for (Seat seat : others) {
-            if (!keeping(seat, moving.getFirst()) && !endless(seat, seat.route.size())
+            if (!keeping(seat, moving.get(0)) && !endless(seat, seat.route.size())
                     && Fitness.of(seat.hand, new Fitness.Work(steps, Set.of(), 0)).isEmpty()) {
                 return true;
             }
@@ -1356,7 +1356,7 @@ final class Tours {
     // then for real; keep the first move that ends the plan sooner.
     private boolean reorder(List<Seat> seats, Seat seat) {
         int size = seat.route.size();
-        int head = !seat.route.isEmpty() && seat.hand.id().equals(fitness.heldBy.get(seat.route.getFirst())) ? 1 : 0;
+        int head = !seat.route.isEmpty() && seat.hand.id().equals(fitness.heldBy.get(seat.route.get(0))) ? 1 : 0;
         for (int length = 1; length <= LONGEST_RUN; length++) {
             for (int from = head; from + length <= size; from++) {
                 for (int to = head; to + length <= size; to++) {
@@ -1596,7 +1596,7 @@ final class Tours {
         Long estimate = readyTimes.get(id);
         // Leave headroom for travel, work and placement scoring after even an extremely distant estimate.
         return estimate == null || fitness.heldBy.containsKey(id) ? 0
-            : (int) Math.clamp(estimate - origin, 0L, Integer.MAX_VALUE / 4L);
+            : (int) net.minecraft.util.Mth.clamp(estimate - origin, 0L, Integer.MAX_VALUE / 4L);
     }
 
     private static int ticks(Journey by, double pace) {

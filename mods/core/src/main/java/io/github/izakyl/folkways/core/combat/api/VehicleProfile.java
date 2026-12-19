@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.combat.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import java.util.ArrayList;
@@ -81,7 +82,7 @@ public record VehicleProfile(UUID id, String name, ResourceLocation type, Set<In
         Set<Integer> seats = Arrays.stream(tag.getIntArray("seats")).boxed()
             .collect(Collectors.toSet());
         return new VehicleProfile(tag.getUUID("id"), tag.getString("name"),
-            ResourceLocation.parse(tag.getString("type")), seats,
+            PlatformIds.parse(tag.getString("type")), seats,
             tag.hasUUID("equipment") ? Optional.of(tag.getUUID("equipment")) : Optional.empty(),
             stock, tag.getLong("energy"), WeaponRules.read(tag.getCompound("rules")));
     }

@@ -156,7 +156,7 @@ public final class FrameCatapultMotion {
         Vec3 forward = frame.toWorld(motion.local.add(axis)).subtract(world).normalize();
         shuttle.setPos(world);
         shuttle.setYRot((float) Math.toDegrees(Math.atan2(-forward.x, forward.z)));
-        shuttle.setXRot((float) -Math.toDegrees(Math.asin(Math.clamp(forward.y, -1, 1))));
+        shuttle.setXRot((float) -Math.toDegrees(Math.asin(net.minecraft.util.Mth.clamp(forward.y, -1, 1))));
         var state = shuttle.level().getBlockState(frame.storage(BlockPos.containing(motion.local)));
         if (state.getBlock() instanceof AircraftCatapultBlock) {
             int power = state.getValue(AircraftCatapultBlock.LAUNCH_POWER);

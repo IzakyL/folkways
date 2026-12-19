@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.resident.api;
 
 import io.github.izakyl.folkways.core.base.Ledger;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -16,7 +17,7 @@ import net.minecraft.world.phys.Vec3;
 public final class Locomotions {
 
     // Walking on foot. A body the colony has no kind for is surveyed as if it walked.
-    public static final ResourceLocation WALKING = ResourceLocation.fromNamespaceAndPath("folkways_core", "walking");
+    public static final ResourceLocation WALKING = PlatformIds.of("folkways_core", "walking");
 
     private static final Ledger<Locomotion> GAITS = new Ledger<>("a gait", Locomotion::id);
 
@@ -46,7 +47,7 @@ public final class Locomotions {
         ResourceLocation kind = body.kind().id();
         ResourceLocation gait = body.locomotion().id();
         return gait.equals(body.kind().locomotion().id()) ? kind
-            : ResourceLocation.fromNamespaceAndPath(kind.getNamespace(),
+            : PlatformIds.of(kind.getNamespace(),
                 kind.getPath() + "/moving/" + gait.getNamespace() + "/" + gait.getPath());
     }
 

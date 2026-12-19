@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.equipment.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -146,7 +147,7 @@ public final class GearSlots {
     }
 
     private static ResourceLocation itemTexture(String name) {
-        return ResourceLocation.withDefaultNamespace("textures/item/" + name + ".png");
+        return PlatformIds.vanilla("textures/item/" + name + ".png");
     }
 
     private static Component text(String key) {
@@ -154,6 +155,6 @@ public final class GearSlots {
     }
 
     private static ResourceLocation core(String path) {
-        return ResourceLocation.fromNamespaceAndPath("folkways_core", path);
+        return PlatformIds.of("folkways_core", path);
     }
 }

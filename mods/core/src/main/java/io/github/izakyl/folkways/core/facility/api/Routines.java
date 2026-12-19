@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.facility.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.control.ControlRef;
 import io.github.izakyl.folkways.core.facility.api.control.Readings;
@@ -30,18 +31,18 @@ import net.minecraft.server.level.ServerLevel;
 public final class Routines {
 
     /** Sets a group of signals to their targets, in parallel, and is done once every reading agrees. */
-    public static final ResourceLocation WRITE_STAGES = ResourceLocation.parse("folkways_core:write_stages");
-    public static final ResourceLocation WRITE_SEQUENCE = ResourceLocation.parse("folkways_core:write_sequence");
-    public static final ResourceLocation WRITE_ALL = ResourceLocation.fromNamespaceAndPath("folkways_core",
+    public static final ResourceLocation WRITE_STAGES = PlatformIds.parse("folkways_core:write_stages");
+    public static final ResourceLocation WRITE_SEQUENCE = PlatformIds.parse("folkways_core:write_sequence");
+    public static final ResourceLocation WRITE_ALL = PlatformIds.of("folkways_core",
         "write_all");
 
     /** Sends a destination through a drive control. Continuous drives finish on arrival. */
-    public static final ResourceLocation MOVE_TO = ResourceLocation.fromNamespaceAndPath("folkways_core", "move_to");
+    public static final ResourceLocation MOVE_TO = PlatformIds.of("folkways_core", "move_to");
 
-    public static final ResourceLocation DEPOSIT = ResourceLocation.parse("folkways_core:deposit");
+    public static final ResourceLocation DEPOSIT = PlatformIds.parse("folkways_core:deposit");
 
 
-    public static final ResourceLocation SCRIPT = ResourceLocation.parse("folkways_core:script");
+    public static final ResourceLocation SCRIPT = PlatformIds.parse("folkways_core:script");
 
     private static final Map<ResourceLocation, Routine> LIBRARY = new ConcurrentHashMap<>();
 

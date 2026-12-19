@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonParser;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.script.api.ColonyScripts;
 import io.github.izakyl.folkways.core.script.api.Profile;
@@ -34,7 +35,7 @@ final class FacilityScripts {
 
     static final int CONDITION_ADMISSIONS = 32;
     private static final int MAX_ACTIONS = 32;
-    private static final ResourceLocation FILE = ResourceLocation.fromNamespaceAndPath("folkways_core", "facility");
+    private static final ResourceLocation FILE = PlatformIds.of("folkways_core", "facility");
     private static final Gson GSON = new Gson();
     private static final StarlarkCallable DONE = action("done", 0);
     private static final Map<String, Object> ACTIONS = Map.of(
@@ -164,7 +165,7 @@ final class FacilityScripts {
                 List<Action> batch = new ArrayList<>();
                 var encoder = ScriptValues.facility();
                 for (Object item : actions) {
-                    if (item instanceof Tuple wrapped && wrapped.size() == 2 && wrapped.getFirst() instanceof Tuple action
+                    if (item instanceof Tuple wrapped && wrapped.size() == 2 && wrapped.get(0) instanceof Tuple action
                             && wrapped.get(1) instanceof String handlerName) {
                         batch.add(new WithHandler(decode(action, encoder), handlerName));
                     } else {
@@ -257,7 +258,7 @@ final class FacilityScripts {
         if (input == DONE) {
             return new Terminal(null, false);
         }
-        if (!(input instanceof Tuple tuple) || tuple.isEmpty() || !(tuple.getFirst() instanceof String kind)) {
+        if (!(input instanceof Tuple tuple) || tuple.isEmpty() || !(tuple.get(0) instanceof String kind)) {
             throw Starlark.errorf("invalid facility action");
         }
         try {

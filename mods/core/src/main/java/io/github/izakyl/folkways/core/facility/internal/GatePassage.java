@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.facility.internal;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.resident.api.Conveyance;
 import io.github.izakyl.folkways.core.resident.api.Doing;
 import io.github.izakyl.folkways.core.resident.api.Gait;
@@ -20,7 +21,7 @@ import net.minecraft.world.entity.Mob;
 
 public final class GatePassage implements Passage {
 
-    private static final ResourceLocation ID = ResourceLocation.parse("folkways_core:gate");
+    private static final ResourceLocation ID = PlatformIds.parse("folkways_core:gate");
 
     private static final Fare WALKING = Fare.flat(Gait.ticksToWalk(2));
 

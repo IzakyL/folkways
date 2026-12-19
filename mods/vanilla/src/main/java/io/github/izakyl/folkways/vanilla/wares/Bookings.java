@@ -68,7 +68,7 @@ final class Bookings {
         if (batches == null) {
             return most;
         }
-        Batch last = batches.getLast();
+        Batch last = batches.get(batches.size() - 1);
         long left = most - last.load();
         return last.makes().equals(makes) && left > 0 ? left : most;
     }
@@ -80,7 +80,7 @@ final class Bookings {
             return Optional.empty();
         }
         List<Batch> batches = booked.computeIfAbsent(at, key -> new ArrayList<>());
-        Batch last = batches.isEmpty() ? null : batches.getLast();
+        Batch last = batches.isEmpty() ? null : batches.get(batches.size() - 1);
         if (last == null || !last.makes().equals(makes) || last.load() + load > most) {
             last = new Batch(makes);
             batches.add(last);

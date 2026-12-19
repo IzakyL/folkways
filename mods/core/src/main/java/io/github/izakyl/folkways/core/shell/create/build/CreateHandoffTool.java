@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.core.shell.create.build;
 import com.simibubi.create.content.schematics.client.tools.ISchematicTool;
 import com.simibubi.create.content.schematics.client.tools.SchematicToolBase;
 import com.simibubi.create.foundation.gui.AllIcons;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.front.api.Books;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -68,7 +69,7 @@ public final class CreateHandoffTool extends SchematicToolBase {
     // their row as one of them.
     private static final class HandOffIcon extends AllIcons {
         private static final ResourceLocation GLYPH =
-            ResourceLocation.fromNamespaceAndPath("folkways_core", "textures/gui/handoff_tool.png");
+            PlatformIds.of("folkways_core", "textures/gui/handoff_tool.png");
 
         private HandOffIcon() {
             super(0, 0);

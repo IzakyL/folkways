@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.shell.golems.resident;
 
 import dev.xkmc.modulargolems.content.entity.common.AbstractGolemEntity;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.combat.api.Commands;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.resident.api.Locomotions;
@@ -21,9 +22,9 @@ import net.minecraft.resources.ResourceLocation;
 
 public final class GolemKinds {
 
-    private static final ResourceLocation HAULING = ResourceLocation.fromNamespaceAndPath("folkways_core", "hauling");
-    private static final ResourceLocation GOLEM = ResourceLocation.fromNamespaceAndPath("folkways_core", "golem");
-    private static final ResourceLocation TRAIN = ResourceLocation.fromNamespaceAndPath("folkways_core", "train");
+    private static final ResourceLocation HAULING = PlatformIds.of("folkways_core", "hauling");
+    private static final ResourceLocation GOLEM = PlatformIds.of("folkways_core", "golem");
+    private static final ResourceLocation TRAIN = PlatformIds.of("folkways_core", "train");
 
     public static final ResidentKind METAL_GOLEM = golem(GolemKindIds.METAL,
         new Growth.Built(Map.of(GlobalPerks.GOLEM_PACK_ROOM, 2, GlobalPerks.LONGARM, 2)));

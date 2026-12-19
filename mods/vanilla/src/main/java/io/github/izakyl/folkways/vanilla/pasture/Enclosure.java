@@ -101,7 +101,7 @@ record Enclosure(Shape shape, Set<BlockPos> inside) {
             pieces.add(piece);
         }
         return pieces.size() == 1
-            ? new Enclosure(Shape.FENCED, pieces.getFirst())
+            ? new Enclosure(Shape.FENCED, pieces.get(0))
             : new Enclosure(Shape.SPLIT, Set.of());
     }
 

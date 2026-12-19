@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.build;
 
 import com.google.common.collect.Lists;
 import com.google.gson.JsonElement;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.build.api.BuildingCompletion.Result;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.colony.api.Colony;
@@ -41,7 +42,7 @@ public final class Buildings {
 
     private static final Map<Colony, Cached> CACHE = new WeakHashMap<>();
     private static final Map<Colony, Observations> WATCHES = new WeakHashMap<>();
-    private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_core", "buildings");
+    private static final ResourceLocation ID = PlatformIds.of("folkways_core", "buildings");
 
     static Result maintain(Colony colony, ServerLevel level, Blueprint blueprint, BlockPos anchor, Building building) {
         return maintain(colony, level, blueprint, anchor, building, false);
@@ -84,8 +85,8 @@ public final class Buildings {
                 building.problems(), building.script());
         }
         put(colony, building);
-        ColonyTopics.record(colony, new ColonyTopics.Topic(ResourceLocation.fromNamespaceAndPath("folkways_core", "built"),
-            new ColonyTopics.Content(ColonyTopics.ContentType.OTHER, ResourceLocation.fromNamespaceAndPath("folkways_core", "building"), 1),
+        ColonyTopics.record(colony, new ColonyTopics.Topic(PlatformIds.of("folkways_core", "built"),
+            new ColonyTopics.Content(ColonyTopics.ContentType.OTHER, PlatformIds.of("folkways_core", "building"), 1),
             building.anchor(), Optional.of(building.id()), Optional.of(Component.literal(building.name())),
             building.builtAt(), Set.of(), 1));
         return execute(colony, building, inline, true);

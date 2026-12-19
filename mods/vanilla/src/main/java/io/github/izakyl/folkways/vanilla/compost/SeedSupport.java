@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.compost;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.inventory.api.InventorySnapshot;
 import io.github.izakyl.folkways.core.facility.api.control.SlotSnapshot;
@@ -18,7 +19,6 @@ import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -27,7 +27,7 @@ import net.minecraft.world.item.Item;
 /** Server-thread bridge from real colony inventory, current plan claims and persisted player orders. */
 public final class SeedSupport {
     private static final TagKey<Item> COMPOSTABLE_SEEDS = TagKey.create(Registries.ITEM,
-        ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "compostable_seeds"));
+        PlatformIds.of("folkways_vanilla", "compostable_seeds"));
 
     private final Colony colony;
     private final MinecraftServer server;

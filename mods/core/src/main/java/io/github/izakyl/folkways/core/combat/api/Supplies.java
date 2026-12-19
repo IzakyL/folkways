@@ -1,12 +1,13 @@
 package io.github.izakyl.folkways.core.combat.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import java.util.UUID;
 import net.minecraft.resources.ResourceLocation;
 
 /** A colony's optional combat supply progress; absent when no module stocks combatants. */
 public interface Supplies {
-    ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_core", "combat_supplies");
+    ResourceLocation ID = PlatformIds.of("folkways_core", "combat_supplies");
     Supplies NONE = new Supplies() {
     };
 

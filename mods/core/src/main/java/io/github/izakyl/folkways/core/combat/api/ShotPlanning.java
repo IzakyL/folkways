@@ -95,7 +95,7 @@ public final class ShotPlanning {
         if (blastRadius <= 0) {
             return true;
         }
-        Vec3 impact = path.getLast();
+        Vec3 impact = path.get(path.size() - 1);
         AABB blast = new AABB(impact, impact).inflate(blastRadius + margin + distance * spread);
         return (shooter == null || !shooter.intersects(blast))
             && members.apply(blast).isEmpty()

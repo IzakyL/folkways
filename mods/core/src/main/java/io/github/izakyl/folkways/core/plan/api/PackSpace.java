@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.plan.api;
 
+import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.resident.api.Pack;
 
 import io.github.izakyl.folkways.core.item.api.Goods;
@@ -33,7 +34,7 @@ public final class PackSpace {
             ItemStack actual = pack.getItem(slot);
             int count = 0;
             for (ItemStack stack : remaining) {
-                if (ItemStack.isSameItemSameComponents(actual, stack)) {
+                if (StackIdentity.same(actual, stack)) {
                     int used = Math.min(actual.getCount() - count, stack.getCount());
                     count += used;
                     stack.shrink(used);
@@ -129,7 +130,7 @@ public final class PackSpace {
                 for (int slot = 0; slot < cells.size() && left > 0; slot++) {
                     ItemStack there = placed.get(slot);
                     if (there.isEmpty() != (pass == 1)
-                        || !there.isEmpty() && !ItemStack.isSameItemSameComponents(there, sample)) {
+                        || !there.isEmpty() && !StackIdentity.same(there, sample)) {
                         continue;
                     }
                     int limit = Math.max(0, cells.get(slot).limit().applyAsInt(sample));

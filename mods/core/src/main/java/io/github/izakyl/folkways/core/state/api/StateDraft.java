@@ -49,7 +49,7 @@ public final class StateDraft {
         path = snapshot.canonicalPath(path);
         var field = nestedField(path);
         if (field != null) {
-            return new Reading(child(parent(field, false, charge), field.keys().getLast()), null);
+            return new Reading(child(parent(field, false, charge), field.keys().get(field.keys().size() - 1)), null);
         }
         registry.checkRead(path);
         ToolReply reply = facilityRemoved(path) ? null : snapshot.reply(path);
@@ -105,7 +105,7 @@ public final class StateDraft {
             if (!parent.isJsonObject()) {
                 throw new OperationRegistry.Refused("unknown_state_path");
             }
-            String key = keys.getLast();
+            String key = keys.get(keys.size() - 1);
             if (delete) {
                 if (!field.deletable()) {
                     throw new OperationRegistry.Refused("state_delete_unsupported");

@@ -63,14 +63,14 @@ public record Doing(ResourceLocation what, Optional<ResourceLocation> toward, Op
                 if (length <= 0L) {
                     return 1.0F;
                 }
-                return Math.clamp((gameTime - from) / (float) length, 0.0F, 1.0F);
+                return net.minecraft.util.Mth.clamp((gameTime - from) / (float) length, 0.0F, 1.0F);
             }
         }
 
         record Ground(float done) implements Progress {
 
             public Ground {
-                done = Math.clamp(done, 0.0F, 1.0F);
+                done = net.minecraft.util.Mth.clamp(done, 0.0F, 1.0F);
             }
 
             @Override

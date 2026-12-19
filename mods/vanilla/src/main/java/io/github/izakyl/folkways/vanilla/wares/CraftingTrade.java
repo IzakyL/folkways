@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.wares;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.effect.Modifier;
 import io.github.izakyl.folkways.core.effect.Stat;
 import io.github.izakyl.folkways.core.effect.perk.Perk;
@@ -9,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 
 public final class CraftingTrade {
     public static final ResourceLocation CRAFTING =
-        ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "crafting");
+        PlatformIds.of("folkways_vanilla", "crafting");
     public static final String QUICK_HANDS = "crafting_quick_hands";
 
     public static final Stat BATCH = stat("crafting_batch", 1, 8);
@@ -18,7 +19,7 @@ public final class CraftingTrade {
     public static final Stat FURNACE = stat("crafting_furnace", 0, 1);
 
     private static Stat stat(String name, double base, double max) {
-        return new Stat(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", name), base, 0, max);
+        return new Stat(PlatformIds.of("folkways_vanilla", name), base, 0, max);
     }
 
     private static double value(int rank, double first, double second, double third) {

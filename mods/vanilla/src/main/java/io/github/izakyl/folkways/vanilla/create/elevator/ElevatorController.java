@@ -177,13 +177,13 @@ public final class ElevatorController {
         if (batch.isEmpty()) {
             return;
         }
-        if (boardingSince >= 0 && stopped(batch.getFirst().from) && now - boardingSince < boardingWindow()
+        if (boardingSince >= 0 && stopped(batch.get(0).from) && now - boardingSince < boardingWindow()
                 && batch.stream().noneMatch(request -> request.status == Status.ALIGHTING)) {
             Set<Integer> reserved = new LinkedHashSet<>();
             batch.stream().map(request -> request.place).filter(java.util.Objects::nonNull).forEach(reserved::add);
             for (Request request : requests.values()) {
                 if (request.status == Status.WAITING && !request.cancelled && !batch.contains(request)
-                        && request.from == batch.getFirst().from && request.to == batch.getFirst().to) {
+                        && request.from == batch.get(0).from && request.to == batch.get(0).to) {
                     Integer free = observed.freePlaces().stream().filter(place -> !reserved.contains(place)).findFirst().orElse(null);
                     if (free == null) { break; }
                     request.place = free;
@@ -194,8 +194,8 @@ public final class ElevatorController {
         }
         boolean riding = batch.stream().anyMatch(request -> request.body != null);
         boolean unboarded = batch.stream().anyMatch(request -> request.body == null);
-        int pickup = batch.getFirst().from;
-        int destination = batch.getFirst().to;
+        int pickup = batch.get(0).from;
+        int destination = batch.get(0).to;
         if (boardingSince < 0 && !riding) {
             target(server, pickup, now);
             if (!stopped(pickup)) {

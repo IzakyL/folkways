@@ -4,6 +4,7 @@ import appeng.api.config.Actionable;
 import appeng.api.config.CpuSelectionMode;
 import appeng.api.networking.IGrid;
 import appeng.api.stacks.AEItemKey;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
 import io.github.izakyl.folkways.core.inventory.api.StoreRule;
@@ -34,7 +35,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 
 final class NetworkPresence {
@@ -55,13 +55,13 @@ final class NetworkPresence {
 
     NetworkPresence(Colony colony) {
         this.colony = colony;
-        settings = new NetworkDeviceSettings(colony, ResourceLocation.fromNamespaceAndPath("folkways_core",
+        settings = new NetworkDeviceSettings(colony, PlatformIds.of("folkways_core",
             "ae2_network_devices"));
         panel = new Ae2DevicePanel(colony, this);
         attachment = Ae2Integration.ACCESS.attach(colony, settings);
         sweep = new NetworkSweep<>(colony, Ae2Integration.OWNER, settings, Ae2Devices::at);
         times = new PatternTimes(colony,
-            ResourceLocation.fromNamespaceAndPath("folkways_core", "ae2_pattern_times"));
+            PlatformIds.of("folkways_core", "ae2_pattern_times"));
         calculations = new Calculations(times);
     }
 
@@ -138,11 +138,11 @@ final class NetworkPresence {
                 savedNetworks.add(savedNetwork);
                 calculations.update(key, savedNetwork, port, craftables);
                 workshops.add(new Depot(keys.computeIfAbsent(key, ignored -> UUID.randomUUID()),
-                    new WorkSite.AtBlock(entry.getValue().getFirst().at()), key, tally, colony,
+                    new WorkSite.AtBlock(entry.getValue().get(0).at()), key, tally, colony,
                     outputs, craftables.stream().map(item -> Goods.specOf(
                         item.toStack())).collect(Collectors.toUnmodifiableSet()),
                     cpus, List.copyOf(entry.getValue()), calculations.quotes.snapshot(),
-                    NetworkPanel.limit(settings, swept.get(entry.getValue().getFirst().at()))));
+                    NetworkPanel.limit(settings, swept.get(entry.getValue().get(0).at()))));
             }
             return workshops;
         });

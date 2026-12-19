@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.equipment.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import java.util.Collection;
@@ -13,7 +14,7 @@ import net.minecraft.resources.ResourceLocation;
  * thread; every resident whose profile changed is announced through {@link EquipmentSuppliers#listen}.
  */
 public interface EquipmentProfiles {
-    ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_core", "equipment");
+    ResourceLocation ID = PlatformIds.of("folkways_core", "equipment");
 
     static EquipmentProfiles of(Colony colony) {
         return colony.service(ID, EquipmentProfiles.class).orElseThrow();

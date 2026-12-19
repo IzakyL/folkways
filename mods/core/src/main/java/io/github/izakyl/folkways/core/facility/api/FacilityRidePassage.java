@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.facility.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.resident.api.Conveyance;
 import io.github.izakyl.folkways.core.resident.api.Doing;
@@ -26,7 +27,7 @@ import net.minecraft.world.entity.Mob;
 
 public final class FacilityRidePassage implements Passage {
 
-    private static final ResourceLocation ID = ResourceLocation.parse("folkways_core:facility_ride");
+    private static final ResourceLocation ID = PlatformIds.parse("folkways_core:facility_ride");
 
     record RideFare(FacilityDefinition facility, int index, String from, String to) implements Fare {
 

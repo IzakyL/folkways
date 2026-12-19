@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.shell.golems.domain;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.front.api.Delegation;
 import io.github.izakyl.folkways.core.front.api.Enrollment;
@@ -17,13 +18,13 @@ import net.minecraft.world.entity.EntityType;
 
 public final class GolemContent {
 
-    public static final ResourceLocation MENDING = ResourceLocation.fromNamespaceAndPath("folkways_core", "mending");
+    public static final ResourceLocation MENDING = PlatformIds.of("folkways_core", "mending");
 
     public static final ResourceLocation ID =
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "golem");
+        PlatformIds.of("folkways_core", "golem");
 
     public static final ResourceLocation BODY =
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "golem_body");
+        PlatformIds.of("folkways_core", "golem_body");
 
     public static void declare(Declaring declaring) {
         declaring.colony(ID, scope -> {
@@ -38,7 +39,7 @@ public final class GolemContent {
         registering.residentLines(ID, colony -> colony.service(ID, GolemPresence.class).map(value -> value));
         registering.enrollment(ID,
             new Enrollment(List.of(new Delegation(BODY, new Shape.Body(GolemContent::ships),
-                ResourceLocation.fromNamespaceAndPath("modulargolems", "metal_golem_holder")))));
+                PlatformIds.of("modulargolems", "metal_golem_holder")))));
     }
 
     static boolean ships(EntityType<?> type) {

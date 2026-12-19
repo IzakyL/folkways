@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.front.client;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import net.minecraft.resources.ResourceLocation;
 
 /** How a vital sits on a card: its meter's icon beside a bar in the meter's colour. */
@@ -19,6 +20,6 @@ final class GaugeIcons {
     }
 
     private static ResourceLocation ours(String path) {
-        return ResourceLocation.fromNamespaceAndPath(FolkwaysCoreMod.MOD_ID, path);
+        return PlatformIds.of(FolkwaysCoreMod.MOD_ID, path);
     }
 }

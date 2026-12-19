@@ -165,7 +165,7 @@ final class VehicleTactics {
             departs ? assigned : null);
         idleTicks = 0;
         if (moving && next.cycleStart() < 0 && !(vehicle.getEngineInfo() instanceof EngineInfo.Aircraft)) {
-            pilot.reserve(route.getLast());
+            pilot.reserve(route.get(route.size() - 1));
         }
         return Vehicles.Result.success();
     }

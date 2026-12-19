@@ -6,6 +6,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.Fh77bwEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.MortarEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.ArtilleryEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.facility.api.Lease;
 import io.github.izakyl.folkways.core.facility.api.control.Control;
 import io.github.izakyl.folkways.core.facility.api.control.Reading;
@@ -39,7 +40,7 @@ import net.minecraft.world.phys.Vec3;
  */
 public record WarfareMount(VehicleEntity vehicle) implements Signal {
 
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_core", "warfare/mounts");
+    public static final ResourceLocation ID = PlatformIds.of("folkways_core", "warfare/mounts");
     public static final String AIM = "aim";
     public static final SignalType TYPE = new SignalType.Vector(List.of(
         new SignalType.Real(-360, 360, 0), new SignalType.Real(-90, 90, 0)));

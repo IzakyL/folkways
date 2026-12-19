@@ -360,7 +360,7 @@ public final class VehicleController {
             tag.contains("airport") ? Optional.of(tag.getString("airport")) : Optional.empty());
         points = tag.getBoolean("finished") ? List.of() : route.stream()
             .map(pos -> WorldSpaces.world(vehicle.level(), pos)).flatMap(Optional::stream).toList();
-        point = Math.clamp(tag.getInt("point"), 0, Math.max(0, points.size() - 1));
+        point = net.minecraft.util.Mth.clamp(tag.getInt("point"), 0, Math.max(0, points.size() - 1));
         hold = tag.getString("dimension").equals(vehicle.level().dimension().location().toString())
             ? vector(tag, "hold") : vehicle.position();
         departed = tag.getBoolean("departed") || WarfareAirfields.get().airborne(vehicle);
@@ -951,7 +951,7 @@ public final class VehicleController {
         if (next >= 0) {
             point = next;
         } else {
-            hold = separation.destination(points.getLast());
+            hold = separation.destination(points.get(points.size() - 1));
             points = List.of();
             action = "HOLD";
         }

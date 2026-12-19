@@ -46,7 +46,7 @@ final class ColonyVehicleTraffic implements VehicleTraffic {
             .sorted(Comparator.comparingInt(other -> other.vehicle.getId())).toList();
         if (!peers.isEmpty()) {
             // Share the first reservation's arrival axis, so later orders cannot rotate the formation.
-            sideways = peers.getFirst().parkingAxis;
+            sideways = peers.get(0).parkingAxis;
         }
         parkingAxis = sideways;
         double step = Math.max(parkingSize(), peers.stream().mapToDouble(ColonyVehicleTraffic::parkingSize)

@@ -152,8 +152,8 @@ public sealed interface Solid {
             if (within == 0) {
                 return 0;
             }
-            double a = Math.clamp((p.y0 - elevation) / height, 0, 1);
-            double b = Math.clamp((p.y1 - elevation) / height, 0, 1);
+            double a = net.minecraft.util.Mth.clamp((p.y0 - elevation) / height, 0, 1);
+            double b = net.minecraft.util.Mth.clamp((p.y1 - elevation) / height, 0, 1);
             double ra = bottom + (top - bottom) * a;
             double rb = bottom + (top - bottom) * b;
             double x0 = p.x0 - size.getX() / 2.0 - Math.max(lean * a, lean * b);
@@ -300,7 +300,7 @@ public sealed interface Solid {
         private static BoundingBox measure(Frame frame, List<Vec3> points, double width, double elevation,
                 double rise, double upturn, double thickness) {
             double half = width / 2;
-            Vec3 low = points.getFirst();
+            Vec3 low = points.get(0);
             double x0 = low.x, y0 = low.y, z0 = low.z;
             double x1 = x0, y1 = y0, z1 = z0;
             for (Vec3 p : points) {
@@ -318,7 +318,7 @@ public sealed interface Solid {
         @Override
         public boolean holds(double x, double y, double z) {
             Vec3 p = frame.local(x, y, z);
-            if (flatEnds && (beyondEnd(p, points.getFirst(), points.get(1))
+            if (flatEnds && (beyondEnd(p, points.get(0), points.get(1))
                     || beyondEnd(p, points.get(points.size() - 1), points.get(points.size() - 2)))) {
                 return false;
             }
@@ -396,7 +396,7 @@ public sealed interface Solid {
                     continue;
                 }
                 Vec3 origin = new Vec3(a.x, 0, a.z);
-                double t = Math.clamp(center.subtract(origin).dot(delta) / length, 0, 1);
+                double t = net.minecraft.util.Mth.clamp(center.subtract(origin).dot(delta) / length, 0, 1);
                 nearest = Math.min(nearest, center.distanceToSqr(origin.add(delta.scale(t))));
                 scale = Math.max(scale, a.length() + b.length());
                 groundLow = Math.min(groundLow, Math.min(a.y, b.y));
@@ -476,8 +476,8 @@ public sealed interface Solid {
             if (within == 0) {
                 return 0;
             }
-            double a = Math.clamp(p.y0 / size.getY(), 0, 1);
-            double b = Math.clamp(p.y1 / size.getY(), 0, 1);
+            double a = net.minecraft.util.Mth.clamp(p.y0 / size.getY(), 0, 1);
+            double b = net.minecraft.util.Mth.clamp(p.y1 / size.getY(), 0, 1);
             // Nested horizontal rectangles shrink monotonically with height.
             if (p.within(insetX * a, 0, insetZ * a,
                     size.getX() - insetX * a, size.getY(), size.getZ() - insetZ * a) == 0) {
@@ -517,14 +517,14 @@ public sealed interface Solid {
             if (local == null) {
                 return -1;
             }
-            double a = Math.clamp((local.z0 - 0.5D) / span, 0, 1);
-            double b = Math.clamp((local.z1 - 0.5D) / span, 0, 1);
+            double a = net.minecraft.util.Mth.clamp((local.z0 - 0.5D) / span, 0, 1);
+            double b = net.minecraft.util.Mth.clamp((local.z1 - 0.5D) / span, 0, 1);
             // This parabola is concave: the minimum is at an end, the maximum may be at its vertex.
             double fa = end * a + 4 * rise * a * (1 - a);
             double fb = end * b + 4 * rise * b * (1 - b);
             double high = Math.max(fa, fb);
             if (rise > 0) {
-                double peak = Math.clamp((end + 4 * rise) / (8 * rise), a, b);
+                double peak = net.minecraft.util.Mth.clamp((end + 4 * rise) / (8 * rise), a, b);
                 high = Math.max(high, end * peak + 4 * rise * peak * (1 - peak));
             }
             double margin = 1.0E-10 * Math.max(1, Math.abs(end) + rise);
@@ -1402,7 +1402,7 @@ public sealed interface Solid {
                 Vec3 b = points.get(i);
                 Vec3 delta = b.subtract(a);
                 double length = delta.lengthSqr();
-                double t = length == 0 ? 0 : Math.clamp(center.subtract(a).dot(delta) / length, 0, 1);
+                double t = length == 0 ? 0 : net.minecraft.util.Mth.clamp(center.subtract(a).dot(delta) / length, 0, 1);
                 nearest = Math.min(nearest, center.distanceToSqr(a.add(delta.scale(t))));
                 scale = Math.max(scale, a.length() + b.length());
             }

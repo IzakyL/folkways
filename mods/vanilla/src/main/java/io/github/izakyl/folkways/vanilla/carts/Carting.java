@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.vanilla.carts;
 
 import com.jusipat.astikorcartsredux.entity.AbstractCargoCart;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.resident.api.Conveyance;
 import io.github.izakyl.folkways.core.resident.api.Locomotion;
 import io.github.izakyl.folkways.core.resident.api.MobControls;
@@ -19,7 +20,7 @@ import net.minecraft.world.phys.AABB;
 
 public final class Carting implements Locomotion {
     public static final Carting INSTANCE = new Carting();
-    private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "carting");
+    private static final ResourceLocation ID = PlatformIds.of("folkways_vanilla", "carting");
 
     private Carting() {
     }

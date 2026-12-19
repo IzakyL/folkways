@@ -190,8 +190,8 @@ public final class RailReads {
                     JsonObject row = new JsonObject();
                     row.addProperty("id", edge.id());
                     row.addProperty("graph", edge.graph().toString());
-                    row.add("from", position(fragment.getFirst(), level));
-                    row.add("to", position(fragment.getLast(), level));
+                    row.add("from", position(fragment.get(0), level));
+                    row.add("to", position(fragment.get(fragment.size() - 1), level));
                     row.addProperty("curve", edge.curve());
                     double length = 0;
                     for (int index = 1; index < fragment.size(); index++) {
@@ -302,7 +302,7 @@ public final class RailReads {
                 if (!visible.test(q)) {
                     q = middle;
                 }
-                if (!current.isEmpty() && current.getLast().distanceToSqr(p) > 1e-10) {
+                if (!current.isEmpty() && current.get(current.size() - 1).distanceToSqr(p) > 1e-10) {
                     flush(fragments, current);
                 }
                 current.add(p);

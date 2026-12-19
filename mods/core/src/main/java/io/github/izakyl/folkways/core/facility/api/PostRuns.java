@@ -213,7 +213,7 @@ final class PostRuns {
                     var occupant = action.occupant(level, resolved);
                     if (occupant.isPresent()) {
                         var worker = occupant.get();
-                        var amount = action.transfer.wanted().getFirst();
+                        var amount = action.transfer.wanted().get(0);
                         long missing = action.transfer.missing(worker, amount, reservations, colony.reservedInputs(level));
                         if (reservations != null && reservations.remaining().stream().anyMatch(need ->
                                 need.count() > 0 && Goods.overlap(need.spec(), amount.spec()))) {
@@ -251,7 +251,7 @@ final class PostRuns {
                 action.closeControls(level);
                 if (action.failure == FacilityRefusal.BUSY && !action.sequence
                         && (action.pulse != null || action.transfer != null && node instanceof ItemDeposit
-                            && action.transfer.wanted().getFirst().count() == 1)
+                            && action.transfer.wanted().get(0).count() == 1)
                         && node.failing(level, action.failure) instanceof Recourse.Wait wait) {
                     action.retryAt = level.getGameTime() + wait.ticks();
                     action.failure = null;

@@ -40,7 +40,7 @@ final class Relationships {
                 reasons.add(new Residents.Reason(family, 25));
             }
         }
-        opinion = Math.clamp(opinion, -100, 100);
+        opinion = net.minecraft.util.Mth.clamp(opinion, -100, 100);
         boolean sustained = memories.stream().filter(memory -> now - memory.start() >= Mood.DAY)
             .mapToInt(memory -> memory.opinion(now)).sum() + room + (family.isEmpty() ? 0 : 25) >= 60;
         String label = opinion >= 60 && sustained ? "companion" : opinion >= 20 ? "friend"
@@ -54,7 +54,7 @@ final class Relationships {
 
     static Interaction choose(LivingPresence living, ServerLevel level, ResidentEntity first, ResidentEntity second) {
         int opinion = living.relationship(level, first.id(), second.id()).opinion();
-        double affinity = Math.clamp(Traits.compatibility(level.registryAccess(), first.id(), first.traits(),
+        double affinity = net.minecraft.util.Mth.clamp(Traits.compatibility(level.registryAccess(), first.id(), first.traits(),
             second.id(), second.traits()) + opinion, -100, 100);
         double chat = 5;
         double deep = Math.max(0.5, 2 + affinity / 20) * first.traitWeight("deep_talk");

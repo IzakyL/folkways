@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.plan.internal;
 
 import io.github.izakyl.folkways.core.FolkwaysConfig;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.inventory.api.Stash;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
@@ -311,7 +312,7 @@ final class Routing implements Refinement {
                 return moved;
             }
             // The trunk is what made the route; without one, the straight carry itself is refused.
-            TransportQuote refused = chosen.trunk().orElse(chosen.legs().getFirst()).quote();
+            TransportQuote refused = chosen.trunk().orElse(chosen.legs().get(0)).quote();
             rejected.add(new TransportEstimate.Connection(refused.mode(), refused.link()));
         }
         plan.because(Why.NO_SOURCE);
@@ -430,7 +431,7 @@ final class Routing implements Refinement {
 
     static TransportEndpoint endpoint(String id, WorldPos at, Set<Stand> stands,
                                                TransportEndpoint.Form form) {
-        ResourceLocation name = ResourceLocation.fromNamespaceAndPath("folkways_core", "transfer/" + id);
+        ResourceLocation name = PlatformIds.of("folkways_core", "transfer/" + id);
         return new TransportEndpoint(name, at, stands, new TransportEndpoint.Handover(form, name));
     }
 
@@ -451,8 +452,8 @@ final class Routing implements Refinement {
             return plan.putsInto(made.maker()).isEmpty()
                 ? endpoint("source", plan.node(made.maker()).spec().site().where(), plan.stands(made.maker()),
                     TransportEndpoint.Form.PACK)
-                : endpoint("source", plan.putsInto(made.maker()).getFirst().pos(),
-                    plan.around(plan.putsInto(made.maker()).getFirst()), TransportEndpoint.Form.INVENTORY);
+                : endpoint("source", plan.putsInto(made.maker()).get(0).pos(),
+                    plan.around(plan.putsInto(made.maker()).get(0)), TransportEndpoint.Form.INVENTORY);
         }
         From.Carried carried = (From.Carried) from;
         var hand = plan.crew().hands().stream().filter(one -> one.id().equals(carried.hand()))

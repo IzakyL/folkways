@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.combat.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import java.util.ArrayList;
 import java.util.List;
@@ -15,7 +16,7 @@ import net.minecraft.world.entity.Entity;
 /** Colony-kept profiles; hull bindings travel with the hull's entity NBT. Server thread only. */
 public final class VehicleProfiles {
     private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("folkways-combat");
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_core", "vehicle_profiles");
+    public static final ResourceLocation ID = PlatformIds.of("folkways_core", "vehicle_profiles");
     public static final String BINDING = "folkways_core:vehicle_profile";
     private final Colony colony;
     private final HolderLookup.Provider registries;

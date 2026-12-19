@@ -102,7 +102,7 @@ public final class BlueprintsPage implements Draw {
             String previous = selected[0] == null ? "" : selected[0].key();
             byKey.clear();
             entries.forEach(entry -> byKey.put(entry.key(), entry));
-            selected[0] = byKey.getOrDefault(previous, entries.isEmpty() ? null : entries.getFirst());
+            selected[0] = byKey.getOrDefault(previous, entries.isEmpty() ? null : entries.get(0));
             picker.fill(leaves(entries));
             picker.mark(selected[0] == null ? Set.of() : Set.of(selected[0].key()));
             side.show(selected[0]);
@@ -180,11 +180,11 @@ public final class BlueprintsPage implements Draw {
             .side(side.element).hovered(key -> side.show(byKey.get(key)));
         picker.fill(leaves(entries));
         if (!entries.isEmpty()) {
-            side.show(entries.getFirst());
+            side.show(entries.get(0));
         }
         return picker.open(host, Component.translatable(TOKEN + ".choose"), Set.of(), picked -> {
             if (!picked.isEmpty()) {
-                takes.accept(byKey.get(picked.getFirst()));
+                takes.accept(byKey.get(picked.get(0)));
             }
         });
     }

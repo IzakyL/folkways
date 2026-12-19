@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.vanilla.farming;
 
 import io.github.izakyl.folkways.core.base.Ledger;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -11,7 +12,7 @@ import net.minecraft.resources.ResourceLocation;
 
 /** Optional harvest actions stay out of the ordinary crop lifecycle until a plot selects one. */
 public final class HarvestMethods {
-    public static final ResourceLocation PICK = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "pick");
+    public static final ResourceLocation PICK = PlatformIds.of("folkways_vanilla", "pick");
     private static volatile Map<ResourceLocation, HarvestMethod> methods = Map.of();
 
     private HarvestMethods() {

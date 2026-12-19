@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.wares;
 
+import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import java.util.Optional;
@@ -87,7 +88,7 @@ final class Machines {
             into.setChanged();
             return left;
         }
-        if (!ItemStack.isSameItemSameComponents(there, stack)) {
+        if (!StackIdentity.same(there, stack)) {
             return stack;
         }
         int moved = Math.min(cap - there.getCount(), stack.getCount());

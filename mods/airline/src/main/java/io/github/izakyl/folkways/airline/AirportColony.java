@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.airline;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.facility.api.Posts;
@@ -15,8 +16,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 final class AirportColony {
-    static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(FolkwaysAirlineMod.ID, "airports");
-    static final ResourceLocation TOWER = ResourceLocation.fromNamespaceAndPath(FolkwaysAirlineMod.ID, "airport_tower");
+    static final ResourceLocation ID = PlatformIds.of(FolkwaysAirlineMod.ID, "airports");
+    static final ResourceLocation TOWER = PlatformIds.of(FolkwaysAirlineMod.ID, "airport_tower");
     static void enroll(Registering registering) {
         Posts.register(TowerDuty::posts);
         registering.enrollment(ID, new Enrollment(List.of(new Delegation(TOWER, new Shape.Block(

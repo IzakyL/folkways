@@ -35,7 +35,7 @@ public final class ColonyRecipes {
         }
 
         public Optional<Refinement.Change> prepare(long runs) {
-            var output = recipe.outputs().getFirst();
+            var output = recipe.outputs().get(0);
             var materials = materials(runs);
             Produce demand = Produce.of(workshop.id(), workshop.site(), output.spec(), output.count() * runs,
                 (at, inputs, yield, vocation, limit) -> Math.min(runs, limit));
@@ -96,7 +96,7 @@ public final class ColonyRecipes {
 
     public Optional<Entry> forInputs(List<ItemStack> goods) {
         var matches = entries.stream().filter(entry -> matches(entry.recipe(), goods)).toList();
-        return matches.size() == 1 ? Optional.of(matches.getFirst()) : Optional.empty();
+        return matches.size() == 1 ? Optional.of(matches.get(0)) : Optional.empty();
     }
 
     private static boolean matches(WorkshopRecipes.Recipe recipe, List<ItemStack> goods) {

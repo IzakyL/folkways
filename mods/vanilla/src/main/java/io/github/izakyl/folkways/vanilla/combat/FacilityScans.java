@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.combat;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.combat.api.Combatant;
 import io.github.izakyl.folkways.core.combat.api.FireControl;
@@ -23,7 +24,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.AABB;
 
 final class FacilityScans {
-    static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "hostile_within");
+    static final ResourceLocation ID = PlatformIds.of("folkways_vanilla", "hostile_within");
     private static final int MAX_RANGE = 128;
 
     private FacilityScans() {

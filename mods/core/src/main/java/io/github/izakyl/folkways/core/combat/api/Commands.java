@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.combat.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.Participation;
 import io.github.izakyl.folkways.core.resident.api.Participations;
@@ -9,9 +10,9 @@ import net.minecraft.resources.ResourceLocation;
 
 /** Direct command of residents. A resident kind takes orders by standing to both stakes in its own rows. */
 public final class Commands {
-    public static final ResourceLocation ORDERS = ResourceLocation.fromNamespaceAndPath("folkways_core", "resident_command");
+    public static final ResourceLocation ORDERS = PlatformIds.of("folkways_core", "resident_command");
     public static final ResourceLocation SELECTION =
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "combat_selection_control");
+        PlatformIds.of("folkways_core", "combat_selection_control");
 
     private Commands() {
     }

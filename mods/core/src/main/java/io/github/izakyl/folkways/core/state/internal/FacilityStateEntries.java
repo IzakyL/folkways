@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.state.internal;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Visibility;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -42,7 +43,7 @@ import net.minecraft.server.level.ServerPlayer;
 /** Persistent named declarations attached to facilities, independent of the building undo ledger. */
 public final class FacilityStateEntries {
 
-    private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_core", "facility_state");
+    private static final ResourceLocation ID = PlatformIds.of("folkways_core", "facility_state");
     private static final Map<Colony, Map<String, Entry>> CACHE = new WeakHashMap<>();
     private static final Map<Colony, Map<UUID, List<Entry>>> OWNERS = new WeakHashMap<>();
 

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.facility.api.mechanism;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.facility.api.mechanism.MechanismGraph.Link;
 import io.github.izakyl.folkways.core.facility.api.mechanism.MechanismGraph.Role;
 import io.github.izakyl.folkways.core.world.api.Realm;
@@ -266,7 +267,7 @@ public final class MechanismScan {
     public NodeBuilder node(WorldSpaces.Frame frame) {
         return nodes.computeIfAbsent(frame.id(), key -> new NodeBuilder(WorldSpaces.at(level,
             BlockPos.containing(frame.toWorld(Vec3.ZERO))), Optional.of(frame.id()),
-            ResourceLocation.fromNamespaceAndPath("folkways_core", "structure")));
+            PlatformIds.of("folkways_core", "structure")));
     }
 
     public Optional<NodeBuilder> existing(BlockPos storage) {

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.combat.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.Optional;
@@ -8,7 +9,7 @@ import net.minecraft.resources.ResourceLocation;
 
 /** Optional manual-control observations used by defence, supplies and ordinary resident needs. */
 public interface DefenseControl {
-    ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_core", "defense_control");
+    ResourceLocation ID = PlatformIds.of("folkways_core", "defense_control");
     DefenseControl NONE = new DefenseControl() {
     };
 

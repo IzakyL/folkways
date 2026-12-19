@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.plan.internal;
 
 import com.google.common.collect.Iterables;
 import io.github.izakyl.folkways.core.FolkwaysConfig;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.facility.api.Operators;
 import io.github.izakyl.folkways.core.inventory.api.Stash;
 import io.github.izakyl.folkways.core.facility.api.control.Port.Operation;
@@ -90,7 +91,7 @@ import org.slf4j.LoggerFactory;
  */
 public final class Weaver {
 
-    public static final ResourceLocation OWNER = ResourceLocation.fromNamespaceAndPath("folkways_core", "supply");
+    public static final ResourceLocation OWNER = PlatformIds.of("folkways_core", "supply");
 
     private static final Logger LOGGER = LoggerFactory.getLogger("folkways-labor");
 
@@ -601,7 +602,7 @@ public final class Weaver {
             if (request == null || !request.after.remove(before)) {
                 continue;
             }
-            Node node = request.work.nodes().getFirst();
+            Node node = request.work.nodes().get(0);
             Unmet answer;
             try {
                 answer = node.unmet(before, how);
@@ -930,7 +931,7 @@ public final class Weaver {
             if (how instanceof Ending.Failed && !node.equals(grown.asked)) {
                 Request request = asked.get(grown.asked);
                 if (request != null) {
-                    going.add(new Gone(request.work.nodes().getFirst(), how));
+                    going.add(new Gone(request.work.nodes().get(0), how));
                 }
             }
             drop(grown.asked, how);
@@ -1089,7 +1090,7 @@ public final class Weaver {
             return;
         }
         Grown work = result.graph();
-        Optional<UUID> facility = goal.facility().or(() -> goal.nodes().getFirst().spec().facility());
+        Optional<UUID> facility = goal.facility().or(() -> goal.nodes().get(0).spec().facility());
         if (facility.isPresent()) {
             work = work.atFacility(facility.get());
         }
@@ -1107,19 +1108,19 @@ public final class Weaver {
         choosing = choice;
         Expansion grown = begin(new Expansion(id));
         grown.holds.addAll(result.holds());
-        var scope = goal.nodes().getFirst() instanceof ScopedWork scoped ? scoped.reservations() : null;
+        var scope = goal.nodes().get(0) instanceof ScopedWork scoped ? scoped.reservations() : null;
         grown.pool = pools.get(scope);
         try {
             if (scope != null && grown.pool == null) {
                 var failure = new Ending.Failed(id, LaborRefusal.NO_SOURCE);
-                going.add(new Gone(goal.nodes().getFirst(), failure));
+                going.add(new Gone(goal.nodes().get(0), failure));
                 drop(id, failure);
                 return;
             }
             place(grown, work);
             grown.waitOn(work, Expansion.after(result.holds(), nodes.keySet()));
             askedWith(grown, request, work);
-            if (work.nodes().size() == 1 && work.nodes().getFirst() instanceof RunBoundary boundary) {
+            if (work.nodes().size() == 1 && work.nodes().get(0) instanceof RunBoundary boundary) {
                 if (!bookPool(boundary)) {
                     undo(grown, Ending.DROPPED);
                 }
@@ -1140,7 +1141,7 @@ public final class Weaver {
                     Gap gap = gaps.isEmpty() ? null : gaps.get(gaps.size() - 1);
                     RefusalKind why = told(gap == null ? lastWhy : gap.why()).orElse(LaborRefusal.NO_SOURCE);
                     var failure = new Ending.Failed(gap == null ? id : gap.consumer(), why);
-                    going.add(new Gone(goal.nodes().getFirst(), failure));
+                    going.add(new Gone(goal.nodes().get(0), failure));
                     drop(id, failure);
                 } else {
                     gapsOf.put(id, gaps);
@@ -1184,7 +1185,7 @@ public final class Weaver {
                 continue;
             }
             Stash into = put.delivers().get();
-            Need goods = put.spec().needs().getFirst();
+            Need goods = put.spec().needs().get(0);
             if (roomFor(into, goods.spec(), put.ordered()) < goods.count()) {
                 lastWhy = Why.NO_ROOM;
                 noted.add(new Gap(id, id, goods.spec(), goods.count(), Why.NO_ROOM));
@@ -1263,7 +1264,7 @@ public final class Weaver {
         }
         if (left > 0 && !restoring && joinable(edge.spec())) {
             List<Source> ranked = sources(edge, left, whole);
-            if (!ranked.isEmpty() && ranked.getFirst() instanceof Source.Offered offered) {
+            if (!ranked.isEmpty() && ranked.get(0) instanceof Source.Offered offered) {
                 left -= joined(edge, offered.offer(), left);
             } else {
                 joinsWent.merge(ranked.isEmpty() ? "no source" : "a lot is cheaper", 1, Integer::sum);
@@ -1777,7 +1778,7 @@ public final class Weaver {
         try {
             place(grown, work);
             grown.waitOn(work, after);
-            if (work.nodes().size() == 1 && work.nodes().getFirst() instanceof RunBoundary boundary) {
+            if (work.nodes().size() == 1 && work.nodes().get(0) instanceof RunBoundary boundary) {
                 if (!bookPool(boundary)) {
                     undo(grown, Ending.DROPPED);
                     lastWhy = Why.NO_SOURCE;
@@ -1930,7 +1931,7 @@ public final class Weaver {
                 break;
             }
             List<Edge> fed = into.fed();
-            if (fed.isEmpty() || !fed.getFirst().consumer().equals(into.serves.consumer())) {
+            if (fed.isEmpty() || !fed.get(0).consumer().equals(into.serves.consumer())) {
                 continue;
             }
             long total = left;
@@ -1945,7 +1946,7 @@ public final class Weaver {
             long otherWait = waitFor(cheapest);
             long beforeIdle = Costs.plus(idle(before), beforeWait);
             long otherIdle = Costs.plus(idle(cheapest.change().replacement()), otherWait);
-            long apart = apart(priced(fed.getFirst(), near, making.offer(), beforeWait), beforeIdle,
+            long apart = apart(priced(fed.get(0), near, making.offer(), beforeWait), beforeIdle,
                 priced(edge, wants, cheapest, otherWait), otherIdle);
             boolean waits = beforeIdle > 0 || !making.offer().change().holds().isEmpty();
             Costs.Offer bigger = waits ? null : bigger(near, made, total, making.offer().from());
@@ -1965,23 +1966,23 @@ public final class Weaver {
                 bigger = bigger(near, made, total, making.offer().from());
             }
             String refused = bigger == null ? "workshop makes too few at once"
-                : priced(fed.getFirst(), near, bigger) > apart
+                : priced(fed.get(0), near, bigger) > apart
                     ? "dearer together than apart" : null;
             List<Edge> also = new ArrayList<>(fed.subList(1, fed.size()));
             also.add(edge.covering(left));
-            long got = refused == null ? make(fed.getFirst(), fed.getFirst().count(), also, bigger) : 0;
+            long got = refused == null ? make(fed.get(0), fed.get(0).count(), also, bigger) : 0;
             if (got <= 0) {
                 // Restore the original quantity with a fresh offer. Its old ids may still be predecessors of
                 // other station turns, while a new hold now queues behind them; reviving those ids would loop.
                 Why why = lastWhy;
                 String short_ = madeShort;
-                joinFailed.add(fed.getFirst().id());
+                joinFailed.add(fed.get(0).id());
                 boolean was = restoring;
                 restoring = true;
                 try {
                     long original = fed.stream().mapToLong(Edge::count).sum();
                     Costs.Offer restore = bigger(near, made, original, making.offer().from());
-                    if (restore == null || make(fed.getFirst(), fed.getFirst().count(), fed.subList(1, fed.size()), restore) <= 0) {
+                    if (restore == null || make(fed.get(0), fed.get(0).count(), fed.subList(1, fed.size()), restore) <= 0) {
                         reopened.addAll(fed);
                     }
                 } finally {
@@ -2676,7 +2677,7 @@ public final class Weaver {
             return holder;
         }
         List<UUID> carriers = cargoOwnersOf(node);
-        return carriers.isEmpty() ? pinOf(node) : carriers.getFirst();
+        return carriers.isEmpty() ? pinOf(node) : carriers.get(0);
     }
 
     // Who must do the node: whoever has it in hand or carries goods for it, whoever a growth named, or whoever the

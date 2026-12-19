@@ -145,7 +145,7 @@ public final class ScriptRuntime {
             }
             return new Compiled(key.id(), program, wrapped, Set.copyOf(functions), load);
         } catch (SyntaxError.Exception invalid) {
-            SyntaxError error = invalid.errors().getFirst();
+            SyntaxError error = invalid.errors().get(0);
             throw new ScriptFault(ScriptFault.Kind.SYNTAX, error.message(), original(wrapped, error.location()),
                 invalid);
         } catch (StackOverflowError invalid) {

@@ -130,7 +130,7 @@ public final class SelectionOrders {
                     return Optional.empty();
                 }
                 return UnitGroups.of(colony)
-                    .ofResident(residents.getFirst())
+                    .ofResident(residents.get(0))
                     .filter(group -> group.members().equals(members));
             });
     }
@@ -153,7 +153,7 @@ public final class SelectionOrders {
             }
             UnitGroup group = UnitGroups.of(colony).attackSelection(people, target, player);
             CombatSelectionOwnership.of(colony).trackGroup(player, group);
-            FocusMark.attack(player, colony, target, people.getFirst().mob());
+            FocusMark.attack(player, colony, target, people.get(0).mob());
             return true;
         } catch (IllegalArgumentException | IllegalStateException rejected) {
             return false;
@@ -179,7 +179,7 @@ public final class SelectionOrders {
     }
 
     private static void trackGroup(ServerPlayer player, Colony colony, List<Body> people) {
-        UnitGroup group = UnitGroups.of(colony).ofResident(people.getFirst().id()).orElseThrow();
+        UnitGroup group = UnitGroups.of(colony).ofResident(people.get(0).id()).orElseThrow();
         CombatSelectionOwnership.of(colony).trackGroup(player, group);
     }
 

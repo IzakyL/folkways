@@ -66,7 +66,7 @@ final class Attach {
         if (trail.isEmpty()) {
             return false;
         }
-        BlockPos last = trail.getLast();
+        BlockPos last = trail.get(trail.size() - 1);
         int previous = net.admit(last.asLong(), now);
         LongArrayList waiting = new LongArrayList();
         double run = 0.0D;
@@ -100,7 +100,7 @@ final class Attach {
         for (int held = 0; held < waiting.size(); held++) {
             net.remember(waiting.getLong(held), previous, now, witness);
         }
-        long end = trail.getFirst().asLong();
+        long end = trail.get(0).asLong();
         if (net.reaching(end) < 0) {
             int id = net.admit(end, now);
             if (id != previous) {

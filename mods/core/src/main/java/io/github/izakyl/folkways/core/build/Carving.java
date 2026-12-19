@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.build;
 
+import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.base.persist.Writer;
 import io.github.izakyl.folkways.core.item.api.Goods;
@@ -148,7 +149,7 @@ final class Carving {
 
         int deposit(ItemStack stack, int limit) {
             ItemSpec item = ItemSpec.of(stack.getItem());
-            if (!ItemStack.isSameItemSameComponents(stack, Goods.display(item))) {
+            if (!StackIdentity.same(stack, Goods.display(item))) {
                 item = Goods.specOf(stack);
             }
             int count = Math.min(Math.min(stack.getCount(), limit), room(stack));

@@ -222,12 +222,12 @@ public final class StdSweep implements StarlarkValue {
 
     private static List<Double> axis(double low, double high, List<Double> spots, double start,
             double nearFace, double farFace) throws EvalException {
-        if (spots.getFirst() - low > MAX_APPROACH || high - spots.get(spots.size() - 1) > MAX_APPROACH) {
+        if (spots.get(0) - low > MAX_APPROACH || high - spots.get(spots.size() - 1) > MAX_APPROACH) {
             throw Starlark.errorf("sweep target is too far from its snapshot");
         }
         var values = new TreeSet<>(spots);
-        for (int n = 1; n <= Math.ceil(spots.getFirst() - low); n++) {
-            values.add(Math.max(low, spots.getFirst() - n));
+        for (int n = 1; n <= Math.ceil(spots.get(0) - low); n++) {
+            values.add(Math.max(low, spots.get(0) - n));
         }
         for (int n = 1; n <= Math.ceil(high - spots.get(spots.size() - 1)); n++) {
             values.add(Math.min(high, spots.get(spots.size() - 1) + n));
@@ -331,7 +331,7 @@ public final class StdSweep implements StarlarkValue {
             var visited = new HashMap<Cell, BitSet>();
             var rank = Comparator.comparingDouble((Stop stop) -> -stop.at().y)
                 .thenComparingDouble(stop -> stop.at().distanceToSqr(start.point()));
-            double inner = solver.ring().isEmpty() ? 0 : solver.ring().getFirst();
+            double inner = solver.ring().isEmpty() ? 0 : solver.ring().get(0);
             while (!frontier.isEmpty()) {
                 var following = new ArrayList<Route>();
                 Stop best = null;
@@ -452,7 +452,7 @@ public final class StdSweep implements StarlarkValue {
         double dx = b.get(0) - x;
         double dy = b.get(1) - y;
         double span = dx * dx + dy * dy;
-        double t = span < 1e-9 ? 0 : Math.clamp(-(x * dx + y * dy) / span, 0, 1);
+        double t = span < 1e-9 ? 0 : net.minecraft.util.Mth.clamp(-(x * dx + y * dy) / span, 0, 1);
         // A measured pose inside the planning margin can move out without approaching the hole.
         return Math.hypot(x + t * dx, y + t * dy) + EPSILON >= Math.min(inner, Math.hypot(x, y));
     }
@@ -536,7 +536,7 @@ public final class StdSweep implements StarlarkValue {
             if (joints.isEmpty() || joints.size() > 2 || joints.stream().anyMatch(Chains.Revolute.class::isInstance)) {
                 return null;
             }
-            return joints.getFirst().axis();
+            return joints.get(0).axis();
         }
 
         private static Vec3 normal(Chains.Chain chain, Vec3 direction) {

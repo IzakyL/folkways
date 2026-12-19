@@ -124,7 +124,7 @@ final class ClothingWork implements Node {
 
         var candidates = candidates(level);
         if (candidates.isEmpty()) { return Optional.of(CookeryRefusal.NOTHING_TO_WORK_WITH); }
-        var chosen = candidates.getFirst();
+        var chosen = candidates.get(0);
         borrower = chosen.id();
         if (service.stock.observed(chosen.id())) { resolve(chosen); }
         if (failure != null || families.size() > loanRoom) {

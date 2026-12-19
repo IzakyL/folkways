@@ -47,7 +47,7 @@ public final class DistrictStrands {
             Map<Cell, Integer> degree = degrees(skeleton);
             boolean pruned = false;
             for (List<Cell> chain : chains) {
-                Cell first = chain.getFirst();
+                Cell first = chain.get(0);
                 Cell last = chain.get(chain.size() - 1);
                 boolean firstEnd = degree.get(first) == 1;
                 boolean lastEnd = degree.get(last) == 1;
@@ -71,14 +71,14 @@ public final class DistrictStrands {
         List<List<Cell>> lines = new ArrayList<>();
         for (List<Cell> chain : chains) {
             List<Cell> line = new ArrayList<>(chain);
-            if (degree.getOrDefault(line.getFirst(), 0) <= 1) {
+            if (degree.getOrDefault(line.get(0), 0) <= 1) {
                 line = Lists.reverse(extend(band, Lists.reverse(line)));
             }
             if (degree.getOrDefault(line.get(line.size() - 1), 0) <= 1) {
                 line = extend(band, line);
             }
             // A closed ring has no end to start from; it is drawn as two halves.
-            if (line.size() > 3 && line.getFirst().equals(line.get(line.size() - 1))) {
+            if (line.size() > 3 && line.get(0).equals(line.get(line.size() - 1))) {
                 int middle = line.size() / 2;
                 lines.add(new ArrayList<>(line.subList(0, middle + 1)));
                 lines.add(new ArrayList<>(line.subList(middle, line.size())));
@@ -86,7 +86,7 @@ public final class DistrictStrands {
                 lines.add(line);
             }
         }
-        lines.sort(Comparator.comparing((List<Cell> line) -> line.getFirst()).thenComparingInt(List::size));
+        lines.sort(Comparator.comparing((List<Cell> line) -> line.get(0)).thenComparingInt(List::size));
         Map<Cell, Integer> owners = owners(band, lines);
         List<Strand> result = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) {
@@ -150,8 +150,8 @@ public final class DistrictStrands {
     private static boolean connected(List<Cell> cells) {
         Set<Cell> seen = new HashSet<>();
         var queue = new ArrayDeque<Cell>();
-        queue.add(cells.getFirst());
-        seen.add(cells.getFirst());
+        queue.add(cells.get(0));
+        seen.add(cells.get(0));
         while (!queue.isEmpty()) {
             Cell at = queue.remove();
             for (Cell other : cells) {
@@ -236,7 +236,7 @@ public final class DistrictStrands {
             }
             visited.add(cell);
             List<Cell> around = neighbours(skeleton, cell);
-            List<Cell> chain = walk(skeleton, degree, cell, around.getFirst(), visited);
+            List<Cell> chain = walk(skeleton, degree, cell, around.get(0), visited);
             chain.add(cell);
             result.add(chain);
         }
@@ -277,14 +277,14 @@ public final class DistrictStrands {
                 for (int j = i + 1; j < result.size(); j++) {
                     List<Cell> one = result.get(i);
                     List<Cell> other = result.get(j);
-                    if (one.getFirst().equals(one.get(one.size() - 1)) || other.getFirst().equals(other.get(other.size() - 1))) {
+                    if (one.get(0).equals(one.get(one.size() - 1)) || other.get(0).equals(other.get(other.size() - 1))) {
                         continue;
                     }
                     for (int flip = 0; flip < 4; flip++) {
                         List<Cell> a = flip % 2 == 0 ? one : Lists.reverse(one);
                         List<Cell> b = flip / 2 == 0 ? other : Lists.reverse(other);
                         Cell joint = a.get(a.size() - 1);
-                        if (!joint.equals(b.getFirst()) || degree.getOrDefault(joint, 0) < 3
+                        if (!joint.equals(b.get(0)) || degree.getOrDefault(joint, 0) < 3
                                 || !straightest(result, a, b, joint)) {
                             continue;
                         }
@@ -309,7 +309,7 @@ public final class DistrictStrands {
         // No other pair of chains at this junction runs straighter.
         List<List<Cell>> leaving = new ArrayList<>();
         for (List<Cell> chain : chains) {
-            if (chain.getFirst().equals(joint)) {
+            if (chain.get(0).equals(joint)) {
                 leaving.add(chain);
             } else if (chain.get(chain.size() - 1).equals(joint)) {
                 leaving.add(Lists.reverse(chain));

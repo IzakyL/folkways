@@ -58,7 +58,7 @@ final class Molang {
                 + (parts.group(2) == null ? "" : parts.group(2) + " = ")
                 + value.get().written);
         }
-        return statements.size() == 1 ? statements.getFirst() : String.join("; ", statements) + ";";
+        return statements.size() == 1 ? statements.get(0) : String.join("; ", statements) + ";";
     }
 
     private Optional<Value> whole() {
@@ -275,7 +275,7 @@ final class Molang {
         }
         if (name.equals("ysm.bone_rot") && arguments.isPresent() && arguments.get().size() == 1 && take(".")) {
             String axis = taken("x", "y", "z");
-            String bone = arguments.get().getFirst().written;
+            String bone = arguments.get().get(0).written;
             if (axis != null && bone.length() >= 2 && (bone.startsWith("'") || bone.startsWith("\""))) {
                 return Value.of(0, ResidentMolang.boneRotation(bone.substring(1, bone.length() - 1), axis));
             }

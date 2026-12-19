@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.compost;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.control.SlotSnapshot;
 import io.github.izakyl.folkways.core.item.api.Goods;
@@ -27,11 +28,11 @@ import net.minecraft.world.item.Item;
  * unless overridden.
  */
 public final class CompostSettings {
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "compost_settings");
+    public static final ResourceLocation ID = PlatformIds.of("folkways_vanilla", "compost_settings");
     public static final int MAX_RESERVE = 1_000_000;
     /** Whether residents compost surplus seeds at all; the composting scope's own setting. */
     static final Schema.Setting.Flag ENABLED = new Schema.Setting.Flag("enabled",
-        "folkways.settings.compost.enabled", ResourceLocation.withDefaultNamespace("composter"), true);
+        "folkways.settings.compost.enabled", PlatformIds.vanilla("composter"), true);
     static final Schema SCHEMA = new Schema(List.of(ENABLED));
     private static final String OVERRIDES = "reserves";
 
@@ -119,5 +120,5 @@ public final class CompostSettings {
         overrides.remove(BuiltInRegistries.ITEM.getKey(SeedReserves.canonical(item)).toString());
     }
 
-    private static int clamp(int count) { return Math.clamp(count, 0, MAX_RESERVE); }
+    private static int clamp(int count) { return net.minecraft.util.Mth.clamp(count, 0, MAX_RESERVE); }
 }

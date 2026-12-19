@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.script.api;
 
 import io.github.izakyl.folkways.core.FolkwaysConfig;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import java.time.Duration;
 import java.util.Map;
 import java.util.function.BiConsumer;
@@ -97,7 +98,7 @@ public record Profile(Lane lane, long steps, Duration time, int calls, int maxSo
         }
         String name = label.substring("//scripts/".length());
         return ColonyScripts.validName(name)
-            ? ResourceLocation.fromNamespaceAndPath("folkways_core", "scripts/" + name) : null;
+            ? PlatformIds.of("folkways_core", "scripts/" + name) : null;
     }
 
     public static final int MAX_PATTERN_SOURCE = 131_072;

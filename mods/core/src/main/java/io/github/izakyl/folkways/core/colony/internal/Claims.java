@@ -542,7 +542,7 @@ public final class Claims implements ColonyChangeSource {
         if (shapes.size() != 1) {
             throw new IllegalArgumentException("A persisted claim must have exactly one shape");
         }
-        return switch (shapes.getFirst()) {
+        return switch (shapes.get(0)) {
             case TAG_ENTITY -> new Claimed.Entity(reader.uuid(TAG_ENTITY).orElseThrow(),
                 reader.id(TAG_TYPE).orElseThrow());
             case TAG_BLOCK -> new Claimed.Block(reader.child(TAG_BLOCK).flatMap(WorldPos::load).orElseThrow());

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.facility.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.facility.api.control.Control;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
@@ -11,7 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import net.minecraft.resources.ResourceLocation;
 
 /** A card for sending a destination and depositing a nearby item stack. */
 public final class RoutineCards {
@@ -50,7 +50,7 @@ public final class RoutineCards {
     private static void target(Map<String, FacilityDefinition.Switch> switches, List<Card.Element> card, String name,
                                Card.Pick pick, String icon) {
         switches.put(name, new FacilityDefinition.Switch(new Trigger.Manual(name), true));
-        card.add(new Card.Element.Target(name, pick, Optional.of(ResourceLocation.withDefaultNamespace(icon)),
+        card.add(new Card.Element.Target(name, pick, Optional.of(PlatformIds.vanilla(icon)),
             Optional.of(new Card.Label("folkways.rts.facility.routine." + name, true)), true, Map.of()));
     }
 }

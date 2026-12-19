@@ -43,7 +43,7 @@ final class BodyPerks implements Perks {
     private int effectsGranted;
 
     public static int xpForLevel(int level) {
-        return XP_LEVELS[Math.clamp(level, 0, 10)];
+        return XP_LEVELS[net.minecraft.util.Mth.clamp(level, 0, 10)];
     }
 
     public int maxLevel(ResourceLocation vocation) {

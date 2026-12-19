@@ -22,7 +22,7 @@ final class FrameNode extends FarmNode {
         super(FarmNode.declare(chore, Workload.Once.of(FarmingContent.CELL_TICKS, FarmingContent::haste))
             .needs(chore.crop().behavior().flatMap(CropBehavior::frame).map(spec -> List.of(new Need(spec, 1)))
                 .orElseGet(List::of))
-            .focus(chore.job().cells().getFirst())
+            .focus(chore.job().cells().get(0))
             .doing(FarmingContent.PLANTING, chore.crop().behavior().flatMap(CropBehavior::frame)
                 .orElse(chore.crop().seedSpec())).done(), chore);
         this.crop = chore.crop();
@@ -30,7 +30,7 @@ final class FrameNode extends FarmNode {
 
     @Override
     Outcome work(ServerLevel level, Worker who, Job job) {
-        BlockPos at = job.cells().getFirst();
+        BlockPos at = job.cells().get(0);
         if (!level.isLoaded(at) || crop.behavior().isEmpty()) {
             return refuse(FarmRefusal.NOTHING_TO_WORK);
         }

@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.front.client;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import java.util.ArrayList;
 import java.util.List;
 import mezz.jei.api.IModPlugin;
@@ -17,7 +18,7 @@ import net.minecraft.world.item.ItemStack;
 public final class FolkwaysJeiPlugin implements IModPlugin {
 
     private static final ResourceLocation UID =
-        ResourceLocation.fromNamespaceAndPath(FolkwaysCoreMod.MOD_ID, "jei_plugin");
+        PlatformIds.of(FolkwaysCoreMod.MOD_ID, "jei_plugin");
 
     @Override
     public ResourceLocation getPluginUid() {

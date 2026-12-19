@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.work.internal;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.vocation.api.Vocation;
 import io.github.izakyl.folkways.core.vocation.api.VocationSpec;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
@@ -16,7 +17,7 @@ import net.minecraft.resources.ResourceLocation;
 public final class HaulWork {
 
     public static final ResourceLocation DOMAIN =
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "haul");
+        PlatformIds.of("folkways_core", "haul");
 
     public static final String QUICK_HANDS = "hauling_quick_hands";
 
@@ -38,7 +39,7 @@ public final class HaulWork {
                 List.of(0.85, 0.70, 0.55).get(rank - 1), Scope.trade(Vocations.HAULING))))));
 
     private static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath("folkways_core", path);
+        return PlatformIds.of("folkways_core", path);
     }
 
     private static final Workload.Haste HASTE = Workload.Haste.of(Vocations.HAULING);

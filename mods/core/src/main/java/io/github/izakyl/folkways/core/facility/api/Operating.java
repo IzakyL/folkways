@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.facility.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Visibility;
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.facility.api.control.Reading;
@@ -24,7 +25,7 @@ public interface Operating {
 
     /** The kind used to group facilities in the colony book. */
     default ResourceLocation kind() {
-        return ResourceLocation.fromNamespaceAndPath("folkways_core", "defined");
+        return PlatformIds.of("folkways_core", "defined");
     }
     UUID id();
 

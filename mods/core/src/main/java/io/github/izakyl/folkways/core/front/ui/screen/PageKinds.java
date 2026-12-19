@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.front.ui.screen;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.build.BlueprintsPage;
 import io.github.izakyl.folkways.core.front.api.ColonyPanel;
 import io.github.izakyl.folkways.core.front.api.ui.RegisteringUi;
@@ -63,11 +64,11 @@ public final class PageKinds {
 
     private static BookPage core(String path, String icon, String lesson) {
         return new BookPage(id(path), "folkways.tab." + path,
-            ResourceLocation.withDefaultNamespace(icon), Optional.of(lesson.equals("residents")
-                ? ResourceLocation.fromNamespaceAndPath("folkways_vanilla", lesson) : id(lesson)));
+            PlatformIds.vanilla(icon), Optional.of(lesson.equals("residents")
+                ? PlatformIds.of("folkways_vanilla", lesson) : id(lesson)));
     }
 
     private static ResourceLocation id(String path) {
-        return ResourceLocation.fromNamespaceAndPath(FolkwaysCoreMod.MOD_ID, path);
+        return PlatformIds.of(FolkwaysCoreMod.MOD_ID, path);
     }
 }

@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.world.api;
 
 import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.LinkedHashMap;
@@ -83,6 +84,6 @@ public final class RoomUses {
         if (!name.startsWith("#")) {
             throw new IllegalArgumentException("Expected block tag: " + name);
         }
-        return TagKey.create(Registries.BLOCK, ResourceLocation.parse(name.substring(1)));
+        return TagKey.create(Registries.BLOCK, PlatformIds.parse(name.substring(1)));
     }
 }

@@ -97,7 +97,7 @@ final class TalkPrompt {
         JsonObject topic = new JsonObject();
         topic.addProperty("angle", ANGLES.get(Math.floorMod(seed, ANGLES.size())));
         if (!packet.colonyTopics().isEmpty()) {
-            topic.add("subject", event(packet.colonyTopics().getFirst()));
+            topic.add("subject", event(packet.colonyTopics().get(0)));
             JsonArray alternates = new JsonArray();
             packet.colonyTopics().stream().skip(1).forEach(candidate -> alternates.add(event(candidate)));
             topic.add("alternates", alternates);

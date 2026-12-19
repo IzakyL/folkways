@@ -23,6 +23,11 @@ java {
     withSourcesJar()
 }
 
+sourceSets.main.java {
+    srcDir rootProject.file("common/${project.name}/src/main/java")
+    srcDir rootProject.file("neoforge1211/${project.name}/src/main/java")
+}
+
 neoForge { version = project.neoforge_version }
 
 if (project.modId != "folkways_core") {

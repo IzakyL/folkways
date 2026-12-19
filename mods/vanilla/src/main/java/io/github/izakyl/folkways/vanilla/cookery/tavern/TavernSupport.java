@@ -1,9 +1,9 @@
 package io.github.izakyl.folkways.vanilla.cookery.tavern;
 
 import com.github.ysbbbbbb.kaleidoscopetavern.item.DrinkBlockItem;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenStations;
 import io.github.izakyl.folkways.vanilla.person.living.DiningDrinks;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
@@ -18,7 +18,7 @@ public final class TavernSupport {
         KitchenStations.register(new TavernStation.Barrel());
         TavernCounters.supply();
         TavernGrapes.register();
-        DiningDrinks.register(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "tavern"), new DiningDrinks.Drink() {
+        DiningDrinks.register(PlatformIds.of("folkways_vanilla", "tavern"), new DiningDrinks.Drink() {
             public boolean matches(ItemStack stack) { return stack.getItem() instanceof DrinkBlockItem; }
             public ItemStack finishUsing(ServerLevel level, Mob diner, ItemStack serving) {
                 // Native Tavern applies the real quality-dependent effects and emits its empty bottle.

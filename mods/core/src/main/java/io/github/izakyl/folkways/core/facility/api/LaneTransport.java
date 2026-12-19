@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.facility.api;
 
 import io.github.izakyl.folkways.core.FolkwaysConfig;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.facility.api.Contribution.Lane.PortInput;
 import io.github.izakyl.folkways.core.facility.api.Contribution.Lane.WrittenInput;
 import io.github.izakyl.folkways.core.facility.api.control.Control;
@@ -57,7 +58,7 @@ import net.minecraft.world.item.ItemStack;
 
 final class LaneTransport implements TransportMode {
 
-    private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_core", "lane");
+    private static final ResourceLocation ID = PlatformIds.of("folkways_core", "lane");
     private static final ResourceLocation BATCH = ID.withPath("lane_batch");
     private static final long RETRY_TICKS = 1200;
 
@@ -352,11 +353,11 @@ final class LaneTransport implements TransportMode {
                 }
                 long before = total(matching(level));
                 var at = lane.from().at();
-                ItemStack offered = supplied.getFirst().copyWithCount(count);
+                ItemStack offered = supplied.get(0).copyWithCount(count);
                 if (write.deposit(level, at, worker.body(), offered.copy(), true) != count) {
                     return Outcome.failed(FacilityRefusal.BUSY);
                 }
-                int moved = Math.clamp(write.deposit(level, at, worker.body(), offered, false), 0, count);
+                int moved = net.minecraft.util.Mth.clamp(write.deposit(level, at, worker.body(), offered, false), 0, count);
                 shortLoad = moved != count;
                 for (ItemStack stack : supplied) {
                     int used = Math.min(moved, stack.getCount());
@@ -424,7 +425,7 @@ final class LaneTransport implements TransportMode {
                     return Outcome.failed(FacilityRefusal.BUSY);
                 }
                 try (Lease ignored = lease.get()) {
-                    ItemStack wanted = current.getFirst().copyWithCount(count);
+                    ItemStack wanted = current.get(0).copyWithCount(count);
                     if (output.get().draw(level, worker.body(), wanted, true).getCount() != count) {
                         return Outcome.failed(unavailable(level, FacilityRefusal.REFUSED).orElseThrow());
                     }

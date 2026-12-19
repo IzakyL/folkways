@@ -918,7 +918,7 @@ public final class ColonyLabor implements WorkListener {
             section(lines, "route");
             route.stream().skip(current).limit(6).map(work -> workLine(level, work)).forEach(lines::add);
             more(lines, route.size() - current - 6);
-            UUID head = runner == null || runner.queued().isEmpty() ? null : runner.queued().getFirst();
+            UUID head = runner == null || runner.queued().isEmpty() ? null : runner.queued().get(0);
             if (head != null && untaken.containsKey(head)) {
                 Untaken why = untaken.get(head);
                 if (why.after() != null) {

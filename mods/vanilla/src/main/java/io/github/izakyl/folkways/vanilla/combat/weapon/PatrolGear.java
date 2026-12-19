@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.combat.weapon;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentPreview;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
@@ -18,7 +19,7 @@ import net.minecraft.server.MinecraftServer;
 
 /** Patrol-only supply of the rider’s saddle and horse armor; Core supplies personal equipment at any time. */
 public final class PatrolGear implements EquipmentSupplier {
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "patrol");
+    public static final ResourceLocation ID = PlatformIds.of("folkways_vanilla", "patrol");
     private static final Set<ResourceLocation> SLOTS = Set.of(MountGear.HORSE_ARMOR);
 
     @Override

@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.work.support;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.work.api.Amount;
@@ -10,7 +11,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -26,7 +26,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class Leaves {
 
     // Goods that cannot be told beforehand. Each one is a cell of its own, shared with nothing.
-    public static final ItemSpec UNSEEN = ItemSpec.of(ResourceLocation.fromNamespaceAndPath(FolkwaysCoreMod.MOD_ID,
+    public static final ItemSpec UNSEEN = ItemSpec.of(PlatformIds.of(FolkwaysCoreMod.MOD_ID,
         "unseen"));
 
     private Leaves() {

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.facility.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -18,7 +19,7 @@ import net.minecraft.resources.ResourceLocation;
 public record Operators(Map<UUID, Set<UUID>> facilities, Map<UUID, Set<UUID>> residents) {
 
     private static final ResourceLocation ID =
-        ResourceLocation.fromNamespaceAndPath("folkways_core", "operators");
+        PlatformIds.of("folkways_core", "operators");
 
     private static final Map<Colony, Cached> CACHE = new WeakHashMap<>();
     private static final Operators EMPTY = new Operators(Map.of(), Map.of());

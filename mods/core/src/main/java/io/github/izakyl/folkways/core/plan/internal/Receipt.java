@@ -67,7 +67,7 @@ final class Receipt implements Node {
     @Override
     public void ended(ServerLevel level, Ending how) {
         if (how instanceof Ending.Done) {
-            arrived.accept(spec.needs().getFirst().count());
+            arrived.accept(spec.needs().get(0).count());
         }
     }
 }

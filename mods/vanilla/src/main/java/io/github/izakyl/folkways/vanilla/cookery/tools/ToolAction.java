@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.cookery.tools;
 
+import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.colony.api.KitRules;
 import io.github.izakyl.folkways.core.inventory.api.InventoryFeedback;
 import io.github.izakyl.folkways.core.inventory.api.InventorySnapshot;
@@ -83,8 +84,8 @@ abstract class ToolAction implements WorkAction {
         for (int slot = 0; slot < before.size(); slot++) {
             ItemStack actual = inventory.getItem(slot);
             ItemStack previous = before.get(slot);
-            if (ItemStack.isSameItemSameComponents(actual, expected)
-                    && (!ItemStack.isSameItemSameComponents(previous, expected)
+            if (StackIdentity.same(actual, expected)
+                    && (!StackIdentity.same(previous, expected)
                         || actual.getCount() > previous.getCount())) {
                 return slot;
             }
@@ -162,7 +163,7 @@ abstract class ToolAction implements WorkAction {
             }
             Container inventory = found.get();
             ItemStack actual = inventory.getItem(source.slot());
-            if (!ItemStack.isSameItemSameComponents(actual, source.expected()) || actual.isEmpty()) {
+            if (!StackIdentity.same(actual, source.expected()) || actual.isEmpty()) {
                 service.stock.stale(source);
                 return Outcome.failed(CookeryRefusal.STATION_CHANGED);
             }

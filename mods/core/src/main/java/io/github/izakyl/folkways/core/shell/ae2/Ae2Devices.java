@@ -9,6 +9,7 @@ import appeng.api.parts.PartHelper;
 import appeng.blockentity.misc.InterfaceBlockEntity;
 import appeng.parts.misc.InterfacePart;
 import appeng.parts.reporting.AbstractTerminalPart;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
 import io.github.izakyl.folkways.core.shell.crafting.CraftRefusals;
 import io.github.izakyl.folkways.core.shell.crafting.NetworkExtensions;
@@ -26,7 +27,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.ItemStack;
@@ -61,7 +61,7 @@ public final class Ae2Devices {
 
     private static TagKey<Block> tag(String name) {
         return TagKey.create(Registries.BLOCK,
-            ResourceLocation.fromNamespaceAndPath("folkways_core", "network_access/" + name));
+            PlatformIds.of("folkways_core", "network_access/" + name));
     }
 
     // Terminals are parts of cable_bus, not blocks. A tagged cable without a terminal grants no access.
@@ -115,7 +115,7 @@ public final class Ae2Devices {
         if (state.is(PUT)) {
             operations.add(Port.Operation.PUT);
         }
-        IGridNode node = nodes.isEmpty() ? null : nodes.getFirst();
+        IGridNode node = nodes.isEmpty() ? null : nodes.get(0);
         boolean ambiguous = node != null && nodes.stream().anyMatch(other -> other.getGrid() != node.getGrid());
         return Optional.of(new NetworkPort(level, pos, node, operations, state.is(CRAFT), ambiguous, false));
     }

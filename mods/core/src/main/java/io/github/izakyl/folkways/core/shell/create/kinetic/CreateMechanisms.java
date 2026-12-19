@@ -30,6 +30,7 @@ import com.simibubi.create.content.kinetics.transmission.ClutchBlock;
 import com.simibubi.create.content.kinetics.transmission.GearshiftBlock;
 import com.simibubi.create.content.kinetics.transmission.SplitShaftBlockEntity;
 import com.simibubi.create.content.kinetics.transmission.sequencer.SequencedGearshiftBlockEntity;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.facility.api.mechanism.MechanismGraph.Link;
 import io.github.izakyl.folkways.core.facility.api.mechanism.MechanismGraph.Role;
 import io.github.izakyl.folkways.core.facility.api.mechanism.MechanismScan;
@@ -47,7 +48,6 @@ import java.util.Set;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -65,7 +65,7 @@ public final class CreateMechanisms implements Mechanisms.Provider {
     private static final int MAX_WALK = 4096;
 
     public static void install() {
-        Mechanisms.register(ResourceLocation.fromNamespaceAndPath("folkways_core", "create"), new CreateMechanisms());
+        Mechanisms.register(PlatformIds.of("folkways_core", "create"), new CreateMechanisms());
     }
 
     @Override

@@ -127,7 +127,7 @@ public final class FacilityOrders {
                 Math.max(a.getZ(), b.getZ())));
         }
         if (order.target().isEmpty() && order.points().size() == 1 && pick.acceptsPosition()) {
-            var point = order.points().getFirst();
+            var point = order.points().get(0);
             if (point.realm().equals(new Realm.Dimension(level.dimension()))
                 && level.isInWorldBounds(point.cell()) && level.hasChunkAt(point.cell())) {
                 var cell = point.cell();

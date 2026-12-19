@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.damagecontrol;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.build.MaintenanceOrders;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colony;
@@ -12,7 +13,6 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Block;
@@ -21,7 +21,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 final class MaintenanceBaseline {
     private static final TagKey<Block> EXCLUDED = TagKey.create(Registries.BLOCK,
-        ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "damage_control_excluded"));
+        PlatformIds.of("folkways_vanilla", "damage_control_excluded"));
 
     private MaintenanceBaseline() {
     }

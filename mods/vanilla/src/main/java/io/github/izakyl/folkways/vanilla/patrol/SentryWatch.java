@@ -125,7 +125,7 @@ final class SentryWatch implements Post.Station {
         posts.staffed(resident, this);
         if (station == null && !leases.isEmpty()) {
             stopWeapon();
-            station = WeaponStations.manning(leases.getFirst());
+            station = WeaponStations.manning(leases.get(0));
         }
         status = "watching";
         SpottedTargets spots = SpottedTargets.of(colony);

@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.shell.warfare;
 
 import com.atsuishio.superbwarfare.entity.vehicle.MortarEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
 import io.github.izakyl.folkways.core.facility.api.control.ResourceKind;
 import io.github.izakyl.folkways.core.world.api.Stances;
@@ -82,7 +83,7 @@ public record WarfareAmmo(VehicleEntity vehicle) implements Port<ItemStack> {
         for (int slot = 0; slot < vehicle.getContainerSize() && left > 0; slot++) {
             ItemStack held = vehicle.getItem(slot);
             if (!vehicle.canPlaceItem(slot, offered)
-                || !held.isEmpty() && !ItemStack.isSameItemSameComponents(held, offered)) {
+                || !held.isEmpty() && !StackIdentity.same(held, offered)) {
                 continue;
             }
             int room = Math.min(offered.getMaxStackSize(), vehicle.getMaxStackSize()) - held.getCount();
@@ -108,7 +109,7 @@ public record WarfareAmmo(VehicleEntity vehicle) implements Port<ItemStack> {
         int found = 0;
         for (int slot = 0; slot < vehicle.getContainerSize() && found < wanted.getCount(); slot++) {
             ItemStack held = vehicle.getItem(slot);
-            if (!ItemStack.isSameItemSameComponents(held, wanted)) {
+            if (!StackIdentity.same(held, wanted)) {
                 continue;
             }
             int take = Math.min(held.getCount(), wanted.getCount() - found);

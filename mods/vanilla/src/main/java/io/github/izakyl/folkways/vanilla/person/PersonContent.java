@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.front.api.ColonyPanel;
 import io.github.izakyl.folkways.core.front.api.Enrollment;
 import io.github.izakyl.folkways.core.front.api.Registering;
@@ -10,7 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 public final class PersonContent {
 
     public static final ResourceLocation ID =
-        ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "person");
+        PlatformIds.of("folkways_vanilla", "person");
 
     public static void declare(io.github.izakyl.folkways.core.extension.api.Declaring declaring) {
         declaring.colony(ID, scope -> {

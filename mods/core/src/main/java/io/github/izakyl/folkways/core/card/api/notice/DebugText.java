@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.card.api.notice;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -89,7 +90,7 @@ public final class DebugText {
                 && translated.getKey().startsWith(SECTION)) {
             String name = ICONS.get(translated.getKey().substring(SECTION.length()));
             if (name != null) {
-                return java.util.Optional.of(ResourceLocation.fromNamespaceAndPath("folkways_core", "debug/" + name));
+                return java.util.Optional.of(PlatformIds.of("folkways_core", "debug/" + name));
             }
         }
         return java.util.Optional.empty();

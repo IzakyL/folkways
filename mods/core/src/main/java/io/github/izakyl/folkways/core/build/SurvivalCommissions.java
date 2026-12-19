@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.build;
 
 import com.google.common.hash.Hashing;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.front.api.Ghost;
@@ -46,7 +47,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public final class SurvivalCommissions implements Commissioning.Source {
 
-    private static final ResourceLocation INLINE = ResourceLocation.fromNamespaceAndPath("folkways_core", "inline");
+    private static final ResourceLocation INLINE = PlatformIds.of("folkways_core", "inline");
 
     private final Pattern authored;
     private final String written;
@@ -293,7 +294,7 @@ public final class SurvivalCommissions implements Commissioning.Source {
         List<BlockPos> anchors = hint instanceof Hint.Path && !ready.resolvedPath().isEmpty()
             ? ready.resolvedPath() : hint.marks();
         Optional<Commissioning.Drawing.RailConnections> connections = Optional.empty();
-        if (pattern.equals(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "railway"))) {
+        if (pattern.equals(PlatformIds.of("folkways_vanilla", "railway"))) {
             var reports = ready.reports();
             connections = Optional.of(new Commissioning.Drawing.RailConnections(
                 reports.getOrDefault("rail_start_connected", 0.0) > 0,

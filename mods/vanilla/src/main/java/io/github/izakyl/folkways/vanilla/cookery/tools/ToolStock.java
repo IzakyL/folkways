@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.vanilla.cookery.tools;
 
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks;
+import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.KitRules;
 import io.github.izakyl.folkways.core.inventory.api.InventoryFeedback;
@@ -271,7 +272,7 @@ final class ToolStock {
             ItemStack held = slot.stackCopy();
             int cap = Math.min(slot.stackLimit(), stack.getMaxStackSize());
             if (slot.accessibleSlot().isPresent() && (held.isEmpty()
-                    || ItemStack.isSameItemSameComponents(held, stack))) {
+                    || StackIdentity.same(held, stack))) {
                 room += Math.max(0, cap - held.getCount());
             }
         }
@@ -496,7 +497,7 @@ final class ToolStock {
         for (int slot = 0; slot < into.getContainerSize(); slot++) {
             ItemStack held = into.getItem(slot);
             if (Containers.accepts(into, slot, stack) && (held.isEmpty()
-                    || ItemStack.isSameItemSameComponents(held, stack) && held.getCount() < cap)) {
+                    || StackIdentity.same(held, stack) && held.getCount() < cap)) {
                 room += held.isEmpty() ? cap : cap - held.getCount();
             }
         }

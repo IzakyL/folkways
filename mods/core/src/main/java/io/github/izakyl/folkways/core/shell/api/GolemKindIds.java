@@ -1,15 +1,16 @@
 package io.github.izakyl.folkways.core.shell.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import net.minecraft.resources.ResourceLocation;
 
 public final class GolemKindIds {
 
     public static final ResourceLocation METAL =
-        ResourceLocation.fromNamespaceAndPath("modulargolems", "metal_golem");
+        PlatformIds.of("modulargolems", "metal_golem");
     public static final ResourceLocation HUMANOID =
-        ResourceLocation.fromNamespaceAndPath("modulargolems", "humanoid_golem");
+        PlatformIds.of("modulargolems", "humanoid_golem");
     public static final ResourceLocation DOG =
-        ResourceLocation.fromNamespaceAndPath("modulargolems", "dog_golem");
+        PlatformIds.of("modulargolems", "dog_golem");
 
     private GolemKindIds() {
     }

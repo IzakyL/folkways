@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.shell.carts.api;
 
 import com.jusipat.astikorcartsredux.entity.AbstractCargoCart;
+import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
 import io.github.izakyl.folkways.core.facility.api.control.ResourceKind;
 import io.github.izakyl.folkways.core.item.api.Containers;
@@ -87,7 +88,7 @@ public record CartCargo(AbstractCargoCart cart) implements Port<ItemStack> {
             return ItemStack.EMPTY;
         }
         return Containers.extract(simulate ? snapshot() : cart,
-            stack -> ItemStack.isSameItemSameComponents(stack, wanted), wanted.getCount());
+            stack -> StackIdentity.same(stack, wanted), wanted.getCount());
     }
 
     public ItemStack drawMatching(ServerLevel level, Predicate<ItemStack> wanted, int limit) {

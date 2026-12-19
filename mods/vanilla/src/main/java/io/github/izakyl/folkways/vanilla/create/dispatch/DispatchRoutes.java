@@ -60,7 +60,7 @@ final class DispatchRoutes {
             return Optional.of(new Flaw(NetworkFlaw.MIXED, layout.posts().values().iterator().next()));
         }
         if (!layout.unloadedChains().isEmpty()) {
-            return Optional.of(new Flaw(NetworkFlaw.UNLOADED, layout.unloadedChains().getFirst()));
+            return Optional.of(new Flaw(NetworkFlaw.UNLOADED, layout.unloadedChains().get(0)));
         }
         for (BlockPos seed : layout.chainSeeds()) {
             if (!layout.chains().contains(seed)) {
