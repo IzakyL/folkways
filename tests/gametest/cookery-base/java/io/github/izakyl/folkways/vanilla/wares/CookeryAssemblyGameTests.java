@@ -73,7 +73,8 @@ public final class CookeryAssemblyGameTests {
             recipe.getRemainingItems(nativeInput).stream().filter(stack -> !stack.isEmpty()).map(ItemStack::copy)
                 .forEach(expectedOutputs::add);
             SimpleContainer pool = new SimpleContainer(input.stream().map(ItemStack::copy).toArray(ItemStack[]::new));
-            var made = Assembly.grid(RecipeInputs.entry(holder), grid, width, height).runOnce(level, pool).orElseThrow();
+            var made = Assembly.grid(RecipeInputs.entry(holder), Ingredients.grid(recipe), width, height)
+                .runOnce(level, pool).orElseThrow();
             helper.assertTrue(pool.isEmpty(), holder.id() + " spends each actual ingredient exactly once");
             helper.assertValueEqual(made.size(), expectedOutputs.size(), holder.id() + " preserves all native containers");
             for (int index = 0; index < made.size(); index++) {
