@@ -61,6 +61,9 @@ if (project.name == "assistant" && rootProject.inheritFabric) {
         inputs.file(rootProject.file("../loader/fabric/metadata.gradle"))
         filesMatching("folkways-assistant-fabric.mixins.json") {
             filter { line -> line.replace(', "SandboxTickMixin"', '') }
+            if (minecraft_version == "26.4.1") {
+                filter { line -> line.replace('["CaptureMixin"]', '["CaptureMixin", "CaptureRenderMixin"]') }
+            }
         }
     }
 }

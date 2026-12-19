@@ -41,8 +41,55 @@ if (project.name.startsWith("26.")) {
     names["minecraft.gameRenderer.renderLevel(delta);"] = update("delta") + " minecraft.gameRenderer.${render};"
     names["minecraft.options.setCameraType(cameraType);"] = "minecraft.options.setCameraType(cameraType); " + update("frame.delta()")
 }
+if (project.name == "26.4.1") {
+    names["receive.accept(Screenshot.takeScreenshot(minecraft.getMainRenderTarget()))"] =
+        "Screenshot.takeScreenshot(minecraft.gameRenderer.mainRenderTarget(), receive)"
+    names["Minecraft.getInstance().getTimer()"] = "Minecraft.getInstance().getDeltaTracker()"
+    names["net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents"] =
+        "net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents"
+    names["""WorldRenderEvents.AFTER_TRANSLUCENT.register(context -> {
+            var camera = context.camera().getPosition();
+            CalibrationMarks.render(camera, context.matrixStack());
+            PendingMarks.render(camera, context.matrixStack());
+        });"""] = """LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
+            var camera = context.levelState().cameraRenderState;
+            io.github.izakyl.folkways.core.front.client.OverlayBuffers.collect(context.submitNodeCollector(), camera, () -> {
+                CalibrationMarks.render(camera.pos, context.poseStack());
+                PendingMarks.render(camera.pos, context.poseStack());
+            });
+        });"""
+}
 names.each { original, mapped ->
     stonecutter.replacements.regex(true) { rule ->
         rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}
+
+// The camera computes the projection FOV now. The frame and hand hooks
+// still run on GameRenderer, so keep them in their own mixin.
+if (project.name == "26.4.1") {
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(/(?s)abstract class CaptureMixin \{.*?\n\}/,
+            java.util.regex.Matcher.quoteReplacement('''abstract class CaptureMixin {
+    @Inject(method = "calculateFov", at = @At("RETURN"), cancellable = true)
+    private void folkways$captureFov(CallbackInfoReturnable<Float> callback) {
+        AssistantSetup.fov(value -> callback.setReturnValue((float) value));
+    }
+}
+
+@Mixin(net.minecraft.client.renderer.GameRenderer.class)
+abstract class CaptureRenderMixin {
+    @Inject(method = "render", at = @At("HEAD"))
+    private void folkways$beforeFrame(CallbackInfo callback) {
+        AssistantSetup.beforeFrame();
+    }
+
+    @Inject(method = "renderItemInHand", at = @At("HEAD"), cancellable = true)
+    private void folkways$hideHand(CallbackInfo callback) {
+        if (AssistantSetup.capturing()) {
+            callback.cancel();
+        }
+    }
+}'''))
     }
 }

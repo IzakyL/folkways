@@ -25,6 +25,11 @@ if (project.name.startsWith("26.")) {
     names["List.of(), false,\n            server.overworld().getRandomSequences()"] = "List.of(), false"
 }
 if (project.name == "26.4.1") {
+    names["EntityType.loadEntityRecursive(entities.get(index), sandbox, entity -> entity)"] =
+        "EntityType.loadEntityRecursive(entities.get(index), sandbox, " +
+        "new net.minecraft.world.entity.EntitySpawnRequest(net.minecraft.world.entity.EntitySpawnReason.LOAD, false), " +
+        "net.minecraft.world.entity.EntityProcessor.NOP)"
+    names[".invoker().onWorldLoad(server, level)"] = ".invoker().onLevelLoad(server, level)"
     names["false, BiomeManager.obfuscateSeed(server.overworld().getSeed()), "] = " "
 }
 names.each { original, mapped ->
