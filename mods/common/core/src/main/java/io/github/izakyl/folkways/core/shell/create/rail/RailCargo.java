@@ -7,6 +7,7 @@ import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.facility.api.Ports;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
 import io.github.izakyl.folkways.core.facility.api.control.ResourceKind;
+import io.github.izakyl.folkways.core.shell.storage.ItemHandlers;
 import io.github.izakyl.folkways.core.transport.api.TrainControl;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
@@ -31,7 +32,7 @@ public record RailCargo(CarriageContraptionEntity entity) implements Port<ItemSt
 
     /** Used by mail routing even when the carriage entity is outside loaded chunks. */
     public static boolean hasStorage(Carriage carriage) {
-        var items = carriage == null ? null : carriage.storage.getAllItems();
+        var items = carriage == null ? null : ItemHandlers.slots(carriage.storage.getAllItems());
         return items != null && items.getSlots() > 0;
     }
 
@@ -79,7 +80,7 @@ public record RailCargo(CarriageContraptionEntity entity) implements Port<ItemSt
     @Override
     public List<ItemStack> contents(ServerLevel level) {
         Carriage carriage = loadedCarriage(level);
-        var items = carriage == null ? null : carriage.storage.getAllItems();
+        var items = carriage == null ? null : ItemHandlers.slots(carriage.storage.getAllItems());
         if (items == null) {
             return List.of();
         }
@@ -101,7 +102,7 @@ public record RailCargo(CarriageContraptionEntity entity) implements Port<ItemSt
     @Override
     public ItemStack deposit(ServerLevel level, Mob writer, ItemStack offered, boolean simulate) {
         Carriage carriage = loadedCarriage(level);
-        var items = carriage == null ? null : carriage.storage.getAllItems();
+        var items = carriage == null ? null : ItemHandlers.slots(carriage.storage.getAllItems());
         if (items == null) {
             return ItemStack.EMPTY;
         }
@@ -115,7 +116,7 @@ public record RailCargo(CarriageContraptionEntity entity) implements Port<ItemSt
     @Override
     public ItemStack draw(ServerLevel level, Mob writer, ItemStack wanted, boolean simulate) {
         Carriage carriage = loadedCarriage(level);
-        var items = carriage == null ? null : carriage.storage.getAllItems();
+        var items = carriage == null ? null : ItemHandlers.slots(carriage.storage.getAllItems());
         if (items == null) {
             return ItemStack.EMPTY;
         }

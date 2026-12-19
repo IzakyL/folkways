@@ -256,15 +256,15 @@ public final class CreatePackageNetwork extends CreateSeats implements PackageNe
     @Override
     public boolean giveBack(ServerLevel level, UUID network, BlockPos postbox, int order) {
         Optional<PackagePortBlockEntity> port = portAt(level, postbox);
-        for (int slot = 0; port.isPresent() && slot < port.get().inventory.getSlots(); slot++) {
+        for (int slot = 0; port.isPresent() && slot < ParcelInventory.slots(port.get().inventory); slot++) {
             ItemStack parcel = port.get().inventory.getStackInSlot(slot);
             if (!orderOf(parcel).equals(OptionalInt.of(order))) {
                 continue;
             }
             for (BlockPos at : readLayout(level, network).packagers()) {
                 if (level.getBlockEntity(at) instanceof PackagerBlockEntity packager
-                        && packager.inventory.insertItem(0, parcel.copy(), true).isEmpty()) {
-                    packager.inventory.insertItem(0, parcel.copy(), false);
+                        && ParcelInventory.insert(packager.inventory, parcel.copy(), true).isEmpty()) {
+                    ParcelInventory.insert(packager.inventory, parcel.copy(), false);
                     port.get().inventory.setStackInSlot(slot, ItemStack.EMPTY);
                     port.get().notifyUpdate();
                     InventoryFeedback.store(level, WorldPos.of(level, postbox));
@@ -319,7 +319,7 @@ public final class CreatePackageNetwork extends CreateSeats implements PackageNe
         if (found.isEmpty()) {
             return false;
         }
-        for (int slot = 0; slot < found.get().inventory.getSlots(); slot++) {
+        for (int slot = 0; slot < ParcelInventory.slots(found.get().inventory); slot++) {
             if (found.get().inventory.getStackInSlot(slot).isEmpty()) {
                 found.get().inventory.setStackInSlot(slot, parcel.copy());
                 found.get().notifyUpdate();
@@ -398,7 +398,7 @@ public final class CreatePackageNetwork extends CreateSeats implements PackageNe
             return List.of();
         }
         List<Parcel> parcels = new ArrayList<>();
-        for (int slot = 0; slot < port.get().inventory.getSlots(); slot++) {
+        for (int slot = 0; slot < ParcelInventory.slots(port.get().inventory); slot++) {
             ItemStack stack = port.get().inventory.getStackInSlot(slot);
             if (PackageItem.isPackage(stack)) {
                 parcels.add(parcelOf(stack));
@@ -414,7 +414,7 @@ public final class CreatePackageNetwork extends CreateSeats implements PackageNe
             return List.of();
         }
         List<ItemStack> taken = new ArrayList<>();
-        for (int slot = 0; slot < port.get().inventory.getSlots(); slot++) {
+        for (int slot = 0; slot < ParcelInventory.slots(port.get().inventory); slot++) {
             ItemStack stack = port.get().inventory.getStackInSlot(slot);
             if (PackageItem.isPackage(stack) && orderOf(stack).equals(OptionalInt.of(order))) {
                 port.get().inventory.setStackInSlot(slot, ItemStack.EMPTY);
@@ -434,7 +434,7 @@ public final class CreatePackageNetwork extends CreateSeats implements PackageNe
         if (port.isEmpty()) {
             return Optional.empty();
         }
-        for (int slot = 0; slot < port.get().inventory.getSlots(); slot++) {
+        for (int slot = 0; slot < ParcelInventory.slots(port.get().inventory); slot++) {
             ItemStack stack = port.get().inventory.getStackInSlot(slot);
             if (PackageItem.isPackage(stack) && stray.test(parcelOf(stack))) {
                 port.get().inventory.setStackInSlot(slot, ItemStack.EMPTY);
@@ -530,8 +530,8 @@ public final class CreatePackageNetwork extends CreateSeats implements PackageNe
 
     private static List<ItemStack> contentsOf(ItemStack parcel) {
         var held = PackageItem.getContents(parcel);
-        List<ItemStack> contents = new ArrayList<>(held.getSlots());
-        for (int slot = 0; slot < held.getSlots(); slot++) {
+        List<ItemStack> contents = new ArrayList<>(ParcelInventory.slots(held));
+        for (int slot = 0; slot < ParcelInventory.slots(held); slot++) {
             ItemStack stack = held.getStackInSlot(slot);
             if (!stack.isEmpty()) {
                 contents.add(stack.copy());

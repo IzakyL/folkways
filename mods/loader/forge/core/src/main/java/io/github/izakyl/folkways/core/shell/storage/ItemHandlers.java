@@ -13,6 +13,10 @@ public final class ItemHandlers {
     private ItemHandlers() {
     }
 
+    public static IItemHandler slots(IItemHandler storage) {
+        return storage;
+    }
+
     public static IItemHandler at(ServerLevel level, BlockPos target, Direction side) {
         return CapabilityPorts.getCapability(level, ForgeCapabilities.ITEM_HANDLER, target, side);
     }

@@ -26,6 +26,10 @@ record ParcelInventory(IItemHandler handler) implements ShelfInventory {
         return PackageItem.hasOrderData(parcel);
     }
 
+    static int slots(IItemHandler handler) {
+        return handler.getSlots();
+    }
+
     static ItemStackHandler empty() {
         return new ItemStackHandler(PackageItem.SLOTS);
     }

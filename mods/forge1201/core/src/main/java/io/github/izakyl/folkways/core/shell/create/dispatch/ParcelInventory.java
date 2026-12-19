@@ -28,6 +28,10 @@ record ParcelInventory(IItemHandler handler) implements ShelfInventory {
         return parcel.hasTag() && parcel.getTag().contains("Fragment", Tag.TAG_COMPOUND);
     }
 
+    static int slots(IItemHandler handler) {
+        return handler.getSlots();
+    }
+
     static ItemStackHandler empty() {
         return new ItemStackHandler(PackageItem.SLOTS);
     }
