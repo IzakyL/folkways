@@ -8,6 +8,7 @@
     "BlockWatchChunkMixin",
     "BlockWatchChunkCacheMixin",
     "LevelMixin",
+    "LoosePackMixin",
     "BlockChangesMixin",
     "PlayerPlacementMixin",
     "ExplosionDamageMixin",

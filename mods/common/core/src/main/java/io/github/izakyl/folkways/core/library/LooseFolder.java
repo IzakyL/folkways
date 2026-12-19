@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import net.minecraft.SharedConstants;
 import net.minecraft.network.chat.Component;
@@ -16,6 +17,7 @@ import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.metadata.MetadataSectionSerializer;
 import net.minecraft.server.packs.metadata.pack.PackMetadataSection;
+import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.resources.IoSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,7 +29,15 @@ public abstract class LooseFolder implements PackResources {
 
     public static final String PACK_ID = "folkways/library";
 
-    static void prepareShelves() {
+    public static void collect(Consumer<Pack> packs) {
+        prepareShelves();
+        Pack pack = FolderPack.create();
+        if (pack != null) {
+            packs.accept(pack);
+        }
+    }
+
+    private static void prepareShelves() {
         for (Shelves.Shelf shelf : Shelves.all()) {
             try {
                 Files.createDirectories(shelf.path());
