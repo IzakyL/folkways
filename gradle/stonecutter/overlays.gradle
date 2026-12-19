@@ -1,0 +1,16 @@
+// Translucent lines carry their width per vertex on modern render pipelines.
+def layers = [
+    ".setNormal(pose, nx, ny, nz);": ".setNormal(pose, nx, ny, nz).setLineWidth(1f);",
+    "buffers.getBuffer(WarningLines.TYPE)": "io.github.izakyl.folkways.core.front.api.ui.OverlayVertices.width(buffers.getBuffer(WarningLines.TYPE), 3.5f)",
+    "PathSelection.segment(stack, buffers.getBuffer(type),":
+        "PathSelection.segment(stack, io.github.izakyl.folkways.core.front.api.ui.OverlayVertices.width(buffers.getBuffer(type), type == DebugLayers.THICK ? 2.5f : 1f),",
+
+    "RenderType.textBackground()": "net.minecraft.client.renderer.rendertype.RenderTypes.textBackground()",
+    "RenderType.textPolygonOffset(": "net.minecraft.client.renderer.rendertype.RenderTypes.textPolygonOffset(",
+    "Direction.getNearest(": "Direction.getApproximateNearest(",
+]
+layers.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}

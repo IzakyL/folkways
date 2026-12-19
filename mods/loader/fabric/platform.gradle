@@ -33,6 +33,9 @@ configure(platformMods) { mod ->
             platformOverrides.addAll([
                 "io/github/izakyl/folkways/core/base/GameVersion.java",
                 "io/github/izakyl/folkways/core/front/api/StructureModel.java",
+                "io/github/izakyl/folkways/core/build/district/client/WarningLines.java",
+                "io/github/izakyl/folkways/core/front/api/ui/OverlayVertices.java",
+                "io/github/izakyl/folkways/core/front/client/DebugLayers.java",
                 "io/github/izakyl/folkways/core/front/client/GhostModels.java",
                 "io/github/izakyl/folkways/core/front/client/GhostBuffers.java",
                 "io/github/izakyl/folkways/core/front/client/Fading.java",

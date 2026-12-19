@@ -15,6 +15,14 @@ stonecutter.replacements.regex(true) { rule ->
         'extractContents(GuiGraphics graphics, int mouseX, int mouseY, float partialTick)')
 }
 def names = [
+    "minecraft.getToasts()": "minecraft.getToastManager()",
+    "Vec3 sky = level.getSkyColor(camera, partialTick)": "int sky = minecraft.gameRenderer.getGameRenderState().levelRenderState.skyRenderState.skyColor",
+    "luminance(sky.x, sky.y, sky.z)": "luminance(sky)",
+    "Vec3 cloud = level.getCloudColor(partialTick)": "int cloud = minecraft.gameRenderer.getGameRenderState().levelRenderState.cloudColor",
+    "luminance(cloud.x, cloud.y, cloud.z)": "luminance(cloud)",
+    "minecraft.options.getCloudsType()": "minecraft.options.getCloudStatus()",
+    "BuiltInRegistries.ITEM.getValue(item).getDescription()": "BuiltInRegistries.ITEM.getValue(item).getDefaultInstance().getHoverName()",
+    "BuiltInRegistries.ITEM.getValue(ware.item()).getDescription()": "BuiltInRegistries.ITEM.getValue(ware.item()).getDefaultInstance().getHoverName()",
     "ModularUI.ModularUIWidget": "com.lowdragmc.lowdraglib2.gui.ui.ModularUIWidget",
     "InventoryScreen.renderEntityInInventory(": "${client}.ClientFigures.draw(",
     "mapping.matchesMouse(button)": "mapping.matchesMouse(${client}.ClientScreen.mouse(0, 0, button))",
