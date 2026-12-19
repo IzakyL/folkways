@@ -1,7 +1,7 @@
 package io.github.izakyl.folkways.core.elementa.gui.ui.event;
 
 import io.github.izakyl.folkways.core.elementa.gui.ui.UIElement;
-import org.lwjgl.glfw.GLFW;
+import io.github.izakyl.folkways.core.elementa.gui.ui.WidgetBoundary;
 
 public final class UIEvent {
     public final String type;
@@ -35,10 +35,10 @@ public final class UIEvent {
     }
 
     public boolean isCtrlDown() {
-        return (modifiers & GLFW.GLFW_MOD_CONTROL) != 0;
+        return (modifiers & WidgetBoundary.CONTROL) != 0;
     }
 
     public boolean isShiftDown() {
-        return (modifiers & GLFW.GLFW_MOD_SHIFT) != 0;
+        return (modifiers & WidgetBoundary.SHIFT) != 0;
     }
 }
