@@ -46,6 +46,8 @@ public final class PanelSessionGameTests {
 
             // Both colonies are still authorized. The switch alone invalidates the old request before the next tick.
             CurrentColony.choose(player, next);
+            helper.assertTrue(ColonyAuthority.of(player, Optional.empty()).isEmpty(),
+                "a pending switch cannot authorize either colony through the old book");
             request(player, old, "mark");
             helper.assertTrue(PanelSession.colonyOf(player).isEmpty(), "a changed choice ends the session");
             UUID current = open(player, acted);

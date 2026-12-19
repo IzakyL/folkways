@@ -37,8 +37,8 @@ public final class ColonyAuthority {
         MinecraftServer server = level.getServer();
         Optional<UUID> panel = PanelSession.colonyOf(player);
         if (panel.isPresent()) {
-            return ColonyGround.of(server, panel.get())
-                .filter(colony -> kept(player, colony))
+            return CurrentColony.of(player)
+                .filter(colony -> colony.id().equals(panel.get()))
                 .map(colony -> new ColonyAuthority(colony, at));
         }
         Optional<Colony> byContainer = at.flatMap(block -> ColonyGround.ofBlock(level, block.pos()))
