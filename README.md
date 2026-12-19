@@ -50,10 +50,19 @@ versions. Back up your world before trying a nightly build.
 
 ## Mods
 
-Forge 1.20.1 and NeoForge 1.21.1 each build five mods as `folkways-<module>-*.jar`.
-All targets share gameplay in `mods/common/` and select [game and loader adapters](docs/ARCHITECTURE.md).
-NeoForge 26.1.2 and Fabric versions 1.20.1, 1.21.1, 1.21.11 and 26.4.1 are still in development.
-All five ports currently fail compilation and have no playable builds.
+All seven targets share gameplay in `mods/common/` and select [game and loader adapters](docs/ARCHITECTURE.md).
+
+| Loader and Minecraft version | Current status |
+| --- | --- |
+| NeoForge 1.21.1 | Reference build. Follow the installation instructions below. |
+| Forge 1.20.1 | Builds all five mods. See the Forge dependencies above. |
+| Fabric 1.20.1 and 1.21.1 | Development builds. Both package all five mods and passed colony founding and selected server integration tests. |
+| NeoForge 26.1.2 | Port in progress. The full build has yet to pass. |
+| Fabric 1.21.11 and 26.4.1 | Both builds are blocked on matching LDLib2 versions. |
+
+Integration availability varies by version. See [development setup and test coverage](docs/CONTRIBUTING.md#development-setup)
+before trying the Fabric builds.
+
 Every extension requires Core. Airline also requires Vanilla.
 
 | Mod                | Module           | Also requires                                   | What it does                                                                                                                                                   |

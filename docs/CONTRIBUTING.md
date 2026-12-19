@@ -47,34 +47,58 @@ are in `mods/forge1201/build/libs/`. Refresh the dependency catalog whenever
 can also generate it with `blockwright mods sync --config blockwright-forge.toml`.
 
 Follow the [source layout](ARCHITECTURE.md). Keep common sources compatible with Java 17.
-Run both full builds below after shared changes. For all seven targets, follow “Versioned development agents”
+After shared changes, check NeoForge 1.21.1, Forge 1.20.1 and both working Fabric builds.
+For all seven targets, follow “Versioned development agents”
 in Blockwright's `CONTRIBUTING.md`. In that checkout run `npm run build:native`, `npm run build:agents -- --all`
 and `npm run build:dev` in order. Set `BLOCKWRIGHT_ROOT` to that checkout and run `npm run setup:sdk`
 in Folkways after each SDK build. This stages the development SDK in this checkout's `tests/node_modules`.
 
 Set `JAVA17_HOME`, `JAVA21_HOME` and `JAVA25_HOME` for Minecraft 1.20.1, 1.21.x and 26.x respectively.
 Keep `JAVA_HOME` on JDK 21 for the root wrapper. The Fabric and NeoForge 26 wrappers run on JDK 25.
-Omit `--offline` on the first run to fetch dependencies. Repeat the sync after changing a Fabric manifest.
+Omit `--offline` on the first run to fetch dependencies. Repeat the sync for a target after editing its manifest.
 
 ```sh
 ./gradlew --offline -p gradle/stonecutter check
-for target in fabric1201 fabric1211 fabric12111 fabric2641; do
+for target in fabric1201 fabric1211 fabric12111 fabric2641 neoforge2612; do
   node tests/shared/blockwright-cli.mjs mods sync --config "blockwright-$target.toml"
+done
+for target in fabric1201 fabric1211; do
+  JAVA_HOME="$JAVA25_HOME" mods/loader/fabric/gradlew --offline -p "mods/$target" check collectJars
+done
+```
+
+Fabric 1.20.1 and 1.21.1 have passed `check collectJars`. Each produces five jars in `mods/<target>/build/libs/`.
+The `ports` entries in [the integration source list](../gradle/integrations.json) identify which ports compile
+each group of sources. Before running an integration test, check the dependencies and profiles in the matching
+`blockwright-<target>.toml` as well.
+
+NeoForge 26.1.2 is still in progress. Fabric 1.21.11 and 26.4.1 need matching LDLib2 versions.
+The following tasks check only source selection, preprocessing and resource packaging. Keep the full source set
+and do not publish unfinished artifacts.
+
+```sh
+for target in fabric12111 fabric2641; do
   JAVA_HOME="$JAVA25_HOME" mods/loader/fabric/gradlew --offline -p "mods/$target" checkSourceLayout processResources
 done
 JAVA_HOME="$JAVA25_HOME" mods/neoforge2612/gradlew --offline -p mods/neoforge2612 checkSourceLayout processResources
 ```
 
-These checks cover source selection, preprocessing and resource packaging. Replace `checkSourceLayout processResources`
-with `check collectJars` for a full build. All five ports still fail compilation. Keep the full source set and
-do not publish their artifacts.
-
 Playwright collects the same specs for all seven projects. Run `npm run test:e2e -- --list` to check discovery.
+Without a project flag the run includes all seven targets, including the three unfinished ports.
+Keep separate worlds. Fabric 26.4.1 needs Vulkan.
+
 After accepting the Minecraft EULA, run `xvfb-run -a npm run test:e2e -- --project=neoforge1211` on headless
-Linux. Use `--project=forge1201` for Forge or pass both project flags and a spec filename for the same case on
-both. Keep separate worlds. Fabric 26.4.1 needs Vulkan. Without a project flag the run includes all five
-incomplete ports above. The Fabric manifests define isolated recipe browser profiles where a compatible
-artifact exists. Requesting a missing profile fails at launch.
+Linux. Use `--project=forge1201` for Forge. Both Fabric development builds passed the colony founding scenario
+in game and selected dedicated-server integration cases with their dependencies installed.
+Run the timber well and colony founding checks together with this command.
+
+```sh
+xvfb-run -a npm run test:e2e -- --project=fabric1201 --project=fabric1211 \
+  server-integrations.spec.ts colony-charter-blackbox.spec.ts -g "packaged timber well|a player founds"
+```
+
+The Fabric manifests define isolated recipe browser profiles where a compatible artifact exists.
+Requesting a missing profile fails at launch.
 
 Write one scenario and one set of assertions in `tests/e2e`. Use the shared pair or dedicated-server harness.
 Keep API differences in `tests/platforms`. Explicitly identify absent features such as VS2 or Forge stock commands
