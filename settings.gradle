@@ -6,28 +6,6 @@ pluginManagement {
     }
 }
 
-dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
-    repositories {
-        mavenCentral()
-        maven { url = "https://libraries.minecraft.net/" }
-        maven { url = "https://maven.neoforged.net/releases" }
-    }
-}
-
-rootProject.name = "folkways"
-
-// Each Folkways mod is a project of its own under mods/neoforge1211/; the root runs them together for the game tests.
-["core", "vanilla",
-    "airline", "assistant", "talk"].each { name ->
-    include ":${name}"
-    project(":${name}").projectDir = file("mods/neoforge1211/${name}")
-}
-
-// Client fixture used only by the offscreen combat promo profile.
-include ":capture"
-project(":capture").projectDir = file("tests/promo/capture")
-
-// The pinned Starlark evaluator with allocation checks at its interpreter boundary.
-include ":starlarkRuntime"
-project(":starlarkRuntime").projectDir = file("mods/common/core/starlark-runtime")
+ext.platformDirectory = file("mods/neoforge1211")
+apply from: new File(platformDirectory, "projects.gradle")
+apply from: new File(platformDirectory, "../../gradle/modules.gradle")

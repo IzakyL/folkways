@@ -6,7 +6,7 @@ plugins {
 
 ext.modId = "folkways_talk"
 ext.modName = "folkways-talk"
-apply from: rootProject.file("gradle/mod.gradle")
+apply from: new File(rootProject.repositoryDir, "gradle/mod.gradle")
 evaluationDependsOn(":vanilla")
 evaluationDependsOn(":core")
 

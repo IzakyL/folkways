@@ -6,8 +6,6 @@ pluginManagement {
     }
 }
 
+ext.platformDirectory = settingsDir
 rootProject.name = "folkways-forge"
-include "core", "vanilla", "airline"
-
-include "assistant", "talk", "starlarkRuntime"
-project(":starlarkRuntime").projectDir = file("../common/core/starlark-runtime")
+apply from: new File(platformDirectory, "../../gradle/modules.gradle")

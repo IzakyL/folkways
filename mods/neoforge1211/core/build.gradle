@@ -6,7 +6,7 @@ plugins {
 
 ext.modId = "folkways_core"
 ext.modName = "folkways-core"
-apply from: rootProject.file("gradle/mod.gradle")
+apply from: new File(rootProject.repositoryDir, "gradle/mod.gradle")
 
 neoForge { addModdingDependenciesTo sourceSets.test }
 
@@ -81,7 +81,7 @@ def saeculariaRuntime = tasks.register("saeculariaRuntime", Jar) {
     from({ zipTree(lib("saecularia-core").singleFile) }) {
         exclude "META-INF/MANIFEST.MF"
     }
-    from(rootProject.file("mods/common/core/src/main/resources/META-INF/licenses")) { into "META-INF/licenses" }
+    from(new File(rootProject.repositoryDir, "mods/common/core/src/main/resources/META-INF/licenses")) { into "META-INF/licenses" }
     manifest.attributes("FMLModType": "GAMELIBRARY", "Automatic-Module-Name": "folkways_saecularia_runtime")
 }
 

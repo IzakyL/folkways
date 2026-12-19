@@ -1,6 +1,7 @@
 /.gradle/
 /mods/*/.gradle/
 /build/
+/mods/neoforge1211/build/
 /mods/neoforge1211/*/build/
 /mods/common/core/starlark-runtime/build/
 /mods/common/core/starlark-runtime/.gradle/

@@ -1,3 +1,24 @@
+ext.repositoryDir = platformRoot.parentFile
+ext.platformMods = subprojects.findAll { it.projectDir.parentFile == new File(platformRoot, platformName) }
+
+def defaults = new Properties()
+new File(repositoryDir, "gradle.properties").withInputStream { defaults.load(it) }
+defaults.each { key, value ->
+    if (!key.startsWith("org.gradle.") && !project.hasProperty(key)) {
+        project.ext.set(key, value)
+    }
+}
+
+tasks.register("collectJars", Sync) {
+    platformMods.each { mod -> from(mod.tasks.named(archiveTask)) }
+    into layout.buildDirectory.dir("libs")
+}
+
+tasks.named("build") {
+    dependsOn "collectJars"
+    platformMods.each { dependsOn ":${it.name}:build" }
+}
+
 // Shared code can name Minecraft classes. Only loader adapters may use loader APIs.
 def boundaries = tasks.register("checkPlatformBoundaries") {
     group = "verification"
@@ -30,4 +51,7 @@ tasks.register("checkNamespaces", Exec) {
     commandLine "python3", "tests/architecture/namespaces.py", "--platform", platformName
 }
 
-tasks.named("check") { dependsOn boundaries, "checkNamespaces" }
+tasks.named("check") {
+    dependsOn boundaries, "checkNamespaces"
+    platformMods.each { dependsOn ":${it.name}:check" }
+}

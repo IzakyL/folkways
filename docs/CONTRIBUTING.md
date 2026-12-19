@@ -32,6 +32,8 @@ npm run setup    # downloads the fixtures pinned in blockwright.toml
 
 Rerun setup after changing [`blockwright.toml`](../blockwright.toml), and keep Gradle `--offline` after the first
 build. The root build gathers NeoForge jars in `build/libs/`. Each mod is a Gradle project under `mods/neoforge1211/`.
+You can also run `./gradlew --offline -p mods/neoforge1211 check collectJars` to use the same NeoForge build
+from its platform directory. This puts all five jars in `mods/neoforge1211/build/libs/`.
 
 CI runs on Linux x64. [Blockwright](https://github.com/IzakyL/blockwright) also supports Windows 11 x64 as a
 development candidate, where client tests need a logged-in desktop with an OpenGL-capable GPU. Say which platform you

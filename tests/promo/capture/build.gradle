@@ -6,4 +6,4 @@ plugins {
 
 ext.modId = "folkways_capture"
 ext.modName = "folkways-capture"
-apply from: rootProject.file("gradle/mod.gradle")
+apply from: new File(rootProject.repositoryDir, "gradle/mod.gradle")

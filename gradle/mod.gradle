@@ -1,36 +1,12 @@
 // What every Folkways mod project shares. A project sets modId and modName before applying this.
 
-group = project.maven_group
-// CI passes -Pversion_suffix=nightly.<sha> for master builds, so nightlies never share a release version.
-def versionSuffix = providers.gradleProperty("version_suffix").getOrElse("")
-version = versionSuffix ? "${project.mod_version}-${versionSuffix}" : project.mod_version
-
-base {
-    archivesName = "${project.modName}-neoforge-${project.minecraft_version}"
-}
+ext.loaderName = "neoforge"
+apply from: new File(rootProject.repositoryDir, "gradle/shared-mod.gradle")
+sourceSets.main.resources.srcDir new File(rootProject.platformRoot, "common/${project.name}/src/main/resources")
 
 repositories {
-    mavenCentral()
-    maven { url = "https://libraries.minecraft.net/" }
     maven { url = "https://maven.createmod.net" }
     maven { url = "https://maven.firstdark.dev/snapshots" }
-}
-
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(project.java_release.toInteger())
-    }
-    withSourcesJar()
-}
-
-def sharedSources = rootProject.file("mods/common/${project.name}/src")
-sourceSets {
-    main {
-        java.srcDir new File(sharedSources, "main/java")
-        resources.srcDir new File(sharedSources, "main/resources")
-    }
-    test.java.srcDir new File(sharedSources, "test/java")
-    test.resources.srcDir new File(sharedSources, "test/resources")
 }
 
 neoForge { version = project.neoforge_version }
@@ -45,7 +21,7 @@ if (project.modId != "folkways_core") {
     }
 }
 
-def modsManifest = rootProject.file(".blockwright/mods.json")
+def modsManifest = new File(rootProject.repositoryDir, ".blockwright/mods.json")
 def modPaths = modsManifest.isFile() ? new groovy.json.JsonSlurper().parse(modsManifest) : [:]
 ext.lib = { String name ->
     def paths = modPaths[name]
@@ -59,18 +35,6 @@ if (project.modId != "folkways_core") {
     dependencies {
         gametestImplementation sourceSets.main.output
     }
-}
-
-tasks.named("jar", Jar) {
-    from(rootProject.file("LICENSE")) {
-        into "META-INF"
-        rename { "LICENSE_folkways.txt" }
-    }
-}
-
-tasks.withType(JavaCompile).configureEach {
-    options.encoding = "UTF-8"
-    options.release = project.java_release.toInteger()
 }
 
 def expanded = [

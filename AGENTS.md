@@ -9,7 +9,8 @@ Each mod has one shared directory, `mods/common/<module>/`, and two platform dir
 `mods/neoforge1211/<module>/` and `mods/forge1201/<module>/`. Keep shared Java compatible with Java 17.
 Use Minecraft types and APIs available on both versions, with platform adapters for differences.
 Both builds compile the shared sources. After setup, check shared changes with `./gradlew --offline check`
-and `./gradlew --offline -p mods/forge1201 check`.
+and `./gradlew --offline -p mods/forge1201 check`. The root command uses the same NeoForge build as
+`./gradlew --offline -p mods/neoforge1211 check`. Keep shared module and build rules in `gradle/`.
 
 Write shared Playwright scenarios in `tests/e2e` and keep platform-specific probes in `tests/platforms`.
 GameTests and their resources live in `tests/gametest/<suite>/`, with shared fixtures in `tests/gametest/fixtures/`.

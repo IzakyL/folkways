@@ -1,0 +1,7 @@
+// Both loaders ship the same modules and bundle the same interpreter.
+["core", "vanilla", "airline", "assistant", "talk"].each { name ->
+    include ":$name"
+    project(":$name").projectDir = new File(platformDirectory, name)
+}
+include ":starlarkRuntime"
+project(":starlarkRuntime").projectDir = new File(platformDirectory.parentFile, "common/core/starlark-runtime")

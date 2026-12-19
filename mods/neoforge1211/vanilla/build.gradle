@@ -6,9 +6,9 @@ plugins {
 
 ext.modId = "folkways_vanilla"
 ext.modName = "folkways-vanilla"
-apply from: rootProject.file("gradle/mod.gradle")
+apply from: new File(rootProject.repositoryDir, "gradle/mod.gradle")
 evaluationDependsOn(":core")
-apply from: rootProject.file("gradle/core-gametests.gradle")
+apply from: new File(rootProject.repositoryDir, "gradle/core-gametests.gradle")
 
 // These fixtures access package-private Vanilla types and load with Vanilla.
 sourceSets { vanillaGameTestFixtures }
@@ -51,7 +51,7 @@ dependencies {
 
 // Main and test resources share one mod pack; an overlapping test tag must retain the shipped entries.
 tasks.named("processGametestResources") {
-    def forage = rootProject.file("mods/common/vanilla/src/main/resources/data/folkways_vanilla/tags/block/forage.json")
+    def forage = new File(rootProject.repositoryDir, "mods/common/vanilla/src/main/resources/data/folkways_vanilla/tags/block/forage.json")
     def extraForage = sourceSets.gametest.resources.sourceDirectories.singleFile
         .toPath().resolve("data/folkways_vanilla/tags/block/forage.json").toFile()
     inputs.file(forage)
@@ -100,7 +100,7 @@ dependencies {
 }
 
 tasks.named("processSaveUpgradeTestResources") {
-    from(rootProject.file("mods/common/core/src/main/resources/data/folkways_core/structure/empty.nbt")) {
+    from(new File(rootProject.repositoryDir, "mods/common/core/src/main/resources/data/folkways_core/structure/empty.nbt")) {
         into "data/folkways_save_upgrade/structure"
     }
 }

@@ -28,6 +28,8 @@ npm run setup    # 下载 blockwright.toml 锁定的测试模组
 
 修改 [`blockwright.toml`](../blockwright.toml) 后重新执行 setup；第一次构建之后，Gradle 一律使用 `--offline`。
 根构建将 NeoForge 的模组 jar 汇总到 `build/libs/`。每个模组是 `mods/neoforge1211/` 下的一个 Gradle 子项目。
+也可以运行 `./gradlew --offline -p mods/neoforge1211 check collectJars`，从平台目录执行同一套 NeoForge 构建。
+这时五个 jar 输出到 `mods/neoforge1211/build/libs/`。
 
 CI 运行在 Linux x64 上。[Blockwright](https://github.com/IzakyL/blockwright) 也把 Windows 11 x64 作为候选开发平台，
 在那里跑客户端测试需要已登录的桌面和支持 OpenGL 的 GPU。请注明测试所用平台。
