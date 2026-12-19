@@ -31,9 +31,15 @@ path = "mods/fabric1211/build/libs/folkways-talk-fabric-1.21.1-*.jar"
 url = "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.116.19+1.21.1/fabric-api-0.116.19+1.21.1.jar"
 sha512 = "f63299c1af20f56938b34cfdd800dceb867906cd02c4c9ff05181c5f2bf4b4511febe4e0ff47541ed22684db560974b4de93952c11cc5ea77165a7c614f26b82"
 
-[mods.ldlib2]
-url = "https://cdn.modrinth.com/data/1vCQ2hBw/versions/PPVMboRM/ldlib2-fabric-1.21.1-2.2.46.a.jar"
-sha512 = "6370b12440ffd3c1e714e14e73af79ef1b0edbebf87436342a9192d52f745b5d4bd802a21fb69d9eac1863d5df69878a61e321d58fae50b4092a60b1996c6dcc"
+[mods.elementa]
+url = "https://repo.essential.gg/repository/maven-public/gg/essential/elementa/787/elementa-787.jar"
+sha512 = "2e7b4c51cc684b51db78361458fee3eaf0616b80a1190ec6fd4d912d7f991d1d633de48bd39966df694b1b4258012eeee7f10d88253feafb84449552d743b5a0"
+target = ["client"]
+
+[mods.universalcraft]
+url = "https://repo.essential.gg/repository/maven-public/gg/essential/universalcraft-1.21-fabric/555/universalcraft-1.21-fabric-555.jar"
+sha512 = "0c879da172ce0948a0c39e42a81b959bdf0d468eb09f34fe70a94cbac6482e8a68ecc16e7fdcd199c733ae06b70ce1cb03206fd918feadd5494034d3ac298748"
+target = ["client"]
 
 [mods.fabric_language_kotlin]
 url = "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar"

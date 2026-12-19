@@ -37,7 +37,11 @@
     "fabricloader": ">=${loader}",
     "minecraft": "${minecraft}",
     "java": ">=${javaVersion}",
-    "fabric-api": "*",
-    "ldlib2": "*"
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "elementa": ">=787",
+    "universalcraft": ">=555",
+    "fabric-language-kotlin": "*"
   }
 }

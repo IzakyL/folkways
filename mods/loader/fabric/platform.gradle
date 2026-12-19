@@ -77,6 +77,7 @@ configure(platformMods) { mod ->
             platformOverrides.add("io/github/izakyl/folkways/vanilla/farming/CropRules.java")
         }
     }
+    apply from: rootProject.file("../loader/fabric/ui.gradle")
     apply from: rootProject.file("../../gradle/shared-mod.gradle")
     apply from: rootProject.file("../loader/fabric/metadata.gradle")
 
@@ -118,7 +119,7 @@ configure(platformMods) { mod ->
     if (manifest.isFile()) {
         def mods = new groovy.json.JsonSlurper().parse(manifest)
         mods.each { id, paths ->
-            if (minecraft_version == "1.20.1" && id in ["chiselsandbits", "fabric_language_kotlin"]) {
+            if (id == "fabric_language_kotlin" || (minecraft_version == "1.20.1" && id == "chiselsandbits")) {
                 mod.dependencies.add("compileOnly", zipTree(mod.files(paths).singleFile).matching {
                     include "META-INF/jars/lz4-pure-java-*.jar", "META-INF/jars/kotlin-stdlib-*.jar"
                 })
@@ -134,9 +135,9 @@ configure(platformMods) { mod ->
             } else if (minecraft_version == "1.20.1" && id == "geckolib") {
                 mod.ext.geckolibBundle = mod.files(paths)
                 mod.apply from: rootProject.file("../loader/fabric/geckolib.gradle")
-            } else if (!modern && id == "ldlib2") {
-                mod.ext.ldlibBundle = mod.files(paths)
-                mod.apply from: rootProject.file("../loader/fabric/ldlib.gradle")
+            } else if (id == "elementa") {
+                // Elementa is game-independent. UniversalCraft below must follow the game's mappings.
+                mod.dependencies.add("compileOnly", mod.files(paths))
             } else if (id != "fabric_api" && id != "fabric_language_kotlin" && !id.startsWith("folkways_")) {
                 mod.dependencies.add(remap ? "modCompileOnly" : "compileOnly", mod.files(paths))
             }
