@@ -109,11 +109,11 @@ public final class TomsIntegration {
             if (!(member instanceof BlockInventoryAccess block)) {
                 return Optional.of(NativeCells.refused(home, "unmapped"));
             }
-            var cache = ((TomsInventoryAccessor) block).folkways$inventory();
-            if (cache == null || cache.level() != level) {
+            var posInNetwork = ((TomsInventoryAccessor) block).folkways$position(level);
+            if (posInNetwork == null) {
                 return Optional.of(NativeCells.refused(home, "remote"));
             }
-            members.add(WorldPos.of(level, cache.pos()));
+            members.add(WorldPos.of(level, posInNetwork));
         }
         return Optional.of(new ProxyPort(home, members, !members.isEmpty()));
     }

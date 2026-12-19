@@ -9,6 +9,7 @@ public final class FabricStorage {
 
     public static void install() {
         install("accessories");
+        install("toms_storage");
         install("sophisticatedstorage");
         install("sophisticatedbackpacks");
         install("storagedrawers");

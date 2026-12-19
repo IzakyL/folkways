@@ -8,6 +8,7 @@
   "entrypoints": {
     "client": ["io.github.izakyl.folkways.vanilla.person.PersonClient"],
     "folkways": [
+      "io.github.izakyl.folkways.vanilla.toms.TomsOrdersPlugin",
       "io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod"
     ]
   },

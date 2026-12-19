@@ -7,6 +7,7 @@
   "accessWidener": "folkways.accesswidener",
   "environment": "*",
   "entrypoints": {
+    "folkways_toms_storage": ["io.github.izakyl.folkways.core.shell.toms.TomsIntegration::install"],
     "client": [
       "io.github.izakyl.folkways.core.front.client.ClientEvents",
       "io.github.izakyl.folkways.core.world.client.RoomsClient",

@@ -58,7 +58,7 @@ final class TomsOrdersClient {
     }
 
     static void install() {
-        TerminalGrid.install();
+        TerminalEvents.install();
     }
 
     static void ask(TomsOrderNetwork.Action action) {
@@ -103,10 +103,10 @@ final class TomsOrdersClient {
         var screen = current.terminal;
         var listeners = (List<GuiEventListener>) screen.children();
         int column = Integer.MAX_VALUE;
-        int below = screen.getGuiTop() + 5 - BUTTON;
+        int below = TerminalEvents.top(screen) + 5 - BUTTON;
         for (GuiEventListener listener : listeners) {
             if (listener instanceof AbstractWidget widget && widget != toggle && widget != requests && widget.visible
-                    && widget.getWidth() == 16 && widget.getHeight() == 16 && widget.getX() < screen.getGuiLeft()) {
+                    && widget.getWidth() == 16 && widget.getHeight() == 16 && widget.getX() < TerminalEvents.left(screen)) {
                 if (widget.getX() < column) {
                     column = widget.getX();
                     below = widget.getY();
@@ -116,13 +116,13 @@ final class TomsOrdersClient {
             }
         }
         if (column == Integer.MAX_VALUE) {
-            column = screen.getGuiLeft() - BUTTON;
+            column = TerminalEvents.left(screen) - BUTTON;
         }
         int y = below + BUTTON;
         for (TomsLook.IconButton button : buttons()) {
-            if (y + BUTTON > screen.getGuiTop() + screen.getYSize()) {
+            if (y + BUTTON > TerminalEvents.top(screen) + TerminalEvents.height(screen)) {
                 column -= BUTTON;
-                y = screen.getGuiTop() + 5;
+                y = TerminalEvents.top(screen) + 5;
             }
             button.setPosition(column, y);
             button.visible = open;
@@ -180,29 +180,28 @@ final class TomsOrdersClient {
 
     // The terminal answers clicks on its grid itself, so ours are taken first: the buttons, and a left or middle click
     // on a count-0 entry the colony can make while nothing is carried. Anything else goes on to the terminal.
-    static void pressed(Screen screen, double x, double y, int key, Runnable cancel) {
+    static boolean pressed(Screen screen, double x, double y, int key) {
         if (grid == null || screen != grid.terminal || !open) {
-            return;
+            return false;
         }
         for (TomsLook.IconButton button : buttons()) {
             if (key == 0 && button.visible && button.isMouseOver(x, y)) {
                 button.playDownSound(Minecraft.getInstance().getSoundManager());
                 button.onPress();
-                cancel.run();
-                return;
+                return true;
             }
         }
         if (!showMade || key != 0 && key != 2
                 || !grid.menu.getCarried().isEmpty()) {
-            return;
+            return false;
         }
         var slot = grid.slotAt(x, y);
         if (slot == null || slot.stack == null || slot.stack.getQuantity() != 0
                 || !made.contains(slot.stack.getStack().getItem())) {
-            return;
+            return false;
         }
-        cancel.run();
         TomsOrderScreen.open(grid.terminal, slot.stack.getStack().getItem());
+        return true;
     }
 
     // Before the terminal's own tick filters and sorts its list, after the packets that may have replaced it.

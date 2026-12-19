@@ -2,7 +2,7 @@ package io.github.izakyl.folkways.core.shell.mixin.toms;
 
 import com.tom.storagemod.tile.AbstractInventoryCableConnectorBlockEntity;
 import com.tom.storagemod.tile.InventoryConnectorBlockEntity;
-import io.github.izakyl.folkways.core.shell.toms.TomsIntegration;
+import io.github.izakyl.folkways.core.shell.toms.TomsStorage;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.common.capabilities.Capability;
@@ -22,7 +22,7 @@ abstract class TomsMembersMixin {
     private <T> LazyOptional<T> folkways$member(BlockEntity block, Capability<T> capability, Direction side) {
         LazyOptional<T> handler = block.getCapability(capability, side);
         if (capability == ForgeCapabilities.ITEM_HANDLER && handler.isPresent()) {
-            TomsIntegration.remember(handler, block);
+            TomsStorage.remember(handler, block);
         }
         return handler;
     }

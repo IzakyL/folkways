@@ -5,34 +5,20 @@ import com.tom.storagemod.gui.StorageTerminalMenu;
 import com.tom.storagemod.tile.InventoryCableConnectorBlockEntity;
 import com.tom.storagemod.tile.InventoryConnectorBlockEntity;
 import com.tom.storagemod.tile.StorageTerminalBlockEntity;
-import com.tom.storagemod.util.FilteredInventoryHandler;
-import com.tom.storagemod.util.IProxy;
-import com.tom.storagemod.util.InfoHandler;
-import com.tom.storagemod.util.MultiItemHandler;
 import io.github.izakyl.folkways.core.facility.api.Ports;
 import io.github.izakyl.folkways.core.facility.api.control.ItemPort;
 import io.github.izakyl.folkways.core.shell.mixin.toms.TomsMenuAccessor;
 import io.github.izakyl.folkways.core.shell.storage.NativeCells;
-import io.github.izakyl.folkways.core.shell.storage.ProxyPort;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
-import java.lang.ref.WeakReference;
-import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.items.IItemHandler;
 
 public final class TomsIntegration {
 
@@ -81,14 +67,13 @@ public final class TomsIntegration {
             return Optional.of(NativeCells.refused(home, "filtered"));
         }
         var entity = level.getBlockEntity(pos);
-        IItemHandler access;
         if (entity instanceof InventoryConnectorBlockEntity connector) {
-            access = connector.getInventory().orElse(null);
+            return TomsStorage.connector(level, home, connector);
         } else if (entity instanceof InventoryCableConnectorBlockEntity cable) {
             if (cable.isRemote() || cable.getBeaconLevel() > 0) {
                 return Optional.of(NativeCells.refused(home, "remote"));
             }
-            access = cable.getCapability(ForgeCapabilities.ITEM_HANDLER).orElse(null);
+            return TomsStorage.attached(level, home, cable, null);
         } else if (entity instanceof StorageTerminalBlockEntity terminal) {
             // The terminal refreshes its item cache only while someone has the menu open.
             // Probe the same facing capability so residents can also work at a closed terminal.
@@ -104,67 +89,8 @@ public final class TomsIntegration {
                     && (cable.isRemote() || cable.getBeaconLevel() > 0)) {
                 return Optional.of(NativeCells.refused(home, "remote"));
             }
-            access = target == null ? null
-                : target.getCapability(ForgeCapabilities.ITEM_HANDLER, facing.getOpposite()).orElse(null);
-        } else {
-            return Optional.empty();
+            return TomsStorage.attached(level, home, target, facing.getOpposite());
         }
-        access = IProxy.resolve(access);
-        if (access instanceof FilteredInventoryHandler) {
-            return Optional.of(NativeCells.refused(home, "filtered"));
-        }
-        if (!(access instanceof MultiItemHandler merged)) {
-            return Optional.of(NativeCells.refused(home, "disconnected"));
-        }
-        List<WorldPos> members = new ArrayList<>();
-        String refusal = collect(level, merged, members, new HashSet<>());
-        return Optional.of(refusal == null ? new ProxyPort(home, members, !members.isEmpty())
-            : NativeCells.refused(home, refusal));
-    }
-
-    // Both sides must be weak since a block entity usually owns its capability.
-    private static final Map<LazyOptional<?>, WeakReference<BlockEntity>> OWNERS = new WeakHashMap<>();
-
-    public static synchronized void remember(LazyOptional<?> handler, BlockEntity block) {
-        if (block.getLevel() instanceof ServerLevel) {
-            OWNERS.put(handler, new WeakReference<>(block));
-        }
-    }
-
-    private static synchronized String collect(ServerLevel level, MultiItemHandler network, List<WorldPos> members,
-                                               Set<MultiItemHandler> seen) {
-        if (!seen.add(network)) {
-            return null;
-        }
-        for (var handle : network.getHandlers()) {
-            if (handle == InfoHandler.INSTANCE) {
-                continue;
-            }
-            IItemHandler handler = handle.orElse(null);
-            if (handler == null) {
-                return "disconnected";
-            }
-            handler = IProxy.resolve(handler);
-            if (handler instanceof FilteredInventoryHandler) {
-                return "filtered";
-            }
-            if (handler instanceof MultiItemHandler next) {
-                String refusal = collect(level, next, members, seen);
-                if (refusal != null) {
-                    return refusal;
-                }
-                continue;
-            }
-            var reference = OWNERS.get(handle);
-            BlockEntity block = reference == null ? null : reference.get();
-            if (block == null || block.isRemoved()) {
-                return "unmapped";
-            }
-            if (block.getLevel() != level) {
-                return "remote";
-            }
-            members.add(WorldPos.of(level, block.getBlockPos()));
-        }
-        return null;
+        return Optional.empty();
     }
 }
