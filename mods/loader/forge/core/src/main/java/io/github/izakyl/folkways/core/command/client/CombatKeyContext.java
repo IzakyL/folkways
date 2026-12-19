@@ -1,19 +1,24 @@
 package io.github.izakyl.folkways.core.command.client;
 
-import io.github.izakyl.folkways.core.command.combat.ui.CombatContent;
-import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
-import io.github.izakyl.folkways.core.front.client.Overhead;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
 import net.minecraftforge.client.settings.IKeyConflictContext;
 
 /** Facility keys conflict with command keys and other slots in the same camera mode. */
 enum CombatKeyContext implements IKeyConflictContext {
     COMMAND, WASD, GRID;
 
+    KeyMapping bind(String name, int key, String category) {
+        return new KeyMapping(name, this, InputConstants.Type.KEYSYM.getOrCreate(key), category);
+    }
+
+    static boolean active(KeyMapping mapping) {
+        return mapping.isConflictContextAndModifierActive();
+    }
+
     @Override
     public boolean isActive() {
-        return Overhead.activeScreen()
-            && OverheadTools.selected().filter(tool -> tool.id().equals(CombatContent.ID)).isPresent()
-            && (this == COMMAND || Overhead.edgeScroll() == (this == GRID));
+        return CombatKeys.active(this);
     }
 
     @Override

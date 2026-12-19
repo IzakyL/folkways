@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "io.github.izakyl.folkways.core.command.client.mixin",
+  "compatibilityLevel": "JAVA_${javaVersion}",
+  "client": ["CombatInputMixin", "CombatKeyMixin", "ScreenChildren"],
+  "injectors": { "defaultRequire": 1 }
+}

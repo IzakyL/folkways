@@ -1,17 +1,19 @@
 package io.github.izakyl.folkways.core.combat.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import java.util.List;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.common.Tags;
 
 final class WeaponItems {
     private WeaponItems() {
     }
 
     static ItemSpec melee() {
-        return ItemSpec.of(Tags.Items.MELEE_WEAPON_TOOLS);
+        return ItemSpec.of(TagKey.create(Registries.ITEM, PlatformIds.of("c", "tools/melee_weapon")));
     }
 
     static List<ItemStack> charged(ItemStack weapon) {

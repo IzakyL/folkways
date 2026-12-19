@@ -102,7 +102,7 @@ record KeyGlyph(Kind kind, String name) {
         if (mapping == null) {
             return cap("?");
         }
-        InputConstants.Key key = mapping.getKey();
+        InputConstants.Key key = InputConstants.getKey(mapping.saveString());
         if (key.getType() == InputConstants.Type.MOUSE) {
             switch (key.getValue()) {
                 case InputConstants.MOUSE_BUTTON_LEFT:

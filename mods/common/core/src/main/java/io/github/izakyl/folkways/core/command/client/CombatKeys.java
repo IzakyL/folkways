@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.command.client;
 
-import com.mojang.blaze3d.platform.InputConstants;
+import io.github.izakyl.folkways.core.command.combat.ui.CombatContent;
+import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
 import io.github.izakyl.folkways.core.front.client.Overhead;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -79,17 +80,22 @@ public final class CombatKeys {
         return slot >= 0 ? slot : FACILITY_GRID.indexOf(mapping);
     }
 
+    static boolean active(CombatKeyContext context) {
+        return Overhead.activeScreen()
+            && OverheadTools.selected().filter(tool -> tool.id().equals(CombatContent.ID)).isPresent()
+            && (context == CombatKeyContext.COMMAND || Overhead.edgeScroll() == (context == CombatKeyContext.GRID));
+    }
+
     private static List<KeyMapping> slots(String prefix, CombatKeyContext context, int... keys) {
         List<KeyMapping> slots = new java.util.ArrayList<>();
         for (int slot = 0; slot < keys.length; slot++) {
-            slots.add(new KeyMapping("key.folkways.rts." + prefix + (slot + 1), context,
-                InputConstants.Type.KEYSYM.getOrCreate(keys[slot]), "key.categories.folkways_core.rts"));
+            slots.add(context.bind("key.folkways.rts." + prefix + (slot + 1), keys[slot], "key.categories.folkways_core.rts"));
         }
         return List.copyOf(slots);
     }
 
     private static KeyMapping mapping(String command, int key) {
-        return new KeyMapping("key.folkways.rts." + command, CombatKeyContext.COMMAND, InputConstants.Type.KEYSYM.getOrCreate(key),
+        return CombatKeyContext.COMMAND.bind("key.folkways.rts." + command, key,
             "key.categories.folkways_core.rts");
     }
 }

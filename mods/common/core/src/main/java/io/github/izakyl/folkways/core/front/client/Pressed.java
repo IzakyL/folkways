@@ -59,7 +59,7 @@ final class Pressed {
 
     /** Whether a key is held down now, with no tap left lit: what is steered by holding it. */
     static boolean held(KeyMapping mapping) {
-        InputConstants.Key key = mapping.getKey();
+        InputConstants.Key key = InputConstants.getKey(mapping.saveString());
         return switch (key.getType()) {
             case MOUSE -> BUTTONS.contains(key.getValue());
             case KEYSYM -> KEYS.contains(key.getValue())
@@ -72,7 +72,7 @@ final class Pressed {
         if (mapping == null) {
             return false;
         }
-        InputConstants.Key key = mapping.getKey();
+        InputConstants.Key key = InputConstants.getKey(mapping.saveString());
         return switch (key.getType()) {
             case MOUSE -> button(key.getValue());
             case KEYSYM -> key(key.getValue());

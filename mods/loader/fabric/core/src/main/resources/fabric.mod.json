@@ -6,11 +6,21 @@
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
+    "client": [
+      "io.github.izakyl.folkways.core.command.client.RtsClient"
+    ],
+    "emi": [
+      "io.github.izakyl.folkways.core.front.client.FolkwaysEmiPlugin"
+    ],
+    "jei_mod_plugin": [
+      "io.github.izakyl.folkways.core.front.client.FolkwaysJeiPlugin"
+    ],
     "main": [
       "io.github.izakyl.folkways.core.FolkwaysCoreMod"
     ]
   },
   "mixins": [
+    "folkways-combat-fabric.mixins.json",
     "folkways-fabric.mixins.json"
   ],
   "depends": {

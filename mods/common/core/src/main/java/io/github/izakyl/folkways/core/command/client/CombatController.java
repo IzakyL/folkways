@@ -960,7 +960,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     public boolean mouseClicked(double x, double y, int button) {
         if (unmodified()) {
             for (KeyMapping mapping : CombatKeys.ALL) {
-                if (mapping.matchesMouse(button) && mapping.isConflictContextAndModifierActive()) {
+                if (mapping.matchesMouse(button) && CombatKeyContext.active(mapping)) {
                     command(mapping);
                     return true;
                 }
@@ -1207,6 +1207,9 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
 
     @Override
     public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
+        if (window.attachedTo(Minecraft.getInstance().screen) && window.dragged(x, y, button, dx, dy)) {
+            return true;
+        }
         if (button != InputConstants.MOUSE_BUTTON_LEFT || !dragging) {
             return false;
         }
@@ -1325,7 +1328,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         if (unmodified() && (modifiers & (GLFW.GLFW_MOD_SHIFT | GLFW.GLFW_MOD_CONTROL
             | GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SUPER)) == 0) {
             for (KeyMapping mapping : CombatKeys.ALL) {
-                if (mapping.matches(keyCode, scanCode) && mapping.isConflictContextAndModifierActive()) {
+                if (mapping.matches(keyCode, scanCode) && CombatKeyContext.active(mapping)) {
                     // A facility slot is only a key while a facility is selected: otherwise, in edge-scroll mode, W and
                     // the rest stay plain keys.
                     if (CombatKeys.facilitySlot(mapping) >= 0 && facilities.isEmpty()) {
