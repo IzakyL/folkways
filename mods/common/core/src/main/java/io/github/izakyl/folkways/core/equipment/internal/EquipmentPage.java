@@ -413,7 +413,7 @@ public final class EquipmentPage implements Draw {
     }
 
     private static List<ResourceLocation> kinds(CompoundTag row) {
-        return row.getList("kinds", Tag.TAG_STRING).stream().map(Tag::getAsString).map(ResourceLocation::parse)
+        return row.getList("kinds", Tag.TAG_STRING).stream().map(Tag::getAsString).map(PlatformIds::parse)
             .toList();
     }
 
