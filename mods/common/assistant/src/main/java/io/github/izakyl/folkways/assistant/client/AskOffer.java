@@ -27,7 +27,7 @@ final class AskOffer {
     }
 
     static void register() {
-        BoxOffers.register(new BoxOffers.Offer(ID, TOKEN, ResourceLocation.withDefaultNamespace("writable_book"),
+        BoxOffers.register(new BoxOffers.Offer(ID, TOKEN, PlatformIds.vanilla("writable_book"),
                 BoxOffers.acting(AskOffer::take)).in(Category.INSPECTOR).marked(AssistantClient.ICON));
     }
 

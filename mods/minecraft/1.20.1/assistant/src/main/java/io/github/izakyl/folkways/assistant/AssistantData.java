@@ -14,7 +14,7 @@ public final class AssistantData {
     }
 
     public static String language(ServerPlayer player) {
-        return player.getLanguage();
+        return PlayerLanguage.of(player);
     }
 
     public static String toJson(Component text, HolderLookup.Provider registries) {

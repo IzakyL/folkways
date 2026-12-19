@@ -661,10 +661,14 @@ public final class Probe {
         }
     }
 
+    boolean ticks(ServerLevel level, ChunkPos chunk) {
+        return ticketed && sandbox == level && held.contains(chunk);
+    }
+
     private void load() {
         if (!ticketed) {
             for (ChunkPos chunk : held) {
-                sandbox.getChunkSource().addRegionTicket(Sandbox.TICKET, chunk, 2, chunk, true);
+                SandboxPlatform.hold(sandbox, chunk);
             }
             ticketed = true;
             for (ChunkPos chunk : swept) {
@@ -1146,7 +1150,7 @@ public final class Probe {
         } finally {
             if (ticketed) {
                 for (ChunkPos chunk : held) {
-                    sandbox.getChunkSource().removeRegionTicket(Sandbox.TICKET, chunk, 2, chunk, true);
+                    SandboxPlatform.release(sandbox, chunk);
                 }
                 ticketed = false;
             }

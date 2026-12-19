@@ -70,6 +70,10 @@ public final class Sandbox {
         return Optional.ofNullable(server.getLevel(LEVEL));
     }
 
+    public static boolean ticks(ServerLevel level, ChunkPos chunk) {
+        return active != null && active.ticks(level, chunk);
+    }
+
     public static boolean is(Level level) {
         return level.dimension().equals(LEVEL);
     }

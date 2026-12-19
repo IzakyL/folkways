@@ -645,7 +645,7 @@ final class AssistantPanel {
             head.addChildren(fold);
             if (open) {
                 Label source = Rows.text(Component.literal(script).withStyle(style -> style.withFont(
-                        ResourceLocation.withDefaultNamespace("uniform"))));
+                        PlatformIds.vanilla("uniform"))));
                 run.addChildren(new UIElement().layout(layout -> layout.widthPercent(100).flexShrink(0))
                         .addClass("folkways_assistant_code").addChildren(source));
             }

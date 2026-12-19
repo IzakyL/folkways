@@ -42,6 +42,14 @@ public final class SandboxPlatform {
     private SandboxPlatform() {
     }
 
+    static void hold(ServerLevel level, ChunkPos chunk) {
+        level.getChunkSource().addRegionTicket(Sandbox.TICKET, chunk, 2, chunk, true);
+    }
+
+    static void release(ServerLevel level, ChunkPos chunk) {
+        level.getChunkSource().removeRegionTicket(Sandbox.TICKET, chunk, 2, chunk, true);
+    }
+
     static LevelStorageSource.LevelStorageAccess storage(MinecraftServer server) {
         return ObfuscationReflectionHelper.getPrivateValue(
             MinecraftServer.class, server, "f_129744_");
