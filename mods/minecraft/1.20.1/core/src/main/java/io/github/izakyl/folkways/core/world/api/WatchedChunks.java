@@ -14,7 +14,7 @@ public final class WatchedChunks {
     }
 
     static LevelChunk full(ChunkHolder holder) {
-        LevelChunk loading = ((Loading) holder).folkways$loading();
+        LevelChunk loading = holder instanceof Loading source ? source.folkways$loading() : null;
         if (loading != null) {
             return loading;
         }

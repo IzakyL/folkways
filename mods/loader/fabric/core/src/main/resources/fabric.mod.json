@@ -21,6 +21,7 @@
   },
   "mixins": [
     "folkways-combat-fabric.mixins.json",
+    "folkways-world-fabric.mixins.json",
     "folkways-fabric.mixins.json"
   ],
   "depends": {

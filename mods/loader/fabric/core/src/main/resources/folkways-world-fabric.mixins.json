@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "package": "io.github.izakyl.folkways.core.mixin",
+  "compatibilityLevel": "JAVA_${javaVersion}",
+  "mixins": [
+    "BlockStateInterestMixin",
+    "BlockWatchSectionMixin",
+    "BlockWatchChunkMixin",
+    "BlockWatchChunkCacheMixin",
+    "LevelMixin",
+    "ResidentTickMixin"${rawHooks}
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

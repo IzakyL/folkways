@@ -88,6 +88,8 @@ configure(platformMods) { mod ->
     processResources {
         def metadata = [version: project.version, minecraft: project.minecraft_version,
                         loader: loaderVersion, javaVersion: project.java_release]
+        // Modern versions replaced raw CompoundTag entity I/O with ValueInput and ValueOutput.
+        metadata.rawHooks = modern ? "" : ', "EntityUpgradeMixin", "BlockEntityUpgradeMixin"'
         inputs.properties(metadata)
         filesMatching(["fabric.mod.json", "folkways*fabric.mixins.json"]) {
             expand metadata

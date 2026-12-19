@@ -16,10 +16,13 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import org.slf4j.LoggerFactory;
 
 public final class FolkwaysAttachments implements Bodies.StateSource {
+    private static final String BODY_MARKER = "folkways_core:body";
     private static final AttachmentType<CompoundTag> PLAYER_DATA = AttachmentRegistry.createPersistent(
         PlatformIds.of("folkways_core", "player_data"), CompoundTag.CODEC);
     private static final AttachmentType<Stores> RESIDENT = AttachmentRegistry.createPersistent(
@@ -41,6 +44,25 @@ public final class FolkwaysAttachments implements Bodies.StateSource {
 
     public static CompoundTag persistent(Entity entity) {
         return entity.getAttachedOrCreate(PLAYER_DATA, CompoundTag::new);
+    }
+
+    // The marker lets a lost attachment be distinguished from a fresh summon.
+    public static void saving(Entity entity, CompoundTag raw) {
+        if (entity instanceof Body || entity.hasAttached(RESIDENT)) {
+            assign(entity);
+            raw.putBoolean(BODY_MARKER, true);
+        }
+    }
+
+    public static void loading(Entity entity, CompoundTag raw) {
+        if (!raw.contains(BODY_MARKER)) {
+            return;
+        }
+        var data = raw.getCompound("fabric:attachments").getCompound("folkways_core:resident");
+        if (!data.contains("State", Tag.TAG_COMPOUND) || !data.contains("Licences", Tag.TAG_COMPOUND)) {
+            LoggerFactory.getLogger("folkways-persist").error(
+                "Missing resident state or licences for {} ({})", entity.getUUID(), entity.getType());
+        }
     }
 
     private static Stores existing(Entity entity) {
