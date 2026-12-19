@@ -79,7 +79,48 @@ if (fabricPages) {
     tasks.named("sourcesJar") { dependsOn adapted }
     tasks.named("compileTestJava") { dependsOn adapted }
 }
+// The two modern Fabric ports share the 26.1.2 renderers. GeckoLib moved
+// packages at 26.1 and moved replacement renderers again at 26.4.
+def rendererSources = new File(mods, "minecraft/26.1.2/vanilla/src")
+def renderers = layout.buildDirectory.dir("generated/fabricRenderers").get().asFile
+if (project.name == "vanilla" && loader == "fabric" && rootProject.inheritFabric) {
+    def prepare = tasks.register("prepareFabricRenderers", Sync) {
+        inputs.file(rootProject.file("../../gradle/shared-mod.gradle"))
+        inputs.property("minecraft", game)
+        from(rendererSources) {
+            include "*/java/**/*.java"
+            filteringCharset = "UTF-8"
+            filter { line ->
+                if (game == "1.21.11") {
+                    return line.replace("com.geckolib.", "software.bernie.geckolib.")
+                        .replace("renderer.state.level.CameraRenderState", "renderer.state.CameraRenderState")
+                        .replace('((RodTransform) first).folkways$applyTransform(pose.last());',
+                            'first.transform.apply(rod.displayContext.leftHand(), pose.last());')
+                }
+                line.replace("com.geckolib.renderer.GeoReplacedEntityRenderer",
+                    "com.geckolib.renderer.replacing.GeoReplacedEntityRenderer")
+                    .replace("resident.swinging", "resident.isSwinging()")
+                    .replace("state.attackTime", "state.swingAnimation")
+                    .replace("Frustum frustum, double x, double y, double z)",
+                        "Frustum frustum, double x, double y, double z, float partialTick)")
+                    .replace("shouldRender(resident, frustum, x, y, z)",
+                        "shouldRender(resident, frustum, x, y, z, partialTick)")
+                    .replace("pose.mulPose(camera.orientation)", "pose.rotate(camera.orientation)")
+                    .replaceAll(/pose\.mulPose\((Axis\.[XY]P)\.rotationDegrees\((-?\d+)\)\)/, 'pose.rotateDegrees($1, $2)')
+                    .replace("minecraft.getBlockModelResolver()",
+                        "new net.minecraft.client.renderer.block.BlockModelResolver(minecraft.getModelManager())")
+            }
+        }
+        into renderers
+    }
+    roots[roots.indexOf(rendererSources)] = renderers
+    tasks.named("sourcesJar") { dependsOn prepare }
+    tasks.named("compileTestJava") { dependsOn prepare }
+}
 def originalRoot = { root ->
+    if (root.toPath().startsWith(renderers.toPath())) {
+        return new File(rendererSources, renderers.toPath().relativize(root.toPath()).toString())
+    }
     if (root == fabricPages) root = shared
     if (mapped && root.toPath().startsWith(base.toPath())) {
         return new File(mods, base.toPath().relativize(root.toPath()).toString())
@@ -136,6 +177,7 @@ def verifySources = tasks.register("checkModuleSources") {
     group = "verification"
     if (mapped) dependsOn rootProject.prepareMappedSources
     if (fabricPages) dependsOn "prepareFabricPages"
+    if (roots.contains(renderers)) dependsOn "prepareFabricRenderers"
     doLast {
         def overrides = project.ext.has("platformOverrides") ? project.platformOverrides as Set : [] as Set
         def verifyInputs = { sourceSet, compiler, allowed ->

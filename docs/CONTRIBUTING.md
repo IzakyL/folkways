@@ -90,8 +90,8 @@ Without a project flag the run includes all seven targets.
 Keep separate worlds. Fabric 26.4.1 needs Vulkan.
 
 After accepting the Minecraft EULA, run `xvfb-run -a npm run test:e2e -- --project=neoforge1211` on headless
-Linux. Use `--project=forge1201` for Forge. For NeoForge 26.1.2, install GeckoLib 5 on both
-sides if using it for resident models.
+Linux. Use `--project=forge1201` for Forge. When using GeckoLib 5 for resident models on NeoForge 26.1.2,
+Fabric 1.21.11 or Fabric 26.4.1, install it on both sides.
 Run the timber well and colony founding checks together with this command.
 
 ```sh

@@ -1,5 +1,5 @@
 // GeckoLib 5 moves controller state and bone transforms into the current render pass.
-if (project.name != "26.1.2") return
+def oldNamespace = project.name == "1.21.11"
 def names = [
     "software.bernie.geckolib.animation.AnimatableManager": "com.geckolib.animatable.manager.AnimatableManager",
     "software.bernie.geckolib.animation.PlayState": "com.geckolib.animation.object.PlayState",
@@ -42,14 +42,23 @@ def names = [
         names["bone.${access}Pos${axis.toUpperCase()}("] = "bone.${access}Translate${axis.toUpperCase()}("
     }
 }
+if (project.name == "26.4.1") {
+    // The swing now exposes interpolated progress. At the end of a tick,
+    // progress wraps through 1.0 when a new swing replaces the previous one.
+    names["resident.swinging && resident.swingTime <= FRESH_SWING_TICKS"] =
+        "resident.isSwinging() && (resident.getSwingAnimation(1.0F) % 1.0F) * resident.getCurrentSwing().durationTicks() <= FRESH_SWING_TICKS"
+}
 names.each { original, mapped ->
     stonecutter.replacements.regex(true) { rule ->
-        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+        rule.replace(java.util.regex.Pattern.quote(original), oldNamespace ?
+            mapped.replace("com.geckolib.", "software.bernie.geckolib.") : mapped)
     }
 }
 stonecutter.replacements.regex(true) { rule ->
     rule.replace(/    static final AnimationController\.State (STOPPED|TRANSITIONING) = AnimationController\.State\.\1;\s*\n/, " ")
 }
-stonecutter.replacements.regex(true) { rule ->
-    rule.replace(/software\.bernie\.geckolib\./, "com.geckolib.")
+if (!oldNamespace) {
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(/software\.bernie\.geckolib\./, "com.geckolib.")
+    }
 }

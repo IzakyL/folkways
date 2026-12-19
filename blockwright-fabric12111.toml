@@ -31,6 +31,10 @@ path = "mods/fabric12111/build/libs/folkways-talk-fabric-1.21.11-*.jar"
 url = "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.141.7+1.21.11/fabric-api-0.141.7+1.21.11.jar"
 sha512 = "23758d496268e905b228311dd61fe1c5409323f5ae703d618bce47f50553d1bd882aec218a831079ebf98702646a5f1e12a2c50746a6a1e04c0ddccd8f267487"
 
+[mods.geckolib]
+url = "https://cdn.modrinth.com/data/8BmcQJ2H/versions/gza1A6u9/geckolib-fabric-1.21.11-5.4.7.jar"
+sha512 = "62c70ca303c6499079e7bb3cb0eeba26bbec433560d182151cc21febca1c4c3a4b21377dc8e6b30a4fd88d717b12b6241129326e813705c66e5cc99efa335678"
+
 [mods.elementa]
 url = "https://repo.essential.gg/repository/maven-public/gg/essential/elementa/787/elementa-787.jar"
 sha512 = "2e7b4c51cc684b51db78361458fee3eaf0616b80a1190ec6fd4d912d7f991d1d633de48bd39966df694b1b4258012eeee7f10d88253feafb84449552d743b5a0"

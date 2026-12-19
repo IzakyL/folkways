@@ -79,7 +79,7 @@ done
 省略项目参数会运行全部七个目标。请分开使用存档。Fabric 26.4.1 需要 Vulkan。
 
 接受 Minecraft EULA 后，在无显示器的 Linux 上运行 `xvfb-run -a npm run test:e2e -- --project=neoforge1211`。
-测试 Forge 时使用 `--project=forge1201`。NeoForge 26.1.2 若使用 GeckoLib 5 渲染居民模型，需在两端安装。
+测试 Forge 时使用 `--project=forge1201`。NeoForge 26.1.2、Fabric 1.21.11 和 Fabric 26.4.1 若使用 GeckoLib 5 渲染居民模型，需在两端安装。
 以下命令复测木井图纸和建立殖民地。
 
 ```sh
