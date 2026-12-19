@@ -5,6 +5,12 @@ ext.platformOverrides = [
     "base/persist/Reader.java",
     "base/persist/Required.java",
     "base/persist/WorldData.java",
+    "front/api/StructureModel.java",
+    "front/client/GhostModels.java",
+    "front/client/Fading.java",
+    "front/client/GhostBuffers.java",
+    "front/client/GhostPasses.java",
+    "shell/chiselsandbits/CandBModel.java",
     "item/api/NativeIngredients.java",
     "resident/api/ResidentData.java",
     "world/api/BlockEntityData.java"

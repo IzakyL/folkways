@@ -1,11 +1,8 @@
 package io.github.izakyl.folkways.core.front.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.logging.LogUtils;
 import io.github.izakyl.folkways.core.front.api.Ghost;
 import io.github.izakyl.folkways.core.front.api.StructureModels;
@@ -19,12 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.ShaderInstance;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
-import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
@@ -96,8 +88,9 @@ final class GhostRenderer {
             return;
         }
         List<Matrix4f> views = meshes.stream().map(mesh -> mesh.view(level, camera, partialTick)).toList();
-        pass(Layers.DEPTH, views);
-        pass(Layers.COLOR, views);
+        List<GhostPasses> buffers = meshes.stream().map(Mesh::buffer).toList();
+        GhostPasses.pass(false, buffers, views, 1.0F);
+        GhostPasses.pass(true, buffers, views, ModeOverlays.alpha(OverheadTools.BUILD));
     }
 
     void drawFills(Level level, PoseStack poseStack, VertexConsumer fills, float partialTick) {
@@ -118,23 +111,6 @@ final class GhostRenderer {
                 mark.rgb()[0], mark.rgb()[1], mark.rgb()[2], 1.0F);
             poseStack.popPose();
         }
-    }
-
-    private void pass(RenderType layer, List<Matrix4f> views) {
-        layer.setupRenderState();
-        float alpha = layer == Layers.COLOR ? ModeOverlays.alpha(OverheadTools.BUILD) : 1.0F;
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, alpha);
-        ShaderInstance shader = RenderSystem.getShader();
-        if (shader != null) {
-            for (int at = 0; at < meshes.size(); at++) {
-                VertexBuffer buffer = meshes.get(at).buffer();
-                buffer.bind();
-                buffer.drawWithShader(views.get(at), RenderSystem.getProjectionMatrix(), shader);
-            }
-            VertexBuffer.unbind();
-        }
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        layer.clearRenderState();
     }
 
     private void remesh(Level level) {
@@ -176,11 +152,11 @@ final class GhostRenderer {
 
     /** Meshes one frame's ghosts around the first of them, so the mesh can follow the frame as it moves. */
     private void mesh(GhostView view, List<BlockPos> cells) {
-        BlockRenderDispatcher blocks = Minecraft.getInstance().getBlockRenderer();
         BlockPos origin = cells.get(0);
         RandomSource random = RandomSource.create();
         PoseStack poseStack = new PoseStack();
-        GhostBuffers.upload(builder -> {
+        GhostModels models = new GhostModels();
+        GhostPasses.upload(builder -> {
             VertexConsumer faded = new Fading(builder, GHOST_ALPHA);
             for (BlockPos pos : cells) {
                 BlockState state = view.getBlockState(pos);
@@ -190,13 +166,8 @@ final class GhostRenderer {
                 // A modded model may expect a real level behind it; one that cannot mesh here is left out, as
                 // Create's schematic renderer leaves it out.
                 try {
-                    Optional<Map<RenderType, BakedModel>> configured = StructureModels.of(view, view.payloads().get(pos));
-                    if (configured.isPresent()) {
-                        configured.get().forEach((type, model) -> GhostModels.configured(blocks, state, pos, view,
-                            poseStack, faded, random, type, model));
-                    } else {
-                        GhostModels.render(blocks, state, pos, view, poseStack, faded, random);
-                    }
+                    models.render(state, pos, view, poseStack, faded, random,
+                        StructureModels.of(view, view.payloads().get(pos)));
                 } catch (RuntimeException failure) {
                     LOGGER.debug("Could not mesh the ghost of {} at {}", state, pos, failure);
                 }
@@ -205,7 +176,7 @@ final class GhostRenderer {
         }).ifPresent(buffer -> meshes.add(new Mesh(origin, buffer)));
     }
 
-    private record Mesh(BlockPos origin, VertexBuffer buffer) {
+    private record Mesh(BlockPos origin, GhostPasses buffer) {
 
         Matrix4f view(Level level, Vec3 camera, float partialTick) {
             Placed placed = Placed.at(level, origin, partialTick);
@@ -263,12 +234,12 @@ final class GhostRenderer {
 
         @Override
         public int getBrightness(LightLayer layer, BlockPos pos) {
-            return getMaxLightLevel();
+            return 15;
         }
 
         @Override
         public int getRawBrightness(BlockPos pos, int darkening) {
-            return getMaxLightLevel();
+            return 15;
         }
 
         @Override
@@ -284,37 +255,6 @@ final class GhostRenderer {
         @Override
         public int getMinBuildHeight() {
             return level.getMinBuildHeight();
-        }
-    }
-
-    /**
-     * The two passes: depth alone first, through the cutout shader so a leaf's empty pixels write no depth, then
-     * colour, faded, only where a face meets the depth already written.
-     */
-    private static final class Layers extends RenderType {
-        static final RenderType DEPTH = create("folkways_ghost_depth", DefaultVertexFormat.BLOCK,
-            VertexFormat.Mode.QUADS, TRANSIENT_BUFFER_SIZE, false, false,
-            CompositeState.builder()
-                .setLightmapState(LIGHTMAP)
-                .setShaderState(RENDERTYPE_CUTOUT_SHADER)
-                .setTextureState(BLOCK_SHEET_MIPPED)
-                .setWriteMaskState(DEPTH_WRITE)
-                .setOutputState(TRANSLUCENT_TARGET)
-                .createCompositeState(false));
-        static final RenderType COLOR = create("folkways_ghost_color", DefaultVertexFormat.BLOCK,
-            VertexFormat.Mode.QUADS, TRANSIENT_BUFFER_SIZE, false, false,
-            CompositeState.builder()
-                .setLightmapState(LIGHTMAP)
-                .setShaderState(RENDERTYPE_TRANSLUCENT_SHADER)
-                .setTextureState(BLOCK_SHEET_MIPPED)
-                .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
-                .setWriteMaskState(COLOR_WRITE)
-                .setOutputState(TRANSLUCENT_TARGET)
-                .createCompositeState(false));
-
-        private Layers(String name, VertexFormat format, VertexFormat.Mode mode, int size, boolean crumbling,
-                boolean sorted, Runnable setup, Runnable clear) {
-            super(name, format, mode, size, crumbling, sorted, setup, clear);
         }
     }
 }
