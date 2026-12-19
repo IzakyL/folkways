@@ -4,7 +4,6 @@ import com.llamalad7.mixinextras.sugar.Local;
 import com.lowdragmc.lowdraglib2.gui.LDLibFonts;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -19,14 +18,14 @@ public abstract class LDLibFontsMixin {
         + "Ljava/lang/Object;Ljava/util/function/Supplier;FFIZ)I";
 
     @ModifyVariable(method = DRAW, at = @At("HEAD"), argsOnly = true, ordinal = 0)
-    private static float folkways$wholeX(float x, @Local(argsOnly = true) GuiGraphics graphics) {
-        Matrix4f pose = graphics.pose().last().pose();
+    private static float folkways$wholeX(float x, @Local(argsOnly = true) GuiGraphics context) {
+        var pose = context.pose().last().pose();
         return folkways$whole(x, pose.m00(), pose.m30());
     }
 
     @ModifyVariable(method = DRAW, at = @At("HEAD"), argsOnly = true, ordinal = 1)
-    private static float folkways$wholeY(float y, @Local(argsOnly = true) GuiGraphics graphics) {
-        Matrix4f pose = graphics.pose().last().pose();
+    private static float folkways$wholeY(float y, @Local(argsOnly = true) GuiGraphics context) {
+        var pose = context.pose().last().pose();
         return folkways$whole(y, pose.m11(), pose.m31());
     }
 

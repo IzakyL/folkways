@@ -17,6 +17,9 @@ if (modern) {
         "net.createmod.catnip.math": "net.createmod.catnip.api.math",
         "net.createmod.catnip.data": "net.createmod.catnip.api.data",
         "net.createmod.catnip.levelWrappers": "net.createmod.catnip.api.level.wrapper",
+        "org.appliedenergistics.yoga.YogaJustify": "dev.vfyjxf.taffy.style.AlignContent",
+        "YogaJustify": "AlignContent",
+        "net.createmod.ponder.foundation.element.TextWindowElement": "net.createmod.ponder.impl.client.element.TextWindowElement",
         "net.createmod.ponder.enums.PonderKeybinds": "net.createmod.ponder.impl.client.PonderKeybinds",
         "net.createmod.ponder.foundation.PonderIndex": "net.createmod.ponder.api.client.PonderIndex",
         "net.createmod.ponder.foundation.PonderScene": "net.createmod.ponder.api.client.scene.PonderScene",
@@ -54,6 +57,8 @@ if (modern) {
         }
     }
     def expressions = [
+        "String bakedText;": "net.minecraft.network.chat.FormattedText bakedText;",
+        "Lcom/mojang/blaze3d/vertex/PoseStack;translate(FFF)V": "Lorg/joml/Matrix3x2fStack;translate(FF)Lorg/joml/Matrix3x2f;",
         "deserializer != PackMetadataSection.TYPE": "deserializer != PackMetadataSection.SERVER_TYPE",
         "section != PackMetadataSection.TYPE": "section != PackMetadataSection.CLIENT_TYPE",
         ".getPackVersion(PackType.SERVER_DATA)": ".packVersion(PackType.SERVER_DATA)",
@@ -124,6 +129,12 @@ if (modern) {
         ".getLookVector()": ".forwardVector()",
         ".getUpVector()": ".upVector()",
         ".getLeftVector()": ".leftVector()",
+        "mapping.matches(keyCode, scanCode)": "mapping.matches(new net.minecraft.client.input.KeyEvent(keyCode, scanCode, 0))",
+        "graphics.renderTooltip(": "graphics.setTooltipForNextFrame(",
+        "Entity body = type.create(level);": "Entity body = type.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND);",
+        "graphics.flush();": "graphics.nextStratum();",
+        "matrix.m30()": "matrix.m20()",
+        "matrix.m31()": "matrix.m21()",
         "graphics.pose().pushPose()": "graphics.pose().pushMatrix()",
         "graphics.pose().popPose()": "graphics.pose().popMatrix()",
         "LevelRenderer.renderLineBox(": "io.github.izakyl.folkways.core.base.OverlayBoxes.outline(",
@@ -133,6 +144,25 @@ if (modern) {
         "BuiltInRegistries.ITEM.getTagNames()": "BuiltInRegistries.ITEM.getTags().map(set -> set.key())"
     ]
     if (minecraft26) {
+        expressions["renderTransparentBackground"] = "extractTransparentBackground"
+        expressions["ModularUI.of("] = "com.lowdragmc.lowdraglib2.gui.ui.ModularUIClientAccess.of("
+        expressions["com.lowdragmc.lowdraglib2.gui.LDLibFonts"] = "com.lowdragmc.lowdraglib2.client.font.LDFonts"
+        expressions["LDLibFonts.font()"] = "LDFonts.font()"
+        expressions["LDLibFonts.drawText(context.graphics,"] = "LDFonts.drawText(context,"
+        expressions["LDLibFonts.drawText(graphics,"] =
+            "LDFonts.drawText(com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext.of(graphics, 0, 0, 0),"
+        expressions["LDLibFonts.class"] = "LDFonts.class"
+        expressions["drawText(Lnet/minecraft/client/gui/GuiGraphics;"] =
+            "drawText(Lcom/lowdragmc/lowdraglib2/gui/ui/rendering/GUIContext;"
+        expressions["Ljava/lang/Object;Ljava/util/function/Supplier;FFIZ)I"] =
+            "Ljava/lang/Object;Ljava/util/function/Supplier;FFIZ)V"
+        expressions["@Local(argsOnly = true) GuiGraphics context"] =
+            "@Local(argsOnly = true) com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext context"
+        expressions["var pose = context.pose().last().pose();"] = "var pose = context.currentPose();"
+        expressions["drawItemStack(graphics, stack, x, y, -1, null)"] =
+            "drawItemStack(com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext.of(graphics, 0, 0, 0), stack, x, y, -1, null)"
+        expressions["folkways\$whole(x, pose.m00(), pose.m30())"] = "folkways\$whole(x, pose.m00(), pose.m20())"
+        expressions["folkways\$whole(y, pose.m11(), pose.m31())"] = "folkways\$whole(y, pose.m11(), pose.m21())"
         expressions["net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents"] =
             "net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents"
         expressions["ItemGroupEvents.modifyEntriesEvent("] = "CreativeModeTabEvents.modifyOutputEvent("
@@ -172,6 +202,11 @@ if (modern) {
         }
     }
     def migrations = [
+        (/\bDrawerHelper\b/): 'DrawerHelperClient',
+        (/drawSolidRect\(context\.graphics,/): 'drawSolidRect(context,',
+        (/graphics\.pose\(\)\.last\(\)\.pose\(\)/): 'graphics.pose()',
+        // Screen poses are now affine 2D matrices. The GUI renderer orders overlapping draws.
+        (/graphics\.pose\(\)\.(translate|scale)\(([^;\n]+, [^;\n]+), [^,;\n]+\);/): 'graphics.pose().$1($2);',
         (/import net\.minecraft\.world\.InteractionResult;\s+import net\.minecraft\.world\.InteractionResultHolder;/):
             "import net.minecraft.world.InteractionResult;",
         (/InteractionResultHolder<ItemStack> use\(/): "InteractionResult use(",
