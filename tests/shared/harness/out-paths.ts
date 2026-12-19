@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { platform } from "./platform";
+import { platform } from "./platform.ts";
 
 export const REPO_ROOT = process.cwd();
 export const OUT_ROOT = "tests/out";

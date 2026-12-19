@@ -1,4 +1,4 @@
-import { forgeProfile } from "./profiles";
+import { forgeProfile } from "./profiles.ts";
 
 export const PLATFORMS = ["neoforge1211", "forge1201"] as const;
 export type Platform = typeof PLATFORMS[number];
