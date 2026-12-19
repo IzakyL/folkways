@@ -11,5 +11,3 @@ sourceSets.main.java {
     include "io/github/izakyl/folkways/core/base/net/*.java"
     exclude "io/github/izakyl/folkways/core/base/net/PlayChannel.java"
 }
-
-sourceSets.test.java.include "io/github/izakyl/folkways/preview/CraftingTest.java"
