@@ -1,6 +1,5 @@
 package io.github.izakyl.folkways.vanilla.person;
 
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
@@ -8,14 +7,14 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.front.api.ui.Inlay;
 import io.github.izakyl.folkways.core.front.api.ui.Nook;
+import io.github.izakyl.folkways.core.front.api.ui.PanelClient;
+import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.vanilla.person.look.LookPicker;
-import io.github.izakyl.folkways.core.front.api.ui.Picker;
 import io.github.izakyl.folkways.vanilla.person.look.ResidentLooks;
 import io.github.izakyl.folkways.vanilla.person.name.ColonyNames;
 import java.util.Optional;
-import java.util.function.Consumer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -33,8 +32,6 @@ public final class PersonInlay implements Inlay {
     private static final String SURNAME = "surname";
     private static final String LOOK = "look";
 
-    private String typedGiven = "";
-    private String typedSurname = "";
     private String filled = "";
     private String worn = "";
     private LookPicker.Open picking;
@@ -45,12 +42,32 @@ public final class PersonInlay implements Inlay {
     }
 
     @Override
+    public void connect(PanelSession session, Nook nook) {
+        session.watch("residents.person", () -> reading(nook));
+        session.action("residents.names", data -> current(nook, data)
+            .filter(person -> data.contains(GIVEN, Tag.TAG_STRING) && data.contains(SURNAME, Tag.TAG_STRING))
+            .ifPresent(person -> rename(person, data.getString(GIVEN), data.getString(SURNAME))));
+        session.action("residents.look", data -> current(nook, data)
+            .ifPresent(person -> wear(person, data.getString(LOOK))));
+    }
+
+    private static Optional<ResidentEntity> current(Nook nook, CompoundTag data) {
+        return person(nook).filter(person -> person.getUUID().toString().equals(data.getString(ID)));
+    }
+
+    @Override
     public UIElement build(Nook nook) {
-        TextField given = field("folkways.resident.given", text -> typedGiven = text);
-        TextField surname = field("folkways.resident.surname", text -> typedSurname = text);
+        TextField given = field("folkways.resident.given");
+        TextField surname = field("folkways.resident.surname");
         Button apply = new Button()
             .setText(Component.translatable("folkways.action.rename"))
-            .setOnServerClick(event -> rename(nook));
+            .setOnClick(event -> {
+                CompoundTag data = new CompoundTag();
+                data.putString(ID, filled);
+                data.putString(GIVEN, given.getText());
+                data.putString(SURNAME, surname.getText());
+                PanelClient.send("residents.names", data);
+            });
         apply.layout(layout -> layout.flexShrink(0));
         Tokens.name(apply, "folkways.resident.names.apply");
 
@@ -65,48 +82,49 @@ public final class PersonInlay implements Inlay {
                 caption("folkways.resident.surname"), surname, apply),
             Rows.strip().addChildren(caption("folkways.resident.look"), look, change));
         inlay.setDisplay(false);
-        Picker.Asking line = new Picker.Asking(inlay, (word, what) -> wear(nook, what.toString()));
         change.setOnClick(event -> {
             if (picking != null) {
                 picking.close();
             }
-            picking = LookPicker.open(change, ResourceLocation.tryParse(worn),
-                picked -> line.ask("look", picked));
+            String resident = filled;
+            picking = LookPicker.open(change, ResourceLocation.tryParse(worn), picked -> {
+                CompoundTag data = new CompoundTag();
+                data.putString(ID, resident);
+                data.putString(LOOK, picked.toString());
+                PanelClient.send("residents.look", data);
+            });
         });
-        inlay.addSyncValue(DataBindingBuilder.tagS2C(() -> reading(nook))
-            .onSyncReceived(tag -> {
-                CompoundTag read = tag instanceof CompoundTag compound ? compound : new CompoundTag();
-                String showing = read.getString(ID);
-                inlay.setDisplay(!showing.isEmpty());
-                worn = read.getString(LOOK);
-                if (showing.isEmpty()) {
-                    filled = "";
-                    if (picking != null) {
-                        picking.close();
-                    }
-                    return;
-                }
-                if (!showing.equals(filled)) {
-                    given.setText(read.getString(GIVEN));
-                    surname.setText(read.getString(SURNAME));
-                    filled = showing;
-                }
-                ResourceLocation wearing = ResourceLocation.tryParse(worn);
-                look.setText(wearing == null || worn.isEmpty() ? Component.empty() : LookPicker.nameOf(wearing));
-                look.style(style -> style.tooltips(Component.literal(worn)));
-                if (picking != null && picking.isOpen()) {
-                    picking.wears(wearing);
-                }
-            })
-            .build()
-            .getSyncValue());
+        PanelClient.watch("residents.person", tag -> {
+            CompoundTag read = tag instanceof CompoundTag compound ? compound : new CompoundTag();
+            String showing = read.getString(ID);
+            inlay.setDisplay(!showing.isEmpty());
+            worn = read.getString(LOOK);
+            if (!showing.equals(filled) && picking != null) {
+                picking.close();
+                picking = null;
+            }
+            if (showing.isEmpty()) {
+                filled = "";
+                return;
+            }
+            if (!showing.equals(filled)) {
+                given.setText(read.getString(GIVEN));
+                surname.setText(read.getString(SURNAME));
+                filled = showing;
+            }
+            ResourceLocation wearing = ResourceLocation.tryParse(worn);
+            look.setText(wearing == null || worn.isEmpty() ? Component.empty() : LookPicker.nameOf(wearing));
+            look.style(style -> style.tooltips(Component.literal(worn)));
+            if (picking != null && picking.isOpen()) {
+                picking.wears(wearing);
+            }
+        });
         return inlay;
     }
 
-    private static TextField field(String token, Consumer<String> typed) {
+    private static TextField field(String token) {
         TextField field = new TextField();
         field.layout(layout -> layout.flexGrow(1).flexShrink(1).minWidth(0));
-        field.bind(DataBindingBuilder.stringC2S(typed::accept).build());
         // The caption beside it already says what goes in.
         field.textFieldStyle(style -> style.placeholder(Component.empty()));
         Tokens.name(field, token);
@@ -137,24 +155,20 @@ public final class PersonInlay implements Inlay {
         return tag;
     }
 
-    private void rename(Nook nook) {
+    private static void rename(ResidentEntity person, String typedGiven, String typedSurname) {
         String given = typedGiven.trim();
         String surname = typedSurname.trim();
         if (!ColonyNames.fits(given) || !(surname.isEmpty() || ColonyNames.fits(surname))) {
             return;
         }
-        person(nook).ifPresent(person -> {
-            person.setNames(given, surname);
-            person.setCustomName(null);
-        });
+        person.setNames(given, surname);
+        person.setCustomName(null);
     }
 
-    private static void wear(Nook nook, String written) {
+    private static void wear(ResidentEntity person, String written) {
         ResourceLocation look = ResourceLocation.tryParse(written);
-        person(nook).ifPresent(person -> {
-            if (look != null && ResidentLooks.pool(person.level().registryAccess()).containsKey(look)) {
-                person.setLookId(ResourceKey.create(ResidentLooks.REGISTRY, look));
-            }
-        });
+        if (look != null && ResidentLooks.pool(person.level().registryAccess()).containsKey(look)) {
+            person.setLookId(ResourceKey.create(ResidentLooks.REGISTRY, look));
+        }
     }
 }

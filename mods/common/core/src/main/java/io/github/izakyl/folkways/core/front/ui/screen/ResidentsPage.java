@@ -1,7 +1,5 @@
 package io.github.izakyl.folkways.core.front.ui.screen;
 
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.IDataSource;
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
@@ -28,6 +26,8 @@ import io.github.izakyl.folkways.core.front.api.ui.Pages;
 import io.github.izakyl.folkways.core.front.api.ui.Pane;
 import io.github.izakyl.folkways.core.front.api.ui.PriorityCells;
 import io.github.izakyl.folkways.core.front.api.ui.PriorityTable;
+import io.github.izakyl.folkways.core.front.api.ui.PanelClient;
+import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.SignLine;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
@@ -50,8 +50,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.BiConsumer;
-import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -73,6 +71,7 @@ public final class ResidentsPage implements Draw {
     // Every resident is sent, so the search finds those past the rows on show.
     private static final int SENT = 512;
     private static final int UUID_HEAD = 8;
+    private static final int MAX_NAME_LENGTH = 256;
 
     private static final int NAME_WIDTH = 78;
     private static final int DOING_WIDTH = 112;
@@ -94,10 +93,10 @@ public final class ResidentsPage implements Draw {
     private static final String ID = "id";
     private static final String NAMED = "named";
 
-    private final State state = new State();
+    private UUID selected;
+    private String filled = "";
     private ListTag roster = new ListTag();
     private String query = "";
-    private String shown = "";
     private Pane detail;
     private boolean detailShown;
     private UIElement tracks;
@@ -119,13 +118,33 @@ public final class ResidentsPage implements Draw {
     public void windows(Player player, io.github.izakyl.folkways.core.front.api.ui.Windows desk) {
         detail = desk.add("resident", Component.translatable("folkways.tab.residents"), detail(player));
         if (detail instanceof Window window) { window.preferSize(Rows.CONTENT_WIDTH + 20, 440); }
-        detail.onDismiss(() -> state.selected = null);
+        detail.onDismiss(() -> PanelClient.send("residents.close"));
+        PanelClient.watch("residents.detail", tag -> showDetail(tag, player.level().registryAccess()));
+    }
+
+    @Override
+    public void connect(PanelSession session) {
+        ServerPlayer player = session.player();
+        selected = session.focus().filter(id -> owned(player, id).isPresent()).orElse(null);
+        for (Inlays.Entry entry : Inlays.in(Bay.RESIDENT)) {
+            Inlay inlay = entry.factory().get();
+            inlays.add(inlay);
+            inlay.connect(session, nook(player, entry.owner()));
+        }
+        session.watch("residents.roster", () -> rosterTag(player));
+        session.watch("residents.detail", () -> detailTag(player));
+        session.action("residents.select", data -> target(player, data).ifPresent(body ->
+            selected = body.id().equals(selected) ? null : body.id()));
+        session.action("residents.close", () -> selected = null);
+        session.action("residents.rename", data -> target(player, data)
+            .filter(body -> body.id().equals(selected) && inlays.stream().noneMatch(inlay -> inlay.names(body)))
+            .filter(body -> data.contains(NAME, Tag.TAG_STRING) && data.getString(NAME).length() <= MAX_NAME_LENGTH)
+            .ifPresent(body -> ResidentChanges.rename(body, data.getString(NAME))));
+        session.action("residents.priority", data -> target(player, data).ifPresent(body -> edit(body, data)));
     }
 
     @Override
     public UIElement build(Player player) {
-        ColonyShell.requestedFocus(player).filter(id -> owned(player, id).isPresent())
-            .ifPresent(id -> state.selected = id);
         List<Row> rows = new ArrayList<>();
         PriorityTable columns = new PriorityTable("folkways.resident", player.level().isClientSide());
         UIElement table = new UIElement()
@@ -135,7 +154,7 @@ public final class ResidentsPage implements Draw {
         columns.onResize(() -> table.layout(layout -> layout.minWidth(LEADING + columns.width())));
         table.addChildren(columns.band(LEADING), header(columns));
         for (int index = 0; index < ROWS; index++) {
-            Row row = new Row(player, columns, index);
+            Row row = new Row(columns);
             rows.add(row);
             table.addChildren(row.element);
         }
@@ -172,41 +191,35 @@ public final class ResidentsPage implements Draw {
 
         UIElement page = Rows.page().addChildren(Rows.strip().addChildren(search), empty, unmatched, matrix);
 
-        page.addSyncValue(DataBindingBuilder.tagS2C(() -> rosterTag(player))
-            .onSyncReceived(tag -> {
-                roster = tag instanceof CompoundTag data ? data.getList(ROSTER, Tag.TAG_COMPOUND) : new ListTag();
-                refilter.run();
-            })
-            .build()
-            .getSyncValue());
-        // The client filters, since only it can read names in the player's language; it tells the
-        // server whom each row now shows, so a click on a row reaches the resident drawn there.
-        var showing = DataBindingBuilder.stringC2S(ids -> state.shown = parseIds(ids)).build();
-        showing.setRemoteDataSource(IDataSource.of(ignored -> { }, () -> shown));
-        page.addSyncValue(showing.getSyncValue());
-        page.addSyncValue(DataBindingBuilder.tagS2C(() -> detailTag(player))
-            .onSyncReceived(tag -> showDetail(tag, player.level().registryAccess()))
-            .build()
-            .getSyncValue());
+        PanelClient.watch("residents.roster", tag -> {
+            roster = tag instanceof CompoundTag data ? data.getList(ROSTER, Tag.TAG_COMPOUND) : new ListTag();
+            refilter.run();
+        });
         return page;
     }
 
     private UIElement detail(Player player) {
         TextField nameField = new TextField();
         nameField.layout(layout -> layout.flexGrow(1).flexShrink(1).minWidth(0));
-        nameField.bind(DataBindingBuilder.stringC2S(text -> state.typed = text).build());
         nameField.textFieldStyle(style -> style.placeholder(
             Rows.placeholder(Component.translatable("folkways.resident.rename.hint"))));
         this.nameField = nameField;
 
         Button back = new Button()
             .setText(Component.translatable("folkways.action.back"))
-            .setOnServerClick(event -> state.selected = null);
+            .setOnClick(event -> PanelClient.send("residents.close"));
         back.layout(layout -> layout.flexShrink(0));
         Tokens.name(back, "folkways.resident.back");
         Button rename = new Button()
             .setText(Component.translatable("folkways.action.rename"))
-            .setOnServerClick(event -> rename(player, state));
+            .setOnClick(event -> {
+                if (!filled.isEmpty()) {
+                    CompoundTag data = new CompoundTag();
+                    data.putUUID(ID, UUID.fromString(filled));
+                    data.putString(NAME, nameField.getText());
+                    PanelClient.send("residents.rename", data);
+                }
+            });
         rename.layout(layout -> layout.flexShrink(0));
         Tokens.name(rename, "folkways.resident.rename");
         renameButton = rename;
@@ -289,7 +302,7 @@ public final class ResidentsPage implements Draw {
 
             @Override
             public Optional<Body> subject() {
-                return selected(player, state);
+                return selected(player);
             }
 
             @Override
@@ -306,16 +319,8 @@ public final class ResidentsPage implements Draw {
         };
     }
 
-    private static final class State {
-        private UUID selected;
-        private String typed = "";
-        private final List<UUID> order = new ArrayList<>();
-        // Whom each row shows, as the client last said; until it has, the rows follow the roster.
-        private List<UUID> shown;
-        private String filled = "";
-    }
-
-    private final class Row {
+    private static final class Row {
+        private UUID resident;
         private final UIElement element = Rows.row();
         private final Label name = fixed(NAME_WIDTH);
         private final UIElement doing = SignLine.of();
@@ -323,37 +328,53 @@ public final class ResidentsPage implements Draw {
         private final List<Label> groups = new ArrayList<>();
         private final PriorityTable columns;
 
-        private Row(Player player, PriorityTable columns, int index) {
+        private Row(PriorityTable columns) {
             this.columns = columns;
             UIElement work = new UIElement().layout(layout -> layout.flexDirection(FlexDirection.ROW)
                 .alignItems(AlignItems.CENTER).width(DOING_WIDTH).flexShrink(0));
             work.setOverflowVisible(false);
             work.addChildren(doing);
-            UIElement cells = columns.row(trade -> priority(player, index, trade), run -> group(player, index, run));
+            UIElement cells = columns.row(this::priority, this::group);
             element.addChildren(name, work, cells);
-            name.addServerEventListener(UIEvents.CLICK, event -> select(state, index));
+            name.addEventListener(UIEvents.CLICK, event -> {
+                if (resident != null) {
+                    CompoundTag data = new CompoundTag();
+                    data.putUUID(ID, resident);
+                    PanelClient.send("residents.select", data);
+                }
+            });
             name.style(style -> style.tooltips(Component.translatable("folkways.ui.residents.open")));
             name.addClass("folkways_link");
         }
 
-        private Label priority(Player player, int index, int trade) {
-            Label cell = PriorityCells.of(Vocations.ids().get(trade));
-            cell.addServerEventListener(UIEvents.CLICK,
-                event -> togglePriority(player, state, index, trade));
-            cell.addServerEventListener(UIEvents.MOUSE_WHEEL,
-                event -> rankPriority(player, state, index, trade, (int) Math.signum(event.deltaY)));
+        private void priorityChange(ResourceLocation id, boolean group, int step) {
+            if (resident == null) {
+                return;
+            }
+            CompoundTag data = new CompoundTag();
+            data.putUUID(ID, resident);
+            data.putString(TRADE, id.toString());
+            data.putBoolean("group", group);
+            data.putInt("step", step);
+            PanelClient.send("residents.priority", data);
+        }
+
+        private Label priority(int trade) {
+            ResourceLocation id = Vocations.ids().get(trade);
+            Label cell = PriorityCells.of(id);
+            cell.addEventListener(UIEvents.CLICK, event -> priorityChange(id, false, 0));
+            cell.addEventListener(UIEvents.MOUSE_WHEEL,
+                event -> priorityChange(id, false, (int) Math.signum(event.deltaY)));
             priorities.add(cell);
             return cell;
         }
 
-        // A group cell sets every vocation of its group the resident takes up, each as its own licence.
-        private Label group(Player player, int index, int run) {
+        private Label group(int run) {
             Label cell = columns.groupCell(run);
-            List<Vocation> members = columns.columns().get(run).members();
-            cell.addServerEventListener(UIEvents.CLICK,
-                event -> editGroup(player, state, index, licences -> PriorityTable.toggle(licences, members)));
-            cell.addServerEventListener(UIEvents.MOUSE_WHEEL, event -> editGroup(player, state, index,
-                licences -> PriorityTable.rank(licences, members, (int) Math.signum(event.deltaY))));
+            ResourceLocation id = columns.columns().get(run).group().id();
+            cell.addEventListener(UIEvents.CLICK, event -> priorityChange(id, true, 0));
+            cell.addEventListener(UIEvents.MOUSE_WHEEL,
+                event -> priorityChange(id, true, (int) Math.signum(event.deltaY)));
             while (groups.size() < run) {
                 groups.add(null);
             }
@@ -383,12 +404,10 @@ public final class ResidentsPage implements Draw {
     private Tag rosterTag(Player player) {
         CompoundTag tag = new CompoundTag();
         ListTag list = new ListTag();
-        state.order.clear();
         for (Body body : roster(player)) {
-            if (state.order.size() >= SENT) {
+            if (list.size() >= SENT) {
                 break;
             }
-            state.order.add(body.id());
             CompoundTag row = new CompoundTag();
             row.putString(ID, body.id().toString());
             row.put(NAME, Pages.text(player.level().registryAccess(), body.mob().getDisplayName()));
@@ -421,12 +440,12 @@ public final class ResidentsPage implements Draw {
 
     private Tag detailTag(Player player) {
         CompoundTag tag = new CompoundTag();
-        Optional<Body> body = selected(player, state);
+        Optional<Body> body = selected(player);
         tag.putBoolean(OPEN, body.isPresent());
         if (body.isEmpty()) {
             return tag;
         }
-        tag.putString(ID, state.selected.toString());
+        tag.putString(ID, body.get().id().toString());
         tag.put(NAME, Pages.text(player.level().registryAccess(), body.get().mob().getDisplayName()));
         tag.putBoolean(NAMED, inlays.stream().anyMatch(inlay -> inlay.names(body.get())));
         tag.put(DOING, told(body.get()).save());
@@ -491,37 +510,16 @@ public final class ResidentsPage implements Draw {
         return false;
     }
 
-    private static UUID at(State state, int row) {
-        List<UUID> rows = state.shown != null ? state.shown : state.order;
-        return row >= 0 && row < rows.size() ? rows.get(row) : null;
+    private Optional<Body> selected(Player player) {
+        return owned(player, selected).map(OwnedResident::entity);
     }
 
-    private static List<UUID> parseIds(String ids) {
-        List<UUID> parsed = new ArrayList<>();
-        for (String id : ids.split(",")) {
-            if (parsed.size() >= ROWS) {
-                break;
-            }
-            try {
-                parsed.add(UUID.fromString(id));
-            } catch (IllegalArgumentException notId) {
-                // Held as nobody, so the rows after it still line up.
-                parsed.add(null);
-            }
-        }
-        return parsed;
-    }
-
-    private static void select(State state, int index) {
-        UUID clicked = at(state, index);
-        state.selected = clicked != null && clicked.equals(state.selected) ? null : clicked;
-    }
-
-    private static Optional<Body> selected(Player player, State state) {
-        if (state.selected == null) {
+    // A filtered row names the resident directly. Always resolve it in the session's colony.
+    private static Optional<Body> target(ServerPlayer player, CompoundTag data) {
+        if (!data.hasUUID(ID)) {
             return Optional.empty();
         }
-        return owned(player, state.selected).map(OwnedResident::entity);
+        return owned(player, data.getUUID(ID)).map(OwnedResident::entity);
     }
 
     private static Optional<OwnedResident> owned(Player player, UUID resident) {
@@ -538,36 +536,39 @@ public final class ResidentsPage implements Draw {
             : Optional.empty();
     }
 
-    private static void togglePriority(Player player, State state, int row, int trade) {
-        edit(player, state, row, trade, (licences, known) ->
-            licences.allow(known, !licences.allows(known)));
-    }
-
-    private static void rankPriority(Player player, State state, int row, int trade, int notches) {
-        edit(player, state, row, trade, (licences, known) -> {
-            int wanted = licences.keennessOf(known).number() + notches;
-            Keenness.ofNumber(Math.max(Keenness.FIRST.number(),
-                    Math.min(Keenness.FOURTH.number(), wanted)))
-                .ifPresent(next -> licences.setKeenness(known, next));
-        });
-    }
-
-    private static void edit(Player player, State state, int row, int trade,
-            BiConsumer<Licences, Licences.Trade> change) {
-        UUID resident = at(state, row);
-        if (resident == null || trade >= Vocations.ids().size()) {
+    private static void edit(Body body, CompoundTag data) {
+        ResourceLocation id = ResourceLocation.tryParse(data.getString(TRADE));
+        if (id == null) {
             return;
         }
-        Vocation vocation = Vocations.all().get(trade);
-        owned(player, resident).ifPresent(owned -> ResidentChanges.work(owned.entity(), vocation, change));
-    }
-
-    private static void editGroup(Player player, State state, int row, Consumer<Licences> change) {
-        owned(player, at(state, row)).ifPresent(owned -> ResidentChanges.work(owned.entity(), change));
-    }
-
-    private static void rename(Player player, State state) {
-        owned(player, state.selected).ifPresent(owned -> ResidentChanges.rename(owned.entity(), state.typed));
+        if (!data.contains("step", Tag.TAG_INT) || !data.contains("group", Tag.TAG_BYTE)) {
+            return;
+        }
+        int step = Integer.signum(data.getInt("step"));
+        if (data.getBoolean("group")) {
+            for (PriorityTable.Run run : PriorityTable.runs()) {
+                if (run.grouped() && run.group().id().equals(id)) {
+                    ResidentChanges.work(body, licences -> {
+                        if (step == 0) {
+                            PriorityTable.toggle(licences, run.members());
+                        } else {
+                            PriorityTable.rank(licences, run.members(), step);
+                        }
+                    });
+                    return;
+                }
+            }
+            return;
+        }
+        Vocations.of(id).ifPresent(vocation -> ResidentChanges.work(body, vocation, (licences, known) -> {
+            if (step == 0) {
+                licences.allow(known, !licences.allows(known));
+                return;
+            }
+            int wanted = licences.keennessOf(known).number() + step;
+            Keenness.ofNumber(Math.max(Keenness.FIRST.number(), Math.min(Keenness.FOURTH.number(), wanted)))
+                .ifPresent(next -> licences.setKeenness(known, next));
+        }));
     }
 
     // Fills the rows with the residents the search lets through and says how many it let through.
@@ -585,15 +586,16 @@ public final class ResidentsPage implements Draw {
                 }
             }
         }
-        shown = String.join(",", list.stream().map(entry -> entry.getString(ID)).toList());
         for (int index = 0; index < rows.size(); index++) {
             Row row = rows.get(index);
             if (index >= list.size()) {
+                row.resident = null;
                 row.element.setDisplay(false);
                 name(row, Tokens.NONE);
                 continue;
             }
             CompoundTag entry = list.get(index);
+            row.resident = UUID.fromString(entry.getString(ID));
             row.element.setDisplay(true);
             name(row, entry.getString(ID));
             row.name.setText(Pages.readText(registries, entry.get(NAME)));
@@ -682,7 +684,7 @@ public final class ResidentsPage implements Draw {
             }
         }
         if (!open) {
-            state.filled = "";
+            filled = "";
             return;
         }
         String showing = compound.getString(ID);
@@ -695,10 +697,10 @@ public final class ResidentsPage implements Draw {
         if (renameButton != null) {
             renameButton.setDisplay(ownRename);
         }
-        if (nameField != null && !showing.isEmpty() && !showing.equals(state.filled)) {
+        if (nameField != null && !showing.isEmpty() && !showing.equals(filled)) {
             selectDetailTab(0);
             nameField.setText(Pages.readText(registries, compound.get(NAME)).getString());
-            state.filled = showing;
+            filled = showing;
         }
         if (detail != null) {
             detail.title(Pages.readText(registries, compound.get(NAME)));

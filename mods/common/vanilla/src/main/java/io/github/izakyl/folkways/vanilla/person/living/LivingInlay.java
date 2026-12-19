@@ -1,6 +1,5 @@
 package io.github.izakyl.folkways.vanilla.person.living;
 
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import dev.vfyjxf.taffy.style.FlexWrap;
@@ -8,6 +7,8 @@ import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Inlay;
 import io.github.izakyl.folkways.core.front.api.ui.Nook;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
+import io.github.izakyl.folkways.core.front.api.ui.PanelClient;
+import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import java.util.List;
@@ -27,18 +28,22 @@ public final class LivingInlay implements Inlay {
     private static final int METER_WIDTH = 90;
 
     @Override
+    public void connect(PanelSession session, Nook nook) {
+        session.watch("residents.living", () -> nook.subject()
+            .map(LivingContent::reading).orElseGet(CompoundTag::new));
+    }
+
+    @Override
     public UIElement build(Nook nook) {
         UIElement page = Rows.page();
         Tokens.name(page, "folkways.resident.living");
         page.setDisplay(false);
-        page.addSyncValue(DataBindingBuilder.tagS2C(() -> nook.subject()
-                .map(LivingContent::reading).orElseGet(CompoundTag::new))
-            .onSyncReceived(tag -> {
-                CompoundTag read = tag instanceof CompoundTag compound ? compound : new CompoundTag();
-                page.setDisplay(read.contains("mood"));
-                page.clearAllChildren();
-                if (read.contains("mood")) { show(page, read); }
-            }).build().getSyncValue());
+        PanelClient.watch("residents.living", tag -> {
+            CompoundTag read = tag instanceof CompoundTag compound ? compound : new CompoundTag();
+            page.setDisplay(read.contains("mood"));
+            page.clearAllChildren();
+            if (read.contains("mood")) { show(page, read); }
+        });
         return page;
     }
 

@@ -1,7 +1,6 @@
 package io.github.izakyl.folkways.core.equipment.internal;
 
 import io.github.izakyl.folkways.core.base.StackIdentity;
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import dev.vfyjxf.taffy.style.FlexWrap;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
@@ -9,6 +8,8 @@ import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.front.api.ui.Inlay;
 import io.github.izakyl.folkways.core.front.api.ui.Nook;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
+import io.github.izakyl.folkways.core.front.api.ui.PanelClient;
+import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Slot;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
@@ -28,30 +29,34 @@ import net.minecraft.world.item.ItemStack;
 public final class EquipmentInlay implements Inlay {
 
     @Override
+    public void connect(PanelSession session, Nook nook) {
+        session.watch("residents.equipment", () -> nook.subject()
+            .map(EquipmentInlay::reading).orElseGet(CompoundTag::new));
+    }
+
+    @Override
     public UIElement build(Nook nook) {
         UIElement page = Rows.page();
         Tokens.name(page, "folkways.resident.equipment");
-        page.addSyncValue(DataBindingBuilder.tagS2C(() -> nook.subject()
-                .map(EquipmentInlay::reading).orElseGet(CompoundTag::new))
-            .onSyncReceived(value -> {
-                page.clearAllChildren();
-                CompoundTag read = value instanceof CompoundTag tag ? tag : new CompoundTag();
-                ListTag lines = read.getList("lines", Tag.TAG_COMPOUND);
-                page.setDisplay(!lines.isEmpty());
-                if (lines.isEmpty()) {
-                    return;
+        PanelClient.watch("residents.equipment", value -> {
+            page.clearAllChildren();
+            CompoundTag read = value instanceof CompoundTag tag ? tag : new CompoundTag();
+            ListTag lines = read.getList("lines", Tag.TAG_COMPOUND);
+            page.setDisplay(!lines.isEmpty());
+            if (lines.isEmpty()) {
+                return;
+            }
+            page.addChildren(Rows.heading(Component.translatable("folkways.equipment.title")));
+            var registries = Minecraft.getInstance().level.registryAccess();
+            for (Tag line : lines) {
+                CompoundTag row = (CompoundTag) line;
+                page.addChildren(Rows.note(Pages.readText(registries, row.get("text"))));
+                ListTag items = row.getList("items", Tag.TAG_COMPOUND);
+                if (!items.isEmpty()) {
+                    page.addChildren(grid(registries, items));
                 }
-                page.addChildren(Rows.heading(Component.translatable("folkways.equipment.title")));
-                var registries = Minecraft.getInstance().level.registryAccess();
-                for (Tag line : lines) {
-                    CompoundTag row = (CompoundTag) line;
-                    page.addChildren(Rows.note(Pages.readText(registries, row.get("text"))));
-                    ListTag items = row.getList("items", Tag.TAG_COMPOUND);
-                    if (!items.isEmpty()) {
-                        page.addChildren(grid(registries, items));
-                    }
-                }
-            }).build().getSyncValue());
+            }
+        });
         return page;
     }
 
