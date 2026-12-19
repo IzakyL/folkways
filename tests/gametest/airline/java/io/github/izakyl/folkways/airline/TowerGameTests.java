@@ -289,7 +289,9 @@ public final class TowerGameTests {
     @GameTest(template = "empty", templateNamespace = "folkways_core", batch = "tower_unloaded_cache", timeoutTicks = 1800)
     public static void realUnloadedRescanRetainsFacilityWithoutForcingChunks(GameTestHelper helper) {
         var site = new TowerTestSite(helper);
-        BlockPos origin = site.area.unloadedPos(0, 80, 0);
+        // Keep the seven-block pad inside the only chunk this fixture saves on unload.
+        BlockPos origin = site.area.unloadedPos(8, 80, 8);
+        site.area.preserveForReload(origin);
         // A forced tower keeps generation dependencies resident beyond the full-chunk radius.
         // Eighteen chunks puts the pad outside those dependencies but inside the 352-block survey.
         BlockPos tower = origin.offset(0, 40, 18 * 16);
@@ -318,12 +320,16 @@ public final class TowerGameTests {
                 site.load(tower);
                 helper.assertTrue(lifecycle.contains(BlockWatch.Reason.LOADED), "facility chunk runs post-load");
                 helper.assertTrue(Airports.scanning(site.level, tower), "remote chunk load queues recovery");
+                helper.assertTrue(Helipads.atCenter(site.level, origin).isPresent(),
+                    "the saved helipad survives its chunk's actual unload and reload");
                 helper.assertTrue(AirportRegistry.of(site.level).needsSurvey(tower),
                     "periodic survey also detects restored tickets without relying on a load event");
             }).thenWaitUntil(() -> {
                 helper.assertTrue(!Airports.scanning(site.level, tower), "reloaded survey completes");
-                helper.assertTrue(Airports.at(site.level, tower).orElseThrow().flaws().stream()
+                Airport recovered = Airports.at(site.level, tower).orElseThrow();
+                helper.assertTrue(recovered.flaws().stream()
                     .noneMatch(problem -> problem.kind() == AirportFlaw.UNLOADED), "reloaded region recovers clearance");
+                helper.assertValueEqual(recovered.helipads().size(), 1, "reloaded survey finds the saved pad");
             }).thenExecute(() -> {
                 site.unloadAll();
             }).thenWaitUntil(() -> helper.assertTrue(!site.level.hasChunkAt(tower), "tower chunk also unloads"))

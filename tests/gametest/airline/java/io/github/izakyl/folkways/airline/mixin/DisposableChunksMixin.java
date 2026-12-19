@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.airline.mixin;
 
+import io.github.izakyl.folkways.airline.AirlineTestArea;
 import net.minecraft.gametest.framework.GameTestServer;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
@@ -21,7 +22,7 @@ public abstract class DisposableChunksMixin {
 
     @Inject(method = "save", at = @At("HEAD"), cancellable = true)
     private void airline$discardDisposableTerrain(ChunkAccess chunk, CallbackInfoReturnable<Boolean> callback) {
-        if (level.getServer() instanceof GameTestServer) {
+        if (level.getServer() instanceof GameTestServer && !AirlineTestArea.shouldSave(level, chunk.getPos())) {
             chunk.setUnsaved(false);
             callback.setReturnValue(false);
         }
