@@ -20,7 +20,7 @@ export type Evidence = Array<{ step: string; value: unknown }>;
 export type Pixel = { x: number; y: number; width: number; height: number };
 export type InputState = { combat: boolean; roster: number; selected: string[]; selection: string[]; owned: boolean; reserved: boolean;
   routeRequest: number; accepted: boolean; intent: string; pending: boolean; points: Vec[]; groupKind: string; groupComplete: boolean;
-  buttons: Array<{ slot: number; x: number; y: number; width: number; height: number }> };
+  buttons: Array<{ slot: number; bind: boolean; x: number; y: number; width: number; height: number }> };
 
 export const IMPORTS = ["java.util.Set", "java.util.Optional", "java.util.UUID", "java.util.List", "java.util.Map", "java.util.ArrayList", "java.util.LinkedHashMap",
   java.runtime,
@@ -126,7 +126,7 @@ if(combat){
  var buttons = new ArrayList<Map<String,Object>>();
  for (var hit : (List<?>) hitsField.get(cards)) {
   var row = new LinkedHashMap<String,Object>();
-  for (var key : List.of("slot", "x", "y", "width", "height")) {
+  for (var key : List.of("slot", "bind", "x", "y", "width", "height")) {
    var accessor = hit.getClass().getDeclaredMethod(key);
    accessor.setAccessible(true);
    row.put(key, accessor.invoke(hit));

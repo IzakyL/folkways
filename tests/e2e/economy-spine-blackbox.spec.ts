@@ -1,4 +1,4 @@
-import { stackCount } from "../platforms/items";
+import { containerHas, stackCount } from "../platforms/items";
 import { damagedItem } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { tick, world } from "@izakyl/blockwright-minecraft";
@@ -101,7 +101,7 @@ for (const stage of twins()) test(stage.title("economy spine: a smithing upgrade
 
     const smithed = await waitMatched(
       server,
-      `if items block ${block(smithing.target)} container.* ${SMITH_RESULT}`,
+      containerHas(block(smithing.target), SMITH_RESULT),
       { maxTicks: SMITH_BUDGET_TICKS, stepTicks: 20 },
     );
     const smithTargetAfter = await readContainerStacks(server, stage.at(smithing.target));

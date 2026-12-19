@@ -17,6 +17,8 @@ export const dataPack = {
 };
 
 export const java = {
+  // Brigadier's ResultConsumer also receives the command context on 1.20.1.
+  commandResultArgs: is1201() ? "command, success, value" : "success, value",
   idClass: usesValueInput() ? "net.minecraft.resources.Identifier" : "net.minecraft.resources.ResourceLocation",
   idType: usesValueInput() ? "Identifier" : "ResourceLocation",
   parcelSlots: target().loader === "fabric" ? "getSlotCount()" : "getSlots()",

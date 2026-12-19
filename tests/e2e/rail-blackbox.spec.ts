@@ -1,3 +1,4 @@
+import { heldSchedulePath } from "../platforms/create";
 import { screen, tick, world } from "@izakyl/blockwright-minecraft";
 import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
@@ -90,7 +91,7 @@ test("a train becomes the colony's on one click of the conductor seat, and stops
     const giveBack = await clickConductorSeat(server, client, player.name, carriageUuid, stand);
     report.give_back = {
       action_bar: giveBack.actionBar,
-      held: (await tryCommand(server, `data get entity ${player.name} SelectedItem`))?.output?.[0]?.slice(0, 400),
+      held: (await tryCommand(server, `data get entity ${player.name} ${heldSchedulePath()}`))?.output?.[0],
       schedule_on_train: await trainHasSchedule(server, carriageUuid),
       seat: await seatedAt(server, carriageUuid, playerUuid),
     };
@@ -98,7 +99,9 @@ test("a train becomes the colony's on one click of the conductor seat, and stops
       giveBack.actionBar.text,
       `an empty-hand right-click should take the train back and report "${GIVEN_BACK}": ${JSON.stringify(report.give_back)}`,
     ).toContain(GIVEN_BACK);
-    expect(report.give_back.held, "the schedule should return to the player with its stations").toContain("create:train_schedule");
+    for (const station of ["Alpha", "Beta"]) {
+      expect(report.give_back.held, "the schedule should return to the player with its stations").toContain(station);
+    }
     expect(report.give_back.schedule_on_train, "the train runtime should no longer hold a schedule").toBe(false);
     expect(report.give_back.seat, "taking it back should not seat the player either").toBeUndefined();
 

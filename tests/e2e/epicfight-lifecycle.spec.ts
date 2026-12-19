@@ -188,7 +188,8 @@ var expected=new CompoundTag();var stacks=new ArrayList<ItemStack>(body.pack().c
 for(var stack:stacks){var name=${customName("stack")};if(name!=null&&name.getString().startsWith(a.string("token")+"/"))expected.put(name.getString(),${saveItem("stack")});}
 if(expected.getAllKeys().size()!=7)throw new IllegalStateException("exact physical gear snapshot required");
 var target=level.getEntity(UUID.fromString(a.string("monster")));if(target!=null)target.discard();
-var result=new java.util.concurrent.atomic.AtomicInteger(-1);var source=server.createCommandSourceStack().withCallback((success,value)->result.set(success?value:-1));
+var result = new java.util.concurrent.atomic.AtomicInteger(-1);
+var source = server.createCommandSourceStack().withCallback((${java.commandResultArgs}) -> result.set(success ? value : -1));
 server.getCommands().performPrefixedCommand(source,"save-all flush");
 return Map.of("drawnBeforeSave",before,"drawnAfterSave",body.weaponDrawn(),"result",result.get(),"expected",expected.toString());` }) });
 const READ = defineTask<Scene, Reading>({ name: "folkways.epicfight.lifecycle.read-actual-gear", side: "server", source: javaTask({ imports: IMPORTS, body: `

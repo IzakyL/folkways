@@ -6,7 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 
@@ -17,7 +17,7 @@ public final class Housing {
 
     static Shape bedShape() {
         // Beds without a block entity keep their membership in the colony ledger at the same foot cell.
-        return Blocks.RED_BED.defaultBlockState().hasBlockEntity()
+        return EntityBlock.class.isAssignableFrom(BedBlock.class)
             ? new Shape.Block(Housing::isBed, Housing::sleepingCell)
             : new Shape.Point((level, pos) -> isBed(level.getBlockState(pos)), Housing::sleepingCell);
     }

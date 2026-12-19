@@ -276,7 +276,9 @@ public final class SchematicPlacement {
         Map<BlockState, Integer> indices = new LinkedHashMap<>();
         ListTag blocks = new ListTag();
         for (BlueprintBlock cell : source.blocks()) {
-            if (cell.state().getBlock() instanceof LiquidBlock) {
+            // resolve reads these payloads directly. Even without NBT, placing a chiseled block
+            // can send tracking packets from Create's schematic level, which has no chunk source.
+            if (cell.state().getBlock() instanceof LiquidBlock || StructureCompat.of(cell.state()).isPresent()) {
                 continue;
             }
             int index = indices.computeIfAbsent(cell.state(), state -> {
@@ -286,7 +288,7 @@ public final class SchematicPlacement {
             CompoundTag block = new CompoundTag();
             block.put("pos", ints(cell.offset().getX(), cell.offset().getY(), cell.offset().getZ()));
             block.putInt("state", index);
-            if (cell.data().present() && StructureCompat.of(cell.state()).isEmpty()) {
+            if (cell.data().present()) {
                 block.put("nbt", cell.data().tag());
             }
             blocks.add(block);

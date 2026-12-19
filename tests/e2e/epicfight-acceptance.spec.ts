@@ -164,8 +164,12 @@ test("Epic Fight V command pointer MOVE cancels a real pending native attack and
     evidence.push({ step: "actual upstream RELEASE keyboard binding and active tool hints", value: release });
     expect(release.active).toBe(true); expect(release.type).toBe("KEYSYM");
     expect(release.code).toBeGreaterThan(0); expect(release.hints).toContain(release.name);
-    // The dock shows bound groups only, and with a selection the cell that binds it to a free group.
-    expect((await pair.client.run(INPUT_STATE)).buttons.every(button => button.slot >= 1 && button.slot <= 9)).toBe(true);
+    // No shortcuts have been bound. The dock shows the player and the first free slot for the selection.
+    const dock = (await pair.client.run(INPUT_STATE)).buttons;
+    expect(dock.map(({ slot, bind }) => ({ slot, bind }))).toEqual([
+      { slot: 0, bind: false },
+      { slot: 1, bind: true },
+    ]);
     await input.key(pair.client, { keyCode: release.code });
     await waitInput(pair, scene, evidence, "real keyboard RELEASE clears server selection and control ownership", value =>
       value.selected.length === 0 && value.selection.length === 0 && !value.owned && !value.reserved);

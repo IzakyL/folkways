@@ -1,3 +1,4 @@
+import { containerHas } from "../platforms/items";
 import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, screen, tick, world } from "@izakyl/blockwright-minecraft";
@@ -178,8 +179,8 @@ for (const stage of twins()) test(stage.title("container card Maintain order rep
 async function pollReplenish(server: any, targetChest: any, sourceChest: any) {
   await safeAction(() => world.waitFor(
     server,
-    `if items block ${commandPos(targetChest)} container.* ${DEMAND_ITEM}`
-      + ` if items block ${commandPos(sourceChest)} container.* ${DEMAND_ITEM}`,
+    containerHas(commandPos(targetChest), DEMAND_ITEM)
+      + " " + containerHas(commandPos(sourceChest), DEMAND_ITEM),
     { maxTicks: 2400, stepTicks: 20 },
   ));
   return await replenishSnapshot(server, targetChest, sourceChest, 0, "after_predicate_sprint");

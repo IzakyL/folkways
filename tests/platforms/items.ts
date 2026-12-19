@@ -34,6 +34,12 @@ export function stackCount(stack: { count?: number; Count?: number }) {
   return stack.Count ?? stack.count ?? 1;
 }
 
+// /execute if items arrived after 1.20.1. Both predicates check the physical container.
+export function containerHas(position: string, item: string) {
+  return is1201() ? `if data block ${position} Items[{id:"${item}"}]`
+    : `if items block ${position} container.* ${item}`;
+}
+
 // Newer LivingEntity saves a single BlockPos instead of SleepingX/Y/Z.
 export function sleepingBedY(nbt: unknown): number | undefined {
   const entity = nbt as { SleepingY?: number; sleeping_pos?: number[] } | undefined;

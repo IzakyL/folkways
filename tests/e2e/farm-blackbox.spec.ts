@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 import { tick, world, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
-import { rules } from "../platforms/game-rules";
 import { optInContainerViaUI } from "../shared/colony/membership-optin";
 import { stockToolsForResidents, foundColonyFast, foundingBox, TRADE_TOOLS, waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { aimAndWorldLeftClick, countInResidentPacks, mustCommand, packHasItem } from "../shared/ui/world-ui";
@@ -162,9 +161,6 @@ function forestryLayout(origin: Cell) {
 async function forestry(scene: Scene, origin: Cell, snapshotContainers: Cell[]) {
   const { server, client, stage, player } = scene;
   const block = (cell: Cell) => commandPos(stage.at(cell));
-  // Keep the sown woodlot separate from the felling probe. Naturally grown trees would
-  // compete for the same workers and make the pack's log count ambiguous.
-  await world.command(server, rules.randomTickSpeed(0));
   const layout = forestryLayout(origin);
   snapshotContainers.push(layout.chest);
   await mustCommand(server, `fill ${block(layout.woodlot.min)} ${block(layout.woodlot.max)} minecraft:dirt`);

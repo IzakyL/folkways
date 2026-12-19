@@ -3,7 +3,7 @@ import { test } from "@playwright/test";
 import { defineTask, javaTask, tick, world } from "@izakyl/blockwright-minecraft";
 import { withServer } from "../shared/harness/server";
 import { is1201 } from "../shared/harness/platform";
-import { moveShip } from "../platforms/vs2";
+import { moveShip, shipWorld } from "../platforms/vs2";
 
 const imports = [
   "io.github.izakyl.folkways.airline.Airports",
@@ -53,11 +53,12 @@ const copyToShip = defineTask({
       ...imports,
       "org.joml.Vector3i",
       "org.valkyrienskies.mod.api.ValkyrienSkies",
+      "org.valkyrienskies.mod.common.IShipObjectWorldServerProvider",
       "org.valkyrienskies.mod.common.VSGameUtilsKt",
     ],
     body: `
 var level = ctx.server().overworld();
-var ships = VSGameUtilsKt.getShipObjectWorld(level);
+var ships = ${shipWorld};
 var ship = ships.createNewShipAtBlock(new Vector3i(8, -40, 8), false, 1.0,
     ValkyrienSkies.getDimensionId(level));
 ship.setStatic(true);
