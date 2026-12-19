@@ -1,0 +1,8 @@
+plugins {
+    id "fabric-loom"
+}
+
+ext.gameSources = "forge1201"
+ext.fabricApi = "0.92.6+1.20.1"
+ext.overrides = ["ItemStacks.java", "NativeIngredients.java"]
+apply from: new File(rootProject.platformRoot, "fabric/core.gradle")
