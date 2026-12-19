@@ -1,0 +1,64 @@
+// SDL names keys by physical position. Both digit rows put zero after nine.
+def keys = "com.mojang.blaze3d.platform.InputConstants"
+def input = "net.minecraft.client.input"
+def aliases = [
+    "movePlayer(Input input)": "movePlayer(ClientInput input)",
+    "!window.pressed(x, y, button)": "!window.pressed(click.x(), click.y(), click.button())",
+    "!window.released(x, y, button)": "!window.released(click.x(), click.y(), click.button())",
+    "KeyBindingHelper::registerKeyBinding": "KeyMappingHelper::registerKeyMapping",
+    "extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick)":
+        "extractBackground(GuiGraphicsExtractor graphics)",
+    "super.extractBackground(graphics, mouseX, mouseY, partialTick)": "super.extractBackground(graphics)",
+    "import org.lwjgl.glfw.GLFW;": "import ${keys};",
+    "keyCode >= GLFW.GLFW_KEY_0": "keyCode == InputConstants.KEY_0 || keyCode == InputConstants.KEY_NUMPAD0 ? 0 : keyCode >= InputConstants.KEY_1",
+    "keyCode - GLFW.GLFW_KEY_0": "keyCode - InputConstants.KEY_1 + 1",
+    "keyCode >= GLFW.GLFW_KEY_KP_0": "keyCode >= InputConstants.KEY_NUMPAD1",
+    "keyCode - GLFW.GLFW_KEY_KP_0": "keyCode - InputConstants.KEY_NUMPAD1 + 1",
+    "int code = GLFW.GLFW_KEY_0; code <= GLFW.GLFW_KEY_9": "int code = InputConstants.KEY_1; code <= InputConstants.KEY_0",
+    "GLFW.GLFW_KEY_KP_ENTER": "InputConstants.KEY_NUMPADENTER",
+    "GLFW.GLFW_KEY_KP_9": "InputConstants.KEY_NUMPAD9",
+    "GLFW.GLFW_KEY_ENTER": "InputConstants.KEY_RETURN",
+    "GLFW.GLFW_KEY_LEFT_SUPER": "InputConstants.KEY_LGUI",
+    "GLFW.GLFW_KEY_RIGHT_SUPER": "InputConstants.KEY_RGUI",
+    "GLFW.GLFW_KEY_UNKNOWN": "InputConstants.UNKNOWN.getValue()",
+    "GLFW.GLFW_": "InputConstants.",
+    "case KEYSYM ->": "case KEYBOARD ->",
+    "case SCANCODE -> false;": "default -> false;",
+    "InputConstants.Type.KEYSYM": "InputConstants.Type.KEYBOARD",
+    "InputConstants.isKeyDown(window, key)": "InputConstants.isKeyDown(key)",
+    "InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), ": "InputConstants.isKeyDown(",
+    "super(name, key, category);": "super(name, key, io.github.izakyl.folkways.core.base.client.KeyCategories.COMMAND);",
+    "new ${input}.KeyEvent(keyCode, scanCode, 0)": "new ${input}.KeyEvent(keyCode, scanCode, 0, false)",
+    "new ${input}.KeyEvent(key, scanCode, 0)": "new ${input}.KeyEvent(key, scanCode, 0, false)",
+    "new ${input}.KeyEvent(keyCode, scanCode, modifiers)": "new ${input}.KeyEvent(keyCode, scanCode, modifiers, false)",
+    // Use the native button IDs throughout, including controls outside a screen.
+    "event.button == 0": "event.button == ${keys}.MOUSE_BUTTON_LEFT",
+    "event.button != 0": "event.button != ${keys}.MOUSE_BUTTON_LEFT",
+    "event.button == 1": "event.button == ${keys}.MOUSE_BUTTON_RIGHT",
+    "window == Minecraft.getInstance().getWindow().getWindow()": "window == Minecraft.getInstance().getWindow().handle()",
+    "long window, int key, int scanCode, int action, int modifiers, CallbackInfo callback":
+        "long window, int action, ${input}.KeyEvent event, CallbackInfo callback",
+    "FolkwaysClientGameEvents.onKey(key, scanCode, action)": "FolkwaysClientGameEvents.onKey(event.key(), event.keycode(), action)",
+    '@Inject(method = "onPress", at = @At("HEAD"), cancellable = true)':
+        '@Inject(method = "onButton", at = @At("HEAD"), cancellable = true)',
+    "long window, int button, int action, int modifiers, CallbackInfo callback":
+        "long window, ${input}.MouseButtonInfo event, int action, CallbackInfo callback",
+    "FolkwaysClientGameEvents.mouseButton(button, action)": "FolkwaysClientGameEvents.mouseButton(event.button(), action)",
+    "double x = minecraft.mouseHandler.xpos();":
+        "double x = minecraft.mouseHandler.getScaledXPos(window) * window.getScreenWidth() / window.getGuiScaledWidth();",
+    "double y = minecraft.mouseHandler.ypos();":
+        "double y = minecraft.mouseHandler.getScaledYPos(window) * window.getScreenHeight() / window.getGuiScaledHeight();"
+]
+aliases.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/minecraft\.mouseHandler\.xpos\(\) \* window\.getGuiScaledWidth\(\)\s+\/ window\.getScreenWidth\(\)/,
+        "minecraft.mouseHandler.getScaledXPos(window)")
+}
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/minecraft\.mouseHandler\.ypos\(\) \* window\.getGuiScaledHeight\(\)\s+\/ window\.getScreenHeight\(\)/,
+        "minecraft.mouseHandler.getScaledYPos(window)")
+}
