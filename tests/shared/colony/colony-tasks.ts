@@ -1,4 +1,3 @@
-import { isForge } from "../harness/platform";
 import { defineTask, javaTask, type MinecraftServer, type TaskTemplate } from "@izakyl/blockwright-minecraft";
 
 // The colony's own entry points, run on the server as Blockwright tasks: each is a module-level template
@@ -6,7 +5,6 @@ import { defineTask, javaTask, type MinecraftServer, type TaskTemplate } from "@
 
 const IMPORTS = [
   "io.github.izakyl.folkways.core.colony.api.Colony",
-  "io.github.izakyl.folkways.core.resident.internal.FolkwaysAttachments",
   "io.github.izakyl.folkways.core.front.engine.colony.ColonyGround",
   "io.github.izakyl.folkways.core.front.engine.colony.Endorsements",
   "io.github.izakyl.folkways.core.front.engine.colony.MemberToggle",
@@ -18,7 +16,6 @@ const IMPORTS = [
   "io.github.izakyl.folkways.vanilla.person.PersonBody",
   "io.github.izakyl.folkways.vanilla.person.PersonContent",
   "net.minecraft.core.BlockPos",
-  "net.minecraft.resources.ResourceLocation",
   "net.minecraft.server.MinecraftServer",
   "net.minecraft.server.level.ServerLevel",
   "net.minecraft.server.level.ServerPlayer",
@@ -104,6 +101,10 @@ if (flat == null) {
     throw Fail.invalid("args.cells is required (flat x, y, z triples)");
 }
 
+// Read the block entity's stored owner independently of the colony claim index on every loader.
+var owner = Class.forName("io.github.izakyl.folkways.core.colony.internal.ColonyMembership")
+    .getDeclaredMethod("owner", BlockEntity.class);
+owner.setAccessible(true);
 List<Object> cells = new ArrayList<Object>();
 int members = 0;
 for (int i = 0; i + 2 < flat.size(); i += 3) {
@@ -115,7 +116,7 @@ for (int i = 0; i + 2 < flat.size(); i += 3) {
     one.put("cell", flat.get(i) + "," + flat.get(i + 1) + "," + flat.get(i + 2));
     one.put("block", String.valueOf(level.getBlockState(at).getBlock()));
 
-    boolean was = ours(level, at, colonyId);
+    boolean was = ours(owner, level, at, colony.id());
     one.put("was_member", Boolean.valueOf(was));
     if (was) {
         one.put("action", "already-member");
@@ -124,7 +125,7 @@ for (int i = 0; i + 2 < flat.size(); i += 3) {
         one.put("refusal", refusalKey(MemberToggle.toggleAt(level, colony, at, player)));
     }
 
-    boolean now = ours(level, at, colonyId);
+    boolean now = ours(owner, level, at, colony.id());
     one.put("is_member", Boolean.valueOf(now));
     one.put("colony_holds", Boolean.valueOf(ColonyGround.holds(level, colony, at)));
     if (now) {
@@ -144,16 +145,10 @@ if (members * 3 != flat.size()) {
 return Sync.stamp(out);
 `,
     members: `
-private static boolean ours(ServerLevel level, BlockPos at, String colonyId) {
+private static boolean ours(java.lang.reflect.Method owner, ServerLevel level, BlockPos at, UUID colonyId)
+        throws ReflectiveOperationException {
     BlockEntity blockEntity = level.getBlockEntity(at);
-    if (blockEntity == null) {
-        return false;
-    }
-    ${isForge() ? `var data = io.github.izakyl.folkways.core.world.api.BlockEntities.data(blockEntity);
-    UUID owner = data.hasUUID("folkways_core:colony") ? data.getUUID("folkways_core:colony") : null;`
-    : `Optional<UUID> stored = blockEntity.getExistingDataOrNull(FolkwaysAttachments.COLONY_MEMBER);
-    UUID owner = stored == null ? null : stored.orElse(null);`}
-    return owner != null && colonyId.equals(String.valueOf(owner));
+    return blockEntity != null && Optional.of(colonyId).equals(owner.invoke(null, blockEntity));
 }
 ` + LOOKUPS,
   }),
@@ -224,7 +219,7 @@ if (!creative) {
     waiting.setInt(queue, seeded);
 }
 
-ResourceLocation kind = PersonBody.ID;
+var kind = PersonBody.ID;
 List<Object> rounds = new ArrayList<Object>();
 int admitted = 0;
 boolean pending = false;

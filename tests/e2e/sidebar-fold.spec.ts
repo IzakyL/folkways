@@ -15,13 +15,13 @@ const SETUP = defineTask<Record<string, never>, boolean>({
   source: javaTask({ imports: [
     "io.github.izakyl.folkways.core.colony.charter.Charters",
     "io.github.izakyl.folkways.core.colony.charter.CurrentColony",
-    "net.minecraft.core.registries.BuiltInRegistries", "net.minecraft.resources.ResourceLocation",
+    "net.minecraft.core.registries.BuiltInRegistries",
     "net.minecraft.world.item.ItemStack", "net.minecraft.world.InteractionHand",
   ], body: `
 var player = ctx.server().getPlayerList().getPlayers().get(0);
 var colony = Charters.found(player, "侧栏回归测试的殖民地");
 CurrentColony.choose(player, colony);
-var book = BuiltInRegistries.ITEM.get(ResourceLocation.tryParse("folkways_core:colony_book"));
+var book = BuiltInRegistries.ITEM.getOptional(${java.parseId}("folkways_core:colony_book")).orElseThrow();
 player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(book));
 return true;
 ` }),
@@ -44,9 +44,11 @@ const INCIDENT = defineTask<{ count: number; key: string; other: boolean }, bool
 var p=ctx.server().getPlayerList().getPlayers().get(0);
 var colony=Pages.colonyOf(p).orElseThrow().id();
 if(((Boolean)ctx.arg("other")).booleanValue())colony=UUID.randomUUID();
-for(int i=0;i<((Number)ctx.arg("count")).intValue();i++)${java.eventBus}.post(new LaborIncident(colony,
- p.serverLevel().dimension(),(String)ctx.arg("key"),Component.translatable("folkways.debug.incident.refused",
- Component.literal((String)ctx.arg("key")))));
+String key = (String) ctx.arg("key");
+for (int i = 0; i < ((Number) ctx.arg("count")).intValue(); i++) {
+    new LaborIncident(colony, p.serverLevel().dimension(), key,
+        Component.translatable("folkways.debug.incident.refused", Component.literal(key))).post();
+}
 return true;
 ` }),
 });
@@ -62,8 +64,10 @@ const CLEAR_QUEUED = defineTask<Record<string, never>, boolean>({
   ], body: `
 var p=ctx.server().getPlayerList().getPlayers().get(0);
 LaborDebug.set(p,true);
-for(int i=0;i<2;i++)${java.eventBus}.post(new LaborIncident(Pages.colonyOf(p).orElseThrow().id(),
- p.serverLevel().dimension(),"discard-probe",Component.literal("discard-probe")));
+for (int i = 0; i < 2; i++) {
+    new LaborIncident(Pages.colonyOf(p).orElseThrow().id(), p.serverLevel().dimension(),
+        "discard-probe", Component.literal("discard-probe")).post();
+}
 LaborDebug.set(p,false);return !LaborDebug.enabled(p);
 ` }),
 });
