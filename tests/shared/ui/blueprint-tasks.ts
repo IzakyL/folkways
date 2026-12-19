@@ -72,12 +72,12 @@ export const RAISE_BLUEPRINT = defineTask<NamedBlueprint & { anchor: number[] },
       "net.minecraft.resources.ResourceLocation",
       "net.minecraft.world.level.block.Mirror",
       "net.minecraft.world.level.block.Rotation",
-      java.packetDistributor,
+      java.packets,
     ],
     members: position,
     body: `
 var args = Args.of(ctx);
-PacketDistributor.sendToServer(new PlaceBlueprintPacket(UUID.fromString(args.string("colony")),
+Packets.sendToServer(new PlaceBlueprintPacket(UUID.fromString(args.string("colony")),
     ${java.parseId}("local:blueprint/" + args.string("name")), args.string("name"),
     pos(args, "anchor"), false, Rotation.NONE, Mirror.NONE, true));
 return Map.of("sent", true);
@@ -97,7 +97,7 @@ export const RAISE_PATTERN = defineTask<ColonyArgs & { pattern: string; min: num
       "net.minecraft.core.BlockPos",
       "net.minecraft.core.Direction",
       "net.minecraft.resources.ResourceLocation",
-      java.packetDistributor,
+      java.packets,
     ],
     members: position,
     body: `
@@ -106,7 +106,7 @@ var id = ${java.parseId}(args.string("pattern"));
 var pattern = Patterns.find(id).orElseThrow();
 var settings = Chosen.of(pattern.knobs(), KnobValues.of(pattern.knobs())).save();
 var hint = new Hint.Zone(pos(args, "min"), pos(args, "max"));
-PacketDistributor.sendToServer(new CommissionPacket(UUID.fromString(args.string("colony")), id,
+Packets.sendToServer(new CommissionPacket(UUID.fromString(args.string("colony")), id,
     hint.save(), settings, Direction.NORTH, "Capture source", true));
 return Map.of("sent", true);
 `,
@@ -119,12 +119,12 @@ export const CAPTURE_BLUEPRINT = defineTask<NamedBlueprint & { min: number[]; ma
     imports: [
       "io.github.izakyl.folkways.core.build.CaptureBlueprintPacket",
       "net.minecraft.core.BlockPos",
-      java.packetDistributor,
+      java.packets,
     ],
     members: position,
     body: `
 var args = Args.of(ctx);
-PacketDistributor.sendToServer(new CaptureBlueprintPacket(UUID.fromString(args.string("colony")),
+Packets.sendToServer(new CaptureBlueprintPacket(UUID.fromString(args.string("colony")),
     pos(args, "min"), pos(args, "max"), args.string("name")));
 return Map.of("sent", true);
 `,

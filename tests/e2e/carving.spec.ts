@@ -95,10 +95,10 @@ const CAPTURE = defineTask<{ source: number[] }, boolean>({
   name: "folkways.carving.capture", side: "client", timeoutMs: 20_000,
   source: javaTask({ imports: ["io.github.izakyl.folkways.core.front.api.Books",
     "io.github.izakyl.folkways.core.build.CaptureBlueprintPacket", "net.minecraft.client.Minecraft",
-    "net.minecraft.core.BlockPos", java.packetDistributor], body: `
+    "net.minecraft.core.BlockPos", java.packets], body: `
 var mc = Minecraft.getInstance();
 var at = Args.of(ctx).blockPos("source");
-PacketDistributor.sendToServer(new CaptureBlueprintPacket(Books.heldColony(mc.player).orElseThrow(), at, at, "e2e_chiseled"));
+Packets.sendToServer(new CaptureBlueprintPacket(Books.heldColony(mc.player).orElseThrow(), at, at, "e2e_chiseled"));
 return true;
 ` }),
 });

@@ -72,11 +72,11 @@ const MEMORY = defineTask<void, Record<string, boolean>>({
       "io.github.izakyl.folkways.core.build.draft.client.KnobValues",
       "net.minecraft.resources.ResourceLocation",
       "net.minecraft.nbt.CompoundTag",
-      java.fmlPaths,
+      java.runtime,
       "java.nio.file.Files",
     ],
     body: `
-var path = FMLPaths.CONFIGDIR.get().resolve("folkways-drawing-settings.properties");
+var path = GameRuntime.configDir().resolve("folkways-drawing-settings.properties");
 byte[] before = Files.exists(path) ? Files.readAllBytes(path) : null;
 boolean enabled = FolkwaysClientConfig.rememberDrawingSettings();
 var memory = Class.forName("io.github.izakyl.folkways.core.build.draft.client.RememberedPatternSettings");

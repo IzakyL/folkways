@@ -27,7 +27,7 @@ var scan = MechanismScan.box(level, pos, pos.east());
 var power = new Probe.Input.Redstone(WorldPos.of(level, pos), true);
 var request = new Probe.Request(scan, power, 80);
 Sandbox.probe(player, request).thenAccept(reply ->
-    player.getPersistentData().putString("test_probe", reply.toString()));
+    io.github.izakyl.folkways.core.world.api.PersistentTags.get(player).putString("test_probe", reply.toString()));
 return Sandbox.probe(player, request).getNow(null).get("error").getAsString();
 `,
   }),
@@ -48,7 +48,7 @@ return java.util.Map.of(
     "powered", copy.getBlockState(pos).is(Blocks.REDSTONE_BLOCK) && copy.hasNeighborSignal(pos.east()),
     "clean", copy.getBlockState(pos).isAir() && copy.getBlockState(pos.east()).isAir(),
     "busy", Sandbox.busy(),
-    "report", player.getPersistentData().getString("test_probe"));
+    "report", io.github.izakyl.folkways.core.world.api.PersistentTags.get(player).getString("test_probe"));
 `,
   }),
 });

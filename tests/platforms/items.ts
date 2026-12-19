@@ -1,4 +1,4 @@
-import { is1201, isForge, usesValueInput } from "../shared/harness/platform.ts";
+import { is1201, isForge, target, usesValueInput } from "../shared/harness/platform.ts";
 
 // The Java task owns the stack and level. Keep all component and registry APIs here.
 const CUSTOM_NAME = "net.minecraft.core.component.DataComponents.CUSTOM_NAME";
@@ -35,6 +35,7 @@ export function stackCount(stack: { count?: number; Count?: number }) {
 }
 
 function bodyKeys() {
+  if (target().loader === "fabric") return ["fabric:attachments", "folkways_core:resident", "State"];
   return isForge() ? ["ForgeCaps", "folkways_core:resident", "State"] : ["neoforge:attachments", "folkways_core:body_state"];
 }
 
@@ -51,6 +52,7 @@ export function bodyState(entityNbt: unknown) {
 }
 
 export function persistentData() {
+  if (target().loader === "fabric") return '"fabric:attachments"."folkways_core:data"';
   return isForge() ? "ForgeData" : "NeoForgeData";
 }
 

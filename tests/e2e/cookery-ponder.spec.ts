@@ -52,8 +52,8 @@ return Map.of("id",scene.getId().toString(),"title",scene.getTitle(),"time",scen
 });
 const READ_MODS = defineTask<void, { native: boolean; extension: boolean; nativePot: boolean }>({
   name: "folkways.cookery.ponder-read-mods", side: "any", timeoutMs: 20_000,
-  source: javaTask({ imports: [java.modList, "net.minecraft.core.registries.BuiltInRegistries", "net.minecraft.resources.ResourceLocation"], body: `
-return Map.of("native",ModList.get().isLoaded("kaleidoscope_cookery"),
+  source: javaTask({ imports: [java.runtime, "net.minecraft.core.registries.BuiltInRegistries", "net.minecraft.resources.ResourceLocation"], body: `
+return Map.of("native",GameRuntime.isLoaded("kaleidoscope_cookery"),
 "extension",io.github.izakyl.folkways.core.shell.api.OptionalIntegrations.COOKERY.enabled(),
 "nativePot",BuiltInRegistries.BLOCK.containsKey(${java.makeId}("kaleidoscope_cookery","pot")));
 ` }),

@@ -23,7 +23,7 @@ export type InputState = { combat: boolean; roster: number; selected: string[]; 
   buttons: Array<{ slot: number; x: number; y: number; width: number; height: number }> };
 
 export const IMPORTS = ["java.util.Set", "java.util.Optional", "java.util.UUID", "java.util.List", "java.util.Map", "java.util.ArrayList", "java.util.LinkedHashMap",
-  java.modList,
+  java.runtime,
   "net.minecraft.server.MinecraftServer", "net.minecraft.core.BlockPos", "net.minecraft.resources.ResourceLocation", "net.minecraft.resources.ResourceKey",
   "net.minecraft.core.registries.BuiltInRegistries", "net.minecraft.network.chat.Component",
   "net.minecraft.world.entity.EntityType", "net.minecraft.world.entity.EquipmentSlot", "net.minecraft.world.entity.Mob", "net.minecraft.world.entity.item.ItemEntity",
@@ -41,7 +41,7 @@ var body=PersonBody.RESIDENT.get().create(level);body.moveTo(a.integer("x")+2.5,
 body.setLookId(ResourceKey.create(ResidentLooks.REGISTRY,${java.makeId}("folkways_vanilla", "steve_wide")));
 var item=BuiltInRegistries.ITEM.getOptional(${java.parseId}(a.string("weapon"))).orElseThrow();var weapon=new ItemStack(item);
 weapon.setDamageValue(9);${setCustomName("weapon", 'Component.literal("Native acceptance "+a.string("weapon"))')};
-body.getPersistentData().put("epicfight_acceptance_original",${saveItem("weapon")});body.pack().insert(weapon);body.pack().insert(new ItemStack(Items.BREAD,16));
+io.github.izakyl.folkways.core.world.api.PersistentTags.get(body).put("epicfight_acceptance_original",${saveItem("weapon")});body.pack().insert(weapon);body.pack().insert(new ItemStack(Items.BREAD,16));
 if(!level.addFreshEntity(body))throw new IllegalStateException("resident must load before colony admission");
 colony.hold(PersonContent.ID,Claimed.Entity.of(body)).orElseThrow();body.joinColony(colony.id());
 var target=EntityType.ZOMBIE.create(level);target.setNoAi(true);target.setPersistenceRequired();target.moveTo(body.getX()+(a.flag("autonomous",false)?4.0:1.2),body.getY(),body.getZ());
@@ -59,12 +59,12 @@ export const READ = defineTask<Scene, Reading>({ name: "folkways.epicfight.accep
 var a=Args.of(ctx);var level=((MinecraftServer)ctx.server()).overworld();var colony=Colonies.of(level.getServer(),UUID.fromString(a.string("colony"))).orElseThrow();
 var body=(ResidentEntity)level.getEntity(UUID.fromString(a.string("resident")));var target=(Mob)level.getEntity(UUID.fromString(a.string("monster")));
 if(body==null||target==null)throw new IllegalStateException("actual resident and hostile must remain loaded");
-var patch=ResidentEpicFightPatch.of(body);var expected=${parseItem('body.getPersistentData().getCompound("epicfight_acceptance_original")')};
+var patch=ResidentEpicFightPatch.of(body);var expected=${parseItem('io.github.izakyl.folkways.core.world.api.PersistentTags.get(body).getCompound("epicfight_acceptance_original")')};
 var stacks=new ArrayList<ItemStack>(body.pack().contents());if(body.weaponDrawn())stacks.add(body.getMainHandItem());
 for(var entity:level.getEntitiesOfClass(ItemEntity.class,body.getBoundingBox().inflate(48)))stacks.add(entity.getItem());
 int count=0;boolean components=true;int damage=-1;for(var stack:stacks)if(stack.is(expected.getItem())){count+=stack.getCount();damage=stack.getDamageValue();var normalized=stack.copy();normalized.setDamageValue(expected.getDamageValue());components&=ItemStack.${is1201() ? "isSameItemSameTags" : "isSameItemSameComponents"}(normalized,expected);}
 var field=ResidentEntity.class.getDeclaredField("weaponAttack");field.setAccessible(true);var controller=(WeaponAttack)field.get(body);
-var out=new LinkedHashMap<String,Object>();out.put("tick",level.getGameTime());out.put("patch",patch!=null);out.put("rts",ModList.get().isLoaded("folkways_vanilla"));out.put("controller",controller!=null);out.put("drawn",body.weaponDrawn());out.put("attackType",controller==null?"":controller.getClass().getName());out.put("attackState",controller==null?"NONE":controller.state().name());
+var out=new LinkedHashMap<String,Object>();out.put("tick",level.getGameTime());out.put("patch",patch!=null);out.put("rts",GameRuntime.isLoaded("folkways_vanilla"));out.put("controller",controller!=null);out.put("drawn",body.weaponDrawn());out.put("attackType",controller==null?"":controller.getClass().getName());out.put("attackState",controller==null?"NONE":controller.state().name());
 out.put("animation",patch==null?"":patch.getAnimator().getPlayerFor(null).getRealAnimation().toString());out.put("attackAnimation",patch!=null&&patch.getAnimator().getPlayerFor(null).getRealAnimation().get() instanceof AttackAnimation);
 out.put("animationTime",patch==null?0:patch.getAnimator().getPlayerFor(null).getElapsedTime());out.put("attacking",patch!=null&&patch.getEntityState().attacking());out.put("inaction",patch!=null&&patch.getEntityState().inaction());
 boolean preContact=false;if(patch!=null&&patch.getAnimator().getPlayerFor(null).getRealAnimation().get() instanceof AttackAnimation attack){float elapsed=patch.getAnimator().getPlayerFor(null).getElapsedTime();preContact=elapsed+.0001F<attack.getPhaseByTime(elapsed).preDelay;}out.put("preContact",preContact);
@@ -81,10 +81,10 @@ out.put("weaponPlace",place);out.put("items",inventory);out.put("staffed",!a.str
 out.put("x",body.getX());out.put("y",body.getY());out.put("z",body.getZ());out.put("debug","doing="+body.doing()+",balk="+body.balk()+",target="+target.position()+",pack="+body.pack().contents()+",source="+target.getLastDamageSource());return out;` }) });
 
 export const RENDER = defineTask<Scene, Render>({ name: "folkways.epicfight.acceptance.observe-real-draw", side: "client", source: javaTask({ imports: [
-  "net.minecraft.client.Minecraft", java.modList, "io.github.izakyl.folkways.vanilla.person.ResidentEntity",
+  "net.minecraft.client.Minecraft", java.runtime, "io.github.izakyl.folkways.vanilla.person.ResidentEntity",
   "io.github.izakyl.folkways.vanilla.person.look.ResidentLooks", "io.github.izakyl.folkways.vanilla.epicfight.ResidentEpicFightPatch",
   "io.github.izakyl.folkways.vanilla.epicfight.client.ResidentRenderEvidence", "yesman.epicfight.api.animation.types.AttackAnimation"], body: `
-var a=Args.of(ctx);var mc=Minecraft.getInstance();var out=new LinkedHashMap<String,Object>();out.put("present",false);out.put("patch",false);out.put("draws",0L);out.put("tick",-1L);out.put("mesh","");out.put("texture","");out.put("expectedTexture","");out.put("sourceRenderer","");out.put("entryScale",0);out.put("animation","");out.put("attackAnimation",false);out.put("motion","");out.put("rts",ModList.get().isLoaded("folkways_vanilla"));
+var a=Args.of(ctx);var mc=Minecraft.getInstance();var out=new LinkedHashMap<String,Object>();out.put("present",false);out.put("patch",false);out.put("draws",0L);out.put("tick",-1L);out.put("mesh","");out.put("texture","");out.put("expectedTexture","");out.put("sourceRenderer","");out.put("entryScale",0);out.put("animation","");out.put("attackAnimation",false);out.put("motion","");out.put("rts",GameRuntime.isLoaded("folkways_vanilla"));
 for(var entity:mc.level.entitiesForRendering())if(entity.getUUID().toString().equals(a.string("resident"))&&entity instanceof ResidentEntity body){
  out.put("present",true);var patch=ResidentEpicFightPatch.of(body);out.put("patch",patch!=null);out.put("expectedTexture",ResidentLooks.of(body).appearance().skin().texture().toString());
  if(patch!=null){out.put("animation",patch.getAnimator().getPlayerFor(null).getRealAnimation().toString());out.put("attackAnimation",patch.getAnimator().getPlayerFor(null).getRealAnimation().get() instanceof AttackAnimation);out.put("motion",patch.currentLivingMotion.toString());}

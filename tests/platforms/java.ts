@@ -1,4 +1,4 @@
-import { gameVersion, is1201, isForge } from "../shared/harness/platform.ts";
+import { gameVersion, is1201, isForge, target } from "../shared/harness/platform.ts";
 
 // Java tasks run against the installed game, outside the mod's compilation classpath.
 export const epicFight = {
@@ -21,16 +21,17 @@ export const java = {
   bounds: "io.github.izakyl.folkways.core.base.GameBounds",
   parseId: "io.github.izakyl.folkways.core.base.PlatformIds.parse",
   makeId: "io.github.izakyl.folkways.core.base.PlatformIds.of",
-  modList: isForge() ? "net.minecraftforge.fml.ModList" : "net.neoforged.fml.ModList",
-  fmlPaths: isForge() ? "net.minecraftforge.fml.loading.FMLPaths" : "net.neoforged.fml.loading.FMLPaths",
-  packetDistributor: isForge()
-    ? "io.github.izakyl.folkways.core.forge.net.PacketDistributor"
-    : "net.neoforged.neoforge.network.PacketDistributor",
-  melee: isForge()
+  runtime: "io.github.izakyl.folkways.core.base.GameRuntime",
+  packets: "io.github.izakyl.folkways.core.base.Packets",
+  melee: is1201()
     ? `ItemSpec.anyOf(java.util.List.of(ItemSpec.of(net.minecraft.tags.ItemTags.SWORDS),
-        ItemSpec.of(net.minecraft.tags.ItemTags.AXES), ItemSpec.of(net.minecraftforge.common.Tags.Items.TOOLS_TRIDENTS)))`
-    : "ItemSpec.of(net.neoforged.neoforge.common.Tags.Items.MELEE_WEAPON_TOOLS)",
+        ItemSpec.of(net.minecraft.tags.ItemTags.AXES), ItemSpec.of(net.minecraft.world.item.Items.TRIDENT)))`
+    : `ItemSpec.of(net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,
+        io.github.izakyl.folkways.core.base.PlatformIds.of("c", "tools/melee_weapon")))`,
   itemHandler(pos: string) {
+    if (target().loader === "fabric") {
+      return `io.github.izakyl.folkways.core.facility.internal.StorageSlots.find(level, ${pos}, null)`;
+    }
     return isForge()
       ? `level.getBlockEntity(${pos}).getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER).orElse(null)`
       : `level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, ${pos}, null)`;

@@ -17,12 +17,12 @@ const well = defineTask<void, number>({
       "io.github.izakyl.folkways.core.build.draft.World",
       "net.minecraft.core.BlockPos",
       "net.minecraft.core.Direction",
-      "net.minecraft.resources.ResourceLocation",
+      "io.github.izakyl.folkways.core.base.PlatformIds",
       "net.minecraft.world.level.block.Blocks",
     ],
     body: `
 var level = ctx.server().overworld();
-var id = ResourceLocation.tryBuild("folkways_vanilla", "timber/well");
+var id = PlatformIds.of("folkways_vanilla", "timber/well");
 var pattern = Patterns.find(id).orElseThrow();
 var zone = new Hint.Zone(new BlockPos(2, -60, 2), new BlockPos(12, -60, 12));
 var commission = new Commission(zone, Chosen.defaults(pattern.knobs()), World.of(level), Direction.NORTH, 42L);
@@ -59,7 +59,7 @@ const kitchen = defineTask<void, number>({
       "io.github.izakyl.folkways.vanilla.cookery.tavern.TavernCounterBlockEntity",
       "net.minecraft.core.BlockPos",
       "net.minecraft.core.registries.BuiltInRegistries",
-      "net.minecraft.resources.ResourceLocation",
+      "io.github.izakyl.folkways.core.base.PlatformIds",
       "net.minecraft.world.item.ItemStack",
       "net.minecraft.world.item.Items",
     ],
@@ -78,7 +78,7 @@ if (!(level.getBlockEntity(pos) instanceof TavernCounterBlockEntity counter)) {
 if (counter.canPlaceItem(0, new ItemStack(Items.BREAD))) {
     throw new AssertionError("Counter accepted food");
 }
-var wine = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.tryBuild("kaleidoscope_tavern", "wine")));
+var wine = new ItemStack(BuiltInRegistries.ITEM.get(PlatformIds.of("kaleidoscope_tavern", "wine")));
 ${tagLot("wine", 23)};
 counter.setItem(0, wine);
 var restored = new TavernCounterBlockEntity(pos, level.getBlockState(pos));
@@ -171,7 +171,7 @@ const mount = defineTask<void, boolean>({
       "io.github.izakyl.folkways.core.facility.api.control.Value",
       "io.github.izakyl.folkways.core.world.api.WorldPos",
       "net.minecraft.core.BlockPos",
-      "net.minecraft.resources.ResourceLocation",
+      "io.github.izakyl.folkways.core.base.PlatformIds",
       "rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonBlock",
     ],
     body: `
@@ -181,7 +181,7 @@ var anchor = WorldPos.of(level, pos);
 var aim = Controls.signal(level, anchor, "aim").orElseThrow();
 Controls.signal(level, anchor, "fire").orElseThrow();
 Ports.at(level, anchor, ResourceKind.ITEM, "breech").orElseThrow();
-var assembled = Readings.of(ResourceLocation.tryBuild("folkways_core", "cbc/assembled"), anchor)
+var assembled = Readings.of(PlatformIds.of("folkways_core", "cbc/assembled"), anchor)
     .orElseThrow().read(level).orElseThrow();
 if (assembled.equals(Value.of(false))) {
     for (int i = -1; i <= 2; i++) {

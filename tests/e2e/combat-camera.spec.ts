@@ -196,10 +196,10 @@ const ATTEMPT_OPEN_PAGE = defineTask<{ colony: string; page: string }, { sent: t
       "java.util.UUID",
       "java.util.Map",
       "net.minecraft.resources.ResourceLocation",
-      java.packetDistributor,
+      java.packets,
       "io.github.izakyl.folkways.core.front.engine.net.OpenBookPagePacket",
     ],
-    body: `var a=Args.of(ctx);PacketDistributor.sendToServer(new OpenBookPagePacket(UUID.fromString(a.string("colony")),${java.parseId}(a.string("page")), java.util.Optional.empty()));return Map.of("sent",true);`,
+    body: `var a=Args.of(ctx);Packets.sendToServer(new OpenBookPagePacket(UUID.fromString(a.string("colony")),${java.parseId}(a.string("page")), java.util.Optional.empty()));return Map.of("sent",true);`,
   }),
 });
 

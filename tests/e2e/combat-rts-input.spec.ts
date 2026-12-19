@@ -750,7 +750,7 @@ const REJECTED_PACKET = defineTask<Vec & { intent: string }, boolean>({
     imports: ["java.util.List", "java.util.UUID", "net.minecraft.client.Minecraft", "net.minecraft.core.BlockPos",
       "io.github.izakyl.folkways.core.world.api.WorldPos", "io.github.izakyl.folkways.core.command.combat.net.CombatPackets",
       "io.github.izakyl.folkways.core.command.combat.net.CombatControlPacket",
-      "io.github.izakyl.folkways.core.command.combat.net.CombatStopPacket", java.packetDistributor],
+      "io.github.izakyl.folkways.core.command.combat.net.CombatStopPacket", java.packets],
     body: `
 var a = Args.of(ctx);
 var mc = Minecraft.getInstance();
@@ -763,11 +763,11 @@ return switch (a.string("intent")) {
     case "ATTACK" -> CombatPackets.attack(ids, UUID.randomUUID());
     case "WAYPOINT" -> CombatPackets.append(ids, invalid, false);
     case "STOP" -> {
-        PacketDistributor.sendToServer(new CombatStopPacket(1, current.colonyId(), ids));
+        Packets.sendToServer(new CombatStopPacket(1, current.colonyId(), ids));
         yield true;
     }
     case "CONTROL" -> {
-        PacketDistributor.sendToServer(new CombatControlPacket(1, current.colonyId(),
+        Packets.sendToServer(new CombatControlPacket(1, current.colonyId(),
             CombatControlPacket.Operation.RELEASE, 0, ids));
         yield true;
     }

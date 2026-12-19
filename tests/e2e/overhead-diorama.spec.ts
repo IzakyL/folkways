@@ -20,7 +20,7 @@ const ZOOM_OUT = defineTask<{ notches: number }, Lens>({
   name: "folkways.overhead-diorama.zoom", side: "client",
   source: javaTask({ imports: [
     "net.minecraft.client.Minecraft",
-    java.modList,
+    java.runtime,
     "io.github.izakyl.folkways.core.front.client.Overhead",
   ], body: `
 var minecraft = Minecraft.getInstance();
@@ -37,7 +37,7 @@ if (left != 0) {
   dolly.invoke(null, -left);
 }
 var out = new LinkedHashMap<String, Object>();
-out.put("diorama", ModList.get().isLoaded("diorama"));
+out.put("diorama", GameRuntime.isLoaded("diorama"));
 out.put("on", Overhead.camera().isPresent());
 out.put("notches", notches);
 out.put("renderDistance", minecraft.options.renderDistance().get());

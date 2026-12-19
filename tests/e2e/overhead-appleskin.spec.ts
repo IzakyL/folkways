@@ -20,7 +20,7 @@ type Drawn = { appleskin: boolean; food: number; layers: Record<string, number> 
 const DRAWN_LAYERS = defineTask<void, Drawn>({
   name: "folkways.overhead-appleskin.layers", side: "client",
   source: javaTask({ imports: [
-    ...hud.imports, java.modList,
+    ...hud.imports, java.runtime,
     "java.util.concurrent.ConcurrentHashMap",
     "java.util.concurrent.atomic.AtomicInteger",
   ], body: `
@@ -35,7 +35,7 @@ if (counts == null) {
 }
 var seen = new LinkedHashMap<String, Object>();
 counts.forEach((name, count) -> seen.put(name, count.getAndSet(0)));
-return Map.of("appleskin", ModList.get().isLoaded("appleskin"),
+return Map.of("appleskin", GameRuntime.isLoaded("appleskin"),
   "food", seen.getOrDefault(${hud.food}.toString(), 0), "layers", seen);
 ` }),
 });

@@ -14,12 +14,12 @@ const start = defineTask<void, boolean>({
     imports: [
       "io.github.izakyl.folkways.assistant.net.ToolNetwork",
       "io.github.izakyl.folkways.assistant.net.ToolRequest",
-      java.packetDistributor,
+      java.packets,
       "io.github.izakyl.folkways.talk.TalkNetwork",
       "net.minecraft.client.Minecraft",
     ],
     body: `
-var state = ((Minecraft) ctx.client()).player.getPersistentData();
+var state = io.github.izakyl.folkways.core.world.api.PersistentTags.get(((Minecraft) ctx.client()).player);
 var id = java.util.UUID.randomUUID();
 ToolNetwork.receivers(response -> {
     if (response.requestId().equals(id)) {
@@ -32,7 +32,7 @@ var view = new com.google.gson.JsonObject();
 view.addProperty("payload", "x".repeat(70000));
 var script = "set('client/scratch/copied', get('client/view')['payload'])\\n"
     + "result = len(get('client/scratch/copied'))";
-PacketDistributor.sendToServer(new ToolRequest(id, script, view.toString(), "{}", false, "en_us"));
+Packets.sendToServer(new ToolRequest(id, script, view.toString(), "{}", false, "en_us"));
 return true;
 `,
   }),
@@ -43,7 +43,7 @@ const speak = defineTask<void, boolean>({
   side: "server",
   source: javaTask({
     imports: [
-      java.packetDistributor,
+      java.packets,
       "io.github.izakyl.folkways.talk.TalkPacket",
       "io.github.izakyl.folkways.talk.Topics",
     ],
@@ -51,7 +51,7 @@ const speak = defineTask<void, boolean>({
 var player = ctx.server().getPlayerList().getPlayers().get(0);
 var speaker = new TalkPacket.Speaker(player.getUUID(), player.getId(),
     new Topics.Topic("smalltalk", true), java.util.Optional.empty());
-PacketDistributor.sendToPlayer(player,
+Packets.sendToPlayer(player,
     new TalkPacket(java.util.UUID.randomUUID(), 100, speaker, speaker, "greeting"));
 return true;
 `,
@@ -64,7 +64,7 @@ const inspect = defineTask<void, Replies>({
   source: javaTask({
     imports: ["net.minecraft.client.Minecraft"],
     body: `
-var state = ((Minecraft) ctx.client()).player.getPersistentData();
+var state = io.github.izakyl.folkways.core.world.api.PersistentTags.get(((Minecraft) ctx.client()).player);
 var scratch = state.getString("assistant_scratch");
 var copied = 0;
 if (!scratch.isEmpty() && !scratch.equals("null")) {

@@ -37,7 +37,7 @@ var workers = new ArrayList<Object>();
 for (var entity : ctx.server().overworld().getAllEntities()) {
     if (Bodies.of(entity).isEmpty()) continue;
     workers.add(Map.of("uuid", entity.getUUID().toString(),
-        "millExiting", entity.getPersistentData().contains("folkways.cookery.millstone.exit")));
+        "millExiting", io.github.izakyl.folkways.core.world.api.PersistentTags.get(entity).contains("folkways.cookery.millstone.exit")));
 }
 return Map.of("workers", workers);
 ` }),

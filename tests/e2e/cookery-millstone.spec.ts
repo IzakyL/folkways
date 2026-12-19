@@ -197,7 +197,7 @@ for(var entity:level.getAllEntities()){
     // rather than requiring arrival at an extra padding cell beyond the navigation tolerance.
     double half=entity.getBbWidth()/2.0;int cx=station.cell().getX(),cz=station.cell().getZ();
     row.put("outside",local.x+half<=cx-1||local.x-half>=cx+2||local.z+half<=cz-1||local.z-half>=cz+2);
-    row.put("exiting",entity.getPersistentData().contains("folkways.cookery.millstone.exit"));row.put("goods",goods);
+    row.put("exiting",io.github.izakyl.folkways.core.world.api.PersistentTags.get(entity).contains("folkways.cookery.millstone.exit"));row.put("goods",goods);
     row.put("doing",body.get().doing().map(Object::toString).orElse(""));
     row.put("balk",body.get().balk().map(reason->Map.of("doing",reason.doing().toString(),"why",reason.why().translationKey(),"at",reason.at())).orElse(Map.of()));
     row.put("licenses",body.get().licences().serializeNBT(level.registryAccess()).toString());residents.add(row);
