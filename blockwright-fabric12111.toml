@@ -56,6 +56,26 @@ from = "jecharacters"
 entry = "META-INF/jars/PinIn-*.jar"
 target = []
 
+[mods.storagedrawers]
+url = "https://cdn.modrinth.com/data/guitPqEi/versions/R50iQgTX/StorageDrawers-fabric-1.21.11-20.0.1.jar"
+sha512 = "02c79a5de9bbf7961e3fccec67d5f801cb0d2aa83c781e270ae5b7fb0ed6148cba8de538957aee9033d744db4bf55ea0797de0aaa898541b6acae43002f3290d"
+target = []
+
+[mods.toms_storage]
+url = "https://cdn.modrinth.com/data/XZNI4Cpy/versions/FydlCSUl/toms_storage_fabric-1.21.11-2.8.0.jar"
+sha512 = "7c9cae7eec64e70edfbe12cd1ff5619b8ccb1e49a664ec6b28008cb866a658045cfc18960ab6574743cb5ce2af837509d851fc3702ab1cd9a2aae8228789ad69"
+target = []
+
+[mods.colossalchests]
+url = "https://cdn.modrinth.com/data/V8HM9qmm/versions/JD2BySlm/colossalchests-1.21.11-fabric-1.8.10-230.jar"
+sha512 = "80350f696adb4b909810d7e9880de9147e57a093581dee7075abcd97fec9aafc19bf49715a7396970265a9554f978af89c71aaf27dcbe3e2c3ffe0355a0ebef5"
+target = []
+
+[mods.cyclopscore]
+url = "https://cdn.modrinth.com/data/Z9DM0LJ4/versions/g86bbBfU/cyclopscore-1.21.11-fabric-1.25.5-964.jar"
+sha512 = "42044d2d1995de12cd4ceb2d35931012f6f9a998be7015e216579970191864a29abab05f016d81d93c2dad3482c1191522e0d8064c0d15d8f46f77a396690016"
+target = []
+
 [profile.rts.mods]
 folkways_vanilla = { target = ["server", "client"] }
 
@@ -68,3 +88,13 @@ forgeconfigapiport = { target = ["client"] }
 
 [profile.jech.mods]
 jecharacters = { target = ["client"] }
+
+[profile.storage_drawers.mods]
+storagedrawers = { target = ["server", "client"] }
+
+[profile.storage_toms.mods]
+toms_storage = { target = ["server", "client"] }
+
+[profile.storage_colossal.mods]
+colossalchests = { target = ["server", "client"] }
+cyclopscore = { target = ["server", "client"] }

@@ -73,6 +73,68 @@ from = "jecharacters"
 entry = "META-INF/jars/PinIn-*.jar"
 target = []
 
+[mods.geckolib]
+url = "https://cdn.modrinth.com/data/8BmcQJ2H/versions/RqHzSFlo/geckolib-fabric-1.21.1-4.9.6.jar"
+sha512 = "5ae4a66aee1e1e1d9d1c03ffd6b5adc81f59c5b572a34c0c9e10ae91032afb0b2f01f8b2af5d45fc700c48c7a3752c06d0b7c7f2132703871fe14332816d91d9"
+target = ["client"]
+
+[mods.accessories]
+url = "https://cdn.modrinth.com/data/jtmvUHXj/versions/YZ9RWTNl/accessories-fabric-1.1.0-beta.54%2B1.21.1.jar"
+sha512 = "4b83f2f00db833ac7dc7cabe2f74c9df7067c35170b9e7aeb794a85038f7b34bc4d40ce92e16e142358c5cf4b6f3ca3866155592c4dc80beb818f6e28bfa9799"
+target = []
+
+[mods.owo]
+url = "https://cdn.modrinth.com/data/ccKDOlHs/versions/JB1fLQnc/owo-lib-0.12.15.4%2B1.21.jar"
+sha512 = "b9c79035c912ef043722f2a1f0bc0166e0ca047ea5237a86f23198dea487289e0a0f92a96e46bd683ffc39e4190b95450d13456b14f6280587635b51c9393a1b"
+target = []
+
+# The Fabric release predates the tea and steamer APIs. Keep native fixtures opt-in.
+[mods.kaleidoscope_cookery]
+url = "https://cdn.modrinth.com/data/v17FatAc/versions/acNSsFFk/kaleidoscopecookery-1.0.1-fabric%2Bmc1.21.1.jar"
+sha512 = "fd7aae98cc9b5ec511605021269d59c7188d7bad602a0c7301726df7e7a22b60dca4c4dbb4fe4f024d2caa418cdcf6cd846dbb7554728e70c0b7a4d080c45798"
+target = []
+
+# Fabric ports bundle the energy API. Forge Config API Port is already present.
+[mods.sophisticatedcore]
+url = "https://cdn.modrinth.com/data/9jxwkYQL/versions/ZLVrtF0Q/sophisticatedcore-1.21.1-1.2.9.21.168.jar"
+sha512 = "330489fa3434702a01aa1a98d46eca5d155cb4c2dd25b30c70f6afb29a8d027381cf395d5965b3c46df899bb96675536604302d9db6273f624ba959f4009ce25"
+target = []
+
+[mods.sophisticatedbackpacks]
+url = "https://cdn.modrinth.com/data/ouNrBQtq/versions/nHhuPdda/sophisticatedbackpacks-1.21.1-3.23.4.3.106.jar"
+sha512 = "04c0c22489a16d782b644ec7ad6aa5bf4353614148a9fb1e152e9ec6c72be14d36b1c0793c25b720f2baf85aa299fc6585b4ee1991de25ac426166dc72fb0def"
+target = []
+
+[mods.sophisticatedstorage]
+url = "https://cdn.modrinth.com/data/iHtpVwJL/versions/kjNlOByJ/sophisticatedstorage-1.21.1-1.3.7.9.139.jar"
+sha512 = "52a72f10e54cf21d1dc3a94812a815bf6292815410f6d3ff2dfc928d9091352314f1b1b9c6760b303c3e58132c76dea584e31b16e5479cd0ea2c4ea256854937"
+target = []
+
+[mods.storagedrawers]
+url = "https://cdn.modrinth.com/data/guitPqEi/versions/78LmfH8Z/StorageDrawers-fabric-1.21.1-13.11.4.jar"
+sha512 = "1ec2f81b50708b610d0e7024d067ac630c0f9497307e68e1dc22ee41c6d196f2db3249cad6ab243f3192e73b6a569fb2936a96b9bf61a94ea67a643a5f5b6283"
+target = []
+
+[mods.refinedstorage]
+url = "https://cdn.modrinth.com/data/KDvYkUg3/versions/PMoDGaFz/refinedstorage-fabric-2.0.9.jar"
+sha512 = "d19c3091c71b1ac5d987d6c6b68b7081ebd145f40c10e25b7054d528f8fc2b3a873adb5bd34baeca0fc1516d03fdf5d66f635238626c86b87663277a9c361e78"
+target = []
+
+[mods.toms_storage]
+url = "https://cdn.modrinth.com/data/XZNI4Cpy/versions/nhRuPk5W/toms_storage_fabric-1.21-2.4.2.jar"
+sha512 = "e38b9b2a2568404da98ce468f93ccca8bc1a5a3c4e57d11c7ebfcf42b1ee9883318a9c7cfc728688ff49383d61149852b4220613a7e8c408309de68a45adccde"
+target = []
+
+[mods.colossalchests]
+url = "https://cdn.modrinth.com/data/V8HM9qmm/versions/EKxWfpxP/colossalchests-1.21.1-fabric-1.9.1.jar"
+sha512 = "ecc59a452e419e06a93cfa26c56c35037394af3b6840d9319d36f2cc89746dd4dd8bf4dff92a08f1269d169794fccbe149eb6ead29408848043bba8cdae175c5"
+target = []
+
+[mods.cyclopscore]
+url = "https://cdn.modrinth.com/data/Z9DM0LJ4/versions/hGyWQGk7/cyclopscore-1.21.1-fabric-1.30.4-1307.jar"
+sha512 = "881a643f657c5e6c5452bd0d6b3425fe7bc9b8ffbc400ba9472420db55be62aad75fcf213cbd245d2b0f23fdaaa193a4c4e0e069046f96537c3ecbbc574f2def"
+target = []
+
 [profile.rts.mods]
 folkways_vanilla = { target = ["server", "client"] }
 
@@ -89,3 +151,34 @@ shouldersurfing = { target = ["client"] }
 
 [profile.jech.mods]
 jecharacters = { target = ["client"] }
+
+[profile.cookery.mods]
+kaleidoscope_cookery = { target = ["server", "client"] }
+
+[profile.cookery-native.mods]
+kaleidoscope_cookery = { target = ["server", "client"] }
+
+[profile.accessories.mods]
+accessories = { target = ["server", "client"] }
+owo = { target = ["server", "client"] }
+
+[profile.storage_sophisticated.mods]
+sophisticatedstorage = { target = ["server", "client"] }
+sophisticatedcore = { target = ["server", "client"] }
+
+[profile.storage_backpacks.mods]
+sophisticatedbackpacks = { target = ["server", "client"] }
+sophisticatedcore = { target = ["server", "client"] }
+
+[profile.storage_drawers.mods]
+storagedrawers = { target = ["server", "client"] }
+
+[profile.rs2.mods]
+refinedstorage = { target = ["server", "client"] }
+
+[profile.storage_toms.mods]
+toms_storage = { target = ["server", "client"] }
+
+[profile.storage_colossal.mods]
+colossalchests = { target = ["server", "client"] }
+cyclopscore = { target = ["server", "client"] }

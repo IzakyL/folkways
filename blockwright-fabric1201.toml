@@ -64,6 +64,73 @@ url = "https://cdn.modrinth.com/data/I7k4B65h/versions/6DwOKSTi/jecharacters-1.2
 sha512 = "6187728791638ac30993929e92def9d6c894a83231a2ac5538552e0df072db3ed61d5fb51778ff12f1b4ae1e09030115d662861164323bc98fb6f5b0bc7e8062"
 target = []
 
+[mods.geckolib]
+url = "https://cdn.modrinth.com/data/8BmcQJ2H/versions/rt5We1KU/geckolib-fabric-1.20.1-4.8.6.jar"
+sha512 = "23991ccc3de9ef75ed167a50f1bb92f22cad678652ea0483955fb0a0a1a94259b8d91111f3d3e21942f81b9dded1cc6fed5c0350380a02e2612f6f69d6744b02"
+target = ["client"]
+
+[mods.createbigcannons]
+url = "https://cdn.modrinth.com/data/GWp4jCJj/versions/rqMUlH4I/createbigcannons-5.11.4-mc.1.20.1-fabric.jar"
+sha512 = "14895f9e5bbfd47e01cc80e0c39bb4f01f5b0a8afd98610361650417b19d0e0c21018e77e20a3c1187f5fc99742a75808e3a1d86c445228eefdc15b48704c98c"
+target = []
+
+[mods.ritchiesprojectilelib]
+url = "https://cdn.modrinth.com/data/B3pb093D/versions/OHbO1aoO/ritchiesprojectilelib-2.1.1%2Bmc.1.20.1-fabric.jar"
+sha512 = "5867f21105721f7aa530341d0aabddbf12fb507238ce1d7c8db22559d10f5bfd3e7e5543f134fb84701c054f09235edf14096a371039fa7abb1d7b8d6e43c3c2"
+target = []
+
+[mods.ae2]
+url = "https://cdn.modrinth.com/data/XxWD5pD3/versions/hRMIJ07u/appliedenergistics2-fabric-15.4.12.jar"
+sha512 = "b37fe52ed322ef444637272bb272d012aa24d11a41cfcd7429f1d72b1c6592ecdf908b324a7bcb7175bc193a9dde305cfb189c300d7290bb239e3069c1f303b7"
+target = []
+
+[mods.accessories]
+url = "https://cdn.modrinth.com/data/jtmvUHXj/versions/mee7rWXz/accessories-fabric-1.0.0-beta.49%2B1.20.1.jar"
+sha512 = "0192a74390679bc294922281dd021fa0686303dbfda25c86b0d5f5771b392221854816927b8865fe7c29100110a16b460dba2d6218c3202b150ff75515425ce6"
+target = []
+
+[mods.owo]
+url = "https://cdn.modrinth.com/data/ccKDOlHs/versions/zyOBB7J4/owo-lib-0.11.2%2B1.20.jar"
+sha512 = "807e4a3daf493e92c5ff0d5657efbba2a4e0cd2a9b753f2d6f153422629415f189345842a6dd258c87d4c02ebf38950a517bcd8a7ed929af6ed6485ae46cf77e"
+target = []
+
+# The Fabric release predates the tea and steamer APIs. Keep native fixtures opt-in.
+[mods.kaleidoscope_cookery]
+url = "https://cdn.modrinth.com/data/v17FatAc/versions/wb9plJ5F/kaleidoscopecookery-1.0.1-fabric%2Bmc1.20.1.jar"
+sha512 = "f5f0024d1a3e4dd00e7f2061e9dfd81888b58875b94fc4c632974cc708e76bb66db04009266cd85a8952800b4c0b7deaac95590a2c45a5eb0dc61419fa453c98"
+target = []
+
+# Fabric ports bundle the energy API. Forge Config API Port is already present.
+[mods.sophisticatedcore]
+url = "https://cdn.modrinth.com/data/9jxwkYQL/versions/BP3CQI2v/sophisticatedcore-1.20.1-1.2.7.15.166.jar"
+sha512 = "892dda2bfa2a49ed66e869877fc6309cfc3af11fe61859c3b1be341baf689a693fda30902dec5c9ec6f737fd8fe451615ceb3d1c31c51e40c38e68b59dfcf134"
+target = []
+
+[mods.sophisticatedbackpacks]
+url = "https://cdn.modrinth.com/data/ouNrBQtq/versions/Jk6o7s4h/sophisticatedbackpacks-1.20.1-3.23.4.5.110.jar"
+sha512 = "651a6121533e5693c26bde85141339cb89b5cfee5a750d67cbdad12a97a51ec8a0a3b3b59845afe9013b477fce9570f80ae0047e1c7054f458bc9c1b93ef748c"
+target = []
+
+[mods.sophisticatedstorage]
+url = "https://cdn.modrinth.com/data/iHtpVwJL/versions/xezSXA8y/sophisticatedstorage-1.20.1-1.3.5.11.142.jar"
+sha512 = "b19e4dfe8f757621ddeec6c88ce7e770230a06f5a6c9636e74ee703adec55442e17f8d63d47a3edb548f3d90c1611fbd0b19ab012f3f51fd4ba05e7b2a26f640"
+target = []
+
+[mods.storagedrawers]
+url = "https://cdn.modrinth.com/data/guitPqEi/versions/3mlsEz6g/StorageDrawers-fabric-1.20.1-12.15.1.jar"
+sha512 = "7e44b1db1d4d6ac545580611ba3f76e0beee456041f0a15900b04d1887f7e3041f989a2f90300942195f74a8e75724f57c4fee12bbfeb3bd4875af64c1d67550"
+target = []
+
+[mods.toms_storage]
+url = "https://cdn.modrinth.com/data/XZNI4Cpy/versions/nvqkBIsD/toms_storage_fabric-1.20-1.7.1.jar"
+sha512 = "0e94f6b240fe7afc93b1c314806edb6b8ffb5b7c2827051cb336bcb48c64e3e5e5199ca09fac1d3b9da58b1b85544a9e90af015fa73aa795a0bce04fb6d6048d"
+target = []
+
+[mods.cloth_config]
+url = "https://cdn.modrinth.com/data/9s6osm5g/versions/skiAGc3N/cloth-config-11.1.165-fabric.jar"
+sha512 = "b4bd3750e2e677041a7a6578a99439709aaa8a30e9ca722f950bacdb16784b0851372bd8a3979e1ad19d1dfbfa64d5fa8b32bb612a0f4d8a9b9193e966252a9c"
+target = []
+
 [profile.rts.mods]
 folkways_vanilla = { target = ["server", "client"] }
 
@@ -87,3 +154,36 @@ shouldersurfing = { target = ["client"] }
 
 [profile.jech.mods]
 jecharacters = { target = ["client"] }
+
+[profile.cbc.mods]
+create = { target = ["server", "client"] }
+createbigcannons = { target = ["server", "client"] }
+ritchiesprojectilelib = { target = ["server", "client"] }
+
+[profile.ae2.mods]
+ae2 = { target = ["server", "client"] }
+
+[profile.cookery.mods]
+kaleidoscope_cookery = { target = ["server", "client"] }
+
+[profile.cookery-native.mods]
+kaleidoscope_cookery = { target = ["server", "client"] }
+
+[profile.accessories.mods]
+accessories = { target = ["server", "client"] }
+owo = { target = ["server", "client"] }
+cloth_config = { target = ["server", "client"] }
+
+[profile.storage_sophisticated.mods]
+sophisticatedstorage = { target = ["server", "client"] }
+sophisticatedcore = { target = ["server", "client"] }
+
+[profile.storage_backpacks.mods]
+sophisticatedbackpacks = { target = ["server", "client"] }
+sophisticatedcore = { target = ["server", "client"] }
+
+[profile.storage_drawers.mods]
+storagedrawers = { target = ["server", "client"] }
+
+[profile.storage_toms.mods]
+toms_storage = { target = ["server", "client"] }

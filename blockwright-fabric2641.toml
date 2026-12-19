@@ -41,9 +41,23 @@ url = "https://cdn.modrinth.com/data/ohNO6lps/versions/SzVdWkgY/forgeconfigapipo
 sha512 = "547c98ad5a7bce92086c3bc2dff0cea331227fa856edfdc70a44e7ae49de95042c923d59a79d13ab9aa17de022b7d6dee9722b0cae5302ebb33aadfffd59c6a8"
 target = []
 
+[mods.jei]
+url = "https://cdn.modrinth.com/data/u6dRKJwZ/versions/Uflbmx6G/jei-26.4-fabric-32.5.0.15.jar"
+sha512 = "3a4bb765acd52dc83307497146bf3f8b8fa8859348fa20a100386a64f1c8aaa231608265af3a85fd1b8d0a17e316be10bb6ccef584d3ed66918acb867ef1835d"
+target = ["client"]
+
+[mods.mezz_config]
+url = "https://cdn.modrinth.com/data/7tEfOcA7/versions/eIOqHf2u/mezz_config-26.4-fabric-0.7.5.jar"
+sha512 = "f2e35cb5a19f13669084c32fe963f33f227f0a9a3274cd4c790288add38a7158a14becd25965010f8cad2a03ad308b257d0e0214639df1df31e0f2f4f4a919c9"
+target = ["client"]
+
 [profile.rts.mods]
 folkways_vanilla = { target = ["server", "client"] }
 
 [profile.shoulder.mods]
 shouldersurfing = { target = ["client"] }
 forgeconfigapiport = { target = ["client"] }
+
+[profile.jei.mods]
+jei = { target = ["client"] }
+mezz_config = { target = ["client"] }
