@@ -1,9 +1,11 @@
 package io.github.izakyl.folkways.vanilla.cookery.farming;
 
+import static io.github.izakyl.folkways.vanilla.cookery.CookeryRecipes.value;
+
 import com.github.ysbbbbbb.kaleidoscopecookery.block.crop.RiceCropBlock;
-import com.github.ysbbbbbb.kaleidoscopecookery.block.crop.TeaTreeBlock;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModItems;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.work.api.WorkNoise;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.vanilla.farming.CropBehavior;
@@ -12,7 +14,10 @@ import io.github.izakyl.folkways.vanilla.farming.FarmPlatform;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -26,6 +31,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.level.gameevent.GameEvent;
 
 public final class CookeryCrops {
@@ -37,17 +43,30 @@ public final class CookeryCrops {
     public static synchronized void register() {
         if (registered) return;
         CropBehaviors.register(new Rice());
-        CropBehaviors.register(new Picking(ModBlocks.TEA_TREE.get(), ModItems.TEA_SEED.get(), false, 3));
-        CropBehaviors.register(new Picking(ModBlocks.TOMATO_CROP.get(), ModItems.TOMATO_SEED.get(), true, 5));
-        CropBehaviors.register(new Picking(ModBlocks.CHILI_CROP.get(), ModItems.CHILI_SEED.get(), true, 5));
+        // Older Cookery releases have rice and vegetables but no tea registration.
+        BuiltInRegistries.BLOCK.getOptional(PlatformIds.of("kaleidoscope_cookery", "tea_tree")).ifPresent(tea -> {
+            var seed = BuiltInRegistries.ITEM.getOptional(PlatformIds.of("kaleidoscope_cookery", "tea_seed"));
+            var leaves = BuiltInRegistries.ITEM.getOptional(PlatformIds.of("kaleidoscope_cookery", "fresh_tea_leaves"));
+            if (tea.getStateDefinition().getProperty("age") instanceof IntegerProperty age
+                    && seed.isPresent() && leaves.isPresent()) {
+                int ripe = java.util.Collections.max(age.getPossibleValues());
+                CropBehaviors.register(new Picking(tea, seed.get(), false, 3, age,
+                    state -> state.getValue(age) == ripe, level -> leaves.get()));
+            }
+        });
+        CropBehaviors.register(new Picking(value(ModBlocks.TOMATO_CROP), value(ModItems.TOMATO_SEED),
+            true, 5, CropBlock.AGE, CookeryCrops::ripeCrop, level -> value(ModItems.TOMATO)));
+        CropBehaviors.register(new Picking(value(ModBlocks.CHILI_CROP), value(ModItems.CHILI_SEED),
+            true, 5, CropBlock.AGE, CookeryCrops::ripeCrop, level -> level.getRandom().nextInt(5) == 0
+                ? value(ModItems.GREEN_CHILI) : value(ModItems.RED_CHILI)));
         CropBehaviors.register(new Lettuce());
         registered = true;
     }
 
     private record Rice() implements CropBehavior {
         public boolean blockSurvey() { return true; }
-        public Block block() { return ModBlocks.RICE_CROP.get(); }
-        public List<Item> seeds() { return List.of(ModItems.WILD_RICE_SEED.get(), ModItems.RICE_SEED.get()); }
+        public Block block() { return value(ModBlocks.RICE_CROP); }
+        public List<Item> seeds() { return List.of(value(ModItems.WILD_RICE_SEED), value(ModItems.RICE_SEED)); }
         public boolean needsFarmland() { return false; }
         public BlockState planted() { return block().defaultBlockState().setValue(RiceCropBlock.WATERLOGGED, true); }
         public int reach() { return 2; }
@@ -88,8 +107,8 @@ public final class CookeryCrops {
 
     private record Lettuce() implements CropBehavior {
         public boolean blockSurvey() { return true; }
-        public Block block() { return ModBlocks.LETTUCE_CROP.get(); }
-        public List<Item> seeds() { return List.of(ModItems.LETTUCE_SEED.get()); }
+        public Block block() { return value(ModBlocks.LETTUCE_CROP); }
+        public List<Item> seeds() { return List.of(value(ModItems.LETTUCE_SEED)); }
         public boolean needsFarmland() { return true; }
         public boolean ripe(LevelReader level, BlockPos base) {
             BlockState state = level.getBlockState(base);
@@ -97,15 +116,20 @@ public final class CookeryCrops {
         }
     }
 
+    private static boolean ripeCrop(BlockState state) {
+        return ((CropBlock) state.getBlock()).isMaxAge(state);
+    }
+
     // These native crop interactions require a Player despite only reading the crop, RNG and world. Keep their
     // exact harvest/reset rules here with the real resident as actor, rather than impersonating a player.
-    private record Picking(Block block, Item seed, boolean needsFarmland, int afterAge) implements CropBehavior {
+    private record Picking(Block block, Item seed, boolean needsFarmland, int afterAge,
+                           IntegerProperty age, Predicate<BlockState> mature, Function<ServerLevel, Item> pick)
+            implements CropBehavior {
         public boolean blockSurvey() { return true; }
         public List<Item> seeds() { return List.of(seed); }
         public boolean ripe(LevelReader level, BlockPos base) {
             BlockState state = level.getBlockState(base);
-            return state.is(block) && (block instanceof CropBlock crop ? crop.isMaxAge(state)
-                : ((TeaTreeBlock) block).isMaxAge(state));
+            return state.is(block) && mature.test(state);
         }
 
         public Optional<Harvest> gather(ServerLevel level, Worker who, List<BlockPos> roots) {
@@ -113,10 +137,8 @@ public final class CookeryCrops {
             List<WorkNoise> noises = new ArrayList<>();
             for (BlockPos root : roots) {
                 if (!level.isLoaded(root) || !ripe(level, root)) continue;
-                Item result = block == ModBlocks.TEA_TREE.get() ? ModItems.FRESH_TEA_LEAVES.get()
-                    : block == ModBlocks.TOMATO_CROP.get() ? ModItems.TOMATO.get()
-                    : level.getRandom().nextInt(5) == 0 ? ModItems.GREEN_CHILI.get() : ModItems.RED_CHILI.get();
-                BlockState next = block.defaultBlockState().setValue(block instanceof CropBlock ? CropBlock.AGE : TeaTreeBlock.AGE, afterAge);
+                Item result = pick.apply(level);
+                BlockState next = block.defaultBlockState().setValue(age, afterAge);
                 if (!level.setBlock(root, next, Block.UPDATE_CLIENTS)) continue;
                 items.add(new ItemStack(result));
                 noises.add(WorkNoise.placed(root, next));

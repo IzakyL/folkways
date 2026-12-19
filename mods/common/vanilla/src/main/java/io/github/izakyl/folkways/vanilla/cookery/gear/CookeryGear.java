@@ -1,5 +1,7 @@
 package io.github.izakyl.folkways.vanilla.cookery.gear;
 
+import static io.github.izakyl.folkways.vanilla.cookery.CookeryRecipes.value;
+
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModItems;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.tag.TagMod;
@@ -63,7 +65,7 @@ public final class CookeryGear {
                 || spec.stances().cells().isEmpty()) return Request.NONE;
         var above = spec.site().where().block(level).above();
         if (!level.getBlockState(above).is(net.minecraft.world.level.block.Blocks.WATER)
-                && !level.getBlockState(above).is(ModBlocks.RICE_CROP.get())) return Request.NONE;
+                && !level.getBlockState(above).is(value(ModBlocks.RICE_CROP))) return Request.NONE;
         if (spec.stances().cells().stream().anyMatch(at -> !at.in(level)
                 || !level.getFluidState(at.block(level)).is(net.minecraft.tags.FluidTags.WATER))) return Request.NONE;
         Map<EquipmentSlot, ItemSpec> slots = new LinkedHashMap<>();
@@ -72,9 +74,9 @@ public final class CookeryGear {
             return Request.NONE;
         }
         slots.put(EquipmentSlot.HEAD, hat.get());
-        slots.put(EquipmentSlot.CHEST, exact(ModItems.FARMER_CHEST_PLATE.get()));
-        slots.put(EquipmentSlot.LEGS, exact(ModItems.FARMER_LEGGINGS.get()));
-        slots.put(EquipmentSlot.FEET, exact(ModItems.FARMER_BOOTS.get()));
+        slots.put(EquipmentSlot.CHEST, exact(value(ModItems.FARMER_CHEST_PLATE)));
+        slots.put(EquipmentSlot.LEGS, exact(value(ModItems.FARMER_LEGGINGS)));
+        slots.put(EquipmentSlot.FEET, exact(value(ModItems.FARMER_BOOTS)));
         if (slots.values().stream().anyMatch(family -> Goods.members(family).stream()
                 .noneMatch(item -> clothing.test(colony, item)))) return Request.NONE;
         return new Request(slots);

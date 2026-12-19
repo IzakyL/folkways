@@ -1,0 +1,16 @@
+// Fabric Cookery 1.0.1 has no sickle. Ponder numbers captions in playback order,
+// so the water outfit follows the first two captions directly in this build.
+processResources {
+    inputs.file(rootProject.file("../loader/fabric/cookery-scenes.gradle"))
+    doLast {
+        fileTree(destinationDir).matching { include "assets/folkways_vanilla/lang/*.json" }.each { catalog ->
+            def lines = new groovy.json.JsonSlurper().parse(catalog, "UTF-8")
+            def gear = "folkways_vanilla.ponder.cookery_equipment."
+            def tools = "folkways_vanilla.ponder.cookery_tools."
+            lines[gear + "header"] = lines[gear + "clothing"]
+            lines[gear + "text_3"] = lines[gear + "text_6"]
+            lines[tools + "text_2"] = lines[tools + "kitchen"]
+            catalog.setText(groovy.json.JsonOutput.toJson(lines) + "\n", "UTF-8")
+        }
+    }
+}

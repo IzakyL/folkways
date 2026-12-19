@@ -27,6 +27,7 @@ import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryPlugin;
+import io.github.izakyl.folkways.vanilla.cookery.KitchenFeatures;
 import io.github.izakyl.folkways.vanilla.cookery.gear.CookeryGear;
 import io.github.izakyl.folkways.vanilla.orders.OrderReturns;
 import io.github.izakyl.folkways.vanilla.orders.Orders;
@@ -112,8 +113,8 @@ public final class TaskTools {
         CookeryPlugin.onJoin(LoanClothing::joined);
         Tools.shared(WaresContent.CRAFTING, new ToolNeed.Tagged(TagMod.KITCHEN_KNIFE),
             ItemSpec.of(TagMod.KITCHEN_KNIFE));
-        Tools.shared(WaresContent.CRAFTING, new ToolNeed.Tagged(TagMod.KITCHEN_SHOVEL),
-            ItemSpec.of(TagMod.KITCHEN_SHOVEL));
+        var shovel = KitchenFeatures.shovel();
+        Tools.shared(WaresContent.CRAFTING, new ToolNeed.Tagged(shovel), ItemSpec.of(shovel));
         Tools.shared(WaresContent.CRAFTING, io.github.izakyl.folkways.vanilla.cookery.stove.StoveWorkshops.IGNITION,
             ItemSpec.of(TagMod.LIT_STOVE));
     }

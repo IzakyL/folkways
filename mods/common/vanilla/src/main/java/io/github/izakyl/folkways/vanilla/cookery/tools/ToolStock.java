@@ -1,5 +1,7 @@
 package io.github.izakyl.folkways.vanilla.cookery.tools;
 
+import static io.github.izakyl.folkways.vanilla.cookery.CookeryRecipes.value;
+
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks;
 import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.colony.api.Colony;
@@ -254,7 +256,7 @@ final class ToolStock {
             long room = roomCount(store, stack);
             if (room > 0) {
                 int priority = store.block().filter(id -> id.equals(
-                    BuiltInRegistries.BLOCK.getKey(ModBlocks.KITCHENWARE_RACKS.get()))).isPresent() ? 100 : 0;
+                    BuiltInRegistries.BLOCK.getKey(value(ModBlocks.KITCHENWARE_RACKS)))).isPresent() ? 100 : 0;
                 approach(store).ifPresent(stances -> targets.add(new Destination(store.stash().pos(), stances,
                     priority, room, store.version())));
             }
