@@ -7,6 +7,7 @@
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
+    "client": ["io.github.izakyl.folkways.core.fabric.ResidentRenderer"],
     "main": ["io.github.izakyl.folkways.core.fabric.FolkwaysFabric"]
   },
   "mixins": ["folkways-core.mixins.json"],
