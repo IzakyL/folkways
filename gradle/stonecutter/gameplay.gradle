@@ -65,6 +65,7 @@ if (project.name == "26.1.2") {
         "net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder.create(AirportTower::new, TOWER).build()"
 }
 if (project.name == "26.4.1") {
+    apply from: rootProject.file("world264.gradle")
     // Block sounds are optional registry entries. A missing sound is silent.
     names["import net.minecraft.world.level.block.SoundType;"] = "import net.minecraft.world.level.block.sounds.BlockSoundSet;"
     names["SoundType.METAL"] = "net.minecraft.world.level.block.sounds.BlockSoundSets.METAL"
