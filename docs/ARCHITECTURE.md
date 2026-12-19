@@ -21,7 +21,7 @@ Each project composes four source directories under `mods/`. Keep saves separate
 | `loader/<loader>/<module>` | Registration, event dispatch, networking and loader-specific hooks |
 | `<platform>/<module>` | Dependencies, metadata and exceptions specific to one game and loader combination |
 
-Minecraft 1.20.1 and 1.21.1 use their source trees directly. Fabric 1.21.11, Fabric 26.4.1 and NeoForge 26.1.2
+Minecraft 1.20.1 and 1.21.1 skip Stonecutter. Fabric 1.21.11, Fabric 26.4.1 and NeoForge 26.1.2
 use Stonecutter to preprocess shared code, the 1.21.1 game adapters and the selected loader in a separate build
 directory. The two newer Fabric ports also reuse the Fabric 1.21.1 adapters and the game adapters in
 `minecraft/26.1.2`. Use Stonecutter for mechanical API changes and small adapters for changes in behavior.
@@ -37,6 +37,21 @@ Shared settings declare config paths, defaults and validation rules once. Forge 
 Fabric stores one JSON file per settings class under `config/folkways/`.
 Mixins with matching injection points can share their Java source
 and configuration lists. Forge adds its reference map and Java compatibility level when packaging these lists.
+
+## Panel sessions
+
+The Colony Book and Airport Tower use the same Folkways protocol on every loader. Only the client builds the
+widget tree. Fabric uses Elementa through the adapters in `loader/fabric/core`. The `prepareFabricPages` task
+redirects the shared pages' widget references to those adapters. Forge and NeoForge render with LDLib2.
+
+On the server, `PanelSession` binds the player to the selected colony or the block they opened. A book page
+registers named actions and snapshot suppliers in `Draw.connect`. On the client, `Draw.build` creates the controls
+and `PanelClient` delivers the latest values, including to editors opened later. The overview and facilities pages
+share one facility snapshot. `PanelMessages` carries requests and changed snapshots over `PlayChannel`.
+
+Each request must match the player's current session. The server checks that the selection is still valid or
+that the same block remains within reach. Gameplay code checks permissions and target ownership before applying
+an action. Use stable identifiers for targets such as residents so sorting or filtering a list stays local.
 
 ## Three foundations
 

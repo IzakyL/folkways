@@ -18,7 +18,7 @@
 | `loader/<加载器>/<模块>` | 注册、事件分发、网络和加载器钩子 |
 | `<平台>/<模块>` | 特定游戏版本和加载器组合的依赖、元数据和例外 |
 
-Minecraft 1.20.1 和 1.21.1 直接使用各层源码。Fabric 1.21.11、Fabric 26.4.1 和 NeoForge 26.1.2
+Minecraft 1.20.1 和 1.21.1 跳过 Stonecutter。Fabric 1.21.11、Fabric 26.4.1 和 NeoForge 26.1.2
 通过 Stonecutter 在独立构建目录预处理公共层、1.21.1 游戏适配层和所选加载器层。
 两个较新的 Fabric 目标还复用 Fabric 1.21.1 适配层和 `minecraft/26.1.2` 下的游戏适配层。
 Stonecutter 负责机械性的 API 变化，行为差异由少量适配代码处理。每个重名 Java 路径都要在模块的 `platformOverrides`
@@ -32,6 +32,20 @@ Stonecutter 负责机械性的 API 变化，行为差异由少量适配代码处
 配置路径、默认值和校验规则统一在共享层声明。Forge 和 NeoForge 注册原生配置。
 Fabric 在 `config/folkways/` 下为每个设置类保存一份 JSON 文件。
 注入点一致的 Mixin 可以共用 Java 源码和配置清单。Forge 在打包这些清单时加入引用映射并设置 Java 兼容级别。
+
+## 面板会话
+
+殖民书和塔台在各加载器上共用 Folkways 的面板协议。只有客户端构建控件树。
+Fabric 通过 `loader/fabric/core` 中的适配层使用 Elementa，构建任务 `prepareFabricPages` 将共享页面的控件引用
+指向该适配层。Forge 和 NeoForge 使用 LDLib2 绘制界面。
+
+服务端的 `PanelSession` 把玩家与打开面板时选定的殖民地或交互的方块关联起来。殖民书的每个页面在
+`Draw.connect` 中按名称注册操作和读取快照的函数。客户端在 `Draw.build` 中创建控件，`PanelClient`
+负责分发最新数据，稍后打开的编辑器也能收到。概览和设施页共用一份设施快照。
+`PanelMessages` 通过 `PlayChannel` 传递操作请求和有变化的快照。
+
+每次请求都要匹配玩家当前的会话。服务端核实选定的殖民地依然有效，或确认原来的方块仍在玩家触及范围内。
+具体玩法在执行操作前检查权限和目标归属。居民等操作目标使用稳定的标识，客户端可以自行排序和筛选列表。
 
 ## 三层基础
 
