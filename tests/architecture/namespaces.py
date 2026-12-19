@@ -11,16 +11,16 @@ from source_tree import java_sources
 def main():
     errors = []
     catalogs = {}
-    resource_roots = [*Path("mods").glob("*/src/main/resources"),
+    resource_roots = [*Path("mods/common").glob("*/src/main/resources"),
                       *Path("tests/gametest").glob("*/resources"),
                       *Path("tests/gametest").glob("fixtures/*/resources")]
-    vanilla_resources = Path("mods/vanilla/src/main/resources")
+    vanilla_resources = Path("mods/common/vanilla/src/main/resources")
     for path in vanilla_resources.rglob("folkways_core"):
         if path.is_dir() and path.parent.name in {"assets", "data"}:
             errors.append(f"{path}: Vanilla resources must use folkways_vanilla")
     for locale in ("en_us", "zh_cn", "zh_hk", "zh_tw"):
         words = {}
-        for path in Path("mods").glob(f"*/src/main/resources/assets/*/lang/{locale}.json"):
+        for path in Path("mods/common").glob(f"*/src/main/resources/assets/*/lang/{locale}.json"):
             for key, value in json.loads(path.read_text()).items():
                 if key in words:
                     errors.append(f"{path}: duplicate translation {key}")

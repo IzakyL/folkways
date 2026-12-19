@@ -41,9 +41,10 @@ def files(ref):
     if ref:
         ensure(ref)
         for name in git("ls-tree", "-r", "--name-only", ref, *ROOTS, "tests/gametest").splitlines():
-            yield Path(name)
+            if not name.startswith("mods/forge1201/"):
+                yield Path(name)
     else:
-        yield from Path("mods").glob("*/src/main/resources/**/*")
+        yield from Path("mods/common").glob("*/src/main/resources/**/*")
         yield from Path("tests/gametest").glob("*/resources/**/*.nbt")
         yield from Path("tests/gametest").glob("fixtures/*/resources/**/*.nbt")
         yield from java_sources().values()

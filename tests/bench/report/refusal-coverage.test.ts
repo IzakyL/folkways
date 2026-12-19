@@ -8,7 +8,7 @@ import {
 } from "./judgements.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const SOURCE_ROOTS = ["common", "mods", "neoforge1211"].map((dir) => path.join(ROOT, dir));
+const SOURCE_ROOTS = ["common", "neoforge1211"].map((dir) => path.join(ROOT, "mods", dir));
 
 function walk(dir: string, into: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
