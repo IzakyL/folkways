@@ -44,7 +44,7 @@ def replaced = { entry ->
 sourceSets {
     main {
         java.srcDirs = [adapters, "../common/core/src/main/java", "../neoforge1211/core/src/main/java",
-                        "preview/src/main/java"]
+                        "preview/src/main/java", "../preview/src/main/java"]
         java.include "${core}/base/GameBounds.java", "${core}/base/Published.java",
             "${core}/base/GameRuntime.java", "${core}/base/Platform*.java", "${core}/base/StackIdentity.java",
             "${core}/base/net/*Codec.java", "${core}/base/net/PacketFields.java",
