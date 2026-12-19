@@ -1,4 +1,4 @@
-package io.github.izakyl.folkways.core.shell.mixin;
+package io.github.izakyl.folkways.core.shell.crafting.mixin;
 
 import com.refinedmods.refinedstorage.api.resource.ResourceKey;
 import io.github.izakyl.folkways.core.shell.crafting.InsertionReceipts;

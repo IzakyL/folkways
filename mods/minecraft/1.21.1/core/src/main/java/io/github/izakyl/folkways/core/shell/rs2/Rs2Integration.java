@@ -10,10 +10,6 @@ import io.github.izakyl.folkways.core.shell.crafting.NetworkExtensions;
 import io.github.izakyl.folkways.core.shell.crafting.NetworkPanel;
 import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.server.ServerStoppingEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 public final class Rs2Integration {
 
@@ -30,25 +26,22 @@ public final class Rs2Integration {
     private Rs2Integration() {
     }
 
-    public static void install(IEventBus bus) {
-        Rs2NetworkService.install(bus);
+    static void install() {
+        Rs2NetworkService.install();
         NetworkPanel.side(colony -> colony.service(OWNER, NetworkPresence.class).map(NetworkPresence::panel));
-        NeoForge.EVENT_BUS.addListener(ServerStoppingEvent.class, event -> {
-            Tally.stopped(event.getServer());
-            NetworkEvents.stopped(event.getServer());
-        });
-        NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> NetworkEvents.tick(event.getServer()));
-        bus.addListener(Declaring.class, event -> {
-            Ports.registerItem(OWNER, Ports.SPECIFIC, (level, pos) -> Rs2Devices.at(level, pos).map(port -> port));
-            ExternalAttachments.register(new ExternalStorage());
-            StoreAccess.registerLocalRules((level, pos) -> Rs2Devices.at(level, pos).isPresent());
-            event.colony(OWNER, scope -> {
-                scope.activeWhileStores();
-                NetworkPresence presence = new NetworkPresence(scope.colony());
-                scope.share(presence);
-                scope.tick(presence::tick);
-                scope.closed(why -> presence.close());
-            });
+    }
+
+    static void declare(Declaring event) {
+        Rs2NetworkService.declare(event);
+        Ports.registerItem(OWNER, Ports.SPECIFIC, (level, pos) -> Rs2Devices.at(level, pos).map(port -> port));
+        ExternalAttachments.register(new ExternalStorage());
+        StoreAccess.registerLocalRules((level, pos) -> Rs2Devices.at(level, pos).isPresent());
+        event.colony(OWNER, scope -> {
+            scope.activeWhileStores();
+            NetworkPresence presence = new NetworkPresence(scope.colony());
+            scope.share(presence);
+            scope.tick(presence::tick);
+            scope.closed(why -> presence.close());
         });
     }
 }

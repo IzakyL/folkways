@@ -24,7 +24,7 @@ public final class ForgeStorage {
             io.github.izakyl.folkways.core.shell.mekanism.QioIntegration.install();
         }
         if (mods.isLoaded("ae2")) {
-            io.github.izakyl.folkways.core.shell.ae2.Ae2Integration.install(bus);
+            io.github.izakyl.folkways.core.shell.ae2.Ae2Bindings.install(bus);
         }
         if (mods.isLoaded("refinedstorage")) {
             io.github.izakyl.folkways.core.shell.rs2.Rs2Integration.install(bus);

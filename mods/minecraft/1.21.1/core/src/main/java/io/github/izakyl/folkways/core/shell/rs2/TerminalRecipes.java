@@ -6,7 +6,6 @@ import com.refinedmods.refinedstorage.api.network.storage.StorageNetworkComponen
 import com.refinedmods.refinedstorage.api.storage.Storage;
 import com.refinedmods.refinedstorage.common.api.grid.Grid;
 import com.refinedmods.refinedstorage.common.grid.GridData;
-import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.shell.crafting.NetworkExtensions;
 import io.github.izakyl.folkways.core.shell.crafting.TerminalPreferences;
 import java.util.HashSet;
@@ -18,8 +17,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.minecraft.world.entity.player.Player;
 
 public final class TerminalRecipes {
 
@@ -75,19 +73,9 @@ public final class TerminalRecipes {
     }
 
     public static void send(ServerPlayer player, Grid grid, int menu) {
-        PacketDistributor.sendToPlayer(player, new Snapshot(menu,
+        Rs2Bindings.send(player, new Snapshot(menu,
             filter(player, grid.getItemStorage(), new GridData(
                 grid.isGridActive(), List.of(), grid.getAutocraftableResources()))));
-    }
-
-    public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar(FolkwaysCoreMod.NETWORK_VERSION).playToClient(Snapshot.TYPE, Snapshot.CODEC,
-            (packet, context) -> {
-                var menu = context.player().containerMenu;
-                if (menu.containerId == packet.menu() && menu instanceof Menu receiver) {
-                    receiver.folkways$receive(packet.data());
-                }
-            });
     }
 
     public record Snapshot(int menu, GridData data) implements CustomPacketPayload {
@@ -95,6 +83,12 @@ public final class TerminalRecipes {
             ResourceLocation.fromNamespaceAndPath("folkways_core", "rs2_terminal"));
         public static final StreamCodec<RegistryFriendlyByteBuf, Snapshot> CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, Snapshot::menu, GridData.STREAM_CODEC, Snapshot::data, Snapshot::new);
+
+        void receive(Player player) {
+            if (player.containerMenu.containerId == menu && player.containerMenu instanceof Menu receiver) {
+                receiver.folkways$receive(data);
+            }
+        }
 
         @Override
         public Type<Snapshot> type() {

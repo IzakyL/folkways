@@ -45,7 +45,8 @@ public abstract class Rs2TerminalMenuMixin implements TerminalRecipes.Menu {
         throw new AssertionError();
     }
 
-    @Inject(method = "broadcastChanges", at = @At("TAIL"))
+    // The RS2 class is unmapped but overrides a Minecraft method, named method_7623 on Fabric.
+    @Inject(method = {"broadcastChanges", "method_7623"}, at = @At("TAIL"))
     private void folkways$patterns(CallbackInfo callback) {
         if (playerInventory.player instanceof ServerPlayer player && grid != null) {
             var data = TerminalRecipes.filter(player, grid.getItemStorage(),

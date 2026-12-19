@@ -12,8 +12,6 @@
         "ColonyDisplayMixin",
         "CombatInvulnerabilityMixin",
         "CuriosResidentSlotsMixin",
-        "Ae2CraftingInsertMixin",
-        "Ae2TerminalMenuMixin",
         "RsCraftingManagerMixin",
         "accessor.BackpackInventoryProviderAccessor",
         "BlockEntityMemberMixin",

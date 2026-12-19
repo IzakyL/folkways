@@ -27,7 +27,7 @@ import io.github.izakyl.folkways.core.shell.chiselsandbits.CandBIntegration;
 import io.github.izakyl.folkways.core.shell.colossalchests.ChestsIntegration;
 import io.github.izakyl.folkways.core.shell.crafting.NetworkPanel;
 import io.github.izakyl.folkways.core.shell.golems.GolemPlugin;
-import io.github.izakyl.folkways.core.shell.rs2.Rs2Integration;
+import io.github.izakyl.folkways.core.shell.rs2.Rs2Bindings;
 import io.github.izakyl.folkways.core.shell.storage.drawers.DrawersIntegration;
 import io.github.izakyl.folkways.core.shell.storage.functional.FunctionalIntegration;
 import io.github.izakyl.folkways.core.shell.storage.sophisticated.BackpacksIntegration;
@@ -165,7 +165,7 @@ public abstract class CoreLifecycle {
 
     protected static void installNetworks(IEventBus modBus) {
         if (ModList.get().isLoaded("refinedstorage")) {
-            Rs2Integration.install(modBus);
+            Rs2Bindings.install(modBus);
         }
         if (ModList.get().isLoaded("ae2")) {
             Ae2Integration.install(modBus);

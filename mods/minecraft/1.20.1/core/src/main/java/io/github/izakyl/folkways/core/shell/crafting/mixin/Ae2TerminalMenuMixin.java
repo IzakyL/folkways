@@ -1,4 +1,4 @@
-package io.github.izakyl.folkways.core.mixin;
+package io.github.izakyl.folkways.core.shell.crafting.mixin;
 
 import appeng.api.networking.IGridNode;
 import appeng.api.stacks.AEKey;

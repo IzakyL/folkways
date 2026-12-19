@@ -6,6 +6,8 @@
   "refmap": "folkways_core.refmap.json",
   "plugin": "io.github.izakyl.folkways.core.ForgeMixinPlugin",
   "mixins": [
+    "Ae2CraftingInsertMixin",
+    "Ae2TerminalMenuMixin",
     "Ae2CommissionMixin"
   ],
   "client": [

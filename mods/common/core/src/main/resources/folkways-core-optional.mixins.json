@@ -11,7 +11,6 @@
     "TomsInventoryAccessor",
     "TomsTerminalMenuAccessor",
     "Ae2CraftingInsertMixin",
-    "Rs2CraftingInsertMixin",
     "CuriosResidentSlotsMixin",
     "AccessoriesResidentSlotsMixin",
     "AccessoriesHolderAccessor",

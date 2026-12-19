@@ -1,4 +1,4 @@
-package io.github.izakyl.folkways.core.mixin;
+package io.github.izakyl.folkways.core.shell.crafting.mixin;
 
 import appeng.api.config.Actionable;
 import appeng.api.stacks.AEKey;

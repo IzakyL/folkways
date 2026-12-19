@@ -6,8 +6,13 @@ import io.github.izakyl.folkways.core.shell.rs2.TerminalRecipes;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.MenuProvider;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Pseudo;
 
-@Mixin(targets = "com.refinedmods.refinedstorage.neoforge.support.containermenu.MenuOpenerImpl", remap = false)
+@Pseudo
+@Mixin(targets = {
+    "com.refinedmods.refinedstorage.neoforge.support.containermenu.MenuOpenerImpl",
+    "com.refinedmods.refinedstorage.fabric.support.containermenu.MenuOpenerImpl"
+}, remap = false)
 public abstract class Rs2MenuOpenerMixin {
 
     @WrapMethod(method = "openMenu")
