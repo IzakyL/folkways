@@ -10,7 +10,6 @@ import io.github.izakyl.folkways.vanilla.create.VanillaCreateConfig;
 import io.github.izakyl.folkways.vanilla.create.firefighting.FirefightingIntegration;
 import io.github.izakyl.folkways.vanilla.create.rail.domain.RailPackets;
 import io.github.izakyl.folkways.vanilla.epicfight.ResidentEpicFightIntegration;
-import io.github.izakyl.folkways.vanilla.golems.GolemWork;
 import io.github.izakyl.folkways.vanilla.tacz.TaczResidentIntegration;
 import io.github.izakyl.folkways.vanilla.upgrade.VanillaUpgrades;
 import io.github.izakyl.folkways.vanilla.warfare.WarfareResidentIntegration;
@@ -23,10 +22,7 @@ import net.neoforged.fml.common.Mod;
 public final class FolkwaysVanillaMod extends VanillaLifecycle {
     public FolkwaysVanillaMod(IEventBus modBus, ModContainer container) {
         VanillaUpgrades.register();
-        registerState();
-        if (OptionalIntegrations.MODULAR_GOLEMS.enabled()) {
-            modBus.addListener(GolemWork::relate);
-        }
+        registerState(modBus);
         if (OptionalIntegrations.CHISELS_AND_BITS.enabled()) {
             CandBPatterns.install(modBus, container);
         }
@@ -41,7 +37,6 @@ public final class FolkwaysVanillaMod extends VanillaLifecycle {
             FirefightingIntegration.install(modBus);
         }
         installWork(modBus, container);
-        io.github.izakyl.folkways.vanilla.toms.TomsOrdersPlugin.install(modBus);
         if (OptionalIntegrations.TACZ.enabled()) {
             TaczResidentIntegration.install(modBus, container);
         }

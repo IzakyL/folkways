@@ -21,6 +21,16 @@ import io.github.izakyl.folkways.core.resident.internal.FolkwaysAttachments;
 import io.github.izakyl.folkways.core.runtime.DebugHistory;
 import io.github.izakyl.folkways.core.runtime.Labor;
 import io.github.izakyl.folkways.core.runtime.RecentErrors;
+import io.github.izakyl.folkways.core.shell.ae2.Ae2Integration;
+import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
+import io.github.izakyl.folkways.core.shell.colossalchests.ChestsIntegration;
+import io.github.izakyl.folkways.core.shell.crafting.NetworkPanel;
+import io.github.izakyl.folkways.core.shell.golems.GolemPlugin;
+import io.github.izakyl.folkways.core.shell.rs2.Rs2Integration;
+import io.github.izakyl.folkways.core.shell.storage.drawers.DrawersIntegration;
+import io.github.izakyl.folkways.core.shell.storage.functional.FunctionalIntegration;
+import io.github.izakyl.folkways.core.shell.storage.sophisticated.BackpacksIntegration;
+import io.github.izakyl.folkways.core.shell.toms.TomsIntegration;
 import io.github.izakyl.folkways.core.world.api.FieldSpawnEvents;
 import io.github.izakyl.folkways.core.world.api.HousingRooms;
 import net.minecraft.server.level.ServerPlayer;
@@ -128,5 +138,52 @@ public abstract class CoreLifecycle {
 
     private static void reportDegradedMixins(FMLCommonSetupEvent event) {
         FolkwaysMixinPlugin.logDegradations();
+    }
+
+    protected static void installGolems(IEventBus modBus) {
+        if (OptionalIntegrations.MODULAR_GOLEMS.enabled()) {
+            GolemPlugin.install(modBus);
+        }
+    }
+
+    protected static void installCurios() {
+        if (ModList.get().isLoaded("curios") && !ModList.get().isLoaded("cclayer")
+            && !ModList.get().isLoaded("accessories_compat_layer")) {
+            io.github.izakyl.folkways.core.shell.curios.CuriosIntegration.install();
+        }
+    }
+
+    protected static void installTerminals() {
+        if (ModList.get().isLoaded("toms_storage")) {
+            TomsIntegration.install();
+        }
+        if (ModList.get().isLoaded("colossalchests")) {
+            ChestsIntegration.install();
+        }
+    }
+
+    protected static void installNetworks(IEventBus modBus) {
+        if (ModList.get().isLoaded("refinedstorage")) {
+            Rs2Integration.install(modBus);
+        }
+        if (ModList.get().isLoaded("ae2")) {
+            Ae2Integration.install(modBus);
+        }
+        if (ModList.get().isLoaded("refinedstorage") || ModList.get().isLoaded("ae2")) {
+            modBus.addListener(NetworkPanel::register);
+            NetworkPanel.install();
+        }
+        if (ModList.get().isLoaded("sophisticatedstorage")) {
+            io.github.izakyl.folkways.core.shell.storage.sophisticated.StorageIntegration.install();
+        }
+        if (ModList.get().isLoaded("sophisticatedbackpacks")) {
+            BackpacksIntegration.install();
+        }
+        if (ModList.get().isLoaded("storagedrawers")) {
+            DrawersIntegration.install();
+        }
+        if (ModList.get().isLoaded("functionalstorage")) {
+            FunctionalIntegration.install();
+        }
     }
 }

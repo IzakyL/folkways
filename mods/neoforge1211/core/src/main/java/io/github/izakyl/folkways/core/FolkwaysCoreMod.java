@@ -2,39 +2,30 @@ package io.github.izakyl.folkways.core;
 
 import io.github.izakyl.folkways.core.base.persist.upgrade.ConfigRenames;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
-import io.github.izakyl.folkways.core.shell.ae2.Ae2Integration;
 import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import io.github.izakyl.folkways.core.shell.carts.CartIntegration;
 import io.github.izakyl.folkways.core.shell.carts.upgrade.CartsUpgrades;
 import io.github.izakyl.folkways.core.shell.cbc.CbcIntegration;
 import io.github.izakyl.folkways.core.shell.chiselsandbits.CandBIntegration;
 import io.github.izakyl.folkways.core.shell.chiselsandbits.upgrade.CarvingUpgrades;
-import io.github.izakyl.folkways.core.shell.colossalchests.ChestsIntegration;
 import io.github.izakyl.folkways.core.shell.cookery.api.Appliances;
 import io.github.izakyl.folkways.core.shell.cookery.api.RackPorts;
 import io.github.izakyl.folkways.core.shell.cookery.oil.PlacedOilStore;
 import io.github.izakyl.folkways.core.shell.cookery.tavern.TavernCabinets;
 import io.github.izakyl.folkways.core.shell.cookery.upgrade.CookeryUpgrades;
-import io.github.izakyl.folkways.core.shell.crafting.NetworkPanel;
 import io.github.izakyl.folkways.core.shell.create.CreateIntegration;
 import io.github.izakyl.folkways.core.shell.create.firefighting.ResidentSprayPacket;
 import io.github.izakyl.folkways.core.shell.create.upgrade.CreateUpgrades;
 import io.github.izakyl.folkways.core.shell.epicfight.EpicFightIntegration;
-import io.github.izakyl.folkways.core.shell.golems.GolemPlugin;
 import io.github.izakyl.folkways.core.shell.golems.upgrade.GolemsUpgrades;
 import io.github.izakyl.folkways.core.shell.letitwalk.LetItWalkIntegration;
 import io.github.izakyl.folkways.core.shell.mekanism.QioIntegration;
-import io.github.izakyl.folkways.core.shell.rs2.Rs2Integration;
-import io.github.izakyl.folkways.core.shell.storage.drawers.DrawersIntegration;
-import io.github.izakyl.folkways.core.shell.storage.functional.FunctionalIntegration;
-import io.github.izakyl.folkways.core.shell.storage.sophisticated.BackpacksIntegration;
 import io.github.izakyl.folkways.core.shell.structure.CreateObstacles;
 import io.github.izakyl.folkways.core.shell.structure.SableCopies;
 import io.github.izakyl.folkways.core.shell.structure.SableObstacles;
 import io.github.izakyl.folkways.core.shell.structure.SablePassage;
 import io.github.izakyl.folkways.core.shell.structure.SableSpaces;
 import io.github.izakyl.folkways.core.shell.tacz.TaczIntegration;
-import io.github.izakyl.folkways.core.shell.toms.TomsIntegration;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareIntegration;
 import io.github.izakyl.folkways.core.shell.warfare.upgrade.FirearmsUpgrades;
 import io.github.izakyl.folkways.core.upgrade.CoreUpgrades;
@@ -93,9 +84,7 @@ public final class FolkwaysCoreMod extends CoreLifecycle {
         CarvingUpgrades.register();
         ConfigRenames.register("folkways_carving-server.toml", CandBIntegration.CONFIG);
         ConfigRenames.register("folkways_chiselsandbits-server.toml", CandBIntegration.CONFIG);
-        if (OptionalIntegrations.MODULAR_GOLEMS.enabled()) {
-            GolemPlugin.install(modBus);
-        }
+        installGolems(modBus);
         if (OptionalIntegrations.EPIC_FIGHT.enabled()) {
             EpicFightIntegration.install(modBus);
         }
@@ -111,51 +100,22 @@ public final class FolkwaysCoreMod extends CoreLifecycle {
         if (ModList.get().isLoaded("accessories")) {
             io.github.izakyl.folkways.core.shell.accessories.AccessoriesIntegration.install();
         }
-        if (ModList.get().isLoaded("curios") && !ModList.get().isLoaded("cclayer")
-            && !ModList.get().isLoaded("accessories_compat_layer")) {
-            io.github.izakyl.folkways.core.shell.curios.CuriosIntegration.install();
-        }
+        installCurios();
         if (ModList.get().isLoaded("fxntstorage")) {
             io.github.izakyl.folkways.core.shell.fxntstorage.StorageIntegration.install();
         }
-        if (ModList.get().isLoaded("toms_storage")) {
-            TomsIntegration.install();
-        }
-        if (ModList.get().isLoaded("colossalchests")) {
-            ChestsIntegration.install();
-        }
+        installTerminals();
         if (ModList.get().isLoaded("mekanism")) {
             QioIntegration.install();
         }
-        if (ModList.get().isLoaded("refinedstorage")) {
-            Rs2Integration.install(modBus);
-        }
-        if (ModList.get().isLoaded("ae2")) {
-            Ae2Integration.install(modBus);
-        }
-        if (ModList.get().isLoaded("refinedstorage") || ModList.get().isLoaded("ae2")) {
-            modBus.addListener(NetworkPanel::register);
-            NetworkPanel.install();
-        }
-        if (ModList.get().isLoaded("sophisticatedstorage")) {
-            io.github.izakyl.folkways.core.shell.storage.sophisticated.StorageIntegration.install();
-        }
-        if (ModList.get().isLoaded("sophisticatedbackpacks")) {
-            BackpacksIntegration.install();
-        }
-        if (ModList.get().isLoaded("storagedrawers")) {
-            DrawersIntegration.install();
-        }
-        if (ModList.get().isLoaded("functionalstorage")) {
-            FunctionalIntegration.install();
-        }
+        installNetworks(modBus);
         if (ModList.get().isLoaded("sable")) {
             WorldSpaces.install(new SableSpaces());
             FrameCopies.install(new SableCopies());
             Structures.install(SableObstacles.class, new SableObstacles());
             modBus.addListener(Declaring.class, event -> event.passage(new SablePassage()));
         }
-        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
+        if (io.github.izakyl.folkways.core.base.ModBootstrap.client()) {
             io.github.izakyl.folkways.core.shell.WornGear.install();
         }
         CoreBootstrap.installWorld();

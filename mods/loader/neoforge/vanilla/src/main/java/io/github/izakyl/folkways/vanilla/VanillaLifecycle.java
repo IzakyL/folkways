@@ -2,7 +2,9 @@ package io.github.izakyl.folkways.vanilla;
 
 import io.github.izakyl.folkways.core.effect.perk.PerkPool;
 import io.github.izakyl.folkways.core.resident.api.PathProbes;
+import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import io.github.izakyl.folkways.vanilla.combat.FacilityEngagements;
+import io.github.izakyl.folkways.vanilla.golems.GolemWork;
 import io.github.izakyl.folkways.vanilla.person.walk.ResidentPathNavigation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
@@ -13,9 +15,12 @@ import net.neoforged.fml.event.config.ModConfigEvent;
 public abstract class VanillaLifecycle {
     public static final String ID = "folkways_vanilla";
 
-    protected final void registerState() {
+    protected final void registerState(IEventBus modBus) {
         PathProbes.install(ResidentPathNavigation::new);
         FacilityEngagements.install();
+        if (OptionalIntegrations.MODULAR_GOLEMS.enabled()) {
+            modBus.addListener(GolemWork::relate);
+        }
     }
 
     protected final void installWork(IEventBus modBus, ModContainer container) {
@@ -32,5 +37,6 @@ public abstract class VanillaLifecycle {
             }
         });
         BuiltinPlugins.install(modBus);
+        io.github.izakyl.folkways.vanilla.toms.TomsOrdersPlugin.install(modBus);
     }
 }

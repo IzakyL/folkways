@@ -12,6 +12,11 @@ project(":starlarkRuntime") {
     layout.buildDirectory = rootProject.layout.buildDirectory.dir("starlarkRuntime")
 }
 
+// Compile against the same compatible integration jars as the live game.
+// The main checkout's unversioned catalog belongs to NeoForge 1.21.1.
+def catalog = new File(repositoryDir, ".blockwright/neoforge/${minecraft_version}/mods.json")
+def modPaths = catalog.isFile() ? new groovy.json.JsonSlurper().parse(catalog) : [:]
+
 configure(platformMods) {
     apply plugin: "java-library"
     apply plugin: "net.neoforged.moddev"
@@ -33,6 +38,12 @@ configure(platformMods) {
 
     dependencies {
         testImplementation "junit:junit:4.13.2"
+        modPaths.each { id, paths ->
+            // JEC 5 is a separate test profile. Compile against the older public API.
+            if (!id.startsWith("folkways_") && id != "ldlib2" && id != "jecharacters5") {
+                compileOnly files(paths)
+            }
+        }
     }
 
     apply from: new File(rootProject.platformRoot, "loader/neoforge/metadata.gradle")
