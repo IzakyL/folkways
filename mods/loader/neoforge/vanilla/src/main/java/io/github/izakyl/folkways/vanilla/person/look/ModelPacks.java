@@ -62,8 +62,8 @@ public final class ModelPacks {
 
         @Override
         @SuppressWarnings("unchecked")
-        public <T> T getMetadataSection(MetadataSectionSerializer<T> deserializer) {
-            if (deserializer != PackMetadataSection.TYPE) {
+        public <T> T getMetadataSection(MetadataSectionSerializer<T> section) {
+            if (section != PackMetadataSection.TYPE) {
                 return null;
             }
             return (T) new PackMetadataSection(Component.translatable("folkways.models.maids"),

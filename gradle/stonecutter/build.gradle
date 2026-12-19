@@ -11,6 +11,7 @@ def modern = project.name in ["1.21.11", "26.1.2", "26.4.1"]
 def minecraft26 = project.name.startsWith("26.")
 if (modern) {
     def names = [
+        "MetadataSectionSerializer": "MetadataSectionType",
         "BushBlock": "VegetationBlock",
         "net.createmod.catnip.gui": "net.createmod.catnip.api.client.gui",
         "net.createmod.catnip.math": "net.createmod.catnip.api.math",
@@ -53,6 +54,15 @@ if (modern) {
         }
     }
     def expressions = [
+        "deserializer != PackMetadataSection.TYPE": "deserializer != PackMetadataSection.SERVER_TYPE",
+        "section != PackMetadataSection.TYPE": "section != PackMetadataSection.CLIENT_TYPE",
+        ".getPackVersion(PackType.SERVER_DATA)": ".packVersion(PackType.SERVER_DATA)",
+        "metadata(Component title, int version)":
+            "metadata(Component title, net.minecraft.server.packs.metadata.pack.PackFormat version)",
+        "new PackMetadataSection(title, version, Optional.empty())":
+            "new PackMetadataSection(title, new net.minecraft.util.InclusiveRange<>(version))",
+        "SharedConstants.getCurrentVersion().getPackVersion(PackType.CLIENT_RESOURCES), Optional.empty()":
+            "new net.minecraft.util.InclusiveRange<>(SharedConstants.getCurrentVersion().packVersion(PackType.CLIENT_RESOURCES))",
         "T extends LivingEntity, M extends HumanoidModel<T>":
             "T extends net.minecraft.client.renderer.entity.state.HumanoidRenderState, M extends HumanoidModel<T>",
         "entity.onlyOpCanSetNbt()": "entity.getType().onlyOpCanSetNbt()",
@@ -139,6 +149,10 @@ if (modern) {
         expressions["sign.getText(front)"] = "sign.getText(front ? ${slot}.FRONT : ${slot}.BACK)"
         expressions["sign.getText(line < 4)"] = "sign.getText(line < 4 ? ${slot}.FRONT : ${slot}.BACK)"
         expressions["sign.setText(text, front)"] = "sign.setText(text, front ? ${slot}.FRONT : ${slot}.BACK)"
+        expressions["PackResources openPrimary(PackLocationInfo info)"] = "PackResources openMetadata(PackLocationInfo info)"
+        expressions["PackResources openFull(PackLocationInfo info, Pack.Metadata metadata)"] =
+            "java.util.stream.Stream<PackResources> openResources(PackLocationInfo info, Pack.Metadata metadata)"
+        expressions["return openPrimary(info);"] = "return java.util.stream.Stream.of(openMetadata(info));"
         expressions[".getMainCamera()"] = ".mainCamera()"
     }
     ["ITEM", "BLOCK", "ENTITY_TYPE", "FLUID"].each { registry ->
