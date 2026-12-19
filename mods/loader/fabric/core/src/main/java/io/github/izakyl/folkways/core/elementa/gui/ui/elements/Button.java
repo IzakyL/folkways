@@ -44,6 +44,22 @@ public class Button extends UIElement {
         return setText(Component.literal(value));
     }
 
+    public enum State {
+        DEFAULT, HOVER, PRESSED
+    }
+
+    public State getState() {
+        if (getModularUI() != null && getModularUI().isPressed(this)) {
+            return State.PRESSED;
+        }
+        return isSelfOrChildHover() ? State.HOVER : State.DEFAULT;
+    }
+
+    public Button enableText() {
+        text.setDisplay(true);
+        return this;
+    }
+
     public Button noText() {
         text.setDisplay(false);
         return this;

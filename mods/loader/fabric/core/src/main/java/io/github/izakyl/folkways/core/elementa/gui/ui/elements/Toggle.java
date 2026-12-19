@@ -10,6 +10,7 @@ import net.minecraft.network.chat.Component;
 
 public final class Toggle extends UIElement {
     public final Label text = new Label();
+    public final Label toggleLabel = text;
     private final UIElement mark = new UIElement();
     private boolean on;
     private Consumer<Boolean> changed;
@@ -24,7 +25,7 @@ public final class Toggle extends UIElement {
         mark.setDisplay(false);
         check.addChildren(mark);
         addChildren(check, text);
-        addEventListener(UIEvents.CLICK, event -> {
+        check.addEventListener(UIEvents.CLICK, event -> {
             if (event.button == 0 && isActive()) {
                 setOn(!on, true);
             }
@@ -48,6 +49,10 @@ public final class Toggle extends UIElement {
 
     public boolean isOn() {
         return on;
+    }
+
+    public Toggle setOn(boolean value) {
+        return setOn(value, true);
     }
 
     public Toggle setOn(boolean value, boolean notify) {

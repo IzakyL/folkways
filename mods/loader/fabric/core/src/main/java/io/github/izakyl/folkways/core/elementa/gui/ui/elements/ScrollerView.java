@@ -64,7 +64,7 @@ public final class ScrollerView extends UIElement {
         }
         verticalScroller.setDisplay(vertical);
         horizontalScroller.setDisplay(horizontal);
-        viewPort.layout(box -> box.paddingRight(vertical ? TRACK : 0).paddingBottom(horizontal ? TRACK : 0));
+        viewPort.layout(box -> box.paddingRight(verticalScroller.isDisplay() ? TRACK : 0).paddingBottom(horizontal ? TRACK : 0));
         verticalScroller.resize(contentHeight, getContentHeight() - (horizontal ? TRACK : 0));
         horizontalScroller.resize(contentWidth, getContentWidth() - (vertical ? TRACK : 0));
         if (reveal != null && reveal.getSizeHeight() > 0 && viewPort.getContentHeight() > 0) {
