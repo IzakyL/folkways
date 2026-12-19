@@ -1,13 +1,2 @@
-// Render states and deferred submission replace the immediate entity renderers.
-ext.platformOverrides = [
-    "ResidentRenderer", "ResidentSkinRenderer", "CastLineRenderer", "CastLineDrawing",
-    "CarriedDish", "ResidentArmorRendering", "ResidentGeoRenderer", "ResidentGeoModel", "ResidentGeoResources",
-    "ResidentGeoArmorLayer", "ResidentGeoHeldItemLayer", "ResidentGeoGearLayer"
-].collect { "io/github/izakyl/folkways/vanilla/person/${it}.java".toString() }
-
-// GeckoLib 5 discovers animations under geckolib/animations.
-processResources {
-    from("../../common/vanilla/src/main/resources/assets/folkways_vanilla/animations") {
-        into "assets/folkways_vanilla/geckolib/animations/animations"
-    }
-}
+ext.platformOverrides = ["io/github/izakyl/folkways/vanilla/person/CastLineDrawing.java"]
+apply from: rootProject.file("../minecraft/26.1.2/renderers.gradle")
