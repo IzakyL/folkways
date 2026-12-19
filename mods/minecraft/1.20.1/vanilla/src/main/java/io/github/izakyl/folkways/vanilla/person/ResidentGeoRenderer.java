@@ -17,12 +17,17 @@ abstract class ResidentGeoRenderer extends GeoReplacedEntityRenderer<ResidentEnt
         return (float) -resident.getMyRidingOffset();
     }
 
-    abstract void prepareModel();
+    abstract void prepareModel(ResidentEntity resident);
+
+    @Override
+    public net.minecraft.world.phys.Vec3 getRenderOffset(ResidentEntity resident, float partialTick) {
+        return ResidentGeoBackend.seatOffset(super.getRenderOffset(resident, partialTick), resident, partialTick);
+    }
 
     @Override
     public void preRender(PoseStack pose, Crew crew, BakedGeoModel baked, MultiBufferSource buffers,
             VertexConsumer buffer, boolean isReRender, float partialTick, int light, int overlay, float r, float g, float b, float a) {
-        prepareModel();
+        prepareModel(getCurrentEntity());
         super.preRender(pose, crew, baked, buffers, buffer, isReRender, partialTick, light, overlay, r, g, b, a);
     }
 }

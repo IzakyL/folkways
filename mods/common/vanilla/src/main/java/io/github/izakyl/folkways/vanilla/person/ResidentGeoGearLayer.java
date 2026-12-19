@@ -84,7 +84,7 @@ final class ResidentGeoGearLayer extends GeoRenderLayer<ResidentGeoBackend.Crew>
         if (torso == null) {
             return;
         }
-        float[] box = ResidentGeoArmorLayer.bounds(torso);
+        float[] box = ResidentGeoParts.bounds(torso);
         pose.pushPose();
         try {
             // Inside the bone's animated transform: the humanoid body's origin is the top centre of the torso

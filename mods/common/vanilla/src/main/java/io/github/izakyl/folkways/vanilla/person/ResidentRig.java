@@ -1,24 +1,19 @@
 package io.github.izakyl.folkways.vanilla.person;
 
-import io.github.izakyl.folkways.vanilla.person.ResidentGeoBackend.Crew;
 import io.github.izakyl.folkways.vanilla.person.look.ResidentLook;
 import io.github.izakyl.folkways.vanilla.person.look.ResidentLooks;
 import io.github.izakyl.folkways.vanilla.person.look.ResidentMolang;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.function.Function;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.model.data.EntityModelData;
-import software.bernie.geckolib.renderer.GeoRenderer;
-import software.bernie.geckolib.renderer.GeoReplacedEntityRenderer;
 
-final class ResidentRig extends ResidentGeoModel {
-    private static List<ResidentLook.Model> loadedModels() {
+final class ResidentRig extends ResidentGeoResources {
+    static List<ResidentLook.Model> loadedModels() {
         return ResidentLooks.modelsInPool(Minecraft.getInstance().level).stream()
             .filter(ResidentGeoBackend::loaded)
             .toList();
@@ -30,7 +25,7 @@ final class ResidentRig extends ResidentGeoModel {
             : Optional.empty();
     }
 
-    private static ResidentLook.Model firstModelInPool() {
+    static ResidentLook.Model firstModelInPool() {
         List<ResidentLook.Model> models = loadedModels();
         if (models.isEmpty()) {
             throw new IllegalStateException(
@@ -40,7 +35,6 @@ final class ResidentRig extends ResidentGeoModel {
     }
 
     private static final String HEAD_BONE = "head";
-    ResidentLook.Model currentModel;
 
     @Override
     void queries(ResidentEntity resident, EntityModelData head, double animTime, float partialTick) {
@@ -57,29 +51,6 @@ final class ResidentRig extends ResidentGeoModel {
                 case "y" -> -Math.toDegrees(bone.getRotY());
                 default -> Math.toDegrees(bone.getRotZ());
             }).orElse(0.0)));
-    }
-
-    @Override
-    public ResourceLocation getModelResource(Crew crew) {
-        return firstModelInPool().geometry();
-    }
-
-    @Override
-    public ResourceLocation getTextureResource(Crew crew) {
-        return firstModelInPool().texture();
-    }
-
-    @Override
-    public ResourceLocation getAnimationResource(Crew crew) {
-        return (currentModel == null ? firstModelInPool() : currentModel).animations();
-    }
-
-    @Override
-    public ResourceLocation[] getAnimationResourceFallbacks(Crew crew) {
-        return loadedModels().stream()
-            .map(ResidentLook.Model::animations)
-            .distinct()
-            .toArray(ResourceLocation[]::new);
     }
 
     @Override
@@ -154,26 +125,5 @@ final class ResidentRig extends ResidentGeoModel {
         return getBone(HEAD_BONE).or(() -> getAnimationProcessor().getRegisteredBones().stream().map(GeoBone.class::cast)
             .filter(bone -> bone.getName().equalsIgnoreCase(HEAD_BONE))
             .findFirst());
-    }
-
-    @Override
-    public ResourceLocation getModelResource(Crew crew, GeoRenderer<Crew> renderer) {
-        return forCurrentEntity(renderer, ResidentLook.Model::geometry);
-    }
-
-    @Override
-    public ResourceLocation getTextureResource(Crew crew, GeoRenderer<Crew> renderer) {
-        return forCurrentEntity(renderer, ResidentLook.Model::texture);
-    }
-
-    private static ResourceLocation forCurrentEntity(
-            GeoRenderer<Crew> renderer, Function<ResidentLook.Model, ResourceLocation> field) {
-        Entity current = renderer instanceof GeoReplacedEntityRenderer<?, ?> replaced
-            ? replaced.getCurrentEntity()
-            : null;
-        ResidentLook.Model model = current instanceof ResidentEntity resident
-            ? modelOf(resident).orElseGet(ResidentRig::firstModelInPool)
-            : firstModelInPool();
-        return field.apply(model);
     }
 }

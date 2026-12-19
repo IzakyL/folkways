@@ -34,7 +34,6 @@ public final class ResidentGeoBackend extends ResidentGeoRenderer {
         return new ResidentGeoBackend(context, castLine);
     }
 
-    @Override
     public ResourceLocation getTextureLocation(ResidentEntity resident) {
         ResidentLook.Appearance appearance = ResidentLooks.of(resident).appearance();
         return appearance instanceof ResidentLook.Model model ? model.texture() : appearance.skin().texture();
@@ -48,9 +47,8 @@ public final class ResidentGeoBackend extends ResidentGeoRenderer {
     }
 
     @Override
-    void prepareModel() {
-        ResidentLook.Model model = getCurrentEntity() == null ? null
-            : ResidentRig.modelOf(getCurrentEntity()).orElse(null);
+    void prepareModel(ResidentEntity resident) {
+        ResidentLook.Model model = resident == null ? null : ResidentRig.modelOf(resident).orElse(null);
         withScale(model == null ? 1.0F : model.scale());
         // Resolve animation names against this resident's file, even when other models use the same names.
         ((ResidentRig) getGeoModel()).currentModel = model;
@@ -58,9 +56,7 @@ public final class ResidentGeoBackend extends ResidentGeoRenderer {
 
     // A model whose seated clip is authored for a rider resting where the seat holds its passenger is drawn that much
     // above the resident, which rides like a player a vehicle attachment lower; it rises as the clip blends in.
-    @Override
-    public Vec3 getRenderOffset(ResidentEntity resident, float partialTick) {
-        Vec3 offset = super.getRenderOffset(resident, partialTick);
+    static Vec3 seatOffset(Vec3 offset, ResidentEntity resident, float partialTick) {
         Optional<ResidentLook.Model> model = ResidentRig.modelOf(resident);
         if (model.isEmpty() || !MaidLooks.seatsAtPassengerPoint(model.get())) {
             return offset;
@@ -154,7 +150,6 @@ public final class ResidentGeoBackend extends ResidentGeoRenderer {
             return playing ? CONTINUE : STOP;
         };
 
-        @Override
         public EntityType<?> getReplacingEntityType() {
             return PersonBody.RESIDENT.get();
         }

@@ -1,0 +1,55 @@
+// GeckoLib 5 moves controller state and bone transforms into the current render pass.
+if (project.name != "26.1.2") return
+def names = [
+    "software.bernie.geckolib.animation.AnimatableManager": "com.geckolib.animatable.manager.AnimatableManager",
+    "software.bernie.geckolib.animation.PlayState": "com.geckolib.animation.object.PlayState",
+    "software.bernie.geckolib.cache.GeckoLibCache": "com.geckolib.cache.GeckoLibResources",
+    "software.bernie.geckolib.cache.object.GeoBone": "com.geckolib.animation.state.BoneSnapshot",
+    "software.bernie.geckolib.cache.object.GeoCube": "com.geckolib.cache.model.cuboid.GeoCube",
+    "software.bernie.geckolib.cache.object.GeoQuad": "com.geckolib.cache.model.GeoQuad",
+    "software.bernie.geckolib.cache.object.GeoVertex": "com.geckolib.cache.model.GeoVertex",
+    "var at = vertex.position();": "var at = new org.joml.Vector3f(vertex.posX(), vertex.posY(), vertex.posZ());",
+    "software.bernie.geckolib.model.data.EntityModelData": "io.github.izakyl.folkways.vanilla.person.ResidentGeoModel.EntityModelData",
+    "GeckoLibCache.getBakedModels().containsKey(model.geometry())": "GeckoLibResources.getBakedModels().cache().containsKey(ResidentGeoResources.key(model.geometry()))",
+    "GeckoLibCache.getBakedAnimations().containsKey(model.animations())": "GeckoLibResources.getBakedAnimations().cache().containsKey(ResidentGeoResources.key(model.animations()))",
+    "GeckoLibCache.getBakedAnimations().get(model.animations())": "GeckoLibResources.getBakedAnimations().cache().get(ResidentGeoResources.key(model.animations()))",
+    "new AnimationController<>(crew, ": "new AnimationController<>(",
+    "new DataTicket<>(\"folkways_motion_blend\"": "DataTicket.create(\"folkways_motion_blend\"",
+    "manager.getData(TICKET)": "manager.getAnimatableData(TICKET)",
+    "manager.setData(TICKET, blend)": "manager.setAnimatableData(TICKET, blend)",
+    "state.getData(DataTickets.ENTITY)": "state.getData(ResidentGeoRenderer.RESIDENT)",
+    "var controller = state.getController()": "var controller = state.controller()",
+    "controller.forceAnimationReset()": "controller.reset()",
+    "layer.getCurrentAnimation()": "layer.getCurrentAnimationPoint()",
+    "var state = layer.getAnimationState();": "var state = layer.getPlayState();",
+    "state == ResidentAnimator.STOPPED": "state == ResidentAnimator.STOP",
+    "state == ResidentAnimator.TRANSITIONING": "layer.isTransitioning()",
+    "model.getAnimationProcessor().getRegisteredBones()": "model.bones()",
+    "getAnimationProcessor().getRegisteredBones()": "bones()",
+    "Optional<GeoBone> headBone()": "Optional<BoneSnapshot> headBone()",
+    "map(GeoBone.class::cast)": "map(BoneSnapshot.class::cast)",
+    "bone.getName()": "bone.getBone().name()",
+    "addRenderLayer(new ResidentGeo": "withRenderLayer(new ResidentGeo",
+    "addRenderLayer(gear)": "withRenderLayer(gear)",
+    "EntityRenderer<ResidentEntity> create(EntityRendererProvider.Context context, CastLineRenderer": "EntityRenderer<ResidentEntity, ?> create(EntityRendererProvider.Context context, CastLineRenderer",
+    "HumanoidModel<ResidentEntity> gearModel(EntityRenderer<ResidentEntity> backend)": "HumanoidModel<net.minecraft.client.renderer.entity.state.HumanoidRenderState> gearModel(ResidentGeoBackend backend)",
+    "files.put(maid.geometryAt(),": 'files.put(maid.geometryAt().withPrefix("geckolib/models/"),',
+    "files.put(maid.animationsAt(),": 'files.put(maid.animationsAt().withPrefix("geckolib/animations/"),'
+]
+["x", "y", "z"].each { axis ->
+    names["!channel.${axis}Keyframes().isEmpty()"] = "channel.${axis}Keyframes().length != 0"
+    ["get", "set"].each { access ->
+        names["bone.${access}Pos${axis.toUpperCase()}("] = "bone.${access}Translate${axis.toUpperCase()}("
+    }
+}
+names.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/    static final AnimationController\.State (STOPPED|TRANSITIONING) = AnimationController\.State\.\1;\s*\n/, " ")
+}
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/software\.bernie\.geckolib\./, "com.geckolib.")
+}

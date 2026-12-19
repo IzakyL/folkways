@@ -3,7 +3,6 @@ package io.github.izakyl.folkways.vanilla.person;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import java.util.Locale;
 import net.minecraft.client.renderer.ItemInHandRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -48,41 +47,15 @@ final class ResidentGeoHeldItemLayer extends GeoRenderLayer<ResidentGeoBackend.C
         rightPalm = null;
         leftPalm = null;
         root = null;
-        int other = Integer.MAX_VALUE;
-        int best = Integer.MAX_VALUE;
         ResidentEntity body = backend.getCurrentEntity();
-        boolean weapon = body != null && ResidentWeaponPoses.of(body).isPresent();
-        for (Object candidate : backend.getGeoModel().getAnimationProcessor().getRegisteredBones()) {
-            if (!(candidate instanceof GeoBone bone)) continue;
-            String name = bone.getName().replace("_", "").toLowerCase(Locale.ROOT);
-            int rank = switch (name) {
-                case "righthandlocator", "rightitem", "itemright" -> weapon ? 4 : 0;
-                case "righthand", "handright" -> 1;
-                case "rightforearm", "forearmright" -> 2;
-                case "rightarm", "armright", "rarm" -> weapon ? 0 : 3;
-                default -> Integer.MAX_VALUE;
-            };
-            if (!bone.isHidden() && rank < best) {
-                hand = bone;
-                best = rank;
-                gripOffset = switch (name) {
-                    case "rightarm", "armright", "rarm" -> 10;
-                    case "rightforearm", "forearmright" -> 5;
-                    default -> 0;
-                };
-            }
-            int otherRank = switch (name) {
-                case "lefthand", "handleft" -> 1;
-                case "leftforearm", "forearmleft" -> 2;
-                case "leftarm", "armleft", "larm" -> 3;
-                default -> Integer.MAX_VALUE;
-            };
-            if (!bone.isHidden() && otherRank < other) {
-                otherHand = bone;
-                other = otherRank;
-                otherGripOffset = otherRank == 3 ? 10 : otherRank == 2 ? 5 : 0;
-            }
-        }
+        var bones = backend.getGeoModel().getAnimationProcessor().getRegisteredBones().stream()
+            .filter(GeoBone.class::isInstance).map(GeoBone.class::cast).toList();
+        var grip = new ResidentGrip<>(bones, GeoBone::getName, GeoBone::isHidden,
+            body != null && ResidentWeaponPoses.of(body).isPresent());
+        hand = grip.hand;
+        otherHand = grip.otherHand;
+        gripOffset = grip.gripOffset;
+        otherGripOffset = grip.otherGripOffset;
     }
 
     // Both palms and the model's root are recorded as their bones are drawn; the dish is drawn after the model.
