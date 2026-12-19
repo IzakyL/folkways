@@ -47,7 +47,7 @@ public abstract class LooseFolder implements PackResources {
         try (Stream<Path> files = Files.walk(folder)) {
             files.filter(Files::isRegularFile).forEach(file -> {
                 String relative = relative(folder, file);
-                if (!ResourceLocation.isValidPath(FileNames.encodePath(relative))) {
+                if (ResourceLocation.tryBuild("local", FileNames.encodePath(relative)) == null) {
                     misnamed.add(relative);
                 }
             });

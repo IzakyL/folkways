@@ -8,7 +8,7 @@
     "BlockWatchChunkMixin",
     "BlockWatchChunkCacheMixin",
     "LevelMixin",
-    "ResidentTickMixin"${rawHooks}
+    "ResidentTickMixin"
   ],
   "injectors": { "defaultRequire": 1 }
 }

@@ -18,6 +18,10 @@ configure(platformMods) { mod ->
     ext.loaderName = "fabric"
     // These Minecraft classes have extra constructors or fields on Forge and NeoForge.
     if (name == "core") {
+        def namespace = remap ? "named" : "official"
+        def access = rootProject.file("../loader/fabric/access/${namespace}")
+        sourceSets.main.resources.srcDir access
+        loom.accessWidenerPath = new File(access, "folkways.accesswidener")
         ext.platformOverrides = ["io/github/izakyl/folkways/core/item/api/ItemStacks.java"]
         if (minecraft_version == "1.21.11") {
             platformOverrides.add("io/github/izakyl/folkways/core/base/persist/DataFiles.java")
@@ -88,13 +92,28 @@ configure(platformMods) { mod ->
     processResources {
         def metadata = [version: project.version, minecraft: project.minecraft_version,
                         loader: loaderVersion, javaVersion: project.java_release]
-        // Modern versions replaced raw CompoundTag entity I/O with ValueInput and ValueOutput.
-        metadata.rawHooks = modern ? "" : ', "EntityUpgradeMixin", "BlockEntityUpgradeMixin"'
-        metadata.glyphReload = minecraft_version == "1.20.1" ?
-            ', "io.github.izakyl.folkways.core.front.api.ui.GlyphReload"' : ""
         inputs.properties(metadata)
         filesMatching(["fabric.mod.json", "folkways*fabric.mixins.json"]) {
             expand metadata
+        }
+        // Loom also parses the input descriptors, so keep them valid before expansion.
+        if (mod.name == "core" && !modern) {
+            doLast {
+                def update = { name, configure ->
+                    def file = new File(destinationDir, name)
+                    def descriptor = new groovy.json.JsonSlurper().parse(file, "UTF-8")
+                    configure(descriptor)
+                    file.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(descriptor)) + "\n", "UTF-8")
+                }
+                update("folkways-world-fabric.mixins.json") {
+                    it.mixins.addAll(["EntityUpgradeMixin", "BlockEntityUpgradeMixin"])
+                }
+                if (mod.minecraft_version == "1.20.1") {
+                    update("fabric.mod.json") {
+                        it.entrypoints.client.add("io.github.izakyl.folkways.core.front.api.ui.GlyphReload")
+                    }
+                }
+            }
         }
     }
 }

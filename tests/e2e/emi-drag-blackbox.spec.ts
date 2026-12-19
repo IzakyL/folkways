@@ -13,7 +13,7 @@ import { frames, commandPos, tryCommand, waitForElement } from "../shared/harnes
 import { mkdirSync } from "node:fs";
 import { newRunId } from "../shared/harness/run-id";
 
-const CONFIG_PATH = "blockwright.toml";
+const CONFIG_PATH = "blockwright.toml#emi";
 
 type IndexCell = { x: number; y: number; id: string; name: string };
 
