@@ -70,8 +70,7 @@ configure(platformMods) { mod ->
         add(scope, "net.fabricmc:fabric-loader:${loaderVersion}")
         add(scope, "net.fabricmc.fabric-api:fabric-api:${fabric_api}")
         compileOnly "com.google.code.findbugs:jsr305:3.0.2"
-        testImplementation fileTree(dir: new File(gradle.gradleHomeDir, "lib"),
-            include: ["junit-4.*.jar", "hamcrest-core-*.jar"])
+        testImplementation "junit:junit:4.13.2"
     }
 
     // The same synchronized Fabric dependencies are used at compile time and by Blockwright.
@@ -79,6 +78,11 @@ configure(platformMods) { mod ->
     if (manifest.isFile()) {
         def mods = new groovy.json.JsonSlurper().parse(manifest)
         mods.each { id, paths ->
+            if (minecraft_version == "1.20.1" && id in ["chiselsandbits", "fabric_language_kotlin"]) {
+                mod.dependencies.add("compileOnly", zipTree(mod.files(paths).singleFile).matching {
+                    include "META-INF/jars/lz4-pure-java-*.jar", "META-INF/jars/kotlin-stdlib-*.jar"
+                })
+            }
             if (minecraft_version == "1.21.1" && id in ["ponder", "sophisticatedcore"]) {
                 mod.dependencies.add("modCompileOnly", zipTree(mod.files(paths).singleFile).matching {
                     include "META-INF/jars/forgeconfigapiport-*.jar", "META-INF/jars/transfer-*.jar", "META-INF/jars/core-*.jar"
@@ -149,6 +153,11 @@ configure(platformMods) { mod ->
                     }
                     if (!missing.contains("storagedrawers")) {
                         it.entrypoints.folkways_storagedrawers = ["${shell}.storage.drawers.DrawersIntegration::install"]
+                    }
+                    if (!missing.contains("sophisticatedstorage")) {
+                        def storage = "${shell}.storage.sophisticated"
+                        it.entrypoints.folkways_sophisticatedstorage = ["${storage}.StorageIntegration::install"]
+                        it.entrypoints.folkways_sophisticatedbackpacks = ["${storage}.BackpacksIntegration::install"]
                     }
                     if (!missing.contains("chiselsandbits")) {
                         it.mixins.add("folkways-chiselsandbits-fabric.mixins.json")
