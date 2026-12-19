@@ -113,11 +113,7 @@ public final class RackContainer implements Container {
     }
 
     private void write(int slot, ItemStack stack) {
-        if (slot == 0) {
-            rack.setItemLeft(stack);
-        } else {
-            rack.setItemRight(stack);
-        }
+        KitchenBindings.write(rack, slot, stack);
     }
 
     private static void checkSlot(int slot) {

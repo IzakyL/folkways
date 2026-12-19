@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "package": "io.github.izakyl.folkways.core.shell.cookery.mixin",
+  "plugin": "io.github.izakyl.folkways.core.shell.cookery.CookeryMixinPlugin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": ["FabricBoardMixin", "RackAccessor"],
+  "client": ["TableBlockEntityRenderMixin"],
+  "injectors": {"defaultRequire": 1}
+}

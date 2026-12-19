@@ -1,10 +1,8 @@
 package io.github.izakyl.folkways.core.shell.cookery.api;
 
 import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.ChoppingBoardBlockEntity;
-import com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModRecipes;
 import io.github.izakyl.folkways.core.base.PlatformIds;
-import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.facility.api.Ports;
 import io.github.izakyl.folkways.core.facility.api.control.Control;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
@@ -22,7 +20,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
@@ -58,16 +55,12 @@ public final class Appliances {
 
     /** The blocks the colony cooks with. */
     public static boolean appliance(BlockState state) {
-        return state.is(ModBlocks.CHOPPING_BOARD.get()) || state.is(ModBlocks.STOCKPOT.get())
-            || state.is(ModBlocks.POT.get()) || state.is(ModBlocks.BAMBOO_TRAY.get())
-            || state.is(ModBlocks.TEAPOT.get()) || state.is(ModBlocks.STOVE.get())
-            || state.is(ModBlocks.SHAWARMA_SPIT.get()) || state.is(ModBlocks.STEAMER.get())
-            || state.is(ModBlocks.MILLSTONE.get());
+        return KitchenBindings.appliance(state);
     }
 
     /** The side an appliance is worked from, when it has one; empty when any side will do. */
     public static Optional<Direction> handle(BlockState state) {
-        if (state.is(ModBlocks.TEAPOT.get())) {
+        if (KitchenBindings.teapot(state)) {
             // The native tea block has no rotation property. Keep a fixed serving side.
             return Optional.of(Direction.SOUTH);
         }
@@ -76,11 +69,7 @@ public final class Appliances {
         }
         Direction side = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
         // The stockpot and steamer have their handles across the model's facing axis.
-        return Optional.of(handlesAcross(state.getBlock()) ? side.getClockWise() : side);
-    }
-
-    private static boolean handlesAcross(Block block) {
-        return block == ModBlocks.STOCKPOT.get() || block == ModBlocks.STEAMER.get();
+        return Optional.of(KitchenBindings.handlesAcross(state) ? side.getClockWise() : side);
     }
 
     /**
@@ -167,15 +156,7 @@ public final class Appliances {
                 return board.onPutItem(level, writer, input)
                     ? offered.copyWithCount(offered.getCount() - input.getCount()) : ItemStack.EMPTY;
             }
-            var handler = KitchenHardware.handler(level, pos);
-            if (handler == null) {
-                return ItemStack.EMPTY;
-            }
-            ItemStack rest = offered.copy();
-            for (int slot = 0; slot < handler.getSlots() && !rest.isEmpty(); slot++) {
-                rest = handler.insertItem(slot, rest, simulate);
-            }
-            return offered.copyWithCount(offered.getCount() - rest.getCount());
+            return KitchenBindings.deposit(level, pos, offered, simulate);
         }
 
         @Override
@@ -183,16 +164,7 @@ public final class Appliances {
             if (wanted.isEmpty() || !loaded(level)) {
                 return ItemStack.EMPTY;
             }
-            var handler = KitchenHardware.handler(level, anchor.block(level));
-            if (handler == null) {
-                return ItemStack.EMPTY;
-            }
-            for (int slot = 0; slot < handler.getSlots(); slot++) {
-                if (StackIdentity.same(handler.getStackInSlot(slot), wanted)) {
-                    return handler.extractItem(slot, wanted.getCount(), simulate);
-                }
-            }
-            return ItemStack.EMPTY;
+            return KitchenBindings.draw(level, anchor.block(level), wanted, simulate);
         }
     }
 }

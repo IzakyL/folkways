@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.shell.cookery.dining;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import io.github.izakyl.folkways.core.shell.cookery.api.KitchenBindings;
 import java.util.function.IntFunction;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -40,7 +41,7 @@ public final class TableServingRenderer {
                               Level level, int seed) {
         var dish = TableFoodModels.placedDish(stack);
         if (dish == null) {
-            if (stack.getFoodProperties(null) == null || stack.getItem() instanceof BlockItem
+            if (!KitchenBindings.food(stack) || stack.getItem() instanceof BlockItem
                     || stack.getUseAnimation() == UseAnim.DRINK) {
                 renderer.renderStatic(stack, context, light, overlay, pose, buffers, level, seed);
                 return;

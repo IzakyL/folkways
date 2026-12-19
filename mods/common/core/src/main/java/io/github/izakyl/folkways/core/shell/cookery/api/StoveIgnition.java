@@ -1,7 +1,6 @@
 package io.github.izakyl.folkways.core.shell.cookery.api;
 
 import com.github.ysbbbbbb.kaleidoscopecookery.block.kitchen.StoveBlock;
-import com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.tag.TagMod;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
@@ -33,7 +32,7 @@ public final class StoveIgnition {
         }
         BlockPos cell = at.block(level);
         var state = level.getBlockState(cell);
-        if (!state.is(ModBlocks.STOVE.get()) || state.getValue(StoveBlock.LIT)) {
+        if (!KitchenBindings.stove(state) || state.getValue(StoveBlock.LIT)) {
             return false;
         }
         if (!level.setBlockAndUpdate(cell, state.setValue(StoveBlock.LIT, true))) {
