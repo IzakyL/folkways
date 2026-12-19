@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { dataPack, java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -58,8 +59,8 @@ test("resident hostility follows native behavior and live data-pack policy", asy
     const z = Math.round(player.pos.z) + 4;
     await world.command(server, `gamemode spectator ${player.name}`);
     await world.command(server, "difficulty normal");
-    await world.command(server, "gamerule doMobSpawning false");
-    await world.command(server, "gamerule doDaylightCycle false");
+    await world.command(server, rules.noMobSpawning);
+    await world.command(server, rules.fixedTime);
     // Iron cannot be infested, so the silverfish remains a live target through the tag reload.
     await world.command(server, `fill ${x - 15} ${y - 1} ${z - 15} ${x + 30} ${y - 1} ${z + 20} minecraft:iron_block`);
     await world.command(server, `fill ${x - 15} ${y} ${z - 15} ${x + 30} ${y + 8} ${z + 20} minecraft:air`, { allowFailure: true });

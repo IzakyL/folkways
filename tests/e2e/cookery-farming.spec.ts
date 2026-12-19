@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { stackCount, bodyState } from "../platforms/items";
 import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
@@ -75,7 +76,7 @@ for (const stage of twins()) test(stage.title("cookery farming: native rice, far
     evidence.founding = founded.evidence;
     layout = farming(origin);
     containers = [founded.foodChest, layout.supply, layout.seedTarget];
-    for (const command of ["gamerule doDaylightCycle false", "gamerule doMobSpawning false", "gamerule randomTickSpeed 0", "difficulty peaceful", "time set day"]) {
+    for (const command of [rules.fixedTime, rules.noMobSpawning, rules.randomTickSpeed(0), "difficulty peaceful", "time set day"]) {
       await world.command(server, command);
     }
     await world.command(server, `gamemode survival ${player}`);
@@ -126,7 +127,7 @@ for (const stage of twins()) test(stage.title("cookery farming: native rice, far
     expect((evidence.planted as FarmState).root).toContain("waterlogged=true");
     expect((evidence.planted as FarmState).hatResidents).toHaveLength(0);
 
-    await world.command(server, "gamerule randomTickSpeed 1024");
+    await world.command(server, rules.randomTickSpeed(1024));
     let matureSeen = false;
     let harvested: Inventory | undefined;
     const riceStates: unknown[] = [];
@@ -140,7 +141,7 @@ for (const stage of twins()) test(stage.title("cookery farming: native rice, far
       await tick.sprint(server, step);
       elapsed += step;
     }
-    await world.command(server, "gamerule randomTickSpeed 0");
+    await world.command(server, rules.randomTickSpeed(0));
     evidence.riceStates = riceStates;
     evidence.harvested = harvested;
     expect(matureSeen, "maturity must come from native random ticking, never an age write").toBe(true);

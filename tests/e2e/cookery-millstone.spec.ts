@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { earlyKitchen } from "../platforms/cookery";
 import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
@@ -44,7 +45,7 @@ for (const stage of twins()) test(stage.title("millstone interruption: release, 
     await world.command(server, "fill " + commandPos(stage.at({ ...box.min, y: origin.y - 1 })) + " "
       + commandPos(stage.at({ ...box.max, y: origin.y - 1 })) + " minecraft:smooth_stone");
     evidence.founding = (await foundColonyFast(server, client, player.name, { origin, residentCount: 1, stage })).evidence;
-    for (const command of ["gamerule doDaylightCycle false", "gamerule doMobSpawning false", "difficulty peaceful", "time set day"]) await world.command(server, command);
+    for (const command of [rules.fixedTime, rules.noMobSpawning, "difficulty peaceful", "time set day"]) await world.command(server, command);
     cells = layout(origin); const block = (cell: Vec) => commandPos(stage.at(cell));
     for (const chest of [cells.supply, cells.flour, cells.next]) await world.command(server, "setblock " + block(chest) + " minecraft:chest{Items:[]}");
     const parts = [[-1,-1,"left_up"],[0,-1,"up"],[1,-1,"right_up"],[-1,0,"left_center"],[0,0,"center"],[1,0,"right_center"],[-1,1,"left_down"],[0,1,"down"],[1,1,"right_down"]] as const;

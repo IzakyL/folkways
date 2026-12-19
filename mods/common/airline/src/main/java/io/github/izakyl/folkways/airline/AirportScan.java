@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -63,6 +64,7 @@ final class AirportScan {
     private CompletableFuture<Airport> jurisdiction;
     private final Map<BlockPos, Integer> concrete = new HashMap<>();
     private final Set<Long> loaded = new HashSet<>();
+    private Iterator<Long> availability;
     private final List<Airport.Problem> problems = new ArrayList<>();
     private int minChunkX;
     private int minChunkZ;
@@ -415,7 +417,26 @@ final class AirportScan {
                     dirtySight), worker);
             return false;
         }
-        return jurisdiction.isDone();
+        if (!jurisdiction.isDone()) {
+            return false;
+        }
+        // A chunk can lose its full ticket before the unload callback invalidates the watch.
+        // Check even reused geometry, one chunk per budget step, without acquiring a ticket.
+        if (availability == null) {
+            availability = loaded.iterator();
+        }
+        if (!availability.hasNext()) {
+            return true;
+        }
+        copySteps++;
+        long chunk = availability.next();
+        int x = ChunkPos.getX(chunk);
+        int z = ChunkPos.getZ(chunk);
+        if (!outsideFrameChunk(x, z) && !level.hasChunk(x, z)) {
+            unloaded(tower);
+            return true;
+        }
+        return false;
     }
 
     void releaseCopy() {
@@ -431,6 +452,7 @@ final class AirportScan {
             visibility.clear();
             heights.clear();
         }
+        availability = null;
         visited.clear();
         blocked.clear();
         survey = null;
@@ -492,9 +514,7 @@ final class AirportScan {
             nextChunk();
             return;
         }
-        if (frameBounds != null && ((chunkX << 4) > frameBounds.maxX()
-            || (chunkX << 4) + 15 < frameBounds.minX() || (chunkZ << 4) > frameBounds.maxZ()
-            || (chunkZ << 4) + 15 < frameBounds.minZ())) {
+        if (outsideFrameChunk(chunkX, chunkZ)) {
             loaded.add(ChunkPos.asLong(chunkX, chunkZ));
             nextChunk();
             return;
@@ -590,6 +610,12 @@ final class AirportScan {
                 across = -ends.get(end).runway().width() / 2;
             }
         }
+    }
+
+    private boolean outsideFrameChunk(int x, int z) {
+        return frameBounds != null && ((x << 4) > frameBounds.maxX()
+            || (x << 4) + 15 < frameBounds.minX() || (z << 4) > frameBounds.maxZ()
+            || (z << 4) + 15 < frameBounds.minZ());
     }
 
     private boolean outsideFrame(BlockPos pos) {

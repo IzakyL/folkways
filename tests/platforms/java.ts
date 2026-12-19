@@ -56,16 +56,12 @@ export const serverTick = isForge() ? {
 };
 
 export const golems = usesValueInput() ? {
-  spawnMobs: "minecraft:spawn_mobs",
-  daylight: "minecraft:advance_time",
   createZombie: "EntityType.ZOMBIE.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND)",
   move: "snapTo",
   attack: "zombie.doHurtTarget(level, golem)",
   // Modular Golems 26 returns an ItemStackTemplate when choosing a material.
   materialStack: ".create()",
 } : {
-  spawnMobs: "doMobSpawning",
-  daylight: "doDaylightCycle",
   createZombie: "EntityType.ZOMBIE.create(level)",
   move: "moveTo",
   attack: "zombie.doHurtTarget(golem)",

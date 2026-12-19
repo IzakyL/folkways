@@ -24,9 +24,9 @@ if (project.name == "1.21.11") {
     // GameRenderer.render now sets up the camera before calling renderLevel. A direct
     // renderLevel call would reuse the player's view after switching to the shot entity.
     names["minecraft.gameRenderer.renderLevel(delta);"] =
-        "minecraft.gameRenderer.updateCamera(delta); minecraft.gameRenderer.renderLevel(delta);"
+        "CaptureCamera.update(minecraft, delta); minecraft.gameRenderer.renderLevel(delta);"
     names["minecraft.options.setCameraType(cameraType);"] =
-        "minecraft.options.setCameraType(cameraType); minecraft.gameRenderer.updateCamera(frame.delta());"
+        "minecraft.options.setCameraType(cameraType); CaptureCamera.update(minecraft, frame.delta());"
 }
 if (project.name.startsWith("26.")) {
     names["graphics.drawCenteredString("] = "graphics.centeredText("

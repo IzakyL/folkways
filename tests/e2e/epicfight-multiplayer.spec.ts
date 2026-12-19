@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { epicFight, java } from "../platforms/java";
 import { expect, test, type TestInfo } from "@playwright/test";
 import type { BlockwrightInstance } from "@izakyl/blockwright-client";
@@ -202,8 +203,8 @@ async function freshDraw(client: MinecraftClient, scene: Scene, prior: number, p
 }
 async function flat(pair: E2EPair, p: Vec) {
   await mustCommand(pair.server, "difficulty normal");
-  await mustCommand(pair.server, "gamerule doMobSpawning false");
-  await mustCommand(pair.server, "gamerule doDaylightCycle false");
+  await mustCommand(pair.server, rules.noMobSpawning);
+  await mustCommand(pair.server, rules.fixedTime);
   await mustCommand(pair.server, "time set noon");
   await mustCommand(pair.server, `fill ${p.x - 20} ${p.y - 1} ${p.z - 20} ${p.x + 20} ${p.y - 1} ${p.z + 20} minecraft:stone`);
   const cleared = await world.command(pair.server,

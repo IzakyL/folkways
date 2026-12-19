@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { earlyKitchen } from "../platforms/cookery";
 import { stackCount, bodyState } from "../platforms/items";
 import { expect, test } from "@playwright/test";
@@ -77,7 +78,7 @@ for (const recipe of CASES) for (const stage of recipe.aboard ? twins() : [GROUN
     await world.command(server, "fill " + commandPos(stage.at({ ...box.min, y: origin.y - 1 })) + " "
       + commandPos(stage.at({ ...box.max, y: origin.y - 1 })) + " minecraft:smooth_stone");
     evidence.founding = (await foundColonyFast(server, client, name, { origin, residentCount: 3, stage })).evidence;
-    for (const command of ["gamerule doDaylightCycle false", "gamerule doMobSpawning false", "difficulty peaceful", "time set day"]) await world.command(server, command);
+    for (const command of [rules.fixedTime, rules.noMobSpawning, "difficulty peaceful", "time set day"]) await world.command(server, command);
     cells = kitchen(origin);
     const block = (at: Vec) => commandPos(stage.at(at));
     for (const chest of [cells.store, cells.target]) await world.command(server, "setblock " + block(chest) + " minecraft:chest{Items:[]}");

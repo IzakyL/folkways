@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick, world } from "@izakyl/blockwright-minecraft";
@@ -59,8 +60,8 @@ test("GUARD survives two combat rounds, returns to its slot, then resumes real w
     const z = Math.round(player.pos.z) + 4;
     await world.command(server, `gamemode spectator ${player.name}`);
     await world.command(server, "difficulty normal");
-    await world.command(server, "gamerule doMobSpawning false");
-    await world.command(server, "gamerule doDaylightCycle false");
+    await world.command(server, rules.noMobSpawning);
+    await world.command(server, rules.fixedTime);
     await world.command(server, "time set midnight");
     await world.command(server, `fill ${x - 12} ${y - 1} ${z - 8} ${x + 22} ${y - 1} ${z + 14} minecraft:stone`);
     await world.command(server, `fill ${x - 12} ${y} ${z - 8} ${x + 22} ${y + 6} ${z + 14} minecraft:air`, { allowFailure: true });

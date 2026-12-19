@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, media, tick, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
@@ -50,7 +51,7 @@ test("RTS command card: select a vehicle, board it, pick its profile; squads, ai
     };
     const player = await waitForGroundedPlayer(server);
     const origin = { x: Math.round(player.pos.x) + 4, y: Math.round(player.pos.y), z: Math.round(player.pos.z) + 4 };
-    for (const command of ["difficulty peaceful", "gamerule doMobSpawning false", "gamerule doDaylightCycle false",
+    for (const command of ["difficulty peaceful", rules.noMobSpawning, rules.fixedTime,
       "time set noon"]) {
       await mustCommand(server, command);
     }

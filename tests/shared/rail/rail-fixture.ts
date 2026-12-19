@@ -1,3 +1,4 @@
+import { rules } from "../../platforms/game-rules";
 import { buildTrackLoop, type LoopBounds } from "./rail-loop";
 import { commandPos, tryCommand } from "../colony/colony-founding";
 import { drainActionBar, readActionBar } from "../ui/zone-receipt";
@@ -136,7 +137,7 @@ export async function buildRailLine(
   const result: RailResult = { ok: false, stationA, stationB, farPlatform, conductorSeat, steps, stations, passengerSeats: passengerCount, loopBounds: options.loop };
 
   try {
-    await tryCommand(server, "gamerule doDaylightCycle false");
+    await tryCommand(server, rules.fixedTime);
     await tryCommand(server, "time set day");
     await tryCommand(server, `gamemode creative ${playerName}`);
     await tryCommand(server, `op ${playerName}`);

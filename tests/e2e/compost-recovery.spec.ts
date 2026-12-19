@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { defineTask, javaTask, screen, tick, world, type MinecraftServer } from "@izakyl/blockwright-minecraft";
@@ -39,7 +40,7 @@ for (const stage of twins()) test(stage.title("compost recovery: discover player
     await world.command(server, "fill " + block({ ...box.min, y: origin.y - 1 }) + " " + block({ ...box.max, y: origin.y - 1 }) + " minecraft:smooth_stone");
     const founded = await foundColonyFast(server, client, player.name, { origin, residentCount: 1, stage });
     evidence.founding = founded.evidence;
-    for (const command of ["gamerule doDaylightCycle false", "gamerule doMobSpawning false", "gamerule randomTickSpeed 0", "difficulty peaceful", "time set day", "weather clear"]) await world.command(server, command);
+    for (const command of [rules.fixedTime, rules.noMobSpawning, rules.randomTickSpeed(0), "difficulty peaceful", "time set day", "weather clear"]) await world.command(server, command);
     cells = { supply: { x: origin.x - 12, y: origin.y, z: origin.z - 11 }, compost: { x: origin.x + 11, y: origin.y, z: origin.z + 10 }, withdrawn: { x: origin.x - 12, y: origin.y, z: origin.z + 12 } };
     await world.command(server, "setblock " + block(cells.supply) + " minecraft:chest{Items:[]}");
     await world.command(server, "setblock " + block(cells.compost) + " minecraft:composter");

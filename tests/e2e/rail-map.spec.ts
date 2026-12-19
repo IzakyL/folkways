@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, reflect, screen, tick, world, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import {
@@ -53,7 +54,7 @@ test("the train map says who drives a colony's train and how many of its seats a
     await screen.dismiss(client);
     await tryCommand(server, `op ${player.name}`);
     await tryCommand(server, `gamemode creative ${player.name}`);
-    await tryCommand(server, "gamerule doDaylightCycle false");
+    await tryCommand(server, rules.fixedTime);
     await tryCommand(server, "time set day");
     const playerUuid = (await world.players(server)).find((p: any) => p.name === player.name)?.uuid;
     expect(playerUuid, "could not read the player uuid, so assembly has no one to sign it").toBeTruthy();

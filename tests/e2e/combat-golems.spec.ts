@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick, world } from "@izakyl/blockwright-minecraft";
 import { golems } from "../platforms/java";
@@ -33,8 +34,8 @@ test("real Modular Golems retain humanoid and barehanded combat, and recover nat
     const x = Math.round(player.pos.x) + 8;
     const y = Math.round(player.pos.y);
     const z = Math.round(player.pos.z) + 8;
-    await world.command(server, `gamerule ${golems.spawnMobs} false`);
-    await world.command(server, `gamerule ${golems.daylight} false`);
+    await world.command(server, rules.noMobSpawning);
+    await world.command(server, rules.fixedTime);
     await world.command(server, "time set midnight");
     await world.command(server, "difficulty normal");
     await world.command(server, `fill ${x - 8} ${y - 1} ${z - 8} ${x + 12} ${y - 1} ${z + 8} minecraft:stone`);

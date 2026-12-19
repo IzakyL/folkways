@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { dataPack, epicFight, java } from "../platforms/java";
 import { expect, test, type TestInfo } from "@playwright/test";
 import { seedInstance } from "@izakyl/blockwright-client";
@@ -418,8 +419,8 @@ async function attachRuntimeLogs(pair: E2EPair, info: TestInfo) {
 }
 async function flat(pair: E2EPair, p: Vec) {
   await mustCommand(pair.server, "difficulty normal");
-  await mustCommand(pair.server, "gamerule doMobSpawning false");
-  await mustCommand(pair.server, "gamerule doDaylightCycle false");
+  await mustCommand(pair.server, rules.noMobSpawning);
+  await mustCommand(pair.server, rules.fixedTime);
   await mustCommand(pair.server, "time set noon");
   await mustCommand(pair.server, `fill ${p.x - 12} ${p.y - 1} ${p.z - 12} ${p.x + 12} ${p.y - 1} ${p.z + 12} minecraft:stone`);
   const clear = await world.command(pair.server,

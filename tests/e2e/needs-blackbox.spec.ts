@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { bodyStateNbt, stackNbt } from "../platforms/items";
 import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
@@ -59,7 +60,7 @@ for (const stage of twins()) test(stage.title("a resident eats out of his own pa
     });
     const beds = founding.bedFeet;
 
-    await tryCommand(server, "gamerule doDaylightCycle false");
+    await tryCommand(server, rules.fixedTime);
     await tryCommand(server, "time set day");
     await tryCommand(server, `execute positioned ${commandPos(stage.world(origin))} run kill @e[type=${ITEM_TYPE},distance=..24]`);
     await tryCommand(server, `setblock ${commandPos(stage.at(founding.foodChest))} minecraft:chest{Items:[]}`);

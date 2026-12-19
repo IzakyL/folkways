@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, media, tick, world } from "@izakyl/blockwright-minecraft";
@@ -41,7 +42,7 @@ for (const stage of twins()) test(stage.title("water selection: the actual marke
     const origin = { x: Math.round(grounded.pos.x) + 4, y: Math.round(grounded.pos.y) + 4, z: Math.round(grounded.pos.z) + 4 };
     const plot = around([origin], 12, 7); await stage.lay(server, { min: { ...plot.min, y: origin.y - 3 }, max: plot.max });
     const block = (at: { x: number; y: number; z: number }) => commandPos(stage.at(at));
-    await world.command(server, "gamerule doDaylightCycle false"); await world.command(server, "gamerule doWeatherCycle false");
+    await world.command(server, rules.fixedTime); await world.command(server, rules.fixedWeather);
     await world.command(server, "time set noon"); await world.command(server, "weather clear");
     try {
       await world.command(server, `fill ${block({ ...plot.min, y: origin.y - 3 })} ${block(plot.max)} minecraft:air`);

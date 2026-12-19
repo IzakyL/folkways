@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import path from "node:path";
 import { defineTask, javaTask, world } from "@izakyl/blockwright-minecraft";
@@ -21,7 +22,7 @@ test("TACZ colony gunfire reaches a real target and skins, Geo and maid resident
       snapshot: { entityTypes: ["folkways_vanilla:resident", "minecraft:zombie", "tacz:bullet"] },
     });
     const grounded = await waitForGroundedPlayer(pair.server);
-    await world.command(pair.server, "gamerule doMobSpawning false");
+    await world.command(pair.server, rules.noMobSpawning);
     await world.command(pair.server, "time set noon");
     await placeServerModel(pair.server, path.join(MODEL_ASSETS, "default_boy"), "default_boy");
     await reloadServerModels(pair.server);

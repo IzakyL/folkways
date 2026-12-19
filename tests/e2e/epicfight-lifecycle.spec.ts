@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { setCustomName, customName, saveItem, parseItem } from "../platforms/items";
 import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
@@ -145,8 +146,8 @@ function removeTestInstance(instance: string) {
   rmSync(target, { recursive: true });
 }
 async function flat(pair: E2EPair, p: Vec) {
-  await mustCommand(pair.server, "difficulty normal"); await mustCommand(pair.server, "gamerule doMobSpawning false");
-  await mustCommand(pair.server, "gamerule doDaylightCycle false"); await mustCommand(pair.server, "time set noon");
+  await mustCommand(pair.server, "difficulty normal"); await mustCommand(pair.server, rules.noMobSpawning);
+  await mustCommand(pair.server, rules.fixedTime); await mustCommand(pair.server, "time set noon");
   await mustCommand(pair.server, `fill ${p.x - 12} ${p.y - 1} ${p.z - 12} ${p.x + 12} ${p.y - 1} ${p.z + 12} minecraft:stone`);
   const clear = await world.command(pair.server, `fill ${p.x - 12} ${p.y} ${p.z - 12} ${p.x + 12} ${p.y + 7} ${p.z + 12} minecraft:air`, { allowFailure: true });
   if (!clear.success && !clear.output.every(line => line.trim() === "No blocks were filled")) throw new Error(JSON.stringify(clear));

@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick } from "@izakyl/blockwright-minecraft";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
@@ -29,7 +30,7 @@ test("four residents patrol both ways through single-file bends and two steps", 
     const y = Math.round(player.pos.y);
     const z = Math.round(player.pos.z) + 4;
     await mustCommand(server, `gamemode spectator ${player.name}`);
-    await mustCommand(server, "gamerule doMobSpawning false");
+    await mustCommand(server, rules.noMobSpawning);
     await tryCommand(server, `fill ${x - 2} ${y} ${z - 2} ${x + 24} ${y + 8} ${z + 24} minecraft:air`);
     await server.run(BUILD_TERRAIN, { x, y, z });
     // Up through both bends to a line two blocks higher, then back down to the starting room.

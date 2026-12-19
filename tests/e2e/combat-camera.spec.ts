@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, screen, tick, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
@@ -126,7 +127,7 @@ test("ordinary and RTS overhead tools share pan and orbit gestures", async ({}, 
 
 async function prepareGround(server: MinecraftServer, origin: Vec) {
   await mustCommand(server, "difficulty peaceful");
-  await mustCommand(server, "gamerule doMobSpawning false");
+  await mustCommand(server, rules.noMobSpawning);
   await layFloor(server, { x: origin.x - 12, z: origin.z - 8 }, { x: origin.x + 14, z: origin.z + 18 }, origin.y,
     "minecraft:smooth_stone");
 }

@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, screen, tick, world } from "@izakyl/blockwright-minecraft";
 import { clickElement, panelElements, visibleBox } from "../ldlib2";
@@ -93,7 +94,7 @@ for (const stage of twins()) test(stage.title("container card Maintain order rep
     sourceChest = { x: origin.x - 5, y: origin.y, z: origin.z + 5 };
     await stage.lay(server, cover(foundingBox(origin), safeWalkwayBox(origin, targetChest, sourceChest)));
     const founded = await foundColonyFast(server, client, playerName, { origin, residentCount: 3, stage });
-    await tryCommand(server, "gamerule doDaylightCycle false");
+    await tryCommand(server, rules.fixedTime);
     await tryCommand(server, "time set day");
 
     await prepareSafeWalkwayOn(server, stage, origin, targetChest, sourceChest);

@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { saveItem } from "../platforms/items";
 import { boardOrders, kitchenTick } from "../platforms/cookery";
 import { namedTool } from "../platforms/java";
@@ -219,7 +220,7 @@ for (const stage of twins()) test(stage.title("shared cookery tools: one named r
     evidence.founding = founding.evidence;
     evidence.roles = await cookingRoles(server, client, playerName, founding.standBlock, stage);
     await tick.sprint(server, 40);
-    for (const command of ["gamerule doDaylightCycle false", "gamerule doMobSpawning false", "difficulty peaceful", "time set day"]) {
+    for (const command of [rules.fixedTime, rules.noMobSpawning, "difficulty peaceful", "time set day"]) {
       await world.command(server, command);
     }
     cells = kitchen(origin);

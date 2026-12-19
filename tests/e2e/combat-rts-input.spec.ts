@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import {
@@ -45,8 +46,8 @@ test("RTS real pointer and keyboard inputs select, bind, queue, stop, suspend an
     const player = await waitForGroundedPlayer(server);
     const origin = { x: Math.round(player.pos.x) + 4, y: Math.round(player.pos.y), z: Math.round(player.pos.z) + 4 };
     await mustCommand(server, "difficulty peaceful");
-    await mustCommand(server, "gamerule doMobSpawning false");
-    await mustCommand(server, "gamerule doDaylightCycle false");
+    await mustCommand(server, rules.noMobSpawning);
+    await mustCommand(server, rules.fixedTime);
     await mustCommand(server, "time set noon");
     await layFloor(server, { x: origin.x - 19, z: origin.z - 19 }, { x: origin.x + 19, z: origin.z + 19 }, origin.y,
       "minecraft:smooth_stone", 6);

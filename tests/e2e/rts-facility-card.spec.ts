@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, tick } from "@izakyl/blockwright-minecraft";
 import { clickElement, panelElements, selectElement, waitForElement } from "../ldlib2";
@@ -31,7 +32,7 @@ test("RTS facility card opens and closes a gate with both camera layouts; buildi
     const { server, client } = pair;
     const player = await waitForGroundedPlayer(server);
     const origin = { x: Math.round(player.pos.x) + 4, y: Math.round(player.pos.y), z: Math.round(player.pos.z) + 4 };
-    for (const command of ["difficulty peaceful", "gamerule doMobSpawning false", "gamerule doDaylightCycle false",
+    for (const command of ["difficulty peaceful", rules.noMobSpawning, rules.fixedTime,
       "time set noon"]) {
       await mustCommand(server, command);
     }

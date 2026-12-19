@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { expect, test, type TestInfo } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { input, media, screen, tick, world, type MinecraftClient } from "@izakyl/blockwright-minecraft";
@@ -233,8 +234,8 @@ async function render(pair: E2EPair, scene: Scene, evidence: Evidence) {
   throw new Error(`no real patched resident draw: ${JSON.stringify(last)}`);
 }
 async function flat(pair: E2EPair, p: Vec) {
-  await mustCommand(pair.server, "difficulty normal"); await mustCommand(pair.server, "gamerule doMobSpawning false");
-  await mustCommand(pair.server, "gamerule doDaylightCycle false"); await mustCommand(pair.server, "time set noon");
+  await mustCommand(pair.server, "difficulty normal"); await mustCommand(pair.server, rules.noMobSpawning);
+  await mustCommand(pair.server, rules.fixedTime); await mustCommand(pair.server, "time set noon");
   await mustCommand(pair.server, `fill ${p.x - 20} ${p.y - 1} ${p.z - 20} ${p.x + 20} ${p.y - 1} ${p.z + 20} minecraft:stone`);
   const clear = await world.command(pair.server, `fill ${p.x - 20} ${p.y} ${p.z - 20} ${p.x + 20} ${p.y + 7} ${p.z + 20} minecraft:air`, { allowFailure: true });
   if (!clear.success && !clear.output.every(line => line.trim() === "No blocks were filled")) throw new Error(JSON.stringify(clear));

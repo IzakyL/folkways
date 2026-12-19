@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { setCustomName } from "../platforms/items";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick } from "@izakyl/blockwright-minecraft";
@@ -36,7 +37,7 @@ test("GUARD uses real bow and crossbow weapons, and retreat stops pending fire",
     const z = Math.round(player.pos.z) + 4;
     await mustCommand(server, `gamemode spectator ${player.name}`);
     await mustCommand(server, "difficulty normal");
-    await mustCommand(server, "gamerule doMobSpawning false");
+    await mustCommand(server, rules.noMobSpawning);
     await mustCommand(server, `fill ${x - 14} ${y - 1} ${z - 10} ${x + 25} ${y - 1} ${z + 16} minecraft:stone`);
     await tryCommand(server, `fill ${x - 14} ${y} ${z - 10} ${x + 25} ${y + 7} ${z + 16} minecraft:air`);
 

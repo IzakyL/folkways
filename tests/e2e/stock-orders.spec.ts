@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick, world, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { foundColonyFast, foundingBox, waitForGroundedPlayer, type Vec } from "../shared/colony/colony-founding";
@@ -59,7 +60,7 @@ test("a standing order crafts four sticks, then replaces only the withdrawn stoc
     const { min, max } = foundingBox(origin);
     await world.command(server, [
       "difficulty peaceful",
-      "gamerule doDaylightCycle false",
+      rules.fixedTime,
       `fill ${min.x} ${origin.y - 1} ${min.z} ${max.x} ${origin.y - 1} ${max.z} smooth_stone`,
     ]);
     const { evidence } = await foundColonyFast(server, client, player.name, { origin, residentCount: 1 });

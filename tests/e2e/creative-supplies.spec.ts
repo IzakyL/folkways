@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { player, screen, tick, world, type MinecraftServer } from "@izakyl/blockwright-minecraft";
@@ -36,8 +37,8 @@ for (const stage of twins()) test(stage.title("creative supplies: configure a re
     await world.command(server, "fill " + commandPos(stage.at({ ...box.min, y: origin.y - 1 }))
       + " " + commandPos(stage.at({ ...box.max, y: origin.y - 1 })) + " minecraft:smooth_stone");
     evidence.founding = (await foundColonyFast(server, client, name, { origin, residentCount: 2, stage })).evidence;
-    await world.command(server, "gamerule doDaylightCycle false");
-    await world.command(server, "gamerule doMobSpawning false");
+    await world.command(server, rules.fixedTime);
+    await world.command(server, rules.noMobSpawning);
     await world.command(server, "difficulty peaceful");
     await world.command(server, "time set day");
     const source = { x: origin.x - 6, y: origin.y, z: origin.z + 5 };

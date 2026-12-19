@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { persistentData } from "../platforms/items";
 import { expect, test } from "@playwright/test";
 import {
@@ -74,7 +75,7 @@ test("a real Create train, assembled on real track, between two named stations",
     const playerUuid = (await world.players(server)).find((p: any) => p.name === player.name)?.uuid;
     expect(playerUuid, "need the player UUID - assemble uses it as the train owner").toBeTruthy();
 
-    await tryCommand(server, "gamerule doDaylightCycle false");
+    await tryCommand(server, rules.fixedTime);
     await tryCommand(server, "time set day");
     await tryCommand(server, `gamemode creative ${player.name}`);
 

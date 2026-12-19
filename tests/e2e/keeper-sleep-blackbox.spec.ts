@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { tick, world } from "@izakyl/blockwright-minecraft";
@@ -32,7 +33,7 @@ test("a keeper worn out at the desk gets up and goes to bed", async ({}, testInf
     const grounded = await waitForGroundedPlayer(server);
     const player = grounded.name;
     await tryCommand(server, `op ${player}`);
-    await tryCommand(server, "gamerule doDaylightCycle false");
+    await tryCommand(server, rules.fixedTime);
     await tryCommand(server, "time set day");
     const origin = { x: Math.round(grounded.pos.x) + 4, y: Math.round(grounded.pos.y), z: Math.round(grounded.pos.z) + 4 };
     const at = (x: number, z: number, dy = 0) => ({ x: origin.x + x, y: origin.y + dy, z: origin.z + z });

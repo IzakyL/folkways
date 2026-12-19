@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick, world, type MinecraftServer } from "@izakyl/blockwright-minecraft";
@@ -33,8 +34,8 @@ test("guards walk to real registered storage for their kit: a melee guard collec
     const player = await waitForGroundedPlayer(server);
     const x = Math.round(player.pos.x) + 5, y = Math.round(player.pos.y), z = Math.round(player.pos.z) + 5;
     const stock = { x: x - 5, y, z };
-    await world.command(server, "gamerule doMobSpawning false");
-    await world.command(server, "gamerule doDaylightCycle false");
+    await world.command(server, rules.noMobSpawning);
+    await world.command(server, rules.fixedTime);
     await world.command(server, "time set midnight");
     await world.command(server, "difficulty normal");
     await layFloor(server, { x: x - 10, z: z - 8 }, { x: x + 25, z: z + 8 }, y);

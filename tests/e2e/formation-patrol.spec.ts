@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick } from "@izakyl/blockwright-minecraft";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
@@ -28,7 +29,7 @@ test("four armed residents patrol, initiate combat, reform, and resume their rou
     const z = Math.round(player.pos.z) + 4;
     await mustCommand(server, `gamemode spectator ${player.name}`);
     await mustCommand(server, "difficulty normal");
-    await mustCommand(server, "gamerule doMobSpawning false");
+    await mustCommand(server, rules.noMobSpawning);
     await layFloor(server, { x: x - 5, z: z - 5 }, { x: x + 36, z: z + 25 }, y);
     const route = [8, 18, 4].map(offset => ({
       from: [x + offset, y, z + 7] as [number, number, number], to: [x + offset, y, z + 13] as [number, number, number],

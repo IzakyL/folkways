@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { stackNbt } from "../platforms/items";
 import { java } from "../platforms/java";
 // Exploratory probe (not a regression test): a colony with several kinds of work and more residents than any one
@@ -206,7 +207,7 @@ test("probe: idle residents in a colony with plenty of work", async ({}, testInf
     for (const f of furnaces) await put(f, 0, "minecraft:raw_iron", 64);
     // A stone mound to quarry: hundreds of blocks to break and carry.
     await tryCommand(server, `fill ${commandPos(at(-17, 8))} ${commandPos(at(-7, 15, 3))} minecraft:stone`);
-    await tryCommand(server, "gamerule randomTickSpeed 30");
+    await tryCommand(server, rules.randomTickSpeed(30));
 
     // Farm field with water.
     await tryCommand(server, `fill ${commandPos(at(2, 6, -1))} ${commandPos(at(11, 15, -1))} minecraft:dirt`);

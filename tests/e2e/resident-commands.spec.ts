@@ -1,3 +1,4 @@
+import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick } from "@izakyl/blockwright-minecraft";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
@@ -31,7 +32,7 @@ test("resident commands and a four-person formation survive a real world restart
     const y = Math.round(player.pos.y);
     const z = Math.round(player.pos.z) + 4;
     await mustCommand(server, `gamemode spectator ${player.name}`);
-    await mustCommand(server, "gamerule doMobSpawning false");
+    await mustCommand(server, rules.noMobSpawning);
     await mustCommand(server, `fill ${x - 5} ${y - 1} ${z - 5} ${x + 30} ${y - 1} ${z + 25} minecraft:stone`);
     await tryCommand(server, `fill ${x - 5} ${y} ${z - 5} ${x + 30} ${y + 5} ${z + 25} minecraft:air`);
     let scene = await server.run(SETUP, { x: String(x), y: String(y), z: String(z) });
