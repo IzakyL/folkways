@@ -1,6 +1,8 @@
-import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
-import { BlockwrightDriver, defineTask, javaTask, minecraft, tick, world } from "./blockwright.mjs";
+import { expect, test } from "@playwright/test";
+import { defineTask, javaTask, tick, world } from "@izakyl/blockwright-minecraft";
+import { withServer } from "../shared/harness/server";
+import { java } from "../platforms/java";
+import { decodePattern, qio, sameStack, tagLot } from "../platforms/storage";
 
 const stores = {
   colossal: "colossalchests:uncolossal_chest",
@@ -14,8 +16,8 @@ const stores = {
   backpacks: "sophisticatedbackpacks:backpack",
 };
 
-const transfer = defineTask({
-  name: "folkways.forge.storage",
+const transfer = defineTask<void, number>({
+  name: "folkways.storage.transfer",
   side: "server",
   source: javaTask({
     imports: [
@@ -41,7 +43,7 @@ if (!(port instanceof CellPort) && !port.getClass().getSimpleName().equals("QioP
     throw new AssertionError("Missing native store for " + block);
 }
 var stack = new ItemStack(Items.APPLE, 12);
-stack.getOrCreateTag().putInt("lot", 112);
+${tagLot("stack", 112)};
 if (!port.put(level, List.of(stack), Optional.empty(), true).done()) {
     throw new AssertionError("Failed simulated deposit");
 }
@@ -53,7 +55,7 @@ if (!port.put(level, List.of(stack), Optional.empty(), false).done()) {
     throw new AssertionError("Deposit failed");
 }
 var wrong = stack.copy();
-wrong.getOrCreateTag().putInt("lot", 113);
+${tagLot("wrong", 113)};
 if (port.take(level, List.of(new Pull.Exact(wrong)), Optional.empty(), false).done()) {
     throw new AssertionError("Extracted a stack from a different lot");
 }
@@ -63,7 +65,7 @@ if (!port.take(level, List.of(new Pull.Exact(stack.copyWithCount(5))), Optional.
 var read = StoreAccess.at(level, pos).orElseThrow().reader(level, Optional.empty());
 if (!read.step(Integer.MAX_VALUE)) throw new AssertionError("Read did not complete");
 var contents = read.result().entries();
-if (contents.size() != 1 || !ItemStack.isSameItemSameTags(contents.get(0).prototype(), stack)) {
+if (contents.size() != 1 || !${sameStack}(contents.get(0).prototype(), stack)) {
     throw new AssertionError("Native contents changed identity");
 }
 return contents.get(0).count();
@@ -71,8 +73,8 @@ return contents.get(0).count();
   }),
 });
 
-const offline = defineTask({
-  name: "folkways.forge.networkPort",
+const offline = defineTask<void, string>({
+  name: "folkways.storage.networkPort",
   side: "server",
   source: javaTask({
     imports: [
@@ -90,8 +92,8 @@ return port.getClass().getSimpleName();
   }),
 });
 
-const connectQio = defineTask({
-  name: "folkways.forge.connectQio",
+const connectQio = defineTask<void, boolean>({
+  name: "folkways.storage.connectQio",
   side: "server",
   source: javaTask({
     imports: [
@@ -109,11 +111,11 @@ var level = ctx.server().overworld();
 var dashboard = (TileEntityQIODashboard) level.getBlockEntity(new BlockPos(1, -60, 1));
 var array = (TileEntityQIODriveArray) level.getBlockEntity(new BlockPos(2, -60, 1));
 var owner = java.util.UUID.randomUUID();
-var frequency = new Frequency.FrequencyIdentity("warehouse", true);
-var drive = BuiltInRegistries.ITEM.get(new ResourceLocation("mekanism:qio_drive_base"));
+var frequency = ${qio.frequency};
+var drive = BuiltInRegistries.ITEM.get(${java.parseId}("mekanism:qio_drive_base"));
 array.getDriveSlots().get(0).setStack(new ItemStack(drive));
 for (var tile : List.of(array, dashboard)) {
-    tile.setOwnerUUID(owner);
+    ${qio.owner};
     tile.setFrequency(FrequencyType.QIO, frequency, owner);
 }
 return true;
@@ -121,8 +123,8 @@ return true;
   }),
 });
 
-const pattern = defineTask({
-  name: "folkways.forge.ae2pattern",
+const pattern = defineTask<void, number>({
+  name: "folkways.storage.ae2pattern",
   side: "server",
   source: javaTask({
     imports: [
@@ -135,14 +137,14 @@ const pattern = defineTask({
     ],
     body: `
 var level = ctx.server().overworld();
-// An interface alone need not load the CPU or terminal. Force both mixin targets through Forge.
+// An interface alone need not load the CPU or terminal. Load both mixin targets here.
 Class.forName("appeng.crafting.execution.CraftingCpuLogic");
 Class.forName("appeng.menu.me.common.MEStorageMenu");
 var recipe = new WorkshopRecipes.Recipe(
     List.of(new Need(ItemSpec.of(Items.OAK_LOG), 1)),
     List.of(new Amount(ItemSpec.of(Items.OAK_PLANKS), 4)));
 var original = ColonyPattern.of("oak", recipe, level).orElseThrow();
-var copy = ColonyPattern.DECODER.decodePattern(original.getDefinition().toStack(), level, false);
+var copy = ${decodePattern};
 if (!original.equals(copy) || copy.getInputs().length != 1) {
     throw new AssertionError("AE2 lost a colony pattern during decoding");
 }
@@ -151,36 +153,24 @@ return copy.getPrimaryOutput().amount();
   }),
 });
 
-const selected = process.argv.slice(2);
-for (const profile of selected.length ? selected : Object.keys(stores)) {
-  assert.ok(Object.hasOwn(stores, profile), "Unknown storage profile " + profile);
-  const driver = new BlockwrightDriver();
-  let game;
-  try {
-    game = await driver.launch("server", {
-      config: "blockwright-forge.toml#storage_" + profile,
-      loader: "forge",
-      instance: "storage-" + randomUUID(),
-      agentMod: process.env.FORGE_AGENT,
+for (const [name, block] of Object.entries(stores)) {
+  test(`native storage access through ${block}`, async () => {
+    const forge = "storage_" + name;
+    const neoforge = name === "ae2" ? "ae2" : name === "rs" ? "rs2" : "storage_" + name;
+    await withServer("storage-" + name, { forge, neoforge }, async server => {
+      await world.command(server, ["forceload add 0 0", "setblock 1 -60 1 " + block]);
+      if (name === "ae2" || name === "rs") {
+        expect(await server.run(offline)).toBe("NetworkPort");
+        if (name === "ae2") expect(await server.run(pattern)).toBe(4);
+        return;
+      }
+      if (name === "qio") {
+        expect(await server.run(offline)).toBe("QioPort");
+        await world.command(server, "setblock 2 -60 1 mekanism:qio_drive_array");
+        expect(await server.run(connectQio)).toBe(true);
+        await tick.step(server, 30);
+      }
+      expect(await server.run(transfer)).toBe(7);
     });
-    await game.waitForReady({ timeoutMs: 180_000 });
-    const server = minecraft.server(game);
-    await world.command(server, ["forceload add 0 0", "setblock 1 -60 1 " + stores[profile]]);
-    if (profile === "ae2" || profile === "rs") {
-      assert.equal(await server.run(offline), "NetworkPort");
-      if (profile === "ae2") assert.equal(await server.run(pattern), 4);
-    } else if (profile === "qio") {
-      assert.equal(await server.run(offline), "QioPort");
-      await world.command(server, "setblock 2 -60 1 mekanism:qio_drive_array");
-      await server.run(connectQio);
-      await tick.step(server, 30);
-      assert.equal(await server.run(transfer), 7);
-    } else {
-      assert.equal(await server.run(transfer), 7);
-    }
-    console.log("Forge storage checks passed for", profile);
-  } finally {
-    await game?.close();
-    await driver.closeAsync();
-  }
+  });
 }
