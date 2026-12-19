@@ -319,3 +319,87 @@ valkyrienskies = { target = ["client", "server"] }
 folkways_airline = { target = ["client", "server"] }
 create = { target = ["client", "server"] }
 valkyrienskies = { target = ["client", "server"] }
+
+# Shared Playwright scenarios use Create, CBC, EMI, JEI and Modular Golems.
+# Keep the minimal installation available to check optional dependencies separately.
+[profile.e2e.mods]
+folkways_assistant = { target = [] }
+folkways_talk = { target = [] }
+create = { target = ["server", "client"] }
+createbigcannons = { target = ["server", "client"] }
+ritchiesprojectilelib = { target = ["server", "client"] }
+emi = { target = ["server", "client"] }
+jei = { target = ["client"] }
+modulargolems = { target = ["server", "client"] }
+l2library = { target = ["server", "client"] }
+
+[profile.talk.mods]
+folkways_talk = { target = ["server", "client"] }
+
+[profile.assistant-live.forge]
+jvm_args = [
+  "-Xmx2G", "-Dfolkways.assistant.provider=deepseek", "-Dfolkways.assistant.baseUrl=https://api.deepseek.com",
+  "-Dfolkways.assistant.model=deepseek-v4-flash",
+]
+
+[profile.assistant-live.forge.client]
+options = { version = "3465", lang = "en_us", guiScale = "2", tutorialStep = "none", "key_key.folkways.assistant" = "key.keyboard.k" }
+
+[profile.assistant-screenshot.forge.client]
+options = { version = "3465", lang = "en_us", guiScale = "2", tutorialStep = "none", "key_key.folkways.assistant" = "key.keyboard.k" }
+
+[profile.epicfight.forge]
+jvm_args = ["-Xmx2G", "-Dfolkways.epicfight.evidence=true"]
+
+[profile.epicfight-guest.forge]
+jvm_args = ["-Xmx2G", "-Dfolkways.epicfight.evidence=true"]
+
+[profile.epicfight-guest.forge.client]
+account = { username = "EpicFightGuest", uuid = "00000000000000000000000000ef0020" }
+
+[profile.epicfight-guest.mods]
+epicfight = { target = ["server", "client"] }
+
+[profile.epicfight-acceptance.forge]
+jvm_args = ["-Xmx2G", "-Dfolkways.epicfight.evidence=true"]
+
+[profile.epicfight-acceptance.mods]
+epicfight = { target = ["server", "client"] }
+folkways_vanilla = { target = ["server", "client"] }
+
+[profile.warfare-rts.mods]
+geckolib = { target = ["server", "client"] }
+superbwarfare = { target = ["server", "client"] }
+
+[profile.warfare-rts.forge.client]
+game_args = ["--width", "1600", "--height", "900"]
+options = { guiScale = "2", overrideWidth = "1600", overrideHeight = "900", tutorialStep = "none", pauseOnLostFocus = "false" }
+
+[mods.ftbteams]
+url = "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-teams-forge/2001.3.2/ftb-teams-forge-2001.3.2.jar"
+sha512 = "45f8980fa1cfcb7cd772f6a03abb0ac680f7c502dc569839e325553dcaa9105148a2c27a214cd1f1131f6b06bca957f8dd01dfb4a1ccb8e13d49502513480cae"
+target = []
+
+[mods.ftblibrary]
+url = "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-library-forge/2001.2.13/ftb-library-forge-2001.2.13.jar"
+sha512 = "433c890fc64b31f140cdb92c6f03f78400bcc105229d1026dbbecb027ff75a8e2f94af5b1eef083d7cf3d37a9afa176731bc59cfeb771d01738353f9f1c113bf"
+target = []
+
+[mods.architectury]
+url = "https://maven.architectury.dev/dev/architectury/architectury-forge/9.2.14/architectury-forge-9.2.14.jar"
+sha512 = "52b8aea6e07f3115b8cf0dd80607d1ed5620464ebc42ebd0cab4c1ecbecc61319a158ad0405259eecec1f287b1c4798b74941937d8da46f0519c18239cbd9d4d"
+target = []
+
+[profile.ftbteams.mods]
+ftbteams = { target = ["server", "client"] }
+ftblibrary = { target = ["server", "client"] }
+architectury = { target = ["server", "client"] }
+
+[mods.touhou_little_maid]
+url = "https://cdn.modrinth.com/data/R0bDWFAW/versions/g1SKoGQJ/touhoulittlemaid-1.5.3-forge%2Bmc1.20.1.jar"
+sha512 = "12f29c14e806bf3aeb4f8399ac02199b419426905a27c3b9c7e019ef9daace09bc40d9b2c5c41ee730ce4b67eda5d0e93e8a8f32879b96b70e6003952c651716"
+target = []
+
+[profile.tacz_models.mods]
+tacz = { target = ["server", "client"] }
+touhou_little_maid = { target = ["server", "client"] }
