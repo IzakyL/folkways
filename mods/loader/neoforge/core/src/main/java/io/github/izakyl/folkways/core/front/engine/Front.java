@@ -5,7 +5,7 @@ import io.github.izakyl.folkways.core.colony.charter.Teams;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.front.api.ui.RegisteringUi;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
-import io.github.izakyl.folkways.core.front.engine.registry.FolkwaysDataComponents;
+import io.github.izakyl.folkways.core.front.engine.registry.NeoForgeDataComponents;
 import io.github.izakyl.folkways.core.front.engine.registry.FolkwaysItems;
 import io.github.izakyl.folkways.core.front.engine.registry.FolkwaysPlayerAttachments;
 import io.github.izakyl.folkways.core.front.ui.screen.ColonyShell;
@@ -30,7 +30,7 @@ public final class Front {
         if (ModList.get().isLoaded(FtbTeams.MOD_ID)) {
             Teams.install(new FtbTeams());
         }
-        FolkwaysDataComponents.register(modBus);
+        NeoForgeDataComponents.register(modBus);
         FolkwaysItems.register(modBus);
         FolkwaysPlayerAttachments.register(modBus);
         ColonyShell.register();

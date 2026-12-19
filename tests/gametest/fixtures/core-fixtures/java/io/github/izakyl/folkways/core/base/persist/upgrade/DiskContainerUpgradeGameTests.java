@@ -300,7 +300,7 @@ public final class DiskContainerUpgradeGameTests {
             CompoundTag encoded = (CompoundTag) DataComponentPatch.CODEC.encodeStart(ops, patch).getOrThrow();
             helper.assertTrue(encoded.contains("!folkways_core:book_gesture"),
                 "registry alias resolves removed component keys before stack sanitization");
-            helper.assertFalse(loaded.has(FolkwaysDataComponents.BOOK_GESTURE.get()), "removed gesture is absent");
+            helper.assertFalse(loaded.has(FolkwaysDataComponents.BOOK_GESTURE), "removed gesture is absent");
             helper.assertValueEqual(saved.getCompound("components").getCompound("minecraft:custom_data")
                 .getCompound("opaque").getString("id"), "folkways:colony_book", "opaque component data preserved");
         }
@@ -309,7 +309,7 @@ public final class DiskContainerUpgradeGameTests {
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void componentCodecsPreserveReleasedGestureValues(GameTestHelper helper) {
-        var book = FolkwaysDataComponents.BOOK_GESTURE.get().codec();
+        var book = FolkwaysDataComponents.BOOK_GESTURE.codec();
         var gesture = book.parse(JsonOps.INSTANCE, new JsonPrimitive("box")).getOrThrow();
         helper.assertValueEqual(book.encodeStart(JsonOps.INSTANCE, gesture).getOrThrow(),
             new JsonPrimitive("box"), "released bare gesture values are unchanged");
