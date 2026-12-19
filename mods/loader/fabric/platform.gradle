@@ -69,7 +69,10 @@ configure(platformMods) { mod ->
             "io/github/izakyl/folkways/vanilla/cookery/KitchenFeatures.java",
             "io/github/izakyl/folkways/vanilla/cookery/dining/TableSlots.java"
         ]
-        if (modern) apply from: rootProject.file("../minecraft/26.1.2/renderers.gradle")
+        if (modern) {
+            platformOverrides.add("io/github/izakyl/folkways/vanilla/person/ResidentArmorRendering.java")
+            apply from: rootProject.file("../minecraft/26.1.2/renderers.gradle")
+        }
         if (minecraft_version == "26.4.1") {
             platformOverrides.add("io/github/izakyl/folkways/vanilla/farming/CropRules.java")
         }

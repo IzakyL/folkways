@@ -1,7 +1,7 @@
 // Render states and deferred submission replace the immediate entity renderers.
 platformOverrides.addAll([
     "ResidentRenderer", "ResidentSkinRenderer", "CastLineRenderer",
-    "CarriedDish", "ResidentArmorRendering", "ResidentGeoRenderer", "ResidentGeoModel", "ResidentGeoResources",
+    "CarriedDish", "ResidentGeoRenderer", "ResidentGeoModel", "ResidentGeoResources",
     "ResidentGeoArmorLayer", "ResidentGeoHeldItemLayer", "ResidentGeoGearLayer"
 ].collect { "io/github/izakyl/folkways/vanilla/person/${it}.java".toString() })
 
