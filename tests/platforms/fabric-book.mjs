@@ -13,8 +13,8 @@ const id = randomUUID();
 const pair = await launchPair({
   loader: "fabric",
   config: `blockwright-${target}.toml`,
-  server: { instance: `book-server-${id}` },
-  client: { instance: `book-client-${id}` },
+  server: { agentMod: process.env.FABRIC_AGENT, instance: `book-server-${id}` },
+  client: { agentMod: process.env.FABRIC_AGENT, instance: `book-client-${id}` },
 });
 
 try {
