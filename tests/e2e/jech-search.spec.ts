@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, screen, world, type MinecraftClient } from "@izakyl/blockwright-minecraft";
 import { clickElement, panelElements } from "../ldlib2";
+import { OPEN_SEARCH_FOLDER } from "../shared/ui/panel-tasks";
 import { foundColonyFast, foundingBox, openColonyPanelViaBook, optInViaBook, waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { ensureOut, tracePath } from "../shared/harness/out-paths";
@@ -42,26 +43,6 @@ return Map.of("full",TextSearch.contains("铁锭","tieding"),"initials",TextSear
  "roster",RosterQuery.parse("name=zhangsan doing=caikuang mining=1",fields).test(entry),
  "negated",RosterQuery.parse("-name=zhangsan",fields).test(entry),
  "operators",RosterQuery.parse("name=不存在 | mining<=2",fields).test(entry));
-` }),
-});
-const FOLDER = defineTask<void, boolean>({
-  name: "folkways.jech.folder", side: "client",
-  source: javaTask({ imports: [
-    "com.lowdragmc.lowdraglib2.gui.ui.ModularUI",
-    "com.lowdragmc.lowdraglib2.gui.ui.elements.Button",
-    "com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog",
-    "io.github.izakyl.folkways.core.front.api.ui.Picker",
-    "io.github.izakyl.folkways.core.front.api.ui.Tokens",
-    "net.minecraft.client.Minecraft",
-    "net.minecraft.network.chat.Component",
-  ], body: `
-var picker=new Picker("folkways.jech.fixture",false,(word,key)->{}).openRoots()
- .naming(folder->Component.literal("建筑"));
-picker.fill(List.of(
- new Picker.Leaf("iron","test:build/iron",Component.literal("铁锭"),"folkways.jech.fixture.iron"),
- new Picker.Leaf("stone","test:build/stone",Component.literal("石头"),"folkways.jech.fixture.stone")));
-picker.size(230,150).open(ModularUI.of(((Minecraft)ctx.client()).screen).ui.rootElement,
- Component.literal("JEC search fixture"),Set.of(),picked->{});return true;
 ` }),
 });
 const SETTINGS = defineTask<void, Record<string, boolean | number>>({
@@ -159,7 +140,7 @@ for (const { version, config } of variants) test(`display search with JEC ${vers
     await search(client, "folkways.selector.search", "#minecraft:logs tieding");
     expect(await shown(client, "folkways.selector.result.minecraft.iron_ingot")).toBe(false);
     await clickElement(client, { id: "folkways.selector.close" });
-    await client.run(FOLDER, undefined);
+    await client.run(OPEN_SEARCH_FOLDER, undefined);
     for (const query of ["td", "jianzhu", "铁锭", "TEST:BUILD/IRON"]) {
       await search(client, "folkways.jech.fixture.search", query);
       expect(await shown(client, "folkways.jech.fixture.iron"), query)

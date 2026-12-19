@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { clickElement, panelElements, typeIntoElement, waitForElement } from "../ldlib2";
+import { DESK_BOXES } from "../shared/ui/panel-tasks";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { markSeeded, seededServer } from "../shared/harness/mod-settings";
 import { BUDGET } from "../shared/harness/budgets";
@@ -13,16 +14,6 @@ import { newRunId } from "../shared/harness/run-id";
 import { foundColonyFast, openColonyPanelViaBook } from "../shared/colony/colony-founding";
 
 import { DRAWING_GHOSTS } from "../shared/ui/assistant-ghosts";
-
-const DESK_BOXES = defineTask<void, Array<{ x: number; y: number; width: number; height: number }>>({
-  name: "folkways.assistant.desk-boxes", side: "client",
-  source: javaTask({ imports: ["net.minecraft.client.Minecraft",
-    "com.lowdragmc.lowdraglib2.gui.ui.ModularUI", "io.github.izakyl.folkways.core.front.ui.screen.Desk"], body: `
-var ui = ModularUI.of(Minecraft.getInstance().screen);
-return Desk.occupied(ui).stream().map(box -> Map.of("x", box.x(), "y", box.y(),
-    "width", box.width(), "height", box.height())).toList();
-` }),
-});
 
 const PLAYER_CAMERA_RESTORED = defineTask<void, boolean>({
   name: "folkways.assistant.camera-restored", side: "client",
