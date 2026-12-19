@@ -2,8 +2,9 @@
 // are now referenced by key, and block break hooks receive the acting entity.
 def names = [
     "RedStoneWireBlock": "RedstoneWireBlock",
-    "catapult.start().cell().getCenter()": "net.minecraft.world.phys.Vec3.atCenterOf(catapult.start().cell())",
-    "site.position().cell().getCenter()": "net.minecraft.world.phys.Vec3.atCenterOf(site.position().cell())",
+    "                double offset = catapult.start().cell().getCenter().subtract(site.position().cell().getCenter())":
+        "                double offset = net.minecraft.world.phys.Vec3.atCenterOf(catapult.start().cell())" +
+            ".subtract(net.minecraft.world.phys.Vec3.atCenterOf(site.position().cell()))",
     "Items.WHITE_BANNER": "Items.BANNER.white()",
     ".requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))":
         ".requires(Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS))",
