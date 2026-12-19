@@ -23,6 +23,7 @@ import io.github.izakyl.folkways.core.runtime.Labor;
 import io.github.izakyl.folkways.core.runtime.RecentErrors;
 import io.github.izakyl.folkways.core.shell.ae2.Ae2Integration;
 import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
+import io.github.izakyl.folkways.core.shell.chiselsandbits.CandBIntegration;
 import io.github.izakyl.folkways.core.shell.colossalchests.ChestsIntegration;
 import io.github.izakyl.folkways.core.shell.crafting.NetworkPanel;
 import io.github.izakyl.folkways.core.shell.golems.GolemPlugin;
@@ -184,6 +185,17 @@ public abstract class CoreLifecycle {
         }
         if (ModList.get().isLoaded("functionalstorage")) {
             FunctionalIntegration.install();
+        }
+    }
+
+    protected static void registerCarvingConfigs() {
+        ConfigRenames.register("folkways_carving-server.toml", CandBIntegration.CONFIG);
+        ConfigRenames.register("folkways_chiselsandbits-server.toml", CandBIntegration.CONFIG);
+    }
+
+    protected static void installCarving(IEventBus modBus, ModContainer container) {
+        if (OptionalIntegrations.CHISELS_AND_BITS.enabled()) {
+            CandBIntegration.install(modBus, container);
         }
     }
 }

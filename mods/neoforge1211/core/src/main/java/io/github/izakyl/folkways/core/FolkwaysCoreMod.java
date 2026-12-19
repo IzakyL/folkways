@@ -6,7 +6,6 @@ import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import io.github.izakyl.folkways.core.shell.carts.CartIntegration;
 import io.github.izakyl.folkways.core.shell.carts.upgrade.CartsUpgrades;
 import io.github.izakyl.folkways.core.shell.cbc.CbcIntegration;
-import io.github.izakyl.folkways.core.shell.chiselsandbits.CandBIntegration;
 import io.github.izakyl.folkways.core.shell.chiselsandbits.upgrade.CarvingUpgrades;
 import io.github.izakyl.folkways.core.shell.cookery.api.Appliances;
 import io.github.izakyl.folkways.core.shell.cookery.api.RackPorts;
@@ -82,15 +81,12 @@ public final class FolkwaysCoreMod extends CoreLifecycle {
         }
         GolemsUpgrades.register();
         CarvingUpgrades.register();
-        ConfigRenames.register("folkways_carving-server.toml", CandBIntegration.CONFIG);
-        ConfigRenames.register("folkways_chiselsandbits-server.toml", CandBIntegration.CONFIG);
+        registerCarvingConfigs();
         installGolems(modBus);
         if (OptionalIntegrations.EPIC_FIGHT.enabled()) {
             EpicFightIntegration.install(modBus);
         }
-        if (OptionalIntegrations.CHISELS_AND_BITS.enabled()) {
-            CandBIntegration.install(modBus, container);
-        }
+        installCarving(modBus, container);
         installWork(container);
         fitTheShell(modBus);
         listen(modBus);

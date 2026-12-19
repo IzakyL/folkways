@@ -3,7 +3,6 @@ package io.github.izakyl.folkways.vanilla;
 import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import io.github.izakyl.folkways.vanilla.carts.CartEvents;
-import io.github.izakyl.folkways.vanilla.chiselsandbits.CandBPatterns;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryPlugin;
 import io.github.izakyl.folkways.vanilla.create.CreateEvents;
 import io.github.izakyl.folkways.vanilla.create.VanillaCreateConfig;
@@ -22,10 +21,7 @@ import net.neoforged.fml.common.Mod;
 public final class FolkwaysVanillaMod extends VanillaLifecycle {
     public FolkwaysVanillaMod(IEventBus modBus, ModContainer container) {
         VanillaUpgrades.register();
-        registerState(modBus);
-        if (OptionalIntegrations.CHISELS_AND_BITS.enabled()) {
-            CandBPatterns.install(modBus, container);
-        }
+        registerState(modBus, container);
         if (ModList.get().isLoaded("create")) {
             PlayChannel.listen(modBus, RailPackets::register);
         }

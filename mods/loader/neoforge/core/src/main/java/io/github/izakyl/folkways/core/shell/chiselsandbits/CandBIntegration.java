@@ -18,7 +18,7 @@ public final class CandBIntegration {
     public static void install(IEventBus bus, ModContainer container) {
         container.registerConfig(ModConfig.Type.SERVER, CandBConfig.SPEC, CONFIG);
         bus.addListener(CandBIntegration::setup);
-        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
+        if (io.github.izakyl.folkways.core.base.ModBootstrap.client()) {
             bus.addListener(CandBModels::setup);
         }
     }

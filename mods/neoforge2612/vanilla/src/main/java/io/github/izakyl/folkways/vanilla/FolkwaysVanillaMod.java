@@ -9,7 +9,7 @@ import net.neoforged.fml.common.Mod;
 public final class FolkwaysVanillaMod extends VanillaLifecycle {
     public FolkwaysVanillaMod(IEventBus modBus, ModContainer container) {
         VanillaUpgrades.register();
-        registerState(modBus);
+        registerState(modBus, container);
         installWork(modBus, container);
     }
 }

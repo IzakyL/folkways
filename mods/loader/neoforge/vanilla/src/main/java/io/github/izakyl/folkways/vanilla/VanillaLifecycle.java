@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.vanilla;
 import io.github.izakyl.folkways.core.effect.perk.PerkPool;
 import io.github.izakyl.folkways.core.resident.api.PathProbes;
 import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
+import io.github.izakyl.folkways.vanilla.chiselsandbits.CandBPatterns;
 import io.github.izakyl.folkways.vanilla.combat.FacilityEngagements;
 import io.github.izakyl.folkways.vanilla.golems.GolemWork;
 import io.github.izakyl.folkways.vanilla.person.walk.ResidentPathNavigation;
@@ -15,11 +16,14 @@ import net.neoforged.fml.event.config.ModConfigEvent;
 public abstract class VanillaLifecycle {
     public static final String ID = "folkways_vanilla";
 
-    protected final void registerState(IEventBus modBus) {
+    protected final void registerState(IEventBus modBus, ModContainer container) {
         PathProbes.install(ResidentPathNavigation::new);
         FacilityEngagements.install();
         if (OptionalIntegrations.MODULAR_GOLEMS.enabled()) {
             modBus.addListener(GolemWork::relate);
+        }
+        if (OptionalIntegrations.CHISELS_AND_BITS.enabled()) {
+            CandBPatterns.install(modBus, container);
         }
     }
 

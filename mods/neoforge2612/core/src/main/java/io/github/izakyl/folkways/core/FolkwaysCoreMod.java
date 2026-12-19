@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core;
 
 import io.github.izakyl.folkways.core.base.ModBootstrap;
 import io.github.izakyl.folkways.core.shell.WornGear;
+import io.github.izakyl.folkways.core.shell.chiselsandbits.upgrade.CarvingUpgrades;
 import io.github.izakyl.folkways.core.shell.golems.upgrade.GolemsUpgrades;
 import io.github.izakyl.folkways.core.upgrade.CoreUpgrades;
 import net.neoforged.bus.api.IEventBus;
@@ -15,7 +16,10 @@ public final class FolkwaysCoreMod extends CoreLifecycle {
         CoreUpgrades.register();
         registerState(modBus);
         GolemsUpgrades.register();
+        CarvingUpgrades.register();
+        registerCarvingConfigs();
         installGolems(modBus);
+        installCarving(modBus, container);
         installWork(container);
         installCurios();
         installTerminals();
