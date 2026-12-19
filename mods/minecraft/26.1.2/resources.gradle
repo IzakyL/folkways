@@ -32,6 +32,7 @@ def convertRecipes = tasks.register("convertRecipes") {
 }
 
 processResources {
+    inputs.file(rootProject.file("../minecraft/26.1.2/resources.gradle"))
     filesMatching(["data/*/folkways/pattern/**/*.star", "data/*/tags/block/no_footing.json"]) {
         filter { line -> line.replaceAll(/minecraft:chain\b/, "minecraft:iron_chain") }
     }
