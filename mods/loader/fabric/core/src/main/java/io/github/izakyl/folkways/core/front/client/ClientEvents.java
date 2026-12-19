@@ -15,12 +15,20 @@ import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.client.rendering.v1.TooltipComponentCallback;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.InteractionHand;
 
 public final class ClientEvents implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        // Fabric metadata cannot require a dependency on just the client of a universal mod.
+        FabricLoader loader = FabricLoader.getInstance();
+        if (!loader.isModLoaded("elementa") || !loader.isModLoaded("universalcraft")
+                || !loader.isModLoaded("fabric-language-kotlin")) {
+            throw new IllegalStateException("Folkways screens require Elementa, UniversalCraft for this Minecraft"
+                + " version and Fabric Language Kotlin on the client.");
+        }
         KeyBindingHelper.registerKeyBinding(Overhead.KEY);
         KeyBindingHelper.registerKeyBinding(FolkwaysClientGameEvents.FIELD_KEY);
         WornGear.install();
