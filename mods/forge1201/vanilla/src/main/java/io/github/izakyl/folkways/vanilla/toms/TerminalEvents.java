@@ -30,9 +30,11 @@ final class TerminalEvents {
         MinecraftForge.EVENT_BUS.addListener((ScreenEvent.Render.Post event) ->
             TomsOrdersClient.afterRender(event.getScreen(), event.getGuiGraphics(),
                 event.getMouseX(), event.getMouseY(), event.getPartialTick()));
-        MinecraftForge.EVENT_BUS.addListener((ScreenEvent.MouseButtonPressed.Pre event) ->
-            TomsOrdersClient.pressed(event.getScreen(), event.getMouseX(), event.getMouseY(),
-                event.getButton(), () -> event.setCanceled(true)));
+        MinecraftForge.EVENT_BUS.addListener((ScreenEvent.MouseButtonPressed.Pre event) -> {
+            if (TomsOrdersClient.pressed(event.getScreen(), event.getMouseX(), event.getMouseY(), event.getButton())) {
+                event.setCanceled(true);
+            }
+        });
         MinecraftForge.EVENT_BUS.addListener((ClientTickEvent event) -> {
             if (event.phase == net.minecraftforge.event.TickEvent.Phase.START) {
                 TomsOrdersClient.mixIn();

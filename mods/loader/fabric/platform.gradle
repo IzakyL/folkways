@@ -123,6 +123,10 @@ configure(platformMods) { mod ->
     }
 
     processResources {
+        // Simulated has no Fabric release on these game versions.
+        exclude "data/folkways_core/recipe/*typewriter*.json",
+            "data/folkways_core/loot_table/blocks/anonymous_typewriter.json",
+            "data/folkways_core/loot_table/blocks/control_terminal.json"
         if (mod.minecraft_version == "1.20.1") {
             from(new File(rootProject.platformRoot, "common/${mod.name}/src/main/resources")) {
                 include "folkways-vanilla-cookery-stockpot.mixins.json", "folkways-vanilla-cookery-spit.mixins.json",

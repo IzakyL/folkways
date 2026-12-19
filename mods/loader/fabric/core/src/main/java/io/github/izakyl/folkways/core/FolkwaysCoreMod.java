@@ -14,6 +14,8 @@ import io.github.izakyl.folkways.core.colony.charter.Teams;
 import io.github.izakyl.folkways.core.colony.internal.ColonyMembership;
 import io.github.izakyl.folkways.core.colony.internal.ColonyRegistry;
 import io.github.izakyl.folkways.core.combat.api.StdBallistics;
+import io.github.izakyl.folkways.core.command.RtsIntegration;
+import io.github.izakyl.folkways.core.equipment.internal.EquipmentIntegration;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.facility.internal.FacilitySetup;
 import io.github.izakyl.folkways.core.front.api.ui.RegisteringUi;
@@ -84,6 +86,8 @@ public final class FolkwaysCoreMod implements ModInitializer {
         PlatformModEvent.listen(RegisteringUi.class, PageKinds::registerUi);
         CoreBootstrap.installFacilities();
         PlatformModEvent.listen(Declaring.class, FacilitySetup::declare);
+        RtsIntegration.install();
+        EquipmentIntegration.install();
         StdBallistics.install();
         PlatformModEvent.listen(Declaring.class, CoreBootstrap::declare);
 
@@ -105,7 +109,7 @@ public final class FolkwaysCoreMod implements ModInitializer {
             ColonyRegistry.get(server).rejectPlayer(connection.player));
         PlayerChoice.install();
         PlatformEvent.listen(LaborIncident.class, DebugHistory::incident);
-        ServerLifecycleEvents.SERVER_STARTING.register(server -> CoreBootstrap.start(server, labor));
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> CoreBootstrap.start(server, labor));
         ServerTickEvents.END_SERVER_TICK.register(labor::onServerTick);
         ServerTickEvents.END_SERVER_TICK.register(Charters::tick);
         ServerWorldEvents.UNLOAD.register((server, level) -> HousingRooms.unload(level));
