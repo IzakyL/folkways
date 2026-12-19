@@ -26,8 +26,10 @@ public final class StockOrdersTest {
         BlockPos destination = new BlockPos(64, 0, 0);
         assertFalse(orders.register(source));
         assertTrue(orders.found(source));
-        orders.founder = UUID.randomUUID();
-        orders.recruitedBeds.add(new BlockPos(1, 0, -3));
+        var book = new CompoundTag();
+        book.putUUID("founder", UUID.randomUUID());
+        book.putLongArray("recruitedBeds", new long[]{new BlockPos(1, 0, -3).asLong()});
+        orders.readBookData(book);
         assertFalse(orders.found(destination));
         assertFalse(orders.register(destination.east()));
         assertTrue(orders.register(source));
@@ -39,8 +41,9 @@ public final class StockOrdersTest {
         apple.shrink(1);
         StockOrders restored = StockOrders.load(orders.save(new CompoundTag()));
         assertEquals(source, restored.center());
-        assertEquals(orders.founder, restored.founder);
-        assertEquals(orders.recruitedBeds, restored.recruitedBeds);
+        var restoredBook = new CompoundTag();
+        restored.writeBookData(restoredBook);
+        assertEquals(book, restoredBook);
         assertTrue(restored.target(source).isEmpty());
         assertEquals(4, restored.target(destination).getCount());
         assertEquals(7, restored.target(destination).getTag().getInt("lot"));
