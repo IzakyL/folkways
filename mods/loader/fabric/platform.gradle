@@ -17,11 +17,13 @@ configure(platformMods) { mod ->
     ext.modName = "folkways-${name}"
     ext.loaderName = "fabric"
     // These Minecraft classes have extra constructors or fields on Forge and NeoForge.
-    if (name == "core") {
+    if (name in ["core", "vanilla"]) {
         def namespace = remap ? "named" : "official"
         def access = rootProject.file("../loader/fabric/access/${namespace}")
-        sourceSets.main.resources.srcDir access
+        if (name == "core") sourceSets.main.resources.srcDir access
         loom.accessWidenerPath = new File(access, "folkways.accesswidener")
+    }
+    if (name == "core") {
         ext.platformOverrides = ["io/github/izakyl/folkways/core/item/api/ItemStacks.java"]
         platformOverrides.add("io/github/izakyl/folkways/core/shell/cookery/api/KitchenBindings.java")
         if (minecraft_version == "1.21.11") {
@@ -118,6 +120,15 @@ configure(platformMods) { mod ->
     }
 
     processResources {
+        if (mod.minecraft_version == "1.20.1") {
+            from(new File(rootProject.platformRoot, "common/${mod.name}/src/main/resources")) {
+                include "folkways-vanilla-cookery-stockpot.mixins.json", "folkways-vanilla-cookery-spit.mixins.json",
+                    "folkways-core-create-rail.mixins.json", "folkways-core-create-actuator.mixins.json",
+                    "folkways-core-create-build.mixins.json", "folkways-core-create-dispatch.mixins.json",
+                    "folkways-core-cbc.mixins.json"
+                filter { line -> line.replace("JAVA_21", "JAVA_17") }
+            }
+        }
         def metadata = [version: project.version, minecraft: project.minecraft_version,
                         loader: loaderVersion, javaVersion: project.java_release]
         inputs.properties(metadata)

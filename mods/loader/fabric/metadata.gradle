@@ -4,6 +4,11 @@ def verifyMetadata = tasks.register("checkFabricMetadata") {
     dependsOn tasks.named("classes")
     def resources = sourceSets.main.output.resourcesDir
     def classes = sourceSets.main.output.classesDirs
+    // Optional Vanilla mixins share Core's mod presence and version checks.
+    if (project.name == "vanilla") {
+        dependsOn ":core:classes"
+        classes = classes + project(":core").sourceSets.main.output.classesDirs
+    }
     inputs.dir(resources)
     inputs.files(classes)
     doLast {
