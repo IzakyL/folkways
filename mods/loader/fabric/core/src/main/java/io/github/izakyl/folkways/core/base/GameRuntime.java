@@ -45,11 +45,11 @@ public final class GameRuntime {
     }
 
     public static boolean runsNormally(MinecraftServer server) {
-        return FabricGame.runsNormally(server);
+        return GameVersion.runsNormally(server);
     }
 
     public static String componentJson(Component text, RegistryAccess registries) {
-        return FabricGame.componentJson(text, registries);
+        return GameVersion.componentJson(text, registries);
     }
 
     public static boolean isLoaded(String modId) {

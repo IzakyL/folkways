@@ -35,11 +35,11 @@ public final class GameRuntime {
     }
 
     public static boolean runsNormally(MinecraftServer server) {
-        return server.isRunning() && SimulationClock.advances(server);
+        return GameVersion.runsNormally(server);
     }
 
     public static String componentJson(Component text, RegistryAccess registries) {
-        return Component.Serializer.toJson(text);
+        return GameVersion.componentJson(text, registries);
     }
 
     public static boolean isLoaded(String modId) {

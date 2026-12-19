@@ -1,6 +1,6 @@
 def corePath = "io/github/izakyl/folkways/core"
 ext.platformOverrides = [
-    "base/GameRuntime.java",
+    "base/GameVersion.java",
     "base/StackIdentity.java",
     "base/persist/Reader.java",
     "base/persist/Required.java",

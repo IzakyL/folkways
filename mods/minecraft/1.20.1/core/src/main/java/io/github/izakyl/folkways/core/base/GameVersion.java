@@ -4,8 +4,8 @@ import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 
-final class FabricGame {
-    private FabricGame() {
+final class GameVersion {
+    private GameVersion() {
     }
 
     static boolean runsNormally(MinecraftServer server) {
