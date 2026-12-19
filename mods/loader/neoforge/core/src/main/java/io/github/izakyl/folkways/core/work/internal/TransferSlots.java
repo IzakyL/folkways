@@ -1,11 +1,11 @@
 package io.github.izakyl.folkways.core.work.internal;
 
+import io.github.izakyl.folkways.core.base.NativeHandlers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.items.IItemHandler;
 
 abstract class TransferSlots extends SimpleContainer {
@@ -14,7 +14,7 @@ abstract class TransferSlots extends SimpleContainer {
     }
 
     static IItemHandler handler(ServerLevel level, BlockPos pos, Direction side) {
-        return level.getCapability(Capabilities.ItemHandler.BLOCK, pos, side);
+        return NativeHandlers.items(level, pos, side);
     }
 
     @Override

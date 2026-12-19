@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.facility.internal;
 
+import io.github.izakyl.folkways.core.base.NativeHandlers;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
 import io.github.izakyl.folkways.core.facility.api.control.FluidResource;
 import io.github.izakyl.folkways.core.facility.api.control.ResourceKind;
@@ -10,7 +11,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
@@ -23,17 +23,17 @@ final class CapabilityPorts {
     }
 
     static Optional<Items> items(ServerLevel level, WorldPos pos, Direction side) {
-        return Optional.ofNullable(level.getCapability(Capabilities.ItemHandler.BLOCK, pos.block(level), side))
+        return Optional.ofNullable(NativeHandlers.items(level, pos.block(level), side))
             .map(Items::new);
     }
 
     static List<Port<FluidStack>> fluids(ServerLevel level, WorldPos pos) {
-        return Optional.ofNullable(level.getCapability(Capabilities.FluidHandler.BLOCK, pos.block(level), null))
+        return Optional.ofNullable(NativeHandlers.fluids(level, pos.block(level)))
             .<Port<FluidStack>>map(handler -> new Fluid(pos, handler)).stream().toList();
     }
 
     static Optional<Energy> energy(ServerLevel level, WorldPos pos) {
-        return Optional.ofNullable(level.getCapability(Capabilities.EnergyStorage.BLOCK, pos.block(level), null))
+        return Optional.ofNullable(NativeHandlers.energy(level, pos.block(level)))
             .map(Energy::new);
     }
 

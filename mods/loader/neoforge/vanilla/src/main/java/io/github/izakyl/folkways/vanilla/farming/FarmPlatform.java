@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.farming;
 
+import io.github.izakyl.folkways.core.work.api.DigTools;
 import io.github.izakyl.folkways.core.work.api.ToolNeed;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -14,7 +15,7 @@ import net.neoforged.neoforge.common.ItemAbilities;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 
 public final class FarmPlatform {
-    public static final ToolNeed AXE = new ToolNeed.Ability(ItemAbilities.AXE_DIG);
+    public static final ToolNeed AXE = DigTools.axe();
     public static final ToolNeed HOE = new ToolNeed.Ability(ItemAbilities.HOE_TILL);
     public static final ToolNeed SHEARS = new ToolNeed.Ability(ItemAbilities.SHEARS_HARVEST);
 
