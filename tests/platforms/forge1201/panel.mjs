@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { launchPair } from "@izakyl/blockwright-client";
-import { readPanel } from "@izakyl/blockwright-minecraft/ldlib2";
+import { readPanel } from "../../ldlib2/index.ts";
 import { defineTask, screen, input, javaTask, minecraft, player, tick, world } from "@izakyl/blockwright-minecraft";
 
 const buttons = defineTask({
