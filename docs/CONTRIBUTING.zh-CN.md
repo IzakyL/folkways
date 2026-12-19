@@ -87,6 +87,12 @@ xvfb-run -a npm run test:e2e -- --project=fabric1201 --project=fabric1211 --proj
   server-integrations.spec.ts colony-charter-blackbox.spec.ts -g "packaged timber well|a player founds"
 ```
 
+以下命令在七个目标上验证面板的建城、切换和解散流程。Stonecutter 检查和平台构建共用生成源码，请依次执行。
+
+```sh
+xvfb-run -a npm run test:e2e -- colony-charter-blackbox.spec.ts -g "a player founds" --workers=1
+```
+
 有兼容版本的配方浏览器在 Fabric 清单中各有独立的测试配置。请求缺失的 profile 会在启动时报错。
 
 在 `tests/e2e` 中只写一份场景和断言，使用共享的双端或独立服务端启动工具。API 差异放在 `tests/platforms`。

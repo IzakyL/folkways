@@ -99,6 +99,13 @@ xvfb-run -a npm run test:e2e -- --project=fabric1201 --project=fabric1211 --proj
   server-integrations.spec.ts colony-charter-blackbox.spec.ts -g "packaged timber well|a player founds"
 ```
 
+Run the panel smoke test across all seven targets with the command below. It covers founding, switching
+and dissolving colonies. Run Stonecutter checks and platform builds in sequence because they share generated sources.
+
+```sh
+xvfb-run -a npm run test:e2e -- colony-charter-blackbox.spec.ts -g "a player founds" --workers=1
+```
+
 The Fabric manifests define isolated recipe browser profiles where a compatible artifact exists.
 Requesting a missing profile fails at launch.
 
