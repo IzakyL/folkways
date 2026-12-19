@@ -241,11 +241,14 @@ public final class ModularUI {
             refreshHoveredElementAtScreen((float) x, (float) y);
             UIElement target = pressed;
             boolean dragging = press.dragHandler.draggingObject != null;
+            // A press on a title-bar button arms the window drag as well.
+            boolean click = !dragging || (Math.abs(press.x - x) < 2 && Math.abs(press.y - y) < 2);
             pressed = null;
             target.dispatch(pointer(UIEvents.MOUSE_UP, target, x, y, button));
             if (dragging) {
                 target.dispatch(pointer(UIEvents.DRAG_END, target, x, y, button));
-            } else if (target == hovered && target.getModularUI() == ModularUI.this) {
+            }
+            if (click && target == hovered && target.getModularUI() == ModularUI.this) {
                 long now = System.nanoTime();
                 boolean twice = target == lastClick && button == lastButton && now - lastClickTime < 250_000_000L;
                 lastClickTime = now;

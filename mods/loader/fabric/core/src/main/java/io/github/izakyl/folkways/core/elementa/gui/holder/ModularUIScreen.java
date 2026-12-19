@@ -15,7 +15,7 @@ public class ModularUIScreen extends WidgetBoundary.Host {
     @Override
     protected void init() {
         modularUI.setScreenAndInit(this);
-        addRenderableWidget(modularUI.getWidget());
+        setFocused(addRenderableWidget(modularUI.getWidget()));
     }
 
     @Override
