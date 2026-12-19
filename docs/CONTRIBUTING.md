@@ -62,54 +62,6 @@ Write one scenario and one set of assertions in `tests/e2e`. Use the shared pair
 Keep API differences in `tests/platforms`. Explicitly identify absent features such as VS2 or Forge stock commands
 when skipping an inapplicable test. `npm run test:sable` also runs the ship variants of shared scenarios on Sable.
 
-### Development previews
-
-Fabric 1.20.1 and 1.21.1 and NeoForge 26.1.2 have separate preview builds in
-`mods/<platform>/build/libs/`. Use a new world for each. They share the stock and hauling
-scenario, with one colony per dimension and a 64-block registration radius. These builds
-do not include the full five-module gameplay or support upgrading an existing colony.
-Fabric requires Fabric API. NeoForge 26 uses its own Gradle 9 wrapper and mod ID.
-
-```sh
-# JDK 21
-./gradlew -p mods/fabric1201 check collectJars
-./gradlew -p mods/fabric1211 check collectJars
-# JDK 25
-JAVA_HOME="$JAVA25_HOME" mods/neoforge2612/gradlew -p mods/neoforge2612 check jar
-```
-
-Use `--offline` on subsequent builds. For live checks, build Blockwright with
-`npm run build:agents -- --all` in its development bundle workflow, set `BLOCKWRIGHT_ROOT`,
-`JAVA17_HOME`, `JAVA21_HOME` and `JAVA25_HOME`, and accept the Minecraft EULA before launching.
-Run from the Folkways root. The scenario starts a server twice, verifies exact item identity
-and saved orders, recruits a resident and checks both the delivered quantity and the reserve.
-
-```sh
-npm run setup:sdk
-for platform in fabric1201 fabric1211 neoforge2612; do
-    node tests/shared/blockwright-cli.mjs mods sync --config "blockwright-$platform.toml" || exit 1
-    npm run test:preview -- "$platform" || exit 1
-done
-```
-
-Use the Colony Book in the air to found a colony. The founder or an operator can use
-it again to view up to 100 pages of inventory snapshots. Left-click a chest or barrel
-to register it, or sneak and left-click to remove it. Right-click with a sample stack
-in the off hand to set a stock target. Sneak and right-click with an empty off hand to
-clear it. Right-click a bed to recruit a resident once per bed head position.
-
-Left-click a crafting table with the book or use `/folkways workshop <pos>`.
-Place registered input stores against the table and set a target on the output store.
-Residents deliver existing stock first. When supplies run short, they can craft one
-batch at a time from unreserved items. Only ordinary shaped and shapeless recipes
-without remaining items are eligible. A full batch can exceed the requested count.
-Sneak and left-click the table to remove it.
-
-Run `xvfb-run -a node tests/platforms/fabric-book.mjs fabric1201` to exercise the book
-in a real client and server. Substitute `fabric1211` or `neoforge2612` for the other builds.
-The separate [Kilt server probe](../tests/kilt/smoke.py) uses modified test jars of all
-five modules. It only checks startup and commands in a temporary world.
-
 ## Validation
 
 Checks that do not launch Minecraft:

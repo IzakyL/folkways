@@ -591,8 +591,6 @@
   "folkways_core.ponder.colony_panel.text_7": "“教程”按主题收录所有教程，可以单看一课，也可以点“全部观看”。",
   "folkways_core.ponder.colony_panel.text_8": "把鼠标悬停在页面标签上并按住思索键，即可播放该页面的教程。",
   "folkways_core.forge.found": "已在 %s 建立殖民地",
-  "folkways_core.forge.table_added": "已登记 %s 的工作台",
-  "folkways_core.forge.table_removed": "已移除 %s 的工作台",
   "folkways_core.forge.registered": "已登记 %s 的储物点",
   "folkways_core.forge.unregistered": "已移除 %s 的储物点",
   "folkways_core.forge.stock": "%s 的库存目标为 %s × %s",
