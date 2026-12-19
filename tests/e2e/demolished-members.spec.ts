@@ -1,12 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { appendFileSync } from "node:fs";
-import path from "node:path";
 import { defineTask, javaTask, screen, tick, world, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { createColonyViaBook, foundingBox, optInViaBook, waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { runColonyTask } from "../shared/colony/colony-tasks";
 import { commandPos, frames, tryCommand } from "../shared/harness/bw-helpers";
 import { BUDGET } from "../shared/harness/budgets";
-import { instanceConfigDir, seededServer } from "../shared/harness/mod-settings";
+import { seedModSettings } from "../shared/harness/mod-settings";
 import { tracePath } from "../shared/harness/out-paths";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { newRunId } from "../shared/harness/run-id";
@@ -38,9 +36,9 @@ for (const stage of twins()) test(stage.title("demolished members leave the ledg
   const run = newRunId(); let pair: E2EPair | undefined;
   const evidence: Record<string, any> = { stage: stage.kind };
   try {
-    const instance = seededServer(stage.name("demolished-members-server-" + run));
+    const instance = stage.name("demolished-members-server-" + run);
     // Reconciliation must follow actual block changes, independently of diagnostic log cadence.
-    appendFileSync(path.join(instanceConfigDir(instance), "folkways_core-server.toml"), "\n[diagnostics]\nheartbeatCycles = 600\n");
+    seedModSettings(instance, { mode: "SINGLE_THREAD", heartbeatCycles: 600 });
     pair = await launchPair({
       config: "blockwright.toml#" + (stage.kind === "ground" ? "cookery" : "cookery-sable"),
       server: { trace: tracePath("e2e", stage.name("demolished-members-server-" + run)), instance },

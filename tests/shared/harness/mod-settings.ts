@@ -7,6 +7,7 @@ export type EngineMode = "DEFAULT" | "SINGLE_THREAD";
 
 export type ModSettings = {
   mode: EngineMode;
+  heartbeatCycles?: number;
   zones?: Record<string, number>;
   /** Chance of a related pair arriving together; zero for fixtures requiring unrelated residents. */
   familyArrivalChance?: number;
@@ -45,6 +46,7 @@ export function seedModSettings(instance: string, settings: ModSettings): string
     }));
     return seed.write("config/folkways/FolkwaysSettings.json", JSON.stringify({
       "planning.mode": settings.mode,
+      "diagnostics.heartbeatCycles": settings.heartbeatCycles,
       ...section("labor", settings.labor),
     }));
   }
@@ -57,7 +59,8 @@ export function seedModSettings(instance: string, settings: ModSettings): string
   // Planning and labour are the core's settings; zones and crafting are Folkways Vanilla's.
   seed.write("config/folkways_vanilla-server.toml", (zones ? `[zones]\n${zones}` : "") + refused + immigration);
   return seed.write("config/folkways_core-server.toml", `[planning]\n\tmode = "${settings.mode}"\n`
-    + (labor ? `[labor]\n${labor}` : ""));
+    + (labor ? `[labor]\n${labor}` : "")
+    + (settings.heartbeatCycles === undefined ? "" : `[diagnostics]\n\theartbeatCycles = ${settings.heartbeatCycles}\n`));
 }
 
 export function seededServer(instance: string, zones?: Record<string, number>): string {

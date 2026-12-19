@@ -443,13 +443,14 @@ public final class BlockWatch {
     }
 
     private static LevelChunk sectionChunk(ServerLevel level, long key) {
-        // getChunkNow can return a cached miss even while the full chunk is being published.
-        var cache = (ChunkLookup) level.getChunkSource();
-        var holder = cache.folkways$visibleChunk(ChunkPos.asLong(SectionPos.x(key), SectionPos.z(key)));
-        if (holder == null) {
-            return null;
-        }
-        return WatchedChunks.full(holder);
+        // Prefer the holder during chunk publication, when getChunkNow can still return a cached miss.
+        // Sable exposes loaded plot chunks through getChunkNow without completing the vanilla FULL future.
+        int x = SectionPos.x(key);
+        int z = SectionPos.z(key);
+        var source = level.getChunkSource();
+        var holder = ((ChunkLookup) source).folkways$visibleChunk(ChunkPos.asLong(x, z));
+        LevelChunk chunk = holder == null ? null : WatchedChunks.full(holder);
+        return chunk != null ? chunk : source.getChunkNow(x, z);
     }
 
     private static void attach(Section section, LevelChunk chunk) {
