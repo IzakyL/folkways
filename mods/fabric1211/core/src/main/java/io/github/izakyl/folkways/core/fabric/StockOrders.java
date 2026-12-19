@@ -30,6 +30,7 @@ final class StockOrders extends StockLedger {
                     StackIdentity.readOptional(registries, store.getCompound("target")));
             }
         }
+        ledger.readBookData(tag);
         return ledger;
     }
 
@@ -45,6 +46,7 @@ final class StockOrders extends StockLedger {
             store.put("target", StackIdentity.saveOptional(registries, target));
             stores.add(store);
         });
+        writeBookData(tag);
         tag.put("stores", stores);
         return tag;
     }

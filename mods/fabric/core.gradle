@@ -57,4 +57,19 @@ processResources {
     filesMatching(["fabric.mod.json", "folkways-core.mixins.json"]) {
         expand metadata
     }
+
+    from(new File(rootProject.platformRoot, "common/core/src/main/resources")) {
+        include "assets/folkways_core/lang/*.json"
+        include "assets/folkways_core/models/item/colony_book*.json"
+        include "assets/folkways_core/textures/item/colony_book*.png"
+        include "data/folkways_core/recipe/colony_book.json"
+        if (project.minecraft_version == "1.20.1") {
+            eachFile { details ->
+                if (details.path == "data/folkways_core/recipe/colony_book.json") {
+                    details.path = "data/folkways_core/recipes/colony_book.json"
+                    details.filter { line -> line.replace('"id":', '"item":') }
+                }
+            }
+        }
+    }
 }

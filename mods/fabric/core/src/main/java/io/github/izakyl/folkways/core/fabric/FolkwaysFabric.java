@@ -24,6 +24,8 @@ public final class FolkwaysFabric implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        ColonyBook.register();
+        BookSync.register();
         Registry.register(BuiltInRegistries.ENTITY_TYPE, PlatformIds.of("folkways_vanilla", "resident"), RESIDENT);
         FabricDefaultAttributeRegistry.register(RESIDENT, Resident.attributes());
         ServerLifecycleEvents.SERVER_STARTED.register(server -> Goods.forgetTags());

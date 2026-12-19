@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.util.UUID;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
@@ -33,12 +34,16 @@ public class StockOrdersTest {
         var target = new ItemStack(Items.APPLE, 5);
         target.set(DataComponents.CUSTOM_NAME, Component.literal("Orchard"));
         assertTrue(orders.found(BlockPos.ZERO));
+        orders.founder = UUID.randomUUID();
+        orders.recruitedBeds.add(depot.north());
         assertTrue(orders.register(depot));
         assertTrue(orders.register(empty));
         assertTrue(orders.stock(depot, target));
 
         var loaded = StockOrders.read(orders.save(new CompoundTag(), registries), registries);
         assertEquals(BlockPos.ZERO, loaded.center());
+        assertEquals(orders.founder, loaded.founder);
+        assertEquals(orders.recruitedBeds, loaded.recruitedBeds);
         assertTrue(ItemStack.matches(target, loaded.target(depot)));
         assertTrue(loaded.target(empty).isEmpty());
         assertNull(loaded.target(depot.west()));

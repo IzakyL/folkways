@@ -12,6 +12,7 @@ import net.minecraft.resources.ResourceLocation;
 public final class ResidentRenderer implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        BookSync.registerClient();
         EntityRendererRegistry.register(FolkwaysFabric.RESIDENT, context ->
             new MobRenderer<Resident, PlayerModel<Resident>>(context,
                 new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.5F) {
