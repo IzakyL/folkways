@@ -24,6 +24,8 @@ public final class Toggle extends UIElement {
         mark.style(style -> style.background(new ColorRectTexture(0xff6ba88a)));
         mark.setDisplay(false);
         check.addChildren(mark);
+        // A picker attaches its row action to the label, including the space after short names.
+        text.layout(box -> box.flexGrow(1).minWidth(0));
         addChildren(check, text);
         check.addEventListener(UIEvents.CLICK, event -> {
             if (event.button == 0 && isActive()) {
