@@ -11,15 +11,22 @@ what the world cannot tell it: the player's intent (who holds what, how a facili
 out) and derived caches. Derived effects (contributions, nodes, waypoints) are never saved; their sources publish them
 again on startup.
 
-Both platforms build the same five mods. Each mod shares code and resources under `mods/common/<module>/`.
-The shared code in `src/main/java` stays compatible with Java 17 and can use Minecraft types and methods
-available on both versions. Scheduling, reservations and dining compile alongside the game code that uses them.
+All targets use the same Core, Vanilla, Airline, Assistant and Talk projects and the instrumented Starlark runtime.
+Each project composes four source directories under `mods/`. Keep saves separate across targets.
 
-Each build compiles the shared sources together with its own adapters. NeoForge uses `mods/neoforge1211/<module>/`
-and Forge uses `mods/forge1201/<module>/`. Where APIs differ, expose the same method signatures on both platforms,
-for example to create identifiers, compare item stacks or read food properties. Where types differ, define a shared
-type and convert it on each platform. Neither build reads Java from the other platform or rewrites Java sources.
-Keep saves separate.
+| Directory | Responsibility |
+| --- | --- |
+| `common/<module>` | Shared Java 17 gameplay, including Labor, planning, reservations, production, UI and scripts |
+| `minecraft/<version>/<module>` | Game signatures, item formats, codecs, rendering and recipe data |
+| `loader/<loader>/<module>` | Registration, event dispatch, networking and loader-specific hooks |
+| `<platform>/<module>` | Dependencies, metadata and exceptions specific to one game and loader combination |
+
+The 1.20.1 and 1.21.1 targets compile their source trees directly. For NeoForge 26.1.2 the included
+Stonecutter build processes the common, 1.21.1 Minecraft and NeoForge source trees in a separate build directory.
+The 26.1.2 adapters supply changed implementations. Use Stonecutter for mechanical name changes only.
+Declare each overlapping Java path in the module's `platformOverrides`. The last matching layer wins.
+`checkSourceLayout` compares the compiler inputs with the full original source trees and rejects missing
+files and undeclared or stale overrides. Keep the planner, orders and resident behavior shared.
 
 Shared play packets define field order and limits with `PacketCodec` and `PacketFields` in `core/base/net`.
 Each platform supplies `NativeFields` for version-specific formats such as text components and NBT.

@@ -46,10 +46,21 @@ are in `mods/forge1201/build/libs/`. Refresh the dependency catalog whenever
 [blockwright-forge.toml](../blockwright-forge.toml) changes. A Forge-enabled Blockwright CLI
 can also generate it with `blockwright mods sync --config blockwright-forge.toml`.
 
-Put shared code in `mods/common/<module>/src/main/java`. Use Java 17 language and library features and any
-Minecraft APIs available on both versions. Isolate version and loader differences in
-`mods/neoforge1211/<module>/src/main/java` and `mods/forge1201/<module>/src/main/java`.
-Each platform compiles the shared sources directly. Run both Gradle checks below after shared changes.
+Follow the [source layout](ARCHITECTURE.md). Keep common sources compatible with Java 17.
+Run both full builds below after shared changes. Check the in-progress ports separately with JDK 21
+and set `JAVA25_HOME` to a JDK 25 installation. Omit `--offline` the first time to fetch the plugins.
+
+```sh
+./gradlew --offline -p gradle/stonecutter check
+./gradlew --offline -p mods/fabric1201 checkSourceLayout processResources
+./gradlew --offline -p mods/fabric1211 checkSourceLayout processResources
+JAVA_HOME="$JAVA25_HOME" mods/neoforge2612/gradlew --offline -p mods/neoforge2612 checkSourceLayout processResources
+```
+
+These tasks verify the source selection, preprocessing and resource packaging. Use `check collectJars` with
+the same wrapper and platform directory for a full build. Fabric still needs native integrations including
+LDLib2 and Create. NeoForge 26 still needs game API and integration updates. Full compilation currently fails
+on these three targets. Do not substitute a reduced source list or publish their artifacts.
 
 For both versions, build the Forge-enabled Blockwright development bundle as described in its CONTRIBUTING.md.
 Set `BLOCKWRIGHT_ROOT` to that checkout and run `npm run setup:sdk` after each SDK rebuild. This stages the SDK in

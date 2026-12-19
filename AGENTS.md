@@ -5,12 +5,14 @@ this file does not repeat their content.
 
 ## Layout
 
-Each mod has one shared directory, `mods/common/<module>/`, and two platform directories,
-`mods/neoforge1211/<module>/` and `mods/forge1201/<module>/`. Keep shared Java compatible with Java 17.
-Use Minecraft types and APIs available on both versions, with platform adapters for differences.
-Both builds compile the shared sources. After setup, check shared changes with `./gradlew --offline check`
-and `./gradlew --offline -p mods/forge1201 check`. The root command uses the same NeoForge build as
-`./gradlew --offline -p mods/neoforge1211 check`. Keep shared module and build rules in `gradle/`.
+Keep gameplay in `mods/common/<module>/` and compatible with Java 17. Put Minecraft-specific code in
+`mods/minecraft/<version>/<module>/`, loader APIs in `mods/loader/<loader>/<module>/`, and only combination-specific
+code in `mods/<platform>/<module>/`. All targets use the same five modules and Starlark runtime.
+Do not edit Stonecutter outputs under `gradle/stonecutter/build/`. Declare each source replacement explicitly in
+`platformOverrides`. See the [architecture](docs/ARCHITECTURE.md) and [build checks](docs/CONTRIBUTING.md).
+The root build targets NeoForge 1.21.1. Check shared changes with `./gradlew --offline check` and
+`./gradlew --offline -p mods/forge1201 check`. Use `checkSourceLayout` for the three in-progress ports.
+Keep shared module and build rules in `gradle/`.
 
 Write shared Playwright scenarios in `tests/e2e` and keep platform-specific probes in `tests/platforms`.
 GameTests and their resources live in `tests/gametest/<suite>/`, with shared fixtures in `tests/gametest/fixtures/`.

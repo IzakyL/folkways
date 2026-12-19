@@ -40,9 +40,19 @@ CI 运行在 Linux x64 上。[Blockwright](https://github.com/IzakyL/blockwright
 [blockwright-forge.toml](../blockwright-forge.toml) 有变化时重新生成依赖清单。
 也可以使用支持 Forge 的 Blockwright CLI 运行 `blockwright mods sync --config blockwright-forge.toml` 生成清单。
 
-共享代码放在 `mods/common/<模块>/src/main/java`，使用 Java 17 支持的语法和标准库，可以直接调用两个版本都支持的 Minecraft API。
-将版本和加载器差异分别封装在 `mods/neoforge1211/<模块>/src/main/java` 和 `mods/forge1201/<模块>/src/main/java`。
-每套构建都会直接编译共享源码。改动共享代码后，运行下文两套 Gradle 检查。
+按[源码分层说明](ARCHITECTURE.zh-CN.md)选择目录。共享代码兼容 Java 17，修改后运行下文两套完整构建。
+移植中的目标用 JDK 21 分别检查，将 `JAVA25_HOME` 指向 JDK 25。首次运行去掉 `--offline` 下载插件。
+
+```sh
+./gradlew --offline -p gradle/stonecutter check
+./gradlew --offline -p mods/fabric1201 checkSourceLayout processResources
+./gradlew --offline -p mods/fabric1211 checkSourceLayout processResources
+JAVA_HOME="$JAVA25_HOME" mods/neoforge2612/gradlew --offline -p mods/neoforge2612 checkSourceLayout processResources
+```
+
+这些任务检查源码选择、预处理和资源打包。使用相同包装器和平台目录运行 `check collectJars` 才会进行完整构建。
+Fabric 仍需接入 LDLib2、机械动力等原生联动。NeoForge 26 仍需适配游戏 API 与联动。
+三个目标目前均未通过完整编译。请勿缩减源码范围或发布未完成的产物。
 
 双版本联测前，按支持 Forge 的 Blockwright 仓库中 CONTRIBUTING.md 的说明构建开发包。将 `BLOCKWRIGHT_ROOT` 指向该工作区，
 每次重新构建 SDK 后运行 `npm run setup:sdk`，只在当前工作区的 `tests/node_modules` 部署开发包。
