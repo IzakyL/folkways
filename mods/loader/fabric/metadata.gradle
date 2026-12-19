@@ -1,0 +1,42 @@
+// Check the expanded descriptor against the classes that will be remapped together.
+def verifyMetadata = tasks.register("checkFabricMetadata") {
+    group = "verification"
+    dependsOn tasks.named("classes")
+    def resources = sourceSets.main.output.resourcesDir
+    def classes = sourceSets.main.output.classesDirs
+    inputs.dir(resources)
+    inputs.files(classes)
+    doLast {
+        def json = new groovy.json.JsonSlurper()
+        def descriptor = json.parse(new File(resources, "fabric.mod.json"), "UTF-8")
+        def verifyClass = { name ->
+            def path = name.split("::")[0].replace(".", "/") + ".class"
+            if (!classes.any { new File(it, path).isFile() }) {
+                throw new GradleException("${descriptor.id} names missing class ${name}")
+            }
+        }
+        def distinct = { values ->
+            if (values.size() != values.toSet().size()) {
+                throw new GradleException("${descriptor.id} contains duplicate registrations: ${values}")
+            }
+        }
+        descriptor.entrypoints.each { type, entries ->
+            distinct(entries)
+            entries.each(verifyClass)
+        }
+        def configs = descriptor.mixins ?: []
+        distinct(configs)
+        configs.each { name ->
+            def file = new File(resources, name)
+            if (!file.isFile()) throw new GradleException("${descriptor.id} has no ${name}")
+            def config = json.parse(file, "UTF-8")
+            if (config.plugin) verifyClass(config.plugin)
+            def mixins = (config.mixins ?: []) + (config.client ?: []) + (config.server ?: [])
+            distinct(mixins)
+            mixins.each { verifyClass(config.package + "." + it) }
+        }
+    }
+}
+
+tasks.named("check") { dependsOn verifyMetadata }
+tasks.named("jar") { dependsOn verifyMetadata }

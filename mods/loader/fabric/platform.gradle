@@ -41,8 +41,10 @@ configure(platformMods) { mod ->
         }
     }
     if (name == "vanilla") {
+        if (!modern) apply from: rootProject.file("../loader/fabric/cookery-scenes.gradle")
         ext.platformOverrides = [
             "io/github/izakyl/folkways/vanilla/cookery/CookeryRecipes.java",
+            "io/github/izakyl/folkways/vanilla/cookery/KitchenFeatures.java",
             "io/github/izakyl/folkways/vanilla/cookery/dining/TableSlots.java"
         ]
         if (minecraft_version == "26.4.1") {
@@ -50,6 +52,7 @@ configure(platformMods) { mod ->
         }
     }
     apply from: rootProject.file("../../gradle/shared-mod.gradle")
+    apply from: rootProject.file("../loader/fabric/metadata.gradle")
 
     if (minecraft_version == "1.20.1") {
         apply from: rootProject.file("../minecraft/1.20.1/resources.gradle")
