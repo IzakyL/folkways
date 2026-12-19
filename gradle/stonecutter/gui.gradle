@@ -3,7 +3,8 @@ def client = "io.github.izakyl.folkways.core.base.client"
 def access = "com.lowdragmc.lowdraglib2.gui.ui.ModularUIClientAccess"
 def rendering = "com.lowdragmc.lowdraglib2.gui.ui.rendering"
 def input = "net.minecraft.client.input"
-def pipeline = "net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED"
+def pipeline = project.name == "26.4.1" ? "net.minecraft.client.gui.GuiPipeline.TEXTURED" :
+    "net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED"
 def widget = "${access}.getWidget(ui)"
 def mouse = "${client}.ClientScreen.mouse(x, y, button)"
 stonecutter.replacements.regex(true) { rule ->
@@ -23,7 +24,6 @@ def names = [
     "minecraft.options.getCloudsType()": "minecraft.options.getCloudStatus()",
     "BuiltInRegistries.ITEM.getValue(item).getDescription()": "BuiltInRegistries.ITEM.getValue(item).getDefaultInstance().getHoverName()",
     "BuiltInRegistries.ITEM.getValue(ware.item()).getDescription()": "BuiltInRegistries.ITEM.getValue(ware.item()).getDefaultInstance().getHoverName()",
-    "ModularUI.ModularUIWidget": "com.lowdragmc.lowdraglib2.gui.ui.ModularUIWidget",
     "InventoryScreen.renderEntityInInventory(": "${client}.ClientFigures.draw(",
     "mapping.matchesMouse(button)": "mapping.matchesMouse(${client}.ClientScreen.mouse(0, 0, button))",
     ".matches(key, scanCode)": ".matches(new ${input}.KeyEvent(key, scanCode, 0))",
@@ -47,8 +47,6 @@ def names = [
     "renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick)": "extractWidgetRenderState(GuiGraphics graphics, int mouseX, int mouseY, float partialTick)",
     "OverheadInput extends Screen": "OverheadInput extends ${client}.ClientScreen",
     "TalkScreen extends Screen": "TalkScreen extends ${client}.ClientScreen",
-    "Held extends ModularUIScreen": "Held extends ${client}.PanelScreen",
-    "extends TransformTexture": "extends ${client}.ClientTexture",
     "implements ClientTooltipComponent": "implements ${client}.ClientTooltip",
     "renderBackground(GuiGraphics": "extractBackground(GuiGraphics",
     "super.renderBackground(": "super.extractBackground(",
@@ -56,37 +54,21 @@ def names = [
     "public void onPress()": "public void onPress(${input}.InputWithModifiers input)",
     "public void onClick(double mouseX, double mouseY) {": "public void onClick(${input}.MouseButtonEvent click, boolean doubleClick) { double mouseY = click.y();",
     "renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta)": "extractWidgetRenderState(GuiGraphics graphics, int mouseX, int mouseY, float delta)",
-    "ui.setScreenAndInit(target)": "${access}.setScreenAndInit(ui, target)",
-    "ui.getWidget().mouseClicked(x, y, button)": "${widget}.mouseClicked(${mouse}, false)",
-    "ui.getWidget().mouseDragged(x, y, button, dx, dy)": "${widget}.mouseDragged(${mouse}, dx, dy)",
-    "ui.getWidget().mouseReleased(x, y, button)": "${widget}.mouseReleased(${mouse})",
-    "ui.getWidget().keyPressed(keyCode, scanCode, modifiers)": "${widget}.keyPressed(new ${input}.KeyEvent(keyCode, scanCode, modifiers))",
-    "ui.getWidget().charTyped(typed, modifiers)": "${widget}.charTyped(new ${input}.CharacterEvent(typed))",
-    "ui.getWidget()": widget,
-    ".tooltipComponent(": ".append(",
-    "drawBackgroundAdditional(GUIContext context) {":
-        "drawBackgroundAdditional(${rendering}.IGUIContext surface) { GUIContext context = (GUIContext) surface;",
     "renderImage(Font font, int x, int y, GuiGraphics graphics)": "extractImage(Font font, int x, int y, int width, int height, GuiGraphics graphics)",
     "renderText(Font font, int x, int y, Matrix4f matrix, MultiBufferSource.BufferSource buffer)":
         "extractText(net.minecraft.client.gui.GuiGraphicsExtractor graphics, Font font, int x, int y)",
     "font.drawInBatch(lines.get(index), x, y + index * LINE_HEIGHT, Rows.INK, false, matrix, buffer,":
         "graphics.text(font, lines.get(index), x, y + index * LINE_HEIGHT,",
     "Font.DisplayMode.NORMAL, 0, LightCoordsUtil.FULL_BRIGHT);": "Rows.INK, false);",
-    "clip.left": "clip.left()",
-    "clip.right": "clip.right()",
-    "clip.up": "clip.top()",
-    "clip.down": "clip.bottom()",
     "RenderSystem.enableBlend();": "// GUI_TEXTURED handles blending.",
     "graphics.setColor(1f, 1f, 1f, .45f);": "// Empty equipment icons use per-sprite alpha.",
     "graphics.setColor(1f, 1f, 1f, 1f);": "// Sprite tint is local to this draw.",
-    "context.scissorStack.isEmpty()": "context.peekScissor() == null",
-    "context.scissorStack.top()": "context.peekScissor()",
-    "new ItemStackTexture(shown.stack).draw(graphics, mouseX, mouseY, itemX, itemY, 16, 16, partialTicks)":
-        "${rendering}.GUIContext.of(graphics, (int) mouseX, (int) mouseY, partialTicks).drawTexture(new ItemStackTexture(shown.stack), itemX, itemY, 16, 16)",
     "RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);": "graphics.nextStratum();",
     "Minecraft.ON_OSX": "(net.minecraft.util.Util.getPlatform() == net.minecraft.util.Util.OS.OSX)",
     "entry.getSchematicLocation()": "entry.getSchematicIdentifier()",
     ".getGuiSprites().getSprite(": ".getAtlasManager().getAtlasOrThrow(net.minecraft.data.AtlasIds.GUI).getSprite(",
+    "graphics.blit(image, left, top, 0, 0, wide, high, wide, high)":
+        "graphics.blit(${pipeline}, image, left, top, 0, 0, wide, high, wide, high)",
     "graphics.blitSprite(sprite, x, y, width, height)": "graphics.blitSprite(${pipeline}, sprite, x, y, width, height)",
     "graphics.renderItemDecorations(": "graphics.itemDecorations(",
     "minecraft.getTimer()": "minecraft.getDeltaTracker()",
@@ -100,6 +82,34 @@ def names = [
     "graphics.blit(shown.empty, itemX, itemY, 0, 0, 16, 16, 16, 16)":
         "graphics.blit(${pipeline}, shown.empty, itemX, itemY, 0, 0, 16, 16, 16, 16, 0x73FFFFFF)"
 ]
+// Only NeoForge uses LDLib's split 26.x client API. Fabric's Elementa controls
+// keep a single public surface across all supported game versions.
+if (project.name == "26.1.2") {
+    names.putAll([
+        "ModularUI.ModularUIWidget": "com.lowdragmc.lowdraglib2.gui.ui.ModularUIWidget",
+        "Held extends ModularUIScreen": "Held extends ${client}.PanelScreen",
+        "extends TransformTexture": "extends ${client}.ClientTexture",
+        "ui.setScreenAndInit(target)": "${access}.setScreenAndInit(ui, target)",
+        "ui.getWidget().mouseClicked(x, y, button)": "${widget}.mouseClicked(${mouse}, false)",
+        "ui.getWidget().mouseDragged(x, y, button, dx, dy)": "${widget}.mouseDragged(${mouse}, dx, dy)",
+        "ui.getWidget().mouseReleased(x, y, button)": "${widget}.mouseReleased(${mouse})",
+        "ui.getWidget().keyPressed(keyCode, scanCode, modifiers)": "${widget}.keyPressed(new ${input}.KeyEvent(keyCode, scanCode, modifiers))",
+        "ui.getWidget().charTyped(typed, modifiers)": "${widget}.charTyped(new ${input}.CharacterEvent(typed))",
+        "ui.getWidget()": widget,
+        ".tooltipComponent(": ".append(",
+        "drawBackgroundAdditional(GUIContext context) {":
+            "drawBackgroundAdditional(${rendering}.IGUIContext surface) { GUIContext context = (GUIContext) surface;",
+        "clip.left": "clip.left()",
+        "clip.right": "clip.right()",
+        "clip.up": "clip.top()",
+        "clip.down": "clip.bottom()",
+        "context.scissorStack.isEmpty()": "context.peekScissor() == null",
+        "context.scissorStack.top()": "context.peekScissor()",
+        "new ItemStackTexture(shown.stack).draw(graphics, mouseX, mouseY, itemX, itemY, 16, 16, partialTicks)":
+            "${rendering}.GUIContext.of(graphics, (int) mouseX, (int) mouseY, partialTicks).drawTexture(new ItemStackTexture(shown.stack), itemX, itemY, 16, 16)",
+        "private final UIElement root = new UIElement() {": "private final UIElement root = new ${client}.DeskRoot() {"
+    ])
+}
 names.each { original, mapped ->
     stonecutter.replacements.regex(true) { rule ->
         rule.replace(java.util.regex.Pattern.quote(original), mapped)
@@ -127,7 +137,6 @@ def clientAliases = [
     "serverPlayer.server, resident": "serverPlayer.level().getServer(), resident",
     "server.tell(new TickTask(": "server.schedule(new TickTask(",
     'import net.minecraft.client.renderer.item.ItemProperties;': 'import io.github.izakyl.folkways.core.base.client.BookPreview;',
-    "private final UIElement root = new UIElement() {": "private final UIElement root = new ${client}.DeskRoot() {",
     "@Mixin(GameRenderer.class)": "@Mixin(net.minecraft.client.Camera.class)",
     '@Inject(method = "getProjectionMatrix", at = @At("RETURN"), cancellable = true)':
         '@Inject(method = "extractRenderState", at = @At("RETURN"))',

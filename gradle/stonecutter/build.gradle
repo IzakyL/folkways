@@ -57,6 +57,10 @@ if (modern) {
         "net.minecraft.world.entity.animal.horse.AbstractHorse": "net.minecraft.world.entity.animal.equine.AbstractHorse"
     ]
     if (project.name == "1.21.11") {
+        stonecutter.replacements.string(true) { rule ->
+            rule.replace("graphics.blit(image, left, top, 0, 0, wide, high, wide, high)",
+                "graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, image, left, top, 0, 0, wide, high, wide, high)")
+        }
         names["TerminalItemStack"] = "StoredItemStack"
     }
     if (minecraft26) {
@@ -171,6 +175,8 @@ if (modern) {
     ]
     if (minecraft26) {
         expressions["renderTransparentBackground"] = "extractTransparentBackground"
+    }
+    if (project.name == "26.1.2") {
         expressions["ModularUI.of("] = "com.lowdragmc.lowdraglib2.gui.ui.ModularUIClientAccess.of("
         expressions["com.lowdragmc.lowdraglib2.gui.LDLibFonts"] = "com.lowdragmc.lowdraglib2.client.font.LDFonts"
         expressions["LDLibFonts.font()"] = "LDFonts.font()"
@@ -189,6 +195,8 @@ if (modern) {
             "drawItemStack(com.lowdragmc.lowdraglib2.gui.ui.rendering.GUIContext.of(graphics, 0, 0, 0), stack, x, y, -1, null)"
         expressions["folkways\$whole(x, pose.m00(), pose.m30())"] = "folkways\$whole(x, pose.m00(), pose.m20())"
         expressions["folkways\$whole(y, pose.m11(), pose.m31())"] = "folkways\$whole(y, pose.m11(), pose.m21())"
+    }
+    if (minecraft26) {
         expressions["net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents"] =
             "net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents"
         expressions["ItemGroupEvents.modifyEntriesEvent("] = "CreativeModeTabEvents.modifyOutputEvent("
@@ -235,8 +243,6 @@ if (modern) {
         }
     }
     def migrations = [
-        (/\bDrawerHelper\b/): 'DrawerHelperClient',
-        (/drawSolidRect\(context\.graphics,/): 'drawSolidRect(context,',
         (/graphics\.pose\(\)\.last\(\)\.pose\(\)/): 'graphics.pose()',
         // Screen poses are now affine 2D matrices. The GUI renderer orders overlapping draws.
         (/graphics\.pose\(\)\.(translate|scale)\(([^;\n]+, [^;\n]+), [^,;\n]+\);/): 'graphics.pose().$1($2);',
@@ -252,6 +258,10 @@ if (modern) {
             '.getList($1).filter(nbtList -> nbtList.stream().allMatch(nbtEntry -> nbtEntry.getId() == $2)).orElseGet(net.minecraft.nbt.ListTag::new)',
         (/\.getList\((0|index)\)/): '.getListOrEmpty($1)'
     ]
+    if (project.name == "26.1.2") {
+        migrations[/\bDrawerHelper\b/] = "DrawerHelperClient"
+        migrations[/drawSolidRect\(context\.graphics,/] = "drawSolidRect(context,"
+    }
     // Typed array getters now return Optional. Legacy absent keys yielded empty arrays.
     ["Byte", "Int", "Long"].each { kind ->
         migrations[/\.get${kind}Array\((${key}|name)\)/] =

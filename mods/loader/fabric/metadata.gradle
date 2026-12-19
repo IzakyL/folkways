@@ -1,3 +1,8 @@
+// Fabric registers its own desk hooks and does not ship the LDLib font injection.
+if (project.name == "core") {
+    processResources { exclude "folkways-core-desk.mixins.json" }
+}
+
 // Check the expanded descriptor against the classes that will be remapped together.
 def verifyMetadata = tasks.register("checkFabricMetadata") {
     group = "verification"
