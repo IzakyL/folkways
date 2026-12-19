@@ -95,7 +95,7 @@ Args args = Args.of(ctx);
 String colonyId = args.string("colony_id");
 ServerPlayer player = player(server, args.string("player"));
 Colony colony = colony(server, colonyId);
-ServerLevel level = player.serverLevel();
+ServerLevel level = (ServerLevel) player.level();
 List<Object> flat = args.list("cells");
 if (flat == null) {
     throw Fail.invalid("args.cells is required (flat x, y, z triples)");
@@ -172,7 +172,7 @@ try {
     if (previous != GameType.CREATIVE) player.setGameMode(GameType.CREATIVE);
     if (!player.isCreative()) throw Fail.unavailable("creative admission requires creative mode");
     for (int i = 0; i < count; i++) {
-        Attempt attempt = Endorsements.called(player.serverLevel(), colony, player, PersonBody.ID);
+        Attempt attempt = Endorsements.called((ServerLevel) player.level(), colony, player, PersonBody.ID);
         if (colony.residents().size() != before + i + 1) {
             throw new TaskException("refused", "creative admission failed at settler " + (i + 1)
                 + ": " + refusalKey(attempt), Map.of("roster", colony.residents().size()));
@@ -200,7 +200,7 @@ Args args = Args.of(ctx);
 String colonyId = args.string("colony_id");
 ServerPlayer player = player(server, args.string("player"));
 Colony colony = colony(server, colonyId);
-ServerLevel level = player.serverLevel();
+ServerLevel level = (ServerLevel) player.level();
 int want = (int) args.integer("count");
 
 Object presence = colony.service(PersonContent.ID, Object.class).orElse(null);
