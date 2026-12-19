@@ -1,6 +1,13 @@
 // 26.4 folds source and flowing states into a single fluid type. Bucket items
 // are now referenced by key, and block break hooks receive the acting entity.
+def palette = "io.github.izakyl.folkways.core.base.PaletteStates"
 def names = [
+    // 26.4 uses id/properties. Keep Name/Properties on disk for Folkways palettes,
+    // while the temporary StructureTemplate in SchematicPlacement stays native.
+    "NbtUtils.readBlockState(": "${palette}.read(",
+    "states.add(NbtUtils.writeBlockState(": "states.add(${palette}.write(",
+    ".blob(TAG_STATE, NbtUtils.writeBlockState(": ".blob(TAG_STATE, ${palette}.write(",
+
     // Item stacks need the data-driven defaults normally bound during world loading.
     "Bootstrap.bootStrap();": "Bootstrap.bootStrap();\n" +
         "        net.minecraft.core.registries.BuiltInRegistries.DATA_COMPONENT_INITIALIZERS\n" +
