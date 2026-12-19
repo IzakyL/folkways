@@ -83,6 +83,15 @@ def mapped = tasks.register("mapMinecraftSources", Sync) {
     }
 }
 
+def mappedTests = tasks.register("mapMinecraftTests", Sync) {
+    from "../common/core/src/test/java"
+    into layout.buildDirectory.dir("generated/sources/testMinecraft")
+    include "${core}/plan/internal/ClaimsTest.java", "${core}/base/**", "${core}/solve/**",
+        "${core}/travel/internal/graph/StrongComponentsTest.java"
+    filteringCharset = "UTF-8"
+    filter { String line -> line.replace("ResourceLocation", "Identifier") }
+}
+
 sourceSets {
     main {
         java.srcDirs = [adapters, mapped, "preview/src/main/java", "../preview/src/main/java"]
@@ -104,12 +113,10 @@ sourceSets {
          "RefinementBudget", "Refused", "Resource", "Schedule", "Shortfall", "Span", "Tour", "Unassigned", "Why"].each { type ->
             java.include "${core}/plan/internal/${type}.java"
         }
-        java.exclude "**/WorldData.java", "**/NativeIngredients.java", "**/IngredientSpecs.java"
         resources.srcDir "preview/src/main/resources"
     }
     test {
-        java.srcDirs = ["../common/core/src/test/java", "core/src/test/java"]
-        java.include "${core}/base/**", "${core}/solve/**", "${core}/travel/internal/graph/StrongComponentsTest.java"
+        java.srcDirs = ["core/src/test/java", mappedTests]
         compileClasspath += sourceSets.main.compileClasspath
         runtimeClasspath += sourceSets.main.runtimeClasspath
     }
