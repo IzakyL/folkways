@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.resident.internal;
 
+import com.google.common.collect.MapMaker;
 import io.github.izakyl.folkways.core.FolkwaysConfig;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.effect.perk.GlobalPerks;
@@ -15,6 +16,7 @@ import io.github.izakyl.folkways.core.vocation.internal.VocationRegistry;
 import io.github.izakyl.folkways.core.work.internal.HaulWork;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.Direction;
@@ -35,6 +37,11 @@ import net.minecraftforge.event.AttachCapabilitiesEvent;
 public final class FolkwaysAttachments implements Bodies.StateSource {
     private static final ResourceLocation ID = new ResourceLocation("folkways_core", "resident");
     private static final Capability<Stores> STORES = CapabilityManager.get(new CapabilityToken<>() { });
+
+    // A runner can still be releasing work after Entity.remove invalidated its capabilities.
+    // Keep access to the original provider for that exact entity only. A replacement with the
+    // same UUID must have its own state. Neither the entity nor its provider is kept alive here.
+    private static final Map<Entity, Stores> REMOVED = new MapMaker().weakKeys().weakValues().makeMap();
 
     private FolkwaysAttachments() {
     }
@@ -57,7 +64,10 @@ public final class FolkwaysAttachments implements Bodies.StateSource {
         if (entity instanceof Body || ResidentKinds.of(type).isPresent()) {
             Stores stores = new Stores(entity, type);
             event.addCapability(ID, stores);
-            event.addListener(stores.self::invalidate);
+            event.addListener(() -> {
+                REMOVED.put(entity, stores);
+                stores.self.invalidate();
+            });
         }
     }
 
@@ -75,7 +85,14 @@ public final class FolkwaysAttachments implements Bodies.StateSource {
     }
 
     private Stores stores(Body body) {
-        return body.mob().getCapability(STORES).orElseThrow(() ->
+        Entity entity = body.mob();
+        if (entity.isRemoved()) {
+            Stores removed = REMOVED.get(entity);
+            if (removed != null) {
+                return removed;
+            }
+        }
+        return entity.getCapability(STORES).orElseThrow(() ->
             new IllegalStateException("Missing resident capability on " + body.id()));
     }
 
