@@ -28,7 +28,6 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.storage.LevelResource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -86,10 +85,9 @@ public final class ColonyRegistry extends WorldData {
     }
 
     static ColonyRegistry initialize(MinecraftServer server) {
-        var storage = server.overworld().getDataStorage();
         ColonyRegistry registry = find(server.overworld(), DATA_NAME, ColonyRegistry::new, ColonyRegistry::load);
         if (registry == null) {
-            var file = server.getWorldPath(LevelResource.ROOT).resolve("data/" + DATA_NAME + ".dat");
+            var file = dataFile(server.overworld(), DATA_NAME);
             if (Files.exists(file)) {
                 // Minecraft logs disk/decompression failures before our load callback can run.
                 LOGGER.error("Existing colony file {} could not be read by Minecraft; sealing the registry. "
@@ -98,7 +96,7 @@ public final class ColonyRegistry extends WorldData {
             } else {
                 registry = new ColonyRegistry();
             }
-            storage.set(DATA_NAME, registry);
+            store(server.overworld(), DATA_NAME, ColonyRegistry::new, ColonyRegistry::load, registry);
         }
         try {
             for (ColonyData colony : List.copyOf(registry.colonies.values())) {
@@ -127,7 +125,7 @@ public final class ColonyRegistry extends WorldData {
         ColonyRegistry registry = new ColonyRegistry(Optional.of(Component.literal(
             "A Folkways colony service failed to start. The colony file was not changed. "
                 + "The server log has the cause. The world can be reopened once the failure is resolved.")));
-        server.overworld().getDataStorage().set(DATA_NAME, registry);
+        store(server.overworld(), DATA_NAME, ColonyRegistry::new, ColonyRegistry::load, registry);
         for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
             registry.rejectPlayer(player);
         }

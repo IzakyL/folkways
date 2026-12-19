@@ -19,13 +19,14 @@ configure(platformMods) { mod ->
     // These Minecraft classes have extra constructors or fields on Forge and NeoForge.
     if (name == "core") {
         ext.platformOverrides = ["io/github/izakyl/folkways/core/item/api/ItemStacks.java"]
-        if (minecraft_version != "1.20.1") {
-            platformOverrides.add("io/github/izakyl/folkways/core/base/persist/WorldData.java")
+        if (minecraft_version == "1.21.11") {
+            platformOverrides.add("io/github/izakyl/folkways/core/base/persist/DataFiles.java")
         }
         if (modern) {
             platformOverrides.addAll([
                 "io/github/izakyl/folkways/core/base/GameVersion.java",
                 "io/github/izakyl/folkways/core/base/StackIdentity.java",
+                "io/github/izakyl/folkways/core/base/persist/WorldData.java",
                 "io/github/izakyl/folkways/core/base/persist/Reader.java",
                 "io/github/izakyl/folkways/core/base/persist/Required.java"
             ])
