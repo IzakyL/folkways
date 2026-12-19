@@ -6,6 +6,9 @@ def names = [
         "                double offset = net.minecraft.world.phys.Vec3.atCenterOf(catapult.start().cell())" +
             ".subtract(net.minecraft.world.phys.Vec3.atCenterOf(site.position().cell()))",
     "Items.WHITE_BANNER": "Items.BANNER.white()",
+    "Blocks.GRAY_CONCRETE": "Blocks.CONCRETE.gray()",
+    "Blocks.WHITE_CONCRETE": "Blocks.CONCRETE.white()",
+    "Blocks.YELLOW_CONCRETE": "Blocks.CONCRETE.yellow()",
     ".requires(source -> source.hasPermission(Commands.LEVEL_GAMEMASTERS))":
         ".requires(Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS))",
     "Item bucket = state.getType().getBucket()":

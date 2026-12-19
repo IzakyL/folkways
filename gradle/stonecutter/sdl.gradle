@@ -32,6 +32,8 @@ def aliases = [
     "new ${input}.KeyEvent(key, scanCode, 0)": "new ${input}.KeyEvent(key, scanCode, 0, false)",
     "new ${input}.KeyEvent(keyCode, scanCode, modifiers)": "new ${input}.KeyEvent(keyCode, scanCode, modifiers, false)",
     // Use the native button IDs throughout, including controls outside a screen.
+    "!Minecraft.getInstance().mouseHandler.isLeftPressed()":
+        "(org.lwjgl.sdl.SDLMouse.SDL_GetMouseState(null, null) & org.lwjgl.sdl.SDLMouse.SDL_BUTTON_LMASK) == 0",
     "event.button == 0": "event.button == ${keys}.MOUSE_BUTTON_LEFT",
     "event.button != 0": "event.button != ${keys}.MOUSE_BUTTON_LEFT",
     "event.button == 1": "event.button == ${keys}.MOUSE_BUTTON_RIGHT",
