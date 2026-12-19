@@ -45,7 +45,7 @@ public final class CookeryCraftRemainderGameTests {
             var id = ResourceLocation.withDefaultNamespace("flour_from_" + amount + "_wheat");
             var recipe = (RecipeHolder<CraftingRecipe>) level.getRecipeManager().byKey(id).orElseThrow();
             var grid = List.copyOf(recipe.value().getIngredients()); int width = Math.min(3, grid.size());
-            var assembly = Assembly.grid(recipe, grid, width, (grid.size() + width - 1) / width);
+            var assembly = Assembly.grid(RecipeInputs.entry(recipe), grid, width, (grid.size() + width - 1) / width);
             var result = recipe.value().getResultItem(level.registryAccess());
             var node = new PackCraftNode(at, Blocks.CRAFTING_TABLE, Stances.at(at.above()), Ingredients.demandsOf(grid).orElseThrow(),
                 Goods.specOf(result), result.getCount(), 2, assembly);

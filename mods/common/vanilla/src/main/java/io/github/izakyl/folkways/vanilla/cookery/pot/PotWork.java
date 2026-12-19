@@ -39,6 +39,7 @@ import io.github.izakyl.folkways.vanilla.cookery.KitchenBookings;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenClosure;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenDelivery;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenRecipes;
+import io.github.izakyl.folkways.vanilla.cookery.KitchenTools;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenWork;
 import io.github.izakyl.folkways.vanilla.wares.WaresContent;
 import java.nio.charset.StandardCharsets;
@@ -347,7 +348,7 @@ final class PotWork implements KitchenWork, ProcessLoop.Steps {
                         return rollback(level, before);
                     }
                 }
-                if (!plan.selected(level, pot.getContainer())) {
+                if (!plan.selected(level, new KitchenRecipes.Pan(pot.getContainer()))) {
                     return rollback(level, before);
                 }
                 PotBatch.start(colony, batch, plan, pot, level).save(pot, level);
@@ -380,7 +381,7 @@ final class PotWork implements KitchenWork, ProcessLoop.Steps {
             if (pot.getStatus() != IPot.PUT_INGREDIENT && pot.getStatus() != IPot.COOKING) {
                 return Outcome.failed(CookeryRefusal.STATION_CHANGED);
             }
-            if (pot.getStatus() == IPot.PUT_INGREDIENT && !plan.selected(level, pot.getContainer())) {
+            if (pot.getStatus() == IPot.PUT_INGREDIENT && !plan.selected(level, new KitchenRecipes.Pan(pot.getContainer()))) {
                 return Outcome.failed(CookeryRefusal.RECIPE_CHANGED);
             }
             PotBefore before = PotBefore.of(level, pot);
@@ -399,7 +400,7 @@ final class PotWork implements KitchenWork, ProcessLoop.Steps {
             }
             // Match PotBlock's successful shovel interaction; take-out itself does not incur this wear.
             if (level.random.nextDouble() < 0.25D) {
-                KitchenRecipes.wear(level, who.body(), shovel);
+                KitchenTools.wear(level, who.body(), shovel, 1);
                 who.pack().setChanged();
             }
             nudge();

@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.shell.golems.domain.GolemContent;
 import io.github.izakyl.folkways.core.shell.golems.resident.GolemKinds;
 import io.github.izakyl.folkways.core.shell.golems.resident.Golems;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -25,7 +26,7 @@ public final class GolemPlugin {
             GolemKinds.enroll(event);
         });
         if (FMLEnvironment.dist.isClient()) {
-            modBus.addListener(GolemScene::declare);
+            modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(GolemScene::declare));
         }
     }
 }

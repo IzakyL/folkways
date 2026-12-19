@@ -45,15 +45,15 @@ public final class BookTools {
 
     private static final Draft<ZoneSelection.Marked> BOX = new Draft<>(ZoneSelection::marked, ZoneSelection::clear,
         ZoneSelection::measure, box -> box.sizeX() * box.sizeY() * box.sizeZ(),
-        (colony, box, delegation, settings) -> new CreateZonePacket(colony, box.min(), box.max(), delegation,
-            settings, Optional.empty(), box.site()),
+        (colony, box, delegation, settings) -> Packets.sendToServer(new CreateZonePacket(
+            colony, box.min(), box.max(), delegation, settings, Optional.empty(), box.site())),
         id -> BoxOffers.of(id).map(offer -> (box, taking) -> offer.body().build(box.min(), box.max(), taking)),
         id -> BoxOffers.of(id).flatMap(BoxOffers.Offer::act).map(act -> box -> act.take(box.min(), box.max())));
     private static final Draft<PathSelection.Drawn> LINE = new Draft<>(PathSelection::drawn, PathSelection::clear,
         path -> Component.translatable("folkways.zoneconfig.drawn", path.points().size()),
         path -> path.points().size(),
-        (colony, line, delegation, settings) -> new CreatePathPacket(colony, line.points(), delegation,
-            settings, line.site()),
+        (colony, line, delegation, settings) -> Packets.sendToServer(new CreatePathPacket(
+            colony, line.points(), delegation, settings, line.site())),
         id -> PathOffers.of(id).map(offer -> (line, taking) -> offer.body().build(line.points(), taking)),
         id -> Optional.empty());
 

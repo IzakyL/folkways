@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.forge.net;
 
+import io.github.izakyl.folkways.core.base.net.PlayCodec;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.TreeMap;
@@ -20,30 +21,30 @@ public final class PayloadRegistrar {
     }
 
     public <T extends CustomPacketPayload> PayloadRegistrar playToServer(CustomPacketPayload.Type<T> type,
-            StreamCodec<? super FriendlyByteBuf, T> codec, BiConsumer<T, IPayloadContext> handler) {
+            PlayCodec<? super FriendlyByteBuf, T> codec, BiConsumer<T, IPayloadContext> handler) {
         serverbound.register(type, version, codec, handler);
         return this;
     }
 
     public <T extends CustomPacketPayload> PayloadRegistrar playToClient(CustomPacketPayload.Type<T> type,
-            StreamCodec<? super FriendlyByteBuf, T> codec, BiConsumer<T, IPayloadContext> handler) {
+            PlayCodec<? super FriendlyByteBuf, T> codec, BiConsumer<T, IPayloadContext> handler) {
         clientbound.register(type, version, codec, handler);
         return this;
     }
 
     public <T extends CustomPacketPayload> PayloadRegistrar playBidirectional(CustomPacketPayload.Type<T> type,
-            StreamCodec<? super FriendlyByteBuf, T> codec, BiConsumer<T, IPayloadContext> handler) {
+            PlayCodec<? super FriendlyByteBuf, T> codec, BiConsumer<T, IPayloadContext> handler) {
         return playToClient(type, codec, handler).playToServer(type, codec, handler);
     }
 
     private record Entry<T extends CustomPacketPayload>(String version,
-            StreamCodec<? super FriendlyByteBuf, T> codec, BiConsumer<T, IPayloadContext> handler) {}
+            PlayCodec<? super FriendlyByteBuf, T> codec, BiConsumer<T, IPayloadContext> handler) {}
 
     static final class Registry {
         private final Map<ResourceLocation, Entry<?>> entries = new HashMap<>();
 
         <T extends CustomPacketPayload> void register(CustomPacketPayload.Type<T> type, String version,
-                StreamCodec<? super FriendlyByteBuf, T> codec, BiConsumer<T, IPayloadContext> handler) {
+                PlayCodec<? super FriendlyByteBuf, T> codec, BiConsumer<T, IPayloadContext> handler) {
             if (entries.putIfAbsent(type.id(), new Entry<>(version, codec, handler)) != null) {
                 throw new IllegalArgumentException("Duplicate payload " + type.id());
             }

@@ -4,11 +4,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.eventbus.api.Cancelable;
 import net.minecraftforge.eventbus.api.Event;
 
-
 /** The resident counterpart to Cookery's PlayerEvent; it never impersonates a player. */
-@net.minecraftforge.eventbus.api.Cancelable public final class ResidentSickleHarvestEvent extends Event {
+@Cancelable
+public final class ResidentSickleHarvestEvent extends Event {
     private final LivingEntity resident;
     private final ItemStack sickle;
     private final BlockPos pos;
@@ -28,4 +30,8 @@ import net.minecraftforge.eventbus.api.Event;
     public BlockState getHarvestState() { return state; }
     public boolean isCostDurability() { return costDurability; }
     public void setCostDurability(boolean costDurability) { this.costDurability = costDurability; }
+
+    boolean post() {
+        return MinecraftForge.EVENT_BUS.post(this);
+    }
 }

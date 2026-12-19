@@ -1,17 +1,17 @@
 package io.github.izakyl.folkways.core.shell.crafting;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
-import io.netty.buffer.ByteBuf;
-import net.minecraft.nbt.CompoundTag;
-import io.github.izakyl.folkways.core.forge.net.ByteBufCodecs;
-import io.github.izakyl.folkways.core.forge.net.StreamCodec;
+import io.github.izakyl.folkways.core.base.net.PacketCodec;
+import io.github.izakyl.folkways.core.base.net.PacketFields;
 import io.github.izakyl.folkways.core.forge.net.CustomPacketPayload;
+import io.github.izakyl.folkways.core.forge.net.PacketDistributor;
+import io.github.izakyl.folkways.core.forge.net.RegisterPayloadHandlersEvent;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
-import io.github.izakyl.folkways.core.forge.net.PacketDistributor;
-import io.github.izakyl.folkways.core.forge.net.RegisterPayloadHandlersEvent;
 
 @EventBusSubscriber(modid = FolkwaysCoreMod.CORE_ID, bus = EventBusSubscriber.Bus.MOD)
 public final class TerminalPreferences {
@@ -70,8 +70,8 @@ public final class TerminalPreferences {
     public record Setting(boolean visible, boolean query) implements CustomPacketPayload {
         public static final Type<Setting> TYPE = new Type<>(
             new ResourceLocation("folkways_core", "network_recipes"));
-        public static final StreamCodec<net.minecraft.network.FriendlyByteBuf, Setting> CODEC = StreamCodec.composite(
-            ByteBufCodecs.BOOL, Setting::visible, ByteBufCodecs.BOOL, Setting::query, Setting::new);
+        public static final PacketCodec<net.minecraft.network.FriendlyByteBuf, Setting> CODEC = PacketCodec.composite(
+            PacketFields.BOOL, Setting::visible, PacketFields.BOOL, Setting::query, Setting::new);
 
         @Override
         public Type<Setting> type() {

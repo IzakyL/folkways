@@ -45,12 +45,14 @@ public final class RoomsClient {
 
         @SubscribeEvent
         public static void render(RenderLevelStageEvent event) {
-            RoomOverlay.render(event);
+            if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+                RoomOverlay.render(event.getPoseStack(), event.getCamera().getPosition());
+            }
         }
 
         @SubscribeEvent
         public static void screen(ScreenEvent.Render.Post event) {
-            RoomOverlay.tooltip(event);
+            RoomOverlay.tooltip(event.getGuiGraphics(), event.getMouseX(), event.getMouseY());
         }
 
         @SubscribeEvent

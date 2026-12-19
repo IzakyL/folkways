@@ -36,6 +36,7 @@ import io.github.izakyl.folkways.vanilla.cookery.KitchenBookings;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenClosure;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenDelivery;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenRecipes;
+import io.github.izakyl.folkways.vanilla.cookery.KitchenTools;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenWork;
 import io.github.izakyl.folkways.vanilla.wares.WaresContent;
 import java.nio.charset.StandardCharsets;
@@ -389,7 +390,7 @@ final class BoardWork implements KitchenWork, ProcessLoop.Steps {
             }
             // The block's player interaction wears the knife on one in four successful calls, including take-out.
             if (level.random.nextDouble() < 0.25D) {
-                KitchenRecipes.wear(level, who.body(), knife);
+                KitchenTools.wear(level, who.body(), knife, 1);
                 who.pack().setChanged();
             }
             changed.run();

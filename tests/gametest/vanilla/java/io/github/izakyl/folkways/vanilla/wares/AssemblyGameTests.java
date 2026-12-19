@@ -60,7 +60,7 @@ public final class AssemblyGameTests {
             ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "test/component_crafting"), recipe);
         var pool = new SimpleContainer(named);
         helper.assertTrue(
-            Assembly.grid(holder, List.of(ingredient), 1, 1)
+            Assembly.grid(RecipeInputs.entry(holder), List.of(ingredient), 1, 1)
             .runOnce(helper.getLevel(), pool)
             .orElseThrow()
             .getFirst()
@@ -75,7 +75,7 @@ public final class AssemblyGameTests {
     public static void nativeCakeCraftingReservesAndReturnsAllThreeMilkContainers(GameTestHelper helper) {
         RecipeHolder<CraftingRecipe> cake = (RecipeHolder<CraftingRecipe>) helper.getLevel().getRecipeManager()
             .byKey(ResourceLocation.withDefaultNamespace("cake")).orElseThrow();
-        Assembly assembly = Assembly.grid(cake, List.copyOf(cake.value().getIngredients()), 3, 3);
+        Assembly assembly = Assembly.grid(RecipeInputs.entry(cake), List.copyOf(cake.value().getIngredients()), 3, 3);
         helper.assertTrue(assembly.remainders().size() == 1 && Goods.matches(
             new ItemStack(Items.BUCKET), assembly.remainders().getFirst().spec()), "all native milk container slots share one actual bucket budget");
         helper.assertValueEqual(assembly.remainders().getFirst().count(), 3L, "the native recipe leaves three actual buckets per run");
@@ -100,7 +100,7 @@ public final class AssemblyGameTests {
             }
         };
         var holder = new RecipeHolder<>(ResourceLocation.fromNamespaceAndPath("folkways_test", "native_remainder_override"), nativeRecipe);
-        Assembly assembly = Assembly.grid(holder, List.copyOf(nativeRecipe.getIngredients()), 2, 1);
+        Assembly assembly = Assembly.grid(RecipeInputs.entry(holder), List.copyOf(nativeRecipe.getIngredients()), 2, 1);
         helper.assertTrue(assembly.remainders().stream().anyMatch(amount -> Goods.matches(new ItemStack(Items.GLASS_BOTTLE), amount.spec()) && amount.count() == 4), "native output depending on both alternate ingredients is budgeted, although sugar itself has no crafting container");
         helper.assertTrue(assembly.remainders().stream().anyMatch(amount -> Goods.matches(new ItemStack(Items.BUCKET), amount.spec()) && amount.count() == 1), "the other actual native container possibility keeps its own stack room");
         var pool = new SimpleContainer(new ItemStack(Items.SUGAR, 2));
@@ -120,7 +120,7 @@ public final class AssemblyGameTests {
         List<Ingredient> grid = List.copyOf(book.value().getIngredients());
         helper.assertValueEqual(grid.size(), 4, "a book's ingredients");
         SimpleContainer pool = new SimpleContainer(new ItemStack(Items.PAPER, 3), new ItemStack(Items.LEATHER));
-        Optional<List<ItemStack>> made = Assembly.grid(book, grid, 3, 2).runOnce(helper.getLevel(), pool);
+        Optional<List<ItemStack>> made = Assembly.grid(RecipeInputs.entry(book), grid, 3, 2).runOnce(helper.getLevel(), pool);
         helper.assertTrue(made.isPresent() && made.get().getFirst().is(Items.BOOK), "the book is made, not " + made);
         helper.assertTrue(pool.isEmpty(), "and its ingredients are spent");
         helper.succeed();

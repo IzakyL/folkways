@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.supply;
 
+import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.base.persist.upgrade.RegistryAliases;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.front.api.Delegation;
@@ -46,7 +47,7 @@ public final class SupplyContent {
         RegistryAliases.register(ENTITIES, modBus);
         modBus.addListener(Declaring.class, SupplyContent::declare);
         modBus.addListener(Registering.class, SupplyContent::enroll);
-        modBus.addListener(SupplyNetwork::register);
+        PlayChannel.listen(modBus, SupplyNetwork::register);
         modBus.addListener(BuildCreativeModeTabContentsEvent.class, event -> {
             if (event.getTabKey().equals(CreativeModeTabs.TOOLS_AND_UTILITIES)) event.accept(ITEM.get());
         });

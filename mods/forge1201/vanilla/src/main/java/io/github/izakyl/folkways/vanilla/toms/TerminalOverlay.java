@@ -13,4 +13,13 @@ abstract class TerminalOverlay extends Screen {
     public void renderBackground(GuiGraphics graphics) {
         // The terminal beneath is the background.
     }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
+        return scrollRows(scrollY) || super.mouseScrolled(mouseX, mouseY, scrollY);
+    }
+
+    protected boolean scrollRows(double amount) {
+        return false;
+    }
 }

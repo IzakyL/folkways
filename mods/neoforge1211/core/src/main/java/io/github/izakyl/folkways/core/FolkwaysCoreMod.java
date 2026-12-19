@@ -2,10 +2,12 @@ package io.github.izakyl.folkways.core;
 
 import io.github.izakyl.folkways.core.base.FolkwaysMixinPlugin;
 import io.github.izakyl.folkways.core.base.Ledger;
+import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.base.persist.upgrade.ConfigRenames;
 import io.github.izakyl.folkways.core.base.persist.upgrade.Upgrades;
 import io.github.izakyl.folkways.core.build.BuildPlugin;
 import io.github.izakyl.folkways.core.build.district.Districts;
+import io.github.izakyl.folkways.core.card.net.CardNetwork;
 import io.github.izakyl.folkways.core.colony.api.Cadence;
 import io.github.izakyl.folkways.core.colony.api.ColonyTopics;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
@@ -19,6 +21,7 @@ import io.github.izakyl.folkways.core.colony.internal.WorkDecoratorRegistry;
 import io.github.izakyl.folkways.core.combat.api.FireControl;
 import io.github.izakyl.folkways.core.combat.api.StdBallistics;
 import io.github.izakyl.folkways.core.command.RtsIntegration;
+import io.github.izakyl.folkways.core.command.combat.net.CombatNetwork;
 import io.github.izakyl.folkways.core.effect.perk.GlobalPerks;
 import io.github.izakyl.folkways.core.effect.perk.PerkPool;
 import io.github.izakyl.folkways.core.equipment.internal.EquipmentIntegration;
@@ -30,6 +33,7 @@ import io.github.izakyl.folkways.core.front.engine.Enrollments;
 import io.github.izakyl.folkways.core.front.engine.Front;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
 import io.github.izakyl.folkways.core.front.engine.net.ColonyOverviews;
+import io.github.izakyl.folkways.core.front.engine.net.UiPayloads;
 import io.github.izakyl.folkways.core.front.ui.UiRegistrations;
 import io.github.izakyl.folkways.core.inventory.internal.PortHooks;
 import io.github.izakyl.folkways.core.item.api.Goods;
@@ -151,6 +155,11 @@ public final class FolkwaysCoreMod {
         CoreUpgrades.register();
         io.github.izakyl.folkways.core.state.internal.FacilityStateEntries.install();
         BuildPlugin.install(modBus);
+        PlayChannel.listen(modBus, channel -> {
+            CombatNetwork.register(channel);
+            CardNetwork.register(channel);
+            UiPayloads.register(channel);
+        });
         ColonyTopics.install(Facilities::topicPlace);
         ColonyTopics.install(Districts::topicPlace);
         ConfigRenames.registerMerge("folkways_vanilla-server.toml", "folkways_core-server.toml",

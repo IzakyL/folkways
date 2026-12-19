@@ -6,6 +6,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.Event;
 import net.neoforged.bus.api.ICancellableEvent;
+import net.neoforged.neoforge.common.NeoForge;
 
 /** The resident counterpart to Cookery's PlayerEvent; it never impersonates a player. */
 public final class ResidentSickleHarvestEvent extends Event implements ICancellableEvent {
@@ -28,4 +29,8 @@ public final class ResidentSickleHarvestEvent extends Event implements ICancella
     public BlockState getHarvestState() { return state; }
     public boolean isCostDurability() { return costDurability; }
     public void setCostDurability(boolean costDurability) { this.costDurability = costDurability; }
+
+    boolean post() {
+        return NeoForge.EVENT_BUS.post(this).isCanceled();
+    }
 }

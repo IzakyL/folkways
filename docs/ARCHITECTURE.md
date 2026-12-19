@@ -21,6 +21,10 @@ for example to create identifiers, compare item stacks or read food properties. 
 type and convert it on each platform. Neither build reads Java from the other platform or rewrites Java sources.
 Keep saves separate.
 
+Shared play packets define field order and limits with `PacketCodec` and `PacketFields` in `core/base/net`.
+Each platform supplies `NativeFields` for version-specific formats such as text components and NBT.
+`PlayChannel` connects shared handlers to the loader and schedules their work on the game thread.
+
 ## Three foundations
 
 | Layer | Unit | In one line | Packages |

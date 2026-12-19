@@ -2,8 +2,10 @@ package io.github.izakyl.folkways.core;
 
 import io.github.izakyl.folkways.core.base.FolkwaysMixinPlugin;
 import io.github.izakyl.folkways.core.base.Ledger;
+import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.build.BuildPlugin;
 import io.github.izakyl.folkways.core.build.district.Districts;
+import io.github.izakyl.folkways.core.card.net.CardNetwork;
 import io.github.izakyl.folkways.core.colony.api.Cadence;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.ColonyTopics;
@@ -16,6 +18,7 @@ import io.github.izakyl.folkways.core.colony.internal.WorkDecoratorRegistry;
 import io.github.izakyl.folkways.core.combat.api.FireControl;
 import io.github.izakyl.folkways.core.combat.api.StdBallistics;
 import io.github.izakyl.folkways.core.command.RtsIntegration;
+import io.github.izakyl.folkways.core.command.combat.net.CombatNetwork;
 import io.github.izakyl.folkways.core.equipment.internal.EquipmentIntegration;
 import io.github.izakyl.folkways.core.extension.ForgeDeclarations;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
@@ -26,6 +29,7 @@ import io.github.izakyl.folkways.core.forge.ColonyCommands;
 import io.github.izakyl.folkways.core.forge.net.ForgePayloads;
 import io.github.izakyl.folkways.core.front.ForgeFront;
 import io.github.izakyl.folkways.core.front.ForgePanel;
+import io.github.izakyl.folkways.core.front.engine.net.UiPayloads;
 import io.github.izakyl.folkways.core.inventory.internal.PortHooks;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.ItemQuery;
@@ -201,6 +205,11 @@ public final class FolkwaysCoreMod {
         VanillaRecipes.install();
         FacilitySetup.install(bus);
         BuildPlugin.install(bus);
+        PlayChannel.listen(bus, channel -> {
+            CombatNetwork.register(channel);
+            CardNetwork.register(channel);
+            UiPayloads.register(channel);
+        });
         ForgeFront.install(bus);
         ForgePanel.install(bus);
         MinecraftForge.EVENT_BUS.addListener(this::start);

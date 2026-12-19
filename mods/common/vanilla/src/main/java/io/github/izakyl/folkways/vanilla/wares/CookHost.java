@@ -7,7 +7,6 @@ import io.github.izakyl.folkways.core.plan.api.Before;
 import io.github.izakyl.folkways.core.plan.api.Grown;
 import io.github.izakyl.folkways.core.plan.api.Intent;
 import io.github.izakyl.folkways.core.plan.api.Produce;
-import io.github.izakyl.folkways.core.plan.api.RecipeEntries;
 import io.github.izakyl.folkways.core.plan.api.Refinement;
 import io.github.izakyl.folkways.core.plan.api.Workshop;
 import io.github.izakyl.folkways.core.resident.api.RefusalKind;
@@ -299,8 +298,8 @@ final class CookHost implements StationHost {
         private List<Firing> firings(ItemSpec goal) {
             List<Firing> found = new ArrayList<>();
             for (var holder
-                    : recipes.producing((RecipeType<AbstractCookingRecipe>) recipeType, goal)) {
-                AbstractCookingRecipe recipe = RecipeEntries.value(holder);
+                    : RecipeInputs.producing(recipes, (RecipeType<AbstractCookingRecipe>) recipeType, goal)) {
+                AbstractCookingRecipe recipe = holder.value();
                 Optional<Ingredient> ingredient = recipe.getIngredients().stream()
                     .filter(candidate -> !candidate.isEmpty())
                     .findFirst();

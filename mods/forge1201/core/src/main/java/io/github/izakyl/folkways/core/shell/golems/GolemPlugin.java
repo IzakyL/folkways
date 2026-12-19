@@ -5,9 +5,10 @@ import io.github.izakyl.folkways.core.front.api.Registering;
 import io.github.izakyl.folkways.core.shell.golems.domain.GolemContent;
 import io.github.izakyl.folkways.core.shell.golems.resident.GolemKinds;
 import io.github.izakyl.folkways.core.shell.golems.resident.Golems;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 
 public final class GolemPlugin {
 
@@ -25,7 +26,7 @@ public final class GolemPlugin {
             GolemKinds.enroll(event);
         });
         if (FMLEnvironment.dist.isClient()) {
-            modBus.addListener(GolemScene::declare);
+            modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(GolemScene::declare));
         }
     }
 }

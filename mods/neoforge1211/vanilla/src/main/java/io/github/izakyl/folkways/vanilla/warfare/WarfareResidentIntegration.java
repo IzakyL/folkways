@@ -5,9 +5,12 @@ import io.github.izakyl.folkways.core.front.api.Registering;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareAirfields;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareVehicles;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareWeapons;
+import io.github.izakyl.folkways.core.world.api.WorldEvents;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.loading.FMLEnvironment;
-import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 
 public final class WarfareResidentIntegration {
     private WarfareResidentIntegration() {
@@ -15,7 +18,7 @@ public final class WarfareResidentIntegration {
 
     public static void install(IEventBus bus) {
         if (FMLEnvironment.dist.isClient()) {
-            WarfareClient.install();
+            WarfarePoses.install();
         }
         WarfareVehicles.gameplay(new WarfareCrew());
         WarfareAirfields.install(new VehicleAirports());
@@ -23,6 +26,10 @@ public final class WarfareResidentIntegration {
         bus.addListener(Declaring.class, WarfareCrew::declare);
         bus.addListener(Declaring.class, WarfareStations::declare);
         bus.addListener(Registering.class, WarfareStations::enroll);
-        NeoForge.EVENT_BUS.addListener(WarfareStations::left);
+        WorldEvents.onLeave((level, entity) -> WarfareStations.left(entity));
+    }
+
+    static IEnergyStorage energy(ItemStack stack) {
+        return stack.getCapability(Capabilities.EnergyStorage.ITEM);
     }
 }

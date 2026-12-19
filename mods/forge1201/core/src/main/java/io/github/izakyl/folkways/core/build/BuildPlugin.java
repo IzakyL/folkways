@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.build;
 
+import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.build.district.DistrictContent;
 import io.github.izakyl.folkways.core.build.district.DistrictPackets;
 import io.github.izakyl.folkways.core.build.draft.PatternPackets;
@@ -24,7 +25,7 @@ public final class BuildPlugin {
         modBus.addListener(BuildContent::declare);
         modBus.addListener(BuildContent::enroll);
         modBus.addListener(BuildNetwork::registerPayloads);
-        modBus.addListener(DistrictPackets::register);
+        PlayChannel.listen(modBus, DistrictPackets::register);
         PatternPackets.register(modBus);
         DistrictContent.install(modBus);
         ChangeCauses.install();

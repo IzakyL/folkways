@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.supply;
 
+import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.front.api.Delegation;
 import io.github.izakyl.folkways.core.front.api.Enrollment;
@@ -47,7 +48,7 @@ public final class SupplyContent {
         BLOCKS.register(bus);
         ITEMS.register(bus);
         ENTITIES.register(bus);
-        bus.addListener(SupplyNetwork::register);
+        PlayChannel.listen(bus, SupplyNetwork::register);
         bus.addListener(SupplyContent::creativeTab);
         bus.addListener(SupplyContent::declare);
         bus.addListener(SupplyContent::enroll);

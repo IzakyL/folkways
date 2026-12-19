@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.build.district;
 
+import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.front.api.Category;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
 import io.github.izakyl.folkways.core.front.api.ui.RegisteringUi;
@@ -15,7 +16,7 @@ public final class DistrictContent {
     }
 
     public static void install(IEventBus modBus) {
-        modBus.addListener(DistrictPackets::register);
+        PlayChannel.listen(modBus, DistrictPackets::register);
         modBus.addListener(RegisteringUi.class, event -> event.tool(new OverheadTools.Tool(TOOL,
             OverheadTools.BUILD, "folkways.district.tool", ResourceLocation.withDefaultNamespace("filled_map")).in(Category.DISTRICTS)));
     }

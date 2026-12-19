@@ -58,7 +58,8 @@ record WorkshopRecipeSnapshot(Map<String, List<Map<String, Object>>> types, Map<
         Map<String, ItemSpec> items = new LinkedHashMap<>();
         BuiltInRegistries.RECIPE_TYPE.keySet().forEach(id -> types.put(id.toString(), new ArrayList<>()));
         level.getRecipeManager().getRecipes().stream().sorted(Comparator.comparing(RecipeEntries::id))
-            .forEach(holder -> Mechanics.recipe(holder, station, level.registryAccess()).ifPresent(recipe -> {
+            .forEach(holder -> Mechanics.recipe(RecipeEntries.id(holder), RecipeEntries.value(holder),
+                    station, level.registryAccess()).ifPresent(recipe -> {
                 var type = BuiltInRegistries.RECIPE_TYPE.getKey(RecipeEntries.value(holder).getType());
                 if (type != null) {
                     types.get(type.toString()).add(Map.of(

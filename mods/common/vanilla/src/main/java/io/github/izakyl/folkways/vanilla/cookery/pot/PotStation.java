@@ -12,14 +12,15 @@ import io.github.izakyl.folkways.core.plan.api.Intent;
 import io.github.izakyl.folkways.core.plan.api.Produce;
 import io.github.izakyl.folkways.core.plan.api.Refinement;
 import io.github.izakyl.folkways.core.plan.api.Workshop;
-import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.world.api.BlockEntities;
 import io.github.izakyl.folkways.core.world.api.Footing;
+import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryContent;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenBookings;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenPrefab.Appliance;
+import io.github.izakyl.folkways.vanilla.cookery.KitchenRecipes;
 import io.github.izakyl.folkways.vanilla.wares.WaresContent;
 import java.util.ArrayList;
 import java.util.List;
@@ -107,9 +108,9 @@ public final class PotStation implements Appliance {
         }
         List<PotPlan> recipes = new ArrayList<>();
         if (!PotBatch.claimed(pot) && empty(pot)) {
-            level.getRecipeManager().getAllRecipesFor(ModRecipes.POT_RECIPE)
+            KitchenRecipes.all(level, ModRecipes.POT_RECIPE)
                 .forEach(recipe -> PotPlan.of(level, recipe).ifPresent(recipes::add));
-            level.getRecipeManager().getAllRecipesFor(ModRecipes.FLEX_POT_RECIPE)
+            KitchenRecipes.all(level, ModRecipes.FLEX_POT_RECIPE)
                 .forEach(recipe -> PotPlan.of(level, recipe).ifPresent(recipes::add));
         }
         if (!PotBatch.claimed(pot) && empty(pot)) {
