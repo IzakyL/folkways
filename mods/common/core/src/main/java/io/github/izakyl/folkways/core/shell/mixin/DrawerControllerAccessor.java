@@ -1,4 +1,4 @@
-package io.github.izakyl.folkways.core.mixin.accessor;
+package io.github.izakyl.folkways.core.shell.mixin;
 
 import java.util.List;
 import org.spongepowered.asm.mixin.Mixin;

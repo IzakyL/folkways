@@ -1,4 +1,4 @@
-package io.github.izakyl.folkways.core.mixin;
+package io.github.izakyl.folkways.core.shell.mixin;
 
 import io.github.izakyl.folkways.core.resident.api.ResidentKinds;
 import io.wispforest.accessories.api.slot.SlotType;

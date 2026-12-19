@@ -2,8 +2,8 @@ package io.github.izakyl.folkways.core.shell.storage.drawers;
 
 import com.jaquadro.minecraft.storagedrawers.block.tile.BlockEntityController;
 import com.jaquadro.minecraft.storagedrawers.block.tile.BlockEntitySlave;
-import io.github.izakyl.folkways.core.mixin.accessor.DrawerControllerAccessor;
-import io.github.izakyl.folkways.core.mixin.accessor.DrawerSlotAccessor;
+import io.github.izakyl.folkways.core.shell.mixin.DrawerControllerAccessor;
+import io.github.izakyl.folkways.core.shell.mixin.DrawerSlotAccessor;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.entity.BlockEntity;

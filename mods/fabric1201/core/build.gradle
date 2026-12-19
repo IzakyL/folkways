@@ -1,1 +1,12 @@
 apply from: rootProject.file("../loader/fabric/core.gradle")
+
+// Accessories 1.20.1 embeds the serializer used to synchronize resident inventories.
+def catalog = new File(rootProject.repositoryDir, ".blockwright/fabric/1.20.1/mods.json")
+if (catalog.isFile()) {
+    def mods = new groovy.json.JsonSlurper().parse(catalog)
+    if (mods.accessories) {
+        dependencies.add("compileOnly", zipTree(mods.accessories.first()).matching {
+            include "META-INF/jars/endec-*.jar"
+        })
+    }
+}

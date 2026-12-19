@@ -33,6 +33,7 @@ import io.github.izakyl.folkways.core.shell.chiselsandbits.upgrade.CarvingUpgrad
 import io.github.izakyl.folkways.core.shell.cookery.upgrade.CookeryUpgrades;
 import io.github.izakyl.folkways.core.shell.create.upgrade.CreateUpgrades;
 import io.github.izakyl.folkways.core.shell.golems.upgrade.GolemsUpgrades;
+import io.github.izakyl.folkways.core.shell.storage.FabricStorage;
 import io.github.izakyl.folkways.core.shell.warfare.upgrade.FirearmsUpgrades;
 import io.github.izakyl.folkways.core.upgrade.CoreUpgrades;
 import io.github.izakyl.folkways.core.work.internal.LaborIncident;
@@ -72,6 +73,7 @@ public final class FolkwaysCoreMod implements ModInitializer {
         GolemsUpgrades.register();
         CarvingUpgrades.register();
         PortHooks.install();
+        FabricStorage.install();
         CoreBootstrap.installWork();
         CoreBootstrap.installWorld();
         FolkwaysAttachments.register();

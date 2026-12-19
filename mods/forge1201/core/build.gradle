@@ -33,7 +33,7 @@ registerMixins([
     "folkways-core-build.mixins.json",
     "folkways-core-desk.mixins.json",
     "folkways-core-front.mixins.json"
-], ["folkways_core.mixins.json", "folkways-core-network.mixins.json"])
+], ["folkways_core.mixins.json", "folkways-core-network.mixins.json", "folkways-core-storage.mixins.json"])
 
 apply from: "integrations.gradle"
 apply from: "toms.gradle"
