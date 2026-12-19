@@ -11,6 +11,7 @@ ext.platformOverrides = [
     "front/client/GhostBuffers.java",
     "front/client/GhostPasses.java",
     "shell/chiselsandbits/CandBModel.java",
+    "shell/crafting/mixin/Rs2TaskSnapshotMixin.java",
     "item/api/NativeIngredients.java",
     "resident/api/ResidentData.java",
     "world/api/BlockEntityData.java"
