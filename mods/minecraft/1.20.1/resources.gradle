@@ -47,7 +47,7 @@ processResources {
                     .replace('"minecraft:bogged"', '{"id":"minecraft:bogged","required":false}')
             }
         }
-        filesMatching("data/folkways_core/recipe/colony_book.json") {
+        filesMatching(["data/folkways_core/recipe/colony_book.json", "data/folkways_airline/recipe/airport_tower.json"]) {
             filter { String line -> line.replace('"id":', '"item":') }
         }
         filesMatching("data/folkways_core/advancement/recipes/misc/colony_book.json") {

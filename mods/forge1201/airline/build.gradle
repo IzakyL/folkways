@@ -5,10 +5,4 @@ dependencies {
     modCompileOnly "net.createmod.ponder:Ponder-Forge-1.20.1:1.0.92"
 }
 
-processResources {
-    filesMatching("data/folkways_airline/recipe/airport_tower.json") {
-        filter { line -> line.replace('"id":', '"item":') }
-    }
-}
-
 legacyForge.addModdingDependenciesTo sourceSets.test
