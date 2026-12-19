@@ -1,4 +1,10 @@
 {
+  "cookery_millstone": {"ports": [], "paths": ["vanilla/cookery/millstone/", "vanilla/cookery/pot/CookingChainScene.java"]},
+  "cookery_steamer": {"ports": [], "paths": ["vanilla/cookery/steamer/"]},
+  "cookery_tray": {"ports": [], "paths": ["vanilla/cookery/tray/"]},
+  "cookery_teapot": {"ports": [], "paths": ["vanilla/cookery/teapot/"]},
+  "cookery_sickle": {"ports": [], "paths": ["vanilla/cookery/farming/CookerySickle.java", "vanilla/cookery/farming/RiceScene.java"]},
+  "kaleidoscope_orchard": {"ports": [], "paths": ["vanilla/cookery/orchard/"]},
   "cookery_oil_pot": {"ports": [], "paths": ["core/shell/cookery/oil/PlacedOilStore.java"]},
   "chiselsandbits": {"ports": ["fabric1201", "fabric1211", "fabric12111", "neoforge2612"], "paths": ["core/shell/chiselsandbits/", "core/shell/mixin/chiselsandbits/", "vanilla/chiselsandbits/"]},
   "let_it_walk": {"ports": [], "paths": ["core/shell/letitwalk/"]},

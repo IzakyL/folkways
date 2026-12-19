@@ -21,6 +21,10 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** Fabric Cookery 1.0.1 exposes blocks directly and stores a single result on the board. */
 public final class KitchenBindings {
+    public interface Board {
+        ItemStack folkways$currentCutStack();
+    }
+
     private KitchenBindings() {
     }
 
