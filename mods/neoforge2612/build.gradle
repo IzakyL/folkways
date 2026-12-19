@@ -17,6 +17,16 @@ project(":starlarkRuntime") {
 def catalog = new File(repositoryDir, ".blockwright/neoforge/${minecraft_version}/mods.json")
 def modPaths = catalog.isFile() ? new groovy.json.JsonSlurper().parse(catalog) : [:]
 
+ext.integrationRanges = [
+    ae2: "[26.1.15-beta,27)",
+    sophisticatedstorage: "[1.5.142,)",
+    titanium: "[4.0.19,)",
+    modulargolems: "[26.1.2.3]",
+    chiselsandbits: "[26.1.2.79]",
+    refinedstorage: "[3.2.1,4)",
+    diorama: "[0.15.1,0.16)",
+]
+
 configure(platformMods) {
     apply plugin: "java-library"
     apply plugin: "net.neoforged.moddev"

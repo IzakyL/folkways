@@ -41,6 +41,7 @@ versionRange = "[4.7.5,)"
 ordering = "AFTER"
 side = "CLIENT"
 
+<% if (!absent.contains("touhou_little_maid")) { %>
 [[dependencies.${mod_id}]]
 modId = "touhou_little_maid"
 type = "optional"
@@ -48,6 +49,7 @@ reason = "Built-in maids and installed maid model packs become selectable reside
 versionRange = "[1.5,)"
 ordering = "AFTER"
 side = "BOTH"
+<% } %>
 
 
 [[mixins]]
@@ -56,9 +58,12 @@ config = "folkways-vanilla-wares.mixins.json"
 [[mixins]]
 config = "folkways-vanilla-person.mixins.json"
 
+<% if (!absent.contains("astikorcartsredux")) { %>
 [[mixins]]
 config = "folkways-vanilla-carts.mixins.json"
+<% } %>
 
+<% if (!absent.contains("kaleidoscope_cookery")) { %>
 [[mixins]]
 config = "folkways-vanilla-cookery-spit.mixins.json"
 
@@ -67,39 +72,54 @@ config = "folkways-vanilla-cookery-steamer.mixins.json"
 
 [[mixins]]
 config = "folkways-vanilla-cookery-stockpot.mixins.json"
+<% } %>
 
+<% if (!absent.contains("kaleidoscope_tavern")) { %>
 [[mixins]]
 config = "folkways-vanilla-cookery-tavern.mixins.json"
+<% } %>
 
+<% if (!absent.contains("kaleidoscope_cookery")) { %>
 [[mixins]]
 config = "folkways-vanilla-cookery-tray.mixins.json"
 
 [[mixins]]
 config = "folkways-vanilla-cookery.mixins.json"
+<% } %>
 
+<% if (!absent.contains("superbwarfare")) { %>
 [[mixins]]
 config = "folkways-vanilla-warfare.mixins.json"
+<% } %>
 
+<% if (!absent.contains("tacz")) { %>
 [[dependencies.${mod_id}]]
 modId = "tacz"
 type = "optional"
 ordering = "AFTER"
 side = "BOTH"
+<% } %>
 
+<% if (!absent.contains("superbwarfare")) { %>
 [[dependencies.${mod_id}]]
 modId = "superbwarfare"
 type = "optional"
 ordering = "AFTER"
 side = "BOTH"
+<% } %>
 
+<% if (!absent.contains("create")) { %>
 [[dependencies.${mod_id}]]
 modId = "create"
 type = "optional"
 ordering = "AFTER"
 side = "BOTH"
+<% } %>
 
+<% if (!absent.contains("createfirefightingadd")) { %>
 [[dependencies.${mod_id}]]
 modId = "createfirefightingadd"
 type = "optional"
 ordering = "AFTER"
 side = "BOTH"
+<% } %>

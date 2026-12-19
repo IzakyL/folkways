@@ -1,4 +1,11 @@
+def absent = project.absentIntegrations.toSet()
+if (rootProject.platformName == "neoforge2612") {
+    absent.addAll(["ftbteams", "touhou_little_maid", "sable"])
+}
+
 def expanded = [
+    "absent": absent,
+    "ranges": rootProject.findProperty("integrationRanges") ?: [:],
     "mod_id": project.modId,
     "version": project.version,
     "loader_version_range": project.loader_version_range,
@@ -9,12 +16,30 @@ def expanded = [
 ]
 
 if (project.name == "airline") {
-    expanded.airlineIntegrations = rootProject.platformName == "neoforge1211"
+    expanded.airlineIntegrations = !absent.contains("create") && !absent.contains("sable")
 }
 
 processResources {
     inputs.properties expanded
     filesMatching("META-INF/neoforge.mods.toml") {
         expand(expanded)
+    }
+}
+
+// The shared optional list also contains mixins implemented only on some targets.
+if (project.name == "core" && !absent.isEmpty()) {
+    processResources {
+        doLast {
+            def config = new File(destinationDir, "folkways-core-optional.mixins.json")
+            def json = new groovy.json.JsonSlurper().parse(config, "UTF-8")
+            [json.mixins, json.client].each { mixins ->
+                mixins.removeAll { name ->
+                    (absent.contains("sable") && name == "SableAssemblyMixin") ||
+                        (absent.contains("accessories") && name.startsWith("Accessories")) ||
+                        (absent.contains("epicfight") && name.startsWith("epicfight."))
+                }
+            }
+            config.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(json)) + "\n", "UTF-8")
+        }
     }
 }
