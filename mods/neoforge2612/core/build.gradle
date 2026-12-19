@@ -24,6 +24,7 @@ dependencies {
     api(ldlib) { transitive = false }
     ldlibBundle(ldlib) { transitive = false }
     api files(taffy.map { it.outputs.files.asFileTree.matching { include "**/*.jar" } })
+    jarJar(api("net.createmod.catnip:catnip-neoforge:${project.ponder_version}")) { transitive = false }
     jarJar(api("net.createmod.ponder:ponder-neoforge:${project.ponder_version}")) { transitive = false }
     jarJar(api("dev.engine-room.flywheel:flywheel-neoforge:${project.flywheel_version}")) { transitive = false }
 }
