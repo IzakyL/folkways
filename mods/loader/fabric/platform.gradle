@@ -107,7 +107,7 @@ configure(platformMods) { mod ->
             expand metadata
         }
         // Loom also parses the input descriptors, so keep them valid before expansion.
-        if (mod.name == "core") {
+        if (mod.name in ["core", "vanilla"]) {
             def missing = mod.absentIntegrations
             inputs.property("missingIntegrations", missing.sort())
             if ("kaleidoscope_cookery" in missing) exclude "folkways_core.cookery.mixins.json"
@@ -118,6 +118,14 @@ configure(platformMods) { mod ->
                     def descriptor = new groovy.json.JsonSlurper().parse(file, "UTF-8")
                     configure(descriptor)
                     file.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(descriptor)) + "\n", "UTF-8")
+                }
+                if (mod.name == "vanilla") {
+                    if (!missing.contains("chiselsandbits")) {
+                        update("fabric.mod.json") {
+                            it.entrypoints.folkways.add("io.github.izakyl.folkways.vanilla.chiselsandbits.CandBPatterns::install")
+                        }
+                    }
+                    return
                 }
                 if (!modern) {
                     update("folkways-world-fabric.mixins.json") {
@@ -150,6 +158,7 @@ configure(platformMods) { mod ->
                         it.mixins.add("folkways_core.cookery.mixins.json")
                         hooks.add("${shell}.cookery.FabricCookery")
                     }
+                    if (!modern) it.mixins.add("folkways-network-fabric.mixins.json")
                     if (!missing.contains("ae2")) hooks.add("${shell}.ae2.FabricNetworks")
                     if (!missing.contains("refinedstorage")) hooks.add("${shell}.rs2.FabricNetworks")
                     if (mod.minecraft_version == "1.20.1") {

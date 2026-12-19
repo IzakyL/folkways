@@ -19,7 +19,7 @@
   "emi": {"ports": ["fabric1201", "fabric1211"], "paths": ["core/front/client/FolkwaysEmiPlugin.java"]},
   "kaleidoscope_cookery": {"ports": ["fabric1201", "fabric1211"], "paths": ["core/shell/cookery/", "vanilla/cookery/"]},
   "ae2": {"ports": ["fabric1201", "neoforge2612"], "paths": ["core/shell/ae2/", "core/shell/crafting/mixin/Ae2CommissionMixin.java", "core/shell/crafting/mixin/Ae2TerminalScreenMixin.java"]},
-  "refinedstorage": {"ports": ["fabric1211", "neoforge2612"], "paths": ["core/shell/rs2/"]},
+  "refinedstorage": {"ports": ["fabric1211", "neoforge2612"], "paths": ["core/shell/rs2/", "core/shell/crafting/mixin/Rs2", "core/shell/mixin/Rs2"]},
   "sophisticatedstorage": {"ports": ["fabric1201", "fabric1211", "neoforge2612"], "paths": ["core/shell/storage/sophisticated/"]},
   "colossalchests": {"ports": ["fabric1211", "fabric12111", "neoforge2612"], "paths": ["core/shell/colossalchests/"]},
   "storagedrawers": {"ports": ["fabric1201", "fabric1211", "fabric12111", "neoforge2612"], "paths": ["core/shell/storage/drawers/"]}
