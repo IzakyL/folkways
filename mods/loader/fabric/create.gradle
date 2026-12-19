@@ -1,0 +1,10 @@
+// Fabric Loader supplies these nested mods at runtime. Loom needs their
+// individual jars on modCompileOnly to remap their Minecraft references.
+dependencies {
+    modCompileOnly project.createBundle
+    modCompileOnly zipTree(project.createBundle.singleFile).matching {
+        include "META-INF/jars/Ponder-Fabric-*.jar",
+            "META-INF/jars/flywheel-fabric-*.jar",
+            "META-INF/jars/Registrate-*.jar"
+    }
+}
