@@ -1,15 +1,13 @@
 package io.github.izakyl.folkways.assistant.client;
 
 import io.github.izakyl.folkways.assistant.AssistantMod;
-import io.github.izakyl.folkways.core.front.api.ui.DeskLaunchers;
-import net.minecraft.client.Minecraft;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 @EventBusSubscriber(modid = AssistantMod.ID, value = Dist.CLIENT)
 public final class AssistantEvents {
@@ -45,20 +43,11 @@ public final class AssistantEvents {
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
-        while (AssistantClient.OPEN.consumeClick()) {
-            if (Minecraft.getInstance().player != null) {
-                DeskLaunchers.open(AssistantClient.LAUNCHER);
-            }
-        }
-        AssistantSession.current().tick(Minecraft.getInstance());
-        AssistantPanel.checkScreen();
+        AssistantClient.tick();
     }
 
     @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
-        AssistantPanel.close();
-        AssistantSession.disconnect();
-        PendingMarks.clear();
-        ToolProxy.disconnect();
+        AssistantClient.logout();
     }
 }

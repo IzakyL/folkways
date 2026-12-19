@@ -87,7 +87,7 @@ public final class ElevatorOutlines {
         // Create supplies its floor list to tracking clients. Newly tracked contraptions may not have it yet;
         // in that case read loaded contacts in this column without requiring an interaction with its controls.
         for (var floor : lift.namesList) {
-            int y = io.github.izakyl.folkways.core.shell.create.ForgeCreateData.first(floor);
+            int y = floor.getFirst();
             if (!lift.isTargetUnreachable(y)) {
                 bottom = Math.min(bottom, y);
                 top = Math.max(top, y);

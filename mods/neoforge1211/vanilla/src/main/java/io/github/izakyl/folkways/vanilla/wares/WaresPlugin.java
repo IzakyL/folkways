@@ -11,6 +11,7 @@ import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 
 public final class WaresPlugin {
@@ -29,7 +30,7 @@ public final class WaresPlugin {
         modBus.addListener(Registering.class, WaresContent::enroll);
         modBus.addListener(RegisteringUi.class, event -> event.outline(WaresPlugin::otherHalf));
         if (FMLEnvironment.dist.isClient()) {
-            modBus.addListener(WorkshopScene::declare);
+            modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(WorkshopScene::declare));
         }
     }
 

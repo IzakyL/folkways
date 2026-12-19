@@ -7,6 +7,7 @@ import io.github.izakyl.folkways.core.build.district.Districts;
 import io.github.izakyl.folkways.core.colony.api.Cadence;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.ColonyTopics;
+import io.github.izakyl.folkways.core.colony.charter.Invitations;
 import io.github.izakyl.folkways.core.colony.internal.ColonyLookup;
 import io.github.izakyl.folkways.core.colony.internal.ColonyMemberWrites;
 import io.github.izakyl.folkways.core.colony.internal.ColonyRegistry;
@@ -33,6 +34,7 @@ import io.github.izakyl.folkways.core.plan.api.WorkshopRecipes;
 import io.github.izakyl.folkways.core.plan.internal.Refinements;
 import io.github.izakyl.folkways.core.resident.internal.FolkwaysAttachments;
 import io.github.izakyl.folkways.core.resident.internal.TaskToolLoans;
+import io.github.izakyl.folkways.core.runtime.DebugHistory;
 import io.github.izakyl.folkways.core.runtime.Labor;
 import io.github.izakyl.folkways.core.runtime.RecentErrors;
 import io.github.izakyl.folkways.core.shell.accessories.AccessoriesIntegration;
@@ -78,7 +80,7 @@ import io.github.izakyl.folkways.core.work.api.Seating;
 import io.github.izakyl.folkways.core.work.internal.KitRuleRegistry;
 import io.github.izakyl.folkways.core.work.internal.PickUp;
 import io.github.izakyl.folkways.core.world.api.BlockWatch;
-import io.github.izakyl.folkways.core.world.api.Fields;
+import io.github.izakyl.folkways.core.world.api.FieldSpawnEvents;
 import io.github.izakyl.folkways.core.world.api.HousingRooms;
 import io.github.izakyl.folkways.core.world.api.Structures;
 import io.github.izakyl.folkways.core.world.internal.LocalGrounds;
@@ -86,7 +88,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TagsUpdatedEvent;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStartingEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
@@ -203,10 +207,17 @@ public final class FolkwaysCoreMod {
         MinecraftForge.EVENT_BUS.addListener(this::stopping);
         MinecraftForge.EVENT_BUS.addListener(this::stopped);
         MinecraftForge.EVENT_BUS.addListener(this::login);
-        MinecraftForge.EVENT_BUS.addListener(labor::onServerTick);
-        MinecraftForge.EVENT_BUS.addListener(Fields::positionCheck);
-        MinecraftForge.EVENT_BUS.addListener(Fields::unload);
-        MinecraftForge.EVENT_BUS.addListener(Fields::unloadChunk);
+        MinecraftForge.EVENT_BUS.addListener(DebugHistory::incident);
+        MinecraftForge.EVENT_BUS.addListener((RegisterCommandsEvent event) ->
+            Invitations.registerCommands(event.getDispatcher()));
+        MinecraftForge.EVENT_BUS.addListener((TickEvent.ServerTickEvent event) -> {
+            if (event.phase == TickEvent.Phase.END) {
+                labor.onServerTick(event.getServer());
+            }
+        });
+        MinecraftForge.EVENT_BUS.addListener(FieldSpawnEvents::positionCheck);
+        MinecraftForge.EVENT_BUS.addListener(FieldSpawnEvents::unload);
+        MinecraftForge.EVENT_BUS.addListener(FieldSpawnEvents::unloadChunk);
         MinecraftForge.EVENT_BUS.addListener((net.minecraftforge.event.level.LevelEvent.Unload event) ->
             HousingRooms.unload(event.getLevel()));
         MinecraftForge.EVENT_BUS.addListener(ColonyCommands::register);

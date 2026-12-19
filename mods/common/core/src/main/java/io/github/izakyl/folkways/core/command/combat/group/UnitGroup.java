@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.command.combat.group;
 
+import io.github.izakyl.folkways.core.combat.api.FormationTerrain;
 import io.github.izakyl.folkways.core.combat.api.WeaponRules;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.command.combat.command.ResidentCommands;

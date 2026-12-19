@@ -4,19 +4,36 @@ import io.github.izakyl.folkways.vanilla.person.mixin.ProjectileWeaponInvoker;
 import java.util.List;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.item.component.ChargedProjectiles;
+import net.neoforged.neoforge.common.Tags;
 
 final class NativeProjectiles {
+    static final TagKey<Item> MELEE = Tags.Items.MELEE_WEAPON_TOOLS;
     static final float CROSSBOW_POWER = CrossbowItem.MOB_ARROW_POWER;
 
     private NativeProjectiles() {
+    }
+
+    static boolean accepts(ProjectileWeaponItem item, ItemStack weapon, ItemStack ammunition) {
+        return item.getAllSupportedProjectiles(weapon).test(ammunition);
+    }
+
+    static int chargeDuration(ItemStack weapon, Mob body) {
+        return CrossbowItem.getChargeDuration(weapon, body);
+    }
+
+    static void release(ItemStack weapon, Mob body, int elapsed) {
+        weapon.releaseUsing(body.level(), body, weapon.getUseDuration(body) - elapsed);
     }
 
     static boolean firework(ItemStack weapon) {

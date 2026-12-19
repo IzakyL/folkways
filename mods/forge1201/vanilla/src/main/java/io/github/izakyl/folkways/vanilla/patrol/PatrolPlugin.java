@@ -1,16 +1,13 @@
 package io.github.izakyl.folkways.vanilla.patrol;
 
 import io.github.izakyl.folkways.core.combat.api.Combatant;
+import io.github.izakyl.folkways.core.combat.api.LoadoutRegistry;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentSuppliers;
 import io.github.izakyl.folkways.core.equipment.api.Mannequins;
-import io.github.izakyl.folkways.core.extension.api.Declaring;
-import io.github.izakyl.folkways.core.front.api.Registering;
 import io.github.izakyl.folkways.vanilla.combat.VanillaCombatant;
-import io.github.izakyl.folkways.core.combat.api.LoadoutRegistry;
-import io.github.izakyl.folkways.vanilla.combat.weapon.ResidentWeapons;
 import io.github.izakyl.folkways.vanilla.combat.weapon.MountGear;
 import io.github.izakyl.folkways.vanilla.combat.weapon.PatrolGear;
-import io.github.izakyl.folkways.vanilla.combat.weapon.ResidentMounts;
+import io.github.izakyl.folkways.vanilla.combat.weapon.ResidentWeapons;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import io.github.izakyl.folkways.vanilla.person.look.ResidentLook;
@@ -18,8 +15,8 @@ import io.github.izakyl.folkways.vanilla.person.look.ResidentLooks;
 import java.util.Comparator;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.eventbus.api.IEventBus;
 
 public final class PatrolPlugin {
 
@@ -39,8 +36,8 @@ public final class PatrolPlugin {
         modBus.addListener(PatrolContent::enroll);
         MinecraftForge.EVENT_BUS.register(Wards.class);
         MinecraftForge.EVENT_BUS.register(PatrolCombat.class);
-        MinecraftForge.EVENT_BUS.addListener(ResidentMounts::died);
-        MinecraftForge.EVENT_BUS.addListener(ResidentMounts::removed);
+        MinecraftForge.EVENT_BUS.addListener(MountGear::died);
+        MinecraftForge.EVENT_BUS.addListener(MountGear::removed);
     }
 
     // The equipment page's figure: a resident wearing the pool's first skin, the same one every time it opens.

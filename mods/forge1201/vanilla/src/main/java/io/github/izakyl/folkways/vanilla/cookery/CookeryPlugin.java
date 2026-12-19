@@ -1,12 +1,20 @@
 package io.github.izakyl.folkways.vanilla.cookery;
 
-import io.github.izakyl.folkways.core.extension.api.Declaring;
-import io.github.izakyl.folkways.core.front.api.Registering;
 import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
+import java.util.function.BiConsumer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 public final class CookeryPlugin {
     private CookeryPlugin() {
+    }
+
+    public static void onJoin(BiConsumer<Entity, Level> listener) {
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
+            (EntityJoinLevelEvent event) -> listener.accept(event.getEntity(), event.getLevel()));
     }
 
     public static void install(IEventBus modBus) {
@@ -14,10 +22,9 @@ public final class CookeryPlugin {
             io.github.izakyl.folkways.vanilla.cookery.tavern.TavernCounters.register(modBus);
         }
         if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
-            modBus.addListener(CookeryScenes::declare);
+            modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(CookeryScenes::declare));
         }
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
-            io.github.izakyl.folkways.vanilla.cookery.millstone.MillstoneDrive::joined);
+        onJoin(io.github.izakyl.folkways.vanilla.cookery.millstone.MillstoneDrive::joined);
         modBus.addListener(CookeryContent::declare);
         modBus.addListener((io.github.izakyl.folkways.core.extension.api.Relating event) ->
             event.defaultParticipation(io.github.izakyl.folkways.vanilla.person.PersonBody.ID,

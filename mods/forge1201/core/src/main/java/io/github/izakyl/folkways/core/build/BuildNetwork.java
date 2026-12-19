@@ -1,27 +1,32 @@
 package io.github.izakyl.folkways.core.build;
 
-import io.github.izakyl.folkways.core.build.district.DistrictPackets;
-import java.io.DataInputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.util.zip.GZIPInputStream;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtAccounter;
-import net.minecraft.nbt.NbtIo;
-import net.minecraftforge.eventbus.api.IEventBus;
+import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.base.Packets;
+import io.github.izakyl.folkways.core.forge.net.RegisterPayloadHandlersEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 
 public final class BuildNetwork {
+
     private BuildNetwork() {
     }
 
-    public static void register(IEventBus bus) {
-        bus.addListener(BuildPackets::registerPayloads);
-        bus.addListener(DistrictPackets::register);
+    public static void registerPayloads(RegisterPayloadHandlersEvent event) {
+        event.registrar(FolkwaysCoreMod.NETWORK_VERSION)
+            .playToServer(EditBlueprintPacket.TYPE, EditBlueprintPacket.STREAM_CODEC,
+                Packets.asPlayer(BuildPackets::handleEdit))
+            .playToServer(CaptureBlueprintPacket.TYPE, CaptureBlueprintPacket.STREAM_CODEC,
+                Packets.asPlayer(BuildPackets::handleCapture))
+            .playToServer(BlueprintChunkPacket.TYPE, BlueprintChunkPacket.STREAM_CODEC,
+                Packets.asPlayer(BuildPackets::handleChunk))
+            .playToServer(UploadBlueprintPacket.TYPE, UploadBlueprintPacket.STREAM_CODEC,
+                Packets.asPlayer(BuildPackets::handleUpload))
+            .playToServer(PlaceBlueprintPacket.TYPE, PlaceBlueprintPacket.STREAM_CODEC,
+                Packets.asPlayer(BuildPackets::handlePlace))
+            .playToServer(CommissionPacket.TYPE, CommissionPacket.STREAM_CODEC,
+                Packets.asPlayer(BuildPackets::handleCommission));
     }
 
-    static CompoundTag readCompressed(InputStream input, NbtAccounter limit) throws IOException {
-        try (var bytes = new DataInputStream(new GZIPInputStream(input))) {
-            return NbtIo.read(bytes, limit);
-        }
+    public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        BlueprintUploads.forget(event.getEntity().getUUID());
     }
 }

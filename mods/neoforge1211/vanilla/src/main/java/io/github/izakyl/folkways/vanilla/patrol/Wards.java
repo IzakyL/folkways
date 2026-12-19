@@ -1,7 +1,8 @@
 package io.github.izakyl.folkways.vanilla.patrol;
 
-import io.github.izakyl.folkways.core.world.api.WorldSpaces;
+import io.github.izakyl.folkways.core.world.api.FieldSpawnEvents;
 import io.github.izakyl.folkways.core.world.api.Fields;
+import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import java.util.ArrayList;
 import java.util.List;
@@ -139,7 +140,7 @@ public final class Wards {
     }
 
     public static void positionCheck(MobSpawnEvent.PositionCheck event) {
-        Fields.positionCheck(event);
+        FieldSpawnEvents.positionCheck(event);
     }
 
     @SubscribeEvent

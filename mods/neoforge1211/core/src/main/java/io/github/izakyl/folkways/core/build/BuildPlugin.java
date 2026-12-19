@@ -1,22 +1,24 @@
 package io.github.izakyl.folkways.core.build;
 
-import io.github.izakyl.folkways.core.build.draft.PatternPackets;
 import io.github.izakyl.folkways.core.build.district.DistrictContent;
 import io.github.izakyl.folkways.core.build.district.DistrictKinds;
+import io.github.izakyl.folkways.core.build.draft.PatternPackets;
 import io.github.izakyl.folkways.core.build.draft.Patterns;
 import io.github.izakyl.folkways.core.build.draft.Templates;
 import io.github.izakyl.folkways.core.build.draft.client.DraftOffer;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.front.api.Registering;
 import io.github.izakyl.folkways.core.library.Shelves;
-import io.github.izakyl.folkways.core.world.api.RoomUses;
 import io.github.izakyl.folkways.core.world.api.ChangeCauses;
+import io.github.izakyl.folkways.core.world.api.RoomUses;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 public final class BuildPlugin {
 
@@ -27,7 +29,7 @@ public final class BuildPlugin {
         Shelves.register(Patterns.SHELF, Templates.SHELF, Templates.BLUEPRINTS, DistrictKinds.SHELF);
         modBus.addListener(Declaring.class, BuildContent::declare);
         modBus.addListener(Registering.class, BuildContent::enroll);
-        modBus.addListener(BuildPackets::registerPayloads);
+        modBus.addListener(BuildNetwork::registerPayloads);
         modBus.addListener(PatternPackets::registerPayloads);
         DistrictContent.install(modBus);
         ChangeCauses.install();
@@ -41,12 +43,14 @@ public final class BuildPlugin {
             event.addListener((ResourceManagerReloadListener) resources -> LocalMinerals.clearProfiles()));
         NeoForge.EVENT_BUS.addListener(PatternPackets::onPlayerLoggedIn);
         NeoForge.EVENT_BUS.addListener(PatternPackets::tick);
-        NeoForge.EVENT_BUS.addListener(BuildPackets::onPlayerLoggedOut);
+        NeoForge.EVENT_BUS.addListener(BuildNetwork::onPlayerLoggedOut);
+        NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> CreativePrinting.tick(event.getServer()));
+        NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> CreativePrinting.stopped(event.getServer()));
         if (FMLEnvironment.dist.isClient()) {
-            modBus.addListener(DraftOffer::register);
-            modBus.addListener(BlueprintCaptureOffer::register);
+            modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(DraftOffer::register));
+            modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(BlueprintCaptureOffer::register));
             modBus.addListener(FMLClientSetupEvent.class, event -> event.enqueueWork(HeldBlueprints::install));
-            modBus.addListener(BuildScene::declare);
+            modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(BuildScene::declare));
         }
     }
 }

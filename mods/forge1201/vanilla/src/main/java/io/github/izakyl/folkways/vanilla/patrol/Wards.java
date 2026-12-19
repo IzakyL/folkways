@@ -1,7 +1,8 @@
 package io.github.izakyl.folkways.vanilla.patrol;
 
-import io.github.izakyl.folkways.core.world.api.WorldSpaces;
+import io.github.izakyl.folkways.core.world.api.FieldSpawnEvents;
 import io.github.izakyl.folkways.core.world.api.Fields;
+import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import java.util.ArrayList;
 import java.util.List;
@@ -12,10 +13,10 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.event.TickEvent.LevelTickEvent;
 import net.minecraftforge.event.entity.living.MobSpawnEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
-import net.minecraftforge.event.TickEvent.LevelTickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 // Where patrollers have lately stood watch, and until when. Monsters that would spawn of their own
 // accord within a ward's reach do not; spawners, eggs and summons are left alone. Wards are not saved:
@@ -139,7 +140,7 @@ public final class Wards {
     }
 
     public static void positionCheck(MobSpawnEvent.PositionCheck event) {
-        Fields.positionCheck(event);
+        FieldSpawnEvents.positionCheck(event);
     }
 
     @SubscribeEvent

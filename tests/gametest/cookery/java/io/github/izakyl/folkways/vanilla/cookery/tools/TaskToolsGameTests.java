@@ -118,7 +118,7 @@ public final class TaskToolsGameTests {
             loaded.load(saved);
             boolean rejected = false;
             try {
-                LoanClothing.joined(new net.neoforged.neoforge.event.entity.EntityJoinLevelEvent(loaded, rig.level));
+                LoanClothing.joined(loaded, rig.level);
             } catch (IllegalArgumentException expected) {
                 rejected = true;
             }

@@ -3,11 +3,11 @@ package io.github.izakyl.folkways.core.shell.warfare;
 import com.atsuishio.superbwarfare.entity.vehicle.MortarEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.colony.api.Visibility;
 import io.github.izakyl.folkways.core.combat.api.LandingSites;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.facility.api.Controls;
-import io.github.izakyl.folkways.core.colony.api.Visibility;
 import io.github.izakyl.folkways.core.facility.api.Ports;
 import io.github.izakyl.folkways.core.facility.api.RoutineCards;
 import io.github.izakyl.folkways.core.facility.api.RuntimeFacilities;
@@ -25,9 +25,13 @@ import java.util.Optional;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.common.MinecraftForge;
-
+import net.minecraftforge.event.TickEvent.LevelTickEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
+import net.minecraftforge.event.level.LevelEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
 
 public final class WarfareIntegration {
     private WarfareIntegration() {
@@ -56,12 +60,18 @@ public final class WarfareIntegration {
             return found;
         });
         Seating.register(WarfareSeating.ID, Seating.SPECIFIC, new WarfareSeating());
-        MinecraftForge.EVENT_BUS.addListener(VehicleCatapults::tick);
-        MinecraftForge.EVENT_BUS.addListener(VehicleCatapults::unload);
+        MinecraftForge.EVENT_BUS.addListener((LevelTickEvent event) -> {
+            if (event.phase == TickEvent.Phase.END) {
+                VehicleCatapults.tick(event.level);
+            }
+        });
+        MinecraftForge.EVENT_BUS.addListener((LevelEvent.Unload event) -> VehicleCatapults.unload(event.getLevel()));
 
-        MinecraftForge.EVENT_BUS.addListener(WarfareVehicles::left);
+        MinecraftForge.EVENT_BUS.addListener((EntityLeaveLevelEvent event) ->
+            WarfareVehicles.left(event.getLevel(), event.getEntity()));
 
-        MinecraftForge.EVENT_BUS.addListener(WarfareExplosions::joined);
+        MinecraftForge.EVENT_BUS.addListener((EntityJoinLevelEvent event) ->
+            WarfareExplosions.joined(event.getLevel(), event.getEntity()));
     }
     private static Optional<RuntimeFacilities.RuntimeFacility> facility(Colony colony, Entity entity) {
         if (!(entity instanceof VehicleEntity vehicle) || vehicle.isWreck() || vehicle.getLocked()

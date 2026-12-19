@@ -3,8 +3,8 @@ package io.github.izakyl.folkways.core.build.draft;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.build.BlueprintShelf;
 import io.github.izakyl.folkways.core.build.district.DistrictKinds;
-import io.github.izakyl.folkways.core.library.LibraryCommand;
 import io.github.izakyl.folkways.core.front.api.Books;
+import io.github.izakyl.folkways.core.library.LibraryCommand;
 import io.github.izakyl.folkways.core.library.LooseFolder;
 import io.github.izakyl.folkways.core.library.Shelves;
 import io.netty.util.AttributeKey;
@@ -19,6 +19,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.AddReloadListenerEvent;
+import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
@@ -42,7 +43,7 @@ public final class PatternPackets {
     public static void register(IEventBus bus) {
         Shelves.register(Patterns.SHELF, Templates.SHELF, Templates.BLUEPRINTS, DistrictKinds.SHELF);
         bus.addListener(LooseFolder::addPackFinder);
-        MinecraftForge.EVENT_BUS.addListener(LibraryCommand::registerCommands);
+        MinecraftForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> LibraryCommand.registerCommands(event.getDispatcher()));
         MinecraftForge.EVENT_BUS.addListener(PatternPackets::reload);
         MinecraftForge.EVENT_BUS.addListener(PatternPackets::loggedIn);
         MinecraftForge.EVENT_BUS.addListener(PatternPackets::tick);

@@ -54,7 +54,7 @@ public final class RailPlugin {
         modBus.addListener(Registering.class, RailContent::enroll);
         modBus.addListener(FMLClientSetupEvent.class, event -> event.enqueueWork(RailHighlight::install));
         if (FMLEnvironment.dist.isClient()) {
-            modBus.addListener(RailScene::declare);
+            modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(RailScene::declare));
         }
     }
 }

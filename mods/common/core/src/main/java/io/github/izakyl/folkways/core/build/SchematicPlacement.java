@@ -8,6 +8,7 @@ import io.github.izakyl.folkways.core.work.api.Need;
 import io.github.izakyl.folkways.core.work.api.SchematicPrinter;
 import io.github.izakyl.folkways.core.work.api.StructureCompat;
 import io.github.izakyl.folkways.core.work.api.UnloadedBlock;
+import io.github.izakyl.folkways.core.world.api.BlockEntityData;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -80,7 +81,7 @@ public final class SchematicPlacement {
                     rules.turn(entity, turn.mirror(), turn.rotation());
                 }
                 CompoundTag saved = StructureCompat.of(read).map(handler -> handler.capture(entity))
-                    .orElseGet(() -> SchematicData.save(level, entity));
+                    .orElseGet(() -> BlockEntityData.save(level.registryAccess(), entity));
                 data.put(pos, BlockData.of(StructureCompat.tagged(read, saved).tag()));
             }
         }
@@ -234,7 +235,7 @@ public final class SchematicPlacement {
         }
         BlockEntity fresh = BlockData.EMPTY.entity(level, pos, state);
         if (fresh != null && prepared != null) {
-            SchematicData.load(level, fresh, prepared);
+            BlockEntityData.load(level.registryAccess(), fresh, prepared);
         }
         return fresh;
     }

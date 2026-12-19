@@ -12,6 +12,7 @@ import io.github.izakyl.folkways.vanilla.person.walk.ResidentNodeEvaluator;
 import java.util.List;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
@@ -27,7 +28,7 @@ public final class ElevatorPlugin {
     public static void install(IEventBus modBus) {
         CabinMovement.install(CabinMovement.navigation(ResidentNodeEvaluator::new));
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
-            modBus.addListener(ElevatorScene::declare);
+            modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(ElevatorScene::declare));
             NeoForge.EVENT_BUS.addListener(ElevatorOutlines::render);
         }
         modBus.addListener(Declaring.class, event -> {

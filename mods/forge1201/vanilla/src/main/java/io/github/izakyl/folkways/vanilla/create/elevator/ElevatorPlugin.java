@@ -11,9 +11,10 @@ import io.github.izakyl.folkways.core.shell.create.elevator.ElevatorOutlines;
 import io.github.izakyl.folkways.vanilla.person.walk.ResidentNodeEvaluator;
 import java.util.List;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 public final class ElevatorPlugin {
 
@@ -27,7 +28,7 @@ public final class ElevatorPlugin {
     public static void install(IEventBus modBus) {
         CabinMovement.install(CabinMovement.navigation(ResidentNodeEvaluator::new));
         if (net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
-            modBus.addListener(ElevatorScene::declare);
+            modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(ElevatorScene::declare));
             MinecraftForge.EVENT_BUS.addListener(ElevatorOutlines::render);
         }
         modBus.addListener((Declaring event) -> {

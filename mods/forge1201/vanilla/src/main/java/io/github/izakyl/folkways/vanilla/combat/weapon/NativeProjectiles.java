@@ -17,6 +17,7 @@ import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 
@@ -26,6 +27,18 @@ public final class NativeProjectiles {
     static final float CROSSBOW_POWER = 1.6F;
 
     private NativeProjectiles() {
+    }
+
+    static boolean accepts(ProjectileWeaponItem item, ItemStack weapon, ItemStack ammunition) {
+        return item.getAllSupportedProjectiles().test(ammunition);
+    }
+
+    static int chargeDuration(ItemStack weapon, Mob body) {
+        return CrossbowItem.getChargeDuration(weapon);
+    }
+
+    static void release(ItemStack weapon, Mob body, int elapsed) {
+        weapon.releaseUsing(body.level(), body, weapon.getUseDuration() - elapsed);
     }
 
     static boolean firework(ItemStack weapon) {
@@ -71,6 +84,7 @@ public final class NativeProjectiles {
     }
 
     static void crossbow(ServerLevel level, Mob body, ItemStack weapon, LivingEntity target) {
+        NativeWeaponAttack.aim(body, target);
         CrossbowItem.performShooting(level, body, InteractionHand.MAIN_HAND, weapon, CROSSBOW_POWER, 1);
         CrossbowItem.setCharged(weapon, false);
     }

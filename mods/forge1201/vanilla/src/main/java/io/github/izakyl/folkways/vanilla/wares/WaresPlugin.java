@@ -1,7 +1,5 @@
 package io.github.izakyl.folkways.vanilla.wares;
 
-import io.github.izakyl.folkways.core.extension.api.Declaring;
-import io.github.izakyl.folkways.core.front.api.Registering;
 import io.github.izakyl.folkways.core.front.api.ui.RegisteringUi;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -11,6 +9,7 @@ import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 
 public final class WaresPlugin {
@@ -29,7 +28,7 @@ public final class WaresPlugin {
         modBus.addListener(WaresContent::enroll);
         modBus.addListener((RegisteringUi event) -> event.outline(WaresPlugin::otherHalf));
         if (FMLEnvironment.dist.isClient()) {
-            modBus.addListener(WorkshopScene::declare);
+            modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(WorkshopScene::declare));
         }
     }
 

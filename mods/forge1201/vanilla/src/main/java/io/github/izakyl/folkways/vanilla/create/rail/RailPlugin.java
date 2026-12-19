@@ -2,8 +2,6 @@ package io.github.izakyl.folkways.vanilla.create.rail;
 
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import io.github.izakyl.folkways.core.colony.api.Colony;
-import io.github.izakyl.folkways.core.extension.api.Declaring;
-import io.github.izakyl.folkways.core.front.api.Registering;
 import io.github.izakyl.folkways.core.shell.create.rail.RailOperations;
 import io.github.izakyl.folkways.core.shell.create.rail.domain.TransitSnapshot;
 import io.github.izakyl.folkways.vanilla.create.rail.domain.ConductorSeat;
@@ -54,7 +52,7 @@ public final class RailPlugin {
         modBus.addListener(RailContent::enroll);
         modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(RailHighlight::install));
         if (FMLEnvironment.dist.isClient()) {
-            modBus.addListener(RailScene::declare);
+            modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(RailScene::declare));
         }
     }
 }

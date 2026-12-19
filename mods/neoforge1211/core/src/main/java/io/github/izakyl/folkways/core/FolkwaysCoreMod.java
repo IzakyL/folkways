@@ -1,38 +1,33 @@
 package io.github.izakyl.folkways.core;
 
-import io.github.izakyl.folkways.core.world.api.BlockWatch;
-import io.github.izakyl.folkways.core.world.api.Fields;
-import io.github.izakyl.folkways.core.world.api.HousingRooms;
-import io.github.izakyl.folkways.core.build.BuildPlugin;
-import io.github.izakyl.folkways.core.build.district.Districts;
-import io.github.izakyl.folkways.core.combat.api.FireControl;
-import io.github.izakyl.folkways.core.combat.api.StdBallistics;
-import io.github.izakyl.folkways.core.shell.create.CreateIntegration;
-import io.github.izakyl.folkways.core.shell.create.firefighting.ResidentSprayPacket;
-import io.github.izakyl.folkways.core.shell.create.upgrade.CreateUpgrades;
-
 import io.github.izakyl.folkways.core.base.FolkwaysMixinPlugin;
 import io.github.izakyl.folkways.core.base.Ledger;
 import io.github.izakyl.folkways.core.base.persist.upgrade.ConfigRenames;
 import io.github.izakyl.folkways.core.base.persist.upgrade.Upgrades;
+import io.github.izakyl.folkways.core.build.BuildPlugin;
+import io.github.izakyl.folkways.core.build.district.Districts;
 import io.github.izakyl.folkways.core.colony.api.Cadence;
 import io.github.izakyl.folkways.core.colony.api.ColonyTopics;
+import io.github.izakyl.folkways.core.colony.charter.Charters;
+import io.github.izakyl.folkways.core.colony.charter.Invitations;
 import io.github.izakyl.folkways.core.colony.internal.ColonyLookup;
-import io.github.izakyl.folkways.core.colony.internal.ColonyRegistry;
 import io.github.izakyl.folkways.core.colony.internal.ColonyMemberWrites;
+import io.github.izakyl.folkways.core.colony.internal.ColonyRegistry;
 import io.github.izakyl.folkways.core.colony.internal.ColonyRuntime;
 import io.github.izakyl.folkways.core.colony.internal.Contributions;
 import io.github.izakyl.folkways.core.colony.internal.WorkDecoratorRegistry;
-import io.github.izakyl.folkways.core.facility.api.Facilities;
-import io.github.izakyl.folkways.core.facility.internal.FacilitySetup;
+import io.github.izakyl.folkways.core.combat.api.FireControl;
+import io.github.izakyl.folkways.core.combat.api.StdBallistics;
+import io.github.izakyl.folkways.core.command.RtsIntegration;
 import io.github.izakyl.folkways.core.effect.perk.GlobalPerks;
 import io.github.izakyl.folkways.core.effect.perk.PerkPool;
 import io.github.izakyl.folkways.core.equipment.internal.EquipmentIntegration;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.extension.api.Relating;
+import io.github.izakyl.folkways.core.facility.api.Facilities;
+import io.github.izakyl.folkways.core.facility.internal.FacilitySetup;
 import io.github.izakyl.folkways.core.front.engine.Enrollments;
 import io.github.izakyl.folkways.core.front.engine.Front;
-import io.github.izakyl.folkways.core.colony.charter.Charters;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
 import io.github.izakyl.folkways.core.front.engine.net.ColonyOverviews;
 import io.github.izakyl.folkways.core.front.ui.UiRegistrations;
@@ -48,18 +43,18 @@ import io.github.izakyl.folkways.core.resident.api.Participations;
 import io.github.izakyl.folkways.core.resident.api.ResidentKinds;
 import io.github.izakyl.folkways.core.resident.api.Stake;
 import io.github.izakyl.folkways.core.resident.internal.EquipmentCoordinator;
+import io.github.izakyl.folkways.core.resident.internal.FolkwaysAttachments;
 import io.github.izakyl.folkways.core.resident.internal.PackKeepRegistry;
 import io.github.izakyl.folkways.core.resident.internal.TaskToolLoans;
-import io.github.izakyl.folkways.core.command.RtsIntegration;
+import io.github.izakyl.folkways.core.runtime.DebugHistory;
 import io.github.izakyl.folkways.core.runtime.Labor;
 import io.github.izakyl.folkways.core.runtime.RecentErrors;
 import io.github.izakyl.folkways.core.shell.MobFitting;
 import io.github.izakyl.folkways.core.shell.ae2.Ae2Integration;
 import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
-import io.github.izakyl.folkways.core.shell.cbc.CbcIntegration;
-import io.github.izakyl.folkways.core.shell.letitwalk.LetItWalkIntegration;
 import io.github.izakyl.folkways.core.shell.carts.CartIntegration;
 import io.github.izakyl.folkways.core.shell.carts.upgrade.CartsUpgrades;
+import io.github.izakyl.folkways.core.shell.cbc.CbcIntegration;
 import io.github.izakyl.folkways.core.shell.chiselsandbits.CandBIntegration;
 import io.github.izakyl.folkways.core.shell.chiselsandbits.upgrade.CarvingUpgrades;
 import io.github.izakyl.folkways.core.shell.colossalchests.ChestsIntegration;
@@ -70,11 +65,14 @@ import io.github.izakyl.folkways.core.shell.cookery.tavern.TavernCabinets;
 import io.github.izakyl.folkways.core.shell.cookery.upgrade.CookeryUpgrades;
 import io.github.izakyl.folkways.core.shell.crafting.NetworkPanel;
 import io.github.izakyl.folkways.core.shell.crafting.VanillaRecipes;
+import io.github.izakyl.folkways.core.shell.create.CreateIntegration;
+import io.github.izakyl.folkways.core.shell.create.firefighting.ResidentSprayPacket;
+import io.github.izakyl.folkways.core.shell.create.upgrade.CreateUpgrades;
 import io.github.izakyl.folkways.core.shell.epicfight.EpicFightIntegration;
 import io.github.izakyl.folkways.core.shell.golems.GolemPlugin;
 import io.github.izakyl.folkways.core.shell.golems.upgrade.GolemsUpgrades;
+import io.github.izakyl.folkways.core.shell.letitwalk.LetItWalkIntegration;
 import io.github.izakyl.folkways.core.shell.mekanism.QioIntegration;
-import io.github.izakyl.folkways.core.resident.internal.FolkwaysAttachments;
 import io.github.izakyl.folkways.core.shell.rs2.Rs2Integration;
 import io.github.izakyl.folkways.core.shell.storage.drawers.DrawersIntegration;
 import io.github.izakyl.folkways.core.shell.storage.functional.FunctionalIntegration;
@@ -100,7 +98,10 @@ import io.github.izakyl.folkways.core.vocation.internal.VocationRegistry;
 import io.github.izakyl.folkways.core.work.api.Seating;
 import io.github.izakyl.folkways.core.work.internal.HaulWork;
 import io.github.izakyl.folkways.core.work.internal.KitRuleRegistry;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.FieldSpawnEvents;
 import io.github.izakyl.folkways.core.world.api.FrameCopies;
+import io.github.izakyl.folkways.core.world.api.HousingRooms;
 import io.github.izakyl.folkways.core.world.api.Structures;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.core.world.internal.LocalGrounds;
@@ -118,10 +119,12 @@ import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 @Mod(FolkwaysCoreMod.CORE_ID)
 public final class FolkwaysCoreMod {
@@ -231,7 +234,7 @@ public final class FolkwaysCoreMod {
         modBus.addListener(LooseFolder::addPackFinder);
         modBus.addListener(ModConfigEvent.Loading.class, event -> PerkPool.regrant());
         modBus.addListener(ModConfigEvent.Reloading.class, event -> PerkPool.regrant());
-        NeoForge.EVENT_BUS.addListener(LibraryCommand::registerCommands);
+        NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class, event -> LibraryCommand.registerCommands(event.getDispatcher()));
         NeoForge.EVENT_BUS.addListener(this::onServerStarting);
         NeoForge.EVENT_BUS.addListener(PlayerLoggedInEvent.class,
             event -> {
@@ -239,13 +242,16 @@ public final class FolkwaysCoreMod {
                     ColonyRegistry.get(player.server).rejectPlayer(player);
                 }
             });
-        NeoForge.EVENT_BUS.addListener(labor::onServerTick);
-        NeoForge.EVENT_BUS.addListener(Fields::positionCheck);
-        NeoForge.EVENT_BUS.addListener(Fields::unload);
+        NeoForge.EVENT_BUS.addListener(DebugHistory::incident);
+        NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class, event ->
+            Invitations.registerCommands(event.getDispatcher()));
+        NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> labor.onServerTick(event.getServer()));
+        NeoForge.EVENT_BUS.addListener(FieldSpawnEvents::positionCheck);
+        NeoForge.EVENT_BUS.addListener(FieldSpawnEvents::unload);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.LevelEvent.Unload event) ->
             HousingRooms.unload(event.getLevel()));
-        NeoForge.EVENT_BUS.addListener(Fields::unloadChunk);
-        NeoForge.EVENT_BUS.addListener(Charters::tick);
+        NeoForge.EVENT_BUS.addListener(FieldSpawnEvents::unloadChunk);
+        NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> Charters.tick(event.getServer()));
         NeoForge.EVENT_BUS.addListener(net.neoforged.neoforge.event.TagsUpdatedEvent.class, event -> {
             Goods.forgetTags();
             ItemQuery.forget();
@@ -281,7 +287,8 @@ public final class FolkwaysCoreMod {
             Ae2Integration.install(modBus);
         }
         if (ModList.get().isLoaded("refinedstorage") || ModList.get().isLoaded("ae2")) {
-            NetworkPanel.install(modBus);
+            modBus.addListener(NetworkPanel::register);
+            NetworkPanel.install();
         }
         if (ModList.get().isLoaded("sophisticatedstorage")) {
             io.github.izakyl.folkways.core.shell.storage.sophisticated.StorageIntegration.install();

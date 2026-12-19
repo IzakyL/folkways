@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -141,5 +142,9 @@ public final class FolkwaysAttachments implements Bodies.StateSource {
             state.deserializeNBT(entity.level().registryAccess(), data.getCompound("State"));
             licences.deserializeNBT(entity.level().registryAccess(), data.getCompound("Licences"));
         }
+    }
+
+    public static void updateLicences(Body body, Consumer<Licences> update) {
+        update.accept(body.licences());
     }
 }

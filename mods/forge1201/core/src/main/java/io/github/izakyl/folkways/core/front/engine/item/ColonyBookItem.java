@@ -1,16 +1,17 @@
 package io.github.izakyl.folkways.core.front.engine.item;
 
-import io.github.izakyl.folkways.core.front.api.Shape;
-import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
+import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.card.net.CardOpen;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
 import io.github.izakyl.folkways.core.facility.api.Facilities;
 import io.github.izakyl.folkways.core.facility.api.Facility;
-import io.github.izakyl.folkways.core.world.api.WorldPos;
-
+import io.github.izakyl.folkways.core.front.api.Shape;
 import io.github.izakyl.folkways.core.front.ui.screen.ColonyShell;
+import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -27,6 +28,14 @@ import net.minecraft.world.level.Level;
 public class ColonyBookItem extends Item {
     public ColonyBookItem(Properties properties) {
         super(properties);
+    }
+
+    public static Item item() {
+        return FolkwaysCoreMod.COLONY_BOOK.get();
+    }
+
+    public static ResourceLocation id() {
+        return FolkwaysCoreMod.COLONY_BOOK.getId();
     }
 
     @Override

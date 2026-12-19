@@ -38,7 +38,7 @@ public final class ForgeDeclarations {
 
     private static void tick(TickEvent.ServerTickEvent event) {
         if (event.phase == TickEvent.Phase.END) {
-            Charters.tick(event);
+            Charters.tick(event.getServer());
         }
     }
 

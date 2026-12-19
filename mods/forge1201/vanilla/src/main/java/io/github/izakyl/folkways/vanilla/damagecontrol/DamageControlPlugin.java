@@ -2,9 +2,8 @@ package io.github.izakyl.folkways.vanilla.damagecontrol;
 
 import io.github.izakyl.folkways.core.build.api.BuildingCompletion;
 import io.github.izakyl.folkways.core.colony.api.ClaimProtection;
-import io.github.izakyl.folkways.core.extension.api.Declaring;
-import io.github.izakyl.folkways.core.front.api.Registering;
 import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 
 public final class DamageControlPlugin {
@@ -21,7 +20,7 @@ public final class DamageControlPlugin {
         bus.addListener(DamageControlContent::enroll);
         bus.addListener(DamageControlPresence::enrollPanel);
         if (FMLEnvironment.dist.isClient()) {
-            bus.addListener(DamageControlScene::declare);
+            bus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(DamageControlScene::declare));
             bus.addListener(DamageControlMarks::install);
         }
     }

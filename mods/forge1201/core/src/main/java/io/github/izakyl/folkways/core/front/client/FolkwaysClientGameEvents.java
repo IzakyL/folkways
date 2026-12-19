@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.front.client;
 
+import io.github.izakyl.folkways.core.front.ui.screen.BookCards;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
@@ -28,6 +29,7 @@ import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.event.TickEvent.ClientTickEvent;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import io.github.izakyl.folkways.core.forge.net.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
@@ -266,29 +268,49 @@ public final class FolkwaysClientGameEvents {
         };
     }
 
+    @SubscribeEvent
+    public static void onHud(RenderGuiEvent.Post event) {
+        ColonyDebugState.onHud(event.getGuiGraphics());
+        KeyHints.onHud(event.getGuiGraphics());
+    }
+
+    @SubscribeEvent
+    public static void onScreen(ScreenEvent.Render.Post event) {
+        KeyHints.onScreen(event.getScreen(), event.getGuiGraphics());
+    }
+
+    @SubscribeEvent
+    public static void onClosing(ScreenEvent.Closing event) {
+        BookCards.closing(event.getScreen());
+    }
+
     // The cards go down first: the translucent fills drawn after them write depth, and would hide a card behind them.
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
         if (ShadowPass.active()) {
             return;
         }
-        ToolOverlay.render(event);
-        ColonyHighlightState.queueCards(event);
-        ColonyDebugState.render(event);
-        LookLineCards.render(event);
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+            OverlayFrame frame = new OverlayFrame(event.getPoseStack(), event.getCamera().getPosition(),
+                event.getPartialTick());
+            ToolOverlay.render(frame);
+            ColonyHighlightState.queueCards(frame);
+            ColonyDebugState.render(frame);
+            LookLineCards.render(event);
             // A standing card is laid first: the world's cards it covers give way to it.
             CardDock.DOCK.stand(Minecraft.getInstance(), event.getCamera().getPosition(), event.getPoseStack().last().pose(),
                 event.getProjectionMatrix(), event.getPartialTick());
             WorldText.collect(event);
             WorldCards.flush(Minecraft.getInstance(), event.getPoseStack(), event.getCamera().getPosition());
+            ColonyLookState.renderField(frame);
+            PathSelection.render(frame);
+            ShapePreview.render(frame);
+            HeldPlacement.render(frame);
+            ColonyHighlightState.render(frame);
+            AimCursor.render(frame);
+        } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
+            ZoneSelection.render(new OverlayFrame(event.getPoseStack(), event.getCamera().getPosition(),
+                event.getPartialTick()));
         }
-        ColonyLookState.renderField(event);
-        ZoneSelection.render(event);
-        PathSelection.render(event);
-        ShapePreview.render(event);
-        HeldPlacement.render(event);
-        ColonyHighlightState.render(event);
-        AimCursor.render(event);
     }
 }

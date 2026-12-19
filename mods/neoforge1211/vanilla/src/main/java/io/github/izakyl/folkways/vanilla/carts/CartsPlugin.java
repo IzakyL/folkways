@@ -12,6 +12,7 @@ import java.util.List;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -40,7 +41,7 @@ public final class CartsPlugin {
         NeoForge.EVENT_BUS.addListener(CartEvents::horseTick);
         NeoForge.EVENT_BUS.addListener(CartEvents::removed);
         if (FMLEnvironment.dist.isClient()) {
-            bus.addListener(CartsScene::declare);
+            bus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(CartsScene::declare));
             NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, CartsCardRenderer::render);
         }
         bus.addListener(Registering.class, event -> event.enrollment(OWNER,

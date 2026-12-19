@@ -3,17 +3,12 @@ package io.github.izakyl.folkways.core.build.draft;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import java.io.ByteArrayOutputStream;
-import java.io.DataInputStream;
-import java.io.IOException;
-import java.io.InputStream;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
-import java.util.zip.GZIPInputStream;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
-import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
@@ -111,12 +106,6 @@ record TemplateLibraryPacket(int index, int count, int offset, boolean lastSlice
             files.clear();
             count = 0;
             return Optional.of(complete);
-        }
-    }
-
-    static CompoundTag readCompressed(InputStream input) throws IOException {
-        try (var bytes = new DataInputStream(new GZIPInputStream(input))) {
-            return NbtIo.read(bytes, new NbtAccounter(MOST_BYTES));
         }
     }
 }

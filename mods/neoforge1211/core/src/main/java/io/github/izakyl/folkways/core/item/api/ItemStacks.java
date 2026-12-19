@@ -9,7 +9,7 @@ public final class ItemStacks {
     private ItemStacks() {
     }
 
-    static boolean isDefault(ItemStack stack) {
+    public static boolean isDefault(ItemStack stack) {
         return stack.getComponentsPatch().isEmpty();
     }
 

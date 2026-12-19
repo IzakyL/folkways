@@ -1,15 +1,14 @@
 package io.github.izakyl.folkways.vanilla.create.dispatch;
 
 import io.github.izakyl.folkways.core.effect.perk.PerkPool;
-import io.github.izakyl.folkways.core.extension.api.Declaring;
-import io.github.izakyl.folkways.core.front.api.Registering;
 import io.github.izakyl.folkways.core.shell.create.dispatch.MailGate;
 import io.github.izakyl.folkways.vanilla.create.VanillaCreateConfig;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.fml.event.config.ModConfigEvent;
-import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.event.config.ModConfigEvent;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 
 public final class DispatchPlugin {
 
@@ -26,7 +25,7 @@ public final class DispatchPlugin {
         modBus.addListener(DispatchContent::declare);
         modBus.addListener(DispatchContent::enroll);
         if (FMLEnvironment.dist.isClient()) {
-            modBus.addListener(DispatchScene::declare);
+            modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(DispatchScene::declare));
         }
     }
 

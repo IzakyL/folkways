@@ -42,7 +42,7 @@ public final class CommandContent {
     }
 
     static boolean causesPanic(DamageSource source) {
-        return source.is(net.minecraft.tags.DamageTypeTags.PANIC_CAUSES);
+        return source.is(io.github.izakyl.folkways.core.combat.api.Panic.CAUSES);
     }
 
     static boolean defeated(Entity target) {

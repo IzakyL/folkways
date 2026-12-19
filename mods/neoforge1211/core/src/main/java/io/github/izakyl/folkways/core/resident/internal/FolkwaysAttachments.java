@@ -11,6 +11,7 @@ import io.github.izakyl.folkways.core.resident.api.BodyStateAccess;
 import io.github.izakyl.folkways.core.resident.api.Licences;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -153,5 +154,11 @@ public final class FolkwaysAttachments {
             }
         });
         RegistryAliases.register(ATTACHMENTS, modBus);
+    }
+
+    public static void updateLicences(Body body, Consumer<Licences> update) {
+        Licences licences = body.licences();
+        update.accept(licences);
+        body.mob().setData(LICENCES, licences);
     }
 }

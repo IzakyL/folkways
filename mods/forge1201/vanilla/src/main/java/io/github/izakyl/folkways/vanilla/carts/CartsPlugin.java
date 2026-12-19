@@ -10,10 +10,11 @@ import io.github.izakyl.folkways.core.front.api.Shape;
 import io.github.izakyl.folkways.core.shell.carts.api.CartHitches;
 import java.util.List;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.loading.FMLEnvironment;
-import net.minecraftforge.common.MinecraftForge;
 
 public final class CartsPlugin {
     public static final ResourceLocation OWNER = new ResourceLocation("folkways_vanilla", "carts");
@@ -40,7 +41,7 @@ public final class CartsPlugin {
         MinecraftForge.EVENT_BUS.addListener(CartEvents::horseTick);
         MinecraftForge.EVENT_BUS.addListener(CartEvents::removed);
         if (FMLEnvironment.dist.isClient()) {
-            bus.addListener(CartsScene::declare);
+            bus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(CartsScene::declare));
             MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGH, CartsCardRenderer::render);
         }
         bus.addListener((Registering event) -> event.enrollment(OWNER,

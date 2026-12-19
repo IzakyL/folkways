@@ -49,7 +49,9 @@ public final class DistrictClient {
 
         @SubscribeEvent
         public static void render(RenderLevelStageEvent event) {
-            DistrictOverlay.render(event);
+            if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+                DistrictOverlay.render(event.getPoseStack(), event.getCamera().getPosition());
+            }
         }
 
         @SubscribeEvent

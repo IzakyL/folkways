@@ -1,7 +1,10 @@
 package io.github.izakyl.folkways.core.base;
 
 import java.nio.file.Path;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
@@ -20,5 +23,17 @@ public final class GameRuntime {
 
     public static Path configDir() {
         return FMLPaths.CONFIGDIR.get();
+    }
+
+    public static boolean runsNormally(MinecraftServer server) {
+        return server.tickRateManager().runsNormally();
+    }
+
+    public static String componentJson(Component text, RegistryAccess registries) {
+        return Component.Serializer.toJson(text, registries);
+    }
+
+    public static boolean isLoaded(String modId) {
+        return ModList.get().isLoaded(modId);
     }
 }

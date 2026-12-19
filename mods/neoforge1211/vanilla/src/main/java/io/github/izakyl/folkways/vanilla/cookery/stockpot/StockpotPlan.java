@@ -111,6 +111,10 @@ record StockpotPlan(ResourceLocation id, StockpotRecipe recipe, Tag definition, 
             carrier.map(item -> new Need(item, portions)), flexible));
     }
 
+    boolean selected(ServerLevel level, StockpotBlockEntity pot) {
+        return selected(level, pot.getInput());
+    }
+
     boolean selected(ServerLevel level, StockpotInput input) {
         var fixed = level.getRecipeManager().getRecipeFor(ModRecipes.STOCKPOT_RECIPE, input, level);
         if (fixed.isPresent()) {

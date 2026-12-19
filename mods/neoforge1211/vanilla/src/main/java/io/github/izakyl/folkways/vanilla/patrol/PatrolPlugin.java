@@ -10,7 +10,6 @@ import io.github.izakyl.folkways.core.combat.api.LoadoutRegistry;
 import io.github.izakyl.folkways.vanilla.combat.weapon.ResidentWeapons;
 import io.github.izakyl.folkways.vanilla.combat.weapon.MountGear;
 import io.github.izakyl.folkways.vanilla.combat.weapon.PatrolGear;
-import io.github.izakyl.folkways.vanilla.combat.weapon.ResidentMounts;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import io.github.izakyl.folkways.vanilla.person.look.ResidentLook;
@@ -39,8 +38,8 @@ public final class PatrolPlugin {
         modBus.addListener(Registering.class, PatrolContent::enroll);
         NeoForge.EVENT_BUS.register(Wards.class);
         NeoForge.EVENT_BUS.register(PatrolCombat.class);
-        NeoForge.EVENT_BUS.addListener(ResidentMounts::died);
-        NeoForge.EVENT_BUS.addListener(ResidentMounts::removed);
+        NeoForge.EVENT_BUS.addListener(MountGear::died);
+        NeoForge.EVENT_BUS.addListener(MountGear::removed);
     }
 
     // The equipment page's figure: a resident wearing the pool's first skin, the same one every time it opens.
