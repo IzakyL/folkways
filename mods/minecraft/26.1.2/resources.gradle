@@ -39,6 +39,9 @@ processResources {
         // The three book models are selected by the book_gesture data component.
         exclude "assets/folkways_core/models/item/colony_book.json"
     }
+    filesMatching("folkways-core-engine.mixins.json") {
+        filter { line -> line.replace('"EntityUpgradeMixin"', '"UpgradeInput", "EntityUpgradeMixin"') }
+    }
     from(convertRecipes)
 }
 
