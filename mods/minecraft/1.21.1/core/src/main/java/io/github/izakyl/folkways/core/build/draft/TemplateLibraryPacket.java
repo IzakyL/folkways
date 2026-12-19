@@ -12,8 +12,8 @@ import net.minecraft.resources.ResourceLocation;
 public record TemplateLibraryPacket(Map<ResourceLocation, CompoundTag> files) implements CustomPacketPayload {
 
     // Blueprints ride along with the pieces, so a library holds a few hundred and a file runs to a few megabytes.
-    static final int MOST_PIECES = 256;
-    static final long MOST_BYTES = 8L << 20;
+    static final int MOST_PIECES = TemplateSlice.MOST_PIECES;
+    static final long MOST_BYTES = TemplateSlice.MOST_BYTES;
 
     public static final Type<TemplateLibraryPacket> TYPE = new Type<>(
         ResourceLocation.fromNamespaceAndPath("folkways_core", "piece_library"));

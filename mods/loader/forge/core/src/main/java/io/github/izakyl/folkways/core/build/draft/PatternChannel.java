@@ -25,7 +25,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class PatternChannel {
 
-    private static final AttributeKey<TemplateLibraryPacket.Receiver> RECEIVER =
+    private static final AttributeKey<TemplateSlice.Receiver> RECEIVER =
         AttributeKey.valueOf(PatternPackets.class, "templates");
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
         new ResourceLocation(FolkwaysCoreMod.ID, "patterns"), () -> "2", "2"::equals, "2"::equals);
@@ -41,13 +41,13 @@ public final class PatternChannel {
         MinecraftForge.EVENT_BUS.addListener(PatternChannel::loggedIn);
         MinecraftForge.EVENT_BUS.addListener(PatternChannel::tick);
         MinecraftForge.EVENT_BUS.addListener(PatternChannel::stop);
-        CHANNEL.messageBuilder(TemplateLibraryPacket.class, 0, NetworkDirection.PLAY_TO_CLIENT)
-            .encoder(TemplateLibraryPacket::encode)
-            .decoder(TemplateLibraryPacket::decode)
+        CHANNEL.messageBuilder(TemplateSlice.class, 0, NetworkDirection.PLAY_TO_CLIENT)
+            .encoder(TemplateSlice::encode)
+            .decoder(TemplateSlice::decode)
             .consumerMainThread((packet, context) -> {
                 var current = context.get().getNetworkManager().channel().attr(RECEIVER);
                 if (current.get() == null) {
-                    current.set(new TemplateLibraryPacket.Receiver());
+                    current.set(new TemplateSlice.Receiver());
                 }
                 current.get().accept(packet).ifPresent(Templates::acceptFromServer);
             })
@@ -84,7 +84,7 @@ public final class PatternChannel {
     }
 
     static boolean sendTemplates(ServerPlayer player, Map<ResourceLocation, CompoundTag> files) {
-        TemplateLibraryPacket.send(files, packet -> CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet));
+        TemplateSlice.send(files, packet -> CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet));
         return true;
     }
 

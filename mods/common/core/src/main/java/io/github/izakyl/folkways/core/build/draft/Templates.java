@@ -183,7 +183,7 @@ public final class Templates {
 
     public static Optional<CompoundTag> read(Object file, IoSupplier<InputStream> opener) {
         try (InputStream bytes = opener.get()) {
-            return Optional.of(BlueprintNbt.readCompressed(bytes, TemplateLibraryPacket.MOST_BYTES));
+            return Optional.of(BlueprintNbt.readCompressed(bytes, TemplateSlice.MOST_BYTES));
         } catch (IOException notPacked) {
             return plain(file, opener);
         } catch (RuntimeException broken) {
@@ -194,7 +194,7 @@ public final class Templates {
 
     private static Optional<CompoundTag> plain(Object file, IoSupplier<InputStream> opener) {
         try (InputStream bytes = opener.get()) {
-            return Optional.of(BlueprintNbt.read(bytes, TemplateLibraryPacket.MOST_BYTES));
+            return Optional.of(BlueprintNbt.read(bytes, TemplateSlice.MOST_BYTES));
         } catch (IOException | RuntimeException unreadable) {
             LOGGER.error("{}: {}", file, unreadable.getMessage());
             return Optional.empty();

@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.base.PlatformModEvent;
 import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.build.district.DistrictKinds;
+import io.github.izakyl.folkways.core.build.draft.PatternChannel;
 import io.github.izakyl.folkways.core.build.draft.Patterns;
 import io.github.izakyl.folkways.core.build.draft.Templates;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
@@ -29,6 +30,7 @@ public final class BuildPlugin {
         PlatformModEvent.listen(Declaring.class, BuildContent::declare);
         PlatformModEvent.listen(Registering.class, BuildContent::enroll);
         PlayChannel.listen(BuildPackets::register);
+        PatternChannel.install();
         ChangeCauses.install();
         ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(new SimpleSynchronousResourceReloadListener() {
             @Override

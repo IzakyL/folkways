@@ -1,5 +1,9 @@
 package io.github.izakyl.folkways.core.build.draft;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
+import io.github.izakyl.folkways.core.base.net.NativeFields;
+import io.github.izakyl.folkways.core.base.net.PacketCodec;
+import io.github.izakyl.folkways.core.base.net.PlayPayload;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import java.io.ByteArrayOutputStream;
@@ -8,20 +12,28 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
-/** Forge caps each clientbound custom payload at 1 MiB. Transfer one template at a time in smaller slices. */
-record TemplateLibraryPacket(int index, int count, int offset, boolean lastSlice, byte[] bytes) {
+/** Keep clientbound custom payloads below 1 MiB. Transfer one template at a time in smaller slices. */
+record TemplateSlice(int index, int count, int offset, boolean lastSlice, byte[] bytes) implements PlayPayload {
+    static final Type<TemplateSlice> TYPE = new Type<>(PlatformIds.of("folkways_core", "piece_slice"));
+    static final PacketCodec<FriendlyByteBuf, TemplateSlice> STREAM_CODEC =
+        PacketCodec.ofMember(TemplateSlice::encode, TemplateSlice::decode);
+
+    @Override
+    public Type<? extends PlayPayload> type() {
+        return TYPE;
+    }
+
     static final int MOST_PIECES = 256;
     static final int MOST_BYTES = 8 << 20;
     private static final int SLICE = 512 << 10;
 
-    static void send(Map<ResourceLocation, CompoundTag> files, Consumer<TemplateLibraryPacket> sender) {
+    static void send(Map<ResourceLocation, CompoundTag> files, Consumer<TemplateSlice> sender) {
         int count = Math.min(files.size(), MOST_PIECES);
         if (count == 0) {
-            sender.accept(new TemplateLibraryPacket(0, 0, 0, true, new byte[0]));
+            sender.accept(new TemplateSlice(0, 0, 0, true, new byte[0]));
             return;
         }
         int index = 0;
@@ -34,7 +46,7 @@ record TemplateLibraryPacket(int index, int count, int offset, boolean lastSlice
                     int offset = buffer.readerIndex();
                     byte[] bytes = new byte[Math.min(SLICE, buffer.readableBytes())];
                     buffer.readBytes(bytes);
-                    sender.accept(new TemplateLibraryPacket(index, count, offset, !buffer.isReadable(), bytes));
+                    sender.accept(new TemplateSlice(index, count, offset, !buffer.isReadable(), bytes));
                 }
             } finally {
                 buffer.release();
@@ -53,8 +65,8 @@ record TemplateLibraryPacket(int index, int count, int offset, boolean lastSlice
         buffer.writeByteArray(bytes);
     }
 
-    static TemplateLibraryPacket decode(FriendlyByteBuf buffer) {
-        return new TemplateLibraryPacket(buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(),
+    static TemplateSlice decode(FriendlyByteBuf buffer) {
+        return new TemplateSlice(buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(),
             buffer.readBoolean(), buffer.readByteArray(SLICE));
     }
 
@@ -64,7 +76,7 @@ record TemplateLibraryPacket(int index, int count, int offset, boolean lastSlice
         private ByteArrayOutputStream pending;
         private int count;
 
-        Optional<Map<ResourceLocation, CompoundTag>> accept(TemplateLibraryPacket slice) {
+        Optional<Map<ResourceLocation, CompoundTag>> accept(TemplateSlice slice) {
             if (slice.index == 0 && slice.offset == 0) {
                 files.clear();
                 pending = null;
@@ -92,7 +104,7 @@ record TemplateLibraryPacket(int index, int count, int offset, boolean lastSlice
             var buffer = new FriendlyByteBuf(Unpooled.wrappedBuffer(data));
             try {
                 var id = buffer.readResourceLocation();
-                CompoundTag tag = buffer.readNbt(new NbtAccounter(MOST_BYTES));
+                CompoundTag tag = NativeFields.readTag(buffer, MOST_BYTES);
                 if (tag == null || buffer.isReadable() || files.putIfAbsent(id, tag) != null) {
                     throw new DecoderException("Invalid template library entry");
                 }

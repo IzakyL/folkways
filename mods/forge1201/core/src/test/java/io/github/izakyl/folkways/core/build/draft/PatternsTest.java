@@ -49,16 +49,16 @@ public final class PatternsTest {
         var large = new CompoundTag();
         large.putByteArray("bytes", new byte[1_500_000]);
         var files = Map.of(ID, loaded, new ResourceLocation("example", "large"), large);
-        var slices = new ArrayList<TemplateLibraryPacket>();
-        TemplateLibraryPacket.send(files, slices::add);
+        var slices = new ArrayList<TemplateSlice>();
+        TemplateSlice.send(files, slices::add);
         assertTrue(slices.size() > 2);
-        var receiver = new TemplateLibraryPacket.Receiver();
+        var receiver = new TemplateSlice.Receiver();
         for (int i = 0; i < slices.size(); i++) {
             var buffer = new FriendlyByteBuf(Unpooled.buffer());
             try {
                 slices.get(i).encode(buffer);
                 assertTrue(buffer.readableBytes() < 1 << 20);
-                var result = receiver.accept(TemplateLibraryPacket.decode(buffer));
+                var result = receiver.accept(TemplateSlice.decode(buffer));
                 if (i == slices.size() - 1) {
                     assertEquals(files, result.orElseThrow());
                 } else {
@@ -68,15 +68,15 @@ public final class PatternsTest {
                 buffer.release();
             }
         }
-        TemplateLibraryPacket.send(Map.of(), packet -> assertEquals(Map.of(), receiver.accept(packet).orElseThrow()));
+        TemplateSlice.send(Map.of(), packet -> assertEquals(Map.of(), receiver.accept(packet).orElseThrow()));
     }
 
     @Test
     public void rejectsOutOfOrderAndExcessTemplateSlices() {
-        var receiver = new TemplateLibraryPacket.Receiver();
-        var missingPrefix = new TemplateLibraryPacket(0, 1, 1, true, new byte[1]);
+        var receiver = new TemplateSlice.Receiver();
+        var missingPrefix = new TemplateSlice(0, 1, 1, true, new byte[1]);
         assertThrows(DecoderException.class, () -> receiver.accept(missingPrefix));
-        var excess = new TemplateLibraryPacket(0, 257, 0, true, new byte[1]);
+        var excess = new TemplateSlice(0, 257, 0, true, new byte[1]);
         assertThrows(DecoderException.class, () -> receiver.accept(excess));
     }
 
