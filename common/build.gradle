@@ -19,3 +19,31 @@ tasks.withType(JavaCompile).configureEach {
     options.release = 17
     options.encoding = "UTF-8"
 }
+
+// Loader APIs can only be referenced by the platform that supplies them.
+// CompileJava above enforces the stronger, JDK-only rule for the domain layer.
+def platformBoundaries = tasks.register("checkPlatformBoundaries") {
+    group = "verification"
+    def roots = [
+        mods: ["net.neoforged.", "net.minecraftforge."],
+        neoforge1211: ["net.minecraftforge."],
+        forge1201: ["net.neoforged."]
+    ]
+    def trees = roots.collectEntries { name, forbidden ->
+        [(name): fileTree("../${name}") { include "*/src/main/java/**/*.java" }]
+    }
+    inputs.files(trees.values())
+    doLast {
+        trees.each { name, sources ->
+            sources.each { file ->
+                def text = file.getText("UTF-8")
+                roots[name].each { prefix ->
+                    if (text.contains(prefix)) {
+                        throw new GradleException("${file} depends on ${prefix} outside its platform")
+                    }
+                }
+            }
+        }
+    }
+}
+tasks.named("check") { dependsOn platformBoundaries }

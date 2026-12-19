@@ -8,10 +8,10 @@
 
 [English](../README.md) · 简体中文
 
-Folkways 是面向 **Minecraft 1.21.1 / NeoForge** 的殖民地模组。
+Folkways 是面向 **NeoForge 1.21.1** 和 **Forge 1.20.1** 的殖民地模组。
 建立殖民地、登记方块和工作区域，再为居民设置工种优先级；殖民地会规划取料、生产、搬运和建造。
 
-**Forge 1.20.1** 分支为 Java 17 和 Forge 47.4.10 构建全部五个模组。请安装同一次构建的 Core 与 Vanilla，
+**Forge 1.20.1** 的五个模组均使用 Java 17 和 Forge 47.4.10。请安装同一次构建的 Core 与 Vanilla，
 另装 LDLib2 Forge 2.2.46.b 和 Kotlin for Forge 4.13.0。Airline 需要机械动力 6.0.8，助手与 Talk 按需安装。
 请新建世界，与 NeoForge 存档分开使用。下方安装表对应 NeoForge，
 另见 [Forge 开发环境](CONTRIBUTING.zh-CN.md#开发环境)和[联动版本](INTEGRATIONS.zh-CN.md)。

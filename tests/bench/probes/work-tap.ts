@@ -1,3 +1,4 @@
+import { java } from "../../platforms/java";
 import { defineTask, javaTask, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { runColonyTask } from "../../shared/colony/colony-tasks";
 
@@ -15,9 +16,8 @@ const INSTALL = defineTask<Record<string, never>, Record<string, any>>({
   source: javaTask({
     imports: [
       "net.minecraft.core.BlockPos",
-      "net.neoforged.bus.api.EventPriority",
-      "net.neoforged.neoforge.common.NeoForge",
-      "net.neoforged.neoforge.server.ServerLifecycleHooks",
+      java.eventPriority,
+      "io.github.izakyl.folkways.core.base.GameRuntime",
       "io.github.izakyl.folkways.core.resident.api.Doing",
       "io.github.izakyl.folkways.core.work.api.WorkExertion",
       "io.github.izakyl.folkways.core.work.api.WorkProgress",
@@ -31,8 +31,8 @@ var exertion = Collections.synchronizedList(new ArrayList<String>());
 var tap = new ConcurrentHashMap<String, Object>();
 var yields = Collections.synchronizedList(new ArrayList<String>());
 tap.put("work", work); tap.put("exertion", exertion); tap.put("yield", yields);
-NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, WorkProgress.class, event -> {
-  long now = ServerLifecycleHooks.getCurrentServer().overworld().getGameTime();
+${java.eventBus}.addListener(EventPriority.LOWEST, false, WorkProgress.class, event -> {
+  long now = GameRuntime.currentServer().overworld().getGameTime();
   var node = event.node();
   var spec = node.spec();
   BlockPos site = spec.site().cell();
@@ -41,12 +41,12 @@ NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, WorkProgress.class, 
     + event.worker().map(UUID::toString).orElse("") + "," + site.getX() + "," + site.getY() + "," + site.getZ() + "," + focus + ","
     + spec.doing() + "," + wares(node.wares().used()) + "," + wares(node.wares().made()));
 });
-NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, WorkExertion.class, event -> {
-  long now = ServerLifecycleHooks.getCurrentServer().overworld().getGameTime();
+${java.eventBus}.addListener(EventPriority.LOWEST, false, WorkExertion.class, event -> {
+  long now = GameRuntime.currentServer().overworld().getGameTime();
   exertion.add(now + "," + event.body().getUUID() + "," + event.workDone() + "," + event.activeTicks() + "," + event.distance());
 });
-NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, WorkYield.class, event -> {
-  long now = ServerLifecycleHooks.getCurrentServer().overworld().getGameTime();
+${java.eventBus}.addListener(EventPriority.LOWEST, false, WorkYield.class, event -> {
+  long now = GameRuntime.currentServer().overworld().getGameTime();
   var node = event.node();
   var made = new StringBuilder();
   for (var stack : event.made()) {

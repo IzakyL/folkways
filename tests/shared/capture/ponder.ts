@@ -20,9 +20,9 @@ export const PONDER_DINING = defineTask<void, { lesson: boolean; indexed: boolea
     "io.github.izakyl.folkways.core.front.engine.registry.FolkwaysItems",
     "net.createmod.ponder.foundation.PonderIndex",
     "net.createmod.ponder.foundation.PonderStoryBoardEntry",
-    "net.minecraft.resources.ResourceLocation",
+    "io.github.izakyl.folkways.core.base.PlatformIds",
   ], body: `
-var id = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "dining");
+var id = PlatformIds.of("folkways_vanilla", "dining");
 var folder = Scenes.declared().stream()
     .filter(candidate -> candidate.scenes().stream().anyMatch(scene -> scene.id().equals(id)))
     .findFirst().orElseThrow();
@@ -38,9 +38,9 @@ return Map.of("lesson", Lessons.has(id), "indexed", indexed, "playback", !access
 
 export const OPEN_PONDER = defineTask<{ id: string }, boolean>({
   name: "folkways.visual.ponder-open", side: "client",
-  source: javaTask({ imports: ["io.github.izakyl.folkways.core.front.client.ponder.PonderHint", "net.minecraft.resources.ResourceLocation", "net.minecraft.client.Minecraft"], body: `
+  source: javaTask({ imports: ["io.github.izakyl.folkways.core.front.client.ponder.PonderHint", "io.github.izakyl.folkways.core.base.PlatformIds", "net.minecraft.client.Minecraft"], body: `
 Minecraft.getInstance().setScreen(null);
-PonderHint.play(ResourceLocation.parse(Args.of(ctx).string("id"))); return true;
+PonderHint.play(PlatformIds.parse(Args.of(ctx).string("id"))); return true;
 ` }),
 });
 

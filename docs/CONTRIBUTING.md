@@ -44,18 +44,20 @@ are in `forge1201/build/libs/`. Refresh the dependency catalog whenever
 [blockwright-forge.toml](../blockwright-forge.toml) changes. A Forge-enabled Blockwright CLI
 can also generate it with `blockwright mods sync --config blockwright-forge.toml`.
 
-Keep gameplay in `mods/`. The Forge build selects shared Java sources with `sharedJava` in
-`forge1201/<module>/*.gradle`. Check that new classes match a selection. Use `sharedReplaceIn` for
-simple API renames and put loader-specific behavior in `forge1201/<module>/src/main`. The files in
-`build/generated/forge` are regenerated. Run both Gradle checks after changing shared code.
+Put game-independent logic and contracts in `common/<module>/src/main/java`. Run `./gradlew -p common check`
+to verify them with just the JDK. Shared Minecraft bindings belong under `mods/`. Put loader-specific implementations
+in `neoforge1211/<module>/src/main/java` and `forge1201/<module>/src/main/java`. Check both builds after shared changes.
 
-For live tests, build the Forge-enabled Blockwright development bundle as described in its
-CONTRIBUTING.md. Set `BLOCKWRIGHT_ROOT` to that checkout and put JDK 17 first on PATH.
-After accepting the Minecraft EULA, run `npm run test:forge` to test hauling and save reload,
-`npm run test:forge:production` for workshop orders and `xvfb-run -a npm run test:forge:client`
-for the Colony Book. Run `xvfb-run -a npm run test:forge:all` for all Forge suites. Append
-`-- server`, `-- client` or `-- compatibility` to select dedicated server tests, client scenarios
-or client checks with optional mods. Server tests can run without Xvfb. Use separate worlds for Forge and NeoForge.
+For both versions, build the Forge-enabled Blockwright development bundle as described in its CONTRIBUTING.md.
+Set `BLOCKWRIGHT_ROOT` to that checkout and run `npm run setup:sdk` after each SDK rebuild. This stages the SDK in
+`tests/node_modules` in this checkout only. Set `JAVA17_HOME` and `JAVA21_HOME` to the game JDKs. After accepting
+the Minecraft EULA, use `xvfb-run -a npm run test:e2e` on headless Linux. Playwright launches one game pair at a
+time. Select one platform with `-- --project=forge1201` or `-- --project=neoforge1211`. Pass a spec filename
+after `--` to exercise the same case on both. Keep separate worlds.
+
+Write one scenario and one set of assertions in `tests/e2e`. Use the shared pair or dedicated-server harness.
+Keep API differences in `tests/platforms`. Explicitly identify absent features such as VS2 or Forge stock commands
+when skipping an inapplicable test. `npm run test:sable` also runs the ship variants of shared scenarios on Sable.
 
 ## Validation
 

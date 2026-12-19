@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick, world } from "@izakyl/blockwright-minecraft";
-import { restoreBlockEntity, sameItemData, setLot } from "../platforms/items";
+import { restoreBlockEntity } from "../platforms/items";
+import { sameStack, tagLot } from "../platforms/storage";
 import { withServer } from "../shared/harness/server";
 
 const well = defineTask<void, number>({
@@ -78,11 +79,11 @@ if (counter.canPlaceItem(0, new ItemStack(Items.BREAD))) {
     throw new AssertionError("Counter accepted food");
 }
 var wine = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.tryBuild("kaleidoscope_tavern", "wine")));
-${setLot("wine", 23)}
+${tagLot("wine", 23)};
 counter.setItem(0, wine);
 var restored = new TavernCounterBlockEntity(pos, level.getBlockState(pos));
 ${restoreBlockEntity("restored", "counter")};
-if (!${sameItemData}(wine, restored.getItem(0))) {
+if (!${sameStack}(wine, restored.getItem(0))) {
     throw new AssertionError("Bottle data changed on reload");
 }
 return restored.getItem(0).getCount();
@@ -131,12 +132,12 @@ if (Controls.signal(level, crank, CreateCranks.PART).isEmpty()) throw new Assert
 var network = PackageNetworks.get();
 var box = new BlockPos(1, -60, 1);
 var stack = new ItemStack(Items.APPLE, 7);
-${setLot("stack", 113)}
+${tagLot("stack", 113)};
 var parcel = network.pack(List.of(stack), "Depot", -23).orElseThrow();
 if (!network.send(level, box, parcel)) throw new AssertionError("Postbox refused the parcel");
 if (!network.collectFrom(level, box, 23).isEmpty()) throw new AssertionError("Collected the wrong order");
 var goods = network.collectFrom(level, box, -23);
-if (goods.size() != 1 || !${sameItemData}(goods.get(0), stack)) {
+if (goods.size() != 1 || !${sameStack}(goods.get(0), stack)) {
     throw new AssertionError("Packed goods lost their identity");
 }
 if (!network.parcelsAt(level, box).isEmpty()) throw new AssertionError("Collected parcel still in postbox");

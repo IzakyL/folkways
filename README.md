@@ -8,11 +8,11 @@
 
 English · [简体中文](docs/README.zh-CN.md)
 
-Folkways is a colony mod for **Minecraft 1.21.1** on **NeoForge**. Found a colony,
+Folkways is a colony mod for **NeoForge 1.21.1** and **Forge 1.20.1**. Found a colony,
 mark its blocks and work areas, and rank each resident's trades. The colony plans
 what to fetch, make, haul and build to keep the settlement running.
 
-**Forge 1.20.1** — The Forge branch builds all five mods for Java 17 and Forge 47.4.10.
+**Forge 1.20.1** — All five mods target Java 17 and Forge 47.4.10.
 Use matching Core and Vanilla jars with LDLib2 Forge 2.2.46.b and Kotlin for Forge 4.13.0.
 Airline requires Create 6.0.8. Assistant and Talk are optional. Start a fresh world and keep
 your NeoForge saves separate. The installation table below describes NeoForge.

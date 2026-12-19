@@ -16,10 +16,11 @@ export const java = {
   pendingReloadField: isForge()
     ? 'dev.blockwright.api.MemberNames.field(Minecraft.class, "pendingReload")'
     : '"pendingReload"',
+  eventPriority: isForge() ? "net.minecraftforge.eventbus.api.EventPriority" : "net.neoforged.bus.api.EventPriority",
   eventBus: isForge() ? "net.minecraftforge.common.MinecraftForge.EVENT_BUS" : "net.neoforged.neoforge.common.NeoForge.EVENT_BUS",
   bounds: "io.github.izakyl.folkways.core.base.GameBounds",
-  parseId: isForge() ? "new ResourceLocation" : "ResourceLocation.parse",
-  makeId: isForge() ? "new ResourceLocation" : "ResourceLocation.fromNamespaceAndPath",
+  parseId: "io.github.izakyl.folkways.core.base.PlatformIds.parse",
+  makeId: "io.github.izakyl.folkways.core.base.PlatformIds.of",
   modList: isForge() ? "net.minecraftforge.fml.ModList" : "net.neoforged.fml.ModList",
   fmlPaths: isForge() ? "net.minecraftforge.fml.loading.FMLPaths" : "net.neoforged.fml.loading.FMLPaths",
   packetDistributor: isForge()

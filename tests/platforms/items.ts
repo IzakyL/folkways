@@ -49,16 +49,6 @@ export function persistentData() {
   return isForge() ? "ForgeData" : "NeoForgeData";
 }
 
-// A lot number makes two otherwise identical stacks distinguishable across storage and transport.
-export function setLot(stack: string, lot: number) {
-  return isForge() ? `${stack}.getOrCreateTag().putInt("lot", ${lot});` : `
-var lotData = new net.minecraft.nbt.CompoundTag();
-lotData.putInt("lot", ${lot});
-${stack}.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(lotData));`;
-}
-
-export const sameItemData = isForge() ? "ItemStack.isSameItemSameTags" : "ItemStack.isSameItemSameComponents";
-
 export function restoreBlockEntity(target: string, source: string) {
   return isForge() ? `${target}.load(${source}.saveWithoutMetadata())`
     : `${target}.loadWithComponents(${source}.saveWithoutMetadata(level.registryAccess()), level.registryAccess())`;

@@ -5,7 +5,10 @@ this file does not repeat their content.
 
 ## Layout
 
-`mods/<dir>` holds one mod each (Core, Vanilla and extensions). GameTests and their resources live in
+`common/<dir>` holds pure Java 17 contracts and domain logic. Check it with `./gradlew --offline -p common check`.
+`neoforge1211/<dir>` and `forge1201/<dir>` hold the two platform implementations. Write shared Playwright
+scenarios in `tests/e2e` and keep platform-specific probes in `tests/platforms`.
+`mods/<dir>` holds shared Minecraft bindings and resources for one mod each (Core, Vanilla and extensions). GameTests and their resources live in
 `tests/gametest/<suite>/`, with shared fixtures under `tests/gametest/fixtures/`. Playwright client suites also live
 under `tests/`. Locale catalogs live in `mods/*/src/main/resources/assets/*/lang/`. The root `README.md` is the only
 documentation page outside `docs/`; its Chinese counterpart is `docs/README.zh-CN.md`.

@@ -11,11 +11,14 @@ what the world cannot tell it: the player's intent (who holds what, how a facili
 out) and derived caches. Derived effects (contributions, nodes, waypoints) are never saved; their sources publish them
 again on startup.
 
-The `forge1201/` Gradle build selects shared sources from `mods/` for each of the five jars.
-It compiles the planner, colony registry, facilities, scripts and profession logic on Java 17.
-`shared.gradle` adapts API names in generated sources. Forge-specific code handles item NBT,
-capabilities, networking and registration. Keep gameplay changes in the shared sources and check
-both builds. Save files are local to one Minecraft version.
+The two platforms build the same five mods. `common/<module>/src/main/java` contains the independent Java 17
+domain code, including scheduling data, reservation accounting and solver math. Its standalone build has no
+Minecraft, loader or mod dependencies. Game-facing code that compiles unchanged on both platforms lives in
+`mods/<module>/src/main/java`. It can use Minecraft types but cannot depend on either loader.
+
+Each build adds one platform source tree, `neoforge1211/` or `forge1201/`. Both provide the same entry points
+for identifiers, stack equality and game directories. Registration, event handlers, persistence and third-party
+adapters can differ. Neither build reads Java from the other platform or rewrites Java sources. Keep saves separate.
 
 ## Three foundations
 

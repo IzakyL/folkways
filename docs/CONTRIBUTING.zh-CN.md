@@ -38,16 +38,18 @@ CI 运行在 Linux x64 上。[Blockwright](https://github.com/IzakyL/blockwright
 [blockwright-forge.toml](../blockwright-forge.toml) 有变化时重新生成依赖清单。
 也可以使用支持 Forge 的 Blockwright CLI 运行 `blockwright mods sync --config blockwright-forge.toml` 生成清单。
 
-共用玩法代码放在 `mods/` 下。Forge 构建通过 `forge1201/<模块>/*.gradle` 中的 `sharedJava` 选择源码，
-新增类时检查它是否被选中。简单的 API 改名用 `sharedReplaceIn`，加载器特有的行为放在
-`forge1201/<模块>/src/main`。`build/generated/forge` 下的文件会重新生成。修改共用代码后，两个版本都要运行 Gradle 检查。
+独立于游戏的逻辑与接口放在 `common/<模块>/src/main/java`。运行 `./gradlew -p common check` 即可只用 JDK 验证。
+共享的 Minecraft 适配代码放在 `mods/`，加载器专用实现分别放在 `neoforge1211/<模块>/src/main/java` 和
+`forge1201/<模块>/src/main/java`。修改共享代码后，两套构建都要检查。
 
-联测前，按支持 Forge 的 Blockwright 仓库中 CONTRIBUTING.md 的说明构建开发包。
-将 `BLOCKWRIGHT_ROOT` 指向该工作区，并把 JDK 17 放在 PATH 首位。接受 Minecraft EULA 后，
-运行 `npm run test:forge` 验证搬运及读档，`npm run test:forge:production` 验证工坊订单，
-`xvfb-run -a npm run test:forge:client` 验证殖民书操作。运行 `xvfb-run -a npm run test:forge:all` 执行全部 Forge 测试套件。
-在命令末尾加 `-- server`、`-- client` 或 `-- compatibility` 可分别运行服务端测试、客户端操作测试或
-可选模组兼容性测试。服务端测试不需要 Xvfb。请为 Forge 和 NeoForge 使用不同的世界。
+双版本联测前，按支持 Forge 的 Blockwright 仓库中 CONTRIBUTING.md 的说明构建开发包。将 `BLOCKWRIGHT_ROOT` 指向该工作区，
+每次重新构建 SDK 后运行 `npm run setup:sdk`，只在当前工作区的 `tests/node_modules` 部署开发包。
+将 `JAVA17_HOME` 和 `JAVA21_HOME` 分别指向两个游戏 JDK。接受 Minecraft EULA 后，在无显示器的 Linux 上运行
+`xvfb-run -a npm run test:e2e`。Playwright 默认一次只启动一组游戏。追加 `-- --project=forge1201`
+或 `-- --project=neoforge1211` 可选择单个平台，追加 `-- 用例文件名` 可在两端跑同一用例。请分开使用存档。
+
+在 `tests/e2e` 中只写一份场景和断言，使用共享的双端或独立服务端启动工具。API 差异放在 `tests/platforms`。
+仅在缺少 VS2、Forge 库存命令等特有功能时注明原因并跳过对应场景。`npm run test:sable` 还会在 Sable 上运行共享场景的船上版本。
 
 ## 验证修改
 
