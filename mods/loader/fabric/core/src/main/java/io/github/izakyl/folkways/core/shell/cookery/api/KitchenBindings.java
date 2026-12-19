@@ -67,7 +67,7 @@ public final class KitchenBindings {
         void folkways$setRight(ItemStack stack);
     }
 
-    static void write(KitchenwareRacksBlockEntity rack, int slot, ItemStack stack) {
+    public static void write(KitchenwareRacksBlockEntity rack, int slot, ItemStack stack) {
         var slots = (RackSlots) rack;
         if (slot == 0) {
             slots.folkways$setLeft(stack);

@@ -49,7 +49,7 @@ public final class KitchenBindings {
         return stack.getFoodProperties(null) != null;
     }
 
-    static void write(KitchenwareRacksBlockEntity rack, int slot, ItemStack stack) {
+    public static void write(KitchenwareRacksBlockEntity rack, int slot, ItemStack stack) {
         if (slot == 0) {
             rack.setItemLeft(stack);
         } else {
