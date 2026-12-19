@@ -29,6 +29,7 @@ public final class StockOrdersTest {
         var book = new CompoundTag();
         book.putUUID("founder", UUID.randomUUID());
         book.putLongArray("recruitedBeds", new long[]{new BlockPos(1, 0, -3).asLong()});
+        book.putLongArray("workshops", new long[]{new BlockPos(3, 0, -1).asLong()});
         orders.readBookData(book);
         assertFalse(orders.found(destination));
         assertFalse(orders.register(destination.east()));
