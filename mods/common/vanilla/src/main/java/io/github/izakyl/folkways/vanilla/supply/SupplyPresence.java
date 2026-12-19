@@ -52,7 +52,7 @@ final class SupplyPresence implements HoldingKind, Claim.Watch {
     static void enroll(Registering event) {
         event.holding(SupplyContent.SOURCE, colony -> colony.service(SupplyContent.ID, SupplyPresence.class).map(state -> state));
         event.enrollment(SupplyContent.ID, new Enrollment(List.of(new Delegation(SupplyContent.SOURCE,
-            new Shape.Block(state -> state.is(SupplyContent.BLOCK.get())), SupplyContent.ITEM.getId())), Schema.none()));
+            new Shape.Block(state -> state.is(SupplyContent.BLOCK.get())), SupplyContent.SOURCE)), Schema.none()));
     }
 
     SupplyPresence(Colony colony, MinecraftServer server) { this.colony = colony; }

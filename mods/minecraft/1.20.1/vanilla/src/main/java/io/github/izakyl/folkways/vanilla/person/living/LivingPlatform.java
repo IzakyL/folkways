@@ -1,7 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person.living;
 
 import io.github.izakyl.folkways.core.colony.api.Colony;
-import io.github.izakyl.folkways.vanilla.person.ForgeImmigration;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -25,7 +24,14 @@ final class LivingPlatform {
         pet.finalizeSpawn(level, level.getCurrentDifficultyAt(at), MobSpawnType.EVENT, null, null);
     }
 
+    // Only the legacy Forge immigration service schedules work outside the shared planner.
+    interface ImmigrationWork {
+        boolean busy(ServerLevel level, Colony colony, ResidentEntity resident);
+    }
+
+    static ImmigrationWork immigration;
+
     static boolean busyWithImmigration(ServerLevel level, Colony colony, ResidentEntity resident) {
-        return ForgeImmigration.busy(level, colony, resident);
+        return immigration != null && immigration.busy(level, colony, resident);
     }
 }

@@ -9,6 +9,7 @@ import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
+import io.github.izakyl.folkways.vanilla.VanillaHooks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -71,7 +72,7 @@ final class FuelNode extends CraftNode {
         for (ItemStack drawn : who.supplied()) {
             // Separate accepted batches keep their original fuel steps. Another hand may have stoked the
             // cooker since they were priced, so return supplies beyond the whole booked queue's fuel budget.
-            int burns = drawn.getBurnTime(recipeType);
+            int burns = VanillaHooks.burnTime(drawn, recipeType);
             int count = burns <= 0 ? drawn.getCount()
                 : (int) Math.min(drawn.getCount(), wanting <= 0 ? 0 : 1 + (wanting - 1) / burns);
             ItemStack unused = drawn.copyWithCount(drawn.getCount() - count);
@@ -107,6 +108,6 @@ final class FuelNode extends CraftNode {
     private long stocked(Container machine) {
         ItemStack held = machine.getItem(Machines.FUEL_SLOT);
         long burning = Math.max(0, FurnaceTimes.burning(machine));
-        return burning + (long) held.getBurnTime(recipeType) * held.getCount();
+        return burning + (long) VanillaHooks.burnTime(held, recipeType) * held.getCount();
     }
 }

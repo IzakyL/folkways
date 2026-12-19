@@ -59,7 +59,7 @@ public final class NativeProjectiles {
         if (!(ammunition.getItem() instanceof ArrowItem item) || ammunition.isEmpty()) {
             return;
         }
-        AbstractArrow arrow = ((BowItem) weapon.getItem()).customArrow(item.createArrow(level, ammunition, body));
+        AbstractArrow arrow = WeaponRules.arrow((BowItem) weapon.getItem(), item.createArrow(level, ammunition, body));
         float power = BowItem.getPowerForTime(elapsed);
         arrow.shootFromRotation(body, body.getXRot(), body.getYRot(), 0, power * 3, 1);
         arrow.setCritArrow(power == 1);

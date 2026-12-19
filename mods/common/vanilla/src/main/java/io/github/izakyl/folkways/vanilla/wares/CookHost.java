@@ -17,6 +17,7 @@ import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
+import io.github.izakyl.folkways.vanilla.VanillaHooks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -82,11 +83,11 @@ final class CookHost implements StationHost {
             .orElse(ItemStack.EMPTY);
         ItemSpec brought = !held.isEmpty() && Goods.matches(held, fuel) ? Goods.specOf(held) : fuel;
         int burns = Goods.members(brought).stream()
-            .mapToInt(item -> new ItemStack(item).getBurnTime(recipeType)).filter(ticks -> ticks > 0).min().orElse(0);
+            .mapToInt(item -> VanillaHooks.burnTime(new ItemStack(item), recipeType)).filter(ticks -> ticks > 0).min().orElse(0);
         if (burns <= 0) {
             return Optional.empty();
         }
-        long stocked = (long) held.getBurnTime(recipeType) * held.getCount();
+        long stocked = (long) VanillaHooks.burnTime(held, recipeType) * held.getCount();
         return Optional.of(new Stoking(brought, burns, stocked));
     }
 

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person;
 
+import io.github.izakyl.folkways.vanilla.VanillaHooks;
 import io.github.izakyl.folkways.vanilla.person.look.MaidLooks;
 import io.github.izakyl.folkways.vanilla.person.look.ResidentLook;
 import java.util.Optional;
@@ -13,7 +14,7 @@ final class ResidentAnimation {
     }
 
     static boolean seated(ResidentEntity resident) {
-        return resident.isPassenger() && resident.getVehicle() != null && resident.getVehicle().shouldRiderSit();
+        return VanillaHooks.seated(resident);
     }
 
     // Look only in this model's own baked file, not in another model's fallback animation file.

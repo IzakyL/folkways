@@ -53,6 +53,7 @@ import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
+import io.github.izakyl.folkways.vanilla.VanillaHooks;
 import io.github.izakyl.folkways.vanilla.patrol.Wards;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
@@ -657,7 +658,7 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         var pack = body.pack();
         for (int slot = 0; slot < pack.getContainerSize(); slot++) {
             ItemStack stack = pack.getItem(slot);
-            FoodProperties food = stack.isEmpty() ? null : stack.getFoodProperties(entity);
+            FoodProperties food = stack.isEmpty() ? null : VanillaHooks.food(stack, entity);
             if (!wouldEat(body.id(), stack, food)) {
                 continue;
             }
@@ -798,7 +799,7 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         boolean seen = observed != null && observed.state() == InventorySnapshot.State.OBSERVED;
         boolean meal = seen && entity instanceof LivingEntity living && observed.pack().stream().anyMatch(slot -> {
             ItemStack stack = slot.stackCopy();
-            return wouldEat(resident, stack, stack.isEmpty() ? null : stack.getFoodProperties(living));
+            return wouldEat(resident, stack, stack.isEmpty() ? null : VanillaHooks.food(stack, living));
         });
         String eat = belly == null ? "vitals_unobserved" : !hunger.reading(resident).engaged() ? "not_hungry"
             : !seen ? "inventory_unobserved" : !meal ? "no_meal" : "none";
@@ -850,7 +851,7 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         }
         for (SlotSnapshot slot : resident.pack()) {
             ItemStack stack = slot.stackCopy();
-            FoodProperties food = stack.isEmpty() ? null : stack.getFoodProperties(who.body());
+            FoodProperties food = stack.isEmpty() ? null : VanillaHooks.food(stack, who.body());
             if (wouldEat(who.resident().id(), stack, food)) {
                 return true;
             }
@@ -991,7 +992,7 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         int points = 0;
         for (SlotSnapshot slot : pack) {
             ItemStack stack = slot.stackCopy();
-            FoodProperties eaten = stack.isEmpty() ? null : stack.getFoodProperties(body);
+            FoodProperties eaten = stack.isEmpty() ? null : VanillaHooks.food(stack, body);
             if (FoodSafety.usable(Fronts.of(colony).settings(LivingContent.ID), stack, eaten) && Goods.matches(stack, food)) {
                 points += FoodValues.nutrition(eaten) * stack.getCount();
             }
@@ -1005,7 +1006,7 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         int whole = 0;
         int kinds = 0;
         for (Item item : Goods.members(food)) {
-            FoodProperties eaten = item.getDefaultInstance().getFoodProperties(null);
+            FoodProperties eaten = VanillaHooks.food(item.getDefaultInstance(), null);
             if (eaten != null && FoodValues.nutrition(eaten) > 0) {
                 whole += FoodValues.nutrition(eaten);
                 kinds++;

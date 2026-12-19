@@ -11,7 +11,10 @@ import io.github.izakyl.folkways.core.front.api.Registering;
 import io.github.izakyl.folkways.core.front.api.ui.RegisteringUi;
 import io.github.izakyl.folkways.core.library.Shelves;
 import io.github.izakyl.folkways.core.work.api.WorkExertion;
+import io.github.izakyl.folkways.core.world.api.WorldEvents;
 import io.github.izakyl.folkways.vanilla.person.living.LivingContent;
+import io.github.izakyl.folkways.vanilla.person.living.LivingEvents;
+import io.github.izakyl.folkways.vanilla.person.living.MoodParticles;
 import io.github.izakyl.folkways.vanilla.person.look.LookSet;
 import io.github.izakyl.folkways.vanilla.person.look.ModelLibrary;
 import io.github.izakyl.folkways.vanilla.person.look.ResidentLook;
@@ -38,6 +41,9 @@ public final class PersonPlugin {
 
     public static void install() {
         PersonBody.register();
+        MoodParticles.register();
+        LivingEvents.register();
+        WorldEvents.onLeave(Doorways::onLeaveLevel);
         PlatformModEvent.listen(Declaring.class, PersonContent::declare);
         PlatformModEvent.listen(Relating.class, PersonContent::relate);
         PlatformModEvent.listen(Registering.class, PersonContent::enroll);

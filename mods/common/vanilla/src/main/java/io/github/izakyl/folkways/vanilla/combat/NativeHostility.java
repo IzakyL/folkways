@@ -17,7 +17,7 @@ public final class NativeHostility {
     private NativeHostility() {
     }
 
-    static void install(Mob mob) {
+    public static void install(Mob mob) {
         if (!(mob instanceof Enemy) || mob instanceof NeutralMob) {
             return;
         }

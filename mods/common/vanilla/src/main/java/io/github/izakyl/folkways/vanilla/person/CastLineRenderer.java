@@ -74,10 +74,10 @@ final class CastLineRenderer {
         pose.mulPose(dispatcher.cameraOrientation());
         PoseStack.Pose quad = pose.last();
         VertexConsumer floats = buffers.getBuffer(FLOAT_TYPE);
-        CastLineDrawing.corner(floats, quad, light, 0.0F, 0, 0, 1);
-        CastLineDrawing.corner(floats, quad, light, 1.0F, 0, 1, 1);
-        CastLineDrawing.corner(floats, quad, light, 1.0F, 1, 1, 0);
-        CastLineDrawing.corner(floats, quad, light, 0.0F, 1, 0, 0);
+        CastVertices.corner(floats, quad, light, 0.0F, 0, 0, 1);
+        CastVertices.corner(floats, quad, light, 1.0F, 0, 1, 1);
+        CastVertices.corner(floats, quad, light, 1.0F, 1, 1, 0);
+        CastVertices.corner(floats, quad, light, 0.0F, 1, 0, 0);
         pose.popPose();
 
         Vec3 from = water.subtract(body).add(0, 0.25D, 0);
@@ -91,8 +91,8 @@ final class CastLineRenderer {
         for (int i = 1; i <= SEGMENTS; i++) {
             Vector3f end = strand(delta, sag, (double) i / SEGMENTS);
             Vector3f normal = new Vector3f(end).sub(start).normalize();
-            CastLineDrawing.point(line, pose.last(), start, normal);
-            CastLineDrawing.point(line, pose.last(), end, normal);
+            CastVertices.point(line, pose.last(), start, normal);
+            CastVertices.point(line, pose.last(), end, normal);
             start = end;
         }
         pose.popPose();

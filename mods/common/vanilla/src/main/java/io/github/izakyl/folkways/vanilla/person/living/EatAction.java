@@ -12,6 +12,7 @@ import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.core.world.api.Stances;
+import io.github.izakyl.folkways.vanilla.VanillaHooks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -58,7 +59,7 @@ final class EatAction implements Node {
         Container pack = who.pack();
         for (int slot = 0; slot < pack.getContainerSize(); slot++) {
             ItemStack stack = pack.getItem(slot);
-            FoodProperties food = stack.isEmpty() ? null : stack.getFoodProperties(who.body());
+            FoodProperties food = stack.isEmpty() ? null : VanillaHooks.food(stack, who.body());
             if (!works.wouldEat(who.resident().id(), stack, food)) {
                 continue;
             }
@@ -77,7 +78,7 @@ final class EatAction implements Node {
                            java.util.function.Consumer<ItemStack> spill, LivingPresence works,
                            Container pack, int slot) {
         ItemStack stack = pack.getItem(slot);
-        FoodProperties food = stack.isEmpty() ? null : stack.getFoodProperties(body);
+        FoodProperties food = stack.isEmpty() ? null : VanillaHooks.food(stack, body);
         if (food == null || !works.wouldEat(resident, food)) {
             return Outcome.failed(LivingRefusal.NOTHING_TO_EAT);
         }

@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.resident.api.Breathable;
 import io.github.izakyl.folkways.core.resident.api.Searches;
 import io.github.izakyl.folkways.core.world.api.Footing;
 import io.github.izakyl.folkways.core.world.api.Keepouts;
+import io.github.izakyl.folkways.vanilla.VanillaHooks;
 import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Map;
@@ -111,8 +112,7 @@ public final class Breathing {
     }
 
     private static boolean canBreatheHere(Mob body) {
-        var fluid = body.getEyeInFluidType();
-        return fluid.isAir() || MobEffectUtil.hasWaterBreathing(body) || !body.canDrownInFluidType(fluid)
+        return !VanillaHooks.canDrown(body) || MobEffectUtil.hasWaterBreathing(body)
             || body.level().getBlockState(BlockPos.containing(body.getX(), body.getEyeY(), body.getZ()))
                 .is(Blocks.BUBBLE_COLUMN);
     }

@@ -15,17 +15,16 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.item.component.ChargedProjectiles;
-import net.neoforged.neoforge.common.Tags;
 
 public final class NativeProjectiles {
-    public static final TagKey<Item> MELEE = Tags.Items.MELEE_WEAPON_TOOLS;
+    public static final TagKey<Item> MELEE = WeaponRules.MELEE;
     static final float CROSSBOW_POWER = CrossbowItem.MOB_ARROW_POWER;
 
     private NativeProjectiles() {
     }
 
     static boolean accepts(ProjectileWeaponItem item, ItemStack weapon, ItemStack ammunition) {
-        return item.getAllSupportedProjectiles(weapon).test(ammunition);
+        return WeaponRules.accepts(item, weapon, ammunition);
     }
 
     static int chargeDuration(ItemStack weapon, Mob body) {

@@ -2,5 +2,5 @@
   "required": true,
   "package": "io.github.izakyl.folkways.vanilla.mixin",
   "compatibilityLevel": "JAVA_${javaVersion}",
-  "mixins": ["GateTypeAccessor", "CropGrowthMixin"]
+  "mixins": ["GateTypeAccessor", "CropGrowthMixin", "CombatTrackerMixin"]
 }

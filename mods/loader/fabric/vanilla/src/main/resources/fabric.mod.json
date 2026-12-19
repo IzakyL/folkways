@@ -6,11 +6,16 @@
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
+    "client": ["io.github.izakyl.folkways.vanilla.person.PersonClient"],
     "folkways": [
       "io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod"
     ]
   },
-  "mixins": ["folkways-vanilla-fabric.mixins.json"],
+  "mixins": [
+    "folkways-vanilla-fabric.mixins.json",
+    "folkways-person-fabric.mixins.json",
+    "folkways-wares-fabric.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=${loader}",
     "minecraft": "${minecraft}",

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person.living;
 
+import io.github.izakyl.folkways.vanilla.VanillaHooks;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.food.FoodProperties;
@@ -23,7 +24,7 @@ final class FoodValues {
     }
 
     static ItemStack remainder(FoodProperties food, ItemStack stack) {
-        return food.usingConvertsTo().map(ItemStack::copy).orElseGet(stack::getCraftingRemainingItem);
+        return food.usingConvertsTo().map(ItemStack::copy).orElseGet(() -> VanillaHooks.remainder(stack));
     }
 
     static boolean safeEffects(ItemStack stack, FoodProperties food) {

@@ -14,7 +14,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -29,7 +28,7 @@ final class TillNode extends FarmNode {
 
     // A weed pulled off the ground may leave a seed.
     private static final List<Amount> WEED_SEED = List.of(
-        new Amount(ItemSpec.of(ResourceLocation.withDefaultNamespace("wheat_seeds")), 1));
+        new Amount(ItemSpec.of(Items.WHEAT_SEEDS), 1));
 
     private final Tillage.Clearing clearing;
 

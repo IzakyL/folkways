@@ -146,7 +146,7 @@ public final class LivingContent {
         }
     }
 
-    static void damaged(LivingEntity entity, DamageSource source, float amount) {
+    public static void damaged(LivingEntity entity, DamageSource source, float amount) {
         if (amount <= 0 || !(entity.level() instanceof ServerLevel level)) {
             return;
         }
@@ -303,6 +303,6 @@ public final class LivingContent {
     }
 
     private static List<ItemFilter> vanilla(String... items) {
-        return Arrays.stream(items).map(ResourceLocation::withDefaultNamespace).map(ItemFilter::item).toList();
+        return Arrays.stream(items).map(PlatformIds::vanilla).map(ItemFilter::item).toList();
     }
 }

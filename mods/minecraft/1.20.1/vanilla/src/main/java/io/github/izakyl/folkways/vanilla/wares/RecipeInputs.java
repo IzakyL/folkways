@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.vanilla.wares;
 
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import java.util.List;
+import net.minecraft.core.NonNullList;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
@@ -10,6 +11,13 @@ import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeType;
 
 final class RecipeInputs {
+    // Resolve the runtime method name by its unique erased signature in both
+    // Mojang and intermediary mappings.
+    private static final String REMAINDERS = java.util.Arrays.stream(Recipe.class.getDeclaredMethods())
+        .filter(method -> method.getReturnType() == NonNullList.class && method.getParameterCount() == 1
+            && method.getParameterTypes()[0] == Container.class)
+        .findFirst().orElseThrow().getName();
+
     private RecipeInputs() {
     }
 
@@ -37,7 +45,7 @@ final class RecipeInputs {
 
     static boolean defaultRemainders(CraftingRecipe recipe) {
         try {
-            return recipe.getClass().getMethod(CraftingInput.REMAINDERS, Container.class)
+            return recipe.getClass().getMethod(REMAINDERS, Container.class)
                 .getDeclaringClass() == Recipe.class;
         } catch (NoSuchMethodException broken) {
             throw new IllegalStateException(broken);

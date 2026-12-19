@@ -14,7 +14,6 @@ import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.DyeableLeatherItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.armortrim.ArmorTrim;
-import net.minecraftforge.client.ForgeHooksClient;
 
 final class ResidentArmorRendering {
 
@@ -24,7 +23,7 @@ final class ResidentArmorRendering {
     static void draw(ModelManager models, PoseStack pose, MultiBufferSource buffers, ResidentEntity resident,
             ItemStack stack, ArmorItem armor, EquipmentSlot slot, HumanoidModel<ResidentEntity> original,
             float partialTick, int light) {
-        Model model = ForgeHooksClient.getArmorModel(resident, stack, slot, original);
+        Model model = ArmorHooks.getArmorModel(resident, stack, slot, original);
         boolean leggings = slot == EquipmentSlot.LEGS;
         ResourceLocation material = ResourceLocation.tryParse(armor.getMaterial().getName());
         if (material == null) {
@@ -52,7 +51,7 @@ final class ResidentArmorRendering {
     private static void layer(Model model, ResidentEntity resident, ItemStack stack, EquipmentSlot slot,
             PoseStack pose, MultiBufferSource buffers, int light, String base, String type, int rgb) {
         String fallback = base + (type == null ? "" : "_" + type) + ".png";
-        String path = ForgeHooksClient.getArmorTexture(resident, stack, fallback, slot, type);
+        String path = ArmorHooks.getArmorTexture(resident, stack, fallback, slot, type);
         var buffer = buffers.getBuffer(RenderType.armorCutoutNoCull(new ResourceLocation(path)));
         model.renderToBuffer(pose, buffer, light, OverlayTexture.NO_OVERLAY,
             (rgb >> 16 & 255) / 255F, (rgb >> 8 & 255) / 255F, (rgb & 255) / 255F, 1);

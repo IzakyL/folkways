@@ -77,9 +77,9 @@ public abstract class FolkwaysVanillaSettings {
                 "world left running does not hand back a crowd.")
             .defineInRange("maxWaitingSettlers", 5, 1, 64);
         FAMILY_ARRIVAL_CHANCE = BUILDER.comment("Chance of admitting two related settlers when both can be housed and fed.")
-            .defineInRange("familyArrivalChance", 0.2, 0, 1);
+            .defineInRange("familyArrivalChance", 0.2, 0.0, 1.0);
         COUSIN_CHANCE = BUILDER.comment("Chance a family pair are cousins rather than siblings.")
-            .defineInRange("cousinChance", 0.25, 0, 1);
+            .defineInRange("cousinChance", 0.25, 0.0, 1.0);
         BUILDER.pop();
 
         BUILDER.push("damageControl");
@@ -134,13 +134,13 @@ public abstract class FolkwaysVanillaSettings {
             .defineInRange("defenderSightRadius", 32, 1, 128);
         SIGHT_HEIGHT_PER_BLOCK = BUILDER
             .comment("Extra sight per block the observer's eyes are above the target's eyes.")
-            .defineInRange("sightHeightPerBlock", 1.5, 0, 8);
+            .defineInRange("sightHeightPerBlock", 1.5, 0.0, 8.0);
         SIGHT_HEIGHT_LIMIT = BUILDER
             .comment("Maximum positive eye-height difference counted for sight, in blocks.")
             .defineInRange("sightHeightLimit", 16, 0, 64);
         DARK_SIGHT_MULTIPLIER = BUILDER
             .comment("Sight multiplier at zero effective target light; interpolated to one in bright light.")
-            .defineInRange("darkSightMultiplier", .25, 0, 1);
+            .defineInRange("darkSightMultiplier", .25, 0.0, 1.0);
         DARK_SIGHT_LIGHT_LEVEL = BUILDER
             .comment("Effective target light at or below which the darkest sight factor applies;",
                 "capped below full light.")
@@ -150,7 +150,7 @@ public abstract class FolkwaysVanillaSettings {
             .defineInRange("fullSightLightLevel", 12, 1, 15);
         OBSERVATION_SIGHT_MULTIPLIER = BUILDER
             .comment("Sight multiplier for a profile-required observation item actually in the pack; one disables it.")
-            .defineInRange("observationSightMultiplier", 2.0, 1, 4);
+            .defineInRange("observationSightMultiplier", 2.0, 1.0, 4.0);
         MINIMUM_SIGHT_RADIUS = BUILDER
             .comment("Minimum detection distance despite darkness, still requiring line of sight; capped by maximum.")
             .defineInRange("minimumSightRadius", 3, 1, 16);

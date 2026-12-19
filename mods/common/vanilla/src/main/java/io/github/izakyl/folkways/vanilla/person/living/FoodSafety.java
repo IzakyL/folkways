@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.front.api.Settings;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
+import io.github.izakyl.folkways.vanilla.VanillaHooks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -32,7 +33,7 @@ final class FoodSafety {
         List<ItemSpec> allowed = new ArrayList<>();
         for (Item item : blacklist ? BuiltInRegistries.ITEM : configured.map(Goods::members).orElse(Set.of())) {
             ItemStack stack = item.getDefaultInstance();
-            FoodProperties food = stack.getFoodProperties(null);
+            FoodProperties food = VanillaHooks.food(stack, null);
             if (blacklist && configured.filter(spec -> Goods.matches(stack, spec)).isPresent()) {
                 continue;
             }

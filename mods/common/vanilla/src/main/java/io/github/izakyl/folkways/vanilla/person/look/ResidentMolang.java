@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person.look;
 
+import io.github.izakyl.folkways.vanilla.VanillaHooks;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -127,8 +128,7 @@ public enum ResidentMolang {
             case POSITION_DELTA_X -> partialTick * (resident.getX() - resident.xo);
             case POSITION_DELTA_Y -> partialTick * (resident.getY() - resident.yo);
             case POSITION_DELTA_Z -> partialTick * (resident.getZ() - resident.zo);
-            case SITTING -> resident.isPassenger() && resident.getVehicle() != null
-                && resident.getVehicle().shouldRiderSit() ? 1 : 0;
+            case SITTING -> VanillaHooks.seated(resident) ? 1 : 0;
             case HAS_BACKPACK, FIRST_PERSON_MOD_HIDE -> resting;
         };
     }

@@ -32,6 +32,7 @@ import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
+import io.github.izakyl.folkways.vanilla.VanillaHooks;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
@@ -493,7 +494,7 @@ final class Dining {
     }
 
     private Optional<DiningFoods.Serving> serving(Table table, ItemStack stack, Worker who) {
-        FoodProperties food = stack.isEmpty() ? null : stack.getFoodProperties(who.body());
+        FoodProperties food = stack.isEmpty() ? null : VanillaHooks.food(stack, who.body());
         return food == null || !Goods.matches(stack, table.food) ? Optional.empty()
             : Optional.of(new DiningFoods.Serving(stack.copyWithCount(1), food));
     }
@@ -550,7 +551,7 @@ final class Dining {
     }
 
     static boolean edible(ItemStack stack, Mob body) {
-        FoodProperties food = stack.isEmpty() ? null : stack.getFoodProperties(body);
+        FoodProperties food = stack.isEmpty() ? null : VanillaHooks.food(stack, body);
         return food != null && FoodValues.nutrition(food) > 0;
     }
 
