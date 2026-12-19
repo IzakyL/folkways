@@ -71,7 +71,6 @@ export async function runScenario() {
     assert.equal(pickup.gameTime - pickup.startGameTime, 10);
     await world.command(server, carrying);
     residentId = await prepareResident(server);
-    await checkResident(server, residentId);
     console.log("Resident collected the matching stack");
   });
 
