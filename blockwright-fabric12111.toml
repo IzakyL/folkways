@@ -76,6 +76,41 @@ url = "https://cdn.modrinth.com/data/Z9DM0LJ4/versions/g86bbBfU/cyclopscore-1.21
 sha512 = "42044d2d1995de12cd4ceb2d35931012f6f9a998be7015e216579970191864a29abab05f016d81d93c2dad3482c1191522e0d8064c0d15d8f46f77a396690016"
 target = []
 
+[mods.chiselsandbits]
+url = "https://mediafilez.forgecdn.net/files/7657/336/chisels-and-bits-fabric-21.11.45.jar"
+sha512 = "fe1777e2e991f49f13f14f81772c6fe4adbe78cb5ced1837a6fcf4b8ca50fa15f7dac7eb041b30546dd36fc1f88ab8d44ec6a9773604db9dd48086db2aaf8672"
+target = []
+
+[mods.chiselsandbits-api]
+from = "chiselsandbits"
+entry = "META-INF/jars/chisels-and-bits-fabric-21.11.45-api-remapped.jar"
+target = []
+
+[mods.chiselsandbits-core]
+from = "chiselsandbits"
+entry = "META-INF/jars/chisels-and-bits-fabric-21.11.45-core-remapped.jar"
+target = []
+
+[mods.scena]
+from = "chiselsandbits"
+entry = "META-INF/jars/fabric-21.11.13.jar"
+target = []
+
+[mods.scena-core]
+from = "scena"
+entry = "META-INF/jars/scena-fabric-21.11.13-core-remapped.jar"
+target = []
+
+[mods.saecularia]
+from = "scena"
+entry = "META-INF/jars/fabric-21.11.4.jar"
+target = []
+
+[mods.saecularia-core]
+from = "saecularia"
+entry = "META-INF/jars/saecularia-caudices-fabric-21.11.4-core-remapped.jar"
+target = []
+
 [profile.rts.mods]
 folkways_vanilla = { target = ["server", "client"] }
 
@@ -98,3 +133,6 @@ toms_storage = { target = ["server", "client"] }
 [profile.storage_colossal.mods]
 colossalchests = { target = ["server", "client"] }
 cyclopscore = { target = ["server", "client"] }
+
+[profile.carving.mods]
+chiselsandbits = { target = ["server", "client"] }

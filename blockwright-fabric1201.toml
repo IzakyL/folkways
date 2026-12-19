@@ -131,6 +131,21 @@ url = "https://cdn.modrinth.com/data/9s6osm5g/versions/skiAGc3N/cloth-config-11.
 sha512 = "b4bd3750e2e677041a7a6578a99439709aaa8a30e9ca722f950bacdb16784b0851372bd8a3979e1ad19d1dfbfa64d5fa8b32bb612a0f4d8a9b9193e966252a9c"
 target = []
 
+[mods.chiselsandbits]
+url = "https://mediafilez.forgecdn.net/files/7620/766/chisels-and-bits-fabric-20.1.20.jar"
+sha512 = "a5757c82ccaac34ab101921eccdfece735156261a7fc8462f214222fbf5627eb98c7b68bef02083d0e624d97f4ee90d302ba34a4503b024c1864d82ee7eeed83"
+target = []
+
+[mods.scena]
+from = "chiselsandbits"
+entry = "META-INF/jars/scena-fabric-1.0.103.jar"
+target = []
+
+[mods.saecularia]
+from = "chiselsandbits"
+entry = "META-INF/jars/saecularia-caudices-fabric-1.0.23.jar"
+target = []
+
 [profile.rts.mods]
 folkways_vanilla = { target = ["server", "client"] }
 
@@ -187,3 +202,6 @@ storagedrawers = { target = ["server", "client"] }
 
 [profile.storage_toms.mods]
 toms_storage = { target = ["server", "client"] }
+
+[profile.carving.mods]
+chiselsandbits = { target = ["server", "client"] }
