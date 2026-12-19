@@ -32,6 +32,12 @@ configure(platformMods) { mod ->
         if (modern) {
             platformOverrides.addAll([
                 "io/github/izakyl/folkways/core/base/GameVersion.java",
+                "io/github/izakyl/folkways/core/front/api/StructureModel.java",
+                "io/github/izakyl/folkways/core/front/client/GhostModels.java",
+                "io/github/izakyl/folkways/core/front/client/GhostBuffers.java",
+                "io/github/izakyl/folkways/core/front/client/Fading.java",
+                "io/github/izakyl/folkways/core/front/client/GhostPasses.java",
+                "io/github/izakyl/folkways/core/shell/chiselsandbits/CandBModel.java",
                 "io/github/izakyl/folkways/core/base/StackIdentity.java",
                 "io/github/izakyl/folkways/core/base/persist/Reader.java",
                 "io/github/izakyl/folkways/core/base/persist/Required.java",
