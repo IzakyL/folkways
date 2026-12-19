@@ -39,6 +39,9 @@ if (modern) {
             "net.minecraft.world.level.BlockAndTintGetter": "net.minecraft.client.renderer.block.BlockAndTintGetter"
         ])
     }
+    if (project.name == "26.4.1") {
+        names["ServerWorldEvents"] = "ServerLevelEvents"
+    }
     ["PonderPalette", "element", "registration", "scene"].each { name ->
         names["net.createmod.ponder.api." + name] = "net.createmod.ponder.api.client." + name
     }
@@ -95,6 +98,8 @@ if (modern) {
         ".getLeftVector()": ".leftVector()",
         "graphics.pose().pushPose()": "graphics.pose().pushMatrix()",
         "graphics.pose().popPose()": "graphics.pose().popMatrix()",
+        "LevelRenderer.renderLineBox(": "io.github.izakyl.folkways.core.base.OverlayBoxes.outline(",
+        "LevelRenderer.addChainedFilledBoxVertices(": "io.github.izakyl.folkways.core.base.OverlayBoxes.fill(",
         "RenderType.lines()": "net.minecraft.client.renderer.rendertype.RenderTypes.lines()",
         "RenderType.debugFilledBox()": "net.minecraft.client.renderer.rendertype.RenderTypes.debugFilledBox()",
         "BuiltInRegistries.ITEM.getTagNames()": "BuiltInRegistries.ITEM.getTags().map(set -> set.key())"
