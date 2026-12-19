@@ -5,11 +5,20 @@ import java.nio.file.Path;
 import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import org.apache.maven.artifact.versioning.ArtifactVersion;
 import org.apache.maven.artifact.versioning.DefaultArtifactVersion;
 
@@ -34,6 +43,18 @@ public final class GameRuntime {
 
     public static ServerPlayer fakePlayer(ServerLevel level, GameProfile profile) {
         return FakePlayer.get(level, profile);
+    }
+
+    public static SoundType soundType(BlockState state, ServerLevel level, BlockPos cell, Entity emitter) {
+        return state.getSoundType();
+    }
+
+    public static boolean canDrown(Mob body, FluidState fluid) {
+        return fluid.is(FluidTags.WATER) && !body.canBreatheUnderwater();
+    }
+
+    public static EquipmentSlot wornAt(ItemStack stack) {
+        return VanillaSlot.of(stack);
     }
 
     public static Path gameDir() {

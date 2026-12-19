@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.resident.api;
 
+import io.github.izakyl.folkways.core.base.GameRuntime;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.effect.MobEffectUtil;
 import net.minecraft.world.entity.Mob;
@@ -21,7 +22,7 @@ public final class Breathable {
             feet.getY() + body.getEyeHeight(), feet.getZ() + 0.5D);
         var fluid = blocks.getFluidState(eyes);
         return fluid.isEmpty() || blocks.getBlockState(eyes).is(Blocks.BUBBLE_COLUMN)
-            || MobEffectUtil.hasWaterBreathing(body) || !body.canDrownInFluidType(fluid.getFluidType());
+            || MobEffectUtil.hasWaterBreathing(body) || !GameRuntime.canDrown(body, fluid);
     }
 
 }

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.colony.api;
 
+import io.github.izakyl.folkways.core.base.GameRuntime;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.resident.api.Body;
@@ -7,7 +8,6 @@ import java.util.List;
 import java.util.Objects;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.item.Equipable;
 import net.minecraft.world.item.ItemStack;
 
 /** Real clothing slots, independent from borrowed tools and the copies shown in a working hand. */
@@ -24,11 +24,7 @@ public final class Equipment {
             if (slot == EquipmentSlot.OFFHAND) {
                 return !stack.isEmpty() && Goods.matches(stack, items);
             }
-            EquipmentSlot custom = stack.getEquipmentSlot();
-            Equipable equipable = Equipable.get(stack);
-            EquipmentSlot actual =
-                custom != null ? custom : equipable == null ? EquipmentSlot.MAINHAND : equipable.getEquipmentSlot();
-            return actual == slot && Goods.matches(stack, items);
+            return GameRuntime.wornAt(stack) == slot && Goods.matches(stack, items);
         }
 
         public Demand(EquipmentSlot slot, ItemSpec items) {

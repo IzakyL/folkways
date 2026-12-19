@@ -14,6 +14,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -87,7 +88,7 @@ public final class BuildingPerks {
             return tool;
         }
         var holder = BuildingItems.fortune(level);
-        if (tool.getEnchantmentLevel(holder) >= fortune) {
+        if (EnchantmentHelper.getItemEnchantmentLevel(holder, tool) >= fortune) {
             return tool;
         }
         ItemStack lucky = tool.copy();

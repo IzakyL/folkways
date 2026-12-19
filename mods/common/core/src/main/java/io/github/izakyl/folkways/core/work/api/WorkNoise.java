@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.work.api;
 
+import io.github.izakyl.folkways.core.base.GameRuntime;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -35,7 +36,7 @@ public interface WorkNoise {
     static WorkNoise crack(BlockPos at, BlockState state) {
         BlockPos cell = at.immutable();
         return (level, emitter) -> {
-            SoundType sound = state.getSoundType(level, cell, emitter);
+            SoundType sound = GameRuntime.soundType(state, level, cell, emitter);
             level.playSound(null, cell, sound.getBreakSound(), SoundSource.BLOCKS,
                 (sound.getVolume() + 1.0F) / 2.0F, sound.getPitch() * 0.8F);
         };
@@ -44,7 +45,7 @@ public interface WorkNoise {
     static WorkNoise placed(BlockPos at, BlockState state) {
         BlockPos cell = at.immutable();
         return (level, emitter) -> {
-            SoundType sound = state.getSoundType(level, cell, emitter);
+            SoundType sound = GameRuntime.soundType(state, level, cell, emitter);
             level.playSound(null, cell, sound.getPlaceSound(), SoundSource.BLOCKS,
                 (sound.getVolume() + 1.0F) / 2.0F, sound.getPitch() * 0.8F);
         };

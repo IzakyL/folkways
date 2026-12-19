@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.equipment.api;
 
+import io.github.izakyl.folkways.core.base.GameRuntime;
 import io.github.izakyl.folkways.core.base.PlatformIds;
 import java.util.Collections;
 import java.util.Comparator;
@@ -14,7 +15,6 @@ import io.github.izakyl.folkways.core.resident.api.Body;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.item.Equipable;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -125,12 +125,7 @@ public final class GearSlots {
 
     /** Where an item is worn by its own account: its equipment slot, or the main hand. */
     public static EquipmentSlot wornAt(ItemStack stack) {
-        EquipmentSlot custom = stack.getEquipmentSlot();
-        if (custom != null) {
-            return custom;
-        }
-        Equipable equipable = Equipable.get(stack);
-        return equipable == null ? EquipmentSlot.MAINHAND : equipable.getEquipmentSlot();
+        return GameRuntime.wornAt(stack);
     }
 
     private static void body(ResourceLocation id, EquipmentSlot slot, int order, String icon) {

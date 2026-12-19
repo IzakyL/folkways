@@ -2,11 +2,19 @@ package io.github.izakyl.folkways.core.base;
 
 import com.mojang.authlib.GameProfile;
 import java.nio.file.Path;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.loading.FMLPaths;
@@ -24,6 +32,19 @@ public final class GameRuntime {
 
     public static ServerPlayer fakePlayer(ServerLevel level, GameProfile profile) {
         return FakePlayerFactory.get(level, profile);
+    }
+
+    public static SoundType soundType(BlockState state, ServerLevel level, BlockPos cell, Entity emitter) {
+        return state.getSoundType(level, cell, emitter);
+    }
+
+    public static boolean canDrown(Mob body, FluidState fluid) {
+        return body.canDrownInFluidType(fluid.getFluidType());
+    }
+
+    public static EquipmentSlot wornAt(ItemStack stack) {
+        EquipmentSlot custom = stack.getEquipmentSlot();
+        return custom != null ? custom : VanillaSlot.of(stack);
     }
 
     public static Path gameDir() {
