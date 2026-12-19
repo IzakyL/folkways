@@ -39,7 +39,7 @@ import io.github.izakyl.folkways.core.inventory.internal.PortHooks;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.ItemQuery;
 import io.github.izakyl.folkways.core.library.LibraryCommand;
-import io.github.izakyl.folkways.core.library.LooseFolder;
+import io.github.izakyl.folkways.core.library.LoosePack;
 import io.github.izakyl.folkways.core.library.Shelves;
 import io.github.izakyl.folkways.core.plan.api.WorkshopRecipes;
 import io.github.izakyl.folkways.core.plan.internal.Refinements;
@@ -59,6 +59,7 @@ import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import io.github.izakyl.folkways.core.shell.carts.CartIntegration;
 import io.github.izakyl.folkways.core.shell.carts.upgrade.CartsUpgrades;
 import io.github.izakyl.folkways.core.shell.cbc.CbcIntegration;
+import io.github.izakyl.folkways.core.shell.crafting.TerminalPreferences;
 import io.github.izakyl.folkways.core.shell.chiselsandbits.CandBIntegration;
 import io.github.izakyl.folkways.core.shell.chiselsandbits.upgrade.CarvingUpgrades;
 import io.github.izakyl.folkways.core.shell.colossalchests.ChestsIntegration;
@@ -124,6 +125,7 @@ import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -159,6 +161,7 @@ public final class FolkwaysCoreMod {
             CombatNetwork.register(channel);
             CardNetwork.register(channel);
             UiPayloads.register(channel);
+            TerminalPreferences.register(channel);
         });
         ColonyTopics.install(Facilities::topicPlace);
         ColonyTopics.install(Districts::topicPlace);
@@ -198,6 +201,7 @@ public final class FolkwaysCoreMod {
         }
         if (OptionalIntegrations.CARTS.enabled()) {
             CartIntegration.install();
+            NeoForge.EVENT_BUS.addListener((EntityTickEvent.Post event) -> CartIntegration.stockTick(event.getEntity()));
         }
         GolemsUpgrades.register();
         CarvingUpgrades.register();
@@ -231,7 +235,8 @@ public final class FolkwaysCoreMod {
         RtsIntegration.install(modBus);
         EquipmentIntegration.install(modBus);
         VanillaRecipes.install();
-        FacilitySetup.install(modBus);
+        FacilitySetup.install();
+        modBus.addListener(FacilitySetup::declare);
         StdBallistics.install();
         modBus.addListener(Declaring.class, event -> event.colony(FireControl.ID, FireControl::install));
         modBus.addListener(Declaring.class, event ->
@@ -240,7 +245,7 @@ public final class FolkwaysCoreMod {
             .grouped(VocationGroup.TRANSPORT).ordered(10).allowedByDefault(false)));
         modBus.addListener(FMLCommonSetupEvent.class, FolkwaysCoreMod::openDeclarations);
         modBus.addListener(FolkwaysCoreMod::reportDegradedMixins);
-        modBus.addListener(LooseFolder::addPackFinder);
+        modBus.addListener(LoosePack::addPackFinder);
         modBus.addListener(ModConfigEvent.Loading.class, event -> PerkPool.regrant());
         modBus.addListener(ModConfigEvent.Reloading.class, event -> PerkPool.regrant());
         NeoForge.EVENT_BUS.addListener(RegisterCommandsEvent.class, event -> LibraryCommand.registerCommands(event.getDispatcher()));

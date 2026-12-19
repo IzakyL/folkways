@@ -1,11 +1,16 @@
 package io.github.izakyl.folkways.core.shell.epicfight;
 
+import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.base.PlatformIds;
+import io.github.izakyl.folkways.core.combat.api.Loadouts;
 import io.github.izakyl.folkways.core.combat.api.WeaponAdapter;
 import io.github.izakyl.folkways.core.combat.api.WeaponAttack;
 import io.github.izakyl.folkways.core.combat.api.WeaponHands;
+import io.github.izakyl.folkways.core.combat.api.Weapons;
 import io.github.izakyl.folkways.core.shell.epicfight.api.EpicFightCombatant;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import java.util.Optional;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.Mob;
@@ -19,6 +24,12 @@ public final class EpicFightWeaponAdapter implements WeaponAdapter {
     public static final EpicFightWeaponAdapter INSTANCE = new EpicFightWeaponAdapter();
 
     private EpicFightWeaponAdapter() { }
+
+    static void registerWeapons() {
+        ResourceLocation melee = PlatformIds.of(FolkwaysCoreMod.CORE_ID, "melee");
+        Weapons.register(melee, INSTANCE);
+        Loadouts.register(melee, EpicFightLoadoutProvider.INSTANCE);
+    }
 
     @Override
     public boolean accepts(ItemStack stack) {

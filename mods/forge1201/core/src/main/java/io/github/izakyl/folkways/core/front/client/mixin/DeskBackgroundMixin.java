@@ -1,4 +1,4 @@
-package io.github.izakyl.folkways.core.mixin;
+package io.github.izakyl.folkways.core.front.client.mixin;
 
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import io.github.izakyl.folkways.core.front.ui.screen.DeskTextures;

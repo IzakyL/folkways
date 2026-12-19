@@ -66,7 +66,7 @@ try {
             || items.draw(level, null, apples, false).getCount() != 5 || !items.contents(level).isEmpty()) {
         throw new AssertionError("Sided transfers changed goods during simulation or ignored NBT");
     }
-    var fluid = Ports.at(level, at, ResourceKind.FLUID).orElseThrow();
+    var fluid = Ports.at(level, at, FluidResource.KIND).orElseThrow();
     var water = new FluidStack(Fluids.WATER, 1500);
     if (fluid.deposit(level, null, water, true).getAmount() != 1000 || tank.getFluidAmount() != 0
             || fluid.deposit(level, null, water, false).getAmount() != 1000

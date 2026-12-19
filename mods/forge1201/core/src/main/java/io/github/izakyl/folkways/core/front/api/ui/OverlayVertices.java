@@ -2,25 +2,57 @@ package io.github.izakyl.folkways.core.front.api.ui;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
-// Forge's vertex consumers close a vertex explicitly and can inherit a colour between vertices.
-interface OverlayVertices extends VertexConsumer {
-    VertexConsumer delegate();
-
-    float alpha();
-
+record OverlayVertices(VertexConsumer delegate, float alpha) implements VertexConsumer {
     @Override
-    default void endVertex() {
-        delegate().endVertex();
+    public VertexConsumer vertex(double x, double y, double z) {
+        delegate.vertex(x, y, z);
+        return this;
     }
 
     @Override
-    default void defaultColor(int red, int green, int blue, int opacity) {
-        int color = ModeOverlays.tint(opacity << 24 | red << 16 | green << 8 | blue, alpha());
-        delegate().defaultColor(color >> 16 & 255, color >> 8 & 255, color & 255, color >>> 24);
+    public VertexConsumer color(int red, int green, int blue, int opacity) {
+        int color = ModeOverlays.tint(opacity << 24 | red << 16 | green << 8 | blue, alpha);
+        delegate.color((color >> 16) & 255, (color >> 8) & 255, color & 255, color >>> 24);
+        return this;
     }
 
     @Override
-    default void unsetDefaultColor() {
-        delegate().unsetDefaultColor();
+    public VertexConsumer uv(float u, float v) {
+        delegate.uv(u, v);
+        return this;
+    }
+
+    @Override
+    public VertexConsumer overlayCoords(int u, int v) {
+        delegate.overlayCoords(u, v);
+        return this;
+    }
+
+    @Override
+    public VertexConsumer uv2(int u, int v) {
+        delegate.uv2(u, v);
+        return this;
+    }
+
+    @Override
+    public VertexConsumer normal(float x, float y, float z) {
+        delegate.normal(x, y, z);
+        return this;
+    }
+
+    @Override
+    public void endVertex() {
+        delegate.endVertex();
+    }
+
+    @Override
+    public void defaultColor(int red, int green, int blue, int opacity) {
+        int color = ModeOverlays.tint(opacity << 24 | red << 16 | green << 8 | blue, alpha);
+        delegate.defaultColor(color >> 16 & 255, color >> 8 & 255, color & 255, color >>> 24);
+    }
+
+    @Override
+    public void unsetDefaultColor() {
+        delegate.unsetDefaultColor();
     }
 }

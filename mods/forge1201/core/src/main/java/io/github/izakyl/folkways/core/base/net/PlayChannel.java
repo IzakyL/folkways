@@ -5,7 +5,9 @@ import io.github.izakyl.folkways.core.base.Packets;
 import io.github.izakyl.folkways.core.forge.net.PayloadRegistrar;
 import io.github.izakyl.folkways.core.forge.net.RegisterPayloadHandlersEvent;
 import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.api.distmarker.Dist;
@@ -16,12 +18,17 @@ import net.minecraftforge.fml.loading.FMLEnvironment;
 public final class PlayChannel {
     private final PayloadRegistrar registrar;
 
-    private PlayChannel(RegisterPayloadHandlersEvent event) {
-        registrar = event.registrar(FolkwaysCoreMod.NETWORK_VERSION);
+    private PlayChannel(PayloadRegistrar registrar) {
+        this.registrar = registrar;
     }
 
     public static void listen(IEventBus bus, Consumer<PlayChannel> register) {
-        bus.addListener((RegisterPayloadHandlersEvent event) -> register.accept(new PlayChannel(event)));
+        listen(bus, () -> FolkwaysCoreMod.NETWORK_VERSION, register);
+    }
+
+    public static void listen(IEventBus bus, Supplier<String> version, Consumer<PlayChannel> register) {
+        bus.addListener((RegisterPayloadHandlersEvent event) ->
+            register.accept(new PlayChannel(event.registrar(version.get()))));
     }
 
     public <T extends PlayPayload> void toServer(PlayPayload.Type<T> type, PacketCodec<FriendlyByteBuf, T> codec,
@@ -36,5 +43,17 @@ public final class PlayChannel {
                 context.enqueueWork(() -> handler.accept(packet));
             }
         });
+    }
+
+    /** Use the same payload in both directions and reply on the requesting connection. */
+    public <T extends PlayPayload> void bidirectional(PlayPayload.Type<T> type, PacketCodec<FriendlyByteBuf, T> codec,
+            BiFunction<T, ServerPlayer, T> server, Consumer<T> client) {
+        registrar.playBidirectional(type, codec, (packet, context) -> context.enqueueWork(() -> {
+            if (context.player() instanceof ServerPlayer player) {
+                context.reply(server.apply(packet, player));
+            } else {
+                client.accept(packet);
+            }
+        }));
     }
 }

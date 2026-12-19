@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.vanilla.person;
 
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.colony.api.ForgeSites;
 import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
@@ -31,18 +32,18 @@ final class Hauling {
     private long deadline;
     private long nextInspection;
 
-    void tick(ServerLevel level, Colony colony, ResidentEntity resident) {
+    void tick(ServerLevel level, ForgeSites sites, ResidentEntity resident) {
         long now = level.getGameTime();
         blocked.values().removeIf(until -> now >= until);
         ItemStack cargo = resident.getMainHandItem();
         boolean haul = resident.licences().of(Vocations.required(Vocations.HAULING)).isPresent();
         List<ItemStack> orders = new ArrayList<>();
-        for (BlockPos destination : colony.chests()) {
-            ItemStack target = colony.target(destination);
+        for (BlockPos destination : sites.chests()) {
+            ItemStack target = sites.target(destination);
             if (target.isEmpty() || (!cargo.isEmpty() && !ItemStack.isSameItemSameTags(target, cargo))) {
                 continue;
             }
-            Container store = store(level, colony, destination);
+            Container store = store(level, sites, destination);
             if (store == null) {
                 continue;
             }
@@ -58,15 +59,15 @@ final class Hauling {
             if (!haul) {
                 continue;
             }
-            for (BlockPos source : colony.chests()) {
+            for (BlockPos source : sites.chests()) {
                 if (source.equals(destination)) {
                     continue;
                 }
-                Container supplies = store(level, colony, source);
+                Container supplies = store(level, sites, source);
                 if (supplies == null) {
                     continue;
                 }
-                ItemStack reserved = colony.target(source);
+                ItemStack reserved = sites.target(source);
                 int keep = ItemStack.isSameItemSameTags(reserved, target) ? reserved.getCount() : 0;
                 int available = count(supplies, target) - keep;
                 if (available > 0) {
@@ -81,15 +82,15 @@ final class Hauling {
             }
         }
 
-        if (cargo.isEmpty() && work(level, colony, resident, orders, haul)) {
+        if (cargo.isEmpty() && work(level, sites.colony(), resident, orders, haul)) {
             return;
         }
 
         // Surplus returns to untargeted storage. Never discard it when a chest is missing or full.
         if (!cargo.isEmpty()) {
-            for (BlockPos pos : colony.chests()) {
-                if (colony.target(pos).isEmpty()) {
-                    Container store = store(level, colony, pos);
+            for (BlockPos pos : sites.chests()) {
+                if (sites.target(pos).isEmpty()) {
+                    Container store = store(level, sites, pos);
                     if (store != null && hasSpace(store, cargo)) {
                         deliver(resident, pos, store, cargo.getCount());
                         return;
@@ -164,9 +165,9 @@ final class Hauling {
     }
 
     @Nullable
-    private Container store(ServerLevel level, Colony colony, BlockPos pos) {
+    private Container store(ServerLevel level, ForgeSites sites, BlockPos pos) {
         // Register each half of a double chest separately, respecting its ownership marker.
-        if (!blocked.containsKey(pos) && colony.hasStorage(level, pos)
+        if (!blocked.containsKey(pos) && sites.hasStorage(level, pos)
                 && level.getBlockEntity(pos) instanceof Container container && Containers.known(container)) {
             return container;
         }

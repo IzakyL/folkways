@@ -4,7 +4,9 @@ import com.github.ysbbbbbb.kaleidoscopetavern.item.DrinkBlockItem;
 import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenStations;
 import io.github.izakyl.folkways.vanilla.person.living.DiningDrinks;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 
@@ -16,7 +18,10 @@ public final class TavernSupport {
         if (registered) return;
         KitchenStations.register(new TavernStation.Pressing());
         KitchenStations.register(new TavernStation.Barrel());
-        TavernCounters.supply();
+        DiningDrinks.registerSupply(PlatformIds.of("folkways_vanilla", "tavern_counter"), new DiningDrinks.Supply() {
+            public boolean matches(ServerLevel level, BlockPos at) { return level.getBlockEntity(at) instanceof TavernCounterBlockEntity; }
+            public Container inventory(ServerLevel level, BlockPos at) { return level.getBlockEntity(at) instanceof TavernCounterBlockEntity counter ? counter : null; }
+        });
         TavernGrapes.register();
         DiningDrinks.register(PlatformIds.of("folkways_vanilla", "tavern"), new DiningDrinks.Drink() {
             public boolean matches(ItemStack stack) { return stack.getItem() instanceof DrinkBlockItem; }

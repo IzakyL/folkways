@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.base.net;
 
+import io.netty.buffer.ByteBuf;
 import com.mojang.serialization.Codec;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
@@ -34,7 +35,11 @@ public final class NativeFields {
     }
 
     public static FriendlyByteBuf buffer(RegistryAccess registries) {
-        return new FriendlyByteBuf(Unpooled.buffer());
+        return buffer(registries, Unpooled.buffer());
+    }
+
+    public static FriendlyByteBuf buffer(RegistryAccess registries, ByteBuf data) {
+        return new FriendlyByteBuf(data);
     }
 
     public static RegistryAccess registries(FriendlyByteBuf buffer) {

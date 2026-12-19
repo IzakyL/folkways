@@ -8,6 +8,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
 import io.github.izakyl.folkways.core.base.PlatformIds;
+import io.github.izakyl.folkways.core.base.net.NativeFields;
 import io.github.izakyl.folkways.core.build.district.Districts;
 import io.github.izakyl.folkways.core.build.district.SurfaceCell;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
@@ -210,7 +211,7 @@ final class BookFacilities {
             row.putBoolean("trouble", entry.trouble());
             entry.at().ifPresent(at -> row.putLong("at", at.asLong()));
             entry.line().ifPresent(line -> {
-                var buffer = BookData.buffer(Unpooled.buffer(), access);
+                var buffer = NativeFields.buffer(access);
                 try {
                     Line.encodeAll(buffer, List.of(line), 1);
                     byte[] bytes = new byte[buffer.readableBytes()];
@@ -236,7 +237,7 @@ final class BookFacilities {
             CompoundTag row = (CompoundTag) each;
             Optional<Line> line = Optional.empty();
             if (row.contains("line")) {
-                var buffer = BookData.buffer(Unpooled.wrappedBuffer(row.getByteArray("line")), access);
+                var buffer = NativeFields.buffer(access, Unpooled.wrappedBuffer(row.getByteArray("line")));
                 try {
                     line = Line.decodeAll(buffer, 1).stream().findFirst();
                 } catch (RuntimeException malformed) {

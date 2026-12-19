@@ -35,6 +35,20 @@ public final class ResidentEpicFightRenderer extends PatchedEntityRenderer<Resid
         animated = new AnimatedSkinRenderer(context, type);
     }
 
+    /** Combat always draws the armature that owns its hit frames, including a model's explicit fallback skin. */
+    static boolean shouldOverride(ResidentEntity resident) {
+        ResidentEpicFightPatch patch = ResidentEpicFightPatch.of(resident);
+        if (patch != null && patch.actionOwnsPose()) {
+            return true;
+        }
+        // Existing work, leisure, fishing and riding presentations have their own authored poses.
+        if (resident.swinging || !resident.leisureMotion().isEmpty() || resident.castLine().isPresent()
+                || resident.isPassenger()) {
+            return false;
+        }
+        return ResidentLooks.of(resident).appearance() instanceof ResidentLook.Skin || ResidentGeoMeshes.supports(resident);
+    }
+
     @Override
     public void render(ResidentEntity resident, ResidentEpicFightPatch patch, EntityRenderer<ResidentEntity> original,
             MultiBufferSource buffers, PoseStack pose, int light, float partialTick) {

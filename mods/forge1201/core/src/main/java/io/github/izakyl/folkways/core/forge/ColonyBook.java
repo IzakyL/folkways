@@ -2,8 +2,8 @@ package io.github.izakyl.folkways.core.forge;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
-import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.ForgeSites;
+import io.github.izakyl.folkways.core.colony.api.Settlements;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
 import io.github.izakyl.folkways.core.forge.ColonyCommands.Action;
 import io.github.izakyl.folkways.core.front.engine.authority.ColonyAuthority;
@@ -40,7 +40,7 @@ public final class ColonyBook extends ColonyBookItem {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         if (player instanceof ServerPlayer serverPlayer) {
             BlockPos pos = player.blockPosition();
-            boolean found = Colonies.get(serverPlayer.serverLevel()).nearest(pos).isEmpty();
+            boolean found = Settlements.get(serverPlayer.serverLevel()).nearest(pos).isEmpty();
             if (!found) {
                 return super.use(level, player, hand);
             }

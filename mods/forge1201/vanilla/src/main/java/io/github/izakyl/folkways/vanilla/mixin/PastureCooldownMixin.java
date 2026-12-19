@@ -1,6 +1,6 @@
 package io.github.izakyl.folkways.vanilla.mixin;
 
-import io.github.izakyl.folkways.vanilla.pasture.PasturePlugin;
+import io.github.izakyl.folkways.vanilla.pasture.BreedingPerks;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.animal.Animal;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,7 +16,7 @@ abstract class PastureCooldownMixin {
     @Inject(method = "aiStep", at = @At("RETURN"))
     private void folkways$pastureCooldown(CallbackInfo callback) {
         if ((Object) this instanceof Animal animal && animal.getAge() == 5999) {
-            PasturePlugin.cooldown(animal);
+            BreedingPerks.cooldown(animal);
         }
     }
 }

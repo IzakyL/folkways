@@ -1,6 +1,6 @@
 package io.github.izakyl.folkways.core.shell.cookery.api;
 
-import io.github.izakyl.folkways.core.world.api.WorldPos;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.LivingEntity;
@@ -27,10 +27,7 @@ public final class KitchenHardware {
         return new SingleRecipeInput(stack);
     }
 
-    static IItemHandler handler(ServerLevel level, WorldPos anchor) {
-        if (!anchor.in(level) || !level.isLoaded(anchor.block(level))) {
-            return null;
-        }
-        return level.getCapability(Capabilities.ItemHandler.BLOCK, anchor.block(level), null);
+    static IItemHandler handler(ServerLevel level, BlockPos pos) {
+        return level.getCapability(Capabilities.ItemHandler.BLOCK, pos, null);
     }
 }

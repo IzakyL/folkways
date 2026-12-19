@@ -5,8 +5,8 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
-import io.github.izakyl.folkways.core.colony.api.Colonies;
-import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.colony.api.ForgeSites;
+import io.github.izakyl.folkways.core.colony.api.Settlements;
 import java.util.UUID;
 import net.minecraft.Util;
 import net.minecraft.commands.CommandSourceStack;
@@ -63,12 +63,12 @@ public final class ColonyCommands {
 
     static Component apply(Action action, ServerLevel level, BlockPos pos, UUID owner,
                            ServerPlayer actor, ItemStack target) throws CommandSyntaxException {
-        Colonies colonies = Colonies.get(level);
+        Settlements settlements = Settlements.get(level);
         if (action == Action.FOUND) {
-            colonies.found(owner, pos).orElseThrow(() -> error("occupied"));
+            settlements.found(owner, pos).orElseThrow(() -> error("occupied"));
             return message("found", pos.toShortString());
         }
-        Colony colony = colonies.nearest(pos).orElseThrow(() -> error("missing"));
+        ForgeSites colony = settlements.nearest(pos).orElseThrow(() -> error("missing"));
         if (actor != null && !colony.canManage(actor)) {
             throw error("denied");
         }

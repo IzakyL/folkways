@@ -364,8 +364,8 @@ public final class PatrolSupplies {
             }
             if (entry.kind() == LoadoutProfile.Kind.HORSE_ARMOR
                     && mounts.horse(level, body.id()).filter(horse ->
-                        !MountGear.armor(horse).isEmpty()
-                            && !entry.matches(MountGear.armor(horse))).isPresent()) {
+                        !MountEquipment.armor(horse).isEmpty()
+                            && !entry.matches(MountEquipment.armor(horse))).isPresent()) {
                 withdraw(body.id());
                 report(body.id(), State.BLOCKED, "horse armor slot occupied", 1);
                 return;
@@ -559,7 +559,7 @@ public final class PatrolSupplies {
 
     private static ItemStack tack(ResidentEntity body, LoadoutProfile.Kind kind) {
         return ResidentMounts.horse(body).map(horse -> kind == LoadoutProfile.Kind.MOUNT
-            ? horse.getSlot(400).get() : MountGear.armor(horse)).orElse(ItemStack.EMPTY);
+            ? horse.getSlot(400).get() : MountEquipment.armor(horse)).orElse(ItemStack.EMPTY);
     }
 
     static Map<UUID, Integer> allocate(LoadoutProfile profile, List<ItemStack> carried,

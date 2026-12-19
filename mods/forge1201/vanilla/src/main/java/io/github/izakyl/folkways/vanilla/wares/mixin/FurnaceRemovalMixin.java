@@ -1,4 +1,4 @@
-package io.github.izakyl.folkways.vanilla.mixin;
+package io.github.izakyl.folkways.vanilla.wares.mixin;
 
 import io.github.izakyl.folkways.vanilla.wares.FurnaceTraining;
 import net.minecraft.world.item.ItemStack;

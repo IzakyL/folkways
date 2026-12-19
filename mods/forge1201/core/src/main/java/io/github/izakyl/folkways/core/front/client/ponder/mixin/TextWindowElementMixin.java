@@ -1,4 +1,4 @@
-package io.github.izakyl.folkways.core.mixin;
+package io.github.izakyl.folkways.core.front.client.ponder.mixin;
 
 import com.llamalad7.mixinextras.sugar.Local;
 import io.github.izakyl.folkways.core.base.persist.upgrade.RawUpgrades;

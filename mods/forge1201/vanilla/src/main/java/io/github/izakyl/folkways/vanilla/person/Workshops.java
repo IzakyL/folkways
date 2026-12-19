@@ -1,8 +1,8 @@
 package io.github.izakyl.folkways.vanilla.person;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
-import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.colony.api.Settlements;
 import io.github.izakyl.folkways.core.front.ForgePanel;
 import io.github.izakyl.folkways.core.front.engine.item.BookGestures;
 import io.github.izakyl.folkways.core.front.engine.item.ColonyBookItem;
@@ -47,8 +47,8 @@ public final class Workshops {
                     .then(Commands.argument("pos", BlockPosArgument.blockPos()).executes(context -> {
                         ServerLevel level = context.getSource().getLevel();
                         BlockPos pos = site(level, BlockPosArgument.getLoadedBlockPos(context, "pos"));
-                        return Colonies.get(level).nearest(pos)
-                            .filter(colony -> change(level, colony, pos, add)).isPresent() ? 1 : 0;
+                        return Settlements.get(level).nearest(pos)
+                            .filter(sites -> change(level, sites.colony(), pos, add)).isPresent() ? 1 : 0;
                     }))));
         }
     }
@@ -71,8 +71,8 @@ public final class Workshops {
             return;
         }
         boolean add = !player.isShiftKeyDown();
-        Colonies.get(player.serverLevel()).nearest(pos)
-            .filter(colony -> colony.canManage(player) && change(player.serverLevel(), colony, pos, add))
+        Settlements.get(player.serverLevel()).nearest(pos)
+            .filter(sites -> sites.canManage(player) && change(player.serverLevel(), sites.colony(), pos, add))
             .ifPresent(colony -> player.displayClientMessage(Component.translatable(
                 add ? "folkways_vanilla.forge.workshop" : "folkways_vanilla.forge.unworkshop",
                 pos.toShortString()), true));

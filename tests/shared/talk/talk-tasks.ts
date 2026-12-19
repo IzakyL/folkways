@@ -108,8 +108,22 @@ export const LANGUAGE = defineTask<{ locale: string }, boolean>({ name: "folkway
 var mc = Minecraft.getInstance(); var locale = Args.of(ctx).string("locale");
 mc.getLanguageManager().setSelected(locale); mc.options.languageCode = locale; mc.reloadResourcePacks(); return true;
 ` }) });
-export const ENABLE = defineTask<{ enabled: boolean }, boolean>({ name: "folkways.talk.e2e.enabled", side: "client", source: javaTask({
-  imports: ["io.github.izakyl.folkways.talk.TalkConfig", isForge() ? "net.minecraftforge.common.ForgeConfigSpec" : "net.neoforged.neoforge.common.ModConfigSpec"], body: `
-var f = TalkConfig.class.getDeclaredField("RESIDENT_TALK"); f.setAccessible(true);
-((${isForge() ? "ForgeConfigSpec" : "ModConfigSpec"}.BooleanValue)f.get(null)).set(Args.of(ctx).flag("enabled", true)); return TalkConfig.residentTalk();
-` }) });
+
+function talkToggle(name: string, path: string, getter: string) {
+  const spec = isForge() ? "net.minecraftforge.common.ForgeConfigSpec" : "net.neoforged.neoforge.common.ModConfigSpec";
+  return defineTask<{ enabled: boolean }, boolean>({
+    name,
+    side: "client",
+    source: javaTask({
+      imports: ["io.github.izakyl.folkways.talk.TalkConfig"],
+      body: `
+${spec}.BooleanValue value = TalkConfig.SPEC.getValues().get("${path}");
+value.set(Args.of(ctx).flag("enabled", true));
+return TalkConfig.${getter}();
+`,
+    }),
+  });
+}
+
+export const ENABLE = talkToggle("folkways.talk.e2e.enabled", "residentTalk", "residentTalk");
+export const AI_ENABLE = talkToggle("folkways.talk.e2e.ai-enabled", "generateWithAi", "ai");

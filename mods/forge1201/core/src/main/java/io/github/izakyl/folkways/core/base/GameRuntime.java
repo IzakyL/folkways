@@ -11,6 +11,7 @@ import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.loading.FMLPaths;
 import net.minecraftforge.server.ServerLifecycleHooks;
+import org.apache.maven.artifact.versioning.ArtifactVersion;
 
 public final class GameRuntime {
     private GameRuntime() {
@@ -43,5 +44,16 @@ public final class GameRuntime {
 
     public static boolean isLoaded(String modId) {
         return ModList.get().isLoaded(modId);
+    }
+
+    public static ArtifactVersion modVersion(String modId) {
+        return ModList.get().getModContainerById(modId).orElseThrow().getModInfo().getVersion();
+    }
+
+    public static String displayName(String namespace) {
+        ModList mods = ModList.get();
+        return mods != null && mods.isLoaded(namespace)
+            ? mods.getModContainerById(namespace).map(mod -> mod.getModInfo().getDisplayName()).orElse(namespace)
+            : namespace;
     }
 }

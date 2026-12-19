@@ -19,6 +19,10 @@ public final class BlockClips {
     }
 
     public static ClipContext visual(Vec3 from, Vec3 to) {
-        return new ClipContext(from, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, CollisionContext.empty());
+        return visual(from, to, ClipContext.Fluid.NONE);
+    }
+
+    public static ClipContext visual(Vec3 from, Vec3 to, ClipContext.Fluid fluid) {
+        return new ClipContext(from, to, ClipContext.Block.VISUAL, fluid, CollisionContext.empty());
     }
 }

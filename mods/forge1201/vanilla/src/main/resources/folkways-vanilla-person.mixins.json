@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "io.github.izakyl.folkways.vanilla.person.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "folkways_vanilla.refmap.json",
+  "mixins": [
+    "PathNavigationMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

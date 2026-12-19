@@ -1,13 +1,8 @@
 package io.github.izakyl.folkways.core.front;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
-import io.github.izakyl.folkways.core.colony.api.Colonies;
-import io.github.izakyl.folkways.core.colony.api.Colony;
-import io.github.izakyl.folkways.core.front.api.ui.FilterStacks;
-import io.github.izakyl.folkways.core.front.api.ui.Pages;
-import io.github.izakyl.folkways.core.front.engine.authority.ColonyAuthority;
-import io.github.izakyl.folkways.core.front.engine.colony.LaborDebug;
-import io.github.izakyl.folkways.core.front.engine.item.FilterStackCodec;
+import io.github.izakyl.folkways.core.colony.api.ForgeSites;
+import io.github.izakyl.folkways.core.colony.api.Settlements;
 import io.github.izakyl.folkways.core.front.ui.UiRegistrations;
 import io.github.izakyl.folkways.core.front.ui.screen.ColonyShell;
 import io.github.izakyl.folkways.core.front.ui.screen.PageKinds;
@@ -21,7 +16,6 @@ import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiPredicate;
@@ -61,9 +55,6 @@ public final class ForgePanel {
     }
 
     public static void install(IEventBus bus) {
-        Pages.install(player -> ColonyAuthority.of(player, Optional.empty()).map(ColonyAuthority::colony));
-        FilterStacks.install(new FilterStackCodec());
-        LaborDebug.install();
         ColonyShell.register();
         bus.addListener(PageKinds::registerUi);
         bus.addListener((FMLLoadCompleteEvent event) -> event.enqueueWork(UiRegistrations::gather));
@@ -199,8 +190,8 @@ public final class ForgePanel {
         }
         var level = player.serverLevel();
         BlockPos here = player.blockPosition();
-        Colonies colonies = Colonies.get(level);
-        Colony colony = colonies.nearest(here).orElse(null);
+        Settlements settlements = Settlements.get(level);
+        ForgeSites colony = settlements.nearest(here).orElse(null);
         boolean opening = request.action == Action.OPEN;
         if (!level.mayInteract(player, here) || colony != null && !colony.canManage(player)
             || !opening && !request.colony.equals(colony == null ? NONE : colony.id())) {
@@ -210,7 +201,7 @@ public final class ForgePanel {
 
         String warning = "";
         if (request.action == Action.FOUND && colony == null && here.equals(request.pos)) {
-            colony = colonies.found(player.getUUID(), here).orElse(null);
+            colony = settlements.found(player.getUUID(), here).orElse(null);
             if (colony == null) {
                 warning = "occupied";
             }
@@ -230,7 +221,7 @@ public final class ForgePanel {
         return Math.max(1, (size + PAGE_SIZE - 1) / PAGE_SIZE);
     }
 
-    private static View storage(ServerPlayer player, Colony colony, Request request, boolean opening) {
+    private static View storage(ServerPlayer player, ForgeSites colony, Request request, boolean opening) {
         var level = player.serverLevel();
         BlockPos pos = request.pos;
         String warning = "";
@@ -259,7 +250,7 @@ public final class ForgePanel {
         return new View(opening, colony.id(), colony.center(), false, page, pages, rows, List.of(), warning);
     }
 
-    private static View workforce(ServerPlayer player, Colony colony, Request request, boolean opening) {
+    private static View workforce(ServerPlayer player, ForgeSites colony, Request request, boolean opening) {
         List<Job> rows = new ArrayList<>();
         var workers = FolkwaysAttachments.residents(player.serverLevel(), colony.id()).stream()
             .sorted(Comparator.comparing(Body::id)).toList();

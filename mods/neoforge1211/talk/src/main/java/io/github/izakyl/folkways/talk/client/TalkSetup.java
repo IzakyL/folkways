@@ -19,8 +19,7 @@ public final class TalkSetup {
     public static void setup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
             TalkClient.setup();
-            WorldText.register(eventView -> TalkClient.render(eventView.getCamera().getPosition(),
-                eventView.getFrustum(), eventView.getPartialTick().getGameTimeDeltaPartialTick(false)));
+            WorldText.register(TalkClient::render);
             ModList.get().getModContainerById(TalkMod.ID).ifPresent(container ->
                 container.registerExtensionPoint(IConfigScreenFactory.class,
                     (mod, parent) -> new TalkSettingsScreen(parent, screen -> new ConfigurationScreen(mod, screen))));

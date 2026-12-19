@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.colony.charter;
 
+import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
@@ -7,11 +8,15 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
 import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
+@EventBusSubscriber(modid = FolkwaysCoreMod.CORE_ID)
 public final class PlayerChoice {
     private static final String KEY = "folkways_core:current_colony";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
@@ -46,5 +51,20 @@ public final class PlayerChoice {
     }
 
     private record Selection(Optional<UUID> id) {
+    }
+
+    @SubscribeEvent
+    public static void onLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            CurrentColony.loggedIn(player);
+        }
+    }
+
+    // A respawned player is a new entity, whose client has not been told yet.
+    @SubscribeEvent
+    public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            CurrentColony.refresh(player);
+        }
     }
 }

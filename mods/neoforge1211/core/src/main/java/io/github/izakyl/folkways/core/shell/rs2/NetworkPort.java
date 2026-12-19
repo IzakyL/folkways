@@ -318,4 +318,13 @@ public final class NetworkPort implements ItemPort {
         return Transfers.put(level, pos, storage(), Rs2Devices.source(node), goods, room(), simulate);
     }
 
+
+    long returnStack(ItemStack stack) {
+        return storage().insert(ItemResource.ofItemStack(stack), stack.getCount(), Action.EXECUTE,
+            Rs2Devices.source(node));
+    }
+
+    Optional<ItemSpec> filterSpec() {
+        return filter().map(item -> Goods.specOf(item.toItemStack()));
+    }
 }

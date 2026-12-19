@@ -3,7 +3,7 @@ package io.github.izakyl.folkways.vanilla;
 import io.github.izakyl.folkways.core.effect.perk.PerkPool;
 import io.github.izakyl.folkways.core.resident.api.PathProbes;
 import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
-import io.github.izakyl.folkways.vanilla.carts.CartsPlugin;
+import io.github.izakyl.folkways.vanilla.carts.CartEvents;
 import io.github.izakyl.folkways.vanilla.chiselsandbits.CandBPatterns;
 import io.github.izakyl.folkways.vanilla.combat.FacilityEngagements;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryPlugin;
@@ -52,7 +52,7 @@ public final class FolkwaysVanillaMod {
         PathProbes.install(ResidentPathNavigation::new);
         FacilityEngagements.install();
         if (OptionalIntegrations.MODULAR_GOLEMS.enabled()) {
-            GolemWork.install(bus);
+            bus.addListener(GolemWork::relate);
         }
         if (OptionalIntegrations.CHISELS_AND_BITS.enabled()) {
             CandBPatterns.install(bus, context);
@@ -73,7 +73,7 @@ public final class FolkwaysVanillaMod {
             CookeryPlugin.install(bus);
         }
         if (OptionalIntegrations.CARTS.enabled()) {
-            CartsPlugin.install(bus);
+            CartEvents.install(bus);
         }
         if (OptionalIntegrations.EPIC_FIGHT.enabled()) {
             ResidentEpicFightIntegration.install(bus);

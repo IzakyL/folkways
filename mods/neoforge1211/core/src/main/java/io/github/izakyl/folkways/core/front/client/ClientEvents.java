@@ -1,10 +1,10 @@
 package io.github.izakyl.folkways.core.front.client;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.front.ui.screen.BookCards;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
@@ -24,6 +24,13 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void onKey(InputEvent.Key event) {
         FolkwaysClientGameEvents.onKey(event.getKey(), event.getScanCode(), event.getAction());
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onScreenKey(ScreenEvent.KeyPressed.Pre event) {
+        if (FolkwaysClientGameEvents.closeWindow(event.getScreen(), event.getKeyCode())) {
+            event.setCanceled(true);
+        }
     }
 
     @SubscribeEvent
@@ -49,13 +56,7 @@ public final class ClientEvents {
 
     @SubscribeEvent
     public static void onMouseButton(InputEvent.MouseButton.Pre event) {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.screen != null || minecraft.player == null
-            || event.getAction() != InputConstants.PRESS
-            || event.getButton() != InputConstants.MOUSE_BUTTON_LEFT) {
-            return;
-        }
-        if (FolkwaysClientGameEvents.click(minecraft)) {
+        if (FolkwaysClientGameEvents.mouseButton(event.getButton(), event.getAction())) {
             event.setCanceled(true);
         }
     }
@@ -127,7 +128,7 @@ public final class ClientEvents {
             OverlayFrame frame = new OverlayFrame(event.getPoseStack(), event.getCamera().getPosition(),
                 event.getPartialTick().getGameTimeDeltaPartialTick(false));
             FolkwaysClientGameEvents.render(frame, event.getFrustum(), event.getModelViewMatrix(),
-                event.getProjectionMatrix(), () -> WorldText.collect(event));
+                event.getProjectionMatrix());
         } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
             ZoneSelection.render(new OverlayFrame(event.getPoseStack(), event.getCamera().getPosition(),
                 event.getPartialTick().getGameTimeDeltaPartialTick(false)));

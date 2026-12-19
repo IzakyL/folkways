@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.vanilla.person;
 
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.colony.api.ForgeSites;
 import io.github.izakyl.folkways.core.item.api.Containers;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,8 +31,9 @@ final class Supplies {
     final List<Slot> slots = new ArrayList<>();
 
     Supplies(ServerLevel level, Colony colony, BlockPos site) {
-        for (BlockPos pos : colony.chests()) {
-            if (site.distSqr(pos) > 16 || !colony.target(pos).isEmpty() || !colony.hasStorage(level, pos)
+        var sites = new ForgeSites(colony);
+        for (BlockPos pos : sites.chests()) {
+            if (site.distSqr(pos) > 16 || !sites.target(pos).isEmpty() || !sites.hasStorage(level, pos)
                     || !(level.getBlockEntity(pos) instanceof Container store) || !Containers.known(store)) {
                 continue;
             }

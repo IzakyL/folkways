@@ -83,6 +83,10 @@ public final class Containers {
         if (container instanceof Contents contents) {
             return contents.known();
         }
+        if (container instanceof CompoundContainer) {
+            var halves = (Parts) container;
+            return known(halves.folkways$first()) && known(halves.folkways$second());
+        }
         return ItemStacks.known(container);
     }
 

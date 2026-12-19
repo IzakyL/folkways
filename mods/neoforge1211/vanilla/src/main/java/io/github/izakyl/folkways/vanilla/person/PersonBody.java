@@ -3,14 +3,11 @@ package io.github.izakyl.folkways.vanilla.person;
 import io.github.izakyl.folkways.core.base.persist.upgrade.RegistryAliases;
 import io.github.izakyl.folkways.core.combat.api.Commands;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
-import io.github.izakyl.folkways.core.extension.api.Relating;
 import io.github.izakyl.folkways.core.resident.api.Locomotions;
 import io.github.izakyl.folkways.core.resident.api.Participation;
 import io.github.izakyl.folkways.core.resident.api.ResidentKind;
 import io.github.izakyl.folkways.core.resident.api.ResidentKinds;
 import io.github.izakyl.folkways.core.resident.api.Stake;
-import io.github.izakyl.folkways.core.travel.api.Passages;
-import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -27,10 +24,6 @@ public final class PersonBody {
 
     public static final ResourceLocation ID =
         ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "resident");
-
-    private static final ResourceLocation LIVING = folkways("living");
-    private static final ResourceLocation FEAR = folkways("fear");
-    private static final ResourceLocation PATROL = folkways("patrol");
 
     private static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
         DeferredRegister.create(BuiltInRegistries.ENTITY_TYPE, "folkways_vanilla");
@@ -61,28 +54,11 @@ public final class PersonBody {
 
     private static Map<Stake, Participation> rows() {
         Map<Stake, Participation> rows = new LinkedHashMap<>();
-        rows.put(Stake.urge(LIVING), Participation.ALWAYS);
-        rows.put(Stake.urge(FEAR), Participation.ALWAYS);
-        rows.put(Stake.urge(folkways("breathing")), Participation.ALWAYS);
-        rows.put(Stake.urge(PATROL), Participation.ALWAYS);
-        rows.put(Stake.urge(folkways("sentry_posts")), Participation.ALWAYS);
-        rows.put(Stake.urge(folkways("damage_control")), Participation.ALWAYS);
+        PersonContent.addUrges(rows);
         rows.putAll(Commands.rows());
         return rows;
     }
 
-    public static void relate(Relating relating) {
-        for (ResourceLocation trade : Vocations.ids()) {
-            relating.defaultParticipation(ID, Stake.vocation(trade), Participation.OPTIONAL);
-        }
-        for (ResourceLocation way : Passages.ids()) {
-            relating.defaultParticipation(ID, Stake.passage(way), Participation.OPTIONAL);
-        }
-    }
-
-    private static ResourceLocation folkways(String path) {
-        return ResourceLocation.fromNamespaceAndPath("folkways_vanilla", path);
-    }
     public static void createAttributes(EntityAttributeCreationEvent event) {
         event.put(RESIDENT.get(), ResidentEntity.createAttributes().build());
     }

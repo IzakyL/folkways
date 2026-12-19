@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.command.client;
 
 import io.github.izakyl.folkways.core.base.GameBounds;
+import io.github.izakyl.folkways.core.base.client.ClientFrames;
 import io.github.izakyl.folkways.core.card.api.Card;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
@@ -12,6 +13,7 @@ import io.github.izakyl.folkways.core.facility.api.Operating;
 import io.github.izakyl.folkways.core.command.combat.net.UnitSnapshot;
 import io.github.izakyl.folkways.core.command.combat.ui.CombatContent;
 import io.github.izakyl.folkways.core.front.api.ui.Cue;
+import io.github.izakyl.folkways.core.front.api.ui.Dock;
 import io.github.izakyl.folkways.core.front.api.ui.ModeOverlays;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
 import io.github.izakyl.folkways.core.front.client.Overhead;
@@ -321,6 +323,25 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         return active() ? Set.copyOf(facilities) : Set.of();
     }
 
+    void install() {
+        OverheadTools.registerHandler(CombatContent.ID, this);
+        // Select the facility beside its card when opened from the book or a card.
+        Dock.commander(facility -> {
+            if (!Overhead.activeScreen() || ClientUnits.unit(facility)
+                    .filter(unit -> unit.kind() == UnitSnapshot.Kind.FACILITY).isEmpty()
+                    || !OverheadTools.select(CombatContent.ID)) {
+                return false;
+            }
+            selectFacility(facility);
+            return true;
+        });
+    }
+
+    void disconnected() {
+        reset();
+        ClientUnits.clear();
+    }
+
     @Override
     public void selectFacility(UUID facility) {
         if (ready()) {
@@ -445,7 +466,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     private List<UnitSnapshot.Unit> listedFacilities() {
         Minecraft minecraft = Minecraft.getInstance();
         return ClientUnits.units().stream().filter(unit -> context != null && unit.kind() == UnitSnapshot.Kind.FACILITY
-            && facilityBox(unit, RtsClient.partialTick(minecraft)).isPresent()).toList();
+            && facilityBox(unit, ClientFrames.partialTick(minecraft)).isPresent()).toList();
     }
 
     /** The facility whose extent the pointer is on, nearest first; any block in front hides it. */
@@ -457,7 +478,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, minecraft.player));
             double nearest = obstruction.getLocation().distanceToSqr(ray.origin()) + .05;
             UUID found = null;
-            float partialTick = RtsClient.partialTick(minecraft);
+            float partialTick = ClientFrames.partialTick(minecraft);
             for (UnitSnapshot.Unit unit : listedFacilities()) {
                 Optional<Vec3> hit = facilityBox(unit, partialTick).flatMap(box -> box.clip(ray.origin(), end));
                 if (hit.isPresent() && hit.get().distanceToSqr(ray.origin()) <= nearest) {
@@ -476,7 +497,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     private Optional<UUID> boxedFacility(CombatProjection projection, CombatProjection.Rect area) {
         Minecraft minecraft = Minecraft.getInstance();
         Vec3 eye = minecraft.gameRenderer.getMainCamera().getPosition();
-        float partialTick = RtsClient.partialTick(minecraft);
+        float partialTick = ClientFrames.partialTick(minecraft);
         UUID best = null;
         double bestShare = 0;
         double bestDistance = Double.POSITIVE_INFINITY;

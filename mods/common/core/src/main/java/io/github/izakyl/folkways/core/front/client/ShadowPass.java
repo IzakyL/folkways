@@ -1,6 +1,6 @@
 package io.github.izakyl.folkways.core.front.client;
 
-import io.github.izakyl.folkways.core.front.api.ui.UiMods;
+import io.github.izakyl.folkways.core.base.GameRuntime;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -28,7 +28,7 @@ public final class ShadowPass {
     }
 
     private static MethodHandle renderingShadows() {
-        if (!UiMods.loaded("iris")) {
+        if (!GameRuntime.isLoaded("iris")) {
             return null;
         }
         try {

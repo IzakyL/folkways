@@ -1,46 +1,27 @@
 package io.github.izakyl.folkways.vanilla.wares;
 
 import io.github.izakyl.folkways.core.front.api.ui.RegisteringUi;
-import java.util.Optional;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.ChestBlock;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 
 public final class WaresPlugin {
+    static final SoundEvent CRAFTING_SOUND = SoundEvents.WOOD_PLACE;
 
     private WaresPlugin() {
     }
 
     public static void install(IEventBus modBus) {
         WaresBlockEntities.register(modBus);
-        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(
-            (io.github.izakyl.folkways.core.facility.api.DefinedFacilities.CoverageChanged change) ->
-                io.github.izakyl.folkways.core.colony.api.Colonies.all(change.server()).forEach(colony ->
-                    colony.service(WaresContent.ID, WaresPresence.class)
-                        .ifPresent(presence -> presence.refresh(change.server()))));
+        MinecraftForge.EVENT_BUS.addListener(WaresContent::coverageChanged);
         modBus.addListener(WaresContent::declare);
         modBus.addListener(WaresContent::enroll);
-        modBus.addListener((RegisteringUi event) -> event.outline(WaresPlugin::otherHalf));
+        modBus.addListener((RegisteringUi event) -> event.outline(WaresContent::otherHalf));
         if (FMLEnvironment.dist.isClient()) {
             modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(WorkshopScene::declare));
         }
-    }
-
-    // A marked double chest is kept at one half and outlined with the other.
-    static Optional<BlockPos> otherHalf(BlockGetter level, BlockPos pos, BlockState state) {
-        if (!(state.getBlock() instanceof ChestBlock) || state.getValue(ChestBlock.TYPE) == ChestType.SINGLE) {
-            return Optional.empty();
-        }
-        BlockPos other = pos.relative(ChestBlock.getConnectedDirection(state));
-        if (level instanceof Level world && !world.isLoaded(other)) {
-            return Optional.empty();
-        }
-        return level.getBlockState(other).is(state.getBlock()) ? Optional.of(other) : Optional.empty();
     }
 }

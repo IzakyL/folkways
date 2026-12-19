@@ -4,8 +4,8 @@ import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.equipment.api.GearGroup;
 import io.github.izakyl.folkways.core.equipment.api.GearSlot;
 import io.github.izakyl.folkways.core.equipment.api.GearSlots;
-import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
+import io.github.izakyl.folkways.core.shell.GearEvents;
 import io.wispforest.accessories.api.AccessoriesAPI;
 import io.wispforest.accessories.api.slot.SlotReference;
 import io.wispforest.accessories.api.slot.SlotType;
@@ -46,13 +46,7 @@ public final class AccessoriesIntegration {
                 }
             }
         });
-        AccessorySlots.onReload(server -> {
-            for (var level : server.getAllLevels()) {
-                for (var entity : level.getAllEntities()) {
-                    Bodies.of(entity).ifPresent(AccessoriesIntegration::reload);
-                }
-            }
-        });
+        GearEvents.onReload(AccessoriesIntegration::reload);
     }
 
     private static void reload(Body body) {

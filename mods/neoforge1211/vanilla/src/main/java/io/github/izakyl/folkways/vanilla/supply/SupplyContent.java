@@ -3,12 +3,7 @@ package io.github.izakyl.folkways.vanilla.supply;
 import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.base.persist.upgrade.RegistryAliases;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
-import io.github.izakyl.folkways.core.front.api.Delegation;
-import io.github.izakyl.folkways.core.front.api.Enrollment;
 import io.github.izakyl.folkways.core.front.api.Registering;
-import io.github.izakyl.folkways.core.front.api.Schema;
-import io.github.izakyl.folkways.core.front.api.Shape;
-import java.util.List;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.CreativeModeTabs;
@@ -45,28 +40,11 @@ public final class SupplyContent {
         RegistryAliases.register(BLOCKS, modBus);
         RegistryAliases.register(ITEMS, modBus);
         RegistryAliases.register(ENTITIES, modBus);
-        modBus.addListener(Declaring.class, SupplyContent::declare);
-        modBus.addListener(Registering.class, SupplyContent::enroll);
+        modBus.addListener(Declaring.class, SupplyPresence::declare);
+        modBus.addListener(Registering.class, SupplyPresence::enroll);
         PlayChannel.listen(modBus, SupplyNetwork::register);
         modBus.addListener(BuildCreativeModeTabContentsEvent.class, event -> {
             if (event.getTabKey().equals(CreativeModeTabs.TOOLS_AND_UTILITIES)) event.accept(ITEM.get());
         });
-    }
-
-    private static void declare(Declaring event) {
-        event.colony(ID, scope -> {
-            scope.activeWhileHeld(SOURCE);
-            SupplyPresence state = new SupplyPresence(scope.colony(), scope.server());
-            scope.share(state);
-            scope.watch(SOURCE, state);
-            scope.tick(state::tick);
-            scope.closed(state::closed);
-        });
-    }
-
-    private static void enroll(Registering event) {
-        event.holding(SOURCE, colony -> colony.service(ID, SupplyPresence.class).map(state -> state));
-        event.enrollment(ID, new Enrollment(List.of(new Delegation(SOURCE,
-            new Shape.Block(state -> state.is(BLOCK.get())), ITEM.getId())), Schema.none()));
     }
 }

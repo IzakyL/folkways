@@ -207,34 +207,16 @@ public final class CreatePackageNetwork implements PackageNetwork {
 
     private static ShelfInventory shelfAt(ServerLevel level, BlockPos container) {
         var held = level.isLoaded(container) ? ItemHandlers.at(level, container, null) : null;
-        return held == null ? null : new ShelfInventory(held);
+        return held == null ? null : new ParcelInventory(held);
     }
 
     @Override
     public List<ItemStack> takeOut(ServerLevel level, BlockPos container, Predicate<ItemStack> goods, long count) {
         ShelfInventory held = shelfAt(level, container);
-        if (held == null || count <= 0 || extract(held, goods, count, true).stream()
-                .mapToLong(ItemStack::getCount).sum() < count) {
+        if (held == null || count <= 0 || !held.canExtract(goods, count)) {
             return List.of();
         }
-        return extract(held, goods, count, false);
-    }
-
-    private static List<ItemStack> extract(ShelfInventory shelf, Predicate<ItemStack> goods, long count, boolean dry) {
-        List<ItemStack> taken = new ArrayList<>();
-        long left = count;
-        for (int slot = 0; slot < shelf.getContainerSize() && left > 0; slot++) {
-            ItemStack there = shelf.getItem(slot);
-            if (there.isEmpty() || !goods.test(there)) {
-                continue;
-            }
-            ItemStack out = shelf.handler().extractItem(slot, (int) Math.min(left, there.getCount()), dry);
-            if (!out.isEmpty()) {
-                taken.add(out);
-                left -= out.getCount();
-            }
-        }
-        return List.copyOf(taken);
+        return held.extract(goods, count, false);
     }
 
     @Override
@@ -541,8 +523,8 @@ public final class CreatePackageNetwork implements PackageNetwork {
                 continue;
             }
             var inventory = packager.targetInventory.getInventory();
-            if (inventory == null || extract(new ShelfInventory(inventory), stack -> StackIdentity.same(stack, item),
-                count, true).stream().mapToLong(ItemStack::getCount).sum() < count) {
+            ShelfInventory shelf = inventory == null ? null : new ParcelInventory(inventory);
+            if (shelf == null || !shelf.canExtract(stack -> StackIdentity.same(stack, item), count)) {
                 continue;
             }
             int id = ThreadLocalRandom.current().nextInt();

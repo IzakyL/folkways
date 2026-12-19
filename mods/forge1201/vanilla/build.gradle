@@ -9,9 +9,8 @@ dependencies {
 mixin {
     add sourceSets.main, "folkways_vanilla.refmap.json"
 }
-tasks.named("jar") {
-    manifest.attributes("MixinConfigs": "folkways_vanilla.mixins.json")
-}
+apply from: rootProject.file("mixins.gradle")
+registerMixins(["folkways-vanilla-wares.mixins.json"], ["folkways_vanilla.mixins.json", "folkways-vanilla-person.mixins.json"])
 
 apply from: "toms.gradle"
 apply from: "gecko.gradle"

@@ -6,8 +6,20 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
-final class ParcelInventory {
-    private ParcelInventory() {
+record ParcelInventory(IItemHandler handler) implements ShelfInventory {
+    @Override
+    public int getContainerSize() {
+        return handler.getSlots();
+    }
+
+    @Override
+    public ItemStack getItem(int slot) {
+        return handler.getStackInSlot(slot);
+    }
+
+    @Override
+    public ItemStack extractItem(int slot, int count, boolean simulate) {
+        return handler.extractItem(slot, count, simulate);
     }
 
     static boolean hasOrderData(ItemStack parcel) {

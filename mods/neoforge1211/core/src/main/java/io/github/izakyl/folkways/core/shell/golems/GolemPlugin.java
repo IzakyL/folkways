@@ -8,7 +8,6 @@ import io.github.izakyl.folkways.core.shell.golems.resident.Golems;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
-import net.neoforged.neoforge.common.NeoForge;
 
 public final class GolemPlugin {
 
@@ -17,7 +16,7 @@ public final class GolemPlugin {
 
     public static void install(IEventBus modBus) {
         modBus.addListener(Declaring.class, event -> {
-            Golems.install(NeoForge.EVENT_BUS);
+            Golems.install();
             GolemContent.declare(event);
             GolemKinds.declare(event);
         });

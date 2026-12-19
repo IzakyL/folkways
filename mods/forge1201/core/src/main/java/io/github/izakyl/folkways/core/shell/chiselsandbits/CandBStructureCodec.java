@@ -1,18 +1,16 @@
 package io.github.izakyl.folkways.core.shell.chiselsandbits;
 
 import io.github.izakyl.folkways.core.work.api.StructureCompat;
-import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
-import java.io.FilterInputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.util.LinkedHashMap;
+import java.util.BitSet;
 import java.util.Map;
 import mod.chiselsandbits.api.block.storage.IStateEntryStorage;
 import mod.chiselsandbits.api.blockinformation.IBlockInformation;
+import mod.chiselsandbits.block.entities.ChiseledBlockEntity;
 import mod.chiselsandbits.block.entities.storage.SimpleStateEntryStorage;
+import mod.chiselsandbits.utils.ByteArrayUtils;
 import mod.chiselsandbits.utils.LZ4DataCompressionUtils;
-import net.jpountz.lz4.LZ4FrameInputStream;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
@@ -22,37 +20,12 @@ import net.minecraft.world.level.block.Rotation;
 
 public final class CandBStructureCodec {
     private static final int MAX_LAYERS = 16;
-    private static final long CACHE_BYTES = 128 * 1024 * 1024;
-    private static final Map<Tag, Validated> CACHE = new LinkedHashMap<>(16, 0.75F, true);
-    private static long cacheBytes;
-    private static final ThreadLocal<Batch> PROCESSING = new ThreadLocal<>();
-    private static final ThreadLocal<Boolean> DRAWING = new ThreadLocal<>();
 
-    public record Usage(int reads, long bytes) {}
-
-    /** Accounting for the current synchronous operation, including attempts stopped by its budget. */
-    public static Usage usage() {
-        Batch batch = PROCESSING.get();
-        return batch == null ? new Usage(0, 0) : new Usage(batch.reads, batch.bytes);
+    private CandBStructureCodec() {
     }
 
-    public static StructureCompat.Processing drawing() {
-        Batch previous = PROCESSING.get();
-        Boolean drawing = DRAWING.get();
-        PROCESSING.remove();
-        DRAWING.set(true);
-        return () -> {
-            if (previous == null) {
-                PROCESSING.remove();
-            } else {
-                PROCESSING.set(previous);
-            }
-            if (drawing == null) {
-                DRAWING.remove();
-            } else {
-                DRAWING.set(drawing);
-            }
-        };
+    public static VoxelProcessing.Usage usage() {
+        return VoxelProcessing.usage();
     }
 
     public record Validated(IStateEntryStorage storage, Map<IBlockInformation, Integer> counts, long decodedBytes,
@@ -75,42 +48,19 @@ public final class CandBStructureCodec {
                 && java.util.Arrays.equals(actual.getRawData(), storage.getRawData())) {
                 return true;
             }
-            int size = storage.getSize();
-            for (int x = 0; x < size; x++) {
-                for (int y = 0; y < size; y++) {
-                    for (int z = 0; z < size; z++) {
-                        if (!actual.getBlockInformation(x, y, z).equals(storage.getBlockInformation(x, y, z))) {
-                            return false;
-                        }
-                    }
-                }
-            }
-            return true;
+            return grid(storage).matches(grid(actual));
         }
 
         public double changed(IStateEntryStorage actual) {
-            if (matches(actual)) {
-                return 0;
-            }
-            int size = Math.max(actual.getSize(), storage.getSize());
-            int changed = 0;
-            for (int x = 0; x < size; x++) {
-                for (int y = 0; y < size; y++) {
-                    for (int z = 0; z < size; z++) {
-                        if (!actual.getBlockInformation(x * actual.getSize() / size, y * actual.getSize() / size,
-                                z * actual.getSize() / size).equals(storage.getBlockInformation(
-                                x * storage.getSize() / size, y * storage.getSize() / size,
-                                    z * storage.getSize() / size))) {
-                            changed++;
-                        }
-                    }
-                }
-            }
-            return changed / (double) (size * size * size);
+            return matches(actual) ? 0 : grid(storage).changed(grid(actual));
         }
 
         public int size() {
             return storage.getSize();
+        }
+
+        int paletteSize() {
+            return storage.getContainedPalette().size();
         }
 
         @Override
@@ -119,186 +69,27 @@ public final class CandBStructureCodec {
         }
     }
 
-    private static final class Batch implements StructureCompat.Processing {
-        private final long started = System.nanoTime();
-        private int reads;
-        private long bytes;
-
-        void check() {
-            if (reads == 0) {
-                return;
-            }
-            if (reads > CandBConfig.value(CandBConfig.BLUEPRINT_READS) || bytes > CandBConfig.value(CandBConfig.BLUEPRINT_BYTES)
-                || reads != 0 && System.nanoTime() - started > CandBConfig.value(CandBConfig.BLUEPRINT_MILLIS) * 1_000_000L) {
-                throw new StructureCompat.Failure("folkways.refusal.build.structure_budget");
-            }
-        }
-
-        void read() {
-            reads++;
-            check();
-        }
-
-        @Override
-        public void close() {
-            try { check(); } finally { PROCESSING.remove(); }
-        }
-    }
-
-    public static StructureCompat.Processing processing() {
-        if (PROCESSING.get() != null || Boolean.TRUE.equals(DRAWING.get())) {
-            return () -> { };
-        }
-        Batch batch = new Batch();
-        PROCESSING.set(batch);
-        return batch;
-    }
-
-    private static void work() {
-        Batch batch = PROCESSING.get();
-        if (batch != null) {
-            batch.read();
-        }
-    }
-
-    private static void charge(long bytes) {
-        Batch batch = PROCESSING.get();
-        if (batch != null) {
-            batch.bytes += bytes;
-            batch.check();
-        }
-    }
-
-    private CandBStructureCodec() {
-    }
-
-    private static final class Read {
-        private final long started = System.nanoTime();
-        private long bytes;
-        private long heap;
-        private Map<IBlockInformation, Integer> counted;
-
-        void check() {
-            Batch batch = PROCESSING.get();
-            if (batch != null) {
-                batch.check();
-            }
-            if (System.nanoTime() - started > CandBConfig.value(CandBConfig.PROCESSING_MILLIS) * 1_000_000L) {
-                throw new IllegalArgumentException("Voxel processing budget exceeded");
-            }
-        }
-
-        CompoundTag inflate(byte[] compressed) {
-            check();
-            int maximum = CandBConfig.value(CandBConfig.DECODE_BYTES);
-            if (compressed.length > maximum || heap >= maximum) {
-                throw new IllegalArgumentException("Schematic cell exceeds the decode limit");
-            }
-            NbtAccounter quota = new NbtAccounter(maximum - heap);
-            try (InputStream lz4 = new LZ4FrameInputStream(new ByteArrayInputStream(compressed));
-                    DataInputStream input = new DataInputStream(new FilterInputStream(lz4) {
-                        private void used(int count) {
-                            if (count > 0) {
-                                bytes += count;
-                                charge(count);
-                            }
-                            if (bytes > maximum) {
-                                throw new IllegalArgumentException("Cumulative voxel decode limit exceeded");
-                            }
-                            check();
-                        }
-
-                        @Override
-                        public int read() throws IOException {
-                            int result = in.read();
-                            used(result < 0 ? 0 : 1);
-                            return result;
-                        }
-
-                        @Override
-                        public int read(byte[] buffer, int offset, int length) throws IOException {
-                            int result = in.read(buffer, offset, length);
-                            used(result);
-                            return result;
-                        }
-                    })) {
-                Tag read = NbtIo.read(input, quota);
-                heap += quota.getUsage();
-                check();
-                if (read instanceof CompoundTag compound) {
-                    return compound;
-                }
-                throw new IllegalArgumentException("Missing voxel storage");
-            } catch (IOException failure) {
-                throw new IllegalArgumentException("Invalid voxel storage", failure);
-            }
-        }
-    }
-
-    /** Placement is bounded by copies, not just distinct cache misses. */
-    public static void placement(CompoundTag tag) {
-        Validated decoded = validated(tag);
-        work();
-        charge(decoded.decodedBytes());
-    }
-
     public static IStateEntryStorage decode(CompoundTag tag) {
         return validated(tag).storage();
     }
 
     public static Validated validated(CompoundTag tag) {
-        Tag data = tag.get("data");
-        if (data == null) {
-            throw new IllegalArgumentException("Missing voxel data");
-        }
-        int resolution = tag.contains("folkways_core:resolution") ? tag.getInt("folkways_core:resolution") : 16;
-        if (resolution < 1 || resolution > 32 || (resolution & resolution - 1) != 0) {
-            throw new IllegalArgumentException("Unsupported voxel resolution");
-        }
-        CompoundTag key = new CompoundTag();
-        key.put("data", data);
-        key.putInt("resolution", resolution);
-        long encodedBytes = data.sizeInBytes();
-        if (encodedBytes > CandBConfig.value(CandBConfig.DECODE_BYTES)) {
-            throw new IllegalArgumentException("Voxel input exceeds the decode limit");
-        }
-        Validated found;
-        synchronized (CACHE) { found = CACHE.get(key); }
-        if (found != null) {
-            if (found.decodedBytes() > CandBConfig.value(CandBConfig.DECODE_BYTES) || found.counts().size() > CandBConfig.value(CandBConfig.MATERIALS)) {
-                throw new IllegalArgumentException("Cached voxel data exceeds current limits");
-            }
-            return found;
-        }
-        work();
-        Read read = new Read();
-        IStateEntryStorage storage = read(data, read, resolution);
-        long bytes = Math.max(encodedBytes, Math.max(read.bytes, read.heap));
-        charge(bytes - read.bytes);
-        Validated decoded = new Validated(storage, read.counted, bytes);
-        // The key and the stored snapshot are private copies; callers may freely turn their own storage.
-        synchronized (CACHE) {
-            if (!CACHE.containsKey(key)) {
-                key = key.copy();
-                CACHE.put(key, decoded);
-                cacheBytes += weight(key, decoded);
-                while (cacheBytes > CACHE_BYTES || CACHE.size() > 8192) {
-                    var oldest = CACHE.entrySet().iterator();
-                    var entry = oldest.next();
-                    cacheBytes -= weight(entry.getKey(), entry.getValue());
-                    oldest.remove();
-                }
-            }
-        }
-        return decoded;
+        return VoxelProcessing.validated(tag);
     }
 
-    private static long weight(Tag key, Validated decoded) {
-        return key.sizeInBytes() + decoded.decodedBytes() + 32768L
-            + decoded.storage.getContainedPalette().size() * 256L + decoded.counts().size() * 128L;
+    static final class CellRead extends VoxelProcessing.Read {
+        Map<IBlockInformation, Integer> counted;
     }
 
-    private static IStateEntryStorage read(Tag data, Read read, int resolution) {
+    static NbtAccounter quota(long bytes) {
+        return new NbtAccounter(bytes);
+    }
+
+    static Tag readTag(DataInputStream input, NbtAccounter quota, boolean legacy) throws IOException {
+        return NbtIo.read(input, quota);
+    }
+
+    static IStateEntryStorage read(Tag data, CellRead read, int resolution) {
         for (int layer = 0; layer < MAX_LAYERS; layer++) {
             read.check();
             if (data instanceof CompoundTag compound) {
@@ -311,7 +102,7 @@ public final class CandBStructureCodec {
                 }
                 data = compound.get("data");
             } else if (data instanceof net.minecraft.nbt.ByteArrayTag packed) {
-                data = read.inflate(packed.getAsByteArray());
+                data = read.inflate(packed.getAsByteArray(), true);
             } else {
                 throw new IllegalArgumentException("Missing voxel data");
             }
@@ -320,42 +111,21 @@ public final class CandBStructureCodec {
     }
 
     public static Map<IBlockInformation, Integer> counts(IStateEntryStorage storage) {
-        work();
-        return counts(storage, new Read());
+        VoxelProcessing.work();
+        return counts(storage, new VoxelProcessing.Read());
     }
 
-    private static Map<IBlockInformation, Integer> counts(IStateEntryStorage storage, Read read) {
-        Map<IBlockInformation, Integer> counts = new LinkedHashMap<>();
-        int size = storage.getSize();
-        int paletteSize = storage.getContainedPalette().size();
-        int width = paletteSize <= 1 ? 0 : 32 - Integer.numberOfLeadingZeros(paletteSize - 1);
-        java.util.BitSet indices = java.util.BitSet.valueOf(storage.getRawData());
-        if (indices.length() > size * size * size * width) {
-            throw new IllegalArgumentException("Excessive voxel palette or indices");
-        }
-        if (size < 1 || size > 32 || (size & size - 1) != 0) {
-            throw new IllegalArgumentException("Unsupported voxel resolution");
-        }
-        for (int x = 0; x < size; x++) {
-            read.check();
-            for (int y = 0; y < size; y++) {
-                for (int z = 0; z < size; z++) {
-                    int index = mod.chiselsandbits.utils.ByteArrayUtils.getValueAt(indices, width,
-                        x * size * size + y * size + z);
-                    if (index >= paletteSize) {
-                        throw new IllegalArgumentException("Invalid voxel palette index");
-                    }
-                    IBlockInformation material = storage.getBlockInformation(x, y, z);
-                    if (!material.isAir()) {
-                        counts.merge(material, 1, Integer::sum);
-                    }
-                }
-            }
-        }
-        if (counts.isEmpty() || counts.size() > CandBConfig.value(CandBConfig.MATERIALS)) {
-            throw new IllegalArgumentException("Empty or excessive voxel materials");
-        }
-        return Map.copyOf(counts);
+    private static Map<IBlockInformation, Integer> counts(IStateEntryStorage storage, VoxelProcessing.Read read) {
+        return grid(storage).counts(storage.getContainedPalette().size(), BitSet.valueOf(storage.getRawData()),
+            IBlockInformation::isAir, read);
+    }
+
+    private static VoxelGrid<IBlockInformation> grid(IStateEntryStorage storage) {
+        return new VoxelGrid<>(storage.getSize(), storage::getBlockInformation);
+    }
+
+    static int paletteIndex(BitSet indices, int width, int offset) {
+        return ByteArrayUtils.getValueAt(indices, width, offset);
     }
 
     public static CompoundTag encode(IStateEntryStorage storage) {
@@ -370,24 +140,12 @@ public final class CandBStructureCodec {
             throw StructureCompat.invalid();
         }
         Validated validated = new Validated(storage, counted, decodedBytes);
-        synchronized (CACHE) {
-            Validated old = CACHE.put(key, validated);
-            if (old != null) {
-                cacheBytes -= weight(key, old);
-            }
-            cacheBytes += weight(key, validated);
-            while (cacheBytes > CACHE_BYTES || CACHE.size() > 8192) {
-                var oldest = CACHE.entrySet().iterator();
-                var entry = oldest.next();
-                cacheBytes -= weight(entry.getKey(), entry.getValue());
-                oldest.remove();
-            }
-        }
+        VoxelProcessing.cache(key, validated);
         return tag;
     }
 
     public static CompoundTag encode(Validated decoded) {
-        work();
+        VoxelProcessing.work();
         return encodeStorage(decoded.storage);
     }
 
@@ -400,38 +158,22 @@ public final class CandBStructureCodec {
         if (storage.getSize() != 16) {
             tag.putInt("folkways_core:resolution", storage.getSize());
         }
-        Batch batch = PROCESSING.get();
-        if (batch != null) {
-            batch.check();
-        }
+        VoxelProcessing.checkBatch();
         return tag;
     }
 
     public static void turn(IStateEntryStorage storage, Mirror mirror, Rotation rotation) {
         IStateEntryStorage before = storage.createSnapshot();
-        int size = storage.getSize();
         try (var batch = storage.batch()) {
-            for (int x = 0; x < size; x++) {
-                for (int y = 0; y < size; y++) {
-                    for (int z = 0; z < size; z++) {
-                        int mx = mirror == Mirror.FRONT_BACK ? size - 1 - x : x;
-                        int mz = mirror == Mirror.LEFT_RIGHT ? size - 1 - z : z;
-                        int tx = switch (rotation) {
-                            case CLOCKWISE_90 -> size - 1 - mz;
-                            case CLOCKWISE_180 -> size - 1 - mx;
-                            case COUNTERCLOCKWISE_90 -> mz;
-                            default -> mx;
-                        };
-                        int tz = switch (rotation) {
-                            case CLOCKWISE_90 -> mx;
-                            case CLOCKWISE_180 -> size - 1 - mz;
-                            case COUNTERCLOCKWISE_90 -> size - 1 - mx;
-                            default -> mz;
-                        };
-                        storage.setBlockInformation(tx, y, tz, before.getBlockInformation(x, y, z));
-                    }
-                }
-            }
+            grid(before).turn(mirror, rotation, storage::setBlockInformation);
         }
+    }
+
+    static IStateEntryStorage storage(ChiseledBlockEntity entity) {
+        return ((SchematicBits) entity).folkways$storage();
+    }
+
+    static SimpleStateEntryStorage empty(int size) {
+        return new SimpleStateEntryStorage(size);
     }
 }

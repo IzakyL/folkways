@@ -134,10 +134,14 @@ public final class Appliances {
             return INPUT;
         }
 
+        private boolean loaded(ServerLevel level) {
+            return anchor.in(level) && level.isLoaded(anchor.block(level));
+        }
+
         @Override
         public boolean valid(ServerLevel level) {
-            return anchor.in(level) && level.isLoaded(anchor.block(level))
-                && appliance(level.getBlockState(anchor.block(level))) && Appliances.stance(level, anchor).isPresent();
+            return loaded(level) && appliance(level.getBlockState(anchor.block(level)))
+                && Appliances.stance(level, anchor).isPresent();
         }
 
         @Override
@@ -147,11 +151,11 @@ public final class Appliances {
 
         @Override
         public ItemStack deposit(ServerLevel level, Mob writer, ItemStack offered, boolean simulate) {
-            if (offered.isEmpty()) {
+            if (offered.isEmpty() || !loaded(level)) {
                 return ItemStack.EMPTY;
             }
-            if (anchor.in(level) && level.isLoaded(anchor.block(level))
-                    && level.getBlockEntity(anchor.block(level)) instanceof ChoppingBoardBlockEntity board) {
+            BlockPos pos = anchor.block(level);
+            if (level.getBlockEntity(pos) instanceof ChoppingBoardBlockEntity board) {
                 if (simulate) {
                     // Match the native results check, including a board with uncollected output.
                     return ((BoardInput) board).folkways$inputFree()
@@ -163,7 +167,7 @@ public final class Appliances {
                 return board.onPutItem(level, writer, input)
                     ? offered.copyWithCount(offered.getCount() - input.getCount()) : ItemStack.EMPTY;
             }
-            var handler = KitchenHardware.handler(level, anchor);
+            var handler = KitchenHardware.handler(level, pos);
             if (handler == null) {
                 return ItemStack.EMPTY;
             }
@@ -176,8 +180,11 @@ public final class Appliances {
 
         @Override
         public ItemStack draw(ServerLevel level, Mob writer, ItemStack wanted, boolean simulate) {
-            var handler = KitchenHardware.handler(level, anchor);
-            if (handler == null || wanted.isEmpty()) {
+            if (wanted.isEmpty() || !loaded(level)) {
+                return ItemStack.EMPTY;
+            }
+            var handler = KitchenHardware.handler(level, anchor.block(level));
+            if (handler == null) {
                 return ItemStack.EMPTY;
             }
             for (int slot = 0; slot < handler.getSlots(); slot++) {

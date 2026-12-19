@@ -14,6 +14,7 @@ import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.testing.TestWorker;
 import io.github.izakyl.folkways.core.work.api.Ending;
 import io.github.izakyl.folkways.core.work.api.Node;
+import io.github.izakyl.folkways.core.world.api.FieldSpawnEvents;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.work.api.Urge;
 import io.github.izakyl.folkways.core.work.api.Worker;
@@ -241,7 +242,7 @@ public final class PatrolGameTests {
                 "the stronger but smaller ward cannot reassure outside its own range");
             helper.assertValueEqual(Wards.comfort(level, stop.offset(7, 0, 0)), 0,
                 "reassurance cannot reach beyond protection");
-        } finally { Wards.stopped(null); }
+        } finally { Wards.clear(); }
         helper.succeed();
     }
 
@@ -260,18 +261,18 @@ public final class PatrolGameTests {
             Zombie zombie = EntityType.ZOMBIE.create(level);
             zombie.moveTo(stop.getX() + 2.5, stop.getY(), stop.getZ() + 0.5);
             MobSpawnEvent.PositionCheck natural = new MobSpawnEvent.PositionCheck(zombie, level, MobSpawnType.NATURAL, null);
-            Wards.positionCheck(natural);
+            FieldSpawnEvents.positionCheck(natural);
             helper.assertValueEqual(natural.getResult(), MobSpawnEvent.PositionCheck.Result.FAIL,
                 "a monster spawning of its own accord in a ward");
             MobSpawnEvent.PositionCheck spawner = new MobSpawnEvent.PositionCheck(zombie, level, MobSpawnType.SPAWNER, null);
-            Wards.positionCheck(spawner);
+            FieldSpawnEvents.positionCheck(spawner);
             helper.assertValueEqual(spawner.getResult(), MobSpawnEvent.PositionCheck.Result.DEFAULT,
                 "a monster from a spawner in a ward");
 
             Wards.ward(level, stop, now - 1);
             helper.assertTrue(Wards.until(level, stop) > now, "a later ward is never cut short by an earlier one");
         } finally {
-            Wards.stopped(null);
+            Wards.clear();
         }
         helper.assertFalse(Wards.warded(level, stop), "wards are forgotten when the server stops");
         helper.succeed();

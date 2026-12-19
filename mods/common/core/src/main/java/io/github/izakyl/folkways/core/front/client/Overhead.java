@@ -26,6 +26,13 @@ import org.lwjgl.glfw.GLFW;
  * with the mouse from there. The player stands where they were, and still has to hold the book.
  */
 public final class Overhead {
+    /**
+     * Mods whose every HUD layer only dresses those bars, and goes with them: AppleSkin draws saturation, exhaustion
+     * and what a held food would restore over the food and health bars ({@code appleskin:saturation_level} and its
+     * like), and would leave them hanging over the view from above when the bars were put away.
+     */
+    private static final Set<String> BODY_HUD_DRESSING = Set.of("appleskin");
+
     public static final KeyMapping KEY = new KeyMapping("key.folkways.overhead", GLFW.GLFW_KEY_V,
         "key.categories.folkways_core.overhead");
 
@@ -627,6 +634,6 @@ public final class Overhead {
 
     /** Whether a HUD layer belongs to the body the view from above leaves behind, and is put away with it. */
     static boolean bodyHud(ResourceLocation layer) {
-        return OverheadEvents.BODY_HUD.contains(layer) || OverheadEvents.BODY_HUD_DRESSING.contains(layer.getNamespace());
+        return OverheadEvents.BODY_HUD.contains(layer) || BODY_HUD_DRESSING.contains(layer.getNamespace());
     }
 }

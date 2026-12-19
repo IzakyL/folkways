@@ -1,6 +1,8 @@
 package io.github.izakyl.folkways.vanilla.damagecontrol;
 
 import io.github.izakyl.folkways.core.base.PlatformIds;
+import io.github.izakyl.folkways.core.build.api.BuildingCompletion;
+import io.github.izakyl.folkways.core.colony.api.ClaimProtection;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.front.api.Category;
 import io.github.izakyl.folkways.core.front.api.Delegation;
@@ -32,6 +34,13 @@ public final class DamageControlContent {
 
     public static Vocation trade() {
         return Vocations.required(ID);
+    }
+
+    static void install() {
+        ClaimProtection.register((server, colony, cell, block) ->
+            colony.service(DamageControlContent.ID, DamageControlPresence.class)
+                .filter(presence -> presence.restores(cell, block)).isPresent());
+        BuildingCompletion.listen(DamageControlPresence::built);
     }
 
     public static void declare(Declaring event) {

@@ -4,6 +4,7 @@ import com.refinedmods.refinedstorage.api.network.INetwork;
 import com.refinedmods.refinedstorage.api.network.node.INetworkNode;
 import com.refinedmods.refinedstorage.api.storage.AccessType;
 import com.refinedmods.refinedstorage.api.storage.disk.IStorageDisk;
+import com.refinedmods.refinedstorage.api.util.Action;
 import com.refinedmods.refinedstorage.api.util.IComparer;
 import com.refinedmods.refinedstorage.apiimpl.network.node.StorageMonitorNetworkNode;
 import io.github.izakyl.folkways.core.facility.api.control.ItemPort;
@@ -14,6 +15,7 @@ import io.github.izakyl.folkways.core.facility.api.control.Room;
 import io.github.izakyl.folkways.core.facility.api.control.SlotWindow;
 import io.github.izakyl.folkways.core.facility.api.control.TransferResult;
 import io.github.izakyl.folkways.core.item.api.Goods;
+import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.ArrayList;
 import java.util.List;
@@ -184,4 +186,12 @@ public final class NetworkPort implements ItemPort {
         return Transfers.put(level, pos, storage(), goods, room(), simulate);
     }
 
+
+    long returnStack(ItemStack stack) {
+        return Transfers.insert(storage(), Goods.specOf(stack), stack.getCount(), Action.PERFORM);
+    }
+
+    Optional<ItemSpec> filterSpec() {
+        return filter().map(Goods::specOf);
+    }
 }

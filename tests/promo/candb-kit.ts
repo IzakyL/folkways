@@ -480,13 +480,12 @@ export const SIMPLE_CONSTRUCTION = defineTask<void, Record<string, any>>({
   name: "folkways.promo.candb-simple-construction", side: "server",
   source: javaTask({
     imports: [
-      "io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig",
+      "io.github.izakyl.folkways.core.FolkwaysConfig",
       "net.neoforged.neoforge.common.ModConfigSpec",
     ],
     body: `
-var field = FolkwaysVanillaConfig.class.getDeclaredField("SIMPLE_CONSTRUCTION");
-field.setAccessible(true);
-((ModConfigSpec.BooleanValue) field.get(null)).set(true);
+ModConfigSpec.BooleanValue simple = FolkwaysConfig.SPEC.getValues().get("blueprints.simpleConstruction");
+simple.set(true);
 return Sync.stamp(Map.of("simpleConstruction", true));
 ` }),
 });

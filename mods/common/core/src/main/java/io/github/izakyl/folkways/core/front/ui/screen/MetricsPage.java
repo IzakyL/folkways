@@ -14,6 +14,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import dev.vfyjxf.taffy.style.FlexDirection;
 import dev.vfyjxf.taffy.style.FlexWrap;
 import dev.vfyjxf.taffy.style.TaffyPosition;
+import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.front.api.ui.Draw;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
@@ -170,7 +171,7 @@ public final class MetricsPage implements Draw {
         for (int index = offset; index < Math.min(stock.size(), offset + ROW_SLOTS); index++) {
             ColonyMetrics.Held line = stock.get(index);
             CompoundTag row = new CompoundTag();
-            row.put(ITEM, BookData.save(line.stack(), player.level().registryAccess()));
+            row.put(ITEM, StackIdentity.save(player.level().registryAccess(), line.stack()));
             row.putInt(COUNT, line.count());
             rows.add(row);
         }
@@ -270,7 +271,7 @@ public final class MetricsPage implements Draw {
                 continue;
             }
             CompoundTag row = rows.getCompound(slot);
-            ItemStack stack = BookData.read(row.getCompound(ITEM), access);
+            ItemStack stack = StackIdentity.readOptional(access, row.getCompound(ITEM));
             ResourceLocation item = BuiltInRegistries.ITEM.getKey(stack.getItem());
             int count = row.getInt(COUNT);
             Tokens.name(cell, SLOT_PREFIX + Tokens.of(item));

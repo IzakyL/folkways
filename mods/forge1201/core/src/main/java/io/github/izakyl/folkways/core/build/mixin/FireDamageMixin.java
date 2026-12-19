@@ -1,4 +1,4 @@
-package io.github.izakyl.folkways.core.mixin;
+package io.github.izakyl.folkways.core.build.mixin;
 
 import io.github.izakyl.folkways.core.world.api.ChangeCauses;
 import net.minecraft.core.BlockPos;

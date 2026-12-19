@@ -1,8 +1,10 @@
 package io.github.izakyl.folkways.vanilla.wares;
 
 import io.github.izakyl.folkways.core.base.PlatformIds;
+import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.effect.Stat;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
+import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import io.github.izakyl.folkways.core.front.api.Delegation;
 import io.github.izakyl.folkways.core.front.api.Enrollment;
 import io.github.izakyl.folkways.core.front.api.Registering;
@@ -17,7 +19,14 @@ import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
 import java.util.List;
+import java.util.Optional;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
 
 public final class WaresContent {
 
@@ -92,4 +101,21 @@ public final class WaresContent {
         return Vocations.required(CRAFTING);
     }
 
+
+    static void coverageChanged(DefinedFacilities.CoverageChanged change) {
+        Colonies.all(change.server()).forEach(colony -> colony.service(ID, WaresPresence.class)
+            .ifPresent(presence -> presence.refresh(change.server())));
+    }
+
+    // A marked double chest is kept at one half and outlined with the other.
+    static Optional<BlockPos> otherHalf(BlockGetter level, BlockPos pos, BlockState state) {
+        if (!(state.getBlock() instanceof ChestBlock) || state.getValue(ChestBlock.TYPE) == ChestType.SINGLE) {
+            return Optional.empty();
+        }
+        BlockPos other = pos.relative(ChestBlock.getConnectedDirection(state));
+        if (level instanceof Level world && !world.isLoaded(other)) {
+            return Optional.empty();
+        }
+        return level.getBlockState(other).is(state.getBlock()) ? Optional.of(other) : Optional.empty();
+    }
 }

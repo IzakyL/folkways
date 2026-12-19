@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import io.github.izakyl.folkways.core.world.api.Interests;
 import io.github.izakyl.folkways.core.world.api.Keepouts;
+import io.github.izakyl.folkways.core.world.api.WorldEvents;
 import io.github.izakyl.folkways.vanilla.world.GeometryCache;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -117,7 +118,8 @@ public final class DiningTables {
         if (keepoutInstalled) { return; }
         Keepouts.install(DiningTables.class, (level, x, y, z) -> level instanceof ServerLevel server
             && keepout(server, new BlockPos(x, y - 1, z)));
-        LivingEvents.registerUnloads();
+        WorldEvents.onChunkUnload((level, chunk) -> unloadChunk(level, chunk.getPos()));
+        WorldEvents.onUnload(DiningTables::unloadLevel);
         keepoutInstalled = true;
     }
 

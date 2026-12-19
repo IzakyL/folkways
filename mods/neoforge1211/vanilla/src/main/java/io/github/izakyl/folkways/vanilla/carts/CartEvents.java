@@ -1,41 +1,37 @@
 package io.github.izakyl.folkways.vanilla.carts;
 
-import com.jusipat.astikorcartsredux.entity.AbstractCargoCart;
-import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
-import io.github.izakyl.folkways.core.colony.api.Colonies;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.animal.horse.AbstractHorse;
-import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import io.github.izakyl.folkways.core.extension.api.Declaring;
+import io.github.izakyl.folkways.core.front.api.Registering;
+import io.github.izakyl.folkways.core.front.client.LookLineCards;
+import io.github.izakyl.folkways.core.world.api.WorldEvents;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 public final class CartEvents {
     private CartEvents() {
     }
 
-    public static void horseTick(EntityTickEvent.Pre event) {
-        if (event.getEntity() instanceof AbstractHorse horse && !horse.level().isClientSide()) {
-            for (var goal : horse.goalSelector.getAvailableGoals()) {
-                if (goal.getGoal() instanceof HorseLine) {
-                    // These poses bypass serverAiStep entirely, so the line's goal cannot clear them itself.
-                    horse.setEating(false);
-                    horse.setStanding(false);
-                    break;
-                }
-            }
+    public static void install(IEventBus bus) {
+        NeoForge.EVENT_BUS.addListener((EntityTickEvent.Pre event) -> CartsPlugin.horseTick(event.getEntity()));
+        WorldEvents.onLeave(CartsPlugin::removed);
+        if (FMLEnvironment.dist.isClient()) {
+            Client.install(bus);
         }
+        bus.addListener(Registering.class, CartsPlugin::enroll);
+        bus.addListener(Declaring.class, CartsPlugin::declare);
     }
 
-    public static void removed(EntityLeaveLevelEvent event) {
-        var entity = event.getEntity();
-        boolean horse = entity.getTags().contains(io.github.izakyl.folkways.vanilla.pasture.PastureContent.CLAIMED);
-        if ((CartLinks.admissible(entity) || horse) && event.getLevel() instanceof ServerLevel level) {
-            if (!horse && CartLinks.residentDrawn(entity)) {
-                CartLinks.sync((AbstractCargoCart) entity, ((SavedPuller) entity).folkways$puller());
-            }
-            ClaimRelease.fromWorld(entity.getRemovalReason()).ifPresent(why -> {
-                for (var colony : Colonies.all(level.getServer())) {
-                    colony.claimOf(entity.getUUID()).filter(holding -> holding.owner().equals(CartsPlugin.OWNER))
-                        .ifPresent(holding -> colony.release(holding.id(), why));
+    private static final class Client {
+        static void install(IEventBus bus) {
+            bus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(CartsScene::declare));
+            NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, (RenderLevelStageEvent event) -> {
+                if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+                    CartsCardRenderer.render(cart -> LookLineCards.queue(event, cart, CartsCards.lines(cart)));
                 }
             });
         }

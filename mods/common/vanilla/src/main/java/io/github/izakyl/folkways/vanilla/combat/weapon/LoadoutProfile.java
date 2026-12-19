@@ -43,8 +43,8 @@ public record LoadoutProfile(UUID id, String name, List<Entry> entries) {
                 || threshold < 0
                 || threshold > target
                 || kind != Kind.SUPPLY && (target != 1 || threshold != 1)
-                || kind == Kind.HORSE_ARMOR && !slot.equals(MountGear.armorSlot())
-                || kind == Kind.ARMOR && slot.filter(MountGear::riderArmorSlot).isEmpty()
+                || kind == Kind.HORSE_ARMOR && !slot.equals(MountEquipment.armorSlot())
+                || kind == Kind.ARMOR && slot.filter(MountEquipment::riderArmorSlot).isEmpty()
                 || kind != Kind.HORSE_ARMOR && kind != Kind.ARMOR && slot.isPresent()
                 || kind == Kind.MOUNT && !items.equals(ItemSpec.of(Items.SADDLE))) {
                 throw new IllegalArgumentException("invalid profile entry");
@@ -61,7 +61,7 @@ public record LoadoutProfile(UUID id, String name, List<Entry> entries) {
                     case WEAPON -> Loadouts.using(stack).isPresent();
                     case ARMOR -> equipmentSlot(stack) == slot.orElseThrow();
                     case MOUNT -> stack.is(Items.SADDLE);
-                    case HORSE_ARMOR -> MountGear.horseArmor(stack);
+                    case HORSE_ARMOR -> MountEquipment.horseArmor(stack);
                     case SUPPLY -> true;
                 };
         }
@@ -79,7 +79,7 @@ public record LoadoutProfile(UUID id, String name, List<Entry> entries) {
         }
 
         public static Entry horseArmor(ItemSpec items) {
-            return new Entry(UUID.randomUUID(), Kind.HORSE_ARMOR, items, MountGear.armorSlot(), 1, 1);
+            return new Entry(UUID.randomUUID(), Kind.HORSE_ARMOR, items, MountEquipment.armorSlot(), 1, 1);
         }
 
         public static Entry supply(ItemSpec items, int target, int threshold) {
@@ -109,7 +109,7 @@ public record LoadoutProfile(UUID id, String name, List<Entry> entries) {
             ResourceLocation at = entry.slot().get();
             if (at.equals(MountGear.HORSE_ARMOR)) {
                 return Optional.of(new Entry(entry.id(), Kind.HORSE_ARMOR, entry.items(),
-                    MountGear.armorSlot(), 1, 1));
+                    MountEquipment.armorSlot(), 1, 1));
             }
             return GearSlots.equipment(at)
                 .map(slot -> new Entry(entry.id(), Kind.ARMOR, entry.items(), Optional.of(slot), 1, 1));

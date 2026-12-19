@@ -2,8 +2,9 @@ package io.github.izakyl.folkways.vanilla.person;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
-import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.colony.api.ForgeSites;
+import io.github.izakyl.folkways.core.colony.api.Settlements;
 import io.github.izakyl.folkways.core.front.ForgePanel;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -47,7 +48,7 @@ public final class ForgeImmigration {
             .then(Commands.literal("recruit").requires(source -> source.hasPermission(2)).executes(context -> {
                 ServerLevel level = context.getSource().getLevel();
                 Vec3 position = context.getSource().getPosition();
-                return Colonies.get(level).nearest(BlockPos.containing(position))
+                return Settlements.get(level).nearest(BlockPos.containing(position))
                     .filter(colony -> admit(level, colony, position, null))
                     .isPresent() ? 1 : 0;
             })));
@@ -72,13 +73,13 @@ public final class ForgeImmigration {
                 || !level.mayInteract(player, bed) || !player.blockPosition().closerThan(bed, 8)) {
                 return;
             }
-            Colonies.get(level).nearest(bed)
+            Settlements.get(level).nearest(bed)
                 .filter(colony -> colony.canManage(player) && colony.resident(bed) == null)
                 .ifPresent(colony -> admit(level, colony, Vec3.atBottomCenterOf(bed.above()), bed));
         }
     }
 
-    private static boolean admit(ServerLevel level, Colony colony, Vec3 position, @Nullable BlockPos bed) {
+    private static boolean admit(ServerLevel level, ForgeSites sites, Vec3 position, @Nullable BlockPos bed) {
         ResidentEntity resident = PersonBody.RESIDENT.get().create(level);
         if (resident == null) {
             return false;
@@ -88,14 +89,14 @@ public final class ForgeImmigration {
         if (!level.noCollision(resident) || !level.addFreshEntity(resident)) {
             return false;
         }
-        if (colony.hold(PersonContent.ID, Claimed.Entity.of(resident)).isEmpty()) {
+        if (sites.colony().hold(PersonContent.ID, Claimed.Entity.of(resident)).isEmpty()) {
             resident.discard();
             return false;
         }
         if (bed != null) {
             resident.getPersistentData().putLong(BED, bed.asLong());
-            colony.house(bed, resident.getUUID());
-            LivingContent.arrivalBed(colony, resident.id(), WorldPos.of(level, bed));
+            sites.house(bed, resident.getUUID());
+            LivingContent.arrivalBed(sites.colony(), resident.id(), WorldPos.of(level, bed));
         }
         return true;
     }
@@ -109,7 +110,7 @@ public final class ForgeImmigration {
         var licences = resident.licences();
         boolean stock = licences.of(Vocations.required(Vocations.HAULING)).isPresent()
             || licences.of(Vocations.required(CraftingTrade.CRAFTING)).isPresent();
-        if (stock && needsStock(level, colony)) {
+        if (stock && needsStock(level, new ForgeSites(colony))) {
             return true;
         }
         if (licences.of(Vocations.required(FarmingTrade.VOCATION)).isEmpty()) {
@@ -128,7 +129,7 @@ public final class ForgeImmigration {
         return false;
     }
 
-    private static boolean needsStock(ServerLevel level, Colony colony) {
+    private static boolean needsStock(ServerLevel level, ForgeSites colony) {
         for (BlockPos pos : colony.chests()) {
             ItemStack target = colony.target(pos);
             if (!target.isEmpty() && colony.hasStorage(level, pos)
@@ -151,8 +152,8 @@ public final class ForgeImmigration {
         if (!resident.getMainHandItem().isEmpty() && !hauling(resident)) {
             return;
         }
-        Colony home = resident.colonyId().flatMap(Colonies.get(level)::find).orElse(null);
-        if (home == null || Workshops.sites(home).isEmpty()
+        ForgeSites home = resident.colonyId().flatMap(Settlements.get(level)::find).orElse(null);
+        if (home == null || Workshops.sites(home.colony()).isEmpty()
                 && home.chests().stream().allMatch(pos -> home.target(pos).isEmpty())) {
             HAULING.remove(resident);
             forgetCargo(resident);
@@ -180,7 +181,7 @@ public final class ForgeImmigration {
             if (resident.getRemovalReason() != null && resident.getRemovalReason().shouldDestroy()
                     && resident.getPersistentData().contains(BED)) {
                 BlockPos bed = BlockPos.of(resident.getPersistentData().getLong(BED));
-                resident.colonyId().flatMap(Colonies.get(level)::find)
+                resident.colonyId().flatMap(Settlements.get(level)::find)
                     .filter(home -> resident.getUUID().equals(home.resident(bed)))
                     .ifPresent(home -> home.house(bed, null));
             }

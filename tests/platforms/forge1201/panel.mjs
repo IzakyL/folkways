@@ -35,10 +35,10 @@ const count = defineTask({
   name: "folkways.forge.panel.count",
   side: "server",
   source: javaTask({
-    imports: ["io.github.izakyl.folkways.core.colony.api.Colonies", "net.minecraft.core.BlockPos"],
+    imports: ["io.github.izakyl.folkways.core.colony.api.Settlements", "net.minecraft.core.BlockPos"],
     body: `
 var pos = new BlockPos(1, -60, 1);
-var colony = Colonies.get(ctx.server().overworld()).nearest(pos).orElseThrow();
+var colony = Settlements.get(ctx.server().overworld()).nearest(pos).orElseThrow();
 return colony.target(pos).getCount();
 `,
   }),
@@ -49,14 +49,14 @@ const assignments = defineTask({
   side: "server",
   source: javaTask({
     imports: [
-      "io.github.izakyl.folkways.core.colony.api.Colonies",
+      "io.github.izakyl.folkways.core.colony.api.Settlements",
       "io.github.izakyl.folkways.core.resident.internal.FolkwaysAttachments",
       "io.github.izakyl.folkways.core.vocation.api.Vocations",
       "net.minecraft.core.BlockPos",
     ],
     body: `
 var level = ctx.server().overworld();
-var colony = Colonies.get(level).nearest(new BlockPos(1, -60, 1)).orElseThrow();
+var colony = Settlements.get(level).nearest(new BlockPos(1, -60, 1)).orElseThrow();
 var licences = FolkwaysAttachments.residents(level, colony.id()).get(0).licences();
 int allowed = 0, priorities = 0;
 for (var vocation : Vocations.all()) {

@@ -3,14 +3,16 @@ package io.github.izakyl.folkways.core.shell.fxntstorage;
 import io.github.izakyl.folkways.core.facility.api.control.ItemPort;
 import io.github.izakyl.folkways.core.facility.api.control.PortIdentity;
 import io.github.izakyl.folkways.core.shell.storage.CellPort;
+import io.github.izakyl.folkways.core.shell.storage.ItemHandlers;
 import io.github.izakyl.folkways.core.shell.storage.NativeCells;
 import io.github.izakyl.folkways.core.shell.storage.StorageTraits;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.Optional;
 import java.util.stream.IntStream;
+import net.fxnt.fxntstorage.backpack.upgrade.UpgradeType;
+import net.fxnt.fxntstorage.controller.StorageInterfaceEntity;
 import net.fxnt.fxntstorage.reserve_storage.ReserveStorageBox;
 import net.fxnt.fxntstorage.reserve_storage.ReserveStorageBoxEntity;
-import net.fxnt.fxntstorage.controller.StorageInterfaceEntity;
 import net.fxnt.fxntstorage.simple_storage.SimpleStorageBoxEntity;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
@@ -38,7 +40,7 @@ final class StorageTypes {
     static Optional<ItemPort> other(WorldPos home, BlockEntity entity, Block block) {
         if (entity instanceof ReserveStorageBoxEntity box) {
             var cells = IntStream.range(0, ReserveStorageBoxEntity.getGhostSlotOffset())
-                .mapToObj(slot -> NativeCells.handler(box.getItemHandler(), slot, 1)).toList();
+                .mapToObj(slot -> ItemHandlers.cell(box.getItemHandler(), slot, 1)).toList();
             return Optional.of(new CellPort(PortIdentity.block(home), cells, () ->
                 box.getBlockState().getValue(ReserveStorageBox.VOID_UPGRADE)
                     ? StorageTraits.voiding(ItemStack.EMPTY) : StorageTraits.PLAIN, true));
@@ -49,5 +51,10 @@ final class StorageTypes {
             return Optional.of(NativeCells.refused(home, "buffer"));
         }
         return Optional.empty();
+    }
+
+    static boolean preservesStorage(UpgradeType type) {
+        return type == UpgradeType.CRAFTING || type == UpgradeType.JUKEBOX
+            || type == UpgradeType.FALLDAMAGE || type == UpgradeType.HEALTH || type == UpgradeType.FLIGHT;
     }
 }

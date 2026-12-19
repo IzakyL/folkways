@@ -3,13 +3,16 @@ package io.github.izakyl.folkways.core.shell.chiselsandbits;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.work.api.StructureCompat;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import mod.chiselsandbits.api.block.storage.StateEntryStorage;
 import mod.chiselsandbits.api.blockinformation.BlockInformation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
 
 public final class CandBMaterials {
     private CandBMaterials() {
@@ -41,5 +44,13 @@ public final class CandBMaterials {
             materials.merge(ItemSpec.exact(stack), count, Integer::sum);
         });
         return new StructureCompat.Voxels(units, materials);
+    }
+
+    static BlockInformation information(BlockState material) {
+        return new BlockInformation(material, Optional.empty());
+    }
+
+    static Map<BlockState, BlockInformation> palette() {
+        return new HashMap<>();
     }
 }

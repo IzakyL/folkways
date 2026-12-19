@@ -2,7 +2,6 @@ package io.github.izakyl.folkways.talk;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
-import io.github.izakyl.folkways.core.forge.net.RegisterPayloadHandlersEvent;
 import java.util.Set;
 import java.util.function.Function;
 import net.minecraft.server.level.ServerLevel;
@@ -20,12 +19,6 @@ public final class TalkPlatform {
     @SubscribeEvent
     public static void personas(DataPackRegistryEvent.NewRegistry event) {
         event.dataPackRegistry(Personas.REGISTRY, Persona.CODEC);
-    }
-
-    @SubscribeEvent
-    public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("5").playToClient(TalkPacket.TYPE, TalkPacket.CODEC,
-            (packet, context) -> context.enqueueWork(() -> TalkNetwork.receive(packet)));
     }
 
     static <T> Codec<T> validate(Codec<T> codec, Function<T, DataResult<T>> check) {

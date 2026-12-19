@@ -1,7 +1,8 @@
 package io.github.izakyl.folkways.vanilla.person;
 
 import io.github.izakyl.folkways.vanilla.person.living.HouseholdScene;
-import io.github.izakyl.folkways.vanilla.person.look.ClientMaidModels;
+import io.github.izakyl.folkways.vanilla.person.living.MoodParticles;
+import io.github.izakyl.folkways.vanilla.person.living.client.MoodFaceParticle;
 import io.github.izakyl.folkways.vanilla.person.look.ClientResidentModels;
 import io.github.izakyl.folkways.vanilla.person.look.ModelPacks;
 import io.github.izakyl.folkways.vanilla.person.look.PersonPortrait;
@@ -9,8 +10,8 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.AddPackFindersEvent;
 
 final class PersonClient {
 
@@ -19,8 +20,9 @@ final class PersonClient {
 
     static void install(IEventBus modBus) {
         modBus.addListener(PersonClient::registerRenderers);
-        modBus.addListener(CastLineRenderer::install);
-        modBus.addListener(PersonClient::addModelPack);
+        modBus.addListener(CastLineDrawing::install);
+        modBus.addListener(ModelPacks::addModelPacks);
+        modBus.addListener(PersonClient::registerParticles);
         modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(ResidentsScene::declare));
         modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(HouseholdScene::declare));
         modBus.addListener((FMLClientSetupEvent event) -> PersonPortrait.install());
@@ -32,8 +34,14 @@ final class PersonClient {
         event.registerEntityRenderer(PersonBody.RESIDENT.get(), ResidentRenderer::new);
     }
 
-    private static void addModelPack(AddPackFindersEvent event) {
-        ModelPacks.addResidentPack(event);
-        ClientMaidModels.addPackFinder(event);
+    private static void registerParticles(RegisterParticleProvidersEvent event) {
+        event.registerSpriteSet(MoodParticles.HAPPY.get(), sprites -> (type, level, x, y, z, dx, dy, dz) ->
+            MoodFaceParticle.create(level, x, y, z, true, sprites));
+        event.registerSpriteSet(MoodParticles.SAD.get(), sprites -> (type, level, x, y, z, dx, dy, dz) ->
+            MoodFaceParticle.create(level, x, y, z, false, sprites));
+        event.registerSpriteSet(MoodParticles.PLUS.get(), sprites -> (type, level, x, y, z, dx, dy, dz) ->
+            MoodFaceParticle.create(level, x, y, z, true, sprites));
+        event.registerSpriteSet(MoodParticles.MINUS.get(), sprites -> (type, level, x, y, z, dx, dy, dz) ->
+            MoodFaceParticle.create(level, x, y, z, false, sprites));
     }
 }

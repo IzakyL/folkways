@@ -5,13 +5,7 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "folkways_vanilla.refmap.json",
   "mixins": [
-    "PastureCooldownMixin",
-    "PathNavigationMixin",
-    "CraftingTableBlockMixin",
-    "StonecutterBlockMixin",
-    "FurnaceAccessor",
-    "FurnaceRemovalMixin",
-    "FurnaceTrainingMixin"
+    "PastureCooldownMixin"
   ],
   "injectors": {
     "defaultRequire": 1

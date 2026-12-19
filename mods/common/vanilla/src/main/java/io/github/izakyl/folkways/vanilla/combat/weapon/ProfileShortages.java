@@ -82,8 +82,8 @@ public record ProfileShortages(
                         && !entry.matches(resident.equipment().get(entry.slot().orElseThrow()).stackCopy()))
                 || profile.entries().stream().filter(entry -> entry.kind() == LoadoutProfile.Kind.HORSE_ARMOR)
                     .anyMatch(entry -> ResidentMounts.horse(loaded).filter(horse ->
-                        !MountGear.armor(horse).isEmpty()
-                            && !entry.matches(MountGear.armor(horse)))
+                        !MountEquipment.armor(horse).isEmpty()
+                            && !entry.matches(MountEquipment.armor(horse)))
                         .isPresent());
             if (needsHorse || blocked || deficits.values().stream().anyMatch(count -> count > 0)) {
                 incomplete.add(member);

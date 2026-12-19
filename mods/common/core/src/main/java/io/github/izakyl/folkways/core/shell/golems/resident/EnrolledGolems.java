@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
+import io.github.izakyl.folkways.core.world.api.WorldEvents;
 import java.util.Optional;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -35,9 +36,14 @@ final class EnrolledGolems {
         enrolled(event.getEntity()).ifPresent(body -> event.add(body.pack()));
     }
 
-    static void tick(Entity entity) {
-        if (entity instanceof AbstractGolemEntity<?, ?> golem
-            && !golem.level().isClientSide()) {
+    static void listen() {
+        WorldEvents.afterEntityTick((level, entity) -> tick(entity));
+        WorldEvents.onJoin(EnrolledGolems::onJoinLevel);
+        WorldEvents.onLeave(EnrolledGolems::onLeaveLevel);
+    }
+
+    private static void tick(Entity entity) {
+        if (entity instanceof AbstractGolemEntity<?, ?> golem) {
             enrolled(golem).ifPresent(body -> {
                 if (colonyRazed(golem, body)) {
                     body.leaveColony();
@@ -54,7 +60,7 @@ final class EnrolledGolems {
             && !held.is(RETRIEVES) && !is(held, RETRIEVAL_WAND) && held.is(COMMANDS);
     }
 
-    static void onJoinLevel(ServerLevel level, Entity entity) {
+    private static void onJoinLevel(ServerLevel level, Entity entity) {
         if (!(entity instanceof AbstractGolemEntity<?, ?> golem)) {
             return;
         }
@@ -73,7 +79,7 @@ final class EnrolledGolems {
         });
     }
 
-    static void onLeaveLevel(ServerLevel level, Entity entity) {
+    private static void onLeaveLevel(ServerLevel level, Entity entity) {
         if (!(entity instanceof AbstractGolemEntity<?, ?> golem)) {
             return;
         }

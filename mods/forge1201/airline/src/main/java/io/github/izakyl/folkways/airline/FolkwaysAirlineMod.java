@@ -1,7 +1,5 @@
 package io.github.izakyl.folkways.airline;
 
-import io.github.izakyl.folkways.core.combat.api.AirportTraffic;
-import io.github.izakyl.folkways.core.combat.api.LandingSites;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
@@ -19,9 +17,7 @@ public final class FolkwaysAirlineMod {
     public FolkwaysAirlineMod(FMLJavaModLoadingContext context) {
         IEventBus bus = context.getModEventBus();
         AirlineContent.register(bus);
-        LandingSites.register(AirportLandingSites::sites);
-        LandingSites.registerAirports((level, id) -> AirportRegistry.of(level).registered(id));
-        AirportTraffic.register(new AirportBookings());
+        AirportLandingSites.register();
         MinecraftForge.EVENT_BUS.addListener((LevelEvent.Unload event) -> {
             if (event.getLevel() instanceof ServerLevel level) {
                 AirTraffic.unload(level);

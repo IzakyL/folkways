@@ -7,8 +7,20 @@ import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemHandlerHelper;
 import net.minecraftforge.items.ItemStackHandler;
 
-final class ParcelInventory {
-    private ParcelInventory() {
+record ParcelInventory(IItemHandler handler) implements ShelfInventory {
+    @Override
+    public int getContainerSize() {
+        return handler.getSlots();
+    }
+
+    @Override
+    public ItemStack getItem(int slot) {
+        return handler.getStackInSlot(slot);
+    }
+
+    @Override
+    public ItemStack extractItem(int slot, int count, boolean simulate) {
+        return handler.extractItem(slot, count, simulate);
     }
 
     // The order ID may be negative. Check the fragment itself.

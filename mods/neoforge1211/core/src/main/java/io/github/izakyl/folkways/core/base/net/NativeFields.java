@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.base.net;
 
+import io.netty.buffer.ByteBuf;
 import com.mojang.serialization.Codec;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.GlobalPos;
@@ -37,7 +38,11 @@ public final class NativeFields {
     }
 
     public static FriendlyByteBuf buffer(RegistryAccess registries) {
-        return new RegistryFriendlyByteBuf(Unpooled.buffer(), registries);
+        return buffer(registries, Unpooled.buffer());
+    }
+
+    public static FriendlyByteBuf buffer(RegistryAccess registries, ByteBuf data) {
+        return new RegistryFriendlyByteBuf(data, registries);
     }
 
     public static RegistryAccess registries(FriendlyByteBuf buffer) {

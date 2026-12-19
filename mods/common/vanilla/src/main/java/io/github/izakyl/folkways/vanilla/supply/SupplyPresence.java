@@ -1,16 +1,22 @@
 package io.github.izakyl.folkways.vanilla.supply;
 
-import io.github.izakyl.folkways.vanilla.ApproachCache;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.colony.api.Claim;
 import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
 import io.github.izakyl.folkways.core.colony.api.Closing;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
+import io.github.izakyl.folkways.core.extension.api.Declaring;
+import io.github.izakyl.folkways.core.front.api.Delegation;
+import io.github.izakyl.folkways.core.front.api.Enrollment;
 import io.github.izakyl.folkways.core.front.api.HoldingKind;
+import io.github.izakyl.folkways.core.front.api.Registering;
+import io.github.izakyl.folkways.core.front.api.Schema;
+import io.github.izakyl.folkways.core.front.api.Shape;
 import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.plan.api.Workshop;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
+import io.github.izakyl.folkways.vanilla.ApproachCache;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -31,6 +37,23 @@ final class SupplyPresence implements HoldingKind, Claim.Watch {
     private final Set<ResourceKey<Level>> published = new LinkedHashSet<>();
     private boolean dirty = true;
     private long next;
+
+    static void declare(Declaring event) {
+        event.colony(SupplyContent.ID, scope -> {
+            scope.activeWhileHeld(SupplyContent.SOURCE);
+            SupplyPresence state = new SupplyPresence(scope.colony(), scope.server());
+            scope.share(state);
+            scope.watch(SupplyContent.SOURCE, state);
+            scope.tick(state::tick);
+            scope.closed(state::closed);
+        });
+    }
+
+    static void enroll(Registering event) {
+        event.holding(SupplyContent.SOURCE, colony -> colony.service(SupplyContent.ID, SupplyPresence.class).map(state -> state));
+        event.enrollment(SupplyContent.ID, new Enrollment(List.of(new Delegation(SupplyContent.SOURCE,
+            new Shape.Block(state -> state.is(SupplyContent.BLOCK.get())), SupplyContent.ITEM.getId())), Schema.none()));
+    }
 
     SupplyPresence(Colony colony, MinecraftServer server) { this.colony = colony; }
     public void held(Claim holding) { dirty = true; }

@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { seedInstance } from "@izakyl/blockwright-client";
 import { createServer } from "node:http";
-import { defineTask, javaTask, media, tick, world } from "@izakyl/blockwright-minecraft";
+import { media, tick, world } from "@izakyl/blockwright-minecraft";
 import { mkdirSync } from "node:fs";
-import { ENABLE, EXCHANGE, LANGUAGE, NAME_VISIBLE, PLACE, SCENE, START } from "../shared/talk/talk-tasks";
+import { AI_ENABLE, ENABLE, EXCHANGE, LANGUAGE, NAME_VISIBLE, PLACE, SCENE, START } from "../shared/talk/talk-tasks";
 import { foundColonyFast, waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { markSeeded, seededServer } from "../shared/harness/mod-settings";
@@ -96,14 +96,6 @@ test("resident conversations render alternating localized speech bubbles", async
   } catch (error) { pair?.failing(error); throw error; }
   finally { await pair?.teardown(testInfo); }
 });
-
-const AI_ENABLE = defineTask<{ enabled: boolean }, boolean>({ name: "folkways.talk.e2e.ai-enabled", side: "client",
-  source: javaTask({ imports: ["io.github.izakyl.folkways.talk.TalkConfig"], body: `
-var field = TalkConfig.class.getDeclaredField("AI"); field.setAccessible(true);
-var value = field.get(null);
-value.getClass().getMethod("set", Object.class).invoke(value, Args.of(ctx).flag("enabled", true));
-return TalkConfig.ai();
-` }) });
 
 test("AI conversations use generated bubbles and fall back safely", async ({}, testInfo) => {
   test.setTimeout(BUDGET.standard);

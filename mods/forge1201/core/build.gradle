@@ -27,9 +27,13 @@ dependencies {
 mixin {
     add sourceSets.main, "folkways_core.refmap.json"
 }
-tasks.named("jar") {
-    manifest.attributes("MixinConfigs": "folkways_core.mixins.json")
-}
+apply from: rootProject.file("mixins.gradle")
+registerMixins([
+    "folkways-core.mixins.json",
+    "folkways-core-build.mixins.json",
+    "folkways-core-desk.mixins.json",
+    "folkways-core-front.mixins.json"
+], ["folkways_core.mixins.json", "folkways-core-network.mixins.json"])
 
 apply from: "integrations.gradle"
 apply from: "toms.gradle"

@@ -8,10 +8,10 @@ const inspect = defineTask({
   name: "folkways.forge.stock",
   side: "server",
   source: javaTask({
-    imports: ["io.github.izakyl.folkways.core.colony.api.Colonies", "net.minecraft.core.BlockPos"],
+    imports: ["io.github.izakyl.folkways.core.colony.api.Settlements", "net.minecraft.core.BlockPos"],
     body: `
 var pos = new BlockPos(1, -60, 1);
-var colony = Colonies.get(ctx.server().overworld()).nearest(pos).orElseThrow();
+var colony = Settlements.get(ctx.server().overworld()).nearest(pos).orElseThrow();
 if (!colony.chests().contains(pos)) return -1;
 return colony.target(pos).getCount();
 `,

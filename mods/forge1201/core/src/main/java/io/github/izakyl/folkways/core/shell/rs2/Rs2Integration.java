@@ -25,11 +25,11 @@ public final class Rs2Integration {
         bus.addListener((Registering event) -> {
             event.enrollment(WorkshopService.OWNER, Enrollment.none());
             event.panel(WorkshopService.OWNER, colony ->
-                colony.service(OWNER, NetworkPresence.class).map(presence -> presence.service));
+                colony.service(OWNER, NetworkPresence.class).map(presence -> presence.crafting.service));
         });
         bus.addListener((Declaring event) -> {
             PackKeeps.add((colony, body) -> colony.service(OWNER, NetworkPresence.class)
-                .map(presence -> presence.service.keeps(body.id())).orElse(List.of()));
+                .map(presence -> presence.crafting.service.keeps(body.id())).orElse(List.of()));
             Ports.registerItem(OWNER, Ports.SPECIFIC, (level, pos) -> Rs2Devices.at(level, pos).map(port -> port));
             StoreAccess.registerLocalRules((level, pos) -> Rs2Devices.at(level, pos).isPresent());
             event.colony(OWNER, scope -> {

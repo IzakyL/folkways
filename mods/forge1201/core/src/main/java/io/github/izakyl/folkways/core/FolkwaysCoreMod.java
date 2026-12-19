@@ -7,8 +7,8 @@ import io.github.izakyl.folkways.core.build.BuildPlugin;
 import io.github.izakyl.folkways.core.build.district.Districts;
 import io.github.izakyl.folkways.core.card.net.CardNetwork;
 import io.github.izakyl.folkways.core.colony.api.Cadence;
-import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.ColonyTopics;
+import io.github.izakyl.folkways.core.colony.api.Settlements;
 import io.github.izakyl.folkways.core.colony.charter.Invitations;
 import io.github.izakyl.folkways.core.colony.internal.ColonyLookup;
 import io.github.izakyl.folkways.core.colony.internal.ColonyMemberWrites;
@@ -46,6 +46,7 @@ import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import io.github.izakyl.folkways.core.shell.carts.CartIntegration;
 import io.github.izakyl.folkways.core.shell.carts.upgrade.CartsUpgrades;
 import io.github.izakyl.folkways.core.shell.cbc.CbcIntegration;
+import io.github.izakyl.folkways.core.shell.crafting.TerminalPreferences;
 import io.github.izakyl.folkways.core.shell.chiselsandbits.CandBIntegration;
 import io.github.izakyl.folkways.core.shell.chiselsandbits.upgrade.CarvingUpgrades;
 import io.github.izakyl.folkways.core.shell.cookery.api.Appliances;
@@ -203,12 +204,14 @@ public final class FolkwaysCoreMod {
             TavernCabinets.register();
         }
         VanillaRecipes.install();
-        FacilitySetup.install(bus);
+        FacilitySetup.install();
+        bus.addListener(FacilitySetup::declare);
         BuildPlugin.install(bus);
         PlayChannel.listen(bus, channel -> {
             CombatNetwork.register(channel);
             CardNetwork.register(channel);
             UiPayloads.register(channel);
+            TerminalPreferences.register(channel);
         });
         ForgeFront.install(bus);
         ForgePanel.install(bus);
@@ -253,7 +256,7 @@ public final class FolkwaysCoreMod {
         MinecraftServer server = event.getServer();
         RecentErrors.install();
         ColonyRuntime.opened(server);
-        server.getAllLevels().forEach(level -> Colonies.get(level).publishStores());
+        server.getAllLevels().forEach(level -> Settlements.get(level).publishStores());
         labor.begin(server);
     }
 

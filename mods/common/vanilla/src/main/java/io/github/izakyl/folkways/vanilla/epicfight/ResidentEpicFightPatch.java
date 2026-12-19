@@ -1,12 +1,16 @@
 package io.github.izakyl.folkways.vanilla.epicfight;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.combat.api.DefenseControl;
+import io.github.izakyl.folkways.core.resident.api.BodyActions;
 import io.github.izakyl.folkways.core.shell.epicfight.api.EpicFightCombatant;
 import io.github.izakyl.folkways.core.shell.epicfight.api.EpicFightStrike;
 import io.github.izakyl.folkways.core.work.api.Worker;
+import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
 import io.github.izakyl.folkways.vanilla.combat.Threats;
 import io.github.izakyl.folkways.vanilla.combat.weapon.ResidentWeapons;
+import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
@@ -26,6 +30,7 @@ import yesman.epicfight.api.animation.types.DodgeAnimation;
 import yesman.epicfight.api.animation.types.StaticAnimation;
 import yesman.epicfight.api.utils.AttackResult;
 import yesman.epicfight.gameasset.Animations;
+import yesman.epicfight.gameasset.Armatures;
 import yesman.epicfight.world.capabilities.EpicFightCapabilities;
 import yesman.epicfight.world.capabilities.entitypatch.HumanoidMobPatch;
 import yesman.epicfight.world.damagesource.EpicFightDamageSource;
@@ -38,6 +43,17 @@ public final class ResidentEpicFightPatch extends ResidentPatchBase implements E
     private static final float RUNNING_STRIDE = 0.85F;
     private static volatile Predicate<ResidentEntity> rendererEligibility = resident -> true;
     private EpicFightStrike strike;
+
+    static void setup() {
+        Armatures.registerEntityTypeArmature(PersonBody.RESIDENT.get(), Armatures.BIPED);
+        BodyActions.register(PlatformIds.of(FolkwaysVanillaMod.ID, "epicfight_labor"), body -> {
+            if (body instanceof ResidentEntity resident) {
+                ResidentEpicFightPatch patch = of(resident);
+                return patch == null || !patch.blocksLabor();
+            }
+            return true;
+        });
+    }
 
     public ResidentEpicFightPatch(ResidentEntity original) {
         super(original);

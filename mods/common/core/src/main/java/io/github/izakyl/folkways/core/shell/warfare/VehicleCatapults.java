@@ -23,8 +23,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
@@ -38,29 +36,25 @@ public final class VehicleCatapults {
         state -> state.getBlock() instanceof AircraftCatapultBlock
             || state.getBlock() instanceof CatapultControllerBlock);
 
-    static void unload(LevelAccessor world) {
-        if (world instanceof ServerLevel level) {
-            var surveys = SURVEYS.remove(level);
-            if (surveys != null) {
-                surveys.values().forEach(Cached::close);
-            }
+    static void unload(ServerLevel level) {
+        var surveys = SURVEYS.remove(level);
+        if (surveys != null) {
+            surveys.values().forEach(Cached::close);
         }
     }
 
-    static void tick(Level world) {
-        if (world instanceof ServerLevel level) {
-            var surveys = SURVEYS.get(level);
-            if (surveys != null) {
-                surveys.values().removeIf(cached -> {
-                    if (level.getGameTime() - cached.used < 200) {
-                        return false;
-                    }
-                    cached.close();
-                    return true;
-                });
-                if (surveys.isEmpty()) {
-                    SURVEYS.remove(level);
+    static void tick(ServerLevel level) {
+        var surveys = SURVEYS.get(level);
+        if (surveys != null) {
+            surveys.values().removeIf(cached -> {
+                if (level.getGameTime() - cached.used < 200) {
+                    return false;
                 }
+                cached.close();
+                return true;
+            });
+            if (surveys.isEmpty()) {
+                SURVEYS.remove(level);
             }
         }
     }

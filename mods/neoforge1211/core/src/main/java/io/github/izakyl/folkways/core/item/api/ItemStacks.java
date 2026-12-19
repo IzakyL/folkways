@@ -1,8 +1,11 @@
 package io.github.izakyl.folkways.core.item.api;
 
-import net.minecraft.world.CompoundContainer;
+import java.util.function.Consumer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.RandomizableContainer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 public final class ItemStacks {
@@ -13,7 +16,7 @@ public final class ItemStacks {
         return stack.getComponentsPatch().isEmpty();
     }
 
-    static boolean same(ItemStack first, ItemStack second) {
+    public static boolean same(ItemStack first, ItemStack second) {
         return ItemStack.isSameItemSameComponents(first, second);
     }
 
@@ -21,13 +24,14 @@ public final class ItemStacks {
         return into.getMaxStackSize(stack);
     }
 
+    public static void hurtAndBreak(ItemStack stack, int points, ServerLevel level, LivingEntity user,
+            Consumer<Item> broken) {
+        stack.hurtAndBreak(points, level, user, broken);
+    }
+
     static boolean known(Container container) {
         if (container instanceof RandomizableContainer loot && loot.getLootTable() != null) {
             return false;
-        }
-        if (container instanceof CompoundContainer) {
-            var halves = (Containers.Parts) container;
-            return Containers.known(halves.folkways$first()) && Containers.known(halves.folkways$second());
         }
         return true;
     }

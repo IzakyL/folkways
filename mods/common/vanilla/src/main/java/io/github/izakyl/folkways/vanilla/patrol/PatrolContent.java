@@ -1,0 +1,162 @@
+package io.github.izakyl.folkways.vanilla.patrol;
+
+import io.github.izakyl.folkways.core.base.PlatformIds;
+import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.colony.api.KitRules;
+import io.github.izakyl.folkways.core.combat.api.FireControl;
+import io.github.izakyl.folkways.core.combat.api.Supplies;
+import io.github.izakyl.folkways.core.effect.Modifier;
+import io.github.izakyl.folkways.core.effect.Stat;
+import io.github.izakyl.folkways.core.effect.perk.Perk;
+import io.github.izakyl.folkways.core.extension.api.Declaring;
+import io.github.izakyl.folkways.core.facility.api.Posts;
+import io.github.izakyl.folkways.core.front.api.Category;
+import io.github.izakyl.folkways.core.front.api.ColonyPanel;
+import io.github.izakyl.folkways.core.front.api.Delegation;
+import io.github.izakyl.folkways.core.front.api.Enrollment;
+import io.github.izakyl.folkways.core.front.api.HoldingKind;
+import io.github.izakyl.folkways.core.front.api.Registering;
+import io.github.izakyl.folkways.core.front.api.Schema;
+import io.github.izakyl.folkways.core.front.api.Shape;
+import io.github.izakyl.folkways.core.vocation.api.Vocation;
+import io.github.izakyl.folkways.core.vocation.api.VocationGroup;
+import io.github.izakyl.folkways.core.vocation.api.VocationSpec;
+import io.github.izakyl.folkways.core.vocation.api.Vocations;
+import io.github.izakyl.folkways.core.work.api.ToolNeed;
+import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
+import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
+import io.github.izakyl.folkways.vanilla.combat.weapon.NativeProjectiles;
+import io.github.izakyl.folkways.vanilla.combat.weapon.PatrolSupplies;
+import io.github.izakyl.folkways.vanilla.combat.weapon.PatrolSupplyReadout;
+import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
+import java.util.List;
+import java.util.Optional;
+import net.minecraft.resources.ResourceLocation;
+
+public final class PatrolContent {
+
+    public static final ResourceLocation ID =
+        PlatformIds.of("folkways_vanilla", "patrol");
+
+    public static final ResourceLocation VOCATION =
+        PlatformIds.of("folkways_vanilla", "patrolling");
+
+    public static final ResourceLocation BEAT =
+        PlatformIds.of("folkways_vanilla", "patrol");
+
+    public static final ResourceLocation PATROLLING =
+        PlatformIds.of("folkways_vanilla", "patrolling");
+
+    public static final ResourceLocation FIGHTING =
+        PlatformIds.of("folkways_vanilla", "fighting");
+
+    // Any melee weapon will do; other mods list theirs under the common tag.
+    static final ToolNeed WEAPON = new ToolNeed.Tagged(NativeProjectiles.MELEE);
+
+    public static final Stat WARD_RADIUS =
+        new Stat(
+            PlatformIds.of("folkways_vanilla", "ward_radius"), 0, 0, 16);
+    public static final Stat WARD_DURATION =
+        new Stat(
+            PlatformIds.of("folkways_vanilla", "ward_duration"), 1, 1, 2);
+
+    public static final Stat DAMAGE = stat("patrol_damage", 0, 1);
+    public static final Stat DEFENCE = stat("patrol_defence", 0, 1);
+    public static final Stat ALERT_RANGE = stat("patrol_alert_range", 0, 12);
+    public static final Stat COMFORT = stat("patrol_comfort", 0, 10);
+
+    private static Stat stat(String name, double base, double max) {
+        return new Stat(PlatformIds.of("folkways_vanilla", name), base, 0, max);
+    }
+
+    private static double value(int rank, double first, double second, double third) {
+        return new double[] {first, second, third}[rank - 1];
+    }
+
+    private static final VocationSpec SPEC = new VocationSpec(VOCATION,
+        List.of(new Perk("patrolling_watchful", 3,
+                rank -> List.of(Modifier.add(WARD_RADIUS, value(rank, 2, 4, 6)),
+                    Modifier.add(WARD_DURATION, value(rank, .15, .3, .5)))),
+            new Perk("patrolling_martial", 3,
+                rank -> List.of(Modifier.add(DAMAGE, value(rank, .1, .2, .35)))),
+            new Perk("patrolling_stalwart", 3,
+                rank -> List.of(Modifier.add(DEFENCE, value(rank, .05, .1, .2)))),
+            new Perk("patrolling_alert", 3,
+                rank -> List.of(Modifier.add(ALERT_RANGE, rank * 2))),
+            new Perk("patrolling_reassuring", 3,
+                rank -> List.of(Modifier.add(COMFORT, value(rank, 2, 4, 6))))),
+        List.of());
+
+    private PatrolContent() {
+    }
+
+    public static void declare(Declaring declaring) {
+        declaring.vocation(SPEC.ordered(100).grouped(VocationGroup.DEFENCE));
+        KitRules.supplyPolicy(
+            ID, (colony, body) -> !(body.mob() instanceof ResidentEntity person) || !person.weaponDrawn());
+        declaring.colony(Supplies.ID, scope -> scope.share(new PatrolSupplyReadout(scope.colony())));
+        FireControl.registerSource(SpottedTargets.ID, (colony, server) ->
+            colony.service(SpottedTargets.ID, SpottedTargets.class).map(spots -> spots.contacts(server)).orElse(List.of()));
+        declaring.colony(SpottedTargets.ID, scope -> {
+            SpottedTargets spots = new SpottedTargets(scope.colony());
+            scope.share(spots);
+            scope.tick(spots::tick);
+            scope.closed(why -> spots.clear());
+        });
+        declaring.colony(PatrolStaffing.ID, scope -> {
+            scope.activeWhileHeld(BEAT, SentryPosts.ZONE, SentryPosts.STATION);
+            PatrolStaffing staffing = new PatrolStaffing(scope.colony());
+            scope.share(staffing);
+            scope.tick(staffing::tick);
+            scope.closed(why -> {
+                if (why == io.github.izakyl.folkways.core.colony.api.Closing.INACTIVE) {
+                    staffing.retired();
+                }
+            });
+        });
+        Posts.register((level, colony) -> colony.service(SentryPosts.ID, SentryPosts.class)
+            .map(posts -> posts.posts(level)).orElseGet(List::of));
+        declaring.colony(SentryPosts.ID, scope -> {
+            scope.activeWhileHeld(SentryPosts.ZONE, SentryPosts.STATION);
+            SentryPosts posts = new SentryPosts(scope.colony());
+            scope.share(posts);
+            scope.tick(posts::tick);
+            scope.urges(posts::urges);
+            scope.closed(why -> posts.close());
+        });
+        declaring.colony(ID, scope -> {
+            PatrolPresence state = new PatrolPresence(scope.colony());
+            scope.share(state);
+            scope.tick(state::tick);
+            scope.urges(state::urges);
+            scope.closed(state::closed);
+        });
+    }
+
+    public static Optional<PatrolSupplies> suppliesOf(Colony colony) {
+        return colony.service(ID, PatrolPresence.class).map(PatrolPresence::supplies);
+    }
+
+    public static void enroll(Registering registering) {
+        registering.holding(BEAT,
+            colony -> colony.service(ID, PatrolPresence.class).map(HoldingKind.class::cast));
+        registering.holding(SentryPosts.ZONE,
+            colony -> colony.service(SentryPosts.ID, SentryPosts.class).map(HoldingKind.class::cast));
+        registering.panel(ID,
+            colony -> colony.service(SentryPosts.ID, SentryPosts.class).map(ColonyPanel.class::cast));
+        var flee = PlatformIds.of("folkways_vanilla", "flee");
+        var engage = PlatformIds.of("folkways_vanilla", "engage");
+        var noProfile = new Schema.Setting.Choice("no_profile", "folkways.loadouts.no_profile",
+            PlatformIds.vanilla("shield"), List.of(flee, engage), flee);
+        registering.enrollment(ID, new Enrollment(List.of(
+            new Delegation(BEAT, new Shape.Path(FolkwaysVanillaConfig.maxPatrolPoints()),
+                PlatformIds.vanilla("iron_sword")).in(Category.DEFENSE),
+            new Delegation(SentryPosts.ZONE, new Shape.Volume(FolkwaysVanillaConfig.maxSentryCells()),
+                PlatformIds.vanilla("bow")).in(Category.DEFENSE)),
+            new Schema(List.of(noProfile))));
+    }
+
+    static Vocation trade() {
+        return Vocations.required(VOCATION);
+    }
+}

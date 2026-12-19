@@ -66,7 +66,8 @@ if (perks.xp(farming.id()) != 180 || perks.level(farming.id()) != 1 || perks.ran
 }
 if (resident.pack().countMatching(stack -> stack.is(Items.PAPER) && stack.hasTag()
         && stack.getTag().getString("owner").equals("River")) != 3) {
-    throw new AssertionError("Tagged cargo was lost or duplicated");
+    throw new AssertionError("Expected three tagged papers in pack, found " + resident.pack().save(server.registryAccess())
+        + " with " + resident.getMainHandItem() + " in hand");
 }
 return resident.id().toString();
 `,

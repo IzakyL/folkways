@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.front.client;
 
+import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.izakyl.folkways.core.base.Packets;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
@@ -10,6 +11,7 @@ import io.github.izakyl.folkways.core.front.engine.net.ToggleColonyMemberPacket;
 import io.github.izakyl.folkways.core.front.engine.net.ToggleColonyResidentPacket;
 import io.github.izakyl.folkways.core.front.engine.net.UseBookPacket;
 import io.github.izakyl.folkways.core.front.engine.net.ZoneSnapshot;
+import io.github.izakyl.folkways.core.front.ui.screen.Desk;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -34,6 +36,11 @@ public final class FolkwaysClientGameEvents {
     private static boolean alternateDown;
 
     private FolkwaysClientGameEvents() {
+    }
+
+    static boolean closeWindow(Screen screen, int key) {
+        return key == GLFW.GLFW_KEY_ESCAPE && Minecraft.getInstance().player != null
+            && Desk.closeTopmost(ModularUI.of(screen));
     }
 
     static void onKey(int key, int scanCode, int action) {
@@ -116,6 +123,13 @@ public final class FolkwaysClientGameEvents {
         HeldPlacement.tick();
         ColonyLookState.tick();
         ColonyDebugState.tick();
+    }
+
+    static boolean mouseButton(int button, int action) {
+        Minecraft minecraft = Minecraft.getInstance();
+        return minecraft.screen == null && minecraft.player != null
+            && action == InputConstants.PRESS && button == InputConstants.MOUSE_BUTTON_LEFT
+            && click(minecraft);
     }
 
     /** The book's left click on whatever is aimed at, by the gesture the book is turned to. */
@@ -234,14 +248,14 @@ public final class FolkwaysClientGameEvents {
     }
 
     // Draw the cards before the translucent fills write depth and obscure them.
-    static void render(OverlayFrame frame, Frustum frustum, Matrix4f view, Matrix4f projection, Runnable collectText) {
+    static void render(OverlayFrame frame, Frustum frustum, Matrix4f view, Matrix4f projection) {
         ToolOverlay.render(frame);
         ColonyHighlightState.queueCards(frame);
         ColonyDebugState.render(frame);
         ResidentCards.render(frame, frustum);
         // A standing card is laid first: the world's cards it covers give way to it.
         CardDock.DOCK.stand(Minecraft.getInstance(), frame.camera(), view, projection, frame.partialTick());
-        collectText.run();
+        WorldText.collect(frame, frustum);
         WorldCards.flush(Minecraft.getInstance(), frame.poseStack(), frame.camera());
         ColonyLookState.renderField(frame);
         PathSelection.render(frame);

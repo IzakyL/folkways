@@ -17,8 +17,8 @@ import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.item.component.ChargedProjectiles;
 import net.neoforged.neoforge.common.Tags;
 
-final class NativeProjectiles {
-    static final TagKey<Item> MELEE = Tags.Items.MELEE_WEAPON_TOOLS;
+public final class NativeProjectiles {
+    public static final TagKey<Item> MELEE = Tags.Items.MELEE_WEAPON_TOOLS;
     static final float CROSSBOW_POWER = CrossbowItem.MOB_ARROW_POWER;
 
     private NativeProjectiles() {

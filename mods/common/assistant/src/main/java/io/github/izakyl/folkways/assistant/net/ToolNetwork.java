@@ -4,7 +4,9 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.izakyl.folkways.assistant.tool.internal.ScriptHost.RunReply;
 import io.github.izakyl.folkways.assistant.tool.internal.ScriptHost;
+import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.base.Packets;
+import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.state.api.ToolReply;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -24,6 +26,19 @@ public final class ToolNetwork {
     };
 
     private ToolNetwork() {
+    }
+
+    public static String version() {
+        return FolkwaysCoreMod.NETWORK_VERSION + "-calibration-marks";
+    }
+
+    public static void register(PlayChannel channel) {
+        channel.toClient(ClientRead.TYPE, ClientRead.CODEC, request -> readReceiver.accept(request));
+        channel.toServer(ClientReadReply.TYPE, ClientReadReply.CODEC, (reply, player) -> READS.receive(player, reply));
+        channel.toServer(ToolRequest.TYPE, ToolRequest.CODEC, ToolNetwork::handle);
+        channel.toServer(ActionRequest.TYPE, ActionRequest.CODEC, ToolNetwork::action);
+        channel.toClient(CalibrationMark.TYPE, CalibrationMark.CODEC, mark -> markReceiver.accept(mark));
+        channel.toClient(ToolResponse.TYPE, ToolResponse.CODEC, response -> receiver.accept(response));
     }
 
     public static void receivers(Consumer<ToolResponse> installed, Consumer<ClientRead> history) {
@@ -59,27 +74,11 @@ public final class ToolNetwork {
         Packets.sendToServer(reply);
     }
 
-    static void disconnect(ServerPlayer player) {
+    public static void disconnect(ServerPlayer player) {
         READS.disconnect(player);
     }
 
-    static void receive(ServerPlayer player, ClientReadReply reply) {
-        READS.receive(player, reply);
-    }
-
-    static void receive(ClientRead request) {
-        readReceiver.accept(request);
-    }
-
-    static void receive(CalibrationMark mark) {
-        markReceiver.accept(mark);
-    }
-
-    static void receive(ToolResponse response) {
-        receiver.accept(response);
-    }
-
-    static void action(ServerPlayer player, ActionRequest request) {
+    private static void action(ActionRequest request, ServerPlayer player) {
         try {
             ScriptHost.INSTANCE.decide(player, request.revision(), request.accept(), request.raise())
                     .thenApply(RunReply::new)
@@ -90,7 +89,7 @@ public final class ToolNetwork {
         }
     }
 
-    static void handle(ServerPlayer player, ToolRequest request) {
+    private static void handle(ToolRequest request, ServerPlayer player) {
         try {
             JsonObject view = JsonParser.parseString(request.view()).getAsJsonObject();
             var client = new ScriptHost.Client(view, request.scratch(), request.imageInput(), request.language(),

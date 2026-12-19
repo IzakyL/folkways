@@ -25,6 +25,10 @@ Shared play packets define field order and limits with `PacketCodec` and `Packet
 Each platform supplies `NativeFields` for version-specific formats such as text components and NBT.
 `PlayChannel` connects shared handlers to the loader and schedules their work on the game thread.
 
+Shared settings declare the config paths, defaults and validation rules once. Each loader builds and registers
+its native spec through its own config class. Mixins with matching injection points can share their Java source
+and configuration lists. Forge adds its reference map and Java compatibility level when packaging these lists.
+
 ## Three foundations
 
 | Layer | Unit | In one line | Packages |
@@ -63,7 +67,7 @@ interface Motion extends Control { … }   // a moving part that can be driven
 
 Controls carry no meaning and are never kept across ticks. Adapter registries (`Controls`, `Ports`) resolve them from
 blocks, capabilities and entities every time, and the highest-priority adapter wins a position. Vanilla adapters live
-in `core/shell/neoforge` and integration adapters in their own `core/shell/<integration>`. A control is only a
+in `core/shell/vanilla` and integration adapters in their own `core/shell/<integration>`. A control is only a
 candidate until a facility refers to it by name.
 
 ### Facilities

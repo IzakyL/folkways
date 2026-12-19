@@ -1,11 +1,6 @@
 package io.github.izakyl.folkways.core.build.district.client;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
-import io.github.izakyl.folkways.core.build.district.SurfaceCell;
-import io.github.izakyl.folkways.core.front.api.ui.Dock;
-import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
-import io.github.izakyl.folkways.core.front.client.Overhead;
-import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -24,15 +19,7 @@ public final class DistrictClient {
 
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> {
-            OverheadTools.registerLens(new OverheadTools.Lens(DistrictTool.ID, "folkways.district.tool",
-                "folkways.overhead.lens.districts.tip", OverheadTools.Lens.DISTRICTS));
-            OverheadTools.toolLens(DistrictTool.ID, DistrictTool.ID);
-            OverheadTools.registerHandler(DistrictTool.ID, DistrictTool.TOOL);
-            // A click from above on a district's ground the server holds nothing on opens the district's card.
-            Dock.register(hit -> DistrictOverlay.shown()
-                ? DistrictCard.at(new SurfaceCell(hit.getBlockPos(), hit.getDirection())) : java.util.Optional.empty());
-        });
+        event.enqueueWork(DistrictControls::install);
     }
 
     @EventBusSubscriber(modid = FolkwaysCoreMod.CORE_ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
@@ -42,9 +29,7 @@ public final class DistrictClient {
 
         @SubscribeEvent
         public static void tick(ClientTickEvent.Post event) {
-            ClientDistricts.tick();
-            DistrictTool.TOOL.tick();
-            DistrictWindow.WINDOW.tick();
+            DistrictControls.tick();
         }
 
         @SubscribeEvent
@@ -56,23 +41,21 @@ public final class DistrictClient {
 
         @SubscribeEvent
         public static void screenInit(ScreenEvent.Init.Post event) {
-            if (Overhead.activeScreen() && Minecraft.getInstance().screen == event.getScreen()) {
-                DistrictWindow.WINDOW.attach(event.getScreen(), event::addListener);
-            }
+            DistrictWindow.WINDOW.attach(event.getScreen(), event::addListener);
         }
 
         // The windows take presses that land on them before the overhead screen hands them to the tool.
         @SubscribeEvent
         public static void mousePressed(ScreenEvent.MouseButtonPressed.Pre event) {
-            if (DistrictWindow.WINDOW.attachedTo(event.getScreen())
-                && DistrictWindow.WINDOW.pressed(event.getMouseX(), event.getMouseY(), event.getButton())) {
+            if (DistrictWindow.WINDOW.pressed(event.getScreen(),
+                event.getMouseX(), event.getMouseY(), event.getButton())) {
                 event.setCanceled(true);
             }
         }
 
         @SubscribeEvent
         public static void mouseDragged(ScreenEvent.MouseDragged.Pre event) {
-            if (DistrictWindow.WINDOW.attachedTo(event.getScreen()) && DistrictWindow.WINDOW.dragged(
+            if (DistrictWindow.WINDOW.dragged(event.getScreen(),
                 event.getMouseX(), event.getMouseY(), event.getMouseButton(), event.getDragX(), event.getDragY())) {
                 event.setCanceled(true);
             }
@@ -80,15 +63,15 @@ public final class DistrictClient {
 
         @SubscribeEvent
         public static void mouseReleased(ScreenEvent.MouseButtonReleased.Pre event) {
-            if (DistrictWindow.WINDOW.attachedTo(event.getScreen())
-                && DistrictWindow.WINDOW.released(event.getMouseX(), event.getMouseY(), event.getButton())) {
+            if (DistrictWindow.WINDOW.released(event.getScreen(),
+                event.getMouseX(), event.getMouseY(), event.getButton())) {
                 event.setCanceled(true);
             }
         }
 
         @SubscribeEvent
         public static void mouseScrolled(ScreenEvent.MouseScrolled.Pre event) {
-            if (DistrictWindow.WINDOW.attachedTo(event.getScreen()) && DistrictWindow.WINDOW.scrolled(
+            if (DistrictWindow.WINDOW.scrolled(event.getScreen(),
                 event.getMouseX(), event.getMouseY(), event.getScrollDeltaX(), event.getScrollDeltaY())) {
                 event.setCanceled(true);
             }
@@ -96,7 +79,7 @@ public final class DistrictClient {
 
         @SubscribeEvent
         public static void keyPressed(ScreenEvent.KeyPressed.Pre event) {
-            if (DistrictWindow.WINDOW.attachedTo(event.getScreen()) && DistrictWindow.WINDOW.keyed(
+            if (DistrictWindow.WINDOW.keyed(event.getScreen(),
                 event.getKeyCode(), event.getScanCode(), event.getModifiers())) {
                 event.setCanceled(true);
             }
@@ -104,9 +87,7 @@ public final class DistrictClient {
 
         @SubscribeEvent
         public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
-            ClientDistricts.reset();
-            DistrictTool.TOOL.reset();
-            DistrictWindow.WINDOW.reset();
+            DistrictControls.logout();
         }
     }
 }

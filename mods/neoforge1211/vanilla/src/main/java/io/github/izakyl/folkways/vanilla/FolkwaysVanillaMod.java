@@ -6,16 +6,13 @@ import io.github.izakyl.folkways.core.effect.perk.PerkPool;
 import io.github.izakyl.folkways.core.resident.api.PathProbes;
 import io.github.izakyl.folkways.vanilla.person.walk.ResidentPathNavigation;
 import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
-import io.github.izakyl.folkways.vanilla.carts.CartsPlugin;
+import io.github.izakyl.folkways.vanilla.carts.CartEvents;
 import io.github.izakyl.folkways.vanilla.chiselsandbits.CandBPatterns;
 import io.github.izakyl.folkways.vanilla.combat.FacilityEngagements;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryPlugin;
+import io.github.izakyl.folkways.vanilla.create.CreateEvents;
 import io.github.izakyl.folkways.vanilla.create.VanillaCreateConfig;
-import io.github.izakyl.folkways.vanilla.create.build.CreateBuildPlugin;
-import io.github.izakyl.folkways.vanilla.create.dispatch.DispatchPlugin;
-import io.github.izakyl.folkways.vanilla.create.elevator.ElevatorPlugin;
 import io.github.izakyl.folkways.vanilla.create.firefighting.FirefightingIntegration;
-import io.github.izakyl.folkways.vanilla.create.rail.RailPlugin;
 import io.github.izakyl.folkways.vanilla.create.rail.domain.RailPackets;
 import io.github.izakyl.folkways.vanilla.epicfight.ResidentEpicFightIntegration;
 import io.github.izakyl.folkways.vanilla.golems.GolemWork;
@@ -40,7 +37,7 @@ public final class FolkwaysVanillaMod {
         PathProbes.install(ResidentPathNavigation::new);
         FacilityEngagements.install();
         if (OptionalIntegrations.MODULAR_GOLEMS.enabled()) {
-            GolemWork.install(modBus);
+            modBus.addListener(GolemWork::relate);
         }
         if (OptionalIntegrations.CHISELS_AND_BITS.enabled()) {
             CandBPatterns.install(modBus, container);
@@ -50,10 +47,7 @@ public final class FolkwaysVanillaMod {
         }
         if (OptionalIntegrations.CREATE.enabled()) {
             VanillaCreateConfig.register(container);
-            CreateBuildPlugin.install(modBus);
-            RailPlugin.install(modBus);
-            ElevatorPlugin.install(modBus);
-            DispatchPlugin.install(modBus);
+            CreateEvents.install(modBus);
         }
         if (OptionalIntegrations.FIREFIGHTING.enabled()) {
             FirefightingIntegration.install(modBus);
@@ -82,7 +76,7 @@ public final class FolkwaysVanillaMod {
             CookeryPlugin.install(modBus);
         }
         if (OptionalIntegrations.CARTS.enabled()) {
-            CartsPlugin.install(modBus);
+            CartEvents.install(modBus);
         }
         if (OptionalIntegrations.EPIC_FIGHT.enabled()) {
             ResidentEpicFightIntegration.install(modBus);

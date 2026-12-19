@@ -15,26 +15,24 @@ import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
 // The book's settlements are indexed by the same colony registry as all other claims.
-public interface ForgeSites {
-    ResourceLocation SITES = new ResourceLocation("folkways_core", "settlement");
-    String MARK = "folkways_core:colony";
+public record ForgeSites(Colony colony) {
+    public static final ResourceLocation SITES = new ResourceLocation("folkways_core", "settlement");
+    private static final String MARK = "folkways_core:colony";
 
-    UUID id();
-
-    CompoundTag kept(ResourceLocation key);
-
-    void keep(ResourceLocation key, CompoundTag value);
-
-    default UUID owner() {
-        return kept(SITES).getUUID("owner");
+    public UUID id() {
+        return colony.id();
     }
 
-    default BlockPos center() {
-        return BlockPos.of(kept(SITES).getLong("center"));
+    public UUID owner() {
+        return colony.kept(SITES).getUUID("owner");
     }
 
-    default boolean canManage(ServerPlayer player) {
-        return player.hasPermissions(2) || Charters.member(player.getServer(), (Colony) this, player.getUUID());
+    public BlockPos center() {
+        return BlockPos.of(colony.kept(SITES).getLong("center"));
+    }
+
+    public boolean canManage(ServerPlayer player) {
+        return player.hasPermissions(2) || Charters.member(player.getServer(), colony, player.getUUID());
     }
 
     private static String key(BlockPos pos) {
@@ -42,7 +40,7 @@ public interface ForgeSites {
     }
 
     private void update(String section, BlockPos pos, CompoundTag entry) {
-        CompoundTag data = kept(SITES);
+        CompoundTag data = colony.kept(SITES);
         CompoundTag entries = data.getCompound(section);
         if (entry == null) {
             entries.remove(key(pos));
@@ -50,15 +48,15 @@ public interface ForgeSites {
             entries.put(key(pos), entry);
         }
         data.put(section, entries);
-        keep(SITES, data);
+        colony.keep(SITES, data);
     }
 
-    default UUID resident(BlockPos bed) {
-        CompoundTag entry = kept(SITES).getCompound("beds").getCompound(key(bed));
+    public UUID resident(BlockPos bed) {
+        CompoundTag entry = colony.kept(SITES).getCompound("beds").getCompound(key(bed));
         return entry.hasUUID("resident") ? entry.getUUID("resident") : null;
     }
 
-    default void house(BlockPos bed, UUID resident) {
+    public void house(BlockPos bed, UUID resident) {
         if (resident == null) {
             update("beds", bed, null);
         } else {
@@ -68,20 +66,20 @@ public interface ForgeSites {
         }
     }
 
-    default Set<BlockPos> chests() {
+    public Set<BlockPos> chests() {
         Set<BlockPos> sites = new LinkedHashSet<>();
-        kept(SITES).getCompound("storage").getAllKeys().stream().mapToLong(Long::parseLong).sorted()
+        colony.kept(SITES).getCompound("storage").getAllKeys().stream().mapToLong(Long::parseLong).sorted()
             .forEach(pos -> sites.add(BlockPos.of(pos)));
         return sites;
     }
 
-    default ItemStack target(BlockPos pos) {
-        CompoundTag entry = kept(SITES).getCompound("storage").getCompound(key(pos));
+    public ItemStack target(BlockPos pos) {
+        CompoundTag entry = colony.kept(SITES).getCompound("storage").getCompound(key(pos));
         return entry.isEmpty() ? ItemStack.EMPTY : ItemStack.of(entry);
     }
 
-    default boolean hasStorage(ServerLevel level, BlockPos pos) {
-        if (!kept(SITES).getCompound("storage").contains(key(pos)) || !level.hasChunkAt(pos)) {
+    public boolean hasStorage(ServerLevel level, BlockPos pos) {
+        if (!colony.kept(SITES).getCompound("storage").contains(key(pos)) || !level.hasChunkAt(pos)) {
             return false;
         }
         var block = level.getBlockEntity(pos);
@@ -92,13 +90,13 @@ public interface ForgeSites {
         return data.hasUUID(MARK) && id().equals(data.getUUID(MARK));
     }
 
-    default void publishStores(ServerLevel level) {
-        ((Colony) this).stores(SITES, level.dimension(), chests().stream()
+    public void publishStores(ServerLevel level) {
+        colony.stores(SITES, level.dimension(), chests().stream()
             .map(pos -> WorldPos.of(level, pos)).toList());
     }
 
-    default boolean register(ServerLevel level, BlockPos pos) {
-        if (!level.hasChunkAt(pos) || !Colonies.inRange(center(), pos)) {
+    public boolean register(ServerLevel level, BlockPos pos) {
+        if (!level.hasChunkAt(pos) || !Settlements.inRange(center(), pos)) {
             return false;
         }
         var block = level.getBlockEntity(pos);
@@ -106,7 +104,6 @@ public interface ForgeSites {
             return false;
         }
         if (!hasStorage(level, pos)) {
-            Colony colony = (Colony) this;
             WorldPos cell = WorldPos.of(level, pos);
             var previous = colony.claimAt(cell);
             if (previous.isPresent() && previous.get().owner().equals(SITES)) {
@@ -121,11 +118,10 @@ public interface ForgeSites {
         return true;
     }
 
-    default boolean unregister(ServerLevel level, BlockPos pos) {
-        if (!kept(SITES).getCompound("storage").contains(key(pos))) {
+    public boolean unregister(ServerLevel level, BlockPos pos) {
+        if (!colony.kept(SITES).getCompound("storage").contains(key(pos))) {
             return false;
         }
-        Colony colony = (Colony) this;
         colony.claimAt(WorldPos.of(level, pos)).filter(claim -> claim.owner().equals(SITES))
             .ifPresent(claim -> colony.release(claim.id(), ClaimRelease.LET_GO));
         update("storage", pos, null);
@@ -133,7 +129,7 @@ public interface ForgeSites {
         return true;
     }
 
-    default boolean stock(ServerLevel level, BlockPos pos, ItemStack target) {
+    public boolean stock(ServerLevel level, BlockPos pos, ItemStack target) {
         if (!hasStorage(level, pos)) {
             return false;
         }

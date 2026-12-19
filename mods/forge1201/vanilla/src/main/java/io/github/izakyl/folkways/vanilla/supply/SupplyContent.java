@@ -1,14 +1,7 @@
 package io.github.izakyl.folkways.vanilla.supply;
 
 import io.github.izakyl.folkways.core.base.net.PlayChannel;
-import io.github.izakyl.folkways.core.extension.api.Declaring;
-import io.github.izakyl.folkways.core.front.api.Delegation;
-import io.github.izakyl.folkways.core.front.api.Enrollment;
-import io.github.izakyl.folkways.core.front.api.Registering;
-import io.github.izakyl.folkways.core.front.api.Schema;
-import io.github.izakyl.folkways.core.front.api.Shape;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
-import java.util.List;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
@@ -34,9 +27,9 @@ public final class SupplyContent {
         DeferredRegister.create(ForgeRegistries.ITEMS, FolkwaysVanillaMod.ID);
     private static final DeferredRegister<BlockEntityType<?>> ENTITIES =
         DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, FolkwaysVanillaMod.ID);
-    private static final RegistryObject<Block> BLOCK = BLOCKS.register(NAME,
+    static final RegistryObject<Block> BLOCK = BLOCKS.register(NAME,
         () -> new SupplyBlock(BlockBehaviour.Properties.copy(Blocks.BARREL).strength(-1, 3600000)));
-    private static final RegistryObject<SupplyItem> ITEM =
+    static final RegistryObject<SupplyItem> ITEM =
         ITEMS.register(NAME, () -> new SupplyItem(BLOCK.get(), new Item.Properties()));
     static final RegistryObject<BlockEntityType<SupplyBox>> BLOCK_ENTITY =
         ENTITIES.register(NAME, () -> BlockEntityType.Builder.of(SupplyBox::new, BLOCK.get()).build(null));
@@ -50,25 +43,8 @@ public final class SupplyContent {
         ENTITIES.register(bus);
         PlayChannel.listen(bus, SupplyNetwork::register);
         bus.addListener(SupplyContent::creativeTab);
-        bus.addListener(SupplyContent::declare);
-        bus.addListener(SupplyContent::enroll);
-    }
-
-    private static void declare(Declaring event) {
-        event.colony(ID, scope -> {
-            scope.activeWhileHeld(SOURCE);
-            SupplyPresence state = new SupplyPresence(scope.colony(), scope.server());
-            scope.share(state);
-            scope.watch(SOURCE, state);
-            scope.tick(state::tick);
-            scope.closed(state::closed);
-        });
-    }
-
-    private static void enroll(Registering event) {
-        event.holding(SOURCE, colony -> colony.service(ID, SupplyPresence.class).map(state -> state));
-        event.enrollment(ID, new Enrollment(List.of(new Delegation(SOURCE,
-            new Shape.Block(state -> state.is(BLOCK.get())), ITEM.getId())), Schema.none()));
+        bus.addListener(SupplyPresence::declare);
+        bus.addListener(SupplyPresence::enroll);
     }
 
     private static void creativeTab(BuildCreativeModeTabContentsEvent event) {

@@ -22,13 +22,6 @@ public final class OverheadEvents {
         VanillaGuiLayers.ARMOR_LEVEL, VanillaGuiLayers.FOOD_LEVEL, VanillaGuiLayers.AIR_LEVEL,
         VanillaGuiLayers.VEHICLE_HEALTH, VanillaGuiLayers.JUMP_METER, VanillaGuiLayers.SELECTED_ITEM_NAME);
 
-    /**
-     * Mods whose every HUD layer only dresses those bars, and goes with them: AppleSkin draws saturation, exhaustion
-     * and what a held food would restore over the food and health bars ({@code appleskin:saturation_level} and its
-     * like), and would leave them hanging over the view from above when the bars were put away.
-     */
-    static final Set<String> BODY_HUD_DRESSING = Set.of("appleskin");
-
     // The game still draws for a player looking out of their own eyes: the hand, their HUD, the block in reach.
 
     @SubscribeEvent

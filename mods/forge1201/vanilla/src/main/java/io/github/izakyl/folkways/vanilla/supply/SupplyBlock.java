@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.vanilla.supply;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -16,9 +17,7 @@ public final class SupplyBlock extends Block implements EntityBlock {
 
     @Override
     public InteractionResult use(BlockState state, Level level, BlockPos at, Player player,
-                                               net.minecraft.world.InteractionHand hand, BlockHitResult hit) {
-        if (!player.isCreative()) return InteractionResult.PASS;
-        if (level.isClientSide() && level.getBlockEntity(at) instanceof SupplyBox box) SupplyPanel.open(box);
-        return InteractionResult.sidedSuccess(level.isClientSide());
+                                 InteractionHand hand, BlockHitResult hit) {
+        return SupplyBox.use(level, at, player);
     }
 }

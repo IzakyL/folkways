@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.talk;
 import com.mojang.logging.LogUtils;
 import io.github.izakyl.folkways.core.base.Packets;
 import io.github.izakyl.folkways.core.base.PlatformIds;
+import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyTopics;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
@@ -17,6 +18,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
 public final class TalkNetwork {
+    static final String VERSION = "5";
 
     private static Consumer<TalkPacket> receiver = packet -> { };
     private static final ResourceLocation LIVING = PlatformIds.of("folkways_vanilla", "living");
@@ -28,8 +30,8 @@ public final class TalkNetwork {
         receiver = installed;
     }
 
-    static void receive(TalkPacket packet) {
-        receiver.accept(packet);
+    static void register(PlayChannel channel) {
+        channel.toClient(TalkPacket.TYPE, TalkPacket.CODEC, packet -> receiver.accept(packet));
     }
 
     public static void started(Residents.Chat chat) {

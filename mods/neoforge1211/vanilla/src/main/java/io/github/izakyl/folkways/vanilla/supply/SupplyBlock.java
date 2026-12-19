@@ -17,8 +17,6 @@ public final class SupplyBlock extends Block implements EntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos at, Player player,
                                                BlockHitResult hit) {
-        if (!player.isCreative()) return InteractionResult.PASS;
-        if (level.isClientSide() && level.getBlockEntity(at) instanceof SupplyBox box) SupplyPanel.open(box);
-        return InteractionResult.sidedSuccess(level.isClientSide());
+        return SupplyBox.use(level, at, player);
     }
 }

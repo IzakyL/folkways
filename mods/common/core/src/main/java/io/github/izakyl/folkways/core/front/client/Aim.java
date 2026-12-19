@@ -1,6 +1,6 @@
 package io.github.izakyl.folkways.core.front.client;
 
-import io.github.izakyl.folkways.core.front.api.ui.UiMods;
+import io.github.izakyl.folkways.core.base.GameRuntime;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
@@ -23,7 +23,7 @@ record Aim(Vec3 from, Vec3 look) {
     /** How far it reaches from the view from above, whose camera may be a long way off what it looks at. */
     private static final double RANGE_ABOVE = 512.0D;
 
-    private static final boolean SHOULDER_SURFING = UiMods.loaded("shouldersurfing");
+    private static final boolean SHOULDER_SURFING = GameRuntime.isLoaded("shouldersurfing");
 
     static Aim of(Player player) {
         if (Overhead.on()) {

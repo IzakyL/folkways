@@ -3,7 +3,7 @@ package io.github.izakyl.folkways.core.build;
 import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.build.district.DistrictContent;
 import io.github.izakyl.folkways.core.build.district.DistrictPackets;
-import io.github.izakyl.folkways.core.build.draft.PatternPackets;
+import io.github.izakyl.folkways.core.build.draft.PatternChannel;
 import io.github.izakyl.folkways.core.build.draft.client.DraftOffer;
 import io.github.izakyl.folkways.core.world.api.ChangeCauses;
 import io.github.izakyl.folkways.core.world.api.RoomUses;
@@ -27,7 +27,7 @@ public final class BuildPlugin {
         modBus.addListener(BuildContent::enroll);
         PlayChannel.listen(modBus, BuildPackets::register);
         PlayChannel.listen(modBus, DistrictPackets::register);
-        PatternPackets.register(modBus);
+        PatternChannel.register(modBus);
         DistrictContent.install(modBus);
         ChangeCauses.install();
         MinecraftForge.EVENT_BUS.addListener(BuildPlugin::reload);

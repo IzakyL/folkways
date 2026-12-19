@@ -8,6 +8,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog;
 import dev.vfyjxf.taffy.style.FlexDirection;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.base.GameRuntime;
 import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
 import io.github.izakyl.folkways.core.item.api.ItemQuery;
@@ -297,7 +298,7 @@ public final class ItemPicker {
         if (namespace.equals(FolkwaysCoreMod.MOD_ID)) {
             return Component.literal("Folkways");
         }
-        return Component.literal(UiMods.displayName(namespace));
+        return Component.literal(GameRuntime.displayName(namespace));
     }
 
     private static Component tagName(ResourceLocation tag) {

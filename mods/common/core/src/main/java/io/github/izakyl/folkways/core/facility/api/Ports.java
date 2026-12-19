@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.core.facility.api;
 import io.github.izakyl.folkways.core.facility.api.control.PortObservation;
 import io.github.izakyl.folkways.core.facility.api.control.ItemPort;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
+import io.github.izakyl.folkways.core.facility.api.control.FluidResource;
 import io.github.izakyl.folkways.core.facility.api.control.ResourceKind;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -114,7 +115,7 @@ public final class Ports {
     }
 
     private static final Map<ResourceKind<?>, ResourceKind<?>> KINDS = new ConcurrentHashMap<>(Map.of(
-        ResourceKind.ITEM, ResourceKind.ITEM, ResourceKind.FLUID, ResourceKind.FLUID,
+        ResourceKind.ITEM, ResourceKind.ITEM, FluidResource.KIND, FluidResource.KIND,
         ResourceKind.ENERGY, ResourceKind.ENERGY));
     private static volatile Map<ResourceKind<?>, List<Entry>> resolvers = Map.of();
 

@@ -1,12 +1,9 @@
 package io.github.izakyl.folkways.vanilla.epicfight;
 
-import io.github.izakyl.folkways.core.resident.api.BodyActions;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
 import io.github.izakyl.folkways.vanilla.epicfight.client.EpicFightClient;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
-import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import net.minecraft.core.Holder;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.neoforged.api.distmarker.Dist;
@@ -31,23 +28,10 @@ public final class ResidentEpicFightIntegration {
             event.registerEntityPatch(PersonBody.RESIDENT.get(), ResidentEpicFightPatch::new);
         }, ID + ":resident");
         modBus.addListener(ResidentEpicFightIntegration::attributes);
-        modBus.addListener(ResidentEpicFightIntegration::setup);
+        modBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(ResidentEpicFightPatch::setup));
         if (FMLEnvironment.dist == Dist.CLIENT) {
             EpicFightClient.install(modBus);
         }
-    }
-
-    private static void setup(FMLCommonSetupEvent event) {
-        event.enqueueWork(() -> {
-            Armatures.registerEntityTypeArmature(PersonBody.RESIDENT.get(), Armatures.BIPED);
-            BodyActions.register(ResourceLocation.fromNamespaceAndPath(ID, "epicfight_labor"), body -> {
-                if (body instanceof ResidentEntity resident) {
-                    ResidentEpicFightPatch patch = ResidentEpicFightPatch.of(resident);
-                    return patch == null || !patch.blocksLabor();
-                }
-                return true;
-            });
-        });
     }
 
     private static void attributes(EntityAttributeModificationEvent event) {

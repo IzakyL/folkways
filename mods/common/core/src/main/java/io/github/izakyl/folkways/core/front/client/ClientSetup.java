@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.front.client;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.base.GameRuntime;
 import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.front.api.ui.DeskLaunchers;
 import io.github.izakyl.folkways.core.front.api.ui.FilterStacks;
@@ -14,17 +15,20 @@ import io.github.izakyl.folkways.core.front.engine.item.ColonyBookItem;
 import io.github.izakyl.folkways.core.front.ui.screen.Desk;
 import io.github.izakyl.folkways.core.front.ui.screen.LonePanels;
 import io.github.izakyl.folkways.core.front.ui.screen.Window;
+import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 final class ClientSetup {
     private ClientSetup() {
     }
 
-    static void install(Item book) {
+    static void install() {
+        if (OptionalIntegrations.JECHARACTERS.enabled()) {
+            JechSearch.install(GameRuntime.modVersion("jecharacters"));
+        }
         PonderIntegration.install();
         Pages.installOpening(BookPages::open);
         LonePanel.install(LonePanels::open);
@@ -36,7 +40,7 @@ final class ClientSetup {
         Picker.install(Window::aboveWindows);
         ItemChoice.install((parent, chosen) ->
             SelectorWindow.open(parent, stack -> chosen.accept(FilterStacks.parse(stack))));
-        ItemProperties.register(book,
+        ItemProperties.register(ColonyBookItem.item(),
             PlatformIds.of(FolkwaysCoreMod.MOD_ID, "mode"),
             (stack, level, entity, seed) -> switch (shownGesture(stack, entity)) {
                 case POINT -> 0.0F;

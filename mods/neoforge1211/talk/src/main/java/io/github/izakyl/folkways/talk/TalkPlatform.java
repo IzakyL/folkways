@@ -9,7 +9,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.DataPackRegistryEvent;
 
 @EventBusSubscriber(modid = TalkMod.ID, bus = EventBusSubscriber.Bus.MOD)
@@ -20,12 +19,6 @@ public final class TalkPlatform {
     @SubscribeEvent
     public static void personas(DataPackRegistryEvent.NewRegistry event) {
         event.dataPackRegistry(Personas.REGISTRY, Persona.CODEC);
-    }
-
-    @SubscribeEvent
-    public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("5").playToClient(TalkPacket.TYPE, TalkPacket.CODEC,
-            (packet, context) -> context.enqueueWork(() -> TalkNetwork.receive(packet)));
     }
 
     static <T> Codec<T> validate(Codec<T> codec, Function<T, DataResult<T>> check) {

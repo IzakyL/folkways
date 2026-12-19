@@ -23,7 +23,7 @@ public final class Rs2Integration {
 
     public static <T extends NetworkExtensions.Attachment<NetworkPort, Network>> Optional<T> attachment(
             Colony colony, Class<T> type) {
-        return colony.service(OWNER, NetworkPresence.class).flatMap(NetworkPresence::attachment)
+        return colony.service(OWNER, NetworkPresence.class).flatMap(presence -> presence.crafting.attachment)
             .filter(type::isInstance).map(type::cast);
     }
 

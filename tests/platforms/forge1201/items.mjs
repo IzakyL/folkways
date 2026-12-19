@@ -68,6 +68,7 @@ for (Ingredient ingredient : List.of(strict, partial, IntersectionIngredient.of(
     }
 }
 CompoundContainer stock = new CompoundContainer(new SimpleContainer(apples), new SimpleContainer(west));
+if (!Containers.known(stock)) throw new AssertionError("Both halves have known contents");
 if (Goods.countIn(stock, subset) != 8 || Goods.countIn(stock, exact) != 4) {
     throw new AssertionError("Chest stock miscounted");
 }

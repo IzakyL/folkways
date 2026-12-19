@@ -1,21 +1,10 @@
 package io.github.izakyl.folkways.vanilla.patrol;
 
-import io.github.izakyl.folkways.core.combat.api.Combatant;
-import io.github.izakyl.folkways.core.combat.api.LoadoutRegistry;
-import io.github.izakyl.folkways.core.equipment.api.EquipmentSuppliers;
-import io.github.izakyl.folkways.core.equipment.api.Mannequins;
-import io.github.izakyl.folkways.vanilla.combat.VanillaCombatant;
+import io.github.izakyl.folkways.core.world.api.WorldEvents;
 import io.github.izakyl.folkways.vanilla.combat.weapon.MountGear;
-import io.github.izakyl.folkways.vanilla.combat.weapon.PatrolGear;
-import io.github.izakyl.folkways.vanilla.combat.weapon.ResidentWeapons;
-import io.github.izakyl.folkways.vanilla.person.PersonBody;
-import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
-import io.github.izakyl.folkways.vanilla.person.look.ResidentLook;
-import io.github.izakyl.folkways.vanilla.person.look.ResidentLooks;
-import java.util.Comparator;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.Level;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 
 public final class PatrolPlugin {
@@ -24,32 +13,13 @@ public final class PatrolPlugin {
     }
 
     public static void install(IEventBus modBus) {
-        Combatant.install(new VanillaCombatant());
-        ResidentWeapons.install();
-        LoadoutRegistry.install();
-        MountGear.install();
-        EquipmentSuppliers.register(PatrolGear.ID, new PatrolGear());
-        EquipmentSuppliers.listen((colony, resident) ->
-            PatrolContent.suppliesOf(colony).ifPresent(supplies -> supplies.invalidate(resident)));
-        Mannequins.register(PatrolPlugin::mannequin);
+        PatrolCombat.install();
         modBus.addListener(PatrolContent::declare);
         modBus.addListener(PatrolContent::enroll);
-        MinecraftForge.EVENT_BUS.register(Wards.class);
-        MinecraftForge.EVENT_BUS.register(PatrolCombat.class);
-        MinecraftForge.EVENT_BUS.addListener(MountGear::died);
-        MinecraftForge.EVENT_BUS.addListener(MountGear::removed);
-    }
-
-    // The equipment page's figure: a resident wearing the pool's first skin, the same one every time it opens.
-    private static LivingEntity mannequin(Level level) {
-        ResidentEntity body = PersonBody.RESIDENT.get().create(level);
-        if (body != null) {
-            ResidentLooks.keysInPool(level.registryAccess()).stream()
-                .sorted(Comparator.comparing(key -> key.location().toString()))
-                .filter(key -> ResidentLooks.entry(level.registryAccess(), key)
-                    .filter(look -> look.appearance() instanceof ResidentLook.Skin).isPresent())
-                .findFirst().ifPresent(body::setLookId);
-        }
-        return body;
+        WorldEvents.afterTick(Wards::refresh);
+        MinecraftForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> Wards.clear());
+        MinecraftForge.EVENT_BUS.addListener((LivingHurtEvent event) ->
+            PatrolCombat.damage(event.getEntity(), event.getSource().getEntity(), event.getAmount(), event::setAmount));
+        MountGear.listen();
     }
 }

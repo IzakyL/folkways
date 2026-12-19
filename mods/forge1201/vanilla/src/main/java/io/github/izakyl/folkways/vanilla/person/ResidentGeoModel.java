@@ -1,7 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person;
 
 import io.github.izakyl.folkways.vanilla.person.ResidentGeoBackend.Crew;
-import java.util.List;
 import java.util.function.DoubleSupplier;
 import net.minecraft.world.entity.Entity;
 import software.bernie.geckolib.constant.DataTickets;
@@ -34,8 +33,6 @@ abstract class ResidentGeoModel extends GeoModel<Crew> {
         }
     }
 
-    private static final List<String> BLENDED = List.of("move", "work");
-
     abstract void queries(ResidentEntity resident, EntityModelData head, double animTime, float partialTick);
 
     abstract void pose(Entity entity, EntityModelData look, float partialTick);
@@ -55,9 +52,7 @@ abstract class ResidentGeoModel extends GeoModel<Crew> {
         super.setCustomAnimations(crew, instanceId, state);
         Entity entity = state.getData(DataTickets.ENTITY);
         if (entity != null) {
-            var manager = crew.getAnimatableInstanceCache().getManagerForId(instanceId);
-            ResidentGeoBlend.of(manager).apply(manager, BLENDED, getAnimationProcessor().getRegisteredBones(),
-                entity.tickCount + state.getPartialTick());
+            ResidentGeoBlend.apply(instanceId, this, entity.tickCount + state.getPartialTick());
         }
         pose(entity, state.getData(DataTickets.ENTITY_MODEL_DATA), state.getPartialTick());
     }

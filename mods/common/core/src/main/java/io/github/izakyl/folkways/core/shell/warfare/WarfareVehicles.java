@@ -10,6 +10,7 @@ import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.combat.api.WeaponRules;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
+import io.github.izakyl.folkways.core.world.api.WorldEvents;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
@@ -24,10 +25,17 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.level.Level;
 
 public class WarfareVehicles implements Vehicles.Provider {
     private static WarfareVehicles provider = new WarfareVehicles();
+
+    static void install() {
+        WarfareFacilities.install();
+        WorldEvents.afterTick(VehicleCatapults::tick);
+        WorldEvents.onUnload(VehicleCatapults::unload);
+        WorldEvents.onLeave((level, entity) -> left(entity));
+        WorldEvents.onJoin((level, entity) -> WarfareExplosions.joined(entity));
+    }
 
     public static WarfareVehicles provider() {
         return provider;
@@ -303,12 +311,10 @@ public class WarfareVehicles implements Vehicles.Provider {
         return operator.getVehicle() instanceof VehicleEntity vehicle && VehicleSeats.holds(vehicle, operator);
     }
 
-    static void left(Level level, Entity entity) {
-        if (!level.isClientSide()) {
-            VehicleGuns.remove(entity);
-            VehicleController.remove(entity);
-        }
-        if (entity instanceof VehicleEntity vehicle && !vehicle.level().isClientSide()
+    private static void left(Entity entity) {
+        VehicleGuns.remove(entity);
+        VehicleController.remove(entity);
+        if (entity instanceof VehicleEntity vehicle
             && vehicle.getRemovalReason() != null && vehicle.getRemovalReason().shouldDestroy()) {
             VehicleSeats.clear(vehicle);
         }

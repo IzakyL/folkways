@@ -3,20 +3,21 @@ package io.github.izakyl.folkways.core.build.district.client;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
+import com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
+import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
+import dev.vfyjxf.taffy.style.FlexDirection;
 import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.build.draft.client.KnobValues;
+import io.github.izakyl.folkways.core.front.api.ui.Dock;
+import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
 import io.github.izakyl.folkways.core.front.api.ui.Picker;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
-import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
-import io.github.izakyl.folkways.core.front.api.ui.Dock;
-import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
+import io.github.izakyl.folkways.core.front.client.Overhead;
 import io.github.izakyl.folkways.core.front.ui.screen.DeskTextures;
-import dev.vfyjxf.taffy.style.FlexDirection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -50,6 +51,9 @@ final class DistrictWindow {
     // -------------------------------------------------------------------------------------------- the widget
 
     void attach(Screen target, Consumer<GuiEventListener> add) {
+        if (!Overhead.activeScreen() || Minecraft.getInstance().screen != target) {
+            return;
+        }
         if (screen != target) {
             detach();
             screen = target;
@@ -80,7 +84,7 @@ final class DistrictWindow {
         picker = null;
     }
 
-    boolean attachedTo(Screen target) {
+    private boolean attachedTo(Screen target) {
         return ui != null && screen == target;
     }
 
@@ -206,7 +210,10 @@ final class DistrictWindow {
     }
 
     /** A key for the field being typed in, handed straight to it before the view's own keys read it. */
-    boolean keyed(int keyCode, int scanCode, int modifiers) {
+    boolean keyed(Screen target, int keyCode, int scanCode, int modifiers) {
+        if (!attachedTo(target)) {
+            return false;
+        }
         if (keyCode == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
             return closePopup();
         }
@@ -256,8 +263,8 @@ final class DistrictWindow {
         return ui.getLastHoveredElement() != null;
     }
 
-    boolean pressed(double x, double y, int button) {
-        if (!over(x, y)) {
+    boolean pressed(Screen target, double x, double y, int button) {
+        if (!attachedTo(target) || !over(x, y)) {
             return false;
         }
         captured.add(button);
@@ -265,16 +272,16 @@ final class DistrictWindow {
         return true;
     }
 
-    boolean dragged(double x, double y, int button, double dx, double dy) {
-        if (!captured.contains(button)) {
+    boolean dragged(Screen target, double x, double y, int button, double dx, double dy) {
+        if (!attachedTo(target) || !captured.contains(button)) {
             return false;
         }
         ui.getWidget().mouseDragged(x, y, button, dx, dy);
         return true;
     }
 
-    boolean released(double x, double y, int button) {
-        if (!captured.remove(button)) {
+    boolean released(Screen target, double x, double y, int button) {
+        if (!attachedTo(target) || !captured.remove(button)) {
             return false;
         }
         if (ui != null) {
@@ -283,8 +290,8 @@ final class DistrictWindow {
         return true;
     }
 
-    boolean scrolled(double x, double y, double dx, double dy) {
-        if (!over(x, y)) {
+    boolean scrolled(Screen target, double x, double y, double dx, double dy) {
+        if (!attachedTo(target) || !over(x, y)) {
             return false;
         }
         ui.getWidget().mouseScrolled(x, y, dx, dy);

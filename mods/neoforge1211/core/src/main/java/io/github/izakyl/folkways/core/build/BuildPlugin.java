@@ -3,7 +3,7 @@ package io.github.izakyl.folkways.core.build;
 import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.build.district.DistrictContent;
 import io.github.izakyl.folkways.core.build.district.DistrictKinds;
-import io.github.izakyl.folkways.core.build.draft.PatternPackets;
+import io.github.izakyl.folkways.core.build.draft.PatternChannel;
 import io.github.izakyl.folkways.core.build.draft.Patterns;
 import io.github.izakyl.folkways.core.build.draft.Templates;
 import io.github.izakyl.folkways.core.build.draft.client.DraftOffer;
@@ -32,7 +32,7 @@ public final class BuildPlugin {
         modBus.addListener(Declaring.class, BuildContent::declare);
         modBus.addListener(Registering.class, BuildContent::enroll);
         PlayChannel.listen(modBus, BuildPackets::register);
-        modBus.addListener(PatternPackets::registerPayloads);
+        modBus.addListener(PatternChannel::registerPayloads);
         DistrictContent.install(modBus);
         ChangeCauses.install();
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event ->
@@ -43,8 +43,8 @@ public final class BuildPlugin {
             event.addListener((ResourceManagerReloadListener) RoomUses::reload));
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event ->
             event.addListener((ResourceManagerReloadListener) resources -> LocalMinerals.clearProfiles()));
-        NeoForge.EVENT_BUS.addListener(PatternPackets::onPlayerLoggedIn);
-        NeoForge.EVENT_BUS.addListener(PatternPackets::tick);
+        NeoForge.EVENT_BUS.addListener(PatternChannel::onPlayerLoggedIn);
+        NeoForge.EVENT_BUS.addListener(PatternChannel::tick);
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) ->
             BlueprintUploads.forget(event.getEntity().getUUID()));
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> CreativePrinting.tick(event.getServer()));

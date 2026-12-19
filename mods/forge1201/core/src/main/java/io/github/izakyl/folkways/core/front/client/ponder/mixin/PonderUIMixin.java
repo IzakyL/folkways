@@ -1,4 +1,4 @@
-package io.github.izakyl.folkways.core.mixin;
+package io.github.izakyl.folkways.core.front.client.ponder.mixin;
 
 import io.github.izakyl.folkways.core.base.persist.upgrade.RawUpgrades;
 import java.util.List;

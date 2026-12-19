@@ -193,17 +193,17 @@ public final class ResidentMounts {
                         }
                     }
                 } else if (entry.kind() == LoadoutProfile.Kind.HORSE_ARMOR) {
-                    ItemStack worn = MountGear.armor(horse);
+                    ItemStack worn = MountEquipment.armor(horse);
                     if (link.armor && !entry.matches(worn)) {
-                        MountGear.setArmor(horse, ItemStack.EMPTY);
+                        MountEquipment.setArmor(horse, ItemStack.EMPTY);
                         giveBack(level, body, horse, worn);
                         link.armor = false;
                         save();
                     }
-                    if (MountGear.armor(horse).isEmpty()) {
+                    if (MountEquipment.armor(horse).isEmpty()) {
                         ItemStack armor = Containers.extract(body.pack(), entry::matches, 1);
                         if (!armor.isEmpty()) {
-                            if (!MountGear.setArmor(horse, armor)) {
+                            if (!MountEquipment.setArmor(horse, armor)) {
                                 giveBack(level, body, horse, armor);
                                 continue;
                             }
@@ -215,8 +215,8 @@ public final class ResidentMounts {
             }
             if (link.armor && profile.get().entries().stream()
                     .noneMatch(entry -> entry.kind() == LoadoutProfile.Kind.HORSE_ARMOR)) {
-                ItemStack armor = MountGear.armor(horse);
-                MountGear.setArmor(horse, ItemStack.EMPTY);
+                ItemStack armor = MountEquipment.armor(horse);
+                MountEquipment.setArmor(horse, ItemStack.EMPTY);
                 link.armor = false;
                 giveBack(level, body, horse, armor);
                 save();
@@ -277,8 +277,8 @@ public final class ResidentMounts {
             giveBack(level, body, horse, saddle);
         }
         if (link.armor) {
-            ItemStack armor = MountGear.armor(horse);
-            MountGear.setArmor(horse, ItemStack.EMPTY);
+            ItemStack armor = MountEquipment.armor(horse);
+            MountEquipment.setArmor(horse, ItemStack.EMPTY);
             giveBack(level, body, horse, armor);
         }
         horse.setNoAi(link.noAi);

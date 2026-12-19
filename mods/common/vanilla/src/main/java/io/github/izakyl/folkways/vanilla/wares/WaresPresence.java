@@ -350,7 +350,7 @@ final class WaresPresence implements GhostSource, HoldingKind {
             if (!level.isLoaded(anchor) || StoreAccess.attached(level, anchor)) {
                 continue;
             }
-            placards.add(placard(level, anchor, WaresPlugin.otherHalf(level, anchor, level.getBlockState(anchor))
+            placards.add(placard(level, anchor, WaresContent.otherHalf(level, anchor, level.getBlockState(anchor))
                 .orElse(anchor), statusLines(anchor, view)));
         }
         return List.copyOf(placards);

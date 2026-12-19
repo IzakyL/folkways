@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.airline;
 
+import io.github.izakyl.folkways.core.combat.api.AirportTraffic;
 import io.github.izakyl.folkways.core.combat.api.LandingSites;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
@@ -8,6 +9,12 @@ import net.minecraft.server.level.ServerLevel;
 
 final class AirportLandingSites {
     private AirportLandingSites() {
+    }
+
+    static void register() {
+        LandingSites.register(AirportLandingSites::sites);
+        LandingSites.registerAirports((level, id) -> AirportRegistry.of(level).registered(id));
+        AirportTraffic.register(new AirportBookings());
     }
 
     static List<LandingSites.Site> sites(ServerLevel level) {
