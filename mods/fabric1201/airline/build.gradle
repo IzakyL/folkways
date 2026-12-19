@@ -2,13 +2,12 @@ dependencies {
     api project(path: ":vanilla", configuration: "namedElements")
 }
 
-// Only this Fabric target ships Create. Register its adapter before declarations close.
+// Only this Fabric target ships Create.
 processResources {
     doLast {
         def file = new File(destinationDir, "fabric.mod.json")
         def metadata = new groovy.json.JsonSlurper().parse(file, "UTF-8")
         metadata.depends.create = "*"
-        metadata.entrypoints.folkways.add("io.github.izakyl.folkways.airline.AirlineSeats")
         file.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(metadata)) + "\n", "UTF-8")
     }
 }

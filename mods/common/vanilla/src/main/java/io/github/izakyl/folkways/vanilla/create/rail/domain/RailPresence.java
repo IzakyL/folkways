@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.create.rail.domain;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.card.api.notice.Notice;
@@ -218,7 +219,7 @@ public final class RailPresence {
 
         @Override
         public Optional<ResourceLocation> icon() {
-            return Optional.of(ResourceLocation.withDefaultNamespace("minecart"));
+            return Optional.of(PlatformIds.vanilla("minecart"));
         }
 
         @Override

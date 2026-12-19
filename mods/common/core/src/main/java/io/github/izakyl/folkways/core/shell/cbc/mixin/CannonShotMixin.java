@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.github.izakyl.folkways.core.combat.api.ColonyDamage;
 import io.github.izakyl.folkways.core.facility.api.Facilities;
 import io.github.izakyl.folkways.core.shell.cbc.CbcTrigger;
+import io.github.izakyl.folkways.core.shell.create.CreateHookNames;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -16,11 +17,11 @@ import rbasamoyai.createbigcannons.cannon_control.contraption.MountedBigCannonCo
 import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
 import rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile;
 
-@Mixin({MountedBigCannonContraption.class, MountedAutocannonContraption.class})
+@Mixin(value = {MountedBigCannonContraption.class, MountedAutocannonContraption.class}, remap = CreateHookNames.REMAP)
 public abstract class CannonShotMixin {
 
     @WrapOperation(method = "fireShot", at = @At(value = "INVOKE",
-        target = "Lnet/minecraft/server/level/ServerLevel;addFreshEntity(Lnet/minecraft/world/entity/Entity;)Z"))
+        target = "Lnet/minecraft/server/level/ServerLevel;" + CreateHookNames.SPAWN + "(Lnet/minecraft/world/entity/Entity;)Z"))
     private boolean folkways$attribute(ServerLevel level, Entity entity, Operation<Boolean> original,
                                        ServerLevel world, PitchOrientedContraptionEntity cannon) {
         if (entity instanceof AbstractCannonProjectile && cannon.getController() instanceof CannonMountBlockEntity mount) {

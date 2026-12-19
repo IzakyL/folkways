@@ -1022,7 +1022,7 @@ public final class DispatchPresence implements ResidentLines, MemberPointing, Co
 
         @Override
         public Optional<ResourceLocation> icon() {
-            return Optional.of(ResourceLocation.withDefaultNamespace("chest_minecart"));
+            return Optional.of(PlatformIds.vanilla("chest_minecart"));
         }
 
         @Override
