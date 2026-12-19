@@ -1,0 +1,27 @@
+{
+  "model": {
+    "type": "minecraft:select",
+    "property": "minecraft:component",
+    "component": "folkways_core:book_gesture",
+    "cases": [
+      {
+        "when": "box",
+        "model": {
+          "type": "minecraft:model",
+          "model": "folkways_core:item/colony_book_zone"
+        }
+      },
+      {
+        "when": "line",
+        "model": {
+          "type": "minecraft:model",
+          "model": "folkways_core:item/colony_book_line"
+        }
+      }
+    ],
+    "fallback": {
+      "type": "minecraft:model",
+      "model": "folkways_core:item/colony_book_shape"
+    }
+  }
+}
