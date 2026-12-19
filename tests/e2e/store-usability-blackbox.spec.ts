@@ -62,7 +62,7 @@ for (var node : tree.nodes()) {
     Object value = Reflect.navigate(node.target, "getText()");
     if (value instanceof Component component) {
         var colors = new ArrayList<Integer>();
-        component.visit((style, text) -> {
+        component.${java.visitStyles}((style, text) -> {
             if (style.getColor() != null) {
                 colors.add(style.getColor().getValue());
             }

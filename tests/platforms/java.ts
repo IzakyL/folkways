@@ -17,6 +17,9 @@ export const dataPack = {
 };
 
 export const java = {
+  renderedSections: is1201() ? "countRenderedChunks()"
+    : target().version === "26.4.1" ? "visibleSections().size()" : "countRenderedSections()",
+  visitStyles: target().version === "26.4.1" ? "visitWithoutResult" : "visit",
   resizeGui: target().version === "26.4.1" ? "resizeGui()" : "resizeDisplay()",
   overlay: target().version === "26.4.1" ? "gui.overlay()" : "getOverlay()",
   // Brigadier's ResultConsumer also receives the command context on 1.20.1.

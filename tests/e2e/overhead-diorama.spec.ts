@@ -43,7 +43,7 @@ out.put("on", Overhead.camera().isPresent());
 out.put("notches", notches);
 out.put("renderDistance", minecraft.options.renderDistance().get());
 out.put("effective", minecraft.options.getEffectiveRenderDistance());
-out.put("compiled", minecraft.levelRenderer.countRenderedSections());
+out.put("compiled", minecraft.levelRenderer.${java.renderedSections});
 Overhead.camera().ifPresent(camera -> { out.put("yaw", camera.yaw()); out.put("pitch", camera.pitch()); });
 Overhead.lens(minecraft).ifPresent(view -> {
   out.put("span", view.span()); out.put("fov", view.fov());

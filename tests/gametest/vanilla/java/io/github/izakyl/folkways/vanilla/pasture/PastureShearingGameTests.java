@@ -40,9 +40,7 @@ public final class PastureShearingGameTests {
         event.register(PastureShearingGameTests.class);
     }
 
-    // Run the live flock and its two workers separately from the other colonies in the default batch.
-    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 1800,
-        batch = "pasture_shearing")
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 1800)
     public static void herdersShearTheWholePenWithoutAWoolStore(GameTestHelper helper) {
         var level = helper.getLevel();
         var colony = Colonies.mint(level.getServer());
@@ -60,8 +58,8 @@ public final class PastureShearingGameTests {
                 helper.setBlock(new BlockPos(x, 0, z), Blocks.STONE);
                 if (x >= 2 && x <= 10 && z >= 2 && z <= 10
                         && (x == 2 || x == 10 || z == 2 || z == 10)) {
-                    helper.setBlock(new BlockPos(x, 1, z),
-                        x == 6 && z == 2 ? Blocks.OAK_FENCE_GATE : Blocks.OAK_FENCE);
+                    // Both herders start inside. A gate lets sheep follow an idle herder out before shearing starts.
+                    helper.setBlock(new BlockPos(x, 1, z), Blocks.OAK_FENCE);
                 }
             }
         }

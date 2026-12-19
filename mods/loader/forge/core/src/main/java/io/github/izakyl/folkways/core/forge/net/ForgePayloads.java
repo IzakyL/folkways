@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.forge.net;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.base.net.PayloadFragment;
 import io.netty.buffer.Unpooled;
 import io.netty.util.AttributeKey;
 import java.nio.charset.StandardCharsets;

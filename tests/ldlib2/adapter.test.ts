@@ -419,6 +419,15 @@ test("each re-read settles on the caller's timeoutMs, and a re-read that times o
     /did not stop moving within 800 ms after wheel turn 0: it was last at y 240\.\.260 in a viewport y 100\.\.200 \(turn 0: element y 260/);
 });
 
+test("a newly attached scroller gets its first layout before choosing a wheel target", async () => {
+  const reads = [located(0, { x: 502, y: 223, width: -502, height: -223 }), located(260), located(170)];
+  const { instance, mc } = fake(task => task.source.includes("Ldlib2.locate") ? reads.shift()! : answered({}));
+  const row = await scrollElementIntoView(mc, { id: "row" }, { turns: 1 });
+  assert.equal(row.y, 170);
+  assert.deepEqual(instance.args("Ldlib2.locate").map(args => args.afterFrames), [undefined, 2, 2]);
+  assert.deepEqual(instance.args("Ldlib2.wheel"), [{ x: 50, y: 150, yOffset: -1, count: 1 }]);
+});
+
 test("a row above the viewport is wheeled up, and a wheel that moves it the wrong way flips", async () => {
   const ys = [40, 30, 60, 100];
   const { instance, mc } = fake((task) => (task.source.includes("Ldlib2.locate") ? located(ys.shift()!) : answered({})));

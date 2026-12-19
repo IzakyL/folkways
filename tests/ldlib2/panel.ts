@@ -324,7 +324,14 @@ export async function scrollElementIntoView(
   for (let turn = 0; turn <= turns; turn++) {
     let at: Located;
     try {
-      at = last = await client.run(LOCATE, { ...panelArgs(options), selector, ...(turn === 0 ? {} : { afterFrames: frames, settleMs }) }, run);
+      const args = { ...panelArgs(options), selector };
+      const settle = { afterFrames: frames, settleMs };
+      at = last = await client.run(LOCATE, turn === 0 ? args : { ...args, ...settle }, run);
+      // A tab switch can attach an Elementa subtree before its first layout pass. Recheck the
+      // viewport after rendering, before deciding that there is nowhere to send a wheel event.
+      if (turn === 0 && at.clip && !at.wheel && (at.clip.width <= 0 || at.clip.height <= 0)) {
+        at = last = await client.run(LOCATE, { ...args, ...settle }, run);
+      }
     } catch (error) {
       if (!isMinecraftError(error, "wait-timeout")) {
         throw error;
@@ -337,7 +344,8 @@ export async function scrollElementIntoView(
           ? `before this turn it was at y ${round(last.element.y)}..${round(last.element.y + last.element.height)} (no reading this turn)`
           : "no reading came back";
       throw new Error(
-        `LDLib2 element ${label} did not stop moving within ${settleMs} ms after wheel turn ${turn - 1}: ${where}`
+        `LDLib2 element ${label} did not stop moving within ${settleMs} ms `
+          + (turn === 0 ? "during initial layout" : `after wheel turn ${turn - 1}`) + `: ${where}`
           + (history.length ? ` (${history.join("; ")})` : "")
           + " — the scroll kept animating, or each read of the panel took too long to see it settle",
         { cause: error },

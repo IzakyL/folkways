@@ -29,7 +29,8 @@ public final class KitchenBindings {
     }
 
     public static TagKey<Item> tools() {
-        return TagKey.create(Registries.ITEM, PlatformIds.of("c", "tools"));
+        // Fabric Cookery registers its spatula and knives outside the common tools tag on 1.20.1.
+        return TagKey.create(Registries.ITEM, PlatformIds.of("folkways_core", "cookery_rack_tools"));
     }
 
     static void wear(ServerLevel level, LivingEntity user, ItemStack ignition) {

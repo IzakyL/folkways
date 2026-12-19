@@ -1,6 +1,6 @@
 import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
-import { reflect, world } from "@izakyl/blockwright-minecraft";
+import { defineTask, javaTask, reflect, world } from "@izakyl/blockwright-minecraft";
 import { PERSON_KIND, writeColonyDat, type ColonySpec } from "../shared/colony/colony-nbt";
 import {
   colonyRegistry, zoneCellsAt, zoneChoiceSettingAt, zoneCount, zoneCountSettingAt, zoneKindAt,
@@ -79,6 +79,34 @@ async function serviceOf(server: any, registry: string, domain: string) {
   }));
 }
 
+// A lookup alone returns the live registry. Reopen the runtime after evicting the exact
+// cached instance, whether the game stores SavedData directly or inside an Optional.
+const reloadColony = defineTask<void, boolean>({
+  name: "folkways.colony.reload-seed",
+  side: "server",
+  source: javaTask({
+    imports: [
+      "dev.blockwright.api.MemberNames",
+      "io.github.izakyl.folkways.core.colony.internal.ColonyRegistry",
+      "io.github.izakyl.folkways.core.colony.internal.ColonyRuntime",
+    ],
+    body: `
+var server = ctx.server();
+var previous = ColonyRegistry.get(server);
+var storage = server.overworld().getDataStorage();
+var field = storage.getClass().getDeclaredField(MemberNames.field(storage.getClass(), "cache"));
+field.setAccessible(true);
+var cache = (Map<?, ?>)field.get(storage);
+boolean removed = cache.values().removeIf(value -> value == previous
+    || value instanceof Optional<?> entry && entry.orElse(null) == previous);
+if (!removed) throw new AssertionError("The live colony registry was missing from the saved data cache");
+ColonyRuntime.closeAll(server);
+ColonyRuntime.opened(server);
+return ColonyRegistry.get(server) != previous;
+`,
+  }),
+});
+
 test("the mod reads back every section of a colony save the test writes", async ({}, testInfo) => {
   test.setTimeout(BUDGET.quick);
   ensureOut("e2e");
@@ -132,13 +160,7 @@ test("the mod reads back every section of a colony save the test writes", async 
     const settled = await serviceTally(server, registry);
     expect(settled, "a colony loaded at server start should carry its domains").toBeGreaterThan(0);
 
-    const dropped = await reflect.invoke(server, {
-      target: { kind: "entity", uuid: seatedPlayer },
-      path: "level().getDataStorage().cache", method: "remove",
-      args: ["folkways_colonies"], argTypes: ["java.lang.Object"],
-    });
-    expect(dropped?.found, "the cache should hold a colony save to swap out").toBe(true);
-
+    expect(await server.run(reloadColony), "a fresh registry should be loaded from disk").toBe(true);
     const afterReload = await colonyRegistry(server);
     expect(await serviceTally(server, afterReload), "a colony read back on reload should settle too")
       .toBe(settled);

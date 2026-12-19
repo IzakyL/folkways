@@ -1,4 +1,4 @@
-import { gameVersion } from "../harness/platform.ts";
+import { gameVersion, target } from "../harness/platform.ts";
 import { gzipSync } from "node:zlib";
 import { writeFileSync, existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
@@ -402,7 +402,12 @@ export function buildColonyDatRoot(spec: ColonySpec): Record<string, Nbt> {
 }
 
 export function colonyDatPath(repoRoot: string, serverInstance: string): string {
-  return path.join(repoRoot, ".blockwright", "instances", serverInstance, "world", "data", "folkways_colonies.dat");
+  const world = path.join(repoRoot, ".blockwright", "instances", serverInstance, "world");
+  // Since 26.1 the overworld has its own dimension directory and SavedDataType uses a namespaced id.
+  const directory = target().version.startsWith("26.")
+    ? path.join(world, "dimensions", "minecraft", "overworld", "data", "folkways_core")
+    : path.join(world, "data");
+  return path.join(directory, "folkways_colonies.dat");
 }
 
 export function writeColonyDat(repoRoot: string, serverInstance: string, spec: ColonySpec) {

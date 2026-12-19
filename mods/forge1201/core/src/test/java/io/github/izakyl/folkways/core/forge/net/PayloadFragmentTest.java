@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.forge.net;
 
+import io.github.izakyl.folkways.core.base.net.PayloadFragment;
 import io.netty.buffer.Unpooled;
 import java.util.ArrayList;
 import java.util.List;

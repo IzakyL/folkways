@@ -65,7 +65,7 @@ final class AirportScan {
     private final Map<BlockPos, Integer> concrete = new HashMap<>();
     private final Set<Long> loaded = new HashSet<>();
     private Iterator<Long> availability;
-    private ChunkPos missingChunk;
+    private Long missingChunk;
     private final List<Airport.Problem> problems = new ArrayList<>();
     private int minChunkX;
     private int minChunkZ;
@@ -165,7 +165,7 @@ final class AirportScan {
     boolean needsSurvey() {
         // A restored full ticket can cancel a pending unload without running post-load.
         // Recheck one missing chunk in the periodic pass, without forcing a load.
-        if (missingChunk != null && level.hasChunk(missingChunk.x, missingChunk.z)) {
+        if (missingChunk != null && level.hasChunk(ChunkPos.getX(missingChunk), ChunkPos.getZ(missingChunk))) {
             return true;
         }
         var bounds = storageBounds(level, tower);
@@ -634,7 +634,7 @@ final class AirportScan {
 
     private void unloaded(BlockPos pos, int x, int z) {
         if (missingChunk == null) {
-            missingChunk = new ChunkPos(x, z);
+            missingChunk = ChunkPos.asLong(x, z);
         }
         if (problems.stream().noneMatch(problem -> problem.kind() == AirportFlaw.UNLOADED
                 && problem.pos().equals(pos))) {
