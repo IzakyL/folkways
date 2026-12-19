@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.facility.internal;
 
+import io.github.izakyl.folkways.core.base.ForgeCapabilitiesAt;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
 import io.github.izakyl.folkways.core.facility.api.control.FluidResource;
 import io.github.izakyl.folkways.core.facility.api.control.ResourceKind;
@@ -47,11 +48,7 @@ public final class CapabilityPorts {
 
     @javax.annotation.Nullable
     public static <T> T getCapability(ServerLevel level, Capability<T> kind, BlockPos pos, Direction side) {
-        if (!level.isLoaded(pos)) {
-            return null;
-        }
-        var entity = level.getBlockEntity(pos);
-        return entity == null || entity.isRemoved() ? null : entity.getCapability(kind, side).orElse(null);
+        return ForgeCapabilitiesAt.get(level, kind, pos, side);
     }
 
     record Items(IItemHandler handler) {

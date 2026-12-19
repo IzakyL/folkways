@@ -1,6 +1,6 @@
 package io.github.izakyl.folkways.core.shell.cookery.api;
 
-import io.github.izakyl.folkways.core.facility.internal.CapabilityPorts;
+import io.github.izakyl.folkways.core.base.ForgeCapabilitiesAt;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
@@ -29,6 +29,6 @@ public final class KitchenHardware {
     }
 
     static IItemHandler handler(ServerLevel level, BlockPos pos) {
-        return CapabilityPorts.getCapability(level, ForgeCapabilities.ITEM_HANDLER, pos, null);
+        return ForgeCapabilitiesAt.get(level, ForgeCapabilities.ITEM_HANDLER, pos, null);
     }
 }

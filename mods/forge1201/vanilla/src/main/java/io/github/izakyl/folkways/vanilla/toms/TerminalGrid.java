@@ -57,7 +57,7 @@ final class TerminalGrid {
 
     @Nullable
     StorageTerminalMenu.SlotStorage slotAt(double x, double y) {
-        for (StorageTerminalMenu.SlotStorage slot : ((io.github.izakyl.folkways.core.shell.mixin.toms.TomsMenuAccessor) menu).folkways$slots()) {
+        for (StorageTerminalMenu.SlotStorage slot : TomsIntegration.slots(menu)) {
             int left = terminal.getGuiLeft() + slot.xDisplayPosition;
             int top = terminal.getGuiTop() + slot.yDisplayPosition;
             if (x >= left - 1 && y >= top - 1 && x < left + 17 && y < top + 17) {

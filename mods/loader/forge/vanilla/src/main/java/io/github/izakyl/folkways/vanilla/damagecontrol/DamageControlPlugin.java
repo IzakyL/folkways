@@ -1,8 +1,6 @@
 package io.github.izakyl.folkways.vanilla.damagecontrol;
 
-import io.github.izakyl.folkways.core.FolkwaysCoreMod;
-import io.github.izakyl.folkways.core.base.Packets;
-import io.github.izakyl.folkways.core.forge.net.RegisterPayloadHandlersEvent;
+import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.loading.FMLEnvironment;
@@ -13,7 +11,7 @@ public final class DamageControlPlugin {
 
     public static void install(IEventBus bus) {
         DamageControlContent.install();
-        bus.addListener(DamageControlPlugin::register);
+        PlayChannel.listen(bus, DamageControlPlugin::register);
         bus.addListener(DamageControlContent::declare);
         bus.addListener(DamageControlContent::enroll);
         bus.addListener(DamageControlPresence::enrollPanel);
@@ -23,14 +21,8 @@ public final class DamageControlPlugin {
         }
     }
 
-    private static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar(FolkwaysCoreMod.NETWORK_VERSION);
-        registrar.playToServer(DamageControlCommand.TYPE, DamageControlCommand.CODEC,
-            Packets.asPlayer(DamageControlCommand::answer));
-        registrar.playToClient(DamageControlState.TYPE, DamageControlState.CODEC, (packet, context) -> {
-            if (FMLEnvironment.dist.isClient()) {
-                context.enqueueWork(() -> DamageControlMarks.heard(packet));
-            }
-        });
+    private static void register(PlayChannel channel) {
+        channel.toServer(DamageControlCommand.TYPE, DamageControlCommand.CODEC, DamageControlCommand::answer);
+        channel.toClient(DamageControlState.TYPE, DamageControlState.CODEC, packet -> DamageControlMarks.heard(packet));
     }
 }

@@ -1,4 +1,4 @@
-package io.github.izakyl.folkways.core.mixin;
+package io.github.izakyl.folkways.core.mixin.accessor;
 
 import io.wispforest.accessories.api.AccessoriesContainer;
 import java.util.Map;

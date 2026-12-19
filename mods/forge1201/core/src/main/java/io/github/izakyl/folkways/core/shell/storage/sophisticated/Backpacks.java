@@ -1,6 +1,6 @@
 package io.github.izakyl.folkways.core.shell.storage.sophisticated;
 
-import io.github.izakyl.folkways.core.mixin.BackpackInventoryProviderAccessor;
+import io.github.izakyl.folkways.core.mixin.accessor.BackpackInventoryProviderAccessor;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.BiConsumer;

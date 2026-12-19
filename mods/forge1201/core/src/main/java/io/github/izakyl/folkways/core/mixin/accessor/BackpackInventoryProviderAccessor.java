@@ -1,4 +1,4 @@
-package io.github.izakyl.folkways.core.mixin;
+package io.github.izakyl.folkways.core.mixin.accessor;
 
 import java.util.Map;
 import net.p3pp3rf1y.sophisticatedbackpacks.util.PlayerInventoryHandler;

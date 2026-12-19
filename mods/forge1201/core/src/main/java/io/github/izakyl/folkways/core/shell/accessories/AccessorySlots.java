@@ -1,7 +1,7 @@
 package io.github.izakyl.folkways.core.shell.accessories;
 
 import io.github.izakyl.folkways.core.base.GameRuntime;
-import io.github.izakyl.folkways.core.mixin.AccessoriesHolderAccessor;
+import io.github.izakyl.folkways.core.mixin.accessor.AccessoriesHolderAccessor;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.shell.GearEvents;
 import io.wispforest.accessories.api.AccessoriesAPI;

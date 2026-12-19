@@ -11,6 +11,7 @@ import com.tom.storagemod.util.InfoHandler;
 import com.tom.storagemod.util.MultiItemHandler;
 import io.github.izakyl.folkways.core.facility.api.Ports;
 import io.github.izakyl.folkways.core.facility.api.control.ItemPort;
+import io.github.izakyl.folkways.core.shell.mixin.toms.TomsMenuAccessor;
 import io.github.izakyl.folkways.core.shell.storage.NativeCells;
 import io.github.izakyl.folkways.core.shell.storage.ProxyPort;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -49,6 +50,10 @@ public final class TomsIntegration {
     /** Whether a menu shows a storage or crafting terminal; true on either side. */
     public static boolean terminal(AbstractContainerMenu menu) {
         return menu instanceof StorageTerminalMenu;
+    }
+
+    public static List<StorageTerminalMenu.SlotStorage> slots(StorageTerminalMenu menu) {
+        return ((TomsMenuAccessor) menu).folkways$slots();
     }
 
     /** The terminal block a server-side terminal menu shows, wireless terminals included. */
