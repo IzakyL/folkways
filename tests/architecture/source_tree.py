@@ -9,6 +9,8 @@ PLATFORMS = {
     "forge1201": ("1.20.1", "forge"),
     "fabric1201": ("1.20.1", "fabric"),
     "fabric1211": ("1.21.1", "fabric"),
+    "fabric12111": ("1.21.11", "fabric"),
+    "fabric2641": ("26.4.1", "fabric"),
     "neoforge2612": ("26.1.2", "neoforge"),
 }
 
@@ -17,6 +19,8 @@ def source_roots(platform):
     version, loader = PLATFORMS[platform]
     # Historical tags used mods/<module> and later two additional top-level roots.
     inherited = ("mods/minecraft/1.21.1",) if platform == "neoforge2612" else ()
+    if platform in ("fabric12111", "fabric2641"):
+        inherited = ("mods/minecraft/1.21.1", "mods/fabric1211", "mods/minecraft/26.1.2")
     return ("mods", "common", platform, "mods/common", *inherited, f"mods/minecraft/{version}",
             f"mods/loader/{loader}", f"mods/{platform}")
 

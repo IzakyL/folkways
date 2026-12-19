@@ -19,9 +19,10 @@ tasks.named("build") {
     platformMods.each { dependsOn ":${it.name}:build" }
 }
 
-// Keep Stonecutter isolated from the loader plugins. Only the changed game
-// mappings on 26.1.2 require preprocessing the shared sources.
-if (platformName == "neoforge2612") {
+// Keep Stonecutter isolated from loader plugins. Newer game versions inherit
+// the 1.21.1 sources and overlay the shared post-1.21.1 game adapters.
+ext.inheritFabric = platformName in ["fabric12111", "fabric2641"]
+if (inheritFabric || platformName == "neoforge2612") {
     ext.mappedSources = new File(repositoryDir, "gradle/stonecutter/build/generated/${minecraft_version}")
     ext.prepareMappedSources = gradle.includedBuild("folkways-sources").task(":${minecraft_version}:exportSources")
 }
@@ -37,7 +38,11 @@ def boundaries = tasks.register("checkPlatformBoundaries") {
         ("loader/${loader}"): other,
         (platformName): other
     ]
-    if (platformName == "neoforge2612") forbidden["minecraft/1.21.1"] = loaders.values()
+    if (project.ext.has("mappedSources")) forbidden["minecraft/1.21.1"] = loaders.values()
+    if (inheritFabric) {
+        forbidden["fabric1211"] = other
+        forbidden["minecraft/26.1.2"] = loaders.values()
+    }
     def sources = forbidden.collectEntries { name, prefixes ->
         [(name): fileTree(new File(platformRoot, name)) { include "*/src/main/java/**/*.java", "*/src/test/java/**/*.java" }]
     }

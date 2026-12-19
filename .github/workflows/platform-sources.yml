@@ -21,7 +21,7 @@ jobs:
         run: ./gradlew -p gradle/stonecutter check
       - name: Check full source sets and resources on the porting targets
         run: |
-          for target in fabric1201 fabric1211; do
-            ./gradlew -p "mods/$target" checkSourceLayout processResources
+          for target in fabric1201 fabric1211 fabric12111 fabric2641; do
+            JAVA_HOME="$JAVA_HOME_25_X64" mods/loader/fabric/gradlew -p "mods/$target" checkSourceLayout processResources
           done
           JAVA_HOME="$JAVA_HOME_25_X64" mods/neoforge2612/gradlew -p mods/neoforge2612 checkSourceLayout processResources

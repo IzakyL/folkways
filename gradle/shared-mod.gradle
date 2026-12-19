@@ -19,27 +19,39 @@ java {
     withSourcesJar()
 }
 
-// All five modules compile the same business sources. Only 26.x needs remapped
-// names in the shared code and in the inherited 1.21.1 Minecraft adapters.
+// Keep the original and preprocessed roots in the same order. Overrides are
+// resolved before Stonecutter runs, including on a clean checkout.
 def game = project.minecraft_version
 def loader = project.loaderName
 def mods = rootProject.platformRoot
-def mapped = game == "26.1.2"
+def mapped = rootProject.ext.has("mappedSources")
 def base = mapped ? rootProject.mappedSources : mods
 def layers = [new File(base, "common")]
 if (mapped) {
     layers.add(new File(base, "minecraft/1.21.1"))
+}
+if (rootProject.inheritFabric) {
+    layers.add(new File(base, "fabric1211"))
+    layers.add(new File(mods, "minecraft/26.1.2"))
 }
 layers.add(new File(mods, "minecraft/${game}"))
 layers.add(new File(base, "loader/${loader}"))
 layers.add(projectDir.parentFile)
 
 def roots = layers.collect { new File(it, "${project.name}/src") }
+def originalRoot = { root ->
+    if (mapped && root.toPath().startsWith(base.toPath())) {
+        return new File(mods, base.toPath().relativize(root.toPath()).toString())
+    }
+    return root
+}
 sourceSets {
     main.java.setSrcDirs(roots.collect { new File(it, "main/java") })
     test.java.setSrcDirs(roots.collect { new File(it, "test/java") })
     test.resources.srcDir new File(mods, "common/${project.name}/src/test/resources")
-    ["minecraft/${game}", "loader/${loader}"].each { layer ->
+    def resources = ["minecraft/${game}", "loader/${loader}"]
+    if (rootProject.inheritFabric) resources.add("minecraft/26.1.2")
+    resources.each { layer ->
         def src = new File(mods, "${layer}/${project.name}/src")
         main.resources.srcDir new File(src, "main/resources")
         test.resources.srcDir new File(src, "test/resources")
@@ -53,11 +65,11 @@ afterEvaluate {
     if (!overrides.isEmpty()) {
         def candidates = roots.reverse().collect { new File(it, "main/java") }
         def selected = overrides.collectEntries { path ->
-            def winner = candidates.collect { new File(it, path) }.find { it.isFile() }
-            if (!winner || !winner.toPath().startsWith(mods.toPath())) {
+            def winner = candidates.find { new File(originalRoot(it), path).isFile() }
+            if (!winner) {
                 throw new GradleException("Missing platform implementation: ${path}")
             }
-            [(path.toString()): winner]
+            [(path.toString()): new File(winner, path)]
         }
         sourceSets.main.java.exclude { entry ->
             def winner = selected[entry.path]
@@ -81,8 +93,7 @@ def verifySources = tasks.register("checkModuleSources") {
             def duplicates = [] as Set
             def selected = [:]
             roots.each { root ->
-                def original = root.toPath().startsWith(base.toPath())
-                    ? new File(mods, base.toPath().relativize(root.toPath()).toString()) : root
+                def original = originalRoot(root)
                 fileTree(new File(original, "${sourceSet}/java")).matching { include "**/*.java" }.visit { entry ->
                     if (!entry.directory) {
                         if (selected.containsKey(entry.path)) duplicates.add(entry.path)
