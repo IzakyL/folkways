@@ -113,7 +113,7 @@ public interface CropBehavior {
         if (cells.stream().anyMatch(cell -> !level.isLoaded(cell))) return false;
         List<BlockState> beforeStates = cells.stream().map(level::getBlockState).toList();
         BlockPlaceContext context = new BlockPlaceContext(new UseOnContext(level, null, InteractionHand.MAIN_HAND,
-            seed, new BlockHitResult(Vec3.atCenterOf(base.below()), Direction.UP, base.below(), false)));
+            seed, new BlockHitResult(Vec3.atCenterOf(base.below()), Direction.UP, base.below(), false)) { });
         int before = seed.getCount();
         try {
             if (item.place(context).consumesAction() && seed.getCount() == before - 1

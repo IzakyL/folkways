@@ -84,7 +84,7 @@ public final class Tools {
             return false;
         }
         if (need instanceof ToolNeed.Ability use) {
-            return stack.canPerformAction(use.ability());
+            return use.matches(stack);
         }
         if (need instanceof ToolNeed.SuitableFor block) {
             return ToolNeed.suitable(stack, block.state());

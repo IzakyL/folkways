@@ -1,4 +1,4 @@
-package io.github.izakyl.folkways.vanilla.person.walk.mixin;
+package io.github.izakyl.folkways.vanilla.mixin;
 
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.state.properties.WoodType;

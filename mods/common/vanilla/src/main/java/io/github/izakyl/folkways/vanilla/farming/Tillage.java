@@ -63,7 +63,7 @@ final class Tillage {
         }
         Vec3 hit = Vec3.atCenterOf(ground);
         UseOnContext context = new UseOnContext(level, null, InteractionHand.MAIN_HAND, hoe,
-            new BlockHitResult(hit, Direction.UP, ground, false));
+            new BlockHitResult(hit, Direction.UP, ground, false)) { };
         boolean prepare = state.is(SOIL_TO_PREPARE);
         for (int pass = 0; pass < 3; pass++) {
             BlockState turned = FarmPlatform.tilled(state, context);

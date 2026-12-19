@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla;
 
+import io.github.izakyl.folkways.vanilla.compost.CompostContent;
 import io.github.izakyl.folkways.vanilla.damagecontrol.DamageControlPlugin;
 import io.github.izakyl.folkways.vanilla.farming.FarmingPlugin;
 import io.github.izakyl.folkways.vanilla.fishing.FishingPlugin;
@@ -10,8 +11,8 @@ import io.github.izakyl.folkways.vanilla.patrol.PatrolPlugin;
 import io.github.izakyl.folkways.vanilla.person.PersonPlugin;
 import io.github.izakyl.folkways.vanilla.wares.WaresPlugin;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.NeoForge;
 
-// Every built-in plugin comes in through its one install, as a plugin from another mod would.
 public final class BuiltinPlugins {
 
     private BuiltinPlugins() {
@@ -21,7 +22,9 @@ public final class BuiltinPlugins {
         PersonPlugin.install(modBus);
         WaresPlugin.install(modBus);
         FarmingPlugin.install(modBus);
-        io.github.izakyl.folkways.vanilla.compost.CompostContent.install(modBus);
+        NeoForge.EVENT_BUS.addListener(CompostContent::coverageChanged);
+        modBus.addListener(CompostContent::declare);
+        modBus.addListener(CompostContent::enroll);
         PasturePlugin.install(modBus);
         FishingPlugin.install(modBus);
         GroundworkPlugin.install(modBus);

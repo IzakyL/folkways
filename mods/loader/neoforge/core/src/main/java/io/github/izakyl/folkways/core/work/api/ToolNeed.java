@@ -16,6 +16,9 @@ public sealed interface ToolNeed {
     }
 
     record Ability(ItemAbility ability) implements ToolNeed {
+        public boolean matches(ItemStack stack) {
+            return stack.canPerformAction(ability);
+        }
     }
 
     record SuitableFor(BlockState state) implements ToolNeed {

@@ -1,11 +1,15 @@
 package io.github.izakyl.folkways.vanilla;
 
+import io.github.izakyl.folkways.core.base.PlatformEvent;
 import io.github.izakyl.folkways.core.base.PlatformModEvent;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
+import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import io.github.izakyl.folkways.core.front.api.Registering;
 import io.github.izakyl.folkways.core.resident.api.PathProbes;
 import io.github.izakyl.folkways.vanilla.combat.FacilityEngagements;
+import io.github.izakyl.folkways.vanilla.compost.CompostContent;
 import io.github.izakyl.folkways.vanilla.damagecontrol.DamageControlPlugin;
+import io.github.izakyl.folkways.vanilla.farming.FarmPlatform;
 import io.github.izakyl.folkways.vanilla.farming.FarmingContent;
 import io.github.izakyl.folkways.vanilla.fishing.FishingContent;
 import io.github.izakyl.folkways.vanilla.groundwork.GroundworkContent;
@@ -30,6 +34,10 @@ public final class FolkwaysVanillaMod implements ModInitializer {
         WaresPlugin.install();
         PlatformModEvent.listen(Declaring.class, FarmingContent::declare);
         PlatformModEvent.listen(Registering.class, FarmingContent::enroll);
+        FarmPlatform.install();
+        PlatformEvent.listen(DefinedFacilities.CoverageChanged.class, CompostContent::coverageChanged);
+        PlatformModEvent.listen(Declaring.class, CompostContent::declare);
+        PlatformModEvent.listen(Registering.class, CompostContent::enroll);
         PlatformModEvent.listen(Declaring.class, PastureContent::declare);
         PlatformModEvent.listen(Registering.class, PastureContent::enroll);
         PlatformModEvent.listen(Declaring.class, FishingContent::declare);
