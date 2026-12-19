@@ -32,6 +32,12 @@ def convertRecipes = tasks.register("convertRecipes") {
 }
 
 processResources {
+    filesMatching(["data/*/folkways/pattern/**/*.star", "data/*/tags/block/no_footing.json"]) {
+        filter { line -> line.replaceAll(/minecraft:chain\b/, "minecraft:iron_chain") }
+    }
+    filesMatching("data/folkways_vanilla/tags/block/flowers.json") {
+        filter { line -> line.replace("#minecraft:tall_flowers", "#minecraft:flowers") }
+    }
     from(sharedResources) {
         exclude "data/*/recipe/**/*.json"
         // The sandbox now uses environment attributes and a fixed clock.
@@ -45,12 +51,20 @@ processResources {
     from(convertRecipes)
 }
 
+// Vanilla now draws deferred tooltips in a fresh stratum above the windows.
+// The 26.x extraction hooks still need to register desk areas and book previews.
+if (project.name == "core") {
+    def hooks = project.minecraft_version.startsWith("26.") ? '"DeskAreasMixin", "BookPreviewMixin",' : ""
+    processResources {
+        filesMatching(["folkways-core-desk.mixins.json", "folkways-front-fabric.mixins.json"]) {
+            filter { line -> line.replace('"DeskTooltipsMixin",', hooks) }
+        }
+    }
+}
+
 // KeyMapping.Category derives its label from an identifier on modern clients.
 if (project.name == "core" && project.minecraft_version.startsWith("26.")) {
     processResources {
-        filesMatching(["folkways-core-desk.mixins.json", "folkways-front-fabric.mixins.json"]) {
-            filter { line -> line.replace('"DeskTooltipsMixin"', '"DeskAreasMixin", "BookPreviewMixin", "DeskTooltipsMixin"') }
-        }
         filesMatching("assets/folkways_core/lang/*.json") {
             filter { line ->
                 line.replace('"key.categories.folkways"', '"key.category.folkways_core.general"')
@@ -64,7 +78,11 @@ if (project.name == "core" && project.minecraft_version.startsWith("26.")) {
 if (project.name == "vanilla") {
     processResources {
         filesMatching(["folkways-vanilla-person.mixins.json", "folkways-person-fabric.mixins.json"]) {
-            filter { line -> line.replace('"ProjectileWeaponInvoker"', '"ProjectileWeaponInvoker", "HorseOwnerAccessor"') }
+            // FontManager now invalidates both glyph caches before closing old font sets.
+            filter { line ->
+                line.replace('"ProjectileWeaponInvoker"', '"ProjectileWeaponInvoker", "HorseOwnerAccessor"')
+                    .replace('"FontManagerMixin"', "")
+            }
         }
     }
 }
