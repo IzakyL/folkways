@@ -42,7 +42,8 @@ configure(platformMods) { mod ->
     }
     if (name == "vanilla") {
         ext.platformOverrides = [
-            "io/github/izakyl/folkways/vanilla/cookery/CookeryRecipes.java"
+            "io/github/izakyl/folkways/vanilla/cookery/CookeryRecipes.java",
+            "io/github/izakyl/folkways/vanilla/cookery/dining/TableSlots.java"
         ]
         if (minecraft_version == "26.4.1") {
             platformOverrides.add("io/github/izakyl/folkways/vanilla/farming/CropRules.java")
@@ -56,6 +57,10 @@ configure(platformMods) { mod ->
         apply from: rootProject.file("../minecraft/26.1.2/resources.gradle")
     } else {
         sourceSets.main.resources.srcDir new File(rootProject.platformRoot, "common/${name}/src/main/resources")
+    }
+
+    tasks.withType(Test).configureEach {
+        systemProperty "folkways.configDir", new File(temporaryDir, "config").absolutePath
     }
 
     repositories {

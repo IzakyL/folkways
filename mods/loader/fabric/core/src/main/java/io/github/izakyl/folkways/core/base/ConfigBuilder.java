@@ -25,8 +25,14 @@ public final class ConfigBuilder {
     private boolean loaded;
 
     public ConfigBuilder() {
-        this(FabricLoader.getInstance().getConfigDir().resolve("folkways").resolve(
+        this(configDirectory().resolve("folkways").resolve(
             StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE).getCallerClass().getSimpleName() + ".json"));
+    }
+
+    private static Path configDirectory() {
+        // Plain JVM tests have no game directory. Keep their settings under the test task.
+        String directory = System.getProperty("folkways.configDir");
+        return directory == null ? FabricLoader.getInstance().getConfigDir() : Path.of(directory);
     }
 
     ConfigBuilder(Path path) {
