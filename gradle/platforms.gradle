@@ -19,15 +19,26 @@ tasks.named("build") {
     platformMods.each { dependsOn ":${it.name}:build" }
 }
 
-// Shared code can name Minecraft classes. Only loader adapters may use loader APIs.
+// Keep Stonecutter isolated from the loader plugins. Only the changed game
+// mappings on 26.1.2 require preprocessing the shared sources.
+if (platformName == "neoforge2612") {
+    ext.mappedSources = new File(repositoryDir, "gradle/stonecutter/build/generated/${minecraft_version}")
+    ext.prepareMappedSources = gradle.includedBuild("folkways-sources").task(":${minecraft_version}:exportSources")
+}
+
 def boundaries = tasks.register("checkPlatformBoundaries") {
     group = "verification"
+    def loader = platformName.replaceAll(/[0-9]+$/, "")
+    def loaders = [neoforge: "net.neoforged.", forge: "net.minecraftforge.", fabric: "net.fabricmc."]
+    def other = loaders.findAll { key, value -> key != loader }.values()
     def forbidden = [
-        common: ["net.neoforged.", "net.minecraftforge.", "net.fabricmc."],
-        neoforge1211: ["net.minecraftforge.", "net.fabricmc."],
-        forge1201: ["net.neoforged.", "net.fabricmc."]
+        common: loaders.values(),
+        ("minecraft/${minecraft_version}"): loaders.values(),
+        ("loader/${loader}"): other,
+        (platformName): other
     ]
-    def sources = ["common", platformName].collectEntries { name ->
+    if (platformName == "neoforge2612") forbidden["minecraft/1.21.1"] = loaders.values()
+    def sources = forbidden.collectEntries { name, prefixes ->
         [(name): fileTree(new File(platformRoot, name)) { include "*/src/main/java/**/*.java", "*/src/test/java/**/*.java" }]
     }
     inputs.files(sources.values())

@@ -1,4 +1,4 @@
-// Both loaders ship the same modules and bundle the same interpreter.
+// All loaders ship the same modules and bundle the same interpreter.
 ["core", "vanilla", "airline", "assistant", "talk"].each { name ->
     include ":$name"
     project(":$name").projectDir = new File(platformDirectory, name)

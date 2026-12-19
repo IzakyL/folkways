@@ -19,11 +19,55 @@ java {
     withSourcesJar()
 }
 
-def sharedSources = new File(rootProject.platformRoot, "common/${project.name}/src")
+// All five modules compile the same business sources. Only 26.x needs remapped
+// names in the shared code and in the inherited 1.21.1 Minecraft adapters.
+def game = project.minecraft_version
+def loader = project.loaderName
+def mods = rootProject.platformRoot
+def mapped = game == "26.1.2"
+def base = mapped ? rootProject.mappedSources : mods
+def layers = [new File(base, "common")]
+if (mapped) {
+    layers.add(new File(base, "minecraft/1.21.1"))
+}
+layers.add(new File(mods, "minecraft/${game}"))
+layers.add(new File(base, "loader/${loader}"))
+layers.add(projectDir.parentFile)
+
+def roots = layers.collect { new File(it, "${project.name}/src") }
 sourceSets {
-    main.java.srcDir new File(sharedSources, "main/java")
-    test.java.srcDir new File(sharedSources, "test/java")
-    test.resources.srcDir new File(sharedSources, "test/resources")
+    main.java.setSrcDirs(roots.collect { new File(it, "main/java") })
+    test.java.setSrcDirs(roots.collect { new File(it, "test/java") })
+    test.resources.srcDir new File(mods, "common/${project.name}/src/test/resources")
+    ["minecraft/${game}", "loader/${loader}"].each { layer ->
+        def src = new File(mods, "${layer}/${project.name}/src")
+        main.resources.srcDir new File(src, "main/resources")
+        test.resources.srcDir new File(src, "test/resources")
+    }
+}
+
+// A replacement must explicitly name its source path. Undeclared duplicates
+// remain visible to javac and cannot silently shadow shared business logic.
+afterEvaluate {
+    def overrides = project.ext.has("platformOverrides") ? project.platformOverrides as Set : [] as Set
+    if (!overrides.isEmpty()) {
+        def candidates = roots.reverse().collect { new File(it, "main/java") }
+        def selected = overrides.collectEntries { path ->
+            def winner = candidates.collect { new File(it, path) }.find { it.isFile() }
+            if (!winner || !winner.toPath().startsWith(mods.toPath())) {
+                throw new GradleException("Missing platform implementation: ${path}")
+            }
+            [(path.toString()): winner]
+        }
+        sourceSets.main.java.exclude { entry ->
+            def winner = selected[entry.path]
+            winner != null && entry.file != winner
+        }
+    }
+}
+if (mapped) {
+    tasks.withType(JavaCompile).configureEach { dependsOn rootProject.prepareMappedSources }
+    tasks.named("sourcesJar") { dependsOn rootProject.prepareMappedSources }
 }
 
 tasks.named("jar", Jar) {
