@@ -146,6 +146,11 @@ from = "chiselsandbits"
 entry = "META-INF/jars/saecularia-caudices-fabric-1.0.23.jar"
 target = []
 
+[mods.valkyrienskies]
+url = "https://cdn.modrinth.com/data/V5ujR2yw/versions/qJr3y5vI/valkyrienskies-120-2.4.11.jar"
+sha512 = "2d6327dbdd721a5ec75e82ce2c5338c9cf926cee63761ac30f8797fbe51070b6d029f740b61bc7fbe534446011c64bb2b1e1299f46bcee9a4cb18deba7cf313c"
+target = []
+
 [profile.rts.mods]
 folkways_vanilla = { target = ["server", "client"] }
 
@@ -205,3 +210,6 @@ toms_storage = { target = ["server", "client"] }
 
 [profile.carving.mods]
 chiselsandbits = { target = ["server", "client"] }
+
+[profile.vs2.mods]
+valkyrienskies = { target = ["client", "server"] }
