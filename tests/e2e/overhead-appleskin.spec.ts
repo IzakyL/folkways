@@ -1,3 +1,5 @@
+import { java } from "../platforms/java";
+import { hud } from "../platforms/overlays";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, media, screen, tick } from "@izakyl/blockwright-minecraft";
 import { mkdirSync } from "node:fs";
@@ -18,10 +20,7 @@ type Drawn = { appleskin: boolean; food: number; layers: Record<string, number> 
 const DRAWN_LAYERS = defineTask<void, Drawn>({
   name: "folkways.overhead-appleskin.layers", side: "client",
   source: javaTask({ imports: [
-    "net.neoforged.neoforge.common.NeoForge",
-    "net.neoforged.neoforge.client.event.RenderGuiLayerEvent",
-    "net.neoforged.neoforge.client.gui.VanillaGuiLayers",
-    "net.neoforged.fml.ModList",
+    ...hud.imports, java.modList,
     "java.util.concurrent.ConcurrentHashMap",
     "java.util.concurrent.atomic.AtomicInteger",
   ], body: `
@@ -31,18 +30,13 @@ var counts = (Map<String, AtomicInteger>) props.get("folkways.overhead-appleskin
 if (counts == null) {
   var fresh = new ConcurrentHashMap<String, AtomicInteger>();
   props.put("folkways.overhead-appleskin.counts", fresh);
-  NeoForge.EVENT_BUS.addListener((RenderGuiLayerEvent.Post event) -> {
-    var name = event.getName();
-    if (name.getNamespace().equals("appleskin") || name.equals(VanillaGuiLayers.FOOD_LEVEL)) {
-      fresh.computeIfAbsent(name.toString(), key -> new AtomicInteger()).incrementAndGet();
-    }
-  });
+  ${hud.listen}
   counts = fresh;
 }
 var seen = new LinkedHashMap<String, Object>();
 counts.forEach((name, count) -> seen.put(name, count.getAndSet(0)));
 return Map.of("appleskin", ModList.get().isLoaded("appleskin"),
-  "food", seen.getOrDefault(VanillaGuiLayers.FOOD_LEVEL.toString(), 0), "layers", seen);
+  "food", seen.getOrDefault(${hud.food}.toString(), 0), "layers", seen);
 ` }),
 });
 

@@ -1,3 +1,4 @@
+import { bodyStateNbt, bodyStatePath } from "../platforms/items";
 import { expect, test } from "@playwright/test";
 import { reflect, tick, world } from "@izakyl/blockwright-minecraft";
 import {
@@ -288,7 +289,7 @@ async function countInChest(server: any, chest: Vec, itemId: string) {
 
 async function emptyPacks(server: any) {
   await tryCommand(server, `execute as @e[type=folkways_vanilla:resident] run data merge entity @s `
-    + `{"neoforge:attachments":{"folkways_core:body_state":{Pack:{Items:[]}}}}`);
+    + `{${bodyStateNbt("Pack:{Items:[]}")}}`);
   await tick.sprint(server, 5);
 }
 
@@ -422,7 +423,7 @@ async function readResidentPerks(server: any) {
   const out: any[] = [];
   for (const resident of listed.entities) {
     const perks = await world
-      .entity(server, { uuid: resident.uuid }, { nbtPath: "neoforge:attachments.folkways_core:body_state.Perks" })
+      .entity(server, { uuid: resident.uuid }, { nbtPath: `${bodyStatePath()}.Perks` })
       .then((r) => r?.nbt).catch((e: any) => String(e).slice(0, 120));
     const slots = await reflect.invoke(server, {
       target: { kind: "entity", uuid: resident.uuid },

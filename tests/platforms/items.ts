@@ -1,0 +1,50 @@
+import { isForge } from "../shared/harness/platform";
+
+// The Java task owns the stack and level. Keep all component and registry APIs here.
+const CUSTOM_NAME = "net.minecraft.core.component.DataComponents.CUSTOM_NAME";
+
+export function setCustomName(stack: string, component: string) {
+  return isForge() ? `${stack}.setHoverName(${component})` : `${stack}.set(${CUSTOM_NAME}, ${component})`;
+}
+
+export function customName(stack: string) {
+  return isForge() ? `(${stack}.hasCustomHoverName() ? ${stack}.getHoverName() : null)` : `${stack}.get(${CUSTOM_NAME})`;
+}
+
+export function saveItem(stack: string) {
+  return isForge() ? `${stack}.save(new net.minecraft.nbt.CompoundTag())` : `${stack}.save(level.registryAccess())`;
+}
+
+export function parseItem(tag: string) {
+  return isForge() ? `net.minecraft.world.item.ItemStack.of(${tag})`
+    : `net.minecraft.world.item.ItemStack.parseOptional(level.registryAccess(), ${tag})`;
+}
+
+// SNBT fragments omit outer braces so callers can supply sibling fields such as Slot.
+export function stackNbt(item: string, count: number) {
+  return `id:"${item}",` + (isForge() ? `Count:${count}b` : `count:${count}`);
+}
+
+export function stackCount(stack: { count?: number; Count?: number }) {
+  return stack.Count ?? stack.count ?? 1;
+}
+
+function bodyKeys() {
+  return isForge() ? ["ForgeCaps", "folkways_core:resident", "State"] : ["neoforge:attachments", "folkways_core:body_state"];
+}
+
+export function bodyStateNbt(fields: string) {
+  return bodyKeys().reduceRight((value, key) => `"${key}":{${value}}`, fields);
+}
+
+export function bodyStatePath(quoted = false) {
+  return bodyKeys().map(key => quoted ? `"${key}"` : key).join(".");
+}
+
+export function bodyState(entityNbt: unknown) {
+  return bodyKeys().reduce((value: any, key) => value?.[key], entityNbt as any);
+}
+
+export function persistentData() {
+  return isForge() ? "ForgeData" : "NeoForgeData";
+}

@@ -1,3 +1,4 @@
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { chat, defineTask, input, javaTask, player, screen, tick, type MinecraftClient } from "@izakyl/blockwright-minecraft";
 import { ancestorsOf, clickElement, panelElements, type Element } from "../ldlib2";
@@ -14,13 +15,14 @@ const SETUP = defineTask<Record<string, never>, boolean>({
   source: javaTask({ imports: [
     "io.github.izakyl.folkways.core.colony.charter.Charters",
     "io.github.izakyl.folkways.core.colony.charter.CurrentColony",
-    "io.github.izakyl.folkways.core.front.engine.registry.FolkwaysItems",
+    "net.minecraft.core.registries.BuiltInRegistries", "net.minecraft.resources.ResourceLocation",
     "net.minecraft.world.item.ItemStack", "net.minecraft.world.InteractionHand",
   ], body: `
-var player = ctx.server().getPlayerList().getPlayers().getFirst();
+var player = ctx.server().getPlayerList().getPlayers().get(0);
 var colony = Charters.found(player, "侧栏回归测试的殖民地");
 CurrentColony.choose(player, colony);
-player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(FolkwaysItems.COLONY_BOOK.get()));
+var book = BuiltInRegistries.ITEM.get(ResourceLocation.tryParse("folkways_core:colony_book"));
+player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(book));
 return true;
 ` }),
 });
@@ -28,7 +30,7 @@ return true;
 const ENABLED = defineTask<Record<string, never>, boolean>({
   name: "folkways.debug.enabled", side: "server",
   source: javaTask({ imports: ["io.github.izakyl.folkways.core.front.engine.colony.LaborDebug"], body: `
-return LaborDebug.enabled(ctx.server().getPlayerList().getPlayers().getFirst());
+return LaborDebug.enabled(ctx.server().getPlayerList().getPlayers().get(0));
 ` }),
 });
 
@@ -37,12 +39,12 @@ const INCIDENT = defineTask<{ count: number; key: string; other: boolean }, bool
   source: javaTask({ imports: [
     "io.github.izakyl.folkways.core.front.api.ui.Pages",
     "io.github.izakyl.folkways.core.work.internal.LaborIncident",
-    "net.neoforged.neoforge.common.NeoForge", "net.minecraft.network.chat.Component",
+    "net.minecraft.network.chat.Component",
   ], body: `
-var p=ctx.server().getPlayerList().getPlayers().getFirst();
+var p=ctx.server().getPlayerList().getPlayers().get(0);
 var colony=Pages.colonyOf(p).orElseThrow().id();
 if(((Boolean)ctx.arg("other")).booleanValue())colony=UUID.randomUUID();
-for(int i=0;i<((Number)ctx.arg("count")).intValue();i++)NeoForge.EVENT_BUS.post(new LaborIncident(colony,
+for(int i=0;i<((Number)ctx.arg("count")).intValue();i++)${java.eventBus}.post(new LaborIncident(colony,
  p.serverLevel().dimension(),(String)ctx.arg("key"),Component.translatable("folkways.debug.incident.refused",
  Component.literal((String)ctx.arg("key")))));
 return true;
@@ -56,11 +58,11 @@ const CLEAR_QUEUED = defineTask<Record<string, never>, boolean>({
     "io.github.izakyl.folkways.core.front.api.ui.Pages",
     "io.github.izakyl.folkways.core.front.engine.colony.LaborDebug",
     "io.github.izakyl.folkways.core.work.internal.LaborIncident",
-    "net.neoforged.neoforge.common.NeoForge", "net.minecraft.network.chat.Component",
+    "net.minecraft.network.chat.Component",
   ], body: `
-var p=ctx.server().getPlayerList().getPlayers().getFirst();
+var p=ctx.server().getPlayerList().getPlayers().get(0);
 LaborDebug.set(p,true);
-for(int i=0;i<2;i++)NeoForge.EVENT_BUS.post(new LaborIncident(Pages.colonyOf(p).orElseThrow().id(),
+for(int i=0;i<2;i++)${java.eventBus}.post(new LaborIncident(Pages.colonyOf(p).orElseThrow().id(),
  p.serverLevel().dimension(),"discard-probe",Component.literal("discard-probe")));
 LaborDebug.set(p,false);return !LaborDebug.enabled(p);
 ` }),
@@ -76,7 +78,7 @@ const SAMPLE = defineTask<Record<string, never>, boolean>({
     "io.github.izakyl.folkways.core.runtime.LaborSnapshot",
     "io.github.izakyl.folkways.core.work.api.NodeState", "net.minecraft.server.level.ServerPlayer",
   ], body: `
-var p=ctx.server().getPlayerList().getPlayers().getFirst();
+var p=ctx.server().getPlayerList().getPlayers().get(0);
 var census=new LaborCensus(100,Map.of(NodeState.READY,5),5,Map.of("PACK_BUSY",3),Map.of("minecraft:wheat",8L),Map.of("idle",2,"working",1));
 var snapshot=new LaborSnapshot(census,0,12,2,Map.of("NO_ROOM",1),
  List.of("PACK_BUSY/folkways_vanilla:haul/TransferNode@test"),List.of());

@@ -28,7 +28,7 @@ if(Boolean.TRUE.equals(ctx.arg("reload")))ColonyFront.forget(id);
 var front=ColonyFront.of(ColonyRegistry.get((MinecraftServer)ctx.server()).find(id).orElseThrow().works());
 var result=new LinkedHashMap<String,Object>();
 for(var name:List.of("building","farming","crafting")) {
- var held=front.settings(ResourceLocation.fromNamespaceAndPath(name.equals("building") ? "folkways_core" : "folkways_vanilla",name));
+ var held=front.settings(ResourceLocation.tryBuild(name.equals("building") ? "folkways_core" : "folkways_vanilla",name));
  result.put(name,held.valueOf("tool").isPresent());
  if(!name.equals("crafting"))result.put(name+"Rules",held.entries("tool").size());
 }

@@ -17,7 +17,7 @@ const POOL = defineTask<void, string>({
   source: javaTask({ imports: [
     "io.github.izakyl.folkways.core.colony.api.Colonies",
     "io.github.izakyl.folkways.vanilla.person.look.LookPool",
-  ], body: `return LookPool.of(Colonies.all(ctx.server()).getFirst()).save().toString();` }),
+  ], body: `return LookPool.of(Colonies.all(ctx.server()).get(0)).save().toString();` }),
 });
 const FIRST_LOOK = defineTask<void, string>({
   name: "folkways.picker-dialogs.first-look", side: "client",
@@ -63,7 +63,7 @@ const DROP_ON_CARD = defineTask<{ item: string }, boolean>({
     "net.minecraft.resources.ResourceLocation",
     "net.minecraft.world.item.ItemStack",
   ], body: `
-var stack=new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(Args.of(ctx).string("item"))));
+var stack=new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(Args.of(ctx).string("item"))));
 var target=ItemDrops.shown(ModularUI.of(Minecraft.getInstance().screen)).stream()
  .filter(one->"${ORDER_ITEM}".equals(one.element().getId())).findFirst().orElseThrow();
 if(!target.drop().accepts(stack))return false;
@@ -82,10 +82,10 @@ const ORDER_SELECTION = defineTask<{ x: number; y: number; z: number }, string[]
     "io.github.izakyl.folkways.core.item.api.Goods",
     "net.minecraft.core.registries.BuiltInRegistries",
   ], body: `
-var colony=Colonies.all(ctx.server()).getFirst();
+var colony=Colonies.all(ctx.server()).get(0);
 var args=Args.of(ctx);
 var cell=new BlockPos(((Number)args.value("x")).intValue(),((Number)args.value("y")).intValue(),((Number)args.value("z")).intValue());
-var player=ctx.server().getPlayerList().getPlayers().getFirst();
+var player=ctx.server().getPlayerList().getPlayers().get(0);
 var settings=ColonySettings.ofParameters(HeldFacilities.at(player.serverLevel(),colony,cell).orElseThrow().parameters());
 return settings.items("item").map(Goods::members).orElse(Set.of()).stream()
  .map(item->BuiltInRegistries.ITEM.getKey(item).toString()).toList();

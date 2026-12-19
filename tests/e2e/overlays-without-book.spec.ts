@@ -51,7 +51,7 @@ const ZONE = defineTask<{ player: string }, string>({
 var player = ctx.server().getPlayerList().getPlayerByName(Args.of(ctx).string("player"));
 var colony = CurrentColony.of(player).orElseThrow();
 var at = player.blockPosition().below();
-return ZoneDrafts.zone(player.serverLevel(), colony, ResourceLocation.parse("folkways_vanilla:farm"), at.offset(2, 0, 2),
+return ZoneDrafts.zone(player.serverLevel(), colony, ResourceLocation.tryParse("folkways_vanilla:farm"), at.offset(2, 0, 2),
   at.offset(5, 0, 5), ColonySettings.empty()).orElseThrow().id().toString();
 ` }),
 });

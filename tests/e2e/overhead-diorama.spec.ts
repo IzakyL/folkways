@@ -1,3 +1,4 @@
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, media, screen, tick } from "@izakyl/blockwright-minecraft";
 import { mkdirSync } from "node:fs";
@@ -19,7 +20,7 @@ const ZOOM_OUT = defineTask<{ notches: number }, Lens>({
   name: "folkways.overhead-diorama.zoom", side: "client",
   source: javaTask({ imports: [
     "net.minecraft.client.Minecraft",
-    "net.neoforged.fml.ModList",
+    java.modList,
     "io.github.izakyl.folkways.core.front.client.Overhead",
   ], body: `
 var minecraft = Minecraft.getInstance();

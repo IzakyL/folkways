@@ -131,7 +131,7 @@ var colony = Colonies.of(level.getServer(), UUID.fromString(args.string("colony"
 var bodies = colony.residents().stream().sorted(Comparator.comparing(resident -> resident.id().toString()))
   .map(resident -> (Body)level.getEntity(resident.id())).toList();
 var commands = ResidentCommands.of(colony);
-var body = bodies.getFirst();
+var body = bodies.get(0);
 int x = Integer.parseInt(args.string("x")), y = Integer.parseInt(args.string("y")), z = Integer.parseInt(args.string("z"));
 String groupId = args.string("group");
 switch (args.string("op")) {
@@ -166,8 +166,8 @@ var result = new LinkedHashMap<String, Object>();
 result.put("phase", group == null ? "NONE" : group.phase().name());
 result.put("members", group == null ? 0 : group.members().size());
 result.put("active", bodies.stream().filter(body -> commands.current(body.id()).isPresent()).count());
-result.put("actor", commands.current(bodies.getFirst().id()).map(order -> order.status().name()).orElse("NONE"));
-result.put("actorX", bodies.getFirst().mob().getX()); result.put("actorZ", bodies.getFirst().mob().getZ());
+result.put("actor", commands.current(bodies.get(0).id()).map(order -> order.status().name()).orElse("NONE"));
+result.put("actorX", bodies.get(0).mob().getX()); result.put("actorZ", bodies.get(0).mob().getZ());
 result.put("ingots", bodies.stream().map(body -> body.pack().count(Items.IRON_INGOT)).toList());
 result.put("axes", bodies.stream().map(body -> body.pack().count(Items.IRON_AXE)).toList());
 result.put("toolState", bodies.stream().flatMap(body -> body.pack().contents().stream())

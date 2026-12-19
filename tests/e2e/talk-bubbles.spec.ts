@@ -98,9 +98,11 @@ test("resident conversations render alternating localized speech bubbles", async
 });
 
 const AI_ENABLE = defineTask<{ enabled: boolean }, boolean>({ name: "folkways.talk.e2e.ai-enabled", side: "client",
-  source: javaTask({ imports: ["io.github.izakyl.folkways.talk.TalkConfig", "net.neoforged.neoforge.common.ModConfigSpec"], body: `
+  source: javaTask({ imports: ["io.github.izakyl.folkways.talk.TalkConfig"], body: `
 var field = TalkConfig.class.getDeclaredField("AI"); field.setAccessible(true);
-((ModConfigSpec.BooleanValue)field.get(null)).set(Args.of(ctx).flag("enabled", true)); return TalkConfig.ai();
+var value = field.get(null);
+value.getClass().getMethod("set", Object.class).invoke(value, Args.of(ctx).flag("enabled", true));
+return TalkConfig.ai();
 ` }) });
 
 test("AI conversations use generated bubbles and fall back safely", async ({}, testInfo) => {

@@ -34,7 +34,7 @@ var unusable = (ItemPort) Proxy.newProxyInstance(ItemPort.class.getClassLoader()
         }
         return method.invoke(original, values);
     });
-Ports.registerItem(ResourceLocation.fromNamespaceAndPath("folkways_core", "e2e_unusable"),
+Ports.registerItem(ResourceLocation.tryBuild("folkways_core", "e2e_unusable"),
     Ports.SPECIFIC + 1, (world, at) -> world == level && at.equals(pos)
         ? Optional.of(unusable) : Optional.empty());
 return true;

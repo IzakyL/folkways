@@ -1,3 +1,4 @@
+import { persistentData } from "../platforms/items";
 import { expect, test } from "@playwright/test";
 import {
   commandPos,
@@ -355,7 +356,7 @@ test("a real Create train, assembled on real track, between two named stations",
 
     const boardingPosition = (await carriagePos())!;
     const destination = await tryCommand(server,
-      `data get entity ${passengerUuid} NeoForgeData."folkways_core:ride_destination"`);
+      `data get entity ${passengerUuid} ${persistentData()}."folkways_core:ride_destination"`);
     expect(Math.hypot(boardingPosition.x - posBeforeDeparture.x, boardingPosition.z - posBeforeDeparture.z),
       "the builder passenger must board at Alpha's outbound or return stop").toBeLessThan(ALPHA_STOP_RADIUS);
     expect(destination.output?.[0], "the builder passenger's destination must be Beta").toContain(`"${STATION_B}"`);

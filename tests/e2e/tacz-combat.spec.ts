@@ -69,14 +69,14 @@ var colony=Colonies.mint(server);var ids=new ArrayList<String>();
 var maid=MaidLooks.entries().keySet().stream().sorted().findFirst().orElseThrow();
 for(int n=0;n<3;n++){
  var body=PersonBody.RESIDENT.get().create(level);body.moveTo(origin.getX()+.5,origin.getY(),origin.getZ()+n*3+.5);
- var look=n==0?ResourceLocation.parse("folkways_vanilla:steve_wide"):
-  n==1?ResourceLocation.parse("folkways_vanilla:model/default_boy/blue"):maid;
+ var look=n==0?ResourceLocation.tryParse("folkways_vanilla:steve_wide"):
+  n==1?ResourceLocation.tryParse("folkways_vanilla:model/default_boy/blue"):maid;
  body.setLookId(ResourceKey.create(ResidentLooks.REGISTRY,look));
  level.addFreshEntity(body);colony.hold(PersonContent.ID,Claimed.Entity.of(body)).orElseThrow();body.joinColony(colony.id());
  ItemStack actual=new ItemStack(ModItems.MODERN_KINETIC_GUN.get());IGun gun=(IGun)actual.getItem();
- gun.setGunId(actual,ResourceLocation.parse("tacz:m1911"));gun.setFireMode(actual,FireMode.SEMI);
+ gun.setGunId(actual,ResourceLocation.tryParse("tacz:m1911"));gun.setFireMode(actual,FireMode.SEMI);
  gun.setCurrentAmmoCount(actual,6);gun.setBulletInBarrel(actual,true);body.pack().insert(actual);
- ItemStack ammo=new ItemStack(ModItems.AMMO.get(),64);((IAmmo)ammo.getItem()).setAmmoId(ammo,ResourceLocation.parse("tacz:45acp"));body.pack().insert(ammo);
+ ItemStack ammo=new ItemStack(ModItems.AMMO.get(),64);((IAmmo)ammo.getItem()).setAmmoId(ammo,ResourceLocation.tryParse("tacz:45acp"));body.pack().insert(ammo);
  var profiles=LoadoutProfiles.of(colony);var profile=profiles.create("TACZ sentry "+n);
  profiles.add(profile.id(),LoadoutProfile.Entry.weapon(Loadouts.using(actual).orElseThrow().profileWeapon(actual)));
  profiles.assign(List.of(body.id()),Optional.of(profile.id()));

@@ -53,7 +53,7 @@ async function serviceTally(server: any, registry: string): Promise<number> {
 async function serviceOf(server: any, registry: string, domain: string) {
   const id = await reflect.invoke(server, {
     target: { kind: "static", className: "net.minecraft.resources.ResourceLocation" },
-    method: "parse", args: [domain], argTypes: ["java.lang.String"],
+    method: "tryParse", args: [domain], argTypes: ["java.lang.String"],
     returnHandle: true, limits: { maxDepth: 1, maxNodes: 8 },
   });
   const type = await reflect.invoke(server, {

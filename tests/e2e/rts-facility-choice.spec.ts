@@ -171,7 +171,7 @@ const SET_UP_GEARBOX = defineTask<Vec & { colony: string }, boolean>({
       "net.minecraft.world.level.block.state.properties.AttachFace"],
     body: SCENE + `
 level.setBlockAndUpdate(lever, Blocks.LEVER.defaultBlockState().setValue(LeverBlock.FACE, AttachFace.FLOOR));
-var shift = ResourceLocation.parse("folkways_core:e2e_choice_shift");
+var shift = ResourceLocation.tryParse("folkways_core:e2e_choice_shift");
 Routines.register(new Routine() {
   public ResourceLocation id() { return shift; }
 

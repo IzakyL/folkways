@@ -1,3 +1,4 @@
+import { bodyStateNbt, stackNbt } from "../platforms/items";
 import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { tick, world } from "@izakyl/blockwright-minecraft";
@@ -65,11 +66,11 @@ for (const stage of twins()) test(stage.title("a resident eats out of his own pa
     // Bread hauled out of a pack into the member food chest is not bread eaten.
     const held = [stage.at(founding.foodChest)];
 
+    const ration = stackNbt(FOOD_ITEM, RATION);
     await tryCommand(
       server,
       `execute as @e[type=${RESIDENT_TYPE}] run data merge entity @s `
-      + `{"neoforge:attachments":{"folkways_core:body_state":{Pack:{Items:[`
-      + `{Slot:0b,Stack:{id:"${FOOD_ITEM}",count:${RATION}}}]}}}}`,
+      + `{${bodyStateNbt(`Pack:{Items:[{Slot:0b,Stack:{${ration}}}]}`)}}`,
     );
 
     evidence.worn = await wearResidents(server, founding.evidence.colonyId, {
