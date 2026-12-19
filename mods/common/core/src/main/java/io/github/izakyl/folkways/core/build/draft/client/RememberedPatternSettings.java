@@ -1,7 +1,6 @@
 package io.github.izakyl.folkways.core.build.draft.client;
 
 import io.github.izakyl.folkways.core.base.GameRuntime;
-import com.lowdragmc.lowdraglib2.LDLib2;
 import io.github.izakyl.folkways.core.FolkwaysClientConfig;
 import java.io.IOException;
 import java.io.InputStream;
@@ -48,7 +47,7 @@ final class RememberedPatternSettings {
     }
 
     private static boolean enabled() {
-        return LDLib2.isRemote() && FolkwaysClientConfig.rememberDrawingSettings();
+        return FolkwaysClientConfig.rememberDrawingSettings();
     }
 
     private static Properties read() {

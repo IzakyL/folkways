@@ -1,9 +1,9 @@
 package io.github.izakyl.folkways.core.front.engine.authority;
 
-import com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerMenu;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
+import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyGround;
 import io.github.izakyl.folkways.core.front.engine.colony.Residents;
 import java.util.Optional;
@@ -16,11 +16,6 @@ import net.minecraft.server.level.ServerPlayer;
 // A player acting for a colony they keep. Whatever names the colony (an open panel, a block it holds, the colony the
 // player has chosen), the player must be among its keepers, or there is no authority at all.
 public final class ColonyAuthority {
-
-    public interface Panel {
-
-        Optional<UUID> colonyId();
-    }
 
     private final Colony colony;
     private final Optional<AtBlock> at;
@@ -40,7 +35,7 @@ public final class ColonyAuthority {
     private static Optional<ColonyAuthority> byContext(ServerPlayer player, Optional<AtBlock> at) {
         ServerLevel level = player.serverLevel();
         MinecraftServer server = level.getServer();
-        Optional<UUID> panel = openPanelColony(player);
+        Optional<UUID> panel = PanelSession.colonyOf(player);
         if (panel.isPresent()) {
             return ColonyGround.of(server, panel.get())
                 .filter(colony -> kept(player, colony))
@@ -87,11 +82,5 @@ public final class ColonyAuthority {
 
     private static boolean kept(ServerPlayer player, Colony colony) {
         return Charters.member(player.getServer(), colony, player.getUUID());
-    }
-
-    private static Optional<UUID> openPanelColony(ServerPlayer player) {
-        return player.containerMenu instanceof ModularUIContainerMenu menu
-            && menu.uiHolder instanceof Panel panel
-            ? panel.colonyId() : Optional.empty();
     }
 }

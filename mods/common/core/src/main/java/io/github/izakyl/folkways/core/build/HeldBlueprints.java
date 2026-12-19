@@ -8,6 +8,7 @@ import io.github.izakyl.folkways.core.build.draft.client.LocalPatterns;
 import io.github.izakyl.folkways.core.front.api.Books;
 import io.github.izakyl.folkways.core.front.api.Category;
 import io.github.izakyl.folkways.core.front.api.Ghost;
+import io.github.izakyl.folkways.core.front.api.ui.PanelClient;
 import io.github.izakyl.folkways.core.front.api.ui.Placing;
 import io.github.izakyl.folkways.core.front.client.SelectorWindow;
 import io.github.izakyl.folkways.core.library.FileNames;
@@ -44,12 +45,7 @@ public final class HeldBlueprints {
     }
 
     public static void install() {
-        BlueprintsPage.install(HeldBlueprints::shelf, entry -> take(entry, () -> {
-            Player player = Minecraft.getInstance().player;
-            if (player != null) {
-                player.closeContainer();
-            }
-        }));
+        BlueprintsPage.install(HeldBlueprints::shelf, entry -> take(entry, PanelClient::close));
         Placing.shelve(new Placing.Shelf("folkways.tab.blueprints", PlatformIds.vanilla("map"),
             HeldBlueprints::pick).in(Category.CONSTRUCTION));
     }

@@ -1,6 +1,5 @@
 package io.github.izakyl.folkways.core.front.ui.screen;
 
-import com.lowdragmc.lowdraglib2.LDLib2;
 import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
 import com.lowdragmc.lowdraglib2.gui.texture.IGuiTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -120,9 +119,7 @@ public final class Window implements Pane {
         // On the way down to whatever was pressed: a press that opens another window must find this one
         // already raised, or the new window opens underneath it.
         frame.addEventListener(UIEvents.MOUSE_DOWN, event -> raise(), true);
-        if (LDLib2.isRemote()) {
-            draggable();
-        }
+        draggable();
     }
 
     public static Window of(String id, Component title, float x, float y, float width, float height,
@@ -147,10 +144,8 @@ public final class Window implements Pane {
 
     @Override
     public void offsetCloseTooltip() {
-        if (LDLib2.isRemote()) {
-            IconTooltips.install(closeButton,
-                Component.translatable("folkways.ui.close"));
-        }
+        IconTooltips.install(closeButton,
+            Component.translatable("folkways.ui.close"));
     }
 
     @Override
@@ -158,9 +153,7 @@ public final class Window implements Pane {
         dressedPlate = background;
         frame.addClass(styleClass);
         frame.style(style -> style.background(overlapping ? plateTexture(1.0F) : background));
-        if (LDLib2.isRemote()) {
-            frame.addLocalStylesheet(StylesheetManager.INSTANCE.getStylesheetSafe(stylesheet));
-        }
+        frame.addLocalStylesheet(StylesheetManager.INSTANCE.getStylesheetSafe(stylesheet));
     }
 
     /** How tall a compact window's title bar is, and its close button. */
@@ -191,8 +184,8 @@ public final class Window implements Pane {
      * that bright ground washes out its words.
      */
     public static float plateOpacity() {
-        return LDLib2.isRemote() ? Math.max(PLATE_FLOOR, Minecraft.getInstance().options
-            .getBackgroundOpacity(PLATE_OPACITY)) : PLATE_OPACITY;
+        return Math.max(PLATE_FLOOR, Minecraft.getInstance().options
+            .getBackgroundOpacity(PLATE_OPACITY));
     }
 
     private static IGuiTexture plateTexture(float opacity) {
@@ -370,12 +363,10 @@ public final class Window implements Pane {
             return;
         }
         open = true;
-        if (LDLib2.isRemote()) {
-            WindowGeometry.Box remembered = WindowGeometry.of(id, byDefault);
-            centring = remembered == byDefault;
-            automaticPosition = centring;
-            apply(remembered);
-        }
+        WindowGeometry.Box remembered = WindowGeometry.of(id, byDefault);
+        centring = remembered == byDefault;
+        automaticPosition = centring;
+        apply(remembered);
         frame.setDisplay(true);
         settle();
         raise();
@@ -395,11 +386,9 @@ public final class Window implements Pane {
         }
         open = false;
         frame.setDisplay(false);
-        if (LDLib2.isRemote()) {
-            WindowGeometry.flush();
-        }
+        WindowGeometry.flush();
         onClose.run();
-        if (LDLib2.isRemote() && frame.getParent() != null) {
+        if (frame.getParent() != null) {
             Desk.windowClosed(frame.getParent());
         }
     }
@@ -413,7 +402,7 @@ public final class Window implements Pane {
         order = raising++;
         int drawn = order;
         frame.style(style -> style.zIndex(drawn));
-        if (LDLib2.isRemote() && frame.getParent() != null) {
+        if (frame.getParent() != null) {
             Desk.raiseLaunchers(frame.getParent());
             Desk.refreshPlates(frame.getParent());
         }
@@ -454,7 +443,6 @@ public final class Window implements Pane {
     @Override
     public void onDismiss(Runnable both) {
         dismissed = both;
-        closeButton.setOnServerClick(event -> both.run());
     }
 
     public UIElement frame() {

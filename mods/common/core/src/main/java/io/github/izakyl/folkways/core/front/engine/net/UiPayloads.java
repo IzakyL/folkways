@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.front.engine.net;
 
 import io.github.izakyl.folkways.core.base.Packets;
 import io.github.izakyl.folkways.core.base.net.PlayChannel;
+import io.github.izakyl.folkways.core.front.api.ui.PanelMessages;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
 import io.github.izakyl.folkways.core.front.client.ColonyDebugState;
 import io.github.izakyl.folkways.core.front.client.ColonyHighlightState;
@@ -21,6 +22,7 @@ public final class UiPayloads {
     }
 
     public static void register(PlayChannel channel) {
+        PanelMessages.register(channel);
         channel.toServer(RequestColonyOverviewPacket.TYPE, RequestColonyOverviewPacket.STREAM_CODEC,
             (packet, player) -> ColonyAuthority.forColony(player, packet.colonyId()).map(ColonyAuthority::colony)
                 .ifPresent(colony -> Packets.sendToPlayer(player,

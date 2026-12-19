@@ -1,3 +1,4 @@
+import { ELEMENTA } from "../../platforms/ui";
 import { waitForElement, type Element, type ElementSelector, type PanelHolder, panelElements, aimPoint, LDLIB2_SYMBOLS, type Box } from "../../ldlib2";
 import {
   attempt,
@@ -106,7 +107,7 @@ const MINECRAFT_SCREEN: reflect.SymbolDeclaration[] = [
 
 export const PANEL_ROUTES: Record<PanelHolder, reflect.SymbolDeclaration[]> = {
   screen: [...MINECRAFT_SCREEN, ...["screen.modularUI", "modularUI.ui", "ui.rootElement"].map(symbol)],
-  container: [...MINECRAFT_SCREEN, ...["screen.menu", "menu.modularUI", "modularUI.ui", "ui.rootElement"].map(symbol)],
+  container: ELEMENTA ? [] : [...MINECRAFT_SCREEN, ...["screen.menu", "menu.modularUI", "modularUI.ui", "ui.rootElement"].map(symbol)],
 };
 
 export function contentBox(element: Element): Box {

@@ -104,7 +104,8 @@ public final class WorkDefaultsPage implements Draw {
             }
             int[] standings = new int[trades.size()];
             for (int index = 0; index < standings.length; index++) {
-                standings[index] = tag.getInt(trades.get(index).toString());
+                String key = trades.get(index).toString();
+                standings[index] = tag.getInt(key);
                 PriorityCells.show(labels[index], standings[index]);
             }
             for (int run = 0; run < groups.length; run++) {

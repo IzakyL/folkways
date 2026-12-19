@@ -151,7 +151,11 @@ public final class ColonyHighlightState {
         pingUntilMs = Util.getMillis() + PING_WINDOW_MS;
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.screen != null && minecraft.player != null) {
-            minecraft.player.closeContainer();
+            if (minecraft.screen instanceof PanelScreenView) {
+                minecraft.setScreen(null);
+            } else {
+                minecraft.player.closeContainer();
+            }
         }
         Overhead.lookAt(Vec3.atCenterOf(pos));
     }

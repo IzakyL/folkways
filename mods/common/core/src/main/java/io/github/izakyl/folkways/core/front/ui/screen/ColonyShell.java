@@ -1,7 +1,5 @@
 package io.github.izakyl.folkways.core.front.ui.screen;
 
-import com.lowdragmc.lowdraglib2.gui.factory.PlayerUIMenuType;
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UI;
@@ -11,16 +9,16 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
 import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
 import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
-import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.card.client.CardView;
 import io.github.izakyl.folkways.core.front.api.ui.Draw;
 import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
+import io.github.izakyl.folkways.core.front.api.ui.PanelClient;
+import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.front.api.ui.Windows;
-import io.github.izakyl.folkways.core.front.engine.authority.ColonyAuthority;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
 import io.github.izakyl.folkways.core.front.ui.UiRegistrations;
@@ -30,7 +28,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.WeakHashMap;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -39,14 +36,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import org.appliedenergistics.yoga.YogaJustify;
 
-public final class ColonyShell
-    implements FolkwaysUI, PlayerUIMenuType.PlayerUIHolder, ColonyAuthority.Panel {
-
-    public static final ResourceLocation ID =
-        PlatformIds.of(FolkwaysCoreMod.MOD_ID, "colony");
-    private static final Map<Player, ResourceLocation> REQUESTED_PAGE = new WeakHashMap<>();
-    private static final Map<Player, UUID> REQUESTED_FOCUS = new WeakHashMap<>();
-
+public final class ColonyShell {
     private static final int PANEL_WIDTH = 500;
     private static final int PANEL_HEIGHT = 310;
 
@@ -66,24 +56,23 @@ public final class ColonyShell
     static final int CARD_WIDTH = 340;
     static final int CARD_HEIGHT = 320;
 
-    private final Optional<UUID> colonyId;
-    private final Optional<ResourceLocation> initialPage;
-    private ColonyShell(Player player) {
-        colonyId = CurrentColony.id(player);
-        initialPage = Optional.ofNullable(REQUESTED_PAGE.remove(player));
-    }
-
-    public static void register() {
-        PlayerUIMenuType.register(ID, ColonyShell::new);
-    }
-
-    @Override
-    public Optional<UUID> colonyId() {
-        return colonyId;
+    private ColonyShell() {
     }
 
     public static void open(ServerPlayer player) {
-        PlayerUIMenuType.openUI(player, ID);
+        openBook(player, Optional.empty(), Optional.empty());
+    }
+
+    private static void openBook(ServerPlayer player, Optional<ResourceLocation> page, Optional<UUID> focus) {
+        PanelSession.openBook(player, page, focus, session -> {
+            new Chooser().connect(session);
+            session.watch("book.heading", () -> Pages.text(player.level().registryAccess(), heading(player)));
+            if (CurrentColony.of(player).isPresent()) {
+                for (BookPage kind : PageKinds.all()) {
+                    drawOf(kind).connect(session);
+                }
+            }
+        });
     }
 
     /** A requested main page still has to be declared, visible, and owned by the book's current holder. */
@@ -96,20 +85,7 @@ public final class ColonyShell
             || PageKinds.all().stream().noneMatch(kind -> kind.id().equals(page))) {
             return;
         }
-        REQUESTED_PAGE.put(player, page);
-        if (page.equals(PageKinds.CITIZENS.id())) {
-            focus.ifPresent(id -> REQUESTED_FOCUS.put(player, id));
-        }
-        try {
-            open(player);
-        } finally {
-            REQUESTED_PAGE.remove(player);
-            REQUESTED_FOCUS.remove(player);
-        }
-    }
-
-    static Optional<UUID> requestedFocus(Player player) {
-        return Optional.ofNullable(REQUESTED_FOCUS.get(player));
+        openBook(player, Optional.of(page), page.equals(PageKinds.CITIZENS.id()) ? focus : Optional.empty());
     }
 
     // The panel again, for another colony: on the next tick, once the press that asked for it is done with this one.
@@ -122,15 +98,14 @@ public final class ColonyShell
         }));
     }
 
-    @Override
-    public ModularUI createUI(Player player) {
+    public static ModularUI createUI(Player player, boolean kept, Optional<ResourceLocation> initialPage) {
         Desk desk = new Desk();
         Window panel = desk.panel(Window.of("colony",
             Component.translatable("folkways.panel.title"),
             0f, 0f, PANEL_WIDTH, PANEL_HEIGHT, MIN_WIDTH, MIN_HEIGHT));
         // The title names the colony, and pressed, lists the others the player keeps in place of the pages.
         boolean[] choosing = {false};
-        boolean[] settled = {false};
+
         Button heading = new Button().setText(Component.translatable("folkways.panel.title"));
         heading.layout(layout -> layout.widthAuto().flexShrink(1).minWidth(0).height(Window.TITLE_HEIGHT - 4));
         heading.addClass("folkways_chrome");
@@ -142,11 +117,7 @@ public final class ColonyShell
                 .gapAll(Rows.GAP).flexShrink(1).minWidth(0))
             .addChildren(menu, heading));
         panel.open();
-        panel.onDismiss(() -> {
-            if (player instanceof ServerPlayer serverPlayer) {
-                serverPlayer.closeContainer();
-            }
-        });
+        panel.onDismiss(PanelClient::close);
 
         Map<ResourceLocation, UIElement> pages = new LinkedHashMap<>();
         Map<ResourceLocation, UIElement> marks = new LinkedHashMap<>();
@@ -201,10 +172,7 @@ public final class ColonyShell
         chooser.setDisplay(false);
         panel.body().addChildren(chooser, workspace);
         desk.root().addEventListener(com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents.TICK, event -> {
-            if (!com.lowdragmc.lowdraglib2.LDLib2.isRemote()) {
-                return;
-            }
-            chooser.setDisplay(!settled[0] || choosing[0]);
+            chooser.setDisplay(!kept || choosing[0]);
             workspace.setDisplay(!chooser.isDisplayed());
             menu.setDisplay(fold.folded && workspace.isDisplayed());
         });
@@ -212,32 +180,12 @@ public final class ColonyShell
         // A facility's card, pressed on any page, opens beside the panel; it follows the facility pressed last.
         Window card = desk.add(Window.of("book_card", Component.translatable(CardView.ID + "window"),
             0f, 0f, CARD_WIDTH, CARD_HEIGHT, 180f, 100f));
-        if (com.lowdragmc.lowdraglib2.LDLib2.isRemote()) {
-            BookCards.attach(desk.root(), card);
-        }
-
+        BookCards.attach(desk.root(), card);
         UIElement root = desk.root();
-        root.addSyncValue(DataBindingBuilder.boolS2C(() -> Pages.colonyOf(player).isPresent())
-            .onSyncReceived(kept -> {
-                settled[0] = kept;
-                workspace.setDisplay(kept && !choosing[0]);
-                chooser.setDisplay(!kept || choosing[0]);
-            })
-            .build()
-            .getSyncValue());
-        root.addSyncValue(DataBindingBuilder.stringS2C(() -> initialPage
-            .filter(page -> Pages.colonyOf(player).isPresent())
-            .map(ResourceLocation::toString).orElse(""))
-            .onSyncReceived(value -> {
-                ResourceLocation target = ResourceLocation.tryParse(value);
-                if (target != null && pages.containsKey(target)) {
-                    show(pages, marks, target);
-                }
-            }).build().getSyncValue());
-        root.addSyncValue(DataBindingBuilder.componentS2C(() -> heading(player))
-            .onSyncReceived(title -> heading.setText(title))
-            .build()
-            .getSyncValue());
+        workspace.setDisplay(kept);
+        chooser.setDisplay(!kept);
+        initialPage.filter(pages::containsKey).ifPresent(id -> show(pages, marks, id));
+        PanelClient.watch("book.heading", tag -> heading.setText(Pages.readText(player.level().registryAccess(), tag)));
         desk.launchers();
         return new ModularUI(UI.of(root,
             List.of(StylesheetManager.INSTANCE.getStylesheetSafe(StylesheetManager.MC),

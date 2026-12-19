@@ -8,7 +8,6 @@
     "BlockWatchSectionMixin",
     "BlockWatchChunkMixin",
     "BlockWatchChunkCacheMixin",
-    "ColonyDisplayMixin",
     "EntityUpgradeMixin",
     "BlockEntityUpgradeMixin",
     "BlockEntityMemberMixin",

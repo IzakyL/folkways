@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.front.client;
 
+import io.github.izakyl.folkways.core.build.HeldBlueprints;
 import io.github.izakyl.folkways.core.build.district.client.DistrictClient;
 import io.github.izakyl.folkways.core.command.client.mixin.ScreenChildren;
 import io.github.izakyl.folkways.core.front.api.ui.Cues;
@@ -24,6 +25,7 @@ public final class ClientEvents implements ClientModInitializer {
         KeyBindingHelper.registerKeyBinding(FolkwaysClientGameEvents.FIELD_KEY);
         WornGear.install();
         ClientSetup.install();
+        HeldBlueprints.install();
         DistrictClient.install();
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> FolkwaysClientGameEvents.onLoggingOut());
         ClientTickEvents.END_CLIENT_TICK.register(client -> FolkwaysClientGameEvents.onClientTick());

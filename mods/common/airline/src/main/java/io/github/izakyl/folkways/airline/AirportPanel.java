@@ -49,7 +49,7 @@ final class AirportPanel {
     private Optional<BlockPos> selected(ServerPlayer player) {
         ServerLevel level = player.serverLevel();
         if (fixed != null) {
-            return Airports.validTower(level, fixed) && player.distanceToSqr(fixed.getCenter()) <= 64
+            return Airports.validTower(level, fixed) && PanelSession.nearby(player, fixed)
                 ? Optional.of(fixed) : Optional.empty();
         }
         List<BlockPos> towers = held(player, level);

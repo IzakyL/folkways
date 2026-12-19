@@ -1,6 +1,5 @@
 package io.github.izakyl.folkways.core.front.ui.screen;
 
-import com.lowdragmc.lowdraglib2.LDLib2;
 import com.lowdragmc.lowdraglib2.gui.texture.SpriteTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.ModularUI;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
@@ -87,9 +86,6 @@ public final class Desk {
     }
 
     public void launchers() {
-        if (!LDLib2.isRemote()) {
-            return;
-        }
         UIElement strip = Rows.strip();
         launcherStrip = strip;
         strip.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).left(4).top(30).widthAuto());
@@ -159,9 +155,7 @@ public final class Desk {
         root.addClass("folkways_desk");
         DeskTextures.installPopups(root);
         root.addEventListener(UIEvents.LAYOUT_CHANGED, event -> clamp());
-        if (LDLib2.isRemote()) {
-            DESKS.put(root, new WeakReference<>(this));
-        }
+        DESKS.put(root, new WeakReference<>(this));
     }
 
     public UIElement root() {
