@@ -8,3 +8,8 @@ accessible field net/minecraft/client/player/ClientInput moveVector Lnet/minecra
 
 # HorseNavigation keeps wide horses centred on the paths evaluated for their rider.
 extendable class net/minecraft/world/level/pathfinder/Path
+
+# Submit the airport map as one clipped GUI batch.
+accessible class net/minecraft/client/gui/GuiGraphicsExtractor$ScissorStack
+accessible field net/minecraft/client/gui/GuiGraphicsExtractor scissorStack Lnet/minecraft/client/gui/GuiGraphicsExtractor$ScissorStack;
+accessible field net/minecraft/client/gui/GuiGraphicsExtractor guiRenderState Lnet/minecraft/client/renderer/state/gui/GuiRenderState;

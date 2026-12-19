@@ -9,8 +9,10 @@ plugins {
 // substitutions on legacy targets, which may have unrelated identifiers.
 def modern = project.name in ["1.21.11", "26.1.2", "26.4.1"]
 def minecraft26 = project.name.startsWith("26.")
-if (minecraft26) {
+if (modern) {
     apply from: rootProject.file("gui.gradle")
+}
+if (minecraft26) {
     apply from: rootProject.file("skin.gradle")
 }
 if (project.name == "26.1.2") {
@@ -57,10 +59,6 @@ if (modern) {
         "net.minecraft.world.entity.animal.horse.AbstractHorse": "net.minecraft.world.entity.animal.equine.AbstractHorse"
     ]
     if (project.name == "1.21.11") {
-        stonecutter.replacements.string(true) { rule ->
-            rule.replace("graphics.blit(image, left, top, 0, 0, wide, high, wide, high)",
-                "graphics.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, image, left, top, 0, 0, wide, high, wide, high)")
-        }
         names["TerminalItemStack"] = "StoredItemStack"
     }
     if (minecraft26) {
@@ -292,6 +290,8 @@ if (modern) {
         stonecutter.replacements.string(true) { rule -> rule.replace(original, mapped) }
     }
 }
+
+if (project.name == "26.4.1") apply from: rootProject.file("sdl.gradle")
 
 def mods = rootProject.file("../../mods")
 def sources = fileTree(mods) {

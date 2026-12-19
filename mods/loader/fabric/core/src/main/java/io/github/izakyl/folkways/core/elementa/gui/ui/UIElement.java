@@ -310,6 +310,10 @@ public class UIElement {
         return ui != null && ui.getFocusedElement() == this;
     }
 
+    public boolean isHover() {
+        return ui != null && ui.getLastHoveredElement() == this;
+    }
+
     public boolean isSelfOrChildHover() {
         return ui != null && ui.isHovered(this);
     }
