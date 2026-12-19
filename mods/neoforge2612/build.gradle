@@ -1,153 +1,75 @@
 plugins {
-    id "java-library"
-    id "net.neoforged.moddev" version "2.0.141"
+    id "base"
+    id "net.neoforged.moddev" version "2.0.141" apply false
 }
 
-// The preview has its own mod ID, save namespace and artifact. It cannot replace
-// the five release modules. compileFullPortJava checks those sources separately.
-base.archivesName = "folkways-preview-neoforge-26.1.2"
-version = "0.1.0"
-java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+ext.platformName = "neoforge2612"
+ext.platformRoot = file("..")
+ext.archiveTask = "jar"
+apply from: "../../gradle/platforms.gradle"
 
-neoForge {
-    version = "26.1.2.130"
-    mods {
-        folkways_preview {
-            sourceSet sourceSets.main
+project(":starlarkRuntime") {
+    layout.buildDirectory = rootProject.layout.buildDirectory.dir("starlarkRuntime")
+}
+
+configure(platformMods) {
+    apply plugin: "java-library"
+    apply plugin: "net.neoforged.moddev"
+
+    ext.modId = "folkways_${name}"
+    ext.modName = "folkways-${name}"
+    ext.loaderName = "neoforge"
+    apply from: rootProject.file("../../gradle/shared-mod.gradle")
+    apply from: rootProject.file("../minecraft/26.1.2/resources.gradle")
+
+    neoForge { version = project.neoforge_version }
+    repositories {
+        maven { url = "https://maven.createmod.net" }
+        exclusiveContent {
+            forRepository { maven { url = "https://maven.firstdark.dev/snapshots" } }
+            filter { includeGroup "com.lowdragmc.ldlib2" }
         }
     }
-    runs {
-        server {
-            server()
-            gameDirectory = layout.buildDirectory.dir("server")
-            programArgument "--nogui"
+
+    dependencies {
+        testImplementation "junit:junit:4.13.2"
+    }
+
+    def metadata = [
+        mod_id: modId,
+        version: project.version,
+        loader_version_range: project.loader_version_range,
+        minecraft_requirement: project.minecraft_requirement,
+        neoforge_requirement: project.neoforge_requirement,
+        ldlib_requirement: project.ldlib_requirement
+    ]
+    processResources {
+        inputs.properties(metadata)
+        filesMatching("META-INF/neoforge.mods.toml") { expand(metadata) }
+    }
+}
+
+project(":vanilla") {
+    dependencies { api project(":core") }
+}
+
+project(":airline") {
+    dependencies { api project(":vanilla") }
+}
+
+configure([project(":assistant"), project(":talk")]) {
+    def local = gradle.startParameter.offline && file(
+        "${System.getProperty('user.home')}/.m2/repository/io/github/izakyl/jpi-mini-mc/0.1.2/jpi-mini-mc-0.1.2.jar").isFile()
+    def groupId = local ? "io.github.izakyl" : "com.github.IzakyL.jpi-mini"
+    repositories {
+        if (local) {
+            mavenLocal { content { includeGroup groupId } }
+        } else {
+            maven { url = "https://jitpack.io"; content { includeGroup groupId } }
         }
     }
-}
-
-repositories {
-    mavenCentral()
-    maven { url = "https://maven.createmod.net" }
-    exclusiveContent {
-        forRepository { maven { url = "https://maven.firstdark.dev/snapshots" } }
-        filter { includeGroup "com.lowdragmc.ldlib2" }
-    }
-    mavenLocal { content { includeGroup "io.github.izakyl" } }
-}
-
-def core = "io/github/izakyl/folkways/core"
-def adapters = file("core/src/main/java")
-// 26.1 renamed vanilla symbols. Keep the old source trees untouched and make
-// the compiler consume an isolated, reproducible copy for this version only.
-def mapped = tasks.register("mapMinecraftSources", Sync) {
-    ["core", "vanilla", "airline", "assistant", "talk"].each { name ->
-        from "../common/${name}/src/main/java"
-        from "../neoforge1211/${name}/src/main/java"
-    }
-    inputs.dir adapters
-    exclude { entry -> new File(adapters, entry.path).isFile() }
-    into layout.buildDirectory.dir("generated/sources/minecraft")
-    filteringCharset = "UTF-8"
-    filter { String line ->
-        line.replaceAll(/\b(ResourceLocation|ResourceLocationException|readResourceLocation|writeResourceLocation)\b/) {
-            it[0].replace("ResourceLocation", "Identifier")
-        }.replace("net.minecraft.Util", "net.minecraft.util.Util")
-            .replace("net.minecraft.client.renderer.RenderType", "net.minecraft.client.renderer.rendertype.RenderType")
-            .replace("net.minecraft.world.level.BlockAndTintGetter", "net.minecraft.client.renderer.block.BlockAndTintGetter")
-            .replace("net.minecraft.world.entity.animal.horse.AbstractHorse", "net.minecraft.world.entity.animal.equine.AbstractHorse")
-            .replace("DataComponentPredicate", "DataComponentExactPredicate")
-            .replace(".dimension().location()", ".dimension().identifier()")
-            .replace("dimension.id().location()", "dimension.id().identifier()")
-            .replace(".getAllKeys()", ".keySet()")
-            .replace("BuiltInRegistries.ITEM.getTag(tag)", "BuiltInRegistries.ITEM.get(tag)")
-            .replace("BuiltInRegistries.ITEM.getTagNames()", "BuiltInRegistries.ITEM.getTags().map(set -> set.key())")
-    }
-    filesMatching("**/base/persist/Writer.java") {
-        filter { String line ->
-            line.replace("tag.putUUID(key, ", "tag.store(key, net.minecraft.core.UUIDUtil.CODEC, ")
-                .replace("NbtUtils.createUUID(value)", "new net.minecraft.nbt.IntArrayTag(net.minecraft.core.UUIDUtil.uuidToIntArray(value))")
-        }
-    }
-    filesMatching("**/item/api/ItemComponents.java") {
-        filter { String line ->
-            line.replace(".getElementType()", ".getFirst().getId()")
-        }
-    }
-    filesMatching("**/world/api/CopiedIds.java") {
-        filter { String line ->
-            line.replace(".getAsLong()", ".longValue()")
-                .replace("text.getAsString()", "text.value()")
-                .replace("NbtUtils.createUUID(of(NbtUtils.loadUUID(array)))",
-                    "new IntArrayTag(net.minecraft.core.UUIDUtil.uuidToIntArray(of(net.minecraft.core.UUIDUtil.uuidFromIntArray(array.getAsIntArray()))))")
-        }
-    }
-}
-
-def mappedTests = tasks.register("mapMinecraftTests", Sync) {
-    from "../common/core/src/test/java"
-    into layout.buildDirectory.dir("generated/sources/testMinecraft")
-    include "${core}/plan/internal/ClaimsTest.java", "${core}/base/**", "${core}/solve/**",
-        "${core}/travel/internal/graph/StrongComponentsTest.java"
-    filteringCharset = "UTF-8"
-    filter { String line -> line.replace("ResourceLocation", "Identifier") }
-}
-
-sourceSets {
-    main {
-        java.srcDirs = [adapters, mapped, "preview/src/main/java", "../preview/src/main/java"]
-        java.include "${core}/base/Ledger.java", "${core}/base/GameBounds.java", "${core}/base/Published.java",
-            "${core}/base/GameRuntime.java", "${core}/base/Platform*.java", "${core}/base/StackIdentity.java",
-            "${core}/base/net/*Codec.java", "${core}/base/net/PacketFields.java",
-            "${core}/base/net/PlayPayload.java", "${core}/base/net/NativeFields.java",
-            "${core}/solve/**", "${core}/travel/internal/graph/StrongComponents.java",
-            "io/github/izakyl/folkways/preview/**"
-
-        java.include "${core}/shell/mixin/CompoundContainerAccessor.java"
-        java.include "${core}/base/persist/*.java", "${core}/world/api/Loaded.java"
-        java.include "${core}/item/api/*.java"
-        java.include "${core}/world/api/CopiedIds.java"
-        java.include "${core}/world/api/Realm.java", "${core}/world/api/WorldPos.java", "${core}/world/api/WorldSpaces.java"
-        java.include "${core}/inventory/api/Stash.java", "${core}/resident/api/RefusalKind.java"
-        java.include "${core}/work/api/Amount.java", "${core}/plan/api/Before.java"
-        ["Asks", "Bonds", "Choice", "Claim", "Claims", "Cooldowns", "Diagnosis", "Flow", "PackLoad",
-         "RefinementBudget", "Refused", "Resource", "Schedule", "Shortfall", "Span", "Tour", "Unassigned", "Why"].each { type ->
-            java.include "${core}/plan/internal/${type}.java"
-        }
-        resources.srcDir "preview/src/main/resources"
-    }
-    test {
-        java.srcDirs = ["core/src/test/java", mappedTests]
-        compileClasspath += sourceSets.main.compileClasspath
-        runtimeClasspath += sourceSets.main.runtimeClasspath
-    }
-    fullPort {
-        java.srcDirs = [adapters, mapped]
-    }
-}
-
-neoForge.addModdingDependenciesTo(sourceSets.fullPort)
-
-dependencies {
-    testImplementation "junit:junit:4.13.2"
-    fullPortCompileOnly("com.lowdragmc.ldlib2:ldlib2-neoforge-26.1:26.1.2.51") { transitive = false }
-    fullPortCompileOnly "net.createmod.ponder:ponder-neoforge:1.0.52+mc26.1.2"
-    fullPortCompileOnly "dev.engine-room.flywheel:flywheel-neoforge:1.0.6-mc26.1-7"
-    fullPortCompileOnly("com.eed3si9n.starlark:starlark:4.2.1") { transitive = false }
-    fullPortCompileOnly("io.github.izakyl:jpi-mini-mc:0.1.2") { transitive = false }
-}
-
-tasks.named("jar") {
-    from("../../LICENSE") { into "META-INF" }
-}
-
-tasks.named("runServer") {
-    standardInput = System.in
-}
-
-processResources {
-    from("../common/core/src/main/resources") {
-        include "assets/folkways_core/lang/*.json"
-        include "assets/folkways_core/models/item/colony_book_shape.json"
-        include "assets/folkways_core/textures/item/colony_book*.png"
+    dependencies {
+        api project(":core")
+        jarJar(implementation("${groupId}:jpi-mini-mc:0.1.2")) { transitive = false }
     }
 }

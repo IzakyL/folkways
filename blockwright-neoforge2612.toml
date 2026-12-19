@@ -12,5 +12,20 @@ properties = { "online-mode" = "false", "level-seed" = "folkways-e2e", "allow-fl
 connect = "127.0.0.1:25565"
 options = { guiScale = "1", fullscreen = "false", overrideWidth = "1280", overrideHeight = "720" }
 
-[mods.folkways_preview]
-path = "mods/neoforge2612/build/libs/folkways-preview-neoforge-26.1.2-*.jar"
+[mods.folkways_core]
+path = "mods/neoforge2612/build/libs/folkways-core-neoforge-26.1.2-*.jar"
+
+[mods.folkways_vanilla]
+path = "mods/neoforge2612/build/libs/folkways-vanilla-neoforge-26.1.2-*.jar"
+
+[mods.folkways_assistant]
+path = "mods/neoforge2612/build/libs/folkways-assistant-neoforge-26.1.2-*.jar"
+
+[mods.folkways_talk]
+path = "mods/neoforge2612/build/libs/folkways-talk-neoforge-26.1.2-*.jar"
+
+[mods.folkways_airline]
+path = "mods/neoforge2612/build/libs/folkways-airline-neoforge-26.1.2-*.jar"
+
+[mods.ldlib2]
+path = "mods/neoforge2612/build/deps/ldlib2-*.jar"

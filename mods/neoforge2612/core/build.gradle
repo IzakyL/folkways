@@ -1,0 +1,35 @@
+def corePath = "io/github/izakyl/folkways/core"
+ext.platformOverrides = [
+    "base/GameRuntime.java",
+    "base/StackIdentity.java",
+    "base/persist/Reader.java",
+    "base/persist/Required.java",
+    "base/persist/WorldData.java",
+    "item/api/NativeIngredients.java",
+    "resident/api/ResidentData.java"
+].collect { "${corePath}/${it}".toString() }
+
+// LDLib2 ships Taffy as a nested jar, which javac cannot read directly.
+configurations { ldlibBundle }
+def taffy = tasks.register("extractTaffy", Sync) {
+    from { zipTree(configurations.ldlibBundle.singleFile) }
+    include "META-INF/jarjar/taffy-*.jar"
+    into layout.buildDirectory.dir("ldlib")
+}
+
+dependencies {
+    api project(":starlarkRuntime")
+    jarJar project(":starlarkRuntime")
+    def ldlib = "com.lowdragmc.ldlib2:ldlib2-neoforge-26.1:${project.ldlib_version}"
+    api(ldlib) { transitive = false }
+    ldlibBundle(ldlib) { transitive = false }
+    api files(taffy.map { it.outputs.files.asFileTree.matching { include "**/*.jar" } })
+    jarJar(api("net.createmod.ponder:ponder-neoforge:${project.ponder_version}")) { transitive = false }
+    jarJar(api("dev.engine-room.flywheel:flywheel-neoforge:${project.flywheel_version}")) { transitive = false }
+}
+
+def installLibrary = tasks.register("copyLdlib", Sync) {
+    from configurations.ldlibBundle
+    into rootProject.layout.buildDirectory.dir("deps")
+}
+rootProject.tasks.named("collectJars") { dependsOn installLibrary }
