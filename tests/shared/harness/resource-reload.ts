@@ -1,3 +1,4 @@
+import { java } from "../../platforms/java";
 import { defineTask, javaTask, type MinecraftClient } from "@izakyl/blockwright-minecraft";
 
 type ResourceReload = { pending: boolean; overlay: string };
@@ -10,7 +11,7 @@ const RESOURCE_RELOAD = defineTask<void, ResourceReload>({
     imports: ["net.minecraft.client.Minecraft"],
     body: `
 Minecraft minecraft = Minecraft.getInstance();
-var pending = Minecraft.class.getDeclaredField("pendingReload");
+var pending = Minecraft.class.getDeclaredField(${java.pendingReloadField});
 pending.setAccessible(true);
 var overlay = minecraft.getOverlay();
 return Map.of("pending", pending.get(minecraft) != null,

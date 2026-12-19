@@ -3,9 +3,14 @@ package io.github.izakyl.folkways.core.forge;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
+import io.github.izakyl.folkways.core.colony.api.ForgeSites;
+import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
 import io.github.izakyl.folkways.core.forge.ColonyCommands.Action;
+import io.github.izakyl.folkways.core.front.engine.authority.ColonyAuthority;
 import io.github.izakyl.folkways.core.front.engine.item.ColonyBookItem;
+import io.github.izakyl.folkways.core.front.engine.net.FolkwaysUiNetworkEvents;
 import java.util.List;
+import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -85,6 +90,15 @@ public final class ColonyBook extends ColonyBookItem {
         if (player.isSpectator() || !player.mayBuild() || !level.hasChunkAt(pos)
             || !level.mayInteract(player, pos) || !player.blockPosition().closerThan(pos, 8)) {
             return;
+        }
+        if (action == Action.REGISTER || action == Action.UNREGISTER) {
+            // Colonies founded through the panel have no fixed settlement radius.
+            var chosen = CurrentColony.of(player);
+            if (chosen.isPresent() && chosen.get().kept(ForgeSites.SITES).isEmpty()) {
+                ColonyAuthority.forColony(player, chosen.get().id(), Optional.of(pos))
+                    .ifPresent(authority -> FolkwaysUiNetworkEvents.toggleColonyMember(player, authority));
+                return;
+            }
         }
         try {
             player.displayClientMessage(ColonyCommands.apply(action, level, pos, player.getUUID(), player, target), true);
