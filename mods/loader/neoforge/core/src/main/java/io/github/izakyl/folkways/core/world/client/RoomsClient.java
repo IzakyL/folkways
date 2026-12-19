@@ -12,7 +12,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 
 /** Installs the Rooms lens of the view from above: what it asks the server for, draws, and opens on a click. */
-@EventBusSubscriber(modid = FolkwaysCoreMod.CORE_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@EventBusSubscriber(modid = FolkwaysCoreMod.CORE_ID, value = Dist.CLIENT)
 public final class RoomsClient {
     public static final ResourceLocation ID = ClientRooms.ID;
 
@@ -24,7 +24,7 @@ public final class RoomsClient {
         event.enqueueWork(ClientRooms::install);
     }
 
-    @EventBusSubscriber(modid = FolkwaysCoreMod.CORE_ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
+    @EventBusSubscriber(modid = FolkwaysCoreMod.CORE_ID, value = Dist.CLIENT)
     public static final class Events {
         private Events() {
         }

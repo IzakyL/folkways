@@ -1,9 +1,20 @@
 package io.github.izakyl.folkways.core.base;
 
+import com.mojang.serialization.Codec;
+import java.util.Optional;
+import java.util.function.BiConsumer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 public final class NeoForgePlatform {
     private NeoForgePlatform() {
@@ -15,5 +26,22 @@ public final class NeoForgePlatform {
 
     public static void onReload(String name, ResourceManagerReloadListener listener) {
         NeoForge.EVENT_BUS.addListener(AddReloadListenerEvent.class, event -> event.addListener(listener));
+    }
+
+    public static void onBlockBreak(BiConsumer<ServerLevel, BlockPos> broken) {
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (BlockEvent.BreakEvent event) -> {
+            if (!event.isCanceled() && event.getLevel() instanceof ServerLevel level
+                    && !(event.getPlayer() instanceof FakePlayer)) {
+                broken.accept(level, event.getPos());
+            }
+        });
+    }
+
+    public static <T> AttachmentType.Builder<Optional<T>> optionalAttachment(Codec<Optional<T>> codec) {
+        return AttachmentType.<Optional<T>>builder(Optional::empty).serialize(codec, Optional::isPresent);
+    }
+
+    static void sendToServer(CustomPacketPayload payload) {
+        PacketDistributor.sendToServer(payload);
     }
 }

@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.resident.internal;
 
 import com.mojang.serialization.Codec;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.base.NeoForgePlatform;
 import io.github.izakyl.folkways.core.base.persist.upgrade.RawUpgrades;
 import io.github.izakyl.folkways.core.base.persist.upgrade.RegistryAliases;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
@@ -70,7 +71,7 @@ public final class FolkwaysAttachments {
 
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Optional<UUID>>> COLONY_MEMBER = ATTACHMENTS.register(
         "colony_member",
-        () -> AttachmentType.<Optional<UUID>>builder(Optional::empty).serialize(OWNER_CODEC, Optional::isPresent).build()
+        () -> NeoForgePlatform.optionalAttachment(OWNER_CODEC).build()
     );
 
     private FolkwaysAttachments() {

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.world.api;
 
+import io.github.izakyl.folkways.core.base.NeoForgePlatform;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
@@ -17,7 +18,7 @@ final class ChangeEvents {
 
     static void install() {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ChangeEvents::explode);
-        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ChangeEvents::broken);
+        NeoForgePlatform.onBlockBreak(ChangeCauses::broken);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ChangeEvents::placed);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, ChangeEvents::grief);
     }
@@ -25,13 +26,6 @@ final class ChangeEvents {
     private static void explode(ExplosionEvent.Detonate event) {
         if (event.getLevel() instanceof ServerLevel level && ChangeCauses.watching(level)) {
             event.getAffectedBlocks().forEach(pos -> ChangeCauses.environmental(level, pos));
-        }
-    }
-
-    private static void broken(BlockEvent.BreakEvent event) {
-        if (!event.isCanceled() && event.getLevel() instanceof ServerLevel level
-                && !(event.getPlayer() instanceof FakePlayer)) {
-            ChangeCauses.broken(level, event.getPos());
         }
     }
 

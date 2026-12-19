@@ -19,7 +19,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /** Reject incompatible declarations before LDLib can bind cells/events by registration index. */
-@EventBusSubscriber(modid = FolkwaysCoreMod.CORE_ID, bus = EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = FolkwaysCoreMod.CORE_ID)
 public final class VocationOrder implements ICustomConfigurationTask {
     private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_core", "vocation_order");
     private static final ConfigurationTask.Type TASK = new ConfigurationTask.Type(ID);

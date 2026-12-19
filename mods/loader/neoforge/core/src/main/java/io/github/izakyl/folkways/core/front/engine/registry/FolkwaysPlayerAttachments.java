@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.front.engine.registry;
 
 import com.mojang.serialization.Codec;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.base.NeoForgePlatform;
 import io.github.izakyl.folkways.core.base.persist.upgrade.RegistryAliases;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,8 +25,7 @@ public final class FolkwaysPlayerAttachments {
     // The colony the player acts for; see CurrentColony.
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<Optional<UUID>>> CURRENT_COLONY =
         ATTACHMENTS.register("current_colony",
-            () -> AttachmentType.<Optional<UUID>>builder(Optional::empty)
-                .serialize(MAYBE_UUID, Optional::isPresent)
+            () -> NeoForgePlatform.optionalAttachment(MAYBE_UUID)
                 .copyOnDeath()
                 .build());
 

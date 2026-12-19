@@ -2,7 +2,6 @@ package io.github.izakyl.folkways.core.world.api;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.monster.Enemy;
 import net.neoforged.neoforge.event.entity.living.MobSpawnEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
@@ -13,9 +12,11 @@ public final class FieldSpawnEvents {
     }
 
     public static void positionCheck(MobSpawnEvent.PositionCheck event) {
-        var how = event.getSpawnType();
-        if ((how == MobSpawnType.NATURAL || how == MobSpawnType.PATROL)
-                && event.getEntity() instanceof Enemy
+        boolean naturalOrPatrol = switch (event.getSpawnType()) {
+            case NATURAL, PATROL -> true;
+            default -> false;
+        };
+        if (naturalOrPatrol && event.getEntity() instanceof Enemy
                 && Fields.value(event.getLevel().getLevel(), Fields.SAFETY,
                     BlockPos.containing(event.getX(), event.getY(), event.getZ()), false) >= 2) {
             event.setResult(MobSpawnEvent.PositionCheck.Result.FAIL);

@@ -11,7 +11,7 @@ public final class Packets {
     }
 
     public static void sendToServer(CustomPacketPayload payload) {
-        PacketDistributor.sendToServer(payload);
+        NeoForgePlatform.sendToServer(payload);
     }
 
     public static boolean hasChannel(ServerPlayer player, CustomPacketPayload.Type<?> type) {

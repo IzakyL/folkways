@@ -3,7 +3,6 @@ package io.github.izakyl.folkways.core.front.engine.registry;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.base.persist.upgrade.RegistryAliases;
 import io.github.izakyl.folkways.core.front.engine.item.ColonyBookItem;
-import net.minecraft.world.item.Item;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -13,8 +12,7 @@ public final class FolkwaysItems {
 
     public static final DeferredItem<ColonyBookItem> COLONY_BOOK = ITEMS.registerItem(
         "colony_book",
-        ColonyBookItem::new,
-        new Item.Properties().stacksTo(1).fireResistant()
+        properties -> new ColonyBookItem(properties.stacksTo(1).fireResistant())
     );
 
     private FolkwaysItems() {
