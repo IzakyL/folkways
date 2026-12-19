@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { defineTask, javaTask, tick, world } from "@izakyl/blockwright-minecraft";
+import { defineTask, javaTask, type MinecraftServer, tick, world } from "@izakyl/blockwright-minecraft";
 import { restoreBlockEntity } from "../platforms/items";
 import { sameStack, tagLot } from "../platforms/storage";
 import { withServer } from "../shared/harness/server";
@@ -48,7 +48,7 @@ test("the packaged timber well pattern draws a complete draft including its buck
   });
 });
 
-const kitchen = defineTask<void, number>({
+const kitchen = defineTask<void, boolean>({
   name: "folkways.server.cookery",
   side: "server",
   source: javaTask({
@@ -56,12 +56,7 @@ const kitchen = defineTask<void, number>({
       "io.github.izakyl.folkways.core.facility.api.Ports",
       "io.github.izakyl.folkways.core.shell.cookery.api.Appliances",
       "io.github.izakyl.folkways.core.world.api.WorldPos",
-      "io.github.izakyl.folkways.vanilla.cookery.tavern.TavernCounterBlockEntity",
       "net.minecraft.core.BlockPos",
-      "net.minecraft.core.registries.BuiltInRegistries",
-      "io.github.izakyl.folkways.core.base.PlatformIds",
-      "net.minecraft.world.item.ItemStack",
-      "net.minecraft.world.item.Items",
     ],
     body: `
 var level = ctx.server().overworld();
@@ -71,6 +66,39 @@ for (int x = 0; x < 2; x++) {
         throw new AssertionError("No appliance input at " + at);
     }
 }
+return true;
+`,
+  }),
+});
+
+async function checkKitchen(server: MinecraftServer) {
+  await world.command(server, [
+    "forceload add 0 0",
+    "setblock 0 -60 0 kaleidoscope_cookery:pot",
+    "setblock 1 -60 0 kaleidoscope_cookery:chopping_board",
+  ]);
+  await tick.sprint(server, 100);
+  expect(await server.run(kitchen)).toBe(true);
+}
+
+test("the cookery pot and chopping board expose input ports", async () => {
+  await withServer("cookery", { forge: "cookery", neoforge: "cookery" }, checkKitchen);
+});
+
+const tavern = defineTask<void, number>({
+  name: "folkways.server.tavern",
+  side: "server",
+  source: javaTask({
+    imports: [
+      "io.github.izakyl.folkways.vanilla.cookery.tavern.TavernCounterBlockEntity",
+      "net.minecraft.core.BlockPos",
+      "net.minecraft.core.registries.BuiltInRegistries",
+      "io.github.izakyl.folkways.core.base.PlatformIds",
+      "net.minecraft.world.item.ItemStack",
+      "net.minecraft.world.item.Items",
+    ],
+    body: `
+var level = ctx.server().overworld();
 var pos = new BlockPos(2, -60, 0);
 if (!(level.getBlockEntity(pos) instanceof TavernCounterBlockEntity counter)) {
     throw new AssertionError("Bar counter mixin did not apply");
@@ -91,16 +119,12 @@ return restored.getItem(0).getCount();
   }),
 });
 
-test("kitchen appliances expose input ports and the tavern counter preserves bottle data on reload", async () => {
-  await withServer("cookery", { forge: "cookery-tavern", neoforge: "cookery-tavern" }, async server => {
-    await world.command(server, [
-      "forceload add 0 0",
-      "setblock 0 -60 0 kaleidoscope_cookery:pot",
-      "setblock 1 -60 0 kaleidoscope_cookery:chopping_board",
-      "setblock 2 -60 0 kaleidoscope_tavern:bar_counter",
-    ]);
+test("the tavern counter preserves bottle data on reload", async () => {
+  await withServer("tavern", { forge: "cookery-tavern", neoforge: "cookery-tavern" }, async server => {
+    await checkKitchen(server);
+    await world.command(server, "setblock 2 -60 0 kaleidoscope_tavern:bar_counter");
     await tick.sprint(server, 100);
-    expect(await server.run(kitchen)).toBe(1);
+    expect(await server.run(tavern)).toBe(1);
   });
 });
 

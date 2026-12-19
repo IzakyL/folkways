@@ -55,3 +55,32 @@ test("dedicated server scenarios select the actual integration before deciding a
   }
   assert.equal(serverProfile("fabric1211", { forge: "storage_ae2", neoforge: "ae2" }), "ae2");
 });
+
+test("Cookery appliances run independently of the optional Tavern counter", () => {
+  const previous = process.env.FW_PLATFORM;
+  try {
+    for (const platform of PLATFORMS) {
+      process.env.FW_PLATFORM = platform;
+      const cookery = unavailableProfile(platformConfig("blockwright.toml#cookery"));
+      const native = unavailableProfile(platformConfig("blockwright.toml#cookery-native"));
+      const tavern = unavailableProfile(platformConfig("blockwright.toml#cookery-tavern"));
+      if (platform === "fabric12111" || platform === "fabric2641" || platform === "neoforge2612") {
+        assert.match(cookery!, /kaleidoscope_cookery/);
+        assert.match(native!, /kaleidoscope_cookery/);
+      } else {
+        assert.equal(cookery, undefined, platform);
+        assert.equal(native, undefined, platform);
+      }
+      if (platform === "forge1201" || platform === "neoforge1211") {
+        assert.equal(tavern, undefined, platform);
+      } else {
+        assert.match(tavern!, /kaleidoscope_tavern/);
+      }
+      assert.equal(unavailableProfile(platformConfig("blockwright.toml#cookery-unknown")), undefined);
+    }
+    assert.equal(unavailableIntegration("fabric1211", "cookery-tavern", "[mods.kaleidoscope_tavern]"), undefined);
+  } finally {
+    if (previous === undefined) delete process.env.FW_PLATFORM;
+    else process.env.FW_PLATFORM = previous;
+  }
+});
