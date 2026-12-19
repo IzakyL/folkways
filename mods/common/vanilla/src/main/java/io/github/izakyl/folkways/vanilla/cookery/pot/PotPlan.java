@@ -1,12 +1,8 @@
 package io.github.izakyl.folkways.vanilla.cookery.pot;
 
-import com.github.ysbbbbbb.kaleidoscopecookery.crafting.recipe.FlexPotRecipe;
 import com.github.ysbbbbbb.kaleidoscopecookery.crafting.recipe.PotRecipe;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModRecipes;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.tag.TagMod;
-import com.github.ysbbbbbb.kaleidoscopecookery.item.quality.QualityEvaluator;
-import com.github.ysbbbbbb.kaleidoscopecookery.item.quality.QualityUtils;
-import com.github.ysbbbbbb.kaleidoscopecookery.util.ItemUtils;
 import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.IngredientSpecs;
@@ -16,7 +12,7 @@ import io.github.izakyl.folkways.core.work.api.Amount;
 import io.github.izakyl.folkways.core.work.api.Need;
 import io.github.izakyl.folkways.core.work.support.Leaves;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
-import io.github.izakyl.folkways.vanilla.cookery.KitchenData;
+import io.github.izakyl.folkways.vanilla.cookery.CookeryRecipes;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenRecipes;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -70,12 +66,12 @@ record PotPlan(ResourceLocation id, PotRecipe recipe, Tag definition, boolean fl
     static Optional<PotPlan> procedural(ServerLevel level, Mode mode) {
         if (mode == Mode.RECIPE || FolkwaysVanillaConfig.refusedRecipes().contains(proceduralId(mode))) return Optional.empty();
         var input = Items.WHEAT_SEEDS.getDefaultInstance();
-        if (input.is(TagMod.INGREDIENT_BLOCKLIST)) return Optional.empty();
+        if (!CookeryRecipes.acceptsSeeds(input)) return Optional.empty();
         return Optional.of(protocol(mode));
     }
 
     private static KitchenRecipes.Pan seedInput() {
-        var inputs = net.minecraft.core.NonNullList.withSize(PotRecipe.RECIPES_SIZE, ItemStack.EMPTY);
+        var inputs = net.minecraft.core.NonNullList.withSize(CookeryRecipes.potSize(), ItemStack.EMPTY);
         inputs.set(0, Items.WHEAT_SEEDS.getDefaultInstance());
         return KitchenRecipes.Pan.of(inputs);
     }
@@ -101,19 +97,11 @@ record PotPlan(ResourceLocation id, PotRecipe recipe, Tag definition, boolean fl
 
     static Optional<PotPlan> of(ServerLevel level, KitchenRecipes.Entry<?> holder) {
         if (FolkwaysVanillaConfig.refusedRecipes().contains(holder.id())) return Optional.empty();
-        PotRecipe recipe;
-        Tag definition;
-        boolean flexible;
-        if (holder.value() instanceof PotRecipe fixed) {
-            recipe = fixed;
-            definition = KitchenData.snapshot(level, fixed);
-            flexible = false;
-        } else if (holder.value() instanceof FlexPotRecipe flex) {
-            recipe = KitchenRecipes.pot(holder.id(), flex.time(), flex.stirFryCount(),
-                flex.carrier(), flex.ingredients(), flex.result());
-            definition = KitchenData.snapshot(level, flex);
-            flexible = true;
-        } else return Optional.empty();
+        var nativeRecipe = CookeryRecipes.pot(level, holder);
+        if (nativeRecipe.isEmpty()) return Optional.empty();
+        var recipe = nativeRecipe.get().recipe();
+        var definition = nativeRecipe.get().snapshot();
+        boolean flexible = nativeRecipe.get().flexible();
         if (recipe.result().isEmpty() || recipe.result().getCount() > 64 || recipe.time() < 0 || recipe.stirFryCount() < 0) {
             return Optional.empty();
         }
@@ -165,16 +153,14 @@ record PotPlan(ResourceLocation id, PotRecipe recipe, Tag definition, boolean fl
         var input = pan.input();
         var fixed = level.getRecipeManager().getRecipeFor(ModRecipes.POT_RECIPE, input, level);
         if (mode != Mode.RECIPE) return fixed.isEmpty()
-            && level.getRecipeManager().getRecipeFor(ModRecipes.FLEX_POT_RECIPE, input, level).isEmpty();
+            && CookeryRecipes.flexiblePot(level, pan).isEmpty();
         if (fixed.isPresent()) return !flexible && RecipeEntries.id(fixed.get()).equals(id);
-        return flexible && level.getRecipeManager().getRecipeFor(ModRecipes.FLEX_POT_RECIPE, input, level)
-            .filter(holder -> RecipeEntries.id(holder).equals(id)).isPresent();
+        return flexible && CookeryRecipes.flexiblePot(level, pan)
+            .filter(id::equals).isPresent();
     }
 
     ItemStack result(ServerLevel level, List<ItemStack> inputs) {
-        ItemStack expected = recipe.result().copy();
-        if (flexible) QualityUtils.setQuality(expected, QualityEvaluator.evaluate(inputs, recipe.ingredients(), id, level.getSeed()));
-        return expected;
+        return CookeryRecipes.result(level, recipe.result(), inputs, recipe.ingredients(), id, flexible);
     }
 
     List<Amount> leaves(int runs) {
@@ -184,7 +170,7 @@ record PotPlan(ResourceLocation id, PotRecipe recipe, Tag definition, boolean fl
         } else leaves.add(new Amount(produces(), (long) count() * runs));
         for (Ingredient ingredient : recipe.ingredients()) {
             if (ingredient.isEmpty()) continue;
-            var containers = java.util.Arrays.stream(ingredient.getItems()).map(ItemUtils::getContainerItem)
+            var containers = java.util.Arrays.stream(ingredient.getItems()).map(CookeryRecipes::container)
                 .filter(item -> item != Items.AIR).distinct().toList();
             if (containers.size() == 1) leaves.add(new Amount(Goods.specOf(containers.get(0).getDefaultInstance()), runs));
             else if (containers.size() > 1 || KitchenRecipes.custom(ingredient)) leaves.addAll(Leaves.room(runs));

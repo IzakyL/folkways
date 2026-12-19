@@ -7,6 +7,7 @@ import com.github.ysbbbbbb.kaleidoscopecookery.init.ModItems;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.registry.FoodBiteRegistry;
 import io.github.izakyl.folkways.core.front.api.Shape;
 import io.github.izakyl.folkways.core.front.api.ponder.PonderScenery;
+import io.github.izakyl.folkways.vanilla.cookery.CookeryRecipes;
 import io.github.izakyl.folkways.vanilla.cookery.stove.HeatScene;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import net.createmod.catnip.math.Pointing;
@@ -31,8 +32,8 @@ public final class CookingPotsScene {
         BlockPos store = util.grid().at(4, 1, 6);
         scene.world().setBlock(pot.below(), HeatScene.litStove(), false);
         scene.world().setBlock(stockpot.below(), HeatScene.litStove(), false);
-        scene.world().setBlock(pot, ModBlocks.POT.get().defaultBlockState().setValue(PotBlock.FACING, Direction.SOUTH), false);
-        scene.world().setBlock(stockpot, ModBlocks.STOCKPOT.get().defaultBlockState(), false);
+        scene.world().setBlock(pot, CookeryRecipes.value(ModBlocks.POT).defaultBlockState().setValue(PotBlock.FACING, Direction.SOUTH), false);
+        scene.world().setBlock(stockpot, CookeryRecipes.value(ModBlocks.STOCKPOT).defaultBlockState(), false);
         scene.world().setBlock(store, Blocks.CHEST.defaultBlockState(), false);
         scene.world().showSection(util.select().fromTo(0, 0, 0, 8, 3, 8), Direction.DOWN);
         scene.idle(15);
@@ -45,14 +46,14 @@ public final class CookingPotsScene {
         var resident = PonderScenery.body(scene, PersonBody.RESIDENT.get(), util.vector().topOf(4, 0, 4), 180);
         resident.walkTo(scene, util.vector().topOf(2, 0, 3));
         resident.lookAt(scene, util.vector().centerOf(pot));
-        resident.hold(scene, new ItemStack(ModItems.OIL.get()));
+        resident.hold(scene, new ItemStack(CookeryRecipes.value(ModItems.OIL)));
         scene.world().modifyBlock(pot, state -> state.setValue(PotBlock.HAS_OIL, true).setValue(PotBlock.SHOW_OIL, true), false);
         scene.idle(20);
         resident.hold(scene, new ItemStack(Items.BEEF, 3));
         scene.overlay().showText(95).text("A stir-fry first checks it has all the food, one oil and any bowls. Then the resident adds the oil and ingredients.")
             .pointAt(util.vector().topOf(pot)).placeNearTarget().attachKeyFrame();
         scene.idle(105);
-        resident.hold(scene, new ItemStack(ModItems.KITCHEN_SHOVEL.get()));
+        resident.hold(scene, new ItemStack(CookeryRecipes.value(ModItems.KITCHEN_SHOVEL)));
         for (int stir = 0; stir < 3; stir++) scene.idle(20);
         scene.overlay().showText(95).text("The resident borrows a kitchen shovel and stirs as the recipe asks. Dishes that need bowls wait for all of them; others come out with the shovel.")
             .pointAt(util.vector().topOf(pot)).placeNearTarget().attachKeyFrame();
@@ -70,9 +71,9 @@ public final class CookingPotsScene {
         resident.lookAt(scene, util.vector().centerOf(stockpot));
         resident.hold(scene, new ItemStack(Items.WATER_BUCKET));
         scene.idle(20);
-        resident.hold(scene, new ItemStack(ModItems.RICE_SEED.get(), 3));
+        resident.hold(scene, new ItemStack(CookeryRecipes.value(ModItems.RICE_SEED), 3));
         scene.idle(20);
-        resident.hold(scene, new ItemStack(ModItems.STOCKPOT_LID.get()));
+        resident.hold(scene, new ItemStack(CookeryRecipes.value(ModItems.STOCKPOT_LID)));
         scene.world().modifyBlock(stockpot, state -> state.setValue(StockpotBlock.HAS_LID, true), false);
         scene.overlay().showText(95).text("A stockpot checks the soup base, food, lid and bowls first. The resident pours the base, adds the ingredients and closes the lid. It cooks only with heat and the lid on.")
             .pointAt(util.vector().topOf(stockpot)).placeNearTarget().attachKeyFrame();
@@ -80,7 +81,7 @@ public final class CookingPotsScene {
         resident.hold(scene, new ItemStack(Items.BOWL, 3));
         scene.world().modifyBlock(stockpot, state -> state.setValue(StockpotBlock.HAS_LID, false), false);
         scene.idle(20);
-        resident.hold(scene, new ItemStack(ModItems.COOKED_RICE.get(), 3));
+        resident.hold(scene, new ItemStack(CookeryRecipes.value(ModItems.COOKED_RICE), 3));
         scene.overlay().showText(100).text("Open the lid and serve each portion into its bowl: three rice portions take three bowls. The next batch starts once the pot is empty.")
             .pointAt(util.vector().topOf(stockpot)).placeNearTarget().attachKeyFrame();
         scene.idle(110);

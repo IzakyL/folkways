@@ -13,6 +13,7 @@ import io.github.izakyl.folkways.core.world.api.PersistentTags;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryContent;
+import io.github.izakyl.folkways.vanilla.cookery.CookeryRecipes;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryRefusal;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenBookings;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenDelivery;
@@ -64,7 +65,7 @@ final class StockpotLoad extends StockpotAction {
     }
 
     static ItemSpec lid() {
-        return ItemSpec.of(ModItems.STOCKPOT_LID.get());
+        return ItemSpec.of(CookeryRecipes.value(ModItems.STOCKPOT_LID));
     }
 
     public Readiness readiness(ServerLevel level) {
@@ -132,7 +133,7 @@ final class StockpotLoad extends StockpotAction {
                 KitchenDelivery.Result opened = KitchenDelivery.run(level, pot.getBlockPos(), who, ItemStack.EMPTY,
                     () -> pot.onLitClick(level, who.body(), ItemStack.EMPTY));
                 if (!opened.success() || opened.outputs().size() != 1
-                        || !opened.outputs().get(0).is(ModItems.STOCKPOT_LID.get())) {
+                        || !opened.outputs().get(0).is(CookeryRecipes.value(ModItems.STOCKPOT_LID))) {
                     return rolledBack(level, before);
                 }
                 lid = opened.outputs().get(0);

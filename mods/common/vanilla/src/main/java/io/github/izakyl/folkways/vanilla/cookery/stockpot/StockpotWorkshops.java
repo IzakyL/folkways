@@ -2,7 +2,6 @@ package io.github.izakyl.folkways.vanilla.cookery.stockpot;
 
 import com.github.ysbbbbbb.kaleidoscopecookery.api.blockentity.IStockpot;
 import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.StockpotBlockEntity;
-import com.github.ysbbbbbb.kaleidoscopecookery.init.ModRecipes;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.plan.api.Grown;
@@ -15,8 +14,8 @@ import io.github.izakyl.folkways.core.world.api.BlockEntities;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryContent;
+import io.github.izakyl.folkways.vanilla.cookery.CookeryRecipes;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenBookings;
-import io.github.izakyl.folkways.vanilla.cookery.KitchenRecipes;
 import io.github.izakyl.folkways.vanilla.wares.WaresContent;
 import java.util.ArrayList;
 import java.util.List;
@@ -69,12 +68,8 @@ public final class StockpotWorkshops {
         }
         List<StockpotPlan> recipes = new ArrayList<>();
         if (!StockpotBatch.claimed(pot) && pot.getStatus() == IStockpot.PUT_SOUP_BASE && pot.isEmpty()) {
-            for (var holder : level.getRecipeManager().getAllRecipesFor(ModRecipes.STOCKPOT_RECIPE)) {
-                StockpotPlan.of(level, KitchenRecipes.entry(holder)).ifPresent(recipes::add);
-            }
-            for (var holder : level.getRecipeManager().getAllRecipesFor(ModRecipes.FLEX_STOCKPOT_RECIPE)) {
-                StockpotPlan.of(level, KitchenRecipes.entry(holder)).ifPresent(recipes::add);
-            }
+            CookeryRecipes.stockpots(level)
+                .forEach(holder -> StockpotPlan.of(level, holder).ifPresent(recipes::add));
         }
         return Optional.of(new Frozen(key, colonyId, at, stances, List.copyOf(recipes), pot.hasLid(), bookings, changed));
     }

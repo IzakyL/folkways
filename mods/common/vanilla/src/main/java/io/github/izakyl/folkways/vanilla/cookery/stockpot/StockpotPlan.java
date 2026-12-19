@@ -2,15 +2,11 @@ package io.github.izakyl.folkways.vanilla.cookery.stockpot;
 
 import com.github.ysbbbbbb.kaleidoscopecookery.api.recipe.soupbase.ISoupBase;
 import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.StockpotBlockEntity;
-import com.github.ysbbbbbb.kaleidoscopecookery.crafting.recipe.FlexStockpotRecipe;
 import com.github.ysbbbbbb.kaleidoscopecookery.crafting.recipe.StockpotRecipe;
 import com.github.ysbbbbbb.kaleidoscopecookery.crafting.soupbase.FluidSoupBase;
 import com.github.ysbbbbbb.kaleidoscopecookery.crafting.soupbase.MobSoupBase;
 import com.github.ysbbbbbb.kaleidoscopecookery.crafting.soupbase.SoupBaseManager;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModRecipes;
-import com.github.ysbbbbbb.kaleidoscopecookery.item.quality.QualityEvaluator;
-import com.github.ysbbbbbb.kaleidoscopecookery.item.quality.QualityUtils;
-import com.github.ysbbbbbb.kaleidoscopecookery.util.ItemUtils;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.IngredientSpecs;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
@@ -19,7 +15,7 @@ import io.github.izakyl.folkways.core.work.api.Amount;
 import io.github.izakyl.folkways.core.work.api.Need;
 import io.github.izakyl.folkways.core.work.support.Leaves;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
-import io.github.izakyl.folkways.vanilla.cookery.KitchenData;
+import io.github.izakyl.folkways.vanilla.cookery.CookeryRecipes;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenRecipes;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -48,28 +44,18 @@ record StockpotPlan(ResourceLocation id, StockpotRecipe recipe, Tag definition, 
 
     static Optional<KitchenRecipes.Entry<Recipe<?>>> find(ServerLevel level, ResourceLocation id) {
         return KitchenRecipes.find(level, id).filter(holder ->
-            holder.value() instanceof StockpotRecipe || holder.value() instanceof FlexStockpotRecipe);
+            CookeryRecipes.isStockpot(holder.value()));
     }
 
     static Optional<StockpotPlan> of(ServerLevel level, KitchenRecipes.Entry<?> holder) {
         if (FolkwaysVanillaConfig.refusedRecipes().contains(holder.id())) {
             return Optional.empty();
         }
-        StockpotRecipe recipe;
-        Tag definition;
-        boolean flexible;
-        if (holder.value() instanceof StockpotRecipe fixed) {
-            recipe = fixed;
-            definition = KitchenData.snapshot(level, fixed);
-            flexible = false;
-        } else if (holder.value() instanceof FlexStockpotRecipe flex) {
-            // Common process fields are a snapshot only. Native matching and quality still use the real flex recipe.
-            recipe = KitchenRecipes.stockpot(flex);
-            definition = KitchenData.snapshot(level, flex);
-            flexible = true;
-        } else {
-            return Optional.empty();
-        }
+        var nativeRecipe = CookeryRecipes.stockpot(level, holder);
+        if (nativeRecipe.isEmpty()) return Optional.empty();
+        var recipe = nativeRecipe.get().recipe();
+        var definition = nativeRecipe.get().snapshot();
+        boolean flexible = nativeRecipe.get().flexible();
         ItemStack result = recipe.getResultItem(level.registryAccess());
         ISoupBase soup = SoupBaseManager.getSoupBase(recipe.soupBase());
         if (result.isEmpty() || soup == null) {
@@ -98,8 +84,9 @@ record StockpotPlan(ResourceLocation id, StockpotRecipe recipe, Tag definition, 
             return Optional.empty();
         }
         int portions = Math.min(result.getCount(), StockpotBlockEntity.MAX_TAKEOUT_COUNT);
-        Optional<ItemSpec> carrier = recipe.carrier().isEmpty() ? Optional.empty() : specOf(recipe.carrier());
-        if (!recipe.carrier().isEmpty() && carrier.isEmpty()) {
+        Ingredient vessel = CookeryRecipes.carrier(recipe);
+        Optional<ItemSpec> carrier = vessel.isEmpty() ? Optional.empty() : specOf(vessel);
+        if (!vessel.isEmpty() && carrier.isEmpty()) {
             return Optional.empty();
         }
         return Optional.of(new StockpotPlan(holder.id(), recipe, definition, result.copyWithCount(portions),
@@ -117,16 +104,12 @@ record StockpotPlan(ResourceLocation id, StockpotRecipe recipe, Tag definition, 
         if (fixed.isPresent()) {
             return !flexible && RecipeEntries.id(fixed.get()).equals(id);
         }
-        return flexible && level.getRecipeManager().getRecipeFor(ModRecipes.FLEX_STOCKPOT_RECIPE, input, level)
-            .filter(holder -> RecipeEntries.id(holder).equals(id)).isPresent();
+        return flexible && CookeryRecipes.flexibleSoup(level, soup)
+            .filter(id::equals).isPresent();
     }
 
     ItemStack expectedResult(ServerLevel level, List<ItemStack> inputs) {
-        ItemStack expected = result.copy();
-        if (flexible) {
-            QualityUtils.setQuality(expected, QualityEvaluator.evaluate(inputs, recipe.ingredients(), id, level.getSeed()));
-        }
-        return expected;
+        return CookeryRecipes.result(level, result, inputs, recipe.ingredients(), id, flexible);
     }
     ItemSpec produces() {
         return Goods.specOf(result);
@@ -155,7 +138,7 @@ record StockpotPlan(ResourceLocation id, StockpotRecipe recipe, Tag definition, 
             slots.add(stack -> Goods.matches(stack, lid));
         }
         for (int serving = 0; serving < (carrier.isPresent() ? portions : 0); serving++) {
-            slots.add(recipe.carrier());
+            slots.add(CookeryRecipes.carrier(recipe));
         }
         return List.copyOf(slots);
     }
@@ -217,7 +200,7 @@ record StockpotPlan(ResourceLocation id, StockpotRecipe recipe, Tag definition, 
                 continue;
             }
             List<Item> alternatives = java.util.Arrays.stream(ingredient.getItems())
-                .map(ItemUtils::getContainerItem).filter(item -> item != Items.AIR).distinct().toList();
+                .map(CookeryRecipes::container).filter(item -> item != Items.AIR).distinct().toList();
             if (alternatives.size() == 1) {
                 containers.add(new Amount(Goods.specOf(alternatives.get(0).getDefaultInstance()), 1));
             } else if (alternatives.size() > 1 || KitchenRecipes.custom(ingredient)) {

@@ -12,13 +12,14 @@ import io.github.izakyl.folkways.core.work.api.Hold;
 import io.github.izakyl.folkways.core.work.api.Need;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.work.api.Outcome;
-import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.work.api.Readiness;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Xp;
 import io.github.izakyl.folkways.core.work.support.Leaves;
+import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryContent;
+import io.github.izakyl.folkways.vanilla.cookery.CookeryRecipes;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryRefusal;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenBookings;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenDelivery;
@@ -121,7 +122,7 @@ class StockpotTake extends StockpotAction {
         }
         List<Predicate<ItemStack>> carriers = new ArrayList<>();
         for (int serving = 0; serving < (plan.carrier().isPresent() ? plan.portions() : 0); serving++) {
-            carriers.add(plan.recipe().carrier());
+            carriers.add(CookeryRecipes.carrier(plan.recipe()));
         }
         Optional<StockpotSupplies> supplied = StockpotSupplies.draw(who.supplied(), carriers);
         if (supplied.isEmpty()) {
@@ -133,7 +134,7 @@ class StockpotTake extends StockpotAction {
             KitchenDelivery.Result opened = KitchenDelivery.run(level, pot.getBlockPos(), who, ItemStack.EMPTY,
                 () -> pot.onLitClick(level, who.body(), ItemStack.EMPTY));
             if (!opened.success() || opened.outputs().size() != 1
-                    || !opened.outputs().get(0).is(ModItems.STOCKPOT_LID.get())) {
+                    || !opened.outputs().get(0).is(CookeryRecipes.value(ModItems.STOCKPOT_LID))) {
                 return rolledBack(level, before);
             }
             ItemStack lid = opened.outputs().get(0);

@@ -4,7 +4,6 @@ import com.github.ysbbbbbb.kaleidoscopecookery.api.blockentity.IPot;
 import com.github.ysbbbbbb.kaleidoscopecookery.block.kitchen.PotBlock;
 import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.PotBlockEntity;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks;
-import com.github.ysbbbbbb.kaleidoscopecookery.init.ModRecipes;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.plan.api.Grown;
@@ -18,9 +17,9 @@ import io.github.izakyl.folkways.core.world.api.Footing;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryContent;
+import io.github.izakyl.folkways.vanilla.cookery.CookeryRecipes;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenBookings;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenPrefab.Appliance;
-import io.github.izakyl.folkways.vanilla.cookery.KitchenRecipes;
 import io.github.izakyl.folkways.vanilla.wares.WaresContent;
 import java.util.ArrayList;
 import java.util.List;
@@ -54,7 +53,7 @@ public final class PotStation implements Appliance {
 
     @Override
     public List<RecipeType<?>> recipeTypes() {
-        return List.of(ModRecipes.POT_RECIPE, ModRecipes.FLEX_POT_RECIPE);
+        return CookeryRecipes.potTypes();
     }
 
     @Override
@@ -63,7 +62,7 @@ public final class PotStation implements Appliance {
                 Component.translatable("folkways.mechanics.spatula"));
     }
 
-    public boolean matches(BlockState state) { return state.is(ModBlocks.POT.get()); }
+    public boolean matches(BlockState state) { return state.is(CookeryRecipes.value(ModBlocks.POT)); }
 
     public Optional<Object> freezeSignature(ServerLevel level, WorldPos at) {
         PotBlockEntity pot = pot(level, at).orElse(null);
@@ -108,9 +107,7 @@ public final class PotStation implements Appliance {
         }
         List<PotPlan> recipes = new ArrayList<>();
         if (!PotBatch.claimed(pot) && empty(pot)) {
-            KitchenRecipes.all(level, ModRecipes.POT_RECIPE)
-                .forEach(recipe -> PotPlan.of(level, recipe).ifPresent(recipes::add));
-            KitchenRecipes.all(level, ModRecipes.FLEX_POT_RECIPE)
+            CookeryRecipes.pots(level)
                 .forEach(recipe -> PotPlan.of(level, recipe).ifPresent(recipes::add));
         }
         if (!PotBatch.claimed(pot) && empty(pot)) {

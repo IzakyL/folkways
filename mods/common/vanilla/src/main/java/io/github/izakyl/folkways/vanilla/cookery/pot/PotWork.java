@@ -2,7 +2,6 @@ package io.github.izakyl.folkways.vanilla.cookery.pot;
 
 import com.github.ysbbbbbb.kaleidoscopecookery.api.blockentity.IPot;
 import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.PotBlockEntity;
-import com.github.ysbbbbbb.kaleidoscopecookery.init.tag.TagMod;
 import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.facility.api.ProcessHolding;
@@ -38,6 +37,7 @@ import io.github.izakyl.folkways.vanilla.cookery.CookeryRefusal;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenBookings;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenClosure;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenDelivery;
+import io.github.izakyl.folkways.vanilla.cookery.KitchenFeatures;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenRecipes;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenTools;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenWork;
@@ -58,7 +58,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 
 final class PotWork implements KitchenWork, ProcessLoop.Steps {
-    static final ToolNeed SHOVEL = new ToolNeed.Tagged(TagMod.KITCHEN_SHOVEL);
+    static final ToolNeed SHOVEL = new ToolNeed.Tagged(KitchenFeatures.shovel());
     private final NodeSpec spec;
     private final UUID colony;
     private final WorldPos at;
@@ -348,7 +348,7 @@ final class PotWork implements KitchenWork, ProcessLoop.Steps {
                         return rollback(level, before);
                     }
                 }
-                if (!plan.selected(level, new KitchenRecipes.Pan(pot.getContainer()))) {
+                if (!plan.selected(level, KitchenRecipes.Pan.of(pot.getInputs()))) {
                     return rollback(level, before);
                 }
                 PotBatch.start(colony, batch, plan, pot, level).save(pot, level);
@@ -381,7 +381,7 @@ final class PotWork implements KitchenWork, ProcessLoop.Steps {
             if (pot.getStatus() != IPot.PUT_INGREDIENT && pot.getStatus() != IPot.COOKING) {
                 return Outcome.failed(CookeryRefusal.STATION_CHANGED);
             }
-            if (pot.getStatus() == IPot.PUT_INGREDIENT && !plan.selected(level, new KitchenRecipes.Pan(pot.getContainer()))) {
+            if (pot.getStatus() == IPot.PUT_INGREDIENT && !plan.selected(level, KitchenRecipes.Pan.of(pot.getInputs()))) {
                 return Outcome.failed(CookeryRefusal.RECIPE_CHANGED);
             }
             PotBefore before = PotBefore.of(level, pot);
