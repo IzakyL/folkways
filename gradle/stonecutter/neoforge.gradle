@@ -49,3 +49,23 @@ stonecutter.replacements.regex(true) { rule ->
     rule.replace(/event\.setBackground\(DeskTooltips\.PLATE\);\s+event\.setBorderStart\(0\);\s+event\.setBorderEnd\(0\);/,
         'event.setTexture(net.minecraft.resources.Identifier.fromNamespaceAndPath("folkways_core", "desk"));')
 }
+
+// Keep the projection bound until every card vertex has been consumed.
+def cards = [
+    "RenderSystem.getProjectionMatrix()": "minecraft.gameRenderer.getGameRenderState().levelRenderState.cameraRenderState.projectionMatrix",
+    "VertexSorting sorting = RenderSystem.getVertexSorting();": "RenderSystem.backupProjectionMatrix();",
+    "try (MemoryStack stack = MemoryStack.stackPush()) {":
+        'try (var matrixBuffer = new net.minecraft.client.renderer.ProjectionMatrixBuffer("Folkways card"); MemoryStack stack = MemoryStack.stackPush()) {',
+    "RenderSystem.setProjectionMatrix(new Matrix4f(projection).m22(-1.0F).m32(-depth), sorting);":
+        "RenderSystem.setProjectionMatrix(matrixBuffer.getBuffer(new Matrix4f(projection).m22(-1.0F).m32(-depth)), RenderSystem.getProjectionType());",
+    "RenderSystem.setProjectionMatrix(projection, sorting);": "RenderSystem.restoreProjectionMatrix();"
+]
+cards.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/minecraft\.getItemRenderer\(\)\.renderStatic\(stack, ItemDisplayContext\.GUI, (?:LightCoordsUtil|LightTexture)\.FULL_BRIGHT,\s+OverlayTexture\.NO_OVERLAY, poseStack, buffers, minecraft\.level, 0\);/,
+        "CardRender.drawItem(poseStack, buffers, stack);")
+}

@@ -121,3 +121,27 @@ if (project.name == "26.4.1") {
         rule.replace(/RenderSystem\.getModelViewMatrix\(\)/, "RenderSystem.getModelViewMatrixCopy()")
     }
 }
+
+def clientAliases = [
+    "level.getMaxSection() - 1": "level.getMaxSectionY()",
+    "serverPlayer.server, resident": "serverPlayer.level().getServer(), resident",
+    "server.tell(new TickTask(": "server.schedule(new TickTask(",
+    'import net.minecraft.client.renderer.item.ItemProperties;': 'import io.github.izakyl.folkways.core.base.client.BookPreview;',
+    "private final UIElement root = new UIElement() {": "private final UIElement root = new ${client}.DeskRoot() {",
+    "@Mixin(GameRenderer.class)": "@Mixin(net.minecraft.client.Camera.class)",
+    '@Inject(method = "getProjectionMatrix", at = @At("RETURN"), cancellable = true)':
+        '@Inject(method = "extractRenderState", at = @At("RETURN"))',
+    "double fov, CallbackInfoReturnable<Matrix4f> callback":
+        "net.minecraft.client.renderer.state.level.CameraRenderState camera, float tick, org.spongepowered.asm.mixin.injection.callback.CallbackInfo callback",
+    "float far = minecraft.gameRenderer.getDepthFar();": "float far = camera.depthFar;",
+    "callback.setReturnValue(new Matrix4f().perspective(": "camera.projectionMatrix.set(new Matrix4f().perspective("
+]
+clientAliases.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/ItemProperties\.register\(ColonyBookItem\.item\(\),[\s\S]*?case LINE -> 2\.0F;\s*\}\);/,
+        "BookPreview.install(ClientSetup::shownGesture);")
+}

@@ -14,3 +14,7 @@ layers.each { original, mapped ->
         rule.replace(java.util.regex.Pattern.quote(original), mapped)
     }
 }
+
+if (project.name == "26.4.1") {
+    apply from: rootProject.file("overlay2641.gradle")
+}
