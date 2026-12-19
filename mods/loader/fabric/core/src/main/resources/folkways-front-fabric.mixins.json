@@ -5,6 +5,7 @@
   "client": [
     "BodyHudMixin",
     "BookInteractionMixin",
+    "DraftScreenMixin",
     "BookKeyboardMixin",
     "BookMouseMixin",
     "DeskTooltipsMixin",

@@ -172,6 +172,10 @@ if (project.name == "1.21.11") {
     clientAliases.keySet().removeAll { key -> key.startsWith("@") || key.startsWith("float far =") || key.startsWith("callback.setReturnValue") }
     clientAliases["double fov, CallbackInfoReturnable<Matrix4f> callback"] = "float fov, CallbackInfoReturnable<Matrix4f> callback"
 }
+if (project.name == "26.4.1") {
+    def signature = "double fov, CallbackInfoReturnable<Matrix4f> callback"
+    clientAliases[signature] = clientAliases[signature].replace("float tick", "net.minecraft.client.DeltaTracker tick")
+}
 clientAliases.each { original, mapped ->
     stonecutter.replacements.regex(true) { rule ->
         rule.replace(java.util.regex.Pattern.quote(original), mapped)

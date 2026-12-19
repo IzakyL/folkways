@@ -2,9 +2,7 @@ package io.github.izakyl.folkways.core.front.client.mixin;
 
 import com.llamalad7.mixinextras.sugar.Local;
 import io.github.izakyl.folkways.core.front.client.ClientEvents;
-import io.github.izakyl.folkways.core.front.client.FolkwaysClientGameEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.InteractionHand;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -19,13 +17,6 @@ abstract class BookInteractionMixin {
         cancellable = true)
     private void folkways$useBook(CallbackInfo callback, @Local InteractionHand hand) {
         if (ClientEvents.useBook(hand)) {
-            callback.cancel();
-        }
-    }
-
-    @Inject(method = "setScreen", at = @At("HEAD"), cancellable = true)
-    private void folkways$leaveDraft(Screen screen, CallbackInfo callback) {
-        if (FolkwaysClientGameEvents.dropBeforePause(screen)) {
             callback.cancel();
         }
     }
