@@ -98,6 +98,7 @@ xvfb-run -a npm run test:e2e -- colony-charter-blackbox.spec.ts -g "a player fou
 
 在 `tests/e2e` 中只写一份场景和断言，使用共享的双端或独立服务端启动工具。API 差异放在 `tests/platforms`。
 仅在缺少 VS2、Forge 库存命令等特有功能时注明原因并跳过对应场景。`npm run test:sable` 还会在 Sable 上运行共享场景的船上版本。
+默认使用 NeoForge 1.21.1。执行 `FW_PLATFORM=fabric1211 npm run test:sable` 可在 Fabric 1.21.1 上运行船上场景。
 
 ## 验证修改
 

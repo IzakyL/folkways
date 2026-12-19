@@ -1,6 +1,7 @@
 // What the Sable specs read off a colony on the server: the cells it holds and on which ship, its stock, how many
 // ways on and off a ship its passage offers, and which of its residents stand aboard.
 import { defineTask, javaTask, type MinecraftServer } from "@izakyl/blockwright-minecraft";
+import { beforePhysicsStep } from "../../platforms/sable";
 import { runColonyTask } from "./colony-tasks";
 
 export type HeldCell = { owner: string; frame?: string; local?: string; unplaced?: boolean; x: number; y: number; z: number };
@@ -168,9 +169,7 @@ const DRIVE = defineTask<Record<string, any>, Record<string, any>>({
       "dev.ryanhcode.sable.api.sublevel.SubLevelContainer",
       "dev.ryanhcode.sable.sublevel.ServerSubLevel",
       "dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem",
-      "dev.ryanhcode.sable.neoforge.event.ForgeSablePrePhysicsTickEvent",
       "net.minecraft.nbt.CompoundTag",
-      "net.neoforged.neoforge.common.NeoForge",
       "org.joml.Vector3d",
     ],
     body: `
@@ -180,17 +179,17 @@ if(ship==null)throw Fail.notFound("no Sable structure "+args.string("structure")
 if(ship.getUserDataTag()==null)ship.setUserDataTag(new CompoundTag());
 var tag=ship.getUserDataTag();
 if(System.getProperty("folkways.e2e.sableDrive")==null){
-  System.setProperty("folkways.e2e.sableDrive","on");
-  NeoForge.EVENT_BUS.addListener((ForgeSablePrePhysicsTickEvent event)->{
-    for(var any:SubLevelContainer.getContainer(event.getPhysicsSystem().getLevel()).getAllSubLevels()){
+  ${beforePhysicsStep(`
+    for(var any:SubLevelContainer.getContainer(physics.getLevel()).getAllSubLevels()){
       if(!(any instanceof ServerSubLevel one)||one.isRemoved()||one.getUserDataTag()==null||!one.getUserDataTag().getBoolean("folkwaysDrive"))continue;
-      var handle=event.getPhysicsSystem().getPhysicsHandle(one);if(handle==null||!handle.isValid())continue;
+      var handle=physics.getPhysicsHandle(one);if(handle==null||!handle.isValid())continue;
       var t=one.getUserDataTag();var p=one.logicalPose().position();
       var want=new Vector3d(Math.clamp((t.getDouble("tx")-p.x())*2,-4,4),Math.clamp((t.getDouble("ty")-p.y())*2,-4,4),Math.clamp((t.getDouble("tz")-p.z())*2,-4,4));
       want.sub(handle.getLinearVelocity());
       handle.addLinearAndAngularVelocity(want,new Vector3d(handle.getAngularVelocity()).negate());
     }
-  });
+  `)}
+  System.setProperty("folkways.e2e.sableDrive","on");
 }
 var target=(Map<?,?>)args.value("target");
 tag.putDouble("tx",((Number)target.get("x")).doubleValue());tag.putDouble("ty",((Number)target.get("y")).doubleValue());tag.putDouble("tz",((Number)target.get("z")).doubleValue());

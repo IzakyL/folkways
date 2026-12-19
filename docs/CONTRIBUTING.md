@@ -113,6 +113,7 @@ Requesting a missing profile fails at launch.
 Write one scenario and one set of assertions in `tests/e2e`. Use the shared pair or dedicated-server harness.
 Keep API differences in `tests/platforms`. Explicitly identify absent features such as VS2 or Forge stock commands
 when skipping an inapplicable test. `npm run test:sable` also runs the ship variants of shared scenarios on Sable.
+It defaults to NeoForge 1.21.1. Run `FW_PLATFORM=fabric1211 npm run test:sable` for Fabric 1.21.1.
 
 ## Validation
 
