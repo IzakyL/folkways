@@ -39,12 +39,8 @@ import io.github.izakyl.folkways.core.resident.internal.TaskToolLoans;
 import io.github.izakyl.folkways.core.runtime.Labor;
 import io.github.izakyl.folkways.core.runtime.RecentErrors;
 import io.github.izakyl.folkways.core.shell.MobFitting;
-import io.github.izakyl.folkways.core.shell.carts.upgrade.CartsUpgrades;
-import io.github.izakyl.folkways.core.shell.cookery.upgrade.CookeryUpgrades;
 import io.github.izakyl.folkways.core.shell.crafting.TerminalPreferences;
 import io.github.izakyl.folkways.core.shell.crafting.VanillaRecipes;
-import io.github.izakyl.folkways.core.shell.create.upgrade.CreateUpgrades;
-import io.github.izakyl.folkways.core.shell.warfare.upgrade.FirearmsUpgrades;
 import io.github.izakyl.folkways.core.state.api.OperationRegistry;
 import io.github.izakyl.folkways.core.state.api.QueryRegistry;
 import io.github.izakyl.folkways.core.state.api.StateRegistry;
@@ -55,7 +51,6 @@ import io.github.izakyl.folkways.core.travel.api.Passages;
 import io.github.izakyl.folkways.core.travel.internal.ColonyWays;
 import io.github.izakyl.folkways.core.travel.internal.PathfindingLoad;
 import io.github.izakyl.folkways.core.travel.internal.TickBudget;
-import io.github.izakyl.folkways.core.upgrade.CoreUpgrades;
 import io.github.izakyl.folkways.core.vocation.api.VocationGroup;
 import io.github.izakyl.folkways.core.vocation.api.VocationSpec;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
@@ -80,7 +75,6 @@ final class CoreBootstrap {
         ActionTools.register(OperationRegistry.ACTIONS);
         StateTools.register(StateRegistry.STATES);
         ReadTools.register(QueryRegistry.READS);
-        CoreUpgrades.register();
     }
 
     static void registerPackets(PlayChannel channel) {
@@ -93,13 +87,6 @@ final class CoreBootstrap {
     static void installTopics() {
         ColonyTopics.install(Facilities::topicPlace);
         ColonyTopics.install(Districts::topicPlace);
-    }
-
-    static void registerIntegrationUpgrades() {
-        CookeryUpgrades.register();
-        CartsUpgrades.register();
-        FirearmsUpgrades.register();
-        CreateUpgrades.register();
     }
 
     static void installWork() {

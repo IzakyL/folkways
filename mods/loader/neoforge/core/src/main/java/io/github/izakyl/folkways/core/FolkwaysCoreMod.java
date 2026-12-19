@@ -24,6 +24,7 @@ import io.github.izakyl.folkways.core.runtime.RecentErrors;
 import io.github.izakyl.folkways.core.shell.ae2.Ae2Integration;
 import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import io.github.izakyl.folkways.core.shell.carts.CartIntegration;
+import io.github.izakyl.folkways.core.shell.carts.upgrade.CartsUpgrades;
 import io.github.izakyl.folkways.core.shell.cbc.CbcIntegration;
 import io.github.izakyl.folkways.core.shell.chiselsandbits.CandBIntegration;
 import io.github.izakyl.folkways.core.shell.chiselsandbits.upgrade.CarvingUpgrades;
@@ -32,9 +33,11 @@ import io.github.izakyl.folkways.core.shell.cookery.api.Appliances;
 import io.github.izakyl.folkways.core.shell.cookery.api.RackPorts;
 import io.github.izakyl.folkways.core.shell.cookery.oil.PlacedOilStore;
 import io.github.izakyl.folkways.core.shell.cookery.tavern.TavernCabinets;
+import io.github.izakyl.folkways.core.shell.cookery.upgrade.CookeryUpgrades;
 import io.github.izakyl.folkways.core.shell.crafting.NetworkPanel;
 import io.github.izakyl.folkways.core.shell.create.CreateIntegration;
 import io.github.izakyl.folkways.core.shell.create.firefighting.ResidentSprayPacket;
+import io.github.izakyl.folkways.core.shell.create.upgrade.CreateUpgrades;
 import io.github.izakyl.folkways.core.shell.epicfight.EpicFightIntegration;
 import io.github.izakyl.folkways.core.shell.golems.GolemPlugin;
 import io.github.izakyl.folkways.core.shell.golems.upgrade.GolemsUpgrades;
@@ -52,6 +55,8 @@ import io.github.izakyl.folkways.core.shell.structure.SableSpaces;
 import io.github.izakyl.folkways.core.shell.tacz.TaczIntegration;
 import io.github.izakyl.folkways.core.shell.toms.TomsIntegration;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareIntegration;
+import io.github.izakyl.folkways.core.shell.warfare.upgrade.FirearmsUpgrades;
+import io.github.izakyl.folkways.core.upgrade.CoreUpgrades;
 import io.github.izakyl.folkways.core.world.api.FieldSpawnEvents;
 import io.github.izakyl.folkways.core.world.api.FrameCopies;
 import io.github.izakyl.folkways.core.world.api.HousingRooms;
@@ -91,6 +96,7 @@ public final class FolkwaysCoreMod {
 
     public FolkwaysCoreMod(IEventBus modBus, ModContainer container) {
         CoreBootstrap.registerState();
+        CoreUpgrades.register();
         io.github.izakyl.folkways.core.state.internal.FacilityStateEntries.install();
         BuildPlugin.install(modBus);
         PlayChannel.listen(modBus, CoreBootstrap::registerPackets);
@@ -98,7 +104,10 @@ public final class FolkwaysCoreMod {
         ConfigRenames.registerMerge("folkways_vanilla-server.toml", "folkways_core-server.toml",
             java.util.List.of("blueprints.simpleConstruction", "blueprints.maxBuildCells",
                 "blueprints.maxBlueprintVolume", "blueprints.drawSeconds", "perks.buildingHaste"));
-        CoreBootstrap.registerIntegrationUpgrades();
+        CookeryUpgrades.register();
+        CartsUpgrades.register();
+        FirearmsUpgrades.register();
+        CreateUpgrades.register();
         ConfigRenames.register("folkways_create-server.toml", CreateIntegration.CONFIG);
         if (ModList.get().isLoaded("createfirefightingadd")) {
             modBus.addListener(ResidentSprayPacket::register);
