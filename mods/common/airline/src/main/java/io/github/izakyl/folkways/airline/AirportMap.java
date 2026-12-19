@@ -944,7 +944,8 @@ final class AirportMap extends UIElement {
         graphics.pose().pushPose();
         graphics.pose().translate(x, y, 0);
         graphics.pose().scale(0.75f, 0.75f, 1);
-        graphics.drawString(font, text, -font.width(text) / 2f, -3.5f, 0xFFFFFFFF, false);
+        graphics.pose().translate(-font.width(text) / 2f, -3.5f, 0);
+        graphics.drawString(font, text, 0, 0, 0xFFFFFFFF, false);
         graphics.pose().popPose();
     }
 

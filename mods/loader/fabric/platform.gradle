@@ -42,6 +42,9 @@ configure(platformMods) { mod ->
             ])
         }
     }
+    if (name == "airline") {
+        ext.platformOverrides = ["io/github/izakyl/folkways/airline/TowerLifecycle.java"]
+    }
     if (name == "vanilla") {
         if (!modern) apply from: rootProject.file("../loader/fabric/cookery-scenes.gradle")
         ext.platformOverrides = [
@@ -136,7 +139,7 @@ configure(platformMods) { mod ->
             expand metadata
         }
         // Loom also parses the input descriptors, so keep them valid before expansion.
-        if (mod.name in ["core", "vanilla"]) {
+        if (mod.name in ["core", "vanilla"] || (mod.name == "assistant" && mod.minecraft_version == "1.20.1")) {
             def missing = mod.absentIntegrations
             inputs.property("missingIntegrations", missing.sort())
             if ("kaleidoscope_cookery" in missing) exclude "folkways_core.cookery.mixins.json"
@@ -148,6 +151,10 @@ configure(platformMods) { mod ->
                     def descriptor = new groovy.json.JsonSlurper().parse(file, "UTF-8")
                     configure(descriptor)
                     file.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(descriptor)) + "\n", "UTF-8")
+                }
+                if (mod.name == "assistant") {
+                    update("folkways-assistant-fabric.mixins.json") { it.mixins.add("PlayerLanguageMixin") }
+                    return
                 }
                 if (mod.name == "vanilla") {
                     update("fabric.mod.json") {

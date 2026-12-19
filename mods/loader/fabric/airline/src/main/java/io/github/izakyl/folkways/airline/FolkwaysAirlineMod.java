@@ -13,6 +13,7 @@ public final class FolkwaysAirlineMod implements ModInitializer {
     @Override
     public void onInitialize() {
         AirlineContent.register();
+        TowerLifecycle.register();
         AirportLandingSites.register();
         PlatformModEvent.listen(Registering.class, AirportColony::enroll);
         ServerWorldEvents.UNLOAD.register((server, level) -> {
