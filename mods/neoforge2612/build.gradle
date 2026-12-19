@@ -37,21 +37,38 @@ repositories {
 
 def core = "io/github/izakyl/folkways/core"
 def adapters = file("core/src/main/java")
-def replaced = { entry ->
-    entry.file != new File(adapters, entry.path) && new File(adapters, entry.path).isFile()
+// 26.1 renamed vanilla symbols. Keep the old source trees untouched and make
+// the compiler consume an isolated, reproducible copy for this version only.
+def mapped = tasks.register("mapMinecraftSources", Sync) {
+    ["core", "vanilla", "airline", "assistant", "talk"].each { name ->
+        from "../common/${name}/src/main/java"
+        from "../neoforge1211/${name}/src/main/java"
+    }
+    inputs.dir adapters
+    exclude { entry -> new File(adapters, entry.path).isFile() }
+    into layout.buildDirectory.dir("generated/sources/minecraft")
+    filteringCharset = "UTF-8"
+    filter { String line ->
+        line.replaceAll(/\b(ResourceLocation|ResourceLocationException|readResourceLocation|writeResourceLocation)\b/) {
+            it[0].replace("ResourceLocation", "Identifier")
+        }.replace("net.minecraft.Util", "net.minecraft.util.Util")
+            .replace("net.minecraft.client.renderer.RenderType", "net.minecraft.client.renderer.rendertype.RenderType")
+            .replace("net.minecraft.world.level.BlockAndTintGetter", "net.minecraft.client.renderer.block.BlockAndTintGetter")
+            .replace("net.minecraft.core.component.DataComponentPredicate", "net.minecraft.core.component.predicates.DataComponentPredicate")
+            .replace("net.minecraft.world.entity.animal.horse.AbstractHorse", "net.minecraft.world.entity.animal.equine.AbstractHorse")
+    }
 }
 
 sourceSets {
     main {
-        java.srcDirs = [adapters, "../common/core/src/main/java", "../neoforge1211/core/src/main/java",
+        java.srcDirs = [adapters, mapped,
                         "preview/src/main/java", "../preview/src/main/java"]
-        java.include "${core}/base/GameBounds.java", "${core}/base/Published.java",
+        java.include "${core}/base/Ledger.java", "${core}/base/GameBounds.java", "${core}/base/Published.java",
             "${core}/base/GameRuntime.java", "${core}/base/Platform*.java", "${core}/base/StackIdentity.java",
             "${core}/base/net/*Codec.java", "${core}/base/net/PacketFields.java",
             "${core}/base/net/PlayPayload.java", "${core}/base/net/NativeFields.java",
             "${core}/solve/**", "${core}/travel/internal/graph/StrongComponents.java",
             "io/github/izakyl/folkways/preview/**"
-        java.exclude replaced
         resources.srcDir "preview/src/main/resources"
     }
     test {
@@ -61,12 +78,7 @@ sourceSets {
         runtimeClasspath += sourceSets.main.runtimeClasspath
     }
     fullPort {
-        java.srcDir adapters
-        ["core", "vanilla", "airline", "assistant", "talk"].each { name ->
-            java.srcDir "../common/${name}/src/main/java"
-            java.srcDir "../neoforge1211/${name}/src/main/java"
-        }
-        java.exclude replaced
+        java.srcDirs = [adapters, mapped]
     }
 }
 

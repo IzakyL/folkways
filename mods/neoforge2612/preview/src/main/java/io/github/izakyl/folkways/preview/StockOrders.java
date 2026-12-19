@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
@@ -30,6 +31,10 @@ final class StockOrders extends SavedData implements StorageCommands.StoreTarget
     private final Map<BlockPos, ItemStack> targets = new LinkedHashMap<>();
 
     private BlockPos center;
+
+    static StockOrders get(ServerLevel level) {
+        return level.getDataStorage().computeIfAbsent(TYPE);
+    }
 
     private StockOrders(Optional<BlockPos> center, List<Store> stores) {
         this.center = center.orElse(null);
