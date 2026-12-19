@@ -4,59 +4,44 @@ import io.github.izakyl.folkways.core.base.FolkwaysMixinPlugin;
 import io.github.izakyl.folkways.core.base.Ledger;
 import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.build.BuildPlugin;
-import io.github.izakyl.folkways.core.build.district.Districts;
-import io.github.izakyl.folkways.core.card.net.CardNetwork;
 import io.github.izakyl.folkways.core.colony.api.Cadence;
-import io.github.izakyl.folkways.core.colony.api.ColonyTopics;
 import io.github.izakyl.folkways.core.colony.api.Settlements;
 import io.github.izakyl.folkways.core.colony.charter.Invitations;
 import io.github.izakyl.folkways.core.colony.internal.ColonyLookup;
-import io.github.izakyl.folkways.core.colony.internal.ColonyMemberWrites;
 import io.github.izakyl.folkways.core.colony.internal.ColonyRegistry;
 import io.github.izakyl.folkways.core.colony.internal.ColonyRuntime;
 import io.github.izakyl.folkways.core.colony.internal.WorkDecoratorRegistry;
 import io.github.izakyl.folkways.core.combat.api.FireControl;
 import io.github.izakyl.folkways.core.combat.api.StdBallistics;
 import io.github.izakyl.folkways.core.command.RtsIntegration;
-import io.github.izakyl.folkways.core.command.combat.net.CombatNetwork;
 import io.github.izakyl.folkways.core.equipment.internal.EquipmentIntegration;
 import io.github.izakyl.folkways.core.extension.ForgeDeclarations;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
-import io.github.izakyl.folkways.core.facility.api.Facilities;
 import io.github.izakyl.folkways.core.facility.internal.FacilitySetup;
 import io.github.izakyl.folkways.core.forge.ColonyBook;
 import io.github.izakyl.folkways.core.forge.ColonyCommands;
 import io.github.izakyl.folkways.core.forge.net.ForgePayloads;
 import io.github.izakyl.folkways.core.front.ForgeFront;
 import io.github.izakyl.folkways.core.front.ForgePanel;
-import io.github.izakyl.folkways.core.front.engine.net.UiPayloads;
 import io.github.izakyl.folkways.core.inventory.internal.PortHooks;
-import io.github.izakyl.folkways.core.item.api.Goods;
-import io.github.izakyl.folkways.core.item.api.ItemQuery;
 import io.github.izakyl.folkways.core.library.Shelves;
 import io.github.izakyl.folkways.core.plan.api.WorkshopRecipes;
 import io.github.izakyl.folkways.core.plan.internal.Refinements;
 import io.github.izakyl.folkways.core.resident.internal.FolkwaysAttachments;
-import io.github.izakyl.folkways.core.resident.internal.TaskToolLoans;
 import io.github.izakyl.folkways.core.runtime.DebugHistory;
 import io.github.izakyl.folkways.core.runtime.Labor;
 import io.github.izakyl.folkways.core.runtime.RecentErrors;
 import io.github.izakyl.folkways.core.shell.accessories.AccessoriesIntegration;
 import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import io.github.izakyl.folkways.core.shell.carts.CartIntegration;
-import io.github.izakyl.folkways.core.shell.carts.upgrade.CartsUpgrades;
 import io.github.izakyl.folkways.core.shell.cbc.CbcIntegration;
-import io.github.izakyl.folkways.core.shell.crafting.TerminalPreferences;
 import io.github.izakyl.folkways.core.shell.chiselsandbits.CandBIntegration;
 import io.github.izakyl.folkways.core.shell.chiselsandbits.upgrade.CarvingUpgrades;
 import io.github.izakyl.folkways.core.shell.cookery.api.Appliances;
 import io.github.izakyl.folkways.core.shell.cookery.api.RackPorts;
 import io.github.izakyl.folkways.core.shell.cookery.oil.PlacedOilStore;
 import io.github.izakyl.folkways.core.shell.cookery.tavern.TavernCabinets;
-import io.github.izakyl.folkways.core.shell.cookery.upgrade.CookeryUpgrades;
-import io.github.izakyl.folkways.core.shell.crafting.VanillaRecipes;
 import io.github.izakyl.folkways.core.shell.create.CreateIntegration;
-import io.github.izakyl.folkways.core.shell.create.upgrade.CreateUpgrades;
 import io.github.izakyl.folkways.core.shell.curios.CuriosIntegration;
 import io.github.izakyl.folkways.core.shell.epicfight.EpicFightIntegration;
 import io.github.izakyl.folkways.core.shell.golems.GolemPlugin;
@@ -66,18 +51,9 @@ import io.github.izakyl.folkways.core.shell.structure.CreateObstacles;
 import io.github.izakyl.folkways.core.shell.tacz.TaczIntegration;
 import io.github.izakyl.folkways.core.shell.toms.TomsIntegration;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareIntegration;
-import io.github.izakyl.folkways.core.shell.warfare.upgrade.FirearmsUpgrades;
-import io.github.izakyl.folkways.core.state.api.OperationRegistry;
-import io.github.izakyl.folkways.core.state.api.QueryRegistry;
-import io.github.izakyl.folkways.core.state.api.StateRegistry;
-import io.github.izakyl.folkways.core.state.internal.ActionTools;
 import io.github.izakyl.folkways.core.state.internal.FacilityStateEntries;
-import io.github.izakyl.folkways.core.state.internal.ReadTools;
-import io.github.izakyl.folkways.core.state.internal.StateTools;
 import io.github.izakyl.folkways.core.travel.internal.ColonyWays;
 import io.github.izakyl.folkways.core.travel.internal.PathfindingLoad;
-import io.github.izakyl.folkways.core.travel.internal.TickBudget;
-import io.github.izakyl.folkways.core.upgrade.CoreUpgrades;
 import io.github.izakyl.folkways.core.vocation.api.VocationGroup;
 import io.github.izakyl.folkways.core.vocation.api.VocationSpec;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
@@ -128,19 +104,12 @@ public final class FolkwaysCoreMod {
         context.registerConfig(ModConfig.Type.SERVER, FolkwaysConfig.SPEC);
         context.registerConfig(ModConfig.Type.CLIENT, FolkwaysClientConfig.SPEC);
         ITEMS.register(bus);
-        ActionTools.register(OperationRegistry.ACTIONS);
-        StateTools.register(StateRegistry.STATES);
-        ReadTools.register(QueryRegistry.READS);
-        CoreUpgrades.register();
-        CookeryUpgrades.register();
-        CartsUpgrades.register();
-        FirearmsUpgrades.register();
-        CreateUpgrades.register();
+        CoreBootstrap.registerState();
+        CoreBootstrap.registerIntegrationUpgrades();
         CarvingUpgrades.register();
         GolemsUpgrades.register();
         FacilityStateEntries.install();
-        ColonyTopics.install(Facilities::topicPlace);
-        ColonyTopics.install(Districts::topicPlace);
+        CoreBootstrap.installTopics();
         WorkshopRecipes.install(Refinements::expand);
         PortHooks.install();
         ForgeStorage.install(bus);
@@ -203,16 +172,10 @@ public final class FolkwaysCoreMod {
         if (OptionalIntegrations.TAVERN.enabled()) {
             TavernCabinets.register();
         }
-        VanillaRecipes.install();
-        FacilitySetup.install();
+        CoreBootstrap.installFacilities();
         bus.addListener(FacilitySetup::declare);
         BuildPlugin.install(bus);
-        PlayChannel.listen(bus, channel -> {
-            CombatNetwork.register(channel);
-            CardNetwork.register(channel);
-            UiPayloads.register(channel);
-            TerminalPreferences.register(channel);
-        });
+        PlayChannel.listen(bus, CoreBootstrap::registerPackets);
         ForgeFront.install(bus);
         ForgePanel.install(bus);
         MinecraftForge.EVENT_BUS.addListener(this::start);
@@ -276,18 +239,12 @@ public final class FolkwaysCoreMod {
     }
 
     private void forget(MinecraftServer server) {
-        labor.shutdown();
-        ColonyMemberWrites.forgetServer();
-        TaskToolLoans.INSTANCE.clear();
-        ColonyRuntime.closeAll(server);
-        PathfindingLoad.forgetServer();
-        TickBudget.forgetServer();
+        CoreBootstrap.stopLabor(server, labor);
         Cadence.forgetServer();
         Shelves.forgetServer();
     }
 
     private void tagsUpdated(TagsUpdatedEvent event) {
-        Goods.forgetTags();
-        ItemQuery.forget();
+        CoreBootstrap.forgetTags();
     }
 }
