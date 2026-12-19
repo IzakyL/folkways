@@ -21,14 +21,9 @@ import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
 import io.github.izakyl.folkways.core.resident.api.Participation;
 import io.github.izakyl.folkways.core.resident.api.Stake;
-import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import io.github.izakyl.folkways.vanilla.compost.SeedReserves;
 import io.github.izakyl.folkways.vanilla.cookery.dining.CookeryDiningTables;
-import io.github.izakyl.folkways.vanilla.cookery.farming.CookeryCrops;
-import io.github.izakyl.folkways.vanilla.cookery.farming.CookerySickle;
 import io.github.izakyl.folkways.vanilla.cookery.gear.CookeryGear;
-import io.github.izakyl.folkways.vanilla.cookery.millstone.MillstoneDrive;
-import io.github.izakyl.folkways.vanilla.cookery.tavern.TavernSupport;
 import io.github.izakyl.folkways.vanilla.cookery.tools.TaskTools;
 import io.github.izakyl.folkways.vanilla.farming.FarmingContent;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
@@ -69,24 +64,19 @@ public final class CookeryContent {
 
     public static void declare(Declaring event) {
         SeedReserves.register(List.of(
-            ModItems.WILD_RICE_SEED.get(),
-            ModItems.RICE_SEED.get()));
+            CookeryRecipes.value(ModItems.WILD_RICE_SEED),
+            CookeryRecipes.value(ModItems.RICE_SEED)));
         CookeryDiningTables.register();
         BuiltinKitchenStations.register();
         KitchenFootings.install();
         CookeryDining.register();
-        if (OptionalIntegrations.TAVERN.enabled()) {
-            TavernSupport.register();
-        }
         KitchenPrefab.register();
         KitchenMechanics.declare();
-        CookeryCrops.register();
-        CookerySickle.register();
+        KitchenFeatures.declare(event);
         CookeryGear.register(
             colony -> Fronts.of(colony).settings(ID).flag("wear_farmer_armor"),
             (colony, item) -> Fronts.of(colony).settings(ID).items("clothing")
                 .filter(items -> Goods.matches(item.getDefaultInstance(), items)).isPresent());
-        event.urges(ID, MillstoneDrive::urges);
         TaskTools.register();
         WorkDecorators.register(ID, (colony, work) ->
             colony.service(ID, CookeryPresence.class).map(state -> state.tools().decorate(work)).orElse(work));
@@ -114,10 +104,10 @@ public final class CookeryContent {
         }
         event.enrollment(ID, new Enrollment(List.of(
             new Delegation(STATION, new Shape.Block(state -> !state.is(Blocks.COMPOSTER)
-                && !state.is(ModBlocks.STOVE.get())
+                && !state.is(CookeryRecipes.value(ModBlocks.STOVE))
                 && station(state), KitchenStations::anchor),
                 PlatformIds.of("kaleidoscope_cookery", "chopping_board")).in(Category.FOOD),
-            new Delegation(STOVE, new Shape.Point(state -> state.is(ModBlocks.STOVE.get())),
+            new Delegation(STOVE, new Shape.Point(state -> state.is(CookeryRecipes.value(ModBlocks.STOVE))),
                 PlatformIds.of("kaleidoscope_cookery", "stove")).in(Category.FOOD)),
             new Schema(List.of(
                 new Schema.Setting.Flag("wear_farmer_armor", "folkways.settings.cookery.wear_farmer_armor",

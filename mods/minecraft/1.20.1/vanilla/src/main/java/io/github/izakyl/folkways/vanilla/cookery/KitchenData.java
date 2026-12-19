@@ -36,24 +36,6 @@ public final class KitchenData {
         }
     }
 
-    static FoodProperties serving(FoodProperties nativeBite, double ratio) {
-        var food = new FoodProperties.Builder()
-            .nutrition((int) Math.round(nativeBite.getNutrition() * ratio))
-            .saturationMod(nativeBite.getSaturationModifier());
-        if (nativeBite.canAlwaysEat()) {
-            food.alwaysEat();
-        }
-        if (nativeBite.isFastFood()) {
-            food.fast();
-        }
-        for (var effect : nativeBite.getEffects()) {
-            var instance = effect.getFirst();
-            food.effect(() -> new net.minecraft.world.effect.MobEffectInstance(instance.getEffect(),
-                (int) Math.round(instance.getDuration() * ratio), instance.getAmplifier()), effect.getSecond());
-        }
-        return food.build();
-    }
-
     static void applyEffects(ServerLevel level, Worker who, FoodProperties food) {
         for (var effect : food.getEffects()) {
             if (level.random.nextFloat() < effect.getSecond()) {

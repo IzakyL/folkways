@@ -3,14 +3,15 @@ package io.github.izakyl.folkways.vanilla.cookery;
 import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.front.api.ponder.PonderScenery;
 import io.github.izakyl.folkways.core.front.api.ponder.Scenes;
-import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import io.github.izakyl.folkways.vanilla.cookery.stove.HeatScene;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import net.createmod.catnip.math.Pointing;
 import net.createmod.ponder.api.PonderPalette;
 import net.createmod.ponder.api.scene.SceneBuilder;
 import net.createmod.ponder.api.scene.SceneBuildingUtil;
+import java.util.Arrays;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -24,32 +25,23 @@ public final class CookeryScenes {
         Scenes.folder(Scenes.Category.PRODUCTION, CookeryContent.ID, "folkways.page.cookery", item("stockpot"),
             Scenes.scene("folkways_vanilla", "cookery_orders", CookeryScenes::orders, item("chopping_board"), item("stockpot")),
             Scenes.scene("folkways_vanilla", "cookery_tools", io.github.izakyl.folkways.vanilla.cookery.tools.SharedToolsScene::program,
-                item("kitchenware_racks"), item("iron_kitchen_knife"), item("kitchen_shovel"), item("sickle")),
-            Scenes.scene("folkways_vanilla", "cookery_heat", io.github.izakyl.folkways.vanilla.cookery.stove.HeatScene::program, item("stove")),
-            Scenes.scene("folkways_vanilla", "cookery_millstone", io.github.izakyl.folkways.vanilla.cookery.millstone.MillstoneScene::program,
-                item("millstone")),
+                tools("kitchenware_racks", "iron_kitchen_knife", "kitchen_shovel", "sickle")),
+            Scenes.scene("folkways_vanilla", "cookery_heat", io.github.izakyl.folkways.vanilla.cookery.stove.HeatScene::program, item("stove")));
+        KitchenFeatures.lessons(
             Scenes.scene("folkways_vanilla", "cookery_spit", io.github.izakyl.folkways.vanilla.cookery.spit.SpitScene::program,
                 item("shawarma_spit")),
-            Scenes.scene("folkways_vanilla", "cookery_steamer", io.github.izakyl.folkways.vanilla.cookery.steamer.SteamerScene::program,
-                item("steamer")),
             Scenes.scene("folkways_vanilla", "cookery_pots", io.github.izakyl.folkways.vanilla.cookery.pot.CookingPotsScene::program,
                 item("pot"), item("stockpot"), item("stockpot_lid")),
-            Scenes.scene("folkways_vanilla", "cookery_rice", io.github.izakyl.folkways.vanilla.cookery.farming.RiceScene::program,
-                item("rice"), item("wild_rice"), item("rice_panicle")),
             Scenes.scene("folkways_vanilla", "cookery_equipment", io.github.izakyl.folkways.vanilla.cookery.gear.EquipmentScene::program,
-                item("straw_hat"), item("sickle"), item("farmer_chest_plate")),
-            Scenes.scene("folkways_vanilla", "cookery_tray", io.github.izakyl.folkways.vanilla.cookery.tray.TrayScene::program, item("bamboo_tray")),
-            Scenes.scene("folkways_vanilla", "cookery_teapot", io.github.izakyl.folkways.vanilla.cookery.teapot.TeaScene::program, item("teapot"), item("empty_cup")),
-            Scenes.scene("folkways_vanilla", "cookery_chain", io.github.izakyl.folkways.vanilla.cookery.pot.CookingChainScene::program,
-                item("flour"), item("raw_dough"), item("raw_noodles")));
-        if (OptionalIntegrations.TAVERN.enabled()) {
-            Scenes.add(CookeryContent.ID, Scenes.scene("folkways_vanilla", "tavern",
-                io.github.izakyl.folkways.vanilla.cookery.tavern.TavernScene::program,
-                PlatformIds.of("kaleidoscope_tavern", "barrel")));
-        }
+                tools("straw_hat", "sickle", "farmer_chest_plate")));
     }
 
-    private static ResourceLocation item(String path) {
+    private static ResourceLocation[] tools(String... paths) {
+        return Arrays.stream(paths).map(CookeryScenes::item)
+            .filter(BuiltInRegistries.ITEM::containsKey).toArray(ResourceLocation[]::new);
+    }
+
+    static ResourceLocation item(String path) {
         return PlatformIds.of("kaleidoscope_cookery", path);
     }
 
@@ -63,9 +55,9 @@ public final class CookeryScenes {
         var pot = stove.above();
         var table = util.grid().at(1, 1, 5);
         scene.world().setBlock(store, Blocks.CHEST.defaultBlockState(), false);
-        scene.world().setBlock(board, com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks.CHOPPING_BOARD.get().defaultBlockState(), false);
+        scene.world().setBlock(board, CookeryRecipes.value(com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks.CHOPPING_BOARD).defaultBlockState(), false);
         scene.world().setBlock(stove, HeatScene.litStove(), false);
-        scene.world().setBlock(pot, com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks.STOCKPOT.get().defaultBlockState(), false);
+        scene.world().setBlock(pot, CookeryRecipes.value(com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks.STOCKPOT).defaultBlockState(), false);
         scene.world().setBlock(table, Blocks.CRAFTING_TABLE.defaultBlockState(), false);
         scene.world().showSection(util.select().fromTo(0, 0, 0, 6, 3, 6), Direction.DOWN);
         scene.idle(15);

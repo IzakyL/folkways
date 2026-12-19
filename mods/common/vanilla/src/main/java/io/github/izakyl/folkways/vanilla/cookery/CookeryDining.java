@@ -1,11 +1,9 @@
 package io.github.izakyl.folkways.vanilla.cookery;
 
 import com.github.ysbbbbbb.kaleidoscopecookery.block.food.FoodBiteBlock;
-import com.github.ysbbbbbb.kaleidoscopecookery.block.food.FoodBiteOneByTwoBlock;
-import com.github.ysbbbbbb.kaleidoscopecookery.block.food.FoodBiteThreeByThreeBlock;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.registry.FoodBiteRegistry;
-import com.github.ysbbbbbb.kaleidoscopecookery.item.quality.Quality;
-import com.github.ysbbbbbb.kaleidoscopecookery.item.quality.QualityUtils;
+import io.github.izakyl.folkways.core.base.PlatformIds;
+import io.github.izakyl.folkways.core.shell.cookery.api.KitchenBindings;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.vanilla.person.living.DiningFoods;
 import java.util.List;
@@ -13,7 +11,6 @@ import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.BlockItem;
@@ -27,14 +24,13 @@ public final class CookeryDining {
     private CookeryDining() { }
 
     public static void register() {
-        DiningFoods.register(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "cookery_dining"), new Meal());
+        DiningFoods.register(PlatformIds.of("folkways_vanilla", "cookery_dining"), new Meal());
     }
 
     private static boolean supported(Block block) {
         // Large dishes place additional blocks outside the requested tabletop cell. Real table slots still
         // accept their item form; only single-cell dishes participate in placed-block dining here.
-        return block instanceof FoodBiteBlock && !(block instanceof FoodBiteOneByTwoBlock)
-            && !(block instanceof FoodBiteThreeByThreeBlock)
+        return KitchenBindings.singleDish(block)
             && FoodBiteRegistry.FOOD_DATA_MAP.containsKey(BuiltInRegistries.BLOCK.getKey(block));
     }
 
@@ -54,16 +50,9 @@ public final class CookeryDining {
             FoodBiteBlock block = (FoodBiteBlock) state.getBlock();
             if (state.getValue(block.getBites()) >= block.getMaxBites()) return Optional.empty();
             ItemStack identity = new ItemStack(block);
-            int quality = state.getValue(FoodBiteBlock.QUALITY);
-            double ratio = 1.0D;
-            if (quality != FoodBiteBlock.DEFAULT_QUALITY) {
-                Quality actual = Quality.BY_ID.apply(quality);
-                QualityUtils.setQuality(identity, actual);
-                ratio = actual.getRatio();
-            }
             FoodProperties nativeBite = FoodBiteRegistry.FOOD_DATA_MAP.get(
                 BuiltInRegistries.BLOCK.getKey(block)).blockFood();
-            FoodProperties bite = KitchenData.serving(nativeBite, ratio);
+            FoodProperties bite = KitchenFeatures.serving(nativeBite, state, identity);
             return Optional.of(new DiningFoods.Serving(identity, bite));
         }
 

@@ -178,7 +178,7 @@ public final class CookeryPresence implements HoldingKind, Claim.Watch {
                     } else if (store.block().isEmpty()) {
                         if (previous.contains(at)) { found.add(at); }
                     } else if (store.block().get().equals(BuiltInRegistries.BLOCK.getKey(
-                            com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks.KITCHENWARE_RACKS.get()))) {
+                            CookeryRecipes.value(com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks.KITCHENWARE_RACKS)))) {
                         found.add(at);
                     }
                 }

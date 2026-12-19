@@ -15,8 +15,6 @@ import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.cookery.board.ChoppingBoardWorkshops;
 import io.github.izakyl.folkways.vanilla.cookery.pot.PotStation;
 import io.github.izakyl.folkways.vanilla.cookery.stockpot.StockpotWorkshops;
-import io.github.izakyl.folkways.vanilla.cookery.teapot.TeapotStation;
-import io.github.izakyl.folkways.vanilla.cookery.tray.TrayStation;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -33,12 +31,7 @@ final class BuiltinKitchenStations {
         KitchenStations.register(new Board());
         KitchenStations.register(new Stockpot());
         KitchenStations.register(new PotStation());
-        KitchenStations.register(new TrayStation());
-        KitchenStations.register(new TeapotStation());
-        KitchenStations.register(new io.github.izakyl.folkways.vanilla.cookery.stove.StoveStation());
-        KitchenStations.register(new io.github.izakyl.folkways.vanilla.cookery.spit.SpitStation());
-        KitchenStations.register(new io.github.izakyl.folkways.vanilla.cookery.steamer.SteamerStation());
-        KitchenStations.register(new io.github.izakyl.folkways.vanilla.cookery.millstone.MillstoneStation());
+        KitchenFeatures.stations();
     }
 
     private static final class Board implements Appliance {
@@ -52,13 +45,13 @@ final class BuiltinKitchenStations {
             return List.of(Component.translatable("folkways.mechanics.knife"));
         }
 
-        public boolean matches(BlockState state) { return state.is(ModBlocks.CHOPPING_BOARD.get()); }
+        public boolean matches(BlockState state) { return state.is(CookeryRecipes.value(ModBlocks.CHOPPING_BOARD)); }
 
         public Optional<Object> freezeSignature(ServerLevel level, WorldPos at) {
             if (!(level.getBlockEntity(at.block(level)) instanceof ChoppingBoardBlockEntity board)) {
                 return Optional.empty();
             }
-            return Optional.of(List.of(board, board.getBlockState(), board.getCurrentCutStack().isEmpty()));
+            return Optional.of(List.of(board, board.getBlockState(), KitchenFeatures.current(board).isEmpty()));
         }
 
         public Optional<Workshop> freeze(UUID key, UUID colony, ServerLevel level, WorldPos at,
@@ -75,14 +68,14 @@ final class BuiltinKitchenStations {
         public Component status(ServerLevel level, WorldPos at) {
             return Component.translatable("folkways.page.cookery." +
                 (level.getBlockEntity(at.block(level)) instanceof ChoppingBoardBlockEntity board
-                    && !board.getCurrentCutStack().isEmpty() ? "chopping" : "idle"));
+                    && !KitchenFeatures.current(board).isEmpty() ? "chopping" : "idle"));
         }
     }
 
     private static final class Stockpot implements Appliance {
         @Override
         public List<RecipeType<?>> recipeTypes() {
-            return List.of(ModRecipes.STOCKPOT_RECIPE, ModRecipes.FLEX_STOCKPOT_RECIPE);
+            return CookeryRecipes.stockpotTypes();
         }
 
         @Override
@@ -91,7 +84,7 @@ final class BuiltinKitchenStations {
                     Component.translatable("folkways.mechanics.lid"));
         }
 
-        public boolean matches(BlockState state) { return state.is(ModBlocks.STOCKPOT.get()); }
+        public boolean matches(BlockState state) { return state.is(CookeryRecipes.value(ModBlocks.STOCKPOT)); }
 
         public Optional<Object> freezeSignature(ServerLevel level, WorldPos at) {
             if (!(level.getBlockEntity(at.block(level)) instanceof StockpotBlockEntity pot)) {
