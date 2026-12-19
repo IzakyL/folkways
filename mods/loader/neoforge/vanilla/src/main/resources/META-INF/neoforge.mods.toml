@@ -58,6 +58,11 @@ config = "folkways-vanilla-wares.mixins.json"
 [[mixins]]
 config = "folkways-vanilla-person.mixins.json"
 
+<% if (minecraft_requirement.startsWith("[26.")) { %>
+[[mixins]]
+config = "folkways-vanilla-cast.mixins.json"
+<% } %>
+
 <% if (!absent.contains("astikorcartsredux")) { %>
 [[mixins]]
 config = "folkways-vanilla-carts.mixins.json"
