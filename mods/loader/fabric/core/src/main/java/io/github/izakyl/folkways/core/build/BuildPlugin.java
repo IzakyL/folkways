@@ -3,12 +3,15 @@ package io.github.izakyl.folkways.core.build;
 import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.base.PlatformModEvent;
 import io.github.izakyl.folkways.core.base.net.PlayChannel;
+import io.github.izakyl.folkways.core.build.district.DistrictContent;
 import io.github.izakyl.folkways.core.build.district.DistrictKinds;
+import io.github.izakyl.folkways.core.build.district.DistrictPackets;
 import io.github.izakyl.folkways.core.build.draft.PatternChannel;
 import io.github.izakyl.folkways.core.build.draft.Patterns;
 import io.github.izakyl.folkways.core.build.draft.Templates;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.front.api.Registering;
+import io.github.izakyl.folkways.core.front.api.ui.RegisteringUi;
 import io.github.izakyl.folkways.core.library.Shelves;
 import io.github.izakyl.folkways.core.world.api.ChangeCauses;
 import io.github.izakyl.folkways.core.world.api.RoomUses;
@@ -31,6 +34,8 @@ public final class BuildPlugin {
         PlatformModEvent.listen(Registering.class, BuildContent::enroll);
         PlayChannel.listen(BuildPackets::register);
         PatternChannel.install();
+        PlayChannel.listen(DistrictPackets::register);
+        PlatformModEvent.listen(RegisteringUi.class, DistrictContent::registerUi);
         ChangeCauses.install();
         ResourceManagerHelper.get(PackType.SERVER_DATA).registerReloadListener(new SimpleSynchronousResourceReloadListener() {
             @Override

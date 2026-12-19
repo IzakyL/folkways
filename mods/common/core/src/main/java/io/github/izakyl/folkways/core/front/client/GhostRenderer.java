@@ -184,8 +184,6 @@ final class GhostRenderer {
             VertexConsumer faded = new Fading(builder, GHOST_ALPHA);
             for (BlockPos pos : cells) {
                 BlockState state = view.getBlockState(pos);
-                BakedModel model = blocks.getBlockModel(state);
-                var data = model.getModelData(view, pos, state, GhostBuffers.emptyData());
                 random.setSeed(state.getSeed(pos));
                 poseStack.pushPose();
                 poseStack.translate(pos.getX() - origin.getX(), pos.getY() - origin.getY(), pos.getZ() - origin.getZ());
@@ -194,13 +192,10 @@ final class GhostRenderer {
                 try {
                     Optional<Map<RenderType, BakedModel>> configured = StructureModels.of(view, view.payloads().get(pos));
                     if (configured.isPresent()) {
-                        configured.get().forEach((type, built) -> blocks.getModelRenderer().tesselateBlock(view, built, state,
-                            pos, poseStack, faded, true, random, state.getSeed(pos),
-                            net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, GhostBuffers.emptyData(), type));
+                        configured.get().forEach((type, model) -> GhostModels.configured(blocks, state, pos, view,
+                            poseStack, faded, random, type, model));
                     } else {
-                        for (RenderType type : model.getRenderTypes(state, random, data)) {
-                            blocks.renderBatched(state, pos, view, poseStack, faded, true, random, data, type);
-                        }
+                        GhostModels.render(blocks, state, pos, view, poseStack, faded, random);
                     }
                 } catch (RuntimeException failure) {
                     LOGGER.debug("Could not mesh the ghost of {} at {}", state, pos, failure);

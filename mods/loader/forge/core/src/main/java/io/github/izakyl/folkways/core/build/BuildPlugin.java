@@ -28,7 +28,7 @@ public final class BuildPlugin {
         PlayChannel.listen(modBus, BuildPackets::register);
         PlayChannel.listen(modBus, DistrictPackets::register);
         PatternChannel.register(modBus);
-        DistrictContent.install(modBus);
+        modBus.addListener(DistrictContent::registerUi);
         ChangeCauses.install();
         MinecraftForge.EVENT_BUS.addListener(BuildPlugin::reload);
         MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) ->

@@ -58,7 +58,7 @@ final class ZoomBar extends AbstractWidget {
     /** Stands it with its top left at {@code left}, {@code top}, {@code tall} high, or as short as it can be. */
     void place(int left, int top, int tall) {
         setPosition(left, top);
-        setHeight(Math.max(2 * BUTTON + 2 * GAP + 8, tall));
+        height = Math.max(2 * BUTTON + 2 * GAP + 8, tall);
     }
 
     boolean dragging() {

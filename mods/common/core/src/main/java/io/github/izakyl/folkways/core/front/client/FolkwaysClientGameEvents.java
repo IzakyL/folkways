@@ -43,7 +43,7 @@ public final class FolkwaysClientGameEvents {
             && Desk.closeTopmost(ModularUI.of(screen));
     }
 
-    static void onKey(int key, int scanCode, int action) {
+    public static void onKey(int key, int scanCode, int action) {
         boolean modifier = key == InputConstants.KEY_LCONTROL
             || key == InputConstants.KEY_RCONTROL
             || (Minecraft.ON_OSX && (key == GLFW.GLFW_KEY_LEFT_SUPER
@@ -71,7 +71,7 @@ public final class FolkwaysClientGameEvents {
     }
 
     /** Escape in the player's own eyes lets go of what the book is drawing before it pauses the game. */
-    static boolean dropBeforePause(Screen screen) {
+    public static boolean dropBeforePause(Screen screen) {
         Minecraft minecraft = Minecraft.getInstance();
         if (screen instanceof PauseScreen && minecraft.screen == null && !Overhead.on()
                 && minecraft.player != null && HeldBook.bound(minecraft.player).isPresent()
@@ -125,7 +125,7 @@ public final class FolkwaysClientGameEvents {
         ColonyDebugState.tick();
     }
 
-    static boolean mouseButton(int button, int action) {
+    public static boolean mouseButton(int button, int action) {
         Minecraft minecraft = Minecraft.getInstance();
         return minecraft.screen == null && minecraft.player != null
             && action == InputConstants.PRESS && button == InputConstants.MOUSE_BUTTON_LEFT
@@ -211,7 +211,7 @@ public final class FolkwaysClientGameEvents {
             && (Overhead.on() || BookTools.drafting() || HeldPlacement.holding() || !ClientEvents.panelHandles(minecraft, true)));
     }
 
-    static boolean mouseScroll(double delta) {
+    public static boolean mouseScroll(double delta) {
         Minecraft minecraft = Minecraft.getInstance();
         return minecraft.screen == null && minecraft.player != null && delta != 0.0D
             && (ColonyDebugState.scroll(delta) || scroll(minecraft, delta));

@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.card.api;
 
 import java.util.Optional;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
@@ -11,7 +12,13 @@ public final class CardBuffer {
     }
 
     static void writeItem(FriendlyByteBuf buffer, ItemStack stack) {
-        buffer.writeItemStack(stack, false);
+        // The vanilla writer can omit tags for non-damageable items. Cards need the complete stack.
+        buffer.writeBoolean(!stack.isEmpty());
+        if (!stack.isEmpty()) {
+            buffer.writeId(BuiltInRegistries.ITEM, stack.getItem());
+            buffer.writeByte(stack.getCount());
+            buffer.writeNbt(stack.getTag());
+        }
     }
 
     static ItemStack readItem(FriendlyByteBuf buffer) {

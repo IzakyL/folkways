@@ -5,6 +5,7 @@ import io.github.izakyl.folkways.core.base.NeoForgePlatform;
 import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.build.district.DistrictContent;
 import io.github.izakyl.folkways.core.build.district.DistrictKinds;
+import io.github.izakyl.folkways.core.build.district.DistrictPackets;
 import io.github.izakyl.folkways.core.build.draft.PatternChannel;
 import io.github.izakyl.folkways.core.build.draft.Patterns;
 import io.github.izakyl.folkways.core.build.draft.Templates;
@@ -32,7 +33,8 @@ public final class BuildPlugin {
         modBus.addListener(Registering.class, BuildContent::enroll);
         PlayChannel.listen(modBus, BuildPackets::register);
         modBus.addListener(PatternChannel::registerPayloads);
-        DistrictContent.install(modBus);
+        PlayChannel.listen(modBus, DistrictPackets::register);
+        modBus.addListener(DistrictContent::registerUi);
         ChangeCauses.install();
         NeoForgePlatform.onReload("patterns", Patterns::reload);
         NeoForgePlatform.onReload("district_kinds", DistrictKinds::reload);

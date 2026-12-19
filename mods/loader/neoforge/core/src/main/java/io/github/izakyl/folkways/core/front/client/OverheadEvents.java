@@ -11,7 +11,7 @@ import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderHighlightEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
-@EventBusSubscriber(modid = FolkwaysCoreMod.CORE_ID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
+@EventBusSubscriber(modid = FolkwaysCoreMod.CORE_ID, value = Dist.CLIENT)
 public final class OverheadEvents {
     private OverheadEvents() {
     }
@@ -33,7 +33,7 @@ public final class OverheadEvents {
 
     @SubscribeEvent
     public static void onLayer(RenderGuiLayerEvent.Pre event) {
-        if (Overhead.on() && Overhead.bodyHud(event.getName())) {
+        if (Overhead.on() && Overhead.bodyHud(event.getName(), BODY_HUD)) {
             event.setCanceled(true);
         }
     }

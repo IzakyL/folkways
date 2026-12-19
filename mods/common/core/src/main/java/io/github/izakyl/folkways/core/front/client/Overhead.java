@@ -165,7 +165,7 @@ public final class Overhead {
     private Overhead() {
     }
 
-    static boolean on() {
+    public static boolean on() {
         return eye != null;
     }
 
@@ -632,8 +632,7 @@ public final class Overhead {
         eye.setOldPosAndRot();
     }
 
-    /** Whether a HUD layer belongs to the body the view from above leaves behind, and is put away with it. */
-    static boolean bodyHud(ResourceLocation layer) {
-        return OverheadEvents.BODY_HUD.contains(layer) || BODY_HUD_DRESSING.contains(layer.getNamespace());
+    static boolean bodyHud(ResourceLocation layer, Set<ResourceLocation> bodyLayers) {
+        return bodyLayers.contains(layer) || BODY_HUD_DRESSING.contains(layer.getNamespace());
     }
 }

@@ -697,8 +697,7 @@ final class OverheadScreen extends OverheadInput {
             int count = Math.min(columns, chips.size() - i);
             for (int column = 0; column < count; column++) {
                 Chip chip = chips.get(i + column);
-                chip.setWidth(count == 1 ? width : sized[column]);
-                chip.setHeight(chipHeight);
+                chip.resize(count == 1 ? width : sized[column], chipHeight);
                 chip.setPosition(left + starts[column], top);
                 addRenderableWidget(chip);
             }
@@ -852,9 +851,7 @@ final class OverheadScreen extends OverheadInput {
         }
         ColonyDebugState.panel(graphics, minecraft);
         placeZoomBar();
-        for (var renderable : renderables) {
-            renderable.render(graphics, mouseX, mouseY, partialTick);
-        }
+        super.render(graphics, mouseX, mouseY, partialTick);
         int bottomInset = handler().map(OverheadTools.Handler::bottomInset).orElse(0);
         if (!overButton(mouseX, mouseY) && mouseY < height - bottomInset && !reserved(mouseX, mouseY)) {
             HoverCard.render(graphics, minecraft, mouseX, mouseY);

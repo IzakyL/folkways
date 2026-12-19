@@ -16,7 +16,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.tooltip.TooltipComponent;
-import net.minecraft.world.item.ItemStack;
 
 public final class PonderHint {
 
@@ -95,8 +94,7 @@ public final class PonderHint {
         }
         Optional<TooltipComponent> cues = hovered == null ? Optional.empty() : Optional.of(new Cues(
             List.of(Cue.of("folkways.keys.ponder", Cue.Key.PONDER).held(progress)), true));
-        graphics.renderTooltip(Minecraft.getInstance().font, List.of(hoveredTitle), cues, ItemStack.EMPTY,
-            mouseX, mouseY);
+        graphics.renderTooltip(Minecraft.getInstance().font, List.of(hoveredTitle), cues, mouseX, mouseY);
     }
 
     public static void play(ResourceLocation lesson) {

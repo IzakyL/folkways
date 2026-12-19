@@ -94,6 +94,11 @@ final class Chip extends AbstractButton {
         pressed.run();
     }
 
+    void resize(int width, int height) {
+        setWidth(width);
+        this.height = height;
+    }
+
     @Override
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         Font font = Minecraft.getInstance().font;

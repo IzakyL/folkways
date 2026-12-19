@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "package": "io.github.izakyl.folkways.core.front.client.mixin",
+  "compatibilityLevel": "JAVA_${javaVersion}",
+  "client": [
+    "BodyHudMixin",
+    "BookInteractionMixin",
+    "BookKeyboardMixin",
+    "BookMouseMixin",
+    "DeskTooltipsMixin",
+    "DistrictDragMixin",
+    "LocalPlayerMixin",
+    "OverheadHandMixin",
+    "OverheadProjectionMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}

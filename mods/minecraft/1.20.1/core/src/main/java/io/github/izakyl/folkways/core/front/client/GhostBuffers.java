@@ -8,14 +8,9 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import java.util.Optional;
 import java.util.function.Consumer;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraftforge.client.model.data.ModelData;
 
 final class GhostBuffers {
     private GhostBuffers() {
-    }
-
-    static ModelData emptyData() {
-        return ModelData.EMPTY;
     }
 
     static Optional<VertexBuffer> upload(Consumer<VertexConsumer> draw) {

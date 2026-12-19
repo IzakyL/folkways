@@ -33,7 +33,7 @@ public final class OverheadEvents {
 
     @SubscribeEvent
     public static void onLayer(RenderGuiOverlayEvent.Pre event) {
-        if (Overhead.on() && Overhead.bodyHud(event.getOverlay().id())) {
+        if (Overhead.on() && Overhead.bodyHud(event.getOverlay().id(), BODY_HUD)) {
             event.setCanceled(true);
         }
     }
