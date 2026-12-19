@@ -62,6 +62,36 @@ Write one scenario and one set of assertions in `tests/e2e`. Use the shared pair
 Keep API differences in `tests/platforms`. Explicitly identify absent features such as VS2 or Forge stock commands
 when skipping an inapplicable test. `npm run test:sable` also runs the ship variants of shared scenarios on Sable.
 
+### Development previews
+
+Fabric 1.20.1 and 1.21.1 and NeoForge 26.1.2 have separate preview builds in
+`mods/<platform>/build/libs/`. Use a new world for each. They share the stock and hauling
+scenario, with one colony per dimension and a 64-block registration radius. These builds
+do not include the full five-module gameplay or support upgrading an existing colony.
+Fabric requires Fabric API. NeoForge 26 uses its own Gradle 9 wrapper and mod ID.
+
+```sh
+# JDK 21
+./gradlew -p mods/fabric1201 check collectJars
+./gradlew -p mods/fabric1211 check collectJars
+# JDK 25
+JAVA_HOME="$JAVA25_HOME" mods/neoforge2612/gradlew -p mods/neoforge2612 check jar
+```
+
+Use `--offline` on subsequent builds. For live checks, build Blockwright with
+`npm run build:agents -- --all` in its development bundle workflow, set `BLOCKWRIGHT_ROOT`,
+`JAVA17_HOME`, `JAVA21_HOME` and `JAVA25_HOME`, and accept the Minecraft EULA before launching.
+Run from the Folkways root. The scenario starts a server twice, verifies exact item identity
+and saved orders, recruits a resident and checks both the delivered quantity and the reserve.
+
+```sh
+npm run setup:sdk
+for platform in fabric1201 fabric1211 neoforge2612; do
+    node tests/shared/blockwright-cli.mjs mods sync --config "blockwright-$platform.toml" || exit 1
+    npm run test:preview -- "$platform" || exit 1
+done
+```
+
 ## Validation
 
 Checks that do not launch Minecraft:

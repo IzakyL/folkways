@@ -23,9 +23,9 @@ tasks.named("build") {
 def boundaries = tasks.register("checkPlatformBoundaries") {
     group = "verification"
     def forbidden = [
-        common: ["net.neoforged.", "net.minecraftforge."],
-        neoforge1211: ["net.minecraftforge."],
-        forge1201: ["net.neoforged."]
+        common: ["net.neoforged.", "net.minecraftforge.", "net.fabricmc."],
+        neoforge1211: ["net.minecraftforge.", "net.fabricmc."],
+        forge1201: ["net.neoforged.", "net.fabricmc."]
     ]
     def sources = ["common", platformName].collectEntries { name ->
         [(name): fileTree(new File(platformRoot, name)) { include "*/src/main/java/**/*.java", "*/src/test/java/**/*.java" }]

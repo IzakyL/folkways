@@ -1,0 +1,20 @@
+[fabric]
+minecraft_version = "1.20.1"
+loader_version = "0.20.1"
+jvm_args = ["-Xmx2G"]
+
+[fabric.server]
+eula = true
+world = "flat"
+properties = { "online-mode" = "false", "level-seed" = "folkways-e2e", "allow-flight" = "true" }
+
+[fabric.client]
+connect = "127.0.0.1:25565"
+options = { guiScale = "1", fullscreen = "false", overrideWidth = "1280", overrideHeight = "720" }
+
+[mods.folkways_core]
+path = "mods/fabric1201/build/libs/folkways-core-fabric-1.20.1-*.jar"
+
+[mods.fabric_api]
+url = "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.92.6+1.20.1/fabric-api-0.92.6+1.20.1.jar"
+sha512 = "2bd2ed0cee22305b7ff49597c103a57c8fbe5f64be54a906796d48b589862626c951ff4cbf5cb1ed764a4d6479d69c3077594e693b7a291240eeea2bb3132b0c"

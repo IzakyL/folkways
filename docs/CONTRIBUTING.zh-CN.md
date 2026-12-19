@@ -53,6 +53,34 @@ CI 运行在 Linux x64 上。[Blockwright](https://github.com/IzakyL/blockwright
 在 `tests/e2e` 中只写一份场景和断言，使用共享的双端或独立服务端启动工具。API 差异放在 `tests/platforms`。
 仅在缺少 VS2、Forge 库存命令等特有功能时注明原因并跳过对应场景。`npm run test:sable` 还会在 Sable 上运行共享场景的船上版本。
 
+### 开发预览
+
+Fabric 1.20.1、Fabric 1.21.1 和 NeoForge 26.1.2 各有独立预览包，输出至
+`mods/<平台>/build/libs/`。每个平台请新建世界。三个预览共用库存与搬运测试，
+每个维度支持一个殖民地，登记半径为 64 格。预览暂未包含完整五模组玩法，也不支持升级现有殖民地。
+Fabric 需要 Fabric API。NeoForge 26 使用独立的 Gradle 9 包装器和模组 ID。
+
+```sh
+# JDK 21
+./gradlew -p mods/fabric1201 check collectJars
+./gradlew -p mods/fabric1211 check collectJars
+# JDK 25
+JAVA_HOME="$JAVA25_HOME" mods/neoforge2612/gradlew -p mods/neoforge2612 check jar
+```
+
+后续构建请加 `--offline`。实机验证前，在 Blockwright 开发包构建流程中用
+`npm run build:agents -- --all` 构建所有 Agent，设置 `BLOCKWRIGHT_ROOT`、`JAVA17_HOME`、
+`JAVA21_HOME`、`JAVA25_HOME`，并在启动前接受 Minecraft EULA。下面的命令在 Folkways 根目录运行。
+测试会先后启动两次服务器，检查物品标签与订单存档，再招募居民并核对到货量和源仓保留量。
+
+```sh
+npm run setup:sdk
+for platform in fabric1201 fabric1211 neoforge2612; do
+    node tests/shared/blockwright-cli.mjs mods sync --config "blockwright-$platform.toml" || exit 1
+    npm run test:preview -- "$platform" || exit 1
+done
+```
+
 ## 验证修改
 
 无需启动 Minecraft 的检查：

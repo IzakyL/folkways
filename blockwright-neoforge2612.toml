@@ -1,0 +1,16 @@
+[neoforge]
+minecraft_version = "26.1.2"
+loader_version = "26.1.2.130"
+jvm_args = ["-Xmx2G"]
+
+[neoforge.server]
+eula = true
+world = "flat"
+properties = { "online-mode" = "false", "level-seed" = "folkways-e2e", "allow-flight" = "true" }
+
+[neoforge.client]
+connect = "127.0.0.1:25565"
+options = { guiScale = "1", fullscreen = "false", overrideWidth = "1280", overrideHeight = "720" }
+
+[mods.folkways_preview]
+path = "mods/neoforge2612/build/libs/folkways-preview-neoforge-26.1.2-*.jar"
