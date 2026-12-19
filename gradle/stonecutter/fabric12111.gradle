@@ -1,0 +1,46 @@
+// Fabric 1.21.11 delivers input records while retaining GLFW handles in mixin callbacks.
+def bindings = [
+    "net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents": "net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents",
+    "WorldRenderEvents.AFTER_TRANSLUCENT": "WorldRenderEvents.END_MAIN",
+    "context.camera().getPosition()": "context.worldState().cameraRenderState.pos",
+    "context.matrixStack()": "context.matrices()",
+    "RenderSystem.depthMask(false);": "context.graphics.nextStratum();",
+    "RenderSystem.depthMask(true);": "context.graphics.nextStratum();",
+    "Minecraft.getInstance().getTimer()": "Minecraft.getInstance().getDeltaTracker()",
+    "rest.x, rest.y, rest.z": "rest.x(), rest.y(), rest.z()",
+    "super(name, key, category)": "super(name, key, io.github.izakyl.folkways.core.base.client.KeyCategories.COMMAND)",
+    "movePlayer(Input input)": "movePlayer(ClientInput input)",
+    "!window.pressed(x, y, button)": "!window.pressed(click.x(), click.y(), click.button())",
+    "!window.released(x, y, button)": "!window.released(click.x(), click.y(), click.button())",
+    "window == Minecraft.getInstance().getWindow().getWindow()": "window == Minecraft.getInstance().getWindow().handle()",
+    "long window, int key, int scanCode, int action, int modifiers, CallbackInfo callback":
+        "long window, int action, net.minecraft.client.input.KeyEvent event, CallbackInfo callback",
+    "FolkwaysClientGameEvents.onKey(key, scanCode, action)": "FolkwaysClientGameEvents.onKey(event.key(), event.scancode(), action)",
+    'method = "onPress"': 'method = "onButton"',
+    "long window, int button, int action, int modifiers, CallbackInfo callback":
+        "long window, net.minecraft.client.input.MouseButtonInfo click, int action, CallbackInfo callback",
+    "FolkwaysClientGameEvents.mouseButton(button, action)": "FolkwaysClientGameEvents.mouseButton(click.button(), action)"
+]
+bindings.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule -> rule.replace(java.util.regex.Pattern.quote(original), mapped) }
+}
+
+// Keep the projection bound until every card vertex has been consumed.
+def cards = [
+    "RenderSystem.getProjectionMatrix()": "minecraft.gameRenderer.getProjectionMatrix(minecraft.options.fov().get())",
+    "VertexSorting sorting = RenderSystem.getVertexSorting();": "RenderSystem.backupProjectionMatrix();",
+    "try (MemoryStack stack = MemoryStack.stackPush()) {":
+        'try (var matrixBuffer = new net.minecraft.client.renderer.PerspectiveProjectionMatrixBuffer("Folkways card"); MemoryStack stack = MemoryStack.stackPush()) {',
+    "RenderSystem.setProjectionMatrix(new Matrix4f(projection).m22(-1.0F).m32(-depth), sorting);":
+        "RenderSystem.setProjectionMatrix(matrixBuffer.getBuffer(new Matrix4f(projection).m22(-1.0F).m32(-depth)), RenderSystem.getProjectionType());",
+    "RenderSystem.setProjectionMatrix(projection, sorting);": "RenderSystem.restoreProjectionMatrix();"
+]
+cards.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/minecraft\.getItemRenderer\(\)\.renderStatic\(stack, ItemDisplayContext\.GUI, (?:LightCoordsUtil|LightTexture)\.FULL_BRIGHT,\s+OverlayTexture\.NO_OVERLAY, poseStack, buffers, minecraft\.level, 0\);/,
+        "CardRender.drawItem(poseStack, buffers, stack);")
+}

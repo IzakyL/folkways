@@ -55,10 +55,7 @@ processResources {
 // Vanilla now draws deferred tooltips in a fresh stratum above the windows.
 // The 26.x extraction hooks still need to register desk areas and book previews.
 if (project.name == "core") {
-    def hooks = ""
-    if (project.minecraft_version.startsWith("26.")) {
-        hooks = project.loaderName == "fabric" ? '"BookPreviewMixin",' : '"DeskAreasMixin", "BookPreviewMixin",'
-    }
+    def hooks = project.loaderName == "fabric" ? '"BookPreviewMixin",' : '"DeskAreasMixin", "BookPreviewMixin",'
     processResources {
         filesMatching(["folkways-core-desk.mixins.json", "folkways-front-fabric.mixins.json"]) {
             filter { line -> line.replace('"DeskTooltipsMixin",', hooks) }
@@ -67,7 +64,7 @@ if (project.name == "core") {
 }
 
 // KeyMapping.Category derives its label from an identifier on modern clients.
-if (project.name == "core" && project.minecraft_version.startsWith("26.")) {
+if (project.name == "core") {
     processResources {
         filesMatching("assets/folkways_core/lang/*.json") {
             filter { line ->

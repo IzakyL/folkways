@@ -31,3 +31,22 @@ events.each { original, mapped ->
         rule.replace(java.util.regex.Pattern.quote(original), java.util.regex.Matcher.quoteReplacement(mapped))
     }
 }
+
+// The modern dispatcher indexes every binding for a key. Leave vanilla's list
+// intact apart from the shortcuts handled independently by the RTS screen.
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/Map<InputConstants\.Key, KeyMapping> MAP;/, "Map<InputConstants.Key, java.util.List<KeyMapping>> MAP;")
+}
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/(?s)if \(MAP\.values\(\)\.removeIf\(mapping -> mapping\.getName\(\)\.startsWith\("key\.folkways\.rts\."\)\)\) \{.*?\n        \}/,
+        'MAP.values().forEach(list -> list.removeIf(mapping -> mapping.getName().startsWith("key.folkways.rts.")));')
+}
+
+// FishingRodCastMixin supplies the fishing line predicate on modern item models.
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/(?s)static void install\(\) \{\s*(?:Identifier|ResourceLocation) cast = PlatformIds\.vanilla\("cast"\);.*?\n    \}/,
+        "// FishingRodCastMixin supplies the cast predicate.")
+}
+stonecutter.replacements.string(true) { rule ->
+    rule.replace("CastLineDrawing.install();", "// FishingRodCastMixin supplies the cast predicate.")
+}

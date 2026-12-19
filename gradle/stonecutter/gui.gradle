@@ -1,3 +1,7 @@
+if (project.name == "26.4.1") {
+    apply from: rootProject.file("gui264.gradle")
+}
+
 // GUI extraction, input and LDLib's separation of client-only methods on Minecraft 26.
 def client = "io.github.izakyl.folkways.core.base.client"
 def access = "com.lowdragmc.lowdraglib2.gui.ui.ModularUIClientAccess"
@@ -13,7 +17,7 @@ stonecutter.replacements.regex(true) { rule ->
 }
 stonecutter.replacements.regex(true) { rule ->
     rule.replace(/renderWidget\(GuiGraphics graphics, int mouseX, int mouseY, float partialTick\)(?= \{\s+Font font = Minecraft.getInstance\(\).font;\s+int on = lit.getAsInt\(\);)/,
-        'extractContents(GuiGraphics graphics, int mouseX, int mouseY, float partialTick)')
+        (project.name == "1.21.11" ? "renderContents" : "extractContents") + '(GuiGraphics graphics, int mouseX, int mouseY, float partialTick)')
 }
 def names = [
     "minecraft.getToasts()": "minecraft.getToastManager()",
@@ -110,21 +114,40 @@ if (project.name == "26.1.2") {
         "private final UIElement root = new UIElement() {": "private final UIElement root = new ${client}.DeskRoot() {"
     ])
 }
+if (project.name == "1.21.11") {
+    // This release already uses the input records and matrix stack, but retains GuiGraphics.
+    names.keySet().removeAll { key ->
+        key.startsWith("renderWidget(") || key.startsWith("renderBackground(") ||
+            key in ["super.renderBackground(", "graphics.renderItemDecorations(", "minecraft.options.getCloudsType()",
+                    ".map(SpawnEggItem::byId)", "entry.getSchematicLocation()"]
+    }
+    names["Vec3 sky = level.getSkyColor(camera, partialTick)"] = "int sky = minecraft.gameRenderer.getLevelRenderState().skyRenderState.skyColor"
+    names["Vec3 cloud = level.getCloudColor(partialTick)"] = "int cloud = level.environmentAttributes().getValue(net.minecraft.world.attribute.EnvironmentAttributes.CLOUD_COLOR, camera, null)"
+    names["renderImage(Font font, int x, int y, GuiGraphics graphics)"] = "renderImage(Font font, int x, int y, int width, int height, GuiGraphics graphics)"
+    names["renderText(Font font, int x, int y, Matrix4f matrix, MultiBufferSource.BufferSource buffer)"] =
+        "renderText(net.minecraft.client.gui.GuiGraphics graphics, Font font, int x, int y)"
+    names["font.drawInBatch(lines.get(index), x, y + index * LINE_HEIGHT, Rows.INK, false, matrix, buffer,"] =
+        "graphics.drawString(font, lines.get(index), x, y + index * LINE_HEIGHT,"
+    names["Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);"] = "Rows.INK, false);"
+    apply from: rootProject.file("fabric12111.gradle")
+}
 names.each { original, mapped ->
     stonecutter.replacements.regex(true) { rule ->
         rule.replace(java.util.regex.Pattern.quote(original), mapped)
     }
 }
 
-stonecutter.replacements.regex(true) { rule ->
-    rule.replace(/public float getShade\(Direction direction, boolean shade\) \{\s+return level\.getShade\(direction, shade\);\s+\}/,
-        "public net.minecraft.world.level.CardinalLighting cardinalLighting() { return level.cardinalLighting(); }")
-}
-stonecutter.replacements.regex(true) { rule ->
-    rule.replace(/private record GhostView\(Level level,/, "private record GhostView(net.minecraft.client.multiplayer.ClientLevel level,")
-}
-stonecutter.replacements.regex(true) { rule ->
-    rule.replace(/new GhostView\(level,/, "new GhostView((net.minecraft.client.multiplayer.ClientLevel) level,")
+if (project.name.startsWith("26.")) {
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(/public float getShade\(Direction direction, boolean shade\) \{\s+return level\.getShade\(direction, shade\);\s+\}/,
+            "public net.minecraft.world.level.CardinalLighting cardinalLighting() { return level.cardinalLighting(); }")
+    }
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(/private record GhostView\(Level level,/, "private record GhostView(net.minecraft.client.multiplayer.ClientLevel level,")
+    }
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(/new GhostView\(level,/, "new GhostView((net.minecraft.client.multiplayer.ClientLevel) level,")
+    }
 }
 if (project.name == "26.4.1") {
     stonecutter.replacements.regex(true) { rule ->
@@ -145,6 +168,10 @@ def clientAliases = [
     "float far = minecraft.gameRenderer.getDepthFar();": "float far = camera.depthFar;",
     "callback.setReturnValue(new Matrix4f().perspective(": "camera.projectionMatrix.set(new Matrix4f().perspective("
 ]
+if (project.name == "1.21.11") {
+    clientAliases.keySet().removeAll { key -> key.startsWith("@") || key.startsWith("float far =") || key.startsWith("callback.setReturnValue") }
+    clientAliases["double fov, CallbackInfoReturnable<Matrix4f> callback"] = "float fov, CallbackInfoReturnable<Matrix4f> callback"
+}
 clientAliases.each { original, mapped ->
     stonecutter.replacements.regex(true) { rule ->
         rule.replace(java.util.regex.Pattern.quote(original), mapped)
