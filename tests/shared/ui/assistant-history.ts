@@ -1,3 +1,4 @@
+import { GUI_PACKAGE } from "../../platforms/ui";
 import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
 
 // Presentation-only history makes the restored-panel layout regression independent of model verbosity.
@@ -48,9 +49,9 @@ return true;
 export const ASSISTANT_KEY_MASKED = defineTask<void, boolean>({
   name: "folkways.assistant.masked-key", side: "client",
   source: javaTask({ imports: [
-    "com.lowdragmc.lowdraglib2.gui.holder.ModularUIScreen",
-    "com.lowdragmc.lowdraglib2.gui.ui.UIElement",
-    "com.lowdragmc.lowdraglib2.gui.ui.elements.TextField",
+    `${GUI_PACKAGE}.holder.ModularUIScreen`,
+    `${GUI_PACKAGE}.ui.UIElement`,
+    `${GUI_PACKAGE}.ui.elements.TextField`,
     "java.util.ArrayDeque",
     "net.minecraft.client.Minecraft",
   ], body: `

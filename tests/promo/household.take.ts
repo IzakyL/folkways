@@ -190,7 +190,7 @@ async function browseWorkforce(client: MinecraftClient, crew: Array<{ uuid: stri
   mark: Mark) {
   const evidence: any = { cells: [] };
   evidence.open = await rightClick(client);
-  await softly(() => screen.waitFor(client, "ModularUIContainerScreen", { timeoutMs: 10_000 }));
+  await softly(() => screen.waitFor(client, "PanelScreenView", { timeoutMs: 10_000 }));
   await safeAction(() => frames(client, 10));
   mark("panel");
   await sleepMs(BROWSE_BEAT_MS);

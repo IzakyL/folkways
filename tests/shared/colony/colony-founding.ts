@@ -84,7 +84,7 @@ export async function stockToolsForResidents(
   return { chest, tools: [...tools], sets, slots: [firstSlot, slot - 1] };
 }
 
-const PANEL_SCREEN = /ModularUIContainerScreen/;
+const PANEL_SCREEN = /PanelScreenView/;
 
 const RESIDENT_TYPE = "folkways_vanilla:resident";
 const BOOK_ITEM = "folkways_core:colony_book";
@@ -531,7 +531,7 @@ export async function openColonyPanelViaBook(server: MinecraftServer, client: Mi
   await tick.sprint(server, 5);
   await screen.dismiss(client);
   await safeAction(() => player.useBlock(client, stage.at(standBlock), { face: "up" }));
-  await softly(() => screen.waitFor(client, "ModularUIContainerScreen", { timeoutMs: 10_000 }));
+  await softly(() => screen.waitFor(client, "PanelScreenView", { timeoutMs: 10_000 }));
   const panel = await safeScreen(client);
   if (isSafeFailure(panel)) {
     throw new Error(

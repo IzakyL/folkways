@@ -209,7 +209,7 @@ for (const locale of LOCALES) for (const installation of INSTALLATIONS) test("co
       evidence.bookUses ??= []; evidence.bookUses.push(use);
       await tick.sprint(server, 3); await frames(client, 4);
       evidence.serverBooks.push(await server.run(READ_BOOK));
-      await screen.waitFor(client, "ModularUIContainerScreen", { timeoutMs: 10_000 });
+      await screen.waitFor(client, "PanelScreenView", { timeoutMs: 10_000 });
       return safeScreen(client);
     };
     await openBook();

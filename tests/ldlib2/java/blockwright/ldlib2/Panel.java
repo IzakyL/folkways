@@ -292,7 +292,7 @@ public final class Panel {
             if (screen == null) {
                 return "no screen is open";
             }
-            return "the open screen " + screen + " holds no LDLib2 ModularUI (" + String.join("; ", refusals) + ")";
+            return "the open screen " + screen + " holds no ModularUI (" + String.join("; ", refusals) + ")";
         }
     }
 

@@ -180,7 +180,7 @@ test("the book's debug toggle sends bounded diagnostics only while enabled, and 
     const waiting = (lines: string[]) => lines.filter(line => line.includes("No active planning site")).length;
     const openSettings = async () => {
       await player.useItem(client);
-      await screen.waitFor(client, "ModularUIContainerScreen", { timeoutMs: 15_000 });
+      await screen.waitFor(client, "PanelScreenView", { timeoutMs: 15_000 });
       await clickTab(client, "folkways.tab.settings");
     };
     await server.run(SETUP, {});
@@ -230,7 +230,7 @@ test("the book's debug toggle sends bounded diagnostics only while enabled, and 
     await waitForResourceReload(client);
     expect((await client.run(DISPLAY, {})).language).toBe("zh_cn");
     await player.useItem(client);
-    await screen.waitFor(client, "ModularUIContainerScreen", { timeoutMs: 15000 });
+    await screen.waitFor(client, "PanelScreenView", { timeoutMs: 15000 });
 
     for (const item of CASES) {
       await resize(client, item.width, item.height, item.scale);

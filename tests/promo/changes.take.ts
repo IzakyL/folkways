@@ -270,7 +270,7 @@ async function openBook(server: any, client: MinecraftClient) {
   await tick.sprint(server, 5);
   await screen.dismiss(client);
   await safeAction(() => player.useItem(client));
-  await screen.waitFor(client, "ModularUIContainerScreen", { timeoutMs: 10_000 });
+  await screen.waitFor(client, "PanelScreenView", { timeoutMs: 10_000 });
 }
 
 // The book's own view from above, as a player works it: V lifts the camera off the player, the mouse (drawn into the

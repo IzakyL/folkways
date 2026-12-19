@@ -122,7 +122,7 @@ async function crafting(server: MinecraftServer, client: MinecraftClient, name: 
   try {
     // A marked chest opens its own site board. Use the actual book in air for the global residents page.
     await screen.dismiss(client); evidence.open = await player.useItem(client, { hand: "main-hand" });
-    await screen.waitFor(client, "ModularUIContainerScreen", { timeoutMs: 10000 });
+    await screen.waitFor(client, "PanelScreenView", { timeoutMs: 10000 });
     await clickElement(client, { id: "folkways.tab.residents" }); await waitForElement(client, { id: row }, { timeoutMs: 10000 });
     await showVocationColumn(server, client, "folkways.resident", CRAFTING, cell);
     await scrollCellIntoView(server, client, row, cell);

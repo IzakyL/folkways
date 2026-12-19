@@ -16,6 +16,7 @@ import {
   type Element,
   type PanelRead,
 } from "./index.ts";
+import { target } from "../shared/harness/platform.ts";
 import { LDLIB2 } from "./module.ts";
 import { ELEMENT_ROUTES, LDLIB2_SYMBOLS, PANEL_ROUTES, symbolPath } from "./routes.ts";
 import { anchorOf, resolveAnchor } from "./rules.ts";
@@ -223,11 +224,21 @@ test("every element route and every path the Java walks is declared, so a rename
   for (const route of Object.values(ELEMENT_ROUTES)) {
     for (const symbol of route) assert.ok(declared.has(symbol), `${symbol.as} is declared`);
   }
-  assert.deepEqual(PANEL_ROUTES.holders, { screen: "modularUI", container: "menu.getModularUI()" });
-  assert.equal(PANEL_ROUTES.root, "ui.rootElement");
+  if (target().loader === "fabric") {
+    assert.deepEqual(PANEL_ROUTES.holders, { screen: "modularUI" });
+    assert.equal(PANEL_ROUTES.root, "ui.getRootElement()");
+    for (const symbol of declared) {
+      assert.match(symbol.className, /^io\.github\.izakyl\.folkways\.core\.elementa\./);
+      assert.doesNotMatch(symbol.descriptor ?? "", /lowdraglib2/);
+    }
+  } else {
+    assert.deepEqual(PANEL_ROUTES.holders, { screen: "modularUI", container: "menu.getModularUI()" });
+    assert.equal(PANEL_ROUTES.root, "ui.rootElement");
+  }
   assert.equal(PANEL_ROUTES.children, "getChildren()");
   assert.equal(PANEL_ROUTES.select.opacity, "getStyle().opacity()");
-  assert.equal(PANEL_ROUTES.select.overflowVisible, "getStyle().overflowVisible()");
+  assert.equal(PANEL_ROUTES.select.overflowVisible, target().version === "26.1.2"
+    ? "getStyle().clip()" : "getStyle().overflowVisible()");
   assert.equal(PANEL_ROUTES.select.contentHeight, symbolPath(ELEMENT_ROUTES.contentHeight!));
 });
 

@@ -447,9 +447,9 @@ async function movementBackpack(run: Run, pair: PromoPair, s: Stage) {
     + "to a resident", async (mark) => {
       await sleepMs(500);
       steps.open = await rightClick(client);
-      const opened = await softly(() => screen.waitFor(client, "ModularUIContainerScreen", { timeoutMs: 4_000 }));
+      const opened = await softly(() => screen.waitFor(client, "PanelScreenView", { timeoutMs: 4_000 }));
       if (!opened || (opened as any).status === "refused") steps.openByTask = await server.run(OPEN_PANEL, { player: s.player });
-      await softly(() => screen.waitFor(client, "ModularUIContainerScreen", { timeoutMs: 8_000 }));
+      await softly(() => screen.waitFor(client, "PanelScreenView", { timeoutMs: 8_000 }));
       await safeAction(() => frames(client, 10));
       mark("panel");
       let cursor = await screenCentre(client);

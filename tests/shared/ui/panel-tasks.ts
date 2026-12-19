@@ -1,3 +1,4 @@
+import { GUI_PACKAGE } from "../../platforms/ui";
 import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
 import type { Box } from "../../ldlib2";
 
@@ -7,7 +8,7 @@ function panelTask<Input, Output>(name: string, imports: string[], body: string)
     name,
     side: "client",
     source: javaTask({
-      imports: ["com.lowdragmc.lowdraglib2.gui.ui.ModularUI", "net.minecraft.client.Minecraft", ...imports],
+      imports: [`${GUI_PACKAGE}.ui.ModularUI`, "net.minecraft.client.Minecraft", ...imports],
       body: `var panel = ModularUI.of(Minecraft.getInstance().screen);\n${body}`,
     }),
   });
@@ -29,7 +30,7 @@ var picker = new Picker("folkways.jech.fixture", false, (word, key) -> {}).openR
 picker.fill(List.of(
     new Picker.Leaf("iron", "test:build/iron", Component.literal("铁锭"), "folkways.jech.fixture.iron"),
     new Picker.Leaf("stone", "test:build/stone", Component.literal("石头"), "folkways.jech.fixture.stone")));
-picker.size(230, 150).open(panel.ui.rootElement, Component.literal("JEC search fixture"), Set.of(), picked -> {});
+picker.size(230, 150).open(panel.ui.getRootElement(), Component.literal("JEC search fixture"), Set.of(), picked -> {});
 return true;
 `);
 

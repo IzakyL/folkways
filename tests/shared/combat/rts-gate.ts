@@ -1,3 +1,4 @@
+import { GUI_PACKAGE } from "../../platforms/ui";
 import { java } from "../../platforms/java";
 import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
 import type { Vec } from "./rts-fixtures";
@@ -130,7 +131,7 @@ export const SET_EDGE_SCROLL = defineTask<{ enabled: boolean }, boolean>({
 export const READ_HOTKEYS = defineTask<void, string[]>({
   name: "folkways.rts-facility-card.read-hotkeys", side: "client",
   source: javaTask({
-    imports: ["com.lowdragmc.lowdraglib2.gui.ui.UIElement",
+    imports: [`${GUI_PACKAGE}.ui.UIElement`,
       "io.github.izakyl.folkways.core.front.api.ui.OverheadTools"],
     body: `
 var pending = new ArrayDeque<UIElement>();
