@@ -1,6 +1,5 @@
 package io.github.izakyl.folkways.core.front.ui.screen;
 
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
@@ -10,6 +9,8 @@ import io.github.izakyl.folkways.core.colony.charter.Charter;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
 import io.github.izakyl.folkways.core.colony.charter.Invitations;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
+import io.github.izakyl.folkways.core.front.api.ui.PanelClient;
+import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import java.util.ArrayList;
@@ -34,7 +35,7 @@ final class InvitationBanner {
     private static final String ROWS = "invitations";
     private static final String TEXT = "text";
 
-    private final List<UUID> window = new ArrayList<>();
+    private final CharterRows window = new CharterRows();
     private final List<UIElement> slots = new ArrayList<>();
     private final List<Label> texts = new ArrayList<>();
     private final List<Button> accepts = new ArrayList<>();
@@ -46,6 +47,13 @@ final class InvitationBanner {
         this.where = where;
     }
 
+    static void connect(PanelSession session) {
+        ServerPlayer player = session.player();
+        session.watch("invitations", () -> reading(player));
+        CharterRows.action(session, "invitations.accept", id -> answer(player, id, Invitations::accept));
+        CharterRows.action(session, "invitations.decline", id -> answer(player, id, Invitations::decline));
+    }
+
     UIElement build(Player player) {
         UIElement banner = Rows.table();
         banner.style(style -> style.background(new ColorRectTexture(BACKGROUND)));
@@ -55,10 +63,10 @@ final class InvitationBanner {
             Label text = Rows.name(Component.empty());
             Button accept = new Button()
                 .setText(Component.translatable("folkways.charter.accept"))
-                .setOnServerClick(event -> answer(player, index, Invitations::accept));
+                .setOnClick(event -> window.send("invitations.accept", index));
             Button decline = new Button()
                 .setText(Component.translatable("folkways.charter.decline"))
-                .setOnServerClick(event -> answer(player, index, Invitations::decline));
+                .setOnClick(event -> window.send("invitations.decline", index));
             accept.layout(layout -> layout.widthAuto().flexShrink(0).height(Rows.ROW_HEIGHT - 2));
             decline.layout(layout -> layout.widthAuto().flexShrink(0).height(Rows.ROW_HEIGHT - 2));
             UIElement row = Rows.row().addChildren(text, accept, decline);
@@ -70,44 +78,39 @@ final class InvitationBanner {
             banner.addChildren(row);
         }
         banner.setDisplay(false);
-        banner.addSyncValue(DataBindingBuilder.tagS2C(() -> reading(player))
-            .onSyncReceived(tag -> {
-                CompoundTag read = tag instanceof CompoundTag compound ? compound : new CompoundTag();
-                ListTag rows = read.getList(ROWS, Tag.TAG_COMPOUND);
-                banner.setDisplay(!rows.isEmpty());
-                fill(player, rows);
-            })
-            .build()
-            .getSyncValue());
+        PanelClient.watch("invitations", tag -> {
+            CompoundTag read = tag instanceof CompoundTag compound ? compound : new CompoundTag();
+            ListTag rows = read.getList(ROWS, Tag.TAG_COMPOUND);
+            banner.setDisplay(!rows.isEmpty());
+            fill(player, rows);
+        });
         return banner;
     }
 
-    private Tag reading(Player player) {
+    private static Tag reading(ServerPlayer serverPlayer) {
         CompoundTag tag = new CompoundTag();
         ListTag rows = new ListTag();
-        window.clear();
-        if (player instanceof ServerPlayer serverPlayer) {
-            MinecraftServer server = serverPlayer.getServer();
-            for (Colony colony : Charters.invitations(server, serverPlayer.getUUID())) {
-                if (window.size() >= ROW_SLOTS) {
-                    break;
-                }
-                Charter charter = Charters.written(colony);
-                charter.invitation(serverPlayer.getUUID()).ifPresent(invitation -> {
-                    window.add(colony.id());
-                    CompoundTag row = new CompoundTag();
-                    row.put(TEXT, Pages.text(serverPlayer.level().registryAccess(),
-                        Component.translatable("folkways.charter.invitation",
-                            Charters.nameOf(server, invitation.by()), Charters.title(server, charter))));
-                    rows.add(row);
-                });
+        MinecraftServer server = serverPlayer.getServer();
+        for (Colony colony : Charters.invitations(server, serverPlayer.getUUID())) {
+            if (rows.size() >= ROW_SLOTS) {
+                break;
             }
+            Charter charter = Charters.written(colony);
+            charter.invitation(serverPlayer.getUUID()).ifPresent(invitation -> {
+                CompoundTag row = new CompoundTag();
+                row.putUUID("id", colony.id());
+                row.put(TEXT, Pages.text(serverPlayer.level().registryAccess(),
+                    Component.translatable("folkways.charter.invitation",
+                        Charters.nameOf(server, invitation.by()), Charters.title(server, charter))));
+                rows.add(row);
+            });
         }
         tag.put(ROWS, rows);
         return tag;
     }
 
     private void fill(Player player, ListTag rows) {
+        window.show(rows);
         for (int slot = 0; slot < ROW_SLOTS; slot++) {
             boolean shown = slot < rows.size();
             slots.get(slot).setDisplay(shown);
@@ -120,11 +123,7 @@ final class InvitationBanner {
         }
     }
 
-    private void answer(Player player, int slot, BiPredicate<ServerPlayer, Colony> answer) {
-        if (!(player instanceof ServerPlayer serverPlayer) || slot < 0 || slot >= window.size()) {
-            return;
-        }
-        UUID picked = window.get(slot);
+    private static void answer(ServerPlayer serverPlayer, UUID picked, BiPredicate<ServerPlayer, Colony> answer) {
         Charters.invitations(serverPlayer.getServer(), serverPlayer.getUUID()).stream()
             .filter(colony -> colony.id().equals(picked))
             .findFirst()

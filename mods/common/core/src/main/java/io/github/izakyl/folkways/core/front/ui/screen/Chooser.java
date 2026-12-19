@@ -1,6 +1,5 @@
 package io.github.izakyl.folkways.core.front.ui.screen;
 
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
@@ -12,6 +11,8 @@ import io.github.izakyl.folkways.core.colony.charter.CharterRefusal;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
+import io.github.izakyl.folkways.core.front.api.ui.PanelClient;
+import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import java.util.ArrayList;
@@ -39,11 +40,19 @@ final class Chooser {
     private static final String CURRENT = "current";
     private static final String SETTLED = "settled";
 
-    private final List<UUID> window = new ArrayList<>();
+    private final CharterRows window = new CharterRows();
     private final List<UIElement> slots = new ArrayList<>();
     private final List<Label> names = new ArrayList<>();
     private final List<Button> choosers = new ArrayList<>();
-    private String typed = "";
+
+    void connect(PanelSession session) {
+        ServerPlayer player = session.player();
+        session.watch("chooser", () -> reading(player));
+        session.text("chooser.rename", name -> rename(player, name));
+        session.text("chooser.found", name -> found(player, name));
+        CharterRows.action(session, "chooser.switch", id -> choose(player, id));
+        InvitationBanner.connect(session);
+    }
 
     UIElement build(Player player, Runnable back) {
         UIElement table = Rows.table();
@@ -52,7 +61,7 @@ final class Chooser {
             Label name = Rows.name(Component.empty());
             Button choose = new Button()
                 .setText(Component.translatable("folkways.charter.switch"))
-                .setOnServerClick(event -> choose(player, index));
+                .setOnClick(event -> window.send("chooser.switch", index));
             choose.layout(layout -> layout.widthAuto().flexShrink(0).height(Rows.ROW_HEIGHT - 2));
             UIElement row = Rows.row().addChildren(name, choose);
             row.setDisplay(false);
@@ -64,19 +73,18 @@ final class Chooser {
 
         TextField field = new TextField();
         field.layout(layout -> layout.flexGrow(1).flexShrink(1).minWidth(0));
-        field.bind(DataBindingBuilder.stringC2S(text -> typed = text).build());
         field.textFieldStyle(style -> style.placeholder(
             Rows.placeholder(Component.translatable("folkways.charter.name.hint"))));
         Tokens.name(field, "folkways.charter.name.field");
         Button rename = named("folkways.charter.rename", new Button()
             .setText(Component.translatable("folkways.charter.rename"))
-            .setOnServerClick(event -> rename(player)));
+            .setOnClick(event -> PanelClient.text("chooser.rename", field.getValue())));
         rename.layout(layout -> layout.flexShrink(0));
         UIElement naming = Rows.strip().addChildren(field, rename);
 
         Button found = named("folkways.colony.create", new Button()
             .setText(Component.translatable("folkways.action.new_colony"))
-            .setOnServerClick(event -> found(player)));
+            .setOnClick(event -> PanelClient.text("chooser.found", field.getValue())));
         Button leave = named("folkways.charter.back", new Button()
             .setText(Component.translatable("folkways.action.back"))
             .setOnClick(event -> back.run()));
@@ -89,17 +97,14 @@ final class Chooser {
         page.layout(layout -> layout.flexGrow(1).flexShrink(1).minHeight(0));
         Tokens.name(page, "folkways.charter.chooser");
 
-        page.addSyncValue(DataBindingBuilder.tagS2C(() -> reading(player))
-            .onSyncReceived(tag -> {
-                CompoundTag read = tag instanceof CompoundTag compound ? compound : new CompoundTag();
-                boolean settled = read.getBoolean(SETTLED);
-                lead.setText(Component.translatable(settled ? "folkways.charter.yours" : "folkways.colony.create"));
-                rename.setDisplay(settled);
-                leave.setDisplay(settled);
-                fill(player, read.getList(COLONIES, Tag.TAG_COMPOUND));
-            })
-            .build()
-            .getSyncValue());
+        PanelClient.watch("chooser", tag -> {
+            CompoundTag read = tag instanceof CompoundTag compound ? compound : new CompoundTag();
+            boolean settled = read.getBoolean(SETTLED);
+            lead.setText(Component.translatable(settled ? "folkways.charter.yours" : "folkways.colony.create"));
+            rename.setDisplay(settled);
+            leave.setDisplay(settled);
+            fill(player, read.getList(COLONIES, Tag.TAG_COMPOUND));
+        });
         return page;
     }
 
@@ -108,31 +113,29 @@ final class Chooser {
         return press;
     }
 
-    private Tag reading(Player player) {
+    private static Tag reading(ServerPlayer serverPlayer) {
         CompoundTag tag = new CompoundTag();
         ListTag rows = new ListTag();
-        window.clear();
-        if (player instanceof ServerPlayer serverPlayer) {
-            MinecraftServer server = serverPlayer.getServer();
-            Optional<UUID> current = Pages.colonyOf(player).map(Colony::id);
-            for (Colony colony : Charters.joined(server, serverPlayer.getUUID())) {
-                if (window.size() >= ROW_SLOTS) {
-                    break;
-                }
-                window.add(colony.id());
-                CompoundTag row = new CompoundTag();
-                row.put(TITLE, Pages.text(serverPlayer.level().registryAccess(),
-                    Charters.title(server, Charters.of(server, colony))));
-                row.putBoolean(CURRENT, current.filter(colony.id()::equals).isPresent());
-                rows.add(row);
+        MinecraftServer server = serverPlayer.getServer();
+        Optional<UUID> current = Pages.colonyOf(serverPlayer).map(Colony::id);
+        for (Colony colony : Charters.joined(server, serverPlayer.getUUID())) {
+            if (rows.size() >= ROW_SLOTS) {
+                break;
             }
-            tag.putBoolean(SETTLED, current.isPresent());
+            CompoundTag row = new CompoundTag();
+            row.putUUID("id", colony.id());
+            row.put(TITLE, Pages.text(serverPlayer.level().registryAccess(),
+                Charters.title(server, Charters.of(server, colony))));
+            row.putBoolean(CURRENT, current.filter(colony.id()::equals).isPresent());
+            rows.add(row);
         }
+        tag.putBoolean(SETTLED, current.isPresent());
         tag.put(COLONIES, rows);
         return tag;
     }
 
     private void fill(Player player, ListTag rows) {
+        window.show(rows);
         for (int slot = 0; slot < ROW_SLOTS; slot++) {
             boolean shown = slot < rows.size();
             slots.get(slot).setDisplay(shown);
@@ -150,12 +153,8 @@ final class Chooser {
         }
     }
 
-    private void choose(Player player, int slot) {
-        if (!(player instanceof ServerPlayer serverPlayer) || slot < 0 || slot >= window.size()) {
-            return;
-        }
+    private static void choose(ServerPlayer serverPlayer, UUID picked) {
         MinecraftServer server = serverPlayer.getServer();
-        UUID picked = window.get(slot);
         Charters.joined(server, serverPlayer.getUUID()).stream()
             .filter(colony -> colony.id().equals(picked))
             .findFirst()
@@ -165,10 +164,7 @@ final class Chooser {
             });
     }
 
-    private void found(Player player) {
-        if (!(player instanceof ServerPlayer serverPlayer)) {
-            return;
-        }
+    private static void found(ServerPlayer serverPlayer, String typed) {
         String name = typed.trim();
         if (name.length() > Charter.MAX_NAME) {
             serverPlayer.displayClientMessage(Component.translatable(CharterRefusal.BAD_NAME.translationKey()), true);
@@ -179,11 +175,8 @@ final class Chooser {
         ColonyShell.reopen(serverPlayer);
     }
 
-    private void rename(Player player) {
-        if (!(player instanceof ServerPlayer serverPlayer)) {
-            return;
-        }
-        Pages.colonyOf(player)
+    private static void rename(ServerPlayer serverPlayer, String typed) {
+        Pages.colonyOf(serverPlayer)
             .flatMap(colony -> Charters.rename(serverPlayer.getServer(), colony, serverPlayer.getUUID(), typed))
             .map(CharterRefusal::translationKey)
             .ifPresent(why -> serverPlayer.displayClientMessage(Component.translatable(why), true));

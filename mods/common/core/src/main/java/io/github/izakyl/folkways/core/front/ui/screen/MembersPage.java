@@ -1,6 +1,5 @@
 package io.github.izakyl.folkways.core.front.ui.screen;
 
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
@@ -13,6 +12,8 @@ import io.github.izakyl.folkways.core.colony.charter.Charters;
 import io.github.izakyl.folkways.core.colony.charter.Teams;
 import io.github.izakyl.folkways.core.front.api.ui.Draw;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
+import io.github.izakyl.folkways.core.front.api.ui.PanelClient;
+import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import java.util.ArrayList;
@@ -38,20 +39,34 @@ public final class MembersPage implements Draw {
     private static final String NAME = "name";
     private static final String FOUNDER = "founder";
     private static final String INVITED = "invited";
-    private static final String MODE = "mode";
     private static final String TEAM = "team";
     private static final String FOUNDING = "founding";
     private static final String TEAMS = "teams";
-    private static final String ASKING = "asking";
 
-    private final List<UUID> window = new ArrayList<>();
+    private final CharterRows window = new CharterRows();
     private final List<UIElement> slots = new ArrayList<>();
     private final List<Label> names = new ArrayList<>();
     private final List<Button> dismissers = new ArrayList<>();
     private final List<Button> handers = new ArrayList<>();
     private final List<Button> withdrawers = new ArrayList<>();
-    private String typed = "";
-    private boolean asking;
+
+    @Override
+    public void connect(PanelSession session) {
+        ServerPlayer player = session.player();
+        session.watch("members", () -> reading(player));
+        CharterRows.action(session, "members.hand_over", id -> act(player, id, Charters::handOver));
+        CharterRows.action(session, "members.dismiss", id -> act(player, id, Charters::dismiss));
+        CharterRows.action(session, "members.withdraw", id -> act(player, id, Charters::withdraw));
+        session.text("members.invite", name -> answer(player, (server, colony) ->
+            Charters.invite(server, colony, player.getUUID(), name),
+            Component.translatable("folkways.charter.invitation.sent", name.trim())));
+        session.action("members.leave", () -> answer(player, (server, colony) ->
+            Charters.leave(server, colony, player.getUUID())));
+        session.action("members.release", () -> answer(player, (server, colony) ->
+            Charters.release(server, colony, player.getUUID())));
+        session.action("members.entrust", () -> answer(player, (server, colony) ->
+            Charters.entrust(server, colony, player)));
+    }
 
     @Override
     public UIElement build(Player player) {
@@ -61,13 +76,13 @@ public final class MembersPage implements Draw {
             Label name = Rows.name(Component.empty());
             Button handOver = new Button()
                 .setText(Component.translatable("folkways.charter.hand_over"))
-                .setOnServerClick(event -> act(player, index, Charters::handOver));
+                .setOnClick(event -> window.send("members.hand_over", index));
             Button dismiss = new Button()
                 .setText(Component.translatable("folkways.charter.dismiss"))
-                .setOnServerClick(event -> act(player, index, Charters::dismiss));
+                .setOnClick(event -> window.send("members.dismiss", index));
             Button withdraw = new Button()
                 .setText(Component.translatable("folkways.charter.withdraw"))
-                .setOnServerClick(event -> act(player, index, Charters::withdraw));
+                .setOnClick(event -> window.send("members.withdraw", index));
             handOver.layout(layout -> layout.widthAuto().flexShrink(0).height(Rows.ROW_HEIGHT - 2));
             dismiss.layout(layout -> layout.widthAuto().flexShrink(0).height(Rows.ROW_HEIGHT - 2));
             withdraw.layout(layout -> layout.widthAuto().flexShrink(0).height(Rows.ROW_HEIGHT - 2));
@@ -85,75 +100,73 @@ public final class MembersPage implements Draw {
 
         TextField field = new TextField();
         field.layout(layout -> layout.flexGrow(1).flexShrink(1).minWidth(0));
-        field.bind(DataBindingBuilder.stringC2S(text -> typed = text).build());
         field.textFieldStyle(style -> style.placeholder(
             Rows.placeholder(Component.translatable("folkways.charter.admit.hint"))));
         Tokens.name(field, "folkways.charter.admit.field");
         Button admit = named("folkways.charter.admit", new Button()
             .setText(Component.translatable("folkways.charter.admit"))
-            .setOnServerClick(event -> answer(player, (server, colony) ->
-                Charters.invite(server, colony, player.getUUID(), typed), "folkways.charter.invitation.sent")));
+            .setOnClick(event -> PanelClient.text("members.invite", field.getValue())));
         admit.layout(layout -> layout.flexShrink(0));
         UIElement admitting = Rows.strip().addChildren(field, admit);
 
         Button leave = named("folkways.charter.leave", new Button()
             .setText(Component.translatable("folkways.charter.leave"))
-            .setOnServerClick(event -> answer(player, (server, colony) ->
-                Charters.leave(server, colony, player.getUUID()))));
+            .setOnClick(event -> PanelClient.send("members.leave")));
         Button entrust = named("folkways.charter.entrust", new Button()
-            .setText(Component.translatable("folkways.charter.entrust"))
-            .setOnServerClick(event -> asking = true));
+            .setText(Component.translatable("folkways.charter.entrust")));
         Button release = named("folkways.charter.release", new Button()
             .setText(Component.translatable("folkways.charter.release"))
-            .setOnServerClick(event -> answer(player, (server, colony) ->
-                Charters.release(server, colony, player.getUUID()))));
+            .setOnClick(event -> PanelClient.send("members.release")));
         UIElement acts = Rows.actions(leave, entrust, release);
 
         // Handing the colony to a team is asked twice: past it, the team decides who keeps it, the founder included.
         Label warning = Rows.text(Component.translatable("folkways.charter.entrust.warning"));
-        UIElement confirming = Rows.page().addChildren(warning, Rows.actions(
-            named("folkways.charter.entrust.back", new Button()
-                .setText(Component.translatable("folkways.action.back"))
-                .setOnServerClick(event -> asking = false)),
-            named("folkways.charter.entrust.confirm", new Button()
-                .setText(Component.translatable("folkways.charter.entrust.confirm"))
-                .setOnServerClick(event -> {
-                    asking = false;
-                    if (player instanceof ServerPlayer serverPlayer) {
-                        answer(player, (server, colony) -> Charters.entrust(server, colony, serverPlayer));
-                    }
-                }))));
-        confirming.setDisplay(false);
-
         ScrollerView scroller = Rows.fills(Rows.box());
         scroller.addScrollViewChild(table);
         UIElement listing = Rows.page().addChildren(mode, admitting, scroller, acts);
         listing.layout(layout -> layout.flexGrow(1).flexShrink(1).minHeight(0));
+        UIElement confirming = Rows.page();
+        Runnable back = () -> {
+            listing.setDisplay(true);
+            confirming.setDisplay(false);
+        };
+        entrust.setOnClick(event -> {
+            listing.setDisplay(false);
+            confirming.setDisplay(true);
+        });
+        confirming.addChildren(warning, Rows.actions(
+            named("folkways.charter.entrust.back", new Button()
+                .setText(Component.translatable("folkways.action.back"))
+                .setOnClick(event -> back.run())),
+            named("folkways.charter.entrust.confirm", new Button()
+                .setText(Component.translatable("folkways.charter.entrust.confirm"))
+                .setOnClick(event -> {
+                    back.run();
+                    PanelClient.send("members.entrust");
+                }))));
+        confirming.setDisplay(false);
         UIElement banner = new InvitationBanner("members").build(player);
         UIElement page = Rows.page().addChildren(banner, listing, confirming);
         page.layout(layout -> layout.flexGrow(1).flexShrink(1).minHeight(0));
 
-        page.addSyncValue(DataBindingBuilder.tagS2C(() -> reading(player))
-            .onSyncReceived(tag -> {
-                CompoundTag read = tag instanceof CompoundTag compound ? compound : new CompoundTag();
-                boolean founding = read.getBoolean(FOUNDING);
-                boolean kept = read.contains(TEAM);
-                mode.setDisplay(kept);
-                if (kept) {
-                    mode.setText(Component.translatable("folkways.charter.mode.team",
-                        Pages.readText(player.level().registryAccess(), read.get(TEAM))));
-                }
-                admitting.setDisplay(!kept);
-                leave.setDisplay(!kept);
-                entrust.setDisplay(!kept && founding && read.getBoolean(TEAMS));
-                release.setDisplay(kept && founding);
-                boolean asked = read.getBoolean(ASKING);
-                listing.setDisplay(!asked);
-                confirming.setDisplay(asked);
-                fill(player, read.getList(MEMBERS, Tag.TAG_COMPOUND), founding && !kept);
-            })
-            .build()
-            .getSyncValue());
+        PanelClient.watch("members", tag -> {
+            CompoundTag read = tag instanceof CompoundTag compound ? compound : new CompoundTag();
+            boolean founding = read.getBoolean(FOUNDING);
+            boolean kept = read.contains(TEAM);
+            mode.setDisplay(kept);
+            if (kept) {
+                mode.setText(Component.translatable("folkways.charter.mode.team",
+                    Pages.readText(player.level().registryAccess(), read.get(TEAM))));
+            }
+            admitting.setDisplay(!kept);
+            leave.setDisplay(!kept);
+            entrust.setDisplay(!kept && founding && read.getBoolean(TEAMS));
+            release.setDisplay(kept && founding);
+            if (kept || !founding || !read.getBoolean(TEAMS)) {
+                back.run();
+            }
+            fill(player, read.getList(MEMBERS, Tag.TAG_COMPOUND), founding && !kept);
+        });
         return page;
     }
 
@@ -162,30 +175,29 @@ public final class MembersPage implements Draw {
         return press;
     }
 
-    private Tag reading(Player player) {
+    private static Tag reading(ServerPlayer serverPlayer) {
         CompoundTag tag = new CompoundTag();
         ListTag rows = new ListTag();
-        window.clear();
-        Optional<Colony> colony = Pages.colonyOf(player);
-        if (colony.isPresent() && player instanceof ServerPlayer serverPlayer) {
+        Optional<Colony> colony = Pages.colonyOf(serverPlayer);
+        if (colony.isPresent()) {
             MinecraftServer server = serverPlayer.getServer();
             Charter charter = Charters.of(server, colony.get());
             for (UUID member : charter.members()) {
-                if (window.size() >= ROW_SLOTS) {
+                if (rows.size() >= ROW_SLOTS) {
                     break;
                 }
-                window.add(member);
                 CompoundTag row = new CompoundTag();
+                row.putUUID("id", member);
                 row.putString(NAME, Charters.nameOf(server, member));
                 row.putBoolean(FOUNDER, charter.founder(member));
                 rows.add(row);
             }
             for (Charter.Invitation invitation : charter.invited()) {
-                if (window.size() >= ROW_SLOTS) {
+                if (rows.size() >= ROW_SLOTS) {
                     break;
                 }
-                window.add(invitation.player());
                 CompoundTag row = new CompoundTag();
+                row.putUUID("id", invitation.player());
                 row.putString(NAME, Charters.nameOf(server, invitation.player()));
                 row.putBoolean(INVITED, true);
                 rows.add(row);
@@ -199,12 +211,12 @@ public final class MembersPage implements Draw {
                     Component.translatable("folkways.charter.team.gone")));
             }
         }
-        tag.putBoolean(ASKING, asking);
         tag.put(MEMBERS, rows);
         return tag;
     }
 
     private void fill(Player player, ListTag rows, boolean managing) {
+        window.show(rows);
         for (int slot = 0; slot < ROW_SLOTS; slot++) {
             boolean shown = slot < rows.size();
             slots.get(slot).setDisplay(shown);
@@ -236,11 +248,7 @@ public final class MembersPage implements Draw {
         Optional<CharterRefusal> apply(MinecraftServer server, Colony colony, UUID by, UUID whom);
     }
 
-    private void act(Player player, int slot, Change change) {
-        if (slot < 0 || slot >= window.size()) {
-            return;
-        }
-        UUID whom = window.get(slot);
+    private static void act(ServerPlayer player, UUID whom, Change change) {
         answer(player, (server, colony) -> change.apply(server, colony, player.getUUID(), whom));
     }
 
@@ -249,24 +257,21 @@ public final class MembersPage implements Draw {
         Optional<CharterRefusal> apply(MinecraftServer server, Colony colony);
     }
 
-    private void answer(Player player, Asked asked) {
+    private static void answer(ServerPlayer player, Asked asked) {
         answer(player, asked, null);
     }
 
     // Tells the player why it was refused, or, given one, what came of it.
-    private void answer(Player player, Asked asked, String done) {
-        if (!(player instanceof ServerPlayer serverPlayer)) {
-            return;
-        }
+    private static void answer(ServerPlayer player, Asked asked, Component done) {
         Optional<Colony> colony = Pages.colonyOf(player);
         if (colony.isEmpty()) {
             return;
         }
-        asked.apply(serverPlayer.getServer(), colony.get()).ifPresentOrElse(
-            why -> serverPlayer.displayClientMessage(Component.translatable(why.translationKey()), true),
+        asked.apply(player.getServer(), colony.get()).ifPresentOrElse(
+            why -> player.displayClientMessage(Component.translatable(why.translationKey()), true),
             () -> {
                 if (done != null) {
-                    serverPlayer.displayClientMessage(Component.translatable(done, typed.trim()), true);
+                    player.displayClientMessage(done, true);
                 }
             });
     }
