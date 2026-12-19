@@ -1,11 +1,5 @@
 package io.github.izakyl.folkways.core.shell.diorama;
 
-import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.diorama.api.DioramaAddon;
 import dev.diorama.api.DioramaApi;
 import dev.diorama.api.DioramaEntrypoint;
@@ -17,9 +11,7 @@ import io.github.izakyl.folkways.core.front.client.OverheadLens;
 import io.github.izakyl.folkways.core.front.client.OverheadProjection;
 import java.util.EnumSet;
 import java.util.Optional;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
@@ -33,7 +25,7 @@ public final class DioramaOverhead implements DioramaAddon {
 
     private static final class Backdrop implements OverheadBackdrop {
         private final MapView map;
-        private TextureTarget target;
+        private final MapLayer layer = new MapLayer();
 
         private Backdrop(MapView map) {
             this.map = map;
@@ -88,50 +80,7 @@ public final class DioramaOverhead implements DioramaAddon {
             int width = graphics.guiWidth();
             int height = graphics.guiHeight();
             ViewPlace place = place(focus, width, height, guiPixelsPerBlock);
-            graphics.flush();
-            if (alpha >= .999F) {
-                map.render(graphics, place, partialTick);
-                graphics.flush();
-                return;
-            }
-
-            var main = Minecraft.getInstance().getMainRenderTarget();
-            if (target == null) {
-                target = new TextureTarget(main.width, main.height, true, Minecraft.ON_OSX);
-                target.setClearColor(0, 0, 0, 0);
-            } else if (target.width != main.width || target.height != main.height) {
-                target.resize(main.width, main.height, Minecraft.ON_OSX);
-            }
-            boolean rendered;
-            try {
-                target.clear(Minecraft.ON_OSX);
-                target.bindWrite(true);
-                rendered = map.render(graphics, place, partialTick);
-                graphics.flush();
-            } finally {
-                main.bindWrite(true);
-            }
-            if (!rendered) {
-                return;
-            }
-
-            RenderSystem.disableDepthTest();
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.setShader(GameRenderer::getPositionTexShader);
-            RenderSystem.setShaderTexture(0, target.getColorTextureId());
-            RenderSystem.setShaderColor(1, 1, 1, alpha);
-            var matrix = graphics.pose().last().pose();
-            var buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-            // Framebuffer textures have their origin at the bottom left, unlike GUI coordinates.
-            buffer.addVertex(matrix, 0, 0, 0).setUv(0, 1);
-            buffer.addVertex(matrix, 0, height, 0).setUv(0, 0);
-            buffer.addVertex(matrix, width, height, 0).setUv(1, 0);
-            buffer.addVertex(matrix, width, 0, 0).setUv(1, 1);
-            BufferUploader.drawWithShader(buffer.buildOrThrow());
-            RenderSystem.setShaderColor(1, 1, 1, 1);
-            RenderSystem.disableBlend();
-            RenderSystem.enableDepthTest();
+            layer.draw(graphics, map, place, alpha, partialTick);
         }
     }
 }
