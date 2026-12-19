@@ -10,6 +10,17 @@ stonecutter.replacements.regex(true) { rule ->
 // 26.4 passes pointer coordinates through the extractor. The overhead view's
 // decorations are non-interactive, drawn in order among the panel's widgets.
 def names = [
+    // Resident renderers now use the built-in client registry keyed by the entity type's identifier.
+    "ParticleFactoryRegistry": "ParticleProviderRegistry",
+    "import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;":
+        """import net.minecraft.client.core.registries.BuiltInClientRegistries;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.core.Registry;
+import net.minecraft.world.entity.EntityType;""",
+    "EntityRendererRegistry.register(PersonBody.RESIDENT.get(), ResidentRenderer::new);":
+        """EntityRendererProvider<ResidentEntity> renderer = ResidentRenderer::new;
+        Registry.register(BuiltInClientRegistries.ENTITY_RENDERER, EntityType.getKey(PersonBody.RESIDENT.get()), renderer);""",
+    "indent + cut.getString()": "indent + cut.getString(Integer.MAX_VALUE)",
     "final class OverheadScreen extends OverheadInput {":
         """final class OverheadScreen extends OverheadInput {
     private void decorate(net.minecraft.client.gui.components.Renderable draw) {
