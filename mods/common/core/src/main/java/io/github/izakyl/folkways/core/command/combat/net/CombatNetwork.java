@@ -14,6 +14,7 @@ public final class CombatNetwork {
     }
 
     public static void register(PlayChannel channel) {
+        UnitPackets.register(channel);
         channel.toServer(CombatSelectionPacket.TYPE, CombatSelectionPacket.STREAM_CODEC,
             (packet, player) -> CombatPackets.handle(player, packet));
         channel.toServer(CombatAttackPacket.TYPE, CombatAttackPacket.STREAM_CODEC,

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.create;
 
+import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.vanilla.create.build.CreateBuildPlugin;
 import io.github.izakyl.folkways.vanilla.create.dispatch.DispatchPlugin;
 import io.github.izakyl.folkways.vanilla.create.elevator.ElevatorPlugin;
@@ -13,7 +14,7 @@ public final class ForgeCreate {
     }
 
     public static void install(IEventBus bus, FMLJavaModLoadingContext context) {
-        bus.addListener(RailPackets::registerPayloads);
+        PlayChannel.listen(bus, RailPackets::register);
         VanillaCreateConfig.register(context);
         CreateBuildPlugin.install(bus);
         RailPlugin.install(bus);

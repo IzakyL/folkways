@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person;
 
+import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.colony.api.PackKeeps;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.front.api.ColonyPanel;
@@ -33,9 +34,11 @@ import io.github.izakyl.folkways.vanilla.person.walk.BreathingPresence;
 import io.github.izakyl.folkways.vanilla.person.walk.Doorways;
 import io.github.izakyl.folkways.vanilla.person.walk.Walking;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.AddReloadListenerEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -89,13 +92,17 @@ public final class PersonPlugin {
             event.dataPackRegistry(Traits.REGISTRY, Trait.CODEC, Trait.CODEC);
         });
         modBus.addListener(LivingEvents::registerImmigration);
-        modBus.addListener(ResidentModelPackets::registerPayloads);
+        PlayChannel.listen(modBus, ResidentModelPackets::register);
         MinecraftForge.EVENT_BUS.addListener((AddReloadListenerEvent event) ->
             event.addListener((ResourceManagerReloadListener) ResidentModels::rescan));
         MinecraftForge.EVENT_BUS.addListener(LivingContent::exerted);
         LivingEvents.register();
         modBus.addListener((Declaring event) -> PackKeeps.add(LivingContent::rations));
-        MinecraftForge.EVENT_BUS.addListener(ResidentModelPackets::onPlayerLoggedIn);
+        MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent event) -> {
+            if (event.getEntity() instanceof ServerPlayer player) {
+                ResidentModelPackets.offerTo(player);
+            }
+        });
         MinecraftForge.EVENT_BUS.addListener((ServerStoppingEvent event) -> ResidentModels.forgetServer());
         MinecraftForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> ResidentModels.forgetServer());
         MinecraftForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> Doorways.forgetServer());

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.build;
 
+import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.build.draft.Chosen;
 import io.github.izakyl.folkways.core.build.draft.Drafting;
 import io.github.izakyl.folkways.core.build.draft.Hint;
@@ -37,6 +38,15 @@ import net.minecraft.world.level.block.Rotation;
 public final class BuildPackets {
 
     private BuildPackets() {
+    }
+
+    static void register(PlayChannel channel) {
+        channel.toServer(EditBlueprintPacket.TYPE, EditBlueprintPacket.STREAM_CODEC, BuildPackets::handleEdit);
+        channel.toServer(CaptureBlueprintPacket.TYPE, CaptureBlueprintPacket.STREAM_CODEC, BuildPackets::handleCapture);
+        channel.toServer(BlueprintChunkPacket.TYPE, BlueprintChunkPacket.STREAM_CODEC, BuildPackets::handleChunk);
+        channel.toServer(UploadBlueprintPacket.TYPE, UploadBlueprintPacket.STREAM_CODEC, BuildPackets::handleUpload);
+        channel.toServer(PlaceBlueprintPacket.TYPE, PlaceBlueprintPacket.STREAM_CODEC, BuildPackets::handlePlace);
+        channel.toServer(CommissionPacket.TYPE, CommissionPacket.STREAM_CODEC, BuildPackets::handleCommission);
     }
 
     static void handleCapture(CaptureBlueprintPacket packet, ServerPlayer player) {

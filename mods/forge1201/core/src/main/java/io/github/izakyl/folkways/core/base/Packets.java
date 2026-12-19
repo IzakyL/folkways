@@ -14,6 +14,10 @@ public final class Packets {
         PacketDistributor.sendToServer(payload);
     }
 
+    public static boolean hasChannel(ServerPlayer player, CustomPacketPayload.Type<?> type) {
+        return player.connection != null;
+    }
+
     public static void sendToPlayer(ServerPlayer player, CustomPacketPayload payload) {
         PacketDistributor.sendToPlayer(player, payload);
     }

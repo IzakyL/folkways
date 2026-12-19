@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person;
 
+import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.colony.api.PackKeeps;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.extension.api.Relating;
@@ -34,11 +35,13 @@ import io.github.izakyl.folkways.vanilla.person.walk.BreathingPresence;
 import io.github.izakyl.folkways.vanilla.person.walk.Doorways;
 import io.github.izakyl.folkways.vanilla.person.walk.Walking;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.registries.DataPackRegistryEvent;
@@ -90,13 +93,17 @@ public final class PersonPlugin {
             event.dataPackRegistry(Traits.REGISTRY, Trait.CODEC, Trait.CODEC);
         });
         modBus.addListener(LivingEvents::registerImmigration);
-        modBus.addListener(ResidentModelPackets::registerPayloads);
+        PlayChannel.listen(modBus, ResidentModelPackets::register);
         NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) ->
             event.addListener((ResourceManagerReloadListener) ResidentModels::rescan));
         NeoForge.EVENT_BUS.addListener(LivingContent::exerted);
         LivingEvents.register();
         PackKeeps.add(LivingContent::rations);
-        NeoForge.EVENT_BUS.addListener(ResidentModelPackets::onPlayerLoggedIn);
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent event) -> {
+            if (event.getEntity() instanceof ServerPlayer player) {
+                ResidentModelPackets.offerTo(player);
+            }
+        });
         NeoForge.EVENT_BUS.addListener(ServerStoppingEvent.class, event -> ResidentModels.forgetServer());
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> ResidentModels.forgetServer());
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> Doorways.forgetServer());

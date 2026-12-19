@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.build;
 
+import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.build.district.DistrictContent;
 import io.github.izakyl.folkways.core.build.district.DistrictKinds;
 import io.github.izakyl.folkways.core.build.draft.PatternPackets;
@@ -17,6 +18,7 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
@@ -29,7 +31,7 @@ public final class BuildPlugin {
         Shelves.register(Patterns.SHELF, Templates.SHELF, Templates.BLUEPRINTS, DistrictKinds.SHELF);
         modBus.addListener(Declaring.class, BuildContent::declare);
         modBus.addListener(Registering.class, BuildContent::enroll);
-        modBus.addListener(BuildNetwork::registerPayloads);
+        PlayChannel.listen(modBus, BuildPackets::register);
         modBus.addListener(PatternPackets::registerPayloads);
         DistrictContent.install(modBus);
         ChangeCauses.install();
@@ -43,7 +45,8 @@ public final class BuildPlugin {
             event.addListener((ResourceManagerReloadListener) resources -> LocalMinerals.clearProfiles()));
         NeoForge.EVENT_BUS.addListener(PatternPackets::onPlayerLoggedIn);
         NeoForge.EVENT_BUS.addListener(PatternPackets::tick);
-        NeoForge.EVENT_BUS.addListener(BuildNetwork::onPlayerLoggedOut);
+        NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) ->
+            BlueprintUploads.forget(event.getEntity().getUUID()));
         NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, event -> CreativePrinting.tick(event.getServer()));
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> CreativePrinting.stopped(event.getServer()));
         if (FMLEnvironment.dist.isClient()) {

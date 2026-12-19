@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.vanilla;
 
 
+import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.effect.perk.PerkPool;
 import io.github.izakyl.folkways.core.resident.api.PathProbes;
 import io.github.izakyl.folkways.vanilla.person.walk.ResidentPathNavigation;
@@ -45,7 +46,7 @@ public final class FolkwaysVanillaMod {
             CandBPatterns.install(modBus, container);
         }
         if (ModList.get().isLoaded("create")) {
-            modBus.addListener(RailPackets::registerPayloads);
+            PlayChannel.listen(modBus, RailPackets::register);
         }
         if (OptionalIntegrations.CREATE.enabled()) {
             VanillaCreateConfig.register(container);

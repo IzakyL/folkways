@@ -11,6 +11,7 @@ import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.AddReloadListenerEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
@@ -24,13 +25,14 @@ public final class BuildPlugin {
     public static void install(IEventBus modBus) {
         modBus.addListener(BuildContent::declare);
         modBus.addListener(BuildContent::enroll);
-        modBus.addListener(BuildNetwork::registerPayloads);
+        PlayChannel.listen(modBus, BuildPackets::register);
         PlayChannel.listen(modBus, DistrictPackets::register);
         PatternPackets.register(modBus);
         DistrictContent.install(modBus);
         ChangeCauses.install();
         MinecraftForge.EVENT_BUS.addListener(BuildPlugin::reload);
-        MinecraftForge.EVENT_BUS.addListener(BuildNetwork::onPlayerLoggedOut);
+        MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) ->
+            BlueprintUploads.forget(event.getEntity().getUUID()));
         MinecraftForge.EVENT_BUS.addListener((TickEvent.ServerTickEvent event) -> {
             if (event.phase == TickEvent.Phase.END) {
                 CreativePrinting.tick(event.getServer());
