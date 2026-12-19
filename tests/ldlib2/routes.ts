@@ -1,3 +1,4 @@
+import { target } from "../shared/harness/platform.ts";
 import type { reflect } from "@izakyl/blockwright-minecraft";
 
 type SymbolDeclaration = reflect.SymbolDeclaration;
@@ -92,7 +93,9 @@ export const ELEMENT_ROUTES: Record<string, SymbolDeclaration[]> = {
   opacity: [ELEMENT_STYLE, { as: "style.opacity", className: BASIC_STYLE, method: "opacity", descriptor: "()F" }],
   overflowVisible: [
     ELEMENT_STYLE,
-    { as: "style.overflowVisible", className: BASIC_STYLE, method: "overflowVisible", descriptor: "()Z" },
+    target().version.startsWith("26.")
+      ? { as: "style.clip", className: BASIC_STYLE, method: "clip", descriptor: "()Lcom/lowdragmc/lowdraglib2/gui/ui/data/Clip;" }
+      : { as: "style.overflowVisible", className: BASIC_STYLE, method: "overflowVisible", descriptor: "()Z" },
   ],
 };
 

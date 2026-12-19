@@ -259,7 +259,10 @@ public final class Panel {
                 node.active = flag(read(target, active), true);
                 node.displayed = flag(read(target, displayed), true);
                 node.opacity = number(read(target, opacity), 1);
-                node.overflowVisible = flag(read(target, overflowVisible), true);
+                // Newer LDLib2 exposes Clip.NONE or a clipping mode instead of a boolean.
+                Object overflow = read(target, overflowVisible);
+                node.overflowVisible = overflow instanceof Enum<?> mode
+                    ? mode.name().equals("NONE") : flag(overflow, true);
             }
         }
     }
