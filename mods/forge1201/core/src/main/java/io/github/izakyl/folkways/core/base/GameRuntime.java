@@ -35,7 +35,7 @@ public final class GameRuntime {
     }
 
     public static boolean runsNormally(MinecraftServer server) {
-        return server.isRunning();
+        return server.isRunning() && SimulationClock.advances(server);
     }
 
     public static String componentJson(Component text, RegistryAccess registries) {
