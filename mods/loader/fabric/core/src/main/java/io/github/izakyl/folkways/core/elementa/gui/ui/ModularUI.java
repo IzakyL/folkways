@@ -277,7 +277,7 @@ public final class ModularUI {
         }
 
         @Override
-        public boolean keyPressed(int key, int scan, int modifiers) {
+        public boolean keyPressed(int key, int scanCode, int modifiers) {
             UIElement target = focused == null ? root() : focused;
             UIEvent event = new UIEvent(UIEvents.KEY_DOWN, target);
             event.keyCode = key;
