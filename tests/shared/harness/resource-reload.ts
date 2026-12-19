@@ -13,7 +13,7 @@ const RESOURCE_RELOAD = defineTask<void, ResourceReload>({
 Minecraft minecraft = Minecraft.getInstance();
 var pending = Minecraft.class.getDeclaredField(${java.pendingReloadField});
 pending.setAccessible(true);
-var overlay = minecraft.getOverlay();
+var overlay = minecraft.${java.overlay};
 return Map.of("pending", pending.get(minecraft) != null,
     "overlay", overlay == null ? "none" : overlay.getClass().getName());
 `,

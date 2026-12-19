@@ -118,7 +118,7 @@ const SET_GUI_SCALE = defineTask<{ scale: number }, { scale: number; width: numb
   source: javaTask({ imports: ["net.minecraft.client.Minecraft"], body: `
 var minecraft=(Minecraft)ctx.client();int scale=(int)Args.of(ctx).number("scale");
 minecraft.getTutorial().setStep(net.minecraft.client.tutorial.TutorialSteps.NONE);
-minecraft.options.guiScale().set(scale);minecraft.resizeDisplay();var window=minecraft.getWindow();
+minecraft.options.guiScale().set(scale);minecraft.${java.resizeGui};var window=minecraft.getWindow();
 return Map.of("scale",window.getGuiScale(),"width",window.getWidth(),"height",window.getHeight(),
 "logicalWidth",window.getGuiScaledWidth(),"logicalHeight",window.getGuiScaledHeight());
 ` }),

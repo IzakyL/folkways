@@ -277,7 +277,7 @@ public final class SchematicPlacement {
         ListTag blocks = new ListTag();
         for (BlueprintBlock cell : source.blocks()) {
             // resolve reads these payloads directly. Even without NBT, placing a chiseled block
-            // can send tracking packets from Create's schematic level, which has no chunk source.
+            // can send tracking packets from a schematic level that has no server chunk map.
             if (cell.state().getBlock() instanceof LiquidBlock || StructureCompat.of(cell.state()).isPresent()) {
                 continue;
             }

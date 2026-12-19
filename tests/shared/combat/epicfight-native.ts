@@ -101,7 +101,7 @@ export const CLEANUP = defineTask<Scene, boolean>({ name: "folkways.epicfight.ac
 var a=Args.of(ctx);var level=((MinecraftServer)ctx.server()).overworld();var body=level.getEntity(UUID.fromString(a.string("resident")));if(body instanceof ResidentEntity resident){resident.stopCombat();resident.discard();}
 var target=level.getEntity(UUID.fromString(a.string("monster")));if(target!=null)target.discard();Colonies.of(level.getServer(),UUID.fromString(a.string("colony"))).ifPresent(c->c.raze());return true;` }) });
 
-export const GUI_SCALE = defineTask<void, boolean>({ name: "folkways.epicfight.acceptance.gui-scale", side: "client", source: javaTask({ imports: ["net.minecraft.client.Minecraft"], body: `var mc=Minecraft.getInstance();mc.options.guiScale().set(1);mc.resizeDisplay();return true;` }) });
+export const GUI_SCALE = defineTask<void, boolean>({ name: "folkways.epicfight.acceptance.gui-scale", side: "client", source: javaTask({ imports: ["net.minecraft.client.Minecraft"], body: `var mc=Minecraft.getInstance();mc.options.guiScale().set(1);mc.${java.resizeGui};return true;` }) });
 
 /** Read the actual configured keyboard entry point; never invoke the controller action or change bindings. */
 export const RELEASE_BINDING = defineTask<void, { active: boolean; code: number; type: string; name: string; label: string; hints: string[] }>({

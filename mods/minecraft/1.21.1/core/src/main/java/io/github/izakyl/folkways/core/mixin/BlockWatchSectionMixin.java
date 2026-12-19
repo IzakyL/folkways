@@ -25,12 +25,11 @@ public abstract class BlockWatchSectionMixin implements BlockWatch.Attachment {
         folkways$watch = watch;
     }
 
-    // Both palette writes reach this test before the counts change. In 26.x the old fluid
-    // is read only for non-air blocks, so hooking that read would miss new placements.
+    // Both palette replacement branches have converged; neither the counts nor the chunk callbacks have run.
     @Inject(method = "setBlockState(IIILnet/minecraft/world/level/block/state/BlockState;Z)"
         + "Lnet/minecraft/world/level/block/state/BlockState;",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;"
-            + "isAir()Z", ordinal = 0))
+            + "getFluidState()Lnet/minecraft/world/level/material/FluidState;", ordinal = 0))
     private void folkways$changed(int x, int y, int z, BlockState state, boolean lock,
                                   CallbackInfoReturnable<BlockState> result, @Local(ordinal = 1) BlockState before) {
         if (folkways$watch != null) {

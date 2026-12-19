@@ -1,3 +1,4 @@
+import { java } from "../platforms/java";
 import { containerHas } from "../platforms/items";
 import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
@@ -58,9 +59,9 @@ Args args = Args.of(ctx);
 int scale = (int) args.integer("scale");
 if (mc.options.guiScale().get() != scale) {
     mc.options.guiScale().set(scale);
-    mc.resizeDisplay();
+    mc.${java.resizeGui};
 }
-boolean settled = mc.getOverlay() == null && mc.getLanguageManager().getSelected().equals(args.string("code"));
+boolean settled = mc.${java.overlay} == null && mc.getLanguageManager().getSelected().equals(args.string("code"));
 return Map.of("settled", settled, "width", mc.getWindow().getGuiScaledWidth(), "height", mc.getWindow().getGuiScaledHeight());
 `,
   }),

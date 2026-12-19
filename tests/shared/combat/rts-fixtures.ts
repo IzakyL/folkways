@@ -1,3 +1,4 @@
+import { java } from "../../platforms/java";
 import { combat } from "../../platforms/combat";
 import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
 
@@ -157,7 +158,7 @@ export const RESIZE = defineTask<{ width: number; height: number; scale: number 
 var mc = Minecraft.getInstance();
 mc.getWindow().setWindowed((int) a.integer("width"), (int) a.integer("height"));
 mc.options.guiScale().set((int) a.integer("scale"));
-${combat.resize};
+mc.${java.resizeGui};
 return true;`,
   }),
 });

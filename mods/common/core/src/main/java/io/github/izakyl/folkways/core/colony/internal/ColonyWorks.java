@@ -446,8 +446,8 @@ public final class ColonyWorks extends Stretch implements Colony, InventorySourc
                         Collection<Workshop> offering) {
         if (workshops.publish(owner, dimension, offering.stream().map(workshop ->
                 WorkDecoratorRegistry.apply(this, workshop)).toList())) {
-            inventoryMembershipRevision++;
-            colony.inventory().offered(dimension, this, inventoryMembershipRevision);
+            // Workshops can be derived from inventory observations. Rediscovering stores here would
+            // invalidate those observations on every publication, including a dispatch depot refresh.
             listener(dimension).ifPresent(WorkListener::offered);
         }
     }

@@ -115,7 +115,7 @@ const SCALE = defineTask<{ scale: number }, boolean>({
   source: javaTask({ imports: ["net.minecraft.client.Minecraft"], body: `
 var mc = Minecraft.getInstance();
 mc.options.guiScale().set((int) Args.of(ctx).integer("scale"));
-mc.resizeDisplay();
+mc.${java.resizeGui};
 return true;
 ` }),
 });
@@ -131,7 +131,7 @@ var mc = Minecraft.getInstance(); var window = mc.getWindow();
 return Map.of("width", window.getWidth(), "height", window.getHeight(),
     "guiWidth", window.getGuiScaledWidth(), "guiHeight", window.getGuiScaledHeight(),
     "configuredScale", mc.options.guiScale().get(), "effectiveScale", window.getGuiScale(),
-    "language", mc.getLanguageManager().getSelected(), "loading", mc.getOverlay() != null,
+    "language", mc.getLanguageManager().getSelected(), "loading", mc.${java.overlay} != null,
     "invertWheel", FolkwaysClientConfig.invertWheel());
 ` }),
 });

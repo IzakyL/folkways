@@ -255,7 +255,7 @@ public final class AirportRegistry extends WorldData {
 
     boolean needsSurvey(BlockPos tower) {
         AirportScan scan = dependencies.get(tower);
-        return scan == null || scan.metadataChanged();
+        return scan == null || scan.needsSurvey();
     }
 
     void complete(AirportScan scan) {

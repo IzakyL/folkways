@@ -368,7 +368,8 @@ options = { version = "3465", lang = "en_us", guiScale = "2", tutorialStep = "no
 jvm_args = ["-Xmx2G", "-Dfolkways.epicfight.evidence=true"]
 
 [profile.epicfight-guest.forge]
-jvm_args = ["-Xmx2G", "-Dfolkways.epicfight.evidence=true"]
+# Use Java NIO for the guest. Loading Netty 4.1.82's native epoll library can crash the rejoining JVM.
+jvm_args = ["-Xmx2G", "-Dfolkways.epicfight.evidence=true", "-Dio.netty.transport.noNative=true"]
 
 [profile.epicfight-guest.forge.client]
 account = { username = "EpicFightGuest", uuid = "00000000000000000000000000ef0020" }

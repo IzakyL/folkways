@@ -7,6 +7,19 @@ stonecutter.replacements.regex(true) { rule ->
     rule.replace(/\b(Minecraft\.getInstance\(\)|minecraft|(?<!\.)client)\.setScreen\(/, '$1.gui.setScreen(')
 }
 
+// The equipment and appearance previews are never spawned, so they receive no network ID.
+// Only assign the cached stand-ins. Portraits use live residents and retain their server IDs.
+def previews = [
+    "Mannequins.make(level).orElse(null)": -1,
+    "PersonBody.RESIDENT.get().create(level)": -2
+]
+previews.each { factory, id ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace('(?m)^([ ]*)body = ' + java.util.regex.Pattern.quote(factory) + ';',
+            '$0\n$1if (body != null) {\n$1    body.setId(' + id + ');\n$1}')
+    }
+}
+
 // 26.4 passes pointer coordinates through the extractor. The overhead view's
 // decorations are non-interactive, drawn in order among the panel's widgets.
 def names = [

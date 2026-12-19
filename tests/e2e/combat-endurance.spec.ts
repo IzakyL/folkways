@@ -6,6 +6,7 @@ import { defineTask, javaTask, tick, world } from "@izakyl/blockwright-minecraft
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { newRunId } from "../shared/harness/run-id";
+import { tracePath } from "../shared/harness/out-paths";
 
 type Scene = {
   colony: string;
@@ -51,7 +52,7 @@ test("GUARD survives two combat rounds, returns to its slot, then resumes real w
     const run = newRunId();
     pair = await launchPair({
       config: "blockwright.toml#rts",
-      server: { instance: `combat-endurance-server-${run}` },
+      server: { instance: `combat-endurance-server-${run}`, trace: tracePath("e2e", "combat-endurance-server") },
       client: { instance: `combat-endurance-client-${run}` },
       snapshot: { entityTypes: ["folkways_vanilla:resident", "minecraft:zombie"] },
     });

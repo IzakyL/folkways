@@ -320,7 +320,7 @@ test("RTS real pointer and keyboard inputs select, bind, queue, stop, suspend an
     await setDefault(true);
     await bindOne(residents);
     before = (await client.run(READ_CLIENT)).control.request;
-    const selectedPixel = await project(client, origin, third);
+    const selectedPixel = await singleResidentPixel(client, origin, residents, third);
     await input.click(client, selectedPixel, { button: "left" });
     const leftSelection = await selection(client, server, context, [third], before);
     expectMode(leftSelection.client, true);
@@ -560,7 +560,7 @@ test("RTS real pointer and keyboard inputs select, bind, queue, stop, suspend an
     const bound = await bindOne(members);
     expectRunning(bound.server, looping);
     before = bound.client.control.request;
-    const alone = await project(client, origin, third);
+    const alone = await singleResidentPixel(client, origin, residents, third);
     visible(alone);
     await input.click(client, alone, { button: "left" });
     const temporary = await selection(client, server, context, [third], before);
@@ -631,6 +631,29 @@ async function project(client: MinecraftClient, point: Vec, entity = ""): Promis
   return client.run(PROJECT, { ...point, entity });
 }
 
+// After movement two residents can overlap in the overhead view. The nearer one wins a shared
+// pixel, so click inside the requested resident with room to spare on all projected edges.
+async function singleResidentPixel(client: MinecraftClient, origin: Vec, residents: string[], id: string) {
+  const boxes = await Promise.all(residents.map(entity => project(client, origin, entity)));
+  const index = residents.indexOf(id);
+  const target = boxes[index];
+  const others = boxes.filter((_, i) => i !== index);
+  let best: Pixel | undefined;
+  let clearance = 0;
+  for (let y = Math.ceil(target.top); y < target.bottom; y++) {
+    for (let x = Math.ceil(target.left); x < target.right; x++) {
+      const margin = Math.min(x - target.left, target.right - x, y - target.top, target.bottom - y,
+        ...others.map(box => Math.max(box.left - x, x - box.right, box.top - y, y - box.bottom)));
+      if (margin > clearance) {
+        best = { ...target, x, y };
+        clearance = margin;
+      }
+    }
+  }
+  if (!best) throw new Error(`No unobstructed pixel for ${id} in ${JSON.stringify(boxes)}`);
+  return best;
+}
+
 // A drag box around the residents as the client draws them now.
 async function boxAround(client: MinecraftClient, origin: Vec, residents: string[]) {
   const boxes = await Promise.all(residents.map(entity => project(client, origin, entity)));
@@ -665,7 +688,7 @@ async function waitFor(label: string, client: MinecraftClient, server: Minecraft
 }
 
 async function selection(client: MinecraftClient, server: MinecraftServer, context: Context, ids: string[], after: number) {
-  return waitFor("selection ACK and exclusive ownership", client, server, context, value =>
+  return waitFor(`selection ACK for [${ids.join(", ")}] after request ${after}`, client, server, context, value =>
     value.client.control.request > after && value.client.control.accepted && !value.client.controlPending
       && same(value.client.selected, ids) && same(value.client.control.selection, ids) && same(value.server.selection, ids));
 }

@@ -12,7 +12,6 @@ export const combat = {
   dimensionId: modern ? "identifier()" : "location()",
   millis: modern ? "net.minecraft.util.Util.getMillis()" : "net.minecraft.Util.getMillis()",
   hud: sdl ? "gui.hud" : "gui",
-  resize: sdl ? "mc.resizeGui()" : "mc.resizeDisplay()",
   toasts: sdl ? "gui.toastManager()" : modern ? "getToastManager()" : "getToasts()",
   keyboard: sdl ? "InputConstants.Type.KEYBOARD" : "InputConstants.Type.KEYSYM",
   category: modern ? "k.getCategory().id().toString()" : "k.getCategory()",

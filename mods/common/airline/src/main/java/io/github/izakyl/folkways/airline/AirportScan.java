@@ -65,6 +65,7 @@ final class AirportScan {
     private final Map<BlockPos, Integer> concrete = new HashMap<>();
     private final Set<Long> loaded = new HashSet<>();
     private Iterator<Long> availability;
+    private ChunkPos missingChunk;
     private final List<Airport.Problem> problems = new ArrayList<>();
     private int minChunkX;
     private int minChunkZ;
@@ -161,7 +162,12 @@ final class AirportScan {
         unchanged = false;
     }
 
-    boolean metadataChanged() {
+    boolean needsSurvey() {
+        // A restored full ticket can cancel a pending unload without running post-load.
+        // Recheck one missing chunk in the periodic pass, without forcing a load.
+        if (missingChunk != null && level.hasChunk(missingChunk.x, missingChunk.z)) {
+            return true;
+        }
         var bounds = storageBounds(level, tower);
         return !sameBounds(frameBounds, bounds) || !metadata(towers).equals(metadata(TowerDuty.group(level, tower)));
     }
@@ -394,7 +400,7 @@ final class AirportScan {
                 int z = ChunkPos.getZ(column);
                 LevelChunk chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
                 if (chunk == null) {
-                    unloaded(tower);
+                    unloaded(tower, x >> 4, z >> 4);
                 } else {
                     copiedCells++;
                     heights.put(column, chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15) + 1);
@@ -433,7 +439,7 @@ final class AirportScan {
         int x = ChunkPos.getX(chunk);
         int z = ChunkPos.getZ(chunk);
         if (!outsideFrameChunk(x, z) && !level.hasChunk(x, z)) {
-            unloaded(tower);
+            unloaded(tower, x, z);
             return true;
         }
         return false;
@@ -521,7 +527,7 @@ final class AirportScan {
         }
         LevelChunk chunk = level.getChunkSource().getChunkNow(chunkX, chunkZ);
         if (chunk == null) {
-            unloaded(towers.get(region).pos());
+            unloaded(towers.get(region).pos(), chunkX, chunkZ);
             nextChunk();
             return;
         }
@@ -623,6 +629,13 @@ final class AirportScan {
     }
 
     private void unloaded(BlockPos pos) {
+        unloaded(pos, pos.getX() >> 4, pos.getZ() >> 4);
+    }
+
+    private void unloaded(BlockPos pos, int x, int z) {
+        if (missingChunk == null) {
+            missingChunk = new ChunkPos(x, z);
+        }
         if (problems.stream().noneMatch(problem -> problem.kind() == AirportFlaw.UNLOADED
                 && problem.pos().equals(pos))) {
             problems.add(new Airport.Problem(AirportFlaw.UNLOADED, pos, ""));

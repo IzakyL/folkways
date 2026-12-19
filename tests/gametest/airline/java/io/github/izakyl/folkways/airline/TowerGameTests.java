@@ -1,6 +1,9 @@
 package io.github.izakyl.folkways.airline;
 
 import com.simibubi.create.content.contraptions.actors.seat.SeatBlock;
+import io.github.izakyl.folkways.core.world.api.BlockWatch;
+import io.github.izakyl.folkways.core.world.api.Interests;
+import java.util.EnumSet;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -291,9 +294,17 @@ public final class TowerGameTests {
         site.tower(tower, Direction.NORTH, null, "Loaded cache");
         site.pad(origin);
         helper.assertValueEqual(site.scan(tower).helipads().size(), 1, "real complete initial survey");
+        // Losing the full ticket alone can leave the same chunk resident. Re-ticketing it then
+        // cancels the unload and never runs the post-load hook that this test exercises.
+        var lifecycle = EnumSet.noneOf(BlockWatch.Reason.class);
+        var watch = BlockWatch.immediate(site.level, BlockWatch.Shape.cells(List.of(origin)), Interests.ANY,
+            changes -> changes.forEach(change -> lifecycle.add(change.reason())));
+        site.area.onClose(watch::close);
         site.unloadExcept(tower);
-        helper.startSequence().thenWaitUntil(() -> helper.assertTrue(!site.level.hasChunkAt(origin),
-            "facility chunk really unloads")).thenExecute(() -> Airports.request(site.level, tower))
+        helper.startSequence().thenWaitUntil(() -> {
+            helper.assertTrue(!site.level.hasChunkAt(origin), "facility chunk loses its full ticket");
+            helper.assertTrue(lifecycle.contains(BlockWatch.Reason.UNLOADED), "facility chunk really unloads");
+        }).thenExecute(() -> Airports.request(site.level, tower))
             .thenWaitUntil(() -> helper.assertTrue(!Airports.scanning(site.level, tower), "incomplete rescan finishes"))
             .thenExecute(() -> {
                 helper.assertTrue(!site.level.hasChunkAt(origin), "rescan never forces the facility chunk");
@@ -301,8 +312,12 @@ public final class TowerGameTests {
                 helper.assertValueEqual(cached.helipads().size(), 1, "last complete world facility remains cached");
                 helper.assertTrue(cached.flaws().stream().anyMatch(problem -> problem.kind() == AirportFlaw.UNLOADED),
                     "unloaded chunks invalidate the completed survey");
+                lifecycle.clear();
                 site.load(tower);
+                helper.assertTrue(lifecycle.contains(BlockWatch.Reason.LOADED), "facility chunk runs post-load");
                 helper.assertTrue(Airports.scanning(site.level, tower), "remote chunk load queues recovery");
+                helper.assertTrue(AirportRegistry.of(site.level).needsSurvey(tower),
+                    "periodic survey also detects restored tickets without relying on a load event");
             }).thenWaitUntil(() -> {
                 helper.assertTrue(!Airports.scanning(site.level, tower), "reloaded survey completes");
                 helper.assertTrue(Airports.at(site.level, tower).orElseThrow().flaws().stream()

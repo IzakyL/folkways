@@ -17,6 +17,8 @@ export const dataPack = {
 };
 
 export const java = {
+  resizeGui: target().version === "26.4.1" ? "resizeGui()" : "resizeDisplay()",
+  overlay: target().version === "26.4.1" ? "gui.overlay()" : "getOverlay()",
   // Brigadier's ResultConsumer also receives the command context on 1.20.1.
   commandResultArgs: is1201() ? "command, success, value" : "success, value",
   idClass: usesValueInput() ? "net.minecraft.resources.Identifier" : "net.minecraft.resources.ResourceLocation",

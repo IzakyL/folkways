@@ -151,6 +151,9 @@ test("a parcel the colony sends by train waits in its postbox for the train book
       else if (seenAlpha) departure = ticks;
     }
     expect(departure, "the train should leave Alpha on its timetable").not.toBeUndefined();
+    const network = await runColonyTask(server, MAIL_STATE, { ...args, inspect: true });
+    expect(network.available, `the staffed network should publish its barrel stock: ${JSON.stringify(network)}`)
+      .toBe(STOCK);
     await deliverOrderViaCard(server, client, player.name, target, ITEM, ORDERED);
     await tryCommand(server, `tp ${player.name} ${a.x + 6.5} ${gy} ${a.z + 6.5}`);
 
@@ -289,6 +292,8 @@ const MAIL_STATE = defineTask<Record<string, any>, Record<string, any>>({
       "io.github.izakyl.folkways.core.front.engine.colony.ColonyGround",
       "io.github.izakyl.folkways.vanilla.create.dispatch.DispatchContent",
       "io.github.izakyl.folkways.core.shell.create.dispatch.MailGate",
+      "io.github.izakyl.folkways.core.item.api.ItemSpec",
+      "io.github.izakyl.folkways.vanilla.create.dispatch.DispatchPresence",
       "net.minecraft.core.BlockPos",
       "net.minecraft.core.registries.BuiltInRegistries",
       "net.minecraft.server.MinecraftServer",
@@ -350,6 +355,14 @@ answer.put("ok", true); answer.put("train", train); answer.put("standing", stand
 answer.put("bookings", bookings); answer.put("waiting", !waiting.isEmpty()); answer.put("bookedTrain", bookedTrain);
 answer.put("gate", gate == null ? Map.of() : gate); answer.put("atBeta", atBeta);
 answer.put("delivered", delivered); answer.put("stock", stock);
+if (args.has("inspect")) {
+  var dispatch = (DispatchPresence) presence;
+  var id = UUID.fromString(args.string("network"));
+  var source = dispatch.sources(ItemSpec.of(item)).stream().filter(row -> row.id().equals(id)).findFirst().orElseThrow();
+  answer.put("available", source.count());
+  answer.put("source", source.toString());
+  answer.put("flaw", dispatch.flawOf(id));
+}
 return answer;
 `,
     members: POS,

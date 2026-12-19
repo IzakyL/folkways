@@ -173,6 +173,8 @@ if (modern) {
     ]
     if (minecraft26) {
         expressions["renderTransparentBackground"] = "extractTransparentBackground"
+        // In 26.x only non-air blocks read the previous fluid state. Observe both palette writes.
+        expressions["getFluidState()Lnet/minecraft/world/level/material/FluidState;"] = "isAir()Z"
     }
     if (project.name == "26.1.2") {
         expressions["ModularUI.of("] = "com.lowdragmc.lowdraglib2.gui.ui.ModularUIClientAccess.of("

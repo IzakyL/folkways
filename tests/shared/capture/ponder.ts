@@ -1,3 +1,4 @@
+import { java } from "../../platforms/java";
 import { expect } from "@playwright/test";
 import { defineTask, javaTask, type MinecraftClient } from "@izakyl/blockwright-minecraft";
 import { readFileSync } from "node:fs";
@@ -84,7 +85,7 @@ export const SET_GUI_SCALE = defineTask<{ scale: number }, boolean>({
   name: "folkways.visual.gui-scale", side: "client",
   source: javaTask({ imports: ["net.minecraft.client.Minecraft"], body: `
 var minecraft = (Minecraft)ctx.client();
-minecraft.options.guiScale().set((int)Args.of(ctx).number("scale")); minecraft.resizeDisplay(); return true;
+minecraft.options.guiScale().set((int)Args.of(ctx).number("scale")); minecraft.${java.resizeGui}; return true;
 ` }),
 });
 

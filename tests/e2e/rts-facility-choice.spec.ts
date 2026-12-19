@@ -139,7 +139,7 @@ const GUI_SCALE = defineTask<{ scale: number }, boolean>({
   source: javaTask({
     imports: ["net.minecraft.client.Minecraft"],
     body: `var mc = Minecraft.getInstance(); mc.options.guiScale().set((int) Args.of(ctx).number("scale"));
-${combat.resize}; mc.${combat.toasts}.clear(); return true;`,
+mc.${java.resizeGui}; mc.${combat.toasts}.clear(); return true;`,
   }),
 });
 

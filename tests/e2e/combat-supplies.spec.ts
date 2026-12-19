@@ -7,6 +7,7 @@ import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { BIND_COLONY, MARK_MEMBERS, runColonyTask } from "../shared/colony/colony-tasks";
 import { BUDGET } from "../shared/harness/budgets";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
+import { tracePath } from "../shared/harness/out-paths";
 import { newRunId } from "../shared/harness/run-id";
 import { layFloor } from "../shared/combat/overhead";
 
@@ -27,7 +28,7 @@ test("guards walk to real registered storage for their kit: a melee guard collec
     const run = newRunId();
     pair = await launchPair({
       config: "blockwright.toml#rts",
-      server: { instance: `combat-supplies-server-${run}` },
+      server: { instance: `combat-supplies-server-${run}`, trace: tracePath("e2e", "combat-supplies-server") },
       client: { instance: `combat-supplies-client-${run}` },
       snapshot: () => ({ containers: scene ? [{ x: scene.stockX, y: scene.stockY, z: scene.stockZ }] : [], entityTypes: ["folkways_vanilla:resident", "minecraft:zombie", "minecraft:arrow"] }),
     });
