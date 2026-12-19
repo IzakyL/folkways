@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -24,7 +25,8 @@ public final class WornGearLayers {
 
     /** One framework's layer, made for whichever renderer asks. */
     public interface Worn {
-        <T extends LivingEntity, M extends HumanoidModel<T>> RenderLayer<T, M> worn(RenderLayerParent<T, M> parent);
+        <T extends LivingEntity, M extends HumanoidModel<T>> RenderLayer<T, M> worn(
+            RenderLayerParent<T, M> parent, EntityRendererProvider.Context context);
     }
 
     public static void register(Worn layer) {
@@ -32,10 +34,10 @@ public final class WornGearLayers {
     }
 
     public static <T extends LivingEntity, M extends HumanoidModel<T>> List<RenderLayer<T, M>> of(
-            RenderLayerParent<T, M> parent) {
+            RenderLayerParent<T, M> parent, EntityRendererProvider.Context context) {
         List<RenderLayer<T, M>> layers = new ArrayList<>();
         for (Worn layer : WORN) {
-            layers.add(layer.worn(parent));
+            layers.add(layer.worn(parent, context));
         }
         return List.copyOf(layers);
     }

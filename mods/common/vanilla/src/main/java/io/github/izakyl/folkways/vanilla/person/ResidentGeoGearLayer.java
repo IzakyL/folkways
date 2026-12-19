@@ -50,7 +50,7 @@ final class ResidentGeoGearLayer extends GeoRenderLayer<ResidentGeoBackend.Crew>
             public ResourceLocation getTextureLocation(ResidentEntity resident) {
                 return backend.getTextureLocation(resident);
             }
-        });
+        }, context);
     }
 
     HumanoidModel<ResidentEntity> model() {

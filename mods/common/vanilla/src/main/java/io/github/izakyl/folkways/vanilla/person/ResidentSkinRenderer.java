@@ -60,7 +60,7 @@ public final class ResidentSkinRenderer extends HumanoidMobRenderer<ResidentEnti
                 }
             }
         });
-        WornGearLayers.of(this).forEach(this::addLayer);
+        WornGearLayers.of(this, context).forEach(this::addLayer);
     }
 
     // The dish rests between both hands, level whatever the arms do: model space has y down and the face toward -z.
