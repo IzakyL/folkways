@@ -1,5 +1,5 @@
 import { java } from "../../platforms/java";
-import { defineTask, javaTask, type MinecraftClient } from "@izakyl/blockwright-minecraft";
+import { screen, defineTask, javaTask, type MinecraftClient } from "@izakyl/blockwright-minecraft";
 
 type ResourceReload = { pending: boolean; overlay: string };
 
@@ -22,6 +22,11 @@ return Map.of("pending", pending.get(minecraft) != null,
 
 /** Waits for queued reloads and the loading overlay's fade to finish before using the client. */
 export async function waitForResourceReload(client: MinecraftClient, timeoutMs = 180_000): Promise<void> {
+  // Released SDKs before the multi-loader build still need the local probe.
+  const api = screen as { waitForResourceReload?: (client: MinecraftClient, options: { timeoutMs: number }) => Promise<void> };
+  if (api.waitForResourceReload) {
+    return api.waitForResourceReload(client, { timeoutMs });
+  }
   const deadline = Date.now() + timeoutMs;
   while (true) {
     const state = await client.run(RESOURCE_RELOAD, undefined, { timeoutMs: 20_000 });

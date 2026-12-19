@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { launchPair } from "@izakyl/blockwright-client";
-import { defineTask, input, javaTask, minecraft, player, tick, world } from "@izakyl/blockwright-minecraft";
+import { readPanel } from "@izakyl/blockwright-minecraft/ldlib2";
+import { defineTask, screen, input, javaTask, minecraft, player, tick, world } from "@izakyl/blockwright-minecraft";
 
 const buttons = defineTask({
   name: "folkways.forge.panel.buttons",
@@ -113,6 +114,9 @@ export async function runScenario() {
     await tick.sprint(server, 10);
     await settle();
     await open();
+    await screen.waitForResourceReload(client);
+    const panel = await readPanel(client);
+    assert.ok(panel.elements.some(element => element.id === "found"));
     await click("found");
     assert.equal(await server.run(count), 0);
     await click("close");
