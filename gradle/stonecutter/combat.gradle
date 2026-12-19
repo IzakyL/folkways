@@ -1,0 +1,65 @@
+// The resident combat and husbandry policies remain in the shared vanilla sources.
+def entity = "net.minecraft.world.entity"
+def server = "net.minecraft.server.level.ServerLevel"
+def minecraft26 = project.name.startsWith("26.")
+def names = [
+    "monster.Spider;": "monster.spider.Spider;",
+    "NativeHostility::eligible": "(target, level) -> NativeHostility.eligible(target)",
+    "neutral.isAngryAt(resident)": "(mob.level() instanceof ${server} server && neutral.isAngryAt(resident, server))",
+    "body.doHurtTarget(target)": "body.doHurtTarget((${server}) body.level(), target)",
+    "target.hurt(level.damageSources()": "target.hurtServer(level, level.damageSources()",
+    "beast.hurt(level.damageSources()": "beast.hurtServer(level, level.damageSources()",
+    "horse.spawnAtLocation(left)": "horse.spawnAtLocation((${server}) horse.level(), left)",
+    "sentry.getServer()": "sentry.level().getServer()",
+    "getBoolean(BreedingPerks.NURTURED)": "getBooleanOr(BreedingPerks.NURTURED, false)",
+    "shearable.shear(SoundSource.NEUTRAL)": "shearable.shear(level, SoundSource.NEUTRAL, shears)",
+    "extra.moveTo(first.position())": "extra.snapTo(first.position())",
+    "foal.setOwnerUUID(horse.getOwnerUUID())":
+        '((io.github.izakyl.folkways.vanilla.person.mixin.HorseOwnerAccessor) foal).folkways$setOwnerReference(horse.getOwnerReference())',
+    "net.minecraft.world.item.AnimalArmorItem": "net.minecraft.core.component.DataComponents",
+    "stack.getItem() instanceof AnimalArmorItem armor":
+        "stack.has(DataComponents.EQUIPPABLE) && stack.get(DataComponents.EQUIPPABLE).slot() == EquipmentSlot.BODY",
+    "armor.getBodyType() == AnimalArmorItem.BodyType.EQUESTRIAN":
+        "stack.get(DataComponents.EQUIPPABLE).canBeEquippedBy(${entity}.EntityType.HORSE" + (minecraft26 ? ".builtInRegistryHolder()" : "") + ")",
+    "weapon.getItem().hurtEnemy(weapon, target, body)": "weapon.hurtEnemy(target, body)",
+    "weapon.getItem().postHurtEnemy(weapon, target, body)": "weapon.postHurtEnemy(target, body)"
+]
+["Sheep", "Chicken"].each { animal ->
+    names["animal." + animal + ";"] = "animal.${animal.toLowerCase(Locale.ROOT)}.${animal};"
+}
+["EntityType.SHEEP", "EntityType.CHICKEN"].each { type ->
+    names[type + ".create(level)"] = "${type}.create(level, ${entity}.EntitySpawnReason.COMMAND)"
+}
+if (minecraft26) {
+    names[".getTags().contains(PastureContent.CLAIMED)"] = ".entityTags().contains(PastureContent.CLAIMED)"
+    names[".getType().is(CombatTags."] = ".getType().builtInRegistryHolder().is(CombatTags."
+    def stream = project.name == "26.4.1" ? ".itemCopies()" : ".itemCopies().stream()"
+    names[".getItems().stream().anyMatch(stack -> stack.is(Items.FIREWORK_ROCKET))"] =
+        stream + ".anyMatch(stack -> stack.is(Items.FIREWORK_ROCKET))"
+    names[".getItems().size() > 1"] = project.name == "26.4.1" ? ".itemCopies().limit(2).count() > 1" : ".itemCopies().size() > 1"
+}
+if (project.name == "26.4.1") {
+    // Constants move to EntityTypes before the general spawn mappings run.
+    ["EntityType.COW", "EntityType.ZOMBIE"].each { type ->
+        names[type + ".create(level)"] = "${type}.create(level, ${entity}.EntitySpawnReason.COMMAND)"
+    }
+    names["Items.WHITE_WOOL"] = "Items.WOOL.white()"
+    ["body", "body.mob()"].each { mob ->
+        names[mob + ".swing(InteractionHand.MAIN_HAND)"] =
+            "${mob}.swing(InteractionHand.MAIN_HAND, ${mob}.getMainHandItem().getAttackAnimation(), true)"
+    }
+}
+names.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), java.util.regex.Matcher.quoteReplacement(mapped.toString()))
+    }
+}
+if (project.name == "26.4.1") {
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(/\b(?:net\.minecraft\.util\.)?Mth\.clamp\(/, "Math.clamp(")
+    }
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(/(?<![\w.])(?:net\.minecraft\.world\.entity\.)?EntityType\.([A-Z_]+)\b/,
+            'net.minecraft.world.entity.EntityTypes.$1')
+    }
+}

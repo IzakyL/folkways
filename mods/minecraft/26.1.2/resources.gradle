@@ -56,3 +56,12 @@ if (project.name == "core" && project.minecraft_version.startsWith("26.")) {
         }
     }
 }
+
+// The modern horse API exposes only a setter for a loaded owner.
+if (project.name == "vanilla") {
+    processResources {
+        filesMatching(["folkways-vanilla-person.mixins.json", "folkways-person-fabric.mixins.json"]) {
+            filter { line -> line.replace('"ProjectileWeaponInvoker"', '"ProjectileWeaponInvoker", "HorseOwnerAccessor"') }
+        }
+    }
+}
