@@ -48,7 +48,7 @@ final class SophisticatedPort {
         InventoryHandler inventory = wrapper.getInventoryHandler();
         MemorySettingsCategory memory = wrapper.getSettingsHandler().getTypeCategory(MemorySettingsCategory.class);
         List<CellPort.Cell> cells = new ArrayList<>();
-        for (int slot = 0; slot < inventory.getSlots(); slot++) {
+        for (int slot = 0; slot < SophisticatedSlots.size(inventory); slot++) {
             int index = slot;
             cells.add(new CellPort.Cell() {
                 @Override
@@ -65,12 +65,12 @@ final class SophisticatedPort {
 
                 @Override
                 public int limit(ItemStack stack) {
-                    return inventory.getStackLimit(index, stack);
+                    return SophisticatedSlots.limit(inventory, index, stack);
                 }
 
                 @Override
                 public boolean accepts(ItemStack stack) {
-                    return inventory.isItemValid(index, stack) && wrapper.getUpgradeHandler()
+                    return SophisticatedSlots.valid(inventory, index, stack) && wrapper.getUpgradeHandler()
                         .getWrappersThatImplement(IIOFilterUpgrade.class).stream()
                         .allMatch(filter -> filter.getInputFilter()
                             .map(logic -> logic.matchesFilter(stack)).orElse(true));
@@ -108,7 +108,7 @@ final class SophisticatedPort {
     private static long upgradeRevision(IStorageWrapper wrapper) {
         UpgradeHandler upgrades = wrapper.getUpgradeHandler();
         long signature = 0;
-        for (int slot = 0; slot < upgrades.getSlots(); slot++) {
+        for (int slot = 0; slot < SophisticatedSlots.size(upgrades); slot++) {
             signature = 31L * signature + StackIdentity.hash(upgrades.getStackInSlot(slot));
         }
         return signature;
@@ -116,7 +116,7 @@ final class SophisticatedPort {
 
     static StorageTraits traits(IStorageWrapper wrapper) {
         UpgradeHandler upgrades = wrapper.getUpgradeHandler();
-        for (int slot = 0; slot < upgrades.getSlots(); slot++) {
+        for (int slot = 0; slot < SophisticatedSlots.size(upgrades); slot++) {
             ItemStack upgrade = upgrades.getStackInSlot(slot);
             if (upgrade.isEmpty()) {
                 continue;

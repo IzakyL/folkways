@@ -11,6 +11,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -29,6 +30,7 @@ public final class GearSlots {
     public static final ResourceLocation LEGS = core("legs");
     public static final ResourceLocation FEET = core("feet");
 
+    private static final Map<ResourceLocation, BiConsumer<Body, List<ItemStack>>> worn = new LinkedHashMap<>();
     private static final Map<ResourceLocation, Consumer<Body>> drops = new LinkedHashMap<>();
 
     private static volatile Map<ResourceLocation, GearGroup> groups = Map.of();
@@ -90,6 +92,20 @@ public final class GearSlots {
     /** All slots in page order. */
     public static List<GearSlot> all() {
         return groups().stream().flatMap(group -> in(group.id()).stream()).toList();
+    }
+
+    /** Enumerate every native slot, including equipment that expands the slot count beyond the profile. */
+    public static synchronized void worn(ResourceLocation group, BiConsumer<Body, List<ItemStack>> contents) {
+        if (worn.putIfAbsent(group, contents) != null) {
+            throw new IllegalArgumentException("worn gear already registered: " + group);
+        }
+    }
+
+    public static void collect(ResourceLocation group, Body body, List<ItemStack> stacks) {
+        var contents = worn.get(group);
+        if (contents != null) {
+            contents.accept(body, stacks);
+        }
     }
 
     /** Frameworks drain their real and cosmetic inventories before a resident is destroyed. */

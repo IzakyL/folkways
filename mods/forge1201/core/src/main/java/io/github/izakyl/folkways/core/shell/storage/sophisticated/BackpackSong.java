@@ -7,8 +7,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.RecordItem;
+import net.minecraft.world.phys.Vec3;
 import net.p3pp3rf1y.sophisticatedcore.network.PacketHandler;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.jukebox.PlayDiscMessage;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.jukebox.ServerStorageSoundHandler;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.jukebox.StopDiscPlaybackMessage;
 
 record BackpackSong(RecordItem value) {
@@ -19,6 +21,10 @@ record BackpackSong(RecordItem value) {
 
     int ticks() {
         return value.getLengthInTicks();
+    }
+
+    void start(ServerLevel level, Vec3 position, UUID sound, int entity) {
+        ServerStorageSoundHandler.startPlayingDisc(level, position, sound, entity, value, () -> { });
     }
 
     void send(ServerPlayer player, UUID sound, int entity) {

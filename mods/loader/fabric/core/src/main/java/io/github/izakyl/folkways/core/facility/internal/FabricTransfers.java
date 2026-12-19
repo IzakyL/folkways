@@ -6,7 +6,7 @@ import net.fabricmc.fabric.api.transfer.v1.storage.Storage;
 import net.fabricmc.fabric.api.transfer.v1.transaction.Transaction;
 import net.fabricmc.fabric.api.transfer.v1.transaction.TransactionContext;
 
-final class FabricTransfers {
+public final class FabricTransfers {
     private FabricTransfers() {
     }
 
@@ -17,7 +17,7 @@ final class FabricTransfers {
         });
     }
 
-    static long perform(long amount, boolean simulate, ToLongFunction<TransactionContext> transfer) {
+    public static long perform(long amount, boolean simulate, ToLongFunction<TransactionContext> transfer) {
         // A port promises a final transfer. It cannot join a transaction its caller could still roll back.
         if (amount <= 0 || Transaction.isOpen()) {
             return 0;

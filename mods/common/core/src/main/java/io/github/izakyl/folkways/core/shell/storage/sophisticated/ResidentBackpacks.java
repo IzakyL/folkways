@@ -1,28 +1,24 @@
 package io.github.izakyl.folkways.core.shell.storage.sophisticated;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
+import io.github.izakyl.folkways.core.equipment.api.GearSlots;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.world.api.WorldEvents;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.p3pp3rf1y.sophisticatedbackpacks.Config;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackItem;
-import net.p3pp3rf1y.sophisticatedbackpacks.backpack.UUIDDeduplicator;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.IBackpackWrapper;
-import net.p3pp3rf1y.sophisticatedbackpacks.init.ModItems;
 import net.p3pp3rf1y.sophisticatedbackpacks.util.PlayerInventoryProvider;
-import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageEndpointStackState;
-import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageStackLifecycle;
 
 /** The resident equivalents of PlayerInventoryProvider and CommonEventHandler's periodic checks. */
 final class ResidentBackpacks {
@@ -37,12 +33,7 @@ final class ResidentBackpacks {
         // NeoForge Inventory.tick supplies positive indices even for armor. Frameworks supply -1.
         List<ItemStack> accessories = new ArrayList<>();
         var handlers = Backpacks.handlers();
-        if (handlers.containsKey("curios")) {
-            Curios.add(body, accessories);
-        }
-        if (handlers.containsKey("accessories")) {
-            Accessories.add(body, accessories);
-        }
+        handlers.keySet().forEach(name -> Backpacks.worn(name, body, accessories));
         return accessories.stream().anyMatch(candidate -> candidate == stack);
     }
 
@@ -62,9 +53,7 @@ final class ResidentBackpacks {
                         stacks.add(body.pack().getItem(slot));
                     }
                 }
-                case "curios" -> Curios.add(body, stacks);
-                case "accessories" -> Accessories.add(body, stacks);
-                default -> { }
+                default -> Backpacks.worn(entry.getKey(), body, stacks);
             }
         }
         // A compatibility layer can present the same Accessories slot through both handlers.
@@ -73,33 +62,8 @@ final class ResidentBackpacks {
             .filter(seen::add).toList();
     }
 
-    private static final class Curios {
-        static void add(Body body, List<ItemStack> stacks) {
-            var identifiers = new LinkedHashSet<>(top.theillusivec4.curios.api.CuriosApi
-                .getItemStackSlots(ModItems.BACKPACK.get().getDefaultInstance(), false).keySet());
-            identifiers.add("curio");
-            top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(body.mob()).ifPresent(inventory -> {
-                for (String identifier : identifiers) {
-                    inventory.getStacksHandler(identifier).ifPresent(handler -> {
-                        for (int slot = 0; slot < handler.getSlots(); slot++) {
-                            stacks.add(handler.getStacks().getStackInSlot(slot));
-                        }
-                    });
-                }
-            });
-        }
-    }
-
-    private static final class Accessories {
-        static void add(Body body, List<ItemStack> stacks) {
-            io.wispforest.accessories.api.AccessoriesCapability.getOptionally(body.mob()).ifPresent(capability -> {
-                for (var container : capability.getContainers().values()) {
-                    for (int slot = 0; slot < container.getSize(); slot++) {
-                        stacks.add(container.getAccessories().getItem(slot));
-                    }
-                }
-            });
-        }
+    static void accessories(Body body, List<ItemStack> stacks) {
+        GearSlots.collect(PlatformIds.of("folkways_core", "accessories"), body, stacks);
     }
 
     static void install() {
@@ -138,19 +102,19 @@ final class ResidentBackpacks {
         int extra = new java.util.HashSet<>(all).size() - nerfs.maxNumberOfBackpacks.get();
         if (nerfs.tooManyBackpacksSlowness.get() && extra > 0) {
             int levels = Math.min(10, (int) Math.ceil(extra * nerfs.slownessLevelsPerAdditionalBackpack.get()));
-            body.mob().addEffect(new MobEffectInstance(nerfs.getEffect(), 80, levels - 1, false, false));
+            body.mob().addEffect(Backpacks.penalty(levels));
         }
     }
 
     private static void deduplicate(Map<UUID, IBackpackWrapper> ids, ItemStack stack) {
-        if (LinkedStorageStackLifecycle.classifyEndpoint(stack) == LinkedStorageEndpointStackState.ENDPOINT) {
+        if (!Backpacks.deduplicates(stack)) {
             return;
         }
         var wrapper = Backpacks.of(stack);
         wrapper.getContentsUuid().ifPresent(id -> {
             var previous = ids.get(id);
             ids.put(id, previous != null && previous.getBackpack() != stack
-                ? UUIDDeduplicator.dedupeBackpackWrappers(previous, wrapper) : wrapper);
+                ? Backpacks.deduplicate(previous, wrapper) : wrapper);
         });
     }
 }

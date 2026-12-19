@@ -134,7 +134,7 @@ final class ResidentJukebox {
                 }
                 List<BackpackSong> songs = new ArrayList<>();
                 var discs = jukebox.getDiscInventory();
-                for (int slot = 0; slot < discs.getSlots(); slot++) {
+                for (int slot = 0; slot < SophisticatedSlots.size(discs); slot++) {
                     BackpackSong.of(level, discs.getStackInSlot(slot)).ifPresent(songs::add);
                 }
                 if (!songs.isEmpty()) {
@@ -149,8 +149,7 @@ final class ResidentJukebox {
         var song = playing.songs.get(playing.track);
         playing.position = body.mob().position();
         playing.until = playing.level.getGameTime() + song.ticks();
-        ServerStorageSoundHandler.startPlayingDisc(playing.level, playing.position, playing.sound,
-            body.mob().getId(), song.value(), () -> { });
+        song.start(playing.level, playing.position, playing.sound, body.mob().getId());
         playing.audience.clear();
         nearby(body).forEach(player -> playing.audience.add(player.getUUID()));
     }

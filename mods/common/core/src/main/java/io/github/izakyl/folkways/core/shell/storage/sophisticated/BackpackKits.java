@@ -171,12 +171,12 @@ final class BackpackKits implements KitProvider {
         return Optional.of(new Inventory() {
             @Override
             public int limit(int slot, ItemStack stack) {
-                return inventory.getStackLimit(slot, stack);
+                return SophisticatedSlots.limit(inventory, slot, stack);
             }
 
             @Override
             public int getSlots() {
-                return inventory.getSlots();
+                return SophisticatedSlots.size(inventory);
             }
 
             @Override
@@ -186,12 +186,12 @@ final class BackpackKits implements KitProvider {
 
             @Override
             public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-                return inventory.insertItem(slot, stack, simulate);
+                return SophisticatedSlots.insert(inventory, slot, stack, simulate);
             }
 
             @Override
             public ItemStack extractItem(int slot, int count, boolean simulate) {
-                return inventory.extractItem(slot, count, simulate);
+                return SophisticatedSlots.extract(inventory, slot, count, simulate);
             }
 
             @Override
@@ -206,7 +206,7 @@ final class BackpackKits implements KitProvider {
 
             @Override
             public boolean isItemValid(int slot, ItemStack stack) {
-                return inventory.isItemValid(slot, stack);
+                return SophisticatedSlots.valid(inventory, slot, stack);
             }
         });
     }
@@ -234,7 +234,7 @@ final class BackpackKits implements KitProvider {
         return new Slots() {
             @Override
             public int getSlots() {
-                return discs.getSlots();
+                return SophisticatedSlots.size(discs);
             }
 
             @Override
@@ -244,12 +244,12 @@ final class BackpackKits implements KitProvider {
 
             @Override
             public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-                return discs.insertItem(slot, stack, simulate);
+                return SophisticatedSlots.insert(discs, slot, stack, simulate);
             }
 
             @Override
             public ItemStack extractItem(int slot, int amount, boolean simulate) {
-                return discs.extractItem(slot, amount, simulate);
+                return SophisticatedSlots.extract(discs, slot, amount, simulate);
             }
 
             @Override
@@ -259,7 +259,7 @@ final class BackpackKits implements KitProvider {
 
             @Override
             public boolean isItemValid(int slot, ItemStack stack) {
-                return discs.isItemValid(slot, stack);
+                return SophisticatedSlots.valid(discs, slot, stack);
             }
         };
     }
@@ -269,7 +269,7 @@ final class BackpackKits implements KitProvider {
         return new Slots() {
             @Override
             public int getSlots() {
-                return upgrades.getSlots();
+                return SophisticatedSlots.size(upgrades);
             }
 
             @Override
@@ -282,7 +282,7 @@ final class BackpackKits implements KitProvider {
                 if (!isItemValid(slot, stack)) {
                     return stack;
                 }
-                return upgrades.insertItem(slot, stack, simulate);
+                return SophisticatedSlots.insert(upgrades, slot, stack, simulate);
             }
 
             @Override
@@ -292,7 +292,7 @@ final class BackpackKits implements KitProvider {
                     || !BackpackUpgrades.canRemove(item, wrapper)) {
                     return ItemStack.EMPTY;
                 }
-                return upgrades.extractItem(slot, amount, simulate);
+                return SophisticatedSlots.extract(upgrades, slot, amount, simulate);
             }
 
             @Override
@@ -302,7 +302,7 @@ final class BackpackKits implements KitProvider {
 
             @Override
             public boolean isItemValid(int slot, ItemStack stack) {
-                return stack.getItem() instanceof IUpgradeItem<?> upgrade && upgrades.isItemValid(slot, stack)
+                return stack.getItem() instanceof IUpgradeItem<?> upgrade && SophisticatedSlots.valid(upgrades, slot, stack)
                     && acceptsChild(BuiltInRegistries.ITEM.getKey(root.getItem()),
                         BuiltInRegistries.ITEM.getKey(stack.getItem()))
                     && BackpackUpgrades.canAdd(upgrade, wrapper, stack);

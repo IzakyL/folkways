@@ -29,6 +29,15 @@ public final class AccessoriesIntegration {
     public static void install() {
         GearSlots.register(new GearGroup(GROUP, Component.literal("Accessories"), GearGroup.Placement.ACCESSORY, 1));
         GearSlots.dynamic(GROUP, AccessoriesIntegration::slots);
+        GearSlots.worn(GROUP, (body, stacks) -> {
+            io.wispforest.accessories.api.AccessoriesCapability.getOptionally(body.mob()).ifPresent(capability -> {
+                for (var container : capability.getContainers().values()) {
+                    for (int slot = 0; slot < container.getSize(); slot++) {
+                        stacks.add(container.getAccessories().getItem(slot));
+                    }
+                }
+            });
+        });
         GearSlots.drops(GROUP, body -> {
             var capability = io.wispforest.accessories.api.AccessoriesCapability.get(body.mob());
             if (capability == null) {
