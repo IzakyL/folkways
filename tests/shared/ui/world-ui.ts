@@ -1,4 +1,4 @@
-import { isForge } from "../harness/platform";
+import { is1201 } from "../harness/platform";
 import { bodyStatePath, stackCount } from "../../platforms/items";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -40,7 +40,7 @@ export async function packHasItem(server: MinecraftServer, itemId: string) {
 }
 
 export async function blockHasItem(server: MinecraftServer, at: Vec, itemId: string) {
-  if (isForge()) return probe(server, `if data block ${commandPos(at)} Items[{id:"${itemId}"}]`);
+  if (is1201()) return probe(server, `if data block ${commandPos(at)} Items[{id:"${itemId}"}]`);
   return probe(server, `if items block ${commandPos(at)} container.* ${itemId}`);
 }
 

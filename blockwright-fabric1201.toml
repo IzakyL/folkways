@@ -30,3 +30,15 @@ path = "mods/fabric1201/build/libs/folkways-talk-fabric-1.20.1-*.jar"
 [mods.fabric_api]
 url = "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.92.6+1.20.1/fabric-api-0.92.6+1.20.1.jar"
 sha512 = "2bd2ed0cee22305b7ff49597c103a57c8fbe5f64be54a906796d48b589862626c951ff4cbf5cb1ed764a4d6479d69c3077594e693b7a291240eeea2bb3132b0c"
+
+[mods.create]
+url = "https://cdn.modrinth.com/data/Xbc0uyRg/versions/HAqwA6X1/create-fabric-6.0.8.1%2Bbuild.1744-mc1.20.1.jar"
+sha512 = "6edaddb93bc87bf8204376d3ceddd3e3dfec1d716556a5925802f2ade59ce5a660ded50088fa94188842ff83fc29445363dfa5d423e425b1574092833b6fa896"
+
+[mods.ldlib2]
+url = "https://cdn.modrinth.com/data/1vCQ2hBw/versions/MsT9X01Q/ldlib2-fabric-1.20.1-2.2.46.a.jar"
+sha512 = "98d7ce9c79379e68332c0eeb9e285216c49e2da89caf2dd15d506497174eceaba36a64861e0f694c75c34c783fa60d8b15a631c8d27e7306e46e269d42c4f0e1"
+
+[mods.fabric_language_kotlin]
+url = "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar"
+sha512 = "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7"

@@ -1,4 +1,4 @@
-import { isForge } from "../harness/platform";
+import { is1201 } from "../harness/platform";
 import { parseItem, saveItem, setCustomName } from "../../platforms/items";
 import { java } from "../../platforms/java";
 import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
@@ -62,7 +62,7 @@ if(body==null||target==null)throw new IllegalStateException("actual resident and
 var patch=ResidentEpicFightPatch.of(body);var expected=${parseItem('body.getPersistentData().getCompound("epicfight_acceptance_original")')};
 var stacks=new ArrayList<ItemStack>(body.pack().contents());if(body.weaponDrawn())stacks.add(body.getMainHandItem());
 for(var entity:level.getEntitiesOfClass(ItemEntity.class,body.getBoundingBox().inflate(48)))stacks.add(entity.getItem());
-int count=0;boolean components=true;int damage=-1;for(var stack:stacks)if(stack.is(expected.getItem())){count+=stack.getCount();damage=stack.getDamageValue();var normalized=stack.copy();normalized.setDamageValue(expected.getDamageValue());components&=ItemStack.${isForge() ? "isSameItemSameTags" : "isSameItemSameComponents"}(normalized,expected);}
+int count=0;boolean components=true;int damage=-1;for(var stack:stacks)if(stack.is(expected.getItem())){count+=stack.getCount();damage=stack.getDamageValue();var normalized=stack.copy();normalized.setDamageValue(expected.getDamageValue());components&=ItemStack.${is1201() ? "isSameItemSameTags" : "isSameItemSameComponents"}(normalized,expected);}
 var field=ResidentEntity.class.getDeclaredField("weaponAttack");field.setAccessible(true);var controller=(WeaponAttack)field.get(body);
 var out=new LinkedHashMap<String,Object>();out.put("tick",level.getGameTime());out.put("patch",patch!=null);out.put("rts",ModList.get().isLoaded("folkways_vanilla"));out.put("controller",controller!=null);out.put("drawn",body.weaponDrawn());out.put("attackType",controller==null?"":controller.getClass().getName());out.put("attackState",controller==null?"NONE":controller.state().name());
 out.put("animation",patch==null?"":patch.getAnimator().getPlayerFor(null).getRealAnimation().toString());out.put("attackAnimation",patch!=null&&patch.getAnimator().getPlayerFor(null).getRealAnimation().get() instanceof AttackAnimation);

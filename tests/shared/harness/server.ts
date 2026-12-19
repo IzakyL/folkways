@@ -3,12 +3,12 @@ import { BlockwrightDriver, type BlockwrightInstance, type InstanceLaunchOptions
 import { minecraft, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { test } from "@playwright/test";
 import { REPO_ROOT } from "./out-paths";
-import { isForge, platform } from "./platform";
+import { isForge, platform, target } from "./platform";
 
 // The published NeoForge driver predates both multi-loader launches and asynchronous driver shutdown.
 interface ServerDriver {
   launchNeoForge: BlockwrightDriver["launchNeoForge"];
-  launch?(role: "server", options: InstanceLaunchOptions & { loader: "forge" }): Promise<BlockwrightInstance>;
+  launch?(role: "server", options: InstanceLaunchOptions & { loader: "forge" | "fabric" }): Promise<BlockwrightInstance>;
   closeAsync?(): Promise<void>;
   close(): void;
 }
@@ -24,14 +24,15 @@ export async function withServer(
     throw new Error(`Expected ${project} worker, got ${platform()}. Run with Playwright project dependencies enabled.`);
   }
   const profile = isForge() ? profiles.forge : profiles.neoforge;
-  const config = (isForge() ? "blockwright-forge.toml" : "blockwright.toml") + (profile ? "#" + profile : "");
+  const { loader, config: file } = target();
+  const config = file + (profile ? "#" + profile : "");
   const options = { config, instance: `${platform()}-${name}-${randomUUID()}` };
   const driver: ServerDriver = new BlockwrightDriver({ cwd: REPO_ROOT });
   try {
     let game: BlockwrightInstance;
-    if (isForge()) {
-      if (!driver.launch) throw new Error("Forge needs a Blockwright SDK with driver.launch");
-      game = await driver.launch("server", { ...options, loader: "forge", agentMod: process.env.FORGE_AGENT });
+    if (loader !== "neoforge") {
+      if (!driver.launch) throw new Error(`${loader} needs a Blockwright SDK with driver.launch`);
+      game = await driver.launch("server", { ...options, loader, agentMod: isForge() ? process.env.FORGE_AGENT : undefined });
     } else {
       game = await driver.launchNeoForge("server", options);
     }

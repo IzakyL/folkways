@@ -1,14 +1,14 @@
-import { isForge } from "../shared/harness/platform.ts";
+import { is1201, isForge } from "../shared/harness/platform.ts";
 
 /** Mark two otherwise identical lots of goods with distinct custom data. */
 export function tagLot(stack: string, lot: number): string {
-  return isForge()
+  return is1201()
     ? `${stack}.getOrCreateTag().putInt("lot", ${lot})`
     : `net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
     ${stack}, tag -> tag.putInt("lot", ${lot}))`;
 }
 
-export const sameStack = isForge() ? "ItemStack.isSameItemSameTags" : "ItemStack.isSameItemSameComponents";
+export const sameStack = is1201() ? "ItemStack.isSameItemSameTags" : "ItemStack.isSameItemSameComponents";
 
 // AE2 15 takes a recovery flag in addition to the encoded pattern stack and level.
 export const decodePattern = isForge()

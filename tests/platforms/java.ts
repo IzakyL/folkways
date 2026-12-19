@@ -1,4 +1,4 @@
-import { isForge } from "../shared/harness/platform.ts";
+import { gameVersion, is1201, isForge } from "../shared/harness/platform.ts";
 
 // Java tasks run against the installed game, outside the mod's compilation classpath.
 export const epicFight = {
@@ -8,8 +8,8 @@ export const epicFight = {
 };
 
 export const dataPack = {
-  format: isForge() ? 15 : 48,
-  entityTags: isForge() ? "entity_types" : "entity_type",
+  format: gameVersion().packFormat,
+  entityTags: is1201() ? "entity_types" : "entity_type",
 };
 
 export const java = {
@@ -35,9 +35,9 @@ export const java = {
       ? `level.getBlockEntity(${pos}).getCapability(net.minecraftforge.common.capabilities.ForgeCapabilities.ITEM_HANDLER).orElse(null)`
       : `level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, ${pos}, null)`;
   },
-  saveBlock: isForge() ? "saveWithoutMetadata()" : "saveWithoutMetadata(level.registryAccess())",
+  saveBlock: is1201() ? "saveWithoutMetadata()" : "saveWithoutMetadata(level.registryAccess())",
   componentRoundTrip(component: string) {
-    return isForge()
+    return is1201()
       ? `Component.Serializer.fromJson(Component.Serializer.toJson(${component}))`
       : `net.minecraft.network.chat.ComponentSerialization.CODEC.parse(JsonOps.INSTANCE,
             net.minecraft.network.chat.ComponentSerialization.CODEC.encodeStart(JsonOps.INSTANCE, ${component}).getOrThrow()).getOrThrow()`;
@@ -69,12 +69,12 @@ export const carving = isForge() ? {
 };
 
 export function damagedItem(item: string, damage: number) {
-  return isForge() ? `${item}{Damage:${damage}}` : `${item}[minecraft:damage=${damage}]`;
+  return is1201() ? `${item}{Damage:${damage}}` : `${item}[minecraft:damage=${damage}]`;
 }
 
 export function namedTool(id: string, text: string, damage: number) {
   const name = JSON.stringify({ text });
-  return isForge()
+  return is1201()
     ? { id, Count: 1, tag: { display: { Name: name }, Damage: damage } }
     : { id, count: 1, components: { "minecraft:custom_name": name, "minecraft:damage": damage } };
 }

@@ -1,0 +1,32 @@
+[fabric]
+minecraft_version = "26.4.1"
+loader_version = "0.20.1"
+jvm_args = ["-Xmx2G"]
+
+[fabric.server]
+eula = true
+world = "flat"
+properties = { "online-mode" = "false", "level-seed" = "folkways-e2e", "allow-flight" = "true" }
+
+[fabric.client]
+connect = "127.0.0.1:25565"
+options = { guiScale = "1", fullscreen = "false", overrideWidth = "1280", overrideHeight = "720" }
+
+[mods.folkways_core]
+path = "mods/fabric2641/build/libs/folkways-core-fabric-26.4.1-*.jar"
+
+[mods.folkways_vanilla]
+path = "mods/fabric2641/build/libs/folkways-vanilla-fabric-26.4.1-*.jar"
+
+[mods.folkways_airline]
+path = "mods/fabric2641/build/libs/folkways-airline-fabric-26.4.1-*.jar"
+
+[mods.folkways_assistant]
+path = "mods/fabric2641/build/libs/folkways-assistant-fabric-26.4.1-*.jar"
+
+[mods.folkways_talk]
+path = "mods/fabric2641/build/libs/folkways-talk-fabric-26.4.1-*.jar"
+
+[mods.fabric_api]
+url = "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.170.0+26.4.1/fabric-api-0.170.0+26.4.1.jar"
+sha512 = "578441b06a128316751ee0747384d63dafac2d9af04d512ddce71fca07d23c704e457203760b9e35401e448f59962ad1899cd5edc580e1c207190e3f27c5baa9"

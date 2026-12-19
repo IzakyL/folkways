@@ -30,3 +30,19 @@ path = "mods/fabric1211/build/libs/folkways-talk-fabric-1.21.1-*.jar"
 [mods.fabric_api]
 url = "https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/0.116.19+1.21.1/fabric-api-0.116.19+1.21.1.jar"
 sha512 = "f63299c1af20f56938b34cfdd800dceb867906cd02c4c9ff05181c5f2bf4b4511febe4e0ff47541ed22684db560974b4de93952c11cc5ea77165a7c614f26b82"
+
+[mods.ldlib2]
+url = "https://cdn.modrinth.com/data/1vCQ2hBw/versions/PPVMboRM/ldlib2-fabric-1.21.1-2.2.46.a.jar"
+sha512 = "6370b12440ffd3c1e714e14e73af79ef1b0edbebf87436342a9192d52f745b5d4bd802a21fb69d9eac1863d5df69878a61e321d58fae50b4092a60b1996c6dcc"
+
+[mods.fabric_language_kotlin]
+url = "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar"
+sha512 = "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7"
+
+[mods.ponder]
+url = "https://maven.createmod.net/net/createmod/ponder/ponder-fabric/1.0.92+mc1.21.1/ponder-fabric-1.0.92+mc1.21.1.jar"
+sha512 = "a63a7cef2a66554556e70d220dbb5ef86d303a9777111842146698c89669bc6df8b8221c54092db49da0bbdcf6eac98990b648b0f576990844c5c26a1d335fa0"
+
+[mods.flywheel]
+url = "https://maven.createmod.net/dev/engine-room/flywheel/flywheel-fabric-1.21.1/1.0.7/flywheel-fabric-1.21.1-1.0.7.jar"
+sha512 = "9f202e66b0d86e7ffe5fddc76835043758911b0cedba767788976a622423e8f992cf4b67fdff50ebd047fa51b445c223dec86f1a5aca4f78ce3a269d51e84fa8"

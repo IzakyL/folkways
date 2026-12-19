@@ -1,28 +1,33 @@
-import { isForge } from "../shared/harness/platform.ts";
+import { is1201, isForge, usesValueInput } from "../shared/harness/platform.ts";
 
 // The Java task owns the stack and level. Keep all component and registry APIs here.
 const CUSTOM_NAME = "net.minecraft.core.component.DataComponents.CUSTOM_NAME";
 
 export function setCustomName(stack: string, component: string) {
-  return isForge() ? `${stack}.setHoverName(${component})` : `${stack}.set(${CUSTOM_NAME}, ${component})`;
+  return is1201() ? `${stack}.setHoverName(${component})` : `${stack}.set(${CUSTOM_NAME}, ${component})`;
 }
 
 export function customName(stack: string) {
-  return isForge() ? `(${stack}.hasCustomHoverName() ? ${stack}.getHoverName() : null)` : `${stack}.get(${CUSTOM_NAME})`;
+  return is1201() ? `(${stack}.hasCustomHoverName() ? ${stack}.getHoverName() : null)` : `${stack}.get(${CUSTOM_NAME})`;
 }
 
+const STACK_CODEC = "net.minecraft.world.item.ItemStack.OPTIONAL_CODEC";
+const NBT_OPS = "net.minecraft.resources.RegistryOps.create(net.minecraft.nbt.NbtOps.INSTANCE, level.registryAccess())";
+
 export function saveItem(stack: string) {
-  return isForge() ? `${stack}.save(new net.minecraft.nbt.CompoundTag())` : `${stack}.save(level.registryAccess())`;
+  if (usesValueInput()) return `${STACK_CODEC}.encodeStart(${NBT_OPS}, ${stack}).getOrThrow()`;
+  return is1201() ? `${stack}.save(new net.minecraft.nbt.CompoundTag())` : `${stack}.save(level.registryAccess())`;
 }
 
 export function parseItem(tag: string) {
-  return isForge() ? `net.minecraft.world.item.ItemStack.of(${tag})`
+  if (usesValueInput()) return `${STACK_CODEC}.parse(${NBT_OPS}, ${tag}.orElseThrow()).getOrThrow()`;
+  return is1201() ? `net.minecraft.world.item.ItemStack.of(${tag})`
     : `net.minecraft.world.item.ItemStack.parseOptional(level.registryAccess(), ${tag})`;
 }
 
 // SNBT fragments omit outer braces so callers can supply sibling fields such as Slot.
 export function stackNbt(item: string, count: number) {
-  return `id:"${item}",` + (isForge() ? `Count:${count}b` : `count:${count}`);
+  return `id:"${item}",` + (is1201() ? `Count:${count}b` : `count:${count}`);
 }
 
 export function stackCount(stack: { count?: number; Count?: number }) {
@@ -50,6 +55,10 @@ export function persistentData() {
 }
 
 export function restoreBlockEntity(target: string, source: string) {
-  return isForge() ? `${target}.load(${source}.saveWithoutMetadata())`
+  if (usesValueInput()) {
+    return `${target}.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(
+      net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess(), ${source}.saveWithoutMetadata(level.registryAccess())))`;
+  }
+  return is1201() ? `${target}.load(${source}.saveWithoutMetadata())`
     : `${target}.loadWithComponents(${source}.saveWithoutMetadata(level.registryAccess()), level.registryAccess())`;
 }
