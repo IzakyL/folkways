@@ -14,7 +14,7 @@ import net.minecraft.world.item.ItemStack;
 public final class StorageSlots {
     private final List<StorageView<ItemVariant>> slots = new ArrayList<>();
 
-    private StorageSlots(Iterable<StorageView<ItemVariant>> storage) {
+    StorageSlots(Iterable<StorageView<ItemVariant>> storage) {
         storage.forEach(slots::add);
     }
 
@@ -28,6 +28,10 @@ public final class StorageSlots {
 
     public int getSlots() {
         return slots.size();
+    }
+
+    public int getSlotLimit(int slot) {
+        return (int) Math.min(Integer.MAX_VALUE, slots.get(slot).getCapacity());
     }
 
     public ItemStack getStackInSlot(int slot) {
