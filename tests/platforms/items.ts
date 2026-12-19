@@ -34,6 +34,20 @@ export function stackCount(stack: { count?: number; Count?: number }) {
   return stack.Count ?? stack.count ?? 1;
 }
 
+export function playerColonyPath() {
+  const root = {
+    forge: "ForgeData.PlayerPersisted",
+    fabric: '"fabric:attachments"."folkways_core:player_data"',
+    neoforge: '"neoforge:attachments"',
+  }[target().loader];
+  return `${root}."folkways_core:current_colony"`;
+}
+
+export function blockColonyPath() {
+  if (isForge()) return 'ForgeData."folkways_core:colony"';
+  return `"${target().loader}:attachments"."folkways_core:colony_member"`;
+}
+
 function bodyKeys() {
   if (target().loader === "fabric") return ["fabric:attachments", "folkways_core:resident", "State"];
   return isForge() ? ["ForgeCaps", "folkways_core:resident", "State"] : ["neoforge:attachments", "folkways_core:body_state"];

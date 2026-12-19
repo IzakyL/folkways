@@ -1,4 +1,4 @@
-import { isForge } from "../harness/platform";
+import { blockColonyPath, playerColonyPath } from "../../platforms/items";
 import { stackNbt } from "../../platforms/items";
 import { scrollCellIntoView, wheelCell } from "../ui/site-panel";
 import { BOOK_TABS, cardRows, panelSection } from "../ui/book-cards";
@@ -326,8 +326,7 @@ export async function razeFoundingSet(server: MinecraftServer, origin: Vec, stag
 
 /** Whether the player has a colony they act for: the one any colony book in hand reaches. */
 export function actsForColony(server: MinecraftServer, playerName: string): Promise<boolean> {
-  const tag = isForge() ? "ForgeData.PlayerPersisted" : '"neoforge:attachments"';
-  return probe(server, `if data entity ${playerName} ${tag}."folkways_core:current_colony"`);
+  return probe(server, `if data entity ${playerName} ${playerColonyPath()}`);
 }
 
 export async function createColonyViaBook(server: MinecraftServer, client: MinecraftClient, playerName: string, standBlock: Vec,
@@ -860,7 +859,7 @@ export async function countResidents(server: MinecraftServer): Promise<number> {
 }
 
 export async function isColonyMember(server: MinecraftServer, target: Vec, stage: Stage = GROUND): Promise<boolean> {
-  const tag = isForge() ? 'ForgeData."folkways_core:colony"' : '"neoforge:attachments"."folkways_core:colony_member"';
+  const tag = blockColonyPath();
   if (await world.probe(server, `if data block ${commandPos(stage.at(target))} ${tag}`)) return true;
   // Native points have no block entity to carry NBT. Read the actual public colony ledger.
   return (await runColonyTask(server, POINT_MEMBERSHIP, { target: stage.at(target) })).member === true;
