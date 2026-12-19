@@ -22,6 +22,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.Rect2i;
 import org.joml.Vector2f;
 
 /** A desk control backed by an Elementa container. All drawing uses logical screen coordinates. */
@@ -446,6 +447,14 @@ public class UIElement {
         } finally {
             if (clip) {
                 context.disableScissor();
+            }
+        }
+    }
+
+    public void appendExtraAreas(List<Rect2i> areas) {
+        for (UIElement child : children) {
+            if (child.isVisible()) {
+                child.appendExtraAreas(areas);
             }
         }
     }
