@@ -26,6 +26,7 @@ public class TextField extends UIElement {
     private Function<String, Component> formatter = Component::literal;
     private Pattern pattern;
     private Range numbers;
+    private String lastValid;
     private final Deque<Edit> undo = new ArrayDeque<>();
     private final Deque<Edit> redo = new ArrayDeque<>();
 
@@ -56,6 +57,13 @@ public class TextField extends UIElement {
         addEventListener(UIEvents.DRAG_UPDATE, this::onDragSource);
         addEventListener(UIEvents.MOUSE_WHEEL, this::onMouseWheel);
         addEventListener(UIEvents.KEY_DOWN, this::onKeyDown);
+        // A number can be temporarily empty during editing. A subsequent button click
+        // must always see a parseable value, including when the field lost focus.
+        addEventListener(UIEvents.BLUR, event -> {
+            if (isError()) {
+                setText(lastValid, false);
+            }
+        });
         addEventListener(UIEvents.CHAR_TYPED, event -> {
             if (isEditable() && Character.isValidCodePoint(event.codePoint) && !Character.isISOControl(event.codePoint)) {
                 insertText(Character.toString(event.codePoint));
@@ -131,11 +139,13 @@ public class TextField extends UIElement {
 
     public TextField setNumbersOnlyInt(int min, int max) {
         numbers = new Range(min, max, true);
+        lastValid = numbers.valid(raw) ? raw : Integer.toString(min);
         return setTextRegexValidator("-?[0-9]*");
     }
 
     public TextField setNumbersOnlyDouble(double min, double max) {
         numbers = new Range(min, max, false);
+        lastValid = numbers.valid(raw) ? raw : Double.toString(min);
         return setTextRegexValidator("-?[0-9]*[.]?[0-9]*");
     }
 
@@ -184,7 +194,13 @@ public class TextField extends UIElement {
         raw = edit.text();
         setSelection(edit.start(), edit.end());
         onRawTextUpdate();
-        if (notify && responder != null && !isError()) {
+        if (isError()) {
+            return;
+        }
+        if (numbers != null) {
+            lastValid = raw;
+        }
+        if (notify && responder != null) {
             responder.accept(raw);
         }
     }
