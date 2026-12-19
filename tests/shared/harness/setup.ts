@@ -1,4 +1,5 @@
 import { execSync } from "node:child_process";
+import type { Platform } from "./platform";
 import { REPO_ROOT } from "./out-paths";
 
 /** Typechecks a suite (its directory under tests/, holding a tsconfig.json) before anything launches. */
@@ -16,11 +17,9 @@ export function checkSpecTypes(suite: string) {
   }
 }
 
-export function buildMod() {
-  try {
-    const wrapper = process.platform === "win32" ? ".\\gradlew.bat" : "./gradlew";
-    execSync(`${wrapper} ${process.env.FOLKWAYS_GRADLE_OFFLINE === "1" ? "--offline " : ""}build -x test`, { cwd: REPO_ROOT, stdio: "inherit" });
-  } catch {
-    throw new Error("\n[mod build] Gradle wrapper build -x test failed; refusing to run (the specs run against the mod built here).\n");
-  }
+export function buildMod(target: Platform = "neoforge1211") {
+  const wrapper = process.platform === "win32" ? ".\\gradlew.bat" : "./gradlew";
+  const offline = process.env.FOLKWAYS_GRADLE_OFFLINE === "1" ? "--offline " : "";
+  const task = target === "forge1201" ? "-p forge1201 collectJars" : "build -x test";
+  execSync(`${wrapper} ${offline}--max-workers=1 ${task}`, { cwd: REPO_ROOT, stdio: "inherit" });
 }

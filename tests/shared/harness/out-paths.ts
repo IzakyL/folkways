@@ -1,5 +1,6 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
+import { platform } from "./platform";
 
 export const REPO_ROOT = process.cwd();
 export const OUT_ROOT = "tests/out";
@@ -18,11 +19,11 @@ const BUCKETS: Record<Suite, Bucket[]> = {
 };
 
 export function outPath(suite: Suite, bucket: Bucket, ...rest: string[]): string {
-  return path.posix.join(OUT_ROOT, suite, bucket, ...rest);
+  return path.posix.join(OUT_ROOT, suite, ...(suite === "e2e" ? [platform()] : []), bucket, ...rest);
 }
 
 export function outAbs(suite: Suite, bucket: Bucket, ...rest: string[]): string {
-  return path.join(REPO_ROOT, OUT_ROOT, suite, bucket, ...rest);
+  return path.join(REPO_ROOT, outPath(suite, bucket, ...rest));
 }
 
 export function ensureOut(suite: Suite): void {

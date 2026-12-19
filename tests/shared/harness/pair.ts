@@ -1,10 +1,12 @@
-import { crashAwareRetry, type InstanceLaunchOptions } from "@izakyl/blockwright-client";
+import { crashAwareRetry, type BlockwrightDriver, type BlockwrightInstance, type InstanceLaunchOptions } from "@izakyl/blockwright-client";
 import { ldlib2Adapter } from "../../ldlib2";
 import { launchGame, ui, type Game, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { attachFailureEvidence } from "@izakyl/blockwright-test";
 import type { UiHost } from "@izakyl/blockwright-ui";
-import type { TestInfo } from "@playwright/test";
+import { test, type TestInfo } from "@playwright/test";
 import { REPO_ROOT } from "./out-paths";
+import { isForge, platform, platformConfig, PLATFORMS } from "./platform";
+import { unsupportedForgeProfile } from "./profiles";
 import { isSeeded } from "./mod-settings";
 
 export interface SnapshotPos {
@@ -36,18 +38,40 @@ export interface E2EPair {
   teardown(testInfo?: TestInfo): Promise<void>;
 }
 
-const DEFAULT_CONFIG = "blockwright.toml";
-
 const LAUNCH_RETRY = crashAwareRetry(2);
 
 function reuseSeeded(options: InstanceLaunchOptions): InstanceLaunchOptions {
   return isSeeded(options.instance) ? { reuseInstanceDir: true, ...options } : options;
 }
 
+// The published NeoForge SDK predates driver.launch. Use that SDK's client path on NeoForge.
+interface ClientDriver {
+  launchNeoForge: BlockwrightDriver["launchNeoForge"];
+  launch?(role: "client", options: InstanceLaunchOptions & { loader: "forge" }): Promise<BlockwrightInstance>;
+}
+
+export function launchClient(driver: ClientDriver, options: InstanceLaunchOptions): Promise<BlockwrightInstance> {
+  if (!isForge()) return driver.launchNeoForge("client", options);
+  if (!driver.launch) throw new Error("Forge needs a Blockwright SDK with driver.launch");
+  return driver.launch("client", { ...options, loader: "forge", config: platformConfig(options.config) });
+}
+
 export async function launchPair(options: PairOptions): Promise<E2EPair> {
+  if (process.env.TEST_WORKER_INDEX !== undefined) {
+    const project = test.info().project.name;
+    if (PLATFORMS.some(name => name === project) && project !== platform()) {
+      throw new Error(`Expected ${project} worker, got ${platform()}. Run with Playwright project dependencies enabled.`);
+    }
+  }
+  if (isForge()) {
+    const [file, profile = ""] = (options.config ?? "blockwright.toml").split("#");
+    const reason = file === "blockwright.toml" && unsupportedForgeProfile(profile);
+    if (reason) test.skip(true, reason);
+  }
   const game = await launchGame({
     cwd: REPO_ROOT,
-    config: options.config ?? DEFAULT_CONFIG,
+    ...(isForge() ? { loader: "forge" as const } : {}),
+    config: platformConfig(options.config),
     server: reuseSeeded(options.server),
     client: reuseSeeded(options.client),
     readyTimeoutMs: options.readyTimeoutMs,
