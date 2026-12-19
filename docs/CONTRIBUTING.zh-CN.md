@@ -58,31 +58,32 @@ done
 for target in fabric1201 fabric1211; do
   JAVA_HOME="$JAVA25_HOME" mods/loader/fabric/gradlew --offline -p "mods/$target" check collectJars
 done
+JAVA_HOME="$JAVA25_HOME" mods/neoforge2612/gradlew --offline -p mods/neoforge2612 check collectJars
 ```
 
-Fabric 1.20.1 和 1.21.1 已通过 `check collectJars`。各自的五个 jar 位于 `mods/<目标>/build/libs/`。
+Fabric 1.20.1、Fabric 1.21.1 和 NeoForge 26.1.2 已通过 `check collectJars`。各自的五个 jar 位于 `mods/<目标>/build/libs/`。
 [联动源码清单](../gradle/integrations.json)中的 `ports` 指明哪些移植目标会编译对应源码。
 运行联动测试前，还需在对应的 `blockwright-<目标>.toml` 中确认依赖和测试配置。
 
-NeoForge 26.1.2 尚在移植。Fabric 1.21.11 和 26.4.1 缺少匹配的 LDLib2。
+Fabric 1.21.11 和 26.4.1 缺少匹配的 LDLib2。
 以下任务仅检查源码选择、预处理和资源打包。请保留完整源码集，勿发布未完成的产物。
 
 ```sh
 for target in fabric12111 fabric2641; do
   JAVA_HOME="$JAVA25_HOME" mods/loader/fabric/gradlew --offline -p "mods/$target" checkSourceLayout processResources
 done
-JAVA_HOME="$JAVA25_HOME" mods/neoforge2612/gradlew --offline -p mods/neoforge2612 checkSourceLayout processResources
 ```
 
 七个 Playwright 项目共用同一套用例。运行 `npm run test:e2e -- --list` 可检查用例收集结果。
-省略项目参数会运行全部七个目标，包括尚未完成的三个目标。请分开使用存档。Fabric 26.4.1 需要 Vulkan。
+省略项目参数会运行全部七个目标，包括构建受阻的两个 Fabric 目标。请分开使用存档。Fabric 26.4.1 需要 Vulkan。
 
 接受 Minecraft EULA 后，在无显示器的 Linux 上运行 `xvfb-run -a npm run test:e2e -- --project=neoforge1211`。
-测试 Forge 时使用 `--project=forge1201`。两个 Fabric 开发版本已在真实游戏中通过建立殖民地的用例，
-也通过了具备对应依赖的部分服务端联动用例。以下命令复测木井图纸和建立殖民地。
+测试 Forge 时使用 `--project=forge1201`。两个 Fabric 开发版本和 NeoForge 26.1.2 已在真实游戏中通过建立殖民地的用例，
+也在专用服务器上通过了木井图纸测试。NeoForge 26.1.2 若使用 GeckoLib 5 渲染居民模型，需在两端安装。
+以下命令复测木井图纸和建立殖民地。
 
 ```sh
-xvfb-run -a npm run test:e2e -- --project=fabric1201 --project=fabric1211 \
+xvfb-run -a npm run test:e2e -- --project=fabric1201 --project=fabric1211 --project=neoforge2612 \
   server-integrations.spec.ts colony-charter-blackbox.spec.ts -g "packaged timber well|a player founds"
 ```
 

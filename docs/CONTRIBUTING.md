@@ -65,14 +65,15 @@ done
 for target in fabric1201 fabric1211; do
   JAVA_HOME="$JAVA25_HOME" mods/loader/fabric/gradlew --offline -p "mods/$target" check collectJars
 done
+JAVA_HOME="$JAVA25_HOME" mods/neoforge2612/gradlew --offline -p mods/neoforge2612 check collectJars
 ```
 
-Fabric 1.20.1 and 1.21.1 have passed `check collectJars`. Each produces five jars in `mods/<target>/build/libs/`.
+Fabric 1.20.1, Fabric 1.21.1 and NeoForge 26.1.2 have passed `check collectJars`. Each produces five jars in `mods/<target>/build/libs/`.
 The `ports` entries in [the integration source list](../gradle/integrations.json) identify which ports compile
 each group of sources. Before running an integration test, check the dependencies and profiles in the matching
 `blockwright-<target>.toml` as well.
 
-NeoForge 26.1.2 is still in progress. Fabric 1.21.11 and 26.4.1 need matching LDLib2 versions.
+Fabric 1.21.11 and 26.4.1 need matching LDLib2 versions.
 The following tasks check only source selection, preprocessing and resource packaging. Keep the full source set
 and do not publish unfinished artifacts.
 
@@ -80,20 +81,20 @@ and do not publish unfinished artifacts.
 for target in fabric12111 fabric2641; do
   JAVA_HOME="$JAVA25_HOME" mods/loader/fabric/gradlew --offline -p "mods/$target" checkSourceLayout processResources
 done
-JAVA_HOME="$JAVA25_HOME" mods/neoforge2612/gradlew --offline -p mods/neoforge2612 checkSourceLayout processResources
 ```
 
 Playwright collects the same specs for all seven projects. Run `npm run test:e2e -- --list` to check discovery.
-Without a project flag the run includes all seven targets, including the three unfinished ports.
+Without a project flag the run includes all seven targets, including the two blocked Fabric ports.
 Keep separate worlds. Fabric 26.4.1 needs Vulkan.
 
 After accepting the Minecraft EULA, run `xvfb-run -a npm run test:e2e -- --project=neoforge1211` on headless
-Linux. Use `--project=forge1201` for Forge. Both Fabric development builds passed the colony founding scenario
-in game and selected dedicated-server integration cases with their dependencies installed.
+Linux. Use `--project=forge1201` for Forge. Both Fabric development builds and NeoForge 26.1.2 passed the colony founding
+scenario in game and the timber well test on a dedicated server. For NeoForge 26.1.2, install GeckoLib 5 on both
+sides if using it for resident models.
 Run the timber well and colony founding checks together with this command.
 
 ```sh
-xvfb-run -a npm run test:e2e -- --project=fabric1201 --project=fabric1211 \
+xvfb-run -a npm run test:e2e -- --project=fabric1201 --project=fabric1211 --project=neoforge2612 \
   server-integrations.spec.ts colony-charter-blackbox.spec.ts -g "packaged timber well|a player founds"
 ```
 
