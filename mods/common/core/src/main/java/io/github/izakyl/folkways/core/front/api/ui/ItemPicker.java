@@ -1,8 +1,5 @@
 package io.github.izakyl.folkways.core.front.api.ui;
 
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.IDataSource;
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.SimpleBinding;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog;
@@ -20,7 +17,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import javax.annotation.Nullable;
@@ -303,29 +299,5 @@ public final class ItemPicker {
 
     private static Component tagName(ResourceLocation tag) {
         return Component.literal("#" + (tag.getNamespace().equals("minecraft") ? tag.getPath() : tag.toString()));
-    }
-
-    // What the client picked, told to the server: the setting's key and its rules, numbered so a second send
-    // inside one tick is not lost to the first.
-    public static final class Sending {
-
-        private int sequence;
-        private String sent = "";
-
-        public Sending(UIElement on, BiConsumer<String, List<ItemFilter>> received) {
-            SimpleBinding<String> binding = DataBindingBuilder.stringC2S(sealed -> {
-                String[] parts = sealed.split("\n", 3);
-                if (parts.length >= 2 && !parts[1].isEmpty()) {
-                    received.accept(parts[1], parts.length == 3 ? decode(parts[2]) : List.of());
-                }
-            }).build();
-            binding.setRemoteDataSource(IDataSource.of(ignored -> {
-            }, () -> sent));
-            on.addSyncValue(binding.getSyncValue());
-        }
-
-        public void send(String key, List<ItemFilter> filters) {
-            sent = ++sequence + "\n" + key + (filters.isEmpty() ? "" : "\n" + encode(filters));
-        }
     }
 }

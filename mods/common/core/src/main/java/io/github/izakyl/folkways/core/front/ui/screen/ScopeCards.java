@@ -1,6 +1,5 @@
 package io.github.izakyl.folkways.core.front.ui.screen;
 
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
@@ -13,6 +12,8 @@ import io.github.izakyl.folkways.core.card.net.CardStatus;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.front.api.CoreSettings;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
+import io.github.izakyl.folkways.core.front.api.ui.PanelClient;
+import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyScopes;
@@ -91,12 +92,13 @@ final class ScopeCards {
             element.addChildren(list);
         }
         Tokens.name(element, "folkways.book.scopes");
-        element.addSyncValue(DataBindingBuilder.tagS2C(() -> tag(player))
-            .onSyncReceived(tag -> listed(player, tag))
-            .build()
-            .getSyncValue());
+        PanelClient.watch("settings.scopes", tag -> listed(player, tag));
         element.addEventListener(UIEvents.TICK, event -> draw());
         return element;
+    }
+
+    static void connect(PanelSession session) {
+        session.watch("settings.scopes", () -> tag(session.player()));
     }
 
     private static Tag tag(Player player) {

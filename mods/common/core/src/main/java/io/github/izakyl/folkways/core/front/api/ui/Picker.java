@@ -1,8 +1,5 @@
 package io.github.izakyl.folkways.core.front.api.ui;
 
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.IDataSource;
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.SimpleBinding;
 import com.lowdragmc.lowdraglib2.gui.texture.ItemStackTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.data.Horizontal;
@@ -994,28 +991,5 @@ public final class Picker {
         }
         return BuiltInRegistries.ENTITY_TYPE.getOptional(option).map(SpawnEggItem::byId)
             .map(egg -> new ItemStack(egg)).orElse(ItemStack.EMPTY);
-    }
-
-    public static final class Asking {
-
-        private int sequence;
-        private String asked = "";
-
-        public Asking(UIElement on, BiConsumer<String, ResourceLocation> received) {
-            SimpleBinding<String> binding = DataBindingBuilder.stringC2S(sealed -> {
-                String[] parts = sealed.split("\\|", 3);
-                ResourceLocation option = parts.length == 3 ? ResourceLocation.tryParse(parts[2]) : null;
-                if (option != null && !parts[1].isEmpty()) {
-                    received.accept(parts[1], option);
-                }
-            }).build();
-            binding.setRemoteDataSource(IDataSource.of(ignored -> {
-            }, () -> asked));
-            on.addSyncValue(binding.getSyncValue());
-        }
-
-        public void ask(String key, ResourceLocation option) {
-            asked = ++sequence + "|" + key + "|" + option;
-        }
     }
 }
