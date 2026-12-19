@@ -30,6 +30,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.AbstractCookingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
@@ -77,17 +78,17 @@ final class CookHost implements StationHost {
     // would be turned away at the slot. With the slot empty any of them may be brought, so the fuel is counted by
     // the one that burns shortest: counted by a longer burning one, a load stoked with a shorter sat half cooked.
     private Optional<Stoking> stoking(ServerLevel level, ItemSpec fuel) {
-        ItemStack held = Machines.at(level, at.block(level))
-            .filter(machine -> machine.getContainerSize() > Machines.FUEL_SLOT)
-            .map(machine -> machine.getItem(Machines.FUEL_SLOT))
-            .orElse(ItemStack.EMPTY);
+        Container machine = Machines.at(level, at.block(level)).orElse(null);
+        ItemStack held = machine != null && machine.getContainerSize() > Machines.FUEL_SLOT
+            ? machine.getItem(Machines.FUEL_SLOT) : ItemStack.EMPTY;
         ItemSpec brought = !held.isEmpty() && Goods.matches(held, fuel) ? Goods.specOf(held) : fuel;
         int burns = Goods.members(brought).stream()
-            .mapToInt(item -> VanillaHooks.burnTime(new ItemStack(item), recipeType)).filter(ticks -> ticks > 0).min().orElse(0);
+            .mapToInt(item -> VanillaHooks.burnTime(level, machine, new ItemStack(item), recipeType))
+            .filter(ticks -> ticks > 0).min().orElse(0);
         if (burns <= 0) {
             return Optional.empty();
         }
-        long stocked = (long) VanillaHooks.burnTime(held, recipeType) * held.getCount();
+        long stocked = (long) VanillaHooks.burnTime(level, machine, held, recipeType) * held.getCount();
         return Optional.of(new Stoking(brought, burns, stocked));
     }
 

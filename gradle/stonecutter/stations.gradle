@@ -1,0 +1,78 @@
+// Save fields at their original NBT paths even though block entities now
+// receive ValueInput and ValueOutput instead of mutable tags.
+def fields = "io.github.izakyl.folkways.vanilla.StoredFields"
+def storage = "net.minecraft.world.level.storage"
+def names = [
+    "saved.getString(i)": 'saved.getStringOr(i, "")',
+    "keys.getString(i)": 'keys.getStringOr(i, "")',
+    "alternative.getDescription()": "alternative.getDefaultInstance().getHoverName()",
+    "overrides.contains(BuiltInRegistries.ITEM.getKey(SeedReserves.canonical(item)).toString(), Tag.TAG_INT)":
+        "overrides.get(BuiltInRegistries.ITEM.getKey(SeedReserves.canonical(item)).toString()) instanceof net.minecraft.nbt.IntTag",
+    "block.getCloneItemStack(level, where, block.defaultBlockState())":
+        "block.defaultBlockState().getCloneItemStack(level, where, false)",
+    "saveAdditional(CompoundTag tag, HolderLookup.Provider lookup) {\n        super.saveAdditional(tag, lookup);\n        writeSupply(tag);":
+        "saveAdditional(${storage}.ValueOutput output) {\n        super.saveAdditional(output);\n        ${fields}.write(output, this::writeSupply);",
+    "loadAdditional(CompoundTag tag, HolderLookup.Provider lookup) {\n        super.loadAdditional(tag, lookup);\n        readSupply(tag);":
+        "loadAdditional(${storage}.ValueInput input) {\n        super.loadAdditional(input);\n        readSupply(${fields}.read(input));",
+    'folkways$save(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci)':
+        "folkways\$save(${storage}.ValueOutput output, CallbackInfo ci)",
+    'folkways$load(CompoundTag tag, HolderLookup.Provider registries, CallbackInfo ci)':
+        "folkways\$load(${storage}.ValueInput input, CallbackInfo ci)",
+    'folkways$batches.save(tag);': "${fields}.write(output, folkways\$batches::save);",
+    'folkways$batches.load(tag, folkways$input());': "folkways\$batches.load(${fields}.read(input), folkways\$input());",
+    'folkways$accelerate(Level level, BlockPos pos': 'folkways$accelerate(net.minecraft.server.level.ServerLevel level, BlockPos pos',
+    "cookingProgress": "cookingTimer",
+    'TicketType<UUID> RESPONSE = TicketType.create("folkways_fire_response",\n        UUID::compareTo)':
+        "FireTickets RESPONSE = new FireTickets()",
+    "level.getChunkSource().addRegionTicket(RESPONSE, heldChunk, 0, id())": "RESPONSE.retain(level, heldChunk, id())",
+    "heldLevel.getChunkSource().removeRegionTicket(RESPONSE, heldChunk, 0, id())": "RESPONSE.release(heldLevel, heldChunk, id())"
+]
+if (project.name.startsWith("26.")) {
+    names["new ChunkPos(target.block(level))"] = "ChunkPos.containing(target.block(level))"
+} else {
+    names["item.getDescription()"] = "item.getDefaultInstance().getHoverName()"
+}
+def remainder = "var item = stack.getItem().getCraftingRemainder();\n        return item == null ? ItemStack.EMPTY : item.create();"
+def lit = '@Accessor("litTimeRemaining")'
+if (project.name == "26.1.2") {
+    // NeoForge delegates the two-argument setter to its transaction-aware overload.
+    names['@Inject(method = "setItem", at = @At("HEAD"))'] =
+        '@Inject(method = "setItem(ILnet/minecraft/world/item/ItemStack;Z)V", at = @At("HEAD"))'
+    names['folkways$replace(int slot, ItemStack next, CallbackInfo ci)'] =
+        'folkways$replace(int slot, ItemStack next, boolean transaction, CallbackInfo ci)'
+    names["BLOCKS.register(\"creative_supply_box\",\n        () -> new SupplyBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.BARREL).strength(-1, 3600000)))"] =
+        'BLOCKS.registerBlock("creative_supply_box", SupplyBlock::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.BARREL).strength(-1, 3600000))'
+    names['ITEMS.register("creative_supply_box",\n        () -> new SupplyItem(BLOCK.get(), new Item.Properties()))'] =
+        'ITEMS.registerItem("creative_supply_box", properties -> new SupplyItem(BLOCK.get(), properties.useBlockDescriptionPrefix()))'
+    names["BlockEntityType.Builder.of(SupplyBox::new, BLOCK.get()).build(null)"] = "new BlockEntityType<>(SupplyBox::new, BLOCK.get())"
+    names["BlockEntityType.Builder\n            .of(WorkSiteBlockEntity::new,\n                WorkSiteBlocks.WITHOUT_VANILLA_BLOCK_ENTITY.toArray(new Block[0]))\n            .build(null)"] =
+        "new BlockEntityType<>(WorkSiteBlockEntity::new, WorkSiteBlocks.WITHOUT_VANILLA_BLOCK_ENTITY.toArray(new Block[0]))"
+    names["stack.getFoodProperties(eater)"] = "stack.get(net.minecraft.core.component.DataComponents.FOOD)"
+    names["return stack.getCraftingRemainingItem();"] = remainder
+    names["stack.getBurnTime(type)"] = "stack.getBurnTime(type, level.fuelValues())"
+    names["body.getEyeInFluidType()"] = "body.getFirstEyeInFluidType()"
+} else {
+    def key = "net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries."
+    names["new SupplyBlock(VanillaItems.barrel()"] = "new SupplyBlock(VanillaItems.barrel().setId(${key}BLOCK, SOURCE))"
+    names["new SupplyItem(BOX, new Item.Properties())"] =
+        "new SupplyItem(BOX, new Item.Properties().setId(${key}ITEM, SOURCE)).useBlockDescriptionPrefix())"
+    names["var item = stack.getItem().getCraftingRemainingItem();\n        return item == null ? ItemStack.EMPTY : new ItemStack(item);"] =
+        project.name == "26.4.1" ? remainder : "return stack.getItem().getCraftingRemainder();"
+    names["import net.fabricmc.fabric.api.registry.FuelRegistry;"] = "import io.github.izakyl.folkways.vanilla.wares.mixin.FurnaceAccessor;"
+    def burn = "return level.fuelValues().burnDuration(stack);"
+    if (project.name == "26.4.1") {
+        // Resolve the fuel's context-dependent burn time at the actual cooker.
+        lit = '''@org.spongepowered.asm.mixin.gen.Invoker("getBurnDuration")
+    int folkways$burnDuration(net.minecraft.server.level.ServerLevel level, net.minecraft.world.item.ItemStack stack);
+
+    ''' + lit
+        burn = 'return furnace instanceof FurnaceAccessor cooker ? cooker.folkways$burnDuration(level, stack) : 0;'
+    }
+    names["Integer ticks = FuelRegistry.INSTANCE.get(stack.getItem());\n        return ticks == null ? 0 : ticks;"] = burn
+}
+names['@Accessor("litTime")'] = lit
+names.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), java.util.regex.Matcher.quoteReplacement(mapped.toString()))
+    }
+}

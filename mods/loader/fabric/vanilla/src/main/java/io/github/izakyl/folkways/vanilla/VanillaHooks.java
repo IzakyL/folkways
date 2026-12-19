@@ -1,6 +1,8 @@
 package io.github.izakyl.folkways.vanilla;
 
 import net.fabricmc.fabric.api.registry.FuelRegistry;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -21,7 +23,7 @@ public final class VanillaHooks {
         return item == null ? ItemStack.EMPTY : new ItemStack(item);
     }
 
-    public static int burnTime(ItemStack stack, RecipeType<?> type) {
+    public static int burnTime(ServerLevel level, Container furnace, ItemStack stack, RecipeType<?> type) {
         Integer ticks = FuelRegistry.INSTANCE.get(stack.getItem());
         return ticks == null ? 0 : ticks;
     }

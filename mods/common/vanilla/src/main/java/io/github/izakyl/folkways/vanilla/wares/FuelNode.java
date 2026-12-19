@@ -55,7 +55,7 @@ final class FuelNode extends CraftNode {
     public Readiness readiness(ServerLevel level) {
         Optional<Container> machine = machine(level);
         return Readiness.of(standing(level) && machine.isPresent()
-            && (stocked(machine.get()) >= cooking.getAsLong()
+            && (stocked(level, machine.get()) >= cooking.getAsLong()
                 || Machines.takes(machine.get(), Machines.FUEL_SLOT, fuel)));
     }
 
@@ -68,11 +68,11 @@ final class FuelNode extends CraftNode {
         List<ItemStack> rejected = new ArrayList<>();
         int offered = 0;
         int loaded = 0;
-        long wanting = Math.max(0, cooking.getAsLong() - stocked(machine.get()));
+        long wanting = Math.max(0, cooking.getAsLong() - stocked(level, machine.get()));
         for (ItemStack drawn : who.supplied()) {
             // Separate accepted batches keep their original fuel steps. Another hand may have stoked the
             // cooker since they were priced, so return supplies beyond the whole booked queue's fuel budget.
-            int burns = VanillaHooks.burnTime(drawn, recipeType);
+            int burns = VanillaHooks.burnTime(level, machine.get(), drawn, recipeType);
             int count = burns <= 0 ? drawn.getCount()
                 : (int) Math.min(drawn.getCount(), wanting <= 0 ? 0 : 1 + (wanting - 1) / burns);
             ItemStack unused = drawn.copyWithCount(drawn.getCount() - count);
@@ -105,9 +105,9 @@ final class FuelNode extends CraftNode {
         return new Outcome.Done(worked(), List.of(), earned(), rejected);
     }
 
-    private long stocked(Container machine) {
+    private long stocked(ServerLevel level, Container machine) {
         ItemStack held = machine.getItem(Machines.FUEL_SLOT);
         long burning = Math.max(0, FurnaceTimes.burning(machine));
-        return burning + (long) VanillaHooks.burnTime(held, recipeType) * held.getCount();
+        return burning + (long) VanillaHooks.burnTime(level, machine, held, recipeType) * held.getCount();
     }
 }
