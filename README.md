@@ -12,6 +12,11 @@ Folkways is a colony mod for **NeoForge 1.21.1** and **Forge 1.20.1**. Found a c
 mark its blocks and work areas, and rank each resident's trades. The colony plans
 what to fetch, make, haul and build to keep the settlement running.
 
+**Development previews** for Fabric 1.20.1, Fabric 1.21.1 and NeoForge 26.1.2
+support founding a colony, managing storage, recruiting residents and hauling supplies.
+Use [separate builds and fresh worlds](docs/CONTRIBUTING.md#development-previews).
+These previews lack the full planner, workshops, management panel and extensions.
+
 **Forge 1.20.1** — All five mods target Java 17 and Forge 47.4.10.
 Use matching Core and Vanilla jars with LDLib2 Forge 2.2.46.b and Kotlin for Forge 4.13.0.
 Airline requires Create 6.0.8. Assistant and Talk are optional. Start a fresh world and keep

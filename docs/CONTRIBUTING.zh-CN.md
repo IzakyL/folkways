@@ -81,6 +81,14 @@ for platform in fabric1201 fabric1211 neoforge2612; do
 done
 ```
 
+手持殖民书对空使用建城，创立者或管理员再次使用可查看最多 100 页库存快照。
+左击箱子或木桶登记，潜行左击移除。副手持样品右击，以物品种类和数量设置库存目标，
+副手为空时潜行右击清除目标。右击床招募居民，每个床头坐标限一次。
+
+用 `xvfb-run -a node tests/platforms/fabric-book.mjs fabric1201` 在真实双端验证殖民书。
+其他版本将参数换成 `fabric1211` 或 `neoforge2612`。
+独立的 [Kilt 服务端测试](../tests/kilt/smoke.py)使用五个模组的特制测试包，只在临时世界中检查启动和命令。
+
 ## 验证修改
 
 无需启动 Minecraft 的检查：

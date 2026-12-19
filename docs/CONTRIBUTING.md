@@ -92,6 +92,17 @@ for platform in fabric1201 fabric1211 neoforge2612; do
 done
 ```
 
+Use the Colony Book in the air to found a colony. The founder or an operator can use
+it again to view up to 100 pages of inventory snapshots. Left-click a chest or barrel
+to register it, or sneak and left-click to remove it. Right-click with a sample stack
+in the off hand to set a stock target. Sneak and right-click with an empty off hand to
+clear it. Right-click a bed to recruit a resident once per bed head position.
+
+Run `xvfb-run -a node tests/platforms/fabric-book.mjs fabric1201` to exercise the book
+in a real client and server. Substitute `fabric1211` or `neoforge2612` for the other builds.
+The separate [Kilt server probe](../tests/kilt/smoke.py) uses modified test jars of all
+five modules. It only checks startup and commands in a temporary world.
+
 ## Validation
 
 Checks that do not launch Minecraft:
