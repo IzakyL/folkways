@@ -29,6 +29,6 @@ public final class CopiedIdsTest {
         assertEquals(original, tag.getUUID("id"));
         assertEquals(original, ids.original(fresh).orElseThrow());
         assertEquals(fresh, new UUID(copy.getLong("ownerMost"), copy.getLong("ownerLeast")));
-        assertEquals(fresh.toString(), ((ListTag) copy.get("links")).getString(0));
+        assertEquals(StringTag.valueOf(fresh.toString()), ((ListTag) copy.get("links")).get(0));
     }
 }
