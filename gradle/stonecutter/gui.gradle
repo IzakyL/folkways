@@ -86,7 +86,7 @@ def names = [
     "RenderSystem.clear(org.lwjgl.opengl.GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);": "graphics.nextStratum();",
     "Minecraft.ON_OSX": "(net.minecraft.util.Util.getPlatform() == net.minecraft.util.Util.OS.OSX)",
     "entry.getSchematicLocation()": "entry.getSchematicIdentifier()",
-    ".getGuiSprites().getSprite(": ".getAtlasManager().getAtlasOrThrow(net.minecraft.client.renderer.Sheets.GUI_SHEET).getSprite(",
+    ".getGuiSprites().getSprite(": ".getAtlasManager().getAtlasOrThrow(net.minecraft.data.AtlasIds.GUI).getSprite(",
     "graphics.blitSprite(sprite, x, y, width, height)": "graphics.blitSprite(${pipeline}, sprite, x, y, width, height)",
     "graphics.renderItemDecorations(": "graphics.itemDecorations(",
     "minecraft.getTimer()": "minecraft.getDeltaTracker()",
@@ -94,7 +94,7 @@ def names = [
     "EntityType.ARMOR_STAND.create(level)": "EntityType.ARMOR_STAND.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND)",
     "hover.getValue(net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT)": "hover instanceof net.minecraft.network.chat.HoverEvent.ShowText textEvent ? textEvent.value() : null",
     ".getTextureAtlas(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS)":
-        ".getAtlasManager().getAtlasOrThrow(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_ITEMS)",
+        ".getAtlasManager().getAtlasOrThrow(net.minecraft.data.AtlasIds.ITEMS)",
     ".apply(shown.empty)": ".getSprite(shown.empty)",
     "graphics.blit(itemX, itemY, 0, 16, 16, sprite)": "graphics.blitSprite(${pipeline}, sprite, itemX, itemY, 16, 16, 0x73FFFFFF)",
     "graphics.blit(shown.empty, itemX, itemY, 0, 0, 16, 16, 16, 16)":
