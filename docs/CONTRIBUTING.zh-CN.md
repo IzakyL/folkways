@@ -67,7 +67,7 @@ UniversalCraft 构建，1.21.1 使用 `1.21`，26.4.1 使用 `26.4`。Elementa �
 [联动源码清单](../gradle/integrations.json)中的 `ports` 指明哪些移植目标会编译对应源码。
 运行联动测试前，还需在对应的 `blockwright-<目标>.toml` 中确认依赖和测试配置。
 
-以下任务仅检查源码选择、预处理和资源打包。请保留完整源码集，勿发布未完成的产物。
+移植时可用以下任务快速检查源码选择、预处理和资源打包。编译并测试完整源码集请使用上面的 `check collectJars`。
 
 ```sh
 for target in fabric12111 fabric2641; do

@@ -76,8 +76,8 @@ The `ports` entries in [the integration source list](../gradle/integrations.json
 each group of sources. Before running an integration test, check the dependencies and profiles in the matching
 `blockwright-<target>.toml` as well.
 
-The following tasks check only source selection, preprocessing and resource packaging. Keep the full source set
-and do not publish unfinished artifacts.
+For a quick check during porting, these tasks cover source selection, preprocessing and resource packaging.
+Run `check collectJars` above to compile and test the full source set.
 
 ```sh
 for target in fabric12111 fabric2641; do
