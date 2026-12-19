@@ -8,6 +8,10 @@ def expanded = [
     "ponder_minimum": project.ponder_version.tokenize("+").first(),
 ]
 
+if (project.name == "airline") {
+    expanded.airlineIntegrations = rootProject.platformName == "neoforge1211"
+}
+
 processResources {
     inputs.properties expanded
     filesMatching("META-INF/neoforge.mods.toml") {

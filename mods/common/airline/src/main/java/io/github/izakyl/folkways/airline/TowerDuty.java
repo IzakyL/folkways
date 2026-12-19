@@ -1,12 +1,13 @@
 package io.github.izakyl.folkways.airline;
 
-import com.simibubi.create.content.contraptions.actors.seat.SeatBlock;
-import com.simibubi.create.content.contraptions.actors.seat.SeatEntity;
+import io.github.izakyl.folkways.core.base.GameRuntime;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.Post;
 import io.github.izakyl.folkways.core.facility.api.Posts;
 import io.github.izakyl.folkways.core.facility.api.control.PostKey;
+import io.github.izakyl.folkways.core.work.api.BlockSeats;
+import io.github.izakyl.folkways.core.world.api.Footing;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.resident.api.WorkGesture;
@@ -20,6 +21,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.block.Blocks;
 
 final class TowerDuty {
     private TowerDuty() {
@@ -52,12 +54,18 @@ final class TowerDuty {
             return Optional.empty();
         }
         BlockPos seat = seat(level, tower);
-        if (!level.hasChunkAt(seat) || !(level.getBlockState(seat).getBlock() instanceof SeatBlock)) {
+        if (!level.hasChunkAt(seat)) {
             return Optional.empty();
         }
-        return Stances.of(level, List.of(seat.north(), seat.east(), seat.south(), seat.west()))
-            .map(approach -> new Post(key(level, tower, owner), WorkSite.at(level, seat), approach,
-                ref -> false, new Post.Demand(Post.Staffing.STANDING), new TowerSeat(tower, seat, owner)));
+        var seats = BlockSeats.at(level, seat);
+        var station = new TowerSeat(tower, seat, owner, seats);
+        if (seats.isEmpty() && !station.standingPost(level)) {
+            return Optional.empty();
+        }
+        var approach = seats.isPresent() ? List.of(seat.north(), seat.east(), seat.south(), seat.west()) : List.of(seat);
+        return Stances.of(level, approach).map(stance ->
+            new Post(key(level, tower, owner), WorkSite.at(level, seat), stance, ref -> false,
+                new Post.Demand(Post.Staffing.STANDING), station));
     }
 
     static boolean staffed(ServerLevel level, BlockPos tower) {
@@ -107,7 +115,18 @@ final class TowerDuty {
         }
     }
 
-    private record TowerSeat(BlockPos tower, BlockPos seat, UUID owner) implements Post.Station {
+    private record TowerSeat(BlockPos tower, BlockPos seat, UUID owner,
+                             Optional<BlockSeats.Adapter> seats) implements Post.Station {
+
+        // On games without Create the tower pattern marks the controller's footing with a plate.
+        private boolean standingPost(ServerLevel level) {
+            return !GameRuntime.isLoaded("create") && level.getBlockState(seat).is(Blocks.STONE_PRESSURE_PLATE)
+                && Footing.withFeetAt(level, seat);
+        }
+
+        private boolean seated(ServerLevel level, Mob body) {
+            return seats.filter(adapter -> adapter.seated(level, seat, body)).isPresent();
+        }
 
         @Override
         public Set<WorldPos> reachFrom(ServerLevel level, Post post) {
@@ -117,27 +136,34 @@ final class TowerDuty {
         @Override
         public boolean available(ServerLevel level, Post post) {
             return Airports.validTower(level, tower) && level.hasChunkAt(seat)
-                && !SeatBlock.isSeatOccupied(level, seat);
+                && seats.map(adapter -> adapter.isSeat(level, seat) && !adapter.occupied(level, seat))
+                    .orElseGet(() -> standingPost(level));
         }
 
         @Override
         public boolean take(ServerLevel level, Post post, Mob body) {
-            if (!body.isPassenger() && available(level, post)) {
-                SeatBlock.sitDown(level, seat, body);
+            if (!body.isPassenger() && seats.isPresent() && available(level, post)) {
+                seats.get().sit(level, seat, body);
             }
             return present(level, post, body);
         }
 
         @Override
         public boolean present(ServerLevel level, Post post, Mob body) {
-            return Airports.validTower(level, tower) && seat.equals(TowerDuty.seat(level, tower))
-                && colony(level, tower).filter(value -> value.id().equals(owner)).isPresent()
-                && body.getVehicle() instanceof SeatEntity entity && entity.blockPosition().equals(seat);
+            if (!Airports.validTower(level, tower) || !seat.equals(TowerDuty.seat(level, tower))
+                    || colony(level, tower).filter(value -> value.id().equals(owner)).isEmpty()) {
+                return false;
+            }
+            if (seats.isPresent()) {
+                return seated(level, body);
+            }
+            return !body.isPassenger() && standingPost(level)
+                && WorldSpaces.at(level, seat).equals(WorldSpaces.at(body));
         }
 
         @Override
         public void leave(Mob body) {
-            if (body.getVehicle() instanceof SeatEntity entity && entity.blockPosition().equals(seat)) {
+            if (body.level() instanceof ServerLevel level && seated(level, body)) {
                 WorkGesture.SIT.release(body);
             }
         }

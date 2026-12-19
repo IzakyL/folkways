@@ -20,6 +20,14 @@ public final class BlockSeats {
         boolean sit(ServerLevel level, BlockPos seat, Entity body);
 
         Optional<UUID> sitting(ServerLevel level, BlockPos seat);
+
+        default boolean occupied(ServerLevel level, BlockPos seat) {
+            return sitting(level, seat).isPresent();
+        }
+
+        default boolean seated(ServerLevel level, BlockPos seat, Entity body) {
+            return sitting(level, seat).filter(body.getUUID()::equals).isPresent();
+        }
     }
 
     private static volatile Supplier<? extends Adapter> adapter = () -> null;

@@ -1,0 +1,16 @@
+// The same tower pattern builds a marked standing post when there is no native seat.
+def createSeats = rootProject.platformName in ["forge1201", "fabric1201", "neoforge1211"]
+processResources {
+    inputs.property("createSeats", createSeats)
+    if (!createSeats) {
+        filesMatching("data/folkways_airline/folkways/pattern/airport_tower.star") {
+            filter { line -> line.replace("create:white_seat", "minecraft:stone_pressure_plate") }
+        }
+        filesMatching("assets/folkways_airline/models/block/airport_tower.json") {
+            filter { line ->
+                line.replace("create:block/andesite_casing", "folkways_airline:block/tower_andesite_metal")
+                    .replace("create:block/brass_casing", "folkways_airline:block/tower_brass_metal")
+            }
+        }
+    }
+}

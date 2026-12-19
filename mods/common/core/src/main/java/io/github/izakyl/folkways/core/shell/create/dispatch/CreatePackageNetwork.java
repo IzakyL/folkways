@@ -2,8 +2,6 @@ package io.github.izakyl.folkways.core.shell.create.dispatch;
 
 import com.google.common.collect.ImmutableListMultimap;
 import com.simibubi.create.Create;
-import com.simibubi.create.content.contraptions.actors.seat.SeatBlock;
-import com.simibubi.create.content.contraptions.actors.seat.SeatEntity;
 import com.simibubi.create.content.kinetics.chainConveyor.ChainConveyorBlockEntity;
 import com.simibubi.create.content.logistics.BigItemStack;
 import com.simibubi.create.content.logistics.box.PackageItem;
@@ -45,15 +43,13 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import org.apache.commons.lang3.mutable.MutableBoolean;
 
-public final class CreatePackageNetwork implements PackageNetwork {
+public final class CreatePackageNetwork extends CreateSeats implements PackageNetwork {
 
     private record Laid(ResourceKey<Level> realm, UUID network) {
     }
@@ -456,11 +452,6 @@ public final class CreatePackageNetwork implements PackageNetwork {
     }
 
     @Override
-    public boolean isSeat(ServerLevel level, BlockPos at) {
-        return level.isLoaded(at) && level.getBlockState(at).getBlock() instanceof SeatBlock;
-    }
-
-    @Override
     public List<BlockPos> seatsBeside(ServerLevel level, BlockPos at) {
         List<BlockPos> seats = new ArrayList<>();
         for (Direction side : Direction.Plane.HORIZONTAL) {
@@ -470,26 +461,6 @@ public final class CreatePackageNetwork implements PackageNetwork {
             }
         }
         return List.copyOf(seats);
-    }
-
-    @Override
-    public boolean sit(ServerLevel level, BlockPos seat, Entity body) {
-        if (!(level.getBlockState(seat).getBlock() instanceof SeatBlock)
-            || SeatBlock.isSeatOccupied(level, seat)) {
-            return false;
-        }
-        SeatBlock.sitDown(level, seat, body);
-        return body.isPassenger();
-    }
-
-    @Override
-    public Optional<UUID> sitting(ServerLevel level, BlockPos seat) {
-        for (SeatEntity taken : level.getEntitiesOfClass(SeatEntity.class, new AABB(seat))) {
-            for (Entity rider : taken.getPassengers()) {
-                return Optional.of(rider.getUUID());
-            }
-        }
-        return Optional.empty();
     }
 
     @Override

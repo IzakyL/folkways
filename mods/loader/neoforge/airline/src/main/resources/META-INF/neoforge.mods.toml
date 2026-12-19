@@ -39,6 +39,7 @@ versionRange = "[${version}]"
 ordering = "AFTER"
 side = "BOTH"
 
+<% if (airlineIntegrations) { %>
 [[dependencies.${mod_id}]]
 modId = "create"
 type = "required"
@@ -52,7 +53,7 @@ type = "required"
 versionRange = "[2.0.6]"
 ordering = "AFTER"
 side = "BOTH"
-
+<% } %>
 
 [[mixins]]
 config = "folkways-airline.mixins.json"

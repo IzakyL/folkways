@@ -16,7 +16,6 @@
     "java": ">=${javaVersion}",
     "fabric-api": "*",
     "folkways_core": "${version}",
-    "folkways_vanilla": "${version}",
-    "create": "*"
+    "folkways_vanilla": "${version}"
   }
 }
