@@ -18,6 +18,7 @@ def catalog = new File(repositoryDir, ".blockwright/neoforge/${minecraft_version
 def modPaths = catalog.isFile() ? new groovy.json.JsonSlurper().parse(catalog) : [:]
 
 ext.integrationRanges = [
+    geckolib: "[5.5.3,6)",
     ae2: "[26.1.15-beta,27)",
     sophisticatedstorage: "[1.5.142,)",
     titanium: "[4.0.19,)",
