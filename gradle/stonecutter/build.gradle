@@ -36,6 +36,9 @@ if (modern) {
         "net.minecraft.client.renderer.RenderType": "net.minecraft.client.renderer.rendertype.RenderType",
         "net.minecraft.world.entity.animal.horse.AbstractHorse": "net.minecraft.world.entity.animal.equine.AbstractHorse"
     ]
+    if (project.name == "1.21.11") {
+        names["TerminalItemStack"] = "StoredItemStack"
+    }
     if (minecraft26) {
         names.putAll([
             "GuiGraphics": "GuiGraphicsExtractor",
@@ -175,6 +178,11 @@ if (modern) {
         expressions["LightTexture.FULL_BRIGHT"] = "LightCoordsUtil.FULL_BRIGHT"
     }
     if (project.name == "26.4.1") {
+        expressions["cache.getWorld()"] = "cache.getLevel()"
+        expressions["ScreenEvents.beforeRender(screen).register((target, graphics, x, y, delta) -> TomsOrdersClient.beforeRender(target, x, y))"] =
+            "ScreenEvents.beforeExtract(screen).register((target, graphics) -> TomsOrdersClient.beforeRender(target, graphics.mouseX(), graphics.mouseY()))"
+        expressions["ScreenEvents.afterRender(screen).register(TomsOrdersClient::afterRender)"] =
+            "ScreenEvents.afterExtract(screen).register((target, graphics) -> TomsOrdersClient.afterRender(target, graphics, graphics.mouseX(), graphics.mouseY(), graphics.deltaTracker().getGameTimeDeltaPartialTick(false)))"
         def slot = "net.minecraft.world.level.block.entity.SignTextSlot"
         expressions["sign.getText(front)"] = "sign.getText(front ? ${slot}.FRONT : ${slot}.BACK)"
         expressions["sign.getText(line < 4)"] = "sign.getText(line < 4 ? ${slot}.FRONT : ${slot}.BACK)"
@@ -185,6 +193,8 @@ if (modern) {
         expressions["return openPrimary(info);"] = "return java.util.stream.Stream.of(openMetadata(info));"
         expressions[".getMainCamera()"] = ".mainCamera()"
     }
+    expressions["(target, x, y, button) -> allowClick(target, x, y, button)"] =
+        "(target, click) -> allowClick(target, click.x(), click.y(), click.button())"
     ["ITEM", "BLOCK", "ENTITY_TYPE", "FLUID"].each { registry ->
         def prefix = "BuiltInRegistries.${registry}."
         expressions[prefix + "get("] = prefix + "getValue("
