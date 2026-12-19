@@ -13,7 +13,7 @@ code fits together see [Architecture](ARCHITECTURE.md).
 ## Reporting bugs
 
 Use the [bug report form](https://github.com/IzakyL/folkways/issues/new?template=bug_report.yml) with reproduction
-steps, what you expected and what happened. List Minecraft, NeoForge and LDLib2 versions, every Folkways jar and your
+steps, what you expected and what happened. List Minecraft, loader and UI library versions, every Folkways jar and your
 other mods, and attach `logs/latest.log` (plus the `crash-reports/` file after a crash). For resident behaviour, attach
 a screenshot of the debug card; see [Investigating residents](../README.md#investigating-residents).
 
@@ -47,7 +47,7 @@ are in `mods/forge1201/build/libs/`. Refresh the dependency catalog whenever
 can also generate it with `blockwright mods sync --config blockwright-forge.toml`.
 
 Follow the [source layout](ARCHITECTURE.md). Keep common sources compatible with Java 17.
-After shared changes, check NeoForge 1.21.1, Forge 1.20.1 and both working Fabric builds.
+After shared changes, check NeoForge 1.21.1, Forge 1.20.1 and all four Fabric targets.
 For all seven targets, follow “Versioned development agents”
 in Blockwright's `CONTRIBUTING.md`. In that checkout run `npm run build:native`, `npm run build:agents -- --all`
 and `npm run build:dev` in order. Set `BLOCKWRIGHT_ROOT` to that checkout and run `npm run setup:sdk`
@@ -62,18 +62,20 @@ Omit `--offline` on the first run to fetch dependencies. Repeat the sync for a t
 for target in fabric1201 fabric1211 fabric12111 fabric2641 neoforge2612; do
   node tests/shared/blockwright-cli.mjs mods sync --config "blockwright-$target.toml"
 done
-for target in fabric1201 fabric1211; do
+for target in fabric1201 fabric1211 fabric12111 fabric2641; do
   JAVA_HOME="$JAVA25_HOME" mods/loader/fabric/gradlew --offline -p "mods/$target" check collectJars
 done
 JAVA_HOME="$JAVA25_HOME" mods/neoforge2612/gradlew --offline -p mods/neoforge2612 check collectJars
 ```
 
-Fabric 1.20.1, Fabric 1.21.1 and NeoForge 26.1.2 have passed `check collectJars`. Each produces five jars in `mods/<target>/build/libs/`.
+A successful build puts five jars in `mods/<target>/build/libs/`. Fabric Core bundles the Taffy layout engine.
+`mods sync` downloads Elementa, UniversalCraft and Fabric Language Kotlin from the manifest. Use the
+UniversalCraft artifact matching the game, including `1.21` for 1.21.1 and `26.4` for 26.4.1.
+Elementa and UniversalCraft load only on clients.
 The `ports` entries in [the integration source list](../gradle/integrations.json) identify which ports compile
 each group of sources. Before running an integration test, check the dependencies and profiles in the matching
 `blockwright-<target>.toml` as well.
 
-Fabric 1.21.11 and 26.4.1 need matching LDLib2 versions.
 The following tasks check only source selection, preprocessing and resource packaging. Keep the full source set
 and do not publish unfinished artifacts.
 
@@ -84,12 +86,11 @@ done
 ```
 
 Playwright collects the same specs for all seven projects. Run `npm run test:e2e -- --list` to check discovery.
-Without a project flag the run includes all seven targets, including the two blocked Fabric ports.
+Without a project flag the run includes all seven targets.
 Keep separate worlds. Fabric 26.4.1 needs Vulkan.
 
 After accepting the Minecraft EULA, run `xvfb-run -a npm run test:e2e -- --project=neoforge1211` on headless
-Linux. Use `--project=forge1201` for Forge. Both Fabric development builds and NeoForge 26.1.2 passed the colony founding
-scenario in game and the timber well test on a dedicated server. For NeoForge 26.1.2, install GeckoLib 5 on both
+Linux. Use `--project=forge1201` for Forge. For NeoForge 26.1.2, install GeckoLib 5 on both
 sides if using it for resident models.
 Run the timber well and colony founding checks together with this command.
 

@@ -56,9 +56,11 @@ All seven targets share gameplay in `mods/common/` and select [game and loader a
 | --- | --- |
 | NeoForge 1.21.1 | Reference build. Follow the installation instructions below. |
 | Forge 1.20.1 | Builds all five mods. See the Forge dependencies above. |
-| Fabric 1.20.1 and 1.21.1 | Development builds. Both package all five mods and passed colony founding and selected server integration tests. |
+| Fabric 1.20.1, 1.21.1, 1.21.11 and 26.4.1 | Development targets. Client screens are moving to Elementa. |
 | NeoForge 26.1.2 | Development build. All five mods build. The timber well and colony founding tests passed. |
-| Fabric 1.21.11 and 26.4.1 | Both builds are blocked on matching LDLib2 versions. |
+
+Fabric clients need Elementa 787, UniversalCraft 555 for the corresponding Minecraft version and Fabric Language
+Kotlin 1.14.4. The matching `blockwright-fabric*.toml` lists download links.
 
 Integration availability varies by version. See [development setup and test coverage](docs/CONTRIBUTING.md#development-setup)
 before trying the Fabric builds.

@@ -11,10 +11,11 @@ code in `mods/<platform>/<module>/`. All targets use the same five modules and S
 Do not edit Stonecutter outputs under `gradle/stonecutter/build/`. Declare each source replacement explicitly in
 `platformOverrides`. See the [architecture](docs/ARCHITECTURE.md) and [build checks](docs/CONTRIBUTING.md).
 The root build targets NeoForge 1.21.1. Check shared changes with `./gradlew --offline check` and
-`./gradlew --offline -p mods/forge1201 check`. The five incomplete ports are `fabric1201`, `fabric1211`,
-`fabric12111`, `fabric2641` and `neoforge2612`. Follow the [setup commands](docs/CONTRIBUTING.md#development-setup)
-to sync Fabric dependencies and run `checkSourceLayout processResources` with JDK 25 and the loader wrapper
-(`mods/loader/fabric/gradlew` or `mods/neoforge2612/gradlew`). All five still fail full compilation.
+`./gradlew --offline -p mods/forge1201 check`. Follow the [setup commands](docs/CONTRIBUTING.md#development-setup)
+to sync the four Fabric targets and NeoForge 26.1.2. Run `check collectJars` with JDK 25 and the
+loader wrapper (`mods/loader/fabric/gradlew` or `mods/neoforge2612/gradlew`). Fabric clients
+load Elementa, UniversalCraft and Fabric Language Kotlin from their versioned manifests.
+Forge and NeoForge use LDLib2 for rendering. Keep panel state and authorization independent of both toolkits.
 
 All seven Playwright projects collect the same specs in `tests/e2e`. Keep platform-specific probes in
 `tests/platforms`. Select a working target with `npm run test:e2e -- --project=neoforge1211` or

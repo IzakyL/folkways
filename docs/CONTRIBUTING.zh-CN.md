@@ -11,7 +11,7 @@
 ## 报告问题
 
 使用[问题报告表单](https://github.com/IzakyL/folkways/issues/new?template=bug_report.yml)，写明复现步骤、预期结果与实际现象。
-列出 Minecraft、NeoForge、LDLib2 版本、所有 Folkways jar 及其他模组，并附上 `logs/latest.log`（崩溃时再附 `crash-reports/` 中的报告）。
+列出 Minecraft、加载器和界面库版本、所有 Folkways jar 及其他模组，并附上 `logs/latest.log`（崩溃时再附 `crash-reports/` 中的报告）。
 居民行为异常时附上调试卡片截图，用法见[排查居民行为](README.zh-CN.md#排查居民行为)。
 
 新功能请用[功能建议表单](https://github.com/IzakyL/folkways/issues/new?template=feature_request.yml)提出。
@@ -40,7 +40,7 @@ CI 运行在 Linux x64 上。[Blockwright](https://github.com/IzakyL/blockwright
 [blockwright-forge.toml](../blockwright-forge.toml) 有变化时重新生成依赖清单。
 也可以使用支持 Forge 的 Blockwright CLI 运行 `blockwright mods sync --config blockwright-forge.toml` 生成清单。
 
-按[源码分层说明](ARCHITECTURE.zh-CN.md)选择目录。共享代码兼容 Java 17，修改后请检查 NeoForge 1.21.1、Forge 1.20.1 和两个已能构建的 Fabric 版本。
+按[源码分层说明](ARCHITECTURE.zh-CN.md)选择目录。共享代码兼容 Java 17，修改后请检查 NeoForge 1.21.1、Forge 1.20.1 和四个 Fabric 目标。
 准备七个目标的测试环境时，参照 Blockwright 的 `CONTRIBUTING.md` 中的 “Versioned development agents”，
 在该仓库依次执行 `npm run build:native`、`npm run build:agents -- --all` 和 `npm run build:dev`。
 将 `BLOCKWRIGHT_ROOT` 指向该工作区，每次构建 SDK 后在 Folkways 中
@@ -55,17 +55,18 @@ CI 运行在 Linux x64 上。[Blockwright](https://github.com/IzakyL/blockwright
 for target in fabric1201 fabric1211 fabric12111 fabric2641 neoforge2612; do
   node tests/shared/blockwright-cli.mjs mods sync --config "blockwright-$target.toml"
 done
-for target in fabric1201 fabric1211; do
+for target in fabric1201 fabric1211 fabric12111 fabric2641; do
   JAVA_HOME="$JAVA25_HOME" mods/loader/fabric/gradlew --offline -p "mods/$target" check collectJars
 done
 JAVA_HOME="$JAVA25_HOME" mods/neoforge2612/gradlew --offline -p mods/neoforge2612 check collectJars
 ```
 
-Fabric 1.20.1、Fabric 1.21.1 和 NeoForge 26.1.2 已通过 `check collectJars`。各自的五个 jar 位于 `mods/<目标>/build/libs/`。
+构建成功后，五个 jar 位于 `mods/<目标>/build/libs/`。Fabric 版 Core 内置 Taffy 布局引擎。
+`mods sync` 会按清单下载 Elementa、UniversalCraft 和 Fabric Language Kotlin。按游戏版本选择
+UniversalCraft 构建，1.21.1 使用 `1.21`，26.4.1 使用 `26.4`。Elementa 和 UniversalCraft 仅在客户端加载。
 [联动源码清单](../gradle/integrations.json)中的 `ports` 指明哪些移植目标会编译对应源码。
 运行联动测试前，还需在对应的 `blockwright-<目标>.toml` 中确认依赖和测试配置。
 
-Fabric 1.21.11 和 26.4.1 缺少匹配的 LDLib2。
 以下任务仅检查源码选择、预处理和资源打包。请保留完整源码集，勿发布未完成的产物。
 
 ```sh
@@ -75,11 +76,10 @@ done
 ```
 
 七个 Playwright 项目共用同一套用例。运行 `npm run test:e2e -- --list` 可检查用例收集结果。
-省略项目参数会运行全部七个目标，包括构建受阻的两个 Fabric 目标。请分开使用存档。Fabric 26.4.1 需要 Vulkan。
+省略项目参数会运行全部七个目标。请分开使用存档。Fabric 26.4.1 需要 Vulkan。
 
 接受 Minecraft EULA 后，在无显示器的 Linux 上运行 `xvfb-run -a npm run test:e2e -- --project=neoforge1211`。
-测试 Forge 时使用 `--project=forge1201`。两个 Fabric 开发版本和 NeoForge 26.1.2 已在真实游戏中通过建立殖民地的用例，
-也在专用服务器上通过了木井图纸测试。NeoForge 26.1.2 若使用 GeckoLib 5 渲染居民模型，需在两端安装。
+测试 Forge 时使用 `--project=forge1201`。NeoForge 26.1.2 若使用 GeckoLib 5 渲染居民模型，需在两端安装。
 以下命令复测木井图纸和建立殖民地。
 
 ```sh
