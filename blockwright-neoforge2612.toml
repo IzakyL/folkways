@@ -246,3 +246,6 @@ mezz_config = { target = ["client"] }
 
 [profile.carving.mods]
 chiselsandbits = { target = ["server", "client"] }
+
+[profile.airline.mods]
+folkways_airline = { target = ["client", "server"] }

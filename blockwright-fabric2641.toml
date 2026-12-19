@@ -69,3 +69,6 @@ mezz_config = { target = ["client"] }
 
 [profile.storage_toms.mods]
 toms_storage = { target = ["server", "client"] }
+
+[profile.airline.mods]
+folkways_airline = { target = ["client", "server"] }

@@ -136,3 +136,6 @@ cyclopscore = { target = ["server", "client"] }
 
 [profile.carving.mods]
 chiselsandbits = { target = ["server", "client"] }
+
+[profile.airline.mods]
+folkways_airline = { target = ["client", "server"] }

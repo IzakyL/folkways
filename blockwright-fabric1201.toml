@@ -218,3 +218,6 @@ valkyrienskies = { target = ["client", "server"] }
 folkways_airline = { target = ["client", "server"] }
 create = { target = ["client", "server"] }
 valkyrienskies = { target = ["client", "server"] }
+
+[profile.airline.mods]
+folkways_airline = { target = ["client", "server"] }
