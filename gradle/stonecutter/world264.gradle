@@ -1,6 +1,11 @@
 // 26.4 folds source and flowing states into a single fluid type. Bucket items
 // are now referenced by key, and block break hooks receive the acting entity.
 def names = [
+    // Item stacks need the data-driven defaults normally bound during world loading.
+    "Bootstrap.bootStrap();": "Bootstrap.bootStrap();\n" +
+        "        net.minecraft.core.registries.BuiltInRegistries.DATA_COMPONENT_INITIALIZERS\n" +
+        "            .build(net.minecraft.data.registries.VanillaRegistries.createWorldLookup())\n" +
+        "            .forEach(pending -> pending.apply());",
     "RedStoneWireBlock": "RedstoneWireBlock",
     "                double offset = catapult.start().cell().getCenter().subtract(site.position().cell().getCenter())":
         "                double offset = net.minecraft.world.phys.Vec3.atCenterOf(catapult.start().cell())" +
