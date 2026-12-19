@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "folkways_core",
+  "version": "${version}",
+  "name": "Folkways Core (Fabric development)",
+  "description": "Development build containing the shared item, transfer and solver APIs.",
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["io.github.izakyl.folkways.core.fabric.FolkwaysFabric"]
+  },
+  "mixins": ["folkways-core.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.17.3",
+    "minecraft": "${minecraft}",
+    "java": ">=${javaVersion}",
+    "fabric-api": "*"
+  }
+}
