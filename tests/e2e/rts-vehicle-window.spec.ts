@@ -43,6 +43,9 @@ test("RTS command card: select a vehicle, board it, pick its profile; squads, ai
         "superbwarfare:ah_6", "superbwarfare:a_10a"] },
     });
     const { server, client } = pair;
+    if (await client.run(FIT_WINDOW)) {
+      await frames(client, 5);
+    }
     const shoot = async (name: string) => {
       // Park the pointer off the window so a button's tooltip does not cover the shot.
       await input.move(client, { x: 4, y: 120 });
@@ -221,6 +224,32 @@ async function dragAround(client: MinecraftClient, origin: Vec, entities: string
   const to = { x: Math.max(...boxes.map(box => box.right)) + 6, y: Math.max(...boxes.map(box => box.bottom)) + 6 };
   await input.drag(client, { from, to, steps: 8, button: "left" });
 }
+
+// On a smaller X display GLFW clamps the pointer to the monitor edge, even when the screenshot
+// contains the entire window. Keep the profile's 800 x 450 logical layout at single scale there.
+const FIT_WINDOW = defineTask<void, boolean>({
+  name: "folkways.rts-vehicle-window.fit-display", side: "client",
+  source: javaTask({
+    imports: ["net.minecraft.client.Minecraft", "org.lwjgl.glfw.GLFW"],
+    body: `
+var mc = Minecraft.getInstance();
+var window = mc.getWindow();
+var monitor = window.findBestMonitor();
+if (monitor == null) return false;
+var mode = monitor.getCurrentMode();
+if (mode == null || (window.getScreenWidth() <= mode.getWidth() && window.getScreenHeight() <= mode.getHeight())) {
+  return false;
+}
+int width = Math.min(window.getGuiScaledWidth(), mode.getWidth());
+int height = Math.min(window.getGuiScaledHeight(), mode.getHeight());
+window.setWindowed(width, height);
+GLFW.glfwSetWindowPos(window.getWindow(), monitor.getX() + (mode.getWidth() - width) / 2,
+    monitor.getY() + (mode.getHeight() - height) / 2);
+mc.options.guiScale().set(1);
+mc.resizeDisplay();
+return true;`,
+  }),
+});
 
 const READ_UNITS = defineTask<void, Units>({
   name: "folkways.rts-vehicle-window.read-units", side: "client",
