@@ -1,9 +1,7 @@
 package io.github.izakyl.folkways.core.shell.storage.functional;
 
-import com.buuz135.functionalstorage.block.tile.CompactingDrawerTile;
 import com.buuz135.functionalstorage.block.tile.ControllableDrawerTile;
 import com.buuz135.functionalstorage.block.tile.DrawerTile;
-import com.buuz135.functionalstorage.block.tile.SimpleCompactingDrawerTile;
 import com.buuz135.functionalstorage.block.tile.StorageControllerExtensionTile;
 import com.buuz135.functionalstorage.block.tile.StorageControllerTile;
 import com.buuz135.functionalstorage.inventory.BigInventoryHandler;
@@ -65,11 +63,9 @@ public final class FunctionalIntegration {
             }
             return Optional.of(new ProxyPort(home, members, controller != null));
         }
-        if (tile instanceof CompactingDrawerTile compacting) {
-            return Optional.of(new CompactingPort(home, compacting.getHandler()));
-        }
-        if (tile instanceof SimpleCompactingDrawerTile compacting) {
-            return Optional.of(new CompactingPort(home, compacting.getHandler()));
+        var compacting = DrawerLimits.compacting(tile);
+        if (compacting != null) {
+            return Optional.of(new CompactingPort(home, compacting));
         }
         List<CellPort.Cell> cells = new ArrayList<>();
         if (tile instanceof DrawerTile drawer) {
@@ -127,7 +123,7 @@ public final class FunctionalIntegration {
 
             @Override
             public boolean accepts(ItemStack stack) {
-                return inventory.isItemValid(slot, stack);
+                return DrawerLimits.valid(inventory, slot, stack);
             }
 
             @Override

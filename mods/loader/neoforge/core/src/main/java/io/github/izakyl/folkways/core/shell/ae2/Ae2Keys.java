@@ -14,11 +14,11 @@ final class Ae2Keys {
     }
 
     static String definition(IPatternDetails pattern, NetworkPort port) {
-        return pattern.getDefinition().toTag(port.node().getLevel().registryAccess()).toString();
+        return Ae2Tags.definition(pattern.getDefinition(), port.node().getLevel().registryAccess());
     }
 
     static AEKey read(RegistryAccess registries, CompoundTag data) {
-        return AEKey.fromTagGeneric(registries, data);
+        return Ae2Tags.read(registries, data);
     }
 
     static boolean isColonyPattern(AEItemKey key) {

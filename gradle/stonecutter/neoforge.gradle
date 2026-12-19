@@ -1,0 +1,25 @@
+// Changes to mod APIs on NeoForge 26.1.2. The integrations keep their original
+// storage, equipment, crafting and task logic in the shared layers.
+def aliases = [
+    "CuriosEntityManager": "CuriosSlotResources",
+    "appeng.client.gui.Icon": "appeng.util.Icon",
+    "body.mob().spawnAtLocation(stack)": "body.mob().spawnAtLocation((net.minecraft.server.level.ServerLevel) body.mob().level(), stack)",
+    "golem.getServer()": "golem.level().getServer()",
+    "golem.getRemainingPersistentAngerTime()": "golem.getPersistentAngerEndTime()",
+    "golem.setRemainingPersistentAngerTime(0)": "golem.setPersistentAngerEndTime(net.minecraft.world.entity.NeutralMob.NO_ANGER_END_TIME)",
+    "patterns.getDouble(pattern)": "patterns.getDoubleOr(pattern, 0D)",
+    "playable.song().unwrap(level.registryAccess())": "Optional.of(playable.song())",
+    "Backpacks.penalty(levels)": "Backpacks.penalty(body.mob().registryAccess(), levels)",
+    "MobEffectInstance penalty(int levels)": "MobEffectInstance penalty(net.minecraft.core.RegistryAccess registries, int levels)",
+    "Config.SERVER.nerfsConfig.getEffect()": "Config.SERVER.nerfsConfig.getEffect(registries)",
+    "staged.extractItem(": "net.neoforged.neoforge.items.IItemHandler.of(staged).extractItem(",
+    "staged.insertItem(": "net.neoforged.neoforge.items.IItemHandler.of(staged).insertItem("
+]
+["inventory", "upgrades", "discs"].each { slots ->
+    aliases[slots + ".getSlotLimit(slot)"] = "net.neoforged.neoforge.items.IItemHandler.of(" + slots + ").getSlotLimit(slot)"
+}
+aliases.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}

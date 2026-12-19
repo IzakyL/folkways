@@ -11,6 +11,11 @@ final class CompactingCopies {
     static CompactingInventoryHandler stage(ServerLevel level, CompactingInventoryHandler handler) {
         int compactingSlots = handler.getSlots() - (handler.isVoid() ? 1 : 0);
         var staged = new CompactingInventoryHandler(compactingSlots) {
+            // Newer handlers consult the level when compacting the staged inventory.
+            public ServerLevel getLevel() {
+                return level;
+            }
+
             @Override
             public void onChange() {
             }
