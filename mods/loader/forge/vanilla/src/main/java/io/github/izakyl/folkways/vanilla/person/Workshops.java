@@ -3,7 +3,6 @@ package io.github.izakyl.folkways.vanilla.person;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.Settlements;
-import io.github.izakyl.folkways.core.forge.ColonyBook;
 import io.github.izakyl.folkways.core.front.ForgePanel;
 import io.github.izakyl.folkways.core.front.engine.item.BookGestures;
 import io.github.izakyl.folkways.core.front.engine.item.ColonyBookItem;
@@ -71,7 +70,7 @@ public final class Workshops {
                 || !player.blockPosition().closerThan(pos, 8)) {
             return;
         }
-        if (ColonyBook.markChosenColony(player, pos)) {
+        if (ForgePanel.markChosenColony(player, pos)) {
             return;
         }
         boolean add = !player.isShiftKeyDown();

@@ -177,8 +177,7 @@ final class NativeWeaponAttack implements WeaponAttack {
             if (elapsed < charge) {
                 return;
             }
-            // Native release consumes the real projectile and writes CHARGED_PROJECTILES, including
-            // enchantments.
+            // Let the native crossbow consume ammunition and apply its enchantments.
             ItemStack actual = weapon();
             NativeProjectiles.release(actual, body, elapsed);
             body.stopUsingItem();

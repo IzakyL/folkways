@@ -49,7 +49,7 @@ for (var entity : level.entitiesForRendering()) {
 if (a == null || b == null) return false;
 var first = new Vec3(args.number("x") - args.number("half"), args.number("y"), args.number("z"));
 var second = new Vec3(args.number("x") + args.number("half"), args.number("y"), args.number("z"));
-var camera = mc.gameRenderer.getMainCamera(); var eye = camera.${usesValueInput() ? "position" : "getPosition"}();
+var camera = mc.gameRenderer.${target().version === "26.4.1" ? "mainCamera" : "getMainCamera"}(); var eye = camera.${usesValueInput() ? "position" : "getPosition"}();
 var forward = new Vec3(camera.${usesValueInput() ? "forwardVector" : "getLookVector"}());
 return a.position().distanceTo(first) < 0.3 && b.position().distanceTo(second) < 0.3
  && Math.abs(a.distanceTo(b) - 2 * args.number("half")) < 0.3
@@ -117,7 +117,7 @@ var builder = settings.getDeclaredField("BUILDER");
 var option = settings.getDeclaredField("${path === "residentTalk" ? "RESIDENT_TALK" : "AI"}");
 builder.setAccessible(true);
 option.setAccessible(true);
-var config = (io.github.izakyl.folkways.core.base.ConfigBuilder) builder.get(null);
+var config = (ConfigBuilder) builder.get(null);
 config.save((java.util.function.Supplier<Boolean>) option.get(null), enabled);
 ` : `
 ${spec}.BooleanValue value = TalkConfig.SPEC.getValues().get("${path}");
@@ -127,7 +127,7 @@ value.set(enabled);
     name,
     side: "client",
     source: javaTask({
-      imports: ["io.github.izakyl.folkways.talk.TalkConfig"],
+      imports: ["io.github.izakyl.folkways.talk.TalkConfig", "io.github.izakyl.folkways.core.base.ConfigBuilder"],
       body: `
 boolean enabled = Args.of(ctx).flag("enabled", true);
 ${update}

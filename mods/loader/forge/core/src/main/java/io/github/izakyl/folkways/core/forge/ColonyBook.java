@@ -2,15 +2,11 @@ package io.github.izakyl.folkways.core.forge;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
-import io.github.izakyl.folkways.core.colony.api.ForgeSites;
 import io.github.izakyl.folkways.core.colony.api.Settlements;
-import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
 import io.github.izakyl.folkways.core.forge.ColonyCommands.Action;
-import io.github.izakyl.folkways.core.front.engine.authority.ColonyAuthority;
+import io.github.izakyl.folkways.core.front.ForgePanel;
 import io.github.izakyl.folkways.core.front.engine.item.ColonyBookItem;
-import io.github.izakyl.folkways.core.front.engine.net.FolkwaysUiNetworkEvents;
 import java.util.List;
-import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -40,8 +36,9 @@ public final class ColonyBook extends ColonyBookItem {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         if (player instanceof ServerPlayer serverPlayer) {
             BlockPos pos = player.blockPosition();
-            boolean found = Settlements.get(serverPlayer.serverLevel()).nearest(pos).isEmpty();
-            if (!found) {
+            // A charter selected through the shared panel has no Forge settlement radius.
+            if (CurrentColony.of(serverPlayer).isPresent()
+                    || Settlements.get(serverPlayer.serverLevel()).nearest(pos).isPresent()) {
                 return super.use(level, player, hand);
             }
             act(serverPlayer, pos, Action.FOUND, ItemStack.EMPTY);
@@ -85,24 +82,13 @@ public final class ColonyBook extends ColonyBookItem {
         }
     }
 
-    // Panel-founded colonies have no settlement radius. Route their marks through the shared claim system.
-    public static boolean markChosenColony(ServerPlayer player, BlockPos pos) {
-        var chosen = CurrentColony.of(player);
-        if (chosen.isEmpty() || !chosen.get().kept(ForgeSites.SITES).isEmpty()) {
-            return false;
-        }
-        ColonyAuthority.forColony(player, chosen.get().id(), Optional.of(pos))
-            .ifPresent(authority -> FolkwaysUiNetworkEvents.toggleColonyMember(player, authority));
-        return true;
-    }
-
     private static void act(ServerPlayer player, BlockPos pos, Action action, ItemStack target) {
         var level = player.serverLevel();
         if (player.isSpectator() || !player.mayBuild() || !level.hasChunkAt(pos)
             || !level.mayInteract(player, pos) || !player.blockPosition().closerThan(pos, 8)) {
             return;
         }
-        if ((action == Action.REGISTER || action == Action.UNREGISTER) && markChosenColony(player, pos)) {
+        if ((action == Action.REGISTER || action == Action.UNREGISTER) && ForgePanel.markChosenColony(player, pos)) {
             return;
         }
         try {

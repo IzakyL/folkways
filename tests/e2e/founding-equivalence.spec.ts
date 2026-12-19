@@ -108,10 +108,11 @@ out.put("view_class", view.getClass().getName());
 Set<BlockPos> members = new LinkedHashSet<BlockPos>();
 Set<BlockPos> claimed = new LinkedHashSet<BlockPos>();
 for (Claim holding : colony.claims()) {
-    if (!(holding.what() instanceof Claimed.Block)) {
+    boolean ledgerBed = holding.what() instanceof Claimed.Point && holding.owner().toString().equals("folkways_vanilla:bed");
+    if (!(holding.what() instanceof Claimed.Block) && !ledgerBed) {
         continue;
     }
-    BlockPos at = ((Claimed.Block) holding.what()).cell().cell();
+    BlockPos at = holding.what().singleCell().orElseThrow().cell();
     members.add(at);
     if (!holding.owner().toString().equals("folkways_vanilla:store")) {
         claimed.add(at);

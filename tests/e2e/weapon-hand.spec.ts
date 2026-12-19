@@ -119,7 +119,7 @@ test("GUARD uses real bow and crossbow weapons, and retreat stops pending fire",
 
 const IMPORTS = [
   "net.minecraft.server.MinecraftServer", "net.minecraft.core.BlockPos", "net.minecraft.world.phys.Vec3",
-  "net.minecraft.world.entity.EntityType", "net.minecraft.world.entity.Mob", "net.minecraft.world.entity.EquipmentSlot",
+  "net.minecraft.world.entity.Mob", "net.minecraft.world.entity.EquipmentSlot",
   "net.minecraft.world.entity.ai.attributes.Attributes", combat.arrow,
   "net.minecraft.world.item.ItemStack", "net.minecraft.world.item.Items",
   "net.minecraft.network.chat.Component", "io.github.izakyl.folkways.core.colony.api.Colonies",
@@ -151,7 +151,7 @@ body.joinColony(colony.id());
 var profiles = LoadoutProfiles.of(colony);
 var armed = profiles.add(profiles.create("Guard").id(), LoadoutProfile.Entry.weapon(ItemSpec.of(weapon.getItem())));
 profiles.assign(List.of(body.id()), Optional.of(armed.id()));
-var monster = EntityType.ZOMBIE.create(${combat.spawn});
+var monster = ${combat.entityTypes}.ZOMBIE.create(${combat.spawn});
 monster.setNoAi(true); monster.setPersistenceRequired();
 monster.${combat.move}(x + 8.5, y, z + 2.5);
 monster.getAttribute(Attributes.MAX_HEALTH).setBaseValue(80); monster.setHealth(80);

@@ -149,7 +149,7 @@ const IMPORTS = [
   "io.github.izakyl.folkways.vanilla.patrol.PatrolContent",
   "io.github.izakyl.folkways.core.base.PlatformIds",
   "net.minecraft.server.MinecraftServer", "net.minecraft.core.BlockPos", "net.minecraft.world.Container",
-  "net.minecraft.world.entity.EntityType", "net.minecraft.world.entity.ai.attributes.Attributes", "net.minecraft.world.item.Items",
+  "net.minecraft.world.entity.ai.attributes.Attributes", "net.minecraft.world.item.Items",
   "net.minecraft.world.phys.Vec3", "io.github.izakyl.folkways.core.colony.api.Colonies", "io.github.izakyl.folkways.core.colony.api.Claimed",
   "io.github.izakyl.folkways.core.world.api.WorldSpaces", "io.github.izakyl.folkways.vanilla.person.PersonContent",
   "io.github.izakyl.folkways.vanilla.person.PersonBody", "io.github.izakyl.folkways.vanilla.person.ResidentEntity",
@@ -254,7 +254,7 @@ const TARGET = defineTask<Scene, { done: boolean }>({
   name: "folkways.combat.supplies.target", side: "server",
   source: javaTask({ imports: IMPORTS, body: `
 var args = Args.of(ctx); var level = ((MinecraftServer)ctx.server()).overworld();
-var target = EntityType.ZOMBIE.create(${combat.spawn}); target.setNoAi(true); target.setPersistenceRequired();
+var target = ${combat.entityTypes}.ZOMBIE.create(${combat.spawn}); target.setNoAi(true); target.setPersistenceRequired();
 // At midnight the passive target must remain visible to the guard across the firing range.
 target.setGlowingTag(true);
 target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(100); target.setHealth(100);

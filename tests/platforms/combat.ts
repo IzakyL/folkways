@@ -4,6 +4,7 @@ const modern = usesValueInput();
 const sdl = target().version === "26.4.1";
 
 export const combat = {
+  entityTypes: sdl ? "net.minecraft.world.entity.EntityTypes" : "net.minecraft.world.entity.EntityType",
   arrow: modern ? "net.minecraft.world.entity.projectile.arrow.AbstractArrow" : "net.minecraft.world.entity.projectile.AbstractArrow",
   zombie: modern ? "net.minecraft.world.entity.monster.zombie.Zombie" : "net.minecraft.world.entity.monster.Zombie",
   spawn: modern ? "level, net.minecraft.world.entity.EntitySpawnReason.COMMAND" : "level",

@@ -70,14 +70,10 @@ export const serverTick = isForge() ? {
 };
 
 export const golems = usesValueInput() ? {
-  createZombie: "EntityType.ZOMBIE.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND)",
-  move: "snapTo",
   attack: "zombie.doHurtTarget(level, golem)",
   // Modular Golems 26 returns an ItemStackTemplate when choosing a material.
   materialStack: ".create()",
 } : {
-  createZombie: "EntityType.ZOMBIE.create(level)",
-  move: "moveTo",
   attack: "zombie.doHurtTarget(golem)",
   materialStack: "",
 };

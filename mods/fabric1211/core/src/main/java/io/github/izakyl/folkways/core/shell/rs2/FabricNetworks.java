@@ -16,11 +16,14 @@ public final class FabricNetworks implements ModInitializer {
             return;
         }
         Rs2Integration.install();
-        PlatformModEvent.listen(Declaring.class, Rs2Integration::declare);
+        PlatformModEvent.listen(Declaring.class, event -> {
+            // Snapshot needs GridData's codec, which reads the API set up by Refined Storage's main entrypoint.
+            Rs2Bindings.install();
+            Rs2Integration.declare(event);
+        });
         PlatformModEvent.listen(Registering.class, Rs2NetworkService::register);
         PlatformModEvent.listen(Registering.class, NetworkPanel::register);
         NetworkPanel.install();
-        Rs2Bindings.install();
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             Tally.stopped(server);
             NetworkEvents.stopped(server);

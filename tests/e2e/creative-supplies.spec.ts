@@ -1,4 +1,5 @@
-import { rules } from "../platforms/game-rules";
+import { stackCount } from "../platforms/items";
+import { rules, setDay } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { player, screen, tick, world, type MinecraftServer } from "@izakyl/blockwright-minecraft";
@@ -40,7 +41,7 @@ for (const stage of twins()) test(stage.title("creative supplies: configure a re
     await world.command(server, rules.fixedTime);
     await world.command(server, rules.noMobSpawning);
     await world.command(server, "difficulty peaceful");
-    await world.command(server, "time set day");
+    await setDay(server);
     const source = { x: origin.x - 6, y: origin.y, z: origin.z + 5 };
     const table = { x: origin.x - 3, y: origin.y, z: origin.z + 5 };
     target = { x: origin.x + 6, y: origin.y, z: origin.z + 5 };
@@ -101,6 +102,6 @@ for (const stage of twins()) test(stage.title("creative supplies: configure a re
 async function countAt(server: MinecraftServer, at: Vec, item: string) {
   const box = await world.container(server, at, { nbt: true });
   expect(box.found).toBe(true);
-  return ((box.nbt as { Items: Array<{ id: string; count: number }> }).Items)
-    .filter(stack => stack.id === item).reduce((sum, stack) => sum + stack.count, 0);
+  return ((box.nbt as { Items: Array<{ id: string; count?: number; Count?: number }> }).Items)
+    .filter(stack => stack.id === item).reduce((sum, stack) => sum + stackCount(stack), 0);
 }

@@ -860,13 +860,16 @@ export async function countResidents(server: MinecraftServer): Promise<number> {
 }
 
 export async function isColonyMember(server: MinecraftServer, target: Vec, stage: Stage = GROUND): Promise<boolean> {
-  const tag = blockColonyPath();
-  if (await world.probe(server, `if data block ${commandPos(stage.at(target))} ${tag}`)) return true;
-  // Native points have no block entity to carry NBT. Read the actual public colony ledger.
-  return (await runColonyTask(server, POINT_MEMBERSHIP, { target: stage.at(target) })).member === true;
+  const at = stage.at(target);
+  const point = await runColonyTask(server, POINT_MEMBERSHIP, { target: at });
+  // A composter or stove can be a ledger point without a block entity. On 1.20.1
+  // asking for its NBT is an invalid command, even when the point is not claimed.
+  if (!point.hasBlockEntity) return point.member;
+  const marked = await world.probe(server, `if data block ${commandPos(at)} ${blockColonyPath()}`);
+  return marked || point.member;
 }
 
-const POINT_MEMBERSHIP = defineTask<{ target: Vec }, { member: boolean }>({
+const POINT_MEMBERSHIP = defineTask<{ target: Vec }, { member: boolean; hasBlockEntity: boolean }>({
   name: "folkways.shared.colony-point-membership",
   side: "server",
   source: javaTask({
@@ -874,10 +877,14 @@ const POINT_MEMBERSHIP = defineTask<{ target: Vec }, { member: boolean }>({
       "io.github.izakyl.folkways.core.colony.api.Colonies", "io.github.izakyl.folkways.core.colony.api.Claimed"],
     body: `var raw=(Map<?,?>)Args.of(ctx).value("target");
 var cell=new BlockPos(((Number)raw.get("x")).intValue(),((Number)raw.get("y")).intValue(),((Number)raw.get("z")).intValue());
-var at=WorldPos.of(ctx.server().overworld(),cell);
+var level=ctx.server().overworld();
+if (!level.isInWorldBounds(cell) || !level.hasChunkAt(cell)) {
+    throw new IllegalArgumentException("Cannot inspect colony membership outside the loaded world at " + cell);
+}
+var at=WorldPos.of(level,cell);
 boolean member=Colonies.all(ctx.server()).stream().flatMap(colony->colony.claimAt(at).stream())
   .anyMatch(holding->holding.what() instanceof Claimed.Point);
-return Map.of("member",member);`,
+return Map.of("member", member, "hasBlockEntity", level.getBlockState(cell).hasBlockEntity());`,
   }),
 });
 

@@ -17,7 +17,7 @@ configure(platformMods) { mod ->
     ext.modName = "folkways-${name}"
     ext.loaderName = "fabric"
     // These Minecraft classes have extra constructors or fields on Forge and NeoForge.
-    if (name in ["core", "vanilla"] || (modern && name == "airline")) {
+    if (name in ["core", "vanilla"] || (modern && name == "airline") || (!remap && name == "assistant")) {
         def namespace = remap ? (modern ? "named-modern" : "named") : "official"
         def access = rootProject.file("../loader/fabric/access/${namespace}")
         if (name == "core") sourceSets.main.resources.srcDir access

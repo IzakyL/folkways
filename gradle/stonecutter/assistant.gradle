@@ -41,13 +41,11 @@ if (project.name.startsWith("26.")) {
 
     // RenderFrame.Pre fires after extraction. Refresh both the shot and the normal frame.
     names["view.setup(minecraft.level, old, false, false, partial)"] = "view.update(frame.delta())"
-    def update = { delta ->
-        def args = project.name == "26.4.1" ? delta : delta + ", true"
-        "minecraft.gameRenderer.update(${args}); minecraft.gameRenderer.extract(${delta}, true);"
-    }
     def render = project.name == "26.4.1" ? "renderLevel()" : "renderLevel(delta)"
-    names["minecraft.gameRenderer.renderLevel(delta);"] = update("delta") + " minecraft.gameRenderer.${render};"
-    names["minecraft.options.setCameraType(cameraType);"] = "minecraft.options.setCameraType(cameraType); " + update("frame.delta()")
+    names["minecraft.gameRenderer.renderLevel(delta);"] =
+        "CaptureCamera.update(minecraft, delta); minecraft.gameRenderer.${render};"
+    names["minecraft.options.setCameraType(cameraType);"] =
+        "minecraft.options.setCameraType(cameraType); CaptureCamera.update(minecraft, frame.delta());"
 }
 if (project.name == "26.4.1") {
     names["receive.accept(Screenshot.takeScreenshot(minecraft.getMainRenderTarget()))"] =

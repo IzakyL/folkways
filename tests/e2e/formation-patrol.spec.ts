@@ -113,7 +113,7 @@ const SPAWN_ENEMY = defineTask<Squad & { x: number; y: number; z: number }, stri
   name: "folkways.formation-patrol.enemy", side: "server",
   source: javaTask({
     imports: [
-      "net.minecraft.server.MinecraftServer", "net.minecraft.world.entity.EntityType", "net.minecraft.world.entity.EquipmentSlot",
+      "net.minecraft.server.MinecraftServer", "net.minecraft.world.entity.EquipmentSlot",
       "net.minecraft.world.entity.ai.attributes.Attributes", "net.minecraft.world.item.ItemStack", "net.minecraft.world.item.Items",
       "io.github.izakyl.folkways.core.colony.api.Colonies", "io.github.izakyl.folkways.core.command.combat.group.UnitGroups",
     ],
@@ -123,7 +123,7 @@ var level = ((MinecraftServer)ctx.server()).overworld();
 var colony = Colonies.of(level.getServer(), UUID.fromString(args.string("colony"))).orElseThrow();
 var group = UnitGroups.of(colony).group(UUID.fromString(args.string("group"))).orElseThrow();
 if (group.patrolStop() != 1) throw new IllegalStateException("the patrol must be at its second stop before contact");
-var enemy = EntityType.ZOMBIE.create(${combat.spawn});
+var enemy = ${combat.entityTypes}.ZOMBIE.create(${combat.spawn});
 enemy.setNoAi(true); enemy.setPersistenceRequired();
 enemy.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.CARVED_PUMPKIN));
 // Extra fixture health leaves time to observe the first hit before four real melee weapons defeat it.

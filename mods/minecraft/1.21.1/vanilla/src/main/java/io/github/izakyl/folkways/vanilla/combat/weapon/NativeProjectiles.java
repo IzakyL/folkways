@@ -32,7 +32,13 @@ public final class NativeProjectiles {
     }
 
     static void release(ItemStack weapon, Mob body, int elapsed) {
-        weapon.releaseUsing(body.level(), body, weapon.getUseDuration(body) - elapsed);
+        int remaining = weapon.getUseDuration(body) - elapsed;
+        // The attack clock can reach full charge before the mob's final use tick. Newer crossbows
+        // load on that tick, while 1.21.1 still loads on release.
+        if (!CrossbowItem.isCharged(weapon)) {
+            weapon.onUseTick(body.level(), body, remaining);
+        }
+        weapon.releaseUsing(body.level(), body, remaining);
     }
 
     static boolean firework(ItemStack weapon) {

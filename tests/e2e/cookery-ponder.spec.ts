@@ -9,6 +9,7 @@ import { actsForColony, waitForGroundedPlayer } from "../shared/colony/colony-fo
 import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { REPO_ROOT, tracePath } from "../shared/harness/out-paths";
 import { markSeeded, seededServer } from "../shared/harness/mod-settings";
+import { isForge } from "../shared/harness/platform";
 import { BUDGET } from "../shared/harness/budgets";
 import { frames, safeScreen, screenName } from "../shared/harness/bw-helpers";
 import { newRunId } from "../shared/harness/run-id";
@@ -200,17 +201,22 @@ for (const locale of LOCALES) for (const installation of INSTALLATIONS) test("co
     await world.command(server, "item replace entity " + name + " weapon.mainhand with folkways_core:colony_book");
     await tick.sprint(server, 5);
     await world.command(server, "gamemode survival " + name);
-    const openBook = async () => {
+    const openBook = async (first = false) => {
       await screen.dismiss(client);
       evidence.serverBooks ??= []; evidence.serverBooks.push(await server.run(READ_BOOK));
-      const use = await player.useItem(client);
+      // Forge reserves an unbound air click for quick founding. Use the ground to open the charter.
+      const use = first && isForge()
+        ? await player.useBlock(client, {
+          x: Math.floor(grounded.pos.x), y: Math.floor(grounded.pos.y) - 1, z: Math.floor(grounded.pos.z),
+        }, { face: "up" })
+        : await player.useItem(client);
       evidence.bookUses ??= []; evidence.bookUses.push(use);
       await tick.sprint(server, 3); await frames(client, 4);
       evidence.serverBooks.push(await server.run(READ_BOOK));
       await screen.waitFor(client, "PanelScreenView", { timeoutMs: 10_000 });
       return safeScreen(client);
     };
-    await openBook();
+    await openBook(true);
     await clickElement(client, { id: "folkways.colony.create" });
     await tick.sprint(server, 10);
     expect(await actsForColony(server, name)).toBe(true);

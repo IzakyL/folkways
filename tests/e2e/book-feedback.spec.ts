@@ -1,4 +1,4 @@
-import { rules } from "../platforms/game-rules";
+import { rules, setDay } from "../platforms/game-rules";
 import { earlyKitchen } from "../platforms/cookery";
 import { stackNbt } from "../platforms/items";
 import { expect, test } from "@playwright/test";
@@ -50,7 +50,7 @@ for (const stage of twins()) test(stage.title("book feedback: bounded stock sear
     const origin = { x: Math.round(grounded.pos.x) + 4, y: Math.round(grounded.pos.y), z: Math.round(grounded.pos.z) + 4 };
     await stage.lay(server, foundingBox(origin));
     const founded = await foundColonyFast(server, client, name, { origin, residentCount: 0, stage });
-    await world.command(server, rules.fixedTime); await world.command(server, "time set day");
+    await world.command(server, rules.fixedTime); await setDay(server);
     const boxes: Vec[] = Array.from({ length: 3 }, (_, i) => ({ x: origin.x + 3 + i, y: origin.y, z: origin.z + 6 }));
     for (let box = 0; box < boxes.length; box++) {
       const items = FIXTURE.slice(box * 27, box * 27 + 27).map((id, slot) => `{Slot:${slot}b,${stackNbt(id, id.endsWith(":diamond") ? 13 : 7)}}`);

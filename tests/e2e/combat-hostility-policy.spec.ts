@@ -25,7 +25,6 @@ type TagState = { probe: boolean; silverfish: boolean; spiderIgnored: boolean };
 
 const IMPORTS = [
   "net.minecraft.server.MinecraftServer",
-  "net.minecraft.world.entity.EntityType",
   "net.minecraft.world.entity.Mob",
   "net.minecraft.world.entity.EquipmentSlot",
   combat.arrow,
@@ -257,14 +256,15 @@ const READ_TAGS = defineTask<void, TagState>({
       "io.github.izakyl.folkways.core.base.PlatformIds",
       "net.minecraft.core.registries.Registries",
       "net.minecraft.tags.TagKey",
-      "net.minecraft.world.entity.EntityType",
     ],
     body: `
 var probe = TagKey.create(Registries.ENTITY_TYPE, PlatformIds.of("folkways_vanilla", "policy_probe"));
 var residentEnemies = TagKey.create(Registries.ENTITY_TYPE, PlatformIds.of("folkways_vanilla", "resident_enemies"));
 var ignored = TagKey.create(Registries.ENTITY_TYPE, PlatformIds.of("folkways_vanilla", "ignored_resident_enemies"));
-return Map.of("probe", EntityType.BAT.is(probe), "silverfish", EntityType.SILVERFISH.is(residentEnemies),
-  "spiderIgnored", EntityType.SPIDER.is(ignored));
+return Map.of(
+  "probe", ${combat.entityTypes}.BAT.builtInRegistryHolder().is(probe),
+  "silverfish", ${combat.entityTypes}.SILVERFISH.builtInRegistryHolder().is(residentEnemies),
+  "spiderIgnored", ${combat.entityTypes}.SPIDER.builtInRegistryHolder().is(ignored));
 `,
   }),
 });
@@ -286,11 +286,11 @@ resident.${combat.move}(x + (byDefault ? 12.5 : 10.5), y, z + .5);
 level.addFreshEntity(resident);
 colony.hold(PersonContent.ID, Claimed.Entity.of(resident)).orElseThrow();
 Mob monster = switch (kind) {
-  case "zombie", "flee" -> EntityType.ZOMBIE.create(${combat.spawn});
-  case "skeleton" -> EntityType.SKELETON.create(${combat.spawn});
-  case "spider" -> EntityType.SPIDER.create(${combat.spawn});
-  case "silverfish" -> EntityType.SILVERFISH.create(${combat.spawn});
-  case "creeper" -> EntityType.CREEPER.create(${combat.spawn});
+  case "zombie", "flee" -> ${combat.entityTypes}.ZOMBIE.create(${combat.spawn});
+  case "skeleton" -> ${combat.entityTypes}.SKELETON.create(${combat.spawn});
+  case "spider" -> ${combat.entityTypes}.SPIDER.create(${combat.spawn});
+  case "silverfish" -> ${combat.entityTypes}.SILVERFISH.create(${combat.spawn});
+  case "creeper" -> ${combat.entityTypes}.CREEPER.create(${combat.spawn});
   default -> throw new IllegalArgumentException("unknown hostility fixture: " + kind);
 };
 monster.${combat.move}(x + 2.5, y, z + .5);

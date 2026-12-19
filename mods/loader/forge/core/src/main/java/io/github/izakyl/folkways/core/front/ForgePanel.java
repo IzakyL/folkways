@@ -3,7 +3,10 @@ package io.github.izakyl.folkways.core.front;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.colony.api.ForgeSites;
 import io.github.izakyl.folkways.core.colony.api.Settlements;
+import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
 import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
+import io.github.izakyl.folkways.core.front.engine.authority.ColonyAuthority;
+import io.github.izakyl.folkways.core.front.engine.net.FolkwaysUiNetworkEvents;
 import io.github.izakyl.folkways.core.front.ui.UiRegistrations;
 import io.github.izakyl.folkways.core.front.ui.screen.ColonyShell;
 import io.github.izakyl.folkways.core.front.ui.screen.PageKinds;
@@ -17,6 +20,7 @@ import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiPredicate;
@@ -56,6 +60,17 @@ public final class ForgePanel {
     private static final List<BiPredicate<Level, BlockPos>> USE_TARGETS = new CopyOnWriteArrayList<>();
 
     private ForgePanel() {
+    }
+
+    // Panel-founded colonies have no settlement radius. Route their marks through the shared claim system.
+    public static boolean markChosenColony(ServerPlayer player, BlockPos pos) {
+        var chosen = CurrentColony.of(player);
+        if (chosen.isEmpty() || !chosen.get().kept(ForgeSites.SITES).isEmpty()) {
+            return false;
+        }
+        ColonyAuthority.forColony(player, chosen.get().id(), Optional.of(pos))
+            .ifPresent(authority -> FolkwaysUiNetworkEvents.toggleColonyMember(player, authority));
+        return true;
     }
 
     public static void install(IEventBus bus) {

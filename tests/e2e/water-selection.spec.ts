@@ -29,6 +29,28 @@ return Map.of("marked",true,"drafting",drafting,"sneaking",sneaking,"min",Map.of
 ` }),
 });
 
+// Each click moves the player to another rim. The box tool samples a tinted ground grid about
+// that player every half second, so its previous grid must not be compared with the new one.
+const FIELD = defineTask<void, { reply: number; centred: boolean }>({
+  name: "folkways.water-selection.field", side: "client",
+  source: javaTask({
+    imports: [
+      "io.github.izakyl.folkways.core.front.client.ColonyLookState",
+      "io.github.izakyl.folkways.core.front.engine.net.LookAtSnapshotPacket",
+    ],
+    body: `
+var latest = ColonyLookState.class.getDeclaredField("latest");
+var reply = ColonyLookState.class.getDeclaredField("lastReplyMs");
+latest.setAccessible(true);
+reply.setAccessible(true);
+var snapshot = (LookAtSnapshotPacket) latest.get(null);
+var player = net.minecraft.client.Minecraft.getInstance().player.blockPosition();
+return Map.of("reply", reply.getLong(null), "centred", snapshot != null && (snapshot.field().isEmpty()
+    || snapshot.field().stream().anyMatch(sample -> sample.at().equals(player))));
+`,
+  }),
+});
+
 for (const stage of twins()) test(stage.title("water selection: the actual marked outline remains visible above and below the surface"), async ({}, testInfo) => {
   test.setTimeout(BUDGET.slow); ensureOut("e2e");
   const runId = newRunId(); let pair: E2EPair | undefined;
@@ -97,6 +119,11 @@ for (const stage of twins()) test(stage.title("water selection: the actual marke
       const camera = { position: view.eye, ...cameraLookingAt(view.eye, target), fov: 70 };
       const capture = async (suffix: string) => media.screenshot(client, { camera, maxWidth: 1280,
         path: outAbs("e2e", "shots", stage.name(`water-selection-${runId}-${view.name}-${suffix}.png`)) });
+      const before = await client.run(FIELD);
+      await expect.poll(async () => {
+        const field = await client.run(FIELD);
+        return field.reply > before.reply && field.centred;
+      }, { message: "the ground tint has refreshed at the final rim before comparing pixels" }).toBe(true);
       const active = await capture("marked");
       await input.key(client, { keybind: "key.sneak", action: "press" });
       try {

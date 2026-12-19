@@ -248,7 +248,7 @@ public final class LivingContent {
             }
         }));
         registering.enrollment(ID, new Enrollment(
-            List.of(new Delegation(BED, new Shape.Block(Housing::isBed, Housing::sleepingCell),
+            List.of(new Delegation(BED, Housing.bedShape(),
                 PlatformIds.vanilla("red_bed")).in(Category.LIVING),
                 new Delegation(DINING, new Shape.Volume(4096), new Schema(List.of(DINING_FOOD, DINING_SERVINGS, DINING_DRINK)),
                     PlatformIds.vanilla("cake"), () -> DiningTables.anyTable() ? Optional.empty()

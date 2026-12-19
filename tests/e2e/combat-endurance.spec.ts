@@ -171,7 +171,7 @@ const IMPORTS = [
   "java.util.UUID", "java.util.Set", "java.util.LinkedHashMap", "java.util.Map", "java.util.List",
   "net.minecraft.server.MinecraftServer", "net.minecraft.server.level.ServerLevel", "net.minecraft.core.BlockPos",
   "net.minecraft.core.registries.BuiltInRegistries",
-  "net.minecraft.world.entity.EntityType", "net.minecraft.world.entity.Mob",
+  "net.minecraft.world.entity.Mob",
   "net.minecraft.world.entity.ai.attributes.Attributes", "net.minecraft.world.item.ItemStack", "net.minecraft.world.item.Items",
   "net.minecraft.world.phys.Vec3",
   "io.github.izakyl.folkways.core.colony.api.Colonies", "io.github.izakyl.folkways.core.colony.api.Claimed",
@@ -233,7 +233,7 @@ var order = commands.current(resident.id()).orElseGet(() ->
   commands.guard(resident, WorldSpaces.at(resident), new Vec3(1, 0, 0)));
 if (order.mode() != ResidentCommands.Mode.GUARD) throw new IllegalStateException("existing resident order is not GUARD");
 var home = WorldSpaces.world(level, order.destination()).orElseThrow();
-Mob enemy = EntityType.ZOMBIE.create(${combat.spawn});
+Mob enemy = ${combat.entityTypes}.ZOMBIE.create(${combat.spawn});
 enemy.setNoAi(true);
 // Keep the nighttime target visible under the light-dependent sight rules.
 enemy.setGlowingTag(true);

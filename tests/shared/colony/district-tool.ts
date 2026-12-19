@@ -1,5 +1,5 @@
 import { java } from "../../platforms/java";
-import { usesValueInput } from "../harness/platform";
+import { target, usesValueInput } from "../harness/platform";
 import { defineTask, input, javaTask, screen, type MinecraftClient } from "@izakyl/blockwright-minecraft";
 import { frames } from "../harness/bw-helpers";
 import type { Vec } from "./colony-founding";
@@ -34,7 +34,7 @@ export const DISTRICT_PROJECT = defineTask<{ points: number[] },
     imports: ["net.minecraft.client.Minecraft", "net.minecraft.world.phys.Vec3"],
     body: `
 var minecraft = Minecraft.getInstance();
-var camera = minecraft.gameRenderer.getMainCamera();
+var camera = minecraft.gameRenderer.${target().version === "26.4.1" ? "mainCamera" : "getMainCamera"}();
 var window = minecraft.getWindow();
 double half = Math.tan(Math.toRadians(minecraft.options.fov().get()) / 2.0D);
 double wide = half * window.getScreenWidth() / window.getScreenHeight();

@@ -1,3 +1,4 @@
+import { combat } from "../platforms/combat";
 import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick, world } from "@izakyl/blockwright-minecraft";
@@ -101,7 +102,7 @@ test("real Modular Golems retain humanoid and barehanded combat, and recover nat
 });
 
 const IMPORTS = [
-  "net.minecraft.server.MinecraftServer", "net.minecraft.world.entity.Mob", "net.minecraft.world.entity.EntityType",
+  "net.minecraft.server.MinecraftServer", "net.minecraft.world.entity.Mob",
   "net.minecraft.world.entity.ai.attributes.Attributes", "net.minecraft.world.item.ItemStack", "net.minecraft.world.item.Items",
   "io.github.izakyl.folkways.core.resident.api.Bodies", "io.github.izakyl.folkways.core.colony.api.Colonies",
   "io.github.izakyl.folkways.core.front.engine.colony.ColonyGround", "io.github.izakyl.folkways.core.front.engine.colony.Endorsements",
@@ -115,8 +116,8 @@ var level = ((MinecraftServer)ctx.server()).overworld();
 var golem = (Mob)level.getEntity(UUID.fromString(args.string("golem")));
 var body = Bodies.of(golem).orElseThrow();
 body.pack().getItem(0).setDamageValue(5);
-var zombie = ${golems.createZombie};
-zombie.${golems.move}(golem.getX() + 3, golem.getY(), golem.getZ());
+var zombie = ${combat.entityTypes}.ZOMBIE.create(${combat.spawn});
+zombie.${combat.move}(golem.getX() + 3, golem.getY(), golem.getZ());
 zombie.setNoAi(true); zombie.setPersistenceRequired();
 zombie.getAttribute(Attributes.MAX_HEALTH).setBaseValue(1024);
 zombie.setHealth(1024);

@@ -5,6 +5,7 @@ import { defineTask, javaTask, type MinecraftServer, type TaskTemplate } from "@
 
 const IMPORTS = [
   "io.github.izakyl.folkways.core.colony.api.Colony",
+  "io.github.izakyl.folkways.core.colony.api.Claimed",
   "io.github.izakyl.folkways.core.front.engine.colony.ColonyGround",
   "io.github.izakyl.folkways.core.front.engine.colony.Endorsements",
   "io.github.izakyl.folkways.core.front.engine.colony.MemberToggle",
@@ -147,6 +148,11 @@ return Sync.stamp(out);
     members: `
 private static boolean ours(java.lang.reflect.Method owner, ServerLevel level, BlockPos at, UUID colonyId)
         throws ReflectiveOperationException {
+    if (!level.getBlockState(at).hasBlockEntity()) {
+        return ColonyGround.ofBlock(level, at).filter(colony -> colony.id().equals(colonyId))
+            .flatMap(colony -> ColonyGround.heldAt(level, colony, at))
+            .filter(claim -> claim.what() instanceof Claimed.Point).isPresent();
+    }
     BlockEntity blockEntity = level.getBlockEntity(at);
     return blockEntity != null && Optional.of(colonyId).equals(owner.invoke(null, blockEntity));
 }
