@@ -77,29 +77,33 @@ def verifySources = tasks.register("checkModuleSources") {
     if (mapped) dependsOn rootProject.prepareMappedSources
     doLast {
         def overrides = project.ext.has("platformOverrides") ? project.platformOverrides as Set : [] as Set
-        def duplicates = [] as Set
-        def selected = [:]
-        roots.each { root ->
-            def original = root.toPath().startsWith(base.toPath())
-                ? new File(mods, base.toPath().relativize(root.toPath()).toString()) : root
-            fileTree(new File(original, "main/java")).matching { include "**/*.java" }.visit { entry ->
-                if (!entry.directory) {
-                    if (selected.containsKey(entry.path)) duplicates.add(entry.path)
-                    selected[entry.path] = new File(root, "main/java/${entry.path}")
+        def verifyInputs = { sourceSet, compiler, allowed ->
+            def duplicates = [] as Set
+            def selected = [:]
+            roots.each { root ->
+                def original = root.toPath().startsWith(base.toPath())
+                    ? new File(mods, base.toPath().relativize(root.toPath()).toString()) : root
+                fileTree(new File(original, "${sourceSet}/java")).matching { include "**/*.java" }.visit { entry ->
+                    if (!entry.directory) {
+                        if (selected.containsKey(entry.path)) duplicates.add(entry.path)
+                        selected[entry.path] = new File(root, "${sourceSet}/java/${entry.path}")
+                    }
                 }
             }
+            if (duplicates != allowed) {
+                throw new GradleException("${project.path} ${sourceSet} overrides do not match overlapping sources. " +
+                    "Undeclared ${duplicates - allowed}, unused ${allowed - duplicates}")
+            }
+            def expected = selected.values() as Set
+            def actual = tasks.named(compiler).get().source.files
+            if (actual != expected) {
+                throw new GradleException("${project.path} ${sourceSet} source mismatch. " +
+                    "Missing ${(expected - actual).take(5)}, unexpected ${(actual - expected).take(5)}")
+            }
+            logger.lifecycle("${project.path} selects ${actual.size()} ${sourceSet} Java sources with ${allowed.size()} replacements")
         }
-        if (duplicates != overrides) {
-            throw new GradleException("${project.path} overrides do not match overlapping sources. " +
-                "Undeclared ${duplicates - overrides}, unused ${overrides - duplicates}")
-        }
-        def expected = selected.values() as Set
-        def actual = tasks.named("compileJava").get().source.files
-        if (actual != expected) {
-            throw new GradleException("${project.path} source mismatch. " +
-                "Missing ${(expected - actual).take(5)}, unexpected ${(actual - expected).take(5)}")
-        }
-        logger.lifecycle("${project.path} compiles ${actual.size()} Java sources with ${overrides.size()} replacements")
+        verifyInputs("main", "compileJava", overrides)
+        verifyInputs("test", "compileTestJava", [] as Set)
     }
 }
 tasks.named("compileJava") { dependsOn verifySources }
