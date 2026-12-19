@@ -55,6 +55,10 @@ if (modern) {
         ".serverLevel()": ".level()",
         "player.getServer()": "player.level().getServer()",
         "serverPlayer.getServer()": "serverPlayer.level().getServer()",
+        "level.getRecipeManager()": "level.recipeAccess()",
+        "who.get().getId()": "who.get().id()",
+        "level.random": "level.getRandom()",
+        "server.overworld().random": "server.overworld().getRandom()",
         ".getMinBuildHeight()": ".getMinY()",
         ".getMaxBuildHeight()": ".getMaxY() + 1",
         "net.minecraft.world.item.Equipable": "net.minecraft.world.item.equipment.Equippable",
@@ -113,6 +117,7 @@ if (modern) {
         expressions["PayloadTypeRegistry.playS2C()"] = "PayloadTypeRegistry.clientboundPlay()"
         expressions["graphics.drawString("] = "graphics.text("
         expressions["graphics.renderItem("] = "graphics.item("
+        expressions["chunk(level, pos.x, pos.z, loaded)"] = "chunk(level, pos.x(), pos.z(), loaded)"
         expressions["ChunkPos.asLong("] = "ChunkPos.pack("
         expressions["LightTexture.FULL_BRIGHT"] = "LightCoordsUtil.FULL_BRIGHT"
     }
@@ -136,7 +141,7 @@ if (modern) {
         (/import net\.minecraft\.world\.InteractionResult;\s+import net\.minecraft\.world\.InteractionResultHolder;/):
             "import net.minecraft.world.InteractionResult;",
         (/InteractionResultHolder<ItemStack> use\(/): "InteractionResult use(",
-        (/InteractionResult(?:Holder)?\.sidedSuccess\((?:stack, )?level\.isClientSide\)/):
+        (/InteractionResult(?:Holder)?\.sidedSuccess\((?:stack, )?level\.isClientSide(?:\(\))?\)/):
             "level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME",
         (/\.putUUID\(([^,;\n]+),/): '.store($1, net.minecraft.core.UUIDUtil.CODEC,',
         (/\.getUUID\(([\w".]+(?:\(\)[.\w]*)*)\)/): '.read($1, net.minecraft.core.UUIDUtil.CODEC).orElseThrow()',
@@ -145,9 +150,16 @@ if (modern) {
             '.getList($1).filter(nbtList -> nbtList.stream().allMatch(nbtEntry -> nbtEntry.getId() == $2)).orElseGet(net.minecraft.nbt.ListTag::new)',
         (/\.getList\((0|index)\)/): '.getListOrEmpty($1)'
     ]
+    // Typed array getters now return Optional. Legacy absent keys yielded empty arrays.
+    ["Byte", "Int", "Long"].each { kind ->
+        migrations[/\.get${kind}Array\((${key}|name)\)/] =
+            ".get${kind}Array(" + '$1).orElseGet(() -> new ' + kind.toLowerCase(Locale.ROOT) + '[0])'
+    }
+    migrations[/\.isClientSide\b(?!\s*\()/] = '.isClientSide()'
     migrations[/(?<![\w.])(?:Screen\.)?(has(?:Control|Shift|Alt)Down\(\))/] =
         'net.minecraft.client.Minecraft.getInstance().$1'
     if (minecraft26) {
+        migrations[/\bchunk(\.getPos\(\))?\.([xz])\b(?!\()/] = 'chunk$1.$2()'
         migrations[/\.displayClientMessage\(([^;{}]+?),\s*true\)/] = '.sendOverlayMessage($1)'
         migrations[/\.displayClientMessage\(([^;{}]+?),\s*false\)/] = '.sendSystemMessage($1)'
     }
