@@ -1,16 +1,20 @@
-import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
-import { defineTask, javaTask, launchPair, minecraft, tick } from "./blockwright.mjs";
+import { expect, test } from "@playwright/test";
+import { defineTask, javaTask, tick } from "@izakyl/blockwright-minecraft";
+import { launchPair } from "../shared/harness/pair";
+import { newRunId } from "../shared/harness/run-id";
+import { java } from "../platforms/java";
+
+type Replies = { talk: string; result: string; copied: number };
 
 // Exercise the real play channels on a disposable pair without opening a provider profile.
-const start = defineTask({
-  name: "folkways.forge.conversations.start",
+const start = defineTask<void, boolean>({
+  name: "folkways.conversations.start",
   side: "client",
   source: javaTask({
     imports: [
       "io.github.izakyl.folkways.assistant.net.ToolNetwork",
       "io.github.izakyl.folkways.assistant.net.ToolRequest",
-      "io.github.izakyl.folkways.core.forge.net.PacketDistributor",
+      java.packetDistributor,
       "io.github.izakyl.folkways.talk.TalkNetwork",
       "net.minecraft.client.Minecraft",
     ],
@@ -34,12 +38,12 @@ return true;
   }),
 });
 
-const speak = defineTask({
-  name: "folkways.forge.conversations.speak",
+const speak = defineTask<void, boolean>({
+  name: "folkways.conversations.speak",
   side: "server",
   source: javaTask({
     imports: [
-      "io.github.izakyl.folkways.core.forge.net.PacketDistributor",
+      java.packetDistributor,
       "io.github.izakyl.folkways.talk.TalkPacket",
       "io.github.izakyl.folkways.talk.Topics",
     ],
@@ -54,8 +58,8 @@ return true;
   }),
 });
 
-const inspect = defineTask({
-  name: "folkways.forge.conversations.inspect",
+const inspect = defineTask<void, Replies>({
+  name: "folkways.conversations.inspect",
   side: "client",
   source: javaTask({
     imports: ["net.minecraft.client.Minecraft"],
@@ -73,31 +77,33 @@ return java.util.Map.of("talk", state.getString("talk_reply"),
   }),
 });
 
-const agentMod = process.env.FORGE_AGENT;
-const id = randomUUID();
-const pair = await launchPair({
-  config: "blockwright-forge.toml",
-  loader: "forge",
-  server: { agentMod, instance: `conversation-server-${id}` },
-  client: { agentMod, instance: `conversation-client-${id}` },
-});
-try {
-  const { server, client } = minecraft(pair);
-  await client.settle({ barrier: true });
-  await client.run(start);
-  await server.run(speak);
-  let state;
-  for (let attempt = 0; attempt < 40; attempt++) {
-    await tick.sprint(server, 2);
+test("Talk and Assistant play packets deliver a greeting and a large script reply", async ({}, testInfo) => {
+  const run = newRunId();
+  const pair = await launchPair({
+    config: "blockwright.toml#conversations",
+    server: { instance: `conversations-server-${run}` },
+    client: { instance: `conversations-client-${run}` },
+  });
+  try {
+    const { server, client } = pair;
     await client.settle({ barrier: true });
-    state = await client.run(inspect);
-    if (state.result && state.talk) break;
+    await client.run(start);
+    await server.run(speak);
+    let replies: Replies;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      await tick.sprint(server, 2);
+      await client.settle({ barrier: true });
+      replies = await client.run(inspect);
+      if (replies.result && replies.talk) break;
+    }
+    expect(replies.talk).toBe("greeting");
+    expect(replies.result, "No script response").toBeTruthy();
+    expect(JSON.parse(replies.result).result, replies.result).toBe(70000);
+    expect(replies.copied).toBe(70000);
+  } catch (error) {
+    pair.failing(error);
+    throw error;
+  } finally {
+    await pair.teardown(testInfo);
   }
-  assert.equal(state.talk, "greeting");
-  assert.ok(state.result, "No script response");
-  assert.equal(JSON.parse(state.result).result, 70000, state.result);
-  assert.equal(state.copied, 70000);
-  console.log("Talk and Assistant play packets and fragmented script results passed");
-} finally {
-  await pair.close();
-}
+});
