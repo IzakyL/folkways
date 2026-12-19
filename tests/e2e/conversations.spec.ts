@@ -13,6 +13,7 @@ const start = defineTask<void, boolean>({
   source: javaTask({
     imports: [
       "io.github.izakyl.folkways.core.world.api.PersistentTags",
+      "com.google.gson.JsonObject",
       "io.github.izakyl.folkways.assistant.net.ToolNetwork",
       "io.github.izakyl.folkways.assistant.net.ToolRequest",
       java.packets,
@@ -29,7 +30,7 @@ ToolNetwork.receivers(response -> {
     }
 }, read -> {});
 TalkNetwork.receiver(packet -> state.putString("talk_reply", packet.interaction()));
-var view = new com.google.gson.JsonObject();
+var view = new JsonObject();
 view.addProperty("payload", "x".repeat(70000));
 var script = "set('client/scratch/copied', get('client/view')['payload'])\\n"
     + "result = len(get('client/scratch/copied'))";
@@ -63,13 +64,13 @@ const inspect = defineTask<void, Replies>({
   name: "folkways.conversations.inspect",
   side: "client",
   source: javaTask({
-    imports: ["net.minecraft.client.Minecraft", "io.github.izakyl.folkways.core.world.api.PersistentTags"],
+    imports: ["com.google.gson.JsonParser", "net.minecraft.client.Minecraft", "io.github.izakyl.folkways.core.world.api.PersistentTags"],
     body: `
 var state = PersistentTags.get(((Minecraft) ctx.client()).player);
 var scratch = state.${java.tagString("assistant_scratch")};
 var copied = 0;
 if (!scratch.isEmpty() && !scratch.equals("null")) {
-    var object = com.google.gson.JsonParser.parseString(scratch).getAsJsonObject();
+    var object = JsonParser.parseString(scratch).getAsJsonObject();
     if (object.has("copied")) copied = object.get("copied").getAsString().length();
 }
 return java.util.Map.of("talk", state.${java.tagString("talk_reply")},

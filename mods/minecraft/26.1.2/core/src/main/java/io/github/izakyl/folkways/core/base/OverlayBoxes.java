@@ -14,12 +14,28 @@ public final class OverlayBoxes {
         0, 2, 3, 1,   4, 5, 7, 6
     };
 
+    /** Optional render-thread observer for tools capturing the custom geometry outside vanilla's shape renderer. */
+    @FunctionalInterface
+    public interface Observer {
+        void draw(boolean filled, PoseStack stack, double x0, double y0, double z0, double x1, double y1, double z1,
+                  float red, float green, float blue, float alpha);
+    }
+
+    private static Observer observer;
+
+    public static void observe(Observer next) {
+        observer = next;
+    }
+
     private OverlayBoxes() {
     }
 
     public static void fill(PoseStack stack, VertexConsumer vertices, double x0, double y0, double z0,
                             double x1, double y1, double z1, float red, float green, float blue, float alpha) {
         int color = ARGB.colorFromFloat(alpha, red, green, blue);
+        if (observer != null) {
+            observer.draw(true, stack, x0, y0, z0, x1, y1, z1, red, green, blue, alpha);
+        }
         for (int corner : FACES) {
             vertices.addVertex(stack.last(),
                 (float) ((corner & 1) == 0 ? x0 : x1),
@@ -31,6 +47,10 @@ public final class OverlayBoxes {
     public static void outline(PoseStack stack, VertexConsumer vertices, AABB box,
                                float red, float green, float blue, float alpha) {
         int color = ARGB.colorFromFloat(alpha, red, green, blue);
+        if (observer != null) {
+            observer.draw(false, stack, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ,
+                red, green, blue, alpha);
+        }
         // Emit the positive edges from each corner exactly once.
         for (int corner = 0; corner < 8; corner++) {
             float x = (float) ((corner & 1) == 0 ? box.minX : box.maxX);

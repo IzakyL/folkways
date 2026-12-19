@@ -6,13 +6,18 @@ def load = '''folkways$upgrade(net.minecraft.world.level.storage.ValueInput inpu
 def save = '''(net.minecraft.world.level.storage.ValueOutput output, CallbackInfo callback) {
         if (!(output instanceof net.minecraft.world.level.storage.TagValueOutput saved)) return;
         CompoundTag raw = saved.buildResult();'''
+// Modern block entities also have registry-provider overloads. Only the ValueOutput
+// methods receive the live tag used by both the wrappers and direct world saves.
+def output = "(Lnet/minecraft/world/level/storage/ValueOutput;)V"
 def hooks = [
+    '{"saveWithoutMetadata", "saveCustomOnly"}': "{\"saveWithoutMetadata${output}\", \"saveCustomOnly${output}\"}",
+    'folkways$stamp(HolderLookup.Provider registries, CallbackInfoReturnable<CompoundTag> callback) {':
+        'folkways$stamp' + save,
     'folkways$upgrade(CompoundTag raw, CallbackInfo callback) {': load,
     'folkways$upgrade(CompoundTag raw, HolderLookup.Provider registries, CallbackInfo callback) {': load,
     'folkways$saveBody(CompoundTag raw, CallbackInfoReturnable<CompoundTag> callback) {': 'folkways$saveBody' + save,
     'folkways$stamp(CompoundTag raw, CallbackInfoReturnable<CompoundTag> callback) {': 'folkways$stamp' + save,
-    'RawUpgrades.stamp(callback.getReturnValue(),\n            RawUpgrades.ownId(BuiltInRegistries.ENTITY_TYPE':
-        'RawUpgrades.stamp(raw,\n            RawUpgrades.ownId(BuiltInRegistries.ENTITY_TYPE'
+    'RawUpgrades.stamp(callback.getReturnValue(),': 'RawUpgrades.stamp(raw,'
 ]
 hooks.each { original, mapped ->
     stonecutter.replacements.regex(true) { rule ->

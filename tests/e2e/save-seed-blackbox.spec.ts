@@ -118,11 +118,11 @@ test("the mod reads back every section of a colony save the test writes", async 
     expect(await zoneCountSettingAt(server, registry, "target", 1)).toBe(6);
 
     const orders = await serviceOf(server, registry, "folkways_vanilla:orders");
-    expect(orders, "orders should read back with their positions").toContain("BlockPos{x=4, y=64, z=5}");
+    expect(orders, "orders should read back with their positions").toContain("minecraft:overworld@4, 64, 5");
     expect(orders).toContain("minecraft:bread");
 
     const living = await serviceOf(server, registry, "folkways_vanilla:living");
-    expect(living, "bed claims should read back").toContain("BlockPos{x=6, y=64, z=6}");
+    expect(living, "bed claims should read back").toContain("minecraft:overworld@6, 64, 6");
     expect(living).toContain(RESIDENTS[0]);
 
     const build = await serviceOf(server, registry, "folkways_core:build");

@@ -9,6 +9,7 @@ public final class FabricStorage {
 
     public static void install() {
         install("accessories");
+        install("colossalchests");
         install("functionalstorage");
         install("fxntstorage_refabricated");
         install("toms_storage");

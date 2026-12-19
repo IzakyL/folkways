@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { camera, input, screen, tick } from "@izakyl/blockwright-minecraft";
+import { camera, defineTask, input, javaTask, screen, tick } from "@izakyl/blockwright-minecraft";
 import { commandPos, createColonyViaBook, tryCommand, waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import {
   boxSelection,
@@ -30,6 +30,28 @@ const KEY_BACKSPACE = 259;
 const PATH_KIND = "Patrol route";
 const INSPECTOR = "folkways.inspector.confirm";
 const DOCK = "folkways.window.folkways_dock";
+
+// Opening the inspector moves the camera pivot to the last corner. Aim again in the new view.
+const TOP_FACE = defineTask<void, { x: number; y: number }>({
+  name: "folkways.overhead.box-top", side: "client",
+  source: javaTask({
+    imports: [
+      "io.github.izakyl.folkways.core.front.client.Overhead",
+      "io.github.izakyl.folkways.core.front.client.ZoneSelection",
+      "io.github.izakyl.folkways.core.world.api.WorldSpaces",
+      "net.minecraft.world.phys.Vec3",
+    ],
+    body: `
+var mc = net.minecraft.client.Minecraft.getInstance();
+var site = ZoneSelection.marked().orElseThrow().site();
+var top = WorldSpaces.containing(mc.level, site)
+    .map(frame -> frame.toWorld(Vec3.atBottomCenterOf(frame.local(site)).add(0, 1, 0), 1.0F))
+    .orElseGet(() -> Vec3.atBottomCenterOf(site).add(0, 1, 0));
+var pixel = Overhead.projection(mc).point(top).orElseThrow();
+return Map.of("x", pixel.x(), "y", pixel.y());
+`,
+  }),
+});
 
 for (const stage of twins()) test(stage.title("view from above: the book's box gesture worked with the mouse from a camera off the player"), async ({}, testInfo) => {
   test.setTimeout(BUDGET.quick);
@@ -102,15 +124,17 @@ for (const stage of twins()) test(stage.title("view from above: the book's box g
     evidence.corner = await boxSelection(client);
     expect(evidence.corner.corners, "a left click under the mouse sets the first corner").toHaveLength(1);
 
-    // The inspector opens above the selection. Draw downwards so the wheel lands on the floor, outside the card.
-    await input.click(client, { x: centre.x + 60, y: centre.y + 30 });
+    await input.click(client, { x: centre.x + 60, y: centre.y - 30 });
     await tick.sprint(server, 3);
     evidence.marked = await boxSelection(client);
     const marked = evidence.marked.size;
     expect(marked).toHaveLength(3);
     expect(marked[0] * marked[2], "the two clicks were on different cells of the floor").toBeGreaterThan(1);
 
-    await input.move(client, { x: centre.x + 30, y: centre.y + 15 });
+    await waitForElement(client, { id: INSPECTOR });
+    await frames(client, 4);
+    evidence.top = await client.run(TOP_FACE);
+    await input.move(client, evidence.top);
     evidence.push = await heldScroll(server, client, [KEY_LEFT_CONTROL], -2);
     const pushed = evidence.push.box.size;
     expect(pushed).toHaveLength(3);

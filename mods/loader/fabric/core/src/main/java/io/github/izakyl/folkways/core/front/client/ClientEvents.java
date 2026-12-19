@@ -38,7 +38,10 @@ public final class ClientEvents implements ClientModInitializer {
         BlueprintCaptureOffer.register();
         HeldBlueprints.install();
         DistrictClient.install();
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> FolkwaysClientGameEvents.onLoggingOut());
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            Pressed.clear();
+            FolkwaysClientGameEvents.onLoggingOut();
+        });
         ClientTickEvents.END_CLIENT_TICK.register(client -> FolkwaysClientGameEvents.onClientTick());
         ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
             if (overlay) {
@@ -60,6 +63,7 @@ public final class ClientEvents implements ClientModInitializer {
                 IconTooltips.render(target, graphics);
             });
             ScreenEvents.remove(screen).register(BookCards::closing);
+            ScreenEvents.remove(screen).register(target -> Pressed.clear());
         });
         TooltipComponentCallback.EVENT.register(component -> {
             if (component instanceof Cues cues) {
@@ -74,6 +78,22 @@ public final class ClientEvents implements ClientModInitializer {
             return null;
         });
         OverlayTiming.install();
+    }
+
+    // A screen can consume movement keys before vanilla updates its key mappings.
+    public static void onKey(int key, int scanCode, int action) {
+        Pressed.onKey(key, action);
+        FolkwaysClientGameEvents.onKey(key, scanCode, action);
+    }
+
+    public static boolean mouseButton(int button, int action) {
+        Pressed.onButton(button, action);
+        return FolkwaysClientGameEvents.mouseButton(button, action);
+    }
+
+    public static boolean mouseScroll(double delta) {
+        Pressed.onWheel();
+        return FolkwaysClientGameEvents.mouseScroll(delta);
     }
 
     public static boolean useBook(InteractionHand hand) {

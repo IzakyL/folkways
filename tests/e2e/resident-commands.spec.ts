@@ -1,3 +1,4 @@
+import { combat } from "../platforms/combat";
 import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick } from "@izakyl/blockwright-minecraft";
@@ -111,8 +112,8 @@ var level = ((MinecraftServer)ctx.server()).overworld();
 int x = Integer.parseInt(args.string("x")), y = Integer.parseInt(args.string("y")), z = Integer.parseInt(args.string("z"));
 var colony = Colonies.mint(level.getServer());
 for (int n = 0; n < 4; n++) {
-  var body = PersonBody.RESIDENT.get().create(level);
-  body.moveTo(x + 2.5, y, z + 7.5 + n * 2);
+  var body = PersonBody.RESIDENT.get().create(${combat.spawn});
+  body.${combat.move}(x + 2.5, y, z + 7.5 + n * 2);
   body.pack().insert(new ItemStack(Items.IRON_INGOT, 8));
   var axe = new ItemStack(Items.IRON_AXE); axe.setDamageValue(7); body.pack().insert(axe);
   level.addFreshEntity(body);

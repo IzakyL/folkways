@@ -1,3 +1,4 @@
+import { combat } from "../platforms/combat";
 import { java } from "../platforms/java";
 import { rules } from "../platforms/game-rules";
 import { expect, test } from "@playwright/test";
@@ -138,7 +139,7 @@ const GUI_SCALE = defineTask<{ scale: number }, boolean>({
   source: javaTask({
     imports: ["net.minecraft.client.Minecraft"],
     body: `var mc = Minecraft.getInstance(); mc.options.guiScale().set((int) Args.of(ctx).number("scale"));
-mc.resizeDisplay(); mc.getToasts().clear(); return true;`,
+${combat.resize}; mc.${combat.toasts}.clear(); return true;`,
   }),
 });
 
@@ -188,7 +189,7 @@ Routines.register(new Routine() {
 });
 var data = Map.of(
   "name", name,
-  "extent", Map.of("elements", List.of(Map.of("space", Map.of("dimension", level.dimension().location().toString()),
+  "extent", Map.of("elements", List.of(Map.of("space", Map.of("dimension", level.dimension().${combat.dimensionId}.toString()),
     "min", List.of(x, y, z), "max", List.of(x, y, z)))),
   "controls", Map.of("lever", Map.of("part", "lever", "offset", List.of(0, 0, 0))),
   "parameters", Map.of("gear", "low"),

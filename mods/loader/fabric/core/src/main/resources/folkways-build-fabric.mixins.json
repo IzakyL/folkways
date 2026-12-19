@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "io.github.izakyl.folkways.core.build.mixin",
+  "compatibilityLevel": "JAVA_${javaVersion}",
+  "mixins": [
+    "GrowingPlantBlockAccess",
+    "FireDamageMixin",
+    "FluidDamageMixin",
+    "FallingDamageMixin"
+  ],
+  "client": ["ClientLanguageMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

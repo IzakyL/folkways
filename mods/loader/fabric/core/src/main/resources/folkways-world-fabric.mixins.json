@@ -3,6 +3,8 @@
   "package": "io.github.izakyl.folkways.core.mixin",
   "compatibilityLevel": "JAVA_${javaVersion}",
   "mixins": [
+    "EntityUpgradeMixin",
+    "BlockEntityUpgradeMixin",
     "BlockStateInterestMixin",
     "BlockWatchSectionMixin",
     "BlockWatchChunkMixin",

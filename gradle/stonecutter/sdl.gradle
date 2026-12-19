@@ -45,12 +45,12 @@ def aliases = [
     "window == Minecraft.getInstance().getWindow().getWindow()": "window == Minecraft.getInstance().getWindow().handle()",
     "long window, int key, int scanCode, int action, int modifiers, CallbackInfo callback":
         "long window, int action, ${input}.KeyEvent event, CallbackInfo callback",
-    "FolkwaysClientGameEvents.onKey(key, scanCode, action)": "FolkwaysClientGameEvents.onKey(event.key(), event.keycode(), action)",
+    "ClientEvents.onKey(key, scanCode, action)": "ClientEvents.onKey(event.key(), event.keycode(), action)",
     '@Inject(method = "onPress", at = @At("HEAD"), cancellable = true)':
         '@Inject(method = "onButton", at = @At("HEAD"), cancellable = true)',
     "long window, int button, int action, int modifiers, CallbackInfo callback":
         "long window, ${input}.MouseButtonInfo event, int action, CallbackInfo callback",
-    "FolkwaysClientGameEvents.mouseButton(button, action)": "FolkwaysClientGameEvents.mouseButton(event.button(), action)",
+    "ClientEvents.mouseButton(button, action)": "ClientEvents.mouseButton(event.button(), action)",
     "double x = minecraft.mouseHandler.xpos();":
         "double x = minecraft.mouseHandler.getScaledXPos(window) * window.getScreenWidth() / window.getGuiScaledWidth();",
     "double y = minecraft.mouseHandler.ypos();":

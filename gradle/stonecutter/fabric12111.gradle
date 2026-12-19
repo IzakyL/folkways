@@ -15,11 +15,11 @@ def bindings = [
     "window == Minecraft.getInstance().getWindow().getWindow()": "window == Minecraft.getInstance().getWindow().handle()",
     "long window, int key, int scanCode, int action, int modifiers, CallbackInfo callback":
         "long window, int action, net.minecraft.client.input.KeyEvent event, CallbackInfo callback",
-    "FolkwaysClientGameEvents.onKey(key, scanCode, action)": "FolkwaysClientGameEvents.onKey(event.key(), event.scancode(), action)",
+    "ClientEvents.onKey(key, scanCode, action)": "ClientEvents.onKey(event.key(), event.scancode(), action)",
     'method = "onPress"': 'method = "onButton"',
     "long window, int button, int action, int modifiers, CallbackInfo callback":
         "long window, net.minecraft.client.input.MouseButtonInfo click, int action, CallbackInfo callback",
-    "FolkwaysClientGameEvents.mouseButton(button, action)": "FolkwaysClientGameEvents.mouseButton(click.button(), action)"
+    "ClientEvents.mouseButton(button, action)": "ClientEvents.mouseButton(click.button(), action)"
 ]
 bindings.each { original, mapped ->
     stonecutter.replacements.regex(true) { rule -> rule.replace(java.util.regex.Pattern.quote(original), mapped) }

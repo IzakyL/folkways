@@ -31,6 +31,7 @@
   },
   "mixins": [
     "folkways-front-fabric.mixins.json",
+    "folkways-build-fabric.mixins.json",
     "folkways-combat-fabric.mixins.json",
     "folkways-world-fabric.mixins.json",
     "folkways-fabric.mixins.json"

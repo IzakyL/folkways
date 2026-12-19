@@ -60,7 +60,7 @@ export const DROP_ON_CARD = panelTask<{ id: string; item: string }, boolean>("fo
 ], `
 var args = Args.of(ctx);
 var id = args.string("id");
-var stack = new ItemStack(BuiltInRegistries.ITEM.get(PlatformIds.parse(args.string("item"))));
+var stack = new ItemStack(BuiltInRegistries.ITEM.getOptional(PlatformIds.parse(args.string("item"))).orElseThrow());
 var target = ItemDrops.shown(panel).stream()
     .filter(one -> id.equals(one.element().getId())).findFirst().orElseThrow();
 if (!target.drop().accepts(stack)) return false;

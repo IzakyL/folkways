@@ -85,20 +85,25 @@ public final class ColonyBook extends ColonyBookItem {
         }
     }
 
+    // Panel-founded colonies have no settlement radius. Route their marks through the shared claim system.
+    public static boolean markChosenColony(ServerPlayer player, BlockPos pos) {
+        var chosen = CurrentColony.of(player);
+        if (chosen.isEmpty() || !chosen.get().kept(ForgeSites.SITES).isEmpty()) {
+            return false;
+        }
+        ColonyAuthority.forColony(player, chosen.get().id(), Optional.of(pos))
+            .ifPresent(authority -> FolkwaysUiNetworkEvents.toggleColonyMember(player, authority));
+        return true;
+    }
+
     private static void act(ServerPlayer player, BlockPos pos, Action action, ItemStack target) {
         var level = player.serverLevel();
         if (player.isSpectator() || !player.mayBuild() || !level.hasChunkAt(pos)
             || !level.mayInteract(player, pos) || !player.blockPosition().closerThan(pos, 8)) {
             return;
         }
-        if (action == Action.REGISTER || action == Action.UNREGISTER) {
-            // Colonies founded through the panel have no fixed settlement radius.
-            var chosen = CurrentColony.of(player);
-            if (chosen.isPresent() && chosen.get().kept(ForgeSites.SITES).isEmpty()) {
-                ColonyAuthority.forColony(player, chosen.get().id(), Optional.of(pos))
-                    .ifPresent(authority -> FolkwaysUiNetworkEvents.toggleColonyMember(player, authority));
-                return;
-            }
+        if ((action == Action.REGISTER || action == Action.UNREGISTER) && markChosenColony(player, pos)) {
+            return;
         }
         try {
             player.displayClientMessage(ColonyCommands.apply(action, level, pos, player.getUUID(), player, target), true);

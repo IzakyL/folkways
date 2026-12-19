@@ -12,6 +12,7 @@ export const combat = {
   millis: modern ? "net.minecraft.util.Util.getMillis()" : "net.minecraft.Util.getMillis()",
   hud: sdl ? "gui.hud" : "gui",
   resize: sdl ? "mc.resizeGui()" : "mc.resizeDisplay()",
+  toasts: sdl ? "gui.toastManager()" : modern ? "getToastManager()" : "getToasts()",
   keyboard: sdl ? "InputConstants.Type.KEYBOARD" : "InputConstants.Type.KEYSYM",
   category: modern ? "k.getCategory().id().toString()" : "k.getCategory()",
   expectedCategory: modern ? "folkways_core:rts" : "key.categories.folkways_core.rts",
