@@ -18,6 +18,7 @@ import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryContent;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenBookings;
+import io.github.izakyl.folkways.vanilla.cookery.KitchenFeatures;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenRecipes;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -38,7 +39,7 @@ public final class ChoppingBoardWorkshops {
     public static Optional<Workshop> freeze(UUID key, UUID colonyId, ServerLevel level, WorldPos at,
                                            Stances stances, KitchenBookings bookings, Runnable changed) {
         Optional<ChoppingBoardBlockEntity> board = board(level, at);
-        if (board.isEmpty() || !board.get().getCurrentCutStack().isEmpty()) {
+        if (board.isEmpty() || !KitchenFeatures.current(board.get()).isEmpty()) {
             return Optional.empty();
         }
         List<Job> jobs = KitchenRecipes.all(level, ModRecipes.CHOPPING_BOARD_RECIPE)
@@ -87,7 +88,7 @@ public final class ChoppingBoardWorkshops {
         static Optional<Job> of(KitchenRecipes.Entry<ChoppingBoardRecipe> holder) {
             ChoppingBoardRecipe recipe = holder.value();
             Optional<ItemSpec> input = IngredientSpecs.of(recipe.getIngredient());
-            List<ItemStack> outputs = recipe.getResults().stream().filter(stack -> !stack.isEmpty()).toList();
+            List<ItemStack> outputs = KitchenFeatures.outputs(recipe).stream().filter(stack -> !stack.isEmpty()).toList();
             return input.isEmpty() || outputs.isEmpty()
                 ? Optional.empty()
                 : Optional.of(
@@ -95,7 +96,7 @@ public final class ChoppingBoardWorkshops {
         }
 
         static Job recover(ResourceLocation recipe, ChoppingBoardBlockEntity board, ServerLevel level) {
-            return new Job(recipe, Goods.specOf(board.getCurrentCutStack()),
+            return new Job(recipe, Goods.specOf(KitchenFeatures.current(board)),
                 BoardOwnership.results(board, level), board.getMaxCutCount(), board.getModelId());
         }
 
@@ -110,7 +111,7 @@ public final class ChoppingBoardWorkshops {
         }
 
         boolean matches(ChoppingBoardRecipe current) {
-            List<ItemStack> outputs = current.getResults();
+            List<ItemStack> outputs = KitchenFeatures.outputs(current);
             if (cuts != current.getCutCount() || !model.equals(current.getModelId())
                     || outputs.size() != results.size()) {
                 return false;

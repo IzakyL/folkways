@@ -7,7 +7,9 @@ import com.github.ysbbbbbb.kaleidoscopecookery.entity.SitEntity;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks;
 import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.world.api.Interests;
+import io.github.izakyl.folkways.vanilla.VanillaHooks;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryDining;
+import io.github.izakyl.folkways.vanilla.cookery.CookeryRecipes;
 import io.github.izakyl.folkways.vanilla.person.living.DiningDrinks;
 import io.github.izakyl.folkways.vanilla.person.living.DiningTables;
 import java.util.Optional;
@@ -35,7 +37,9 @@ public final class CookeryDiningTables {
             public boolean stable() { return true; }
             public int dependencyRadius() { return 0; }
             public long interests() { return interest; }
-            public Optional<BlockState> sample() { return Optional.of(ModBlocks.TABLE_OAK.get().defaultBlockState()); }
+            public Optional<BlockState> sample() {
+                return Optional.of(CookeryRecipes.value(ModBlocks.TABLE_OAK).defaultBlockState());
+            }
             public boolean preferredSample() { return true; }
             public boolean matches(ServerLevel level, BlockPos at) {
                 return level.getBlockState(at).getBlock() instanceof TableBlock;
@@ -73,16 +77,16 @@ public final class CookeryDiningTables {
     private static final class TableStore implements Container {
         private final TableBlockEntity table;
         TableStore(TableBlockEntity table) { this.table = table; }
-        public int getContainerSize() { return table.getItems().getSlots(); }
+        public int getContainerSize() { return TableSlots.size(table); }
         public boolean isEmpty() {
             for (int slot = 0; slot < getContainerSize(); slot++) { if (!getItem(slot).isEmpty()) { return false; } }
             return true;
         }
         public int getMaxStackSize() { return 1; }
         public int getMaxStackSize(ItemStack stack) { return displayable(stack) ? 1 : 0; }
-        public ItemStack getItem(int slot) { return table.getItems().getStackInSlot(slot); }
+        public ItemStack getItem(int slot) { return TableSlots.get(table, slot); }
         public ItemStack removeItem(int slot, int count) {
-            ItemStack taken = table.getItems().extractItem(slot, count, false);
+            ItemStack taken = TableSlots.remove(table, slot, count);
             if (!taken.isEmpty()) { setChanged(); }
             return taken;
         }
@@ -91,12 +95,12 @@ public final class CookeryDiningTables {
             if (!stack.isEmpty() && (stack.getCount() > 1 || !displayable(stack))) {
                 throw new IllegalArgumentException("dining table display accepts one food or registered drink per slot");
             }
-            table.getItems().setStackInSlot(slot, stack);
+            TableSlots.set(table, slot, stack);
             setChanged();
         }
         public boolean canPlaceItem(int slot, ItemStack stack) { return displayable(stack); }
         private static boolean displayable(ItemStack stack) { return !stack.isEmpty()
-            && (stack.getFoodProperties(null) != null || DiningDrinks.accepts(stack)); }
+            && (VanillaHooks.food(stack, null) != null || DiningDrinks.accepts(stack)); }
         public void setChanged() {
             // The native inventory mutation has already settled. A failing notification must not make
             // Commit refund a delivered portion or let an eating action replay its removed food.
@@ -109,7 +113,7 @@ public final class CookeryDiningTables {
         }
         public boolean stillValid(Player player) { return Container.stillValidBlockEntity(table, player); }
         public void clearContent() {
-            for (int slot = 0; slot < getContainerSize(); slot++) { table.getItems().setStackInSlot(slot, ItemStack.EMPTY); }
+            for (int slot = 0; slot < getContainerSize(); slot++) { TableSlots.set(table, slot, ItemStack.EMPTY); }
             setChanged();
         }
     }

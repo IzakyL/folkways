@@ -5,6 +5,7 @@ import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.world.api.BlockEntities;
 import io.github.izakyl.folkways.core.world.api.BlockEntityData;
 import io.github.izakyl.folkways.core.world.api.PersistentTags;
+import io.github.izakyl.folkways.vanilla.cookery.KitchenFeatures;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -42,7 +43,7 @@ final class BoardOwnership {
             return Optional.empty();
         }
         ResourceLocation recipe = ResourceLocation.tryParse(tag.getString("recipe"));
-        if (board.getCurrentCutStack().isEmpty() || !tag.hasUUID("colony") || !tag.hasUUID("batch")
+        if (KitchenFeatures.current(board).isEmpty() || !tag.hasUUID("colony") || !tag.hasUUID("batch")
                 || recipe == null || !tag.getCompound("fingerprint").equals(fingerprint(board, level))) {
             return Optional.empty();
         }

@@ -24,6 +24,7 @@ import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryContent;
+import io.github.izakyl.folkways.vanilla.cookery.CookeryRecipes;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryRefusal;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenBookings;
 import io.github.izakyl.folkways.vanilla.wares.WaresContent;
@@ -61,7 +62,7 @@ public final class StoveWorkshops {
     private StoveWorkshops() {
     }
 
-    public static boolean matches(BlockState state) { return state.is(ModBlocks.STOVE.get()); }
+    public static boolean matches(BlockState state) { return state.is(CookeryRecipes.value(ModBlocks.STOVE)); }
     public static BlockPos anchor(Level level, BlockPos cell) { return cell; }
 
     public static Optional<Workshop> freeze(UUID key, UUID colony, ServerLevel level, WorldPos at,

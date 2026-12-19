@@ -4,6 +4,7 @@ import com.github.ysbbbbbb.kaleidoscopecookery.block.kitchen.StoveBlock;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks;
 import io.github.izakyl.folkways.core.front.api.Shape;
 import io.github.izakyl.folkways.core.front.api.ponder.PonderScenery;
+import io.github.izakyl.folkways.vanilla.cookery.CookeryRecipes;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import net.createmod.catnip.math.Pointing;
 import net.createmod.ponder.api.PonderPalette;
@@ -19,7 +20,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class HeatScene {
     private HeatScene() { }
     public static BlockState litStove() {
-        return ModBlocks.STOVE.get().defaultBlockState().setValue(StoveBlock.FACING, Direction.SOUTH)
+        return CookeryRecipes.value(ModBlocks.STOVE).defaultBlockState().setValue(StoveBlock.FACING, Direction.SOUTH)
             .setValue(StoveBlock.LIT, true);
     }
 
@@ -30,10 +31,10 @@ public final class HeatScene {
         BlockPos stove = util.grid().at(2, 1, 3);
         BlockPos pot = stove.above();
         BlockPos magma = util.grid().at(5, 1, 3);
-        scene.world().setBlock(stove, ModBlocks.STOVE.get().defaultBlockState().setValue(StoveBlock.FACING, Direction.SOUTH), false);
-        scene.world().setBlock(pot, ModBlocks.STOCKPOT.get().defaultBlockState(), false);
+        scene.world().setBlock(stove, litStove().setValue(StoveBlock.LIT, false), false);
+        scene.world().setBlock(pot, CookeryRecipes.value(ModBlocks.STOCKPOT).defaultBlockState(), false);
         scene.world().setBlock(magma, Blocks.MAGMA_BLOCK.defaultBlockState(), false);
-        scene.world().setBlock(magma.above(), ModBlocks.STOCKPOT.get().defaultBlockState(), false);
+        scene.world().setBlock(magma.above(), CookeryRecipes.value(ModBlocks.STOCKPOT).defaultBlockState(), false);
         scene.world().showSection(util.select().fromTo(0, 0, 0, 6, 2, 6), Direction.DOWN);
         scene.idle(15);
         ItemStack book = PonderScenery.book(Shape.Gesture.POINT);

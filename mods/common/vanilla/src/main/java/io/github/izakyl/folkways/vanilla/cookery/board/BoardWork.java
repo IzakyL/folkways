@@ -35,6 +35,7 @@ import io.github.izakyl.folkways.vanilla.cookery.CookeryRefusal;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenBookings;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenClosure;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenDelivery;
+import io.github.izakyl.folkways.vanilla.cookery.KitchenFeatures;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenRecipes;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenTools;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenWork;
@@ -241,7 +242,7 @@ final class BoardWork implements KitchenWork, ProcessLoop.Steps {
 
     private boolean empty(ServerLevel level) {
         return ChoppingBoardWorkshops.board(level, at)
-            .map(board -> board.getCurrentCutStack().isEmpty()).orElse(false);
+            .map(board -> KitchenFeatures.current(board).isEmpty()).orElse(false);
     }
 
     private boolean owned(ServerLevel level) {
@@ -285,7 +286,7 @@ final class BoardWork implements KitchenWork, ProcessLoop.Steps {
             }
             ChoppingBoardBlockEntity board = found.get();
             if (bookings.cancelled(at, BoardWork.this.id(), generation) || !bookings.first(at, BoardWork.this.id())
-                    || !board.getCurrentCutStack().isEmpty()
+                    || !KitchenFeatures.current(board).isEmpty()
                     || who.held(KNIFE).isEmpty()) {
                 return Outcome.failed(CookeryRefusal.STATION_CHANGED);
             }
@@ -305,7 +306,7 @@ final class BoardWork implements KitchenWork, ProcessLoop.Steps {
                 result = KitchenDelivery.run(level, at.block(level), who, input,
                     () -> board.onPutItem(level, who.body(), input));
             } catch (RuntimeException | LinkageError broken) {
-                if (!ItemStack.matches(board.getCurrentCutStack(), expected)) {
+                if (!ItemStack.matches(KitchenFeatures.current(board), expected)) {
                     throw broken;
                 }
                 // Once the real board holds the input, the core must not refund another copy on failure.
@@ -314,7 +315,7 @@ final class BoardWork implements KitchenWork, ProcessLoop.Steps {
                 result = new KitchenDelivery.Result(false, broken instanceof ItemDrops.CaptureFailure captured
                     ? captured.items() : List.of());
             }
-            if (!result.success() && !ItemStack.matches(board.getCurrentCutStack(), expected)) {
+            if (!result.success() && !ItemStack.matches(KitchenFeatures.current(board), expected)) {
                 return Outcome.failed(CookeryRefusal.NOTHING_TO_WORK_WITH);
             }
             if (!result.success()) {
@@ -366,7 +367,7 @@ final class BoardWork implements KitchenWork, ProcessLoop.Steps {
                 result = KitchenDelivery.run(level, at.block(level), who, knife,
                     () -> board.onCutItem(level, who.body(), knife));
             } catch (ItemDrops.CaptureFailure broken) {
-                if (!board.getCurrentCutStack().isEmpty()) {
+                if (!KitchenFeatures.current(board).isEmpty()) {
                     // A failure between two popResource calls still leaves the entire product list in the board.
                     // None of its captured drops spawned, so restoring this one call makes a later retry safe.
                     BlockEntityData.load(level.registryAccess(), board, before);
@@ -382,7 +383,7 @@ final class BoardWork implements KitchenWork, ProcessLoop.Steps {
             if (!result.success()) {
                 return Outcome.failed(CookeryRefusal.STATION_CHANGED);
             }
-            if (board.getCurrentCutStack().isEmpty()) {
+            if (KitchenFeatures.current(board).isEmpty()) {
                 loop.finished();
                 BoardOwnership.clear(board);
             } else {

@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.vanilla.cookery.spit;
 import com.github.ysbbbbbb.kaleidoscopecookery.block.kitchen.ShawarmaSpitBlock;
 import com.github.ysbbbbbb.kaleidoscopecookery.blockentity.kitchen.ShawarmaSpitBlockEntity;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.colony.api.Closing;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.IngredientSpecs;
@@ -20,6 +21,7 @@ import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryContent;
+import io.github.izakyl.folkways.vanilla.cookery.CookeryRecipes;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenBookings;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenPrefab.Appliance;
 import io.github.izakyl.folkways.vanilla.cookery.KitchenRecipes;
@@ -80,7 +82,7 @@ public final class SpitStation implements Appliance {
     public List<Grown> activeRecovery(UUID colony, ServerLevel level, WorldPos at, KitchenBookings bookings) {
         return at.in(level) ? active(colony, at, bookings) : List.of();
     }
-    public boolean matches(BlockState state) { return state.is(ModBlocks.SHAWARMA_SPIT.get()); }
+    public boolean matches(BlockState state) { return state.is(CookeryRecipes.value(ModBlocks.SHAWARMA_SPIT)); }
 
     public Optional<Object> freezeSignature(ServerLevel level, WorldPos at) {
         List<Object> state = new ArrayList<>();
@@ -140,7 +142,7 @@ public final class SpitStation implements Appliance {
             var owned = SpitBatch.read(spit, level).filter(batch -> batch.colony().equals(colony));
             var working = KitchenStation.reaching(level, stances, List.of(part));
             if (owned.isPresent() && working.isPresent()) {
-                Job job = new Job(owned.get().recipe(), ItemSpec.of(ResourceLocation.withDefaultNamespace("air")),
+                Job job = new Job(owned.get().recipe(), ItemSpec.of(PlatformIds.vanilla("air")),
                     spit.cookedItem.copyWithCount(1), Math.max(0, spit.cookTime));
                 return List.of(new SpitWork(colony, at, part, working.orElseThrow(), job, spit.cookedItem.getCount(),
                     bookings, changed, owned.get()).recoveryGoal());

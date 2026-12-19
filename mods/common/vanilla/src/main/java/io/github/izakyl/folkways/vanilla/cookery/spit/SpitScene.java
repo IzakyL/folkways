@@ -6,6 +6,7 @@ import com.github.ysbbbbbb.kaleidoscopecookery.init.ModBlocks;
 import com.github.ysbbbbbb.kaleidoscopecookery.init.ModItems;
 import io.github.izakyl.folkways.core.front.api.Shape;
 import io.github.izakyl.folkways.core.front.api.ponder.PonderScenery;
+import io.github.izakyl.folkways.vanilla.cookery.CookeryRecipes;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import net.createmod.catnip.math.Pointing;
 import net.createmod.ponder.api.PonderPalette;
@@ -28,7 +29,8 @@ public final class SpitScene {
         BlockPos upper = base.above();
         BlockPos power = base.west();
         BlockPos store = util.grid().at(1, 1, 1);
-        var lowerState = ModBlocks.SHAWARMA_SPIT.get().defaultBlockState().setValue(ShawarmaSpitBlock.POWERED, true);
+        var lowerState = CookeryRecipes.value(ModBlocks.SHAWARMA_SPIT).defaultBlockState()
+            .setValue(ShawarmaSpitBlock.POWERED, true);
         scene.world().setBlock(base, lowerState, false);
         scene.world().setBlock(upper, lowerState.setValue(ShawarmaSpitBlock.HALF, DoubleBlockHalf.UPPER), false);
         scene.world().setBlock(power, Blocks.REDSTONE_BLOCK.defaultBlockState(), false);
@@ -69,8 +71,9 @@ public final class SpitScene {
             spit.cookingItem = ItemStack.EMPTY;
             spit.cookTime = 0;
         });
-        resident.hold(scene, new ItemStack(ModItems.IRON_KITCHEN_KNIFE.get()));
-        scene.overlay().showControls(util.vector().centerOf(upper), Pointing.RIGHT, 70).withItem(new ItemStack(ModItems.IRON_KITCHEN_KNIFE.get()));
+        var knife = CookeryRecipes.value(ModItems.IRON_KITCHEN_KNIFE);
+        resident.hold(scene, new ItemStack(knife));
+        scene.overlay().showControls(util.vector().centerOf(upper), Pointing.RIGHT, 70).withItem(new ItemStack(knife));
         scene.overlay().showText(100).text("When it is done, the booked resident takes the food safely with a kitchen knife. It does not make them fireproof or cut the power.")
             .pointAt(util.vector().centerOf(upper)).placeNearTarget().attachKeyFrame();
         scene.idle(110);
