@@ -1,3 +1,5 @@
+import type { Platform } from "./platform.ts";
+
 // Logical E2E fixture names resolve to the local dependency set for each loader.
 // Forge's bare config also serves minimal server tests, so the full E2E fixture is opt-in.
 const forgeFixtures = new Map([
@@ -12,18 +14,34 @@ export function forgeProfile(profile: string): string {
   return forgeFixtures.get(profile) ?? profile;
 }
 
-// Unknown profiles must still fail at launch. Only explicit integration gaps can skip a case.
-export function unsupportedForgeProfile(profile: string): string | undefined {
-  switch (profile) {
-    case "sable":
-    case "cookery-sable":
-    case "cbc-sable":
-      return "This scenario needs Sable, which is only installed on NeoForge 1.21.1.";
-    case "diorama":
-      return "The Diorama map integration requires NeoForge 1.21.1.";
-    case "jech5":
-      return "Forge 1.20.1 has JEC 4, so it cannot exercise the JEC 5 integration.";
-    default:
-      return undefined;
-  }
+export function serverProfile(platform: Platform, profiles: { forge?: string; neoforge?: string }): string | undefined {
+  if (platform === "forge1201") return profiles.forge;
+  // The baseline already includes Create and CBC. Other targets request these fixtures explicitly.
+  if (platform === "neoforge1211") return profiles.neoforge;
+  return profiles.neoforge ?? profiles.forge;
+}
+
+// Checked against the loader and Minecraft version in each mod's release catalog.
+// Modrinth projects: Create LNytGWDc / Xbc0uyRg, Sable T9PomCSv, EMI fRiHVvU7.
+// A missing fixture alone is never evidence that an integration is unavailable.
+const unavailable: {
+  mod: string;
+  profiles: string[];
+  targets: Platform[];
+}[] = [
+  { mod: "create", profiles: ["create", "rts-create", "storage_createStorage", "cbc", "cbc-sable"],
+    targets: ["fabric1211", "fabric12111", "fabric2641", "neoforge2612"] },
+  { mod: "sable", profiles: ["sable", "cookery-sable", "cbc-sable"],
+    targets: ["forge1201", "fabric1201", "fabric12111", "fabric2641", "neoforge2612"] },
+  { mod: "emi", profiles: ["emi"], targets: ["fabric12111", "fabric2641", "neoforge2612"] },
+];
+
+export function unavailableIntegration(platform: Platform, profile: string, manifest: string): string | undefined {
+  const gap = unavailable.find(entry => entry.targets.includes(platform) && entry.profiles.includes(profile));
+  if (!gap) return undefined;
+
+  // As soon as a target declares the fixture or dependency, exercise it even if the catalog is stale.
+  if (manifest.includes(`[profile.${profile}.`) || manifest.includes(`[profile.${profile}]`)
+      || manifest.includes(`[mods.${gap.mod}]`)) return undefined;
+  return `${profile} needs ${gap.mod}, which has no compatible release for ${platform}.`;
 }

@@ -5,8 +5,7 @@ import { attachFailureEvidence } from "@izakyl/blockwright-test";
 import type { UiHost } from "@izakyl/blockwright-ui";
 import { test, type TestInfo } from "@playwright/test";
 import { REPO_ROOT } from "./out-paths";
-import { isForge, platform, platformConfig, PLATFORMS, target } from "./platform";
-import { unsupportedForgeProfile } from "./profiles";
+import { platform, platformConfig, PLATFORMS, target, unavailableProfile } from "./platform";
 import { isSeeded } from "./mod-settings";
 
 export interface SnapshotPos {
@@ -66,18 +65,20 @@ export async function launchPair(options: PairOptions): Promise<E2EPair> {
       throw new Error(`Expected ${project} worker, got ${platform()}. Run with Playwright project dependencies enabled.`);
     }
   }
-  if (isForge()) {
-    const [file, profile = ""] = (options.config ?? "blockwright.toml").split("#");
-    const reason = file === "blockwright.toml" && unsupportedForgeProfile(profile);
-    if (reason) test.skip(true, reason);
-  }
+  const config = platformConfig(options.config);
+  const server = instanceOptions(options.server);
+  const client = instanceOptions(options.client);
+  // A per-instance override may load a different integration. Let Blockwright validate mixed fixtures.
+  const sameFixture = (server.config ?? config) === config && (client.config ?? config) === config;
+  const reason = sameFixture && unavailableProfile(config);
+  if (reason) test.skip(true, reason);
   const { loader } = target();
   const game = await launchGame({
     cwd: REPO_ROOT,
     ...(loader === "neoforge" ? {} : { loader }),
-    config: platformConfig(options.config),
-    server: instanceOptions(options.server),
-    client: instanceOptions(options.client),
+    config,
+    server,
+    client,
     readyTimeoutMs: options.readyTimeoutMs,
     retry: LAUNCH_RETRY,
   });

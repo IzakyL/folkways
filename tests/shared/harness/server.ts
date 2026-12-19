@@ -2,8 +2,9 @@ import { randomUUID } from "node:crypto";
 import { BlockwrightDriver, type BlockwrightInstance, type InstanceLaunchOptions } from "@izakyl/blockwright-client";
 import { minecraft, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { test } from "@playwright/test";
+import { serverProfile } from "./profiles";
 import { REPO_ROOT } from "./out-paths";
-import { isForge, platform, target } from "./platform";
+import { isForge, platform, target, unavailableProfile } from "./platform";
 
 // The published NeoForge driver predates both multi-loader launches and asynchronous driver shutdown.
 interface ServerDriver {
@@ -23,9 +24,11 @@ export async function withServer(
   if (project !== platform()) {
     throw new Error(`Expected ${project} worker, got ${platform()}. Run with Playwright project dependencies enabled.`);
   }
-  const profile = isForge() ? profiles.forge : profiles.neoforge;
+  const profile = serverProfile(platform(), profiles);
   const { loader, config: file } = target();
   const config = file + (profile ? "#" + profile : "");
+  const reason = unavailableProfile(config);
+  if (reason) test.skip(true, reason);
   const options = { config, instance: `${platform()}-${name}-${randomUUID()}` };
   const driver: ServerDriver = new BlockwrightDriver({ cwd: REPO_ROOT });
   try {

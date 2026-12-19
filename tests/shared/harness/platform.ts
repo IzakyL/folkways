@@ -1,4 +1,5 @@
-import { forgeProfile } from "./profiles.ts";
+import { readFileSync } from "node:fs";
+import { forgeProfile, unavailableIntegration } from "./profiles.ts";
 
 // Keep game formats independent of the loader. Values come from the game's version.json.
 const games = {
@@ -52,8 +53,16 @@ export function usesValueInput(): boolean {
 }
 
 export function platformConfig(config = "blockwright.toml"): string {
-  const [file, profile = ""] = config.split("#");
+  const [file, profile = "", extra] = config.split("#");
+  if (extra !== undefined) throw new Error(`Invalid Blockwright config: ${config}`);
   if (file !== "blockwright.toml") return config;
   const mapped = isForge() ? forgeProfile(profile) : profile;
   return mapped ? `${target().config}#${mapped}` : target().config;
+}
+
+// Check the resolved manifest so custom configurations and the default game always reach Blockwright.
+export function unavailableProfile(config: string): string | undefined {
+  const [file, profile, extra] = config.split("#");
+  if (file !== target().config || !profile || extra !== undefined) return undefined;
+  return unavailableIntegration(platform(), profile, readFileSync(file, "utf8"));
 }
