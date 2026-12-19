@@ -1,0 +1,142 @@
+// Resident registry lookups and game interfaces shared by 1.21.11 and 26.
+def names = [
+    ".registry(REGISTRY)": ".lookup(REGISTRY)",
+    ".registryOrThrow(REGISTRY)": ".lookupOrThrow(REGISTRY)",
+    "entry.getKey().location()": "entry.getKey().identifier()",
+    "ResourceKey::location": "ResourceKey::identifier",
+    "look.location().toString()": "look.identifier().toString()",
+    "key.location().toString()": "key.identifier().toString()",
+    "runtime.get(key.location())": "runtime.get(key.identifier())",
+    "pool.get(key.location())": "pool.get(key.identifier())",
+    "registry.get(a)": "registry.getValue(a)",
+    "registry.get(b)": "registry.getValue(b)",
+    "var trait = registry.get(id)": "var trait = registry.getValue(id)",
+    "net.minecraft.world.level.GameRules": "net.minecraft.world.level.gamerules.GameRules",
+    "getBoolean(GameRules.RULE_SHOWDEATHMESSAGES)": "get(GameRules.SHOW_DEATH_MESSAGES)",
+    "getBoolean(GameRules.RULE_DAYLIGHT)": "get(GameRules.ADVANCE_TIME)",
+    "getBoolean(GameRules.RULE_DOMOBSPAWNING)": "get(GameRules.SPAWN_MOBS)",
+    "getBoolean(GameRules.RULE_NATURAL_REGENERATION)": "get(GameRules.NATURAL_HEALTH_REGENERATION)",
+    "list.getString(index)": 'list.getStringOr(index, "")',
+    "rows.getString(slot)": 'rows.getStringOr(slot, "")',
+    "written.getString(at)": 'written.getStringOr(at, "")',
+    "parts.getInt(reason)": "parts.getIntOr(reason, 0)",
+    "new net.minecraft.network.chat.HoverEvent(net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT, detail)":
+        "new net.minecraft.network.chat.HoverEvent.ShowText(detail)",
+    "name.getStyle().getHoverEvent().getValue(net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT)":
+        "name.getStyle().getHoverEvent() instanceof net.minecraft.network.chat.HoverEvent.ShowText shown ? shown.value() : null",
+
+    "net.minecraft.world.entity.animal.Cow;": "net.minecraft.world.entity.animal.cow.Cow;",
+    "net.minecraft.world.entity.animal.Cat;": "net.minecraft.world.entity.animal.feline.Cat;",
+    "net.minecraft.world.entity.animal.Parrot;": "net.minecraft.world.entity.animal.parrot.Parrot;",
+    "net.minecraft.world.entity.animal.Wolf;": "net.minecraft.world.entity.animal.wolf.Wolf;",
+    "net.minecraft.world.entity.monster.Zombie;": "net.minecraft.world.entity.monster.zombie.Zombie;",
+    "MobSpawnType": "EntitySpawnReason",
+    "pet.moveTo(": "pet.snapTo(",
+    "person.moveTo(": "person.snapTo(",
+    "pet.getOwnerUUID() != null": "pet.getOwnerReference() != null",
+    "colony, pet.getOwnerUUID()": "colony, pet.getOwnerReference().getUUID()",
+    "resident.isInWaterRainOrBubble()": "resident.isInWaterOrRain()",
+    "event.body().getServer()": "event.body().level().getServer()",
+    "body.walkDist": "body.moveDist",
+    "spawnAtLocation(remainder);": "spawnAtLocation((ServerLevel) level(), remainder);",
+    "spawnAtLocation(stray);": "spawnAtLocation((ServerLevel) level(), stray);",
+    "diner.spawnAtLocation(back)": "diner.spawnAtLocation(level, back)",
+    "body.mob()::spawnAtLocation": "dropped -> body.mob().spawnAtLocation(level, dropped)",
+    "SoundEvents.GENERIC_EAT, SoundSource.NEUTRAL": "SoundEvents.GENERIC_EAT.value(), SoundSource.NEUTRAL",
+    "MoodParticles.SAD).get(), false,": "MoodParticles.SAD).get(), false, false,",
+    "MoodParticles.MINUS).get(), false,": "MoodParticles.MINUS).get(), false, false,"
+]
+def reason = "net.minecraft.world.entity.EntitySpawnReason"
+["EntityType.COW", "EntityType.ZOMBIE", "PersonBody.RESIDENT.get()"].each { type ->
+    names[type + ".create(level)"] = type + ".create(level, ${reason}.COMMAND)"
+}
+names["PersonBody.RESIDENT.get().create(called.view().level())"] =
+    "PersonBody.RESIDENT.get().create(called.view().level(), ${reason}.EVENT)"
+names["types.get(level.getRandom().nextInt(types.size())).create(level)"] =
+    "types.get(level.getRandom().nextInt(types.size())).create(level, ${reason}.EVENT)"
+["ID", "id"].each { id ->
+    names[".build(${id}.toString())"] =
+        ".build(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.ENTITY_TYPE, ${id}))"
+}
+
+// Retain the exact tag layout for traits and family when the game passes
+// ValueInput and ValueOutput instead of handing out a mutable entity tag.
+def storage = "net.minecraft.world.level.storage"
+names["public void load(CompoundTag tag) {\n        endCombat();"] =
+    "public void load(${storage}.ValueInput tag) {\n        endCombat();"
+names["public void addAdditionalSaveData(CompoundTag tag)"] = "public void addAdditionalSaveData(${storage}.ValueOutput tag)"
+names["public void readAdditionalSaveData(CompoundTag tag)"] = "public void readAdditionalSaveData(${storage}.ValueInput tag)"
+names['tag.put("innate_traits", savedTraits)'] = 'tag.store("innate_traits", net.minecraft.util.ExtraCodecs.NBT, savedTraits)'
+names['tag.put("family", savedFamily)'] = 'tag.store("family", net.minecraft.util.ExtraCodecs.NBT, savedFamily)'
+def traitNames = '"innate_traits", com.mojang.serialization.Codec.STRING'
+names['tag.contains("innate_traits")'] = "tag.list(${traitNames}).isPresent()"
+names['tag.getList("innate_traits", Tag.TAG_STRING)'] = "tag.listOrEmpty(${traitNames})"
+names['tag.getList("family", Tag.TAG_COMPOUND)'] = 'tag.listOrEmpty("family", CompoundTag.CODEC)'
+names["PlatformIds.parse(entry.getAsString())"] = "PlatformIds.parse(entry)"
+
+// Remainders and food effects moved from FoodProperties to separate components.
+def convert = project.name.startsWith("26.") ? "create()" : "copy()"
+names["food.usingConvertsTo().map(ItemStack::copy)"] =
+    "java.util.Optional.ofNullable(stack.get(DataComponents.USE_REMAINDER)).map(use -> use.convertInto().${convert})"
+names["food.effects().stream().anyMatch(effect -> effect.probability() > 0.0F"] =
+    """java.util.Optional.ofNullable(stack.get(DataComponents.CONSUMABLE)).stream()
+                .flatMap(consumable -> consumable.onConsumeEffects().stream())
+                .anyMatch(action -> action instanceof net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect effect
+                    && effect.probability() > 0.0F"""
+names["effect.effect().getEffect().value().getCategory() == MobEffectCategory.HARMFUL"] =
+    "effect.effects().stream().anyMatch(instance -> instance.getEffect().value().getCategory() == MobEffectCategory.HARMFUL)"
+def json = "level.registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE)"
+def component = "net.minecraft.network.chat.ComponentSerialization.CODEC"
+names["Component.Serializer.toJson(line, level.registryAccess())"] =
+    "${component}.encodeStart(${json}, line).getOrThrow().toString()"
+names["Component.Serializer.fromJson(json, level.registryAccess())"] =
+    "${component}.parse(${json}, com.google.gson.JsonParser.parseString(json)).getOrThrow()"
+
+if (project.name.startsWith("26.")) {
+    names["PathType.DAMAGE_FIRE"] = "PathType.FIRE"
+    names["PathType.DANGER_OTHER"] = "PathType.DAMAGING_IN_NEIGHBOR"
+    names["server.overworld().getDayTime()"] = "server.overworld().getOverworldClockTime()"
+}
+if (project.name == "26.1.2") {
+    names["Optional.of(file.getFile().findResource(path))"] = "ModelFiles.find(file.getFile().getContents(), path)"
+    names["event.getNewDamage()"] = "event.getHealthDamage()"
+    names["AddReloadListenerEvent"] = "AddServerReloadListenersEvent"
+    names["event.addListener((ResourceManagerReloadListener) ResidentModels::rescan)"] =
+        'event.addListener(io.github.izakyl.folkways.core.base.PlatformIds.of("folkways_vanilla", "resident_models"), (ResourceManagerReloadListener) ResidentModels::rescan)'
+}
+
+// The generated skin pack targets the current major format, including its minor versions.
+def pack = "SharedConstants.getCurrentVersion().packVersion(PackType.CLIENT_RESOURCES).major()"
+names['"pack_format": %d,'] = '"min_format": %d, "max_format": %d,'
+names[".formatted(SharedConstants.getCurrentVersion().getPackVersion(PackType.CLIENT_RESOURCES))"] =
+    ".formatted(${pack}, ${pack})"
+
+// The sprite is now provided at construction. Mood particles remain opaque
+// and retain the lifetime, drift and full-bright lighting of the shared class.
+names["TextureSheetParticle"] = "SingleQuadParticle"
+names["MoodFaceParticle(ClientLevel level, double x, double y, double z, boolean positive)"] =
+    "MoodFaceParticle(ClientLevel level, double x, double y, double z, boolean positive, net.minecraft.client.particle.SpriteSet sprites)"
+names["super(level, x, y, z);"] = "super(level, x, y, z, sprites.get(level.getRandom()));"
+names["public ParticleRenderType getRenderType()"] = "protected Layer getLayer()"
+names["ParticleRenderType.PARTICLE_SHEET_OPAQUE"] = "Layer.OPAQUE"
+names["new MoodFaceParticle(level, x, y, z, positive);\n        particle.pickSprite(sprites);"] =
+    "new MoodFaceParticle(level, x, y, z, positive, sprites);"
+["particle", "type"].each { particle ->
+    names["sprites -> (${particle}, level, x, y, z, dx, dy, dz) ->"] =
+        "sprites -> (${particle}, level, x, y, z, dx, dy, dz, random) ->"
+}
+names["ResidentLooks.of(person).appearance().skin().texture(), x, y, size)"] =
+    "ResidentLooks.of(person).appearance().skin().texture(), x, y, size, true, false, -1)"
+if (project.name.startsWith("26.")) {
+    names["new ChunkKey(level, pos.x, pos.z)"] = "new ChunkKey(level, pos.x(), pos.z())"
+    names["public int getLightColor(float partialTick)"] = "public int getLightCoords(float partialTick)"
+    names["PlayerFaceRenderer.draw("] = "PlayerFaceExtractor.extractRenderState("
+    names["net.minecraft.client.gui.components.PlayerFaceRenderer;"] =
+        "net.minecraft.client.gui.components.PlayerFaceExtractor;"
+}
+
+names.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}

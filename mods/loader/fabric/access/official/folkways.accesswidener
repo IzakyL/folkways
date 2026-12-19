@@ -5,3 +5,6 @@ accessible field net/minecraft/world/entity/Mob targetSelector Lnet/minecraft/wo
 accessible method net/minecraft/world/entity/player/Player closeContainer ()V
 accessible field net/minecraft/client/gui/screens/Screen renderables Ljava/util/List;
 accessible field net/minecraft/client/player/ClientInput moveVector Lnet/minecraft/world/phys/Vec2;
+
+# HorseNavigation keeps wide horses centred on the paths evaluated for their rider.
+extendable class net/minecraft/world/level/pathfinder/Path
