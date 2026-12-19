@@ -6,6 +6,9 @@
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
+    "client": [
+      "io.github.izakyl.folkways.talk.client.TalkSetup"
+    ],
     "folkways": [
       "io.github.izakyl.folkways.talk.TalkMod"
     ]

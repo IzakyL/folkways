@@ -6,10 +6,14 @@
   "license": "MIT",
   "environment": "*",
   "entrypoints": {
+    "client": [
+      "io.github.izakyl.folkways.assistant.client.AssistantSetup"
+    ],
     "folkways": [
       "io.github.izakyl.folkways.assistant.AssistantMod"
     ]
   },
+  "mixins": ["folkways-assistant-fabric.mixins.json"],
   "depends": {
     "fabricloader": ">=${loader}",
     "minecraft": "${minecraft}",
