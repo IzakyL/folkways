@@ -17,7 +17,7 @@ import {
 } from "@izakyl/blockwright-minecraft";
 import { errorSummary } from "@izakyl/blockwright-client";
 import { clickElement, panelElements, scrollElementIntoView } from "../../ldlib2";
-import { ADMIT_SETTLERS, BIND_COLONY, MARK_MEMBERS, runColonyTask } from "./colony-tasks";
+import { ADMIT_CREATIVE, ADMIT_SETTLERS, BIND_COLONY, MARK_MEMBERS, runColonyTask } from "./colony-tasks";
 import {
   commandPos,
   frames,
@@ -212,7 +212,7 @@ export async function foundColonyFast(
   server: MinecraftServer,
   client: MinecraftClient,
   playerName: string,
-  layout: FoundingLayout,
+  layout: FoundingLayout & { creativeAdmission?: boolean },
 ): Promise<FoundingResult> {
   const origin = layout.origin;
   const foodItem = layout.foodItem ?? DEFAULT_FOOD;
@@ -221,7 +221,8 @@ export async function foundColonyFast(
   const evidence: any = { origin, residentCount: n, foodItem, path: "task", steps: [] };
 
   const bedFeet: Vec[] = [];
-  for (let i = 0; i < n; i++) {
+  const bedCount = layout.creativeAdmission ? 0 : n;
+  for (let i = 0; i < bedCount; i++) {
     bedFeet.push({ x: origin.x + i * 2, y: origin.y, z: origin.z });
   }
   const foodChest: Vec = { x: origin.x - 2, y: origin.y, z: origin.z };
@@ -253,7 +254,7 @@ export async function foundColonyFast(
   }
   evidence.colonyId = colonyId;
 
-  if (n > 5 && !(await probe(server, `if entity @a[name=${playerName},gamemode=creative]`))) {
+  if (bedCount > 5 && !(await probe(server, `if entity @a[name=${playerName},gamemode=creative]`))) {
     await shelterFoundingBeds(server, origin, n, stage);
   }
 
@@ -286,16 +287,24 @@ export async function foundColonyFast(
   }
   await tick.sprint(server, 5);
 
-  let residents = await countResidents(server);
-  for (let call = 0; call < n + ADMIT_CALLS && residents < n; call++) {
-    const admitted = await runColonyTask(server, ADMIT_SETTLERS, {
-      player: playerName,
-      colony_id: colonyId,
-      count: n - residents,
-    });
+  let residents: number;
+  if (layout.creativeAdmission) {
+    const admitted = await runColonyTask(server, ADMIT_CREATIVE, { player: playerName, colony_id: colonyId, count: n });
+    evidence.steps.push({ step: "admit", via: "creative", ...admitted });
     await tick.sprint(server, 20);
     residents = await countResidents(server);
-    evidence.steps.push({ step: "admit", via: "task", call, residents, ...admitted });
+  } else {
+    residents = await countResidents(server);
+    for (let call = 0; call < n + ADMIT_CALLS && residents < n; call++) {
+      const admitted = await runColonyTask(server, ADMIT_SETTLERS, {
+        player: playerName,
+        colony_id: colonyId,
+        count: n - residents,
+      });
+      await tick.sprint(server, 20);
+      residents = await countResidents(server);
+      evidence.steps.push({ step: "admit", via: "task", call, residents, ...admitted });
+    }
   }
   evidence.finalResidents = residents;
   if (residents < n) {

@@ -41,23 +41,9 @@ export async function openScene(scope: string): Promise<Scene> {
   return { pair, server, client, name, o, at, set, fill };
 }
 
-/** Founds the colony over the given members and admits residents wearing the Wine Fox looks. A settler needs its own
- * bed and food in store: unless the scene has both, a row of beds and a chest of rations are laid out from dorm,
- * out of the camera's view. */
-export async function castColony(scene: Scene, members: Vec[], count: number, trades: (i: number) => string[],
-  dorm?: Vec) {
+/** Founds the colony over the given members and admits residents wearing the Wine Fox looks. */
+export async function castColony(scene: Scene, members: Vec[], count: number, trades: (i: number) => string[]) {
   const { server, client, name, o } = scene;
-  if (dorm) for (let i = 0; i < count; i++) {
-    const foot = { ...dorm, x: dorm.x + i * 2 };
-    await scene.set(foot, "minecraft:white_bed[part=foot,facing=north]");
-    await scene.set({ ...foot, z: foot.z - 1 }, "minecraft:white_bed[part=head,facing=north]");
-    members = [...members, foot];
-  }
-  if (dorm) {
-    const rations = { ...dorm, x: dorm.x - 2 };
-    await scene.set(rations, `minecraft:chest[facing=north]{Items:[{Slot:0b,id:"minecraft:cooked_beef",count:64},{Slot:1b,id:"minecraft:cooked_beef",count:64}]}`);
-    members = [...members, rations];
-  }
   await world.command(server, `tp ${name} ${o.x + 0.5} ${o.y} ${o.z + 0.5}`);
   await world.command(server, `item replace entity ${name} weapon.mainhand with folkways_core:colony_book`);
   await tick.sprint(server, 10);

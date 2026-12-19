@@ -45,8 +45,7 @@ test("wine: trellised grapes become wine served at the bar", async ({}, testInfo
     }
     const area = { id: "wine-bar", cells: areaCells(scene, 5, -4, 11, 3), tables: [], cabinets: counters, foods: [], drinks: [WINE] };
 
-    // The dorm and its rations stand behind the camera, out of every shot.
-    const cast = await castColony(scene, [], 7, i => i < 3 ? ["hauling"] : i < 5 ? ["farming", "hauling"] : [], at(-12, -32));
+    const cast = await castColony(scene, [], 7, i => i < 3 ? ["hauling"] : i < 5 ? ["farming", "hauling"] : []);
     run.note("cast", cast);
     const vintners = cast.residents.slice(0, 2), waiter = cast.residents[2], farmers = cast.residents.slice(3, 5), diners = cast.residents.slice(5);
     const vineyard = await stageVineyard(scene, cast.colony_id);
@@ -102,7 +101,7 @@ test("wine: trellised grapes become wine served at the bar", async ({}, testInfo
     const stocked = await rollUntil(server, 40, 600_000, sample, (state: any) => state.drinks >= 4);
     run.note("stocked", stocked.log);
     expect(stocked.ready, "bottled wine must reach the bar counters").toBe(true);
-    // Idle residents wander back toward the dorm in the long production shots, so each drinker steps in at an end of
+    // Idle residents wander away in the long production shots, so each drinker steps in at an end of
     // the bar as they are let off the wait. The second comes a while into the shot, so the two do not walk up together.
     await place(server, diners[0], at(12.5, -2));
     run.note("thirsty", await server.run(THIRSTY, { uuids: [diners[0]] }));

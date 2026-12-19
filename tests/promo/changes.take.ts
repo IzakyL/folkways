@@ -82,11 +82,11 @@ test("what is new: UI and pickers, maid models, .nbt blueprints, groundwork, swe
 
     const o: Vec = { x: Math.round(grounded.pos.x) + 4, y: Math.round(grounded.pos.y), z: Math.round(grounded.pos.z) + 4 };
     await tryCommand(server, `gamemode survival ${player}`);
-    const founded = await foundColonyFast(server, client, player, { origin: o, residentCount: 6 });
+    const founded = await foundColonyFast(server, client, player, { origin: o, residentCount: 6, creativeAdmission: true });
     const colony_id = String(founded.evidence.colonyId);
     run.note("founded", { origin: o, residents: founded.residents, stand: founded.standBlock, colony_id });
     const residents = await residentsOf(server);
-    expect(residents.length, "a colony of six should stand on its beds").toBeGreaterThanOrEqual(6);
+    expect(residents.length, "all six residents should have arrived").toBeGreaterThanOrEqual(6);
 
     // One flat yard outside the founding walls holds every scene, so each shot is staged by clearing its own patch.
     await tryCommand(server, `gamemode creative ${player}`);
@@ -724,8 +724,7 @@ test("what is new: groundwork on real ground", async ({}, testInfo) => {
     await tryCommand(server, `item replace block ${commandPos(store)} container.0 with minecraft:dirt 64`);
     // The colony is bound to the book in the player's hand.
     await tryCommand(server, `item replace entity ${player} weapon.mainhand with folkways_core:colony_book`);
-    const beds = (await runColonyTask(server, BED_CELLAR, { x: 92, z: -46, y: Math.min(...tops) - 12, count: 6 })).beds as Vec[];
-    const founded = await foundPromoColonyFast(server, player, [store, ...beds]);
+    const founded = await foundPromoColonyFast(server, player, [store]);
     const colony_id = founded.colony_id;
     run.note("admitted", await admitPromoSettlersFast(server, player, colony_id, 6));
     const residents = await residentsOf(server);
@@ -955,43 +954,6 @@ private static BlockPos pos(Object raw) {
   var p = (Map<?, ?>) raw;
   return new BlockPos(((Number) p.get("x")).intValue(), ((Number) p.get("y")).intValue(), ((Number) p.get("z")).intValue());
 }
-`,
-  }),
-});
-
-// The settlers' beds and a chest of bread, sealed in stone under the hillside and out of the picture: the colony
-// admits no settler it has no bed or food for.
-const BED_CELLAR = defineTask<Record<string, any>, Record<string, any>>({
-  name: "folkways.changes.bed-cellar",
-  side: "server",
-  timeoutMs: 20_000,
-  source: javaTask({
-    imports: ["net.minecraft.core.BlockPos", "net.minecraft.core.Direction", "net.minecraft.world.level.block.BedBlock",
-      "net.minecraft.world.Container", "net.minecraft.world.item.ItemStack", "net.minecraft.world.item.Items",
-      "net.minecraft.world.level.block.Blocks", "net.minecraft.world.level.block.state.properties.BedPart"],
-    body: `
-var level = ctx.server().overworld(); var args = Args.of(ctx);
-int x0 = (int) args.integer("x"); int z0 = (int) args.integer("z"); int y0 = (int) args.integer("y");
-int count = (int) args.integer("count");
-for (int x = -1; x <= count * 2; x++) for (int y = -1; y <= 2; y++) for (int z = -2; z <= 1; z++)
-  level.setBlock(new BlockPos(x0 + x, y0 + y, z0 + z), Blocks.STONE.defaultBlockState(), 2);
-var beds = new ArrayList<Object>();
-for (int i = 0; i < count; i++) {
-  var foot = new BlockPos(x0 + i * 2, y0, z0);
-  var bed = Blocks.WHITE_BED.defaultBlockState().setValue(BedBlock.FACING, Direction.NORTH);
-  level.setBlock(foot.above(), Blocks.AIR.defaultBlockState(), 2);
-  level.setBlock(foot.north().above(), Blocks.AIR.defaultBlockState(), 2);
-  level.setBlock(foot, bed.setValue(BedBlock.PART, BedPart.FOOT), 3);
-  level.setBlock(foot.north(), bed.setValue(BedBlock.PART, BedPart.HEAD), 3);
-  beds.add(Map.of("x", foot.getX(), "y", foot.getY(), "z", foot.getZ()));
-}
-var pantry = new BlockPos(x0 - 1, y0, z0);
-level.setBlock(pantry, Blocks.CHEST.defaultBlockState(), 3);
-var box = (Container) level.getBlockEntity(pantry);
-for (int slot = 0; slot < 9; slot++) box.setItem(slot, new ItemStack(Items.BREAD, 64));
-box.setChanged();
-beds.add(Map.of("x", pantry.getX(), "y", pantry.getY(), "z", pantry.getZ()));
-return Map.of("beds", beds);
 `,
   }),
 });

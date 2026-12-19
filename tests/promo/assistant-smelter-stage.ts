@@ -18,7 +18,7 @@ import { sleepMs } from "./promo-kit";
 
 export type Smelter = {
   motor: Vec; clutch: Vec; lever: Vec; fan: Vec; lava: Vec; depot: Vec;
-  terminal: Vec; connector: Vec; chests: Vec[]; beds: Vec[]; outbox: Vec;
+  terminal: Vec; connector: Vec; chests: Vec[]; outbox: Vec;
 };
 
 export function smelterLayout(o: Vec): Smelter {
@@ -26,7 +26,7 @@ export function smelterLayout(o: Vec): Smelter {
   return {
     motor: at(-2, 0, 0), clutch: at(-1, 0, 0), lever: at(-1, 1, 0), fan: at(0, 0, 0), lava: at(1, 0, 0), depot: at(2, 0, 0),
     terminal: at(7, 0, 10), connector: at(7, 0, 11), chests: [at(6, 0, 11), at(8, 0, 11)],
-    beds: [at(-8, 0, 6), at(-6, 0, 6)], outbox: at(4, 0, 2),
+    outbox: at(4, 0, 2),
   };
 }
 
@@ -71,11 +71,6 @@ export function smelterCommands(o: Vec): string[] {
   set([7, 0, 11], "toms_storage:inventory_connector");
   set([7, 0, 10], "toms_storage:storage_terminal[facing=south]");
   for (const x of [5, 9]) set([x, 0, 10], "minecraft:lantern[hanging=false]");
-  // The camp: two beds west of the yard.
-  for (const x of [-8, -6]) {
-    set([x, 0, 6], "minecraft:white_bed[part=foot,facing=north]");
-    set([x, 0, 5], "minecraft:white_bed[part=head,facing=north]");
-  }
   for (const [x, z] of [[-11, -8], [10, -9], [13, 5], [-12, 10], [-3, 12]]) set([x, 0, z], "minecraft:azalea");
   for (const [x, z] of [[-9, -5], [11, 13], [11, -4]]) set([x, 0, z], "minecraft:poppy");
   return out;

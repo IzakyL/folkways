@@ -28,8 +28,8 @@ export async function openMountedScene(scope: string, run: VisualRun, residents:
   const o = { x: Math.round(grounded.pos.x), y: Math.round(grounded.pos.y), z: Math.round(grounded.pos.z) };
   const at = (x: number, z: number, dy = 0): Vec => ({ x: o.x + x, y: o.y + dy, z: o.z + z });
   await world.command(server, `forceload add ${o.x - 64} ${o.z - 64} ${o.x + 160} ${o.z + 48}`);
-  // Beds and the colony stand sit far behind the set, out of every shot.
-  const founded = await foundColonyFast(server, client, name, { origin: at(founding.x, founding.z), residentCount: residents });
+  // The colony stand sits far behind the set, out of every shot.
+  const founded = await foundColonyFast(server, client, name, { origin: at(founding.x, founding.z), residentCount: residents, creativeAdmission: true });
   // Finish the founders' existing food collection before placing the cast on the set.
   await tick.sprint(server, 200);
   // The colony book stays in the inventory, not the hand: held, it draws every resident's card over its head.

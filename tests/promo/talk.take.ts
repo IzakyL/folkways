@@ -112,7 +112,7 @@ test("talk: residents say what the model writes, at work and at leisure", async 
     await heard(client);
     run.note("provider", { mode: s.provider.mode });
 
-    // Every set, and the dorm behind them, stays loaded and ticking however far the camera is.
+    // Keep all sets and the staging area ticking however far the camera is.
     for (const x of [...Object.values(X), -12, 12]) {
       await tryCommand(server, `forceload add ${at(x - 32, -48).x} ${at(x - 32, -48).z} ${at(x + 16, 16).x} ${at(x + 16, 16).z}`);
     }

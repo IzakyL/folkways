@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { input, tick, world } from "@izakyl/blockwright-minecraft";
+import { input, tick } from "@izakyl/blockwright-minecraft";
 import { readFileSync } from "node:fs";
 import { buildDrillWalker, clearDrillGround, DIG_BOX, DIG_STATE, findDrillWalker, PROJECT_POINT, raiseRidge } from "./assistant-drill-stage";
 import {
@@ -41,12 +41,7 @@ test("assistant: calibrate a player-built drill arm and dig a picked box", async
     run.note("walker", walker);
     s.provider.values.HULL = walker.hull;
     s.provider.values.HEAD = walker.head;
-    const beds = [s.at(12, 0, 112), s.at(14, 0, 112)];
-    for (const bed of beds) {
-      await world.command(server, `setblock ${bed.x} ${bed.y} ${bed.z} minecraft:white_bed[part=foot,facing=north]`);
-      await world.command(server, `setblock ${bed.x} ${bed.y} ${bed.z - 1} minecraft:white_bed[part=head,facing=north]`);
-    }
-    const cast = await castColony(s, [...beds, walker.pantry], 2, walker.deck);
+    const cast = await castColony(s, [walker.pantry], 2, walker.deck);
     run.note("cast", cast);
     s.provider.values.COLONY = cast.colony_id;
 

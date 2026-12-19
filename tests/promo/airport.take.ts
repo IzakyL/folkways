@@ -11,7 +11,7 @@ import {
 import { clickElement, panelElements, waitForElement } from "../ldlib2";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { BUDGET } from "../shared/harness/budgets";
-import { commandPos, frames, softly, tryCommand } from "../shared/harness/bw-helpers";
+import { frames, softly, tryCommand } from "../shared/harness/bw-helpers";
 import { PROJECT } from "../shared/combat/rts-fixtures";
 import { pickRtsTool, tapV } from "../shared/combat/overhead";
 import { admitPromoSettlersFast, foundPromoColonyFast, licenseCrewFast } from "./fast-setup";
@@ -146,28 +146,16 @@ async function stage(pair: PromoPair, run: Run) {
   run.note("build", await server.run(BUILD, { ...ORIGIN, tower: TOWER_HEIGHT }));
   await tick.sprint(server, 5);
 
-  // The barracks, behind the tower and out of every shot: beds and a larder that let the crews in.
-  const beds: Vec[] = [];
-  for (let i = 0; i < CREW; i++) beds.push({ x: -20 + i * 2, y: FLOOR, z: 192 });
-  for (const bed of beds) {
-    await world.command(server, `setblock ${commandPos(bed)} minecraft:red_bed[part=foot,facing=north]`);
-    await world.command(server, `setblock ${bed.x} ${bed.y} ${bed.z - 1} minecraft:red_bed[part=head,facing=north]`);
-  }
-  const larder = { x: 22, y: FLOOR, z: 192 };
-  await world.command(server, `setblock ${commandPos(larder)} minecraft:chest[facing=north]`);
   await world.command(server, `tp ${player} 0.5 ${FLOOR} 186.5 180 0`);
   await world.command(server, `item replace entity ${player} hotbar.0 with folkways_core:colony_book`);
   await tick.sprint(server, 10);
-  const founded = await foundPromoColonyFast(server, player, [...beds, larder]);
+  const founded = await foundPromoColonyFast(server, player, []);
   const colony = founded.colony_id;
-  await world.command(server, `item replace block ${commandPos(larder)} container.0 with minecraft:bread 64`);
-  await world.command(server, `item replace block ${commandPos(larder)} container.1 with minecraft:cooked_beef 64`);
-  // The settler queue can stall a head or two short of the count; the film needs fourteen.
-  const admitted = await admitPromoSettlersFast(server, player, colony, CREW).catch(error => ({ stalled: String(error) }));
+  const admitted = await admitPromoSettlersFast(server, player, colony, CREW);
   run.note("admitted", admitted);
   const residents = (await world.entities(server, { types: ["folkways_vanilla:resident"], limit: 64 }))
     .entities.map(one => one.uuid);
-  if (residents.length < 14) throw new Error(`Expected ${CREW} residents, found ${residents.length}`);
+  if (residents.length !== CREW) throw new Error(`Expected ${CREW} residents, found ${residents.length}`);
   for (const uuid of residents) await world.command(server, `data merge entity ${uuid} {Invulnerable:1b}`);
   // Crew only: nothing else on the field calls them away between shots.
   run.note("licensed", await licenseCrewFast(server, residents.map(uuid => ({ uuid, trades: ["vehicle_crew"] }))));

@@ -159,6 +159,39 @@ private static boolean ours(ServerLevel level, BlockPos at, String colonyId) {
   }),
 });
 
+/** Stage a fixed cast through normal creative admission without seeding the survival queue. */
+export const ADMIT_CREATIVE = defineTask<{ player: string; colony_id: string; count: number }, ColonyTaskValue>({
+  name: "folkways.colony.admit-creative",
+  side: "server",
+  timeoutMs: 20_000,
+  source: javaTask({
+    imports: [...IMPORTS, "net.minecraft.world.level.GameType"],
+    body: `
+var args = Args.of(ctx);
+var player = player(ctx.server(), args.string("player"));
+var colony = colony(ctx.server(), args.string("colony_id"));
+int count = (int) args.integer("count");
+int before = colony.residents().size();
+GameType previous = player.gameMode.getGameModeForPlayer();
+try {
+    if (previous != GameType.CREATIVE) player.setGameMode(GameType.CREATIVE);
+    if (!player.isCreative()) throw Fail.unavailable("creative admission requires creative mode");
+    for (int i = 0; i < count; i++) {
+        Attempt attempt = Endorsements.called(player.serverLevel(), colony, player, PersonBody.ID);
+        if (colony.residents().size() != before + i + 1) {
+            throw new TaskException("refused", "creative admission failed at settler " + (i + 1)
+                + ": " + refusalKey(attempt), Map.of("roster", colony.residents().size()));
+        }
+    }
+} finally {
+    if (previous != GameType.CREATIVE) player.setGameMode(previous);
+}
+return Sync.stamp(Map.of("ok", true, "admitted", count, "roster", colony.residents().size()));
+`,
+    members: LOOKUPS,
+  }),
+});
+
 /** Seeds the colony's settler queue with {@code count} and admits them through Endorsements, including family arrivals. */
 export const ADMIT_SETTLERS = defineTask<{ player: string; colony_id: string; count: number }, ColonyTaskValue>({
   name: "folkways.colony.admit-settlers",

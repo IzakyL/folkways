@@ -112,11 +112,13 @@ test("one resident walks about a small colony at work, card up, while cycling th
       y: Math.round(grounded.pos.y),
       z: Math.round(grounded.pos.z) + 4,
     };
-    // The founding set is one bed and a food chest; its walls come down so only the tiny colony is left.
-    const founding = await foundColonyFast(server, client, playerName, { origin, residentCount: 1 });
+    const founding = await foundColonyFast(server, client, playerName, { origin, residentCount: 1, creativeAdmission: true });
     const colony_id = String(founding.evidence.colonyId);
     run.note("colony", { origin, colony_id, residents: founding.residents });
     await clearWalls(server, origin);
+    // The bed is part of the fenced yard on camera.
+    await world.command(server, `setblock ${origin.x} ${origin.y} ${origin.z} minecraft:red_bed[part=foot,facing=east]`);
+    await world.command(server, `setblock ${origin.x + 1} ${origin.y} ${origin.z} minecraft:red_bed[part=head,facing=east]`);
 
     // A fenced yard around the bed. The log store, the bench and the two order chests sit further apart than
     // one spot can reach, so the resident walks the logs over, crafts, and carries planks and sticks off.

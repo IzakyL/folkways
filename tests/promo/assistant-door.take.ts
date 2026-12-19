@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { defineTask, javaTask, world } from "@izakyl/blockwright-minecraft";
+import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
 import { readFileSync } from "node:fs";
 import { buildGate, gateLayout } from "./assistant-gate";
 import {
@@ -30,15 +30,7 @@ test("assistant: calibrate a valve-driven drawbridge and lower it through a resi
     const o = s.at(0, 0, 20);
     const gate = gateLayout(o);
     run.note("gate", await buildGate(server, o));
-    // The colony's camp lies on the road's side of the moat, west of the bridge: beds and a pantry.
-    const camp = [s.at(-10, 0, 28), s.at(-8, 0, 28)];
-    for (const bed of camp) {
-      await world.command(server, `setblock ${bed.x} ${bed.y} ${bed.z} minecraft:white_bed[part=foot,facing=north]`);
-      await world.command(server, `setblock ${bed.x} ${bed.y} ${bed.z - 1} minecraft:white_bed[part=head,facing=north]`);
-    }
-    const pantry = s.at(-12, 0, 28);
-    await world.command(server, `setblock ${pantry.x} ${pantry.y} ${pantry.z} minecraft:chest[facing=north]{Items:[{Slot:0b,id:"minecraft:bread",count:64}]}`);
-    const cast = await castColony(s, [...camp, pantry], 2, [s.at(-11, 1, 26), s.at(-13, 1, 24)]);
+    const cast = await castColony(s, [], 2, [s.at(-11, 1, 26), s.at(-13, 1, 24)]);
     run.note("cast", cast);
     s.provider.values.COLONY = cast.colony_id;
 

@@ -31,7 +31,7 @@ test("assistant: calibrate a fan smelter and smelt an order through a resident",
     const o = s.at(0, 0, 20);
     const smelter = smelterLayout(o);
     run.note("smelter", await buildSmelter(server, o));
-    const cast = await castColony(s, [...smelter.beds, smelter.outbox, smelter.terminal], 2, [s.at(-7, 0, 23), s.at(-5, 0, 24)]);
+    const cast = await castColony(s, [smelter.outbox, smelter.terminal], 2, [s.at(-7, 0, 23), s.at(-5, 0, 24)]);
     run.note("cast", cast);
     // Until the order, nobody takes up workshop work: the residents' own wants (tools) would smelt the ore first.
     run.note("trades", await server.run(TRADES, { colony: cast.colony_id, on: false }));
