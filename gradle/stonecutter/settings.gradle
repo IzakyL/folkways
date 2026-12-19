@@ -1,0 +1,18 @@
+pluginManagement {
+    repositories {
+        maven { url = "https://maven.kikugie.dev/releases" }
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+plugins {
+    id "dev.kikugie.stonecutter" version "0.7.11"
+}
+rootProject.name = "folkways-sources"
+stonecutter {
+    kotlinController = false
+    create(rootProject) {
+        versions("1.20.1", "1.21.1", "26.1.2")
+        vcsVersion = "1.21.1"
+    }
+}

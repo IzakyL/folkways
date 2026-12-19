@@ -1,0 +1,9 @@
+plugins {
+    id "dev.kikugie.stonecutter"
+}
+stonecutter.active "1.21.1"
+
+def target = providers.gradleProperty("targetVersion").getOrElse("1.21.1")
+tasks.register("prepareSources") {
+    dependsOn ":${target}:exportSources"
+}
