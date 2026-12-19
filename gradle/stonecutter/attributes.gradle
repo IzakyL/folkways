@@ -12,7 +12,6 @@ def names = [
 if (project.name.startsWith("26.")) {
     names["JukeboxSong.fromStack(registries, display)"] = "JukeboxSong.fromStack(display)"
     names["charged.getItems()"] = project.name == "26.4.1" ? "charged.itemCopies().toList()" : "charged.itemCopies()"
-    names["graphics.renderItemDecorations("] = "graphics.itemDecorations("
 }
 names.each { original, mapped ->
     stonecutter.replacements.regex(true) { rule ->
