@@ -1,5 +1,7 @@
 package io.github.izakyl.folkways.core.front.engine.item;
 
+import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.card.net.CardOpen;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
@@ -10,6 +12,7 @@ import io.github.izakyl.folkways.core.front.ui.screen.ColonyShell;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -30,14 +33,14 @@ public class ColonyBookItem extends Item {
     }
 
     public static Item item() {
-        return BookProperties.BOOK.get();
+        return BuiltInRegistries.ITEM.get(id());
     }
 
     public static ResourceLocation id() {
-        return BookProperties.BOOK.getId();
+        return PlatformIds.of(FolkwaysCoreMod.MOD_ID, "colony_book");
     }
 
-    @Override
+    // Forge calls this hook directly. Fabric dispatches the same action from UseBlockCallback.
     public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext context) {
         Level level = context.getLevel();
         Player player = context.getPlayer();

@@ -18,6 +18,7 @@ import io.github.izakyl.folkways.core.facility.internal.FacilitySetup;
 import io.github.izakyl.folkways.core.front.api.ui.RegisteringUi;
 import io.github.izakyl.folkways.core.front.engine.FrontLifecycle;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
+import io.github.izakyl.folkways.core.front.engine.item.FabricBook;
 import io.github.izakyl.folkways.core.front.ui.screen.ColonyShell;
 import io.github.izakyl.folkways.core.front.ui.screen.PageKinds;
 import io.github.izakyl.folkways.core.inventory.internal.PortHooks;
@@ -55,6 +56,7 @@ public final class FolkwaysCoreMod implements ModInitializer {
     @Override
     public void onInitialize() {
         GameRuntime.install();
+        FabricBook.register();
         CoreBootstrap.registerState();
         CoreUpgrades.register();
         io.github.izakyl.folkways.core.state.internal.FacilityStateEntries.install();

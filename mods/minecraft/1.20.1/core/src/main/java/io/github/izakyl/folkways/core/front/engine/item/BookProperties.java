@@ -1,15 +1,18 @@
 package io.github.izakyl.folkways.core.front.engine.item;
 
-import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.front.api.Shape;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.RegistryObject;
 
 final class BookProperties {
-    static final RegistryObject<Item> BOOK = FolkwaysCoreMod.COLONY_BOOK;
-
     private BookProperties() {
+    }
+
+    static void register(ResourceKey<Item> key, Item book) {
+        Registry.register(BuiltInRegistries.ITEM, key, book);
     }
 
     static Shape.Gesture gesture(ItemStack stack) {

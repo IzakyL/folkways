@@ -51,6 +51,7 @@ if (modern) {
         }
     }
     def expressions = [
+        "new ColonyBookItem(properties)": "new ColonyBookItem(properties.setId(key))",
         ".serverLevel()": ".level()",
         "player.getServer()": "player.level().getServer()",
         "serverPlayer.getServer()": "serverPlayer.level().getServer()",
@@ -105,6 +106,9 @@ if (modern) {
         "BuiltInRegistries.ITEM.getTagNames()": "BuiltInRegistries.ITEM.getTags().map(set -> set.key())"
     ]
     if (minecraft26) {
+        expressions["net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents"] =
+            "net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents"
+        expressions["ItemGroupEvents.modifyEntriesEvent("] = "CreativeModeTabEvents.modifyOutputEvent("
         expressions["PayloadTypeRegistry.playC2S()"] = "PayloadTypeRegistry.serverboundPlay()"
         expressions["PayloadTypeRegistry.playS2C()"] = "PayloadTypeRegistry.clientboundPlay()"
         expressions["graphics.drawString("] = "graphics.text("
@@ -129,6 +133,11 @@ if (modern) {
         }
     }
     def migrations = [
+        (/import net\.minecraft\.world\.InteractionResult;\s+import net\.minecraft\.world\.InteractionResultHolder;/):
+            "import net.minecraft.world.InteractionResult;",
+        (/InteractionResultHolder<ItemStack> use\(/): "InteractionResult use(",
+        (/InteractionResult(?:Holder)?\.sidedSuccess\((?:stack, )?level\.isClientSide\)/):
+            "level.isClientSide() ? InteractionResult.SUCCESS : InteractionResult.CONSUME",
         (/\.putUUID\(([^,;\n]+),/): '.store($1, net.minecraft.core.UUIDUtil.CODEC,',
         (/\.getUUID\(([\w".]+(?:\(\)[.\w]*)*)\)/): '.read($1, net.minecraft.core.UUIDUtil.CODEC).orElseThrow()',
         (/\.hasUUID\(([\w".]+(?:\(\)[.\w]*)*)\)/): '.read($1, net.minecraft.core.UUIDUtil.CODEC).isPresent()',
