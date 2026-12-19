@@ -13,9 +13,9 @@ mark its blocks and work areas, and rank each resident's trades. The colony plan
 what to fetch, make, haul and build to keep the settlement running.
 
 **Development previews** for Fabric 1.20.1, Fabric 1.21.1 and NeoForge 26.1.2
-support founding a colony, managing storage, recruiting residents and hauling supplies.
+support founding a colony, managing storage, recruiting residents, hauling supplies and crafting at a table.
 Use [separate builds and fresh worlds](docs/CONTRIBUTING.md#development-previews).
-These previews lack the full planner, workshops, management panel and extensions.
+These previews lack the full planner, production chains, management panel and extensions.
 
 **Forge 1.20.1** — All five mods target Java 17 and Forge 47.4.10.
 Use matching Core and Vanilla jars with LDLib2 Forge 2.2.46.b and Kotlin for Forge 4.13.0.

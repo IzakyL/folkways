@@ -19,6 +19,8 @@ sourceSets.main.java {
     srcDir new File(rootProject.platformRoot, "preview/src/main/java")
     include "io/github/izakyl/folkways/preview/StorageCommands.java"
     include "io/github/izakyl/folkways/preview/Hauling.java"
+    include "io/github/izakyl/folkways/preview/Crafting.java"
+    include "io/github/izakyl/folkways/preview/Workshop.java"
     include "io/github/izakyl/folkways/preview/Book*.java"
     include "${corePath}/fabric/**"
     include "${corePath}/shell/mixin/CompoundContainerAccessor.java"
@@ -40,6 +42,7 @@ sourceSets.main.java {
     }
 }
 sourceSets.test.java {
+    include "io/github/izakyl/folkways/preview/CraftingTest.java"
     include "${corePath}/base/net/PacketFieldsTest.java", "${corePath}/plan/internal/ClaimsTest.java"
     include "${corePath}/world/api/CopiedIdsTest.java", "${corePath}/travel/internal/graph/StrongComponentsTest.java"
     include "${corePath}/solve/**", "${corePath}/fabric/**"

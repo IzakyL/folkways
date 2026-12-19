@@ -27,7 +27,9 @@ final class StockOrders extends BookLedger {
             Store.CODEC.listOf().fieldOf("stores").forGetter(StockOrders::stores),
             UUIDUtil.CODEC.optionalFieldOf("founder").forGetter(data -> Optional.ofNullable(data.founder)),
             BlockPos.CODEC.listOf().optionalFieldOf("beds", List.of())
-                .forGetter(data -> List.copyOf(data.recruitedBeds))
+                .forGetter(data -> List.copyOf(data.recruitedBeds)),
+            BlockPos.CODEC.listOf().optionalFieldOf("workshops", List.of())
+                .forGetter(data -> List.copyOf(data.tables))
         ).apply(instance, StockOrders::new)));
 
     static StockOrders get(ServerLevel level) {
@@ -37,10 +39,12 @@ final class StockOrders extends BookLedger {
     private StockOrders() {
     }
 
-    private StockOrders(Optional<BlockPos> center, List<Store> stores, Optional<UUID> owner, List<BlockPos> beds) {
+    private StockOrders(Optional<BlockPos> center, List<Store> stores, Optional<UUID> owner, List<BlockPos> beds,
+            List<BlockPos> workshops) {
         home = center.orElse(null);
         founder = owner.orElse(null);
         recruitedBeds.addAll(beds);
+        tables.addAll(workshops);
         stores.forEach(store -> orders.put(store.pos(), store.target()));
     }
 

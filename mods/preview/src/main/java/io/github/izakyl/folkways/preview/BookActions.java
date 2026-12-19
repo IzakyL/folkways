@@ -16,6 +16,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.properties.BedPart;
@@ -59,15 +60,24 @@ public abstract class BookActions extends Item {
         var state = level.getBlockState(pos);
         boolean bed = state.getBlock() instanceof BedBlock;
         var sample = player.getOffhandItem();
+        boolean table = state.is(Blocks.CRAFTING_TABLE);
         boolean storage = block instanceof ChestBlockEntity || block instanceof BarrelBlockEntity;
         boolean setTarget = !sample.isEmpty() || player.isShiftKeyDown();
-        if (attack ? !storage : !bed && !(storage && setTarget)) {
+        if (attack ? !storage && !table : !bed && !(storage && setTarget)) {
             return InteractionResult.PASS;
         }
         if (player instanceof ServerPlayer actor && allowed(actor, pos)) {
             var ledger = orders(actor);
             if (authorized(actor, ledger, pos)) {
-                if (bed) {
+                if (table) {
+                    if (actor.isShiftKeyDown()) {
+                        overlay(actor, ledger.unregister(pos) ? message("table_removed", pos.toShortString()) : message("unmarked"));
+                    } else if (ledger.workshop(pos) || ledger.workshops().contains(pos)) {
+                        overlay(actor, message("table_added", pos.toShortString()));
+                    } else {
+                        overlay(actor, message("unmarked"));
+                    }
+                } else if (bed) {
                     var head = state.getValue(BedBlock.PART) == BedPart.HEAD
                         ? pos : pos.relative(state.getValue(BedBlock.FACING));
                     recruit(actor, ledger, head);
@@ -148,6 +158,15 @@ public abstract class BookActions extends Item {
                 page.append(target.getHoverName()).append("\n").append(count + "/" + target.getCount());
             } else {
                 page.append(message("offline"));
+            }
+            pages.add(page);
+        }
+        for (var table : ledger.workshops()) {
+            if (pages.size() >= 100) break;
+            var page = Component.translatable("block.minecraft.crafting_table").append("\n")
+                .append(table.toShortString());
+            if (!level.hasChunkAt(table) || !level.getBlockState(table).is(Blocks.CRAFTING_TABLE)) {
+                page.append("\n").append(message("offline"));
             }
             pages.add(page);
         }

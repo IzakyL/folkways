@@ -9,6 +9,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 
@@ -21,6 +22,7 @@ public final class Hauling {
     public void tick(ServerLevel level, StorageCommands.StoreTargets colony, PathfinderMob resident) {
         long now = level.getGameTime();
         unreachable.values().removeIf(until -> until <= now);
+        boolean missingStock = false;
         ItemStack held = resident.getMainHandItem();
         for (var order : colony.targets().entrySet()) {
             ItemStack wanted = order.getValue();
@@ -37,7 +39,8 @@ public final class Hauling {
             }
             if (!held.isEmpty()) {
                 if (arrived(resident, order.getKey(), now)) {
-                    put(store, held, Math.min(need, held.getCount()));
+                    // Deliver the whole batch, including any surplus from an indivisible recipe.
+                    put(store, held, held.getCount());
                 }
                 return;
             }
@@ -66,6 +69,11 @@ public final class Hauling {
                 }
                 return;
             }
+            missingStock = true;
+        }
+
+        if (missingStock && held.isEmpty() && work(level, colony, resident, now)) {
+            return;
         }
 
         // A canceled or concurrently filled order must not strand cargo on the worker.
@@ -87,6 +95,36 @@ public final class Hauling {
             resident.getNavigation().stop();
             destination = null;
         }
+    }
+
+    private boolean work(ServerLevel level, StorageCommands.StoreTargets colony, PathfinderMob resident, long now) {
+        for (var table : colony.workshops()) {
+            if (unreachable.containsKey(table) || !level.hasChunkAt(table)
+                    || !level.getBlockState(table).is(Blocks.CRAFTING_TABLE)) {
+                continue;
+            }
+            if (!arrived(resident, table, now)) {
+                return true;
+            }
+            for (var order : colony.targets().entrySet()) {
+                var target = order.getValue();
+                var store = store(level, order.getKey());
+                if (target.isEmpty() || store == null || count(store, target) >= target.getCount()) {
+                    continue;
+                }
+                int room = capacity(store, target);
+                if (room > 0) {
+                    var output = Workshop.craft(level, colony, table, target, room);
+                    if (!output.isEmpty()) {
+                        resident.setItemInHand(InteractionHand.MAIN_HAND, output);
+                        return true;
+                    }
+                }
+            }
+            // Retry after one second so other tables can make progress while this one lacks inputs.
+            unreachable.put(table, now + 20);
+        }
+        return false;
     }
 
     private Container store(ServerLevel level, BlockPos pos) {

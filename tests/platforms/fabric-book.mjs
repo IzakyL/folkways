@@ -30,6 +30,7 @@ try {
     "fill 0 -61 0 9 -61 5 minecraft:stone",
     "tp @p 1.5 -60 3.5",
     "setblock 1 -60 1 minecraft:barrel",
+    "setblock 2 -60 1 minecraft:crafting_table",
     "item replace entity @p weapon.mainhand with folkways_core:colony_book",
   ]);
   await tick.sprint(server, 10);
@@ -40,6 +41,9 @@ try {
   await settle();
   assert.equal((await world.command(server, "folkways status 1 -60 1")).resultCode, 1);
 
+  await player.clickBlock(mc, { x: 2, y: -60, z: 1 }, { face: "south", button: "left" });
+  await settle();
+  assert.equal((await world.command(server, "folkways unregister 2 -60 1")).resultCode, 1);
   await world.command(server, [
     "item replace entity @p weapon.offhand with minecraft:bread 5",
     "item replace block 1 -60 1 container.0 with minecraft:bread 3",

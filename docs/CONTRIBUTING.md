@@ -98,6 +98,13 @@ to register it, or sneak and left-click to remove it. Right-click with a sample 
 in the off hand to set a stock target. Sneak and right-click with an empty off hand to
 clear it. Right-click a bed to recruit a resident once per bed head position.
 
+Left-click a crafting table with the book or use `/folkways workshop <pos>`.
+Place registered input stores against the table and set a target on the output store.
+Residents deliver existing stock first. When supplies run short, they can craft one
+batch at a time from unreserved items. Only ordinary shaped and shapeless recipes
+without remaining items are eligible. A full batch can exceed the requested count.
+Sneak and left-click the table to remove it.
+
 Run `xvfb-run -a node tests/platforms/fabric-book.mjs fabric1201` to exercise the book
 in a real client and server. Substitute `fabric1211` or `neoforge2612` for the other builds.
 The separate [Kilt server probe](../tests/kilt/smoke.py) uses modified test jars of all

@@ -9,6 +9,9 @@ abstract class StockLedger extends BookLedger {
         if (data.hasUUID("founder")) {
             founder = data.getUUID("founder");
         }
+        for (long table : data.getLongArray("workshops")) {
+            tables.add(BlockPos.of(table));
+        }
         for (long bed : data.getLongArray("recruitedBeds")) {
             recruitedBeds.add(BlockPos.of(bed));
         }
@@ -18,6 +21,7 @@ abstract class StockLedger extends BookLedger {
         if (founder != null) {
             data.putUUID("founder", founder);
         }
+        data.putLongArray("workshops", tables.stream().mapToLong(BlockPos::asLong).toArray());
         data.putLongArray("recruitedBeds", recruitedBeds.stream().mapToLong(BlockPos::asLong).toArray());
     }
 }

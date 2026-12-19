@@ -40,6 +40,8 @@ async function run(reload) {
         "setblock 1 -60 1 minecraft:barrel",
         "setblock 10 -60 1 minecraft:chest",
         "folkways found 0 -60 0",
+        "setblock 10 -60 2 minecraft:crafting_table",
+        "folkways workshop 10 -60 2",
         "folkways register 1 -60 1",
         "folkways register 10 -60 1",
         `item replace block 10 -60 1 container.0 with ${apple} 5`,
@@ -61,6 +63,21 @@ async function run(reload) {
       const source = await world.command(server, "folkways status 10 -60 1");
       assert.equal(destination.resultCode, 4, "resident filled the target after restart");
       assert.equal(source.resultCode, 3, "resident left the reserved supply in place");
+      await world.command(server, [
+        "folkways stock 10 -60 1 minecraft:oak_planks 1",
+        "item replace block 10 -60 1 container.1 with minecraft:oak_planks 2",
+        "folkways stock 1 -60 1 minecraft:stick 4",
+      ]);
+      await tick.sprint(server, 150);
+      const stock = async x => (await world.command(server, `folkways status ${x} -60 1`, { allowFailure: true })).resultCode;
+      assert.equal(await stock(10), 2, "insufficient unreserved ingredients leave the source untouched");
+      assert.equal(await stock(1), 0);
+      await world.command(server, "item replace block 10 -60 1 container.2 with minecraft:spruce_planks 1");
+      await tick.sprint(server, 300);
+      assert.equal(await stock(10), 1, "crafting preserves the oak reserve");
+      assert.equal(await stock(1), 4, "the resident crafts and delivers a mixed-plank recipe");
+      await world.command(server, "execute unless data block 10 -60 1 Items[{id:\"minecraft:spruce_planks\"}]");
+      await world.command(server, "folkways unregister 10 -60 2");
       await world.command(server, ["folkways clear 1 -60 1", "folkways unregister 1 -60 1"]);
       assert.equal((await world.command(server, "folkways status 1 -60 1", { allowFailure: true })).success, false);
     }
@@ -77,4 +94,4 @@ async function run(reload) {
 
 await run(false);
 await run(true);
-console.log(target, "stock identity, restart, hauling and ballistics passed");
+console.log(target, "stock identity, restart, hauling, crafting and ballistics passed");

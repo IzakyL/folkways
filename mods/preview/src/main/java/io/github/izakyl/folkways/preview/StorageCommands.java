@@ -9,6 +9,7 @@ import io.github.izakyl.folkways.core.base.StackIdentity;
 import io.github.izakyl.folkways.core.solve.api.Ballistics;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
@@ -38,6 +39,10 @@ public final class StorageCommands {
 
         boolean register(BlockPos pos);
 
+        Set<BlockPos> workshops();
+
+        boolean workshop(BlockPos pos);
+
         boolean unregister(BlockPos pos);
 
         boolean stock(BlockPos pos, ItemStack target);
@@ -52,7 +57,7 @@ public final class StorageCommands {
         ItemStack create(ItemInput item, int count) throws CommandSyntaxException;
     }
 
-    private enum Action { FOUND, REGISTER, UNREGISTER, STOCK, CLEAR, STATUS }
+    private enum Action { FOUND, WORKSHOP, REGISTER, UNREGISTER, STOCK, CLEAR, STATUS }
 
     public static void register(LiteralArgumentBuilder<CommandSourceStack> root, CommandBuildContext buildContext,
             Function<ServerLevel, StoreTargets> resolve, ItemFactory create) {
@@ -98,8 +103,16 @@ public final class StorageCommands {
             throw error("No colony within 64 blocks");
         }
         if (action == Action.UNREGISTER) {
-            if (!orders.unregister(pos)) throw error("Store not registered");
-            source.sendSuccess(() -> Component.literal("Removed store at " + pos.toShortString()), false);
+            if (!orders.unregister(pos)) throw error("Location not registered");
+            source.sendSuccess(() -> Component.literal("Removed registration at " + pos.toShortString()), false);
+            return 1;
+        }
+        if (action == Action.WORKSHOP) {
+            if (!level.getBlockState(pos).is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE)) {
+                throw error("Expected a crafting table");
+            }
+            if (!orders.workshop(pos)) throw error("Already registered");
+            source.sendSuccess(() -> Component.literal("Workshop at " + pos.toShortString()), false);
             return 1;
         }
         var entity = level.getBlockEntity(pos);
