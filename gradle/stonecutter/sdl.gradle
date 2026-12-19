@@ -2,6 +2,9 @@
 def keys = "com.mojang.blaze3d.platform.InputConstants"
 def input = "net.minecraft.client.input"
 def aliases = [
+    "@Mixin(Gui.class)\nabstract class BodyHudMixin":
+        "@Mixin(net.minecraft.client.gui.Hud.class)\nabstract class BodyHudMixin",
+    '"renderCrosshair", "renderHotbarAndDecorations"': '"extractCrosshair", "extractHotbarAndDecorations"',
     "@Mixin(Minecraft.class)\nabstract class DraftScreenMixin":
         "@Mixin(net.minecraft.client.gui.Gui.class)\nabstract class DraftScreenMixin",
     "movePlayer(Input input)": "movePlayer(ClientInput input)",
