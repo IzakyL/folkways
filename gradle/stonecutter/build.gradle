@@ -11,6 +11,7 @@ def modern = project.name in ["1.21.11", "26.1.2", "26.4.1"]
 def minecraft26 = project.name.startsWith("26.")
 if (modern) {
     def names = [
+        "BushBlock": "VegetationBlock",
         "net.createmod.catnip.gui": "net.createmod.catnip.api.client.gui",
         "net.createmod.catnip.math": "net.createmod.catnip.api.math",
         "net.createmod.catnip.data": "net.createmod.catnip.api.data",
@@ -40,6 +41,7 @@ if (modern) {
         ])
     }
     if (project.name == "26.4.1") {
+        names["DirtPathBlock"] = "PathBlock"
         names["ServerWorldEvents"] = "ServerLevelEvents"
     }
     ["PonderPalette", "element", "registration", "scene"].each { name ->
@@ -51,6 +53,17 @@ if (modern) {
         }
     }
     def expressions = [
+        "T extends LivingEntity, M extends HumanoidModel<T>":
+            "T extends net.minecraft.client.renderer.entity.state.HumanoidRenderState, M extends HumanoidModel<T>",
+        "entity.onlyOpCanSetNbt()": "entity.getType().onlyOpCanSetNbt()",
+        "level.dimensionType().ultraWarm()":
+            "level.environmentAttributes().getValue(net.minecraft.world.attribute.EnvironmentAttributes.WATER_EVAPORATES, pos)",
+        "new LevelChunkSection(level.registryAccess().registryOrThrow(Registries.BIOME))":
+            "new LevelChunkSection(level.palettedContainerFactory())",
+        "chunk.setUnsaved(true)": "chunk.markUnsaved()",
+        "level.onBlockStateChange(pos, old, state)": "level.updatePOIOnBlockStateChange(pos, old, state)",
+        "level.neighborChanged(pos, level.getBlockState(pos.below()).getBlock(), pos.below())":
+            "level.neighborChanged(pos, level.getBlockState(pos.below()).getBlock(), null)",
         "new ColonyBookItem(properties)": "new ColonyBookItem(properties.setId(key))",
         ".serverLevel()": ".level()",
         "player.getServer()": "player.level().getServer()",
@@ -120,6 +133,13 @@ if (modern) {
         expressions["chunk(level, pos.x, pos.z, loaded)"] = "chunk(level, pos.x(), pos.z(), loaded)"
         expressions["ChunkPos.asLong("] = "ChunkPos.pack("
         expressions["LightTexture.FULL_BRIGHT"] = "LightCoordsUtil.FULL_BRIGHT"
+    }
+    if (project.name == "26.4.1") {
+        def slot = "net.minecraft.world.level.block.entity.SignTextSlot"
+        expressions["sign.getText(front)"] = "sign.getText(front ? ${slot}.FRONT : ${slot}.BACK)"
+        expressions["sign.getText(line < 4)"] = "sign.getText(line < 4 ? ${slot}.FRONT : ${slot}.BACK)"
+        expressions["sign.setText(text, front)"] = "sign.setText(text, front ? ${slot}.FRONT : ${slot}.BACK)"
+        expressions[".getMainCamera()"] = ".mainCamera()"
     }
     ["ITEM", "BLOCK", "ENTITY_TYPE", "FLUID"].each { registry ->
         def prefix = "BuiltInRegistries.${registry}."

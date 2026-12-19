@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.work.api;
 
+import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.world.api.BlockEntityData;
 import java.util.List;
 import javax.annotation.Nullable;
@@ -7,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -172,7 +174,10 @@ public class VanillaSchematics implements SchematicPrinter.Adapter {
         } else if (entity instanceof BannerBlockEntity banner) {
             return Costs.strict(banner.getItem());
         } else if (block == Blocks.TALL_GRASS) {
-            return consume(SchematicPlants.SHORT_GRASS, 2);
+            // Short grass was named grass until 1.20.3.
+            Item grass = BuiltInRegistries.ITEM.getOptional(PlatformIds.vanilla("short_grass"))
+                .orElseGet(() -> BuiltInRegistries.ITEM.getOptional(PlatformIds.vanilla("grass")).orElseThrow());
+            return consume(grass, 2);
         } else if (block == Blocks.LARGE_FERN) {
             return consume(Items.FERN, 2);
         }
@@ -197,7 +202,7 @@ public class VanillaSchematics implements SchematicPrinter.Adapter {
         }
         if (block == Blocks.COMPOSTER) {
             state = Blocks.COMPOSTER.defaultBlockState();
-        } else if (block != Blocks.SEA_PICKLE && SchematicPlants.place(level, pos, state, stack)) {
+        } else if (block != Blocks.SEA_PICKLE && SchematicBlocks.plant(level, pos, state, stack)) {
             alreadyPlaced = true;
         } else if (state.is(BlockTags.CAULDRONS)) {
             state = Blocks.CAULDRON.defaultBlockState();
@@ -270,8 +275,9 @@ public class VanillaSchematics implements SchematicPrinter.Adapter {
         BlockState old = section.setBlockState(SectionPos.sectionRelative(pos.getX()),
             SectionPos.sectionRelative(pos.getY()), SectionPos.sectionRelative(pos.getZ()), state);
         chunk.setUnsaved(true);
-        level.markAndNotifyBlock(pos, chunk, old, state, 82, 512);
-        level.setBlock(pos, state, 82);
+        int flags = NO_SHAPE_UPDATES | Block.UPDATE_MOVE_BY_PISTON;
+        SchematicBlocks.notifyRail(level, pos, chunk, old, state, flags);
+        level.setBlock(pos, state, flags);
         level.neighborChanged(pos, level.getBlockState(pos.below()).getBlock(), pos.below());
     }
 }
