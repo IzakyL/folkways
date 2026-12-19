@@ -51,6 +51,11 @@ url = "https://cdn.modrinth.com/data/7tEfOcA7/versions/eIOqHf2u/mezz_config-26.4
 sha512 = "f2e35cb5a19f13669084c32fe963f33f227f0a9a3274cd4c790288add38a7158a14becd25965010f8cad2a03ad308b257d0e0214639df1df31e0f2f4f4a919c9"
 target = ["client"]
 
+[mods.toms_storage]
+url = "https://cdn.modrinth.com/data/XZNI4Cpy/versions/QWUYajX9/toms_storage_fabric-26.4-2.13.0.jar"
+sha512 = "24be91c54b4e453efb4e7f17d295b6679f131c9cf152981b6507860e5c983d6eca21c3f8681f41c802b44d3d405d91c18bf0a2dd1e62295a312706ed3098ab3c"
+target = []
+
 [profile.rts.mods]
 folkways_vanilla = { target = ["server", "client"] }
 
@@ -61,3 +66,6 @@ forgeconfigapiport = { target = ["client"] }
 [profile.jei.mods]
 jei = { target = ["client"] }
 mezz_config = { target = ["client"] }
+
+[profile.storage_toms.mods]
+toms_storage = { target = ["server", "client"] }
