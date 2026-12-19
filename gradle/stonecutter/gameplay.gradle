@@ -11,6 +11,7 @@ def names = [
     "number.getAsLong()": "number.longValue()",
     "CollectionTag<?>": "CollectionTag",
     "days.getLong(trigger)": "days.getLongOr(trigger, 0L)",
+    "times.getLong(ids[i])": "times.getLongOr(ids[i], 0L)",
     "paused.getBoolean(trigger)": "paused.getBooleanOr(trigger, false)",
     "StringTag.TAG_STRING": "net.minecraft.nbt.Tag.TAG_STRING",
     "declared(off.getString(i))": 'declared(off.getStringOr(i, ""))',
