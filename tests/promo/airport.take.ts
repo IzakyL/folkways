@@ -1126,11 +1126,11 @@ return Map.of("seat", seat.toShortString(), "riding", body.isPassenger(), "block
 const MAP_SPOT = defineTask<{ x: number; z: number }, { x: number; y: number }>({
   name: "folkways.promo.airport.mapSpot", side: "client",
   source: javaTask({ imports: ["net.minecraft.client.Minecraft",
-    "com.lowdragmc.lowdraglib2.gui.holder.ModularUIContainerMenu"], body: `
+    "io.github.izakyl.folkways.core.front.client.PanelScreenView"], body: `
 var args = Args.of(ctx);
 var minecraft = (Minecraft) ctx.client();
-var screen = (net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>) minecraft.screen;
-var map = ((ModularUIContainerMenu) screen.getMenu()).getModularUI()
+var screen = (PanelScreenView) minecraft.screen;
+var map = screen.modularUI
     .getElementById("folkways.airline.airport.map");
 java.util.function.Function<String, Float> field = name -> {
     try {

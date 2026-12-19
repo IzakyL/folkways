@@ -235,8 +235,8 @@ public final class AirportGameTests {
         keeper.setPos(tower.getX() + 0.5, tower.getY(), tower.getZ() + 0.5);
         var intruder = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "airport_intruder"));
         intruder.setPos(keeper.position());
-        AirportPage page = new AirportPage(tower);
-        helper.assertTrue(page.build(keeper) != null, "LDLib2 airport page builds on server");
+        AirportPanel page = new AirportPanel(tower);
+        helper.assertValueEqual(page.reading(keeper).getLong("tower"), tower.asLong(), "tower survey for nearby player");
         helper.assertTrue(page.rename(keeper, "Before handover"), "unheld tower can be named nearby");
         var colony = Colonies.mint(level.getServer());
         Charters.keep(colony, Charter.founded("Airport UI", keeper.getUUID()));
@@ -251,9 +251,10 @@ public final class AirportGameTests {
             helper.assertTrue(!page.applyRename(keeper, rename), "stale rename does not target a newer name");
             rename.putLong("tower", tower.east().asLong());
             helper.assertTrue(!page.applyRename(keeper, rename), "rename cannot change another tower");
-            helper.assertTrue(AirlineContent.AIRPORT_TOWER.get().createUI(
-                AirlineContent.AIRPORT_TOWER.get().createUIHolder(keeper, tower, level.getBlockState(tower))) != null,
-                "tower uses LDLib2 block UI and colony desk");
+            keeper.setPos(tower.getCenter().add(10, 0, 0));
+            helper.assertTrue(page.reading(keeper).isEmpty(), "distant players no longer receive tower surveys");
+            helper.assertTrue(!page.rename(keeper, "Remote"), "distant keepers cannot rename a tower");
+            keeper.setPos(tower.getCenter());
             Charters.keep(colony, Charter.founded("Revoked", UUID.randomUUID()));
             helper.assertTrue(!page.rename(keeper, "Revoked"), "authority is rechecked for every action");
             helper.assertValueEqual(Airports.at(level, tower).orElseThrow().name(), "Keeper name",
