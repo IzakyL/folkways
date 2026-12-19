@@ -864,8 +864,8 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
 
     // The box being picked, from its first corner to the block under the pointer, drawn by its twelve edges.
     private void drawPickedBox(GuiGraphics graphics, CombatProjection projection, BlockPos to) {
-        BlockPos min = io.github.izakyl.folkways.core.world.api.ForgeBounds.min(boxCorner, to);
-        BlockPos max = io.github.izakyl.folkways.core.world.api.ForgeBounds.max(boxCorner, to).offset(1, 1, 1);
+        BlockPos min = io.github.izakyl.folkways.core.base.GameBounds.min(boxCorner, to);
+        BlockPos max = io.github.izakyl.folkways.core.base.GameBounds.max(boxCorner, to).offset(1, 1, 1);
         double[] xs = {min.getX(), max.getX()};
         double[] ys = {min.getY(), max.getY()};
         double[] zs = {min.getZ(), max.getZ()};

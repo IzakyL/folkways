@@ -444,7 +444,7 @@ public final class ColonyHighlightState {
         for (Placard placard : Layer.WORKS.shown() ? PLACARDS : List.<Placard>of()) {
             var outline = placard.outline();
             if (outline instanceof Placard.Outline.Box box) {
-                AABB bounds = io.github.izakyl.folkways.core.world.api.ForgeBounds.blocks(box.min(), box.max());
+                AABB bounds = io.github.izakyl.folkways.core.base.GameBounds.blocks(box.min(), box.max());
                 if (shownCentre(level, box.min(), bounds).distanceTo(camera) <= PLACARD_RANGE) {
                     Placed.drawAt(level, poseStack, box.min(), partialTick, () ->
                         LevelRenderer.addChainedFilledBoxVertices(poseStack, fills, bounds.minX, bounds.minY + 0.02D,
@@ -515,7 +515,7 @@ public final class ColonyHighlightState {
         for (Placard placard : Layer.WORKS.shown() ? PLACARDS : List.<Placard>of()) {
             var outline = placard.outline();
             if (outline instanceof Placard.Outline.Box box) {
-                AABB bounds = io.github.izakyl.folkways.core.world.api.ForgeBounds.blocks(box.min(), box.max());
+                AABB bounds = io.github.izakyl.folkways.core.base.GameBounds.blocks(box.min(), box.max());
                 if (shownCentre(level, box.min(), bounds).distanceTo(camera) <= PLACARD_RANGE) {
                     Placed.drawAt(level, poseStack, box.min(), partialTick, () ->
                         LevelRenderer.renderLineBox(poseStack, lines, bounds.inflate(0.02D),
@@ -591,7 +591,7 @@ public final class ColonyHighlightState {
             var outline = placard.outline();
             Vec3 anchor;
             if (outline instanceof Placard.Outline.Box box) {
-                AABB bounds = io.github.izakyl.folkways.core.world.api.ForgeBounds.blocks(box.min(), box.max());
+                AABB bounds = io.github.izakyl.folkways.core.base.GameBounds.blocks(box.min(), box.max());
                 anchor = new Vec3(bounds.getCenter().x, bounds.maxY + CARD_HEAD_ROOM, bounds.getCenter().z);
             } else if (outline instanceof Placard.Outline.Path path) {
                 anchor = middleOf(path.points(), PATH_HEAD_ROOM);
@@ -646,7 +646,7 @@ public final class ColonyHighlightState {
         Aim aim = Aim.of(minecraft.player);
         for (Placard placard : showWorkCards() ? PLACARDS : List.<Placard>of()) {
             if (placard.outline() instanceof Placard.Outline.Box box
-                    && hits(aim.in(minecraft.level, box.min()), io.github.izakyl.folkways.core.world.api.ForgeBounds.blocks(box.min(), box.max()))) {
+                    && hits(aim.in(minecraft.level, box.min()), io.github.izakyl.folkways.core.base.GameBounds.blocks(box.min(), box.max()))) {
                 return placard.lines();
             }
         }
@@ -682,7 +682,7 @@ public final class ColonyHighlightState {
     }
 
     private static AABB localBoxOf(ZoneSnapshot zone) {
-        return io.github.izakyl.folkways.core.world.api.ForgeBounds.blocks(BlockPos.ZERO, zone.max().subtract(zone.min()));
+        return io.github.izakyl.folkways.core.base.GameBounds.blocks(BlockPos.ZERO, zone.max().subtract(zone.min()));
     }
 
     private static float[] colorOf(ZoneSnapshot zone) {

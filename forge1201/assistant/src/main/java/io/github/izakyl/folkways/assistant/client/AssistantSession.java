@@ -604,8 +604,8 @@ final class AssistantSession {
             var min = marked.points().get(0);
             var max = min;
             for (var point : marked.points()) {
-                min = io.github.izakyl.folkways.core.build.BlockBounds.min(min, point);
-                max = io.github.izakyl.folkways.core.build.BlockBounds.max(max, point);
+                min = io.github.izakyl.folkways.core.base.GameBounds.min(min, point);
+                max = io.github.izakyl.folkways.core.base.GameBounds.max(max, point);
             }
             var structures = new JsonArray();
             for (var overlap : WorldSpaces.overlapping(level, min, max)) {

@@ -226,7 +226,7 @@ final class HeldPlacement {
         buffers.endBatch(RenderType.debugFilledBox());
         GHOSTS.drawOutlines(level, poseStack, buffers.getBuffer(RenderType.lines()), partialTick);
         LevelRenderer.renderLineBox(poseStack, buffers.getBuffer(RenderType.lines()),
-            io.github.izakyl.folkways.core.world.api.ForgeBounds.blocks(corner, corner.offset(size).offset(-1, -1, -1)).inflate(0.03D),
+            io.github.izakyl.folkways.core.base.GameBounds.blocks(corner, corner.offset(size).offset(-1, -1, -1)).inflate(0.03D),
             FRAME[0], FRAME[1], FRAME[2], 1.0F);
         buffers.endBatch(RenderType.lines());
 

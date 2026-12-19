@@ -467,8 +467,8 @@ final class BuildSite {
         BlockPos min = null;
         BlockPos max = null;
         for (BlockPos cell : target.cells().keySet()) {
-            min = min == null ? cell : io.github.izakyl.folkways.core.build.BlockBounds.min(min, cell);
-            max = max == null ? cell : io.github.izakyl.folkways.core.build.BlockBounds.max(max, cell);
+            min = min == null ? cell : io.github.izakyl.folkways.core.base.GameBounds.min(min, cell);
+            max = max == null ? cell : io.github.izakyl.folkways.core.base.GameBounds.max(max, cell);
         }
         BlockPos low = min.offset(-HOME_MARGIN, -HOME_MARGIN, -HOME_MARGIN);
         BlockPos high = max.offset(HOME_MARGIN, HOME_MARGIN, HOME_MARGIN);
@@ -607,8 +607,8 @@ final class BuildSite {
         BlockPos min = null;
         BlockPos max = null;
         for (BlockPos cell : target.cells().keySet()) {
-            min = min == null ? cell : io.github.izakyl.folkways.core.build.BlockBounds.min(min, cell);
-            max = max == null ? cell : io.github.izakyl.folkways.core.build.BlockBounds.max(max, cell);
+            min = min == null ? cell : io.github.izakyl.folkways.core.base.GameBounds.min(min, cell);
+            max = max == null ? cell : io.github.izakyl.folkways.core.base.GameBounds.max(max, cell);
         }
         siteBounds = BoundingBox.fromCorners(min, max).inflatedBy(CLOSED_MARGIN);
         reopen = Closures.close(level, this, siteBounds);

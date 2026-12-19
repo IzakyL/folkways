@@ -1,4 +1,4 @@
-import { isForge } from "../shared/harness/platform";
+import { isForge } from "../shared/harness/platform.ts";
 import { java } from "./java";
 
 // AppleSkin 2 draws inside Forge's vanilla overlays. Its own events expose each draw,

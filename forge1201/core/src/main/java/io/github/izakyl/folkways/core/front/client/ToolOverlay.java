@@ -26,15 +26,15 @@ final class ToolOverlay {
             .flatMap(source -> source.marks().stream())
             .filter(mark -> {
                 Aim aim = Aim.of(minecraft.player).in(minecraft.level, mark.min());
-                AABB box = io.github.izakyl.folkways.core.world.api.ForgeBounds.blocks(mark.min(), mark.max()).inflate(0.04D);
+                AABB box = io.github.izakyl.folkways.core.base.GameBounds.blocks(mark.min(), mark.max()).inflate(0.04D);
                 return box.contains(aim.from()) || box.clip(aim.from(), aim.at(Aim.range())).isPresent();
             })
             // A cell or worker inside an area takes precedence over the area's enclosing box.
             .min(Comparator.<OverheadTools.Mark>comparingDouble(
-                mark -> io.github.izakyl.folkways.core.world.api.ForgeBounds.blocks(mark.min(), mark.max()).getSize())
+                mark -> io.github.izakyl.folkways.core.base.GameBounds.blocks(mark.min(), mark.max()).getSize())
                 .thenComparingDouble(mark -> {
                     Aim aim = Aim.of(minecraft.player).in(minecraft.level, mark.min());
-                    return io.github.izakyl.folkways.core.world.api.ForgeBounds.blocks(mark.min(), mark.max())
+                    return io.github.izakyl.folkways.core.base.GameBounds.blocks(mark.min(), mark.max())
                         .inflate(0.04D)
                         .clip(aim.from(), aim.at(Aim.range()))
                         .map(aim.from()::distanceToSqr)
@@ -64,7 +64,7 @@ final class ToolOverlay {
                         int rgb = mark.color();
                         LevelRenderer.renderLineBox(pose,
                             ModeOverlays.vertices(buffers.getBuffer(RenderType.lines()), OverheadTools.BUILD),
-                            io.github.izakyl.folkways.core.world.api.ForgeBounds.blocks(mark.min(), mark.max()).inflate(0.035D),
+                            io.github.izakyl.folkways.core.base.GameBounds.blocks(mark.min(), mark.max()).inflate(0.035D),
                             ((rgb >> 16) & 255) / 255.0F,
                             ((rgb >> 8) & 255) / 255.0F,
                             (rgb & 255) / 255.0F, 1.0F);

@@ -1,4 +1,4 @@
-import { isForge } from "../shared/harness/platform";
+import { isForge } from "../shared/harness/platform.ts";
 
 // Java tasks run against the installed game, outside the mod's compilation classpath.
 export const epicFight = {
@@ -17,7 +17,7 @@ export const java = {
     ? 'dev.blockwright.api.MemberNames.field(Minecraft.class, "pendingReload")'
     : '"pendingReload"',
   eventBus: isForge() ? "net.minecraftforge.common.MinecraftForge.EVENT_BUS" : "net.neoforged.neoforge.common.NeoForge.EVENT_BUS",
-  bounds: isForge() ? "io.github.izakyl.folkways.core.world.api.ForgeBounds" : "net.minecraft.core.BlockPos",
+  bounds: "io.github.izakyl.folkways.core.base.GameBounds",
   parseId: isForge() ? "new ResourceLocation" : "ResourceLocation.parse",
   makeId: isForge() ? "new ResourceLocation" : "ResourceLocation.fromNamespaceAndPath",
   modList: isForge() ? "net.minecraftforge.fml.ModList" : "net.neoforged.fml.ModList",

@@ -1,4 +1,4 @@
-import { isForge } from "../harness/platform";
+import { isForge } from "../harness/platform.ts";
 import { gzipSync } from "node:zlib";
 import { writeFileSync, existsSync, mkdirSync } from "node:fs";
 import path from "node:path";

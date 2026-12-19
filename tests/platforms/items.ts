@@ -1,4 +1,4 @@
-import { isForge } from "../shared/harness/platform";
+import { isForge } from "../shared/harness/platform.ts";
 
 // The Java task owns the stack and level. Keep all component and registry APIs here.
 const CUSTOM_NAME = "net.minecraft.core.component.DataComponents.CUSTOM_NAME";

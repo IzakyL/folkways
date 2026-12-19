@@ -67,7 +67,7 @@ public final class CreateSchematicPlacement extends VanillaSchematics {
         // Use the whole template, including empty margins, rather than the printer's occupied bounds.
         BlockPos near = StructureTemplate.calculateRelativePosition(settings, BlockPos.ZERO);
         BlockPos far = StructureTemplate.calculateRelativePosition(settings, new BlockPos(size).offset(-1, -1, -1));
-        return anchor.offset(io.github.izakyl.folkways.core.world.api.ForgeBounds.min(near, far));
+        return anchor.offset(io.github.izakyl.folkways.core.base.GameBounds.min(near, far));
     }
 
     @Override

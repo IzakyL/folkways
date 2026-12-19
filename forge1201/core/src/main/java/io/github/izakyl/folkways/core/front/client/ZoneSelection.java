@@ -270,8 +270,8 @@ public final class ZoneSelection {
     }
 
     private static void setBox(BlockPos first, BlockPos second) {
-        min = io.github.izakyl.folkways.core.world.api.ForgeBounds.min(first, second);
-        max = io.github.izakyl.folkways.core.world.api.ForgeBounds.max(first, second);
+        min = io.github.izakyl.folkways.core.base.GameBounds.min(first, second);
+        max = io.github.izakyl.folkways.core.base.GameBounds.max(first, second);
     }
 
     private static BlockPos aimedCell(Player player) {
@@ -311,7 +311,7 @@ public final class ZoneSelection {
             // A zone keeps the cells of the ship it lies on, if it does: the ray is met there.
             Aim aim = seen.in(player.level(), zone.min());
             Vec3 eye = aim.from();
-            AABB box = io.github.izakyl.folkways.core.world.api.ForgeBounds.blocks(zone.min(), zone.max());
+            AABB box = io.github.izakyl.folkways.core.base.GameBounds.blocks(zone.min(), zone.max());
             Optional<Vec3> hit = box.contains(eye) ? Optional.of(eye) : box.clip(eye, aim.at(Aim.range()));
             if (hit.isEmpty()) {
                 continue;
@@ -336,7 +336,7 @@ public final class ZoneSelection {
     }
 
     private static AABB boxOfMarked() {
-        return io.github.izakyl.folkways.core.world.api.ForgeBounds.blocks(min, max);
+        return io.github.izakyl.folkways.core.base.GameBounds.blocks(min, max);
     }
 
     public static void render(RenderLevelStageEvent event) {
@@ -382,7 +382,7 @@ public final class ZoneSelection {
             BlockPos opposite = aimedCell(minecraft.player);
             if (opposite != null) {
                 LevelRenderer.renderLineBox(poseStack, lines,
-                    io.github.izakyl.folkways.core.world.api.ForgeBounds.blocks(origin, opposite).inflate(0.03D),
+                    io.github.izakyl.folkways.core.base.GameBounds.blocks(origin, opposite).inflate(0.03D),
                     DRAFT[0], DRAFT[1], DRAFT[2], PREVIEW);
             }
         }
