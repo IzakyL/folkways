@@ -1,9 +1,9 @@
 package io.github.izakyl.folkways.vanilla.toms;
 
+import io.github.izakyl.folkways.core.base.ModBootstrap;
 import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModList;
-import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
@@ -20,7 +20,7 @@ public final class TomsOrdersPlugin {
             return;
         }
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> TomsOrders.forget());
-        if (FMLEnvironment.dist.isClient()) {
+        if (ModBootstrap.client()) {
             TomsOrdersClient.install();
         }
     }

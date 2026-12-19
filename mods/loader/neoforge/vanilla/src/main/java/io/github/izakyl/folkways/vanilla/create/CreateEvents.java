@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.create;
 
+import io.github.izakyl.folkways.core.base.ModBootstrap;
 import io.github.izakyl.folkways.core.effect.perk.PerkPool;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.front.api.Registering;
@@ -20,7 +21,6 @@ import java.util.function.Consumer;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -32,20 +32,20 @@ public final class CreateEvents {
     }
 
     public static void install(IEventBus modBus) {
-        if (FMLEnvironment.dist.isClient()) {
+        if (ModBootstrap.client()) {
             modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(CreateBuildPlugin::install));
         }
 
         RailPlugin.install();
         modBus.addListener(Declaring.class, RailContent::declare);
         modBus.addListener(Registering.class, RailContent::enroll);
-        if (FMLEnvironment.dist.isClient()) {
+        if (ModBootstrap.client()) {
             modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(Client::installRail));
             modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(RailScene::declare));
         }
 
         ElevatorPlugin.install();
-        if (FMLEnvironment.dist.isClient()) {
+        if (ModBootstrap.client()) {
             modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(ElevatorScene::declare));
             Client.outlines(ElevatorOutlines::render);
         }
@@ -60,7 +60,7 @@ public final class CreateEvents {
         modBus.addListener((ModConfigEvent.Reloading event) -> regrant(event));
         modBus.addListener(Declaring.class, DispatchContent::declare);
         modBus.addListener(Registering.class, DispatchContent::enroll);
-        if (FMLEnvironment.dist.isClient()) {
+        if (ModBootstrap.client()) {
             modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(DispatchScene::declare));
         }
     }

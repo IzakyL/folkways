@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.tacz;
 
+import io.github.izakyl.folkways.core.base.ModBootstrap;
 import io.github.izakyl.folkways.core.base.persist.upgrade.ConfigRenames;
 import io.github.izakyl.folkways.core.shell.tacz.TaczAmmoInventory;
 import io.github.izakyl.folkways.core.shell.tacz.TaczGuns;
@@ -8,7 +9,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.config.ModConfig;
-import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 
@@ -37,7 +37,7 @@ public final class TaczResidentIntegration {
                 return TaczConfig.range(gun);
             }
         });
-        if (FMLEnvironment.dist.isClient()) {
+        if (ModBootstrap.client()) {
             TaczClient.install();
         }
         modBus.addListener(

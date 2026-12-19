@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.person;
 
+import io.github.izakyl.folkways.core.base.ModBootstrap;
 import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.colony.api.PackKeeps;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
@@ -25,7 +26,6 @@ import io.github.izakyl.folkways.vanilla.person.walk.Doorways;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -69,7 +69,7 @@ public final class PersonPlugin {
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> ResidentModels.forgetServer());
         NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> Doorways.forgetServer());
         WorldEvents.onLeave(Doorways::onLeaveLevel);
-        if (FMLEnvironment.dist.isClient()) {
+        if (ModBootstrap.client()) {
             PersonClient.install(modBus);
         }
     }

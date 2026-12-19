@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.cookery;
 
+import io.github.izakyl.folkways.core.base.ModBootstrap;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.extension.api.Relating;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
@@ -13,7 +14,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 
@@ -30,7 +30,7 @@ public final class CookeryPlugin {
         if (OptionalIntegrations.TAVERN.enabled()) {
             TavernCounters.register(modBus);
         }
-        if (FMLEnvironment.dist.isClient()) {
+        if (ModBootstrap.client()) {
             modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(CookeryScenes::declare));
         }
         onJoin(MillstoneDrive::joined);

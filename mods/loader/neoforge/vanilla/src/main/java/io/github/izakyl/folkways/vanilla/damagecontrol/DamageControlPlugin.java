@@ -1,12 +1,12 @@
 package io.github.izakyl.folkways.vanilla.damagecontrol;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.base.ModBootstrap;
 import io.github.izakyl.folkways.core.base.Packets;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.front.api.Registering;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 public final class DamageControlPlugin {
@@ -19,7 +19,7 @@ public final class DamageControlPlugin {
         bus.addListener(Declaring.class, DamageControlContent::declare);
         bus.addListener(Registering.class, DamageControlContent::enroll);
         bus.addListener(Registering.class, DamageControlPresence::enrollPanel);
-        if (FMLEnvironment.dist.isClient()) {
+        if (ModBootstrap.client()) {
             bus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(DamageControlScene::declare));
             bus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(DamageControlMarks::install));
         }
@@ -30,7 +30,7 @@ public final class DamageControlPlugin {
         registrar.playToServer(DamageControlCommand.TYPE, DamageControlCommand.CODEC,
             Packets.asPlayer(DamageControlCommand::answer));
         registrar.playToClient(DamageControlState.TYPE, DamageControlState.CODEC, (packet, context) -> {
-            if (FMLEnvironment.dist.isClient()) {
+            if (ModBootstrap.client()) {
                 context.enqueueWork(() -> DamageControlMarks.heard(packet));
             }
         });

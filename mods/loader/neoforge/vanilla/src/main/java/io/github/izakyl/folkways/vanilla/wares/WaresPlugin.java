@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.vanilla.wares;
 
+import io.github.izakyl.folkways.core.base.ModBootstrap;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import io.github.izakyl.folkways.core.front.api.Registering;
@@ -8,7 +9,6 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 
 public final class WaresPlugin {
@@ -23,7 +23,7 @@ public final class WaresPlugin {
         modBus.addListener(Declaring.class, WaresContent::declare);
         modBus.addListener(Registering.class, WaresContent::enroll);
         modBus.addListener(RegisteringUi.class, event -> event.outline(WaresContent::otherHalf));
-        if (FMLEnvironment.dist.isClient()) {
+        if (ModBootstrap.client()) {
             modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(WorkshopScene::declare));
         }
     }

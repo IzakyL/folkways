@@ -4,7 +4,6 @@ import java.nio.file.Path;
 import java.util.List;
 import net.neoforged.fml.ModLoadingException;
 import net.neoforged.fml.ModLoadingIssue;
-import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.fml.loading.LoadingModList;
 import org.apache.maven.artifact.versioning.ArtifactVersion;
@@ -18,7 +17,7 @@ public final class ModBootstrap {
     }
 
     public static boolean client() {
-        return FMLEnvironment.dist.isClient();
+        return NeoForgePlatform.client();
     }
 
     public static Path configDir() {

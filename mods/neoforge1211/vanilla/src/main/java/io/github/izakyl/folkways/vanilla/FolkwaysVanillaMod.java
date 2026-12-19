@@ -1,14 +1,9 @@
 package io.github.izakyl.folkways.vanilla;
 
-
 import io.github.izakyl.folkways.core.base.net.PlayChannel;
-import io.github.izakyl.folkways.core.effect.perk.PerkPool;
-import io.github.izakyl.folkways.core.resident.api.PathProbes;
-import io.github.izakyl.folkways.vanilla.person.walk.ResidentPathNavigation;
 import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import io.github.izakyl.folkways.vanilla.carts.CartEvents;
 import io.github.izakyl.folkways.vanilla.chiselsandbits.CandBPatterns;
-import io.github.izakyl.folkways.vanilla.combat.FacilityEngagements;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryPlugin;
 import io.github.izakyl.folkways.vanilla.create.CreateEvents;
 import io.github.izakyl.folkways.vanilla.create.VanillaCreateConfig;
@@ -23,19 +18,12 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.config.ModConfig;
-import net.neoforged.fml.event.config.ModConfigEvent;
 
-// Folkways Vanilla: the work residents do in a world of vanilla blocks, installed over Folkways Core.
 @Mod(FolkwaysVanillaMod.ID)
-public final class FolkwaysVanillaMod {
-
-    public static final String ID = "folkways_vanilla";
-
+public final class FolkwaysVanillaMod extends VanillaLifecycle {
     public FolkwaysVanillaMod(IEventBus modBus, ModContainer container) {
         VanillaUpgrades.register();
-        PathProbes.install(ResidentPathNavigation::new);
-        FacilityEngagements.install();
+        registerState();
         if (OptionalIntegrations.MODULAR_GOLEMS.enabled()) {
             modBus.addListener(GolemWork::relate);
         }
@@ -52,19 +40,7 @@ public final class FolkwaysVanillaMod {
         if (OptionalIntegrations.FIREFIGHTING.enabled()) {
             FirefightingIntegration.install(modBus);
         }
-        container.registerConfig(ModConfig.Type.SERVER, FolkwaysVanillaConfig.SPEC);
-        // The quick hands read their ladders from this config, so its loading grants them again.
-        modBus.addListener(ModConfigEvent.Loading.class, event -> {
-            if (event.getConfig().getSpec() == FolkwaysVanillaConfig.SPEC) {
-                PerkPool.regrant();
-            }
-        });
-        modBus.addListener(ModConfigEvent.Reloading.class, event -> {
-            if (event.getConfig().getSpec() == FolkwaysVanillaConfig.SPEC) {
-                PerkPool.regrant();
-            }
-        });
-        BuiltinPlugins.install(modBus);
+        installWork(modBus, container);
         io.github.izakyl.folkways.vanilla.toms.TomsOrdersPlugin.install(modBus);
         if (OptionalIntegrations.TACZ.enabled()) {
             TaczResidentIntegration.install(modBus, container);

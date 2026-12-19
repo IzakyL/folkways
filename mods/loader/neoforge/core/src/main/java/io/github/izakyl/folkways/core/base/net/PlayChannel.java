@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.base.net;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
+import io.github.izakyl.folkways.core.base.ModBootstrap;
 import io.github.izakyl.folkways.core.base.Packets;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
@@ -8,9 +9,7 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
@@ -39,7 +38,7 @@ public final class PlayChannel {
     public <T extends PlayPayload> void toClient(PlayPayload.Type<T> type, PacketCodec<FriendlyByteBuf, T> codec,
             Consumer<T> handler) {
         registrar.playToClient(type, codec, (packet, context) -> {
-            if (FMLEnvironment.dist == Dist.CLIENT) {
+            if (ModBootstrap.client()) {
                 context.enqueueWork(() -> handler.accept(packet));
             }
         });

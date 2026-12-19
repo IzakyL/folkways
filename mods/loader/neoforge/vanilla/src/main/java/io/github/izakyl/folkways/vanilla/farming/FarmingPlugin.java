@@ -1,12 +1,12 @@
 package io.github.izakyl.folkways.vanilla.farming;
 
+import io.github.izakyl.folkways.core.base.ModBootstrap;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.front.api.Registering;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.level.block.CropGrowEvent;
@@ -23,7 +23,7 @@ public final class FarmingPlugin {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(FarmingPlugin::unloaded);
         modBus.addListener(Declaring.class, FarmingContent::declare);
         modBus.addListener(Registering.class, FarmingContent::enroll);
-        if (FMLEnvironment.dist.isClient()) {
+        if (ModBootstrap.client()) {
             modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(FarmingScene::declare));
         }
     }

@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.shell.create;
 
+import io.github.izakyl.folkways.core.base.ModBootstrap;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import io.github.izakyl.folkways.core.shell.create.actuator.CreateActuators;
@@ -28,7 +29,6 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
@@ -79,7 +79,7 @@ public final class CreateIntegration {
         BlockSeats.install(PackageNetworks::get);
         events.addListener((ServerTickEvent.Post event) -> packages.tick(event.getServer()));
         events.addListener(ServerStoppedEvent.class, event -> packages.forgetServer());
-        if (OptionalIntegrations.FIREFIGHTING.enabled() && FMLEnvironment.dist.isClient()) {
+        if (OptionalIntegrations.FIREFIGHTING.enabled() && ModBootstrap.client()) {
             ResidentSprayVisuals.install();
         }
     }
