@@ -5,13 +5,10 @@ import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Dialog;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Scene;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import io.github.izakyl.folkways.core.front.api.ui.TwoStep;
 import io.github.izakyl.folkways.core.build.draft.Templates;
-import com.lowdragmc.lowdraglib2.utils.data.BlockInfo;
-import com.lowdragmc.lowdraglib2.utils.virtuallevel.TrackedDummyWorld;
 import java.util.Set;
 import dev.vfyjxf.taffy.style.FlexDirection;
 import io.github.izakyl.folkways.core.front.api.ui.Draw;
@@ -36,7 +33,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Vector3f;
 
 // The blueprints there are to set down: the server's shelf and the player's own folder, each filed in its folders,
 // beside how big the one the pointer is on stands. Which there are and how one is held are the client's to know, so
@@ -200,21 +196,15 @@ public final class BlueprintsPage implements Draw {
         private final Label materials = Rows.note(Component.empty());
         private final Label missing = Rows.text(Component.empty());
 
-        // The blueprint itself, built in a world of its own and turned to be seen from a corner above.
         private final UIElement box = new UIElement();
-        private final Scene model = new Scene();
-        private final TrackedDummyWorld world = new TrackedDummyWorld();
+        private final BlueprintPreview preview = new BlueprintPreview();
 
         private Side() {
             element.layout(layout -> layout.flexDirection(FlexDirection.COLUMN)
                 .width(SIDE_WIDTH).flexShrink(0).gapAll(3));
             box.layout(layout -> layout.widthPercent(100).height(SIDE_WIDTH).flexShrink(0)).addClass("preview_bg");
             box.setOverflowVisible(false);
-            model.layout(layout -> layout.widthPercent(100).heightPercent(100));
-            model.createScene(world);
-            model.useOrtho(false).setDraggable(true).setScalable(true).setIntractable(false)
-                .setRenderFacing(false).setRenderSelect(false).setShowHoverBlockTips(false);
-            box.addChildren(model);
+            box.addChildren(preview.element());
             Tokens.name(box, TOKEN + ".preview");
             Tokens.name(named, TOKEN + ".previewed");
             Tokens.name(size, TOKEN + ".size");
@@ -222,11 +212,9 @@ public final class BlueprintsPage implements Draw {
             element.addChildren(box, named, size, blocks, whose, materials, missing);
         }
 
-        // Builds the shown blueprint in the preview's own world; one too big to build here leaves it empty.
         private void build(@Nullable CompoundTag file) {
-            world.clear();
             var level = net.minecraft.client.Minecraft.getInstance().level;
-            Map<BlockPos, BlockInfo> laid = new LinkedHashMap<>();
+            Map<BlockPos, BlockState> laid = new LinkedHashMap<>();
             if (file != null && level != null) {
                 var lookup = level.registryAccess().lookupOrThrow(Registries.BLOCK);
                 ListTag palette = file.getList("palette", Tag.TAG_COMPOUND);
@@ -243,16 +231,11 @@ public final class BlueprintsPage implements Draw {
                         continue;
                     }
                     states.get(index).filter(state -> !state.isAir()).ifPresent(state -> laid.put(
-                        new BlockPos(pos.getInt(0), pos.getInt(1), pos.getInt(2)), BlockInfo.fromBlockState(state)));
+                        new BlockPos(pos.getInt(0), pos.getInt(1), pos.getInt(2)), state));
                 }
             }
-            world.addBlocks(laid);
-            model.setRenderedCore(laid.keySet());
             int[] sides = Optional.ofNullable(file).flatMap(Side::sizeOf).orElse(new int[] {1, 1, 1});
-            model.setCenter(new Vector3f(sides[0] / 2f, sides[1] / 2f, sides[2] / 2f));
-            // Seen from a corner above, from far enough off that the whole of it fits the box.
-            model.setZoom(Math.max(sides[0], Math.max(sides[1], sides[2])) * 1.25f + 0.5f);
-            model.setCameraYawAndPitch(135, 30);
+            preview.show(laid, sides);
         }
 
         private void show(@Nullable Entry entry) {
