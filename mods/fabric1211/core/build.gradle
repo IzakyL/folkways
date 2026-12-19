@@ -1,6 +1,1 @@
-dependencies {
-    api project(":starlarkRuntime")
-    include project(":starlarkRuntime")
-    api("org.apache.maven:maven-artifact:3.9.9") { transitive = false }
-    include "org.apache.maven:maven-artifact:3.9.9"
-}
+apply from: rootProject.file("../loader/fabric/core.gradle")

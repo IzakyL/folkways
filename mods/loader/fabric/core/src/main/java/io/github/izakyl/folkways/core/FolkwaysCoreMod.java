@@ -6,9 +6,11 @@ import io.github.izakyl.folkways.core.base.PlatformModEvent;
 import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.build.BuildPlugin;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
+import io.github.izakyl.folkways.core.colony.charter.PlayerChoice;
 import io.github.izakyl.folkways.core.colony.charter.FtbTeams;
 import io.github.izakyl.folkways.core.colony.charter.Invitations;
 import io.github.izakyl.folkways.core.colony.charter.Teams;
+import io.github.izakyl.folkways.core.colony.internal.ColonyMembership;
 import io.github.izakyl.folkways.core.colony.internal.ColonyRegistry;
 import io.github.izakyl.folkways.core.combat.api.StdBallistics;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
@@ -20,6 +22,7 @@ import io.github.izakyl.folkways.core.front.ui.screen.ColonyShell;
 import io.github.izakyl.folkways.core.front.ui.screen.PageKinds;
 import io.github.izakyl.folkways.core.inventory.internal.PortHooks;
 import io.github.izakyl.folkways.core.library.LibraryCommand;
+import io.github.izakyl.folkways.core.resident.internal.FolkwaysAttachments;
 import io.github.izakyl.folkways.core.runtime.DebugHistory;
 import io.github.izakyl.folkways.core.runtime.Labor;
 import io.github.izakyl.folkways.core.runtime.RecentErrors;
@@ -58,6 +61,8 @@ public final class FolkwaysCoreMod implements ModInitializer {
         PortHooks.install();
         CoreBootstrap.installWork();
         CoreBootstrap.installWorld();
+        FolkwaysAttachments.register();
+        ColonyMembership.install();
         FrontLifecycle.install();
         ColonyShell.register();
         PlatformModEvent.listen(Declaring.class, FrontLifecycle::declare);
@@ -83,6 +88,7 @@ public final class FolkwaysCoreMod implements ModInitializer {
         });
         ServerPlayConnectionEvents.JOIN.register((connection, sender, server) ->
             ColonyRegistry.get(server).rejectPlayer(connection.player));
+        PlayerChoice.install();
         PlatformEvent.listen(LaborIncident.class, DebugHistory::incident);
         ServerLifecycleEvents.SERVER_STARTING.register(server -> CoreBootstrap.start(server, labor));
         ServerTickEvents.END_SERVER_TICK.register(labor::onServerTick);
