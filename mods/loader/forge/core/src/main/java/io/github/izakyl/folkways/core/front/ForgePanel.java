@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.core.front;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.colony.api.ForgeSites;
 import io.github.izakyl.folkways.core.colony.api.Settlements;
+import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.ui.UiRegistrations;
 import io.github.izakyl.folkways.core.front.ui.screen.ColonyShell;
 import io.github.izakyl.folkways.core.front.ui.screen.PageKinds;
@@ -34,7 +35,10 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickItem;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.event.lifecycle.FMLLoadCompleteEvent;
 import net.minecraftforge.network.NetworkDirection;
@@ -55,10 +59,20 @@ public final class ForgePanel {
     }
 
     public static void install(IEventBus bus) {
-        ColonyShell.register();
         bus.addListener(PageKinds::registerUi);
         bus.addListener((FMLLoadCompleteEvent event) -> event.enqueueWork(UiRegistrations::gather));
         MinecraftForge.EVENT_BUS.addListener(ForgePanel::use);
+        MinecraftForge.EVENT_BUS.addListener((TickEvent.ServerTickEvent event) -> {
+            if (event.phase == TickEvent.Phase.END) {
+                PanelSession.tick(event.getServer());
+            }
+        });
+        MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent event) -> {
+            if (event.getEntity() instanceof ServerPlayer player) {
+                PanelSession.forget(player);
+            }
+        });
+        MinecraftForge.EVENT_BUS.addListener((ServerStoppedEvent event) -> PanelSession.stop(event.getServer()));
         CHANNEL.messageBuilder(View.class, 0, NetworkDirection.PLAY_TO_CLIENT)
             .encoder(View::write).decoder(View::read)
             .consumerMainThread((view, context) -> BookScreen.show(view)).add();

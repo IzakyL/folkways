@@ -18,11 +18,11 @@ import io.github.izakyl.folkways.core.command.RtsIntegration;
 import io.github.izakyl.folkways.core.equipment.internal.EquipmentIntegration;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.facility.internal.FacilitySetup;
+import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.api.ui.RegisteringUi;
 import io.github.izakyl.folkways.core.front.engine.FrontLifecycle;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
 import io.github.izakyl.folkways.core.front.engine.item.FabricBook;
-import io.github.izakyl.folkways.core.front.ui.screen.ColonyShell;
 import io.github.izakyl.folkways.core.front.ui.screen.PageKinds;
 import io.github.izakyl.folkways.core.inventory.internal.PortHooks;
 import io.github.izakyl.folkways.core.library.LibraryCommand;
@@ -87,7 +87,6 @@ public final class FolkwaysCoreMod implements ModInitializer {
         FolkwaysAttachments.register();
         ColonyMembership.install();
         FrontLifecycle.install();
-        ColonyShell.register();
         PlatformModEvent.listen(Declaring.class, FrontLifecycle::declare);
         PlatformModEvent.listen(RegisteringUi.class, PageKinds::registerUi);
         CoreBootstrap.installFacilities();
@@ -117,6 +116,9 @@ public final class FolkwaysCoreMod implements ModInitializer {
         ServerLifecycleEvents.SERVER_STARTED.register(server -> CoreBootstrap.start(server, labor));
         ServerTickEvents.END_SERVER_TICK.register(labor::onServerTick);
         ServerTickEvents.END_SERVER_TICK.register(Charters::tick);
+        ServerTickEvents.END_SERVER_TICK.register(PanelSession::tick);
+        ServerPlayConnectionEvents.DISCONNECT.register((connection, server) -> PanelSession.forget(connection.player));
+        ServerLifecycleEvents.SERVER_STOPPED.register(PanelSession::stop);
         ServerWorldEvents.UNLOAD.register((server, level) -> HousingRooms.unload(level));
         CommonLifecycleEvents.TAGS_LOADED.register((registries, client) -> {
             CoreBootstrap.forgetTags();
