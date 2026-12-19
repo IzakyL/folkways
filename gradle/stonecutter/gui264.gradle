@@ -1,0 +1,35 @@
+// The GUI owns the active screen. Do not change other objects' screen fields
+// (for example, a panel that remembers its parent or owner).
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/\b(Minecraft\.getInstance\(\)|minecraft|(?<!\.)client)\.screen\b(?!\()/, '$1.gui.screen()')
+}
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/\b(Minecraft\.getInstance\(\)|minecraft|(?<!\.)client)\.setScreen\(/, '$1.gui.setScreen(')
+}
+
+// 26.4 passes pointer coordinates through the extractor. The overhead view's
+// decorations are non-interactive, drawn in order among the panel's widgets.
+def names = [
+    "final class OverheadScreen extends OverheadInput {":
+        """final class OverheadScreen extends OverheadInput {
+    private void decorate(net.minecraft.client.gui.components.Renderable draw) {
+        addRenderableWidget(new PanelDecoration(draw));
+    }
+""",
+    "addRenderableOnly((graphics, mouseX, mouseY, partialTick) ->": "decorate(graphics ->",
+    "renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {\n        Font font = Minecraft.getInstance().font;\n        int on = lit.getAsInt();":
+        "extractContents(GuiGraphics graphics) {\n        Font font = Minecraft.getInstance().font;\n        int on = lit.getAsInt();",
+    "renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {\n        OptionalDouble zoom":
+        "extractWidgetRenderState(GuiGraphics graphics) {\n        int mouseY = graphics.mouseY();\n        OptionalDouble zoom",
+    "minecraft.levelRenderer.needsUpdate()": "minecraft.levelRenderer.sectionOcclusionGraph().invalidate()",
+    "Vec3 sky = level.getSkyColor(camera, partialTick)":
+        "var sky = minecraft.gameRenderer.gameRenderState().levelRenderState.skyRenderState.skyColor",
+    "luminance(sky.x, sky.y, sky.z)": "luminance(sky.x(), sky.y(), sky.z())",
+    "Vec3 cloud = level.getCloudColor(partialTick)":
+        "int cloud = minecraft.gameRenderer.gameRenderState().levelRenderState.cloudColor"
+]
+names.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}
