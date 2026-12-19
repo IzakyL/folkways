@@ -1,4 +1,5 @@
-import { GUI_PACKAGE } from "../../platforms/ui";
+import { symbolPath } from "../../ldlib2/routes";
+import { GUI_PACKAGE, SCREEN_ACCESS } from "../../platforms/ui";
 import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
 
 // Presentation-only history makes the restored-panel layout regression independent of model verbosity.
@@ -55,7 +56,7 @@ export const ASSISTANT_KEY_MASKED = defineTask<void, boolean>({
     "java.util.ArrayDeque",
     "net.minecraft.client.Minecraft",
   ], body: `
-if (!(Minecraft.getInstance().screen instanceof ModularUIScreen screen)) {
+if (!(Minecraft.getInstance().${symbolPath(SCREEN_ACCESS)} instanceof ModularUIScreen screen)) {
     return false;
 }
 var elements = new ArrayDeque<UIElement>();

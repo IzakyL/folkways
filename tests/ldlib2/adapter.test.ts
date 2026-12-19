@@ -16,6 +16,7 @@ import {
   type Element,
   type PanelRead,
 } from "./index.ts";
+import { SCREEN_ACCESS } from "../platforms/ui.ts";
 import { target } from "../shared/harness/platform.ts";
 import { LDLIB2 } from "./module.ts";
 import { ELEMENT_ROUTES, LDLIB2_SYMBOLS, PANEL_ROUTES, symbolPath } from "./routes.ts";
@@ -220,6 +221,7 @@ test("verify checks every declared LDLib2 member and names what is missing", asy
 });
 
 test("every element route and every path the Java walks is declared, so a renamed member goes red up front", () => {
+  assert.equal(symbolPath(SCREEN_ACCESS), target().version === "26.4.1" ? "gui.screen()" : "screen");
   const declared = new Set(LDLIB2_SYMBOLS);
   for (const route of Object.values(ELEMENT_ROUTES)) {
     for (const symbol of route) assert.ok(declared.has(symbol), `${symbol.as} is declared`);

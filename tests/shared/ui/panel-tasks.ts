@@ -1,4 +1,5 @@
-import { GUI_PACKAGE } from "../../platforms/ui";
+import { symbolPath } from "../../ldlib2/routes";
+import { GUI_PACKAGE, SCREEN_ACCESS } from "../../platforms/ui";
 import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
 import type { Box } from "../../ldlib2";
 
@@ -9,7 +10,7 @@ function panelTask<Input, Output>(name: string, imports: string[], body: string)
     side: "client",
     source: javaTask({
       imports: [`${GUI_PACKAGE}.ui.ModularUI`, "net.minecraft.client.Minecraft", ...imports],
-      body: `var panel = ModularUI.of(Minecraft.getInstance().screen);\n${body}`,
+      body: `var panel = ModularUI.of(Minecraft.getInstance().${symbolPath(SCREEN_ACCESS)});\n${body}`,
     }),
   });
 }

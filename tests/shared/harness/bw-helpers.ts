@@ -1,4 +1,4 @@
-import { ELEMENTA } from "../../platforms/ui";
+import { ELEMENTA, SCREEN_ACCESS } from "../../platforms/ui";
 import { waitForElement, type Element, type ElementSelector, type PanelHolder, panelElements, aimPoint, LDLIB2_SYMBOLS, type Box } from "../../ldlib2";
 import {
   attempt,
@@ -102,7 +102,7 @@ const symbol = (as: string) => {
 
 const MINECRAFT_SCREEN: reflect.SymbolDeclaration[] = [
   { as: "minecraft", className: "net.minecraft.client.Minecraft", method: "getInstance", descriptor: "()Lnet/minecraft/client/Minecraft;", static: true },
-  { as: "minecraft.screen", className: "net.minecraft.client.Minecraft", field: "screen" },
+  ...SCREEN_ACCESS,
 ];
 
 export const PANEL_ROUTES: Record<PanelHolder, reflect.SymbolDeclaration[]> = {

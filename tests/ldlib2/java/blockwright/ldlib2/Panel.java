@@ -5,6 +5,8 @@ import static blockwright.minecraft.core.Values.obj;
 import blockwright.minecraft.core.Args;
 import blockwright.minecraft.core.Fail;
 import blockwright.minecraft.core.Reflect;
+import blockwright.minecraft.core.client.ClientGame;
+import dev.blockwright.api.TaskException;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -298,11 +300,17 @@ public final class Panel {
 
     /** The first holder route that resolves on the open screen, in the order declared. */
     public static Located locate(Minecraft mc, Routes routes) {
-        Object screen = mc.screen;
-        List<String> refusals = new ArrayList<>();
-        if (screen == null) {
-            return new Located(null, null, null, refusals);
+        // The two-argument accessor also works with the released SDK. An absent screen is a normal probe result.
+        Object screen;
+        try {
+            screen = ClientGame.screen(mc, "inspect the panel");
+        } catch (TaskException failure) {
+            if (!Fail.UNAVAILABLE.equals(failure.code())) {
+                throw failure;
+            }
+            return new Located(null, null, null, List.of());
         }
+        List<String> refusals = new ArrayList<>();
         for (Map.Entry<String, String> holder : routes.holders().entrySet()) {
             try {
                 Object ui = Reflect.navigate(screen, holder.getValue());
