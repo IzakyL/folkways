@@ -1,3 +1,4 @@
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, screen, tick, world } from "@izakyl/blockwright-minecraft";
 import { foundColonyFast, setBookGesture, waitForGroundedPlayer, type Vec } from "../shared/colony/colony-founding";
@@ -294,7 +295,6 @@ const MAIL_STATE = defineTask<Record<string, any>, Record<string, any>>({
       "net.minecraft.server.MinecraftServer",
       "net.minecraft.world.Container",
       "net.minecraft.world.item.ItemStack",
-      "net.neoforged.neoforge.capabilities.Capabilities",
     ],
     body: `
 var server = ctx.server(); var level = server.overworld(); var args = Args.of(ctx);
@@ -317,7 +317,7 @@ for (var t : Create.RAILWAYS.sided(level).trains.values()) {
   train = t.id.toString();
   standing = t.getCurrentStation() == null ? "" : t.getCurrentStation().name;
 }
-var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(args.string("item")));
+var item = BuiltInRegistries.ITEM.get(${java.parseId}(args.string("item")));
 var sender = (PackagePortBlockEntity) level.getBlockEntity(pos(args.value("sender")));
 var waiting = new ArrayList<Object>(); Map<String, Object> gate = null; String bookedTrain = "";
 for (int slot = 0; slot < sender.inventory.getSlots(); slot++) {
@@ -344,7 +344,7 @@ var chest = (Container) level.getBlockEntity(pos(args.value("target")));
 int delivered = 0;
 for (int i = 0; i < chest.getContainerSize(); i++) if (chest.getItem(i).is(item)) delivered += chest.getItem(i).getCount();
 int stock = 0;
-var barrel = level.getCapability(Capabilities.ItemHandler.BLOCK, pos(args.value("sender")).below(2), null);
+var barrel = ${java.itemHandler('pos(args.value("sender")).below(2)')};
 for (int i = 0; barrel != null && i < barrel.getSlots(); i++) if (barrel.getStackInSlot(i).is(item)) stock += barrel.getStackInSlot(i).getCount();
 var answer = new LinkedHashMap<String, Object>();
 answer.put("ok", true); answer.put("train", train); answer.put("standing", standing);

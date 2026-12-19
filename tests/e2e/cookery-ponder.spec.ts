@@ -1,3 +1,4 @@
+import { java } from "../platforms/java";
 import { seedInstance } from "@izakyl/blockwright-client";
 import { expect, test } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -51,10 +52,10 @@ return Map.of("id",scene.getId().toString(),"title",scene.getTitle(),"time",scen
 });
 const READ_MODS = defineTask<void, { native: boolean; extension: boolean; nativePot: boolean }>({
   name: "folkways.cookery.ponder-read-mods", side: "any", timeoutMs: 20_000,
-  source: javaTask({ imports: ["net.neoforged.fml.ModList", "net.minecraft.core.registries.BuiltInRegistries", "net.minecraft.resources.ResourceLocation"], body: `
+  source: javaTask({ imports: [java.modList, "net.minecraft.core.registries.BuiltInRegistries", "net.minecraft.resources.ResourceLocation"], body: `
 return Map.of("native",ModList.get().isLoaded("kaleidoscope_cookery"),
 "extension",io.github.izakyl.folkways.core.shell.api.OptionalIntegrations.COOKERY.enabled(),
-"nativePot",BuiltInRegistries.BLOCK.containsKey(ResourceLocation.fromNamespaceAndPath("kaleidoscope_cookery","pot")));
+"nativePot",BuiltInRegistries.BLOCK.containsKey(${java.makeId}("kaleidoscope_cookery","pot")));
 ` }),
 });
 const READ_FOLDERS = defineTask<void, { folders: string[]; scenes: string[] }>({
@@ -71,7 +72,7 @@ const READ_REGISTRATION = defineTask<void, any>({
     "net.createmod.ponder.foundation.PonderIndex", "net.createmod.ponder.api.registration.StoryBoardEntry", "net.minecraft.resources.ResourceLocation"], body: `
 var rows=new ArrayList<Object>();var access=PonderIndex.getSceneAccess();
 for(var folder:Scenes.declared())if(folder.id().toString().equals("folkways_vanilla:cookery"))for(var scene:folder.scenes()){
- var schematic=ResourceLocation.fromNamespaceAndPath("folkways_vanilla",folder.id().getPath()+"/"+scene.id().getPath());
+ var schematic=${java.makeId}("folkways_vanilla",folder.id().getPath()+"/"+scene.id().getPath());
  var registered=new ArrayList<Object>();
  for(var pair:access.getRegisteredEntries())if(pair.getValue().getSchematicLocation().equals(schematic)){
   var entry=pair.getValue();registered.add(Map.of("component",pair.getKey().toString(),"entryComponent",entry.getComponent().toString(),
@@ -81,7 +82,7 @@ for(var folder:Scenes.declared())if(folder.id().toString().equals("folkways_vani
   "registered",registered,"bound",Lessons.scenesFor(scene.id()).stream().map(entry->Map.of("component",entry.getComponent().toString(),
    "schematic",entry.getSchematicLocation().toString(),"sameBoard",entry.getBoard()==scene)).toList()));
 }
-return Map.of("scenes",rows,"folder",Lessons.scenesFor(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "cookery")).stream()
+return Map.of("scenes",rows,"folder",Lessons.scenesFor(${java.makeId}("folkways_vanilla", "cookery")).stream()
  .map(entry->Map.of("component",entry.getComponent().toString(),"schematic",entry.getSchematicLocation().toString())).toList());
 ` }),
 });

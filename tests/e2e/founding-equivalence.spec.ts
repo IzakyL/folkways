@@ -1,3 +1,4 @@
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, screen, tick } from "@izakyl/blockwright-minecraft";
 import { panelElements } from "../ldlib2";
@@ -126,7 +127,7 @@ for (Contributions.Entry domain : Contributions.all()) {
 }
 Collections.sort(domains);
 out.put("domains", domains);
-ResourceLocation person = ResourceLocation.parse("folkways_vanilla:person");
+ResourceLocation person = ${java.parseId}("folkways_vanilla:person");
 Object presence = colony.service(person, Object.class).orElse(null);
 if (presence instanceof ColonyPanel panel) {
     for (var row : panel.rows(ColonyPanel.Page.RESIDENTS, colony.view(player.serverLevel()))) {

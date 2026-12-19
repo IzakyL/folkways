@@ -1,3 +1,4 @@
+import { stackNbt } from "../platforms/items";
 import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, screen, world, type MinecraftClient } from "@izakyl/blockwright-minecraft";
@@ -95,7 +96,7 @@ return result;
 
 const variants = [
   { version: "absent", config: "blockwright.toml" },
-  { version: "4.5.30", config: "blockwright.toml#jech" },
+  { version: "4.x", config: "blockwright.toml#jech" },
   { version: "5.0.1", config: "blockwright.toml#jech5" },
 ];
 
@@ -133,7 +134,7 @@ for (const { version, config } of variants) test(`display search with JEC ${vers
     await GROUND.lay(server, foundingBox(origin));
     const founded = await foundColonyFast(server, client, player, { origin, residentCount: 1 });
     const barrel = { x: origin.x - 4, y: origin.y, z: origin.z + 4 };
-    await world.command(server, `setblock ${commandPos(barrel)} minecraft:barrel{Items:[{Slot:0b,id:"minecraft:iron_ingot",count:13}]}`);
+    await world.command(server, `setblock ${commandPos(barrel)} minecraft:barrel{Items:[{Slot:0b,${stackNbt("minecraft:iron_ingot", 13)}}]}`);
     expect((await optInViaBook(server, client, player, barrel, "chest")).member).toBe(true);
     await openColonyPanelViaBook(server, client, player, founded.standBlock);
     await clickTab(client, "folkways.tab.settings");

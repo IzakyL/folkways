@@ -1,3 +1,4 @@
+import { stackCount, bodyState } from "../platforms/items";
 import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { defineTask, javaTask, screen, tick, world, type MinecraftServer } from "@izakyl/blockwright-minecraft";
@@ -115,7 +116,7 @@ for (const scenario of CASES) for (const stage of scenario.aboard ? twins() : [G
     for (let elapsed = 0; elapsed <= 16000; elapsed += 40) {
       const sample = await samplePhysical(server, cells);
       evidence.samples.push({ elapsed, ...sample });
-      if (sample.target.some((stack: any) => stack.id === scenario.dish && Number(stack.count ?? 1) >= 1)) { evidence.elapsed = elapsed; done = true; break; }
+      if (sample.target.some((stack: any) => stack.id === scenario.dish && stackCount(stack) >= 1)) { evidence.elapsed = elapsed; done = true; break; }
       await tick.sprint(server, 40);
     }
     expect(done, "the only final order must complete all real intermediate tasks, with no injected tools or products").toBe(true);
@@ -132,7 +133,7 @@ for (const scenario of CASES) for (const stage of scenario.aboard ? twins() : [G
       const settled = !sample.millBound && !mill.InputItem?.id && collectStacks(mill.OutputItem).length === 0
         && sample.workers.every((worker: any) => !worker.millExiting);
       expect(sample.target.filter((stack: any) => stack.id === scenario.dish)
-        .reduce((sum: number, stack: any) => sum + Number(stack.count ?? 1), 0),
+        .reduce((sum: number, stack: any) => sum + stackCount(stack), 0),
       "waiting for independent reserves never repeats the delivered food order").toBe(1);
       settledSince = settled ? settledSince ?? elapsed : undefined;
       if (settledSince !== undefined && elapsed - settledSince >= 120) {
@@ -187,7 +188,7 @@ async function physical(server: MinecraftServer, stage: Stage, cells: ReturnType
   const sampled = await world.entities(server, { dimension: "minecraft:overworld", types: ["folkways_vanilla:resident", "minecraft:item"], nbt: true, limit: 1000 });
   expect(sampled.limited).toBe(false); expect(sampled.nbtTruncated).not.toBe(true);
   const residents = sampled.entities.filter(entity => entity.type === "folkways_vanilla:resident").map(entity => {
-    const nbt = entity.nbt as any; const pack = nbt?.["neoforge:attachments"]?.["folkways_core:body_state"]?.Pack?.Items;
+    const nbt = entity.nbt as any; const pack = bodyState(nbt)?.Pack?.Items;
     expect(Array.isArray(pack)).toBe(true);
     return { uuid: entity.uuid, position: entity.position, pack, armor: nbt.ArmorItems };
   });

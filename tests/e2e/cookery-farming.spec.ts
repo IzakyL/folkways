@@ -1,3 +1,4 @@
+import { stackCount, bodyState } from "../platforms/items";
 import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
@@ -34,7 +35,7 @@ const PROTECTED_WHEAT = 128;
 const PRODUCTION_TICKS = 8_000;
 
 type Layout = ReturnType<typeof farming>;
-type Stack = { id?: string; count?: number; Slot?: number };
+type Stack = { id?: string; count?: number; Count?: number; Slot?: number };
 type Inventory = { totals: Record<string, number>; chests: unknown[]; residents: unknown[]; drops: unknown[] };
 type FarmState = { soil: string; root: string; middle: string; top: string; compost: number;
   wearArmor: boolean; hatResidents: Array<{ uuid: string; x: number; y: number; z: number }>;
@@ -259,7 +260,7 @@ const SET_WHEAT_RESERVE = defineTask<{ count: number }, number>({
   source: javaTask({
     imports: ["io.github.izakyl.folkways.core.colony.api.Colonies",
       "io.github.izakyl.folkways.vanilla.compost.CompostSettings", "net.minecraft.world.item.Items"],
-    body: `var colony=Colonies.all(ctx.server()).getFirst(); CompostSettings.reserve(colony, Items.WHEAT_SEEDS, (int)Args.of(ctx).integer("count")); return CompostSettings.reserve(colony, Items.WHEAT_SEEDS);`,
+    body: `var colony=Colonies.all(ctx.server()).get(0); CompostSettings.reserve(colony, Items.WHEAT_SEEDS, (int)Args.of(ctx).integer("count")); return CompostSettings.reserve(colony, Items.WHEAT_SEEDS);`,
   }),
 });
 
@@ -279,7 +280,7 @@ const READ_FARM = defineTask<{ rice: Vec; composter: Vec }, FarmState>({
     body: `
 var args=Args.of(ctx); var level=ctx.server().overworld(); var root=pos(args.value("rice"));
 var compost=level.getBlockState(pos(args.value("composter")));
-var colony=Colonies.all(ctx.server()).getFirst(); var settings=Fronts.of(colony).settings(CookeryContent.ID);
+var colony=Colonies.all(ctx.server()).get(0); var settings=Fronts.of(colony).settings(CookeryContent.ID);
 var budget=colony.service(CompostContent.ID,CompostPresence.class).orElseThrow().budget(level);
 var hats=new ArrayList<Object>(); for(var resident:colony.residents()) {
   var entity=level.getEntity(resident.id()); if(entity==null)continue;
@@ -313,7 +314,7 @@ async function putStock(server: MinecraftServer, stage: Stage, chest: Vec, item:
 
 async function inventory(server: MinecraftServer, stage: Stage, containers: Vec[]): Promise<Inventory> {
   const totals: Record<string, number> = {};
-  const add = (stack: Stack) => { if (stack.id) totals[stack.id] = (totals[stack.id] ?? 0) + (stack.count ?? 1); };
+  const add = (stack: Stack) => { if (stack.id) totals[stack.id] = (totals[stack.id] ?? 0) + stackCount(stack); };
   const chests = await Promise.all(containers.map(async (cell) => { const items = await stacksAt(server, stage.at(cell)); items.forEach(add); return { cell, items }; }));
   const sample = await world.entities(server, { dimension: "minecraft:overworld", types: [RESIDENT, ITEM], nbt: true, limit: 1_000 });
   expect(sample.limited).toBe(false);
@@ -322,7 +323,7 @@ async function inventory(server: MinecraftServer, stage: Stage, containers: Vec[
   for (const entity of sample.entities) {
     const nbt = entity.nbt as Record<string, any> | undefined;
     if (entity.type === RESIDENT) {
-      const pack = nbt?.["neoforge:attachments"]?.["folkways_core:body_state"]?.Pack;
+      const pack = bodyState(nbt)?.Pack;
       expect(Array.isArray(pack?.Items), "actual resident pack must be readable").toBe(true);
       for (const entry of pack.Items) add(entry.Stack);
       expect(Array.isArray(nbt?.ArmorItems), "native equipment slots must be readable").toBe(true);

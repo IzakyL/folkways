@@ -1,3 +1,4 @@
+import { stackNbt } from "../platforms/items";
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, media, screen, tick, world, type MinecraftClient } from "@izakyl/blockwright-minecraft";
 import { clickElement, panelElements, waitForElement } from "../ldlib2";
@@ -50,7 +51,7 @@ for (const stage of twins()) test(stage.title("book feedback: bounded stock sear
     await world.command(server, "gamerule doDaylightCycle false"); await world.command(server, "time set day");
     const boxes: Vec[] = Array.from({ length: 3 }, (_, i) => ({ x: origin.x + 3 + i, y: origin.y, z: origin.z + 6 }));
     for (let box = 0; box < boxes.length; box++) {
-      const items = FIXTURE.slice(box * 27, box * 27 + 27).map((id, slot) => `{Slot:${slot}b,id:"${id}",count:${id.endsWith(":diamond") ? 13 : 7}}`);
+      const items = FIXTURE.slice(box * 27, box * 27 + 27).map((id, slot) => `{Slot:${slot}b,${stackNbt(id, id.endsWith(":diamond") ? 13 : 7)}}`);
       await world.command(server, `setblock ${commandPos(stage.at(boxes[box]!))} minecraft:barrel{Items:[${items.join(",")}]}`);
       expect((await optInViaBook(server, client, name, boxes[box]!, "chest", stage)).member).toBe(true);
     }

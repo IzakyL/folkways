@@ -1,3 +1,4 @@
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { clickElement, panelElements, waitForElement } from "../ldlib2";
 import { mkdirSync } from "node:fs";
@@ -78,10 +79,10 @@ var colony = ColonyRegistry.get(server).colonies().iterator().next().works();
 var areas = ColonyFront.of(colony).zonesIn(server.overworld()).stream()
     .filter(zone -> zone.delegation().getPath().equals("damage_control")).toList();
 if (areas.isEmpty()) return Map.of("areas", 0, "baselines", 0);
-var zone = areas.getFirst();
-var at = zone.cells().stream().reduce(net.minecraft.core.BlockPos::min).orElseThrow();
-var top = zone.cells().stream().reduce(net.minecraft.core.BlockPos::max).orElseThrow();
-return Map.of("areas", areas.size(), "id", zone.id().toString(), "baselines", colony.kept(net.minecraft.resources.ResourceLocation.parse("folkways_vanilla:damage_control"))
+var zone = areas.get(0);
+var at = zone.cells().stream().reduce(${java.bounds}::min).orElseThrow();
+var top = zone.cells().stream().reduce(${java.bounds}::max).orElseThrow();
+return Map.of("areas", areas.size(), "id", zone.id().toString(), "baselines", colony.kept(net.minecraft.resources.ResourceLocation.tryParse("folkways_vanilla:damage_control"))
     .getList("baselines", 10).size(), "extinguish", zone.settings().flag("extinguish"),
     "repair", zone.settings().flag("repair"), "refill", zone.settings().flag("refill"),
     "at", at.getX()+" "+at.getY()+" "+at.getZ(),

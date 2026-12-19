@@ -1,3 +1,5 @@
+import { stackNbt } from "../platforms/items";
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { screen, tick, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
@@ -79,7 +81,7 @@ for (const on of twins()) test(on.title("groundwork end-to-end: clear, fill, wee
     await tryCommand(server, `setblock ${at(woodsWeed)} minecraft:short_grass`);
     await tryCommand(server, `fill ${at(patch.min)} ${at(patch.max)} minecraft:cobblestone`);
     await tryCommand(server, `setblock ${at(patchDirt)} minecraft:dirt`);
-    const dropped = await tryCommand(server, `summon minecraft:item ${at(cell(2, origin.y, 11))} {Item:{id:"minecraft:emerald",count:5},PickupDelay:32767s,Age:-32768s}`);
+    const dropped = await tryCommand(server, `summon minecraft:item ${at(cell(2, origin.y, 11))} {Item:{${stackNbt("minecraft:emerald", 5)}},PickupDelay:32767s,Age:-32768s}`);
     expect(dropped.status === "ok" && dropped.success, `the stack to haul lies in the yard: ${JSON.stringify(dropped)}`).toBe(true);
     await tick.sprint(server, 2);
     expect(await probe(server, `if entity @e[type=minecraft:item,nbt={Item:{id:"minecraft:emerald"}}]`), "the stack lies there before anyone hauls it").toBe(true);
@@ -222,7 +224,7 @@ const DRAW_ZONE = defineTask<{ colony_id: string; works: string; fill_block: str
 Args args = Args.of(ctx);
 var colony = ColonyGround.of(ctx.server(), UUID.fromString(args.string("colony_id")))
     .orElseThrow(() -> Fail.notFound("no colony"));
-ResourceLocation ground = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "ground");
+ResourceLocation ground = ${java.makeId}("folkways_vanilla", "ground");
 List<?> box = (List<?>) ctx.arg("box");
 int[] c = new int[6];
 for (int i = 0; i < 6; i++) {
@@ -237,7 +239,7 @@ for (String work : List.of("clear", "fill", "weed", "fell", "haul")) {
     chosen = chosen.with(work, new ColonySettings.Value.Flag(ticked.contains(work)));
 }
 chosen = chosen.with("block", new ColonySettings.Value.Items(List.of(
-    ItemFilter.item(ResourceLocation.parse(args.string("fill_block"))))));
+    ItemFilter.item(${java.parseId}(args.string("fill_block"))))));
 var drawn = ColonyFront.of(colony).addZone(ctx.server().overworld(), ground, cells, chosen);
 Map<String, Object> out = new LinkedHashMap<String, Object>();
 out.put("drawn", Boolean.valueOf(drawn.isPresent()));

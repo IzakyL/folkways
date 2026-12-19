@@ -1,3 +1,4 @@
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick, world, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
@@ -146,7 +147,7 @@ const IMPORTS = [
   "io.github.izakyl.folkways.core.world.api.WorldSpaces", "io.github.izakyl.folkways.vanilla.person.PersonContent",
   "io.github.izakyl.folkways.vanilla.person.PersonBody", "io.github.izakyl.folkways.vanilla.person.ResidentEntity",
   "io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfiles", "io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfile",
-  "io.github.izakyl.folkways.core.item.api.ItemSpec", "net.neoforged.neoforge.common.Tags",
+  "io.github.izakyl.folkways.core.item.api.ItemSpec",
   "io.github.izakyl.folkways.core.command.combat.command.ResidentCommands", "io.github.izakyl.folkways.vanilla.combat.weapon.PatrolSupplies",
 ];
 
@@ -217,7 +218,7 @@ var args = Args.of(ctx); var server = (MinecraftServer)ctx.server(); var level =
 var colony = Colonies.of(server, UUID.fromString(args.string("colony"))).orElseThrow();
 var body = (ResidentEntity)level.getEntity(UUID.fromString(args.string("resident")));
 var profiles = LoadoutProfiles.of(colony);
-var melee = profiles.add(profiles.create("Melee").id(), LoadoutProfile.Entry.weapon(ItemSpec.of(Tags.Items.MELEE_WEAPON_TOOLS)));
+var melee = profiles.add(profiles.create("Melee").id(), LoadoutProfile.Entry.weapon(${java.melee}));
 profiles.assign(List.of(body.id()), Optional.of(melee.id()));
 ResidentCommands.of(colony).guard(body, WorldSpaces.at(level,
  new BlockPos((int)Math.floor(args.number("homeX")), (int)args.integer("stockY"), (int)Math.floor(args.number("homeZ")))), new Vec3(1, 0, 0));

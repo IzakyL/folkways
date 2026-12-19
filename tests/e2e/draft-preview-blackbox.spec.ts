@@ -1,3 +1,4 @@
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { clickElement, panelElements } from "../ldlib2";
@@ -71,7 +72,7 @@ const MEMORY = defineTask<void, Record<string, boolean>>({
       "io.github.izakyl.folkways.core.build.draft.client.KnobValues",
       "net.minecraft.resources.ResourceLocation",
       "net.minecraft.nbt.CompoundTag",
-      "net.neoforged.fml.loading.FMLPaths",
+      java.fmlPaths,
       "java.nio.file.Files",
     ],
     body: `
@@ -96,8 +97,8 @@ try {
     boolean isolated = readMemory(load, "pattern/folkways_vanilla:memory_a").orElseThrow().getInt("width") == 99
         && readMemory(load, "pattern/folkways_vanilla:memory_b").orElseThrow().getInt("width") == -9
         && readMemory(load, "folkways_vanilla:memory_a").isEmpty();
-    var stone = ResourceLocation.parse("minecraft:stone");
-    var dirt = ResourceLocation.parse("minecraft:dirt");
+    var stone = ${java.parseId}("minecraft:stone");
+    var dirt = ${java.parseId}("minecraft:dirt");
     var schema = new Schema(List.of(
         new Schema.Setting.Count("width", "", stone, 2, 8, 4),
         new Schema.Setting.Flag("flag", "", stone, true),

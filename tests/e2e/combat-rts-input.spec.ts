@@ -1,3 +1,4 @@
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import {
   defineTask, input, javaTask, screen, tick,
@@ -749,7 +750,7 @@ const REJECTED_PACKET = defineTask<Vec & { intent: string }, boolean>({
     imports: ["java.util.List", "java.util.UUID", "net.minecraft.client.Minecraft", "net.minecraft.core.BlockPos",
       "io.github.izakyl.folkways.core.world.api.WorldPos", "io.github.izakyl.folkways.core.command.combat.net.CombatPackets",
       "io.github.izakyl.folkways.core.command.combat.net.CombatControlPacket",
-      "io.github.izakyl.folkways.core.command.combat.net.CombatStopPacket", "net.neoforged.neoforge.network.PacketDistributor"],
+      "io.github.izakyl.folkways.core.command.combat.net.CombatStopPacket", java.packetDistributor],
     body: `
 var a = Args.of(ctx);
 var mc = Minecraft.getInstance();

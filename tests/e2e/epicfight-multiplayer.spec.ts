@@ -1,10 +1,11 @@
+import { epicFight, java } from "../platforms/java";
 import { expect, test, type TestInfo } from "@playwright/test";
 import type { BlockwrightInstance } from "@izakyl/blockwright-client";
 import { writeFileSync } from "node:fs";
 import { defineTask, javaTask, media, minecraft, tick, world, type MinecraftClient } from "@izakyl/blockwright-minecraft";
 import { waitForGroundedPlayer, type Vec } from "../shared/colony/colony-founding";
 import { frames } from "../shared/harness/bw-helpers";
-import { launchPair, type E2EPair } from "../shared/harness/pair";
+import { launchClient, launchPair, type E2EPair } from "../shared/harness/pair";
 import { newRunId } from "../shared/harness/run-id";
 import { mustCommand } from "../shared/ui/world-ui";
 import { SETUP, READ as NATIVE, CLEANUP, type Scene, type Reading as Native } from "../shared/combat/epicfight-native";
@@ -30,7 +31,7 @@ test("two real Epic Fight clients see one native guard, through guest disconnect
     const primary = await waitForGroundedPlayer(pair.server);
     const origin = { x: Math.round(primary.pos.x) + 4, y: Math.round(primary.pos.y), z: Math.round(primary.pos.z) + 4 };
     await flat(pair, origin);
-    extraRaw = await pair.game.instances.driver.launchNeoForge("client", {
+    extraRaw = await launchClient(pair.game.instances.driver, {
       config: "blockwright.toml#epicfight-guest", instance: `epicfight-multi-guest-first-${run}` });
     await extraRaw.waitForReady({ timeoutMs: 300_000 });
     extra = minecraft.client(extraRaw);
@@ -106,7 +107,7 @@ test("two real Epic Fight clients see one native guard, through guest disconnect
     drawn(primaryWhileAlone);
 
     // A fresh instance uses the same configured account and reconnects to the original server.
-    extraRaw = await pair.game.instances.driver.launchNeoForge("client", {
+    extraRaw = await launchClient(pair.game.instances.driver, {
       config: "blockwright.toml#epicfight-guest", instance: `epicfight-multi-guest-rejoin-${run}` });
     await extraRaw.waitForReady({ timeoutMs: 300_000 });
     extra = minecraft.client(extraRaw);
@@ -166,7 +167,7 @@ function physical(state: Native) {
 function drawn(draw: Draw) {
   expect(draw.present && draw.patch && draw.epicfight && draw.bridge).toBe(true);
   expect(draw.overlay || !!draw.screen, "screenshots must expose the world rather than a loading/menu overlay").toBe(false);
-  expect(draw.nativeVersion).toBe("21.17.3.1");
+  expect(draw.nativeVersion).toBe(epicFight.version);
   expect(draw.look).toBe("folkways_vanilla:steve_wide");
   expect(draw.draws).toBeGreaterThan(0);
   expect(draw.mesh).toBe(MESH);
@@ -220,7 +221,7 @@ const TARGET_HEALTH = defineTask<Scene, boolean>({ name: "folkways.epicfight.mul
 var a=Args.of(ctx);var level=((MinecraftServer)ctx.server()).overworld();var target=(Mob)level.getEntity(UUID.fromString(a.string("monster")));
 target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(2000);target.setHealth(2000);return true;` }) });
 const DRAW = defineTask<Scene, Draw>({ name: "folkways.epicfight.multiplayer.actual-client-draw", side: "client", source: javaTask({ imports: [
-  "java.util.LinkedHashMap", "net.minecraft.client.Minecraft", "net.neoforged.fml.ModList", "io.github.izakyl.folkways.core.shell.api.OptionalIntegrations",
+  "java.util.LinkedHashMap", "net.minecraft.client.Minecraft", java.modList, "io.github.izakyl.folkways.core.shell.api.OptionalIntegrations",
   "io.github.izakyl.folkways.vanilla.person.ResidentEntity", "io.github.izakyl.folkways.vanilla.person.look.ResidentLooks",
   "io.github.izakyl.folkways.vanilla.epicfight.ResidentEpicFightPatch", "io.github.izakyl.folkways.vanilla.epicfight.client.ResidentRenderEvidence",
   "yesman.epicfight.api.animation.types.AttackAnimation"], body: `

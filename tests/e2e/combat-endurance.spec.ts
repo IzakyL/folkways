@@ -1,3 +1,4 @@
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick, world } from "@izakyl/blockwright-minecraft";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
@@ -174,7 +175,7 @@ const IMPORTS = [
   "io.github.izakyl.folkways.vanilla.person.PersonBody", "io.github.izakyl.folkways.vanilla.person.PersonContent",
   "io.github.izakyl.folkways.vanilla.person.ResidentEntity",
   "io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfiles", "io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfile",
-  "io.github.izakyl.folkways.core.item.api.ItemSpec", "net.neoforged.neoforge.common.Tags",
+  "io.github.izakyl.folkways.core.item.api.ItemSpec",
   "io.github.izakyl.folkways.core.command.combat.command.ResidentCommands",
   "io.github.izakyl.folkways.core.front.engine.colony.ColonyFront", "io.github.izakyl.folkways.core.front.engine.colony.ColonySchemas",
   "io.github.izakyl.folkways.core.front.engine.colony.ColonySettings",
@@ -198,9 +199,9 @@ level.addFreshEntity(body);
 colony.hold(PersonContent.ID, Claimed.Entity.of(body)).orElseThrow();
 body.joinColony(colony.id());
 var profiles = LoadoutProfiles.of(colony);
-var melee = profiles.add(profiles.create("Melee").id(), LoadoutProfile.Entry.weapon(ItemSpec.of(Tags.Items.MELEE_WEAPON_TOOLS)));
+var melee = profiles.add(profiles.create("Melee").id(), LoadoutProfile.Entry.weapon(${java.melee}));
 profiles.assign(List.of(body.id()), Optional.of(melee.id()));
-ResourceLocation ground = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "ground");
+ResourceLocation ground = ${java.makeId}("folkways_vanilla", "ground");
 var settings = ColonySettings.byDefault(ColonySchemas.ofDelegation(ground))
     .with("clear", new ColonySettings.Value.Flag(true));
 var zone = ColonyFront.of(colony).addZone(level, ground, Set.of(new BlockPos(workX, workY, workZ)), settings)
@@ -249,7 +250,7 @@ var colony = Colonies.of(level.getServer(), UUID.fromString(args.string("colony"
 var resident = (ResidentEntity)level.getEntity(UUID.fromString(args.string("resident")));
 if (resident == null) return Map.of("residentPresent", false);
 var current = ResidentCommands.of(colony).current(resident.id());
-String enemyId = args.strings("enemies").isEmpty() ? "" : args.strings("enemies").getLast();
+String enemyId = args.strings("enemies").isEmpty() ? "" : args.strings("enemies").get(args.strings("enemies").size() - 1);
 Mob enemy = enemyId.isEmpty() ? null : (Mob)level.getEntity(UUID.fromString(enemyId));
 boolean drawn = resident.weaponDrawn();
 var hand = resident.getMainHandItem();

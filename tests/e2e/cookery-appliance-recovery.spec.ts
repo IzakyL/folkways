@@ -145,7 +145,7 @@ private static Map<String,Object> item(ItemStack stack){return Map.of("id",Built
 var level=ctx.server().overworld();var args=Args.of(ctx);var stove=point((Map<?,?>)args.value("stove"));var sourceAt=point((Map<?,?>)args.value("supply"));
 if(!(level.getBlockEntity(sourceAt) instanceof Container source))throw new IllegalStateException("missing real source chest");
 var items=new ArrayList<Object>();for(int slot=0;slot<source.getContainerSize();slot++)if(!source.getItem(slot).isEmpty())items.add(item(source.getItem(slot)));
-var colony=Colonies.all(ctx.server()).getFirst();var shared=new ArrayList<Object>();
+var colony=Colonies.all(ctx.server()).get(0);var shared=new ArrayList<Object>();
 for(var storeAt:colony.storesIn(level.dimension())){
  var store=colony.store(level,storeAt);if(store.isEmpty())throw new IllegalStateException("unreadable real colony store: "+storeAt);
  var cell=storeAt.block(level);for(int slot=0;slot<store.get().getContainerSize();slot++){

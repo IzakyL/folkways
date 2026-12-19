@@ -1,3 +1,4 @@
+import { dataPack, epicFight, java } from "../platforms/java";
 import { expect, test, type TestInfo } from "@playwright/test";
 import { seedInstance } from "@izakyl/blockwright-client";
 import { existsSync, readdirSync, writeFileSync } from "node:fs";
@@ -37,6 +38,8 @@ for (const scenario of ["startup", "online", "disconnect"] as const) test(scenar
   ? "Epic Fight discards old deferred pairing on a real disconnect and pairs a rejoined connection"
   : scenario === "online" ? "Epic Fight online server reload preserves real animation pairing, GEO combat and client resource reload"
     : "Epic Fight initially syncs an installed Steve GEO and rebuilds native combat rendering after a real client reload", async ({}, info) => {
+  test.skip(scenario === "disconnect" && !epicFight.animationRegistryPairing,
+    "Epic Fight 20 does not send deferred animation registry pairing packets.");
   test.setTimeout(420_000);
   let pair: E2EPair | undefined, scene: Scene | undefined;
   const evidence: Evidence = [];
@@ -49,7 +52,7 @@ for (const scenario of ["startup", "online", "disconnect"] as const) test(scenar
       const seeded = seedInstance(serverName, { cwd: REPO_ROOT });
       const pack = "world/datapacks/folkways-e2e-models";
       seeded.write(`${pack}/pack.mcmeta`, JSON.stringify({ pack: {
-        pack_format: 48, description: "Folkways Minecraft 1.21.1 GEO acceptance" } }));
+        pack_format: dataPack.format, description: "Folkways GEO acceptance" } }));
       seeded.copy(path.join(MODEL_ASSETS, "steve"), `${pack}/data/folkways_vanilla/folkways/resident_model/steve`);
       seeded.write(`${pack}/data/folkways_vanilla/folkways/resident_model/steve/folkways.json`, JSON.stringify({ weight: 400 }));
       serverOptions = seeded.launch;
@@ -64,8 +67,10 @@ for (const scenario of ["startup", "online", "disconnect"] as const) test(scenar
     await mustCommand(pair.server, `gamemode spectator ${player.name}`);
     await mustCommand(pair.server, `tp ${player.name} ${origin.x + 2.5} ${origin.y + 1} ${origin.z + .5} 0 10`);
 
-    const baseline = await waitForInitialPairing(pair, evidence);
-    const originalConnection = baseline.connection.identity;
+    const baseline = epicFight.animationRegistryPairing ? await waitForInitialPairing(pair, evidence) : undefined;
+    const connection = baseline?.connection ?? await pair.client.run(CONNECTION);
+    expect(connection.connected && !!connection.identity).toBe(true);
+    const originalConnection = connection.identity;
     if (onlineServerReload) {
       await pair.client.run(PREPARATION_GATE, { action: "start" });
       await expect.poll(async () => (await pair!.client.run(PREPARATION_GATE, { action: "state" })).entered,
@@ -73,24 +78,28 @@ for (const scenario of ["startup", "online", "disconnect"] as const) test(scenar
       evidence.push({ step: "normal data pack installed while the player remains connected", value:
         await placeServerModel(pair.server, path.join(MODEL_ASSETS, "steve"), "steve", { weight: 400 }) });
       await reloadServerModels(pair.server);
-      const held = await waitForDeferred(pair, evidence, baseline.guard.deferred, originalConnection);
-      expect(held.guard.reloading).toBe(true);
-      expect(held.guard.queued).toBeGreaterThan(0);
-      expect(held.client.filter(row => row.phase === "client-send" && row.seq > latestSequence(baseline.client)),
-        "no half-built CP table may be emitted while the real preparation future is held").toEqual([]);
-      evidence.push({ step: "real resource preparation held; actual server packet deferred without sending a CP table", value: held });
-      if (scenario === "disconnect") {
-        await cancelAndRejoin(pair, evidence, originalConnection, held.guard, baseline.client, baseline.server);
-        return;
+      if (!baseline) {
+        await pair.client.run(PREPARATION_GATE, { action: "release" });
+      } else {
+        const held = await waitForDeferred(pair, evidence, baseline.guard.deferred, originalConnection);
+        expect(held.guard.reloading).toBe(true);
+        expect(held.guard.queued).toBeGreaterThan(0);
+        expect(held.client.filter(row => row.phase === "client-send" && row.seq > latestSequence(baseline.client)),
+          "no half-built CP table may be emitted while the real preparation future is held").toEqual([]);
+        evidence.push({ step: "real resource preparation held; actual server packet deferred without sending a CP table", value: held });
+        if (scenario === "disconnect") {
+          await cancelAndRejoin(pair, evidence, originalConnection, held.guard, baseline.client, baseline.server);
+          return;
+        }
+        await pair.client.run(PREPARATION_GATE, { action: "release" });
+        await waitForLiveModel(pair, evidence, originalConnection);
+        const accepted = await pairing(pair, evidence, "original native validator accepted the replay on the same connection");
+        const validations = accepted.server.filter(row => row.phase === "server-validate" && row.seq > latestSequence(baseline.server));
+        expect(validations.length).toBeGreaterThan(0);
+        for (const row of validations) assertAccepted(row);
+        expect(accepted.guard.replayed).toBeGreaterThan(baseline.guard.replayed);
+        expect(accepted.guard.queued).toBe(0);
       }
-      await pair.client.run(PREPARATION_GATE, { action: "release" });
-      await waitForLiveModel(pair, evidence, originalConnection);
-      const accepted = await pairing(pair, evidence, "original native validator accepted the replay on the same connection");
-      const validations = accepted.server.filter(row => row.phase === "server-validate" && row.seq > latestSequence(baseline.server));
-      expect(validations.length).toBeGreaterThan(0);
-      for (const row of validations) assertAccepted(row);
-      expect(accepted.guard.replayed).toBeGreaterThan(baseline.guard.replayed);
-      expect(accepted.guard.queued).toBe(0);
     }
     const library = await readServerLibrary(pair.server);
     evidence.push({ step: "server library after startup or real online reload", value: { resolved: library.resolved, entries: library.entryIds } });
@@ -98,7 +107,7 @@ for (const scenario of ["startup", "online", "disconnect"] as const) test(scenar
     expect(library.entryIds).toContain(LOOK);
     await waitForLiveModel(pair, evidence, originalConnection);
     evidence.push({ step: "client received actual model files and finished its real resource futures", value: { file: GEOMETRY_FILE } });
-    expect((await pairing(pair, evidence, "native pairing after actual model transfer")).connection.identity).toBe(originalConnection);
+    expect((await observeConnection(pair, evidence, "connection after actual model transfer")).connection.identity).toBe(originalConnection);
 
     scene = await pair.server.run(SETUP, origin);
     let initial: ServerState | undefined;
@@ -145,12 +154,14 @@ for (const scenario of ["startup", "online", "disconnect"] as const) test(scenar
 
     if (onlineServerReload) {
       const fighting = await pair.server.run(SERVER_STATE, scene);
-      const beforeExistingReload = await pairing(pair, evidence, "the existing resident is fighting before another real server reload");
+      const beforeExistingReload = baseline && await pairing(pair, evidence, "the existing resident is fighting before another real server reload");
       await reloadServerModels(pair.server);
       await waitForLiveModel(pair, evidence, originalConnection);
-      const afterExistingReload = await pairing(pair, evidence, "same resident and connection after reloading the already installed model pack");
-      const checked = afterExistingReload.server.filter(row => row.phase === "server-validate" && row.seq > latestSequence(beforeExistingReload.server));
-      expect(checked.length).toBeGreaterThan(0); checked.forEach(assertAccepted);
+      if (beforeExistingReload) {
+        const afterExistingReload = await pairing(pair, evidence, "same resident and connection after reloading the already installed model pack");
+        const checked = afterExistingReload.server.filter(row => row.phase === "server-validate" && row.seq > latestSequence(beforeExistingReload.server));
+        expect(checked.length).toBeGreaterThan(0); checked.forEach(assertAccepted);
+      }
       let continued = false;
       for (let attempt = 0; attempt < 180; attempt++) {
         const state = await pair.server.run(SERVER_STATE, scene);
@@ -175,7 +186,7 @@ for (const scenario of ["startup", "online", "disconnect"] as const) test(scenar
     evidence.push({ step: "real Minecraft reload future result", value: completion });
     expect(completion).toEqual({ state: "complete", error: "" });
     await waitForResourceReload(pair.client);
-    expect((await pairing(pair, evidence, "native pairing after the real client reload future completed")).connection.identity).toBe(originalConnection);
+    expect((await observeConnection(pair, evidence, "connection after the real client reload future completed")).connection.identity).toBe(originalConnection);
 
     const postReloadBaseline = await pair.client.run(DRAW, scene);
     evidence.push({ step: "draw counter when reload future completed", value: postReloadBaseline });
@@ -196,7 +207,7 @@ for (const scenario of ["startup", "online", "disconnect"] as const) test(scenar
     await capture(pair.client, info, "epicfight-geo-after-reload.png");
   } catch (error) {
     pair?.failing(error);
-    if (pair) { try { await pairing(pair, evidence, "native pairing at failure without UI settling"); } catch { /* Preserve the original failure. */ } }
+    if (pair) { try { await observeConnection(pair, evidence, "connection at failure without UI settling"); } catch { /* Preserve the original failure. */ } }
     // A disconnected client cannot pass the UI settle used by screenshots. Preserve its actual JVM logs first.
     if (pair) await attachRuntimeLogs(pair, info);
     if (pair) { try { await capture(pair.client, info, "epicfight-geo-failure.png"); } catch { /* retain original failure */ } }
@@ -210,6 +221,13 @@ for (const scenario of ["startup", "online", "disconnect"] as const) test(scenar
     await pair?.teardown(info);
   }
 });
+
+async function observeConnection(pair: E2EPair, evidence: Evidence, step: string) {
+  if (epicFight.animationRegistryPairing) return pairing(pair, evidence, step);
+  const connection = await pair.client.run(CONNECTION);
+  evidence.push({ step, value: connection });
+  return { connection, guard: undefined };
+}
 
 async function pairing(pair: E2EPair, evidence: Evidence, step: string) {
   const server = await pair.server.run(PAIRING);
@@ -253,12 +271,12 @@ async function waitForLiveModel(pair: E2EPair, evidence: Evidence, identity: str
   const deadline = Date.now() + 120_000;
   let last: Connection | undefined;
   while (Date.now() < deadline) {
-    const value = await pairing(pair, evidence, "observing real online reload and animation pairing");
+    const value = await observeConnection(pair, evidence, "observing real online reload");
     last = value.connection;
     if (!last.connected || last.identity !== identity || last.screen === "DisconnectedScreen")
       throw new Error(`real connection changed during online server reload: ${JSON.stringify(last)}; see pairing evidence`);
     if (clientHasModelFile(pair.client, GEOMETRY_FILE) && last.connected && last.level
-        && !last.pending && !last.overlay && !last.screen && !value.guard.reloading && !value.guard.queued) {
+        && !last.pending && !last.overlay && !last.screen && !value.guard?.reloading && !value.guard?.queued) {
       await pair.client.settle({ timeoutMs: 15_000 });
       await waitForResourceReload(pair.client);
       return;
@@ -330,7 +348,7 @@ const PAIRING = defineTask<void, PairingRecord[]>({ name: "folkways.epicfight.ge
     body: `return AnimationPairingEvidence.snapshot();` }) });
 const CONNECTION = defineTask<void, Connection>({ name: "folkways.epicfight.geo.observe-live-connection", side: "client", settle: false,
   source: javaTask({ imports: ["java.util.Map", "net.minecraft.client.Minecraft"], body: `
-var mc=Minecraft.getInstance();var pending=Minecraft.class.getDeclaredField("pendingReload");pending.setAccessible(true);
+var mc=Minecraft.getInstance();var pending=Minecraft.class.getDeclaredField(${java.pendingReloadField});pending.setAccessible(true);
 return Map.of("connected",mc.getConnection()!=null&&mc.getConnection().getConnection().isConnected(),"level",mc.level!=null,
  "identity",mc.getConnection()==null?"":Integer.toHexString(System.identityHashCode(mc.getConnection().getConnection())),
  "screen",mc.screen==null?"":mc.screen.getClass().getSimpleName(),"overlay",mc.getOverlay()==null?"":mc.getOverlay().getClass().getSimpleName(),"pending",pending.get(mc)!=null);` }) });
@@ -428,7 +446,7 @@ const SETUP = defineTask<Vec, Scene>({ name: "folkways.epicfight.geo.real-fixtur
 var a=Args.of(ctx);var level=((MinecraftServer)ctx.server()).overworld();var colony=Colonies.mint(level.getServer());
 int x=(int)a.integer("x"),y=(int)a.integer("y"),z=(int)a.integer("z");
 for(int dx=-4;dx<15;dx++)for(int dz=-5;dz<12;dz++){level.setBlockAndUpdate(new BlockPos(x+dx,y-1,z+dz),Blocks.STONE.defaultBlockState());for(int dy=0;dy<4;dy++)level.setBlockAndUpdate(new BlockPos(x+dx,y+dy,z+dz),Blocks.AIR.defaultBlockState());}
-var look=ResourceLocation.parse("folkways_vanilla:model/steve/tartaric_acid");
+var look=${java.parseId}("folkways_vanilla:model/steve/tartaric_acid");
 if(!ResidentLooks.pool(level.registryAccess()).containsKey(look))throw new IllegalStateException("synced Steve look absent from server pool: "+look);
 var body=PersonBody.RESIDENT.get().create(level);body.moveTo(x+2.5,y,z+6.5,-90,0);
 body.setLookId(ResourceKey.create(ResidentLooks.REGISTRY,look));
@@ -437,7 +455,7 @@ colony.hold(PersonContent.ID,Claimed.Entity.of(body)).orElseThrow();body.joinCol
 ItemStack weapon=new ItemStack(Items.IRON_SWORD);body.pack().insert(weapon);
 var profiles=LoadoutProfiles.of(colony);var profile=profiles.create("Epic Fight GEO sentry");
 profiles.add(profile.id(),LoadoutProfile.Entry.weapon(Loadouts.using(weapon).orElseThrow().profileWeapon(weapon)));
-ItemStack spear=new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse("epicfight:iron_spear")));body.pack().insert(spear);
+ItemStack spear=new ItemStack(BuiltInRegistries.ITEM.get(${java.parseId}("epicfight:iron_spear")));body.pack().insert(spear);
 profiles.add(profile.id(),LoadoutProfile.Entry.weapon(Loadouts.using(spear).orElseThrow().profileWeapon(spear)));
 for(var pair:List.of(Map.entry(EquipmentSlot.HEAD,Items.IRON_HELMET),Map.entry(EquipmentSlot.CHEST,Items.IRON_CHESTPLATE),Map.entry(EquipmentSlot.LEGS,Items.IRON_LEGGINGS),Map.entry(EquipmentSlot.FEET,Items.IRON_BOOTS))){
  var stack=new ItemStack(pair.getValue());body.pack().insert(stack);profiles.add(profile.id(),LoadoutProfile.Entry.armor(pair.getKey(),ItemSpec.of(pair.getValue())));

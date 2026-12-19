@@ -1,3 +1,5 @@
+import { stackNbt } from "../platforms/items";
+import { java } from "../platforms/java";
 // Exploratory probe (not a regression test): a colony with several kinds of work and more residents than any one
 // kind needs, run on the real clock with off-thread planning as players have it, sampling who is idle and why.
 import { test } from "@playwright/test";
@@ -48,7 +50,7 @@ out.put("examples", String.join(" | ", snap.examples()));
 out.put("heartbeat", labor.consumeHeartbeat());
 out.put("stalls", String.join("\\n", labor.stalls()));
 var col = io.github.izakyl.folkways.core.front.engine.colony.ColonyGround.of(ctx.server(), colony).orElseThrow();
-var presence = col.service(ResourceLocation.parse("folkways_core:build"), Object.class).orElse(null);
+var presence = col.service(${java.parseId}("folkways_core:build"), Object.class).orElse(null);
 if (presence != null) {
   var sb = new StringBuilder();
   var sitesField = presence.getClass().getDeclaredField("sites"); sitesField.setAccessible(true);
@@ -230,7 +232,7 @@ test("probe: idle residents in a colony with plenty of work", async ({}, testInf
     // Loose goods to tidy away.
     for (let i = 0; i < 16; i++) {
       const p = at(-3 + i, 19);
-      await tryCommand(server, `summon minecraft:item ${p.x + 0.5} ${p.y + 0.5} ${p.z + 0.5} {Item:{id:"minecraft:oak_planks",count:16},PickupDelay:0}`);
+      await tryCommand(server, `summon minecraft:item ${p.x + 0.5} ${p.y + 0.5} ${p.z + 0.5} {Item:{${stackNbt("minecraft:oak_planks", 16)}},PickupDelay:0}`);
     }
     appendFileSync(samples, JSON.stringify({ setup: { colony, residents: founding.residents, marked, farm, road } }) + "\n");
 
@@ -275,7 +277,7 @@ var cells = new LinkedHashSet<BlockPos>();
 for (int i = 0; i + 2 < raw.size(); i += 3) {
   cells.add(new BlockPos(((Number) raw.get(i)).intValue(), ((Number) raw.get(i + 1)).intValue(), ((Number) raw.get(i + 2)).intValue()));
 }
-var zone = ColonyFront.of(colony).addZone(server.overworld(), ResourceLocation.parse("folkways_vanilla:farm"), cells, ColonySettings.empty());
+var zone = ColonyFront.of(colony).addZone(server.overworld(), ${java.parseId}("folkways_vanilla:farm"), cells, ColonySettings.empty());
 return Map.of("ok", true, "added", zone.isPresent(), "cells", cells.size());
 `,
   }),

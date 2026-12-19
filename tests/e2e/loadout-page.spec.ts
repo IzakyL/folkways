@@ -23,10 +23,10 @@ const READ = defineTask<void, { profiles: string[]; assignments: string[]; targe
     "net.minecraft.world.item.ItemStack",
     "net.minecraft.world.item.Items",
   ], body: `
-var colony = Colonies.all(ctx.server()).getFirst(); var profiles = EquipmentProfiles.of(colony);
+var colony = Colonies.all(ctx.server()).get(0); var profiles = EquipmentProfiles.of(colony);
 var entries = profiles.all().stream().findFirst().map(p -> p.entries()).orElse(List.of());
 var supply = entries.stream().filter(e -> !e.slotted() && !e.weapon()).findFirst();
-boolean spectralFirst = !entries.isEmpty() && Goods.matches(new ItemStack(Items.SPECTRAL_ARROW), entries.getFirst().items());
+boolean spectralFirst = !entries.isEmpty() && Goods.matches(new ItemStack(Items.SPECTRAL_ARROW), entries.get(0).items());
 boolean chestplate = entries.stream().anyMatch(e -> e.slotted()
     && Goods.matches(new ItemStack(Items.IRON_CHESTPLATE), e.items()));
 return Map.of("profiles", profiles.all().stream().map(p -> p.id().toString()).toList(),

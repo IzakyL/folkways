@@ -1,3 +1,5 @@
+import { saveItem } from "../platforms/items";
+import { java, serverTick, namedTool } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { defineTask, javaTask, screen, tick, world, type MinecraftServer, type MinecraftClient } from "@izakyl/blockwright-minecraft";
@@ -57,8 +59,6 @@ const OBSERVE = defineTask<{ mode: string; player: string; rack: Vec; boards: Ve
       "net.minecraft.world.Container",
       "net.minecraft.world.entity.item.ItemEntity",
       "net.minecraft.world.item.ItemStack",
-      "net.neoforged.neoforge.common.NeoForge",
-      "net.neoforged.neoforge.event.tick.ServerTickEvent",
     ],
     members: `
 private static Colony colony;
@@ -71,7 +71,7 @@ private static String previous = "";
 private static String observerFailure = "";
 private static final List<Object> rows = new ArrayList<>();
 private static int physicalSamples;
-private static java.util.function.Consumer<ServerTickEvent.Post> listener;
+private static java.util.function.Consumer<${serverTick.event}> listener;
 
 private static BlockPos pos(Object raw) {
     var value = (Map<?,?>) raw;
@@ -87,7 +87,7 @@ private static void add(ItemStack stack, String where, String owner, Map<String,
         var normalized = stack.copy();
         normalized.setDamageValue(0);
         tools.add(Map.of("id", id, "name", stack.getHoverName().getString(), "damage", stack.getDamageValue(),
-            "shape", normalized.save(level.registryAccess()).toString(), "where", where, "owner", owner));
+            "shape", ${saveItem("normalized")}.toString(), "where", where, "owner", owner));
     }
 }
 private static Map<String,Object> sample() throws Exception {
@@ -168,7 +168,7 @@ var args = Args.of(ctx);
 String mode = args.string("mode");
 if (mode.equals("stop") && colony == null) return Map.of("observerFailure", "observer class was reloaded", "rows", List.of());
 if (mode.equals("start")) {
-    if (listener != null) NeoForge.EVENT_BUS.unregister(listener);
+    if (listener != null) ${java.eventBus}.unregister(listener);
     var player = ctx.server().getPlayerList().getPlayerByName(args.string("player"));
     colony = Books.acting(player).orElseThrow();
     level = ctx.server().overworld();
@@ -176,14 +176,14 @@ if (mode.equals("start")) {
     boards = ((List<?>)args.value("boards")).stream().map(value -> pos(value)).toList();
     targets = ((List<?>)args.value("targets")).stream().map(value -> pos(value)).toList();
     rows.clear(); physicalSamples = 0; previous = ""; observerFailure = "";
-    listener = event -> { try { sample(); } catch (Throwable broken) { observerFailure = broken.toString(); } };
-    NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, listener);
+    listener = event -> { ${serverTick.guard} try { sample(); } catch (Throwable broken) { observerFailure = broken.toString(); } };
+    ${java.eventBus}.addListener(${serverTick.registration}, listener);
 }
 phase = args.string("phase");
 var current = sample();
 var result = Map.of("current", current, "rows", new ArrayList<>(rows), "observerFailure", observerFailure);
 rows.clear();
-if (mode.equals("stop") && listener != null) { NeoForge.EVENT_BUS.unregister(listener); listener = null; }
+if (mode.equals("stop") && listener != null) { ${java.eventBus}.unregister(listener); listener = null; }
 return result;
 `,
   }),
@@ -226,7 +226,7 @@ for (const stage of twins()) test(stage.title("shared cookery tools: one named r
     for (const at of [cells.supply, cells.noodles, cells.meat]) await world.command(server, "setblock " + block(at) + " minecraft:chest{Items:[]}");
     for (const at of cells.boards) await world.command(server, "setblock " + block(at) + " " + K + "chopping_board");
     await world.command(server, "setblock " + block(cells.table) + " minecraft:crafting_table");
-    const knife = { id: KNIFE, count: 1, components: { "minecraft:custom_name": '{"text":"Shared Cookery Knife"}', "minecraft:damage": INITIAL_DAMAGE } };
+    const knife = namedTool(KNIFE, "Shared Cookery Knife", INITIAL_DAMAGE);
     await world.command(server, "setblock " + block(cells.rack) + " " + K + "kitchenware_racks[facing=south]{LeftItem:" + JSON.stringify(knife) + "}");
     await tick.sprint(server, 5);
     for (const at of [cells.supply, cells.noodles, cells.meat, cells.table, ...cells.boards]) {

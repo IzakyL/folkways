@@ -152,7 +152,7 @@ const SET_COMPOST = defineTask<CompostEdit, boolean>({
     "io.github.izakyl.folkways.vanilla.compost.CompostSettings",
     "net.minecraft.world.item.Items",
   ], body: `
-var colony=Colonies.all(ctx.server()).getFirst();
+var colony=Colonies.all(ctx.server()).get(0);
 var args=Args.of(ctx);
 switch(args.string("action")) {
  case "enable" -> CompostSettings.enabled(colony,true);
@@ -218,7 +218,7 @@ const FILL_AND_WITHDRAW = defineTask<{ player: string; compost: Vec; withdrawn: 
   ], members: `
 private static BlockPos point(Object raw){var at=(Map<?,?>)raw;return new BlockPos(((Number)at.get("x")).intValue(),((Number)at.get("y")).intValue(),((Number)at.get("z")).intValue());}
 `, body: `
-var args=Args.of(ctx);var level=ctx.server().overworld();var colony=Colonies.all(ctx.server()).getFirst();var cell=point(args.value("compost"));
+var args=Args.of(ctx);var level=ctx.server().overworld();var colony=Colonies.all(ctx.server()).get(0);var cell=point(args.value("compost"));
 var player=ctx.server().getPlayerList().getPlayerByName(args.string("player"));var input=player.getMainHandItem();
 if(!input.is(Items.WHEAT_SEEDS)||input.getCount()!=64)throw new IllegalStateException("interruption needs the player's actual held 64 wheat seeds");
 if(!(level.getBlockEntity(point(args.value("withdrawn"))) instanceof Container isolated)||!isolated.isEmpty())throw new IllegalStateException("interruption needs an empty physical isolation chest");
@@ -255,7 +255,7 @@ const READ_COMPOST = defineTask<{ compost: Vec; withdrawn: Vec }, State>({
 private static Map<String,Object> item(ItemStack stack){return Map.of("id",BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),"count",stack.getCount());}
 `, body: `
 var level=ctx.server().overworld();var args=Args.of(ctx);var raw=(Map<?,?>)args.value("compost");var cell=new BlockPos(((Number)raw.get("x")).intValue(),((Number)raw.get("y")).intValue(),((Number)raw.get("z")).intValue());
-var colony=Colonies.all(ctx.server()).getFirst();var stores=new ArrayList<Object>();var packs=new ArrayList<Object>();var drops=new ArrayList<Object>();var residents=new ArrayList<Object>();
+var colony=Colonies.all(ctx.server()).get(0);var stores=new ArrayList<Object>();var packs=new ArrayList<Object>();var drops=new ArrayList<Object>();var residents=new ArrayList<Object>();
 for(var at:colony.storesIn(level.dimension())){var store=colony.store(level,at).orElseThrow();for(int slot=0;slot<store.getContainerSize();slot++)if(!store.getItem(slot).isEmpty())stores.add(item(store.getItem(slot)));}
 for(var resident:colony.residents()){
  var entity=level.getEntity(resident.id());if(entity==null)throw new IllegalStateException("colony resident is not loaded");var body=Bodies.of(entity).orElseThrow();

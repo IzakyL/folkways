@@ -1,3 +1,4 @@
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -181,16 +182,16 @@ for (Shelves.Shelf shelf : Shelves.all()) {
 }
 java.util.Collections.sort(shelves);
 ResidentLook look = ResidentLooks.pool(ctx.server().registryAccess())
-    .get(ResourceLocation.fromNamespaceAndPath("local", "skin/villagers/wren"));
+    .get(${java.makeId}("local", "skin/villagers/wren"));
 return Map.of(
     "root", Shelves.root().toAbsolutePath().toString(),
     "shelves", shelves,
-    "pattern", Patterns.find(ResourceLocation.fromNamespaceAndPath("local", "folder_slab")).isPresent(),
+    "pattern", Patterns.find(${java.makeId}("local", "folder_slab")).isPresent(),
     "blueprint", java.util.List.of(
-        Templates.blueprint(ResourceLocation.fromNamespaceAndPath("local", "blueprint/hut")).isPresent(),
-        Patterns.find(ResourceLocation.fromNamespaceAndPath("local", "blueprint/hut")).isPresent()),
+        Templates.blueprint(${java.makeId}("local", "blueprint/hut")).isPresent(),
+        Patterns.find(${java.makeId}("local", "blueprint/hut")).isPresent()),
     "skin", look == null ? "missing" : ((ResidentLook.Skin) look.appearance()).arms().getSerializedName(),
-    "encodedPattern", Patterns.find(ResourceLocation.fromNamespaceAndPath("local", FileNames.encodePath("Bad Name"))).isPresent(),
+    "encodedPattern", Patterns.find(${java.makeId}("local", FileNames.encodePath("Bad Name"))).isPresent(),
     "patternPacks", patternPacks);
 `,
   }),
@@ -220,7 +221,6 @@ const TRANSLATE = defineTask<{ first: string; second: string }, {
       "net.minecraft.client.resources.language.ClientLanguage",
       "net.minecraft.locale.Language",
       "net.minecraft.network.chat.Component",
-      "net.minecraft.network.chat.ComponentSerialization",
       "net.minecraft.resources.ResourceLocation",
     ],
     body: `
@@ -230,8 +230,8 @@ String previousCode = manager.getSelected();
 Language previousLanguage = Language.getInstance();
 try {
     var args = Args.of(ctx);
-    var first = Pattern.parse(ResourceLocation.parse("local:i18n_first"), args.string("first")).orElseThrow();
-    var second = Pattern.parse(ResourceLocation.parse("local:i18n_second"), args.string("second")).orElseThrow();
+    var first = Pattern.parse(${java.parseId}("local:i18n_first"), args.string("first")).orElseThrow();
+    var second = Pattern.parse(${java.parseId}("local:i18n_second"), args.string("second")).orElseThrow();
     var components = new java.util.ArrayList<Component>();
     var keys = new java.util.ArrayList<String>();
     for (var pattern : java.util.List.of(first, second)) {
@@ -239,9 +239,7 @@ try {
         String material = PatternText.key(pattern.face(), "item.minecraft.stone");
         keys.add(key);
         var notice = new Notice(key, java.util.List.of(Notice.named(material)));
-        var encoded = ComponentSerialization.CODEC.encodeStart(JsonOps.INSTANCE, PatternText.component(notice))
-            .getOrThrow();
-        components.add(ComponentSerialization.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow());
+        components.add(${java.componentRoundTrip("PatternText.component(notice)")});
     }
     manager.setSelected("en_us");
     Language.inject(ClientLanguage.loadFrom(mc.getResourceManager(), java.util.List.of("en_us"), false));

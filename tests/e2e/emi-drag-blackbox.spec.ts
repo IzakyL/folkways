@@ -35,7 +35,7 @@ for (int y = 28; y < window.getGuiScaledHeight() - 20; y += 8) {
         if (hovered.isEmpty() || hovered.getStack().getEmiStacks().size() != 1) {
             continue;
         }
-        var stack = hovered.getStack().getEmiStacks().getFirst().getItemStack();
+        var stack = hovered.getStack().getEmiStacks().get(0).getItemStack();
         if (!stack.isEmpty()) {
             return Map.of("cell", Map.of("x", x, "y", y,
                 "id", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),

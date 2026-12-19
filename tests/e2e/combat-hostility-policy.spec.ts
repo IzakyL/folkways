@@ -1,3 +1,4 @@
+import { dataPack, java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -137,7 +138,7 @@ test("resident hostility follows native behavior and live data-pack policy", asy
       throw new Error(`could not resolve the world's data-pack directory: ${JSON.stringify(pack)}`);
     }
     const packRoot = path.join(pack.dir, packName);
-    const tagRoot = path.join(packRoot, "data", "folkways_vanilla", "tags", "entity_type");
+    const tagRoot = path.join(packRoot, "data", "folkways_vanilla", "tags", dataPack.entityTags);
     mkdirSync(tagRoot, { recursive: true });
     writeFileSync(path.join(packRoot, "pack.mcmeta"), JSON.stringify({
       pack: { pack_format: pack.format, description: "Folkways hostility policy e2e" },
@@ -254,9 +255,9 @@ const READ_TAGS = defineTask<void, TagState>({
       "net.minecraft.world.entity.EntityType",
     ],
     body: `
-var probe = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "policy_probe"));
-var residentEnemies = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "resident_enemies"));
-var ignored = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "ignored_resident_enemies"));
+var probe = TagKey.create(Registries.ENTITY_TYPE, ${java.makeId}("folkways_vanilla", "policy_probe"));
+var residentEnemies = TagKey.create(Registries.ENTITY_TYPE, ${java.makeId}("folkways_vanilla", "resident_enemies"));
+var ignored = TagKey.create(Registries.ENTITY_TYPE, ${java.makeId}("folkways_vanilla", "ignored_resident_enemies"));
 return Map.of("probe", EntityType.BAT.is(probe), "silverfish", EntityType.SILVERFISH.is(residentEnemies),
   "spiderIgnored", EntityType.SPIDER.is(ignored));
 `,

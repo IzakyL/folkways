@@ -1,3 +1,4 @@
+import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { defineTask, javaTask, player, screen, tick, world, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
@@ -181,7 +182,7 @@ const MILL_READ = defineTask<Record<string, any>, Record<string, any>>({
 var level=ctx.server().overworld();var args=Args.of(ctx);var point=(Map<?,?>)args.value("mill");
 var at=new BlockPos(((Number)point.get("x")).intValue(),((Number)point.get("y")).intValue(),((Number)point.get("z")).intValue());
 if(!(level.getBlockEntity(at) instanceof MillstoneBlockEntity mill))throw new IllegalStateException("the native center block entity is missing at "+at);
-var station=WorldPos.of(level,at);var nbt=mill.saveWithoutMetadata(level.registryAccess());
+var station=WorldPos.of(level,at);var nbt=mill.${java.saveBlock};
 var bound=nbt.hasUUID("EntityId")?nbt.getUUID("EntityId"):Util.NIL_UUID;
 var residents=new ArrayList<Object>();var drops=new ArrayList<Object>();var outputs=new ArrayList<Object>();
 for(int slot=0;slot<mill.getOutputs().getSlots();slot++){var stack=mill.getOutputs().getStackInSlot(slot);if(!stack.isEmpty())outputs.add(Map.of("id",BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(),"count",stack.getCount()));}
