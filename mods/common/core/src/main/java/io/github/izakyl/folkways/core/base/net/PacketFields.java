@@ -47,6 +47,26 @@ public final class PacketFields {
         return PacketCodec.of((buffer, value) -> buffer.writeUtf(value, limit), buffer -> buffer.readUtf(limit));
     }
 
+    // Match the native VarInt-prefixed wire format on versions without a bounded array reader.
+    public static PacketCodec<FriendlyByteBuf, long[]> longArray(int limit) {
+        return PacketCodec.of((buffer, values) -> {
+            if (values.length > limit) {
+                throw new EncoderException("Long array exceeds " + limit + " entries");
+            }
+            buffer.writeLongArray(values);
+        }, buffer -> {
+            int size = buffer.readVarInt();
+            if (size < 0 || size > limit || size > buffer.readableBytes() / Long.BYTES) {
+                throw new DecoderException("Invalid long array size " + size);
+            }
+            long[] values = new long[size];
+            for (int i = 0; i < size; i++) {
+                values[i] = buffer.readLong();
+            }
+            return values;
+        });
+    }
+
     public static <T> PacketCodec<FriendlyByteBuf, T> idMapper(IntFunction<T> read, ToIntFunction<T> write) {
         return VAR_INT.map(read::apply, write::applyAsInt);
     }

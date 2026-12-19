@@ -31,11 +31,12 @@ public record RoomsPacket(List<Room> rooms) implements PlayPayload {
             int spaciousness, int comfort, Map<String, Integer> criteria, String useId, String region) {
         private static final PacketCodec<FriendlyByteBuf, List<String>> USES =
             SyncCodecs.capped(PacketFields.stringUtf8(64), 8);
+        private static final PacketCodec<FriendlyByteBuf, long[]> CELLS = PacketFields.longArray(MAX_CELLS);
         static final PacketCodec<FriendlyByteBuf, Room> CODEC = PacketCodec.of((buffer, room) -> {
             PacketFields.BLOCK_POS.encode(buffer, room.anchor());
             buffer.writeVarInt(room.tier());
             USES.encode(buffer, room.uses());
-            buffer.writeLongArray(room.cells());
+            CELLS.encode(buffer, room.cells());
             PacketFields.optional(PacketFields.BLOCK_POS).encode(buffer, room.door());
             NativeFields.TRUSTED_COMPONENT.encode(buffer, room.title());
             NativeFields.TRUSTED_COMPONENT.encode(buffer, room.use());
@@ -53,7 +54,7 @@ public record RoomsPacket(List<Room> rooms) implements PlayPayload {
             buffer.writeUtf(room.useId());
             buffer.writeUtf(room.region());
         }, buffer -> new Room(PacketFields.BLOCK_POS.decode(buffer), buffer.readVarInt(), USES.decode(buffer),
-            buffer.readLongArray(new long[0], MAX_CELLS), PacketFields.optional(PacketFields.BLOCK_POS).decode(buffer),
+            CELLS.decode(buffer), PacketFields.optional(PacketFields.BLOCK_POS).decode(buffer),
             NativeFields.TRUSTED_COMPONENT.decode(buffer),
             NativeFields.TRUSTED_COMPONENT.decode(buffer),
             NativeFields.TRUSTED_COMPONENT.decode(buffer),
