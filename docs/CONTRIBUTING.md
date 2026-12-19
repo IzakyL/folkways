@@ -88,6 +88,7 @@ done
 Playwright collects the same specs for all seven projects. Run `npm run test:e2e -- --list` to check discovery.
 Without a project flag the run includes all seven targets.
 Keep separate worlds. Fabric 26.4.1 needs Vulkan.
+Set `JAVA21_HOME` for the Fabric 1.20.1 `storage_createStorage` server test because Refabricated uses Java 21.
 
 After accepting the Minecraft EULA, run `xvfb-run -a npm run test:e2e -- --project=neoforge1211` on headless
 Linux. Use `--project=forge1201` for Forge. When using GeckoLib 5 for resident models on NeoForge 26.1.2,

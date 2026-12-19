@@ -14,7 +14,6 @@ import com.tom.storagemod.inventory.PlatformFilteredInventoryAccess;
 import com.tom.storagemod.inventory.PlatformInventoryAccess.BlockInventoryAccess;
 import io.github.izakyl.folkways.core.facility.api.control.ItemPort;
 import com.tom.storagemod.menu.StorageTerminalMenu;
-import io.github.izakyl.folkways.core.shell.mixin.TomsInventoryAccessor;
 import io.github.izakyl.folkways.core.shell.mixin.TomsTerminalMenuAccessor;
 import io.github.izakyl.folkways.core.shell.storage.NativeCells;
 import io.github.izakyl.folkways.core.shell.storage.ProxyPort;
@@ -109,7 +108,7 @@ public final class TomsIntegration {
             if (!(member instanceof BlockInventoryAccess block)) {
                 return Optional.of(NativeCells.refused(home, "unmapped"));
             }
-            var posInNetwork = ((TomsInventoryAccessor) block).folkways$position(level);
+            var posInNetwork = TomsInventoryPosition.local(block, level);
             if (posInNetwork == null) {
                 return Optional.of(NativeCells.refused(home, "remote"));
             }

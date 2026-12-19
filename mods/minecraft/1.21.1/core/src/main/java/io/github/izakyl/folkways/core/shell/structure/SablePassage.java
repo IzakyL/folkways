@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.shell.structure;
 
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.mixinterface.entity.entity_sublevel_collision.EntityMovementExtension;
+import io.github.izakyl.folkways.core.base.GameRuntime;
 import io.github.izakyl.folkways.core.colony.api.Claim;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.resident.api.Conveyance;
@@ -31,7 +32,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 public final class SablePassage implements Passage {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_core", "sable_step");
@@ -51,7 +51,7 @@ public final class SablePassage implements Passage {
 
     @Override
     public List<Hop> hopsIn(Colony colony) {
-        var server = ServerLifecycleHooks.getCurrentServer();
+        var server = GameRuntime.currentServer();
         if (server == null) {
             return List.of();
         }

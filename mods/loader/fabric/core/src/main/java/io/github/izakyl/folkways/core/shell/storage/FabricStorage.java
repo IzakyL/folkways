@@ -9,10 +9,13 @@ public final class FabricStorage {
 
     public static void install() {
         install("accessories");
+        install("functionalstorage");
+        install("fxntstorage_refabricated");
         install("toms_storage");
         install("sophisticatedstorage");
         install("sophisticatedbackpacks");
         install("storagedrawers");
+        install("mekanism");
     }
 
     private static void install(String mod) {

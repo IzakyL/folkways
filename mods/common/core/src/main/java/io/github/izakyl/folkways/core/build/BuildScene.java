@@ -1,8 +1,6 @@
 package io.github.izakyl.folkways.core.build;
 
 import io.github.izakyl.folkways.core.base.PlatformIds;
-import io.github.izakyl.folkways.core.build.draft.client.OrderPreviews;
-import io.github.izakyl.folkways.core.front.api.GhostRecipes;
 import io.github.izakyl.folkways.core.front.api.Shape;
 import io.github.izakyl.folkways.core.front.api.ponder.PonderScenery.Body;
 import io.github.izakyl.folkways.core.front.api.ponder.PonderScenery;
@@ -42,7 +40,6 @@ public final class BuildScene {
     }
 
     public static void declare() {
-        GhostRecipes.install(new OrderPreviews());
         Scenes.folder(Scenes.Category.BUILDING, BuildContent.ID, "folkways.page.build",
             PlatformIds.vanilla("bricks"), Scenes.scene("folkways_core", "building", BuildScene::program));
     }

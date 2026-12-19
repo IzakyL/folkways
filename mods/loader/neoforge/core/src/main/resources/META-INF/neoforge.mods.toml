@@ -106,7 +106,7 @@ side = "CLIENT"
 modId = "ftbteams"
 type = "optional"
 reason = "A founder can hand the colony to an FTB Teams party, which then decides who keeps it."
-versionRange = "[2101.1,)"
+versionRange = "${ranges.ftbteams ?: '[2101.1,)'}"
 ordering = "AFTER"
 side = "BOTH"
 <% } %>

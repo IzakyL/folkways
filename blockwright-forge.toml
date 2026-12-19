@@ -44,10 +44,26 @@ url = "https://cdn.modrinth.com/data/u6dRKJwZ/versions/IrfJO7PN/jei-1.20.1-forge
 sha512 = "b559b0e470a163e79f4fb445363f9a60a0c583fc481a43a6b724c033049999a8488c7430ca1437a466e603f724b01ce76ff88d0f78a0660a23b3991db7ee8c80"
 target = []
 
+[mods.jecharacters5]
+url = "https://cdn.modrinth.com/data/I7k4B65h/versions/MePp2Yka/jecharacters-1.20.1-forge-5.1.0.jar"
+sha512 = "41676b53a0b3f79291bce1b021a9fbffc626dbf0c3f42122d74cf8a5f8419bc991afdeb3fa612dac211d78e1764e01cd026a4c3ae9d3b4dfdcde087175899545"
+target = []
+
+[profile.jech5.mods]
+jecharacters5 = { target = ["client"] }
+
 [mods.jecharacters]
 url = "https://mediafilez.forgecdn.net/files/9163/762/jecharacters-1.20.1-forge-4.6.12.jar"
 sha512 = "49263809e710bfd081d25b2a033894dccd7642a5f80300ab6ff7e2a8486722ede3acabb05526bf6c7bf9c1d149dae9311e4e227f898328a64375f3291508e327"
 target = []
+
+[mods.diorama]
+url = "https://cdn.modrinth.com/data/kwpTgbCk/versions/iBuaoEIp/diorama-0.15.1%2Bforge-1.20.1.jar"
+sha512 = "9ab3a66c2029bd9f1ceb07a8074db1cc4f7e03f9e0df05c393384eb4878782450a8ec686342d60ee457305503d17cc32e877c17dfd78879d52d3c64281b12afa"
+target = []
+
+[profile.diorama.mods]
+diorama = { target = ["client"] }
 
 [mods.shouldersurfing]
 url = "https://cdn.modrinth.com/data/kepjj2sy/versions/mswaiBSo/ShoulderSurfing-Forge-1.20.1-5.2.0.jar"

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import path from "node:path";
 import { BlockwrightDriver, type BlockwrightInstance, type InstanceLaunchOptions } from "@izakyl/blockwright-client";
 import { minecraft, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { test } from "@playwright/test";
@@ -12,6 +13,23 @@ interface ServerDriver {
   launch?(role: "server", options: InstanceLaunchOptions & { loader: "forge" | "fabric" }): Promise<BlockwrightInstance>;
   closeAsync?(): Promise<void>;
   close(): void;
+}
+
+function startDriver(profile: string | undefined): ServerDriver {
+  // Only Refabricated needs Java 21 on Fabric 1.20.1. The driver inherits PATH at spawn.
+  if (platform() !== "fabric1201" || profile !== "storage_createStorage") {
+    return new BlockwrightDriver({ cwd: REPO_ROOT });
+  }
+  const home = process.env.JAVA21_HOME;
+  if (!home) throw new Error("Set JAVA21_HOME to run Create: Storage Refabricated.");
+  const previous = process.env.PATH;
+  try {
+    process.env.PATH = path.join(home, "bin") + path.delimiter + (previous ?? "");
+    return new BlockwrightDriver({ cwd: REPO_ROOT });
+  } finally {
+    if (previous === undefined) delete process.env.PATH;
+    else process.env.PATH = previous;
+  }
 }
 
 /** Dedicated tests use the bare server configuration unless their integration needs extra mods. */
@@ -30,7 +48,7 @@ export async function withServer(
   const reason = unavailableProfile(config);
   if (reason) test.skip(true, reason);
   const options = { config, instance: `${platform()}-${name}-${randomUUID()}` };
-  const driver: ServerDriver = new BlockwrightDriver({ cwd: REPO_ROOT });
+  const driver = startDriver(profile);
   try {
     let game: BlockwrightInstance;
     if (loader !== "neoforge") {

@@ -47,9 +47,9 @@ Forge 构建未包含 Create Simulated、Create: FireFighting Additions、Let it
 | [JEI](https://modrinth.com/mod/jei) / [EMI](https://modrinth.com/mod/emi) | Core，仅客户端 | 把物品拖进 Folkways 的筛选格 |
 | [Just Enough Characters（JEC）](https://www.curseforge.com/minecraft/mc-mods/just-enough-characters) [4.5,6) | Core，仅客户端 | 拼音搜索 |
 | [Shoulder Surfing Reloaded](https://modrinth.com/mod/shoulder-surfing-reloaded) 5.0.1+ | Core，仅客户端 | 殖民书沿其准星瞄准 |
-| [Diorama](https://modrinth.com/mod/diorama) [0.13.0,0.14) | Core，*仅客户端* | 俯瞰模式的远景地图 |
-| [AppleSkin](https://modrinth.com/mod/appleskin) 3.0+ | Core，仅客户端 | 俯瞰时隐藏其叠加层 |
-| [Iris](https://modrinth.com/mod/iris) | Core，仅客户端 | 区域和路线标记不投射光影阴影 |
+| [Diorama](https://modrinth.com/mod/diorama) 0.13.x（NeoForge 1.21.1）、0.15.1（Forge、NeoForge 26.1.2 和 Fabric 1.20.1 至 1.21.11） | Core，*仅客户端* | 俯瞰模式的远景地图 |
+| [AppleSkin](https://modrinth.com/mod/appleskin) 2.5.x（Minecraft 1.20.1）、3.0.x（后续版本） | Core，仅客户端 | 俯瞰时隐藏其叠加层 |
+| [Iris](https://modrinth.com/mod/iris) | Core，仅客户端 | 区域、房间和路线标记不投射光影阴影 |
 
 ### 关闭联动
 
@@ -97,6 +97,8 @@ NeoForge 使用 CBC 5.11.7，搭配机械动力 6.0.7 至 6.0.x 和 Ritchie’s 
 或从炮口装填。聚落火控会避开聚落实体与方块。
 
 ### Sable
+
+在 Minecraft 1.21.1 上，请在服务端和所有客户端安装对应加载器（Fabric 或 NeoForge）的 Sable 2.0.6。
 
 居民可以走上走下飞船等子世界结构，结构移动时也能继续在上面工作，已登记的方块会随飞船一起移动。
 居民可以在相距四格以内的安全落脚点之间瞬移，以跨越结构之间或结构与岸边。
@@ -159,11 +161,15 @@ Refined Storage 1.12.4。使用 Refined Storage 1 时，殖民地仅在合成队
 
 - **Sophisticated Storage / Backpacks：** 放置的容器和背包是仓库；控制器和存储 IO 是访问点。合成、切石和锻造升级可配合 Vanilla 作为工作站。
 - **Storage Drawers / Functional Storage：** 每个抽屉各是一个仓库；控制器和扩展是访问点。
+  Fabric 1.20.1 和 1.21.1 使用 [Functional Storage Fabric 2.0.1](https://modrinth.com/mod/functional-storage-fabric)，无需 Titanium。
 - **Create: Storage：** 储物箱和放置的背包是仓库；其控制器只能存入物品。
+  Fabric 1.20.1 使用 [Create: Storage Refabricated 0.22](https://modrinth.com/mod/create-storage-refabricated)
+  和 Create Fabric 6.0.8.1。安装 Refabricated 时，服务端和客户端都需要 Java 21。
 - **Tom’s Simple Storage：** 连接器和终端是访问点。安装 Vanilla 后，已登记的终端会多出**殖民地物品**（按**一次**或**保持库存**订购殖民地能制作的任何物品）
   和**殖民地订单**（跟踪或取消这些请求）。
 - **Colossal Chests：** 完整的巨型箱子是一个仓库。
 - **Mekanism QIO：** 登记 QIO 仪表盘；仪表盘及其驱动器须位于同一维度。不使用 QIO 合成。
+  在 Fabric 1.20.1 上使用 QIO 时，请安装 [Mekanism for Fabric 0.1.1.12](https://modrinth.com/mod/mekanism-for-fabric) 和 Cloth Config。
 
 ### Applied Energistics 2 与 Refined Storage 2
 
@@ -240,11 +246,13 @@ GeckoLib 让居民可以在 **模型池** 页使用基岩版格式模型；未�
 ## 殖民地管理与界面
 
 - **FTB Teams：** 创始人可在 **成员** 页选择 **交由 FTB 队伍管理**。之后成员由队伍管理，队长持有创始人权限，并可收回殖民地。
+  Fabric 1.20.1、1.21.1 和 1.21.11 分别使用 FTB Teams 2001.3.2、2101.1.12 和 2111.1.1，另装 FTB Library 与 Architectury。
+  NeoForge 26.1.2 使用 FTB Teams 26.1.2.5 和 FTB Library 26.1.2.13。
 - **JEI / EMI：** 把配方查看器中的物品拖进 Folkways 的筛选格和选择格。
 - **Just Enough Characters：** 在物品与目录选择器、居民分工和库存页支持拼音搜索。联动关闭或不兼容时，仍可按原文搜索。
 - **Shoulder Surfing Reloaded：** 殖民书沿第三人称准星瞄准。
 - **AppleSkin：** 俯瞰时，其叠加层随生命条和饥饿条一起隐藏。
-- **Iris：** 使用光影包时，Folkways 的区域与路线标记不会投射阴影。
+- **Iris：** 使用光影包时，Folkways 的区域、房间与路线标记不会投射阴影。
 
 ### Diorama
 

@@ -2,7 +2,7 @@
 def catalog = rootProject.file("../../.blockwright/forge/mods.json")
 def mods = new groovy.json.JsonSlurper().parse(catalog)
 
-["emi", "jei", "jecharacters", "shouldersurfing", "curios", "accessories", "refinedstorage",
+["emi", "jei", "jecharacters", "shouldersurfing", "diorama", "curios", "accessories", "refinedstorage",
  "storagedrawers", "functionalstorage", "titanium", "sophisticatedcore", "sophisticatedstorage",
  "sophisticatedbackpacks", "colossalchests", "cyclopscore", "fxntstorage", "mekanism", "ae2"].each { id ->
     if (!mods[id]) {

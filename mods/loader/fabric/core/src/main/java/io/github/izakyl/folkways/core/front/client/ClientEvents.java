@@ -1,7 +1,9 @@
 package io.github.izakyl.folkways.core.front.client;
 
+import io.github.izakyl.folkways.core.build.BlueprintCaptureOffer;
 import io.github.izakyl.folkways.core.build.HeldBlueprints;
 import io.github.izakyl.folkways.core.build.district.client.DistrictClient;
+import io.github.izakyl.folkways.core.build.draft.client.DraftOffer;
 import io.github.izakyl.folkways.core.command.client.mixin.ScreenChildren;
 import io.github.izakyl.folkways.core.front.api.ui.Cues;
 import io.github.izakyl.folkways.core.front.ui.screen.BookCards;
@@ -33,6 +35,8 @@ public final class ClientEvents implements ClientModInitializer {
         KeyBindingHelper.registerKeyBinding(FolkwaysClientGameEvents.FIELD_KEY);
         WornGear.install();
         ClientSetup.install();
+        DraftOffer.register();
+        BlueprintCaptureOffer.register();
         HeldBlueprints.install();
         DistrictClient.install();
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> FolkwaysClientGameEvents.onLoggingOut());

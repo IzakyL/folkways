@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Consumer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -50,12 +49,7 @@ public final class FtbTeams implements Teams.Source {
             owner = team.getMethod("getOwner");
 
             // A change of membership or ownership can change who keeps a colony.
-            Class<?> events = Class.forName("dev.ftb.mods.ftbteams.api.event.TeamEvent");
-            Consumer<Object> refresh = event -> settle();
-            for (String change : List.of("PLAYER_JOINED_PARTY", "PLAYER_LEFT_PARTY", "OWNERSHIP_TRANSFERRED", "DELETED")) {
-                var event = events.getField(change);
-                event.getType().getMethod("register", Object.class).invoke(event.get(null), refresh);
-            }
+            FtbTeamEvents.listen(FtbTeams::settle);
         } catch (ReflectiveOperationException failure) {
             throw new IllegalStateException("Incompatible FTB Teams API", failure);
         }

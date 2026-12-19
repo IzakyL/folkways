@@ -1,4 +1,4 @@
-import { is1201, isForge } from "../shared/harness/platform.ts";
+import { is1201, target } from "../shared/harness/platform.ts";
 
 /** Mark two otherwise identical lots of goods with distinct custom data. */
 export function tagLot(stack: string, lot: number): string {
@@ -10,12 +10,23 @@ export function tagLot(stack: string, lot: number): string {
 
 export const sameStack = is1201() ? "ItemStack.isSameItemSameTags" : "ItemStack.isSameItemSameComponents";
 
+// Tom's Storage 1.7 uses the same prefix on both 1.20.1 loaders.
+export const tomsPrefix = is1201() ? "ts." : "";
+
+export const createStorageBlocks = target().loader === "fabric"
+  ? ["fxntstorage_refabricated:andesite_storage_box", "fxntstorage_refabricated:simple_storage_box"]
+  : ["fxntstorage:andesite_storage_box"];
+
+export const functionalDrawer = target().loader === "fabric"
+  ? "functionalstorage:oak_drawer_2"
+  : "functionalstorage:oak_2";
+
 // AE2 15 takes a recovery flag in addition to the encoded pattern stack and level.
-export const decodePattern = isForge()
+export const decodePattern = is1201()
   ? "ColonyPattern.DECODER.decodePattern(original.getDefinition().toStack(), level, false)"
   : "ColonyPattern.DECODER.decodePattern(original.getDefinition().toStack(), level)";
 
-export const qio = isForge() ? {
+export const qio = is1201() ? {
   frequency: 'new Frequency.FrequencyIdentity("warehouse", true)',
   owner: "tile.setOwnerUUID(owner)",
 } : {

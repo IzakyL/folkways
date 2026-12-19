@@ -1,3 +1,4 @@
+import { earlyKitchen } from "../platforms/cookery";
 import { stackNbt } from "../platforms/items";
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, media, screen, tick, world, type MinecraftClient } from "@izakyl/blockwright-minecraft";
@@ -25,7 +26,7 @@ const READ_TRANSLATION = defineTask<void, Record<string, string>>({
   name: "folkways.ui-feedback.read-translations", side: "client",
   source: javaTask({ imports: ["net.minecraft.network.chat.Component"], body: `
 var result=new LinkedHashMap<String,String>();
-for(var key:List.of("item.minecraft.diamond","block.kaleidoscope_cookery.tea_tree","folkways.doing.folkways_vanilla.taking_supplies.about","folkways.doing.folkways_vanilla.leaving_millstone"))
+for(var key:List.of("item.minecraft.diamond","block.kaleidoscope_cookery.tea_tree","block.kaleidoscope_cookery.stove","folkways.doing.folkways_vanilla.taking_supplies.about","folkways.doing.folkways_vanilla.leaving_millstone"))
  result.put(key,Component.translatable(key,Component.translatable("item.minecraft.diamond")).getString());
 return result;
 ` }),
@@ -106,7 +107,8 @@ for (const stage of twins()) test(stage.title("book feedback: bounded stock sear
     await waitForResourceReload(client);
     await expect.poll(async () => (await client.run(READ_TRANSLATION, undefined))["item.minecraft.diamond"], { timeout: 30_000 }).toBe("钻石");
     const words = await client.run(READ_TRANSLATION, undefined); evidence.translations = words;
-    expect(words["block.kaleidoscope_cookery.tea_tree"]).toBe("茶树");
+    if (earlyKitchen) expect(words["block.kaleidoscope_cookery.stove"]).toBe("炉灶");
+    else expect(words["block.kaleidoscope_cookery.tea_tree"]).toBe("茶树");
     expect(words["folkways.doing.folkways_vanilla.taking_supplies.about"]).toBe("正在领取补给中的钻石");
     expect(words["folkways.doing.folkways_vanilla.leaving_millstone"]).toBe("正在离开石磨");
     await openColonyPanelViaBook(server, client, name, founded.standBlock, stage);
@@ -117,8 +119,17 @@ for (const stage of twins()) test(stage.title("book feedback: bounded stock sear
     await world.command(server, `item replace block ${commandPos(stage.at(boxes[2]!))} container.26 with minecraft:diamond 23`);
     await clickElement(client, { id: "folkways.metrics.refresh" });
     await expect.poll(async () => {
-      const els = await panelElements(client); const root = els.find(e => e.id === PREFIX + "minecraft.diamond");
-      return root ? els.slice(root.index + 1).filter(e => e.depth > root.depth).some(e => e.text === "23") : false;
+      // Replacing a stack invalidates the inventory snapshot. Refresh queues observation,
+      // which needs server ticks even when the client keeps rendering the pending page.
+      await tick.sprint(server, 5);
+      const elements = await panelElements(client);
+      const root = elements.find(element => element.id === PREFIX + "minecraft.diamond");
+      if (!root) return false;
+      for (const child of elements.slice(root.index + 1)) {
+        if (child.depth <= root.depth) break;
+        if (child.text === "23") return true;
+      }
+      return false;
     }, { timeout: 10_000 }).toBe(true);
     evidence.filtered = await panelElements(client);
     await media.screenshot(client, { path: testInfo.outputPath("inventory-search-zh-cn.png") });

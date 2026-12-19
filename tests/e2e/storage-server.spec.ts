@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick, world } from "@izakyl/blockwright-minecraft";
 import { withServer } from "../shared/harness/server";
 import { java } from "../platforms/java";
-import { decodePattern, qio, sameStack, tagLot } from "../platforms/storage";
+import { createStorageBlocks, decodePattern, functionalDrawer, qio, sameStack, tagLot, tomsPrefix } from "../platforms/storage";
 
 const stores = {
   colossal: "colossalchests:uncolossal_chest",
@@ -35,7 +35,7 @@ var pos = new BlockPos(1, -60, 1);
 var block = level.getBlockState(pos).getBlock();
 if (BuiltInRegistries.BLOCK.getKey(block).getNamespace().equals("sophisticatedbackpacks")) {
     var pack = level.getBlockEntity(pos);
-    var item = BuiltInRegistries.ITEM.get(BuiltInRegistries.BLOCK.getKey(block));
+    var item = BuiltInRegistries.ITEM.getOptional(BuiltInRegistries.BLOCK.getKey(block)).orElseThrow();
     pack.getClass().getMethod("setBackpack", ItemStack.class).invoke(pack, new ItemStack(item));
 }
 var port = StoreAccess.at(level, pos).orElseThrow();
@@ -158,7 +158,16 @@ for (const [name, block] of Object.entries(stores)) {
     const forge = "storage_" + name;
     const neoforge = name === "ae2" ? "ae2" : name === "rs" ? "rs2" : "storage_" + name;
     await withServer("storage-" + name, { forge, neoforge }, async server => {
-      await world.command(server, ["forceload add 0 0", "setblock 1 -60 1 " + block]);
+      if (name === "createStorage") {
+        await world.command(server, "forceload add 0 0");
+        for (const box of createStorageBlocks) {
+          await world.command(server, "setblock 1 -60 1 " + box);
+          expect(await server.run(transfer), box).toBe(7);
+        }
+        return;
+      }
+      const placed = name === "functional" ? functionalDrawer : block;
+      await world.command(server, ["forceload add 0 0", "setblock 1 -60 1 " + placed]);
       if (name === "ae2" || name === "rs") {
         expect(await server.run(offline)).toBe("NetworkPort");
         if (name === "ae2") expect(await server.run(pattern)).toBe(4);
@@ -174,3 +183,50 @@ for (const [name, block] of Object.entries(stores)) {
     });
   });
 }
+
+const tomsMembers = defineTask<void, boolean>({
+  name: "folkways.storage.tomsMembers",
+  side: "server",
+  source: javaTask({
+    imports: [
+      "io.github.izakyl.folkways.core.inventory.api.port.StoreAccess",
+      "io.github.izakyl.folkways.core.world.api.WorldPos",
+      "net.minecraft.core.BlockPos",
+    ],
+    body: `
+var level = ctx.server().overworld();
+var connector = new BlockPos(1, -60, 1);
+var expected = List.of(WorldPos.of(level, connector.east()), WorldPos.of(level, connector.east(2)));
+for (var pos : List.of(connector, connector.north())) {
+    var port = StoreAccess.at(level, pos).orElseThrow();
+    var members = port.proxyMembers().orElseThrow();
+    if (members.size() != expected.size() || !members.containsAll(expected)) {
+        throw new AssertionError("Unexpected Tom's network members at " + pos + ": " + members);
+    }
+    var read = port.reader(level, Optional.empty());
+    if (!read.step(1)) {
+        throw new AssertionError("Proxy scanned item limits despite having no cells at " + pos);
+    }
+    if (!read.result().entries().isEmpty()) {
+        throw new AssertionError("Proxy advertised physical stock twice at " + pos);
+    }
+}
+return true;
+`,
+  }),
+});
+
+test("Tom's connector and terminal expose the same physical stores without duplicating stock", async () => {
+  await withServer("storage-toms", { forge: "storage_toms", neoforge: "storage_toms" }, async server => {
+    await world.command(server, [
+      "forceload add 0 0",
+      "setblock 2 -60 1 minecraft:barrel",
+      "setblock 3 -60 1 minecraft:barrel",
+      "item replace block 2 -60 1 container.0 with minecraft:apple 12",
+      `setblock 1 -60 1 toms_storage:${tomsPrefix}inventory_connector`,
+      `setblock 1 -60 0 toms_storage:${tomsPrefix}storage_terminal[facing=south]`,
+    ]);
+    await tick.step(server, 60);
+    expect(await server.run(tomsMembers)).toBe(true);
+  });
+});

@@ -49,9 +49,9 @@ The Forge build omits Create Simulated, Create: FireFighting Additions, Let it W
 | [JEI](https://modrinth.com/mod/jei) / [EMI](https://modrinth.com/mod/emi) | Core, *client only* | Drag items into Folkways filters |
 | [Just Enough Characters](https://www.curseforge.com/minecraft/mc-mods/just-enough-characters) [4.5,6) | Core, *client only* | Pinyin search |
 | [Shoulder Surfing Reloaded](https://modrinth.com/mod/shoulder-surfing-reloaded) 5.0.1+ | Core, *client only* | Colony Book aims along its crosshair |
-| [Diorama](https://modrinth.com/mod/diorama) [0.13.0,0.14) | Core, *client only* | Distant map in the view from above |
-| [AppleSkin](https://modrinth.com/mod/appleskin) 3.0+ | Core, *client only* | Its overlays hide in the View from above |
-| [Iris](https://modrinth.com/mod/iris) | Core, *client only* | Zone and path overlays cast no shader shadows |
+| [Diorama](https://modrinth.com/mod/diorama) 0.13.x (NeoForge 1.21.1), 0.15.1 (Forge, NeoForge 26.1.2 and Fabric through 1.21.11) | Core, *client only* | Distant map in the view from above |
+| [AppleSkin](https://modrinth.com/mod/appleskin) 2.5.x (Minecraft 1.20.1), 3.0.x (later versions) | Core, *client only* | Its overlays hide in the View from above |
+| [Iris](https://modrinth.com/mod/iris) | Core, *client only* | Zone, room and path overlays cast no shader shadows |
 
 ### Switching integrations off
 
@@ -113,6 +113,8 @@ Cannon Loader are worked through the player's own levers and gearshifts, or load
 avoids colony entities and blocks.
 
 ### Sable
+
+On Minecraft 1.21.1, install Sable 2.0.6 for your loader (Fabric or NeoForge) on the server and all clients.
 
 Residents walk onto and off ships and other sub-levels and keep working aboard while they move; registered blocks
 travel with the ship. Residents can hop between safe footholds within four blocks to cross between structures or to
@@ -191,12 +193,16 @@ their own. Residents may send goods through the network when that saves walking.
 - **Sophisticated Storage / Backpacks:** placed containers and backpacks are stores; controllers and storage IO are
   access points. Crafting, stonecutting and smithing upgrades work as workstations with Vanilla.
 - **Storage Drawers / Functional Storage:** each drawer is a store; controllers and extensions are access points.
+  Fabric 1.20.1 and 1.21.1 use [Functional Storage Fabric 2.0.1](https://modrinth.com/mod/functional-storage-fabric) without Titanium.
 - **Create: Storage:** storage boxes and placed backpacks are stores; its controller only takes goods in.
+  On Fabric 1.20.1, use [Create: Storage Refabricated 0.22](https://modrinth.com/mod/create-storage-refabricated)
+  with Create Fabric 6.0.8.1. Refabricated requires Java 21 on both the server and client.
 - **Tom’s Simple Storage:** connectors and terminals are access points. With Vanilla, a registered terminal gets
   **Colony goods**, to order anything the colony can make **Once** or **Keep in stock**, and **Colony orders**, to
   follow or cancel those requests.
 - **Colossal Chests:** a complete chest is one store.
 - **Mekanism QIO:** register a QIO Dashboard; it and its drives must be in one dimension. QIO crafting is not used.
+  For QIO on Fabric 1.20.1, install [Mekanism for Fabric 0.1.1.12](https://modrinth.com/mod/mekanism-for-fabric) with Cloth Config.
 
 ### Applied Energistics 2 and Refined Storage 2
 
@@ -297,12 +303,14 @@ motions.
 - **FTB Teams:** on the **Members** tab, the founder can **Hand to FTB team**. Members are then
   managed through the party, and the party owner holds the founder's rights and can take the
   colony back.
+  On Fabric, use FTB Teams 2001.3.2 for 1.20.1, 2101.1.12 for 1.21.1 or 2111.1.1 for 1.21.11,
+  with FTB Library and Architectury. On NeoForge 26.1.2, use FTB Teams 26.1.2.5 with FTB Library 26.1.2.13.
 - **JEI / EMI:** drag items from the recipe viewer into Folkways filter and picker slots.
 - **Just Enough Characters:** pinyin search in item and folder pickers, Workforce and Storage.
   If the integration is disabled or incompatible, literal text search still works.
 - **Shoulder Surfing Reloaded:** the Colony Book aims along its third-person crosshair.
 - **AppleSkin:** its overlays are hidden with the health and food bars in the View from above.
-- **Iris:** with a shader pack, Folkways zone and path overlays do not cast shadows.
+- **Iris:** with a shader pack, Folkways zone, room and path overlays do not cast shadows.
 
 ### Diorama
 

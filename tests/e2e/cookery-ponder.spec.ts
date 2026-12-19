@@ -1,3 +1,4 @@
+import { earlyKitchen, kitchenLessons as SCENES } from "../platforms/cookery";
 import { java } from "../platforms/java";
 import { seedInstance } from "@izakyl/blockwright-client";
 import { expect, test } from "@playwright/test";
@@ -12,9 +13,6 @@ import { BUDGET } from "../shared/harness/budgets";
 import { frames, safeScreen, screenName } from "../shared/harness/bw-helpers";
 import { newRunId } from "../shared/harness/run-id";
 import { waitForResourceReload } from "../shared/harness/resource-reload";
-
-const SCENES = ["cookery_orders", "cookery_tools", "cookery_heat", "cookery_millstone", "cookery_spit", "cookery_steamer",
-  "cookery_pots", "cookery_rice", "cookery_equipment", "cookery_tray", "cookery_teapot", "cookery_chain"];
 
 // Presentation seeking replays Ponder's own schedule only. Real production is tested separately.
 const READ_SCENE = defineTask<{ seek: number }, { id: string; title: string; time: number; total: number; keyframes: number[]; scenes: string[]; devices: any[]; residents: any[]; mills: any[] }>({
@@ -231,7 +229,10 @@ for (const locale of LOCALES) for (const installation of INSTALLATIONS) test("co
       await clickElement(client, { id: "folkways.lessons.scene.folkways_vanilla." + lesson }, { scrollIntoView: true });
       await frames(client, 5); expect(screenName(await safeScreen(client))).toMatch(/LessonScreen/);
       const scene = await client.run(READ_SCENE, { seek: -1 });
-      expect(scene.id).toBe("folkways_vanilla:" + lesson); expect(scene.scenes, "the visible lesson list contains the chosen scene once").toEqual(["folkways_vanilla:" + lesson]); expect(scene.keyframes.length).toBeGreaterThanOrEqual(4); expect(scene.total).toBeGreaterThan(300);
+      expect(scene.id).toBe("folkways_vanilla:" + lesson);
+      expect(scene.scenes, "the visible lesson list contains the chosen scene once").toEqual(["folkways_vanilla:" + lesson]);
+      expect(scene.keyframes.length).toBeGreaterThanOrEqual(earlyKitchen && lesson === "cookery_equipment" ? 3 : 4);
+      expect(scene.total).toBeGreaterThan(300);
       evidence.scenes.push(scene);
       for (const [index, time] of scene.keyframes.entries()) {
         const frame = await client.run(READ_SCENE, { seek: Math.min(Number(time) + 35, Number(scene.total) - 1) }); await frames(client, 4);

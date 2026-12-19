@@ -1,9 +1,35 @@
-import { isForge } from "../shared/harness/platform.ts";
+import { is1201, isForge, target } from "../shared/harness/platform.ts";
 import { java } from "./java";
+
+export const jechConfig = is1201()
+  ? "me.towdium.jecharacters.JechConfig"
+  : "me.towdium.jecharacters.config.JechConfig";
+
+export const wheelUp = is1201() ? "1" : "0, 1";
+
+// Fabric has no post-event for the vanilla food bar. Observe each AppleSkin draw
+// after Folkways has had the opportunity to cancel it.
+const fabricOverlays = [
+  ["Saturation", "saturation_level"],
+  ["Exhaustion", "exhaustion"],
+  ["HungerRestored", "hunger_restored"],
+  ["HealthRestored", "health_restored"],
+];
+
+const fabric = {
+  imports: ["squeek.appleskin.api.event.HUDOverlayEvent"],
+  food: undefined,
+  listen: fabricOverlays.map(([event, layer]) => `
+  HUDOverlayEvent.${event}.EVENT.register(event -> {
+    if (!event.isCanceled) {
+      fresh.computeIfAbsent("appleskin:${layer}", key -> new AtomicInteger()).incrementAndGet();
+    }
+  });`).join(""),
+};
 
 // AppleSkin 2 draws inside Forge's vanilla overlays. Its own events expose each draw,
 // whereas AppleSkin 3 registers named NeoForge HUD layers.
-export const hud = isForge() ? {
+export const hud = target().loader === "fabric" ? fabric : isForge() ? {
   imports: [
     "net.minecraftforge.client.event.RenderGuiOverlayEvent",
     "net.minecraftforge.client.gui.overlay.VanillaGuiOverlay",

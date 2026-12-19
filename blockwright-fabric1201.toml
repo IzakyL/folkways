@@ -60,10 +60,34 @@ sha512 = "b6195f000053e138c2952350c927ee1237d440914b0428cfeea10b92c47dffd68162dd
 target = ["client"]
 
 # Create already bundles Forge Config API Port for Shoulder Surfing.
+[mods.appleskin]
+url = "https://cdn.modrinth.com/data/EsAfCjCV/versions/N5XeV21r/appleskin-fabric-mc1.20.1-2.5.2.jar"
+sha512 = "712ca0f86050ab3c6dbdbe62c5d9fabe77837d70529d1cd686f915a5f09d3a4f71ad4d3866984fbdded63ae2eb1c1ceedfb3386253510ee3a54857f77677e4f4"
+target = []
+
+[profile.appleskin.mods]
+appleskin = { target = ["server", "client"] }
+
+[mods.diorama]
+url = "https://cdn.modrinth.com/data/kwpTgbCk/versions/lPbAwfby/diorama-0.15.1%2B1.20.1.jar"
+sha512 = "0fc60a1548b29d1f70884ee4d736ac0627aaf18f7b2bbb84875091aea33dca6fb13be0314e8c55b9f24041f97460951fe8582ff50ea38400ac02598d8c582c30"
+target = []
+
+[profile.diorama.mods]
+diorama = { target = ["client"] }
+
 [mods.shouldersurfing]
 url = "https://cdn.modrinth.com/data/kepjj2sy/versions/O1oYj7cx/ShoulderSurfing-Fabric-1.20.1-5.2.0.jar"
 sha512 = "2d242febcedaa530917aeef657e5ce60792cd2d7bf71d9a57ec9b334aac31792aff00951b913895d6c0ccbeda90dee578148622c233c8a891125112c5c35e1c2"
 target = []
+
+[mods.jecharacters5]
+url = "https://cdn.modrinth.com/data/I7k4B65h/versions/79HDR5hm/jecharacters-1.20.1-fabric-5.1.0.jar"
+sha512 = "4224a8ee886ebf48a7789d1bc119666550a4696720c485e3c83fe136bcaa6cd1c8caae266832b052d14c8feffc795d422db1a70626c846b8f1f092c93c56e89b"
+target = []
+
+[profile.jech5.mods]
+jecharacters5 = { target = ["client"] }
 
 [mods.jecharacters]
 url = "https://cdn.modrinth.com/data/I7k4B65h/versions/6DwOKSTi/jecharacters-1.20.1-fabric-4.6.12.jar"
@@ -122,6 +146,11 @@ url = "https://cdn.modrinth.com/data/iHtpVwJL/versions/xezSXA8y/sophisticatedsto
 sha512 = "b19e4dfe8f757621ddeec6c88ce7e770230a06f5a6c9636e74ee703adec55442e17f8d63d47a3edb548f3d90c1611fbd0b19ab012f3f51fd4ba05e7b2a26f640"
 target = []
 
+[mods.functionalstorage]
+url = "https://cdn.modrinth.com/data/8GYTtjvJ/versions/BLZm2NP1/functionalstorage-1.20.1-2.0.1.jar"
+sha512 = "e9b19ce0d96e951b6fa677b46919a0506f523720ffc62b5624d29c6813118041d69045afb0143514ea7ff4e785e4304566149ebacacaff041a718816425ac86d"
+target = []
+
 [mods.storagedrawers]
 url = "https://cdn.modrinth.com/data/guitPqEi/versions/3mlsEz6g/StorageDrawers-fabric-1.20.1-12.15.1.jar"
 sha512 = "7e44b1db1d4d6ac545580611ba3f76e0beee456041f0a15900b04d1887f7e3041f989a2f90300942195f74a8e75724f57c4fee12bbfeb3bd4875af64c1d67550"
@@ -131,6 +160,15 @@ target = []
 url = "https://cdn.modrinth.com/data/XZNI4Cpy/versions/nvqkBIsD/toms_storage_fabric-1.20-1.7.1.jar"
 sha512 = "0e94f6b240fe7afc93b1c314806edb6b8ffb5b7c2827051cb336bcb48c64e3e5e5199ca09fac1d3b9da58b1b85544a9e90af015fa73aa795a0bce04fb6d6048d"
 target = []
+
+[mods.mekanism]
+url = "https://cdn.modrinth.com/data/DzHE0dUV/versions/kLYpR95w/Mekanism-1.20.1-0.1.1.12.jar"
+sha512 = "7537ceee91e332b495a93f1bd1951d8abf57f629457ebc2e36f37386ecda0c98695c6f16239e2c8398b0dc355fa037185c336985b22464bb2c892668226624ab"
+target = []
+
+[profile.storage_qio.mods]
+mekanism = { target = ["server", "client"] }
+cloth_config = { target = ["server", "client"] }
 
 [mods.cloth_config]
 url = "https://cdn.modrinth.com/data/9s6osm5g/versions/skiAGc3N/cloth-config-11.1.165-fabric.jar"
@@ -157,6 +195,26 @@ url = "https://cdn.modrinth.com/data/V5ujR2yw/versions/qJr3y5vI/valkyrienskies-1
 sha512 = "2d6327dbdd721a5ec75e82ce2c5338c9cf926cee63761ac30f8797fbe51070b6d029f740b61bc7fbe534446011c64bb2b1e1299f46bcee9a4cb18deba7cf313c"
 target = []
 
+[mods.ftbteams]
+url = "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-teams-fabric/2001.3.2/ftb-teams-fabric-2001.3.2.jar"
+sha512 = "5e1b19b5bc3575a050e3d4bc79c93f03b7ac096804b5b49ed75c4f3422d75b32d2a63ce5b9f4566d453e5e9724b56ea15306eb8c3cfa7b4ddebccb985a121e9b"
+target = []
+
+[mods.ftblibrary]
+url = "https://maven.ftb.dev/releases/dev/ftb/mods/ftb-library-fabric/2001.2.13/ftb-library-fabric-2001.2.13.jar"
+sha512 = "391ac5cce1be6378e251d89ff6c446c4e33f256a5f627e6d37578ef2fa7c06711e0be9e4999da21b68e6a972af2f47f1a947e523fbb1e0c6e2072620ab9e0eed"
+target = []
+
+[mods.architectury]
+url = "https://cdn.modrinth.com/data/lhGA9TYQ/versions/WbL7MStR/architectury-9.2.14-fabric.jar"
+sha512 = "4cb8f009fd522d68a795d2cf5a657bdbe248b32ba7c33cd968f5ab521e9d60e198f8a3f6c50e7d960a2b8f50375116be0db1fd44b5710ea758697d8ea70d15de"
+target = []
+
+[profile.ftbteams.mods]
+ftbteams = { target = ["server", "client"] }
+ftblibrary = { target = ["server", "client"] }
+architectury = { target = ["server", "client"] }
+
 [profile.rts.mods]
 folkways_vanilla = { target = ["server", "client"] }
 
@@ -168,12 +226,35 @@ jei = { target = [] }
 jei = { target = ["client"] }
 emi = { target = [] }
 
+[mods.fxntstorage_refabricated]
+url = "https://cdn.modrinth.com/data/nIppuD0G/versions/97pj0VI6/fxntstorage-refabricated-0.22-1.20.1-FABRIC%2B1.20.1.jar"
+sha512 = "e84bc4692a4eb8bc41bd648678dfef7041e253dd178c574b23b90ee6ff3ed24ac6293a5fea166ef655c9db11d207ef1160341eb5feee7b79546b32a74dd39e05"
+target = []
+
+[profile.storage_createStorage.mods]
+create = { target = ["server", "client"] }
+fxntstorage_refabricated = { target = ["server", "client"] }
+
 [profile.create.mods]
 create = { target = ["server", "client"] }
 
 [profile.rts-create.mods]
 folkways_vanilla = { target = ["server", "client"] }
 create = { target = ["server", "client"] }
+
+[mods.sodium]
+url = "https://cdn.modrinth.com/data/AANobbMI/versions/ryOMVRuG/sodium-fabric-0.5.12-beta.2%2Bmc1.20.1.jar"
+sha512 = "e6906b77e709c17bfe445d065353010853cad58a65252f70f9e7e06113156f21c85e91a71e5ccebb4ea0f0168280737bb12ae407e115a9f1df3b5e8d21b87ec5"
+target = []
+
+[mods.iris]
+url = "https://cdn.modrinth.com/data/YL57xq9U/versions/s5eFLITc/iris-1.7.6%2Bmc1.20.1.jar"
+sha512 = "f1337b0441c31269bd3bfcb28647d521326a83e73128c1ac8d065615f8a5a4ca1e8c96a468b356584236ece5b164ec8d8a52b1878064f4e391ecf4f32885e301"
+target = []
+
+[profile.iris.mods]
+sodium = { target = ["client"] }
+iris = { target = ["client"] }
 
 [profile.shoulder.mods]
 shouldersurfing = { target = ["client"] }
@@ -208,6 +289,9 @@ sophisticatedcore = { target = ["server", "client"] }
 sophisticatedbackpacks = { target = ["server", "client"] }
 sophisticatedcore = { target = ["server", "client"] }
 
+[profile.storage_functional.mods]
+functionalstorage = { target = ["server", "client"] }
+
 [profile.storage_drawers.mods]
 storagedrawers = { target = ["server", "client"] }
 
@@ -227,3 +311,22 @@ valkyrienskies = { target = ["client", "server"] }
 
 [profile.airline.mods]
 folkways_airline = { target = ["client", "server"] }
+
+[profile.talk.mods]
+folkways_talk = { target = ["server", "client"] }
+
+[profile.conversations.mods]
+folkways_assistant = { target = ["server", "client"] }
+folkways_talk = { target = ["server", "client"] }
+
+[profile.assistant-live.fabric]
+jvm_args = [
+  "-Xmx2G", "-Dfolkways.assistant.provider=deepseek", "-Dfolkways.assistant.baseUrl=https://api.deepseek.com",
+  "-Dfolkways.assistant.model=deepseek-v4-flash",
+]
+
+[profile.assistant-live.fabric.client]
+options = { version = "3465", lang = "en_us", guiScale = "2", tutorialStep = "none", "key_key.folkways.assistant" = "key.keyboard.k" }
+
+[profile.assistant-screenshot.fabric.client]
+options = { version = "3465", lang = "en_us", guiScale = "2", tutorialStep = "none", "key_key.folkways.assistant" = "key.keyboard.k" }

@@ -545,6 +545,10 @@ l2library = { target = ["server", "client"] }
 create = { target = ["server", "client"] }
 
 # The e2e pair with Shoulder Surfing Reloaded on the client, for the book's aim under its camera.
+[profile.iris.mods]
+sodium = { target = ["client"] }
+iris = { target = ["client"] }
+
 [profile.shoulder.mods]
 shouldersurfing = { target = ["client"] }
 

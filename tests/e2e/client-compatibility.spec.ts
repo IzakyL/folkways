@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, player, screen, tick, world } from "@izakyl/blockwright-minecraft";
+import { BIND_COLONY, runColonyTask } from "../shared/colony/colony-tasks";
 import { buttonLabels, pressButton } from "../shared/colony/district-tool";
 import { tracePath } from "../shared/harness/out-paths";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
@@ -90,6 +91,8 @@ async function checkTools({ server, client }: E2EPair) {
     "tp @p 1.5 -60 3.5 0 0",
     "item replace entity @p weapon.mainhand with folkways_core:colony_book",
   ]);
+  // An unbound book opens the charter. The overhead tools require an active colony.
+  await runColonyTask(server, BIND_COLONY, { player: (await world.players(server))[0].name });
   await tick.sprint(server, 10);
   await client.settle({ barrier: true });
   expect((await player.useItem(client)).consumed).toBe(true);

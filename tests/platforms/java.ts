@@ -1,4 +1,4 @@
-import { gameVersion, is1201, isForge, target } from "../shared/harness/platform.ts";
+import { gameVersion, is1201, isForge, target, usesValueInput } from "../shared/harness/platform.ts";
 
 // Java tasks run against the installed game, outside the mod's compilation classpath.
 export const epicFight = {
@@ -55,16 +55,34 @@ export const serverTick = isForge() ? {
   registration: "net.neoforged.neoforge.event.tick.ServerTickEvent.Post.class",
 };
 
-export const carving = isForge() ? {
+export const golems = usesValueInput() ? {
+  spawnMobs: "minecraft:spawn_mobs",
+  daylight: "minecraft:advance_time",
+  createZombie: "EntityType.ZOMBIE.create(level, net.minecraft.world.entity.EntitySpawnReason.COMMAND)",
+  move: "snapTo",
+  attack: "zombie.doHurtTarget(level, golem)",
+  // Modular Golems 26 returns an ItemStackTemplate when choosing a material.
+  materialStack: ".create()",
+} : {
+  spawnMobs: "doMobSpawning",
+  daylight: "doDaylightCycle",
+  createZombie: "EntityType.ZOMBIE.create(level)",
+  move: "moveTo",
+  attack: "zombie.doHurtTarget(golem)",
+  materialStack: "",
+};
+
+export const registryItem = usesValueInput() ? "BuiltInRegistries.ITEM.getValue" : "BuiltInRegistries.ITEM.get";
+export const parseCompound = usesValueInput() ? "TagParser.parseCompoundFully" : "TagParser.parseTag";
+
+export const carving = is1201() ? {
   blockInformation: "mod.chiselsandbits.blockinformation.BlockInformation",
   createStorage: "new mod.chiselsandbits.block.entities.storage.SimpleStateEntryStorage(16)",
-  load: "load(CandBStructureCodec.encode(storage))",
   storage: "((io.github.izakyl.folkways.core.shell.chiselsandbits.SchematicBits)chiseled).folkways$storage()",
   blockState: "getBlockState()",
 } : {
   blockInformation: "mod.chiselsandbits.api.blockinformation.BlockInformation",
   createStorage: "new mod.chiselsandbits.api.block.storage.StateEntryStorage()",
-  load: "loadWithComponents(CandBStructureCodec.encode(storage), level.registryAccess())",
   storage: "chiseled.payload().storage()",
   blockState: "blockState()",
 };

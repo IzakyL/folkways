@@ -27,6 +27,9 @@ const integrations: Record<string, { ports: Platform[] }> = JSON.parse(
   readFileSync(new URL("../../../gradle/integrations.json", import.meta.url), "utf8"),
 );
 
+const fabric: Platform[] = ["fabric1201", "fabric1211", "fabric12111", "fabric2641"];
+const ports: Platform[] = [...fabric, "neoforge2612"];
+
 // Checked against the loader and Minecraft version in each mod's release catalog.
 // Modrinth projects: Create LNytGWDc / Xbc0uyRg, Sable T9PomCSv, EMI fRiHVvU7.
 // Cookery v17FatAc and Tavern r9RZvhiJ are separate releases.
@@ -39,12 +42,33 @@ const unavailable: {
   { mod: "kaleidoscope_cookery", profiles: ["cookery", "cookery-native", "cookery-sable"],
     targets: ["fabric12111", "fabric2641", "neoforge2612"] },
   { mod: "kaleidoscope_tavern", profiles: ["cookery-tavern"],
-    targets: ["fabric1201", "fabric1211", "fabric12111", "fabric2641", "neoforge2612"] },
-  { mod: "create", profiles: ["create", "rts-create", "storage_createStorage", "cbc", "cbc-sable"],
+    targets: ports },
+  { mod: "create", profiles: ["create", "rts-create", "cbc", "cbc-sable"],
     targets: ["fabric1211", "fabric12111", "fabric2641", "neoforge2612"] },
   { mod: "sable", profiles: ["sable", "cookery-sable", "cbc-sable"],
     targets: ["forge1201", "fabric1201", "fabric12111", "fabric2641", "neoforge2612"] },
   { mod: "emi", profiles: ["emi"], targets: ["fabric12111", "fabric2641", "neoforge2612"] },
+  { mod: "colossalchests", profiles: ["storage_colossal"], targets: ["fabric1201", "fabric2641"] },
+  { mod: "fxntstorage", profiles: ["storage_createStorage"], targets: ["fabric1211", "fabric12111", "fabric2641", "neoforge2612"] },
+  { mod: "mekanism", profiles: ["storage_qio"], targets: ["fabric1211", "fabric12111", "fabric2641", "neoforge2612"] },
+  { mod: "storagedrawers", profiles: ["storage_drawers"], targets: ["fabric2641"] },
+  { mod: "functionalstorage", profiles: ["storage_functional"], targets: ["fabric12111", "fabric2641"] },
+  { mod: "sophisticatedstorage", profiles: ["storage_sophisticated"], targets: ["fabric12111", "fabric2641"] },
+  { mod: "sophisticatedbackpacks", profiles: ["storage_backpacks"], targets: ["fabric12111", "fabric2641"] },
+  { mod: "ae2", profiles: ["ae2"], targets: ["fabric1211", "fabric12111", "fabric2641"] },
+  { mod: "refinedstorage", profiles: ["rs2"], targets: ["fabric1201", "fabric12111", "fabric2641"] },
+  { mod: "tacz", profiles: ["tacz", "tacz_models"], targets: ports },
+  { mod: "superbwarfare", profiles: ["warfare", "warfare-rts"], targets: ports },
+  { mod: "epicfight", profiles: ["epicfight", "epicfight-guest", "epicfight-acceptance"], targets: ports },
+  { mod: "astikorcartsredux", profiles: ["carts"], targets: ports },
+  { mod: "modulargolems", profiles: ["golems"], targets: fabric },
+  { mod: "chiselsandbits", profiles: ["carving"], targets: ["fabric2641"] },
+  { mod: "iris", profiles: ["iris"], targets: ["forge1201"] },
+  { mod: "diorama", profiles: ["diorama"], targets: ["fabric2641"] },
+  { mod: "jecharacters", profiles: ["jech", "jech5"], targets: ["fabric2641"] },
+  { mod: "ftbteams", profiles: ["ftbteams"], targets: ["fabric2641"] },
+  { mod: "curios", profiles: ["curios"], targets: fabric },
+  { mod: "accessories", profiles: ["accessories"], targets: ["fabric12111", "fabric2641", "neoforge2612"] },
 ];
 
 export function unavailableIntegration(platform: Platform, profile: string, manifest: string): string | undefined {

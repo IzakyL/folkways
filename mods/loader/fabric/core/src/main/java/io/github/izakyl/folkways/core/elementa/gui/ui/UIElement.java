@@ -189,8 +189,15 @@ public class UIElement {
         return display;
     }
 
+    // Layout reads the local flag through isDisplay(). A descendant can retain its
+    // last bounds while a whole row is hidden, so panel queries need the full path.
     public boolean isDisplayed() {
-        return display;
+        for (UIElement node = this; node != null; node = node.parent) {
+            if (!node.display) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public boolean isVisible() {

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { PLATFORMS, platformConfig, unavailableProfile } from "./platform.ts";
+import { PLATFORMS, platformConfig, target, unavailableProfile } from "./platform.ts";
 import { serverProfile, unavailableIntegration } from "./profiles.ts";
 
 test("only reviewed integration gaps can skip a shared scenario", () => {
@@ -79,6 +80,35 @@ test("Cookery appliances run independently of the optional Tavern counter", () =
       assert.equal(unavailableProfile(platformConfig("blockwright.toml#cookery-unknown")), undefined);
     }
     assert.equal(unavailableIntegration("fabric1211", "cookery-tavern", "[mods.kaleidoscope_tavern]"), undefined);
+  } finally {
+    if (previous === undefined) delete process.env.FW_PLATFORM;
+    else process.env.FW_PLATFORM = previous;
+  }
+});
+
+test("shared integration scenarios resolve to a declared profile or a reviewed upstream gap", () => {
+  const previous = process.env.FW_PLATFORM;
+  try {
+    for (const platform of PLATFORMS) {
+      process.env.FW_PLATFORM = platform;
+      const profiles = [
+        "talk", "assistant-live", "assistant-screenshot", "conversations", "rts",
+        "jei", "emi", "jech", "jech5", "shoulder", "diorama", "iris", "appleskin",
+        "ftbteams", "sable", "carving", "accessories", "curios", "golems", "carts",
+        "storage_toms", "storage_drawers", "storage_functional", "storage_colossal",
+        "storage_sophisticated", "storage_backpacks", "storage_qio", "storage_createStorage",
+        "ae2", platform === "forge1201" ? "storage_rs" : "rs2",
+        "tacz", "tacz_models", "warfare", "warfare-rts", "epicfight", "epicfight-guest", "epicfight-acceptance",
+      ];
+      const manifest = readFileSync(target().config, "utf8");
+      for (const profile of profiles) {
+        const config = platformConfig("blockwright.toml#" + profile);
+        const resolved = config.split("#")[1];
+        const declared = manifest.includes(`[profile.${resolved}.`) || manifest.includes(`[profile.${resolved}]`);
+        if (declared) assert.equal(unavailableProfile(config), undefined, config);
+        else assert.ok(unavailableProfile(config), `Missing fixture or unreviewed gap: ${config}`);
+      }
+    }
   } finally {
     if (previous === undefined) delete process.env.FW_PLATFORM;
     else process.env.FW_PLATFORM = previous;

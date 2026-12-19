@@ -1,6 +1,6 @@
 def absent = project.absentIntegrations.toSet()
 if (rootProject.platformName == "neoforge2612") {
-    absent.addAll(["ftbteams", "touhou_little_maid", "sable"])
+    absent.addAll(["touhou_little_maid", "sable"])
 }
 
 def expanded = [

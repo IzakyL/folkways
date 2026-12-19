@@ -1,3 +1,4 @@
+import { earlyKitchen } from "../platforms/cookery";
 import { stackCount, bodyState } from "../platforms/items";
 import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
@@ -45,7 +46,13 @@ return Map.of("workers", workers);
 
 // The objective runtime graph is produced by tests/shared/cookery/recipe-graph.mjs.
 // There is one final delivery only: no orders for flour, dough, noodles, rice, stir-fry or tools.
-for (const scenario of CASES) for (const stage of scenario.aboard ? twins() : [GROUND]) test(stage.title("complete cookery order: " + scenario.dish), async ({}, testInfo) => {
+for (const recipe of CASES) for (const stage of recipe.aboard ? twins() : [GROUND]) test(stage.title("complete cookery order: " + recipe.dish), async ({}, testInfo) => {
+  test.skip(earlyKitchen && recipe.dish !== K + "fish_flavored_shredded_pork_rice_bowl",
+    "Fabric Cookery 1.0.1 has no flour, baozi or udon recipes.");
+  // The Fabric recipe unpacks oil blocks at the crafting table and threshes rice without a mill.
+  const scenario = earlyKitchen
+    ? { ...recipe, food: recipe.food.map(item => item === "minecraft:wheat_seeds" ? K + "oil_block" : item) }
+    : recipe;
   test.setTimeout(BUDGET.heavy);
   const runId = newRunId();
   const evidence: Record<string, any> = { scenario, stage: stage.kind, whitelist: [...scenario.food, ...MATERIALS], samples: [] };
@@ -79,18 +86,23 @@ for (const scenario of CASES) for (const stage of scenario.aboard ? twins() : [G
       + JSON.stringify([...scenario.food, ...MATERIALS].map(id => "i" + id)) + "}");
     await world.command(server, "setblock " + block(cells.table) + " minecraft:crafting_table");
     await world.command(server, "setblock " + block(cells.board) + " " + K + "chopping_board");
-    for (const at of [cells.stockpot, cells.pot, cells.steamer]) {
+    const heated = earlyKitchen ? [cells.stockpot, cells.pot] : [cells.stockpot, cells.pot, cells.steamer];
+    for (const at of heated) {
       await world.command(server, "setblock " + block({ ...at, y: at.y - 1 }) + " minecraft:magma_block");
     }
     await world.command(server, "setblock " + block(cells.stockpot) + " " + K + "stockpot");
     await world.command(server, "setblock " + block(cells.pot) + " " + K + "pot");
-    await world.command(server, "setblock " + block(cells.steamer) + " " + K + "steamer");
     await world.command(server, "setblock " + block(cells.rack) + " " + K + "kitchenware_racks[facing=south]");
-    await world.command(server, "setblock " + block(cells.mill) + " " + K + "millstone[part=center]");
-    const parts = [[-1,-1,"left_up"],[0,-1,"up"],[1,-1,"right_up"],[-1,0,"left_center"],[1,0,"right_center"],[-1,1,"left_down"],[0,1,"down"],[1,1,"right_down"]] as const;
-    for (const [dx, dz, part] of parts) await world.command(server, "setblock " + block({ x: cells.mill.x + dx, y: cells.mill.y, z: cells.mill.z + dz }) + " " + K + "millstone[part=" + part + "]");
+    const stations = [cells.source, cells.store, cells.target, cells.table, cells.board, ...heated];
+    if (!earlyKitchen) {
+      await world.command(server, "setblock " + block(cells.steamer) + " " + K + "steamer");
+      await world.command(server, "setblock " + block(cells.mill) + " " + K + "millstone[part=center]");
+      const parts = [[-1,-1,"left_up"],[0,-1,"up"],[1,-1,"right_up"],[-1,0,"left_center"],[1,0,"right_center"],[-1,1,"left_down"],[0,1,"down"],[1,1,"right_down"]] as const;
+      for (const [dx, dz, part] of parts) await world.command(server, "setblock " + block({ x: cells.mill.x + dx, y: cells.mill.y, z: cells.mill.z + dz }) + " " + K + "millstone[part=" + part + "]");
+      stations.push(cells.mill);
+    }
     await tick.sprint(server, 5);
-    for (const at of [cells.source, cells.store, cells.target, cells.table, cells.board, cells.stockpot, cells.pot, cells.steamer, cells.mill]) {
+    for (const at of stations) {
       await optInViaBook(server, client, name, at, "worksite", stage);
     }
     evidence.rackMark = await markSouthRack(server, client, name, cells.rack, stage);
@@ -130,8 +142,8 @@ for (const scenario of CASES) for (const stage of scenario.aboard ? twins() : [G
       const sample = await samplePhysical(server, cells);
       evidence.millSettlement.samples.push({ elapsed, ...sample });
       const mill = sample.state.mill.nbt as any;
-      const settled = !sample.millBound && !mill.InputItem?.id && collectStacks(mill.OutputItem).length === 0
-        && sample.workers.every((worker: any) => !worker.millExiting);
+      const settled = earlyKitchen || (!sample.millBound && !mill.InputItem?.id && collectStacks(mill.OutputItem).length === 0
+        && sample.workers.every((worker: any) => !worker.millExiting));
       expect(sample.target.filter((stack: any) => stack.id === scenario.dish)
         .reduce((sum: number, stack: any) => sum + stackCount(stack), 0),
       "waiting for independent reserves never repeats the delivered food order").toBe(1);
@@ -164,7 +176,7 @@ for (const scenario of CASES) for (const stage of scenario.aboard ? twins() : [G
     expect(evidence.final.rackTools.some((stack: any) => stack.id.includes(expectedTool)), "the reusable task tool returns to the preferred rack").toBe(true);
     expect(evidence.final.residents.every((resident: any) => resident.pack.every((entry: any) => !entry.Stack?.id?.includes(expectedTool))), "residents release their borrowed tool after work").toBe(true);
     } else expect(evidence.final.tools, "a tool-free native recipe never creates kitchen tools").toEqual([]);
-    expect(evidence.final.millBound, "the millstone releases its actual driver").toBe(false);
+    if (!earlyKitchen) expect(evidence.final.millBound, "the millstone releases its actual driver").toBe(false);
 
   } catch (error) {
     pair?.failing(error); evidence.failure = String(error); throw error;
@@ -200,7 +212,7 @@ async function physical(server: MinecraftServer, stage: Stage, cells: ReturnType
     ...residents.flatMap(resident => collectStacks(resident.pack)), ...drops.map(drop => drop.stack)]
     .filter(stack => stack?.id?.includes("kitchen_knife") || stack?.id?.includes("kitchen_shovel"));
   const millTag = state.mill.nbt as any;
-  const { workers } = await server.run(READ_MILL_EXIT);
+  const { workers } = earlyKitchen ? { workers: [] } : await server.run(READ_MILL_EXIT);
   return { workers, state, target: (state.target.nbt as any)?.Items ?? [], residents, drops, tools, rackTools,
     millBound: Array.isArray(millTag?.EntityId) ? millTag.EntityId.some((part: number) => part !== 0) : Boolean(millTag?.EntityId) };
 }

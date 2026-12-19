@@ -1,3 +1,4 @@
+import { wheelUp } from "../platforms/overlays";
 import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, media, screen, tick } from "@izakyl/blockwright-minecraft";
@@ -183,7 +184,7 @@ var hit = mc.level.clip(new ClipContext(ray.origin(), ray.origin().add(ray.direc
   ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player));
 if (hit.getType() != HitResult.Type.BLOCK) throw new IllegalStateException("Pointer must be over terrain");
 var before = Overhead.camera().orElseThrow().position();
-mc.screen.mouseScrolled(x, y, 0, 1);
+mc.screen.mouseScrolled(x, y, ${wheelUp});
 var after = Overhead.camera().orElseThrow().position();
 var target = hit.getLocation();
 return Map.of("error", target.subtract(after).normalize().distanceTo(ray.direction()),

@@ -1,4 +1,4 @@
-import { java } from "../../platforms/java";
+import { golems, java, registryItem } from "../../platforms/java";
 import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
 
 // Server tasks behind the Create and Modular Golems integrations, shared by the benches and the promo takes.
@@ -47,7 +47,6 @@ export const GOLEM_CAST = defineTask<Answer, Answer>({
       "io.github.izakyl.folkways.core.front.engine.colony.Endorsements",
       "io.github.izakyl.folkways.core.vocation.api.Vocations",
       "net.minecraft.core.registries.BuiltInRegistries",
-      "net.minecraft.resources.ResourceLocation",
       "net.minecraft.server.MinecraftServer",
       "net.minecraft.world.phys.Vec3",
     ],
@@ -55,7 +54,7 @@ export const GOLEM_CAST = defineTask<Answer, Answer>({
 var server = ctx.server();
 var args = Args.of(ctx);
 var player = server.getPlayerList().getPlayerByName(args.string("player"));
-var level = player.serverLevel();
+var level = (net.minecraft.server.level.ServerLevel) player.level();
 var colony = ColonyGround.of(server, UUID.fromString(args.string("colony_id"))).orElseThrow();
 var origin = (Map<?, ?>) args.value("origin");
 double x = ((Number) origin.get("x")).doubleValue();
@@ -82,8 +81,8 @@ for (var rawName : names) {
         position = new Vec3(((Number) p.get("x")).doubleValue() + 0.5, ((Number) p.get("y")).doubleValue(), ((Number) p.get("z")).doubleValue() + 0.5);
     }
     var id = ${java.parseId}("modulargolems:" + name + "_golem_holder");
-    var holder = (GolemHolder<?, ?>) BuiltInRegistries.ITEM.get(id);
-    var stack = holder.withUniformMaterial(${java.parseId}("modulargolems:iron"));
+    var holder = (GolemHolder<?, ?>) ${registryItem}(id);
+    var stack = holder.withUniformMaterial(${java.parseId}("modulargolems:iron"))${golems.materialStack};
     boolean summoned = holder.summon(stack, level, position, player, golem -> {
         var body = Bodies.of(golem).orElseThrow();
         var attempt = Endorsements.pointed(level, colony, player, body).orElseThrow();
@@ -98,7 +97,7 @@ for (var rawName : names) {
         if (args.value("pack") instanceof List<?> pack) for (int slot = 0; slot < pack.size(); slot++) {
             var kit = (Map<?, ?>) pack.get(slot);
             body.pack().setItem(slot, new net.minecraft.world.item.ItemStack(
-                BuiltInRegistries.ITEM.get(${java.parseId}(String.valueOf(kit.get("item")))),
+                ${registryItem}(${java.parseId}(String.valueOf(kit.get("item")))),
                 ((Number) kit.get("count")).intValue()));
         }
         uuids.add(golem.getUUID().toString());

@@ -1,3 +1,4 @@
+import { jechConfig } from "../platforms/overlays";
 import { stackNbt } from "../platforms/items";
 import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
@@ -49,7 +50,7 @@ const SETTINGS = defineTask<void, Record<string, boolean | number>>({
   name: "folkways.jech.settings", side: "client",
   source: javaTask({ imports: [
     "io.github.izakyl.folkways.core.front.api.ui.TextSearch",
-    "me.towdium.jecharacters.config.JechConfig",
+    jechConfig,
     "me.towdium.jecharacters.utils.Match",
   ], body: `
 var keyboard=JechConfig.enumKeyboard;boolean fuzzy=JechConfig.enableFSh2s;
@@ -78,7 +79,7 @@ return result;
 const variants = [
   { version: "absent", config: "blockwright.toml" },
   { version: "4.x", config: "blockwright.toml#jech" },
-  { version: "5.0.1", config: "blockwright.toml#jech5" },
+  { version: "5.x", config: "blockwright.toml#jech5" },
 ];
 
 for (const { version, config } of variants) test(`display search with JEC ${version}`, async ({}, testInfo) => {

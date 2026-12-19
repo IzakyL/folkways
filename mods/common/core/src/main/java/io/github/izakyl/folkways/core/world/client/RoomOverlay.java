@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.izakyl.folkways.core.front.client.LineVertices;
 import io.github.izakyl.folkways.core.front.client.Overhead;
+import io.github.izakyl.folkways.core.front.client.ShadowPass;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
@@ -77,6 +78,10 @@ final class RoomOverlay {
     }
 
     static void render(PoseStack pose, Vec3 camera) {
+        // The light's camera must neither cast room outlines nor replace the player's hovered room.
+        if (ShadowPass.active()) {
+            return;
+        }
         Minecraft minecraft = Minecraft.getInstance();
         List<ClientRooms.Shown> rooms = ClientRooms.shown();
         hovered = rooms.isEmpty() ? Optional.empty() : pointed(minecraft);

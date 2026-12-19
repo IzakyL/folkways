@@ -1,3 +1,4 @@
+import { earlyKitchen } from "../platforms/cookery";
 import { java } from "../platforms/java";
 import { expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
@@ -23,6 +24,7 @@ const PLANKS = "minecraft:oak_planks";
 const CRAFTING = "folkways_vanilla:crafting";
 
 for (const stage of twins()) test(stage.title("millstone interruption: release, walk clear and resume the accepted native batch"), async ({}, testInfo) => {
+  test.skip(earlyKitchen, "Fabric Cookery 1.0.1 has no millstone.");
   test.setTimeout(BUDGET.heavy);
   const runId = newRunId();
   const evidence: Record<string, any> = { stage: stage.kind, samples: [], interruption: "crafting disabled and restored through the colony book" };

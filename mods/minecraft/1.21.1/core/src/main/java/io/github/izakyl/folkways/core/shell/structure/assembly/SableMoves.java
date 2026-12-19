@@ -1,4 +1,4 @@
-package io.github.izakyl.folkways.core.shell.structure;
+package io.github.izakyl.folkways.core.shell.structure.assembly;
 
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper.AssemblyTransform;
 import io.github.izakyl.folkways.core.colony.internal.ColonyData;

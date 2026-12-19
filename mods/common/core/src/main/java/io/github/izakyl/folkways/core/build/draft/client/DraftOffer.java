@@ -10,6 +10,7 @@ import io.github.izakyl.folkways.core.build.draft.Hint;
 import io.github.izakyl.folkways.core.build.draft.Pattern;
 import io.github.izakyl.folkways.core.front.api.Books;
 import io.github.izakyl.folkways.core.front.api.Category;
+import io.github.izakyl.folkways.core.front.api.GhostRecipes;
 import io.github.izakyl.folkways.core.front.api.ui.BoxOffers;
 import io.github.izakyl.folkways.core.front.api.ui.PathOffers;
 import java.io.ByteArrayOutputStream;
@@ -40,6 +41,7 @@ public final class DraftOffer {
     private DraftOffer() {
     }
     public static void register() {
+        GhostRecipes.install(new OrderPreviews());
         BoxOffers.register(new BoxOffers.Offer(ID, DraftPanel.TOKEN, PlatformIds.vanilla("paper"),
             (min, max, taking) -> DraftPanel.body(new Hint.Zone(min, max), DraftOffer::send, taking))
             .in(Category.CONSTRUCTION));

@@ -13,7 +13,7 @@ import { frames, tryCommand } from "../shared/harness/bw-helpers";
 import { newRunId } from "../shared/harness/run-id";
 import { GROUND } from "../shared/harness/stage";
 
-type Drawn = { appleskin: boolean; food: number; layers: Record<string, number> };
+type Drawn = { appleskin: boolean; food?: number; layers: Record<string, number> };
 
 // Counts the HUD layers the game actually drew since the last reading: a layer whose Pre event was cancelled never
 // reaches Post. The counts live in the system properties, where a listener added once outlives the task class.
@@ -36,7 +36,7 @@ if (counts == null) {
 var seen = new LinkedHashMap<String, Object>();
 counts.forEach((name, count) -> seen.put(name, count.getAndSet(0)));
 return Map.of("appleskin", GameRuntime.isLoaded("appleskin"),
-  "food", seen.getOrDefault(${hud.food}.toString(), 0), "layers", seen);
+  ${hud.food ? `"food", seen.getOrDefault(${hud.food}.toString(), 0),` : ""} "layers", seen);
 ` }),
 });
 
@@ -66,7 +66,7 @@ test("the view from above puts AppleSkin's overlays away with the food and healt
 
     const firstPerson = await client.run(DRAWN_LAYERS);
     expect(firstPerson.appleskin, "the appleskin profile installs AppleSkin").toBe(true);
-    expect(firstPerson.food, "out of the player's own eyes the food bar is drawn").toBeGreaterThan(0);
+    if (hud.food) expect(firstPerson.food, "out of the player's own eyes the food bar is drawn").toBeGreaterThan(0);
     const dressing = Object.keys(firstPerson.layers).filter(name => name.startsWith("appleskin:"));
     expect(dressing, "AppleSkin's layers are drawn beside it").toContain("appleskin:saturation_level");
     await media.screenshot(client, { path: path.join(shots, "01-first-person.png") });
@@ -77,7 +77,7 @@ test("the view from above puts AppleSkin's overlays away with the food and healt
     await client.run(DRAWN_LAYERS);
     await frames(client, 10);
     const above = await client.run(DRAWN_LAYERS);
-    expect(above.food, "the view from above puts the food bar away").toBe(0);
+    if (hud.food) expect(above.food, "the view from above puts the food bar away").toBe(0);
     expect(Object.entries(above.layers).filter(([name, count]) => name.startsWith("appleskin:") && count > 0),
       "and every AppleSkin layer with it").toEqual([]);
     await media.screenshot(client, { path: path.join(shots, "02-view-from-above.png") });

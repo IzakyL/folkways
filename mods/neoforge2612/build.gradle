@@ -18,6 +18,7 @@ def catalog = new File(repositoryDir, ".blockwright/neoforge/${minecraft_version
 def modPaths = catalog.isFile() ? new groovy.json.JsonSlurper().parse(catalog) : [:]
 
 ext.integrationRanges = [
+    ftbteams: "[26.1.2.5,27)",
     geckolib: "[5.5.3,6)",
     ae2: "[26.1.15-beta,27)",
     sophisticatedstorage: "[1.5.142,)",
@@ -60,7 +61,7 @@ configure(platformMods) {
         testImplementation "junit:junit:4.13.2"
         modPaths.each { id, paths ->
             // JEC 5 is a separate test profile. Compile against the older public API.
-            if (!id.startsWith("folkways_") && id != "ldlib2" && id != "jecharacters5") {
+            if (!id.startsWith("folkways_") && !(id in ["ldlib2", "jecharacters5", "iris", "sodium"])) {
                 compileOnly files(paths)
             }
         }
