@@ -15,13 +15,23 @@ def names = [
         "current.getFluidState().getType() == expected.getFluidState().getType()",
     'blockPos("size", new BlockPos(size))': 'blockPos("size", BlockPos.ZERO.offset(size))',
     "state.spawnAfterBreak(level, pos, tool, true)": "state.spawnAfterBreak(level, pos, tool, true, who.body())",
-    "broken.forEach((cell, state) -> state.spawnAfterBreak(level, cell, tool, true))":
-        "broken.forEach((cell, state) -> state.spawnAfterBreak(level, cell, tool, true, body))",
-    "if (BuildJob.inTheWay(state)) {\n                    state.spawnAfterBreak(level, cell, tool, true)":
-        "if (BuildJob.inTheWay(state)) {\n                    state.spawnAfterBreak(level, cell, tool, true, body)",
+    "state.spawnAfterBreak(level, cell, tool, true)": "state.spawnAfterBreak(level, cell, tool, true, body)",
     "StructureTemplate template = new StructureTemplate();\n        template.load(":
         "StructureTemplate template = StructureTemplate.load(",
     "state.is(BlockTags.COAL_ORES)": "state.is(Blocks.COAL_ORE) || state.is(Blocks.DEEPSLATE_COAL_ORE)",
+
+    // Block entity updates accept a read-only holder getter. Keep generated
+    // supply data private by retaining the filtering override.
+    "public CompoundTag getUpdateTag(HolderLookup.Provider lookup) {\n        CompoundTag tag =":
+        "public CompoundTag getUpdateTag(net.minecraft.core.HolderGetter.Provider lookup) {\n        CompoundTag tag =",
+    "Fluids.WATER.getSource(false)": "Fluids.WATER.getSource()",
+    "PathType.TRAPDOOR, PathType.OPEN": "PathType.DROP_DOWN, PathType.OPEN",
+    // LivingEntity.baseTick now advances every living entity's swing.
+    "updateSwingTime();": "// The swing clock advances in baseTick.",
+    ".getMessage(line, false)": ".getMessages(false).get(line)",
+    ".getMessage(line, true)": ".getMessages(true).get(line)",
+    "text.getMessage(line % 4, filtered)": "text.getMessages(filtered).get(line % 4)",
+    "text.setMessage(line, name)": "text.asMutable().setLine(line, name).asImmutable()",
 
     // Ore features now carry their own configuration. Evaluate position-aware
     // replacement tests at the same cell whose biome and height we sampled.
