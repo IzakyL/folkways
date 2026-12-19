@@ -290,10 +290,18 @@ for (const stage of twins()) test(stage.title("shared cookery tools: one named r
       await deliverOrderViaCard(server, client, playerName, cells.firstTarget, first.output, SERVINGS * 2, stage),
       await deliverOrderViaCard(server, client, playerName, cells.secondTarget, second.output, SERVINGS * 2, stage),
     ];
-    await put(server, stage, cells.supply, 2, first.input, BATCHES);
-    await put(server, stage, cells.supply, 3, second.input, BATCHES);
-    evidence.final = await waitFor(server, read, "two", sample => sample.target.every(count => count === SERVINGS * 2)
-      && sample.tools.length === 2 && sample.tools.every(tool => tool.where === "rack"));
+    // Let one worker borrow a knife before the second order becomes actionable.
+    // Supplying both together can put the two board jobs on a single serial route.
+    const supply = cells.supply;
+    await put(server, stage, supply, 2, first.input, BATCHES);
+    evidence.final = await waitFor(server, read, "two", async sample => {
+      if (!evidence.firstLoan && sample.tools.some(tool => tool.where === "resident")) {
+        evidence.firstLoan = sample;
+        await put(server, stage, supply, 3, second.input, BATCHES);
+      }
+      return sample.target.every(count => count === SERVINGS * 2)
+        && sample.tools.length === 2 && sample.tools.every(tool => tool.where === "rack");
+    });
     const secondRows = (evidence.samples as Sample[]).filter(sample => sample.phase === "two");
     for (const row of secondRows) expect(row.tools, "a promised physical return satisfies the maintained stock without making spare copies").toHaveLength(2);
     expect(secondRows.some(row => new Set(row.tools.filter(tool => tool.where === "resident").map(tool => tool.owner)).size === 2),
@@ -387,11 +395,11 @@ async function observe(server: MinecraftServer, stage: Stage, cells: Layout, pla
 }
 
 async function waitFor(server: MinecraftServer, read: (mode: string, phase: string) => Promise<Sample>, phase: string,
-  done: (sample: Sample) => boolean) {
+  done: (sample: Sample) => boolean | Promise<boolean>) {
   let last: Sample | undefined;
   for (let elapsed = 0; elapsed <= MAX_TICKS; elapsed += 80) {
     last = await read("read", phase);
-    if (done(last)) return last;
+    if (await done(last)) return last;
     await tick.sprint(server, 80);
   }
   throw new Error("cookery-tools phase " + phase + " did not finish in " + MAX_TICKS + " ticks: " + JSON.stringify(last));

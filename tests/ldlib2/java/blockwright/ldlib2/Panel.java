@@ -327,7 +327,8 @@ public final class Panel {
         if (screen instanceof net.minecraft.client.gui.screens.Screen vanilla) {
             Object first = null;
             for (Object child : vanilla.children()) {
-                if (!child.getClass().getName().endsWith("ModularUI$ModularUIWidget")) {
+                // LDLib2 on 26.1 moved the widget out of ModularUI. Both classes expose getModularUI().
+                if (!child.getClass().getSimpleName().equals("ModularUIWidget")) {
                     continue;
                 }
                 try {
