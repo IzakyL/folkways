@@ -16,8 +16,12 @@ def corePath = "io/github/izakyl/folkways/core"
 sourceSets.main.java {
     srcDir new File(fabricCore, "java")
     srcDir donorCore
+    srcDir new File(rootProject.platformRoot, "preview/src/main/java")
+    include "io/github/izakyl/folkways/preview/StorageCommands.java"
+    include "io/github/izakyl/folkways/preview/Hauling.java"
     include "${corePath}/fabric/**"
     include "${corePath}/shell/mixin/CompoundContainerAccessor.java"
+    include "${corePath}/shell/mixin/ItemDropMixin.java"
     include "${corePath}/base/StackIdentity.java", "${corePath}/base/PlatformIds.java"
     include "${corePath}/base/persist/*.java", "${corePath}/world/api/Loaded.java"
     include "${corePath}/item/api/*.java", "${corePath}/solve/**"
