@@ -1,0 +1,90 @@
+plugins {
+    id "java-library"
+    id "net.neoforged.moddev" version "2.0.141"
+}
+
+// The preview has its own mod ID, save namespace and artifact. It cannot replace
+// the five release modules. compileFullPortJava checks those sources separately.
+base.archivesName = "folkways-preview-neoforge-26.1.2"
+version = "0.1.0"
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+neoForge {
+    version = "26.1.2.130"
+    mods {
+        folkways_preview {
+            sourceSet sourceSets.main
+        }
+    }
+    runs {
+        server {
+            server()
+            gameDirectory = layout.buildDirectory.dir("server")
+            programArgument "--nogui"
+        }
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven { url = "https://maven.createmod.net" }
+    exclusiveContent {
+        forRepository { maven { url = "https://maven.firstdark.dev/snapshots" } }
+        filter { includeGroup "com.lowdragmc.ldlib2" }
+    }
+    mavenLocal { content { includeGroup "io.github.izakyl" } }
+}
+
+def core = "io/github/izakyl/folkways/core"
+def adapters = file("core/src/main/java")
+def replaced = { entry ->
+    entry.file != new File(adapters, entry.path) && new File(adapters, entry.path).isFile()
+}
+
+sourceSets {
+    main {
+        java.srcDirs = [adapters, "../common/core/src/main/java", "../neoforge1211/core/src/main/java",
+                        "preview/src/main/java"]
+        java.include "${core}/base/GameBounds.java", "${core}/base/Published.java",
+            "${core}/base/GameRuntime.java", "${core}/base/Platform*.java", "${core}/base/StackIdentity.java",
+            "${core}/base/net/*Codec.java", "${core}/base/net/PacketFields.java",
+            "${core}/base/net/PlayPayload.java", "${core}/base/net/NativeFields.java",
+            "${core}/solve/**", "${core}/travel/internal/graph/StrongComponents.java",
+            "io/github/izakyl/folkways/preview/**"
+        java.exclude replaced
+        resources.srcDir "preview/src/main/resources"
+    }
+    test {
+        java.srcDirs = ["../common/core/src/test/java", "core/src/test/java"]
+        java.include "${core}/base/**", "${core}/solve/**", "${core}/travel/internal/graph/StrongComponentsTest.java"
+        compileClasspath += sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.runtimeClasspath
+    }
+    fullPort {
+        java.srcDir adapters
+        ["core", "vanilla", "airline", "assistant", "talk"].each { name ->
+            java.srcDir "../common/${name}/src/main/java"
+            java.srcDir "../neoforge1211/${name}/src/main/java"
+        }
+        java.exclude replaced
+    }
+}
+
+neoForge.addModdingDependenciesTo(sourceSets.fullPort)
+
+dependencies {
+    testImplementation "junit:junit:4.13.2"
+    fullPortCompileOnly("com.lowdragmc.ldlib2:ldlib2-neoforge-26.1:26.1.2.51") { transitive = false }
+    fullPortCompileOnly "net.createmod.ponder:ponder-neoforge:1.0.52+mc26.1.2"
+    fullPortCompileOnly "dev.engine-room.flywheel:flywheel-neoforge:1.0.6-mc26.1-7"
+    fullPortCompileOnly("com.eed3si9n.starlark:starlark:4.2.1") { transitive = false }
+    fullPortCompileOnly("io.github.izakyl:jpi-mini-mc:0.1.2") { transitive = false }
+}
+
+tasks.named("jar") {
+    from("../../LICENSE") { into "META-INF" }
+}
+
+tasks.named("runServer") {
+    standardInput = System.in
+}
