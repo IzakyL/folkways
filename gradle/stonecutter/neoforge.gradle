@@ -69,3 +69,25 @@ stonecutter.replacements.regex(true) { rule ->
     rule.replace(/minecraft\.getItemRenderer\(\)\.renderStatic\(stack, ItemDisplayContext\.GUI, (?:LightCoordsUtil|LightTexture)\.FULL_BRIGHT,\s+OverlayTexture\.NO_OVERLAY, poseStack, buffers, minecraft\.level, 0\);/,
         "CardRender.drawItem(poseStack, buffers, stack);")
 }
+
+// NeoForge rejects subscriptions to the abstract base event. The shared
+// overlay handler listens at two stages, the remaining listeners at one.
+def stageListeners = [
+    "void render(RenderLevelStageEvent event)": "void render(RenderLevelStageEvent.AfterTranslucentBlocks event)",
+    "(RenderLevelStageEvent event) ->": "(RenderLevelStageEvent.AfterTranslucentBlocks event) ->",
+    "public static void onRenderLevel(RenderLevelStageEvent event) {": """public static void translucent(RenderLevelStageEvent.AfterTranslucentBlocks event) {
+        onRenderLevel(event);
+    }
+
+    @SubscribeEvent
+    public static void opaque(RenderLevelStageEvent.AfterOpaqueFeatures event) {
+        onRenderLevel(event);
+    }
+
+    private static void onRenderLevel(RenderLevelStageEvent event) {"""
+]
+stageListeners.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}
