@@ -13,6 +13,7 @@ final class StockOrders extends StockLedger {
 
     static StockOrders load(CompoundTag data) {
         StockOrders ledger = new StockOrders();
+        ledger.readBookData(data);
         Reader reader = Reader.of(data);
         ledger.home = reader.blockPos("center").orElse(null);
         for (Reader entry : reader.requiredChildren("stores")) {
@@ -24,6 +25,7 @@ final class StockOrders extends StockLedger {
 
     @Override
     public CompoundTag save(CompoundTag data) {
+        writeBookData(data);
         Writer root = Writer.of(data);
         if (home != null) {
             root.blockPos("center", home);
