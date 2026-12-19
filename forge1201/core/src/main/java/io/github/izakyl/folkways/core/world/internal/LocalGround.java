@@ -384,4 +384,3 @@ final class LocalGround implements Ground, LevelReader {
         return List.of();
     }
 }
-

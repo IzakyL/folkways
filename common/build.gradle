@@ -1,0 +1,21 @@
+plugins {
+    id "java-library"
+}
+
+// This build deliberately has no game plugin, repositories or production dependencies.
+// The two platforms package these same sources in the jar of their owning mod.
+def modules = ["core", "vanilla", "airline", "assistant", "talk"]
+sourceSets {
+    main.java.srcDirs = modules.collect { "${it}/src/main/java" }
+    test.java.srcDirs = modules.collect { "${it}/src/test/java" }
+}
+
+dependencies {
+    testImplementation fileTree(dir: new File(gradle.gradleHomeDir, "lib"),
+        include: ["junit-4.*.jar", "hamcrest-core-*.jar"])
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = "UTF-8"
+}

@@ -30,6 +30,7 @@ jobs:
           key: blockwright-mods-${{ hashFiles('blockwright.toml') }}
       - run: npm ci
       - run: npm run setup
+      - run: ./gradlew -p common check
       - name: Build
         shell: bash
         run: |
@@ -175,7 +176,7 @@ jobs:
         run: >-
           npm exec -- playwright test --config tests/e2e/playwright.config.ts
           ${{ matrix.spec }}
-          --workers=1 --reporter=line,junit
+          --project=neoforge1211 --workers=1 --reporter=line,junit
       - uses: actions/upload-artifact@v6
         if: always()
         with:
