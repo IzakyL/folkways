@@ -2,7 +2,6 @@ package io.github.izakyl.folkways.core.front.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.izakyl.folkways.core.front.api.ui.Cue;
-import io.github.izakyl.folkways.core.front.client.ponder.PonderHint;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -53,7 +52,6 @@ final class Pressed {
             case BACKSPACE -> key(GLFW.GLFW_KEY_BACKSPACE) || key(GLFW.GLFW_KEY_DELETE);
             case ENTER -> key(GLFW.GLFW_KEY_ENTER) || key(GLFW.GLFW_KEY_KP_ENTER);
             case DIGITS -> digit();
-            case PONDER -> bound(PonderHint.mapping());
         };
     }
 

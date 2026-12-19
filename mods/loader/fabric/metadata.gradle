@@ -1,6 +1,9 @@
 // Fabric registers its own desk hooks and does not ship the LDLib font injection.
 if (project.name == "core") {
-    processResources { exclude "folkways-core-desk.mixins.json" }
+    processResources {
+        exclude "folkways-core-desk.mixins.json"
+        if ("ponder" in project.absentIntegrations) exclude "folkways-core-front.mixins.json"
+    }
 }
 
 // Check the expanded descriptor against the classes that will be remapped together.

@@ -48,6 +48,7 @@ Folkways 是面向 **NeoForge 1.21.1** 和 **Forge 1.20.1** 的殖民地模组�
 | NeoForge 26.1.2 | 开发版，五个模块均已构建，已通过木井图纸和建立殖民地测试。 |
 
 Fabric 客户端需要 Elementa 787、与游戏版本对应的 UniversalCraft 555 和 Fabric Language Kotlin 1.14.4。各版本的 `blockwright-fabric*.toml` 列出了下载地址。
+Fabric 1.21.11 和 26.4.1 缺少对应的 Ponder 构建，因此不显示教程页。
 
 各版本可用的联动不同。试用 Fabric 开发构建前，请查看[开发环境和验证范围](CONTRIBUTING.zh-CN.md#开发环境)。
 

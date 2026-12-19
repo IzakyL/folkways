@@ -2,7 +2,6 @@ package io.github.izakyl.folkways.core.front.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.izakyl.folkways.core.front.api.ui.Cue;
-import io.github.izakyl.folkways.core.front.client.ponder.PonderHint;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -81,7 +80,6 @@ record KeyGlyph(Kind kind, String name) {
             case BACKSPACE -> cap("Backspace");
             case ENTER -> cap("Enter");
             case DIGITS -> cap("0-9");
-            case PONDER -> bound(PonderHint.mapping());
         };
     }
 

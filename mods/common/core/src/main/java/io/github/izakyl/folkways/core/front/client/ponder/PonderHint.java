@@ -93,7 +93,7 @@ public final class PonderHint {
             return;
         }
         Optional<TooltipComponent> cues = hovered == null ? Optional.empty() : Optional.of(new Cues(
-            List.of(Cue.of("folkways.keys.ponder", Cue.Key.PONDER).held(progress)), true));
+            List.of(Cue.bound("folkways.keys.ponder", PONDER_KEYBIND).held(progress)), true));
         graphics.renderTooltip(Minecraft.getInstance().font, List.of(hoveredTitle), cues, mouseX, mouseY);
     }
 

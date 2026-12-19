@@ -1,4 +1,6 @@
 {
+  "jecharacters": {"ports": ["fabric1201", "fabric1211", "fabric12111", "neoforge2612"], "paths": ["core/front/client/JechSearch.java", "core/front/client/LegacyJechSearch.java"]},
+  "ponder": {"ports": ["fabric1201", "fabric1211", "neoforge2612"], "paths": ["core/front/api/ponder/", "core/front/client/ponder/", "core/front/client/Lessons.java", "core/build/BuildScene.java", "vanilla/damagecontrol/DamageControlScene.java", "vanilla/farming/FarmingScene.java", "vanilla/fishing/FishingScene.java", "vanilla/groundwork/GroundworkScene.java", "vanilla/orders/OrdersScene.java", "vanilla/pasture/PastureScene.java", "vanilla/person/ResidentsScene.java", "vanilla/person/living/DiningScene.java", "vanilla/person/living/HouseholdScene.java", "vanilla/person/living/HousingScene.java", "vanilla/person/living/RecreationScene.java", "vanilla/wares/WorkshopScene.java"]},
   "cookery_millstone": {"ports": [], "paths": ["vanilla/cookery/millstone/", "vanilla/cookery/pot/CookingChainScene.java"]},
   "cookery_steamer": {"ports": [], "paths": ["vanilla/cookery/steamer/"]},
   "cookery_tray": {"ports": [], "paths": ["vanilla/cookery/tray/"]},

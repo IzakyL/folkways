@@ -25,7 +25,6 @@ public record Cue(List<Key> keys, Component does, float held, String binding) {
         BACKSPACE,
         ENTER,
         DIGITS,
-        PONDER,
         /** The middle button pressed, or held through a {@link #DRAG}; {@link #WHEEL} is the wheel rolled. */
         MIDDLE
     }

@@ -22,9 +22,13 @@ public final class PageKinds {
     public static final BookPage LESSONS = core("lessons", "knowledge_book", "basics");
     public static final BookPage SETTINGS = core("settings", "comparator", "colony_panel");
 
+    // Set by the Fabric source pass on versions without a Ponder release.
+    private static final boolean HAS_LESSONS = true;
+
     /** The book's pages, in the order its navigation lists them. */
     public static final List<BookPage> CORE =
-        List.of(OVERVIEW, CITIZENS, METRICS, FACILITIES, BLUEPRINTS, SETTINGS, MEMBERS, LESSONS);
+        HAS_LESSONS ? List.of(OVERVIEW, CITIZENS, METRICS, FACILITIES, BLUEPRINTS, SETTINGS, MEMBERS, LESSONS)
+            : List.of(OVERVIEW, CITIZENS, METRICS, FACILITIES, BLUEPRINTS, SETTINGS, MEMBERS);
 
     // Listed last, under the preferences heading.
     public static final List<BookPage> TRAILING = List.of(SETTINGS, MEMBERS, LESSONS);
@@ -58,7 +62,9 @@ public final class PageKinds {
         event.page(FACILITIES.id(), () -> new Sectioned(new FacilitiesPage(), ColonyPanel.Page.FACILITIES));
         event.page(BLUEPRINTS.id(), BlueprintsPage::new);
         event.page(MEMBERS.id(), MembersPage::new);
-        event.page(LESSONS.id(), LessonsPage::create);
+        if (HAS_LESSONS) {
+            event.page(LESSONS.id(), LessonsPage::create);
+        }
         event.page(SETTINGS.id(), SettingsPage::of);
     }
 

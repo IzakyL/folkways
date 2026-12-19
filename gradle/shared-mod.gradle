@@ -41,6 +41,14 @@ layers.add(new File(base, "loader/${loader}"))
 layers.add(projectDir.parentFile)
 
 def roots = layers.collect { new File(it, "${project.name}/src") }
+
+// The two original builds select their own integrations through their existing layers.
+def target = rootProject.platformName
+def integrations = new groovy.json.JsonSlurper().parse(new File(rootProject.repositoryDir, "gradle/integrations.json"))
+def absent = target in ["neoforge1211", "forge1201"] ? [:] :
+    integrations.findAll { id, integration -> !integration.ports.contains(target) }
+ext.absentIntegrations = absent.keySet() as Set
+
 // Fabric shares the page definitions but binds their control types to Elementa.
 // Keep this pass after game mappings so the two legacy builds can use it too.
 def shared = roots.first()
@@ -49,10 +57,17 @@ if (fabricPages) {
     def adapted = tasks.register("prepareFabricPages", Sync) {
         if (mapped) dependsOn rootProject.prepareMappedSources
         inputs.file(rootProject.file("../../gradle/shared-mod.gradle"))
+        def lessons = !absent.containsKey("ponder")
+        inputs.property("lessons", lessons)
         from(shared) {
             include "*/java/**/*.java"
             filteringCharset = "UTF-8"
             filter { line ->
+                if (!lessons) {
+                    if (line.endsWith("import io.github.izakyl.folkways.core.front.client.ponder.PonderIntegration;")
+                        || line.trim() == "PonderIntegration.install();") return null
+                    line = line.replace("HAS_LESSONS = true", "HAS_LESSONS = false")
+                }
                 line.replace("com.lowdragmc.lowdraglib2", "io.github.izakyl.folkways.core.elementa")
                     .replace("org.appliedenergistics.yoga.YogaJustify", "dev.vfyjxf.taffy.style.AlignContent")
                     .replace("YogaJustify", "AlignContent")
@@ -71,13 +86,7 @@ def originalRoot = { root ->
     }
     return root
 }
-// The two original builds select their own integrations through their existing layers.
 // Keep save upgrades even when the third-party mod has no release for this port.
-def target = rootProject.platformName
-def integrations = new groovy.json.JsonSlurper().parse(new File(rootProject.repositoryDir, "gradle/integrations.json"))
-def absent = target in ["neoforge1211", "forge1201"] ? [:] :
-    integrations.findAll { id, integration -> !integration.ports.contains(target) }
-ext.absentIntegrations = absent.keySet() as Set
 def omitted = absent.values().collectMany { it.paths }.collect { "io/github/izakyl/folkways/" + it }
 def unavailable = { path ->
     if (fabricPages && path.endsWith("/LDLibFontsMixin.java")) return true

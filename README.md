@@ -60,7 +60,8 @@ All seven targets share gameplay in `mods/common/` and select [game and loader a
 | NeoForge 26.1.2 | Development build. All five mods build. The timber well and colony founding tests passed. |
 
 Fabric clients need Elementa 787, UniversalCraft 555 for the corresponding Minecraft version and Fabric Language
-Kotlin 1.14.4. The matching `blockwright-fabric*.toml` lists download links.
+Kotlin 1.14.4. The matching `blockwright-fabric*.toml` lists download links. Fabric 1.21.11 and 26.4.1
+omit the Lessons page because Ponder has no matching builds.
 
 Integration availability varies by version. See [development setup and test coverage](docs/CONTRIBUTING.md#development-setup)
 before trying the Fabric builds.
