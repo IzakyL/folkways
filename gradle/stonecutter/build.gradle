@@ -9,6 +9,11 @@ plugins {
 // substitutions on legacy targets, which may have unrelated identifiers.
 if (project.name == "26.1.2") {
     def names = [
+        "net.createmod.catnip.gui": "net.createmod.catnip.api.client.gui",
+        "net.createmod.catnip.math": "net.createmod.catnip.api.math",
+        "net.createmod.catnip.data": "net.createmod.catnip.api.data",
+        "net.createmod.catnip.levelWrappers": "net.createmod.catnip.api.level.wrapper",
+        "net.createmod.ponder.enums.PonderKeybinds": "net.createmod.ponder.impl.client.PonderKeybinds",
         "net.createmod.ponder.foundation.PonderIndex": "net.createmod.ponder.api.client.PonderIndex",
         "net.createmod.ponder.foundation.PonderScene": "net.createmod.ponder.api.client.scene.PonderScene",
         "net.createmod.ponder.foundation.ui.PonderUI": "net.createmod.ponder.impl.client.gui.PonderUI",
