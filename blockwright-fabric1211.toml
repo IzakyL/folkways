@@ -46,3 +46,12 @@ sha512 = "a63a7cef2a66554556e70d220dbb5ef86d303a9777111842146698c89669bc6df8b822
 [mods.flywheel]
 url = "https://maven.createmod.net/dev/engine-room/flywheel/flywheel-fabric-1.21.1/1.0.7/flywheel-fabric-1.21.1-1.0.7.jar"
 sha512 = "9f202e66b0d86e7ffe5fddc76835043758911b0cedba767788976a622423e8f992cf4b67fdff50ebd047fa51b445c223dec86f1a5aca4f78ce3a269d51e84fa8"
+
+[mods.emi]
+url = "https://cdn.modrinth.com/data/fRiHVvU7/versions/on5GT1qh/emi-1.1.24%2B1.21.1%2Bfabric.jar"
+sha512 = "2680e7b0a93152d4220afdc30a0452c911dc4b5c9ce1db1b7246c21b777bc2a1945fe97c98c09941d31b7478ae357135a1ef51cd3ba92d08dce35202a830b70d"
+
+[mods.jei]
+url = "https://cdn.modrinth.com/data/u6dRKJwZ/versions/NLrbFQDk/jei-1.21.1-fabric-19.39.0.372.jar"
+sha512 = "3fc2bc434ef2b0fee3c0a47415c3c0af9e6eb6b38a6a3357d8f8dc4110d3de068e34ae07e9c4120250e905dd1dda8a621db08570a67cda71bb78ec3ba35ae04d"
+target = ["client"]
