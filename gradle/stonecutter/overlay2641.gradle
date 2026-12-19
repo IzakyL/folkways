@@ -1,0 +1,61 @@
+// Overlay draws in 26.4 are collected before the renderer opens its GPU passes.
+def client = "io.github.izakyl.folkways.core.front.client"
+def buffers = "${client}.OverlayBuffers"
+def replacements = [
+    "net.minecraft.client.renderer.MultiBufferSource": buffers,
+    "minecraft.options.hideGui": "minecraft.gui.hud.isHidden()",
+    "minecraft.getToastManager()": "minecraft.gui.toastManager()",
+    "graphics.pose().translate(0.0F, 0.0F, ABOVE_PANELS)": "graphics.nextStratum()",
+    "graphics.pose().translate(panelLeft + 4, panelTop + 4 - scroll, 0)":
+        "graphics.pose().translate(panelLeft + 4, panelTop + 4 - scroll)",
+    "net.minecraft.util.Mth.clamp(": "Math.clamp(",
+    "Mth.clamp(": "Math.clamp(",
+    ".mulPose(minecraft.gameRenderer.getMainCamera().rotation())": ".rotate(minecraft.gameRenderer.getMainCamera().rotation())",
+    ".mulPose(minecraft.gameRenderer.mainCamera().rotation())": ".rotate(minecraft.gameRenderer.mainCamera().rotation())",
+    "minecraft.mouseHandler.xpos() * window.getGuiScaledWidth() / window.getScreenWidth()":
+        "minecraft.mouseHandler.getScaledXPos(window)",
+    "minecraft.mouseHandler.ypos() * window.getGuiScaledHeight() / window.getScreenHeight()":
+        "minecraft.mouseHandler.getScaledYPos(window)",
+    "return type -> new OverlayVertices(source.getBuffer(type), alpha);":
+        "return OverlayBuffers.tinted(type -> new OverlayVertices(source.getBuffer(type), alpha), color -> tint(color, alpha));",
+    "minecraft.renderBuffers().bufferSource()": "${buffers}.current()",
+    "font.drawInBatch(text, left": "${buffers}.text(text, left",
+    "font.drawInBatch(text.text(),": "${buffers}.text(text.text(),",
+    "font.drawInBatch(count.text(),": "${buffers}.text(count.text(),",
+    "net.minecraft.client.renderer.rendertype.RenderTypes.textBackground()":
+        "net.minecraft.client.renderer.rendertype.RenderTypes.debugQuads()",
+    "Matrix4f projection = RenderSystem.getProjectionMatrix()": "Matrix4f projection = OverlayBuffers.projection()",
+    "new Matrix4f(RenderSystem.getModelViewMatrixCopy())": "new Matrix4f()"
+]
+replacements.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), mapped)
+    }
+}
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/\bMultiBufferSource\b/, "OverlayBuffers")
+}
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/minecraft\.getItemRenderer\(\)\.renderStatic\(stack, ItemDisplayContext\.GUI, (?:LightCoordsUtil|LightTexture)\.FULL_BRIGHT,\s+OverlayTexture\.NO_OVERLAY, poseStack, buffers, minecraft\.level, 0\);/,
+        "CardRender.drawItem(poseStack, buffers, stack);")
+}
+// GPU state is unavailable during extraction. Move only this card towards
+// the camera, scaling its geometry by the same factor to retain its footprint.
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/(?s)Matrix4f projection = new Matrix4f\(RenderSystem\.getProjectionMatrix\(\)\);.*?(?=\n    \})/,
+        '''CardRender.inFront(poseStack, card.anchor(), () -> {
+            draw(minecraft, poseStack, layer(buffers, card), card.anchor(), laid, card.scale(), card.look(), ink);
+            buffers.endBatch();
+        });''')
+}
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/\bminecraft\.screen\b(?!\()/, "minecraft.gui.screen()")
+}
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/minecraft\.mouseHandler\.xpos\(\) \* minecraft\.getWindow\(\)\.getGuiScaledWidth\(\)\s+\/ minecraft\.getWindow\(\)\.getScreenWidth\(\)/,
+        "minecraft.mouseHandler.getScaledXPos(minecraft.getWindow())")
+}
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/minecraft\.mouseHandler\.ypos\(\) \* minecraft\.getWindow\(\)\.getGuiScaledHeight\(\)\s+\/ minecraft\.getWindow\(\)\.getScreenHeight\(\)/,
+        "minecraft.mouseHandler.getScaledYPos(minecraft.getWindow())")
+}
