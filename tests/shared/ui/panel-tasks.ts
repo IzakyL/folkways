@@ -1,3 +1,4 @@
+import { platform } from "../harness/platform";
 import { symbolPath } from "../../ldlib2/routes";
 import { GUI_PACKAGE, SCREEN_ACCESS } from "../../platforms/ui";
 import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
@@ -5,12 +6,13 @@ import type { Box } from "../../ldlib2";
 
 // Actions that require the live panel rather than ordinary pointer or keyboard input.
 function panelTask<Input, Output>(name: string, imports: string[], body: string) {
+  const access = platform() === "neoforge2612" ? "ModularUIClientAccess" : "ModularUI";
   return defineTask<Input, Output>({
     name,
     side: "client",
     source: javaTask({
-      imports: [`${GUI_PACKAGE}.ui.ModularUI`, "net.minecraft.client.Minecraft", ...imports],
-      body: `var panel = ModularUI.of(Minecraft.getInstance().${symbolPath(SCREEN_ACCESS)});\n${body}`,
+      imports: [`${GUI_PACKAGE}.ui.${access}`, "net.minecraft.client.Minecraft", ...imports],
+      body: `var panel = ${access}.of(Minecraft.getInstance().${symbolPath(SCREEN_ACCESS)});\n${body}`,
     }),
   });
 }

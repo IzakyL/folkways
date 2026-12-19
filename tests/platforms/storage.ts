@@ -21,6 +21,8 @@ export const functionalDrawer = target().loader === "fabric"
   ? "functionalstorage:oak_drawer_2"
   : "functionalstorage:oak_2";
 
+export const ae2Chest = target().version.startsWith("26.") ? "ae2:me_chest" : "ae2:chest";
+
 // AE2 15 takes a recovery flag in addition to the encoded pattern stack and level.
 export const decodePattern = is1201()
   ? "ColonyPattern.DECODER.decodePattern(original.getDefinition().toStack(), level, false)"

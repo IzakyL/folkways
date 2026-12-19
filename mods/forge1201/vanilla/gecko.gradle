@@ -3,7 +3,7 @@ repositories {
     exclusiveContent {
         forRepository {
             ivy {
-                url = "https://cdn.modrinth.com/data/8BmcQJ2H/versions/l8N3pwg6/"
+                url = "https://cdn.modrinth.com/data/8BmcQJ2H/versions/aC5KMoNg/"
                 patternLayout { artifact "[artifact]-[revision].[ext]" }
                 metadataSources { artifact() }
             }
@@ -11,7 +11,7 @@ repositories {
         filter { includeModule "software.bernie.geckolib", "geckolib-forge-1.20.1" }
     }
 }
-def library = "software.bernie.geckolib:geckolib-forge-1.20.1:4.8.6"
+def library = "software.bernie.geckolib:geckolib-forge-1.20.1:4.8.4"
 dependencies {
     modCompileOnly library
 }

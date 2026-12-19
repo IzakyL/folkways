@@ -24,9 +24,10 @@ path = "mods/forge1201/build/libs/folkways-assistant-forge-*.jar"
 [mods.folkways_talk]
 path = "mods/forge1201/build/libs/folkways-talk-forge-*.jar"
 
+# Superb Warfare 0.8.9.2 accesses GeoModel timing fields removed in GeckoLib 4.8.5.
 [mods.geckolib]
-url = "https://cdn.modrinth.com/data/8BmcQJ2H/versions/l8N3pwg6/geckolib-forge-1.20.1-4.8.6.jar"
-sha512 = "48492c749e3ef4ed12ee4211430e51b67c4aa05ac022fe18b498686769b430b2de925966b6739d6f277fa8c25dc92028892e4e4259d90f1816ce1415cd37113e"
+url = "https://cdn.modrinth.com/data/8BmcQJ2H/versions/aC5KMoNg/geckolib-forge-1.20.1-4.8.4.jar"
+sha512 = "443a321a293e3cb92fbbc3c97a38b179a45d1db703cd7bdb123270a9e04e7b7d67d5b06cd8e77a6d4d9139e033e901b9660cccf53ad5f9beaae6d06eae68febf"
 target = ["client"]
 
 [mods.ldlib2]

@@ -43,7 +43,7 @@ The Forge build omits Create Simulated, Create: FireFighting Additions, Let it W
 | [Mekanism QIO](https://modrinth.com/mod/mekanism) 10.7.0+ | Core | A QIO network reached through dashboards |
 | [Applied Energistics 2](https://modrinth.com/mod/ae2) 19.0.20-beta–19.x | Core | Terminals as stores, network autocrafting orders, and colony workshops serving the network |
 | [Refined Storage 2](https://modrinth.com/mod/refined-storage) 2.0.9–2.x | Core | Grids as stores, network autocrafting orders, and colony workshops serving the network |
-| [GeckoLib](https://modrinth.com/mod/geckolib) 4.7.5+ (NeoForge 1.21.1), [4.8.6,5) (Forge 1.20.1) | Vanilla, *client only* | Bedrock-format resident models |
+| [GeckoLib](https://modrinth.com/mod/geckolib) 4.7.5+ (NeoForge 1.21.1), [4.8.4,5) (Forge 1.20.1) | Vanilla, *client only* | Bedrock-format resident models |
 | [Touhou Little Maid](https://modrinth.com/mod/touhou-little-maid) 1.5+ | Vanilla | Maid models as resident looks |
 | [FTB Teams](https://www.curseforge.com/minecraft/mc-mods/ftb-teams-forge) 2101.1+ | Core | Hand a colony to a party |
 | [JEI](https://modrinth.com/mod/jei) / [EMI](https://modrinth.com/mod/emi) | Core, *client only* | Drag items into Folkways filters |
@@ -267,7 +267,8 @@ Lesson: Golems: put your Modular Golems to work.
 
 On Forge 1.20.1 the optional combat profiles target TACZ 1.2.0-hotfix2, Superb Warfare 0.8.9.2 and Epic Fight 20.15.3.
 Use the Forge builds of these mods. The [Superb Warfare profile](../blockwright-forge.toml) also loads Kotlin for Forge
-4.13.0 and GeckoLib 4.8.6 on both sides.
+4.13.0 and GeckoLib 4.8.4 on both sides. Use GeckoLib 4.8.4 with Superb Warfare 0.8.9.2 because 4.8.5 removed the
+model timing fields that its client mixin accesses.
 
 Put a supported gun in an **Equipment profile**'s inventory list, assign residents and keep matching ammunition in
 colony stores, then staff patrol routes or sentry posts or command residents directly. Residents load only real rounds

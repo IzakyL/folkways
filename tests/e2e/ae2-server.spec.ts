@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { defineTask, javaTask, tick, world } from "@izakyl/blockwright-minecraft";
 import { withServer } from "../shared/harness/server";
-import { sameStack, tagLot } from "../platforms/storage";
+import { ae2Chest, sameStack, tagLot } from "../platforms/storage";
 
 const driveImports = [
   "appeng.blockentity.storage.DriveBlockEntity",
@@ -85,8 +85,8 @@ test("AE2 grid preserves stock identity through a second chest and a removable c
     await world.command(server, [
       "forceload add 0 0",
       "setblock 2 -60 2 ae2:drive",
-      "setblock 1 -60 2 ae2:chest",
-      "setblock 3 -60 2 ae2:chest",
+      `setblock 1 -60 2 ${ae2Chest}`,
+      `setblock 3 -60 2 ${ae2Chest}`,
       "setblock 2 -60 3 ae2:creative_energy_cell",
     ]);
     expect(await server.run(mount)).toBe(true);

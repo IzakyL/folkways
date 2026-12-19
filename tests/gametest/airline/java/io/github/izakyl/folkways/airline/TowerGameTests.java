@@ -290,7 +290,9 @@ public final class TowerGameTests {
     public static void realUnloadedRescanRetainsFacilityWithoutForcingChunks(GameTestHelper helper) {
         var site = new TowerTestSite(helper);
         BlockPos origin = site.area.unloadedPos(0, 80, 0);
-        BlockPos tower = origin.offset(0, 20, 80);
+        // A forced tower keeps generation dependencies resident beyond the full-chunk radius.
+        // Eighteen chunks puts the pad outside those dependencies but inside the 352-block survey.
+        BlockPos tower = origin.offset(0, 40, 18 * 16);
         site.tower(tower, Direction.NORTH, null, "Loaded cache");
         site.pad(origin);
         helper.assertValueEqual(site.scan(tower).helipads().size(), 1, "real complete initial survey");

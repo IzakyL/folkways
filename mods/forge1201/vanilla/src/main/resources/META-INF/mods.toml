@@ -32,7 +32,7 @@ side = "BOTH"
 [[dependencies.folkways_vanilla]]
 modId = "geckolib"
 mandatory = false
-versionRange = "[4.8.6,5)"
+versionRange = "[4.8.4,5)"
 ordering = "AFTER"
 side = "CLIENT"
 

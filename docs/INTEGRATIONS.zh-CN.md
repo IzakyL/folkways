@@ -41,7 +41,7 @@ Forge 构建未包含 Create Simulated、Create: FireFighting Additions、Let it
 | [Mekanism QIO](https://modrinth.com/mod/mekanism) 10.7.0+ | Core | 经仪表盘存取 QIO 网络 |
 | [Applied Energistics 2](https://modrinth.com/mod/ae2) 19.0.20-beta–19.x | Core | 终端作为仓库、下单网络自动合成，以及殖民地工坊为网络加工 |
 | [Refined Storage 2](https://modrinth.com/mod/refined-storage) 2.0.9–2.x | Core | 网格作为仓库、下单网络自动合成，以及殖民地工坊为网络加工 |
-| [GeckoLib](https://modrinth.com/mod/geckolib) 4.7.5+（NeoForge 1.21.1），[4.8.6,5)（Forge 1.20.1） | Vanilla，仅客户端 | 基岩版格式的居民模型 |
+| [GeckoLib](https://modrinth.com/mod/geckolib) 4.7.5+（NeoForge 1.21.1），[4.8.4,5)（Forge 1.20.1） | Vanilla，仅客户端 | 基岩版格式的居民模型 |
 | [车万女仆 Touhou Little Maid](https://modrinth.com/mod/touhou-little-maid) 1.5+ | Vanilla | 女仆模型用作居民外观 |
 | [FTB Teams](https://www.curseforge.com/minecraft/mc-mods/ftb-teams-forge) 2101.1+ | Core | 把殖民地交给队伍 |
 | [JEI](https://modrinth.com/mod/jei) / [EMI](https://modrinth.com/mod/emi) | Core，仅客户端 | 把物品拖进 Folkways 的筛选格 |
@@ -220,7 +220,7 @@ Refined Storage 1.12.4。使用 Refined Storage 1 时，殖民地仅在合成队
 ### TACZ 与卓越前线（Core 与 Vanilla）
 
 Forge 1.20.1 的可选战斗联动适配 TACZ 1.2.0-hotfix2、卓越前线 0.8.9.2 和 Epic Fight 20.15.3。
-请使用各模组的 Forge 版本。[卓越前线配置](../blockwright-forge.toml) 还在客户端和服务端加载 Kotlin for Forge 4.13.0 与 GeckoLib 4.8.6。
+请使用各模组的 Forge 版本。[卓越前线配置](../blockwright-forge.toml) 还在客户端和服务端加载 Kotlin for Forge 4.13.0 与 GeckoLib 4.8.4。卓越前线 0.8.9.2 的客户端混入需要读取模型计时字段，GeckoLib 4.8.5 已移除这些字段，因此请搭配 4.8.4。
 
 把受支持的枪械放入**装备方案**的库存条目，分配给居民，并在殖民地库存中备好匹配的弹药，然后安排巡逻路线或哨位，或直接指挥居民。
 居民只装填实体弹药，按枪械本身的节奏射击。同一殖民地的实体与成员玩家之间免疫伤害，自动射击会避开殖民地实体及方块。
