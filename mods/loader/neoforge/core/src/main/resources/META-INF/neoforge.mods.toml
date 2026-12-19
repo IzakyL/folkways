@@ -53,7 +53,7 @@ side = "BOTH"
 modId = "ponder"
 type = "required"
 reason = "Folkways' in-game tutorial scenes are Ponder scenes. Folkways ships Ponder inside its own jar, so installing Folkways satisfies this."
-versionRange = "[1.0.52,)"
+versionRange = "[${ponder_minimum},)"
 ordering = "AFTER"
 side = "CLIENT"
 

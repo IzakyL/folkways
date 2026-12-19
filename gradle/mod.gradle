@@ -37,21 +37,7 @@ if (project.modId != "folkways_core") {
     }
 }
 
-def expanded = [
-    "mod_id": project.modId,
-    "version": project.version,
-    "loader_version_range": project.loader_version_range,
-    "minecraft_requirement": project.minecraft_requirement,
-    "neoforge_requirement": project.neoforge_requirement,
-    "ldlib_requirement": project.ldlib_requirement,
-]
-
-processResources {
-    inputs.properties expanded
-    filesMatching("META-INF/neoforge.mods.toml") {
-        expand(expanded)
-    }
-}
+apply from: new File(rootProject.platformRoot, "loader/neoforge/metadata.gradle")
 
 publishing {
     publications {

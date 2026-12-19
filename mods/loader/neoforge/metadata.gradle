@@ -1,0 +1,16 @@
+def expanded = [
+    "mod_id": project.modId,
+    "version": project.version,
+    "loader_version_range": project.loader_version_range,
+    "minecraft_requirement": project.minecraft_requirement,
+    "neoforge_requirement": project.neoforge_requirement,
+    "ldlib_requirement": project.ldlib_requirement,
+    "ponder_minimum": project.ponder_version.tokenize("+").first(),
+]
+
+processResources {
+    inputs.properties expanded
+    filesMatching("META-INF/neoforge.mods.toml") {
+        expand(expanded)
+    }
+}

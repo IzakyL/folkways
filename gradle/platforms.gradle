@@ -62,7 +62,27 @@ tasks.register("checkNamespaces", Exec) {
     commandLine "python3", "tests/architecture/namespaces.py", "--platform", platformName
 }
 
+tasks.register("checkCorePackages", Exec) {
+    group = "verification"
+    description = "Checks core domain cycles, public API dependencies and plugin access."
+    workingDir repositoryDir
+    commandLine "python3", "tests/architecture/core-packages.py", "--platform", platformName, "--check"
+}
+
+def sourceLayout = tasks.register("checkSourceLayout") {
+    group = "verification"
+    description = "Checks the complete module source sets without resolving mod dependencies."
+    dependsOn boundaries, "checkNamespaces", "checkCorePackages"
+    platformMods.each { dependsOn ":${it.name}:checkModuleSources" }
+    doLast {
+        def modules = platformMods.collect { it.name } as Set
+        if (modules != ["core", "vanilla", "airline", "assistant", "talk"] as Set) {
+            throw new GradleException("Incomplete platform module set: ${modules}")
+        }
+    }
+}
+
 tasks.named("check") {
-    dependsOn boundaries, "checkNamespaces"
+    dependsOn sourceLayout
     platformMods.each { dependsOn ":${it.name}:check" }
 }

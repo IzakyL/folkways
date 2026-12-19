@@ -197,13 +197,6 @@ tasks.register("lintScaffold") {
     }
 }
 
-tasks.register("checkCorePackages", Exec) {
-    group = "verification"
-    description = "Checks core domain cycles, public API dependencies and plugin access."
-    workingDir repositoryDir
-    commandLine "python3", "tests/architecture/core-packages.py", "--check"
-}
-
 tasks.register("testDataUpgradeBoundaries", Exec) {
     group = "verification"
     description = "Tests migration boundaries and release freezing in isolated repositories."

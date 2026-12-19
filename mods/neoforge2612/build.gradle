@@ -35,18 +35,7 @@ configure(platformMods) {
         testImplementation "junit:junit:4.13.2"
     }
 
-    def metadata = [
-        mod_id: modId,
-        version: project.version,
-        loader_version_range: project.loader_version_range,
-        minecraft_requirement: project.minecraft_requirement,
-        neoforge_requirement: project.neoforge_requirement,
-        ldlib_requirement: project.ldlib_requirement
-    ]
-    processResources {
-        inputs.properties(metadata)
-        filesMatching("META-INF/neoforge.mods.toml") { expand(metadata) }
-    }
+    apply from: new File(rootProject.platformRoot, "loader/neoforge/metadata.gradle")
 }
 
 project(":vanilla") {

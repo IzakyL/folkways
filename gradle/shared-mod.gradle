@@ -70,6 +70,40 @@ if (mapped) {
     tasks.named("sourcesJar") { dependsOn rootProject.prepareMappedSources }
 }
 
+// Compare the actual javac inputs with the original source trees. This also
+// catches missing exports from preprocessing, even if the code still compiles.
+def verifySources = tasks.register("checkModuleSources") {
+    group = "verification"
+    if (mapped) dependsOn rootProject.prepareMappedSources
+    doLast {
+        def overrides = project.ext.has("platformOverrides") ? project.platformOverrides as Set : [] as Set
+        def duplicates = [] as Set
+        def selected = [:]
+        roots.each { root ->
+            def original = root.toPath().startsWith(base.toPath())
+                ? new File(mods, base.toPath().relativize(root.toPath()).toString()) : root
+            fileTree(new File(original, "main/java")).matching { include "**/*.java" }.visit { entry ->
+                if (!entry.directory) {
+                    if (selected.containsKey(entry.path)) duplicates.add(entry.path)
+                    selected[entry.path] = new File(root, "main/java/${entry.path}")
+                }
+            }
+        }
+        if (duplicates != overrides) {
+            throw new GradleException("${project.path} overrides do not match overlapping sources. " +
+                "Undeclared ${duplicates - overrides}, unused ${overrides - duplicates}")
+        }
+        def expected = selected.values() as Set
+        def actual = tasks.named("compileJava").get().source.files
+        if (actual != expected) {
+            throw new GradleException("${project.path} source mismatch. " +
+                "Missing ${(expected - actual).take(5)}, unexpected ${(actual - expected).take(5)}")
+        }
+        logger.lifecycle("${project.path} compiles ${actual.size()} Java sources with ${overrides.size()} replacements")
+    }
+}
+tasks.named("compileJava") { dependsOn verifySources }
+
 tasks.named("jar", Jar) {
     from(new File(rootProject.repositoryDir, "LICENSE")) {
         into "META-INF"
