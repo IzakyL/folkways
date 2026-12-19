@@ -94,7 +94,7 @@ test("shared integration scenarios resolve to a declared profile or a reviewed u
       const profiles = [
         "talk", "assistant-live", "assistant-screenshot", "conversations", "rts",
         "jei", "emi", "jech", "jech5", "shoulder", "diorama", "iris", "appleskin",
-        "ftbteams", "sable", "create", "carving", "accessories", "curios", "golems", "carts",
+        "ftbteams", "sable", "create", "rail-map", "carving", "accessories", "curios", "golems", "carts",
         "storage_toms", "storage_drawers", "storage_functional", "storage_colossal",
         "storage_sophisticated", "storage_backpacks", "storage_qio", "storage_createStorage",
         "ae2", platform === "forge1201" ? "storage_rs" : "rs2",
@@ -108,6 +108,25 @@ test("shared integration scenarios resolve to a declared profile or a reviewed u
         if (declared) assert.equal(unavailableProfile(config), undefined, config);
         else assert.ok(unavailableProfile(config), `Missing fixture or unreviewed gap: ${config}`);
       }
+    }
+  } finally {
+    if (previous === undefined) delete process.env.FW_PLATFORM;
+    else process.env.FW_PLATFORM = previous;
+  }
+});
+
+test("every Create client can open the train map with Xaero installed", () => {
+  const previous = process.env.FW_PLATFORM;
+  try {
+    for (const platform of PLATFORMS) {
+      process.env.FW_PLATFORM = platform;
+      const manifest = readFileSync(target().config, "utf8");
+      if (unavailableIntegration(platform, "create", manifest)) continue;
+      const fixture = manifest.split("[profile.rail-map.mods]")[1]?.split("\n[")[0];
+      assert.ok(fixture, platform);
+      assert.ok(fixture.includes('create = { target = ["server", "client"] }'), platform);
+      assert.ok(fixture.includes('xaeroworldmap = { target = ["client"] }'), platform);
+      assert.ok(manifest.includes("[mods.xaeroworldmap]"), platform);
     }
   } finally {
     if (previous === undefined) delete process.env.FW_PLATFORM;

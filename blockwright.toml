@@ -544,6 +544,10 @@ l2library = { target = ["server", "client"] }
 [profile.create.mods]
 create = { target = ["server", "client"] }
 
+[profile.rail-map.mods]
+create = { target = ["server", "client"] }
+xaeroworldmap = { target = ["client"] }
+
 # The e2e pair with Shoulder Surfing Reloaded on the client, for the book's aim under its camera.
 [profile.iris.mods]
 sodium = { target = ["client"] }

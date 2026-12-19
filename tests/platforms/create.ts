@@ -23,3 +23,36 @@ export function conductorSeatPos(seats: unknown) {
   }
   return undefined;
 }
+
+const intArrayOf = (uuid: string) => {
+  const hex = uuid.replace(/-/g, "");
+  return `[I;${[0, 8, 16, 24].map((i) => (parseInt(hex.slice(i, i + 8), 16) | 0)).join(",")}]`;
+};
+
+// TrackTargetingBehaviour reads a relative BlockPos via NbtUtils, which used a compound in 1.20.1.
+export function trackSignal(dx: number, dz: number, positive: boolean) {
+  const target = is1201() ? `{X:${dx},Y:0,Z:${dz}}` : `[I;${dx},0,${dz}]`;
+  const id = intArrayOf(crypto.randomUUID());
+  return `create:track_signal{TargetTrack:${target},TargetDirection:${positive ? 1 : 0}b,Ortho:0b,Id:${id}}`;
+}
+
+type Vec = { x: number; y: number; z: number };
+
+export const SCHEMATIC_ITEM = "create:schematic";
+
+export function deployedSchematic(name: string, owner: string, anchor: Vec, bounds: Vec) {
+  if (is1201()) {
+    // Create writes the anchor with NbtUtils and the bounds as a list of three IntTags.
+    return (
+      `${SCHEMATIC_ITEM}{File:${JSON.stringify(name)},Owner:${JSON.stringify(owner)},Deployed:1b,` +
+      `Anchor:{X:${anchor.x},Y:${anchor.y},Z:${anchor.z}},Bounds:[${bounds.x},${bounds.y},${bounds.z}],` +
+      'Rotation:"NONE",Mirror:"NONE"}'
+    );
+  }
+  return (
+    `${SCHEMATIC_ITEM}[create:schematic_file="${name}",create:schematic_owner="${owner}",` +
+    `create:schematic_deployed=true,create:schematic_anchor=[I;${anchor.x},${anchor.y},${anchor.z}],` +
+    `create:schematic_bounds=[I;${bounds.x},${bounds.y},${bounds.z}],` +
+    `create:schematic_rotation="none",create:schematic_mirror="none"]`
+  );
+}

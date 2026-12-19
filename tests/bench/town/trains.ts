@@ -1,7 +1,7 @@
 import { tick, world, type MinecraftServer } from "@izakyl/blockwright-minecraft";
+import { trackSignal } from "../../platforms/create";
 import { commandPos, tryCommand } from "../../shared/colony/colony-founding";
 import { carEndOf, headingOf, trackOf, type CarFrame, type Stop } from "../../shared/rail/rail-footprint";
-import { intArrayOf } from "../../shared/rail/rail-loop";
 import { SEATS, TRAINS, type Line } from "./network";
 
 type Vec = { x: number; y: number; z: number };
@@ -111,9 +111,8 @@ export async function signalStations(server: MinecraftServer, stops: Stop[], pas
     const track = z ? { ...t, z: t.z + ahead } : { ...t, x: t.x + ahead };
     for (const side of [-1, 1]) {
       const at = z ? { ...track, x: track.x + side } : { ...track, z: track.z + side };
-      const rel = `[I;${track.x - at.x},0,${track.z - at.z}]`;
-      const nbt = `{TargetTrack:${rel},TargetDirection:${side > 0 ? 1 : 0}b,Ortho:0b,Id:${intArrayOf(crypto.randomUUID())}}`;
-      await tryCommand(server, `setblock ${commandPos(at)} create:track_signal${nbt}`);
+      const signal = trackSignal(track.x - at.x, track.z - at.z, side > 0);
+      await tryCommand(server, `setblock ${commandPos(at)} ${signal}`);
       placed.push({ at });
     }
   }

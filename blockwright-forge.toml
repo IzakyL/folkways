@@ -181,8 +181,17 @@ url = "https://cdn.modrinth.com/data/LNytGWDc/versions/8amzvn9x/create-1.20.1-6.
 sha512 = "5b51f5d31437d9bfbf221b67459abd87260d284874e1e23b7ed1d522b23a48059a3b1d2c1c541428da35dc6be15561b4f3c7f36aac6df3a0e8db6a278f6b0316"
 target = []
 
+[mods.xaeroworldmap]
+url = "https://cdn.modrinth.com/data/NcUtCpym/versions/3fGuLVo4/xaeroworldmap-forge-1.20.1-1.45.0.jar"
+sha512 = "c874f83bfca4d4de1b403f07674adaf8079c07f3e41cb78e7f968301a022480d225144267decf8c75affa92ea7a66d6100263b7732829bb80639d3bb499fc587"
+target = []
+
 [profile.create.mods]
 create = { target = ["client", "server"] }
+
+[profile.rail-map.mods]
+create = { target = ["server", "client"] }
+xaeroworldmap = { target = ["client"] }
 
 [mods.createbigcannons]
 url = "https://cdn.modrinth.com/data/GWp4jCJj/versions/ZRgu5o3x/createbigcannons-5.11.4-mc.1.20.1-forge.jar"

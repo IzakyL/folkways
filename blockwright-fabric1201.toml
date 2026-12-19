@@ -235,8 +235,17 @@ target = []
 create = { target = ["server", "client"] }
 fxntstorage_refabricated = { target = ["server", "client"] }
 
+[mods.xaeroworldmap]
+url = "https://cdn.modrinth.com/data/NcUtCpym/versions/ZLYCiSMO/xaeroworldmap-fabric-1.20.1-1.45.0.jar"
+sha512 = "88362240c24d9572ba902a5283a6627966424ac72a267e7994229ba325d741892a12b2b3479326d1bf7c441ea5dde57ff433ab32f540763eef3aef0a93af897e"
+target = []
+
 [profile.create.mods]
 create = { target = ["server", "client"] }
+
+[profile.rail-map.mods]
+create = { target = ["server", "client"] }
+xaeroworldmap = { target = ["client"] }
 
 [profile.rts-create.mods]
 folkways_vanilla = { target = ["server", "client"] }

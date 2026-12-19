@@ -43,7 +43,7 @@ const unavailable: {
     targets: ["fabric12111", "fabric2641", "neoforge2612"] },
   { mod: "kaleidoscope_tavern", profiles: ["cookery-tavern"],
     targets: ports },
-  { mod: "create", profiles: ["create", "rts-create", "cbc", "cbc-sable"],
+  { mod: "create", profiles: ["create", "rts-create", "rail-map", "cbc", "cbc-sable"],
     targets: ["fabric1211", "fabric12111", "fabric2641", "neoforge2612"] },
   { mod: "sable", profiles: ["sable", "cookery-sable", "cbc-sable"],
     targets: ["forge1201", "fabric1201", "fabric12111", "fabric2641", "neoforge2612"] },

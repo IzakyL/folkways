@@ -37,6 +37,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -94,7 +95,8 @@ public final class Probe {
     private static final int GROUND_ABOVE = 4;
     // Room around the copy for what it pushes out or swings into.
     private static final int MARGIN = 6;
-    private static final int LOAD_TIMEOUT = 100;
+    private static final int LOAD_TIMEOUT_TICKS = 100;
+    private static final long LOAD_TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(5);
     private static final int SETTLE = 3;
     // A copied structure needs a few more ticks to find its footing and its kinetic network.
     private static final int SETTLE_STRUCTURES = 10;
@@ -268,6 +270,7 @@ public final class Probe {
     private RoutineTrial routineTrial;
     private BoundingBox routineTarget;
     private Phase phase = Phase.LOAD;
+    private long loadStarted;
     private int waited;
     private int elapsed;
     private boolean copying;
@@ -671,6 +674,7 @@ public final class Probe {
                 SandboxPlatform.hold(sandbox, chunk);
             }
             ticketed = true;
+            loadStarted = System.nanoTime();
             for (ChunkPos chunk : swept) {
                 sandbox.getChunk(chunk.x, chunk.z);
             }
@@ -678,7 +682,9 @@ public final class Probe {
         sandbox.resetEmptyTime();
         boolean ready = held.stream().allMatch(chunk -> sandbox.isPositionEntityTicking(chunk.getWorldPosition()));
         if (!ready) {
-            if (++waited > LOAD_TIMEOUT) {
+            // Entity-ticking promotion waits for asynchronous chunk work. During a sprint,
+            // 100 ticks may pass in a fraction of the five seconds they normally allow.
+            if (++waited > LOAD_TIMEOUT_TICKS && System.nanoTime() - loadStarted >= LOAD_TIMEOUT_NANOS) {
                 fail("sandbox_unavailable");
             }
             return;
