@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.core.shell.storage.sophisticated;
 import io.github.izakyl.folkways.core.inventory.api.StoreWorkstations;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.KitCapabilities;
+import io.github.izakyl.folkways.core.resident.api.KitProvider;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,9 +19,10 @@ import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.IBackpackWrapper;
 import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.IUpgradeItem;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.jukebox.JukeboxUpgradeItem;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.jukebox.JukeboxUpgradeWrapper;
 
 /** Native inventories and checked upgrade transactions on effective carried backpacks. */
-final class BackpackKits extends BackpackUpgrades {
+final class BackpackKits implements KitProvider {
     private static final Set<String> BACKPACKS = Set.of("backpack", "leather_backpack", "copper_backpack",
         "iron_backpack", "gold_backpack", "diamond_backpack", "netherite_backpack");
     private static final Set<String> UPGRADES = Set.of("crafting_upgrade", "stonecutter_upgrade", "smithing_upgrade",
@@ -210,7 +212,59 @@ final class BackpackKits extends BackpackUpgrades {
     }
 
     @Override
-    Slots checkedSlots(ItemStack root, IBackpackWrapper wrapper) {
+    public Optional<Slots> children(ItemStack root, List<Integer> path) {
+        if (!backpack(BuiltInRegistries.ITEM.getKey(root.getItem()))) {
+            return Optional.empty();
+        }
+        var wrapper = wrapper(root);
+        if (path.isEmpty()) {
+            return Optional.of(checkedSlots(root, wrapper));
+        }
+        if (path.size() == 1) {
+            var upgrade = wrapper.getUpgradeHandler().getSlotWrappers().get(path.get(0));
+            if (upgrade instanceof JukeboxUpgradeWrapper jukebox) {
+                return Optional.of(discSlots(jukebox));
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static Slots discSlots(JukeboxUpgradeWrapper jukebox) {
+        var discs = jukebox.getDiscInventory();
+        return new Slots() {
+            @Override
+            public int getSlots() {
+                return discs.getSlots();
+            }
+
+            @Override
+            public ItemStack getStackInSlot(int slot) {
+                return discs.getStackInSlot(slot);
+            }
+
+            @Override
+            public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+                return discs.insertItem(slot, stack, simulate);
+            }
+
+            @Override
+            public ItemStack extractItem(int slot, int amount, boolean simulate) {
+                return discs.extractItem(slot, amount, simulate);
+            }
+
+            @Override
+            public int getSlotLimit(int slot) {
+                return discs.getSlotLimit(slot);
+            }
+
+            @Override
+            public boolean isItemValid(int slot, ItemStack stack) {
+                return discs.isItemValid(slot, stack);
+            }
+        };
+    }
+
+    private Slots checkedSlots(ItemStack root, IBackpackWrapper wrapper) {
         var upgrades = wrapper.getUpgradeHandler();
         return new Slots() {
             @Override
@@ -235,7 +289,7 @@ final class BackpackKits extends BackpackUpgrades {
             public ItemStack extractItem(int slot, int amount, boolean simulate) {
                 ItemStack stack = upgrades.getStackInSlot(slot);
                 if (!(stack.getItem() instanceof IUpgradeItem<?> item)
-                    || !canRemove(item, wrapper)) {
+                    || !BackpackUpgrades.canRemove(item, wrapper)) {
                     return ItemStack.EMPTY;
                 }
                 return upgrades.extractItem(slot, amount, simulate);
@@ -251,7 +305,7 @@ final class BackpackKits extends BackpackUpgrades {
                 return stack.getItem() instanceof IUpgradeItem<?> upgrade && upgrades.isItemValid(slot, stack)
                     && acceptsChild(BuiltInRegistries.ITEM.getKey(root.getItem()),
                         BuiltInRegistries.ITEM.getKey(stack.getItem()))
-                    && canAdd(upgrade, wrapper, stack);
+                    && BackpackUpgrades.canAdd(upgrade, wrapper, stack);
             }
         };
     }
