@@ -18,6 +18,10 @@ if (project.name == "26.1.2") {
 if (modern) {
     apply from: rootProject.file("building.gradle")
     apply from: rootProject.file("gameplay.gradle")
+    apply from: rootProject.file("attributes.gradle")
+    apply from: rootProject.file("commands.gradle")
+    apply from: rootProject.file("recipes.gradle")
+    apply from: rootProject.file("people.gradle")
     def names = [
         "MetadataSectionSerializer": "MetadataSectionType",
         "BushBlock": "VegetationBlock",
