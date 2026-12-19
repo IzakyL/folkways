@@ -8,6 +8,8 @@ import subprocess
 from collections import Counter
 from pathlib import Path
 
+from source_tree import ROOTS, java_sources
+
 
 # Revision used to write the published V4 save fixture. Keep this revision after the consolidation lands.
 PUBLISHED = "20680d4b87a28940bb1ac6853320b7dde3737d8d"
@@ -38,13 +40,13 @@ def ensure(ref):
 def files(ref):
     if ref:
         ensure(ref)
-        for name in git("ls-tree", "-r", "--name-only", ref, "mods", "tests/gametest").splitlines():
+        for name in git("ls-tree", "-r", "--name-only", ref, *ROOTS, "tests/gametest").splitlines():
             yield Path(name)
     else:
         yield from Path("mods").glob("*/src/main/resources/**/*")
         yield from Path("tests/gametest").glob("*/resources/**/*.nbt")
         yield from Path("tests/gametest").glob("fixtures/*/resources/**/*.nbt")
-        yield from Path("mods").glob("*/src/main/java/**/*.java")
+        yield from java_sources().values()
 
 
 def inventory(ref, namespaces):
@@ -91,6 +93,8 @@ def inventory(ref, namespaces):
         elif path.suffix != ".java":
             continue
         content = git("show", f"{ref}:{name}") if ref else path.read_text()
+        if path.suffix == ".java":
+            content = content.replace("PlatformIds.of(", "ResourceLocation.fromNamespaceAndPath(")
         # UUID seeds and concatenated paths ending with a slash aren't concrete IDs.
         ids.update(f"{ns}:{key}" for ns, key in literal.findall(content) + declaration.findall(content)
                    if not key.endswith("/"))
@@ -150,7 +154,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ref", default=PUBLISHED, help="Git revision of the published mods")
     args = parser.parse_args()
-    entries = re.findall(r'Map\.entry\("([^"]+)",\s*"([^"]+)"\)', TABLE.read_text())
+    entries = re.findall(r'Map\.entry\("([^"]+)",\s*"([^"]+)"\)', java_sources()[TABLE].read_text())
     mapping = dict(entries)
     if len(entries) != len(mapping):
         raise SystemExit("Duplicate V5 source ID")

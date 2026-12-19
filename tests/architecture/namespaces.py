@@ -5,6 +5,8 @@ import json
 import re
 from pathlib import Path
 
+from source_tree import java_sources
+
 
 def main():
     errors = []
@@ -32,7 +34,7 @@ def main():
     for locale, words in catalogs.items():
         for key in catalogs["en_us"].keys() ^ words.keys():
             errors.append(f"{locale}: translation key set differs: {key}")
-    sources = {path: path.read_text() for path in Path("mods").glob("*/src/main/java/**/*.java")}
+    sources = {path: path.read_text() for path in java_sources().values()}
     constants = {}
     for path, source in sources.items():
         for name, value in re.findall(r'String\s+(\w+)\s*=\s*"([a-z0-9_]+)"', source):
@@ -40,6 +42,8 @@ def main():
     for path, source in sources.items():
         if "upgrade" in path.parts:
             continue
+        # Recognize both the platform factory and direct game calls in registry declarations.
+        source = source.replace("PlatformIds.of(", "ResourceLocation.fromNamespaceAndPath(")
         # Shared trait and immigration registries deliberately use the folkways data-pack library paths.
         namespace_source = source.replace('ResourceLocation.fromNamespaceAndPath("folkways", "trait")', "") \
             if path.name == "Traits.java" else source

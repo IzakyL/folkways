@@ -44,6 +44,8 @@ tasks.named("processChiselsandbitsTestResources") {
 
 tasks.named("compileCoreGametestJava", JavaCompile) {
     // CURRENT is inlined into assertions; a version change must also rebuild otherwise unchanged tests.
-    inputs.file(core.file("src/main/java/io/github/izakyl/folkways/core/base/persist/upgrade/DataVersion.java"))
+    inputs.files(core.sourceSets.main.java.matching {
+        include "io/github/izakyl/folkways/core/base/persist/upgrade/DataVersion.java"
+    })
         .withPropertyName("dataVersion")
 }

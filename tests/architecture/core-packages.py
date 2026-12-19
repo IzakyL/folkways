@@ -7,6 +7,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from source_tree import java_sources
+
 
 PREFIX = "io.github.izakyl.folkways.core."
 SOURCE = "mods/core/src/main/java/io/github/izakyl/folkways/core"
@@ -122,14 +124,10 @@ def domain(path):
 
 
 def sources(ref, source=SOURCE):
-    if ref:
-        paths = subprocess.check_output(["git", "ls-tree", "-r", "--name-only", ref, source], text=True)
-        for path in paths.splitlines():
-            if path.endswith(".java"):
-                yield path, subprocess.check_output(["git", "show", f"{ref}:{path}"], text=True)
-    else:
-        for path in sorted(Path(source).rglob("*.java")):
-            yield str(path), path.read_text()
+    for logical, path in sorted(java_sources(ref).items()):
+        if logical.is_relative_to(source):
+            text = subprocess.check_output(["git", "show", f"{ref}:{path}"], text=True) if ref else path.read_text()
+            yield str(logical), text
 
 
 def components(graph):

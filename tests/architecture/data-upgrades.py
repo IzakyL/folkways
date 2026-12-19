@@ -2,10 +2,12 @@
 """Keep save migrations independent and Vn source files on releases and master immutable."""
 
 import re
+import runpy
 import subprocess
 from pathlib import Path
 
-import runpy
+from source_tree import java_sources
+
 
 # Use the same comment/literal stripping as the existing architecture check.
 NON_CODE = runpy.run_path("tests/architecture/core-packages.py")["NON_CODE"]
@@ -74,10 +76,11 @@ def frozen_refs():
 
 def main():
     errors = []
-    version_source = NON_CODE.sub(" ", VERSION_PATH.read_text())
+    sources = java_sources()
+    version_source = NON_CODE.sub(" ", sources[VERSION_PATH].read_text())
     baseline = int(re.search(r"\bBASELINE\s*=\s*(\d+)", version_source)[1])
     current = int(re.search(r"\bCURRENT\s*=\s*(\d+)", version_source)[1])
-    for path in sorted(Path("mods").glob("*/src/main/java/**/*.java")):
+    for path in sorted(sources.values()):
         code = NON_CODE.sub(" ", path.read_text())
         package = re.search(r"\bpackage\s+([\w.]+)\s*;", code).group(1)
         migration = "upgrade" in package.split(".") and not package.startswith(FRAMEWORK)
@@ -120,17 +123,17 @@ def main():
     # Compare every release and master, not just the latest: deleted or renamed shipped steps must also fail.
     for tag in frozen_refs():
         version_path = str(VERSION_PATH)
-        released = {relocate(name): name for name in git("ls-tree", "-r", "--name-only", tag, "mods").splitlines()}
+        released = {relocate(str(name)): path for name, path in java_sources(tag).items()}
         if version_path not in released:
             continue
         version_source = git("show", f"{tag}:{released[version_path]}")
         current = int(re.search(r"\bCURRENT\s*=\s*(\d+)", version_source)[1])
-        current_paths = [str(path) for path in Path("mods").glob("*/src/main/java/**/upgrade/V*.java")]
+        current_paths = [str(name) for name in sources if STEP.search(str(name))]
         for name in sorted(set(released) | set(current_paths)):
             match = STEP.search(name)
             if "/upgrade/" in name and match and int(match[1]) <= current:
-                path = Path(name)
-                if (name not in released or not path.is_file()
+                path = sources.get(Path(name))
+                if (name not in released or path is None
                         or path.read_text() != relocate(git("show", f"{tag}:{released[name]}"))):
                     errors.append(f"{name}: migration frozen by {tag if tag.startswith('v') else 'origin/master'}")
     if errors:

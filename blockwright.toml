@@ -247,7 +247,11 @@ target = []
 # Measures folkways itself, mixins included; off unless BLOCKWRIGHT_COVERAGE=1 (npm run test:coverage).
 [coverage]
 mods = ["folkways_core", "folkways_vanilla"]
-sources = ["mods/core/src/main/java", "mods/vanilla/src/main/java"]
+sources = [
+    "common/core/src/main/java", "common/vanilla/src/main/java",
+    "mods/core/src/main/java", "mods/vanilla/src/main/java",
+    "neoforge1211/core/src/main/java", "neoforge1211/vanilla/src/main/java",
+]
 
 [profile.bench.neoforge]
 jvm_args = ["-Xmx3G"]

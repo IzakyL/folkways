@@ -8,7 +8,7 @@ import {
 } from "./judgements.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const MODS = path.join(ROOT, "mods");
+const SOURCE_ROOTS = ["common", "mods", "neoforge1211"].map((dir) => path.join(ROOT, dir));
 
 function walk(dir: string, into: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -37,7 +37,8 @@ function constantsOf(text: string, enumName: string): string[] {
 }
 
 // A branch switch can leave only ignored build output for an optional module.
-const javaFiles = readdirSync(MODS).map((mod) => path.join(MODS, mod, "src/main/java"))
+const javaFiles = SOURCE_ROOTS.filter(existsSync)
+  .flatMap((root) => readdirSync(root).map((mod) => path.join(root, mod, "src/main/java")))
   .filter(existsSync).flatMap((java) => walk(java));
 
 // The refusal tables churn with every new RefusalKind; keep this a local check so it never holds up the nightly build.
