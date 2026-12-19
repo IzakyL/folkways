@@ -8,6 +8,9 @@
     "BlockWatchChunkMixin",
     "BlockWatchChunkCacheMixin",
     "LevelMixin",
+    "BlockChangesMixin",
+    "PlayerPlacementMixin",
+    "ExplosionDamageMixin",
     "ResidentTickMixin"
   ],
   "injectors": { "defaultRequire": 1 }

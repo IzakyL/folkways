@@ -1,9 +1,6 @@
 package io.github.izakyl.folkways.core.world.client;
 
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
-import io.github.izakyl.folkways.core.front.api.ui.Dock;
-import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
-import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -17,20 +14,14 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 /** Installs the Rooms lens of the view from above: what it asks the server for, draws, and opens on a click. */
 @EventBusSubscriber(modid = FolkwaysCoreMod.CORE_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class RoomsClient {
-    public static final ResourceLocation ID = new ResourceLocation("folkways_core", "rooms");
+    public static final ResourceLocation ID = ClientRooms.ID;
 
     private RoomsClient() {
     }
 
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> {
-            OverheadTools.registerLens(new OverheadTools.Lens(ID, "folkways.overhead.lens.rooms",
-                "folkways.overhead.lens.rooms.tip", OverheadTools.Lens.ROOMS));
-            // A click from above on a room or open space, or the roof over it, opens its card, even where the
-            // colony holds a zone or facility; the General lens opens that one's card.
-            Dock.claim(hit -> ClientRooms.showing() ? RoomCard.at(hit.getBlockPos()) : Optional.empty());
-        });
+        event.enqueueWork(ClientRooms::install);
     }
 
     @EventBusSubscriber(modid = FolkwaysCoreMod.CORE_ID, bus = EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)

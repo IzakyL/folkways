@@ -1,6 +1,9 @@
 package io.github.izakyl.folkways.core.world.client;
 
 import io.github.izakyl.folkways.core.base.Packets;
+import io.github.izakyl.folkways.core.base.PlatformIds;
+import io.github.izakyl.folkways.core.front.api.ui.Dock;
+import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
 import io.github.izakyl.folkways.core.front.client.ColonyHighlightState;
 import io.github.izakyl.folkways.core.front.client.Lens;
 import io.github.izakyl.folkways.core.front.client.Overhead;
@@ -16,6 +19,7 @@ import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -26,6 +30,7 @@ import net.minecraft.world.phys.Vec3;
  * where its fill is drawn so a roof does not hide it.
  */
 public final class ClientRooms {
+    static final ResourceLocation ID = PlatformIds.of("folkways_core", "rooms");
     private static final int REFRESH_TICKS = 20;
     /** A roof higher over the floor than this is not where the room is drawn; its floor is, through what is above. */
     static final int ROOF_REACH = 14;
@@ -65,8 +70,16 @@ public final class ClientRooms {
     private ClientRooms() {
     }
 
+    static void install() {
+        OverheadTools.registerLens(new OverheadTools.Lens(ID, "folkways.overhead.lens.rooms",
+            "folkways.overhead.lens.rooms.tip", OverheadTools.Lens.ROOMS));
+        // A click from above on a room or open space, or the roof over it, opens its card, even where the
+        // colony holds a zone or facility; the General lens opens that one's card.
+        Dock.claim(hit -> ClientRooms.showing() ? RoomCard.at(hit.getBlockPos()) : Optional.empty());
+    }
+
     static boolean showing() {
-        return Overhead.activeScreen() && Lens.shows(RoomsClient.ID);
+        return Overhead.activeScreen() && Lens.shows(ID);
     }
 
     static List<Shown> shown() {

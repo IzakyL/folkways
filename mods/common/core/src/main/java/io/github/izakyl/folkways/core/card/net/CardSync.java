@@ -1,5 +1,7 @@
 package io.github.izakyl.folkways.core.card.net;
 
+import io.github.izakyl.folkways.core.base.Packets;
+import io.github.izakyl.folkways.core.base.net.NativeFields;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.Operations;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
@@ -14,6 +16,7 @@ import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
@@ -36,6 +39,27 @@ public final class CardSync {
         LOOKING.add(source);
     }
 
+    static void tick(MinecraftServer server) {
+        if (server.getTickCount() % PERIOD == 0) {
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                due(player).forEach(status -> Packets.sendToPlayer(player, status));
+            }
+        }
+    }
+
+    // Rows contain stacks without value equality. Compare the actual encoded payloads instead.
+    private static byte[] signature(ServerPlayer player, CardStatus status) {
+        var buffer = NativeFields.buffer(player.level().registryAccess());
+        try {
+            CardStatus.STREAM_CODEC.encode(buffer, status);
+            byte[] bytes = new byte[buffer.readableBytes()];
+            buffer.readBytes(bytes);
+            return bytes;
+        } finally {
+            buffer.release();
+        }
+    }
+
     static void watch(ServerPlayer player, CardWatch watch) {
         if (CurrentColony.of(player).filter(colony -> colony.id().equals(watch.colony())).isEmpty()) {
             return;
@@ -43,7 +67,10 @@ public final class CardSync {
         Set<UUID> watched = WATCHED.computeIfAbsent(player, ignored -> new LinkedHashSet<>());
         if (!watch.open()) {
             watched.remove(watch.facility());
-            SENT.getOrDefault(player, Map.of()).remove(watch.facility());
+            var previous = SENT.get(player);
+            if (previous != null) {
+                previous.remove(watch.facility());
+            }
         } else if (watched.size() < MOST_WATCHED) {
             watched.add(watch.facility());
             SENT.getOrDefault(player, new HashMap<>()).remove(watch.facility());
@@ -70,8 +97,8 @@ public final class CardSync {
         List<CardStatus> due = new ArrayList<>();
         for (UUID facility : looked) {
             Operations.find(colony, facility).ifPresent(operating -> {
-                CardStatus status = CardStatus.of(player.getServer(), colony, operating);
-                byte[] signature = CardSyncEvents.signature(player, status);
+                CardStatus status = CardStatus.of(player.level().getServer(), colony, operating);
+                byte[] signature = signature(player, status);
                 if (!Arrays.equals(signature, sent.get(facility))) {
                     sent.put(facility, signature);
                     due.add(status);

@@ -5,6 +5,7 @@ import io.github.izakyl.folkways.core.base.PlatformEvent;
 import io.github.izakyl.folkways.core.base.PlatformModEvent;
 import io.github.izakyl.folkways.core.base.net.PlayChannel;
 import io.github.izakyl.folkways.core.build.BuildPlugin;
+import io.github.izakyl.folkways.core.card.net.CardSyncEvents;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
 import io.github.izakyl.folkways.core.colony.charter.PlayerChoice;
 import io.github.izakyl.folkways.core.colony.charter.FtbTeams;
@@ -62,6 +63,7 @@ public final class FolkwaysCoreMod implements ModInitializer {
         io.github.izakyl.folkways.core.state.internal.FacilityStateEntries.install();
         BuildPlugin.install();
         PlayChannel.listen(CoreBootstrap::registerPackets);
+        CardSyncEvents.install();
         CoreBootstrap.installTopics();
         CookeryUpgrades.register();
         CartsUpgrades.register();
