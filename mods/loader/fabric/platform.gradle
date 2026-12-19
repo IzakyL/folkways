@@ -33,6 +33,8 @@ configure(platformMods) { mod ->
                 "io/github/izakyl/folkways/core/base/persist/Reader.java",
                 "io/github/izakyl/folkways/core/base/persist/Required.java",
                 "io/github/izakyl/folkways/core/base/persist/WorldData.java",
+                "io/github/izakyl/folkways/core/world/client/RoomRendering.java",
+                "io/github/izakyl/folkways/core/mixin/ExplosionDamageMixin.java",
                 "io/github/izakyl/folkways/core/world/api/BlockEntityData.java"
             ])
         }

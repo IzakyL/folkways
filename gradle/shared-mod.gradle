@@ -24,6 +24,7 @@ java {
 def game = project.minecraft_version
 def loader = project.loaderName
 def mods = rootProject.platformRoot
+if (project.name == "airline") apply from: new File(mods, "common/airline/resources.gradle")
 def mapped = rootProject.ext.has("mappedSources")
 def base = mapped ? rootProject.mappedSources : mods
 def layers = [new File(base, "common")]

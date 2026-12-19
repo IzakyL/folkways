@@ -4,7 +4,7 @@ package io.github.izakyl.folkways.core.shell.api;
 final class IntegrationVersions {
     static final String VALKYRIEN_SKIES = null;
     static final String CREATE = "[6.0.8,6.1)";
-    static final String CBC = null;
+    static final String CBC = "[5.11.4]";
     static final String MODULAR_GOLEMS = null;
     static final String EPIC_FIGHT = null;
     static final String CHISELS_AND_BITS = null;

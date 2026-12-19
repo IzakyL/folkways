@@ -10,7 +10,6 @@
     "client": [
       "io.github.izakyl.folkways.core.front.client.ClientEvents",
       "io.github.izakyl.folkways.core.world.client.RoomsClient",
-      "io.github.izakyl.folkways.core.front.client.ClientEvents",
       "io.github.izakyl.folkways.core.command.client.RtsClient"
     ],
     "emi": [
@@ -24,7 +23,6 @@
     ]
   },
   "mixins": [
-    "folkways-front-fabric.mixins.json",
     "folkways-front-fabric.mixins.json",
     "folkways-combat-fabric.mixins.json",
     "folkways-world-fabric.mixins.json",
