@@ -36,6 +36,11 @@ processResources {
     filesMatching(["data/*/folkways/pattern/**/*.star", "data/*/tags/block/no_footing.json"]) {
         filter { line -> line.replaceAll(/minecraft:chain\b/, "minecraft:iron_chain") }
     }
+    if (minecraft_version == "26.4.1") {
+        filesMatching("data/folkways_core/advancement/recipes/misc/colony_book.json") {
+            filter { line -> line.replace('"recipe":', '"recipes":') }
+        }
+    }
     filesMatching("data/folkways_vanilla/tags/block/flowers.json") {
         filter { line -> line.replace("#minecraft:tall_flowers", "#minecraft:flowers") }
     }
