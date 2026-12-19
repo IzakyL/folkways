@@ -7,7 +7,9 @@ plugins {
 
 // Only rename game symbols for the new mappings. Avoid reversing these
 // substitutions on legacy targets, which may have unrelated identifiers.
-if (project.name == "26.1.2") {
+def modern = project.name in ["1.21.11", "26.1.2", "26.4.1"]
+def minecraft26 = project.name.startsWith("26.")
+if (modern) {
     def names = [
         "net.createmod.catnip.gui": "net.createmod.catnip.api.client.gui",
         "net.createmod.catnip.math": "net.createmod.catnip.api.math",
@@ -19,9 +21,6 @@ if (project.name == "26.1.2") {
         "net.createmod.ponder.foundation.ui.PonderUI": "net.createmod.ponder.impl.client.gui.PonderUI",
         "net.createmod.ponder.foundation.registration.PonderSceneRegistry":
             "net.createmod.ponder.impl.client.registration.PonderSceneRegistry",
-        "GuiGraphics": "GuiGraphicsExtractor",
-        "FarmBlock": "FarmlandBlock",
-        "net.minecraft.client.renderer.LightTexture": "net.minecraft.util.LightCoordsUtil",
         "net.minecraft.client.player.Input": "net.minecraft.client.player.ClientInput",
         "ResourceLocation": "Identifier",
         "ResourceLocationException": "IdentifierException",
@@ -30,9 +29,16 @@ if (project.name == "26.1.2") {
         "DataComponentPredicate": "DataComponentExactPredicate",
         "net.minecraft.Util": "net.minecraft.util.Util",
         "net.minecraft.client.renderer.RenderType": "net.minecraft.client.renderer.rendertype.RenderType",
-        "net.minecraft.world.level.BlockAndTintGetter": "net.minecraft.client.renderer.block.BlockAndTintGetter",
         "net.minecraft.world.entity.animal.horse.AbstractHorse": "net.minecraft.world.entity.animal.equine.AbstractHorse"
     ]
+    if (minecraft26) {
+        names.putAll([
+            "GuiGraphics": "GuiGraphicsExtractor",
+            "FarmBlock": "FarmlandBlock",
+            "net.minecraft.client.renderer.LightTexture": "net.minecraft.util.LightCoordsUtil",
+            "net.minecraft.world.level.BlockAndTintGetter": "net.minecraft.client.renderer.block.BlockAndTintGetter"
+        ])
+    }
     ["PonderPalette", "element", "registration", "scene"].each { name ->
         names["net.createmod.ponder.api." + name] = "net.createmod.ponder.api.client." + name
     }
@@ -42,12 +48,18 @@ if (project.name == "26.1.2") {
         }
     }
     def expressions = [
-        "LightTexture.FULL_BRIGHT": "LightCoordsUtil.FULL_BRIGHT",
+        ".serverLevel()": ".level()",
+        "player.getServer()": "player.level().getServer()",
+        "serverPlayer.getServer()": "serverPlayer.level().getServer()",
+        ".getMinBuildHeight()": ".getMinY()",
+        ".getMaxBuildHeight()": ".getMaxY() + 1",
+        "net.minecraft.world.item.Equipable": "net.minecraft.world.item.equipment.Equippable",
+        "Equipable equipable = Equipable.get(stack)": "Equippable equipable = stack.get(net.minecraft.core.component.DataComponents.EQUIPPABLE)",
+        "equipable.getEquipmentSlot()": "equipable.slot()",
         "void input(LocalPlayer player, Input input)": "void input(LocalPlayer player, ClientInput input)",
         // Match the UUID and list operations in Writer, CopiedIds and ItemComponents
         // as expressions. Other types (notably Gson) still use getAsLong/getAsString.
-        "tag.putUUID(key, value)": "tag.store(key, net.minecraft.core.UUIDUtil.CODEC, value)",
-        "tag.putUUID(key, held)": "tag.store(key, net.minecraft.core.UUIDUtil.CODEC, held)",
+        ".getCompound(": ".getCompoundOrEmpty(",
         "NbtUtils.createUUID(value)": "new net.minecraft.nbt.IntArrayTag(net.minecraft.core.UUIDUtil.uuidToIntArray(value))",
         "most.getAsLong(), least.getAsLong()": "most.longValue(), least.longValue()",
         "uuid(text.getAsString())": "uuid(text.value())",
@@ -57,9 +69,87 @@ if (project.name == "26.1.2") {
         ".dimension().location()": ".dimension().identifier()",
         "dimension.id().location()": "dimension.id().identifier()",
         ".getAllKeys()": ".keySet()",
-        "BuiltInRegistries.ITEM.getTag(tag)": "BuiltInRegistries.ITEM.get(tag)",
+        "dimension.location()": "dimension.identifier()",
+        ".key().location()": ".key().identifier()",
+        ".mob().getServer()": ".mob().level().getServer()",
+        "ServerPlayer::getServer": "serverPlayer -> serverPlayer.level().getServer()",
+        ".getGameProfile().getName()": ".getGameProfile().name()",
+        "GameProfile::getName": "GameProfile::name",
+        "BuiltInRegistries.BLOCK.asLookup()": "(BuiltInRegistries.BLOCK)",
+        "number.getAsDouble()": "number.doubleValue()",
+        "string.getAsString()": "string.value()",
+        "return text.getAsString()": "return text.value()",
+        "choice.getAsString()": "choice.value()",
+        "Tag::getAsString": "nbtValue -> nbtValue.asString().orElseThrow()",
+        "each.getAsString()": "each.asString().orElseThrow()",
+        "TagParser.parseTag(": "TagParser.parseCompoundFully(",
+        "SharedConstants.getCurrentVersion().getDataVersion().getVersion()":
+            "SharedConstants.getCurrentVersion().dataVersion().version()",
+        ".getNormal()": ".getUnitVec3i()",
+        ".getMainCamera().getPosition()": ".getMainCamera().position()",
+        "view.getPosition()": "view.position()",
+        "camera.getPosition()": "camera.position()",
+        "camera::getPosition": "camera::position",
+        ".getLookVector()": ".forwardVector()",
+        ".getUpVector()": ".upVector()",
+        ".getLeftVector()": ".leftVector()",
+        "graphics.pose().pushPose()": "graphics.pose().pushMatrix()",
+        "graphics.pose().popPose()": "graphics.pose().popMatrix()",
+        "RenderType.lines()": "net.minecraft.client.renderer.rendertype.RenderTypes.lines()",
+        "RenderType.debugFilledBox()": "net.minecraft.client.renderer.rendertype.RenderTypes.debugFilledBox()",
         "BuiltInRegistries.ITEM.getTagNames()": "BuiltInRegistries.ITEM.getTags().map(set -> set.key())"
     ]
+    if (minecraft26) {
+        expressions["PayloadTypeRegistry.playC2S()"] = "PayloadTypeRegistry.serverboundPlay()"
+        expressions["PayloadTypeRegistry.playS2C()"] = "PayloadTypeRegistry.clientboundPlay()"
+        expressions["graphics.drawString("] = "graphics.text("
+        expressions["graphics.renderItem("] = "graphics.item("
+        expressions["ChunkPos.asLong("] = "ChunkPos.pack("
+        expressions["LightTexture.FULL_BRIGHT"] = "LightCoordsUtil.FULL_BRIGHT"
+    }
+    ["ITEM", "BLOCK", "ENTITY_TYPE", "FLUID"].each { registry ->
+        def prefix = "BuiltInRegistries.${registry}."
+        expressions[prefix + "get("] = prefix + "getValue("
+        // Group the receiver so the value lookup rule cannot re-map a tag lookup.
+        expressions[prefix + "getTag("] = "(BuiltInRegistries.${registry}).get("
+    }
+    // Preserve zero/empty defaults for the old CompoundTag accessors. Limit
+    // primitive keys to NBT literals and constants to avoid fastutil indexes.
+    def key = /("[^"\r\n]*"|[A-Z][A-Z0-9_]*|key)/
+    def defaults = [String: '""', Int: '0', Long: '0L', Double: '0D', Float: '0F',
+                    Byte: '(byte) 0', Short: '(short) 0', Boolean: 'false']
+    defaults.each { type, fallback ->
+        stonecutter.replacements.regex(true) { rule ->
+            rule.replace(/(?<!Boolean)(?<!Integer)(?<!Long)\.get${type}\(${key}\)/, ".get${type}Or(" + '$1, ' + fallback + ')')
+        }
+    }
+    def migrations = [
+        (/\.putUUID\(([^,;\n]+),/): '.store($1, net.minecraft.core.UUIDUtil.CODEC,',
+        (/\.getUUID\(([\w".]+(?:\(\)[.\w]*)*)\)/): '.read($1, net.minecraft.core.UUIDUtil.CODEC).orElseThrow()',
+        (/\.hasUUID\(([\w".]+(?:\(\)[.\w]*)*)\)/): '.read($1, net.minecraft.core.UUIDUtil.CODEC).isPresent()',
+        (/\.getList\(([^,;\n]+), ((?:net\.minecraft\.nbt\.)?Tag\.TAG_\w+)\)/):
+            '.getList($1).filter(nbtList -> nbtList.stream().allMatch(nbtEntry -> nbtEntry.getId() == $2)).orElseGet(net.minecraft.nbt.ListTag::new)',
+        (/\.getList\((0|index)\)/): '.getListOrEmpty($1)'
+    ]
+    migrations[/(?<![\w.])(?:Screen\.)?(has(?:Control|Shift|Alt)Down\(\))/] =
+        'net.minecraft.client.Minecraft.getInstance().$1'
+    if (minecraft26) {
+        migrations[/\.displayClientMessage\(([^;{}]+?),\s*true\)/] = '.sendOverlayMessage($1)'
+        migrations[/\.displayClientMessage\(([^;{}]+?),\s*false\)/] = '.sendSystemMessage($1)'
+    }
+    // Test the actual tag type before a read. Presence alone is insufficient
+    // for migration code that distinguishes malformed values from old data.
+    def receiver = /(\w+(?:\.\w+\(\w*\))*)/
+    def field = /("[^"\r\n]*"|\w+(?:\.\w+\(\))*)/
+    def types = [BYTE: 'Byte', INT: 'Int', LONG: 'Long', INT_ARRAY: 'IntArray',
+                 LONG_ARRAY: 'LongArray', STRING: 'String', COMPOUND: 'Compound', LIST: 'List']
+    types.each { id, type ->
+        migrations[/\b${receiver}\.contains\(${field}, (?:net\.minecraft\.nbt\.)?Tag\.TAG_${id}\)/] =
+            '($1.get($2) instanceof net.minecraft.nbt.' + type + 'Tag)'
+    }
+    migrations.each { pattern, replacement ->
+        stonecutter.replacements.regex(true) { rule -> rule.replace(pattern, replacement) }
+    }
     expressions.each { original, mapped ->
         stonecutter.replacements.string(true) { rule -> rule.replace(original, mapped) }
     }
@@ -70,7 +160,11 @@ def sources = fileTree(mods) {
     def layers = project.name == "1.20.1"
         ? ["common", "loader/forge", "loader/fabric", "minecraft/1.20.1"]
         : ["common", "loader/neoforge", "minecraft/1.21.1"]
-    if (project.name == "1.21.1") layers.add("loader/fabric")
+    if (project.name in ["1.21.11", "26.4.1"]) {
+        layers = ["common", "loader/fabric", "minecraft/1.21.1", "fabric1211"]
+    } else if (project.name == "1.21.1") {
+        layers.add("loader/fabric")
+    }
     layers.each { layer ->
         include "${layer}/*/src/main/java/**/*.java", "${layer}/*/src/test/java/**/*.java"
     }
@@ -100,10 +194,10 @@ tasks.named("check") {
             if (!result.toFile().isFile()) {
                 throw new GradleException("Missing exported source ${path}")
             }
-            if (project.name == "26.1.2" && result.toFile().getText("UTF-8").contains("import net.minecraft.resources.ResourceLocation;")) {
+            if (modern && result.toFile().getText("UTF-8").contains("import net.minecraft.resources.ResourceLocation;")) {
                 throw new GradleException("Unmapped ResourceLocation in ${path}")
             }
-            if (project.name != "26.1.2" && Files.mismatch(source.toPath(), result) != -1L) {
+            if (!modern && Files.mismatch(source.toPath(), result) != -1L) {
                 throw new GradleException("Unexpected rewrite of legacy source ${path}")
             }
         }
