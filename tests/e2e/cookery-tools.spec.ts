@@ -284,24 +284,39 @@ for (const stage of twins()) test(stage.title("shared cookery tools: one named r
     // Supply enough real materials to expose accidental replenishment while both maintained tools are borrowed.
     await put(server, stage, cells.supply, 0, "minecraft:iron_ingot", 6);
     await put(server, stage, cells.supply, 1, "minecraft:oak_planks", 2);
-    await read("read", "two");
-    // A one-shot delivery raises the target stock to its count; the first servings are still real stock.
-    evidence.parallelOrders = [
-      await deliverOrderViaCard(server, client, playerName, cells.firstTarget, first.output, SERVINGS * 2, stage),
-      await deliverOrderViaCard(server, client, playerName, cells.secondTarget, second.output, SERVINGS * 2, stage),
-    ];
-    // Let one worker borrow a knife before the second order becomes actionable.
-    // Supplying both together can put the two board jobs on a single serial route.
-    const supply = cells.supply;
-    await put(server, stage, supply, 2, first.input, BATCHES);
-    evidence.final = await waitFor(server, read, "two", async sample => {
-      if (!evidence.firstLoan && sample.tools.some(tool => tool.where === "resident")) {
-        evidence.firstLoan = sample;
-        await put(server, stage, supply, 3, second.input, BATCHES);
+    // A bulk order can book every board in its own FIFO queue before the other
+    // order is planned. File independent pairs of single batches so both boards
+    // can be used, without overriding the planner's choice of worker or station.
+    const start = await read("read", "two");
+    evidence.parallelOrders = [];
+    for (let batch = 1; batch <= BATCHES; batch++) {
+      // Deliveries specify the target stock, including the servings already delivered.
+      const count = SERVINGS + batch * boardOrders.servings;
+      evidence.parallelOrders.push(
+        await deliverOrderViaCard(server, client, playerName, cells.firstTarget, first.output, count, stage),
+        await deliverOrderViaCard(server, client, playerName, cells.secondTarget, second.output, count, stage),
+      );
+      await put(server, stage, cells.supply, 2, first.input, 1);
+      let suppliedSecond = false;
+      while (true) {
+        const sample = await read("read", "two");
+        if (sample.tick - start.tick > MAX_TICKS) {
+          throw new Error(`cookery-tools phase two exceeded ${MAX_TICKS} ticks in batch ${batch}: ${JSON.stringify(sample)}`);
+        }
+        // Borrowing commits the first worker to a board. Waiting until the ingredient
+        // is on the board would leave less time than the second worker's trip to the rack.
+        if (!suppliedSecond && sample.tools.some(tool => tool.where === "resident")) {
+          await put(server, stage, cells.supply, 3, second.input, 1);
+          suppliedSecond = true;
+        }
+        if (sample.target.every(amount => amount === count)
+            && sample.tools.length === 2 && sample.tools.every(tool => tool.where === "rack")) {
+          evidence.final = sample;
+          break;
+        }
+        await tick.sprint(server, suppliedSecond ? 80 : 20);
       }
-      return sample.target.every(count => count === SERVINGS * 2)
-        && sample.tools.length === 2 && sample.tools.every(tool => tool.where === "rack");
-    });
+    }
     const secondRows = (evidence.samples as Sample[]).filter(sample => sample.phase === "two");
     for (const row of secondRows) expect(row.tools, "a promised physical return satisfies the maintained stock without making spare copies").toHaveLength(2);
     expect(secondRows.some(row => new Set(row.tools.filter(tool => tool.where === "resident").map(tool => tool.owner)).size === 2),
@@ -395,11 +410,11 @@ async function observe(server: MinecraftServer, stage: Stage, cells: Layout, pla
 }
 
 async function waitFor(server: MinecraftServer, read: (mode: string, phase: string) => Promise<Sample>, phase: string,
-  done: (sample: Sample) => boolean | Promise<boolean>) {
+  done: (sample: Sample) => boolean) {
   let last: Sample | undefined;
   for (let elapsed = 0; elapsed <= MAX_TICKS; elapsed += 80) {
     last = await read("read", phase);
-    if (await done(last)) return last;
+    if (done(last)) return last;
     await tick.sprint(server, 80);
   }
   throw new Error("cookery-tools phase " + phase + " did not finish in " + MAX_TICKS + " ticks: " + JSON.stringify(last));

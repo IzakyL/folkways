@@ -47,3 +47,10 @@ def installLibrary = tasks.register("copyLdlib", Sync) {
     into rootProject.layout.buildDirectory.dir("deps")
 }
 rootProject.tasks.named("collectJars") { dependsOn installLibrary }
+
+processResources {
+    inputs.file(project.buildFile)
+    filesMatching("folkways-core-front.mixins.json") {
+        filter { line -> line.replace('"PonderUIMixin"', '"PonderUIMixin", "PonderConfigMixin"') }
+    }
+}
