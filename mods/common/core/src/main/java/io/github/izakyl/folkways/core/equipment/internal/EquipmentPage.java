@@ -2,8 +2,6 @@ package io.github.izakyl.folkways.core.equipment.internal;
 
 import io.github.izakyl.folkways.core.base.PlatformIds;
 import io.github.izakyl.folkways.core.base.StackIdentity;
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.IDataSource;
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.data.TextWrap;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
@@ -24,6 +22,8 @@ import io.github.izakyl.folkways.core.front.api.ui.ItemPicker;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
 import io.github.izakyl.folkways.core.front.api.ui.Pane;
 import io.github.izakyl.folkways.core.front.api.ui.Picker;
+import io.github.izakyl.folkways.core.front.api.ui.PanelClient;
+import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.SignLine;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
@@ -50,7 +50,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -75,9 +74,6 @@ public final class EquipmentPage implements Draw {
     private static final float ENTRY_HEIGHT = 170;
     private final EquipmentDesk desk;
     private CompoundTag shown = new CompoundTag();
-    private String sent = "";
-    private int sequence;
-    private boolean client;
     private UUID focused;
     private ResourceLocation accessoryGroup;
     private UIElement profileList, details, empty, figureRow, chips, accessories, accessoryChoice;
@@ -87,22 +83,21 @@ public final class EquipmentPage implements Draw {
     private Button createButton;
     private TextField name;
     private Label footer;
-    private final Label notice = Rows.note(Component.empty());
+    private Label notice;
     private final Map<ResourceLocation, UIElement> slotElements = new LinkedHashMap<>();
     private final Map<ResourceLocation, EquipmentFaces.Shown> slotFaces = new LinkedHashMap<>();
     private final List<UIElement> ridingRows = new ArrayList<>();
     private final List<Label> slotNames = new ArrayList<>();
     private Map<ResourceLocation, ItemStack> dressed = new LinkedHashMap<>();
-    private ItemPicker.Sending items;
     private Pane assignments, editor;
     private final List<UIElement> residentRows = new ArrayList<>(), residentJobs = new ArrayList<>();
     private final List<Label> residentNames = new ArrayList<>();
     private final List<Button> residentButtons = new ArrayList<>();
-    private final Label residentRange = Rows.value(Component.empty());
+    private Label residentRange;
     private UIElement residentPager;
-    private final Label assignmentNotice = Rows.note(Component.empty());
+    private Label assignmentNotice;
     // The editor covers the page's own notice, so a refusal is repeated under the entry being edited.
-    private final Label editorNotice = Rows.note(Component.empty());
+    private Label editorNotice;
     private TextField target, threshold;
     private Button removeButton;
     private UUID armed;
@@ -132,42 +127,37 @@ public final class EquipmentPage implements Draw {
     }
 
     @Override
-    public UIElement build(Player player) {
+    public void connect(PanelSession session) {
+        ServerPlayer player = session.player();
         desk.context(Pages.colonyOf(player).map(Colony::id).orElse(null));
-        client = player.level().isClientSide();
-        UIElement content = Rows.page();
-        var binding = DataBindingBuilder.stringC2S(raw -> {
-            if (raw.isEmpty()) {
-                return;
-            }
-            if (player instanceof ServerPlayer server) {
-                try {
-                    desk.apply(server, TagParser.parseTag(raw.substring(raw.indexOf('\n') + 1)));
-                } catch (Exception rejected) {
-                    desk.apply(server, new CompoundTag());
-                }
-            }
-        }).build();
-        binding.setRemoteDataSource(IDataSource.of(ignored -> { }, () -> sent));
-        content.addSyncValue(binding.getSyncValue());
-        items = new ItemPicker.Sending(content, (key, filters) -> {
-            if (player instanceof ServerPlayer server) {
-                try {
-                    CompoundTag request = TagParser.parseTag(key);
+        session.watch("equipment.profiles", () -> desk.reading(player));
+        session.action("equipment.edit", request -> {
+            try {
+                if (request.contains("filters")) {
+                    List<ItemFilter> filters = ItemPicker.decode(request.getString("filters"));
                     if (request.getBoolean("each")) {
                         // Each pick becomes its own child entry, as each disc or upgrade fills its own slot.
                         ListTag each = new ListTag();
-                        filters.forEach(filter -> each.add(spec(List.of(filter)).save(server.level().registryAccess())));
+                        filters.forEach(filter -> each.add(spec(List.of(filter)).save(player.level().registryAccess())));
                         request.put("each", each);
                     } else {
-                        request.put("items", spec(filters).save(server.level().registryAccess()));
+                        request.put("items", spec(filters).save(player.level().registryAccess()));
                     }
-                    desk.apply(server, request);
-                } catch (Exception rejected) {
-                    desk.apply(server, new CompoundTag());
                 }
+                desk.apply(player, request);
+            } catch (RuntimeException rejected) {
+                desk.apply(player, new CompoundTag());
             }
         });
+    }
+
+    @Override
+    public UIElement build(Player player) {
+        notice = Rows.note(Component.empty());
+        residentRange = Rows.value(Component.empty());
+        assignmentNotice = Rows.note(Component.empty());
+        editorNotice = Rows.note(Component.empty());
+        UIElement content = Rows.page();
         UIElement profiles = Rows.page();
         profiles.layout(layout -> layout.width(PROFILES_WIDTH).flexShrink(0).gapAll(2));
         Tokens.name(profiles, KEY + "profiles");
@@ -227,8 +217,6 @@ public final class EquipmentPage implements Draw {
         content.addChildren(panes);
         var scroll = Rows.fills(Rows.box());
         scroll.addScrollViewChild(content);
-        scroll.addSyncValue(DataBindingBuilder.tagS2C(() -> desk.reading(player))
-            .onSyncReceived(value -> fill(player, value)).build().getSyncValue());
         return scroll;
     }
 
@@ -294,9 +282,7 @@ public final class EquipmentPage implements Draw {
             .minHeight(SLOT * 4 + 6).flexShrink(0));
         figure.addClass("folkways_card");
         Tokens.name(figure, KEY + "figure");
-        if (client) {
-            dressed = EquipmentFaces.dressed(figure);
-        }
+        dressed = EquipmentFaces.dressed(figure);
         UIElement board = Rows.strip().addChildren(left, figure, right);
         board.layout(layout -> layout.alignItems(AlignItems.FLEX_START).gapAll(GAP + 2).widthAuto());
         if (!accessoryGroups.isEmpty()) {
@@ -337,12 +323,10 @@ public final class EquipmentPage implements Draw {
         UIElement slot = new UIElement().layout(layout -> layout.width(SLOT).height(SLOT).flexShrink(0));
         Tokens.name(slot, KEY + "slot." + gear.id().getNamespace() + "." + gear.id().getPath());
         slot.style(style -> style.tooltips(gear.name()));
-        if (client) {
-            EquipmentFaces.Shown face = EquipmentFaces.slot(slot);
-            face.empty = gear.emptyIcon().orElse(null);
-            face.atlas = gear.atlasIcon();
-            slotFaces.put(gear.id(), face);
-        }
+        EquipmentFaces.Shown face = EquipmentFaces.slot(slot);
+        face.empty = gear.emptyIcon().orElse(null);
+        face.atlas = gear.atlasIcon();
+        slotFaces.put(gear.id(), face);
         slot.addEventListener(UIEvents.CLICK, event -> slotClicked(slot, gear));
         slotElements.put(gear.id(), slot);
         return slot;
@@ -514,11 +498,9 @@ public final class EquipmentPage implements Draw {
     // line counts its slots instead; an entry past its parent's slots says it has no room.
     private UIElement chip(CompoundTag row, int index, HolderLookup.Provider registries, boolean wide) {
         UIElement tile = new UIElement().layout(layout -> layout.width(SLOT).height(SLOT).flexShrink(0));
-        if (client) {
-            EquipmentFaces.Shown face = EquipmentFaces.slot(tile);
-            face.stack = StackIdentity.readOptional(registries, row.getCompound("stack"));
-            face.mark = EquipmentDesk.State.valueOf(row.getString("state")).color;
-        }
+        EquipmentFaces.Shown face = EquipmentFaces.slot(tile);
+        face.stack = StackIdentity.readOptional(registries, row.getCompound("stack"));
+        face.mark = EquipmentDesk.State.valueOf(row.getString("state")).color;
         Label label = Rows.name(Pages.readText(registries, row.get("label")));
         Component slots = slots(row, registries);
         boolean over = row.contains("slots_total") && row.getInt("slots_used") > row.getInt("slots_total");
@@ -610,11 +592,11 @@ public final class EquipmentPage implements Draw {
 
     private void pick(CompoundTag request) {
         ItemPicker.many(details, text("items"), List.of(), false, true,
-            filters -> items.send(request.toString(), filters));
+            filters -> send(request, filters));
     }
 
     private void pick(CompoundTag request, Component title, Predicate<Item> shown) {
-        ItemPicker.many(details, title, List.of(), shown, true, filters -> items.send(request.toString(), filters));
+        ItemPicker.many(details, title, List.of(), shown, true, filters -> send(request, filters));
     }
 
     private static ItemSpec spec(List<ItemFilter> filters) {
@@ -640,6 +622,7 @@ public final class EquipmentPage implements Draw {
         // Sized to the editor's few lines rather than a page-sized window of empty glass.
         editor = desk.add("equipment_entry", text("entry"), editorBody, Windows.WIDTH, ENTRY_HEIGHT);
         editor.onDismiss(() -> focused = null);
+        PanelClient.watch("equipment.profiles", value -> fill(player, value));
     }
 
     private void windowsResidents(Windows desk) {
@@ -682,9 +665,7 @@ public final class EquipmentPage implements Draw {
     // The entry editor: replace or remove a slot's item; a carried entry also keeps its amounts and place.
     private UIElement editorBody() {
         editorIcon = new UIElement().layout(layout -> layout.width(SLOT).height(SLOT).flexShrink(0));
-        if (client) {
-            editorFace = EquipmentFaces.slot(editorIcon);
-        }
+        editorFace = EquipmentFaces.slot(editorIcon);
         editorName = Rows.name(Component.empty());
         editorStatus = Rows.note(Component.empty());
         UIElement identity = Rows.strip().addChildren(editorIcon, editorName);
@@ -902,8 +883,13 @@ public final class EquipmentPage implements Draw {
         return request;
     }
 
+    private void send(CompoundTag request, List<ItemFilter> filters) {
+        request.putString("filters", ItemPicker.encode(filters));
+        send(request);
+    }
+
     private void send(CompoundTag request) {
-        sent = ++sequence + "\n" + request;
+        PanelClient.send("equipment.edit", request);
     }
 
     private boolean stackedProfiles;

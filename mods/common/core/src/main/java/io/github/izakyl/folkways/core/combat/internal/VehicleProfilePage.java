@@ -1,7 +1,5 @@
 package io.github.izakyl.folkways.core.combat.internal;
 
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.IDataSource;
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
@@ -14,6 +12,8 @@ import io.github.izakyl.folkways.core.front.api.ui.Draw;
 import io.github.izakyl.folkways.core.front.api.ui.ItemPicker;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
 import io.github.izakyl.folkways.core.front.api.ui.Picker;
+import io.github.izakyl.folkways.core.front.api.ui.PanelClient;
+import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
@@ -35,7 +35,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
@@ -47,9 +46,7 @@ public final class VehicleProfilePage implements Draw {
     private static final String KEY = "combat.vehicle.profile.";
     private static final Vehicles.Order STOP = new Vehicles.Order(Vehicles.Action.STOP, List.of(), -1,
         Optional.empty(), Optional.empty());
-    private final Label notice = Rows.note(Component.empty());
-    private String sent = "";
-    private int sequence;
+    private Label notice;
     private String result = "";
     private CompoundTag cached = new CompoundTag();
     private long readAt = Long.MIN_VALUE;
@@ -66,35 +63,38 @@ public final class VehicleProfilePage implements Draw {
     private final Map<String, TextField> ranges = new LinkedHashMap<>();
 
     @Override
+    public void connect(PanelSession session) {
+        session.watch("vehicle.profiles", () -> reading(session.player()));
+        session.action("vehicle.edit", request -> edit(session.player(), request));
+    }
+
+    private void edit(ServerPlayer server, CompoundTag request) {
+        try {
+            Pages.colonyOf(server).ifPresent(colony -> {
+                var operation = UnitRequest.Operation.valueOf(request.getString("operation"));
+                if (operation != UnitRequest.Operation.PROFILE_SAVE && operation != UnitRequest.Operation.PROFILE_DELETE) {
+                    return;
+                }
+                Optional<VehicleProfile> profile = request.contains("profile")
+                    ? Optional.of(VehicleProfile.load(request.getCompound("profile"), server.level().registryAccess()))
+                    : Optional.empty();
+                readAt = Long.MIN_VALUE;
+                result = UnitOrders.handle(server, new UnitRequest(0, colony.id(), request.getUUID("unit"),
+                    operation, List.of(), -1, -1, STOP, "", WeaponRules.DEFAULT, profile)).result().key();
+            });
+        } catch (RuntimeException rejected) {
+            result = "combat.vehicle.unavailable";
+        }
+    }
+
+    @Override
     public UIElement build(Player player) {
         this.player = player;
+        notice = Rows.note(Component.empty());
         content = Rows.page();
-        var binding = DataBindingBuilder.stringC2S(raw -> {
-            if (raw.isEmpty()) {
-                return;
-            }
-            if (player instanceof ServerPlayer server) {
-                try {
-                    CompoundTag request = TagParser.parseTag(raw.substring(raw.indexOf('\n') + 1));
-                    Pages.colonyOf(server).ifPresent(colony -> {
-                        var operation = UnitRequest.Operation.valueOf(request.getString("operation"));
-                        Optional<VehicleProfile> profile = request.contains("profile")
-                            ? Optional.of(VehicleProfile.load(request.getCompound("profile"), server.level().registryAccess()))
-                            : Optional.empty();
-                        readAt = Long.MIN_VALUE;
-                        result = UnitOrders.handle(server, new UnitRequest(0, colony.id(), request.getUUID("unit"),
-                            operation, List.of(), -1, -1, STOP, "", WeaponRules.DEFAULT, profile)).result().key();
-                    });
-                } catch (RuntimeException | com.mojang.brigadier.exceptions.CommandSyntaxException rejected) {
-                    result = "combat.vehicle.unavailable";
-                }
-            }
-        }).build();
-        binding.setRemoteDataSource(IDataSource.of(ignored -> { }, () -> sent));
-        content.addSyncValue(binding.getSyncValue());
         var scroll = Rows.fills(Rows.box());
         scroll.addScrollViewChild(content);
-        scroll.addSyncValue(DataBindingBuilder.tagS2C(() -> reading(player)).onSyncReceived(value -> {
+        PanelClient.watch("vehicle.profiles", value -> {
             if (value instanceof CompoundTag tag && !tag.equals(shown)) {
                 shown = tag.copy();
                 profiles.clear();
@@ -107,7 +107,7 @@ public final class VehicleProfilePage implements Draw {
                 }
                 paint();
             }
-        }).build().getSyncValue());
+        });
         return scroll;
     }
 
@@ -355,6 +355,6 @@ public final class VehicleProfilePage implements Draw {
         request.putString("operation", operation.name());
         request.putUUID("unit", unit);
         profile.ifPresent(value -> request.put("profile", value.save(player.level().registryAccess())));
-        sent = ++sequence + "\n" + request;
+        PanelClient.send("vehicle.edit", request);
     }
 }

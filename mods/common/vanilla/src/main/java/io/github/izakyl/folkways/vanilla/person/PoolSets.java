@@ -1,11 +1,12 @@
 package io.github.izakyl.folkways.vanilla.person;
 
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import dev.vfyjxf.taffy.style.FlexWrap;
 import io.github.izakyl.folkways.core.base.PlatformIds;
+import io.github.izakyl.folkways.core.front.api.ui.PanelClient;
+import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import java.util.ArrayList;
@@ -40,7 +41,6 @@ public final class PoolSets {
     private final String kind;
     private final Function<Player, List<Offered>> offered;
     private final BiConsumer<Player, ResourceLocation> replace;
-    private final List<ResourceLocation> window = new ArrayList<>();
 
     // kind names the pool, for the set's display name and the buttons' tokens: "names" or "looks".
     public PoolSets(String kind, Function<Player, List<Offered>> offered,
@@ -55,6 +55,16 @@ public final class PoolSets {
         return this;
     }
 
+    public void connect(PanelSession session) {
+        Player player = session.player();
+        session.watch(kind + ".sets", () -> reading(player));
+        session.text(kind + ".replace", selection -> offered.apply(player).stream()
+            .limit(SET_SLOTS)
+            .map(Offered::id)
+            .filter(id -> id.toString().equals(selection))
+            .findFirst().ifPresent(id -> replace.accept(player, id)));
+    }
+
     public UIElement build(Player player) {
         UIElement shelf = Rows.strip();
         shelf.layout(layout -> layout.flexWrap(FlexWrap.WRAP).flexShrink(0).gapAll(Rows.GAP));
@@ -64,43 +74,38 @@ public final class PoolSets {
         shelf.addChildren(caption);
         List<Button> presses = new ArrayList<>();
         for (int slot = 0; slot < SET_SLOTS; slot++) {
-            int index = slot;
-            Button press = new Button()
-                .setText(Component.empty())
-                .setOnServerClick(event -> replaceAt(player, index));
+            Button press = new Button().setText(Component.empty());
             press.layout(layout -> layout.widthAuto().flexShrink(0));
             press.setDisplay(false);
             presses.add(press);
             shelf.addChildren(press);
         }
-        shelf.addSyncValue(DataBindingBuilder.tagS2C(() -> reading(player))
-            .onSyncReceived(tag -> {
-                ListTag rows = tag instanceof CompoundTag compound
-                    ? compound.getList(SETS, Tag.TAG_COMPOUND) : new ListTag();
-                shelf.setDisplay(!rows.isEmpty());
-                for (int slot = 0; slot < SET_SLOTS; slot++) {
-                    Button press = presses.get(slot);
-                    boolean shown = slot < rows.size();
-                    press.setDisplay(shown);
-                    if (!shown) {
-                        Tokens.name(press, Tokens.NONE);
-                        continue;
-                    }
-                    CompoundTag row = rows.getCompound(slot);
-                    ResourceLocation id = PlatformIds.parse(row.getString(ID));
-                    Object[] counts = Arrays.stream(row.getIntArray(COUNTS)).boxed().toArray();
-                    press.setText(nameOf(id));
-                    press.style(style -> style.tooltips(
-                        Component.translatable("folkways.pool.replace"),
-                        Component.translatable(row.getString(DETAIL), counts)));
-                    Optional<Component> disabled = disabledReason.apply(id);
-                    press.setActive(disabled.isEmpty());
-                    disabled.ifPresent(reason -> press.style(style -> style.tooltips(reason)));
-                    Tokens.name(press, "folkways.pool." + kind + ".replace." + Tokens.of(id));
+        PanelClient.watch(kind + ".sets", tag -> {
+            ListTag rows = tag instanceof CompoundTag compound
+                ? compound.getList(SETS, Tag.TAG_COMPOUND) : new ListTag();
+            shelf.setDisplay(!rows.isEmpty());
+            for (int slot = 0; slot < SET_SLOTS; slot++) {
+                Button press = presses.get(slot);
+                boolean shown = slot < rows.size();
+                press.setDisplay(shown);
+                if (!shown) {
+                    Tokens.name(press, Tokens.NONE);
+                    continue;
                 }
-            })
-            .build()
-            .getSyncValue());
+                CompoundTag row = rows.getCompound(slot);
+                ResourceLocation id = PlatformIds.parse(row.getString(ID));
+                Object[] counts = Arrays.stream(row.getIntArray(COUNTS)).boxed().toArray();
+                press.setText(nameOf(id));
+                press.setOnClick(event -> PanelClient.text(kind + ".replace", id.toString()));
+                press.style(style -> style.tooltips(
+                    Component.translatable("folkways.pool.replace"),
+                    Component.translatable(row.getString(DETAIL), counts)));
+                Optional<Component> disabled = disabledReason.apply(id);
+                press.setActive(disabled.isEmpty());
+                disabled.ifPresent(reason -> press.style(style -> style.tooltips(reason)));
+                Tokens.name(press, "folkways.pool." + kind + ".replace." + Tokens.of(id));
+            }
+        });
         return shelf;
     }
 
@@ -110,13 +115,11 @@ public final class PoolSets {
     }
 
     private Tag reading(Player player) {
-        window.clear();
         ListTag rows = new ListTag();
         for (Offered set : offered.apply(player)) {
-            if (window.size() >= SET_SLOTS) {
+            if (rows.size() >= SET_SLOTS) {
                 break;
             }
-            window.add(set.id());
             CompoundTag row = new CompoundTag();
             row.putString(ID, set.id().toString());
             row.putString(DETAIL, set.detailKey());
@@ -126,11 +129,5 @@ public final class PoolSets {
         CompoundTag tag = new CompoundTag();
         tag.put(SETS, rows);
         return tag;
-    }
-
-    private void replaceAt(Player player, int slot) {
-        if (slot >= 0 && slot < window.size()) {
-            replace.accept(player, window.get(slot));
-        }
     }
 }

@@ -1,6 +1,5 @@
 package io.github.izakyl.folkways.vanilla.person.look;
 
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
@@ -9,6 +8,8 @@ import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.front.api.Books;
 import io.github.izakyl.folkways.core.front.api.ui.Draw;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
+import io.github.izakyl.folkways.core.front.api.ui.PanelClient;
+import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.vanilla.person.PoolSets;
@@ -34,11 +35,19 @@ public final class LooksPage implements Draw {
     private static final String TOTAL = "total";
     private static final String HOLDS = "folkways.pool.looks.holds";
 
-    private final Label counter = Rows.text(Component.empty());
+    private final PoolSets sets = new PoolSets("looks", LooksPage::offered, LooksPage::replace);
+    private Label counter;
     private Set<ResourceLocation> current = Set.of();
 
     @Override
+    public void connect(PanelSession session) {
+        sets.connect(session);
+        session.watch("looks.pool", () -> reading(session.player()));
+    }
+
+    @Override
     public UIElement build(Player player) {
+        counter = Rows.text(Component.empty());
         Tokens.name(counter, "folkways.pool.looks.count");
         Button choose = new Button().setText(Component.translatable("folkways.pool.looks.choose"));
         Tokens.name(choose, "folkways.pool.looks.choose");
@@ -56,13 +65,12 @@ public final class LooksPage implements Draw {
             });
         });
         UIElement page = Rows.page().addChildren(
-            new PoolSets("looks", LooksPage::offered, LooksPage::replace)
+            sets
                 .disabledReason(id -> LookPicker.disabledReason(
                     LookSet.of(player.level().registryAccess(), id).map(LookSet::looks)
                         .or(() -> Optional.ofNullable(MaidLooks.sets().get(id))).orElseGet(List::of)))
                 .build(player), counter, choose);
-        page.addSyncValue(DataBindingBuilder.tagS2C(() -> reading(player))
-            .onSyncReceived(this::fill).build().getSyncValue());
+        PanelClient.watch("looks.pool", this::fill);
         return page;
     }
 

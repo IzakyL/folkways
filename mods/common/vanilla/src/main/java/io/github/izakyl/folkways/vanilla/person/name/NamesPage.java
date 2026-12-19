@@ -1,6 +1,5 @@
 package io.github.izakyl.folkways.vanilla.person.name;
 
-import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
@@ -10,6 +9,8 @@ import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.front.api.Books;
 import io.github.izakyl.folkways.core.front.api.ui.Draw;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
+import io.github.izakyl.folkways.core.front.api.ui.PanelClient;
+import io.github.izakyl.folkways.core.front.api.ui.PanelSession;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.vanilla.person.PoolSets;
@@ -39,23 +40,38 @@ public final class NamesPage implements Draw {
 
     private Part part = Part.GIVEN;
     private int offset;
-    private String typed = "";
     private final List<String> window = new ArrayList<>();
 
     private final List<UIElement> slots = new ArrayList<>();
     private final List<Label> labels = new ArrayList<>();
     private final List<Button> removers = new ArrayList<>();
-    private final Label counter = Rows.name(Component.empty());
+    private final PoolSets sets = new PoolSets("names", NamesPage::offered, NamesPage::replace);
+    private Label counter;
+
+    @Override
+    public void connect(PanelSession session) {
+        sets.connect(session);
+        session.watch("names.pool", () -> reading(session.player()));
+        session.text("names.add", name -> add(session.player(), name));
+        session.text("names.remove", name -> remove(session.player(), name));
+        session.action("names.next", () -> offset += ROW_SLOTS);
+        session.action("names.previous", () -> offset -= ROW_SLOTS);
+        for (Part value : Part.values()) {
+            session.action("names.part." + value.name(), () -> {
+                part = value;
+                offset = 0;
+            });
+        }
+    }
 
     @Override
     public UIElement build(Player player) {
+        counter = Rows.name(Component.empty());
         UIElement table = Rows.table();
         for (int slot = 0; slot < ROW_SLOTS; slot++) {
-            int index = slot;
             Label name = Rows.name(Component.empty());
             Button remove = new Button()
-                .setText(Component.translatable("folkways.action.delete"))
-                .setOnServerClick(event -> remove(player, index));
+                .setText(Component.translatable("folkways.action.delete"));
             remove.layout(layout -> layout.widthAuto().flexShrink(0).height(Rows.ROW_HEIGHT - 2));
             UIElement row = Rows.row().addChildren(name, remove);
             labels.add(name);
@@ -66,18 +82,17 @@ public final class NamesPage implements Draw {
 
         TextField field = new TextField();
         field.layout(layout -> layout.flexGrow(1).flexShrink(1).minWidth(0));
-        field.bind(DataBindingBuilder.stringC2S(text -> typed = text).build());
         field.textFieldStyle(style -> style.placeholder(
             Rows.placeholder(Component.translatable("folkways.pool.names.hint"))));
         Tokens.name(field, "folkways.pool.names.field");
         Button add = named("folkways.pool.names.add", new Button()
             .setText(Component.translatable("folkways.pool.add"))
-            .setOnServerClick(event -> add(player)));
+            .setOnClick(event -> PanelClient.text("names.add", field.getText())));
         add.layout(layout -> layout.flexShrink(0));
 
         ScrollerView scroller = Rows.fills(Rows.box());
         scroller.addScrollViewChild(Rows.page().addChildren(
-            new PoolSets("names", NamesPage::offered, NamesPage::replace).build(player),
+            sets.build(player),
             table));
         UIElement page = Rows.page().addChildren(
             Rows.strip().addChildren(
@@ -90,20 +105,14 @@ public final class NamesPage implements Draw {
             scroller);
         page.layout(layout -> layout.flexGrow(1).flexShrink(1).minHeight(0));
 
-        page.addSyncValue(DataBindingBuilder.tagS2C(() -> reading(player))
-            .onSyncReceived(this::fill)
-            .build()
-            .getSyncValue());
+        PanelClient.watch("names.pool", this::fill);
         return page;
     }
 
     private Button tab(String key, Part shows) {
         Button press = named(key, new Button()
             .setText(Component.translatable(key))
-            .setOnServerClick(event -> {
-                part = shows;
-                offset = 0;
-            }));
+            .setOnClick(event -> PanelClient.send("names.part." + shows.name())));
         press.layout(layout -> layout.flexShrink(0));
         return press;
     }
@@ -111,7 +120,7 @@ public final class NamesPage implements Draw {
     private Button pager(String glyph, int direction) {
         Button press = new Button().setText(Component.literal(glyph));
         press.layout(layout -> layout.flexShrink(0));
-        press.setOnServerClick(event -> offset += direction * ROW_SLOTS);
+        press.setOnClick(event -> PanelClient.send(direction > 0 ? "names.next" : "names.previous"));
         return press;
     }
 
@@ -150,7 +159,7 @@ public final class NamesPage implements Draw {
         return Math.max(0, Math.min(offset, last));
     }
 
-    private void add(Player player) {
+    private void add(Player player, String typed) {
         Optional<Colony> colony = Books.acting(player);
         Optional<ServerLevel> level = Pages.levelOf(player);
         if (colony.isPresent() && level.isPresent()) {
@@ -158,14 +167,14 @@ public final class NamesPage implements Draw {
         }
     }
 
-    private void remove(Player player, int slot) {
-        if (slot < 0 || slot >= window.size()) {
+    private void remove(Player player, String name) {
+        if (!window.contains(name)) {
             return;
         }
         Optional<Colony> colony = Books.acting(player);
         Optional<ServerLevel> level = Pages.levelOf(player);
         if (colony.isPresent() && level.isPresent()) {
-            ColonyNames.remove(colony.get(), level.get().registryAccess(), part, window.get(slot));
+            ColonyNames.remove(colony.get(), level.get().registryAccess(), part, name);
         }
     }
 
@@ -200,6 +209,7 @@ public final class NamesPage implements Draw {
             if (shown) {
                 String name = rows.getString(slot);
                 labels.get(slot).setText(Component.literal(name));
+                removers.get(slot).setOnClick(event -> PanelClient.text("names.remove", name));
                 Tokens.name(removers.get(slot), "folkways.pool.names.remove." + slot);
             } else {
                 Tokens.name(removers.get(slot), Tokens.NONE);
