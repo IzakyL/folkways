@@ -57,6 +57,12 @@ public final class FolkwaysCoreMod implements ModInitializer {
 
     private final Labor labor = new Labor();
 
+    // Both environment entrypoints run after all mods have registered their items.
+    // The shared declaration ledger reads those items and must open exactly once.
+    public static void openDeclarations() {
+        CoreBootstrap.openDeclarations();
+    }
+
     @Override
     public void onInitialize() {
         GameRuntime.install();
@@ -99,7 +105,6 @@ public final class FolkwaysCoreMod implements ModInitializer {
         if (GameRuntime.isLoaded(FtbTeams.MOD_ID)) {
             Teams.install(new FtbTeams());
         }
-        CoreBootstrap.openDeclarations();
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) -> {
             LibraryCommand.registerCommands(dispatcher);
