@@ -19,3 +19,12 @@ hooks.each { original, mapped ->
         rule.replace(java.util.regex.Pattern.quote(original), java.util.regex.Matcher.quoteReplacement(mapped))
     }
 }
+
+if (project.name in ["1.21.11", "26.4.1"]) {
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(/patterns\.getDouble\(pattern\)/, "patterns.getDoubleOr(pattern, 0D)")
+    }
+}
+if (project.name == "26.4.1") {
+    apply from: rootProject.file("fields264.gradle")
+}

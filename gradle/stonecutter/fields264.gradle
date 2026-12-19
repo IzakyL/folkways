@@ -1,0 +1,22 @@
+// RegistryFriendlyByteBuf is created with RegistryAccess for play payloads.
+// The getter now exposes only its HolderGetter.Provider interface.
+def fields = [
+    'ByteBufCodecs.fromCodec(format)': 'ByteBufCodecs.fromCodec(format, () -> NbtAccounter.create(2_097_152L))',
+    '((RegistryFriendlyByteBuf) buffer).registryAccess()': '(RegistryAccess) ((RegistryFriendlyByteBuf) buffer).registries()',
+    'user instanceof ServerPlayer player ? player : null, broken);':
+        'user instanceof ServerPlayer player ? player : null, item -> broken.accept(item.getItem()));',
+    'ServerTickEvents.START_WORLD_TICK': 'ServerTickEvents.START_LEVEL_TICK',
+    'ServerTickEvents.END_WORLD_TICK': 'ServerTickEvents.END_LEVEL_TICK',
+    'ServerChunkEvents.CHUNK_LOAD.register(listener::accept);':
+        'ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> listener.accept(level, chunk));'
+]
+fields.each { original, mapped ->
+    stonecutter.replacements.regex(true) { rule ->
+        rule.replace(java.util.regex.Pattern.quote(original), java.util.regex.Matcher.quoteReplacement(mapped))
+    }
+}
+
+// This port has no JECharacters provider. Keep the default literal matcher.
+stonecutter.replacements.regex(true) { rule ->
+    rule.replace(/if \(OptionalIntegrations\.JECHARACTERS\.enabled\(\)\) \{\s*JechSearch\.install\(GameRuntime\.modVersion\("jecharacters"\)\);\s*\}/, "")
+}

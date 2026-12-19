@@ -1,7 +1,8 @@
 package io.github.izakyl.folkways.core.resident.api;
 
 import io.netty.handler.codec.DecoderException;
-import java.util.ArrayList;
+import io.github.izakyl.folkways.core.base.net.PacketCodec;
+import io.github.izakyl.folkways.core.base.net.PacketFields;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.network.FriendlyByteBuf;
@@ -23,6 +24,8 @@ public record Doing(ResourceLocation what, Optional<ResourceLocation> toward, Op
     public record Wares(List<Ware> used, List<Ware> made) {
         public static final Wares NONE = new Wares(List.of(), List.of());
         public static final int MOST = 6;
+        private static final PacketCodec<FriendlyByteBuf, List<Ware>> ITEMS =
+            PacketCodec.of(Ware::encode, Ware::decode).apply(PacketFields.list(MOST));
 
         public Wares {
             used = List.copyOf(used.size() > MOST ? used.subList(0, MOST) : used);
@@ -30,13 +33,12 @@ public record Doing(ResourceLocation what, Optional<ResourceLocation> toward, Op
         }
 
         private void encode(FriendlyByteBuf buffer) {
-            buffer.writeCollection(used, Ware::encode);
-            buffer.writeCollection(made, Ware::encode);
+            ITEMS.encode(buffer, used);
+            ITEMS.encode(buffer, made);
         }
 
         private static Wares decode(FriendlyByteBuf buffer) {
-            List<Ware> used = buffer.readCollection(ArrayList::new, Ware::decode);
-            return new Wares(used, buffer.readCollection(ArrayList::new, Ware::decode));
+            return new Wares(ITEMS.decode(buffer), ITEMS.decode(buffer));
         }
     }
 

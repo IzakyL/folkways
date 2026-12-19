@@ -1,6 +1,5 @@
 package io.github.izakyl.folkways.core.item.api;
 
-import java.util.Arrays;
 import java.util.Optional;
 import net.minecraft.world.item.crafting.Ingredient;
 
@@ -13,7 +12,7 @@ final class NativeIngredients {
         if (ingredient.isEmpty() || ingredient.requiresTesting()) {
             return Optional.empty();
         }
-        return IngredientSpecs.union(Arrays.stream(ingredient.getItems())
+        return IngredientSpecs.union(java.util.Arrays.stream(ingredient.getItems())
             .filter(stack -> !stack.isEmpty())
             .map(stack -> ItemSpec.of(stack.getItem()))
             .distinct()
