@@ -104,6 +104,9 @@ export async function waitForModelsOnClient(client: MinecraftClient, packPath: s
   if (!arrived) {
     throw new Error(`model resources did not sync to the client within ${timeoutMs}ms: ${packPath}`);
   }
+  // The model file is written before the render thread applies the pack. Consume pending server
+  // marks with the reload budget before the SDK probe can trigger its five-second auto-settle.
+  await client.settle({ barrier: false, requireNoScreen: false, timeoutMs });
   await waitForResourceReload(client);
   // settle throws (MinecraftTimeoutError) when the client does not catch up in time.
   const settled = await client.settle({ timeoutMs: 60_000 });

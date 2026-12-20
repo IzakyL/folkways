@@ -289,7 +289,7 @@ async function waitForLiveModel(pair: E2EPair, evidence: Evidence, identity: str
 
 async function cancelAndRejoin(pair: E2EPair, evidence: Evidence, oldIdentity: string, held: Guard,
     baseline: PairingRecord[], baselineServer: PairingRecord[]) {
-  await pair.client.run(DISCONNECT);
+  const address = await pair.client.run(DISCONNECT);
   let cleared = false;
   for (let attempt = 0; attempt < 100; attempt++) {
     // Minecraft disconnect discards queued game-thread tasks. Keep immutable observations
@@ -303,6 +303,9 @@ async function cancelAndRejoin(pair: E2EPair, evidence: Evidence, oldIdentity: s
   }
   expect(cleared, "logging out must discard the actual queued old-connection packets").toBe(true);
   expect((await pair.client.run(GUARD)).dropped).toBeGreaterThanOrEqual(held.dropped + held.queued);
+  // Auto-connect waits for the loading overlay to close. This scenario deliberately keeps it
+  // open until the new connection has received a real animation pairing request.
+  await pair.client.run(REJOIN, { address });
   let newOrigin = "";
   for (let attempt = 0; attempt < 150; attempt++) {
     const guard = await pair.client.run(GUARD);
@@ -320,7 +323,6 @@ async function cancelAndRejoin(pair: E2EPair, evidence: Evidence, oldIdentity: s
   expect(stillHeld.entered && !stillHeld.released).toBe(true);
   expect((await pair.client.run(GUARD)).reloading, "the process-wide future stays tracked after logout").toBe(true);
   await pair.client.run(WORKER_GATE, { action: "release" });
-  // Blockwright's configured auto-connect makes another genuine login in this same JVM.
   const deadline = Date.now() + 60_000;
   let rejoined: Awaited<ReturnType<typeof pairing>> | undefined;
   while (Date.now() < deadline) {
@@ -378,10 +380,27 @@ if(action.equals("start")){
 }else if(action.equals("release")&&gate!=null)gate.complete(null);
 return Map.of("entered",entered,"released",gate!=null&&gate.isDone(),"reloadDone",actualReload!=null&&actualReload.isDone(),"error",error);` }) });
 const WORKER_GATE = { ...PREPARATION_GATE, thread: "worker" as const };
-const DISCONNECT = defineTask<void, boolean>({ name: "folkways.epicfight.geo.actual-network-disconnect", side: "client", settle: false,
+const DISCONNECT = defineTask<void, string>({ name: "folkways.epicfight.geo.actual-network-disconnect", side: "client", settle: false,
   source: javaTask({ imports: ["net.minecraft.client.Minecraft", "net.minecraft.network.chat.Component"], body: `
 var connection=Minecraft.getInstance().getConnection();if(connection==null)throw new IllegalStateException("a real connected client is required");
-connection.getConnection().disconnect(Component.literal("Folkways real reload cancellation test"));return true;` }) });
+var address = connection.getServerData().ip;
+connection.getConnection().disconnect(Component.literal("Folkways real reload cancellation test"));
+return address;` }) });
+
+const REJOIN = defineTask<{ address: string }, boolean>({
+  name: "folkways.epicfight.geo.rejoin-during-reload", side: "client", settle: false,
+  source: javaTask({
+    imports: ["net.minecraft.client.Minecraft", "net.minecraft.client.gui.screens.ConnectScreen",
+      "net.minecraft.client.multiplayer.ServerData", "net.minecraft.client.multiplayer.resolver.ServerAddress"],
+    body: `
+var mc = Minecraft.getInstance();
+var address = Args.of(ctx).string("address");
+var server = new ServerData("Blockwright", address, ServerData.Type.OTHER);
+server.setResourcePackStatus(ServerData.ServerPackStatus.DISABLED);
+ConnectScreen.startConnecting(mc.screen, mc, ServerAddress.parseString(address), server, false, null);
+return true;`,
+  }),
+});
 
 const ARMOR = ["minecraft:iron_helmet", "minecraft:iron_chestplate", "minecraft:iron_leggings", "minecraft:iron_boots"];
 function assertGeo(draw: Draw) {
