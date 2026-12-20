@@ -381,7 +381,12 @@ test("the airship raids a When Dungeons Arise village, every order given from th
     await selectHull();
     const beforeHold = await helm();
     await press("folkways.card.button.hold");
-    expect(await awaitOrder("launch", "hold", beforeHold.orderTick, false)).toBe(true);
+    if (!await awaitOrder("launch", "hold", beforeHold.orderTick, false)) {
+      // The first click can miss while the hull card settles. Retry only an unanswered order.
+      await selectHull();
+      await press("folkways.card.button.hold");
+      expect(await awaitOrder("launch", "hold", beforeHold.orderTick, false)).toBe(true);
+    }
     let warm = await helm();
     for (let i = 0; i < 90 && warm.operating && Number(warm.liftRatio) < .97; i++) {
       await advance(20);
@@ -487,7 +492,21 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       await view({ focus: { x: at.x, y: at.y + DECK.y, z: at.z + 6 }, distance: 62, yaw: YAW, pitch: 56 });
       await advance(20);
       await closeMenus();
-      // The client learns the riders once the player has stood aboard a moment; pick until the card offers Launch.
+      const standOnPlain = async () => {
+        for (let i = 0; i < 5; i++) {
+          run.note("stand", await server.run(STAND, { player, x: STAND_AT.x, y: await ground([STAND_AT.x, STAND_AT.z]),
+            z: STAND_AT.z }));
+          await advance(10);
+          if (String((await server.run(REALMS, { player, colony: colony_id })).player).startsWith("Dimension")) break;
+        }
+      };
+      // A loaded pod can already be tracked in the overworld while the commander is still seated aboard.
+      // Put the commander in the riders' realm before filming the selection.
+      const realms = await server.run(REALMS, { player, colony: colony_id });
+      if (String(realms.player).startsWith("Frame") && Array.isArray(realms.squad)
+          && realms.squad.length === squadIds.length && realms.squad.every(rider => rider.startsWith("Dimension"))) {
+        await standOnPlain();
+      }
       let ready = false;
       for (let i = 0; i < 20 && !ready; i++) {
         if (i % 2) await client.run(PICK, { residents: squad.riders });
@@ -521,12 +540,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       run.note("landed", await people_());
       // The view orders only units in the commander's own realm: aboard, the riders; on the ground, the squad. The
       // commander's body steps down to the plain north-west of the village, out of the picture, to command it there.
-      for (let i = 0; i < 5; i++) {
-        run.note("stand", await server.run(STAND, { player, x: STAND_AT.x, y: await ground([STAND_AT.x, STAND_AT.z]),
-          z: STAND_AT.z }));
-        await advance(10);
-        if (String((await server.run(REALMS, { player, colony: colony_id })).player).startsWith("Dimension")) break;
-      }
+      await standOnPlain();
       run.note("grounded", await server.run(REALMS, { player, colony: colony_id }));
     }
 
