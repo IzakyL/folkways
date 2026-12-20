@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, media, tick } from "@izakyl/blockwright-minecraft";
-import { clickElement, panelElements, selectElement, waitForElement } from "../ldlib2";
+import { clickElement, hoverElement, panelElements, selectElement, waitForElement } from "../ldlib2";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { foundBookColony, layFloor, openRtsTool, pickBuildMode } from "../shared/combat/overhead";
 import { PREPARE_RESIDENTS, PROJECT, PROJECT_POINT, type Vec } from "../shared/combat/rts-fixtures";
@@ -64,11 +64,11 @@ test("RTS facility card opens and closes a gate with both camera layouts; buildi
         const gateState = await server.run(READ_GATE, gate);
         return {
           lever: gateState.lever, door: gateState.door, night: gateState.night,
-          completed: elements.some(element => element.text === `Last: ${routine} · done`),
+          completed: gateState.completed,
           disabled: selectElement(elements, open ? OPEN : CLOSE)?.active === false,
         };
       }, { timeout: 45_000 }).toEqual({
-        lever: open, door: open, night: open, completed: true, disabled: true,
+        lever: open, door: open, night: open, completed: routine, disabled: true,
       });
     }
 
@@ -79,6 +79,15 @@ test("RTS facility card opens and closes a gate with both camera layouts; buildi
     }).toBe(false);
     expect(selectElement(await card(), OPEN)?.active).toBe(true);
     // The control card holds the gate's commands alone, keyed from the first slot; its settings are building's.
+    const elements = await card();
+    const rows = [OPEN, CLOSE, NIGHT, TARGET].map(selector => selectElement(elements, selector)!);
+    for (const [i, row] of rows.entries()) {
+      expect(row.x).toBe(rows[0].x);
+      expect(row.width).toBe(rows[0].width);
+      expect(row.height).toBeLessThan(20);
+      expect(row.width).toBeGreaterThan(row.height * 2);
+      if (i > 0) expect(row.y).toBeGreaterThanOrEqual(rows[i - 1].y + rows[i - 1].height);
+    }
     expect(await client.run(READ_HOTKEYS)).toEqual(["R", "T", "Y", "U"]);
     expect(selectElement(await card(), { id: FACILITY + "choice.shell" }), "its settings are not on it").toBeUndefined();
     await input.key(client, { keyCode: 82 });
@@ -113,9 +122,9 @@ test("RTS facility card opens and closes a gate with both camera layouts; buildi
       await expect.poll(async () => {
         await tick.sprint(server, 15);
         await frames(client, 3);
-        const { lever, door } = await server.run(READ_GATE, gate);
-        return { lever, door, done: (await card()).some(element => element.text === "Last: Pick gate target · done") };
-      }, { timeout: 45_000 }).toEqual({ lever: open, door: open, done: true });
+        const { lever, door, completed } = await server.run(READ_GATE, gate);
+        return { lever, door, completed };
+      }, { timeout: 45_000 }).toEqual({ lever: open, door: open, completed: "pick" });
     }
     await waitForTargetRun(true);
     await input.click(client, await worldPoint(-3), { button: "right" });
@@ -132,17 +141,22 @@ test("RTS facility card opens and closes a gate with both camera layouts; buildi
       return server.run(READ_CREW, gate);
     };
     expect(await crew()).toEqual({ posts: 1, staffed: 0, releaseIdle: false });
-    await clickElement(client, { id: CREW + ".board" });
+    const crewCommand = async (command: string) => {
+      await hoverElement(client, { id: CREW });
+      const row = { id: CREW + "." + command };
+      await waitForElement(client, row);
+      await clickElement(client, row);
+      await waitForElement(client, row, { state: "absent" });
+    };
+    await crewCommand("board");
     await expect.poll(async () => (await crew()).staffed, { timeout: 60_000 }).toBe(1);
+    await hoverElement(client, { id: CREW });
     await expect.poll(async () => selectElement(await card(), { id: CREW + ".disembark" })?.active).toBe(true);
-    // Park the pointer off the window so no tooltip covers the crew group.
-    await input.move(client, { x: 4, y: 120 });
     await frames(client, 5);
     await media.screenshot(client, { path: testInfo.outputPath("shots", "facility-crew-group.png") });
-    await clickElement(client, { id: CREW + ".disembark" });
+    await crewCommand("disembark");
     await expect.poll(async () => (await crew()).staffed, { timeout: 30_000 }).toBe(0);
-    // The toggle's box is its first child; its words beside it do not switch it.
-    await clickElement(client, { within: CREW + ".release_idle", path: [0] });
+    await crewCommand("release_idle");
     await expect.poll(async () => (await crew()).releaseIdle).toBe(true);
 
     // Building, the gate clicked stands its settings beside it instead.
@@ -178,7 +192,9 @@ test("RTS facility card opens and closes a gate with both camera layouts; buildi
   }
 });
 
-const READ_GATE = defineTask<Vec & { colony: string }, { lever: boolean; door: boolean; night: boolean; shell: string; charges: number }>({
+const READ_GATE = defineTask<Vec & { colony: string }, {
+  lever: boolean; door: boolean; night: boolean; shell: string; charges: number; completed: string;
+}>({
   name: "folkways.rts-facility-card.read-gate", side: "server",
   source: javaTask({ imports: SERVER_IMPORTS, body: GATE_SCENE + `
 var view = facilities.read(name).orElseThrow();
@@ -186,6 +202,7 @@ var parameters = (Map<?, ?>) view.data().get("parameters");
 return Map.of("shell", parameters.get("shell"), "charges", parameters.get("charges"),
   "lever", level.getBlockState(lever).getValue(LeverBlock.POWERED),
   "door", level.getBlockState(door).getValue(DoorBlock.OPEN),
+  "completed", view.recent().filter(result -> result.ending().equals("done")).map(result -> result.routine()).orElse(""),
   "night", view.triggers().get("night"));
 ` }),
 });

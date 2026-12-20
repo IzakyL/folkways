@@ -1,6 +1,6 @@
 import { expect, test, type TestInfo } from "@playwright/test";
 import { defineTask, input, javaTask, media, tick } from "@izakyl/blockwright-minecraft";
-import { waitForElement } from "../ldlib2";
+import { isHittable, panelElements, waitForElement } from "../ldlib2";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { foundBookColony, layFloor, openRtsTool } from "../shared/combat/overhead";
 import { FREE, HOUSED, MARKS, MENUS, SET_UP, type Mark, type Menu } from "../shared/combat/readings";
@@ -76,11 +76,17 @@ test("overhead marks open menus that stay, close those a new one would cover, an
     await frames(client, 5);
     await shoot(client, testInfo, "mark-hover");
 
-    // A click opens its menu beside the mark: its words and its controls.
+    // Only the title and gear command occupy rows. The readings belong to the title hover.
     await input.click(client, { x: port.x, y: port.y }, { button: "left" });
     await expect.poll(open).toEqual(["Port"]);
-    await waitForElement(client, { id: "folkways.card.choice.gear.low" });
+    await waitForElement(client, { id: "folkways.card.choice.gear.open" });
+    const elements = await panelElements(client);
+    const visible = elements.filter(element => isHittable(element, elements));
+    expect(visible.some(element => element.text === "Port")).toBe(true);
+    expect(visible.some(element => element.id === "folkways.window.close.folkways_menu")).toBe(false);
+    expect(visible.some(element => element.text === "Idle" || element.text?.startsWith("Running:"))).toBe(false);
     const portMenu = (await menus()).find(menu => menu.title === "Port")!;
+    expect(portMenu.bottom - portMenu.top).toBeLessThan(50);
     expect(Math.hypot(Math.max(portMenu.left - port.x, 0, port.x - portMenu.right),
       Math.max(portMenu.top - port.y, 0, port.y - portMenu.bottom)),
       "the menu stands by its mark").toBeLessThan(24);

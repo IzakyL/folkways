@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { input, tick } from "@izakyl/blockwright-minecraft";
-import { waitForElement } from "../ldlib2";
+import { hoverElement, waitForElement } from "../ldlib2";
 import { QUIET_TOASTS } from "../shared/capture/ponder";
 import { box, detail, picture } from "../shared/capture/pixels";
 import { VisualRun } from "../shared/capture/visual-kit";
@@ -113,8 +113,21 @@ test("view from above: control marks by distance, in a crowd, with menus and at 
       await waitForMarks(levers);
       const open = async () => (await client.run(MENUS, {})).filter(menu => menu.displayed);
       await input.click(client, point(await markOf("Port")), { button: "left" });
-      await waitForElement(client, { id: "folkways.card.choice.gear.low" });
+      const gear = { id: "folkways.card.choice.gear.open" };
+      await waitForElement(client, gear);
       await shoot("menu-one", "Port's menu stands by its mark", 16);
+      await hoverElement(client, { text: "Port" });
+      await frames(client, 12);
+      await run.shot(client, "menu-status", { subject: "The title reveals the switch reading and idle state",
+        worldState: { menus: await open() }, hard: true });
+      await hoverElement(client, gear);
+      const high = { id: "folkways.card.choice.gear.high" };
+      await waitForElement(client, high);
+      await hoverElement(client, high);
+      await run.shot(client, "menu-choices", { subject: "The gear submenu stays open as the pointer moves onto High",
+        worldState: { menus: await open() }, hard: true });
+      await input.key(client, { keyCode: 256 });
+      await waitForElement(client, high, { state: "absent" });
       await input.click(client, point(await markOf("Starboard")), { button: "left" });
       await expect.poll(async () => (await open()).map(menu => menu.title)).toEqual(["Port", "Starboard"]);
       const pairShot = await shoot("menu-two", "Port and Starboard keep separate menus", 16);
@@ -133,8 +146,8 @@ test("view from above: control marks by distance, in a crowd, with menus and at 
       expect(detail(marked.image, area(edge)), "the edge marker is drawn").toBeGreaterThan(6);
       await input.click(client, point(edge), { button: "left" });
       await expect.poll(open, { message: "the edge marker brings the camera back" }).toHaveLength(2);
-      run.expectTaken(["marks-100", "marks-50", "marks-16", "marks-hover", "marks-crowd", "menu-one", "menu-two",
-        "marks-edge"]);
+      run.expectTaken(["marks-100", "marks-50", "marks-16", "marks-hover", "marks-crowd", "menu-one", "menu-status",
+        "menu-choices", "menu-two", "marks-edge"]);
     } catch (error) {
       pair?.failing(error);
       throw error;

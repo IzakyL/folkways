@@ -197,6 +197,17 @@ public final class Window implements Pane {
         body.layout(layout -> layout.gapAll(compact ? 2 : 5));
     }
 
+    /** A control menu closes from its world marker or Escape. Use the caption's end for its status. */
+    public void menuTitle(UIElement status) {
+        compactTitle(true);
+        titleBar.removeChild(closeButton);
+        titleBar.addChildren(status);
+    }
+
+    public void titleTooltip(List<Component> lines) {
+        caption.style(style -> style.tooltips(lines.toArray(Component[]::new)));
+    }
+
     /** Style class of a window's frame, the dark see-through plate the world's own cards stand on. */
     public static final String PLATE = "folkways_plate";
 

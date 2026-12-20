@@ -4,7 +4,7 @@ import {
   type MinecraftClient, type MinecraftServer,
 } from "@izakyl/blockwright-minecraft";
 import { movementFailures } from "../shared/combat/command-results";
-import { clickElement } from "../ldlib2";
+import { clickElement, waitForElement } from "../ldlib2";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { frames } from "../shared/harness/bw-helpers";
 import { BUDGET } from "../shared/harness/budgets";
@@ -115,6 +115,15 @@ test("RTS real pointer and keyboard inputs select, bind, queue, stop, suspend an
       expect(same(authoritative.selection, residents)).toBe(true);
       expect(authoritative.command).toBe("");
     }
+
+    // Commands occupy separate rows, with room to click the name as well as its icon.
+    const moveRow = (await waitForElement(client, { id: "folkways.rts.unit.move" }))!;
+    const attackRow = (await waitForElement(client, { id: "folkways.rts.unit.attack" }))!;
+    expect(moveRow.x).toBe(attackRow.x);
+    expect(moveRow.width).toBe(attackRow.width);
+    expect(moveRow.height).toBeLessThan(20);
+    expect(moveRow.width).toBeGreaterThan(moveRow.height * 2);
+    expect(Math.abs(moveRow.y - attackRow.y)).toBeGreaterThanOrEqual(moveRow.height);
 
     const setDefault = async (attack: boolean) => {
       expect((await client.run(READ_CLIENT)).selected.length).toBeGreaterThan(0);

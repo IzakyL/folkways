@@ -8,13 +8,10 @@ import io.github.izakyl.folkways.core.card.net.CardStatus;
 import io.github.izakyl.folkways.core.command.combat.net.ClientUnits;
 import io.github.izakyl.folkways.core.command.combat.net.UnitSnapshot;
 import io.github.izakyl.folkways.core.card.client.CommandButton;
-import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.front.client.ControlMenus;
 import io.github.izakyl.folkways.core.front.client.Overhead;
 import io.github.izakyl.folkways.core.front.ui.screen.Window;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Toggle;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -29,8 +26,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * A facility's card in its menu from above: the controls of its control side, drawn small, one to a line, with the
  * command view's hotkeys on its commands and targets picked in the world. What that side tells stands over them, as
- * the facility's mark tells it. A facility served by posts has the vehicle card's framed crew
- * group under it: call the crew, let it go, and let it go on its own when idle.
+ * the facility's mark tells it. A facility served by posts opens its crew commands
+ * beside the staffing count.
  */
 final class FacilityCard implements UnitWindow.Panel, CardView.Host {
     static final ItemStack ICON = new ItemStack(Items.LEVER);
@@ -39,16 +36,11 @@ final class FacilityCard implements UnitWindow.Panel, CardView.Host {
     static final float TITLE_AND_FRAME = 22 + 22;
     private static final float WAITING = 12 + 5 + 12;
     static final String CREW = "folkways.rts.facility.crew";
-    // Wide enough for the release setting inside the framed crew group.
-    private static final float CREW_WIDTH = 130;
 
     private final UnitWindow owner;
     private UnitSnapshot.Unit unit;
     private CardView view;
-    private UIElement crew;
-    private Label staffed;
-    private CommandButton leave;
-    private Toggle release;
+    private CommandButton crew;
 
     FacilityCard(UnitWindow owner, List<UnitSnapshot.Unit> facilities) {
         this.owner = owner;
@@ -71,12 +63,6 @@ final class FacilityCard implements UnitWindow.Panel, CardView.Host {
         // The window also refreshes on camera mode changes, which change the keys with the same status.
         view = view.redraw(ClientUnits.facilityStatus(unit.id()).orElseGet(this::known));
         attachCrew();
-        if (crew != null) {
-            UnitSnapshot.FacilityUnit facility = unit.facility().orElseThrow();
-            staffed.setText(staffedText(facility));
-            leave.setActive(facility.staffed() > 0);
-            release.setOn(unit.releaseWhenIdle(), false);
-        }
         return true;
     }
 
@@ -99,59 +85,44 @@ final class FacilityCard implements UnitWindow.Panel, CardView.Host {
         return unit != null ? unit.name() : Component.translatable(UnitPanel.KEY + "selected", 0);
     }
 
+    CardView.Activity activity() {
+        return view.activity();
+    }
+
     @Override
     public UIElement commands() {
         return view == null ? CardView.waiting(Component.translatable("folkways.rts.facility.waiting")) : view.body();
     }
 
-    /** The crew group closes the card's page, so it scrolls with the card; a redraw refills the page without it. */
+    /** Keep the staffing count visible while the orders and idle setting share a side menu. */
     private void attachCrew() {
         if (view == null || posts(unit) == 0) {
             return;
         }
-        if (crew == null) {
-            crew();
-        }
-        if (crew.getParent() != null) {
-            crew.getParent().removeChild(crew);
-        }
+        UnitSnapshot.FacilityUnit facility = unit.facility().orElseThrow();
+        UUID id = unit.id();
+        crew = new CommandButton(new ItemStack(Items.MINECART)).press().menuRow(staffedText(facility)).submenu();
+        Tokens.name(crew, CREW);
+        CommandButton board = button("board", Items.MINECART, () -> owner.track(ClientUnits.board(id, List.of()), id));
+        CommandButton leave = button("disembark", Items.OAK_DOOR, () -> owner.track(ClientUnits.leave(id, -1), id));
+        leave.setActive(facility.staffed() > 0);
+        CommandButton release = button("release_idle", Items.CLOCK,
+            () -> owner.track(ClientUnits.releaseWhenIdle(id, !unit.releaseWhenIdle()), id)).lamp(unit.releaseWhenIdle());
+        ControlMenus.choices(id, crew, List.of(board, leave, release));
         view.card().addChildren(crew);
     }
 
-    private UIElement crew() {
-        UnitSnapshot.FacilityUnit facility = unit.facility().orElseThrow();
-        UUID id = unit.id();
-        crew = CrewGroup.frame(CREW);
-        UIElement row = CrewGroup.row();
-        CommandButton board = button("board", net.minecraft.world.item.Items.MINECART);
-        board.setOnClick(event -> {
-            if (event.button == 0) {
-                owner.track(ClientUnits.board(id, List.of()), id);
-            }
-        });
-        leave = button("disembark", net.minecraft.world.item.Items.OAK_DOOR);
-        leave.setActive(facility.staffed() > 0);
-        leave.setOnClick(event -> {
-            if (event.button == 0 && leave.isActive()) {
-                owner.track(ClientUnits.leave(id, -1), id);
-            }
-        });
-        staffed = Rows.note(staffedText(facility));
-        Tokens.name(staffed, CREW + ".staffed");
-        row.addChildren(board, leave, staffed);
-        release = CrewGroup.releaseIdle(CREW + ".release_idle", Component.translatable(CREW + ".release_idle"),
-            Component.translatable(CREW + ".release_idle.tip"), unit.releaseWhenIdle(),
-            on -> owner.track(ClientUnits.releaseWhenIdle(id, on), id));
-        crew.addChildren(row, release);
-        return crew;
-    }
-
-    /** The vehicle card's crew command, with the facility's own words for what it does. */
-    private static CommandButton button(String name, net.minecraft.world.item.Item icon) {
-        CommandButton press = new CommandButton(new ItemStack(icon));
+    private static CommandButton button(String name, net.minecraft.world.item.Item icon, Runnable action) {
         String key = CREW + "." + name;
+        CommandButton press = new CommandButton(new ItemStack(icon)).press().menuRow(Component.translatable(key));
         Tokens.name(press, key);
-        press.style(style -> style.tooltips(Component.translatable(key), Component.translatable(key + ".tip")));
+        press.style(style -> style.tooltips(Component.translatable(key + ".tip")));
+        press.setOnClick(event -> {
+            if (event.button == 0 && press.isActive()) {
+                ControlMenus.closeChoices();
+                action.run();
+            }
+        });
         return press;
     }
 
@@ -165,16 +136,7 @@ final class FacilityCard implements UnitWindow.Panel, CardView.Host {
 
     @Override
     public float preferredHeight() {
-        // Until the page is laid out with the crew group in it, make room for the group; once laid, make room for
-        // whatever of the group still hangs below the page, so the card never scrolls to show it.
-        float crewHeight = 0;
-        if (crew != null && crew.getSizeHeight() <= 0) {
-            crewHeight = 5 + CrewGroup.ROW + CrewGroup.TOGGLE;
-        } else if (crew != null && view != null) {
-            UIElement page = view.card();
-            crewHeight = Math.max(0, crew.getPositionY() + crew.getSizeHeight() + 3
-                - page.getPositionY() - page.getSizeHeight());
-        }
+        float crewHeight = crew == null ? 0 : CommandButton.ROW_HEIGHT + 1;
         return (view == null ? WAITING : view.height()) + crewHeight + TITLE_AND_FRAME;
     }
 
@@ -193,16 +155,16 @@ final class FacilityCard implements UnitWindow.Panel, CardView.Host {
                 bottom = Math.max(bottom, child.getPositionY() + child.getSizeHeight() - page.getPositionY());
             }
         }
-        return bottom > 0 ? bottom + 8 : 0;
+        // Include the scroll container's insets so one command never needs a scrollbar.
+        return bottom > 0 ? bottom + 5 : 0;
     }
 
     @Override
     public float preferredWidth() {
         float width = view == null ? 130 : view.width();
-        if (posts(unit) > 0) {
-            width = Math.max(width, CREW_WIDTH);
+        if (crew != null) {
+            width = Math.max(width, crew.width());
         }
-        // A single icon is often narrower than the name distinguishing adjacent facilities.
         return Math.max(width, Window.compactTitleWidth(title())) + FRAME_WIDTH;
     }
 

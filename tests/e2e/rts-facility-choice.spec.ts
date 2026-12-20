@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, media, tick } from "@izakyl/blockwright-minecraft";
-import { clickElement, panelElements, selectElement, waitForElement } from "../ldlib2";
+import { clickElement, hoverElement, panelElements, selectElement, waitForElement } from "../ldlib2";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { foundBookColony, layFloor, openRtsTool, pickBuildMode, pickRtsTool } from "../shared/combat/overhead";
 import { PREPARE_RESIDENTS, PROJECT, type Vec } from "../shared/combat/rts-fixtures";
@@ -91,7 +91,7 @@ test("RTS facility card choices save a parameter and run a routine with the chos
       await input.click(client, await reading(offset, title), { button: "left" });
       await expect.poll(async () => (await card()).some(element => element.text === title)).toBe(false);
     }
-    await expect.poll(() => chosen("gear", "low", "Low")).toBe(true);
+    await waitForElement(client, opener("gear"));
     expect(selectElement(await card(), { id: FACILITY + "choice.shell" }), "the shell is a build setting").toBeUndefined();
 
     // The build side shows the saved shell setting; the dock may present it as a picker instead of segments.
@@ -115,14 +115,34 @@ test("RTS facility card choices save a parameter and run a routine with the chos
     await pickRtsTool(client);
     await frames(client, 5);
     await pickFacility();
-    await expect.poll(() => chosen("gear", "low", "Low")).toBe(true);
-    await choose("gear", "high", "High");
+    // Hover opens the choices beside the row. Escape dismisses just that submenu.
+    const gear = opener("gear");
+    const high = chip("gear", "high");
+    await waitForElement(client, gear);
+    expect(selectElement(await card(), high)).toBeUndefined();
+    await hoverElement(client, gear);
+    const option = (await waitForElement(client, high))!;
+    const choices = await card();
+    const row = selectElement(choices, gear)!;
+    expect(selectElement(choices, chip("gear", "low"))?.classes).toContain("folkways_chosen");
+    expect(option.classes ?? []).not.toContain("folkways_chosen");
+    expect(option.x >= row.x + row.width || option.x + option.width <= row.x,
+      "the options stand beside the gear row").toBe(true);
+    await input.key(client, { keyCode: 256 });
+    await waitForElement(client, high, { state: "absent" });
+    await waitForElement(client, gear);
+    expect((await server.run(READ_GEARBOX, site)).gear).toBe("low");
+
+    // Choosing the option takes effect immediately, without a confirmation dialog.
+    await clickElement(client, gear);
+    await clickElement(client, high);
+    await waitForElement(client, high, { state: "absent" });
     await expect.poll(async () => {
       await tick.sprint(server, 15);
       await frames(client, 3);
-      const { gear, lever } = await server.run(READ_GEARBOX, site);
-      return { gear, lever, done: (await card()).some(element => element.text === "Last: shift · done") };
-    }, { timeout: 45_000 }).toEqual({ gear: "high", lever: true, done: true });
+      const { gear, lever, completed } = await server.run(READ_GEARBOX, site);
+      return { gear, lever, completed };
+    }, { timeout: 45_000 }).toEqual({ gear: "high", lever: true, completed: "shift" });
 
     // Returning to the build side, the shell choice is disabled while the lever is on.
     await pickBuildMode(client);
@@ -239,12 +259,13 @@ return true;`,
   }),
 });
 
-const READ_GEARBOX = defineTask<Vec & { colony: string }, { shell: string; gear: string; lever: boolean }>({
+const READ_GEARBOX = defineTask<Vec & { colony: string }, { shell: string; gear: string; lever: boolean; completed: string }>({
   name: "folkways.rts-facility-choice.read", side: "server",
   source: javaTask({ imports: SERVER_IMPORTS, body: SCENE + `
 var view = facilities.read(name).orElseThrow();
 var parameters = (Map<?, ?>) view.data().get("parameters");
 return Map.of("shell", parameters.get("shell"), "gear", parameters.get("gear"),
+  "completed", view.recent().filter(result -> result.ending().equals("done")).map(result -> result.routine()).orElse(""),
   "lever", level.getBlockState(lever).getValue(LeverBlock.POWERED));
 ` }),
 });

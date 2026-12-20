@@ -112,8 +112,11 @@ Core.
    (or the selected subject), and continue scrolling out into the zoom bar's **Tabletop** and **Map** views.
    Middle-drag pans the view and Alt-middle-drag orbits the focus in 3D.
    In **Control**, hover over a facility marker to see a summary. Click the marker or the facility to open a menu
-   with details and controls. You can keep several menus open. If a new menu would cover another, the older one
-   closes automatically. Click × or the marker again to close a menu, or press Esc to close the most recent one.
+   with details and controls. Hover over or click a row marked › to open its submenu. Click an option to apply it
+   immediately, or press Esc to dismiss just the submenu. Hover over the menu title or its status light to see
+   switch readings and the current or most recent action.
+   You can keep several menus open. If a new menu would cover another, the older one
+   closes automatically. Click the marker again to close a menu, or press Esc to close the most recent one.
    Edge markers point to off-screen facilities with warnings or open menus. Opening a menu also shows the
    facility's position markers. When a control asks for a position, pick it directly in the world.
 

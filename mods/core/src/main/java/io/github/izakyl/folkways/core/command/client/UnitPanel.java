@@ -8,7 +8,6 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.ScrollerView;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
-import dev.vfyjxf.taffy.style.FlexWrap;
 import io.github.izakyl.folkways.core.combat.api.VehicleProfile;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.combat.api.WeaponRules;
@@ -16,6 +15,7 @@ import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Picker;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
+import io.github.izakyl.folkways.core.front.ui.screen.Window;
 import io.github.izakyl.folkways.core.command.combat.group.UnitGroups;
 import io.github.izakyl.folkways.core.command.combat.net.ClientUnits;
 import io.github.izakyl.folkways.core.command.combat.net.UnitSnapshot;
@@ -36,7 +36,7 @@ import net.minecraft.world.item.Items;
 
 /**
  * The rows of the selection's windows. The command card has a movement group fitted to the selection's airframes
- * (and, for aircraft, the altitude band), then a framed crew group (board, disembark, unload squads, profile, release when idle);
+ * (and, for aircraft, the altitude band), then a crew group (board, disembark, unload squads, profile, release when idle);
  * health and energy are drawn in the world. The details window holds what is set once and rarely read: seats, weapon rules, stock and members.
  */
 final class UnitPanel implements UnitWindow.Panel {
@@ -49,11 +49,10 @@ final class UnitPanel implements UnitWindow.Panel {
     private static final float TITLE_AND_FRAME = 22 + 22;
     private static final int FACES = 8;
     private static final float FACE = 18;
-    private static final int GAP = 2;
-    // Wide enough for the release setting inside the framed crew group.
-    private static final float MIN_WIDTH = 164;
+    private static final float MIN_WIDTH = 120;
+    private static final float CREW_WIDTH = 130;
     // The window's frame and the scroll view's padding around the card's rows.
-    private static final float FRAME_WIDTH = 34;
+    private static final float FRAME_WIDTH = 16;
     private static final Map<Vehicles.Action, net.minecraft.world.item.Item> ICONS = Map.of(
         Vehicles.Action.LAND, Items.FEATHER, Vehicles.Action.LOITER, Items.COMPASS,
         Vehicles.Action.DECOY, Items.FIREWORK_STAR, Vehicles.Action.SPRINT, Items.SUGAR);
@@ -67,7 +66,8 @@ final class UnitPanel implements UnitWindow.Panel {
     private final List<UnitSnapshot.Resident> residents;
     private ScrollerView scroller;
     private float height;
-    private int buttons;
+    private float chrome = TITLE_AND_FRAME;
+    private float widest;
     private final Map<String, Runnable> actions = new java.util.HashMap<>();
 
     UnitPanel(UnitWindow owner, Optional<UnitSnapshot.Unit> focus, List<UnitSnapshot.Unit> vehicles,
@@ -93,7 +93,7 @@ final class UnitPanel implements UnitWindow.Panel {
 
     @Override
     public float preferredHeight() {
-        return height + TITLE_AND_FRAME;
+        return height + chrome;
     }
 
     public float scroll() {
@@ -110,6 +110,7 @@ final class UnitPanel implements UnitWindow.Panel {
 
     @Override
     public UIElement commands() {
+        chrome = Window.COMPACT_CHROME;
         UIElement page = Rows.page();
         page.addChildren(faces());
         UnitWindow.Host host = owner.host();
@@ -117,8 +118,7 @@ final class UnitPanel implements UnitWindow.Panel {
 
         // Where to go comes first and depends on what is selected: ground vehicles drive, helicopters hover and land,
         // fixed wing loiter and land. Only what every selected vehicle can do is offered.
-        UIElement movement = Rows.strip();
-        movement.layout(layout -> layout.gapAll(GAP).flexWrap(FlexWrap.NO_WRAP));
+        UIElement movement = Rows.table();
         Tokens.name(movement, KEY + "movement");
         for (String order : orders()) {
             movement.addChildren(switch (order) {
@@ -148,8 +148,7 @@ final class UnitPanel implements UnitWindow.Panel {
         }
         if (!movement.getChildren().isEmpty()) {
             page.addChildren(movement);
-            buttons = Math.max(buttons, movement.getChildren().size());
-            grow(CommandButton.SIZE + 5);
+            grow(groupHeight(movement));
         }
         if (anyVehicle && vehicles.stream().allMatch(vehicle -> vehicle.capabilities().flying())) {
             page.addChildren(altitude());
@@ -157,9 +156,9 @@ final class UnitPanel implements UnitWindow.Panel {
         // Weapons (strikes on a point, a line or an area) will get a group of their own here, between where to go
         // and who rides.
 
-        // Who rides: its own framed group, apart from the orders above.
-        UIElement crew = CrewGroup.frame(KEY + "crew");
-        UIElement seats = CrewGroup.row();
+        // Separate crew commands from movement with the page's group gap.
+        UIElement seats = Rows.table();
+        Tokens.name(seats, KEY + "crew");
         CommandButton board = icon("board", Items.MINECART, Component.translatable(KEY + "board"),
             Component.translatable(people.isEmpty() ? KEY + "board.tip" : KEY + "board.pick.tip"));
         if (host.armed() == CombatController.Command.BOARD) {
@@ -212,31 +211,35 @@ final class UnitPanel implements UnitWindow.Panel {
         if (vehicles.size() == 1) {
             seats.addChildren(profileButton(vehicles.getFirst()));
         }
-        crew.addChildren(seats);
-        buttons = Math.max(buttons, seats.getChildren().size());
-        grow(CrewGroup.ROW);
+        grow(groupHeight(seats));
         if (anyVehicle) {
-            crew.addChildren(CrewGroup.releaseIdle(KEY + "release_idle", Component.translatable(KEY + "release_idle"),
+            seats.addChildren(CrewGroup.releaseIdle(KEY + "release_idle", Component.translatable(KEY + "release_idle"),
                 Component.translatable(KEY + "release_idle.tip"),
                 vehicles.stream().allMatch(UnitSnapshot.Unit::releaseWhenIdle), on -> vehicles.forEach(vehicle ->
                     owner.track(ClientUnits.releaseWhenIdle(vehicle.id(), on), vehicle.id()))));
             grow(CrewGroup.TOGGLE);
         }
-        page.addChildren(crew);
-        // The page's own padding above and below.
-        grow(12);
+        page.addChildren(seats);
         scroller = UnitWindow.scroller();
         scroller.addScrollViewChild(page);
         Tokens.name(scroller, KEY + "body");
         return scroller;
     }
 
-    /** The card is as wide as its longest row of buttons, and never narrower than the release setting's label. */
+    // Rows.table spaces rows one pixel apart. The page leaves five between groups.
+    private static float groupHeight(UIElement group) {
+        return group.getChildren().size() * (CommandButton.ROW_HEIGHT + 1) - 1 + 5;
+    }
+
+    /** Fit the longest command and keep the selection portraits on a single line. */
     @Override
     public float preferredWidth() {
-        float row = buttons * (CommandButton.SIZE + GAP) - GAP;
-        float faces = Math.min(FACES, people.size() + vehicles.size()) * (FACE + 2) + 16;
-        return Math.max(MIN_WIDTH, Math.max(row, faces) + FRAME_WIDTH);
+        int count = people.size() + vehicles.size();
+        float faces = Math.min(FACES, count) * (FACE + 2) + (count > FACES ? 24 : 0);
+        float commands = vehicles.isEmpty() ? widest : Math.max(widest, CREW_WIDTH);
+        float caption = Math.min(Window.compactTitleWidth(title()), UnitWindow.WIDTH - FRAME_WIDTH);
+        float content = Math.max(caption, Math.max(commands, faces));
+        return Math.max(MIN_WIDTH, content + FRAME_WIDTH);
     }
 
     @Override
@@ -250,7 +253,9 @@ final class UnitPanel implements UnitWindow.Panel {
     }
 
     private CommandButton icon(String name, net.minecraft.world.item.Item item, Component title, Component tip) {
-        CommandButton press = new CommandButton(new ItemStack(item)).key(CombatKeys.CARD.get(name)).press();
+        CommandButton press = new CommandButton(new ItemStack(item)).key(CombatKeys.CARD.get(name)).press()
+            .menuRow(title);
+        widest = Math.max(widest, press.width());
         Tokens.name(press, KEY + name);
         press.style(style -> style.tooltips(named(name, title), tip));
         return press;

@@ -152,6 +152,7 @@ final class UnitWindow {
             root.setAllowHitTest(false);
             DeskTextures.installPopups(root);
             window = Window.of(ID, Component.translatable("folkways.rts.unit.title"), 0, 0, WIDTH, 120, 120, 60);
+            window.compactTitle(true);
             window.setOnClose(() -> {
                 if (!hiding) {
                     dismissed = selection();
@@ -333,9 +334,12 @@ final class UnitWindow {
         }
         if (detailPanel != null && details.isOpen()) {
             float dw = Math.min(DETAILS_WIDTH, width - 2 * RIGHT);
-            float dh = Math.min(detailPanel.preferredHeight(), Math.max(60, top - GAP - TOP));
-            float dl = width - RIGHT - dw;
-            float dt = Math.max(TOP, top - GAP - dh);
+            // A long command menu can leave too little space above it for the squad list.
+            boolean beside = top - GAP - TOP < detailPanel.preferredHeight() && left - GAP - dw >= RIGHT;
+            float room = (beside ? floor : top - GAP) - TOP;
+            float dh = Math.min(detailPanel.preferredHeight(), Math.max(60, room));
+            float dl = (beside ? left - GAP : width - RIGHT) - dw;
+            float dt = Math.max(TOP, (beside ? floor : top - GAP) - dh);
             int detailKey = Objects.hash(Math.round(dl), Math.round(dt), Math.round(dw), Math.round(dh));
             if (laidDetails != detailKey) {
                 laidDetails = detailKey;

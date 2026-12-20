@@ -1,10 +1,15 @@
 package io.github.izakyl.folkways.core.front.client;
 
+import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import dev.vfyjxf.taffy.style.FlexDirection;
+import dev.vfyjxf.taffy.style.TaffyPosition;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.card.client.CardLines;
+import io.github.izakyl.folkways.core.card.client.CardView;
+import io.github.izakyl.folkways.core.card.client.CommandButton;
+import io.github.izakyl.folkways.core.card.net.CardInfo;
 import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
 import io.github.izakyl.folkways.core.front.api.ui.Plates;
@@ -27,7 +32,7 @@ import org.joml.Vector2f;
 /**
  * The menus of control mode from above, each opened from a facility's mark ({@link ControlMarks}) and standing beside
  * it as a menu stands beside the pointer that opened it: its title, what its card says, then its controls, one to a
- * line. A menu stays open until it is closed, by its close button, by a click on its mark again or by Escape (the one
+ * line. A menu stays open until it is closed, by a click on its mark again or by Escape (the one
  * worked last); several stand open at once. A menu opened where it would cover another, or be covered by it, closes
  * that one. Menus follow their marks as the camera moves, and hide while their mark is off the screen, where the mark
  * is kept at the edge. Leaving control mode, or the view, puts them all away, as the dock puts away what it showed.
@@ -45,6 +50,8 @@ public final class ControlMenus {
     private static final float EDGE = 2;
     private static final float TITLE_AND_PLATE = Window.COMPACT_CHROME;
     private static final float LINE_HEIGHT = Plates.LINE;
+    /** Maximum width of the option panel, including its two pixels of padding on either side. */
+    public static final int OPTION_WIDTH = 180;
     private static final float NARROWEST = 110;
     private static final float WIDEST = 240;
     /** A menu's most of the screen's height; its body scrolls past it. */
@@ -57,6 +64,8 @@ public final class ControlMenus {
     /** What a facility's menu holds under its card's words, drawn once and kept up to date by itself. */
     public interface Content {
         Component title();
+
+        CardView.Activity activity();
 
         UIElement body();
 
@@ -102,8 +111,11 @@ public final class ControlMenus {
         final UUID id;
         final Window window;
         final UIElement lines = new UIElement();
+        final UIElement lamp = new UIElement().layout(layout -> layout.width(5).height(5).flexShrink(0).marginBottom(1));
         final Optional<Content> content;
         List<Line> said = List.of();
+        List<Line> details = List.of();
+        CardView.Activity activity;
         Side side = Side.ABOVE;
         ScreenRectangle laid;
         int key = -1;
@@ -136,6 +148,105 @@ public final class ControlMenus {
     /** The desk the open menus stand on; a new one, when the view is opened again, has none of them. */
     private static UIElement desk;
     private static boolean closing;
+
+    // The options live on the desk so the parent menu's scroller cannot clip them.
+    private static Choices choices;
+
+    private static final class Choices {
+        final UUID owner;
+        final UIElement panel = new UIElement();
+        UIElement anchor;
+        int width;
+        int height;
+        ScreenRectangle bounds;
+        long lastInside;
+
+        Choices(UUID owner) {
+            this.owner = owner;
+            Tokens.name(panel, KEY + "choices");
+            panel.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE)
+                .flexDirection(FlexDirection.COLUMN).paddingAll(2).gapAll(1));
+            panel.style(style -> style.background(new ColorRectTexture(Inks.POPUP)).zIndex(Window.aboveWindows()));
+        }
+
+        void fill(CommandButton button, List<CommandButton> rows) {
+            anchor = button;
+            panel.clearAllChildren();
+            rows.forEach(panel::addChildren);
+            width = Mth.clamp(rows.stream().mapToInt(CommandButton::width).max().orElse(0) + 4, 64, OPTION_WIDTH);
+            height = rows.size() * (CommandButton.ROW_HEIGHT + 1) + 3;
+        }
+
+        void lay(Minecraft minecraft) {
+            Menu menu = OPEN.get(owner);
+            if (menu == null || menu.laid == null || !anchor.isActive() || !menu.window.frame().isAncestorOf(anchor)) {
+                closeChoices();
+                return;
+            }
+            var window = minecraft.getWindow();
+            int screen = window.getGuiScaledWidth();
+            int bottom = window.getGuiScaledHeight();
+            int y = Math.round(anchor.getPositionY());
+            int x = menu.laid.right();
+            if (x + width > screen && menu.laid.left() > screen - x) {
+                x = menu.laid.left() - width;
+            }
+            int left = Mth.clamp(x, 0, Math.max(0, screen - width));
+            int top = Mth.clamp(y - 2, 0, Math.max(0, bottom - height));
+            ScreenRectangle next = new ScreenRectangle(left, top, width, height);
+            if (!next.equals(bounds)) {
+                bounds = next;
+                panel.layout(layout -> layout.left(left).top(top).width(width).height(height));
+            }
+            // Leave time to cross the parent window's padding on the way to an option.
+            if (anchor.isSelfOrChildHover() || panel.isSelfOrChildHover()) {
+                lastInside = net.minecraft.Util.getMillis();
+            } else if (net.minecraft.Util.getMillis() - lastInside > 220) {
+                closeChoices();
+            }
+        }
+    }
+
+    /** Rebind an open choice when a live status refresh replaces its command row. */
+    public static void choices(UUID owner, CommandButton button, List<CommandButton> rows) {
+        if (choices != null && choices.owner.equals(owner) && choices.anchor.getId().equals(button.getId())) {
+            choices.fill(button, rows);
+        }
+        Runnable open = () -> {
+            Menu menu = OPEN.get(owner);
+            if (menu == null || menu.laid == null || !button.isActive() || choices != null && choices.anchor == button) {
+                return;
+            }
+            closeChoices();
+            choices = new Choices(owner);
+            choices.fill(button, rows);
+            choices.lastInside = net.minecraft.Util.getMillis();
+            desk.addChildren(choices.panel);
+            choices.lay(Minecraft.getInstance());
+        };
+        // LDLib refreshes the hovered element even when this overlay gets no mouse-enter event.
+        // Act only on entry, so Escape can dismiss the options with the pointer still over the row.
+        boolean[] inside = {false};
+        button.addEventListener(UIEvents.TICK, event -> {
+            boolean hovered = button.isSelfOrChildHover();
+            if (hovered && !inside[0]) {
+                open.run();
+            }
+            inside[0] = hovered;
+        });
+        button.setOnClick(event -> {
+            if (event.button == 0) {
+                open.run();
+            }
+        });
+    }
+
+    public static void closeChoices() {
+        if (choices != null) {
+            desk.removeChild(choices.panel);
+            choices = null;
+        }
+    }
 
     private ControlMenus() {
     }
@@ -209,11 +320,13 @@ public final class ControlMenus {
             return false;
         }
         Window window = Window.of(ID, title(content, said), 0, 0, NARROWEST, 60, 60, 24);
-        window.compactTitle(true);
         Menu menu = new Menu(facility, window, content);
+        Tokens.name(menu.lamp, KEY + "status");
+        window.menuTitle(menu.lamp);
         menu.lines.layout(layout -> layout.flexDirection(FlexDirection.COLUMN).widthPercent(100).gapAll(1)
             .paddingHorizontal(2).flexShrink(0));
         Tokens.name(menu.lines, KEY + "lines");
+        menu.lines.setDisplay(false);
         UIElement page = new UIElement().layout(layout -> layout.flexDirection(FlexDirection.COLUMN)
             .widthPercent(100).flexGrow(1).flexShrink(1).minHeight(0).gapAll(3));
         page.addChildren(menu.lines);
@@ -284,6 +397,9 @@ public final class ControlMenus {
     }
 
     private static void forget(Menu menu) {
+        if (choices != null && choices.owner.equals(menu.id)) {
+            closeChoices();
+        }
         if (OPEN.remove(menu.id) == null) {
             return;
         }
@@ -308,6 +424,10 @@ public final class ControlMenus {
 
     /** Escape: closes the menu worked last; false when none is open. */
     public static boolean escape() {
+        if (choices != null) {
+            closeChoices();
+            return true;
+        }
         Optional<UUID> last = active();
         last.ifPresent(ControlMenus::close);
         return last.isPresent();
@@ -361,18 +481,48 @@ public final class ControlMenus {
         return words.toString().strip();
     }
 
-    // What the card says under its title, as its mark's card says it; the title is the menu's own.
+    // Fold on/off readings and routine state into one light. Keep warnings, meters and other details visible.
     private static void lines(Menu menu, List<Line> said) {
-        if (said.equals(menu.said)) {
+        CardView.Activity activity = menu.content.map(Content::activity).orElse(null);
+        if (said.equals(menu.said) && Objects.equals(activity, menu.activity)) {
             return;
         }
+        menu.activity = activity;
         menu.said = said;
-        menu.lines.clearAllChildren();
-        for (Line line : said.subList(Math.min(1, said.size()), said.size())) {
-            CardLines.of(line, Inks.TEXT).forEach(menu.lines::addChildren);
+        List<Component> tips = new ArrayList<>();
+        List<Line> details = new ArrayList<>();
+        boolean on = false;
+        for (int i = 1; i < said.size(); i++) {
+            Line line = said.get(i);
+            Optional<Boolean> value = CardInfo.switchValue(line);
+            if (value.isPresent()) {
+                on |= value.get();
+                tips.add(CardLines.words(line));
+            } else {
+                details.add(line);
+            }
         }
-        menu.lines.setDisplay(said.size() > 1);
-        menu.key = -1;
+        int color = on ? Inks.GOOD : Inks.QUIET;
+        if (activity != null) {
+            // A running or failed routine takes precedence over a switch. A completed run leaves its live value.
+            if (tips.isEmpty() || activity.color() == Inks.BUSY || activity.color() == Inks.BAD) {
+                color = activity.color();
+            }
+            tips.add(activity.text());
+        }
+        menu.lamp.setDisplay(!tips.isEmpty());
+        ColorRectTexture light = new ColorRectTexture(color);
+        menu.lamp.style(style -> style.background(light).tooltips(tips.toArray(Component[]::new)));
+        menu.window.titleTooltip(tips);
+        if (!details.equals(menu.details)) {
+            menu.details = details;
+            menu.lines.clearAllChildren();
+            for (Line line : details) {
+                CardLines.of(line, Inks.TEXT).forEach(menu.lines::addChildren);
+            }
+            menu.lines.setDisplay(!details.isEmpty());
+            menu.key = -1;
+        }
     }
 
     // ------------------------------------------------------------------------------------------------ laying
@@ -411,6 +561,9 @@ public final class ControlMenus {
                     .height(laid.height()));
             }
         }
+        if (choices != null) {
+            choices.lay(minecraft);
+        }
     }
 
     /**
@@ -444,15 +597,14 @@ public final class ControlMenus {
     private static float width(Menu menu) {
         float wide = menu.content.map(Content::width).orElse(0F);
         var font = Minecraft.getInstance().font;
-        for (Line line : menu.said) {
+        for (Line line : menu.details) {
             wide = Math.max(wide, font.width(words(line)) + 12);
         }
-        return Math.max(wide, Window.compactTitleWidth(menu.window == null ? Component.empty()
-            : title(menu.content, menu.said)) + 8);
+        return Math.max(wide, Window.compactTitleWidth(title(menu.content, menu.said)) + 8);
     }
 
     private static float height(Menu menu) {
-        int count = Math.max(0, menu.said.size() - 1);
+        int count = menu.details.size();
         float lines = count == 0 ? 0 : menu.lines.getSizeHeight() > 0 ? menu.lines.getSizeHeight() + 3
             : count * LINE_HEIGHT + 3;
         return TITLE_AND_PLATE + lines + menu.content.map(Content::height).orElse(0F);
@@ -523,6 +675,9 @@ public final class ControlMenus {
             if (menu.laid != null && menu.window.frame().isDisplayed()) {
                 covered.add(menu.laid);
             }
+        }
+        if (choices != null && choices.bounds != null) {
+            covered.add(choices.bounds);
         }
         return covered;
     }

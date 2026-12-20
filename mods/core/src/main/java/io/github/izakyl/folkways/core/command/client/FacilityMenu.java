@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.command.client;
 
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import dev.vfyjxf.taffy.style.FlexDirection;
+import io.github.izakyl.folkways.core.card.client.CardView;
 import io.github.izakyl.folkways.core.card.client.ClientCards;
 import io.github.izakyl.folkways.core.command.combat.net.ClientUnits;
 import io.github.izakyl.folkways.core.command.combat.net.UnitSnapshot;
@@ -57,6 +58,11 @@ final class FacilityMenu implements ControlMenus.Content {
     @Override
     public Component title() {
         return unit.name();
+    }
+
+    @Override
+    public CardView.Activity activity() {
+        return card.activity();
     }
 
     @Override
