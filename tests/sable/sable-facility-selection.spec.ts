@@ -53,18 +53,22 @@ test("RTS clicks and box-selects a facility after its Sable deck moves", async (
     expect(move.end.x - move.start.x).toBeGreaterThan(5);
     await tick.sprint(server, 10);
     await frames(client, 10);
-    const moved = await client.run(PROJECT, {
+    const movedDeck = {
       x: deck.x + Math.round(move.end.x - move.start.x),
       y: deck.y + Math.round(move.end.y - move.start.y),
       z: deck.z + Math.round(move.end.z - move.start.z),
       entity: "",
-    });
+    };
+    const moved = await client.run(PROJECT, movedDeck);
     await input.click(client, { x: moved.x, y: moved.y }, { button: "left" });
     await waitForElement(client, BUTTON);
     await input.key(client, { keyCode: 256 });
+    // Selecting the facility recentres the overhead camera. Its old screen position is now empty ground.
+    await frames(client, 5);
+    const centre = await client.run(PROJECT, movedDeck);
     await input.drag(client, {
-      from: { x: moved.x - 18, y: moved.y - 18 },
-      to: { x: moved.x + 18, y: moved.y + 18 },
+      from: { x: centre.x - 18, y: centre.y - 18 },
+      to: { x: centre.x + 18, y: centre.y + 18 },
       steps: 8, button: "left",
     });
     await waitForElement(client, BUTTON);
@@ -94,7 +98,7 @@ var extent = FacilityExtent.structure(server.overworld(), UUID.fromString(args.s
 String name = "Survey deck";
 var data = Map.of("name", name, "extent", DefinitionCodec.extent(extent),
   "parameters", Map.of("ready", "yes"),
-  "ui", Map.of("card", Map.of("build", List.of(Map.of("choice", "ready", "options", List.of("yes", "no"))))));
+  "ui", Map.of("card", Map.of("control", List.of(Map.of("choice", "ready", "options", List.of("yes", "no"))))));
 var problems = facilities.apply(facilities.preview(name, Optional.of(data)));
 if (!problems.isEmpty()) {
     throw new IllegalStateException(problems.toString());

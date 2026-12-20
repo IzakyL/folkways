@@ -1,7 +1,7 @@
 // What the Sable specs read off a colony on the server: the cells it holds and on which ship, its stock, how many
 // ways on and off a ship its passage offers, and which of its residents stand aboard.
 import { defineTask, javaTask, type MinecraftServer } from "@izakyl/blockwright-minecraft";
-import { beforePhysicsStep } from "../../platforms/sable";
+import { beforePhysicsStep, subLevels } from "../../platforms/sable";
 import { runColonyTask } from "./colony-tasks";
 
 export type HeldCell = { owner: string; frame?: string; local?: string; unplaced?: boolean; x: number; y: number; z: number };
@@ -150,7 +150,7 @@ const POSE = defineTask<Record<string, any>, Record<string, any>>({
   source: javaTask({
     imports: ["dev.ryanhcode.sable.api.sublevel.SubLevelContainer"],
     body: `
-var ship=SubLevelContainer.getContainer(ctx.server().overworld()).getSubLevel(UUID.fromString(Args.of(ctx).string("structure")));
+var ship=${subLevels("ctx.server().overworld()")}.getSubLevel(UUID.fromString(Args.of(ctx).string("structure")));
 if(ship==null)throw Fail.notFound("no Sable structure "+Args.of(ctx).string("structure"));
 var pose=ship.logicalPose();var p=pose.position();var q=pose.orientation();
 return Map.of("x",p.x(),"y",p.y(),"z",p.z(),"w",q.w());
@@ -174,13 +174,13 @@ const DRIVE = defineTask<Record<string, any>, Record<string, any>>({
     ],
     body: `
 var level=ctx.server().overworld();var args=Args.of(ctx);
-var ship=(ServerSubLevel)SubLevelContainer.getContainer(level).getSubLevel(UUID.fromString(args.string("structure")));
+var ship=(ServerSubLevel)${subLevels("level")}.getSubLevel(UUID.fromString(args.string("structure")));
 if(ship==null)throw Fail.notFound("no Sable structure "+args.string("structure"));
 if(ship.getUserDataTag()==null)ship.setUserDataTag(new CompoundTag());
 var tag=ship.getUserDataTag();
 if(System.getProperty("folkways.e2e.sableDrive")==null){
   ${beforePhysicsStep(`
-    for(var any:SubLevelContainer.getContainer(physics.getLevel()).getAllSubLevels()){
+    for(var any:${subLevels("physics.getLevel()")}.getAllSubLevels()){
       if(!(any instanceof ServerSubLevel one)||one.isRemoved()||one.getUserDataTag()==null||!one.getUserDataTag().getBoolean("folkwaysDrive"))continue;
       var handle=physics.getPhysicsHandle(one);if(handle==null||!handle.isValid())continue;
       var t=one.getUserDataTag();var p=one.logicalPose().position();

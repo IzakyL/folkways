@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.core.front.client;
 import com.mojang.blaze3d.platform.Window;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
 import io.github.izakyl.folkways.core.front.engine.item.HeldBook;
+import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
@@ -586,15 +587,16 @@ public final class Overhead {
         if (minecraft.level == null) {
             return Optional.empty();
         }
-        var hit =
-            minecraft.level.clip(
-            new ClipContext(
-            from,
-            from.add(look.scale(128)),
-            ClipContext.Block.COLLIDER,
-            ClipContext.Fluid.NONE,
-            minecraft.player));
-        return hit.getType() == HitResult.Type.BLOCK ? Optional.of(hit.getLocation()) : Optional.empty();
+        var hit = minecraft.level.clip(new ClipContext(from, from.add(look.scale(128)),
+            ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, minecraft.player));
+        if (hit.getType() != HitResult.Type.BLOCK) {
+            return Optional.empty();
+        }
+        // A ship reports the hit in storage coordinates. The camera keeps its distance to the pivot in world space.
+        Vec3 point = hit.getLocation();
+        return Optional.of(WorldSpaces.containing(minecraft.level, hit.getBlockPos())
+            .map(frame -> frame.toWorld(point.subtract(Vec3.atLowerCornerOf(frame.storageOrigin()))))
+            .orElse(point));
     }
 
     static void pan(Minecraft minecraft, double dragX, double dragY) {

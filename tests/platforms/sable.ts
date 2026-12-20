@@ -13,3 +13,11 @@ export function beforePhysicsStep(body: string) {
       ${body}
     });`;
 }
+
+// Fabric's dedicated server omits ClientLevel, which javac tries to resolve among
+// getContainer's overloads. Use the same holder that the server overload reads.
+export function subLevels(level: string) {
+  return target().loader === "fabric"
+    ? `((dev.ryanhcode.sable.mixinterface.plot.SubLevelContainerHolder) ${level}).sable$getPlotContainer()`
+    : `SubLevelContainer.getContainer(${level})`;
+}

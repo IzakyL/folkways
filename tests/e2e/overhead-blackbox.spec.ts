@@ -32,7 +32,7 @@ const INSPECTOR = "folkways.inspector.confirm";
 const DOCK = "folkways.window.folkways_dock";
 
 // Opening the inspector moves the camera pivot to the last corner. Aim again in the new view.
-const TOP_FACE = defineTask<void, { x: number; y: number }>({
+const TOP_FACE = defineTask<void, { x: number; y: number; depth: number }>({
   name: "folkways.overhead.box-top", side: "client",
   source: javaTask({
     imports: [
@@ -48,7 +48,7 @@ var top = WorldSpaces.containing(mc.level, site)
     .map(frame -> frame.toWorld(Vec3.atBottomCenterOf(frame.local(site)).add(0, 1, 0), 1.0F))
     .orElseGet(() -> Vec3.atBottomCenterOf(site).add(0, 1, 0));
 var pixel = Overhead.projection(mc).point(top).orElseThrow();
-return Map.of("x", pixel.x(), "y", pixel.y());
+return Map.of("x", pixel.x(), "y", pixel.y(), "depth", pixel.depth());
 `,
   }),
 });
@@ -134,7 +134,8 @@ for (const stage of twins()) test(stage.title("view from above: the book's box g
     await waitForElement(client, { id: INSPECTOR });
     await frames(client, 4);
     evidence.top = await client.run(TOP_FACE);
-    await input.move(client, evidence.top);
+    expect(evidence.top.depth, "centring on the inspector keeps the deck within the terrain ray").toBeLessThan(128);
+    await input.move(client, { x: evidence.top.x, y: evidence.top.y });
     evidence.push = await heldScroll(server, client, [KEY_LEFT_CONTROL], -2);
     const pushed = evidence.push.box.size;
     expect(pushed).toHaveLength(3);

@@ -5,6 +5,7 @@
 // ship's blocks live in its plot far off in the same level, and the ship rests where its deck was laid, unrotated
 // with its physics paused, so both are plain shifts of the plan.
 import { defineTask, javaTask, player, tick, world, type MinecraftClient, type MinecraftServer } from "@izakyl/blockwright-minecraft";
+import { subLevels } from "../../platforms/sable";
 import { runColonyTask } from "../colony/colony-tasks";
 import { ABOARD_TITLE } from "./aboard";
 import { commandPos, tryCommand } from "./bw-helpers";
@@ -181,7 +182,7 @@ var corner=(Map<?,?>)args.value("corner");
 int cx=((Number)corner.get("x")).intValue(),cy=((Number)corner.get("y")).intValue(),cz=((Number)corner.get("z")).intValue();
 SubLevelPhysicsSystem.require(level).setPaused(true);
 var seen=new ArrayList<Object>();
-for(var ship:SubLevelContainer.getContainer(level).getAllSubLevels()){
+for(var ship:${subLevels("level")}.getAllSubLevels()){
   var pose=ship.logicalPose();
   var local=pose.transformPositionInverse(new Vec3(cx+0.5,cy+0.5,cz+0.5));
   var cell=BlockPos.containing(local.x(),local.y(),local.z());
