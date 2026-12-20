@@ -172,7 +172,8 @@ public final class LoadoutProfileGameTests {
         Scene scene = new Scene(helper, 1);
         Container stock = scene.store(12);
         stock.setItem(0, new ItemStack(Items.SPYGLASS));
-        Zombie target = EntityType.ZOMBIE.create(helper.getLevel());
+        // Measure optics without triggering flight during the supply trip.
+        var target = EntityType.COW.create(helper.getLevel());
         target.moveTo(scene.body().position().add(8, 0, 0));
         target.setNoAi(true);
         target.setGlowingTag(true);

@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.testing.TestWorker;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
@@ -32,6 +33,50 @@ public final class FearEscapeGameTests {
     @SubscribeEvent
     public static void register(RegisterGameTestsEvent event) {
         event.register(FearEscapeGameTests.class);
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core")
+    public static void aVisibleEnemyTriggersFlightBeforeItAttacks(GameTestHelper helper) {
+        floor(helper);
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        var body = PersonBody.RESIDENT.get().create(level);
+        var zombie = EntityType.ZOMBIE.create(level);
+        var neutral = EntityType.ENDERMAN.create(level);
+        place(helper, body, new BlockPos(10, 1, 10));
+        place(helper, zombie, new BlockPos(14, 1, 10));
+        place(helper, neutral, new BlockPos(8, 1, 10));
+        helper.setBlock(new BlockPos(12, 1, 10), Blocks.STONE);
+        helper.setBlock(new BlockPos(12, 2, 10), Blocks.STONE);
+        body.getRandom().setSeed(42L);
+        var fear = new FearPresence();
+        var worker = TestWorker.of(body);
+        var view = colony.view(level);
+        Cleanup.on(helper, () -> {
+            body.discard();
+            zombie.discard();
+            neutral.discard();
+            colony.raze();
+        });
+        long start = level.getGameTime();
+        helper.onEachTick(() -> {
+            long elapsed = level.getGameTime() - start;
+            if (elapsed == 11) {
+                helper.setBlock(new BlockPos(12, 1, 10), Blocks.AIR);
+                helper.setBlock(new BlockPos(12, 2, 10), Blocks.AIR);
+            }
+            var urges = fear.urges(colony, worker, view);
+            if (elapsed <= 10) {
+                helper.assertTrue(urges.isEmpty(), "a neutral enderman and a hidden zombie do not cause flight");
+            } else if (elapsed == 20) {
+                helper.assertTrue(zombie.getTarget() == null && body.getLastDamageSource() == null,
+                    "the zombie has neither targeted nor hurt the resident");
+                helper.assertFalse(urges.isEmpty(), "the resident saw the zombie within one scan interval");
+                var to = urges.getFirst().take().get().spec().site().cell();
+                helper.assertTrue(to.getX() < body.blockPosition().getX(), "the resident flees the visible zombie");
+                helper.succeed();
+            }
+        });
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core")

@@ -29,8 +29,8 @@ versions. Back up your world before trying a nightly build.
   the site and use the colony's stores.
 - **Paint districts.** Paint residential, farm, forestry, road and wall districts; residents plan and build their
   streets and lots.
-- **Care for residents.** They sleep in their own beds, eat at tables, tire from work, flee danger and grow better
-  at their trades. Mood, rooms and friendships nudge how fast they work.
+- **Care for residents.** They sleep in their own beds, eat at tables, tire from work, flee nearby enemies on sight
+  and grow better at their trades. Mood, rooms and friendships nudge how fast they work.
 - **Equip and defend.** Assign equipment profiles, staff patrol routes and sentry posts, or command residents and
   golems directly.
 - **Protect and restore buildings.** Damage-control areas put out fires and replace lost blocks from colony stores.
