@@ -9,7 +9,6 @@ import io.github.izakyl.folkways.core.world.api.Reach;
 import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
 import io.github.izakyl.folkways.vanilla.combat.Threats;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -87,7 +86,8 @@ final class FearPresence {
             if (body.isSleeping() || (now + body.getId()) % SIGHT_INTERVAL != 0) {
                 return Optional.empty();
             }
-            from = visibleThreat(view.level(), body, from).orElse(null);
+            double range = Math.clamp(dangerRange(body), 0, MAX_SCAN_RANGE);
+            from = SpottedTargets.nearestVisibleThreat(body, range, from).orElse(null);
             if (from == null) {
                 return Optional.empty();
             }
@@ -116,17 +116,5 @@ final class FearPresence {
         }
         double range = dangerRange(body);
         return body.distanceToSqr(mob) <= range * range ? mob : null;
-    }
-
-    // Personal sightings do not broadcast targets to patrols. Only raycast until the first visible threat.
-    private static Optional<Mob> visibleThreat(ServerLevel level, Mob body, Entity alreadyChecked) {
-        double range = Math.clamp(dangerRange(body), 0, MAX_SCAN_RANGE);
-        List<Mob> nearby = level.getEntitiesOfClass(Mob.class, body.getBoundingBox().inflate(range),
-            mob -> mob != alreadyChecked && body.distanceToSqr(mob) <= range * range && Threats.hostile(mob, body));
-        if (nearby.isEmpty()) {
-            return Optional.empty();
-        }
-        nearby.sort(Comparator.comparingDouble(body::distanceToSqr));
-        return nearby.stream().filter(mob -> SpottedTargets.sees(body, mob)).findFirst();
     }
 }

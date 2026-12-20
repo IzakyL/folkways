@@ -21,6 +21,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
 
@@ -107,6 +108,18 @@ public final class SpottedTargets {
         return distance <= radius * radius && observer.hasLineOfSight(target);
     }
 
+    /** A personal sighting never publishes a target to the colony. */
+    public static Optional<Mob> nearestVisibleThreat(Mob observer, double range, Entity alreadyChecked) {
+        List<Mob> nearby = NearbyThreats.find(observer.level(), observer.getBoundingBox().inflate(range),
+            mob -> mob != alreadyChecked && observer.distanceToSqr(mob) <= range * range && Threats.hostile(mob, observer));
+        if (nearby.isEmpty()) {
+            return Optional.empty();
+        }
+        nearby.sort(Comparator.comparingDouble(observer::distanceToSqr));
+        Vision vision = vision(observer);
+        return nearby.stream().filter(mob -> sees(observer, mob, vision)).findFirst();
+    }
+
     private boolean member(Mob observer) {
         return Bodies.of(observer).flatMap(body -> body.colonyId()).filter(colony.id()::equals).isPresent()
             && colony.claimOf(observer.getUUID()).isPresent();
@@ -118,7 +131,7 @@ public final class SpottedTargets {
             return List.of();
         }
         Vision vision = vision(observer);
-        List<Mob> seen = level.getEntitiesOfClass(Mob.class, observer.getBoundingBox().inflate(vision.maximum()),
+        List<Mob> seen = NearbyThreats.find(level, observer.getBoundingBox().inflate(vision.maximum()),
             target -> Threats.hostile(target, observer) && sees(observer, target, vision));
         if (member(observer)) {
             for (Mob target : seen) {

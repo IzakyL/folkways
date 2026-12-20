@@ -18,6 +18,7 @@ import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.core.effect.Stats;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
+import io.github.izakyl.folkways.vanilla.combat.NearbyThreats;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.util.HashMap;
 import java.util.List;
@@ -32,7 +33,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.Cat;
 import net.minecraft.world.entity.animal.Parrot;
@@ -78,8 +78,7 @@ final class Leisure {
                 && who.body().tickCount - who.body().getLastHurtByMobTimestamp() < 200) { return true; }
         // Stagger ongoing checks; a newly offered activity always checks immediately.
         if (underway && (who.body().tickCount + who.body().getId()) % 20 != 0) { return false; }
-        return !level.getEntitiesOfClass(Mob.class, who.body().getBoundingBox().inflate(10),
-            mob -> mob instanceof Enemy).isEmpty();
+        return NearbyThreats.any(level, who.body().getBoundingBox().inflate(10), mob -> mob instanceof Enemy);
     }
 
     static int firstActivity(ServerLevel level) {
