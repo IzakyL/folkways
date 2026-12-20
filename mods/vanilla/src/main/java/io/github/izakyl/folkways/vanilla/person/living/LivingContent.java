@@ -46,6 +46,7 @@ import net.minecraft.world.entity.animal.Parrot;
 import net.minecraft.world.entity.monster.Monster;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.level.SleepFinishedTimeEvent;
 
 public final class LivingContent {
 
@@ -204,6 +205,15 @@ public final class LivingContent {
     public static boolean colonyPet(Entity entity, UUID colony) {
         return entity.level() instanceof ServerLevel level && Colonies.of(level.getServer(), colony)
             .filter(found -> ColonyPets.belongsTo(entity, found)).isPresent();
+    }
+
+    public static void sleepFinished(SleepFinishedTimeEvent event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            long skipped = event.getNewTime() - level.getDayTime();
+            if (skipped > 0) {
+                SleepAction.skip(level, skipped);
+            }
+        }
     }
 
     public static void petRemoved(EntityLeaveLevelEvent event) {

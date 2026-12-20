@@ -221,6 +221,9 @@ public final class ActionExecutor implements ActionHandle {
 
     private void windUp(HoldingContext context) {
         Body body = context.body();
+        if (windup < windupTicks) {
+            windup += Math.clamp(current.takeWindupAdvance(), 0, windupTicks - windup);
+        }
         current.spec().gesture().progress(body.mob(), windup, windupTicks,
             focusOf(body).orElseGet(() -> cellOf(body)));
         perform(body);
