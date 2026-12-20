@@ -180,8 +180,10 @@ to brake. **End flight** releases the flight controls, so secure the ship first.
 A resident operates the Anonymous Typewriter from its seat. The order calls a resident to the post, or you can
 call the crew in advance. Leaving the seat cuts the signals. Link powered propellers and individual lift balloons
 to the helm. The ship needs spare lift, balanced thrust in both directions along both horizontal axes and the
-ability to turn both ways. The pilot does not release moorings or avoid obstacles. Unloading, changes to mass or
-loss of a drive can end automatic control.
+ability to turn both ways. Lift decreases with altitude. While still moored, order **Hover** and let the balloons
+fill before casting off. The pilot does not release moorings or avoid obstacles. When the mass changes,
+the pilot checks whether the same drives can still balance the ship. Automatic control ends if this check
+fails, a drive loses power or the ship unloads.
 
 ### Let it Walk!
 

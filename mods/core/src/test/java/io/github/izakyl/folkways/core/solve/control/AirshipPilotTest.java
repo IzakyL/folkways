@@ -3,11 +3,13 @@ package io.github.izakyl.folkways.core.solve.control;
 import io.github.izakyl.folkways.core.solve.control.CraftModel.State;
 import io.github.izakyl.folkways.core.solve.control.CraftModel.Wrench;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3d;
 import org.joml.Quaterniond;
 import org.junit.Test;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -56,6 +58,37 @@ public class AirshipPilotTest {
         }
         assertTrue(state.position().distanceTo(destination) < .01);
         assertTrue(state.velocity().length() < .01);
+    }
+
+    @Test
+    public void bankedHoverNeedsNoSideThrustWhenBuoyancySupportsTheHull() {
+        var arms = Map.of(0, new Vec3(-2, 2, 0), 1, new Vec3(2, 2, 0));
+        Vec3 lift = GRAVITY.scale(-1);
+        var drives = List.of(new Wrench(lift, arms.get(0).cross(lift)), new Wrench(lift, arms.get(1).cross(lift)),
+            DRIVES.get(1), DRIVES.get(2));
+        var pilot = new AirshipPilot(1, new Matrix3d(), SOUTH, drives, arms);
+        var state = new State(Vec3.ZERO, new Quaterniond().rotateZ(.12), Vec3.ZERO, Vec3.ZERO);
+        var target = new AirshipPilot.Target(Vec3.ZERO, false, 0);
+        var output = pilot.step(state, target, GRAVITY);
+        assertEquals(1, output[0] + output[1], 1e-8);
+        assertEquals(0, output[2] + output[3], 1e-8);
+        // The high cells already produce a restoring moment. The pilot must counter some of it.
+        assertTrue(output[1] > output[0]);
+        var level = pilot.step(State.rest(Vec3.ZERO), target, GRAVITY);
+        assertEquals(.5, level[0], 1e-8);
+        assertEquals(.5, level[1], 1e-8);
+    }
+
+    @Test
+    public void saturatedRollCorrectionPreservesHoverLift() {
+        var arms = Map.of(0, new Vec3(-1, 0, 0), 1, new Vec3(1, 0, 0));
+        var lift = new Vec3(0, 15, 0);
+        var drives = List.of(new Wrench(lift, arms.get(0).cross(lift)), new Wrench(lift, arms.get(1).cross(lift)));
+        var pilot = new AirshipPilot(1, new Matrix3d().scale(100), SOUTH, drives, arms);
+        var rolling = new State(Vec3.ZERO, new Quaterniond(), Vec3.ZERO, new Vec3(0, 0, .5));
+        var output = pilot.step(rolling, new AirshipPilot.Target(Vec3.ZERO, false, 0), GRAVITY);
+        assertEquals(10, (output[0] + output[1]) * lift.y, 1e-8);
+        assertTrue(output[0] > output[1]);
     }
 
     @Test

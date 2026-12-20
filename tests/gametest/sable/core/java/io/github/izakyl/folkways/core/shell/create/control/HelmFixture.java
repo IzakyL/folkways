@@ -1,5 +1,9 @@
 package io.github.izakyl.folkways.core.shell.create.control;
 
+import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollValueBehaviour;
+import dev.eriksonn.aeronautics.content.blocks.hot_air.balloon.ServerBalloon;
+import dev.eriksonn.aeronautics.content.blocks.hot_air.hot_air_burner.HotAirBurnerBlockEntity;
+import dev.ryanhcode.sable.physics.config.dimension_physics.DimensionPhysicsData;
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.card.net.CardOrders;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
@@ -8,12 +12,17 @@ import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import io.github.izakyl.folkways.core.facility.api.Operations;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
+import io.github.izakyl.folkways.core.facility.api.linkage.Linkage;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
+import io.github.izakyl.folkways.core.solve.control.AirshipPilot;
+import io.github.izakyl.folkways.core.solve.control.CraftModel;
 import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.PersonContent;
+import java.util.Arrays;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 
 public final class HelmFixture {
@@ -85,6 +94,13 @@ public final class HelmFixture {
         var flight = HelmFlight.survey(level, helm);
         helper.assertTrue(flight != null && flight.take(level, operator), "pilot leases the linked burner");
         try {
+            var burner = (HotAirBurnerBlockEntity) level.getBlockEntity(terminal.getBlockPos()
+                .relative(terminal.getBlockState().getValue(TerminalBlock.FACING).getOpposite()));
+            burner.removeFromBalloon();
+            var state = flight.state();
+            flight.aim(new AirshipPilot.Target(state.position(), false, flight.pilot.heading(state)));
+            helper.assertTrue(flight.tick() && burner.getBalloon() instanceof ServerBalloon,
+                "an idle burner rediscovers its gas cell without ending flight");
             terminal.output(operator.body(), 9);
             helper.assertTrue(terminal.signal() == 9, "seated resident controls the terminal");
             operator.body().stopRiding();
@@ -92,6 +108,40 @@ public final class HelmFixture {
         } finally {
             flight.release();
         }
+    }
+
+    public static void checkHoverAllocation(GameTestHelper helper, Typewriter helm) {
+        var level = helper.getLevel();
+        var flight = HelmFlight.survey(level, helm);
+        helper.assertTrue(flight != null, "the helm surveys the four gas cells and two propellers");
+        var pose = flight.ship.logicalPose();
+        var links = Linkage.analyze(level, helm.points()).accepted();
+        double[] lift = new double[links.size()];
+        double gravity = DimensionPhysicsData.getGravity(level, pose.position()).length();
+        for (int i = 0; i < links.size(); i++) {
+            if (level.getBlockEntity(links.get(i).effector().block(level)) instanceof HotAirBurnerBlockEntity burner) {
+                var cell = (ServerBalloon) burner.getBalloon();
+                var centre = pose.transformPosition(CraftModel.joml(cell.getCenter()));
+                double pressure = DimensionPhysicsData.getAirPressure(level, centre);
+                double volume = Math.min(cell.getCapacity(), burner.getBehaviour(ScrollValueBehaviour.TYPE).getValue());
+                lift[i] = volume * burner.getLiftingGasType().getLiftStrength() * gravity * pressure;
+            }
+        }
+
+        // Command only a fraction of the available lift so even a heavy hull can trim without saturating.
+        // The surveyed actuators keep their real force at this altitude. Only the requested load is scaled.
+        double load = Arrays.stream(lift).sum() * .25;
+        helper.assertTrue(load > 0, "the burners can provide lift");
+        var state = CraftModel.State.rest(Vec3.ZERO);
+        var hold = new AirshipPilot.Target(Vec3.ZERO, false, flight.pilot.heading(state));
+        var demand = new Vec3(0, -load / flight.ship.getMassTracker().getMass(), 0);
+        var output = flight.pilot.step(state, hold, demand);
+        double support = 0;
+        for (int i = 0; i < lift.length; i++) {
+            support += output[i] * lift[i];
+        }
+        helper.assertTrue(Math.abs(support - load) < load * 1e-5,
+            "hover at ambient pressure needs " + load + " but the allocated cells supply " + support);
     }
 
     public static void checkSingleDrive(GameTestHelper helper, Typewriter helm) {
