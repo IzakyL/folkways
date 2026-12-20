@@ -186,7 +186,7 @@ player.getAbilities().flying = true; player.onUpdateAbilities(); return true;
     expect(await client.run(SYNC_RESIDENT_POSE, { uuid: pose.uuid, x: pose.position[0], y: pose.position[1], z: pose.position[2] })).toBe(true);
     await new Promise(resolve => setTimeout(resolve, 600));
     await expect.poll(() => client.run(RESIDENT_CARD), { timeout: 15_000 }).toBe(true);
-    await shot("03-resident-mood-card", "Resident world card: mood glyph after the name, fullness and rest gauges");
+    await shot("03-resident-mood-card", "Resident world card: mood glyph after the name, fullness and fatigue gauges");
 
     const boxes = [
       { kind: "dining", min: { x: x + 3, y: y - 1, z: z + 9 }, max: { x: x + 8, y, z: z + 13 } },

@@ -87,11 +87,11 @@ public final class LivingContent {
         "food", "folkways.settings.food", ResourceLocation.withDefaultNamespace("cooked_beef"),
         List.of(ItemFilter.tag(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "resident_food"))));
 
-    // A resident's belly and sleep on his card: the survival HUD's drumstick, and our own moon for rest.
+    // A resident's belly and sleep on his card: the survival HUD's drumstick, and our own moon for fatigue.
     static final Meter FULLNESS =
         new Meter(ResourceLocation.withDefaultNamespace("hud/food_full"), 0xFFC8813A);
 
-    static final Meter ALERTNESS =
+    static final Meter FATIGUE =
         new Meter(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "hud/rest"), 0xFFE8D98C);
 
     public static void declare(Declaring declaring) {

@@ -16,10 +16,10 @@ final class SleepRhythm {
     static final int DUSK = 12500;
     static final int DAWN = 23500;
 
-    // Alertness at or below which sleep engages: a night's sleep needs a little wear, a nap by day nearly all of it.
-    static final int NIGHT_HOLD = Rest.SPENT - 50;
-    static final int DAY_HOLD = Rest.SPENT - 1000;
-    static final int STILL_HOLD = Rest.SPENT - Rest.SLEEPY;
+    // Fatigue at or above which sleep engages: a night's sleep needs a little wear, a nap by day nearly all of it.
+    static final int NIGHT_HOLD = 50;
+    static final int DAY_HOLD = 1000;
+    static final int STILL_HOLD = Rest.SLEEPY;
 
     // Walks bend around buildings; a far bed never brings bedtime forward by more than three hours.
     static final double DETOUR = 1.5D;
@@ -54,7 +54,7 @@ final class SleepRhythm {
         return cycles && night(now + lead);
     }
 
-    /** The alertness mark that engages sleep for a resident arriving in bed {@code lead} ticks from now. */
+    /** The fatigue mark that engages sleep for a resident arriving in bed {@code lead} ticks from now. */
     int holdAt(int lead) {
         return !cycles ? STILL_HOLD : nightAt(lead) ? NIGHT_HOLD : DAY_HOLD;
     }

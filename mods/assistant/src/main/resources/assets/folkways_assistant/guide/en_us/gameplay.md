@@ -256,7 +256,8 @@ Human residents have a mood from 0 to 100. Food, housing, rest, recreation,
 company, safety and surroundings set its target, and mood moves gradually toward
 it. Work speed ranges from 75% at mood 0, through 100% at 60, to 115% at 100. The
 resident's detail window lists every contribution; the overhead card keeps the
-summary beside fullness and rest.
+summary beside fullness and fatigue. The moon fills as fatigue rises. Negative
+fatigue means the resident can stay awake longer before needing sleep.
 
 ## Recreation and visiting animals
 

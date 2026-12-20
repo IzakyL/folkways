@@ -233,7 +233,7 @@ test("resident life: traits, relationships, effects and memories; operators from
     await input.move(client, { x: 0, y: 0 });
     await frames(client, 5);
     await run.shot(client, "02-detail-traits-mood", {
-      subject: "Resident detail: mood and alertness, then innate traits on one wrapping line, colored reasons",
+      subject: "Resident detail: mood and fatigue, then innate traits on one wrapping line, colored reasons",
       worldState: { resident: first }, hard: true,
     });
     const traitLabel = (await panelElements(client)).find(element => element.text === "Diligent");

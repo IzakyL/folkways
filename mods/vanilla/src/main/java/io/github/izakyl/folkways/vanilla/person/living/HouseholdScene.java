@@ -101,7 +101,7 @@ public final class HouseholdScene {
         residentA.walkTo(scene, util.vector().topOf(4, 0, 4));
         scene.overlay()
             .showText(80)
-            .text("Work and walking use up food. Time spent working and distance walked add up to fatigue.")
+            .text("Work and walking use up food. Time awake and distance walked add up to fatigue.")
             .pointAt(residentA.at().add(0.0, 1.5, 0.0))
             .placeNearTarget()
             .attachKeyFrame();
@@ -132,7 +132,7 @@ public final class HouseholdScene {
 
         scene.overlay()
             .showText(90)
-            .text("Hold the book to see a card over each resident: a drumstick for fullness and a moon for rest.")
+            .text("Hold the book to see a card over each resident: a drumstick for fullness and a moon for fatigue.")
             .pointAt(residentA.at().add(0.0, 2.2, 0.0))
             .placeNearTarget()
             .attachKeyFrame();

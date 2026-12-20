@@ -1,9 +1,9 @@
 import { defineTask, javaTask, type MinecraftServer } from "@izakyl/blockwright-minecraft";
 import { runColonyTask } from "./colony-tasks";
 
-// A fresh colony starts everyone fed, rested and whole, so every card reads the same three full rows.
-// These spread the vitals out, but keep each resident above the marks where they would drop work to eat
-// or sleep (food 14, alertness 400), and below food 18 whenever they are hurt, so nothing heals it back.
+// A fresh colony starts everyone fed, rested and whole, so every card starts with the same readings.
+// These spread the vitals out, but keep each resident clear of the marks where they would drop work to eat
+// or sleep (food 14, fatigue 800), and below food 18 whenever they are hurt, so nothing heals it back.
 const HEALTH = [1.0, 0.7, 0.85, 0.55, 1.0, 0.8, 0.95];
 const FOOD = [19, 16, 15, 17, 18, 15, 17];
 const TIRED = [150, 500, 300, 700, 600, 250, 450];

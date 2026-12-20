@@ -147,25 +147,25 @@ final class Mood {
             : leisure < 70 ? 0 : (leisure - 70) / 6);
     }
 
-    int step(long now, int food, int alertness, int home, double safety, boolean uncomfortable) {
-        return step(now, food, alertness, home, safety, uncomfortable, 1.0, 0);
+    int step(long now, int food, int fatigue, int home, double safety, boolean uncomfortable) {
+        return step(now, food, fatigue, home, safety, uncomfortable, 1.0, 0);
     }
 
     // What happened in this step: above zero when a reason rose into a bonus, below when one fell into a penalty.
     // A bonus wearing off or a penalty healing is no event, leisure and safety's shadow drift rather than happen,
     // and the first step after a load has nothing to compare against.
-    int step(long now, int food, int alertness, int home, double safety, boolean uncomfortable,
+    int step(long now, int food, int fatigue, int home, double safety, boolean uncomfortable,
               double discomfort, int reassurance) {
-        return step(now, food, alertness, home, safety, uncomfortable, discomfort, reassurance, 0);
+        return step(now, food, fatigue, home, safety, uncomfortable, discomfort, reassurance, 0);
     }
 
-    int step(long now, int food, int alertness, int home, double safety, boolean uncomfortable,
+    int step(long now, int food, int fatigue, int home, double safety, boolean uncomfortable,
               double discomfort, int reassurance, int environment) {
-        return step(now, food, alertness, home, safety, uncomfortable, discomfort, reassurance, environment,
+        return step(now, food, fatigue, home, safety, uncomfortable, discomfort, reassurance, environment,
             1, 1, 1, 0);
     }
 
-    int step(long now, int food, int alertness, int home, double safety, boolean uncomfortable,
+    int step(long now, int food, int fatigue, int home, double safety, boolean uncomfortable,
               double discomfort, int reassurance, int environment, double safetyWeight,
               double comfortWeight, double fineWeight, int personaMood) {
         if (companySince == Long.MIN_VALUE && since(Kind.CHATTED) < 0) {
@@ -191,8 +191,8 @@ final class Mood {
         experience(remembered, Kind.DINED, amount(Kind.DINED, now), now);
         experience(remembered, Kind.DRANK, amount(Kind.DRANK, now), now);
         situation(current, "housing", home < 0 ? (int) Math.round(home * discomfort) : home);
-        situation(current, "rest", alertness <= 0 ? -10 : alertness < 400 ? -5 : 0);
-        experience(remembered, Kind.RESTED, alertness < 400 ? 0 : amount(Kind.RESTED, now), now);
+        situation(current, "rest", fatigue >= Rest.SPENT ? -10 : fatigue > Rest.SLEEPY ? -5 : 0);
+        experience(remembered, Kind.RESTED, fatigue > Rest.SLEEPY ? 0 : amount(Kind.RESTED, now), now);
         situation(current, "leisure", leisureMood(leisure));
         long chatted = Math.max(companySince, since(Kind.CHATTED));
         situation(current, "social", now - chatted > DAY * 2L ? -4 : 0);

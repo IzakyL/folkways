@@ -40,6 +40,7 @@ final class SleepAction implements Node {
     private int sleptTicks;
     private long skippedTicks;
     private int pendingAdvance;
+    private UUID resident;
     private LivingEntity sleeper;
     private BlockWatch.Handle blockWatch;
     private boolean credited;
@@ -62,6 +63,10 @@ final class SleepAction implements Node {
                         }
                     }
                     if (tick < duration && sleeper == body && inBed(level)) {
+                        if (sleptTicks == 0) {
+                            resident = body.getUUID();
+                            works.trackSleep(resident, SleepAction.this);
+                        }
                         sleptTicks++;
                     }
                 }
@@ -78,6 +83,10 @@ final class SleepAction implements Node {
             .effort(WorkEffort.NONE)
             .doing(LivingContent.SLEEPING)
             .done();
+    }
+
+    Rest preview(Rest rest, double rate) {
+        return rest.preview(sleptTicks * rate, skippedTicks * rate);
     }
 
     static void skip(ServerLevel level, long skipped) {
@@ -115,6 +124,7 @@ final class SleepAction implements Node {
 
     @Override
     public void ended(ServerLevel level, Ending how) {
+        works.forgetSleep(resident, this);
         if (blockWatch != null) {
             blockWatch.close();
             blockWatch = null;
@@ -149,6 +159,7 @@ final class SleepAction implements Node {
             return Outcome.failed(LaborRefusal.WORK_BROKE);
         }
         if (!credited) {
+            works.forgetSleep(resident, this);
             credited = true;
             if (!works.slept(who.resident().id(), sleptTicks, skippedTicks, level, true)) {
                 return Outcome.failed(LivingRefusal.NOT_ON_THE_BOOKS);
@@ -160,6 +171,7 @@ final class SleepAction implements Node {
     @Override
     public void released(ServerLevel level, Worker who, Ending how) {
         if (!credited && sleptTicks > 0) {
+            works.forgetSleep(resident, this);
             credited = true;
             boolean restorative = (sleptTicks + skippedTicks) * RESTORATIVE_SLEEP_DIVISOR >= ticks;
             works.slept(who.resident().id(), sleptTicks, skippedTicks, level, restorative);
