@@ -36,6 +36,8 @@ final class ShipLook {
     private static final Map<String, Item> ICONS = Map.ofEntries(Map.entry("ship_cockpit", Items.COMPASS),
         Map.entry("ship_corridor", Items.SPRUCE_DOOR), Map.entry("ship_power", Items.BLAST_FURNACE),
         Map.entry("ship_engine", Items.PISTON), Map.entry("ship_lift", Items.ELYTRA),
+        Map.entry("ship_keel", Items.SPRUCE_BOAT), Map.entry("ship_envelope", Items.WHITE_WOOL),
+        Map.entry("ship_tail", Items.CYAN_WOOL), Map.entry("ship_nacelle", Items.COPPER_BLOCK),
         Map.entry("ship_cabin", Items.RED_BED), Map.entry("ship_droppod", Items.TNT_MINECART),
         Map.entry("ship_conservatory", Items.FLOWERING_AZALEA), Map.entry("ship_fin", Items.CYAN_BANNER),
         Map.entry("ship_reverser", Items.COPPER_INGOT), Map.entry("ship_gun_deck", Items.FIRE_CHARGE),

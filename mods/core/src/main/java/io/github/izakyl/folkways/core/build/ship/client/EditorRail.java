@@ -33,13 +33,18 @@ final class EditorRail {
     }
 
     static Button entry(ItemStack icon, Component label, Runnable action) {
+        Button row = entry(icon, label);
+        row.setOnClick(event -> action.run());
+        return row;
+    }
+
+    static Button entry(ItemStack icon, Component label) {
         Button row = new Button().noText();
         row.layout(l -> l.flexDirection(FlexDirection.ROW).widthPercent(100).height(20)
             .flexShrink(0).alignItems(AlignItems.CENTER).gapAll(3).paddingAll(1));
         row.addClass("folkways_nav");
         row.setOverflowVisible(false);
         row.addChildren(Rows.icon(icon), Rows.name(label));
-        row.setOnClick(event -> action.run());
         return row;
     }
 }

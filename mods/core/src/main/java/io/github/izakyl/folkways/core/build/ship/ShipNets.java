@@ -114,6 +114,11 @@ public final class ShipNets {
             if (ends.size() < 2) {
                 continue;
             }
+            // Looping a power room's own outlets together would cover its mounts before an engine can dock.
+            UUID first = ends.getFirst().room();
+            if (type.equals("shaft") && source.test(first) && ends.stream().allMatch(end -> end.room().equals(first))) {
+                continue;
+            }
             UUID id = UUID.nameUUIDFromBytes((type + ends).getBytes(StandardCharsets.UTF_8));
             var prior = assembly.nets().stream().filter(net -> net.type().equals(type)
                 && Set.copyOf(net.ends()).equals(Set.copyOf(ends))).findFirst();

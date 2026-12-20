@@ -72,7 +72,6 @@ public final class ShipEditor {
 
     static final String ID = "folkways_ship_editor";
     static final String TOKEN = ShipLook.TOKEN;
-    private static final float TRAY = 136f;
     private static final float CARD = 160f;
     private static final float EDGE = 6f;
     // The ship's space: a dusk sky, so the blocks and the port plugs read against it.
@@ -132,6 +131,7 @@ public final class ShipEditor {
         EditorLayers.Layer.WIRING, EditorLayers.Layer.REFUSED, EditorLayers.Layer.BALANCE),
         EnumSet.of(EditorLayers.Layer.PORTS, EditorLayers.Layer.REFUSED));
     private final ShipScene scene = new ShipScene(true, layers);
+    private final TrayDrag drag = new TrayDrag(scene, () -> new Placing().down(0), this::drop);
     private final EditorChrome chrome;
     private final UIElement rooms = Rows.page();
     private final Label roomsSaying = Rows.note(Component.empty());
@@ -143,7 +143,6 @@ public final class ShipEditor {
     private final Window checkWindow;
     private final Window massWindow;
     private TextField name;
-    private Button undo;
     private Button save;
 
     private ShipEditor(ShipAssembly assembly, Target target, ShipStyle style, Component title) {
@@ -164,9 +163,8 @@ public final class ShipEditor {
         var window = Minecraft.getInstance().getWindow();
         float width = window.getGuiScaledWidth();
         float height = window.getGuiScaledHeight();
-        float top = EditorChrome.BAR + EDGE;
-        tray = Window.of("editor.ship.tray", Component.translatable(TOKEN + ".rooms"), EDGE, top, TRAY,
-            Math.min(300, height - top - EDGE), 110, 90).anchored();
+        float top = EditorChrome.barHeight() + EDGE;
+        tray = EditorChrome.tray("editor.ship.tray", Component.translatable(TOKEN + ".rooms"), 300);
         inspector = Window.of("editor.ship.inspector", Component.translatable(TOKEN + ".card"),
             width - EDGE - CARD, top, CARD, Math.min(250, height - top - 70), 120, 80).anchored();
         checkWindow = Window.of("editor.ship.checks", Component.translatable(TOKEN + ".checks"),
@@ -203,7 +201,7 @@ public final class ShipEditor {
 
     /**
      * The whole screen is the ship's own space, flown over as the view from above is; along the top the bar, then
-     * the tray of rooms at the left and the inspector at the right, both windows that can be moved or closed.
+     * the hierarchy at the left and the inspector at the right, both windows that can be moved or closed.
      */
     private UIElement build() {
         UIElement root = new UIElement().layout(layout -> layout.widthPercent(100).heightPercent(100));
@@ -218,14 +216,20 @@ public final class ShipEditor {
         scene.onEmpty(this::unpick);
         Tokens.name(scene, TOKEN + ".scene");
 
-        chrome.lead("leave", Component.translatable(TOKEN + ".leave"), this::close);
-        chrome.lead("tray", Component.translatable(TOKEN + ".rooms"), () -> toggle(tray));
-        chrome.lead("tree", ShipTree.title(), () -> toggle(tree.window));
-        chrome.lead("source", ShipScript.title(), () -> toggle(script.window));
-        chrome.gap();
-        undo = chrome.lead("undo", Component.translatable(TOKEN + ".undo"), this::undo);
-        chrome.lead("fit", Component.translatable(TOKEN + ".fit"), this::fit);
-        chrome.layersButton();
+        chrome.menu("file", menu -> {
+            menu.item("source", ShipScript.title(), () -> toggle(script.window));
+            menu.item("leave", Component.translatable(TOKEN + ".leave"), this::close);
+        });
+        chrome.menu("edit", menu -> {
+            menu.item("undo", Component.translatable(TOKEN + ".undo"), "Ctrl+Z", this::undo)
+                .setActive(!undone.isEmpty());
+            menu.item("move", Component.translatable(TOKEN + ".move"), "G", this::lift)
+                .setActive(room.isPresent() && assembly.rooms().size() > 1);
+            menu.item("remove", Component.translatable(TOKEN + ".remove"), "Del", () -> room.ifPresent(this::remove))
+                .setActive(room.isPresent());
+        });
+        chrome.menu("view", this::viewMenu);
+        chrome.tools(Component.translatable(TOKEN + ".rooms"), () -> toggle(tray));
         name = chrome.name(TOKEN + ".name");
         name.setValue(target.name(), false);
         name.setTextRegexValidator("[^\\\\:*?\"<>|]{0,64}");
@@ -269,7 +273,7 @@ public final class ShipEditor {
             tree.window.frame(), script.window.frame(), scene.wiring.controls, chrome.root);
         root.addEventListener(UIEvents.TICK, event -> hover());
         layers.listen(this::refresh);
-        tray.open();
+        tree.window.open();
         inspector.open();
         refresh();
         return root;
@@ -374,7 +378,6 @@ public final class ShipEditor {
         chrome.summary(whole == null ? Component.translatable(TOKEN + ".summary.empty")
             : Component.translatable(TOKEN + ".summary.line", assembly.rooms().size(), whole.getXSpan(),
                 whole.getYSpan(), whole.getZSpan()));
-        undo.setActive(!undone.isEmpty());
         save.setActive(!assembly.rooms().isEmpty() && check.problems().isEmpty());
         if (held.isEmpty()) {
             scene.noGhost();
@@ -439,37 +442,43 @@ public final class ShipEditor {
 
     // ------------------------------------------------------------------------------------------- holding a room
 
-    private void pickUp(ResourceLocation id, CompoundTag knobs) {
-        if (!script.editable(assembly)) {
-            return;
+    private boolean pickUp(ResourceLocation id, boolean dragged) {
+        Pattern pattern = Patterns.find(id).orElse(null);
+        if (pattern == null || !script.editable(assembly)) {
+            return false;
         }
-        if (assembly.rooms().isEmpty()) {
+        var knobs = Chosen.defaults(pattern.knobs()).save();
+        if (!dragged && assembly.rooms().isEmpty()) {
             first(id, knobs);
-            return;
+            return false;
         }
-        if (port.isPresent()) {
+        if (!dragged && port.isPresent()) {
             ShipAssembly.End at = port.get();
             Aim here = aimAt(new Held(id, knobs), Optional.of(at));
             if (here.fitting().size() > 1) {
                 chrome.toast(Component.translatable(TOKEN + ".many"), EditorChrome.Tone.BAD);
-                return;
+                return false;
             }
             if (!here.fitting().isEmpty()) {
                 port = Optional.empty();
                 place(here.fitting().getFirst());
-                return;
+                return false;
             }
             chrome.toast(Component.translatable(TOKEN + ".held." + here.reason(), ShipLook.title(id)),
                 EditorChrome.Tone.BAD);
-            return;
+            return false;
         }
+        port = Optional.empty();
         held = Optional.of(new Held(id, knobs));
         turn = 0;
         aim = null;
         room = Optional.empty();
         scene.tool(new Placing());
         refresh();
-        chrome.toast(Component.translatable(TOKEN + ".held", ShipLook.title(id)), EditorChrome.Tone.INFO);
+        if (!dragged) {
+            chrome.toast(Component.translatable(TOKEN + ".held", ShipLook.title(id)), EditorChrome.Tone.INFO);
+        }
+        return true;
     }
 
     private void drop() {
@@ -647,12 +656,8 @@ public final class ShipEditor {
                 : TOKEN + ".rooms.pick"));
         }
         for (ResourceLocation id : style.availableModules(loaded)) {
-            Button row = roomButton(id, () -> {
-                Pattern pattern = Patterns.find(id).orElse(null);
-                if (pattern != null) {
-                    pickUp(id, Chosen.defaults(pattern.knobs()).save());
-                }
-            });
+            Button row = roomButton(id);
+            drag.bind(row, dragged -> pickUp(id, dragged));
             if (held.filter(hand -> hand.pattern().equals(id)).isPresent()) {
                 row.addClass("folkways_selected");
             }
@@ -670,7 +675,7 @@ public final class ShipEditor {
             List<String> missing = Stream.concat(style.requires().stream(), mods.stream())
                 .filter(loaded.negate()).distinct().toList();
             if (!missing.isEmpty()) {
-                Button row = roomButton(id, () -> { });
+                Button row = roomButton(id);
                 row.setActive(false);
                 row.style(style -> style.tooltips(Component.translatable(TOKEN + ".needs_mods",
                     String.join(", ", missing.stream().map(mod -> ShipLook.mod(mod).getString()).toList()))));
@@ -679,8 +684,8 @@ public final class ShipEditor {
         });
     }
 
-    private Button roomButton(ResourceLocation id, Runnable pressed) {
-        Button row = EditorRail.entry(ShipLook.icon(id), ShipLook.title(id), pressed);
+    private Button roomButton(ResourceLocation id) {
+        Button row = EditorRail.entry(ShipLook.icon(id), ShipLook.title(id));
         Tokens.name(row, TOKEN + ".room." + Tokens.of(id));
         return row;
     }
@@ -702,7 +707,6 @@ public final class ShipEditor {
             card.addChildren(Rows.note(Component.translatable(assembly.rooms().isEmpty()
                 ? TOKEN + ".card.empty" : TOKEN + ".card.pick")));
             outline();
-            deeper();
             return;
         }
         ShipAssembly.Room picked = find(room.get());
@@ -728,19 +732,8 @@ public final class ShipEditor {
         turnButton.setActive(alone || ways.size() > 1);
         turnButton.setOnClick(event -> turn(picked, ways));
         turnButton.style(style -> style.tooltips(Component.literal("R")));
-        Button move = new Button().setText(Component.translatable(TOKEN + ".move"));
-        Tokens.name(move, TOKEN + ".move");
-        move.setActive(!alone);
-        move.setOnClick(event -> lift());
-        move.style(style -> style.tooltips(Component.literal("G")));
-        Button remove = new Button().setText(Component.translatable(TOKEN + ".remove"));
-        Tokens.name(remove, TOKEN + ".remove");
-        remove.addClass("folkways_danger");
-        remove.setOnClick(event -> remove(picked.id()));
-        remove.style(style -> style.tooltips(Component.literal("Del")));
-        card.addChildren(Rows.actions(turnButton, move, remove));
+        card.addChildren(Rows.actions(turnButton));
         fillPorts(picked.id());
-        deeper();
     }
 
     private void remove(UUID id) {
@@ -748,26 +741,19 @@ public final class ShipEditor {
         change(ShipEdits.remove(assemblies, assembly, id));
     }
 
-    // The checks and the mass, a press away; the line itself says whether anything is wrong.
-    private void deeper() {
-        if (assembly.rooms().isEmpty()) {
-            return;
-        }
+    private void viewMenu(EditorChrome.Menu menu) {
+        menu.item("fit", Component.translatable(TOKEN + ".fit"), "F", this::fit);
+        menu.item("tree", ShipTree.title(), () -> toggle(tree.window));
+        menu.item("inspector", Component.translatable(TOKEN + ".card"), () -> toggle(inspector));
         int issues = check.hints().size() + check.routing().size() + check.clashes().size()
             + check.problems().size();
-        Button open = new Button().setText(issues == 0 ? Component.translatable(TOKEN + ".checks.ready")
-            : Component.translatable(TOKEN + ".checks.count", issues));
-        open.addClass(issues == 0 ? "folkways_chosen" : "folkways_danger");
-        Tokens.name(open, TOKEN + ".checks");
-        open.setOnClick(event -> toggle(checkWindow));
-        Button weigh = new Button().setText(Component.translatable(TOKEN + ".mass"));
-        Tokens.name(weigh, TOKEN + ".mass");
-        weigh.setActive(scene.balance().isPresent());
-        weigh.setOnClick(event -> {
+        Component label = issues == 0 ? Component.translatable(TOKEN + ".checks.ready")
+            : Component.translatable(TOKEN + ".checks.count", issues);
+        menu.item("checks", label, () -> toggle(checkWindow)).setActive(!assembly.rooms().isEmpty());
+        menu.item("mass", Component.translatable(TOKEN + ".mass"), () -> {
             toggle(massWindow);
             layers.set(EditorLayers.Layer.BALANCE, massWindow.isOpen());
-        });
-        card.addChildren(EditorRail.section(Component.translatable(TOKEN + ".more")), Rows.actions(open, weigh));
+        }).setActive(scene.balance().isPresent());
     }
 
     private void outline() {

@@ -23,6 +23,7 @@ final class ShipScript {
     private final CodeEditor code = new CodeEditor();
     private final EditorChrome chrome;
     private String applied;
+    private DesignLibrary.Document file;
     private int request;
     final Window window;
 
@@ -30,18 +31,21 @@ final class ShipScript {
         this.chrome = chrome;
         var screen = Minecraft.getInstance().getWindow();
         float width = Math.min(440, screen.getGuiScaledWidth() - 20);
-        float height = Math.min(290, screen.getGuiScaledHeight() - EditorChrome.BAR - 14);
+        float height = Math.min(290, screen.getGuiScaledHeight() - EditorChrome.barHeight() - 14);
         window = Window.of("editor.ship.source", title(), (screen.getGuiScaledWidth() - width) / 2,
-            EditorChrome.BAR + 6, width, height, 190, 96).anchored();
+            EditorChrome.barHeight() + 6, width, height, 190, 96).anchored();
         Tokens.name(code, TOKEN + "code");
         DesignProgram.configureCode(code);
         window.body().addChildren(code, Rows.actions(action("apply", () -> preview(apply)),
             action("reset", () -> set(applied)), action("load", () -> {
                 if (clean()) {
                     try {
-                        String saved = DesignLibrary.readPattern(name.get());
-                        code.setValue(saved.split("\\R", -1), false);
-                        preview(apply);
+                        var saved = DesignLibrary.readDocument(name.get());
+                        code.setValue(saved.source().split("\\R", -1), false);
+                        preview((assembly, source) -> {
+                            apply.accept(assembly, source);
+                            file = saved;
+                        });
                     } catch (IOException | RuntimeException error) {
                         failure(error);
                     }
@@ -49,8 +53,8 @@ final class ShipScript {
             }), action("export", () -> {
                 if (clean()) {
                     try {
-                        var path = DesignLibrary.save(name.get(), false, applied);
-                        chrome.toast(Component.translatable("folkways.design.saved", path.getFileName().toString()),
+                        file = DesignLibrary.save(name.get(), false, applied, file);
+                        chrome.toast(Component.translatable("folkways.design.saved", file.name() + ".star"),
                             EditorChrome.Tone.GOOD);
                     } catch (IOException | RuntimeException error) {
                         failure(error);

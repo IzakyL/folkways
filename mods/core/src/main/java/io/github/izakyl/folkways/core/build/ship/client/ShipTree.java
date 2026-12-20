@@ -36,8 +36,8 @@ final class ShipTree {
         this.selectFreePort = selectFreePort;
         this.focusNet = focusNet;
         int height = Minecraft.getInstance().getWindow().getGuiScaledHeight();
-        float top = EditorChrome.BAR + 6;
-        window = Window.of("editor.ship.tree", title(), 148, top, 196,
+        float top = EditorChrome.barHeight() + 6;
+        window = Window.of("editor.ship.tree", title(), 6, top, EditorChrome.TREE_WIDTH,
             Math.min(260, height - top - 6), 122, 80).anchored();
         ScrollerView scroll = Rows.fills(Rows.box());
         list.layout(layout -> layout.gapAll(1));
@@ -52,6 +52,10 @@ final class ShipTree {
     void refresh(ShipAssembly assembly, Map<UUID, ShipAssemblies.Geometry> drawn, ShipAssemblies.Check check,
             Optional<UUID> room, Optional<ShipAssembly.End> port) {
         list.clearAllChildren();
+        if (assembly.rooms().isEmpty()) {
+            list.addChildren(Rows.note(Component.translatable(EditorChrome.KEY + "add_hint",
+                Component.translatable(ShipLook.TOKEN + ".rooms"))));
+        }
         Map<UUID, Integer> numbers = new HashMap<>();
         for (ShipAssembly.Room placed : assembly.rooms()) {
             numbers.put(placed.id(), numbers.size() + 1);

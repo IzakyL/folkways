@@ -48,7 +48,8 @@ final class WiringOverlay {
     WiringOverlay(EditorLayers layers) {
         this.layers = layers;
         // Under the top bar, in the middle: what the layer traces, while it is on.
-        controls.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).left(0).right(0).top(24)
+        controls.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).left(0).right(0)
+            .top(EditorChrome.barHeight() + 4)
             .flexDirection(FlexDirection.COLUMN).alignItems(AlignItems.CENTER));
         controls.setAllowHitTest(false);
         Tokens.name(legend, TOKEN + ".legend");
@@ -71,7 +72,7 @@ final class WiringOverlay {
         legend.setDisplay(enabled());
     }
 
-    /** The cells the routes run through, left lit while the layer dims the rest. */
+    /** The routes and terminals that stay solid while the shell is translucent. */
     java.util.Set<BlockPos> routed() {
         return java.util.Set.copyOf(routed);
     }
@@ -88,6 +89,7 @@ final class WiringOverlay {
                 continue;
             }
             for (RoomPort port : terminals) {
+                routed.add(port.at());
                 pieces.add(new Piece(new AABB(port.at()).deflate(0.17), color, -1));
             }
             int count = 0;

@@ -20,7 +20,7 @@ import net.minecraft.world.item.ItemStack;
 final class DesignCatalogue {
     private record Entry(Button row, String terms, BooleanSupplier selected) { }
 
-    private record Group(UIElement header, Label count, List<Entry> entries) {
+    private record Group(UIElement list, Label count, List<Entry> entries) {
         int filter(String query) {
             int shown = 0;
             for (Entry entry : entries) {
@@ -30,43 +30,50 @@ final class DesignCatalogue {
                     shown++;
                 }
             }
-            header.setDisplay(shown > 0);
+            list.setDisplay(shown > 0);
             count.setText(Component.literal(Integer.toString(shown)));
             return shown;
         }
     }
 
-    private final Map<Component, List<Entry>> groups = new LinkedHashMap<>();
+    private final Map<Component, Group> groups = new LinkedHashMap<>();
+    private final UIElement sections = Rows.page().layout(layout -> layout.gapAll(1));
+    private final Label empty = Rows.note(Component.translatable("folkways.design.no_match"));
+    private String query = "";
 
-    Button add(Component group, ResourceLocation id, ItemStack icon, Component label, Runnable load,
-               BooleanSupplier selected) {
-        Button row = EditorRail.entry(icon, label, load);
+    private Group section(Component title) {
+        UIElement header = EditorRail.section(title);
+        Label count = Rows.value(Component.empty());
+        header.addChildren(count);
+        UIElement list = Rows.page().layout(layout -> layout.gapAll(1));
+        list.addChildren(header);
+        sections.addChildren(list);
+        return new Group(list, count, new ArrayList<>());
+    }
+
+    Button add(Component group, ResourceLocation id, ItemStack icon, Component label, BooleanSupplier selected) {
+        Button row = EditorRail.entry(icon, label);
         String terms = group.getString() + " " + id + " " + label.getString();
-        groups.computeIfAbsent(group, ignored -> new ArrayList<>())
-            .add(new Entry(row, terms.toLowerCase(Locale.ROOT), selected));
+        Group section = groups.computeIfAbsent(group, this::section);
+        section.entries().add(new Entry(row, terms.toLowerCase(Locale.ROOT), selected));
+        section.list().addChildren(row);
+        if (sections.getParent() != null && section.filter(query) > 0) {
+            empty.setDisplay(false);
+        }
         return row;
     }
 
     TextField populate(UIElement list) {
-        var sections = new ArrayList<Group>();
-        groups.forEach((title, entries) -> {
-            UIElement header = EditorRail.section(title);
-            var count = Rows.value(Component.literal(Integer.toString(entries.size())));
-            header.addChildren(count);
-            sections.add(new Group(header, count, entries));
-            list.addChildren(header);
-            entries.forEach(entry -> list.addChildren(entry.row()));
-        });
-        var empty = Rows.note(Component.translatable("folkways.design.no_match"));
-        list.addChildren(empty);
+        list.addChildren(sections, empty);
         empty.setDisplay(groups.isEmpty());
+        groups.values().forEach(group -> group.filter(query));
         var search = new TextField();
         Tokens.name(search, "folkways.design.search");
         search.textFieldStyle(s -> s.placeholder(Rows.placeholder(Component.translatable("folkways.picker.search"))));
         search.setTextResponder(value -> {
-            String query = value.strip().toLowerCase(Locale.ROOT);
+            query = value.strip().toLowerCase(Locale.ROOT);
             int matches = 0;
-            for (Group section : sections) {
+            for (Group section : groups.values()) {
                 matches += section.filter(query);
             }
             empty.setDisplay(matches == 0);
@@ -75,8 +82,8 @@ final class DesignCatalogue {
     }
 
     void highlight() {
-        for (var entries : groups.values()) {
-            for (Entry entry : entries) {
+        for (Group group : groups.values()) {
+            for (Entry entry : group.entries()) {
                 if (entry.selected().getAsBoolean()) {
                     entry.row().addClass("folkways_selected");
                 } else {

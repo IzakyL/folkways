@@ -38,7 +38,7 @@ goes on its own *shelf*:
 
 A player's client reads its own `<game>/folkways/` too, but only for building:
 
-- **Patterns and pieces:** the player's own copies are added to what the server
+- **Patterns, districts and pieces:** the player's own copies are added to what the server
   offers. If one has the same id as the server's, the player's copy wins.
 - **Blueprints:** they appear under **Your folder** on the **Blueprints** page and are
   uploaded when placed. Sharing a client file creates a managed copy on the server. The limit is 2 MiB per file.
@@ -48,19 +48,28 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
 
 ### Building editor
 
-Open **Building editor** on **Blueprints**. Fly as in Overhead and press F to frame the drawing. A thin bar at the
-top holds **Leave**, **Library**, **Undo**, **Fit view**, **Layers** and **Save**; the **Library** and the picked part's
-settings are windows you can drag or close, and messages pass as short notes in a corner. Press ? for the keys.
-The library contains read-only templates, including those from data packs. Clicking a template puts the first part
-down at once; once something is drawn, the next one follows the pointer and snaps beside the face under it or onto
-the ground. R turns it, a click puts it down, hold Shift to place more, and press Esc or right-click to cancel. Click a
-placed part to pick it: arrows move it along each axis, knobs on its faces resize it, Del deletes it and
-**Duplicate** (Ctrl+D) puts a copy beside it. Choose **Create from template** to edit its Starlark in a separate
-draft, then select **Preview**. The list keeps drafts until you close the editor. Reopening the template always
-loads the original. **Block counts** and the **AI agent** open in windows of their own. Free shaft and RS2 ports use
-the same routing as airship rooms. In either editor, the **Wiring** layer under **Layers** (or X) traces those
-connections through walls and dims the rest. **Save** exports the blocks to the local blueprint folder; **Save script
-copy** writes a new local file. Both require a fresh name.
+Open **Building editor** on **Blueprints**. **Hierarchy** opens on the left. Use **View** to reopen it or show
+the **Inspector**, **Block counts** or **AI agent**. Drag windows by their title bars. Fly as in Overhead, press
+F to frame the drawing and press ? for shortcuts.
+
+Open **Library** on the top bar. Drag a pattern or blueprint onto the ground or a face of an existing part.
+You can also click a template to place the first part immediately. Subsequent parts follow the pointer until
+you click to place them. Press R to rotate, hold Shift to place more, or press Esc or right-click to cancel.
+Select a part and drag the arrows to move it or the handles on its faces to resize it. The **Edit** menu offers
+**Undo** (Ctrl+Z), **Duplicate** (Ctrl+D) and **Delete** (Del).
+
+Open **File** → **Design script** to see how each placed part and its position appear in Starlark as an
+`instance` call. You can edit your own local scripts directly. Built-in templates and data pack templates are
+read-only. Choose **Create from template** to edit a draft, or start with **File** → **New pattern**.
+Select **Preview** to check your changes.
+
+**Save** on the top bar writes a Starlark file (`.star`) to your local `pattern` or `district` folder. It appears
+under the `local` namespace. In the source and design script windows, use **Save script**. Keep the name to
+update the local file you opened or just saved, or enter a new name to save a copy. To export the finished
+blocks, choose **File** → **Export blueprint**. This creates a new `.nbt` file in the local `blueprint` folder.
+
+Free shaft and RS2 ports use the same routing as airship rooms. In either editor, turn on **Layers** → **Wiring**
+(or press X) to make other blocks translucent and see connections through walls.
 
 A pattern can define `handles(site)` returning a dictionary from count keys to distinct points relative to the
 mark anchor. A district preview fills the view once with a sample area whose edges have size knobs. **Exclude
@@ -129,6 +138,8 @@ in the original pack. Install the file on the server and reload it for use by li
 - Vanilla's `airship` style requires Create, Sable and Create Simulated, and uses `ship_cockpit`, `ship_power`,
   `ship_cabin`, `ship_corridor`, `ship_conservatory`, `ship_fin`, `ship_reverser` and `ship_droppod`. Create Aeronautics
   (`aeronautics`) adds `ship_engine` and `ship_lift`.
+- For a rigid airship, `ship_keel` carries the cockpit and two shaft-driven mounts. `ship_tail` fits the aft mount of
+  `ship_envelope`. The envelope and `ship_nacelle` require Create Aeronautics.
 
 **`piece`** (`.nbt`)
 - Vanilla structure files, compressed or plain, up to 8 MiB each.

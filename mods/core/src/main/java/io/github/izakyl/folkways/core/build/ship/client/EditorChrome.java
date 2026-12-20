@@ -16,23 +16,43 @@ import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.front.ui.screen.Window;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
-/**
- * What the two editors keep in the same places: a thin bar along the top (leave, the parts tray, undo, fit, the
- * layers, the name and save), a dot on it that tells whether a drawing is under way or went wrong, the outcome of
- * what was done as a toast at the bottom right, and the keys on a card that {@code ?} shows.
- */
+/** Shared menu bar, drawing status, notifications and shortcut card. */
 final class EditorChrome {
 
     static final String KEY = "folkways.editor.";
-    static final float BAR = 20f;
+    private static final float ROW_HEIGHT = 20f;
+    // Leave room between the two button groups for the title and the district dimensions and seed.
+    private static final int SINGLE_ROW_WIDTH = 840;
+    private static final int MENU_WIDTH = 150;
+    static final float TREE_WIDTH = 180;
+
     private static final int BAR_INK = 0xE00B1013;
     private static final int RULE = 0x40F2C45A;
     private static final long TOAST_MS = 4500;
     private static final long TROUBLE_MS = 9000;
+
+    /** Leave the viewport centre clear for drops. On narrow screens keep the tree's title accessible. */
+    static Window tray(String id, Component title, float height) {
+        var screen = Minecraft.getInstance().getWindow();
+        boolean beside = screen.getGuiScaledWidth() >= SINGLE_ROW_WIDTH;
+        float left = beside ? TREE_WIDTH + 12 : 24;
+        float top = barHeight() + (beside ? 6 : 30);
+        Window tray = Window.of(id, title, left, top, TREE_WIDTH,
+            Math.min(height, screen.getGuiScaledHeight() - top - 36), 110, 90).anchored();
+        tray.plate(1f);
+        return tray;
+    }
+
+    static float barHeight() {
+        int width = Minecraft.getInstance().getWindow().getGuiScaledWidth();
+        return width < SINGLE_ROW_WIDTH ? 2 * ROW_HEIGHT : ROW_HEIGHT;
+    }
 
     /** How a toast is coloured. */
     enum Tone { INFO, GOOD, BAD }
@@ -52,11 +72,14 @@ final class EditorChrome {
     private final UIElement trail = Rows.strip();
     private final Label summary = new Label();
     private final UIElement dot = new UIElement();
-    private final UIElement layerMenu = new UIElement();
+    private final UIElement layerMenu = popup();
+    private UIElement opened;
+    private Button trigger;
     private final UIElement toasts = new UIElement();
     private final UIElement help = new UIElement();
     private final List<Toast> shown = new ArrayList<>();
     private final Button layerButton;
+    private int order;
     private boolean busy;
     private boolean trouble;
     private Component lastSaid = Component.empty();
@@ -72,8 +95,9 @@ final class EditorChrome {
             .widthPercent(100).heightPercent(100));
         root.setAllowHitTest(false);
 
-        bar.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).left(0).right(0).top(0).height(BAR)
-            .flexDirection(FlexDirection.ROW).alignItems(AlignItems.CENTER).paddingHorizontal(4).gapAll(6));
+        float height = barHeight();
+        bar.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).left(0).right(0).top(0).height(height)
+            .flexDirection(FlexDirection.COLUMN).paddingHorizontal(4));
         bar.style(style -> style.background(new ColorRectTexture(BAR_INK)));
         Tokens.name(bar, KEY + "bar");
         UIElement rule = new UIElement().layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).left(0)
@@ -98,14 +122,18 @@ final class EditorChrome {
         summary.textStyle(style -> style.textWrap(TextWrap.HIDE).textColor(Inks.QUIET).adaptiveWidth(true));
         Tokens.name(summary, own + ".status");
         middle.addChildren(named, dot, summary);
-        bar.addChildren(lead, middle, trail, rule);
+        UIElement header = Rows.strip().layout(layout -> layout.height(ROW_HEIGHT).gapAll(6));
+        if (height > ROW_HEIGHT) {
+            lead.layout(layout -> layout.height(ROW_HEIGHT));
+            header.addChildren(middle, trail);
+            bar.addChildren(header, lead, rule);
+        } else {
+            header.addChildren(lead, middle, trail);
+            bar.addChildren(header, rule);
+        }
 
         layerButton = small(Component.translatable(KEY + "layers"), this::toggleLayers);
         Tokens.name(layerButton, KEY + "layers");
-        layerMenu.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).top(BAR + 2).width(150)
-            .flexDirection(FlexDirection.COLUMN).paddingAll(3).gapAll(1));
-        layerMenu.style(style -> style.background(new ColorRectTexture(Inks.POPUP)).zIndex(Window.aboveWindows() + 50));
-        layerMenu.setDisplay(false);
         Tokens.name(layerMenu, KEY + "layers.menu");
         layers.listen(this::fillLayers);
         fillLayers();
@@ -127,34 +155,76 @@ final class EditorChrome {
     // ------------------------------------------------------------------------------------------------ the bar
 
     static Button small(Component label, Runnable pressed) {
-        Button button = new Button().setText(label);
-        button.layout(layout -> layout.height(15).paddingHorizontal(5).paddingVertical(0).flexShrink(0));
+        Button button = barButton(label);
         button.setOnClick(event -> pressed.run());
         return button;
     }
 
-    /** A button at the left end of the bar, under the editor's own id. */
-    Button lead(String key, Component label, Runnable pressed) {
-        Button button = small(label, pressed);
-        Tokens.name(button, own + "." + key);
-        lead.addChildren(button);
+    private static Button barButton(Component label) {
+        Button button = new Button().setText(label);
+        button.layout(layout -> layout.height(15).paddingHorizontal(5).paddingVertical(0).flexShrink(0));
         return button;
     }
 
-    /** The layers menu's button, after whatever lead buttons came before it. */
-    void layersButton() {
-        lead.addChildren(layerButton);
+    private static UIElement popup() {
+        UIElement menu = new UIElement();
+        menu.layout(layout -> layout.positionType(TaffyPosition.ABSOLUTE).top(barHeight() + 1).width(MENU_WIDTH)
+            .flexDirection(FlexDirection.COLUMN).paddingAll(3).gapAll(1));
+        menu.style(style -> style.background(new ColorRectTexture(0xFF000000 | Inks.POPUP)));
+        menu.setDisplay(false);
+        return menu;
     }
 
-    void gap() {
+    /** Build on open so enabled actions and check counts always reflect the current selection. */
+    void menu(String key, Consumer<Menu> fill) {
+        String token = KEY + "menu." + key;
+        Menu menu = new Menu();
+        Button button = barButton(Component.translatable(token));
+        button.setOnClick(event -> {
+            if (opened != menu.list) {
+                menu.list.clearAllChildren();
+                fill.accept(menu);
+            }
+            toggle(button, menu.list);
+        });
+        Tokens.name(button, token);
+        Tokens.name(menu.list, token + ".items");
+        lead.addChildren(button);
+        root.addChildren(menu.list);
+    }
+
+    final class Menu {
+        private final UIElement list = popup();
+
+        Button item(String key, Component label, Runnable pressed) {
+            return item(key, label, "", pressed);
+        }
+
+        Button item(String key, Component label, String shortcut, Runnable pressed) {
+            Button row = new Button().noText();
+            Tokens.name(row, own + "." + key);
+            row.addClass("folkways_nav");
+            row.layout(layout -> layout.widthPercent(100).height(18).paddingHorizontal(4)
+                .flexDirection(FlexDirection.ROW).alignItems(AlignItems.CENTER).gapAll(4));
+            Label keys = Rows.value(Component.literal(shortcut));
+            keys.textStyle(style -> style.textColor(Inks.PALE));
+            row.addChildren(Rows.name(label), keys);
+            row.setOnClick(event -> {
+                closeMenu();
+                pressed.run();
+            });
+            list.addChildren(row);
+            return row;
+        }
+    }
+
+    void tools(Component label, Runnable openTray) {
+        lead.addChildren(layerButton);
         UIElement line = new UIElement().layout(layout -> layout.width(1).height(11).flexShrink(0).marginHorizontal(2));
         line.style(style -> style.background(new ColorRectTexture(0x30FFFFFF)));
-        lead.addChildren(line);
-    }
-
-    /** Something at the right end of the bar, before the help button. */
-    void trail(UIElement element) {
-        trail.addChildren(element);
+        Button tray = small(label, openTray);
+        Tokens.name(tray, own + ".tray");
+        lead.addChildren(line, tray);
     }
 
     TextField name(String placeholder) {
@@ -200,16 +270,42 @@ final class EditorChrome {
     // ---------------------------------------------------------------------------------------------- layers
 
     private void toggleLayers() {
-        boolean open = !layerMenu.isDisplayed();
-        layerMenu.setDisplay(open);
-        if (open) {
-            float x = layerButton.getPositionX();
-            layerMenu.layout(layout -> layout.left(x));
+        toggle(layerButton, layerMenu);
+    }
+
+    private void toggle(Button button, UIElement menu) {
+        boolean show = opened != menu;
+        closeMenu();
+        if (show) {
+            opened = menu;
+            trigger = button;
+            button.addClass("folkways_chosen");
+            float x = Math.min(button.getPositionX(), Math.max(0, root.getSizeWidth() - MENU_WIDTH));
+            menu.layout(layout -> layout.left(x));
+            menu.setDisplay(true);
         }
     }
 
-    void closeLayers() {
-        layerMenu.setDisplay(false);
+    boolean closeMenu() {
+        if (opened == null) {
+            return false;
+        }
+        opened.setDisplay(false);
+        trigger.removeClass("folkways_chosen");
+        opened = null;
+        trigger = null;
+        return true;
+    }
+
+    void dismissOutside(double x, double y) {
+        if (opened != null && !contains(opened, x, y) && !contains(trigger, x, y)) {
+            closeMenu();
+        }
+    }
+
+    private static boolean contains(UIElement element, double x, double y) {
+        return x >= element.getPositionX() && x < element.getPositionX() + element.getSizeWidth()
+            && y >= element.getPositionY() && y < element.getPositionY() + element.getSizeHeight();
     }
 
     private void fillLayers() {
@@ -293,6 +389,11 @@ final class EditorChrome {
     }
 
     private void tick() {
+        // Windows are siblings of the chrome root. Raising a menu inside the root alone cannot clear them.
+        if (order != Window.aboveWindows()) {
+            order = Window.aboveWindows();
+            root.style(style -> style.zIndex(order));
+        }
         long now = Util.getMillis();
         shown.removeIf(toast -> {
             if (toast.until() < now) {

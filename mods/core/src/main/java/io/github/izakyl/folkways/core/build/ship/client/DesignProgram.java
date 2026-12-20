@@ -27,7 +27,7 @@ final class DesignProgram {
         var screen = Minecraft.getInstance().getWindow();
         float w = screen.getGuiScaledWidth();
         float h = screen.getGuiScaledHeight();
-        window = Window.of("editor.design.program", Component.translatable(KEY), w * 0.2f, EditorChrome.BAR + 8,
+        window = Window.of("editor.design.program", Component.translatable(KEY), w * 0.2f, EditorChrome.barHeight() + 8,
             w * 0.6f, h * 0.7f, 200, 100).anchored();
         Tokens.name(editor, KEY + ".code");
         configureCode(editor);

@@ -7,7 +7,7 @@ import java.util.Set;
 
 /**
  * What is drawn over the editor's blocks, each switched on its own from the top bar. A layer that has to be read
- * through the walls dims the blocks that are not part of it while it is on.
+ * through the walls fades the blocks that are not part of it while it is on.
  */
 final class EditorLayers {
 
@@ -57,7 +57,7 @@ final class EditorLayers {
         listeners.forEach(Runnable::run);
     }
 
-    /** Whether the blocks outside what the layers show are to be dimmed. */
+    /** Whether the blocks outside what the layers show should fade. */
     boolean dimming() {
         return shown.stream().anyMatch(layer -> layer.dims);
     }

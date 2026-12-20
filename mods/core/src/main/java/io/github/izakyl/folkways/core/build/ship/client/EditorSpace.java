@@ -108,7 +108,16 @@ final class EditorSpace extends ModularUIScreen {
     }
 
     @Override
+    public boolean mouseClicked(double x, double y, int button) {
+        chrome.dismissOutside(x, y);
+        return super.mouseClicked(x, y, button);
+    }
+
+    @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == InputConstants.KEY_ESCAPE && chrome.closeMenu()) {
+            return true;
+        }
         if (!typing()) {
             if (keyCode == InputConstants.KEY_ESCAPE) {
                 if (chrome.helpShown()) {

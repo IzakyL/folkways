@@ -1,5 +1,7 @@
 package io.github.izakyl.folkways.core.build;
 
+import dev.eriksonn.aeronautics.content.blocks.hot_air.balloon.ServerBalloon;
+import dev.eriksonn.aeronautics.content.blocks.hot_air.hot_air_burner.HotAirBurnerBlockEntity;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.build.draft.Chosen;
@@ -24,8 +26,10 @@ import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.BlockPos;
@@ -83,6 +87,147 @@ public final class ShipModuleGameTests {
         var snap = logic.snap(assembly, new ShipAssembly.End(existing.id(), port), room(pattern), newPort).stream()
             .filter(ShipAssemblies.Snap::fits).findFirst().orElseThrow();
         return ShipEdits.add(logic, assembly, snap);
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void rigidEnvelopeCarriesItsTailAndBlocksASecondBalloon(GameTestHelper helper) {
+        var logic = new ShipAssemblies();
+        var keel = room("keel");
+        var assembly = new ShipAssembly(List.of(keel), List.of());
+        assembly = dock(logic, assembly, keel, "bridge", "cockpit", "door");
+        var cockpit = assembly.rooms().getLast();
+        helper.assertTrue(assembly.nets().isEmpty(), "free keel outlets stay clear for docking");
+        assembly = dock(logic, assembly, keel, "mast", "envelope", "mast");
+        var envelope = assembly.rooms().getLast();
+        assembly = dock(logic, assembly, envelope, "tail", "tail", "root");
+
+        var knobs = envelope.knobs();
+        knobs.putInt("length", 56);
+        knobs.putInt("radius", 10);
+        var edit = ShipEdits.retune(logic, assembly, envelope.id(), knobs);
+        helper.assertTrue(edit instanceof ShipEdits.Done, "the longer envelope fits");
+        var longer = ((ShipEdits.Done) edit).assembly();
+        var tail = longer.rooms().getLast();
+        var root = logic.geometry(tail).ports().get("root");
+        helper.assertValueEqual(root.at(), envelope.origin().offset(0, 11, 28), "tail follows the new axis and stern");
+
+        var roof = new ShipAssembly.End(cockpit.id(), "roof_mount");
+        var snaps = logic.snap(longer, roof, room("lift"), "mount");
+        helper.assertTrue(!snaps.isEmpty() && snaps.stream().noneMatch(ShipAssemblies.Snap::fits),
+            "the envelope occupies the space above the cockpit");
+        helper.succeed();
+    }
+
+    private static ShipAssembly rigidAirship(ShipAssemblies logic) {
+        var keel = room("keel");
+        var assembly = new ShipAssembly(List.of(keel), List.of());
+        assembly = dock(logic, assembly, keel, "bridge", "cockpit", "door");
+        assembly = dock(logic, assembly, keel, "mast", "envelope", "mast");
+        var envelope = assembly.rooms().getLast();
+        assembly = dock(logic, assembly, envelope, "tail", "tail", "root");
+        for (String side : List.of("port", "starboard")) {
+            assembly = dock(logic, assembly, keel, side, "nacelle", "strut");
+        }
+        return assembly;
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void rigidAirshipCarriesBothDrivesWhenTheOutriggersWiden(GameTestHelper helper) {
+        var logic = new ShipAssemblies();
+        var assembly = rigidAirship(logic);
+        var keel = assembly.rooms().getFirst();
+        helper.assertTrue(ShipEditorPackets.refusal(assembly).isEmpty(), "rigid airship accepted");
+
+        var knobs = keel.knobs();
+        knobs.putInt("span", 10);
+        var edit = ShipEdits.retune(logic, assembly, keel.id(), knobs);
+        helper.assertTrue(edit instanceof ShipEdits.Done, "widening the outriggers failed");
+        var wider = ((ShipEdits.Done) edit).assembly();
+        var check = logic.check(wider, ShipStyles.of(keel.pattern()).orElseThrow(), mod -> true);
+        helper.assertTrue(check.problems().isEmpty(), "ship assembly rejected: " + check.problems());
+        helper.assertTrue(check.hints().isEmpty(), "drive trouble: " + check.hints());
+        helper.assertTrue(check.free().stream().noneMatch(end -> end.port().equals("drive")),
+            "both nacelles join the keel shafts automatically");
+
+        var marks = logic.compile(wider, "Airship", 0).marks().cells();
+        var bearings = marks.getOrDefault("label:propeller", List.of());
+        helper.assertValueEqual(bearings.size(), 2, "propeller bearings");
+        helper.assertValueEqual(Math.abs(bearings.getFirst().getX() - bearings.getLast().getX()), 20,
+            "the propellers ride with the outriggers");
+        var burners = marks.getOrDefault("label:burner", List.of());
+        helper.assertValueEqual(burners.size(), 4, "one burner per gas cell");
+        helper.assertValueEqual(marks.getOrDefault("label:terminal", List.of()).size(),
+            bearings.size() + burners.size(), "one helm terminal per actuator");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 1000)
+    public static void aBuiltRigidAirshipHasFourGasCellsAndTwoPoweredPropellers(GameTestHelper helper) {
+        var level = helper.getLevel();
+        Colony colony = Colonies.mint(level.getServer());
+        var presence = colony.service(BuildContent.ID, BuildPresence.class).orElseThrow();
+        var logic = new ShipAssemblies();
+        var blueprint = logic.compile(rigidAirship(logic), "Zeppelin", level.getGameTime()).blueprint();
+        BlockPos corner = new BlockPos(480, 100, 320);
+        forceAround(helper, corner);
+        forceAround(helper, corner.south(32));
+        BlockPos anchor = presence.lay(level, Hull.NEW, corner, blueprint).orElseThrow();
+        var realm = (Realm.Frame) WorldPos.of(level, anchor).realm();
+        var frame = WorldSpaces.frame(level, realm.structure()).orElseThrow();
+        cleanupShip(helper, colony, realm);
+        var raised = BuildPackets.raised(level, presence, blueprint, anchor, "blueprint:zeppelin",
+            BuildPackets.maintenance(new CompoundTag(), false), Direction.NORTH, Marks.EMPTY, Optional.empty());
+        helper.startSequence()
+            .thenWaitUntil(AsyncWait.until(helper, raised::isDone, "rigid airship printed"))
+            .thenExecute(() -> {
+                helper.assertTrue(raised.join().filed(), "rigid airship built");
+                presence.laid(anchor, level);
+                Building record = Buildings.all(colony).getFirst();
+                var fuel = (net.minecraft.world.level.block.entity.HopperBlockEntity) level.getBlockEntity(
+                    frame.storage(mark(record, "engine").above()));
+                fuel.setItem(0, new ItemStack(Items.COAL_BLOCK, 4));
+            })
+            .thenWaitUntil(() -> {
+                Building record = Buildings.all(colony).getFirst();
+                var marks = record.marks().cells();
+                for (BlockPos at : marks.get("label:propeller")) {
+                    helper.assertTrue(level.getBlockEntity(frame.storage(at)) instanceof
+                        com.simibubi.create.content.contraptions.bearing.MechanicalBearingBlockEntity bearing
+                        && bearing.isRunning(), "propeller turns at " + at);
+                }
+            })
+            .thenExecute(() -> {
+                Building record = Buildings.all(colony).getFirst();
+                var marks = record.marks().cells();
+                var writer = (Typewriter) level.getBlockEntity(frame.storage(mark(record, "helm")));
+                var terminals = marks.get("label:terminal").stream().map(frame::storage).toList();
+                helper.assertValueEqual(writer.points().size(), 6, "six controls");
+                helper.assertValueEqual(Set.copyOf(writer.points()), Set.copyOf(terminals), "helm linked to all terminals");
+                var linkage = Linkage.analyze(level, terminals);
+                for (BlockPos at : marks.get("label:propeller")) {
+                    helper.assertTrue(linkage.accepted().stream().anyMatch(mapping -> mapping.effect() == Linkage.Effect.rpm_scale
+                        && mapping.effector().equals(new WorldPos(realm, at))), "helm reaches propeller: " + linkage);
+                }
+                Set<ServerBalloon> cells = new HashSet<>();
+                for (BlockPos at : marks.get("label:burner")) {
+                    helper.assertTrue(linkage.accepted().stream().anyMatch(mapping -> mapping.effect() == Linkage.Effect.redstone
+                        && mapping.effector().equals(new WorldPos(realm, at))), "helm reaches burner: " + linkage);
+                    var burner = (HotAirBurnerBlockEntity) level.getBlockEntity(frame.storage(at));
+                    // As in HelmFlight, survey idle burners without firing them.
+                    if (burner.getBalloon() == null) {
+                        burner.tickBalloonLogic();
+                    }
+                    helper.assertTrue(burner.getBalloon() instanceof ServerBalloon, "no balloon at " + at);
+                    var balloon = (ServerBalloon) burner.getBalloon();
+                    helper.assertTrue(balloon.getCapacity() > 0, "empty gas cell at " + at);
+                    cells.add(balloon);
+                }
+                helper.assertValueEqual(cells.size(), 4, "four independent gas cells");
+                for (var cell : cells) {
+                    helper.assertValueEqual(cell.getHeaters().size(), 1, "one heater per gas cell");
+                }
+                HelmFixture.checkHoverAllocation(helper, writer);
+            }).thenSucceed();
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")

@@ -11,6 +11,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.elements.TextField;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.codeeditor.CodeEditor;
 import com.lowdragmc.lowdraglib2.gui.ui.event.UIEvents;
 import com.lowdragmc.lowdraglib2.gui.ui.style.StylesheetManager;
+import com.lowdragmc.lowdraglib2.utils.data.BlockPosFace;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import io.github.izakyl.folkways.core.FolkwaysConfig;
@@ -39,6 +40,7 @@ import io.github.izakyl.folkways.core.build.ship.RoomPort;
 import io.github.izakyl.folkways.core.build.ship.ShipNets;
 import io.github.izakyl.folkways.core.build.draft.client.DesignAssistant;
 import io.github.izakyl.folkways.core.build.draft.client.DesignLibrary;
+import io.github.izakyl.folkways.core.build.draft.client.DesignLibrary.Document;
 import io.github.izakyl.folkways.core.build.draft.client.KnobEdits;
 import io.github.izakyl.folkways.core.build.draft.client.KnobValues;
 import io.github.izakyl.folkways.core.front.api.Schema;
@@ -85,7 +87,6 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
  */
 final class BuildingEditor {
     private static final String KEY = "folkways.design.";
-    private static final float TRAY = 128f;
     private static final float CARD = 168f;
     private static final float EDGE = 6f;
     private static final int HISTORY = 40;
@@ -98,6 +99,7 @@ final class BuildingEditor {
     private final EditorLayers layers = new EditorLayers(EnumSet.of(EditorLayers.Layer.WIRING,
         EditorLayers.Layer.EXCLUDED), EnumSet.of(EditorLayers.Layer.EXCLUDED));
     private final ShipScene scene = new ShipScene(false, layers);
+    private final TrayDrag drag = new TrayDrag(scene, this::releasePart, this::cancelHeld);
     private final EditorChrome chrome = new EditorChrome("folkways.design", text("title"), layers);
     private final DesignLibrary library = DesignLibrary.read();
     private final DesignCatalogue catalogue = new DesignCatalogue();
@@ -138,6 +140,19 @@ final class BuildingEditor {
     private Button reroll;
     private TextField name;
 
+    // The destination belongs to the drawing, not the part selected in it. Undo changes the drawing's
+    // contents, but saving it must keep the last file revision for subsequent writes.
+    private static final class Drawing {
+        private Document file;
+        private ResourceLocation rule;
+        private Vec3i size;
+        private List<BlockPos> path;
+    }
+
+    private Drawing drawing = new Drawing();
+    private final Map<ResourceLocation, Document> savedPatterns = new HashMap<>();
+    private final Map<ResourceLocation, Document> savedDistricts = new HashMap<>();
+
     private record Script(boolean region, String valid, String buffer) {
     }
 
@@ -145,7 +160,7 @@ final class BuildingEditor {
     private record Placed(Part part, Instance call) {
     }
 
-    private record State(Instance call, boolean region, boolean holding, List<Placed> parts,
+    private record State(Drawing drawing, Instance call, boolean region, boolean holding, List<Placed> parts,
             Set<DistrictPlan.Cell> excluded, Samples samples, long seed, int selected, boolean route) {
     }
 
@@ -177,6 +192,11 @@ final class BuildingEditor {
     private State settled;
     private boolean holding;
     private BlockPos aimed;
+    private Drop pendingDrop;
+
+    private record Drop(BlockPosFace hover, Optional<BlockPos> ground, boolean again) {
+    }
+
     private boolean aimFits;
     private String unrouted;
     // The drawing as it was before the part in hand was taken up; dropping it goes back there without a trace.
@@ -192,9 +212,8 @@ final class BuildingEditor {
         var window = client.getWindow();
         float screenWidth = window.getGuiScaledWidth();
         float screenHeight = window.getGuiScaledHeight();
-        float top = EditorChrome.BAR + EDGE;
-        tray = Window.of("editor.design.tray", text("library"), EDGE, top, TRAY,
-            Math.min(420, screenHeight - top - 40), 100, 90).anchored();
+        float top = EditorChrome.barHeight() + EDGE;
+        tray = EditorChrome.tray("editor.design.tray", text("library"), 420);
         inspector = Window.of("editor.design.inspector", text("inspector"), screenWidth - EDGE - CARD, top, CARD,
             Math.min(300, screenHeight - top - 64), 120, 80).anchored();
         float wide = Math.min(340, screenWidth * 0.46f);
@@ -246,13 +265,28 @@ final class BuildingEditor {
         scene.ground(0);
         Tokens.name(scene, KEY + "scene");
 
-        chrome.lead("leave", text("leave"), this::close);
-        chrome.lead("tray", text("library"), () -> toggle(tray));
-        chrome.lead("hierarchy", text("hierarchy"), hierarchy::toggle);
-        chrome.gap();
-        chrome.lead("undo", text("undo"), this::undo);
-        chrome.lead("fit", text("fit"), this::fit);
-        chrome.layersButton();
+        chrome.menu("file", menu -> {
+            menu.item("new", text("new"), this::create);
+            menu.item("program", text("program"), this::showProgram);
+            menu.item("export_blueprint", text("export_blueprint"), this::exportBlueprint)
+                .setActive(district == null && combined != null && !holding);
+            menu.item("leave", text("leave"), this::close);
+        });
+        chrome.menu("edit", menu -> {
+            menu.item("undo", text("undo"), "Ctrl+Z", this::undo).setActive(!undo.isEmpty());
+            boolean part = active() && district == null && !holding;
+            menu.item("duplicate", text("duplicate"), "Ctrl+D", this::duplicate).setActive(part && current != null);
+            menu.item("remove", text("remove"), "Del", this::delete).setActive(part);
+        });
+        chrome.menu("view", menu -> {
+            menu.item("fit", text("fit"), "F", this::fit);
+            menu.item("hierarchy", text("hierarchy"), hierarchy::toggle);
+            menu.item("inspector", text("inspector"), () -> toggle(inspector));
+            menu.item("materials", text("materials"), () -> toggle(materials));
+            assistant.ifPresent(talk -> menu.item("assistant", text("assistant"), () -> chat(talk))
+                .setActive(active() && district == null && writable()));
+        });
+        chrome.tools(text("library"), () -> toggle(tray));
         reroll = chrome.trail("reroll", text("reroll"), this::reroll);
         reroll.style(s -> s.tooltips(text("reroll.tip")));
         reroll.setDisplay(false);
@@ -282,30 +316,25 @@ final class BuildingEditor {
         list.addChildren(drafts);
         for (var entry : entries) {
             if (entry.file() != null) {
-                catalogue.add(text("blueprints"), entry.id(), new ItemStack(Items.PAPER), entry.name(),
-                    () -> pick(() -> load(entry)), () -> blueprint != null && entry.id().equals(id));
+                Runnable load = () -> load(entry);
+                Button row = catalogue.add(text("blueprints"), entry.id(), new ItemStack(Items.PAPER), entry.name(),
+                    () -> blueprint != null && entry.id().equals(id));
+                drag.bind(row, dragged -> pick(load, dragged));
             }
         }
         library.districts().keySet().stream().sorted().forEach(key -> {
             Component label = Component.translatableWithFallback("folkways.district.kind." + Tokens.of(key), key.getPath());
-            Button pick = catalogue.add(text("districts"), key, new ItemStack(Items.MAP), label,
-                () -> openDistrict(key), () -> district != null && key.equals(id));
-            Tokens.name(pick, KEY + "district." + Tokens.of(key));
+            addDistrict(key, label);
         });
         for (Pattern item : library.patterns()) {
             var key = item.id();
             ItemStack icon = key.getPath().startsWith("ship_") ? ShipLook.icon(key)
                 : new ItemStack(item.accepts().contains(Hint.PATH) ? Items.RAIL : Items.BRICKS);
-            Button pick = catalogue.add(category(key), key, icon,
-                word(item.face(), Face.TITLE, Component.literal(key.getPath())),
-                () -> pick(() -> compile(key, false, library.sources().get(key))),
-                () -> district == null && blueprint == null && key.equals(id));
-            Tokens.name(pick, KEY + "pattern." + Tokens.of(key));
+            addPattern(key, icon, word(item.face(), Face.TITLE, Component.literal(key.getPath())));
         }
         TextField search = catalogue.populate(list);
         box.addScrollViewChild(list);
-        tray.body().addChildren(action("new", this::create), action("program", this::showProgram),
-            search, box);
+        tray.body().addChildren(search, box);
 
         var inside = Rows.fills(Rows.box());
         inside.addScrollViewChild(tools);
@@ -331,7 +360,7 @@ final class BuildingEditor {
             hierarchy.frame(), program.frame(), scene.wiring.controls, chrome.root);
         root.addEventListener(UIEvents.TICK, event -> tick());
         layers.listen(this::display);
-        tray.open();
+        hierarchy.toggle();
         scene.frameFresh(new BoundingBox(-8, 0, -8, 8, 4, 8));
         display();
         panel();
@@ -371,6 +400,49 @@ final class BuildingEditor {
 
     // ------------------------------------------------------------------------------------------- the library
 
+    private void addDistrict(ResourceLocation key, Component label) {
+        Button row = catalogue.add(text("districts"), key, new ItemStack(Items.MAP), label,
+            () -> district != null && key.equals(id));
+        row.setOnClick(event -> openDistrict(key));
+        Tokens.name(row, KEY + "district." + Tokens.of(key));
+    }
+
+    private void addPattern(ResourceLocation key, ItemStack icon, Component label) {
+        Runnable load = () -> compile(key, false, document(key, false).map(Document::source)
+            .orElseGet(() -> library.sources().get(key)));
+        Button row = catalogue.add(category(key), key, icon, label,
+            () -> district == null && blueprint == null && key.equals(id));
+        drag.bind(row, dragged -> pick(load, dragged));
+        Tokens.name(row, KEY + "pattern." + Tokens.of(key));
+    }
+
+    private Optional<Document> document(ResourceLocation key, boolean region) {
+        Document saved = (region ? savedDistricts : savedPatterns).get(key);
+        return saved != null ? Optional.of(saved) : library.document(key, region);
+    }
+
+    private boolean writable() {
+        return scripts.containsKey(id) || document(id, district != null).isPresent();
+    }
+
+    private void beginDrawing() {
+        var next = new Drawing();
+        next.file = document(id, district != null).orElse(null);
+        next.rule = id;
+        next.size = new Vec3i(width, height, depth);
+        next.path = path ? List.copyOf(points) : List.of();
+        switchDrawing(next);
+    }
+
+    private void switchDrawing(Drawing next) {
+        if (next.file != null) {
+            name.setValue(next.file.name(), false);
+        } else if (drawing.file != null && name.getValue().equals(drawing.file.name())) {
+            name.setValue("", false);
+        }
+        drawing = next;
+    }
+
     private void create() {
         String template = """
             knobs = [count("height", 1, 32, default = 5)]
@@ -379,7 +451,7 @@ final class BuildingEditor {
                 return [part("pillar", site.zone.sized(width = 1, height = site.count("height"), depth = 1),
                     ["minecraft:stone_bricks"])]
             """;
-        pick(() -> startDraft(false, template, new CompoundTag()));
+        pick(() -> startDraft(false, template, new CompoundTag()), false);
     }
 
     private void startDraft(boolean region, String text, CompoundTag saved) {
@@ -387,8 +459,12 @@ final class BuildingEditor {
         compile(key, region, text, saved);
         scripts.put(key, new Script(region, text, text));
         int number = scripts.size();
-        Button pick = EditorRail.entry(new ItemStack(Items.WRITABLE_BOOK), text("draft", number),
-            () -> pick(() -> openDraft(key)));
+        Button pick = EditorRail.entry(new ItemStack(Items.WRITABLE_BOOK), text("draft", number));
+        if (region) {
+            pick.setOnClick(event -> pick(() -> openDraft(key), false));
+        } else {
+            drag.bind(pick, dragged -> pick(() -> openDraft(key), dragged));
+        }
         Tokens.name(pick, KEY + "draft." + number);
         drafts.addChildren(pick);
     }
@@ -404,9 +480,9 @@ final class BuildingEditor {
      * Takes a part from the tray: into the hand when the drawing has others, straight onto the ground when it is
      * empty. Whatever was picked before stays where it stood.
      */
-    private void pick(Runnable load) {
+    private boolean pick(Runnable load, boolean dragged) {
         if (pendingProgram()) {
-            return;
+            return false;
         }
         State before = state();
         if (district != null) {
@@ -422,14 +498,15 @@ final class BuildingEditor {
         } catch (RuntimeException error) {
             restore(before);
             failure(error);
-            return;
+            return false;
         }
         defaults();
         selected = parts.size();
         if (parts.isEmpty()) {
             route = true;
+            beginDrawing();
         }
-        holding = !parts.isEmpty();
+        holding = dragged || !parts.isEmpty();
         origin = BlockPos.ZERO;
         aimed = null;
         record(before);
@@ -439,11 +516,12 @@ final class BuildingEditor {
         }
         redraw();
         panel();
-        if (holding) {
-            chrome.toast(text("held"), EditorChrome.Tone.INFO);
-        } else {
+        if (!holding) {
             inspector.open();
+        } else if (!dragged) {
+            chrome.toast(text("held"), EditorChrome.Tone.INFO);
         }
+        return true;
     }
 
     private void openDistrict(ResourceLocation key) {
@@ -452,7 +530,7 @@ final class BuildingEditor {
         }
         State before = state();
         try {
-            String text = library.districts().get(key);
+            String text = document(key, true).map(Document::source).orElseGet(() -> library.districts().get(key));
             parts.clear();
             clearCurrent();
             compile(key, true, text);
@@ -462,6 +540,7 @@ final class BuildingEditor {
             return;
         }
         defaults();
+        beginDrawing();
         holding = false;
         origin = BlockPos.ZERO;
         fill();
@@ -563,18 +642,21 @@ final class BuildingEditor {
     }
 
     private Instance instance(BlockPos at) {
-        String body = blueprint != null || district == null && compiled.equals(Patterns.sources().get(id))
+        String body = blueprint != null || district == null && !writable() && compiled.equals(Patterns.sources().get(id))
             ? null : compiled;
         return new Instance(id, body, blueprint, values.save(schema), new Vec3i(width, height, depth),
             at, facing, path ? points : List.of());
     }
 
     private State state() {
-        return new State(call(), district != null, holding, List.copyOf(parts), Set.copyOf(excluded),
+        return new State(drawing, call(), district != null, holding, List.copyOf(parts), Set.copyOf(excluded),
             samples, seed, selected, route);
     }
 
     private void restore(State saved) {
+        if (drawing != saved.drawing()) {
+            switchDrawing(saved.drawing());
+        }
         parts.clear();
         parts.addAll(saved.parts());
         excluded.clear();
@@ -697,6 +779,7 @@ final class BuildingEditor {
 
     private void redraw(BlockPos previousCorner) {
         int ticket = ++request;
+        pendingDrop = null;
         result = null;
         scene.handles(Map.of());
         revision = null;
@@ -779,6 +862,9 @@ final class BuildingEditor {
                     }
                     display();
                     panel();
+                    if (pendingDrop != null) {
+                        placeDrop(pendingDrop);
+                    }
                 } catch (RuntimeException failure) {
                     current = null;
                     failure(failure);
@@ -1020,8 +1106,11 @@ final class BuildingEditor {
             scene.noGhost();
             return;
         }
+        aim(scene.getLastHoverPosFace(), scene.groundUnderPointer());
+    }
+
+    private void aim(BlockPosFace hover, Optional<BlockPos> ground) {
         var size = current.extent().size();
-        var hover = scene.getLastHoverPosFace();
         BlockPos at;
         if (hover != null && occupied.contains(hover.pos())) {
             // Beside the face pointed at, standing on the hovered block's level; clear() then lifts it off any block.
@@ -1049,8 +1138,9 @@ final class BuildingEditor {
                     size.getZ() == beside.getZSpan() ? beside.minZ() : at.getZ());
             }
         } else {
-            Optional<BlockPos> ground = scene.groundUnderPointer();
             if (ground.isEmpty()) {
+                aimed = null;
+                scene.noGhost();
                 return;
             }
             at = ground.get().offset(-size.getX() / 2, 0, -size.getZ() / 2);
@@ -1099,6 +1189,29 @@ final class BuildingEditor {
         return at;
     }
 
+    private void releasePart() {
+        if (!holding) {
+            return;
+        }
+        // Preserve the release target even when the pattern finishes drawing after the pointer moves.
+        var drop = new Drop(scene.getLastHoverPosFace(), scene.groundUnderPointer(), Screen.hasShiftDown());
+        if (current == null) {
+            pendingDrop = drop;
+        } else {
+            placeDrop(drop);
+        }
+    }
+
+    private void placeDrop(Drop drop) {
+        pendingDrop = null;
+        aim(drop.hover(), drop.ground());
+        if (aimed == null || !aimFits || pendingProgram()) {
+            cancelHeld();
+            return;
+        }
+        putDown(drop.again());
+    }
+
     private final class Placing implements ShipScene.Tool {
         @Override
         public boolean down(int button) {
@@ -1109,25 +1222,33 @@ final class BuildingEditor {
             if (button != 0 || current == null || aimed == null) {
                 return button == 0;
             }
-            BlockPos at = aimed;
             if (!aimFits) {
                 chrome.toast(text("held.overlap"), EditorChrome.Tone.BAD);
                 return true;
             }
-            if (Screen.hasShiftDown()) {
-                move(() -> {
-                    parts.add(new Placed(new Part(current, at, placedPorts(at)), instance(at)));
-                    selected = parts.size();
-                });
-            } else {
-                move(() -> {
-                    origin = at;
-                    holding = false;
-                });
-                inspector.open();
+            if (!pendingProgram()) {
+                putDown(Screen.hasShiftDown());
             }
             return true;
         }
+    }
+
+    private void putDown(boolean again) {
+        // Picking up and placing a part is one edit. Each subsequent Shift placement gets its own step.
+        if (tookUp == null || undo.peek() != tookUp) {
+            record(state());
+        }
+        tookUp = null;
+        if (again) {
+            parts.add(new Placed(new Part(current, aimed, placedPorts(aimed)), instance(aimed)));
+            selected = parts.size();
+        } else {
+            origin = aimed;
+            holding = false;
+            inspector.open();
+        }
+        display();
+        panel();
     }
 
     private void cancelHeld() {
@@ -1421,7 +1542,7 @@ final class BuildingEditor {
         if (holding) {
             tools.addChildren(Rows.note(text("held.note")));
         }
-        if (!scripts.containsKey(id) && blueprint == null) {
+        if (blueprint == null && !writable()) {
             tools.addChildren(Rows.note(text("readonly")));
         }
         geometry();
@@ -1439,7 +1560,13 @@ final class BuildingEditor {
             row.addChildren(Rows.name(word(face, setting.key(), setting.name())), control);
             tools.addChildren(row);
         }
-        deeper();
+        if (blueprint == null) {
+            Button script = action("source", this::editSource);
+            if (!writable()) {
+                script.setText(text("fork"));
+            }
+            tools.addChildren(Rows.actions(script));
+        }
     }
 
     // A knob's control has already changed the values; the state before it is the one last laid.
@@ -1450,36 +1577,6 @@ final class BuildingEditor {
         if (settled != null && settled.call() != null) {
             rewriteKnobs(settled);
         }
-    }
-
-    // What fewer need, each in a window of its own: the script, the block counts, the assistant; and taking the
-    // part away.
-    private void deeper() {
-        tools.addChildren(EditorRail.section(text("more")));
-        if (blueprint == null) {
-            Button script = action("source", this::editSource);
-            if (!scripts.containsKey(id)) {
-                script.setText(text("fork"));
-            }
-            tools.addChildren(Rows.actions(script));
-        }
-        var row = Rows.actions();
-        Button copy = action("duplicate", this::duplicate);
-        copy.style(s -> s.tooltips(Component.literal("Ctrl+D")));
-        row.addChildren(copy, action("materials", () -> {
-            fillMaterials();
-            toggle(materials);
-        }));
-        tools.addChildren(row);
-        var second = Rows.actions();
-        if (scripts.containsKey(id)) {
-            assistant.ifPresent(talk -> second.addChildren(action("assistant", () -> chat(talk))));
-        }
-        Button remove = action("remove", this::delete);
-        remove.addClass("folkways_danger");
-        remove.style(s -> s.tooltips(Component.literal("Del")));
-        second.addChildren(remove);
-        tools.addChildren(second);
     }
 
     private void districtPanel() {
@@ -1535,7 +1632,6 @@ final class BuildingEditor {
             tools.addChildren(row);
         }
         DistrictSamples.controls(tools, district, templates, samples, next -> change(() -> samples = next));
-        tools.addChildren(EditorRail.section(text("more")));
         tools.addChildren(Rows.actions(action("source", this::editSource)));
     }
 
@@ -1813,8 +1909,7 @@ final class BuildingEditor {
                                 chrome.toast(text("program.mismatch"), EditorChrome.Tone.BAD);
                                 return;
                             }
-                            var file = DesignLibrary.save(filename, false, text);
-                            chrome.toast(text("saved", file.getFileName().toString()), EditorChrome.Tone.GOOD);
+                            writeScript(filename, text, true);
                             return;
                         }
                         var parsed = DesignSource.parse(text);
@@ -1865,10 +1960,14 @@ final class BuildingEditor {
         if (pendingProgram() || !active() || blueprint != null) {
             return;
         }
-        if (!scripts.containsKey(id)) {
+        if (!writable()) {
             State before = state();
             try {
+                boolean standalone = parts.isEmpty() && !holding && id.equals(drawing.rule);
                 startDraft(district != null, copySource(), values.save(schema));
+                if (standalone) {
+                    beginDrawing();
+                }
             } catch (RuntimeException error) {
                 failure(error);
                 return;
@@ -1882,19 +1981,43 @@ final class BuildingEditor {
     }
 
     private void save() {
-        if (pendingProgram()) {
+        if (pendingProgram() || pendingSource()) {
             return;
         }
         if (district != null) {
             saveSource();
             return;
         }
-        if (combined == null) {
-            chrome.toast(text("empty"), EditorChrome.Tone.BAD);
+        if (combined == null || holding || active() && current == null) {
+            chrome.toast(text(holding ? "program.finish" : "empty"), EditorChrome.Tone.BAD);
             return;
         }
-        if (blueprint == null && active() && !source().equals(compiled)) {
-            chrome.toast(text("validate"), EditorChrome.Tone.BAD);
+        // Keep a standalone pattern's parameters, imports and draw function intact. An assembly or a
+        // transformed instance needs the placement calls in draw(site) to reproduce its geometry.
+        try {
+            Instance only = active() && parts.isEmpty() ? call()
+                : !active() && parts.size() == 1 ? parts.getFirst().call() : null;
+            if (only != null && only.id().equals(drawing.rule) && only.blueprint() == null
+                    && only.origin().equals(BlockPos.ZERO) && only.facing() == Direction.NORTH
+                    && only.size().equals(drawing.size) && only.path().equals(drawing.path)) {
+                String body = only.source() != null ? only.source() : library.sources().get(only.id());
+                saveRule(body, true);
+            } else {
+                String source = programSource();
+                program.replace(source);
+                saveProgram(source);
+            }
+        } catch (IOException | RuntimeException error) {
+            failure(error);
+        }
+    }
+
+    private void exportBlueprint() {
+        if (pendingProgram() || pendingSource() || holding || district != null) {
+            return;
+        }
+        if (combined == null) {
+            chrome.toast(text("empty"), EditorChrome.Tone.BAD);
             return;
         }
         try {
@@ -1928,11 +2051,44 @@ final class BuildingEditor {
             return;
         }
         try {
-            var file = DesignLibrary.save(name.getValue(), district != null, copySource());
-            chrome.toast(text("saved", file.getFileName().toString()), EditorChrome.Tone.GOOD);
+            saveRule(copySource(), district != null || parts.isEmpty() && !holding
+                && (drawing.file == null || id.equals(drawing.rule)));
         } catch (IOException | RuntimeException error) {
             failure(error);
         }
+    }
+
+    private void saveRule(String text, boolean whole) throws IOException {
+        Document saved = writeScript(name.getValue(), text, whole);
+        if (whole && active() && !saved.id().equals(id)) {
+            // The first save (or Save As) makes a real local rule the current selection.
+            compile(saved.id(), saved.district(), text, values.save(schema));
+            drawing.rule = id;
+            redraw();
+            panel();
+        }
+    }
+
+    private Document writeScript(String filename, String text, boolean whole) throws IOException {
+        boolean region = district != null;
+        Document original = whole ? drawing.file : document(id, region).orElse(null);
+        Document saved = DesignLibrary.save(filename, region, text, original);
+        ResourceLocation key = saved.id();
+        boolean fresh = document(key, region).isEmpty();
+        (region ? savedDistricts : savedPatterns).put(key, saved);
+        if (fresh) {
+            Component label = Component.literal(saved.name());
+            if (region) {
+                addDistrict(key, label);
+            } else {
+                addPattern(key, new ItemStack(Items.WRITABLE_BOOK), label);
+            }
+        }
+        if (whole) {
+            drawing.file = saved;
+        }
+        chrome.toast(text("saved", saved.name() + ".star"), EditorChrome.Tone.GOOD);
+        return saved;
     }
 
     private void failure(Throwable error) {

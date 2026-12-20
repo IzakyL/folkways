@@ -157,17 +157,29 @@ moored ship. This option is on by default for airship blueprints. Blueprints ret
 terminals connect to the helm when construction finishes.
 
 Choose **New airship** on the **Blueprints** page to open the **Airship editor**. The full-screen view shows
-only your ship and a ground grid, with the same camera controls as the overhead view. Pick a room from **Rooms**.
-It follows the pointer and snaps to a compatible free port. Colours indicate port types. If the room won't fit,
-the preview turns red and explains why. Press R to cycle through connections, click to place or press Esc to cancel.
-Click a placed room to resize, **Move** or **Remove** it. If resizing would make rooms overlap, the editor keeps the
-original size and marks the conflict in red.
+only your ship and a ground grid, with the same camera controls as the overhead view. **Hierarchy** opens on the left.
+Open **Rooms** on the top bar and drag a room into the scene or click to select it. When adding to the ship,
+the room snaps to a compatible free port. Colours indicate port types. If the room won't fit, the preview turns
+red and explains why. Press R to cycle through connections.
+Release the mouse button or click to place, or press Esc to cancel.
+Select a room to resize it, or use **Edit** to **Move** or **Remove** it. If resizing would make rooms overlap,
+the editor keeps the original size and marks the conflict in red.
 
-Use **Layers** to show or hide ports, wiring, blocked areas and the centre of mass. **Checks** and **Mass** open in
-separate windows. With Sable installed, you can see the ship's mass and how far its centre of mass is from the
+To build a rigid airship with Create Aeronautics, start with **Keel gallery**. Attach a **Cockpit** at the front,
+a **Rigid airship envelope** above and a **Cruciform tail** at the back of the envelope. Fit a **Pusher nacelle**
+to each outrigger. Widening the outriggers moves both propellers, and resizing the envelope moves the tail.
+Feed fuel into the hopper at the back of the gallery to drive the propellers. The four gas cells have separate
+burners. The two pushers alone cannot provide the reverse and sideways thrust needed for automatic flight.
+
+Use **Layers** to show or hide ports, wiring, blocked areas and the centre of mass. Open **Checks** and **Mass**
+from the **View** menu. With Sable installed, you can see the ship's mass and how far its centre of mass is from the
 middle. The editor automatically connects free shaft or RS2 ports when at least two of the same type are available.
 It can insert reversers to match shaft rotation. AE2 routing is currently unavailable. If routing fails, **Checks**
 lists the reasons and the preview highlights congested cells in red.
+
+Open **File** → **Source** to see the assembled ship in Starlark. Use **Load by name** and **Save script** to
+work with `.star` files in your local `pattern` folder. Keep the name to update the file you loaded or just saved,
+or enter a new name to save a copy.
 
 Click **Save blueprint** to add the ship to your blueprints. Choose **Edit** to reopen a saved blueprint.
 To modify a finished ship, choose **Edit built airship**, then **Order refit** to have residents build your changes.

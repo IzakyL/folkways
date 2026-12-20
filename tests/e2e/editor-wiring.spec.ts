@@ -11,6 +11,7 @@ import { markSeeded, seededServer } from "../shared/harness/mod-settings";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { newRunId } from "../shared/harness/run-id";
 import { clickTab } from "../shared/ui/colony-pages";
+import { editorPress } from "../shared/ui/editor";
 
 const PREFIX = "folkways.design.";
 
@@ -39,11 +40,9 @@ test("building editor traces generated storage cables through walls and updates 
     const founded = await foundColonyFast(server, client, grounded.name, { origin, residentCount: 0 });
     await openColonyPanelViaBook(server, client, grounded.name, founded.standBlock);
     await clickTab(client, "folkways.tab.blueprints");
-    const press = async (key: string) => {
-      await clickElement(client, { id: PREFIX + key }, { scrollIntoView: true });
-      await frames(client, 4);
-    };
+    const press = editorPress(client, PREFIX);
     await press("open");
+    await press("tray");
     const legend = async () => (await panelElements(client))
       .find(element => element.id === PREFIX + "wiring.legend" && element.displayed)?.text;
     await press("pattern.local.cabinet");
@@ -51,18 +50,20 @@ test("building editor traces generated storage cables through walls and updates 
     await press("wiring");
     await expect.poll(legend).toContain("Refined Storage × 0");
     // A copy goes down flush beside the first, and a cable joins the two.
-    await press("duplicate");
+    await press("duplicate", "edit");
     await expect.poll(legend).toMatch(/Refined Storage × [1-9]/);
-    await press("fit");
+    await press("fit", "view");
     await media.screenshot(client, { path: testInfo.outputPath("wiring.png"), hideGui: false });
     await press("name");
+    await input.key(client, { keyCode: 65, modifiers: ["ctrl"] });
     await input.key(client, { text: "wired" });
-    await press("program");
+    await press("program", "file");
     await press("program.save");
     const file = path.join(client.instance.instanceDir, "folkways", "pattern", "wired.star");
     await expect.poll(() => existsSync(file)).toBe(true);
+    expect(readFileSync(path.join(path.dirname(file), "cabinet.star"), "utf8")).toBe(CABINET);
     expect(readFileSync(file, "utf8")).toContain("route([part_1, part_2])");
-    await press("undo");
+    await press("undo", "edit");
     await expect.poll(legend).toContain("Refined Storage × 0");
     await input.key(client, { keyCode: 88 });
     await frames(client, 4);

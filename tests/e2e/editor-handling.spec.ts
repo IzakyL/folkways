@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { input, media } from "@izakyl/blockwright-minecraft";
-import { clickElement, panelElements } from "../ldlib2";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { hoverElement, panelElements } from "../ldlib2";
 import { foundColonyFast, openColonyPanelViaBook, waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { BUDGET } from "../shared/harness/budgets";
 import { frames } from "../shared/harness/bw-helpers";
@@ -8,6 +10,7 @@ import { seededServer } from "../shared/harness/mod-settings";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { newRunId } from "../shared/harness/run-id";
 import { clickTab } from "../shared/ui/colony-pages";
+import { editorPress } from "../shared/ui/editor";
 
 const DESIGN = "folkways.design.";
 const SHIP = "folkways.ship_editor.";
@@ -26,10 +29,7 @@ test("building editor holds parts, toggles layers and rerolls a district", async
     const founded = await foundColonyFast(server, client, grounded.name, { origin, residentCount: 0 });
     await openColonyPanelViaBook(server, client, grounded.name, founded.standBlock);
     await clickTab(client, "folkways.tab.blueprints");
-    const press = async (id: string) => {
-      await clickElement(client, { id }, { scrollIntoView: true });
-      await frames(client, 4);
-    };
+    const press = editorPress(client);
     const shot = async (name: string) => {
       await frames(client, 8);
       await media.screenshot(client, { path: testInfo.outputPath(`${name}.png`), hideGui: false });
@@ -40,13 +40,19 @@ test("building editor holds parts, toggles layers and rerolls a district", async
 
     await press(DESIGN + "open");
     await shot("building-empty");
+    await press(DESIGN + "tray");
     await press(DESIGN + "pattern.folkways_vanilla.timber.well");
     await expect.poll(blocks).toBeGreaterThan(0);
     const one = await blocks();
     await shot("building-placed");
 
-    // A second part follows the pointer until a click puts it down beside the first.
-    await press(DESIGN + "pattern.folkways_vanilla.timber.well");
+    // Dragging from the catalogue previews the second part until release.
+    const well = await hoverElement(client, { id: DESIGN + "pattern.folkways_vanilla.timber.well" },
+      { scrollIntoView: true });
+    await input.button(client, { button: "left", action: "press" });
+    await frames(client, 2);
+    await input.move(client, { x: well.x + 12, y: well.y });
+    await frames(client, 2);
     const scene = await element(DESIGN + "scene");
     expect(scene).toBeDefined();
     const spot = { x: Math.round(scene!.x + scene!.width * 0.62), y: Math.round(scene!.y + scene!.height * 0.62) };
@@ -54,9 +60,17 @@ test("building editor holds parts, toggles layers and rerolls a district", async
     await frames(client, 6);
     await shot("building-held");
     expect(await blocks()).toBe(one);
-    await input.click(client, spot);
+    await input.button(client, { button: "left", action: "release" });
     await expect.poll(blocks).toBe(2 * one);
     await shot("building-two");
+
+    // Saving replays the generated script against the drawing, including the dropped instance.
+    await press(DESIGN + "name");
+    await input.key(client, { text: "wells" });
+    await press(DESIGN + "save");
+    const file = path.join(client.instance.instanceDir, "folkways", "pattern", "wells.star");
+    await expect.poll(() => existsSync(file)).toBe(true);
+    expect(readFileSync(file, "utf8").match(/instance\(/g)).toHaveLength(2);
     await press("folkways.editor.layers");
     await shot("building-layers");
     await press("folkways.editor.layers");
@@ -67,7 +81,7 @@ test("building editor holds parts, toggles layers and rerolls a district", async
     await frames(client, 4);
     expect(await blocks()).toBe(2 * one);
     expect(await element(DESIGN + "scene")).toBeDefined();
-    await press(DESIGN + "undo");
+    await press(DESIGN + "undo", "edit");
     await expect.poll(blocks).toBe(one);
 
     // A district fills the view; a new seed lays it out again.
@@ -85,7 +99,7 @@ test("building editor holds parts, toggles layers and rerolls a district", async
     await shot("district-rerolled");
     await press(DESIGN + "brush");
     await shot("district-brush");
-    await press(DESIGN + "undo");
+    await press(DESIGN + "undo", "edit");
     await expect.poll(seed).toBe(before);
   } catch (error) {
     pair?.failing(error);
@@ -108,10 +122,7 @@ test("ship editor holds a room over its ports and shows the wiring layer", async
     const founded = await foundColonyFast(server, client, grounded.name, { origin, residentCount: 0 });
     await openColonyPanelViaBook(server, client, grounded.name, founded.standBlock);
     await clickTab(client, "folkways.tab.blueprints");
-    const press = async (id: string) => {
-      await clickElement(client, { id }, { scrollIntoView: true });
-      await frames(client, 4);
-    };
+    const press = editorPress(client);
     const shot = async (name: string) => {
       await frames(client, 8);
       await media.screenshot(client, { path: testInfo.outputPath(`${name}.png`), hideGui: false });
@@ -121,6 +132,7 @@ test("ship editor holds a room over its ports and shows the wiring layer", async
     const blocks = async () => Number((await status())?.match(/\d+/)?.[0] ?? 0);
 
     await press("folkways.blueprints.new_ship");
+    await press(SHIP + "tray");
     await press(SHIP + "room.folkways_vanilla.ship_cockpit");
     await expect.poll(async () => (await element(SHIP + "status"))?.text).toMatch(/^1 /);
     await shot("ship-first");

@@ -83,9 +83,9 @@ final class ShapeHierarchy {
         this.replace = replace;
         this.refresh = refresh;
         this.current = current;
-        float top = EditorChrome.BAR + 6;
+        float top = EditorChrome.barHeight() + 6;
         float height = Minecraft.getInstance().getWindow().getGuiScaledHeight();
-        window = Window.of("editor.design.hierarchy", TITLE, 140, top, 192,
+        window = Window.of("editor.design.hierarchy", TITLE, 6, top, EditorChrome.TREE_WIDTH,
             Math.min(340, height - top - 32), 178, 184).anchored();
         window.body().addChildren(pages, tree, controls);
         window.onClose(() -> {
@@ -228,7 +228,12 @@ final class ShapeHierarchy {
         cut = Optional.empty();
         rows();
         if (ambiguous || nodes.isEmpty()) {
-            tree.addScrollViewChild(Rows.note(text(ambiguous ? "duplicate" : "empty")));
+            Component hint = text(ambiguous ? "duplicate" : "empty");
+            if (names.isEmpty() && !ambiguous) {
+                hint = Component.translatable(EditorChrome.KEY + "add_hint",
+                    Component.translatable("folkways.design.library"));
+            }
+            tree.addScrollViewChild(Rows.note(hint));
             return;
         }
         if (selected == null) {

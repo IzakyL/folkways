@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.IntConsumer;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -25,9 +26,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -39,7 +42,7 @@ import org.joml.Vector3f;
 
 /**
  * The drawing, in a world of its own, in four layers: the blocks; what the editor's layers show over them (routes,
- * port plugs, refused places, the centre of mass, marked ground), dimming the blocks that are not part of it; the
+ * port plugs, refused places, the centre of mass, marked ground), fading the blocks that are not part of it; the
  * handles of what is picked, an arrow along each axis it moves on and a knob on each face it grows from; and a ghost
  * of whatever is held, following the pointer. Its camera is steered as the view from above steers its own: the
  * middle button pans it and with Alt orbits; the walking keys fly it, jump and sneak climb and sink.
@@ -88,6 +91,7 @@ final class ShipScene extends Scene {
     private static final int AXIS_Y = 0x7CCB4E;
     private static final int AXIS_Z = 0x4F9BEA;
     private static final float DIM = 0.34f;
+    private static final float SHELL_ALPHA = 0.22f;
 
     /** What a middle-button drag does, decided when the button goes down. */
     enum Drag { PAN, ORBIT }
@@ -114,6 +118,9 @@ final class ShipScene extends Scene {
     private Optional<SableBalance.Balance> balance = Optional.empty();
     private List<BlockPos> multipartCables = List.of();
     private Set<BlockPos> focus = Set.of();
+    private List<BlockPos> models = List.of();
+    private List<BlockPos> shell = List.of();
+    private List<BlockPos> animated = List.of();
     private List<Zone> zones = List.of();
     private Map<BlockPos, BlockState> ghost = Map.of();
     private boolean ghostFits;
@@ -192,7 +199,10 @@ final class ShipScene extends Scene {
         float zoom = getZoom();
         float yaw = getRotationYaw();
         float pitch = getRotationPitch();
+        renderer.removeAllRenderedBlocks();
         setRenderedCore(laid.keySet(), look);
+        models = layers.on(EditorLayers.Layer.WIRING) ? List.copyOf(laid.keySet()) : List.of();
+        splitShell();
         if ((framed || laid.isEmpty()) && center != null) {
             setCameraYawAndPitch(yaw, pitch);
             setCenter(center);
@@ -209,9 +219,26 @@ final class ShipScene extends Scene {
         return balance;
     }
 
-    /** The blocks a dimming layer leaves lit: the routes it traces, say. */
+    /** The editor can supply the routes before or after the rest of the drawing. */
     void focus(Set<BlockPos> lit) {
-        focus = Set.copyOf(lit);
+        if (!focus.equals(lit)) {
+            focus = Set.copyOf(lit);
+            splitShell();
+        }
+    }
+
+    // Keep the complete core for picking and framing. Only the wiring goes through the normal opaque pass.
+    private void splitShell() {
+        if (models.isEmpty()) {
+            shell = List.of();
+            animated = List.of();
+            return;
+        }
+        renderer.removeAllRenderedBlocks();
+        renderer.addRenderedBlocks(models.stream().filter(focus::contains).toList(), look);
+        shell = models.stream().filter(at -> !focus.contains(at)).toList();
+        animated = shell.stream().filter(at -> world.getBlockState(at).getRenderShape()
+            == RenderShape.ENTITYBLOCK_ANIMATED).toList();
     }
 
     void zones(List<Zone> marked) {
@@ -591,10 +618,20 @@ final class ShipScene extends Scene {
     protected void renderBeforeBatchEnd(MultiBufferSource buffers, float partialTicks) {
         PoseStack pose = new PoseStack();
         Optional<Mark> under = hovered();
+        if (!shell.isEmpty()) {
+            drawShell(pose, buffers.getBuffer(Xray.SHELL), partialTicks);
+        }
         boolean showRefused = layers.on(EditorLayers.Layer.REFUSED);
         boolean showBalance = layers.on(EditorLayers.Layer.BALANCE);
         // Through the walls first, faintly, so a port round the back is still to be found.
         VertexConsumer through = buffers.getBuffer(Xray.FILL);
+        // Chest-like blocks use their own opaque renderers. Show their shape in the block's map colour.
+        for (BlockPos at : animated) {
+            BlockState state = world.getBlockState(at);
+            int color = state.getMapColor(world, at).col;
+            state.getShape(world, at).forAllBoxes((x0, y0, z0, x1, y1, z1) ->
+                fill(pose, through, new AABB(x0, y0, z0, x1, y1, z1).move(at), color, SHELL_ALPHA * 0.5f));
+        }
         wiring.render(pose, through, 0.34f);
         for (Mark mark : marks.values()) {
             fill(pose, through, plug(mark, false), ShipLook.typeColor(mark.port().type()), 0.16f);
@@ -864,6 +901,46 @@ final class ShipScene extends Scene {
         return (color & 0xFF) / 255f;
     }
 
+    // Solid and cutout shaders ignore or discard low alpha. Use the original model layers to select quads,
+    // but submit them together to a sorted translucent batch that cannot hide the routes behind it.
+    private void drawShell(PoseStack pose, VertexConsumer buffer, float partialTicks) {
+        var blocks = Minecraft.getInstance().getBlockRenderer();
+        var random = RandomSource.create();
+        var faded = new VertexConsumerWrapper(buffer) {
+            // LDLib's wrapper returns its delegate here, bypassing the multiplier on chained setColor calls.
+            @Override
+            public VertexConsumer addVertex(float x, float y, float z) {
+                super.addVertex(x, y, z);
+                return this;
+            }
+        };
+        faded.setColorMultiplier(1f, 1f, 1f, SHELL_ALPHA);
+        for (BlockPos at : shell) {
+            BlockState state = world.getBlockState(at);
+            var fluid = state.getFluidState();
+            if (!fluid.isEmpty()) {
+                // The liquid renderer emits coordinates relative to its 16-block section.
+                faded.clearOffset();
+                faded.addOffset(at.getX() & ~15, at.getY() & ~15, at.getZ() & ~15);
+                blocks.renderLiquid(at, world, faded, state, fluid);
+            }
+            if (state.getRenderShape() != RenderShape.MODEL) {
+                continue;
+            }
+            var model = blocks.getBlockModel(state);
+            var data = model.getModelData(world, at, state, world.getModelData(at));
+            random.setSeed(state.getSeed(at));
+            for (RenderType layer : model.getRenderTypes(state, random, data)) {
+                pose.pushPose();
+                pose.translate(at.getX(), at.getY(), at.getZ());
+                faded.clearOffset();
+                motion.applyVertexConsumerWrapper(world, at, state, faded, layer, partialTicks);
+                blocks.renderBatched(state, at, world, pose, faded, true, random, data, layer);
+                pose.popPose();
+            }
+        }
+    }
+
     // The blocks' own look: rising into place when added, and dimmed while a layer is to be read through them.
     private final class Look implements ISceneBlockRenderHook {
         @Override
@@ -885,6 +962,12 @@ final class ShipScene extends Scene {
 
     /** Render types that draw over the ship's blocks rather than behind them, and the held ghost. */
     private static final class Xray extends RenderType {
+
+        static final RenderType SHELL = create("folkways_ship_shell", DefaultVertexFormat.BLOCK,
+            VertexFormat.Mode.QUADS, 65536, false, true, CompositeState.builder()
+                .setLightmapState(LIGHTMAP).setTextureState(BLOCK_SHEET_MIPPED)
+                .setShaderState(RENDERTYPE_TRANSLUCENT_SHADER).setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                .setWriteMaskState(COLOR_WRITE).createCompositeState(false));
 
         static final RenderType FILL = create("folkways_ship_xray_fill", DefaultVertexFormat.POSITION_COLOR,
             VertexFormat.Mode.TRIANGLE_STRIP, 4096, false, true, CompositeState.builder()

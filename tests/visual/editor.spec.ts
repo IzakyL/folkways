@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, type MinecraftClient } from "@izakyl/blockwright-minecraft";
-import { clickElement, panelElements } from "../ldlib2";
+import { hoverElement, panelElements } from "../ldlib2";
 import { QUIET_TOASTS } from "../shared/capture/ponder";
-import { box, brightness, changed, detail, picture, reddish, share, type Box, type Picture } from "../shared/capture/pixels";
+import { box, changed, detail, picture, reddish, share, type Box, type Picture } from "../shared/capture/pixels";
 import { VisualRun } from "../shared/capture/visual-kit";
 import { foundColonyFast, openColonyPanelViaBook, waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { RESIZE } from "../shared/combat/rts-fixtures";
@@ -13,6 +13,7 @@ import { tracePath } from "../shared/harness/out-paths";
 import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { newRunId } from "../shared/harness/run-id";
 import { clickTab } from "../shared/ui/colony-pages";
+import { editorPress } from "../shared/ui/editor";
 
 const DESIGN = "folkways.design.";
 const SHIP = "folkways.ship_editor.";
@@ -23,10 +24,10 @@ const SCALE = 2;
 const GUI = { width: 640, height: 360 };
 
 type Scene = { handles: number; axes: string[]; ghost: number; ghostFits: boolean; focus: number; zones: number;
-  dimming: boolean };
+  dimming: boolean; shell: number };
 
 // The editor's scene, read from its own fields: the handles on a selected part, the held part's ghost and whether it
-// fits, the cells a layer keeps lit, the district's zones and whether a layer dims the rest. With `red`, the ghost
+// fits, the cells a layer keeps lit, the district's zones and how many blocks are translucent. With `red`, the ghost
 // shown is turned to its refused look, the one it wears where its blocks would land on another part's. With `bare` 1
 // the handles are taken off for a picture without them, and with `bare` 2 put back.
 const SCENE = defineTask<{ red: number; bare: number }, Scene | null>({
@@ -92,6 +93,7 @@ out.put("ghostFits", field.apply("ghostFits"));
 out.put("focus", ((Set<?>) field.apply("focus")).size());
 out.put("zones", ((List<?>) field.apply("zones")).size());
 out.put("dimming", dimming.invoke(layers));
+out.put("shell", ((java.util.List<?>) field.apply("shell")).size());
 return out;`,
   }),
 });
@@ -145,10 +147,7 @@ function helpers(client: MinecraftClient, run: VisualRun) {
     expect(found, `${id} is shown`).toBeDefined();
     return found!;
   };
-  const press = async (id: string) => {
-    await clickElement(client, { id }, { scrollIntoView: true });
-    await frames(client, 4);
-  };
+  const press = editorPress(client);
   const scene = async () => {
     const read = await client.run(SCENE, { red: 0, bare: 0 });
     expect(read, "the editor's scene is open").not.toBeNull();
@@ -177,9 +176,9 @@ function helpers(client: MinecraftClient, run: VisualRun) {
 }
 
 // The building editor photographed piece by piece: its top bar and layers menu, a window dragged by its title, a held
-// part's ghost and the red one where it cannot go, the axis arrows and face handles on a selected part, the rest dimmed
+// part's ghost and the red one where it cannot go, the axis arrows and face handles on a selected part, the rest translucent
 // under the pipes and wiring layer, and a district filling the view, rerolled and painted with the exclusion brush.
-test("building editor: bar, layers, windows, ghost, handles, dimming and districts", async ({}, testInfo) => {
+test("building editor: bar, layers, windows, ghost, handles, transparency and districts", async ({}, testInfo) => {
   test.setTimeout(BUDGET.heavy);
   const run = new VisualRun("editor");
   let pair: E2EPair | undefined;
@@ -193,14 +192,23 @@ test("building editor: bar, layers, windows, ghost, handles, dimming and distric
     await press(DESIGN + "open");
     const bar = await must(EDITOR + "bar");
     const view = boxOf(await must(DESIGN + "scene"));
-    const empty = await shoot("editor-empty", "the building editor opened empty: top bar, library and the open ground");
+    const empty = await shoot("editor-empty", "the building editor opened empty: top bar, hierarchy and the open ground");
     expect(bar.y, "the bar sits at the top").toBeLessThan(12);
     expect(bar.width, "the bar runs across the screen").toBeGreaterThan(GUI.width * 0.5);
     expect(detail(empty, boxOf(bar)), "the bar's words and buttons are drawn").toBeGreaterThan(10);
-    for (const id of ["folkways.window.editor.design.tray"]) {
-      const window = await element(id);
-      if (window) expect(overlaps(boxOf(window), boxOf(bar)), `${id} stays clear of the bar`).toBe(false);
-    }
+    const hierarchy = await must("folkways.window.editor.design.hierarchy");
+    expect(overlaps(boxOf(hierarchy), boxOf(bar)), "the hierarchy stays clear of the bar").toBe(false);
+    expect(await element("folkways.window.editor.design.tray")).toBeUndefined();
+
+    await press(EDITOR + "menu.file");
+    await must(DESIGN + "program");
+    await press(EDITOR + "menu.view");
+    await must(DESIGN + "materials");
+    expect(await element(EDITOR + "menu.file.items")).toBeUndefined();
+    await shoot("editor-view", "the View menu with the hierarchy open");
+    await input.key(client, { keyCode: ESCAPE });
+    await frames(client, 4);
+    expect(await element(EDITOR + "menu.view.items")).toBeUndefined();
 
     // The layers menu opens under its button, every layer a named row on screen.
     await press(EDITOR + "layers");
@@ -219,15 +227,14 @@ test("building editor: bar, layers, windows, ghost, handles, dimming and distric
     await press(EDITOR + "layers");
 
     // A window goes where its title bar is dragged.
-    const tray = (await panelElements(client)).find(e => e.displayed && e.id?.startsWith("folkways.window.editor.design.")
-      && !e.id.includes(".close.")) as Shown | undefined;
-    expect(tray, "an editor window is open").toBeDefined();
-    const grip = { x: Math.round(tray!.x + 12), y: Math.round(tray!.y + 5) };
+    await press(DESIGN + "tray");
+    const tray = await must("folkways.window.editor.design.tray");
+    const grip = { x: Math.round(tray.x + 12), y: Math.round(tray.y + 5) };
     await drag(grip, { x: grip.x + 60, y: grip.y + 30 });
-    const moved = await must(tray!.id);
-    await shoot("editor-window-dragged", `${tray!.id} dragged 60 right and 30 down by its title bar`);
-    expect(Math.abs(moved.x - tray!.x - 60), "the window followed the drag across").toBeLessThan(4);
-    expect(Math.abs(moved.y - tray!.y - 30), "the window followed the drag down").toBeLessThan(4);
+    const moved = await must(tray.id);
+    await shoot("editor-window-dragged", `${tray.id} dragged 60 right and 30 down by its title bar`);
+    expect(Math.abs(moved.x - tray.x - 60), "the window followed the drag across").toBeLessThan(4);
+    expect(Math.abs(moved.y - tray.y - 30), "the window followed the drag down").toBeLessThan(4);
     await drag({ x: grip.x + 60, y: grip.y + 30 }, grip);
 
     // A first part lands at once; selected, it wears arrows along its axes and handles on its faces.
@@ -279,22 +286,24 @@ test("building editor: bar, layers, windows, ghost, handles, dimming and distric
     await frames(client, 4);
     expect(await blocks()).toBe(one);
 
-    // The pipes and wiring layer dims every block it does not light.
+    // The well has no wiring, so its blocks should move into the translucent shell.
     await input.move(client, { x: 2, y: 2 });
     const lit = await shoot("editor-layer-off", "the well with no layer on");
     await press(EDITOR + "layers");
     await press("folkways.design.wiring");
     await press(EDITOR + "layers");
     await input.move(client, { x: 2, y: 2 });
-    const dimmed = await scene();
-    expect(dimmed.dimming, "the wiring layer dims").toBe(true);
-    const dark = await shoot("editor-layer-wiring", "the pipes and wiring layer on: the well dimmed");
-    run.note("dimming", { off: brightness(lit, view), on: brightness(dark, view), focus: dimmed.focus });
-    expect(brightness(dark, view), "the scene is darker under the layer").toBeLessThan(brightness(lit, view) - 3);
+    const wiring = await scene();
+    expect(wiring.dimming).toBe(true);
+    const transparent = await shoot("editor-layer-wiring", "the well shell becomes translucent around the wiring");
+    expect(wiring.shell, "non-wiring blocks are rendered in the translucent pass").toBeGreaterThan(0);
+    const difference = changed(lit, transparent, view);
+    run.note("transparency", { difference, shell: wiring.shell, focus: wiring.focus });
+    expect(difference, "the wiring layer changes the visible shell").toBeGreaterThan(0.02);
     await press(EDITOR + "layers");
     await press("folkways.design.wiring");
     await press(EDITOR + "layers");
-    expect((await scene()).dimming).toBe(false);
+    expect(await scene()).toMatchObject({ dimming: false, shell: 0 });
 
     // A district fills the view; a new seed lays it out again; the brush paints cells out of it.
     await press(DESIGN + "district.folkways_vanilla.residential");
@@ -309,6 +318,7 @@ test("building editor: bar, layers, windows, ghost, handles, dimming and distric
     const reroll = await must(DESIGN + "reroll");
     run.note("bar_parts", { title, summary, reroll });
     expect(title.width, "the editor's name keeps its width").toBeGreaterThanOrEqual(4.5 * "Building editor".length);
+    expect(summary.width, "the district dimensions and seed have room to render").toBeGreaterThan(100);
     expect(title.x + title.width, "the summary starts after the name").toBeLessThanOrEqual(summary.x + 1);
     expect(summary.x + summary.width, "the summary ends before the buttons").toBeLessThanOrEqual(reroll.x + 1);
     const seed = async () => (await status())?.match(/\d+$/)?.[0];
@@ -333,9 +343,9 @@ test("building editor: bar, layers, windows, ghost, handles, dimming and distric
     const brushed = await shoot("editor-district-brush", "cells painted out of the district with the brush");
     expect(changed(rerolled, brushed, view), "the painted cells show").toBeGreaterThan(0.005);
     expect(painted.zones, "the painted cells are marked").not.toBe(zones);
-    await press(DESIGN + "undo");
+    await press(DESIGN + "undo", "edit");
 
-    run.expectTaken(["editor-empty", "editor-layers", "editor-window-dragged", "editor-handles", "editor-handles-off",
+    run.expectTaken(["editor-empty", "editor-view", "editor-layers", "editor-window-dragged", "editor-handles", "editor-handles-off",
       "editor-ghost", "editor-ghost-refused", "editor-layer-off", "editor-layer-wiring", "editor-district",
       "editor-district-rerolled", "editor-district-brush"]);
   } catch (error) {
@@ -362,6 +372,9 @@ test("ship editor: a held room snaps to a port and is put down there", async ({}
     const rooms = async () => Number((await element(SHIP + "status"))?.text?.match(/^(\d+) /)?.[1] ?? 0);
 
     await press("folkways.blueprints.new_ship");
+    await must("folkways.window.editor.ship.tree");
+    expect(await element("folkways.window.editor.ship.tray")).toBeUndefined();
+    await press(SHIP + "tray");
     await press(SHIP + "room.folkways_vanilla.ship_cockpit");
     await expect.poll(rooms).toBe(1);
     await input.move(client, { x: 2, y: 2 });
@@ -369,7 +382,9 @@ test("ship editor: a held room snaps to a port and is put down there", async ({}
     await roomsTitle();
     const view = boxOf(await must(SHIP + "scene"));
 
-    await press(SHIP + "room.folkways_vanilla.ship_corridor");
+    await hoverElement(client, { id: SHIP + "room.folkways_vanilla.ship_corridor" }, { scrollIntoView: true });
+    await input.button(client, { button: "left", action: "press" });
+    await frames(client, 2);
     // Over the cockpit the pointer finds one of its ports, and the corridor's ghost snaps to it.
     let at: { x: number; y: number } | undefined;
     for (const [fx, fy] of [[0.5, 0.5], [0.45, 0.5], [0.55, 0.5], [0.5, 0.42], [0.5, 0.58], [0.4, 0.45], [0.6, 0.55]]) {
@@ -386,7 +401,7 @@ test("ship editor: a held room snaps to a port and is put down there", async ({}
     const snapped = await shoot("ship-snapped", "a corridor held over the cockpit, snapped to its port", { at });
     expect(changed(first, snapped, view), "the snapped ghost shows").toBeGreaterThan(0.01);
     expect(await rooms(), "holding places nothing").toBe(1);
-    await input.click(client, at!);
+    await input.button(client, { button: "left", action: "release" });
     await expect.poll(rooms).toBe(2);
     await input.move(client, { x: 2, y: 2 });
     const joined = await shoot("ship-joined", "the corridor put down on the cockpit's port");
