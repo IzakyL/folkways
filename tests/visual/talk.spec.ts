@@ -158,19 +158,19 @@ test("resident talk: speech bubbles in the world, then its settings and AI profi
       worldState: { labels: await labels(client) }, hard: true,
     });
 
-    await waitForLabel(client, /^New: DeepSeek$/, "DeepSeek is the initial preset");
+    await waitForLabel(client, /^Provider: DeepSeek$/, "DeepSeek is the initial preset");
     await press(client, /^Add$/);
     await waitForLabel(client, /^Profile: DeepSeek/, "a new DeepSeek profile opens for editing");
-    await waitForLabel(client, /^Protocol: OpenAI Chat Completions$/, "DeepSeek uses the completions protocol");
+    await waitForLabel(client, /^API protocol: OpenAI Chat Completions$/, "DeepSeek uses the completions protocol");
     // Presets are ordered OpenAI, Anthropic, Google Gemini, DeepSeek, OpenRouter, ...
     // Shift-click cycles backwards to keep the second profile on a different protocol.
-    await press(client, /^New: DeepSeek$/, true);
-    await waitForLabel(client, /^New: Google Gemini$/, "the previous preset is Google Gemini");
-    await press(client, /^New: Google Gemini$/, true);
-    await waitForLabel(client, /^New: Anthropic$/, "the previous preset is Anthropic");
+    await press(client, /^Provider: DeepSeek$/, true);
+    await waitForLabel(client, /^Provider: Google Gemini$/, "the previous preset is Google Gemini");
+    await press(client, /^Provider: Google Gemini$/, true);
+    await waitForLabel(client, /^Provider: Anthropic$/, "the previous preset is Anthropic");
     await press(client, /^Add$/);
     await waitForLabel(client, /^Profile: Anthropic/, "the Anthropic profile is the one edited");
-    await waitForLabel(client, /^Protocol: Anthropic Messages$/, "Anthropic uses the messages protocol");
+    await waitForLabel(client, /^API protocol: Anthropic Messages$/, "Anthropic uses the messages protocol");
     await fill(client, 0, "Village scribe");
     await fill(client, 3, "sk-visual-test");
     await press(client, /^Save$/);

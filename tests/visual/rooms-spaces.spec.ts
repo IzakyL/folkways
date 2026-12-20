@@ -297,7 +297,9 @@ test("view from above: the Rooms lens grades farms, a pasture, a mine and vocati
       }
       run.note(`card-${visit.name}`, text);
       expect(text, `the ${visit.name} card says what would raise it`)
-        .toMatch(visit.space.region === "enclosed" ? /Suggestion: |All room requirements met/ : /Suggestion: |All requirements met/);
+        .toMatch(visit.space.region === "enclosed"
+          ? /Add .+ \(Comfort → \d+, Grade → .+\)|Meets all room requirements/
+          : /Suggestion: |All requirements met/);
       if (visit.name.startsWith("farm")) {
         const at = FARM_NAMES.map(name => text.indexOf(name));
         expect(at, `the ${visit.name} card lists its criteria in the data's order: ${text}`)

@@ -171,9 +171,10 @@ test("resident life: traits, relationships, effects and memories; operators from
     for (const station of stations) {
       await world.command(server, `setblock ${station.at.x} ${station.at.y} ${station.at.z} ${station.block}`);
     }
-    // The three stand in a row in front of the stations, facing the player's spot to the south.
+    // Keep the second resident out of chatting range so the empty relationship list stays empty.
     for (const [index, uuid] of residents.entries()) {
-      await world.command(server, `tp ${uuid} ${origin.x + index * 2 + 0.5} ${origin.y} ${origin.z + 6.5} 0 0`);
+      const offset = index === 1 ? 24 : index * 2;
+      await world.command(server, `tp ${uuid} ${origin.x + offset + 0.5} ${origin.y} ${origin.z + 6.5} 0 0`);
     }
     await tick.sprint(server, 3);
     const life = await server.run(LIFE, { colony, residents, stations: stations.map(station => [station.at.x, station.at.y, station.at.z]) });
