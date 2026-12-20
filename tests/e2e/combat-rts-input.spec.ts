@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
-  defineTask, input, javaTask, screen, tick,
+  defineTask, input, javaTask, media, screen, tick,
   type MinecraftClient, type MinecraftServer,
 } from "@izakyl/blockwright-minecraft";
 import { movementFailures } from "../shared/combat/command-results";
@@ -297,6 +297,12 @@ test("RTS real pointer and keyboard inputs select, bind, queue, stop, suspend an
     const loop = await routeAck(client, server, context, routeRequest, "WAYPOINT", [a, b, c], 1, false);
     expect(loop.server.group).toBe(squad);
     expect(loop.server.command, "append/closure keeps the accepted generation").toBe(generation);
+
+    // Keep both diagonal legs in view for checking the stroke and the join at the waypoint.
+    await frames(client, 3);
+    const routeShot = testInfo.outputPath("waypoints.png");
+    await media.screenshot(client, { path: routeShot, hideGui: false });
+    await testInfo.attach("waypoints", { path: routeShot, contentType: "image/png" });
 
     const keys = await client.run(KEY_SETTINGS, { stop: 72 });
     expect(keys.codes).toEqual([71, 77, 72, 66, 78, 76, 79, 67, 88, 73, 74, ...FACILITY_KEYS]);

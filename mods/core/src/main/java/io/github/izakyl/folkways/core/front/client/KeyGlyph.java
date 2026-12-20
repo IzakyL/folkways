@@ -28,32 +28,8 @@ record KeyGlyph(Kind kind, String name) {
     private static final int MOUSE_WIDTH = 9;
     private static final int CAP_PADDING = 3;
     /** The arrows beside a rolled wheel, up and down, and the gap that parts them from the mouse. */
-    private static final String[] ROLLED = {
-        "..#..",
-        ".###.",
-        "#####",
-        "..#..",
-        "..#..",
-        "..#..",
-        "..#..",
-        "..#..",
-        "#####",
-        ".###.",
-        "..#.."
-    };
+    private static final int ROLLED_WIDTH = 5;
     private static final int ROLLED_GAP = 1;
-    /** The four ways a drag moves, inside its key. */
-    private static final String[] MOVED = {
-        "....#....",
-        "...###...",
-        "....#....",
-        ".#..#..#.",
-        "#########",
-        ".#..#..#.",
-        "....#....",
-        "...###...",
-        "....#...."
-    };
 
     private static final int FACE = 0xFFE6E6E6;
     private static final int EDGE = 0xFF8C8C8C;
@@ -126,25 +102,26 @@ record KeyGlyph(Kind kind, String name) {
     int width(Font font) {
         return switch (kind) {
             case CAP -> Math.max(HEIGHT, font.width(name) + 2 * CAP_PADDING + 1);
-            case WHEEL -> MOUSE_WIDTH + ROLLED_GAP + ROLLED[0].length();
+            case WHEEL -> MOUSE_WIDTH + ROLLED_GAP + ROLLED_WIDTH;
             case DRAG -> HEIGHT;
             default -> MOUSE_WIDTH;
         };
     }
 
-    /** Fills the pixels marked {@code #} in {@code rows}, with the top left of the rows at {@code x}, {@code y}. */
-    static void pixels(GuiGraphics graphics, String[] rows, int x, int y, int color) {
-        for (int row = 0; row < rows.length; row++) {
-            String line = rows[row];
-            for (int from = line.indexOf('#'); from >= 0; from = line.indexOf('#', from)) {
-                int to = from;
-                while (to < line.length() && line.charAt(to) == '#') {
-                    to++;
-                }
-                graphics.fill(x + from, y + row, x + to, y + row + 1, color);
-                from = to;
-            }
-        }
+    static void wheelArrows(GuiGraphics graphics, int x, int y, int width, int height, int color) {
+        int middle = x + width / 2;
+        float radius = width / 2.0F;
+        graphics.fill(middle, y + width / 2, middle + 1, y + height - width / 2, color);
+        OverlayShapes.arrow(graphics, middle + .5F, y + radius, ControlMarks.Side.TOP, radius, color);
+        OverlayShapes.arrow(graphics, middle + .5F, y + height - radius, ControlMarks.Side.BOTTOM, radius, color);
+    }
+
+    static void dragArrows(GuiGraphics graphics, int x, int y, int width, int height, int color) {
+        int middle = y + height / 2;
+        wheelArrows(graphics, x + width / 2 - 1, y, 3, height, color);
+        graphics.fill(x + 1, middle, x + width - 1, middle + 1, color);
+        OverlayShapes.arrow(graphics, x + 1.5F, middle + .5F, ControlMarks.Side.LEFT, 1.5F, color);
+        OverlayShapes.arrow(graphics, x + width - 1.5F, middle + .5F, ControlMarks.Side.RIGHT, 1.5F, color);
     }
 
     /**
@@ -165,7 +142,7 @@ record KeyGlyph(Kind kind, String name) {
         }
         if (kind == Kind.DRAG) {
             graphics.fill(x + 1, y + 1, x + width - 1, y + HEIGHT - 1, pressed ? LIT : FACE);
-            pixels(graphics, MOVED, x + 1, y + 1, INK);
+            dragArrows(graphics, x + 1, y + 1, width - 2, HEIGHT - 2, INK);
             return;
         }
         graphics.fill(x + 1, y + 1, x + width - 1, y + HEIGHT - 1, pressed ? LIT : FACE);
@@ -180,7 +157,7 @@ record KeyGlyph(Kind kind, String name) {
         }
         if (kind == Kind.WHEEL) {
             // Rolled, not pressed: arrows up and down beside it say which way it turns.
-            pixels(graphics, ROLLED, x + MOUSE_WIDTH + ROLLED_GAP, y, LIT);
+            wheelArrows(graphics, x + MOUSE_WIDTH + ROLLED_GAP, y, ROLLED_WIDTH, HEIGHT, LIT);
         }
     }
 }

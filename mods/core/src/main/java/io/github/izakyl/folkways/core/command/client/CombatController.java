@@ -15,6 +15,7 @@ import io.github.izakyl.folkways.core.front.api.ui.ModeOverlays;
 import io.github.izakyl.folkways.core.front.api.ui.OverheadTools;
 import io.github.izakyl.folkways.core.front.client.ControlMenus;
 import io.github.izakyl.folkways.core.front.client.Overhead;
+import io.github.izakyl.folkways.core.front.client.OverlayShapes;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.world.api.Footing;
@@ -65,7 +66,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     private static final int PATH = 0xFFFF776E;
     private static final int RING_STEPS = 72;
     private static final int CLOSE_RADIUS = 12;
-    private static final int MAX_ROUTE_SAMPLES = 512;
+    private static final int MAX_ROUTE_SEGMENTS = 512;
     /** Between the group dock and the command card beside it. */
     private static final int DOCK_CLEARANCE = 4;
     /** How far right the command card must leave room for the dock to stand beside it: a few group cells. */
@@ -861,7 +862,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         double[] xs = {min.getX(), max.getX()};
         double[] ys = {min.getY(), max.getY()};
         double[] zs = {min.getZ(), max.getZ()};
-        int[] budget = {MAX_ROUTE_SAMPLES * 4};
+        int[] budget = {MAX_ROUTE_SEGMENTS * 4};
         for (int axis = 0; axis < 3; axis++) {
             for (int a = 0; a < 2; a++) {
                 for (int b = 0; b < 2; b++) {
@@ -1616,7 +1617,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     // A selected facility's range rings and paths, as its selector's status last described them.
     private void drawFacilityOverlays(GuiGraphics graphics, CombatProjection projection) {
         Minecraft minecraft = Minecraft.getInstance();
-        int[] budget = {MAX_ROUTE_SAMPLES * 4};
+        int[] budget = {MAX_ROUTE_SEGMENTS * 4};
         for (UUID id : facilities()) {
             var status = ClientUnits.facilityStatus(id);
             if (status.isEmpty()) {
@@ -1750,7 +1751,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
 
     private void drawVehicleRoutes(GuiGraphics graphics, CombatProjection projection, int mouseX, int mouseY) {
         var minecraft = Minecraft.getInstance();
-        int[] budget = {MAX_ROUTE_SAMPLES};
+        int[] budget = {MAX_ROUTE_SEGMENTS};
         for (UUID id : vehicles) {
             var unit = unit(id);
             if (unit.isEmpty()) {
@@ -1806,7 +1807,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         }
         int currentStop = matchingCommand && state.stop() >= 0 ? Mth.clamp(state.stop(), 0, route.size() - 1) : 0;
         int firstStop = reviewing ? 0 : currentStop;
-        int[] sampleBudget = {MAX_ROUTE_SAMPLES};
+        int[] segmentBudget = {MAX_ROUTE_SEGMENTS};
         int screenWidth = minecraft.getWindow().getGuiScaledWidth();
         int screenHeight = minecraft.getWindow().getGuiScaledHeight();
         CombatProjection.Pixel squadCenter = selectedCenter(projection, partialTick).orElse(null);
@@ -1830,7 +1831,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                         target.x(),
                         target.y(),
                         SELECTED,
-                        sampleBudget));
+                        segmentBudget));
         }
         int ghost = 0x638FEAC3;
         for (int index = firstStop; index < route.size(); index++) {
@@ -1844,7 +1845,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             boolean oldSegment = reviewing && (complete || index < currentStop);
             int pathColor = oldSegment ? ghost : SELECTED;
             if (previous != null) {
-                segment(graphics, previous.x(), previous.y(), at.x(), at.y(), pathColor, sampleBudget);
+                segment(graphics, previous.x(), previous.y(), at.x(), at.y(), pathColor, segmentBudget);
             }
             if (at.x() >= -7 && at.x() <= screenWidth + 7 && at.y() >= -7 && at.y() <= screenHeight + 7) {
                 int radius = 6;
@@ -1875,7 +1876,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                         first.x(),
                         first.y(),
                         reviewing && complete ? ghost : SELECTED,
-                        sampleBudget));
+                        segmentBudget));
             for (int index = cycleStart + 1; index <= currentStop && index < route.size(); index++) {
                 int nextIndex = index;
                 WorldSpaces.world(minecraft.level, route.get(nextIndex - 1))
@@ -1893,7 +1894,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                                     to.x(),
                                     to.y(),
                                     SELECTED,
-                                    sampleBudget)));
+                                    segmentBudget)));
             }
         }
     }
@@ -1941,27 +1942,20 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     }
 
     private static void segment(
-        GuiGraphics graphics, double x1, double y1, double x2, double y2, int color, int[] sampleBudget) {
-        int width = Minecraft.getInstance().getWindow().getGuiScaledWidth();
-        int height = Minecraft.getInstance().getWindow().getGuiScaledHeight();
-        double[] clipped = clipSegment(x1, y1, x2, y2, width, height);
-        if (clipped == null || sampleBudget[0] <= 0) {
+        GuiGraphics graphics, double x1, double y1, double x2, double y2, int color, int[] segmentBudget) {
+        if (segmentBudget[0] <= 0) {
             return;
         }
-        x1 = clipped[0];
-        y1 = clipped[1];
-        x2 = clipped[2];
-        y2 = clipped[3];
-        int steps = Math.min(64, Math.max(1, (int) Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 3)));
-        steps = Math.min(steps, sampleBudget[0]);
-        for (int step = 0; step <= steps && sampleBudget[0] > 0; step++, sampleBudget[0]--) {
-            double t = step / (double) steps;
-            int x = (int) Mth.lerp(t, x1, x2), y = (int) Mth.lerp(t, y1, y2);
-            graphics.fill(x, y, x + 2, y + 2, ModeOverlays.color(CombatContent.MODE, color));
+        double[] clipped = clipSegment(x1, y1, x2, y2, graphics.guiWidth(), graphics.guiHeight());
+        if (clipped == null) {
+            return;
         }
+        segmentBudget[0]--;
+        OverlayShapes.line(graphics, clipped[0], clipped[1], clipped[2], clipped[3], 2,
+            ModeOverlays.color(CombatContent.MODE, color));
     }
 
-    /** Liang-Barsky clip: invisible off-screen legs consume no pixel budget. */
+    /** Liang-Barsky clip: invisible off-screen legs consume no segment budget. */
     private static double[] clipSegment(double x1, double y1, double x2, double y2, int width, int height) {
         double dx = x2 - x1, dy = y2 - y1;
         double[] t = {0.0, 1.0};

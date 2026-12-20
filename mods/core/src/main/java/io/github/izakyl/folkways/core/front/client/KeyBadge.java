@@ -24,29 +24,7 @@ public final class KeyBadge {
      */
     private static final int MOUSE_WIDTH = 7;
     /** The arrows beside a rolled wheel in the badge, up and down. */
-    private static final String[] ROLLED = {
-        ".#.",
-        "###",
-        ".#.",
-        ".#.",
-        ".#.",
-        ".#.",
-        ".#.",
-        "###",
-        ".#."
-    };
-    /** The four ways of a drag, as tall as the tab. */
-    private static final String[] MOVED = {
-        "...#...",
-        "..###..",
-        "...#...",
-        ".#.#.#.",
-        "#######",
-        ".#.#.#.",
-        "...#...",
-        "..###..",
-        "...#..."
-    };
+    private static final int ROLLED_WIDTH = 3;
 
     private KeyBadge() {
     }
@@ -90,7 +68,7 @@ public final class KeyBadge {
         for (KeyGlyph glyph : glyphs) {
             width += switch (glyph.kind()) {
                 case CAP -> font.width(glyph.name());
-                case WHEEL -> MOUSE_WIDTH + 1 + ROLLED[0].length() + 1;
+                case WHEEL -> MOUSE_WIDTH + 1 + ROLLED_WIDTH + 1;
                 default -> MOUSE_WIDTH + 1;
             };
         }
@@ -111,7 +89,7 @@ public final class KeyBadge {
                 continue;
             }
             if (glyph.kind() == KeyGlyph.Kind.DRAG) {
-                KeyGlyph.pixels(graphics, MOVED, at, -1, INK);
+                KeyGlyph.dragArrows(graphics, at, -1, MOUSE_WIDTH, 9, INK);
                 at += MOUSE_WIDTH + 1;
                 continue;
             }
@@ -125,8 +103,8 @@ public final class KeyBadge {
             }
             at += MOUSE_WIDTH + 1;
             if (glyph.kind() == KeyGlyph.Kind.WHEEL) {
-                KeyGlyph.pixels(graphics, ROLLED, at, -1, LIT);
-                at += ROLLED[0].length() + 1;
+                KeyGlyph.wheelArrows(graphics, at, -1, ROLLED_WIDTH, 9, LIT);
+                at += ROLLED_WIDTH + 1;
             }
         }
         graphics.pose().popPose();

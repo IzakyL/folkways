@@ -293,25 +293,25 @@ public final class ControlMarks {
             boolean open = ControlMenus.isOpen(id);
             int fill = drawn.mark().tag().alarm() ? Inks.BAD : open ? Inks.SELECTED : Inks.TEXT;
             float alpha = drawn.hidden() && !open && !hover ? HIDDEN_ALPHA : 1.0F;
-            int x = Math.round(drawn.x());
-            int y = Math.round(drawn.y());
+            float x = drawn.x();
+            float y = drawn.y();
             if (drawn.edge().isPresent()) {
                 arrow(graphics, x, y, drawn.edge().get(), fade(fill, alpha), hover);
                 continue;
             }
             boolean controls = ControlMenus.controls(id);
-            int size = (controls ? DIAMOND : DOT) + (hover || open ? HOVER_GROW : 0);
+            float size = (controls ? DIAMOND : DOT) + 0.5F + (hover || open ? HOVER_GROW : 0);
             if (open) {
                 // An open menu's mark wears a ring, which its menu's lead starts from.
-                diamond(graphics, x, y, size + 3, fade(OUTLINE, alpha));
-                diamond(graphics, x, y, size + 2, fade(Inks.SELECTED, alpha));
+                OverlayShapes.diamond(graphics, x, y, size + 3, fade(OUTLINE, alpha));
+                OverlayShapes.diamond(graphics, x, y, size + 2, fade(Inks.SELECTED, alpha));
             }
             if (controls) {
-                diamond(graphics, x, y, size + 1, fade(OUTLINE, alpha));
-                diamond(graphics, x, y, size, fade(fill, alpha));
+                OverlayShapes.diamond(graphics, x, y, size + 1, fade(OUTLINE, alpha));
+                OverlayShapes.diamond(graphics, x, y, size, fade(fill, alpha));
             } else {
-                dot(graphics, x, y, size + 1, fade(OUTLINE, alpha));
-                dot(graphics, x, y, size, fade(fill, alpha));
+                OverlayShapes.dot(graphics, x, y, size + 1, fade(OUTLINE, alpha));
+                OverlayShapes.dot(graphics, x, y, size, fade(fill, alpha));
             }
         }
         if (over != null && !ControlMenus.isOpen(over.mark().tag().id())) {
@@ -345,44 +345,11 @@ public final class ControlMarks {
         return (a << 24) | (color & 0xFFFFFF);
     }
 
-    // A diamond about (x, y) reaching r pixels each way, laid in rows.
-    private static void diamond(GuiGraphics graphics, int x, int y, int r, int color) {
-        for (int row = -r; row <= r; row++) {
-            int half = r - Math.abs(row);
-            graphics.fill(x - half, y + row, x + half + 1, y + row + 1, color);
-        }
-    }
-
-    // A round dot about (x, y) of radius r, laid in rows.
-    private static void dot(GuiGraphics graphics, int x, int y, int r, int color) {
-        for (int row = -r; row <= r; row++) {
-            int half = (int) Math.floor(Math.sqrt(r * r + r - row * row));
-            graphics.fill(x - half, y + row, x + half + 1, y + row + 1, color);
-        }
-    }
-
     // A small triangle at the edge, pointing off the screen toward what it marks.
-    private static void arrow(GuiGraphics graphics, int x, int y, Side side, int color, boolean hover) {
-        int r = DIAMOND + 2 + (hover ? HOVER_GROW : 0);
-        for (int step = 0; step <= r; step++) {
-            int half = r - step;
-            // Rows across the arrow, from its base to its tip, outlined by the plate's ink first.
-            switch (side) {
-                case LEFT -> graphics.fill(x - step, y - half - 1, x - step + 1, y + half + 2, OUTLINE);
-                case RIGHT -> graphics.fill(x + step, y - half - 1, x + step + 1, y + half + 2, OUTLINE);
-                case TOP -> graphics.fill(x - half - 1, y - step, x + half + 2, y - step + 1, OUTLINE);
-                case BOTTOM -> graphics.fill(x - half - 1, y + step, x + half + 2, y + step + 1, OUTLINE);
-            }
-        }
-        for (int step = 0; step < r; step++) {
-            int half = r - 1 - step;
-            switch (side) {
-                case LEFT -> graphics.fill(x - step, y - half, x - step + 1, y + half + 1, color);
-                case RIGHT -> graphics.fill(x + step, y - half, x + step + 1, y + half + 1, color);
-                case TOP -> graphics.fill(x - half, y - step, x + half + 1, y - step + 1, color);
-                case BOTTOM -> graphics.fill(x - half, y + step, x + half + 1, y + step + 1, color);
-            }
-        }
+    private static void arrow(GuiGraphics graphics, float x, float y, Side side, int color, boolean hover) {
+        int radius = DIAMOND + 2 + (hover ? HOVER_GROW : 0);
+        OverlayShapes.arrow(graphics, x, y, side, radius + 1, OUTLINE);
+        OverlayShapes.arrow(graphics, x, y, side, radius - 1, color);
     }
 
     // ------------------------------------------------------------------------------------------------ words

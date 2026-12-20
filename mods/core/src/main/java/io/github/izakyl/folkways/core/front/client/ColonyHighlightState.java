@@ -18,11 +18,9 @@ import io.github.izakyl.folkways.core.front.engine.net.ZoneSnapshot;
 import io.github.izakyl.folkways.core.front.ui.UiRegistrations;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -31,7 +29,6 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -60,7 +57,7 @@ public final class ColonyHighlightState {
     static final float[] PLACARD_RGB = {0.98F, 0.74F, 0.30F};
     private static final float PLACARD_FILL = 0.30F;
     static final float RIBBON_FILL = 0.45F;
-    private static final double RIBBON_HEIGHT = 0.12D;
+    static final double RIBBON_HEIGHT = 0.12D;
     private static final double MEMBER_RANGE = 48.0D;
     private static final double MEMBER_RANGE_SQR = MEMBER_RANGE * MEMBER_RANGE;
     private static final long PING_WINDOW_MS = 5000L;
@@ -452,14 +449,9 @@ public final class ColonyHighlightState {
                                 PLACARD_RGB[0], PLACARD_RGB[1], PLACARD_RGB[2], PLACARD_FILL));
                     }
                 }
-                case Placard.Outline.Path path -> {
-                    for (BlockPos cell : ribbon(level, path.points())) {
-                        if (Placed.at(level, cell, partialTick).centre().distanceTo(camera) > PLACARD_RANGE) {
-                            continue;
-                        }
-                        ribbonCell(level, poseStack, fills, cell, PLACARD_RGB, RIBBON_FILL, partialTick);
-                    }
-                }
+                case Placard.Outline.Path path -> new PathRibbon(level, poseStack, fills, PLACARD_RGB, partialTick,
+                    cell -> Placed.at(level, cell, partialTick).centre().distanceTo(camera) <= PLACARD_RANGE)
+                    .draw(path.points(), RIBBON_FILL);
             }
         }
     }
@@ -469,47 +461,13 @@ public final class ColonyHighlightState {
         return Placed.at(level, corner, 1.0F).point(bounds.getCenter().subtract(Vec3.atLowerCornerOf(corner)));
     }
 
-    static void ribbonCell(Level level, PoseStack poseStack, VertexConsumer fills, BlockPos cell,
-            float[] rgb, float alpha, float partialTick) {
-        double floor = floorOf(level, cell);
-        Placed.drawAt(level, poseStack, cell, partialTick, () ->
-            LevelRenderer.addChainedFilledBoxVertices(poseStack, fills, cell.getX(), floor + 0.02D,
-                cell.getZ(), cell.getX() + 1.0D, floor + RIBBON_HEIGHT, cell.getZ() + 1.0D,
-                rgb[0], rgb[1], rgb[2], alpha));
-    }
-
     /** The middle of a ribbon's top face over a cell, where a line along the ribbon shows above the ground. */
     static Vec3 surface(BlockGetter level, BlockPos cell) {
         return new Vec3(cell.getX() + 0.5D, floorOf(level, cell) + RIBBON_HEIGHT, cell.getZ() + 0.5D);
     }
 
-    private static double floorOf(BlockGetter level, BlockPos cell) {
+    static double floorOf(BlockGetter level, BlockPos cell) {
         return level.getBlockState(cell).isAir() ? cell.getY() : cell.getY() + 1.0D;
-    }
-
-    // A stretch between points on different ships, or between a ship and the ground, is no ribbon: their cells
-    // are kept millions of blocks apart, and there is no way along the stored cells from one to the other.
-    static Set<BlockPos> ribbon(Level level, List<BlockPos> points) {
-        Set<BlockPos> cells = new LinkedHashSet<>();
-        for (int at = 1; at < points.size(); at++) {
-            BlockPos from = points.get(at - 1);
-            BlockPos to = points.get(at);
-            if (!Placed.together(level, from, to)) {
-                cells.add(from);
-                cells.add(to);
-                continue;
-            }
-            int steps = Math.max(1, from.distManhattan(to));
-            for (int step = 0; step <= steps; step++) {
-                double t = step / (double) steps;
-                cells.add(BlockPos.containing(Mth.lerp(t, from.getX(), to.getX()) + 0.5D,
-                    Mth.lerp(t, from.getY(), to.getY()) + 0.5D, Mth.lerp(t, from.getZ(), to.getZ()) + 0.5D));
-            }
-        }
-        if (points.size() == 1) {
-            cells.add(points.getFirst());
-        }
-        return cells;
     }
 
     private static void drawPlacardOutlines(Level level, PoseStack poseStack, VertexConsumer lines,

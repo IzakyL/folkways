@@ -652,16 +652,16 @@ public final class ControlMenus {
             if (menu.laid == null || mark.isEmpty()) {
                 continue;
             }
-            // From the ring about the mark to the nearest point of the menu's edge, one pixel at a time.
+            // From the ring about the mark to the nearest point of the menu's edge.
             float x = mark.get().x();
             float y = mark.get().y();
             float toX = Mth.clamp(x, menu.laid.left(), menu.laid.right() - 1);
             float toY = Mth.clamp(y, menu.laid.top(), menu.laid.bottom() - 1);
             float length = (float) Math.hypot(toX - x, toY - y);
-            for (float step = 6; step < length; step += 1) {
-                int px = Math.round(x + (toX - x) * step / length);
-                int py = Math.round(y + (toY - y) * step / length);
-                graphics.fill(px, py, px + 1, py + 1, Inks.SELECTED);
+            if (length > 6) {
+                float start = 6 / length;
+                OverlayShapes.line(graphics, x + (toX - x) * start, y + (toY - y) * start,
+                    toX, toY, 1, Inks.SELECTED);
             }
         }
     }

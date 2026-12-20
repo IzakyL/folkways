@@ -11,7 +11,6 @@ import io.github.izakyl.folkways.core.front.engine.net.CreatePathPacket;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -251,20 +250,11 @@ public final class PathSelection {
         // down so far, running on, fainter, to the block the player is aiming at. Points are kept where the level
         // stores them, and each piece is drawn where it shows: on a ship, with the ship.
         Optional<BlockPos> next = POINTS.isEmpty() || POINTS.size() >= MAX_POINTS ? Optional.empty() : aimed(minecraft);
-        Set<BlockPos> laid = ColonyHighlightState.ribbon(level, POINTS);
         VertexConsumer fills = ModeOverlays.vertices(
             buffers.getBuffer(RenderType.debugFilledBox()), OverheadTools.BUILD);
-        for (BlockPos cell : laid) {
-            ColonyHighlightState.ribbonCell(level, poseStack, fills, cell, DRAFT, ColonyHighlightState.RIBBON_FILL,
-                partialTick);
-        }
-        next.ifPresent(aim -> {
-            for (BlockPos cell : ColonyHighlightState.ribbon(level, List.of(POINTS.getLast(), aim))) {
-                if (!laid.contains(cell)) {
-                    ColonyHighlightState.ribbonCell(level, poseStack, fills, cell, DRAFT, NEXT_FILL, partialTick);
-                }
-            }
-        });
+        PathRibbon ribbon = new PathRibbon(level, poseStack, fills, DRAFT, partialTick, cell -> true);
+        ribbon.draw(POINTS, ColonyHighlightState.RIBBON_FILL);
+        next.ifPresent(aim -> ribbon.draw(List.of(POINTS.getLast(), aim), NEXT_FILL));
         buffers.endBatch(RenderType.debugFilledBox());
 
         VertexConsumer lines = ModeOverlays.vertices(
