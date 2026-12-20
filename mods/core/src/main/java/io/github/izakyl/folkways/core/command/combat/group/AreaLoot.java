@@ -7,6 +7,7 @@ import io.github.izakyl.folkways.core.facility.api.Facilities;
 import io.github.izakyl.folkways.core.inventory.api.StoreRule;
 import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.resident.api.Body;
+import io.github.izakyl.folkways.core.resident.api.Search;
 import io.github.izakyl.folkways.core.shell.api.OptionalIntegrations;
 import io.github.izakyl.folkways.core.shell.lootr.LootrContainers;
 import io.github.izakyl.folkways.core.work.api.WorkNoise;
@@ -18,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -32,6 +34,8 @@ import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BaseSpawner;
+import net.minecraft.world.level.PathNavigationRegion;
+import net.minecraft.world.level.pathfinder.PathFinder;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
@@ -41,9 +45,10 @@ import net.minecraft.world.level.block.entity.TrialSpawnerBlockEntity;
 import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
-/** A transient sequence of guard moves. Loot lives in real packs even if the order is interrupted. */
+/** Members reserve individual stops. Only the source and its contents are shared across the order. */
 final class AreaLoot {
     private static final double RETRY_FROM = 12;
+
     // Modded spawners can embed a BaseSpawner without extending the vanilla block entity.
     private static final ClassValue<Boolean> HOLDS_SPAWNER = new ClassValue<>() {
         @Override
@@ -71,20 +76,19 @@ final class AreaLoot {
     private final UnitGroups owner;
     private final ServerLevel level;
     private final BoundingBox area;
-    private final BlockPos origin;
     @Nullable private final UUID issuer;
-    private final Set<BlockPos> skipped = new HashSet<>();
-    // A stop the squad failed to reach, and where its leader stood then: worth one more try from elsewhere.
-    private final Map<BlockPos, BlockPos> unreachable = new HashMap<>();
-    private final Map<BlockPos, BlockPos> failedFootings = new HashMap<>();
-    private BlockPos stop;
-    private BlockPos footing;
+    private final Map<UUID, Stop> assignments = new HashMap<>();
+    private final Set<BlockPos> reserved = new HashSet<>();
+    private final Set<BlockPos> exhausted = new HashSet<>();
+    private final Map<UUID, Map<BlockPos, Failure>> failures = new HashMap<>();
+
+    private record Stop(BlockPos target, WorldPos footing) {}
+    private record Failure(BlockPos from, BlockPos footing, boolean retried) {}
 
     AreaLoot(UnitGroups owner, Body leader, BlockPos first, BlockPos second, @Nullable UUID issuer) {
         this.owner = owner;
         this.issuer = issuer;
         level = (ServerLevel) leader.mob().level();
-        origin = leader.mob().blockPosition();
         area = BoundingBox.fromCorners(first, second);
         if (area.getXSpan() > UnitGroups.MAX_LOOT_SIDE || area.getYSpan() > UnitGroups.MAX_LOOT_SIDE
                 || area.getZSpan() > UnitGroups.MAX_LOOT_SIDE) {
@@ -92,10 +96,14 @@ final class AreaLoot {
         }
     }
 
-    Optional<PointRoute> pickup(List<Body> squad) {
-        boolean room = !full(squad);
-        var here = squad.getFirst().mob().blockPosition();
-        var candidates = new ArrayList<BlockPos>();
+    Optional<WorldPos> pickup(Body body) {
+        var current = assignments.get(body.id());
+        if (current != null) return Optional.of(current.footing());
+        if (body.mob().level() != level) return Optional.empty();
+        boolean room = hasSpace(body);
+        var here = body.mob().blockPosition();
+        var failed = failures.getOrDefault(body.id(), Map.of());
+        var threats = new ArrayList<BlockPos>();
         var containers = new ArrayList<BlockPos>();
         var retry = new ArrayList<BlockPos>();
         for (int x = area.minX() >> 4; x <= area.maxX() >> 4; x++) {
@@ -103,38 +111,56 @@ final class AreaLoot {
                 var chunk = level.getChunkSource().getChunkNow(x, z);
                 if (chunk == null) continue;
                 chunk.getBlockEntities().forEach((pos, entity) -> {
-                    if (!area.isInside(pos) || skipped.contains(pos)) return;
-                    var failedAt = unreachable.get(pos);
-                    boolean deferred = failedAt != null && failedAt.closerThan(here, RETRY_FROM);
+                    if (!area.isInside(pos) || reserved.contains(pos) || exhausted.contains(pos)) return;
+                    var failure = failed.get(pos);
+                    if (failure != null && failure.retried()) return;
+                    boolean deferred = failure != null && failure.from().closerThan(here, RETRY_FROM);
                     if (spawner(entity)) {
-                        // Try another side even if no other stop moved us away from the failed approach.
-                        if (deferred) {
-                            retry.add(pos);
-                            return;
-                        }
-                        candidates.add(pos);
+                        // Even without another stop to move us away, try mining from a different side once.
+                        if (deferred) retry.add(pos);
+                        else threats.add(pos);
                     } else if (!deferred && room && entity instanceof Container) {
                         containers.add(pos);
                     }
                 });
             }
         }
-        // Clear threats outward from the entry point before a chain of pickups draws the squad away.
-        candidates.sort(Comparator.comparingDouble(origin::distSqr));
+        threats.sort(Comparator.comparingDouble(here::distSqr));
         containers.sort(Comparator.comparingDouble(here::distSqr));
+        var candidates = new ArrayList<>(threats);
         candidates.addAll(containers);
         candidates.addAll(retry);
         if (candidates.isEmpty()) return Optional.empty();
         var excluded = excluded();
         for (var pos : candidates) {
             if (source(pos, excluded).isEmpty()) continue;
-            var route = approach(squad, pos);
-            if (route.isPresent()) {
-                stop = pos;
-                return route;
+            var footing = approach(body, pos, failed.get(pos));
+            if (footing.isPresent()) {
+                assignments.put(body.id(), new Stop(pos, footing.get()));
+                reserved.add(pos);
+                return footing;
             }
         }
         return Optional.empty();
+    }
+
+    Map<UUID, BlockPos> targets() {
+        var result = new HashMap<UUID, BlockPos>();
+        assignments.forEach((member, stop) -> result.put(member, stop.target()));
+        return Map.copyOf(result);
+    }
+
+    boolean assigned(UUID member) {
+        return assignments.containsKey(member);
+    }
+
+    boolean busy() {
+        return !assignments.isEmpty();
+    }
+
+    void release(UUID member) {
+        var stop = assignments.remove(member);
+        if (stop != null) reserved.remove(stop.target());
     }
 
     /** Refresh ownership on each pass and again before taking anything. */
@@ -193,62 +219,54 @@ final class AreaLoot {
         return Optional.ofNullable(owner.server.getPlayerList().getPlayer(issuer));
     }
 
-    /** Set an unreachable stop aside; it gets a second route once the squad has moved well away, then no more. */
-    Optional<PointRoute> skip(List<Body> squad) {
-        // A blocked formation slot does not prevent a member already in reach from mining.
-        var target = source(stop, excluded()).orElse(null);
-        if (target != null && spawner(target)) {
-            var nearby = squad.stream().filter(body -> near(body, stop)).toList();
-            if (!nearby.isEmpty()) {
-                mine(nearby, target);
-                return pickup(squad);
+    /** A failed approach is evidence about this member only. Another can take the same stop immediately. */
+    void skip(Body body) {
+        var stop = assignments.get(body.id());
+        if (stop == null) return;
+        release(body.id());
+        var failed = failures.computeIfAbsent(body.id(), ignored -> new HashMap<>());
+        failed.put(stop.target(), new Failure(body.mob().blockPosition(), stop.footing().cell(),
+            failed.containsKey(stop.target())));
+    }
+
+    boolean withinReach(Body body) {
+        var stop = assignments.get(body.id());
+        if (stop == null || body.mob().level() != level) return false;
+        var feet = body.mob().blockPosition();
+        return Reach.withinReach(feet, stop.target()) && Reach.inSight(level, feet, stop.target());
+    }
+
+    void arrived(Body body) {
+        if (!withinReach(body)) {
+            skip(body);
+            return;
+        }
+        var pos = assignments.get(body.id()).target();
+        release(body.id());
+        var target = source(pos, excluded()).orElse(null);
+        if (target == null) return;
+        if (spawner(target)) {
+            mine(body, pos, target);
+        } else if (target instanceof Container box && hasSpace(body)) {
+            // A full carrier leaves the remainder available to the next member, including personal loot.
+            boolean personal = personal(target);
+            Container contents = personal
+                ? commander().flatMap(player -> LootrContainers.open(target, player)).orElse(null)
+                : box;
+            if (contents == null || !collect(body, contents) || personal && contents.isEmpty()) {
+                exhausted.add(pos);
             }
         }
-        if (unreachable.containsKey(stop)) {
-            skipped.add(stop);
-        } else {
-            failedFootings.put(stop, footing);
-            unreachable.put(stop, squad.getFirst().mob().blockPosition());
-        }
-        return pickup(squad);
     }
 
-    Optional<PointRoute> arrived(List<Body> squad) {
-        var target = source(stop, excluded()).orElse(null);
-        var nearby = squad.stream().filter(body -> near(body, stop)).toList();
-        if (nearby.isEmpty()) {
-            skipped.add(stop);
-        } else if (target != null && spawner(target)) {
-            mine(nearby, target);
-        } else if (target instanceof Container box && nearby.stream().anyMatch(this::hasSpace)) {
-            if (personal(target)) {
-                // Planning cannot see when the personal inventory has been emptied.
-                skipped.add(stop);
-                commander().flatMap(player -> LootrContainers.open(target, player))
-                    .ifPresent(loot -> collect(nearby, loot));
-            } else if (!collect(nearby, box)) {
-                skipped.add(stop);
-            }
-        } else {
-            skipped.add(stop);
-        }
-        return pickup(squad);
-    }
-
-    private boolean collect(List<Body> nearby, Container box) {
-        boolean collected = false;
-        for (Body carrier : nearby) collected |= collect(carrier, box);
-        return collected;
-    }
-
-    private void mine(List<Body> nearby, BlockEntity target) {
-        var miner = nearby.getFirst().mob();
+    private void mine(Body body, BlockPos stop, BlockEntity target) {
+        var miner = body.mob();
         var state = target.getBlockState();
         var drops = Rubble.clear(level, miner, Map.of(stop, state),
             Map.of(stop, state.getFluidState().createLegacyBlock()), miner.getMainHandItem());
         WorkNoise.broke(stop, state).sound(level, miner);
         var loot = new SimpleContainer(drops.toArray(ItemStack[]::new));
-        collect(nearby, loot);
+        collect(body, loot);
         loot.removeAllItems().forEach(stack -> Block.popResource(level, stop, stack));
     }
 
@@ -264,38 +282,48 @@ final class AreaLoot {
         return false;
     }
 
-    private Optional<PointRoute> approach(List<Body> squad, BlockPos at) {
-        var leader = squad.getFirst().mob().blockPosition();
-        // A lid can tie with the adjacent floor and pull the formation onto a nearby wall.
-        var failed = failedFootings.get(at);
+    private Optional<WorldPos> approach(Body body, BlockPos at, @Nullable Failure failed) {
+        var here = body.mob().blockPosition();
         var feet = Reach.footingsAround(level, at, 2, 2).stream()
-            .filter(cell -> !cell.equals(at.above()))
+            .filter(cell -> !cell.equals(at.above()) && !(level.getBlockEntity(cell.below()) instanceof Container))
+            .filter(cell -> level.getFluidState(cell).isEmpty() && level.getFluidState(cell.above()).isEmpty())
             .filter(cell -> Reach.inSight(level, cell, at))
-            .sorted(Comparator.comparing((BlockPos cell) -> cell.equals(failed))
+            .sorted(Comparator.comparing((BlockPos cell) -> failed != null && cell.equals(failed.footing()))
                 .thenComparing(cell -> cell.getY() > at.getY())
                 .thenComparingDouble(at::distSqr)
-                .thenComparingDouble(leader::distSqr))
-            .limit(8).toList();
+                .thenComparingDouble(here::distSqr))
+            .toList();
+        var candidates = new LinkedHashSet<BlockPos>();
         for (var cell : feet) {
             try {
-                var route = new PointRoute(owner, squad, WorldSpaces.at(level, cell));
-                footing = cell;
-                return Optional.of(route);
-            } catch (IllegalArgumentException crowded) {
-                // Try another side of the target.
+                owner.commands.validate(body, WorldSpaces.at(level, cell));
+                candidates.add(cell);
+            } catch (IllegalArgumentException unavailable) {
+                // Another side may still be in command range.
             }
         }
+        if (candidates.isEmpty()) return Optional.empty();
+        var region = new PathNavigationRegion(level, BlockPos.min(here, at).offset(-12, -8, -12),
+            BlockPos.max(here, at).offset(12, 8, 12));
+        // Search all sides together. A one-way drop into a tower can strand an otherwise
+        // healthy carrier, so check the exit before assigning an automatic pickup.
+        for (int attempt = 0; attempt < 3 && !candidates.isEmpty(); attempt++) {
+            var path = new PathFinder(body.locomotion().newEvaluator(Search.from(here)), 2048)
+                .findPath(region, body.mob(), attempt == 0 ? Set.of(candidates.getFirst()) : candidates, 128, 0, 1);
+            if (path == null || !path.canReach()) {
+                if (attempt == 0) {
+                    candidates.removeFirst();
+                    continue;
+                }
+                break;
+            }
+            var cell = path.getTarget();
+            var back = new PathFinder(body.locomotion().newEvaluator(Search.from(cell)), 2048)
+                .findPath(region, body.mob(), Set.of(here), 128, 1, 1);
+            if (back != null && back.canReach()) return Optional.of(WorldSpaces.at(level, cell));
+            candidates.remove(cell);
+        }
         return Optional.empty();
-    }
-
-    boolean withinReach(List<Body> squad) {
-        return squad.stream().allMatch(body -> near(body, stop));
-    }
-
-    private boolean near(Body body, BlockPos at) {
-        if (body.mob().level() != level) return false;
-        var feet = body.mob().blockPosition();
-        return Reach.withinReach(feet, at) && Reach.inSight(level, feet, at);
     }
 
     /** Use empty pack cells to leave the squad's provisions untouched. */

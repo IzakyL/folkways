@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.command.combat.group;
 
+import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.combat.api.WeaponRules;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.command.combat.command.ResidentCommands;
@@ -17,13 +18,11 @@ import net.minecraft.world.phys.Vec3;
 public final class UnitGroup {
     public enum Phase {
         IDLE,
-        COLUMN,
         LINE,
         HOLDING,
         ENGAGING,
         WAITING,
-        REFORMING,
-        WAITING_FOR_MEMBER
+        EVADING
     }
 
     public enum CommandKind {
@@ -48,7 +47,6 @@ public final class UnitGroup {
         PARTIAL_FAILURE,
         NO_SURVIVORS,
         NO_SAFE_ANCHOR,
-        REGROUP_TIMED_OUT,
         STOPPED,
         ROUTE_NO_PATH,
         ROUTE_MEMBER_BLOCKED,
@@ -97,6 +95,14 @@ public final class UnitGroup {
 
     public Set<UUID> members() {
         return Set.copyOf(members);
+    }
+
+    /** Ground orders keep the original squad while other members ride in pods. */
+    public Set<UUID> groundMembers() {
+        if (aboard != null) return Set.of();
+        var ground = new LinkedHashSet<>(members);
+        ground.removeIf(id -> pods.containsKey(id) || owner.loaded(id).filter(Vehicles::carried).isPresent());
+        return ground;
     }
 
     public Optional<UUID> aboard() {
@@ -153,15 +159,16 @@ public final class UnitGroup {
         }
     }
 
-    void startLoot(PointRoute route, AreaLoot task) {
-        replace(next -> {
-            next.startPoints(route);
-            next.loot = task;
-        });
+    void startLoot(AreaLoot task, List<Body> bodies) {
+        replace(next -> next.startLoot(task, bodies));
     }
 
-    void memberAdded() {
-        command.changed = true;
+    void suspend(UUID member) {
+        command.suspend(member);
+    }
+
+    void holdHere(Body body) {
+        command.holdHere(body);
     }
 
     public Phase phase() {

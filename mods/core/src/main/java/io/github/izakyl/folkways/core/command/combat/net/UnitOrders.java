@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -81,7 +82,8 @@ public final class UnitOrders {
         var group = UnitGroups.of(colony).group(request.unit());
         if (request.operation() == UnitRequest.Operation.DISBAND) {
             var selected = SelectionOrders.route(player, colony.id(), request.residents());
-            if (selected.isEmpty() || !selected.get().id().equals(request.unit())) {
+            if (selected.isEmpty() || !selected.get().id().equals(request.unit())
+                    || !selected.get().members().equals(Set.copyOf(request.residents()))) {
                 return Vehicles.Result.refused("unauthorized");
             }
             UnitGroups.of(colony).dissolve(selected.get());
@@ -104,8 +106,7 @@ public final class UnitOrders {
                     || corners.stream().anyMatch(point -> !FacilityOrders.loaded(player.serverLevel(), point))) {
                 return Vehicles.Result.refused("unavailable");
             }
-            var people = request.residents().stream().distinct()
-                .map(id -> SelectionOrders.selectedBody(player, colony, id)).toList();
+            var people = SelectionOrders.selectedGround(player, colony, request.residents());
             var squad = UnitGroups.of(colony).lootSelection(people, corners.getFirst().cell(),
                 corners.getLast().cell(), player.getUUID());
             CombatSelectionOwnership.of(colony).trackGroup(player, squad);
@@ -268,12 +269,13 @@ public final class UnitOrders {
             .flatMap(Optional::stream).distinct()
             .forEach(group -> {
                 boolean launchable = !launchers(player, colony, group).isEmpty();
-                if (!group.aboard().isEmpty() && !launchable) {
-                    return;
-                }
+                var ground = group.groundMembers();
+                if (ground.isEmpty() && !launchable) return;
                 var people = group.members().stream().map(id -> player.serverLevel().getEntity(id))
                     .filter(Objects::nonNull).flatMap(entity -> Bodies.of(entity).stream()).toList();
-                var position = people.isEmpty() ? WorldSpaces.at(player) : WorldSpaces.at(people.getFirst().mob());
+                var position = people.stream().filter(body -> ground.contains(body.id())).findFirst()
+                    .map(body -> WorldSpaces.at(body.mob()))
+                    .orElseGet(() -> people.isEmpty() ? WorldSpaces.at(player) : WorldSpaces.at(people.getFirst().mob()));
                 var weapons = new LinkedHashMap<String, Component>();
                 people.forEach(body -> weapons.putAll(Combatant.get()
                     .weapons(body)));

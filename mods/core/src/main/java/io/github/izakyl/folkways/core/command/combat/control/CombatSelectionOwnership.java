@@ -358,12 +358,13 @@ public final class CombatSelectionOwnership {
         requireThread();
         prune();
         Context context = contexts.get(player.getUUID());
+        var members = group.groundMembers();
         UUID command = group.commandId().orElse(null);
         if (context == null
             || !authorized(player)
             || !valid(context)
-            || group.members().isEmpty()
-            || group.members().stream()
+            || members.isEmpty()
+            || members.stream()
             .anyMatch(
             id ->
                 !player.getUUID().equals(owners.get(id))
@@ -373,14 +374,14 @@ public final class CombatSelectionOwnership {
                     .isEmpty())) {
             throw new IllegalArgumentException("RTS group is not controlled by this session");
         }
-        if (context.groups.get(PLAYER_GROUP).removeAll(group.members())) {
+        if (context.groups.get(PLAYER_GROUP).removeAll(members)) {
             changed(player.getUUID());
         }
         if (command == null) {
-            group.members().forEach(context.controls::remove);
+            members.forEach(context.controls::remove);
         } else {
             TrackedControl control = new GroupControl(group, command);
-            group.members().forEach(id -> context.controls.put(id, control));
+            members.forEach(id -> context.controls.put(id, control));
         }
         activate(context);
     }

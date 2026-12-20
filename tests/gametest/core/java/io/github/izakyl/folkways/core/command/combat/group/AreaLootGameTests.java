@@ -14,6 +14,7 @@ import io.github.izakyl.folkways.vanilla.droppod.PodBlock;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -125,7 +126,8 @@ public final class AreaLootGameTests {
         var group = groups.lootSelection(squad, top, spawner);
         level.setBlockAndUpdate(spawner, Blocks.SPAWNER.defaultBlockState());
         var command = group.commandId();
-        helper.assertValueEqual(group.pointRoute().getFirst().cell(), top.east(), "the squad targets the pillar first");
+        helper.assertTrue(group.pointRoute().getFirst().cell().closerThan(floor, 3),
+            "the carrier discards the unreachable pillar before setting out");
         helper.onEachTick(labor::tick);
         helper.startSequence()
             .thenWaitUntil(() -> helper.assertTrue(group.routeComplete(),
@@ -136,6 +138,95 @@ public final class AreaLootGameTests {
                 helper.assertTrue(barrel.isEmpty(), "the reachable barrel was emptied");
                 helper.assertValueEqual(packed(squad, Items.DIAMOND), 5, "barrel loot is in the packs");
                 helper.assertTrue(level.isEmptyBlock(spawner), "the spawner was mined");
+            })
+            .thenSucceed();
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 700)
+    public static void automaticPickupAvoidsAOneWayDrop(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        var labor = new LaborFixture(colony, level);
+        for (var pos : BlockPos.betweenClosed(0, 0, 0, 20, 2, 20)) {
+            if (pos.getY() == 0 || pos.getX() < 6 || pos.getX() > 14 || pos.getZ() < 6 || pos.getZ() > 14) {
+                helper.setBlock(pos, Blocks.STONE);
+            }
+        }
+        var member = resident(helper, colony, new BlockPos(4, 3, 10));
+        Cleanup.on(helper, () -> {
+            labor.close();
+            member.mob().discard();
+            colony.raze();
+        });
+
+        // A two-block drop is walkable going in. The carrier cannot climb the walls to get back out.
+        var pit = helper.absolutePos(new BlockPos(10, 1, 10));
+        var rim = helper.absolutePos(new BlockPos(4, 3, 19));
+        for (var at : List.of(pit, rim)) {
+            level.setBlockAndUpdate(at, Blocks.BARREL.defaultBlockState());
+            Containers.at(level, at).orElseThrow().setItem(0, new ItemStack(Items.DIAMOND, 5));
+        }
+        helper.onEachTick(labor::tick);
+        helper.startSequence().thenIdle(5).thenExecute(() -> {
+            var route = member.mob().getNavigation().createPath(Set.of(pit.west()), 0);
+            helper.assertTrue(route != null && route.canReach(), "the pit has a walkable entrance");
+            UnitGroups.of(colony).lootSelection(List.of(member), pit, rim);
+        }).thenWaitUntil(() -> helper.assertTrue(UnitGroups.of(colony).ofResident(member.id()).orElseThrow().routeComplete(),
+            "the carrier finishes searching the area")).thenExecute(() -> {
+            helper.assertTrue(Containers.at(level, rim).orElseThrow().isEmpty(), "the accessible barrel was emptied");
+            helper.assertValueEqual(Containers.at(level, pit).orElseThrow().countItem(Items.DIAMOND), 5,
+                "the automatic order skips the trap");
+            helper.assertValueEqual(member.pack().countItem(Items.DIAMOND), 5, "only the rim loot was taken");
+        }).thenSucceed();
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 3000)
+    public static void blockedLooterLeavesItsBarrelForAnotherMember(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var colony = Colonies.mint(level.getServer());
+        var labor = new LaborFixture(colony, level);
+        for (var pos : BlockPos.betweenClosed(0, 0, 0, 15, 0, 15)) {
+            helper.setBlock(pos, Blocks.STONE);
+        }
+        var trapped = resident(helper, colony, new BlockPos(4, 1, 13));
+        // Both members prefer the southern barrel. Only one should claim it at a time.
+        var free = resident(helper, colony, new BlockPos(8, 1, 10));
+        var squad = List.of(trapped, free);
+        Cleanup.on(helper, () -> {
+            labor.close();
+            squad.forEach(member -> member.mob().discard());
+            colony.raze();
+        });
+
+        var north = helper.absolutePos(new BlockPos(11, 1, 3));
+        var south = helper.absolutePos(new BlockPos(13, 1, 12));
+        for (var pos : List.of(north, south)) {
+            level.setBlockAndUpdate(pos, Blocks.BARREL.defaultBlockState());
+            Containers.at(level, pos).orElseThrow().setItem(0, new ItemStack(Items.DIAMOND, 5));
+        }
+        var groups = UnitGroups.of(colony);
+        groups.stopSelection(squad);
+        var group = groups.lootSelection(squad, north, south);
+        var destinations = group.destinations();
+        helper.assertTrue(destinations.get(trapped.id()).cell().closerThan(south, 3),
+            "the trapped member starts toward the southern barrel");
+        helper.assertTrue(destinations.get(free.id()).cell().closerThan(north, 3),
+            "the other member heads straight for the northern barrel");
+        // A collapse after dispatch blocks only the first carrier.
+        for (var pos : BlockPos.betweenClosed(3, 1, 12, 5, 3, 14)) {
+            if (pos.getY() == 3 || pos.getX() != 4 || pos.getZ() != 13) helper.setBlock(pos, Blocks.STONE);
+        }
+        helper.onEachTick(labor::tick);
+        helper.startSequence()
+            .thenWaitUntil(() -> helper.assertTrue(group.routeComplete(), "both assignments finished"))
+            .thenExecute(() -> {
+                helper.assertValueEqual(free.pack().countItem(Items.DIAMOND), 10,
+                    "the free member collected both loads, including the failed assignment");
+                helper.assertValueEqual(trapped.pack().countItem(Items.DIAMOND), 0,
+                    "the trapped member received no remote loot");
+                for (var pos : List.of(north, south)) {
+                    helper.assertTrue(Containers.at(level, pos).orElseThrow().isEmpty(), "the barrel was emptied");
+                }
             })
             .thenSucceed();
     }
@@ -265,7 +356,7 @@ public final class AreaLootGameTests {
         left.setItem(0, new ItemStack(Items.DIAMOND, 5));
         right.setItem(0, new ItemStack(Items.GOLD_INGOT, 17));
 
-        // Center the squad at (3, 1, 4) so the second member's usual slot falls on its barrel.
+        // One member starts atop a barrel. Neither chest requires the team to assemble on it.
         var squad = List.of(
             resident(helper, colony, yard.offset(4, 1, 5)),
             resident(helper, colony, yard.offset(1, 2, 4)),
@@ -279,9 +370,9 @@ public final class AreaLootGameTests {
         var groups = UnitGroups.of(colony);
         groups.stopSelection(squad);
         var group = groups.lootSelection(squad, helper.absolutePos(yard), helper.absolutePos(yard.offset(6, 4, 6)));
-        for (var slot : group.destinations().values()) {
-            helper.assertValueEqual(slot.cell().getY(), helper.absolutePos(yard.above()).getY(),
-                "the squad regroups on the yard floor");
+        for (var member : squad.subList(0, 2)) {
+            helper.assertValueEqual(group.destinations().get(member.id()).cell().getY(),
+                helper.absolutePos(yard.above()).getY(), "each chest is approached from the yard floor");
         }
         helper.onEachTick(labor::tick);
         helper.startSequence()
@@ -329,7 +420,7 @@ public final class AreaLootGameTests {
         groups.stopSelection(squad);
         var spawner = helper.absolutePos(new BlockPos(13, 1, 11));
         var group = groups.lootSelection(squad, at, spawner);
-        // The first pickup fills both packs. The next scan must still discover both threats.
+        // Further scans must discover both threats even as the carriers fill their packs.
         level.setBlockAndUpdate(spawner, Blocks.SPAWNER.defaultBlockState());
         level.setBlockAndUpdate(spawner.west(2), Blocks.SPAWNER.defaultBlockState());
         helper.onEachTick(labor::tick);

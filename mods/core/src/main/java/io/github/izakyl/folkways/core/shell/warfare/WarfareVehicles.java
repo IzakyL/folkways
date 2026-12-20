@@ -247,10 +247,7 @@ public class WarfareVehicles implements Vehicles.Provider {
         return Vehicles.Result.success();
     }
 
-    /**
-     * Squads embarked as passengers get down at clear footings beside the hull and are handed back to command in the
-     * formation they boarded in. Crew stay at their posts.
-     */
+    /** Passengers hold at their own clear footing beside the hull. Crew stay at their posts. */
     @Override
     public Vehicles.Result unload(Entity entity, Colony colony) {
         VehicleEntity vehicle = (VehicleEntity) entity;
@@ -265,9 +262,7 @@ public class WarfareVehicles implements Vehicles.Provider {
             return Vehicles.Result.refused("no_passengers");
         }
         List<BlockPos> footings = new ArrayList<>(VehicleBoarding.footings(vehicle));
-        Vec3 front = vehicle.getLookAngle();
         for (var squad : squads) {
-            Optional<WorldPos> centre = Optional.empty();
             for (UUID member : squad.members()) {
                 if (!(level.getEntity(member) instanceof Mob body) || body.getVehicle() != vehicle) {
                     continue;
@@ -281,9 +276,6 @@ public class WarfareVehicles implements Vehicles.Provider {
                     footings.remove(footing.orElseThrow());
                     Vec3 feet = VehicleBoarding.world(vehicle, footing.orElseThrow());
                     body.teleportTo(feet.x, feet.y, feet.z);
-                    if (centre.isEmpty()) {
-                        centre = Optional.of(WorldSpaces.at(level, footing.orElseThrow()));
-                    }
                 } else {
                     body.teleportTo(at.x, at.y, at.z);
                 }
@@ -292,7 +284,7 @@ public class WarfareVehicles implements Vehicles.Provider {
                     unpicked(vehicle, seat);
                 }
             }
-            CrewSelection.disembarked(colony, squad, centre.orElseGet(() -> WorldSpaces.at(vehicle)), front);
+            CrewSelection.disembarked(colony, squad);
         }
         return Vehicles.Result.success();
     }

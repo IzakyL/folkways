@@ -7,12 +7,10 @@ import io.github.izakyl.folkways.core.command.combat.control.CombatSelectionOwne
 import io.github.izakyl.folkways.core.command.combat.group.UnitGroup;
 import io.github.izakyl.folkways.core.command.combat.group.UnitGroups;
 import io.github.izakyl.folkways.core.resident.api.Body;
-import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.phys.Vec3;
 
 /** Hands residents from direct command to a vehicle: crew leave their squad, embarked squads stay squads. */
 public final class CrewSelection {
@@ -54,9 +52,9 @@ public final class CrewSelection {
         UnitGroups.of(colony).launch(resident, vehicle);
     }
 
-    /** Only the final pod to release its passenger starts a new deployment. */
-    public static void landed(Colony colony, UUID vehicle, WorldPos centre, Vec3 front) {
-        UnitGroups.of(colony).landed(vehicle, centre, front);
+    /** Each passenger holds at their own landing site as soon as they disembark. */
+    public static void landed(Colony colony, UUID resident, UUID vehicle) {
+        UnitGroups.of(colony).landed(resident, vehicle);
     }
 
     /** Whether the resident rides with a squad embarked on the vehicle. */
@@ -68,9 +66,9 @@ public final class CrewSelection {
         return UnitGroups.of(colony).aboard(vehicle);
     }
 
-    /** The squad is on its feet again around the centre, facing front, in the formation it boarded in. */
-    public static void disembarked(Colony colony, UnitGroup squad, WorldPos centre, Vec3 front) {
-        UnitGroups.of(colony).disembarked(squad, centre, front);
+    /** Passengers hold where they disembarked and retain their squad membership. */
+    public static void disembarked(Colony colony, UnitGroup squad) {
+        UnitGroups.of(colony).disembarked(squad);
     }
 
     private static void release(Colony colony, UUID resident) {

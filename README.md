@@ -58,14 +58,17 @@ spawner clears the camp and stops reinforcements. The ruins, blast craters and r
 
 In Core's overhead view, giving a new order to a whole squad keeps its ID. Ordering a subset of the squad or
 a mix of units forms a new squad from the selected members. Clearing the selection or closing the card
-leaves the squad intact. If an order fails, the squad stands by for another order. To release the
-members, select the whole squad and choose **Disband squad** on its card.
+leaves the squad intact. To release the members, select the whole squad and choose **Disband squad** on its card.
+
+You can select the whole squad and give one order. Members move, patrol and attack independently without
+waiting to regroup. If one member gets stuck, the others keep going.
 
 To loot an area, select a squad, choose **Loot area** and click two opposite corners of the area
-you want to loot. In loaded chunks, squad members prioritize mining monster spawners before looting containers.
-They put loot in empty slots in their own packs. They skip trial spawners, colony property, protected blocks
-and containers they cannot access. Once all packs are full, the squad stops collecting items but still mines
-the remaining spawners. The squad card then reports that all packs are full.
+you want to loot. Squad members divide up the targets in loaded chunks, giving monster spawners priority
+over containers. Each member checks for a way in and out before setting off and puts loot in empty slots
+in their own pack. They skip trial spawners, colony property,
+protected blocks and containers they cannot access. Once all packs are full, the squad stops collecting items
+but still mines the remaining spawners. The squad card then reports that all packs are full.
 
 Third-party integrations are built into Core and Vanilla; see [Integrations](docs/INTEGRATIONS.md). When upgrading
 from builds that shipped them as separate jars, remove the old `folkways-golems-*.jar`, `folkways-epicfight-*.jar`,

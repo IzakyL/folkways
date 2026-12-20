@@ -9,6 +9,7 @@ import io.github.izakyl.folkways.core.world.api.Footing;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -22,8 +23,6 @@ import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.PathfindingContext;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 import net.minecraft.world.phys.Vec3;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import io.github.izakyl.folkways.core.command.combat.group.UnitGroup.CommandKind;
 import io.github.izakyl.folkways.core.command.combat.group.UnitGroup.EndReason;
@@ -31,96 +30,121 @@ import io.github.izakyl.folkways.core.command.combat.group.UnitGroup.Phase;
 
 /** One execution, including all legs and member handles. Never persisted. */
 final class GroupCommand {
-    private static final Logger LOGGER = LoggerFactory.getLogger("folkways-combat");
-
-    private static final int PATROL_PAUSE = 20;
-    private static final int POINT_TRAVEL_BUDGET = 2400;
-    private static final int POINT_PATH_RETRIES = 3;
-    private static final int POINT_RETRY_DELAY = 10;
-    private static final int POINT_STALL_TICKS = 100;
-    private static final int POINT_MEMBER_RECOVERIES = 2;
-    private static final double POINT_COHESION = 3;
-    private static final double POINT_REFERENCE_REACH = 2;
+    private static final int DWELL = 20;
+    private static final int TRAVEL_BUDGET = 2400;
+    private static final int STALL_TICKS = 100;
 
     private final UnitGroups owner;
     private final UnitGroup group;
-    private final Set<UUID> members;
     private final Map<UUID, ResidentCommands.Order> orders = new LinkedHashMap<>();
-    private Deployment deployment;
-    private Phase phase = Phase.IDLE;
-    private List<WorldPos> column = List.of();
-    private int columnAt;
-    private boolean adjustedColumn;
-    private List<Deployment> patrol = List.of();
-    private int patrolAt = -1;
-    private long assembledSince = Long.MIN_VALUE;
-    private ResidentCommands.Mode mode = ResidentCommands.Mode.HOLD;
-    private PointRoute points;
-    AreaLoot loot;
+    private final Map<UUID, MemberProgress> progress = new LinkedHashMap<>();
+    final Set<UUID> failedMembers = new LinkedHashSet<>();
     private UUID commandId;
     private CommandKind commandKind = CommandKind.NONE;
     EndReason endReason = EndReason.NONE;
-    private boolean attacking;
-    private boolean regrouping;
-    private int regroupTicks;
-    private long attackStarted;
-    private boolean pointsCombatPaused;
-    final Set<UUID> failedMembers = new LinkedHashSet<>();
-    private final Map<UUID, Double> pointClosest = new LinkedHashMap<>();
-    private final Map<UUID, Integer> pointStalled = new LinkedHashMap<>();
-    private final Map<UUID, Integer> pointRecoveries = new LinkedHashMap<>();
-    private final Set<UUID> pointWaitingMembers = new LinkedHashSet<>();
-    private int pointPathRetries;
-    private long pointRetryAt;
+    private List<Deployment> deployments = List.of();
+    private ResidentCommands.Mode mode;
+    private PointRoute points;
+    private AreaLoot loot;
+    private boolean assignLoot;
+    private boolean looted;
 
-    boolean changed;
+    /** Only the authored intent is shared. Every resident owns its cursor, dwell and recovery budget. */
+    private static final class MemberProgress {
+        int stop;
+        int dwell;
+        int travelling;
+        int stalled;
+        int retries;
+        double closest = Double.MAX_VALUE;
+        WorldPos goal;
+        boolean parked;
+
+        void start(WorldPos destination) {
+            goal = destination;
+            dwell = 0;
+            travelling = 0;
+            retries = 0;
+            resetDistance();
+        }
+
+        void resetDistance() {
+            stalled = 0;
+            closest = Double.MAX_VALUE;
+        }
+
+        boolean stalled(Body body, WorldPos destination) {
+            double distance = WorldSpaces.world(body.mob().level(), destination)
+                .map(at -> at.distanceTo(body.mob().position())).orElse(Double.MAX_VALUE);
+            if (distance < closest - .5) {
+                closest = distance;
+                stalled = 0;
+            }
+            return ++stalled >= STALL_TICKS;
+        }
+    }
 
     GroupCommand(UnitGroup group, UnitGroups owner) {
         this.group = group;
         this.owner = owner;
-        members = group.members;
+    }
+
+    private void begin(CommandKind kind, UUID generation) {
+        commandKind = kind;
+        commandId = generation;
     }
 
     Phase phase() {
+        if (commandId == null) return Phase.IDLE;
+        if (orders.isEmpty()) return Phase.WAITING;
+        if (orders.values().stream().anyMatch(order -> order.mode() == ResidentCommands.Mode.ATTACK || order.engaged())) {
+            return Phase.ENGAGING;
+        }
         if (orders.values().stream().anyMatch(ResidentCommands.Order::yieldingToDanger)) {
-            return Phase.WAITING_FOR_MEMBER;
+            return Phase.EVADING;
         }
-        if (attacking) {
-            return Phase.ENGAGING;
-        }
-        if (orders.values().stream().anyMatch(ResidentCommands.Order::engaged)) {
-            return Phase.ENGAGING;
-        }
-        // Entity movement can occur after this group's tick. Never expose a cached assembly
-        // while a survivor has already left its assigned slot or yielded the command runner.
-        return phase == Phase.HOLDING && !assembled(loaded()) ? Phase.LINE : phase;
+        return orders.entrySet().stream().allMatch(entry ->
+            owner.loaded(entry.getKey()).filter(body -> holding(body, entry.getValue())).isPresent())
+            ? Phase.HOLDING : Phase.LINE;
     }
 
-    /** Transient route and current stop; command execution is transient. */
+    private static boolean holding(Body body, ResidentCommands.Order order) {
+        return order != null && order.boundTo(body) && order.status() == ResidentCommands.Status.HOLDING
+            && WorkStances.standingIn(body.mob(), Stances.at(order.destination()));
+    }
+
     List<Deployment> patrolRoute() {
-        return patrol;
+        return deployments.size() > 1 ? deployments : List.of();
     }
 
+    /** The card has one cursor. It describes the first active member, never gates another member. */
     int patrolStop() {
-        return points == null ? patrolAt : points.stop();
+        if (points == null && deployments.size() < 2) return -1;
+        return progress.entrySet().stream().filter(entry -> orders.containsKey(entry.getKey()) && !entry.getValue().parked)
+            .mapToInt(entry -> entry.getValue().stop).findFirst().orElse(0);
     }
 
-    /** Mandatory click points, including any one-time prefix before the cycle. */
     List<WorldPos> pointRoute() {
-        return points == null ? List.of() : points.points;
+        if (points != null) return points.points;
+        if (loot == null) return List.of();
+        return progress.entrySet().stream().filter(entry -> loot.assigned(entry.getKey()))
+            .map(entry -> entry.getValue().goal).limit(1).toList();
     }
 
-    /** Open routes keep their authored history for append/cycle matching after completing the final dwell. */
     boolean routeComplete() {
-        return endReason == EndReason.PACKS_FULL || points != null && points.complete();
+        if (looted || endReason == EndReason.PACKS_FULL) return true;
+        if (points == null || points.loops()) return false;
+        return group.groundMembers().stream().allMatch(id -> {
+            var member = progress.get(id);
+            return failedMembers.contains(id) || member != null && (member.parked
+                || member.stop == points.points.size() - 1 && member.dwell > DWELL);
+        });
     }
 
-    /** One authored point command, stable across appended points and internally replaced leg handles. */
     Optional<UUID> pointCommandId() {
-        return Optional.ofNullable(points).map(route -> route.commandId);
+        return points == null ? Optional.empty() : Optional.of(points.commandId);
     }
 
-    /** Generation changes for each external command, including page deployments, but never for an internal leg. */
     Optional<UUID> commandId() {
         return Optional.ofNullable(commandId);
     }
@@ -137,63 +161,37 @@ final class GroupCommand {
         return Set.copyOf(failedMembers);
     }
 
-    /** Position/status observation only; this never asks a navigator to find a path. */
     int waitingMembers() {
-        List<Body> bodies = loaded();
-        int waiting = members.size() - bodies.size();
-        if (phase == Phase.IDLE) {
-            return waiting + (int) bodies.stream().filter(body -> failedMembers.contains(body.id())).count();
+        if (commandId == null) return failedMembers.size();
+        int waiting = 0;
+        for (var id : group.groundMembers()) {
+            var order = orders.get(id);
+            if (order == null || order.engaged() || order.yieldingToDanger()
+                || owner.loaded(id).filter(body -> holding(body, order)).isEmpty()) waiting++;
         }
-        boolean transit = points != null && !points.atStop() && !pointsCombatPaused;
-        for (int n = 0; n < bodies.size(); n++) {
-            Body body = bodies.get(n);
-            ResidentCommands.Order order = orders.get(body.id());
-            boolean ready =
-                !pointWaitingMembers.contains(body.id())
-                && order != null
-                && order.boundTo(body)
-                && !order.engaged()
-                && !order.yieldingToDanger()
-                && order.status() != ResidentCommands.Status.FAILED
-                && order.status() != ResidentCommands.Status.RELEASED;
-            if (ready) {
-                ready =
-                    transit
-                    ? atPointSlot(body, n == 0 ? POINT_REFERENCE_REACH : POINT_COHESION)
-                    : order.status() == ResidentCommands.Status.HOLDING
-                    && WorkStances.standingIn(body.mob(), Stances.at(order.destination()));
-            }
-            if (!ready) {
-                waiting++;
-            }
-        }
-        return Math.min(members.size(), waiting);
+        return waiting;
     }
 
     boolean attackMove() {
-        return points != null && points.attackMove;
+        return loot != null || points != null && points.attackMove;
     }
 
     int cycleStart() {
         return points == null ? -1 : points.cycleStart;
     }
 
-    /** An accepted live queue can wait indefinitely at its last point for another click. */
     boolean pointQueueOpen() {
-        return points != null
-            && points.appendable
-            && !points.loops()
-            && phase != Phase.IDLE;
+        return points != null && points.appendable && !points.loops();
     }
 
     Optional<WorldPos> captain() {
-        return Optional.ofNullable(points).map(PointRoute::captain);
+        return points == null ? Optional.empty() : Optional.of(points.points.get(patrolStop()));
     }
 
     Set<UUID> missing() {
         owner.requireGroup(group);
-        Set<UUID> missing = new LinkedHashSet<>(members);
-        loaded().forEach(body -> missing.remove(body.id()));
+        var missing = new LinkedHashSet<>(group.groundMembers());
+        missing.removeIf(id -> owner.loaded(id).isPresent());
         return Set.copyOf(missing);
     }
 
@@ -203,61 +201,47 @@ final class GroupCommand {
         return Map.copyOf(destinations);
     }
 
-    /** Move as a column, then restore the requested line. Holds until release. */
     void move(Deployment intent) {
-        deploy(intent, true);
+        deploy(List.of(intent), ResidentCommands.Mode.HOLD);
     }
 
-    /** Establish a line at the given endpoints without a preliminary column. */
     void hold(Deployment intent) {
-        deploy(intent, false);
+        move(intent);
     }
 
-    /** Establish one interruptible guard formation, returning to its slots after combat or fear. */
     void guard(Deployment intent) {
-        begin(intent, false, ResidentCommands.Mode.GUARD);
-        authored(CommandKind.DEPLOYMENT, UUID.randomUUID());
-        points = null;
-        patrol = List.of();
-        patrolAt = -1;
+        deploy(List.of(intent), ResidentCommands.Mode.GUARD);
     }
 
-    /** Retreat as one actual squad; release and later deployments retain ownership of every retreat handle. */
     void retreat(Deployment intent) {
-        begin(intent, false, ResidentCommands.Mode.RETREAT);
-        authored(CommandKind.DEPLOYMENT, UUID.randomUUID());
-        points = null;
-        patrol = List.of();
-        patrolAt = -1;
+        deploy(List.of(intent), ResidentCommands.Mode.RETREAT);
     }
 
-    /** Cycle through two to sixteen formations, assembling before leaving each stop. */
     void patrol(List<Deployment> route) {
-        owner.requireGroup(group);
-        List<Deployment> next = List.copyOf(route);
-        if (next.size() < 2 || next.size() > 16) {
+        if (route.size() < 2 || route.size() > 16) {
             throw new IllegalArgumentException("a patrol needs two to sixteen stops");
         }
-        // Reject the whole route before replacing any current member order.
-        for (Deployment stop : next) {
-            if (!next.getFirst().left().sameRealm(stop.left())) {
+        deploy(List.copyOf(route), ResidentCommands.Mode.GUARD);
+    }
+
+    private void deploy(List<Deployment> route, ResidentCommands.Mode mode) {
+        var bodies = loaded();
+        for (var stop : route) {
+            if (!route.getFirst().left().sameRealm(stop.left())) {
                 throw new IllegalArgumentException("patrol stops must be in the same realm");
             }
-            List<Body> bodies = loaded(stop);
-            List<WorldPos> cells = stop.line(Math.max(1, bodies.size()));
-            validate(bodies, cells);
+            if (!bodies.isEmpty()) validate(bodies, stop.line(bodies.size()));
         }
-        begin(next.getFirst(), true, ResidentCommands.Mode.GUARD);
-        authored(CommandKind.DEPLOYMENT, UUID.randomUUID());
-        points = null;
-        patrol = next;
-        patrolAt = 0;
+        deployments = route;
+        this.mode = mode;
+        begin(CommandKind.DEPLOYMENT, UUID.randomUUID());
+        startMovement(bodies);
     }
 
     void gather(WorldPos center, Vec3 front) {
         owner.requireGroup(group);
         Vec3 facing = new Vec3(front.x, 0, front.z).normalize();
-        double half = Math.max(1, (members.size() - 1) + 1);
+        double half = Math.max(1, group.members.size());
         Vec3 sideways = new Vec3(-facing.z, 0, facing.x).scale(half);
         Vec3 mid = Vec3.atBottomCenterOf(center.cell());
         move(
@@ -268,238 +252,175 @@ final class GroupCommand {
             new Deployment.Formation(2)));
     }
 
-    private void deploy(Deployment intent, boolean column) {
-        begin(intent, column, ResidentCommands.Mode.HOLD);
-        authored(CommandKind.DEPLOYMENT, UUID.randomUUID());
-        points = null;
-        patrol = List.of();
-        patrolAt = -1;
+    void startPoints(PointRoute route) {
+        points = route;
+        mode = route.attackMove ? ResidentCommands.Mode.GUARD : ResidentCommands.Mode.HOLD;
+        begin(route.attackMove ? CommandKind.ATTACK_MOVE : CommandKind.DIRECT, route.commandId);
+        startMovement(loaded());
     }
 
-    private void begin(Deployment intent, boolean column, ResidentCommands.Mode mode) {
-        owner.requireGroup(group);
-        List<Body> bodies = loaded(intent);
-        if (bodies.isEmpty()) {
-            orders.values().forEach(ResidentCommands.Order::close);
-            orders.clear();
-            deployment = intent;
-            this.mode = mode;
-            phase = Phase.WAITING;
-            assembledSince = Long.MIN_VALUE;
-            adjustedColumn = false;
-            return;
+    private void startMovement(List<Body> bodies) {
+        var targets = new ArrayList<ResidentCommands.Target>();
+        for (Body body : bodies) {
+            var member = new MemberProgress();
+            progress.put(body.id(), member);
+            targets.add(nextStop(body, member));
         }
-        List<WorldPos> line = intent.line(bodies.size());
-        validate(bodies, line);
-        List<WorldPos> cells = line;
-        if (column) {
-            try {
-                cells = terrainColumn(bodies, intent.column(bodies.size()));
-            } catch (IllegalArgumentException unavailable) {
-                cells = line;
-                column = false;
+        install(targets);
+    }
+
+    private ResidentCommands.Target nextStop(Body body, MemberProgress member) {
+        if (points != null) {
+            member.start(points.destination(body, member.stop));
+        } else {
+            var stop = deployments.get(member.stop);
+            var members = List.copyOf(group.groundMembers());
+            member.start(stop.line(members.size()).get(members.indexOf(body.id())));
+        }
+        return travel(body, member);
+    }
+
+    private ResidentCommands.Target travel(Body body, MemberProgress member) {
+        var goal = member.goal;
+        var leg = PointRoute.leg(body, goal, member.retries > 0);
+        if (deployments.isEmpty() || mode == ResidentCommands.Mode.RETREAT) {
+            return new ResidentCommands.Target(body, leg, mode, Optional.empty());
+        }
+        var deployment = deployments.get(member.stop);
+        var level = (ServerLevel) body.mob().level();
+        var point = deployment.left();
+        Vec3 from = WorldSpaces.world(level, point).orElseThrow();
+        var offset = BlockPos.containing(Vec3.atLowerCornerOf(point.cell()).add(deployment.front().scale(10)));
+        Vec3 front = WorldSpaces.world(level, point.at(offset)).orElseThrow().subtract(from).normalize();
+        return new ResidentCommands.Target(body, leg, mode, Optional.of(front));
+    }
+
+    private void install(List<ResidentCommands.Target> targets) {
+        for (var order : owner.commands.replace(targets)) {
+            if (order.guarding() && (points != null || loot != null)) order.deliberateGuard();
+            if (order.mode() == ResidentCommands.Mode.HOLD) order.allowDangerRetreat();
+            orders.put(order.resident(), order);
+        }
+    }
+
+    boolean hasPointQueue() {
+        return points != null && (points.appendable || points.points.size() == 1);
+    }
+
+    void appendPoint(List<Body> bodies, WorldPos point) {
+        if (!hasPointQueue() || bodies.size() != group.groundMembers().size()) {
+            throw new IllegalArgumentException("point queue no longer owns the complete selection");
+        }
+        // A member that exhausted its travel budget cannot veto the others' next waypoint.
+        var active = new ArrayList<Body>();
+        for (var body : bodies) {
+            var order = orders.get(body.id());
+            var current = owner.commands.current(body.id()).orElse(null);
+            if (failedMembers.contains(body.id()) && current == null) continue;
+            if (order == null || !order.boundTo(body) || current != order) {
+                throw new IllegalArgumentException("point order replaced");
             }
+            active.add(body);
         }
-        deployment = intent;
-        this.mode = mode;
-        adjustedColumn = column && !cells.equals(intent.column(bodies.size()));
-        issue(bodies, cells, column ? Phase.COLUMN : Phase.LINE, mode);
-    }
-
-    private void authored(CommandKind kind, UUID generation) {
-        loot = null;
-        commandId = generation;
-        commandKind = kind;
-        endReason = EndReason.NONE;
-        failedMembers.clear();
-        attacking = false;
-        regrouping = false;
-        regroupTicks = 0;
-        pointsCombatPaused = false;
-        resetPointProgress();
+        points.append(active, point);
     }
 
     void startAttack(List<ResidentCommands.Order> attacks) {
-        owner.requireGroup(group);
-        authored(CommandKind.ATTACK, UUID.randomUUID());
-        clearRoute();
-        orders.values().forEach(ResidentCommands.Order::close);
-        orders.clear();
-        attacks.forEach(order -> orders.put(order.resident(), order.allowDangerRetreat()));
-        attacking = true;
-        attackStarted = owner.server.overworld().getGameTime();
-        phase = Phase.ENGAGING;
+        begin(CommandKind.ATTACK, UUID.randomUUID());
+        for (var order : attacks) {
+            orders.put(order.resident(), order.allowDangerRetreat());
+            progress.put(order.resident(), new MemberProgress());
+        }
+    }
+
+    private void tickAttack(Body body, MemberProgress member, ResidentCommands.Order order) {
+        var result = order.attackEnd();
+        if (result == ResidentCommands.AttackEnd.NONE) {
+            if (order.status() == ResidentCommands.Status.FAILED) result = ResidentCommands.AttackEnd.FAILED;
+            else if (++member.travelling >= 600) result = ResidentCommands.AttackEnd.TIMED_OUT;
+            else return;
+        }
+        if (result == ResidentCommands.AttackEnd.FAILED) failedMembers.add(body.id());
+        if (!failedMembers.isEmpty()) {
+            endReason = failedMembers.containsAll(group.members) ? EndReason.FAILED : EndReason.PARTIAL_FAILURE;
+        } else if (endReason == EndReason.NONE || endReason == EndReason.TARGET_DEFEATED) {
+            endReason = EndReason.valueOf(result.name());
+        }
+        park(body, member);
     }
 
     void stop(List<Body> bodies) {
-        owner.requireGroup(group);
-        authored(CommandKind.STOP, UUID.randomUUID());
-        clearRoute();
+        begin(CommandKind.STOP, UUID.randomUUID());
         endReason = EndReason.STOPPED;
-        regroup(bodies);
+        for (Body body : bodies) holdHere(body);
+        if (orders.isEmpty()) {
+            commandId = null;
+            commandKind = CommandKind.NONE;
+            endReason = EndReason.NO_SAFE_ANCHOR;
+        }
     }
 
-    private void clearRoute() {
-        points = null;
-        patrol = List.of();
-        patrolAt = -1;
-        deployment = null;
-        assembledSince = Long.MIN_VALUE;
-        resetPointProgress();
+    void holdHere(Body body) {
+        if (commandId == null) begin(CommandKind.STOP, UUID.randomUUID());
+        var member = new MemberProgress();
+        progress.put(body.id(), member);
+        park(body, member);
     }
 
-    private void tickAttack(List<Body> bodies) {
-        long elapsed = owner.server.overworld().getGameTime() - attackStarted;
-        for (var entry : orders.entrySet()) {
-            ResidentCommands.Order order = entry.getValue();
-            // A runner refusal can race the target's loss or bounds check. Its terminal reason
-            // is more specific than Status.FAILED and must survive the squad's aggregation.
-            if (order.attackEnd() == ResidentCommands.AttackEnd.FAILED
-                || order.attackEnd() == ResidentCommands.AttackEnd.NONE
-                && order.status() == ResidentCommands.Status.FAILED) {
-                failedMembers.add(entry.getKey());
+    private void park(Body body, MemberProgress member) {
+        member.parked = true;
+        var here = WorldSpaces.at(body.mob());
+        if (!Footing.withFeetAt(body.mob().level(), here.block(body.mob().level()))) {
+            member.goal = null;
+            release(body.id());
+            return;
+        }
+        member.start(here);
+        install(List.of(hold(body)));
+    }
+
+    private ResidentCommands.Target hold(Body body) {
+        return new ResidentCommands.Target(body, WorldSpaces.at(body.mob()), ResidentCommands.Mode.HOLD, Optional.empty());
+    }
+
+    void startLoot(AreaLoot task, List<Body> bodies) {
+        loot = task;
+        mode = ResidentCommands.Mode.GUARD;
+        begin(CommandKind.ATTACK_MOVE, UUID.randomUUID());
+        var targets = new ArrayList<ResidentCommands.Target>();
+        for (Body body : bodies) {
+            var member = new MemberProgress();
+            progress.put(body.id(), member);
+            var pickup = loot.pickup(body);
+            if (pickup.isPresent()) {
+                member.start(pickup.get());
+                targets.add(travel(body, member));
+            } else {
+                targets.add(hold(body));
             }
         }
-        boolean finished =
-            orders.values().stream()
-            .allMatch(
-            order ->
-                order.status() == ResidentCommands.Status.RELEASED
-                    || order.status() == ResidentCommands.Status.FAILED
-                    || !order.attackEnd().name().equals("NONE"));
-        if (!finished && elapsed < 600) {
-            return;
-        }
-        endReason =
-            !finished
-            ? EndReason.TIMED_OUT
-            : orders.values().stream()
-            .map(order -> attackReason(order.attackEnd().name()))
-            .filter(reason -> reason != EndReason.NONE)
-            .reduce(
-            EndReason.NONE,
-            (left, right) ->
-                left == EndReason.NONE || left == EndReason.TARGET_DEFEATED
-                    ? right
-                    : left);
-        if (!failedMembers.isEmpty()) {
-            endReason = failedMembers.size() == orders.size() ? EndReason.FAILED : EndReason.PARTIAL_FAILURE;
-        }
-        if (endReason == EndReason.NONE) {
-            endReason = EndReason.CANCELLED;
-        }
-        attacking = false;
-        regroup(bodies);
+        if (!loot.busy()) throw new IllegalArgumentException("no accessible loot in area");
+        install(targets);
     }
 
-    private static EndReason attackReason(String name) {
-        try {
-            return EndReason.valueOf(name);
-        } catch (IllegalArgumentException unknown) {
-            return EndReason.FAILED;
+    private void release(UUID id) {
+        var previous = orders.remove(id);
+        if (previous != null) previous.close();
+        if (loot != null && loot.assigned(id)) {
+            loot.release(id);
+            assignLoot = true;
         }
     }
 
-    private void regroup(List<Body> bodies) {
-        orders.values().forEach(ResidentCommands.Order::close);
-        orders.clear();
-        regrouping = true;
-        regroupTicks = 0;
-        if (bodies.isEmpty()) {
-            end(EndReason.NO_SURVIVORS);
-            return;
-        }
-        try {
-            PointRoute anchor = PointRoute.regroup(owner, bodies);
-            deployment =
-                new Deployment(anchor.captain(), anchor.captain(), anchor.front(), new Deployment.Formation(2, 1));
-            mode = ResidentCommands.Mode.HOLD;
-            issue(bodies, anchor.slots(bodies), Phase.REFORMING, mode);
-            orders.values().forEach(ResidentCommands.Order::allowDangerRetreat);
-        } catch (IllegalArgumentException unavailable) {
-            end(EndReason.NO_SAFE_ANCHOR);
-        }
+    void suspend(UUID id) {
+        release(id);
+        progress.remove(id);
     }
 
-    private void tickRegroup(List<Body> bodies) {
-        if (bodies.isEmpty()) {
-            end(EndReason.NO_SURVIVORS);
-            return;
-        }
-        // Fear and an asynchronously closing native weapon attack retain their existing runner;
-        // do not replace or pull back those members while they yield to danger.
-        if (orders.values().stream().anyMatch(ResidentCommands.Order::yieldingToDanger)) {
-            phase = Phase.WAITING_FOR_MEMBER;
-            assembledSince = Long.MIN_VALUE;
-            return;
-        }
-        if (orders.values().stream().anyMatch(ResidentCommands.Order::engaged)) {
-            phase = Phase.ENGAGING;
-            assembledSince = Long.MIN_VALUE;
-            return;
-        }
-        if (++regroupTicks >= 1200) {
-            end(EndReason.REGROUP_TIMED_OUT);
-            return;
-        }
-        if (orders.values().stream().anyMatch(order -> order.status() == ResidentCommands.Status.FAILED)) {
-            orders.forEach(
-                (id, order) -> {
-                    if (order.status() == ResidentCommands.Status.FAILED) {
-                        failedMembers.add(id);
-                    }
-                });
-            end(EndReason.FAILED);
-            return;
-        }
-        if (changed || bodies.size() != orders.size()) {
-            // Preserve the safe anchor and existing slots; only newcomers require a fresh local
-            // assembly.
-            changed = false;
-            if (bodies.stream()
-                .anyMatch(body -> !orders.containsKey(body.id()) || !orders.get(body.id()).boundTo(body))) {
-                try {
-                    PointRoute anchor = new PointRoute(owner, bodies, List.of(deployment.left()), -1);
-                    issue(bodies, anchor.slots(bodies, deployment.left()), Phase.REFORMING, mode);
-                    orders.values().forEach(ResidentCommands.Order::allowDangerRetreat);
-                } catch (IllegalArgumentException unavailable) {
-                    end(EndReason.NO_SAFE_ANCHOR);
-                }
-                return;
-            }
-        }
-        if (bodies.size() != members.size()
-            || !assembled(bodies)
-            || orders.values().stream().anyMatch(ResidentCommands.Order::engaged)) {
-            phase = bodies.size() != members.size() ? Phase.WAITING_FOR_MEMBER : Phase.REFORMING;
-            assembledSince = Long.MIN_VALUE;
-            return;
-        }
-        long now = owner.server.overworld().getGameTime();
-        if (assembledSince == Long.MIN_VALUE) {
-            assembledSince = now;
-        }
-        if (now - assembledSince < PATROL_PAUSE) {
-            phase = Phase.REFORMING;
-            return;
-        }
-        regrouping = false;
-        phase = Phase.HOLDING;
-    }
-
-    private void end(EndReason reason) {
-        LOGGER.warn(
-            "squad={} command={} ended={} stop={} captain={} travelTicks={} members={} missing={} blocked={}",
-            group.id(),
-            commandId,
-            reason,
-            patrolStop(),
-            points == null ? null : points.captain(),
-            points == null ? regroupTicks : points.travellingTicks(),
-            members.size(),
-            members.size() - loaded().size(),
-            failedMembers);
-        group.endCommand(reason);
+    void removeMember(UUID id) {
+        suspend(id);
+        failedMembers.remove(id);
+        if (points != null) points.remove(id);
     }
 
     void close() {
@@ -507,529 +428,163 @@ final class GroupCommand {
         orders.clear();
     }
 
-    void startPoints(PointRoute route) {
-        owner.requireGroup(group);
-        List<Body> bodies = loaded();
-        List<WorldPos> slots = route.slots(bodies);
-        // The exact Deployment API retains its line endpoints. Click routes use their own centered
-        // slots.
-        Deployment previous = deployment;
-        deployment = new Deployment(route.captain(), route.captain(), route.front(), new Deployment.Formation(2, 1));
-        ResidentCommands.Mode nextMode = route.attackMove ? ResidentCommands.Mode.GUARD : ResidentCommands.Mode.HOLD;
-        try {
-            issue(bodies, slots, Phase.LINE, nextMode);
-        } catch (IllegalArgumentException | IllegalStateException rejected) {
-            deployment = previous;
-            throw rejected;
-        }
-        points = route;
-        mode = nextMode;
-        if (route.attackMove) {
-            orders.values().forEach(ResidentCommands.Order::deliberateGuard);
-        }
-        authored(route.attackMove ? CommandKind.ATTACK_MOVE : CommandKind.DIRECT, route.commandId);
-        patrol = List.of();
-        patrolAt = -1;
-    }
-
-    boolean hasPointQueue() {
-        return loot == null && points != null && (points.appendable || points.points.size() == 1);
-    }
-
-    void appendPoint(List<Body> bodies, WorldPos point) {
-        owner.requireGroup(group);
-        if (!hasPointQueue()
-            || points.loops()
-            || phase == Phase.IDLE
-            || bodies.size() != members.size()
-            || bodies.stream()
-            .anyMatch(
-            body ->
-                !members.contains(body.id())
-                    || owner.commands
-                    .current(body.id())
-                    .filter(
-                    order ->
-                        order == orders.get(body.id())
-                            && order.boundTo(body)
-                            && order.status()
-                            != ResidentCommands.Status
-                            .FAILED
-                            && order.status()
-                            != ResidentCommands.Status
-                            .RELEASED)
-                    .isEmpty())) {
-            throw new IllegalArgumentException("point queue no longer owns the complete selection");
-        }
-        points.append(bodies, point);
-    }
-
-    void removeMember(UUID member) {
-        ResidentCommands.Order order = orders.remove(member);
-        if (order != null) {
-            order.close();
-        }
-        changed = true;
+    private List<Body> loaded() {
+        return group.groundMembers().stream().map(owner::loaded).flatMap(Optional::stream).toList();
     }
 
     void tick() {
-        if (!attacking && !regrouping && deployment == null) {
-            return;
-        }
-        // A passenger may cross realms and cannot make progress on foot until the vehicle lets them out.
-        List<Body> membersHere = loaded(null);
-        if (membersHere.stream().anyMatch(Vehicles::carried)) {
-            if (attacking) attackStarted++;
-            return;
-        }
-        for (Body body : membersHere) {
-            if (deployment != null && !deployment.left().sameRealm(WorldSpaces.at(body.mob()))) continue;
-            ResidentCommands.Order order = orders.get(body.id());
-            if (order != null && owner.commands.current(body.id()).filter(current -> current != order).isPresent()) {
-                // A direct individual order takes the member out of formation without touching its
-                // new handle.
-                owner.remove(group, body.id());
-            } else if (order != null && !order.boundTo(body)) {
-                // Unload and reload can occur between group ticks. The old entity's released handle
-                // is not
-                // an individual release of the newly loaded entity with the same persistent
-                // membership.
-                changed = true;
-            } else if (order != null && order.status() == ResidentCommands.Status.RELEASED && !attacking) {
-                owner.remove(group, body.id());
+        if (commandId == null) return;
+        List<Body> available = new ArrayList<>();
+        for (UUID id : List.copyOf(group.members)) {
+            if (group.pods.containsKey(id)) continue;
+            var body = owner.loaded(id).orElse(null);
+            var order = orders.get(id);
+            if (body == null) {
+                release(id);
+                continue;
+            }
+            if (Vehicles.carried(body)) {
+                if (loot != null) release(id);
+                continue;
+            }
+            var current = owner.commands.current(id).orElse(null);
+            if (current != null && current != order && progress.containsKey(id)) {
+                owner.remove(group, id);
+                continue;
+            }
+            if (order != null && !order.boundTo(body)) {
+                release(id);
+                order = null;
+            }
+            if (order != null && order.status() == ResidentCommands.Status.RELEASED
+                && order.mode() != ResidentCommands.Mode.ATTACK) {
+                owner.remove(group, id);
+                continue;
+            }
+            available.add(body);
+            var member = progress.computeIfAbsent(id, ignored -> new MemberProgress());
+            try {
+                if (order == null) {
+                    if (failedMembers.contains(id)) continue;
+                    if (member.parked) {
+                        if (member.goal != null) park(body, member);
+                    } else if (loot != null) {
+                        assignLoot = true;
+                    } else if (points != null || !deployments.isEmpty()) {
+                        install(List.of(nextStop(body, member)));
+                    } else {
+                        park(body, member);
+                    }
+                } else if (order.mode() == ResidentCommands.Mode.ATTACK) {
+                    tickAttack(body, member, order);
+                } else if (!member.parked && (loot == null || loot.assigned(id))) {
+                    tickTravel(body, member, order);
+                }
+            } catch (IllegalArgumentException unavailable) {
+                blocked(body, EndReason.ROUTE_NO_PATH);
             }
         }
-        List<Body> bodies = loaded();
-        if (attacking) {
-            tickAttack(bodies);
+        if (loot != null && assignLoot && !available.isEmpty()) dispatch(available);
+        if (orders.isEmpty() && !failedMembers.isEmpty() && failedMembers.containsAll(group.groundMembers())) {
+            group.endCommand(endReason);
+        }
+    }
+
+    private void tickTravel(Body body, MemberProgress member, ResidentCommands.Order order) {
+        if (order.engaged() || order.yieldingToDanger()) {
+            member.dwell = 0;
+            member.resetDistance();
             return;
         }
-        if (regrouping) {
-            tickRegroup(bodies);
+        boolean arrived = holding(body, order);
+        if (loot != null && loot.withinReach(body)) {
+            if (++member.dwell > DWELL) {
+                loot.arrived(body);
+                assignLoot = true;
+            }
             return;
         }
-        Set<UUID> present = new LinkedHashSet<>();
-        bodies.forEach(body -> present.add(body.id()));
+        if (arrived && order.destination().equals(member.goal)) {
+            if (loot != null) {
+                blocked(body, EndReason.ROUTE_MEMBER_BLOCKED);
+            } else if (member.dwell <= DWELL) {
+                member.dwell++;
+            }
+            if (member.dwell > DWELL && loot == null) advance(body, member);
+            return;
+        }
+        member.dwell = 0;
+        if (++member.travelling >= TRAVEL_BUDGET) {
+            blocked(body, EndReason.ROUTE_TIMED_OUT);
+        } else if (arrived) {
+            member.resetDistance();
+            install(List.of(travel(body, member)));
+        } else if (order.status() == ResidentCommands.Status.FAILED || member.stalled(body, order.destination())) {
+            if (loot != null || member.retries >= 2) {
+                blocked(body, EndReason.ROUTE_MEMBER_BLOCKED);
+                return;
+            }
+            member.retries++;
+            member.resetDistance();
+            if (points != null) {
+                member.goal = points.alternative(body, member.stop, member.goal).orElse(member.goal);
+            }
+            install(List.of(travel(body, member)));
+        }
+    }
+
+    private void advance(Body body, MemberProgress member) {
         if (points != null) {
-            tickPoints(bodies, present);
+            if (member.stop + 1 < points.points.size()) member.stop++;
+            else if (points.loops()) member.stop = points.cycleStart;
+            else return;
+        } else if (deployments.size() > 1) {
+            member.stop = (member.stop + 1) % deployments.size();
+        } else {
             return;
         }
-        if (changed || !present.equals(orders.keySet())) {
-            changed = false;
-            try {
-                begin(deployment, true, mode);
-            } catch (IllegalArgumentException unavailable) {
-                fail();
-            }
+        install(List.of(nextStop(body, member)));
+    }
+
+    private void blocked(Body body, EndReason reason) {
+        if (loot != null) {
+            loot.skip(body);
+            assignLoot = true;
             return;
         }
-        if (orders.values().stream().anyMatch(order -> order.status() == ResidentCommands.Status.FAILED)) {
-            if (phase == Phase.COLUMN && adjustedColumn) {
-                // Local standing room is not proof that a height-adjusted transit slot is
-                // reachable.
-                // Abandon that optional staging once; the exact final line still gets only one
-                // attempt.
+        release(body.id());
+        failedMembers.add(body.id());
+        endReason = points == null ? EndReason.FAILED : reason;
+        if (!failedMembers.containsAll(group.groundMembers())) endReason = EndReason.PARTIAL_FAILURE;
+    }
+
+    /** Rescan only when work was released. Idle members have first claim on a failed approach. */
+    private void dispatch(List<Body> bodies) {
+        assignLoot = false;
+        var idle = bodies.stream().filter(body -> !loot.assigned(body.id()) && !progress.get(body.id()).parked)
+            .sorted(Comparator.comparing(body -> progress.get(body.id()).goal != null)).toList();
+        for (Body body : idle) {
+            var member = progress.get(body.id());
+            var pickup = loot.pickup(body);
+            if (pickup.isPresent()) {
+                member.start(pickup.get());
                 try {
-                    List<WorldPos> line = deployment.line(bodies.size());
-                    validate(bodies, line);
-                    issue(bodies, line, Phase.LINE, mode);
+                    install(List.of(travel(body, member)));
                 } catch (IllegalArgumentException unavailable) {
-                    fail();
+                    blocked(body, EndReason.ROUTE_NO_PATH);
                 }
-            } else {
-                fail();
-            }
-        } else if (mode == ResidentCommands.Mode.GUARD
-            && orders.values().stream().anyMatch(ResidentCommands.Order::engaged)) {
-            assembledSince = Long.MIN_VALUE;
-        } else if (phase == Phase.HOLDING && !assembled(bodies)) {
-            phase = Phase.LINE;
-            assembledSince = Long.MIN_VALUE;
-        } else if (assembled(bodies)) {
-            if (phase == Phase.COLUMN) {
-                try {
-                    if (++columnAt < bodies.size()) {
-                        Body next = bodies.get(columnAt);
-                        orders.get(next.id()).close();
-                        orders.put(next.id(), order(next, column.get(columnAt), mode));
-                        return;
-                    }
-                    List<WorldPos> line = deployment.line(bodies.size());
-                    validate(bodies, line);
-                    issue(bodies, line, Phase.LINE, mode);
-                } catch (IllegalArgumentException unavailable) {
-                    fail();
-                }
-            } else {
-                phase = Phase.HOLDING;
-                if (!patrol.isEmpty()) {
-                    long now = owner.server.overworld().getGameTime();
-                    if (assembledSince == Long.MIN_VALUE) {
-                        assembledSince = now;
-                    }
-                    if (now - assembledSince >= PATROL_PAUSE) {
-                        int next = (patrolAt + 1) % patrol.size();
-                        try {
-                            begin(patrol.get(next), true, ResidentCommands.Mode.GUARD);
-                            patrolAt = next;
-                        } catch (IllegalArgumentException unavailable) {
-                            fail();
-                        }
-                    }
-                }
+            } else if (member.goal != null || !orders.containsKey(body.id())) {
+                member.goal = null;
+                install(List.of(hold(body)));
             }
         }
-    }
-
-    private void tickPoints(List<Body> bodies, Set<UUID> present) {
-        if (bodies.isEmpty()) {
-            orders.values().forEach(ResidentCommands.Order::close);
-            orders.clear();
-            assembledSince = Long.MIN_VALUE;
-            phase = Phase.WAITING;
-            if (members.isEmpty()) {
-                end(EndReason.NO_SURVIVORS);
-            }
-            return;
+        if (!assignLoot && !loot.busy()) {
+            boolean full = loot.full(bodies);
+            loot = null;
+            looted = true;
+            progress.values().forEach(member -> member.parked = true);
+            if (full) group.endCommand(EndReason.PACKS_FULL);
         }
-        if (points.atStop() && mode == ResidentCommands.Mode.HOLD) {
-            orders.values().stream()
-                .filter(order -> owner.commands.current(order.resident()).orElse(null) == order)
-                .forEach(ResidentCommands.Order::allowDangerRetreat);
-        }
-        if (orders.values().stream().anyMatch(ResidentCommands.Order::yieldingToDanger)) {
-            pointsCombatPaused = true;
-            assembledSince = Long.MIN_VALUE;
-            return;
-        }
-        if (mode == ResidentCommands.Mode.GUARD && orders.values().stream().anyMatch(ResidentCommands.Order::engaged)) {
-            pointsCombatPaused = true;
-            assembledSince = Long.MIN_VALUE;
-            return;
-        }
-        if (changed || !present.equals(orders.keySet())) {
-            if (owner.server.overworld().getGameTime() < pointRetryAt) {
-                return;
-            }
-            changed = false;
-            try {
-                issue(
-                    bodies,
-                    points.slots(bodies, points.captain(), destinations(), Set.of(), Set.of()),
-                    Phase.LINE,
-                    mode);
-                resetPointTracking();
-            } catch (IllegalArgumentException unavailable) {
-                pointPathFailure(present, EndReason.ROUTE_NO_PATH);
-            }
-            return;
-        }
-        // A retained unloaded member still owes this mandatory stop. Present members may
-        // approach it, but cannot complete its dwell or advance the authored queue alone.
-        // A tight loot stop need not fit an exact guard formation once everyone can interact.
-        boolean assembled = bodies.size() == members.size()
-            && (assembled(bodies) || loot != null && points.atStop() && loot.withinReach(bodies));
-        if (!points.complete() && (!points.atStop() || !assembled) && !(pointsCombatPaused && assembled)) {
-            points.travelling();
-            if (points.travellingTicks() >= POINT_TRAVEL_BUDGET) {
-                members.stream().filter(member -> !present.contains(member)).forEach(failedMembers::add);
-                bodies.stream()
-                    .filter(
-                    body -> {
-                        ResidentCommands.Order order = orders.get(body.id());
-                        return order == null
-                            || !order.boundTo(body)
-                            || order.status() != ResidentCommands.Status.HOLDING
-                            || !WorkStances.standingIn(body.mob(), Stances.at(order.destination()));
-                    })
-                    .forEach(body -> failedMembers.add(body.id()));
-                if (failedMembers.isEmpty()) {
-                    failedMembers.addAll(present);
-                }
-                pointFailure(EndReason.ROUTE_TIMED_OUT);
-                return;
-            }
-        }
-        long now = owner.server.overworld().getGameTime();
-        if (now < pointRetryAt) {
-            return;
-        }
-        // A failed exact slot need not interrupt a loot dwell or a ready transit step.
-        boolean lootReady = loot != null && (points.atStop() || pointsCombatPaused ? assembled : pointCohesive(bodies));
-        Set<UUID> blocked = lootReady ? Set.of() : pointBlocked(bodies);
-        if (!blocked.isEmpty()) {
-            recoverPointMembers(bodies, blocked);
-            return;
-        }
-        if (pointsCombatPaused) {
-            phase = bodies.size() == members.size() ? Phase.REFORMING : Phase.WAITING_FOR_MEMBER;
-            if (!assembled) {
-                assembledSince = Long.MIN_VALUE;
-                return;
-            }
-            if (assembledSince == Long.MIN_VALUE) {
-                assembledSince = now;
-            }
-            if (now - assembledSince < PATROL_PAUSE) {
-                return;
-            }
-            pointsCombatPaused = false;
-            if (!points.atStop()) {
-                assembledSince = Long.MIN_VALUE;
-            }
-        }
-        try {
-            if (points.atStop()) {
-                if (!assembled) {
-                    phase = bodies.size() == members.size() ? Phase.LINE : Phase.WAITING_FOR_MEMBER;
-                    assembledSince = Long.MIN_VALUE;
-                    return;
-                }
-                phase = Phase.HOLDING;
-                if (assembledSince == Long.MIN_VALUE) {
-                    assembledSince = now;
-                }
-                if (now - assembledSince < PATROL_PAUSE) {
-                    return;
-                }
-                if (!points.hasNext()) {
-                    points.completed();
-                    if (loot != null) {
-                        continueLoot(loot.arrived(bodies));
-                    }
-                    return;
-                }
-                points.nextStop();
-                resetPointProgress();
-            } else {
-                assembledSince = Long.MIN_VALUE;
-                phase = Phase.LINE;
-                if (!pointCohesive(bodies)) {
-                    return;
-                }
-            }
-            // A narrow exit may have no intermediate formation slot. On the last retry, let
-            // everyone path directly to the stop, still requiring a path for every member below.
-            Optional<WorldPos> advance = pointPathRetries == POINT_PATH_RETRIES - 1
-                ? Optional.of(points.points.get(points.stop()))
-                : points.advance(bodies);
-            if (advance.isEmpty()) {
-                pointPathFailure(Set.of(bodies.getFirst().id()), EndReason.ROUTE_NO_PATH);
-                return;
-            }
-            WorldPos next = advance.get();
-            List<WorldPos> slots = points.slots(bodies, next, destinations(), present, Set.of());
-            mode = points.attackMove ? ResidentCommands.Mode.GUARD : ResidentCommands.Mode.HOLD;
-            issue(bodies, slots, Phase.LINE, mode);
-            points.advanced(next);
-            resetPointProgress();
-        } catch (PointRoute.Unavailable unavailable) {
-            pointPathFailure(Set.of(unavailable.member), EndReason.ROUTE_NO_PATH);
-        } catch (IllegalArgumentException unavailable) {
-            pointPathFailure(present, EndReason.ROUTE_NO_PATH);
-        }
-    }
-
-    private boolean pointCohesive(List<Body> bodies) {
-        var reference = bodies.getFirst().mob();
-        return WorldSpaces.world(reference.level(), points.captain())
-            .filter(
-            at ->
-                reference.position().distanceToSqr(at)
-                    <= POINT_REFERENCE_REACH * POINT_REFERENCE_REACH)
-            .isPresent()
-            && bodies.stream().allMatch(body -> atPointSlot(body, POINT_COHESION));
-    }
-
-    private boolean atPointSlot(Body body, double reach) {
-        ResidentCommands.Order order = orders.get(body.id());
-        return order != null
-            && order.boundTo(body)
-            && WorldSpaces.world(body.mob().level(), order.destination())
-            .filter(at -> body.mob().position().distanceToSqr(at) <= reach * reach)
-            .isPresent();
-    }
-
-    private Set<UUID> pointBlocked(List<Body> bodies) {
-        Set<UUID> blocked = new LinkedHashSet<>();
-        for (Body body : bodies) {
-            ResidentCommands.Order order = orders.get(body.id());
-            if (order.status() == ResidentCommands.Status.FAILED) {
-                blocked.add(body.id());
-                continue;
-            }
-            if (WorkStances.standingIn(body.mob(), Stances.at(order.destination()))) {
-                pointStalled.remove(body.id());
-                pointClosest.remove(body.id());
-                continue;
-            }
-            double distance =
-                WorldSpaces.world(body.mob().level(), order.destination())
-                .map(at -> at.distanceTo(body.mob().position()))
-                .orElse(Double.MAX_VALUE);
-            if (distance < pointClosest.getOrDefault(body.id(), Double.MAX_VALUE) - .5) {
-                pointClosest.put(body.id(), distance);
-                pointStalled.put(body.id(), 0);
-            } else if (pointStalled.merge(body.id(), 1, Integer::sum) >= POINT_STALL_TICKS) {
-                blocked.add(body.id());
-            }
-        }
-        return blocked;
-    }
-
-    private void recoverPointMembers(List<Body> bodies, Set<UUID> blocked) {
-        if (blocked.stream().anyMatch(id -> pointRecoveries.getOrDefault(id, 0) >= POINT_MEMBER_RECOVERIES)) {
-            failedMembers.addAll(blocked);
-            pointFailure(EndReason.ROUTE_MEMBER_BLOCKED);
-            return;
-        }
-        try {
-            List<WorldPos> slots = points.slots(bodies, points.captain(), destinations(), blocked, blocked);
-            List<ResidentCommands.Target> targets = new ArrayList<>();
-            for (int n = 0; n < bodies.size(); n++) {
-                Body body = bodies.get(n);
-                if (blocked.contains(body.id())) {
-                    targets.add(target(body, slots.get(n), mode));
-                }
-            }
-            List<ResidentCommands.Order> replacements = owner.commands.replace(targets);
-            for (ResidentCommands.Order replacement : replacements) {
-                if (mode == ResidentCommands.Mode.GUARD) {
-                    replacement.deliberateGuard();
-                }
-                ResidentCommands.Order old = orders.put(replacement.resident(), replacement);
-                if (old != null) {
-                    old.close();
-                }
-                pointRecoveries.merge(replacement.resident(), 1, Integer::sum);
-                pointClosest.remove(replacement.resident());
-                pointStalled.remove(replacement.resident());
-            }
-            pointPathRetries = 0;
-            pointWaitingMembers.removeAll(blocked);
-            pointRetryAt = owner.server.overworld().getGameTime() + POINT_RETRY_DELAY;
-            assembledSince = Long.MIN_VALUE;
-            phase = Phase.LINE;
-        } catch (IllegalArgumentException unavailable) {
-            pointPathFailure(blocked, EndReason.ROUTE_MEMBER_BLOCKED);
-        }
-    }
-
-    private void pointFailure(EndReason reason) {
-        if (loot == null) {
-            end(reason);
-            return;
-        }
-        failedMembers.clear();
-        List<Body> bodies = loaded();
-        if (continueLoot(loot.skip(bodies))) {
-            return;
-        }
-        // A completed route still holds its final slots. Hold locally instead of retrying the skipped stop.
-        UUID generation = commandId;
-        try {
-            startPoints(PointRoute.regroup(owner, bodies));
-            commandId = generation;
-            points.completed();
-            phase = Phase.HOLDING;
-        } catch (IllegalArgumentException unavailable) {
-            end(EndReason.NO_SAFE_ANCHOR);
-        }
-    }
-
-    private boolean continueLoot(Optional<PointRoute> next) {
-        AreaLoot task = loot;
-        loot = null;
-        if (next.isEmpty()) {
-            if (task.full(loaded())) {
-                group.endCommand(EndReason.PACKS_FULL);
-                return true;
-            }
-            return false;
-        }
-        // Keep the same command while moving between stops.
-        UUID generation = commandId;
-        startPoints(next.get());
-        commandId = generation;
-        loot = task;
-        return true;
-    }
-
-    private void pointPathFailure(Set<UUID> blocked, EndReason reason) {
-        assembledSince = Long.MIN_VALUE;
-        pointWaitingMembers.addAll(blocked);
-        if (++pointPathRetries >= POINT_PATH_RETRIES) {
-            failedMembers.addAll(pointWaitingMembers);
-            pointFailure(reason);
-            return;
-        }
-        phase = Phase.WAITING_FOR_MEMBER;
-        pointRetryAt = owner.server.overworld().getGameTime() + (long) POINT_RETRY_DELAY * pointPathRetries;
-    }
-
-    private void resetPointTracking() {
-        pointClosest.clear();
-        pointStalled.clear();
-    }
-
-    private void resetPointProgress() {
-        resetPointTracking();
-        pointRecoveries.clear();
-        pointWaitingMembers.clear();
-        pointPathRetries = 0;
-        pointRetryAt = 0;
-    }
-
-    private boolean assembled(List<Body> bodies) {
-        return !orders.isEmpty()
-            && bodies.size() == orders.size()
-            && bodies.stream()
-            .allMatch(
-            body -> {
-                ResidentCommands.Order order = orders.get(body.id());
-                return order != null
-                    && order.boundTo(body)
-                    && order.status() == ResidentCommands.Status.HOLDING
-                    && WorkStances.standingIn(body.mob(), Stances.at(order.destination()));
-            });
-    }
-
-    private void issue(List<Body> bodies, List<WorldPos> cells, Phase next, ResidentCommands.Mode mode) {
-        List<ResidentCommands.Target> targets = new ArrayList<>();
-        for (int n = 0; n < bodies.size(); n++) {
-            Body body = bodies.get(n);
-            WorldPos target = next == Phase.COLUMN && n > 0 ? WorldSpaces.at(body.mob()) : cells.get(n);
-            targets.add(target(body, target, mode));
-        }
-        List<ResidentCommands.Order> replacements = owner.commands.replace(targets);
-        if (points != null && mode == ResidentCommands.Mode.GUARD) {
-            replacements.forEach(ResidentCommands.Order::deliberateGuard);
-        }
-        orders.values().forEach(ResidentCommands.Order::close);
-        orders.clear();
-        column = next == Phase.COLUMN ? List.copyOf(cells) : List.of();
-        if (next != Phase.COLUMN) {
-            adjustedColumn = false;
-        }
-        columnAt = 0;
-        replacements.forEach(order -> orders.put(order.resident(), order));
-        phase = next;
-        changed = false;
-        assembledSince = Long.MIN_VALUE;
-    }
-
-    private ResidentCommands.Order order(Body body, WorldPos destination, ResidentCommands.Mode mode) {
-        return owner.commands.replace(List.of(target(body, destination, mode))).getFirst();
-    }
-
-    private ResidentCommands.Target target(Body body, WorldPos destination, ResidentCommands.Mode mode) {
-        ServerLevel level = (ServerLevel) body.mob().level();
-        var point = deployment.left();
-        Vec3 from = WorldSpaces.world(level, point).orElseThrow();
-        var offset = BlockPos.containing(Vec3.atLowerCornerOf(point.cell()).add(deployment.front().scale(10)));
-        Vec3 front = WorldSpaces.world(level, point.at(offset)).orElseThrow().subtract(from).normalize();
-        return new ResidentCommands.Target(
-            body, destination, mode, mode == ResidentCommands.Mode.RETREAT ? Optional.empty() : Optional.of(front));
     }
 
     private void validate(List<Body> bodies, List<WorldPos> cells) {
@@ -1061,57 +616,5 @@ final class GroupCommand {
                 }
             }
         }
-    }
-
-    /** Transit slots may follow at most two blocks of local rise/drop; the final line remains exact. */
-    private List<WorldPos> terrainColumn(List<Body> bodies, List<WorldPos> planned) {
-        List<WorldPos> cells = new ArrayList<>(bodies.size());
-        for (int n = 0; n < bodies.size(); n++) {
-            Body body = bodies.get(n);
-            ServerLevel level = (ServerLevel) body.mob().level();
-            WorldPos desired = planned.get(n);
-            WorldPos found = null;
-            for (int dy : new int[] {0, -1, 1, -2, 2}) {
-                WorldPos candidate = desired.at(desired.cell().offset(0, dy, 0));
-                if (!candidate.sameRealm(WorldSpaces.at(body.mob())) || !candidate.in(level)) {
-                    continue;
-                }
-                var feet = candidate.block(level);
-                if (!level.hasChunksAt(feet.offset(-1, -1, -1), feet.offset(1, 2, 1))
-                    || !Footing.withFeetAt(level, feet)
-                    || !level.getFluidState(feet).isEmpty()
-                    || !level.getFluidState(feet.above()).isEmpty()
-                    || WalkNodeEvaluator.getPathTypeStatic(
-                    new PathfindingContext(level, body.mob()), feet.mutable())
-                    != PathType.WALKABLE
-                    || cells.contains(candidate)) {
-                    continue;
-                }
-                owner.commands.validate(body, candidate);
-                found = candidate;
-                break;
-            }
-            if (found == null) {
-                throw new IllegalArgumentException("a transit column slot has no safe local footing");
-            }
-            cells.add(found);
-        }
-        return List.copyOf(cells);
-    }
-
-    private List<Body> loaded() {
-        return loaded(deployment);
-    }
-
-    private List<Body> loaded(Deployment intent) {
-        return members.stream()
-            .map(owner::loaded)
-            .flatMap(Optional::stream)
-            .filter(body -> intent == null || intent.left().sameRealm(WorldSpaces.at(body.mob())))
-            .toList();
-    }
-
-    private void fail() {
-        end(EndReason.FAILED);
     }
 }

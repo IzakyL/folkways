@@ -2249,6 +2249,11 @@ public final class VehicleCommandGameTests {
                     && seats.get(f.vehicle.getSeatIndex(second)).role() == Vehicles.Role.PASSENGER,
                     "the squad sits in berths, never crew seats");
                 helper.assertTrue(WarfareVehicles.provider().unload(f.vehicle, f.colony).accepted(), "squad unloads");
+                var commands = ResidentCommands.of(f.colony);
+                for (var rider : List.of(first, second)) {
+                    helper.assertTrue(commands.current(rider.id()).orElseThrow().destination().equals(WorldSpaces.at(rider)),
+                        "each rider holds at their own dismount position");
+                }
                 left[0] = true;
             }
         });
@@ -2265,7 +2270,7 @@ public final class VehicleCommandGameTests {
                 && UnitGroups.of(f.colony).ofResident(second.id()).orElseThrow().id().equals(id),
                 "original squad identity and members survive transport");
             helper.assertTrue(squad.aboard().isEmpty() && squad.formation().equals(formation),
-                "the squad is back under command in its formation");
+                "the squad keeps its formation setting after disembarking");
             helper.assertTrue(first.distanceTo(f.vehicle) < 8 && second.distanceTo(f.vehicle) < 8,
                 "the squad gets down beside the hull");
             helper.assertTrue(f.body.getVehicle() == f.vehicle, "driver remains aboard");

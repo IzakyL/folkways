@@ -10,7 +10,7 @@ export type Stop = { from: [number, number, number]; to: [number, number, number
 export type Squad = { colony: string; group: string; enemy: string; watch: number[] };
 export type SquadMember = {
   id: string; x: number; y: number; z: number; health: number;
-  slot: string; order: string; mode: string; status: string;
+  slot: string; inSlot: boolean; engaged: boolean; order: string; mode: string; status: string;
   /** Per cell of the squad's `watch` list: whether this member stands on it now. */
   standing: boolean[];
 };
@@ -103,6 +103,8 @@ for (var body : bodies) {
   row.put("order", order.map(value -> value.id().toString()).orElse("NONE"));
   row.put("mode", order.map(value -> value.mode().name()).orElse("NONE"));
   row.put("status", order.map(value -> value.status().name()).orElse("NONE"));
+  row.put("inSlot", slot != null && Reach.standingAt(body.mob().position(), slot.block(level)));
+  row.put("engaged", order.map(ResidentCommands.Order::engaged).orElse(false));
   row.put("standing", standing);
   positions.add(row);
   int count = body.pack().count(Items.IRON_SWORD) + body.pack().count(Items.IRON_AXE);

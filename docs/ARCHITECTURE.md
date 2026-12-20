@@ -129,7 +129,8 @@ In `core/command/combat/group`, `UnitGroup` keeps the squad ID, roster, formatio
 `UnitGroups.form` reuses an exact roster or moves the selected members into a new squad without issuing an order.
 Only disbanding a squad or removing its last member deletes it.
 
-Each squad carries a replaceable order with its own execution phase, deployment, route and looting progress.
+A squad takes one order at a time. `GroupCommand` tracks each member's progress independently, so a blocked
+member cannot hold up the others at a waypoint. `AreaLoot` assigns each target to one member at a time.
 When the order ends, the squad stands by and the card can show the reason (`EndReason`).
 
 ### Construction and drawings

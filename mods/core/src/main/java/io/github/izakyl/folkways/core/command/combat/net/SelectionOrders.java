@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.core.command.combat.net;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.combat.api.Commands;
 import io.github.izakyl.folkways.core.combat.api.Targets;
+import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.front.api.Books;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
 import io.github.izakyl.folkways.core.colony.charter.CurrentColony;
@@ -72,9 +73,7 @@ public final class SelectionOrders {
                 || !validCycle(points.size(), cycleStart)) {
                 return false;
             }
-            // Duplicate identifiers are harmless; every distinct selected person is retained.
-            List<Body> people =
-                new LinkedHashSet<>(residents).stream().map(id -> selectedBody(player, colony, id)).toList();
+            List<Body> people = selectedGround(player, colony, residents);
             points.forEach(point -> validPoint(player, point));
             boolean accepted = UnitGroups.of(colony).commandSelectionPoints(people, points, cycleStart, attackMove);
             if (accepted) {
@@ -95,8 +94,7 @@ public final class SelectionOrders {
             if (residents.isEmpty() || residents.size() > CombatPackets.MAX_MEMBERS) {
                 return false;
             }
-            List<Body> people =
-                new LinkedHashSet<>(residents).stream().map(id -> selectedBody(player, colony, id)).toList();
+            List<Body> people = selectedGround(player, colony, residents);
             validPoint(player, point);
             boolean accepted = UnitGroups.of(colony).appendSelectionPoint(people, point, attackMove);
             if (accepted) {
@@ -108,7 +106,7 @@ public final class SelectionOrders {
         }
     }
 
-    /** A reply can only expose the exact squad that is still selected by this player. */
+    /** A route reply requires the full squad or all of its ground members to be selected. */
     static Optional<UnitGroup> route(ServerPlayer player, UUID colonyId, List<UUID> residents) {
         if (residents.isEmpty() || residents.size() > CombatPackets.MAX_MEMBERS) {
             return Optional.empty();
@@ -130,7 +128,7 @@ public final class SelectionOrders {
                 }
                 return UnitGroups.of(colony)
                     .ofResident(residents.getFirst())
-                    .filter(group -> group.members().equals(members));
+                    .filter(group -> group.members().equals(members) || group.groundMembers().equals(members));
             });
     }
 
@@ -145,8 +143,7 @@ public final class SelectionOrders {
                 return false;
             }
             Entity target = player.serverLevel().getEntity(targetId);
-            List<Body> people =
-                new LinkedHashSet<>(residents).stream().map(id -> selectedBody(player, colony, id)).toList();
+            List<Body> people = selectedGround(player, colony, residents);
             if (people.stream().anyMatch(body -> !Targets.explicitlyAttackable(target, body.mob(), player))) {
                 return false;
             }
@@ -159,7 +156,7 @@ public final class SelectionOrders {
         }
     }
 
-    /** Stop retains selection and squad ownership, even if no safe local reformation is possible. */
+    /** Stop retains selection and squad ownership. */
     public static boolean stop(ServerPlayer player, UUID colonyId, List<UUID> residents) {
         try {
             Colony colony =
@@ -167,8 +164,7 @@ public final class SelectionOrders {
             if (residents.isEmpty() || residents.size() > CombatPackets.MAX_MEMBERS) {
                 return false;
             }
-            List<Body> people =
-                new LinkedHashSet<>(residents).stream().map(id -> selectedBody(player, colony, id)).toList();
+            List<Body> people = selectedGround(player, colony, residents);
             UnitGroup group = UnitGroups.of(colony).stopSelection(people);
             CombatSelectionOwnership.of(colony).trackGroup(player, group);
             return true;
@@ -192,7 +188,15 @@ public final class SelectionOrders {
         return Set.copyOf(result);
     }
 
-    static Body selectedBody(ServerPlayer player, Colony colony, UUID id) {
+    /** Validate the whole request, including riders, then issue on-foot orders only to ground members. */
+    static List<Body> selectedGround(ServerPlayer player, Colony colony, List<UUID> residents) {
+        var people = residents.stream().distinct().map(id -> selectedBody(player, colony, id))
+            .filter(body -> !Vehicles.carried(body)).toList();
+        if (people.isEmpty()) throw new IllegalArgumentException("no ground members selected");
+        return people;
+    }
+
+    private static Body selectedBody(ServerPlayer player, Colony colony, UUID id) {
         return body(player, colony, id)
             .filter(body -> CombatSelectionOwnership.of(colony).selected(player, body))
             .orElseThrow(() -> new IllegalArgumentException("resident is not selected by this player"));

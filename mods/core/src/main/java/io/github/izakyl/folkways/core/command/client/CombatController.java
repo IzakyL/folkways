@@ -2022,19 +2022,11 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         var state = CombatPackets.state();
         Component command = Component.translatable("folkways.rts.command." + state.command());
         Component phase = Component.translatable("folkways.rts.phase." + state.phase());
-        Component summary;
         if ("none".equals(state.result())) {
-            summary = Component.translatable("folkways.rts.status", command, phase);
-        } else {
-            Component result = Component.translatable("folkways.rts.result." + state.result());
-            summary = Component.translatable("folkways.rts.status_result", command, phase, result);
+            return Component.translatable("folkways.rts.status", command, phase);
         }
-        if (state.waiting() > 0
-            && ("waiting_for_member".equals(state.phase())
-            || "reforming".equals(state.phase()))) {
-            return Component.translatable("folkways.rts.status_waiting", summary, state.waiting());
-        }
-        return summary;
+        Component result = Component.translatable("folkways.rts.result." + state.result());
+        return Component.translatable("folkways.rts.status_result", command, phase, result);
     }
 
     @Override
