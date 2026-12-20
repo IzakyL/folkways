@@ -8,10 +8,12 @@ ROOT = Path(__file__).resolve().parents[2] / "out" / "promo"
 FILM = ROOT / "film"
 # Source, in point, source length, cut length, chapter, caption. A cut shorter than its source runs faster.
 SHOTS = [
-    # Cold open, the score's six-bar opening, one unbroken move split only for its words: the bays cut away while the
+    # Cold open, the score's seven-bar opening, one unbroken move split only for its words: the bays cut away while the
     # pistons load at full speed, then back until the plain is in frame for the firing, and down to the pods on it.
-    ("sortie-section/section", .3, 5, 5, "空投舱室", "活塞全速把舱体压进发射管"),
-    ("sortie-section/section", 5.3, 7, 7, "空投舱室  /  发射", "从舱底射出，落到地面"),
+    ("sortie-section/section", .3, 2.5, 2.5, "空投舱室", "居民走进载人舱"),
+    ("sortie-section/section", 2.8, 4.5, 4.5, "空投舱室", "活塞全速把舱体压进发射管"),
+    ("sortie-section/section", 7.3, 3.3, 3.3, "空投舱室  /  发射", "从舱底射出，落到地面"),
+    ("sortie-section/section", 10.6, 3.7, 3.7, "补给舱", "插入地面，再升起展开"),
     # The body: one view from above, every order through the marks' menus and the squad's card.
     ("sortie/map", .8, 8.8, 6, "FOLKWAYS · DIORAMA", "从地图拉近到云帆号，旁边就是强盗村落"),
     ("sortie/helm", .3, 7.7, 5, "飞艇 · 云帆号  /  飞往", "点选飞艇，右键指定目的地"),
@@ -25,9 +27,9 @@ SHOTS = [
     ("sortie/fight", .2, 11.6, 4, "", "清剿残敌"),
     ("sortie/loot", .5, 7.5, 5.5, "搜刮区域", "点两个对角：村口地面，东北角的屋顶"),
     ("sortie/carry", .2, 17.6, 7, "", "清空箱子、挖掉刷怪笼；Lootr 箱领取下令玩家那份"),
+    ("sortie/board", .4, 8.4, 3.5, "移动", "小队在接应点集合"),
     ("sortie/return", .3, 6.5, 3, "飞艇 · 云帆号  /  飞往", "飞回小队上空"),
     ("sortie/lower", .3, 3.2, 3.5, "救援绞盘  /  放下", ""),
-    ("sortie/board", .4, 8.4, 3.5, "移动", "小队走到吊篮边"),
     ("sortie/raise", .4, 15.2, 4.5, "救援绞盘  /  升起", "绞盘把小队连同战利品吊回船上"),
     ("sortie/end", .3, 8.5, 5, "FOLKWAYS    /    COLONY BUNDLE", "强盗村落搜刮一空"),
 ]

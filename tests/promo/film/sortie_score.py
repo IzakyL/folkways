@@ -1,7 +1,7 @@
 # /// script
 # dependencies = ["numpy>=2.0"]
 # ///
-"""Skyward, an original 45-bar cue for the sortie film: six bars under the cold open in the drop pod bays, then the
+"""Skyward, an original 46-bar cue for the sortie film: seven bars under the cold open in the drop pod bays, then the
 cue proper in two passes, the raid from above and the extraction.
 
 Render with uv run sortie_score.py output.wav.
@@ -14,7 +14,7 @@ import numpy as np
 
 RATE = 48000
 BEAT = 60 / 120
-INTRO = 6
+INTRO = 7
 BARS = INTRO + 39
 LENGTH = round(BARS * 4 * BEAT * RATE)
 TAU = math.tau
@@ -22,8 +22,8 @@ rng = np.random.default_rng(607)
 dry = np.zeros((2, LENGTH), dtype=np.float32)
 room = np.zeros(LENGTH, dtype=np.float32)
 # The cold open's events, in beats from the start: the four full-speed loading strokes and the four tubes firing.
-STROKES = (2, 2.4, 3, 3.5)
-FIRES = (10.7, 11.7, 12.6, 13.4)
+STROKES = (6, 6.4, 7, 7.5)
+FIRES = (14.7, 15.6, 16.5, 20.4)
 # Beats the cue proper is laid after: the opening writes at zero, the cue at the opening's length.
 shift = 0
 
@@ -143,11 +143,11 @@ REPEAT = 18 * 4
 def opening():
     # Close and low in the cutaway: a D pedal under a muted machine tick while the pistons press the pods home, a
     # thud for each tube as it fires, and the air opening up as the view comes down to the pods on the plain.
-    for bar, (root, *chord) in enumerate([DM, DM, BB, BB, A, A]):
+    for bar, (root, *chord) in enumerate([DM, DM, DM, BB, BB, A, A]):
         for key, pan in zip(chord, [-.32, .4, -.5, .26]):
             section(bar * 4, key - 12 if bar < 2 else key, 4.2, .03 + .008 * bar, pan)
         bass(bar * 4, root, 3.88, .12 + .03 * bar)
-    for step in range(20):
+    for step in range(28):
         tick = time(.12)
         place(step / 2, air(tick, 3800, 9000) * np.exp(-tick * 70), .05 if step % 2 else .08, -.4 if step % 4 else .4)
     for at in STROKES:
@@ -156,7 +156,7 @@ def opening():
     for at in FIRES:
         drum(at, .62, 46)
         snare(at + .02, .16)
-    for at, key in [(16, 81), (17.5, 76), (19, 77)]:
+    for at, key in [(20, 81), (21.5, 76), (23, 77)]:
         pluck(at, key, .12, -.3 if at % 2 else .3, bell=True)
     swell(INTRO * 4, .05)
 

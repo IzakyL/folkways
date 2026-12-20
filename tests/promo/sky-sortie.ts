@@ -41,26 +41,56 @@ return out;`,
   }),
 });
 
-/**
- * Moves the hull between shots, or hands it to the helm. With the helm off, the flight listener eases the hull to
- * the given point at its cinematic height.
- */
-export const STEER = defineTask<{ structure: string; x?: number; z?: number; helm?: boolean; height?: number },
-  { x: number; y: number; z: number }>({
-  name: "folkways.promo.sortie-steer", side: "server",
-  source: javaTask({ body: `
+// The assembly scene starts paused. Moor the new hull before restoring physics so fitting it out and
+// bringing the burners up to temperature cannot drop it onto the village.
+export const MOOR = defineTask<void, string>({
+  name: "folkways.promo.sortie-moor", side: "server",
+  source: javaTask({ imports: [
+    "dev.ryanhcode.sable.api.sublevel.SubLevelContainer",
+    "dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem",
+    "io.github.izakyl.folkways.core.world.api.Shipyards",
+  ], body: `
+var level = ctx.server().overworld();
+var ships = SubLevelContainer.getContainer(level).getAllSubLevels();
+var ship = ships.stream().max(Comparator.comparingLong(candidate -> {
+    var box = candidate.getPlot().getBoundingBox();
+    return (long) (box.maxX() - box.minX() + 1) * (box.maxY() - box.minY() + 1) * (box.maxZ() - box.minZ() + 1);
+})).orElseThrow();
+if (!Shipyards.moor(ctx.server(), ship.getUniqueId())) throw new IllegalStateException("Failed to moor the zeppelin");
+SubLevelPhysicsSystem.require(level).setPaused(false);
+return ship.getUniqueId().toString();` }),
+});
+
+export const CAST_OFF = defineTask<{ structure: string }, boolean>({
+  name: "folkways.promo.sortie-cast-off", side: "server",
+  source: javaTask({ imports: ["io.github.izakyl.folkways.core.world.api.Shipyards"], body: `
+Shipyards.release(ctx.server(), UUID.fromString(Args.of(ctx).string("structure")));
+return true;` }),
+});
+
+/** Check the live screen after framing, including the dock that follows the selected ship. */
+export const CLEAR_PICK = defineTask<{ x: number; y: number; goal: Point }, boolean>({
+  name: "folkways.promo.sortie-clear-pick", side: "client",
+  source: javaTask({ imports: [
+    "io.github.izakyl.folkways.core.front.client.Overhead",
+    "net.minecraft.client.Minecraft",
+    "net.minecraft.world.level.ClipContext",
+    "net.minecraft.world.phys.HitResult",
+  ], body: `
+var mc = Minecraft.getInstance();
+var screen = mc.screen;
+var reserved = screen.getClass().getDeclaredMethod("reserved", double.class, double.class);
+reserved.setAccessible(true);
 var args = Args.of(ctx);
-var ship = (dev.ryanhcode.sable.sublevel.ServerSubLevel) dev.ryanhcode.sable.api.sublevel.SubLevelContainer
-    .getContainer(ctx.server().overworld()).getSubLevel(UUID.fromString(args.string("structure")));
-var tag = ship.getUserDataTag();
-if (args.value("x") != null) {
-    tag.putDouble("filmGoX", args.number("x"));
-    tag.putDouble("filmGoZ", args.number("z"));
-}
-if (args.value("helm") != null) tag.putBoolean("helmFlight", Boolean.TRUE.equals(args.value("helm")));
-if (args.value("height") != null) tag.putDouble("filmHeight", args.number("height"));
-var p = ship.logicalPose().position();
-return Map.of("x", p.x(), "y", p.y(), "z", p.z());` }),
+double x = args.number("x"), y = args.number("y");
+if ((boolean) reserved.invoke(screen, x, y)) return false;
+// A roof or hillside in front of the cursor would send a valid order to the wrong block.
+var ray = Overhead.screenRay(x, y).orElseThrow();
+var hit = mc.level.clip(new ClipContext(ray.origin(), ray.origin().add(ray.direction().scale(512)),
+    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player));
+var goal = args.vec3("goal");
+return hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().getX() == Math.floor(goal.x)
+    && hit.getBlockPos().getZ() == Math.floor(goal.z);` }),
 });
 
 /** The squad's members: where they stand, what they carry and their health. */
@@ -230,9 +260,31 @@ for (var raw : args.list("sites")) {
     var site = (List<?>) raw;
     var feet = new BlockPos(((Number) site.get(0)).intValue(), ((Number) site.get(1)).intValue(),
         ((Number) site.get(2)).intValue());
-    if (squad.stream().allMatch(member -> {
-        var path = member.getNavigation().createPath(java.util.Set.of(feet), 0);
-        return path != null && path.canReach();
+    if (!io.github.izakyl.folkways.core.world.api.Footing.withFeetAt(level, feet)
+        || !level.getFluidState(feet).isEmpty() || !level.getFluidState(feet.above()).isEmpty()) {
+        index++;
+        continue;
+    }
+    // Looters can finish on opposite sides of the village. Probe the basket's whole floor
+    // with enough search budget for the individual legs of a long walk.
+    var floor = new java.util.HashSet<BlockPos>();
+    for (var pos : BlockPos.betweenClosed(feet.offset(-1, 0, -1), feet.offset(1, 0, 1))) {
+        var cell = pos.immutable();
+        if (io.github.izakyl.folkways.core.world.api.Footing.withFeetAt(level, cell)
+            && level.getFluidState(cell).isEmpty() && level.getFluidState(cell.above()).isEmpty()) floor.add(cell);
+    }
+    if (floor.size() >= squad.size() && squad.stream().allMatch(member -> {
+        var path = member.getNavigation().createPath(floor, 0);
+        if (path != null && path.canReach()) return true;
+        var start = member.blockPosition();
+        var evaluator = new io.github.izakyl.folkways.vanilla.person.walk.ResidentNodeEvaluator(start);
+        evaluator.setCanOpenDoors(true);
+        evaluator.setCanPassDoors(true);
+        var region = new net.minecraft.world.level.PathNavigationRegion(level,
+            BlockPos.min(start, feet).offset(-16, -8, -16), BlockPos.max(start, feet).offset(16, 8, 16));
+        var walk = new net.minecraft.world.level.pathfinder.PathFinder(evaluator, 4096)
+            .findPath(region, member, floor, 128, 0, 1);
+        return walk != null && walk.canReach();
     })) return index;
     index++;
 }
@@ -326,19 +378,15 @@ export function hullBox(at: Point): Point[] {
   return out;
 }
 
-/**
- * Eases the view from above to look at `focus` from `distance` blocks at the given angles over `seconds`, as a player
- * panning, wheeling and turning it would, set again each frame on the render thread. Returns at once. With no
- * `seconds` it stands there at once; with `read` it only answers. Answers where the view stood before.
- */
-export const VIEW_GLIDE = defineTask<Partial<View> & { seconds?: number; read?: boolean }, View>({
-  name: "folkways.promo.sortie-view-glide", side: "client",
+/** Hold the shot after Overhead follows the active card each tick. Only the take overrides that tracking. */
+export const SORTIE_VIEW = defineTask<View | { read: true }, View>({
+  name: "folkways.promo.sortie-view", side: "client",
   source: javaTask({ imports: [
     "net.minecraft.client.Minecraft",
     "net.minecraft.world.phys.Vec3",
     "net.neoforged.bus.api.EventPriority",
     "net.neoforged.neoforge.common.NeoForge",
-    "net.neoforged.neoforge.client.event.RenderFrameEvent",
+    "net.neoforged.neoforge.client.event.ClientTickEvent",
     "io.github.izakyl.folkways.core.front.client.Overhead",
   ], body: `
 var mc = Minecraft.getInstance();
@@ -347,8 +395,6 @@ if (eye == mc.player) throw new IllegalStateException("No overhead camera");
 var args = Args.of(ctx);
 var focusField = Overhead.class.getDeclaredField("focus");
 focusField.setAccessible(true);
-var place = Overhead.class.getDeclaredMethod("place", Vec3.class, float.class, float.class);
-place.setAccessible(true);
 var start = (Vec3) focusField.get(null);
 if (start == null) start = eye.position().add(eye.getLookAngle().scale(20));
 double startDistance = eye.position().distanceTo(start);
@@ -359,37 +405,31 @@ before.put("distance", startDistance); before.put("yaw", startYaw); before.put("
 if (Boolean.TRUE.equals(args.value("read"))) return before;
 var f = (Map<?, ?>) args.value("focus");
 var end = new Vec3(((Number) f.get("x")).doubleValue(), ((Number) f.get("y")).doubleValue(), ((Number) f.get("z")).doubleValue());
-double distance = args.number("distance");
-double yaw = args.number("yaw");
-double pitch = args.number("pitch");
-double turn = ((yaw - startYaw) % 360 + 540) % 360 - 180;
-double seconds = args.value("seconds") == null ? 0 : args.number("seconds");
-var from = start;
-java.util.function.DoubleConsumer set = eased -> {
-  var at = from.lerp(end, eased);
-  float y = (float) (startYaw + turn * eased);
-  float p = (float) (startPitch + (pitch - startPitch) * eased);
-  double d = startDistance + (distance - startDistance) * eased;
-  try {
-    focusField.set(null, at);
-    place.invoke(null, at.subtract(Vec3.directionFromRotation(p, y).scale(d)), y, p);
-  } catch (Exception e) {
-    throw new RuntimeException(e);
+float yaw = (float) args.number("yaw");
+float pitch = (float) args.number("pitch");
+var position = end.subtract(Vec3.directionFromRotation(pitch, yaw).scale(args.number("distance")));
+String key = "folkways.promo.sortie-view";
+var hold = new java.util.function.Consumer<ClientTickEvent.Post>() {
+  @Override
+  public void accept(ClientTickEvent.Post event) {
+    if (mc.getCameraEntity() != eye) {
+      System.getProperties().remove(key, this);
+      NeoForge.EVENT_BUS.unregister(this);
+      return;
+    }
+    try {
+      focusField.set(null, end);
+      eye.moveTo(position.x, position.y, position.z, yaw, pitch);
+      eye.setOldPosAndRot();
+    } catch (ReflectiveOperationException e) {
+      throw new RuntimeException(e);
+    }
   }
 };
-if (seconds <= 0) {
-  set.accept(1);
-  return before;
-}
-long began = System.nanoTime();
-boolean[] done = {false};
-java.util.function.Consumer<RenderFrameEvent.Pre> step = event -> {
-  if (done[0]) return;
-  double t = Math.min(1, (System.nanoTime() - began) / 1e9 / seconds);
-  set.accept(t * t * t * (t * (t * 6 - 15) + 10));
-  if (t >= 1) done[0] = true;
-};
-NeoForge.EVENT_BUS.addListener(EventPriority.NORMAL, false, RenderFrameEvent.Pre.class, step);
+var previous = System.getProperties().put(key, hold);
+if (previous != null) NeoForge.EVENT_BUS.unregister(previous);
+hold.accept(null);
+NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, false, ClientTickEvent.Post.class, hold);
 return before;
 ` }),
 });
@@ -435,10 +475,12 @@ var commandField = group.getClass().getDeclaredField("command");
 commandField.setAccessible(true);
 var command = commandField.get(group);`;
 
-/**
- * The box a squad's loot order covers, as the server holds it, then the stop it is working, if any; empty when the
- * squad is not looting.
- */
+const READ_TARGETS = `
+var method = loot.getClass().getDeclaredMethod("targets");
+method.setAccessible(true);
+var targets = (Map<UUID, net.minecraft.core.BlockPos>) method.invoke(loot);`;
+
+/** The loot box and one active target for the camera, preferring the selected resident's. Empty once finished. */
 export const LOOT_AREA = defineTask<{ colony: string; resident: string }, number[]>({
   name: "folkways.promo.sortie-loot-area", side: "server",
   source: javaTask({
@@ -458,9 +500,9 @@ var area = loot.getClass().getDeclaredField("area");
 area.setAccessible(true);
 var box = (BoundingBox) area.get(loot);
 var out = new ArrayList<Integer>(List.of(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ()));
-var stopField = loot.getClass().getDeclaredField("stop");
-stopField.setAccessible(true);
-var stop = (net.minecraft.core.BlockPos) stopField.get(loot);
+${READ_TARGETS}
+var stop = targets.get(UUID.fromString(a.string("resident")));
+if (stop == null && !targets.isEmpty()) stop = targets.get(java.util.Collections.min(targets.keySet()));
 if (stop != null) out.addAll(List.of(stop.getX(), stop.getY(), stop.getZ()));
 return out;`,
   }),
@@ -637,7 +679,20 @@ for (var f : command.getClass().getDeclaredFields()) {
     if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
     f.setAccessible(true);
     var v = f.get(command);
-    if (f.getName().equals("orders")) {
+    if (f.getName().equals("progress")) {
+        var parts = new ArrayList<String>();
+        for (var e : ((Map<?, ?>) v).entrySet()) {
+            var progress = e.getValue();
+            var detail = new StringBuilder(e.getKey().toString().substring(0, 8));
+            for (var g : progress.getClass().getDeclaredFields()) {
+                if (java.lang.reflect.Modifier.isStatic(g.getModifiers()) || g.isSynthetic()) continue;
+                g.setAccessible(true);
+                detail.append(' ').append(g.getName()).append('=').append(g.get(progress));
+            }
+            parts.add(detail.toString());
+        }
+        out.put("progress", String.join(" | ", parts));
+    } else if (f.getName().equals("orders")) {
         var parts = new ArrayList<String>();
         for (var e : ((Map<?, ?>) v).entrySet()) {
             var o = e.getValue();
@@ -668,11 +723,12 @@ for (var f : command.getClass().getDeclaredFields()) {
         out.put(f.getName(), s.length() > 300 ? s.substring(0, 300) : s);
     }
 }
+out.put("phase", group.phase().name());
 return out;`,
   }),
 });
 
-/** One line on a squad's loot order: phase, the stop it works, what it has set aside, and the commander's mode. */
+/** Show each member's loot assignment and failed approaches alongside the squad phase. */
 export const LOOT_TRACE = defineTask<{ colony: string; resident: string; player: string }, string>({
   name: "folkways.promo.sortie-loot-trace", side: "server",
   source: javaTask({
@@ -690,7 +746,9 @@ var lf = command.getClass().getDeclaredField("loot");
 lf.setAccessible(true);
 var loot = lf.get(command);
 if (loot != null) {
-  for (var name : List.of("stop", "skipped", "unreachable")) {
+  ${READ_TARGETS}
+  out.append("targets=").append(targets).append(' ');
+  for (var name : List.of("exhausted", "failures")) {
     var f = loot.getClass().getDeclaredField(name);
     f.setAccessible(true);
     out.append(name).append('=').append(f.get(loot)).append(' ');

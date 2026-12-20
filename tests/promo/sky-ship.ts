@@ -316,20 +316,6 @@ NeoForge.EVENT_BUS.addListener((ForgeSablePrePhysicsTickEvent event)->{
   double vx=ship.getUserDataTag().getBoolean("filmMoving")?speed:0.0;
   var velocity=new Vector3d(vx,Math.clamp((ship.getUserDataTag().getDouble("filmHeight")-ship.logicalPose().position().y())*.8,-3,3),0);
   velocity.sub(handle.getLinearVelocity());
-  // For the overhead take the helm drives both horizontal axes. Keep the cinematic height and attitude lock.
-  if (ship.getUserDataTag().getBoolean("helmFlight")) {
-    velocity.x = 0;
-    velocity.z = 0;
-  } else if (ship.getUserDataTag().contains("filmGoX")) {
-    // Between shots the take may move the hull to its next station, easing in at up to six blocks a second.
-    var at=ship.logicalPose().position();
-    var want=new Vector3d(ship.getUserDataTag().getDouble("filmGoX")-at.x(),0,ship.getUserDataTag().getDouble("filmGoZ")-at.z());
-    double gap=want.length();
-    if(gap>1e-3)want.mul(Math.min(6,gap*.6)/gap);
-    velocity.x=want.x-handle.getLinearVelocity().x();
-    velocity.z=want.z-handle.getLinearVelocity().z();
-  }
-  // Level the hull: recoil, bomb release and the winch load would otherwise leave it tilted.
   var q=ship.logicalPose().orientation();
   double sign=q.w()<0?-2.0:2.0;
   var upright=new Vector3d(-q.x()*sign,-q.y()*sign,-q.z()*sign).mul(1.5);

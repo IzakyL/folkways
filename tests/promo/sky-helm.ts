@@ -160,6 +160,11 @@ const INSPECT = defineTask<Ship & { board: boolean }, Record<string, unknown>>({
       "io.github.izakyl.folkways.core.facility.api.DefinedFacilities",
       "io.github.izakyl.folkways.core.facility.api.linkage.Linkage",
       "io.github.izakyl.folkways.core.world.api.Realm",
+      "dev.eriksonn.aeronautics.content.blocks.hot_air.hot_air_burner.HotAirBurnerBlockEntity",
+      "dev.eriksonn.aeronautics.content.blocks.hot_air.balloon.ServerBalloon",
+      "dev.ryanhcode.sable.api.sublevel.SubLevelContainer",
+      "dev.ryanhcode.sable.sublevel.ServerSubLevel",
+      "dev.ryanhcode.sable.physics.config.dimension_physics.DimensionPhysicsData",
       "dev.eriksonn.aeronautics.content.blocks.propeller.bearing.propeller_bearing.PropellerBearingBlockEntity",
     ],
     body: `
@@ -172,9 +177,17 @@ var ship = service.facilities().stream()
     .filter(f -> f.anchor().realm().equals(realm) && f.name().startsWith("airship_")).findFirst().orElseThrow();
 var helm = (Typewriter) level.getBlockEntity(ship.anchor().block(level));
 var links = Linkage.analyze(level, helm.points());
+var sub = (ServerSubLevel) SubLevelContainer.getContainer(level).getSubLevel(realm.structure());
+double lift = 0;
 var drives = new ArrayList<Object>();
 for (var link : links.accepted()) {
-    if (level.getBlockEntity(link.effector().block(level)) instanceof PropellerBearingBlockEntity prop) {
+    var part = level.getBlockEntity(link.effector().block(level));
+    if (part instanceof HotAirBurnerBlockEntity burner && burner.getBalloon() instanceof ServerBalloon balloon) {
+        var centre = sub.logicalPose().transformPosition(new org.joml.Vector3d(
+            balloon.getCenter().x, balloon.getCenter().y, balloon.getCenter().z));
+        lift += balloon.getTotalLift() * DimensionPhysicsData.getAirPressure(level, centre);
+    }
+    if (part instanceof PropellerBearingBlockEntity prop) {
         // getSpeed() reads zero while the recording is paused, even on a powered shaft.
         drives.add(Map.of("direction", prop.getBlockDirection().toString(), "rpm", prop.getTheoreticalSpeed(),
             "running", prop.isRunning(), "sails", prop.totalSailPower, "stress", prop.isOverStressed(),
@@ -186,80 +199,16 @@ if (Boolean.TRUE.equals(args.value("board"))) {
     crew.releaseIdle(false);
     crew.board(level).ifPresent(reason -> { throw new IllegalStateException(reason); });
 }
-return Map.of("facility", ship.id().toString(), "drives", drives, "rejected", links.rejected().toString(),
+var recent = service.recent(ship.name());
+var result = new LinkedHashMap<String, Object>();
+result.put("liftRatio", lift / sub.getMassTracker().getMass());
+result.put("orderTick", recent.map(r -> r.time()).orElse(-1L));
+result.put("orderName", recent.map(r -> r.routine()).orElse(""));
+result.put("orderEnd", recent.map(r -> r.ending()).orElse(""));
+result.putAll(Map.of("facility", ship.id().toString(), "drives", drives, "rejected", links.rejected().toString(),
     "staffed", crew.staffed(level), "operating", service.runtime(ship.id()).orElseThrow().operating(),
-    "recent", service.recent(ship.name()).toString(), "mass", Shipyards.mass(level, realm.structure()).toString());
-`,
-  }),
-});
-
-/**
- * Watches the helm's flight sessions each tick and records why one ends: the first failing check of HelmFlight.tick.
- * Call with `arm` once; later calls answer what was recorded.
- */
-export const HELM_WATCH = defineTask<{ arm?: boolean }, unknown>({
-  name: "folkways.promo.sky-helm-watch", side: "server",
-  source: javaTask({
-    imports: [
-      "net.neoforged.neoforge.common.NeoForge",
-      "net.neoforged.neoforge.event.tick.LevelTickEvent",
-      "net.minecraft.server.level.ServerLevel",
-    ],
-    body: `
-var log = (List<Object>) System.getProperties().computeIfAbsent("folkways.helmwatch", k -> java.util.Collections.synchronizedList(new ArrayList<Object>()));
-if (!Boolean.TRUE.equals(Args.of(ctx).value("arm"))) return new ArrayList<>(log);
-var ordersClass = Class.forName("io.github.izakyl.folkways.core.shell.create.control.HelmOrders");
-var activeField = ordersClass.getDeclaredField("ACTIVE");
-activeField.setAccessible(true);
-var active = (Map<?, ?>) activeField.get(null);
-var flightClass = Class.forName("io.github.izakyl.folkways.core.shell.create.control.HelmFlight");
-java.util.function.Function<String, java.lang.reflect.Field> f = name -> {
-    try { var x = flightClass.getDeclaredField(name); x.setAccessible(true); return x; } catch (Exception e) { throw new RuntimeException(e); }
-};
-NeoForge.EVENT_BUS.addListener((LevelTickEvent.Pre event) -> {
-    if (!(event.getLevel() instanceof ServerLevel level) || level != ctx.server().overworld()) return;
-    try {
-        for (var entry : new ArrayList<>(active.entrySet())) {
-            var session = entry.getValue();
-            var flightAccessor = session.getClass().getDeclaredMethod("flight");
-            flightAccessor.setAccessible(true);
-            var flight = flightAccessor.invoke(session);
-            var reasons = new ArrayList<String>();
-            var operator = f.apply("operator").get(flight);
-            if (operator == null) reasons.add("no operator");
-            for (var lease : (List<?>) f.apply("leases").get(flight)) {
-                var open = lease.getClass().getMethod("open");
-                if (!(boolean) open.invoke(lease)) reasons.add("lease closed");
-            }
-            var ship = (dev.ryanhcode.sable.sublevel.ServerSubLevel) f.apply("ship").get(flight);
-            if (ship.isRemoved()) reasons.add("ship removed");
-            if (ship.getMassTracker().isInvalid()) reasons.add("mass invalid");
-            double mass = (double) f.apply("mass").get(flight);
-            if (Math.abs(ship.getMassTracker().getMass() - mass) > 1e-6) reasons.add("mass " + mass + " -> " + ship.getMassTracker().getMass());
-            var helm = (net.minecraft.world.level.block.entity.BlockEntity) f.apply("helm").get(flight);
-            if (helm.isRemoved()) reasons.add("helm removed");
-            if (dev.ryanhcode.sable.Sable.HELPER.getContaining(helm.getLevel(), helm.getBlockPos()) != ship) reasons.add("helm not in ship");
-            var body = operator == null ? null : operator.getClass().getMethod("body").invoke(operator);
-            int index = 0;
-            for (var drive : (List<?>) f.apply("drives").get(flight)) {
-                var valid = drive.getClass().getDeclaredMethod("valid", helm.getClass());
-                valid.setAccessible(true);
-                if (!(boolean) valid.invoke(drive, helm)) reasons.add("drive " + index + " invalid");
-                var terminalField = drive.getClass().getDeclaredField("terminal");
-                terminalField.setAccessible(true);
-                var terminal = terminalField.get(drive);
-                var staffed = terminal.getClass().getDeclaredMethod("staffedBy", net.minecraft.world.entity.Mob.class);
-                staffed.setAccessible(true);
-                if (!(boolean) staffed.invoke(terminal, body)) reasons.add("drive " + index + " not staffed");
-                index++;
-            }
-            if (!reasons.isEmpty() && log.size() < 40) log.add(level.getGameTime() + ": " + reasons);
-        }
-    } catch (Exception e) {
-        if (log.size() < 40) log.add("watch failed: " + e);
-    }
-});
-return List.of("armed");
+    "recent", recent.toString(), "mass", Shipyards.mass(level, realm.structure()).toString()));
+return result;
 `,
   }),
 });
