@@ -11,11 +11,12 @@ import shutil
 import struct
 import tempfile
 import zlib
+from math import radians, sqrt
 from pathlib import Path
 from zipfile import ZipFile
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
@@ -31,7 +32,7 @@ SIDES = ("north", "south", "west", "east", "up", "down")
 VANILLA_SOURCES = ("iron_block", "anvil", "spruce_planks")
 LIBERATE_SHEET = "createliberate:entity/stratagem_materials"
 KEY_BLUE = 0x5A  # a key texel is (x, y, KEY_BLUE); hand-picked colours never use this blue
-LEAF_PIVOT = (2, 2, 8)
+LEAF_PIVOT = (-3, -3, 8)
 PODS = ("crew_pod", "supply_pod", "emplacement_pod")
 # The mod's own launcher and crew pod keep the industrial style; the stratagem pods exist only with
 # Create: Liberate and are drawn only in its style.
@@ -227,40 +228,41 @@ def vanilla_style(v):
         "i.##....##.+",
         "aaAAAIIAAAaa",
         "oooaa==aaooo")
-    upper = panel(shell,
+    # The upper and lower vents mirror each other, with safety stripes at both rims.
+    grille = panel(steel,
+        "++++++++++++++++",
         "----------------",
-        "+IIIIIIIIIIIIII=",
-        "=i............i=",
-        "-+............+-",
-        "-+...++++++...+-",
-        "-+..+######=..+-",
-        "-+..+GGGGGG-..+-",
-        "-+..+gggggg-..+-",
-        "-+..+######-..+-",
-        "-+...IIIIII...+-",
-        "-+............+-",
-        "-+............+-",
-        "-+............+-",
-        "-+..=......=..+-",
-        "=iiiiiiiiiiiiii=",
-        "#--------------#")
-    lower = panel(steel,
-        "=++++++++++++++=",
-        "+i............i-",
-        "+=............=-",
-        "+=..--------..=-",
-        "+=..++++++++..=-",
-        "+=..########..=-",
-        "+=..========..=-",
-        "+=..########..=-",
-        "+=..========..=-",
-        "+=..########..=-",
-        "+=..========..=-",
-        "+=............=-",
-        "##------------##",
-        "=II==========II-",
-        "-++----------++#",
+        "=i............i-",
+        "=..----------..-",
+        "=..++++++++++..-",
+        "=..##########..-",
+        "=..==========..-",
+        "=..##########..-",
+        "=..==========..-",
+        "=..##########..-",
+        "=..==========..-",
+        "=i............i-",
+        "----------------",
+        "aaa###aaa###aaa#",
+        "aa###aaa###aaa##",
         "################")
+    rail = panel(dark,
+        "######",
+        "++++++",
+        "aa###a",
+        "a###aa",
+        "------",
+        "=++++-",
+        "+=ii=-",
+        "+=--=-",
+        "+=..=-",
+        "+=..=-",
+        "+=..=-",
+        "+=..=-",
+        "+=ii=-",
+        "+=--=-",
+        "======",
+        "######")
 
     return {
         "collar": casing(iron, iron),
@@ -278,8 +280,8 @@ def vanilla_style(v):
         "supply_pod_inner": casing(steel, dark, rivets=False),
         "supply_crate": crate,
         "leaf": tread,
-        "launcher_lower": lower,
-        "launcher_upper": upper,
+        "launcher_grille": grille,
+        "launcher_rail": rail,
         "launcher_rim": hazard,
         "launcher_base": lambda x, y: shade(iron(x, y), 0.6),
     }
@@ -341,7 +343,8 @@ def box(start, end, texture, overrides=None):
     faces = {}
     for side, (width, height) in zip(SIDES, dimensions):
         ref = (overrides or {}).get(side, texture)
-        faces[side] = {"uv": [0, 0, width, height], "texture": ref}
+        # Large panels span one full sprite.
+        faces[side] = {"uv": [0, 0, min(width, 16), min(height, 16)], "texture": ref}
     return {"from": start, "to": end, "faces": faces}
 
 
@@ -377,8 +380,46 @@ def paint_faces(style, part, sides, role):
         part["faces"][side]["texture"] = texture
 
 
+def bevels(bottom, top, radius, cut, depth, texture, caps=None):
+    """Four 45-degree plates spanning the clipped corners of a square in plan."""
+    half = cut / sqrt(2)
+    # Recess the exposed caps slightly where the plates overlap the flats,
+    # but keep consecutive sections touching, especially at the deck seam.
+    low = bottom + .01 if bottom in (-5, -3) else bottom
+    high = top - .01 if top >= 31.98 else top
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            # Rotate about the centre of the outer face. The ends tuck into
+            # the adjacent flat walls.
+            x = 8 + sx * (radius - cut / 2)
+            z = 8 + sz * (radius - cut / 2)
+            inner = z - sz * depth
+            part = box((x - half, low, min(z, inner)),
+                       (x + half, high, max(z, inner)), texture, caps)
+            part["rotation"] = {"origin": [x, 8, z], "axis": "y", "angle": sx * sz * 45}
+            for side in ("north", "south"):
+                part["faces"][side]["uv"] = [5, 0, 11, min(16, top - bottom)]
+            yield part
+
+
+def octagonal_plate(part):
+    """A solid pod section. Preserve the panel artwork on the four flats."""
+    _, y, _ = part["from"]
+    _, top, _ = part["to"]
+    faces = part["faces"]
+    yield {**part, "from": (0, y, -2), "to": (16, top, 18)}
+    for x in (-2, 16):
+        yield {**part, "from": (x, y, 0), "to": (x + 2, top, 16)}
+    # Centre the seals on the flats, running the metal straps around the bevels.
+    for part in bevels(y, top, 10, 2, sqrt(2), faces["north"]["texture"]):
+        if faces["north"]["texture"].endswith("supply_pod_label"):
+            for side in ("north", "south"):
+                part["faces"][side]["uv"] = [3, 0, 6, min(16, top - y)]
+        yield part
+
+
 def open_shell(style, name):
-    """Three walls and a roof, leaving the north face open for entry."""
+    """Three walls with bevelled corners, leaving the north face open for entry."""
     parts = []
     for bottom, top in ((1, 14), (14, 27)):
         left = framed_box(style, (2, bottom, 2), (3, top, 13), name, name)
@@ -395,21 +436,33 @@ def open_shell(style, name):
             paint_faces(style, back, ("south",), detail)
         paint_faces(style, left, ("west",), detail)
         paint_faces(style, right, ("east",), detail)
+        # Lay out the existing artwork on the full-size cabin panels.
+        bottom, top = (-2, 14) if bottom == 1 else (14, 31)
+        left.update({"from": (-2, bottom, 0), "to": (-1, top, 16)})
+        right.update({"from": (17, bottom, 0), "to": (18, top, 16)})
+        back.update({"from": (0, bottom, 17), "to": (16, top, 18)})
         parts.extend([left, right, back])
-    parts.append(framed_box(style, (2, 27, 2), (14, 29, 14), name, name))
+        parts.extend(bevels(bottom, top, 10, 2, 1, style.plain("launcher_base")))
     return parts
 
 
 def supply_pod_landed(style, collar):
     """The supply pod after landing: the front door split open, crates stacked inside."""
     name, inner = "supply_pod", "supply_pod_inner"
-    parts = [collar(0), *open_shell(style, name), collar(29)]
+    parts = [*octagonal_plate(collar(-3)), *open_shell(style, name), *octagonal_plate(collar(31))]
     # A shelf halfway up, then crates on the floor and on the shelf.
-    parts.append(framed_box(style, (3, 13, 3), (13, 14, 13), "supply_pod_shelf", inner))
+    shelf = framed_box(style, (3, 13, 3), (13, 14, 13), "supply_pod_shelf", inner)
+    shelf.update({"from": (-1, 13, -1), "to": (17, 14, 17)})
+    parts.append(shelf)
     for start, end in (((4, 1, 5), (11, 8, 12)), ((11, 1, 7), (13, 5, 12)), ((5, 8, 7), (10, 12, 12)),
                        ((4, 14, 6), (10, 20, 12)), ((10, 14, 8), (13, 18, 12)), ((5, 20, 8), (9, 23, 12))):
         size = "x".join(str(b - a) for a, b in zip(start, end))
-        parts.append(framed_box(style, start, end, f"supply_crate_{size}", "supply_crate"))
+        crate = framed_box(style, start, end, f"supply_crate_{size}", "supply_crate")
+        for corner in ("from", "to"):
+            x, y, z = crate[corner]
+            y = 13 + (y - 13) * 15 / 12 if y < 14 else 14 + (y - 14) * 17 / 13
+            crate[corner] = (8 + (x - 8) * 1.8, y, 8 + (z - 8) * 1.8)
+        parts.append(crate)
     # The front door, split across: the lower leaf lies flat as a ramp, the upper leaf props up as an awning.
     for door in (framed_box(style, (2, 0, -11), (14, 1, 2), "supply_pod_door", name),
                  framed_box(style, (2, 28, -11), (14, 29, 2), "supply_pod_door", name)):
@@ -420,6 +473,8 @@ def supply_pod_landed(style, collar):
             paint_faces(style, door, ("up",), "supply_pod_awning")
         else:
             paint_faces(style, door, ("down",), "supply_pod_cargo")
+        y = 30 if open_side == "down" else -3
+        door.update({"from": (0, y, -16), "to": (16, y + 1, -2)})
         parts.append(door)
     return parts
 
@@ -429,27 +484,34 @@ def build_models(style, particles, pods, launcher):
         return framed_box(style, (2, y, 2), (14, y + 1, 14), "drop_pod_collar", "collar")
 
     for name in pods:
-        parts = [collar(0)]
         if name == "crew_pod":
-            parts.extend(open_shell(style, name))
-        elif f"{name}_band" in style.roles:
+            # The floor rises independently and the roof slides apart in two leaves.
+            parts = []
+            for suffix, pieces in (("lift", list(octagonal_plate(collar(-3)))), ("walls", open_shell(style, name)),
+                                   ("roof", list(octagonal_plate(collar(31))))):
+                style.models[f"{name}_{suffix}"] = (particles(name, pieces), pieces)
+                parts.extend(pieces)
+            style.models[name] = (particles(name, parts), parts)
+            continue
+
+        parts = [collar(-3)]
+        if f"{name}_band" in style.roles:
             parts.extend([
-                framed_box(style, (2, 1, 2), (14, 14, 14), name, name),
+                framed_box(style, (2, -2, 2), (14, 14, 14), name, name),
                 box((2, 14, 2), (14, 17, 14), style.plain(f"{name}_band")),
-                framed_box(style, (2, 17, 2), (14, 29, 14), name, name),
+                framed_box(style, (2, 17, 2), (14, 31, 14), name, name),
             ])
         else:
             for bottom, top in ((1, 15), (15, 29)):
                 part = framed_box(style, (2, bottom, 2), (14, top, 14), name, name)
                 paint_faces(style, part, ("north", "south", "west", "east"),
                             "supply_pod_label" if bottom == 15 else "supply_pod_cargo")
+                low, high = (-2, 14) if bottom == 1 else (14, 31)
+                part.update({"from": (2, low, 2), "to": (14, high, 14)})
                 parts.append(part)
-        parts.append(collar(29))
+        parts.append(collar(31))
+        parts = [piece for block in parts for piece in octagonal_plate(block)]
         style.models[name] = (particles(name, parts), parts)
-        if name == "crew_pod":
-            # The floor rises independently and the roof slides apart in two leaves.
-            for suffix, pieces in (("walls", parts[1:-2]), ("lift", parts[:1]), ("roof", parts[-2:])):
-                style.models[f"{name}_{suffix}"] = (particles(name, pieces), pieces)
         if name == "supply_pod":
             landed = supply_pod_landed(style, collar)
             style.models["supply_pod_landed"] = (particles(name, landed), landed)
@@ -458,29 +520,28 @@ def build_models(style, particles, pods, launcher):
         return
     walls = []
     rim, base = style.plain("launcher_rim"), style.plain("launcher_base")
-    for bottom, top in ((0, 16), (16, 32)):
-        ref = style.plain("launcher_lower" if bottom == 0 else "launcher_upper")
-        for start, end in (
-            ((0, bottom, 0), (16, top, 2)),
-            ((0, bottom, 14), (16, top, 16)),
-            ((0, bottom, 2), (2, top, 14)),
-            ((14, bottom, 2), (16, top, 14)),
-        ):
-            part = box(start, end, ref, {"up": rim, "down": base})
-            for side, face in part["faces"].items():
-                if side in ("up", "down"):
-                    continue
-                _, _, width, height = face["uv"]
-                u = 2 if width == 12 else 0
-                if width == 2 and ((side == "east" and start[2] == 14)
-                                   or (side == "west" and start[2] == 0)):
-                    u = 14
-                face["uv"] = [u, 0, u + width, height]
+    caps = {"up": rim, "down": base}
+    # The flats clear the pod by one pixel, the bevels by just over 0.8.
+    # Keep the overhanging rims off the deck faces to avoid flicker.
+    for bottom, top in ((-5, 0), (0, 16), (16, 31.98)):
+        upper = bottom == 16
+        ref = base if bottom < 0 else style.plain("launcher_grille")
+        for x, z, end_x, end_z in ((-1, -5, 17, -3), (-1, 19, 17, 21),
+                                   (-5, -1, -3, 17), (19, -1, 21, 17)):
+            part = box((x, bottom, z), (end_x, top, end_z), ref, caps)
+            for side in ("north", "south", "east", "west"):
+                part["faces"][side]["uv"] = [0, 16, 16, 0] if upper else [0, 0, 16, 16]
+            walls.append(part)
+        rail = base if bottom < 0 else style.plain("launcher_rail")
+        for part in bevels(bottom, top, 13, 4, 2, rail, caps):
+            if bottom == 0:
+                for side in ("north", "south"):
+                    part["faces"][side]["uv"] = [5, 16, 11, 0]
             walls.append(part)
 
     metal = style.plain("leaf")
-    leaf = box((2, 0, 2), (8, 2, 14), metal)
-    opposite = box((8, 0, 2), (14, 2, 14), metal)
+    leaf = box((-3, -5, -3), (8, -3, 19), metal)
+    opposite = box((8, -5, -3), (19, -3, 19), metal)
     particle = particles("drop_pod_launcher", walls)
     style.models["drop_pod_launcher"] = (particle, walls)
     style.models["drop_pod_launcher_upper"] = (particle, [])
@@ -512,7 +573,7 @@ def model_json(particle, parts):
     refs = dict.fromkeys(face["texture"] for part in parts for face in part["faces"].values())
     aliases = {ref: ref.rsplit("/", 1)[-1].removesuffix("_liberate") for ref in refs}
     elements = [
-        {"from": part["from"], "to": part["to"],
+        {**part,
          "faces": {side: {**face, "texture": "#" + aliases[face["texture"]]}
                    for side, face in part["faces"].items()}}
         for part in parts
@@ -655,6 +716,11 @@ class Previews:
             [(x, Y, z), (X, Y, z), (X, Y, Z), (x, Y, Z)],
             [(x, y, Z), (X, y, Z), (X, y, z), (x, y, z)],
         ]
+        if "rotation" in part:
+            rotation = part["rotation"]
+            origin = Vector(rotation["origin"])
+            spin = Matrix.Rotation(radians(rotation["angle"]), 3, "Y")
+            quads = [[origin + spin @ (Vector(point) - origin) for point in quad] for quad in quads]
         vertices = [world(transform(point)) + Vector(offset) for quad in quads for point in quad]
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata(vertices, [], [tuple(range(i, i + 4)) for i in range(0, 24, 4)])
@@ -710,24 +776,24 @@ def build_previews(previews, base, compat):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     owner = {**{name: base for name in BASE_PODS}, **{name: compat for name in LIBERATE_PODS}}
 
-    pods = scene_for("pods", (0.45, 0, 0.95), (3, -9, 3), 6.6, (1500, 750))
+    pods = scene_for("pods", (0.8, 0, 0.95), (3, -9, 3), 8.1, (1500, 750))
     for i, name in enumerate(PODS):
-        previews.add_model(pods, owner[name], name, ((i - 1.5) * 1.25, 0, 0))
-    previews.add_model(pods, base, "supply_pod_landed", (2.4, 0, 0))
+        previews.add_model(pods, owner[name], name, ((i - 1.5) * 1.65, 0, 0))
+    previews.add_model(pods, base, "supply_pod_landed", (3.3, 0, 0))
 
-    landed = scene_for("supply_pod_landed", (0, -0.3, 0.9), (3, -7, 3), 3.2, (1000, 1000))
+    landed = scene_for("supply_pod_landed", (0, -0.3, 0.9), (3, -7, 3), 3.9, (1000, 1000))
     previews.add_model(landed, base, "supply_pod_landed")
 
-    loaded = scene_for("launchers", (2.25, 0, 1.4), (4, -6, 5), 6.4, (1500, 1000))
+    loaded = scene_for("launchers", (2, 0, 1.4), (4, -6, 5), 8.5, (1500, 1000))
     for i, name in enumerate(PODS):
-        previews.add_gate(loaded, base, False, (1.5 * i, 0, 0))
+        previews.add_gate(loaded, base, False, (2 * i, 0, 0))
         # Half lowered into the tube, so the pod and the gate both show.
-        previews.add_model(loaded, owner[name], name, (1.5 * i, 0, 2 / 16 + 1))
+        previews.add_model(loaded, owner[name], name, (2 * i, 0, 1))
 
-    gate = scene_for("launcher_open", (0, 0, 1), (4, -6, 7), 3.0, (900, 1000))
+    gate = scene_for("launcher_open", (0, 0, 1), (4, -6, 7), 4.2, (900, 1000))
     previews.add_gate(gate, base, True)
 
-    bottom = scene_for("launcher_bottom", (0, 0, 0.55), (4, -7, -4), 3.5, (900, 1000))
+    bottom = scene_for("launcher_bottom", (0, 0, 0.55), (4, -7, -4), 4.2, (900, 1000))
     previews.add_gate(bottom, base, True)
     previews.add_model(bottom, base, "crew_pod", (0, 0, -15 / 16))
     scenes = [pods, landed, loaded, gate, bottom]

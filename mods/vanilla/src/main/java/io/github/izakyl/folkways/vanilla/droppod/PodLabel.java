@@ -26,7 +26,7 @@ final class PodLabel {
         for (int normal : new int[]{-1, 1}) {
             float left = normal < 0 ? 12 / 16f : 4 / 16f;
             float right = 1 - left;
-            float z = normal < 0 ? 2 / 16f - .001f : 14 / 16f + .001f;
+            float z = normal < 0 ? -2 / 16f - .001f : 18 / 16f + .001f;
             vertex(vertices, pose.last(), left, 18 / 16f, z, sprite.getU0(), sprite.getV1(), light, overlay, normal);
             vertex(vertices, pose.last(), right, 18 / 16f, z, sprite.getU1(), sprite.getV1(), light, overlay, normal);
             vertex(vertices, pose.last(), right, 26 / 16f, z, sprite.getU1(), sprite.getV0(), light, overlay, normal);

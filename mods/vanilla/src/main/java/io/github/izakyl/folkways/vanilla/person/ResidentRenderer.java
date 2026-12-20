@@ -41,15 +41,7 @@ public final class ResidentRenderer extends LivingEntityRenderer<ResidentEntity,
             MultiBufferSource buffers, int light) {
         drawing = backendFor(resident);
         castLine.begin(resident, pose);
-        if (resident.getVehicle() instanceof DropPodEntity) {
-            // The cabin is 10 pixels across and 26 high. Fit the standing skin or custom rig around its feet.
-            pose.pushPose();
-            pose.scale(.6F, .75F, .6F);
-            drawing.render(resident, yaw, partialTick, pose, buffers, light);
-            pose.popPose();
-        } else {
-            drawing.render(resident, yaw, partialTick, pose, buffers, light);
-        }
+        drawing.render(resident, yaw, partialTick, pose, buffers, light);
         castLine.render(resident, partialTick, pose, buffers, light, entityRenderDispatcher,
             drawing.getRenderOffset(resident, partialTick));
     }
@@ -73,7 +65,7 @@ public final class ResidentRenderer extends LivingEntityRenderer<ResidentEntity,
         Vec3 cabin = pod.movingCabin(partialTick).orElseGet(() ->
             new Vec3(pod.xOld, pod.yOld, pod.zOld).lerp(pod.position(), partialTick));
         Vec3 origin = new Vec3(resident.xOld, resident.yOld, resident.zOld).lerp(resident.position(), partialTick);
-        return offset.add(cabin.add(0, 1.0 / 16 + pod.liftOffset(partialTick), 0).subtract(origin));
+        return offset.add(cabin.add(0, pod.cabinFloor(partialTick), 0).subtract(origin));
     }
 
     @Override

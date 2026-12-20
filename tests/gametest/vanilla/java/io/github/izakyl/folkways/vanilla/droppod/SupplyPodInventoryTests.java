@@ -57,6 +57,15 @@ public final class SupplyPodInventoryTests {
         InventoryObservations.publish(other, level);
         helper.assertTrue(other.inventory().snapshot().store(at).isEmpty(), "only the launcher's colony sees the store");
 
+        helper.assertTrue(!pod.supplyOpen() && pod.liftOffset(0) == 0, "the closed pod hits the ground");
+        for (int i = 0; i < 2; i++) pod.tick();
+        float buried = pod.liftOffset(0);
+        helper.assertTrue(buried < -1.8f && !pod.supplyOpen(), "the pod sinks before opening");
+        for (int i = 0; i < 4; i++) pod.tick();
+        helper.assertTrue(pod.supplyOpen() && pod.liftOffset(0) == buried, "the store opens underground");
+        for (int i = 0; i < 10; i++) pod.tick();
+        helper.assertTrue(pod.liftOffset(0) == 3 / 16f && pod.position().equals(Vec3.atBottomCenterOf(landing)),
+            "the store rises to the surface without moving its inventory");
         pod.discard();
         InventoryObservations.publish(colony, level);
         helper.assertTrue(colony.inventory().snapshot().store(at).isEmpty() && StoreAccess.at(level, landing).isEmpty(),

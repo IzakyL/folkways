@@ -12,6 +12,7 @@ import io.github.izakyl.folkways.core.command.combat.command.ResidentCommands;
 import io.github.izakyl.folkways.core.command.combat.control.CombatSelectionOwnership;
 import io.github.izakyl.folkways.core.command.combat.group.Deployment;
 import io.github.izakyl.folkways.core.command.combat.group.UnitGroups;
+import io.github.izakyl.folkways.core.command.combat.net.SelectionOrders;
 import io.github.izakyl.folkways.core.command.combat.net.UnitOrders;
 import io.github.izakyl.folkways.core.command.combat.net.UnitRequest;
 import io.github.izakyl.folkways.core.front.engine.registry.FolkwaysItems;
@@ -72,7 +73,9 @@ public final class SquadDropTests {
         ownership.select(player, List.of(pod.getUUID()));
         helper.assertTrue(groups.ofResident(rider.id()).orElseThrow() == squad, "boarding retains the squad");
         helper.runAtTickTime(4, () -> {
+            helper.assertTrue(pod.liftOffset(.75f) == 0, "the rider stays on the cabin floor inside the tube");
             launcher.fire();
+            helper.assertTrue(pod.liftOffset(.75f) == 0, "the lift stays still in flight");
             helper.assertTrue(!pod.docked() && rider.getVehicle() == pod, "rider in flight");
             helper.assertTrue(groups.ofResident(rider.id()).orElseThrow() == squad, "squad in flight");
             helper.assertTrue(squad.vehicles().contains(pod.getUUID()) && orders.current(rider.id()).isEmpty(),
@@ -87,6 +90,43 @@ public final class SquadDropTests {
                 "the squad takes a fresh position by the landing site");
             helper.succeed();
         });
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 80)
+    public static void eachRiderHoldsAsSoonAsTheirPodOpens(GameTestHelper helper) {
+        var colony = colony(helper);
+        var player = keeper(helper, colony);
+        var first = resident(helper, colony, 1);
+        var second = resident(helper, colony, 3);
+        var groups = UnitGroups.of(colony);
+        var squad = groups.stopSelection(List.of(first, second));
+        var left = board(helper, colony, first, 1);
+        var right = board(helper, colony, second, 3);
+        var orders = ResidentCommands.of(colony);
+        helper.runAtTickTime(4, left::fire);
+        helper.runAtTickTime(16, right::fire);
+        ResidentCommands.Order[] firstHold = new ResidentCommands.Order[1];
+        helper.startSequence().thenWaitUntil(() -> {
+            helper.assertTrue(!first.isPassenger() && second.isPassenger() && squad.vehicles().size() == 1,
+                "the first rider is out while the second is still in its pod");
+        }).thenExecute(() -> {
+            helper.assertTrue(orders.current(first.id()).orElseThrow().destination().cell().equals(first.blockPosition()),
+                "the first rider holds in place");
+            helper.assertTrue(UnitOrders.snapshot(player, colony).units().stream().anyMatch(unit -> unit.id().equals(squad.id())),
+                "the squad card is visible after the first landing");
+            var selected = List.of(first.id());
+            CombatSelectionOwnership.of(colony).select(player, selected);
+            helper.assertTrue(SelectionOrders.stop(player, colony.id(), selected), "the first rider accepts orders");
+            helper.assertTrue(groups.ofResident(first.id()).orElseThrow() == squad, "the squad stays together");
+            firstHold[0] = orders.current(first.id()).orElseThrow();
+            helper.assertTrue(orders.current(second.id()).isEmpty(), "the second rider has no ground order yet");
+        }).thenWaitUntil(() -> {
+            helper.assertTrue(!second.isPassenger() && squad.vehicles().isEmpty(), "both riders are out");
+        }).thenExecute(() -> {
+            helper.assertTrue(orders.current(first.id()).orElseThrow() == firstHold[0], "the first order is unchanged");
+            helper.assertTrue(orders.current(second.id()).orElseThrow().destination().cell().equals(second.blockPosition()),
+                "the second rider holds at their own landing site");
+        }).thenSucceed();
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")

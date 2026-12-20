@@ -63,6 +63,8 @@ public final class DropPodEntity extends Entity {
 
     private static final EntityDataAccessor<Integer> DEPLOYMENT =
         SynchedEntityData.defineId(DropPodEntity.class, EntityDataSerializers.INT);
+    private static final float FLOOR = -2 / 16f;
+    private static final float BASE = -3 / 16f;
     private static final int OPEN_AT = 2;
     private static final int LIFT_AT = OPEN_AT + 4;
     private static final int RELEASE_AT = LIFT_AT + 10;
@@ -131,13 +133,15 @@ public final class DropPodEntity extends Entity {
     }
 
     private float progress(float partial, int start, int end) {
+        // A partial frame only advances the deployment clock after touchdown.
+        if (!landed()) return 0;
         float t = net.minecraft.util.Mth.clamp((entityData.get(DEPLOYMENT) + partial - start) / (end - start), 0, 1);
         return t * t * (3 - 2 * t);
     }
 
     float shellOffset(float partial) {
         // Bury the walls up to the underside of the roof, leaving the collision point untouched.
-        return -27 / 16f * progress(partial, 0, OPEN_AT);
+        return -31 / 16f * progress(partial, 0, OPEN_AT);
     }
 
     float roofOpening(float partial) {
@@ -145,7 +149,16 @@ public final class DropPodEntity extends Entity {
     }
 
     public float liftOffset(float partial) {
-        return shellOffset(partial) * (1 - progress(partial, LIFT_AT, RELEASE_AT));
+        // At full extension the underside of the platform rests on the impact surface.
+        return net.minecraft.util.Mth.lerp(progress(partial, LIFT_AT, RELEASE_AT), shellOffset(partial), -BASE);
+    }
+
+    public float cabinFloor(float partial) {
+        return FLOOR + liftOffset(partial);
+    }
+
+    boolean supplyOpen() {
+        return landed() && entityData.get(DEPLOYMENT) >= LIFT_AT;
     }
 
     public PodBlock.Kind kind() {
@@ -215,8 +228,8 @@ public final class DropPodEntity extends Entity {
         return Optional.empty();
     }
 
-    private Vec3 storedWorld(ServerLevel level, BlockPos cell, Vec3 offset) {
-        Vec3 stored = Vec3.atBottomCenterOf(cell).add(offset);
+    private Vec3 storedWorld(ServerLevel level, BlockPos cell) {
+        Vec3 stored = Vec3.atBottomCenterOf(cell);
         return WorldSpaces.containing(level, cell).map(frame ->
             frame.toWorld(stored.subtract(Vec3.atLowerCornerOf(frame.storageOrigin())))).orElse(stored);
     }
@@ -226,8 +239,7 @@ public final class DropPodEntity extends Entity {
         moving = null;
         movingCell = null;
         entityData.set(CARRIER_ID, -1);
-        setPos(storedWorld(level, cell, level.getBlockEntity(cell) instanceof LauncherBlockEntity
-            ? new Vec3(0, .125, 0) : Vec3.ZERO));
+        setPos(storedWorld(level, cell));
     }
 
     private boolean owns(ServerLevel level, BlockPos cell) {
@@ -280,9 +292,8 @@ public final class DropPodEntity extends Entity {
             rider.setDeltaMovement(Vec3.ZERO);
             rider.fallDistance = 0;
             if (landed() && colony != null && kind() == PodBlock.Kind.CREW) {
-                Vec3 front = Vec3.atLowerCornerOf(facing().getNormal());
                 Colonies.of(server.getServer(), colony).ifPresent(owner ->
-                    CrewSelection.landed(owner, getUUID(), WorldSpaces.at(rider), front));
+                    CrewSelection.landed(owner, rider.getUUID(), getUUID()));
             }
         }
     }
@@ -332,8 +343,8 @@ public final class DropPodEntity extends Entity {
     @Override
     protected Vec3 getPassengerAttachmentPoint(Entity passenger, net.minecraft.world.entity.EntityDimensions dimensions,
                                                float partialTick) {
-        // Entity.positionRider subtracts the passenger's hip attachment. Keep the feet on the one-pixel floor.
-        return passenger.getVehicleAttachmentPoint(this).add(0, 1.0 / 16, 0);
+        // Entity.positionRider subtracts the passenger's hip attachment. Keep the feet on the recessed floor.
+        return passenger.getVehicleAttachmentPoint(this).add(0, FLOOR, 0);
     }
 
     @Override
@@ -392,7 +403,7 @@ public final class DropPodEntity extends Entity {
         if (getFirstPassenger() != null) getFirstPassenger().fallDistance = 0;
         if (landed()) {
             landedTicks++;
-            if (kind() == PodBlock.Kind.CREW && landedTicks <= RELEASE_AT) {
+            if (landedTicks <= RELEASE_AT) {
                 entityData.set(DEPLOYMENT, landedTicks);
                 if (landedTicks == OPEN_AT) {
                     server.playSound(null, blockPosition(), SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 1, 1);

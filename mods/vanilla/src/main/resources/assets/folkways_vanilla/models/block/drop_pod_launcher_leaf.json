@@ -7,21 +7,21 @@
   "elements": [
     {
       "from": [
-        2,
-        0,
-        2
+        -3,
+        -5,
+        -3
       ],
       "to": [
         8,
-        2,
-        14
+        -3,
+        19
       ],
       "faces": {
         "north": {
           "uv": [
             0,
             0,
-            6,
+            11,
             2
           ],
           "texture": "#drop_pod_leaf"
@@ -30,7 +30,7 @@
           "uv": [
             0,
             0,
-            6,
+            11,
             2
           ],
           "texture": "#drop_pod_leaf"
@@ -39,7 +39,7 @@
           "uv": [
             0,
             0,
-            12,
+            16,
             2
           ],
           "texture": "#drop_pod_leaf"
@@ -48,7 +48,7 @@
           "uv": [
             0,
             0,
-            12,
+            16,
             2
           ],
           "texture": "#drop_pod_leaf"
@@ -57,8 +57,8 @@
           "uv": [
             0,
             0,
-            6,
-            12
+            11,
+            16
           ],
           "texture": "#drop_pod_leaf"
         },
@@ -66,8 +66,8 @@
           "uv": [
             0,
             0,
-            6,
-            12
+            11,
+            16
           ],
           "texture": "#drop_pod_leaf"
         }

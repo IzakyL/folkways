@@ -294,7 +294,7 @@ public final class DropPodGameTests {
         helper.assertTrue(rider.getVehicle() == pod && !pod.shouldRiderSit(), "resident rides upright");
         // Sample the attachment even if this ship has not yet ticked its passenger.
         pod.positionRider(rider);
-        Vec3 floor = pod.position().add(0, 1.0 / 16, 0);
+        Vec3 floor = pod.position().add(0, -2.0 / 16, 0);
         helper.assertTrue(rider.position().distanceTo(floor) < .001,
             "feet rest on the cabin floor: " + rider.position() + " vs " + floor);
     }
@@ -335,7 +335,7 @@ public final class DropPodGameTests {
                     float offset = rig.pod().liftOffset(0);
                     helper.assertTrue(offset > -1.5 && offset < 0, "platform raises the resident");
                 }).thenExecuteAfter(7, () -> {
-                    helper.assertTrue(rig.pod().liftOffset(0) == 0, "platform returns to ground level");
+                    helper.assertTrue(rig.pod().cabinFloor(0) == 1 / 16f, "the one-pixel platform rests on the ground");
                     assertStanding(helper, rig.pod(), rider);
                     helper.assertTrue(groups.ofResident(rider.getUUID()).orElseThrow() == squad, "original squad retained");
                 }).thenSucceed();
@@ -343,7 +343,7 @@ public final class DropPodGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 120)
-    public static void squadFormsUpAfterTheLastPodUnloads(GameTestHelper helper) {
+    public static void eachSquadMemberHoldsAtTheirOwnLanding(GameTestHelper helper) {
         var rig = landingRig(helper, 244);
         var secondGate = rig.deck().stored(rig.deck().deck().east(2).below());
         var gate = tube(rig.level(), secondGate);
@@ -366,8 +366,10 @@ public final class DropPodGameTests {
                         "both pods carry the same squad");
                 }).thenWaitUntil(() -> assertStanding(helper, rig.pod(), firstRider))
                 .thenExecute(() -> {
-                    helper.assertTrue(squad.vehicles().equals(Set.of(second.getUUID())), "waiting for second rider");
-                    helper.assertTrue(squad.destinations().isEmpty(), "no premature deployment");
+                    helper.assertTrue(squad.vehicles().equals(Set.of(second.getUUID())), "only the second rider is still aboard");
+                    helper.assertTrue(squad.destinations().keySet().equals(Set.of(firstRider.getUUID()))
+                        && squad.destinations().get(firstRider.getUUID()).equals(WorldSpaces.at(firstRider)),
+                        "the first rider holds immediately where they landed");
                 }).thenWaitUntil(() -> assertStanding(helper, second, secondRider))
                 .thenExecute(() -> {
                     for (var rider : List.of(firstRider, secondRider)) {
@@ -376,7 +378,7 @@ public final class DropPodGameTests {
                     }
                     helper.assertTrue(squad.vehicles().isEmpty(), "both seats released");
                     helper.assertTrue(squad.phase() == UnitGroup.Phase.LINE || squad.phase() == UnitGroup.Phase.HOLDING,
-                        "forming a line after landing: " + squad.phase());
+                        "each rider holds after landing: " + squad.phase());
                     helper.assertTrue(squad.destinations().size() == 2 && squad.destinations().values().stream()
                         .allMatch(at -> at.cell().closerThan(rig.floor(), 9)), "both slots near landing site");
                 }).thenSucceed();
@@ -430,7 +432,7 @@ public final class DropPodGameTests {
         var rig = landingRig(helper, 148);
         var pose = rig.deck().ship().logicalPose();
         pose.orientation().rotateZ(Math.toRadians(20));
-        Vec3 underneath = rig.deck().space().toWorld(Vec3.atBottomCenterOf(rig.deck().deck().below()).add(0, .125, 0));
+        Vec3 underneath = rig.deck().space().toWorld(Vec3.atBottomCenterOf(rig.deck().deck().below()));
         Vec3 estimate = rig.estimate();
         helper.assertTrue(horizontal(estimate, underneath) > 3, "tilt shifts the predicted landing more than three blocks");
         rig.launch(helper);

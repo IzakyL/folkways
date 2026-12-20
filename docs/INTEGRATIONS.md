@@ -117,10 +117,10 @@ avoids colony entities and blocks.
 With Create, Vanilla adds the **Launch Tube**, **Crew Pod** and **Supply Pod**, usable aboard Sable ships.
 In **Control**, select a launch tube in a drop pod bay to see the predicted landing point and launch the pod.
 On an airship, **Launch** on the squad card launches only ready Crew Pods carrying members of that squad.
-Members who ride in separate Crew Pods stay in the same squad. They regroup at the landing site once the
-last pod lands. A destroyed pod no longer holds up the squad.
+Members who ride in separate Crew Pods stay in the same squad. Each member holds at their own landing site
+as soon as they leave the pod.
 
-After landing, a Supply Pod serves as a temporary store for the launch tube's colony. Residents can collect supplies
+On impact, a Supply Pod sinks into the ground and rises back up as a temporary store for the launch tube's colony. Residents can collect supplies
 there until the pod expires. Breaking the pod or letting it expire drops the remaining items.
 
 Residents stand in the Crew Pod. On impact, the pod sinks into the ground, its roof slides open and a platform lifts the resident to the surface. From a hovering ship, pods descend at three blocks per tick, matching the default Liberate speed.

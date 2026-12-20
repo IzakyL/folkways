@@ -73,8 +73,8 @@ public final class LauncherBlockEntity extends BlockEntity {
 
     private Vec3 start() {
         return WorldSpaces.containing(level, worldPosition)
-            .map(frame -> frame.toWorld(Vec3.atBottomCenterOf(frame.local(worldPosition)).add(0, .125, 0)))
-            .orElse(Vec3.atBottomCenterOf(worldPosition).add(0, .125, 0));
+            .map(frame -> frame.toWorld(Vec3.atBottomCenterOf(frame.local(worldPosition))))
+            .orElse(Vec3.atBottomCenterOf(worldPosition));
     }
 
     private Vec3 velocity() {
