@@ -1,4 +1,4 @@
-"""Cut the building and ship editor takes, with an original plucked-keyboard score.
+"""Cut three editor demonstrations, with an original plucked-keyboard score.
 
 Run npm run promo:editor, then npm run promo:editor:film with FFmpeg and Noto Sans CJK SC available.
 """
@@ -93,34 +93,38 @@ def score(output, seconds):
         out.writeframes(data.tobytes())
 
 
-# Chapter, take, title, playback speed. The copy sits in the strip just inside the left toolbar.
-SHOTS = [
-    ("buildings", "hold", "FOLKWAYS    /    建筑编辑器", "从目录拿起部件，跟手吸附到墙面", 1.08),
-    ("buildings", "handles", "01    /    手柄", "拖箭头移动，拖面手柄改尺寸", 1.0),
-    ("buildings", "windows", "02    /    窗口", "顶栏只留常用功能，方块统计和源码按需打开", 1.1),
-    ("ship", "hold", "FOLKWAYS    /    飞艇编辑器", "拿起舱室，吸附到能接上的接口", 1.08),
-    ("ship", "combat", "03    /    战斗舱室", "炮甲板、弹药库、炸弹舱、空投舱室", 1.3),
-    ("ship", "refuse", "04    /    接不上", "救援绞盘放不下：标红，并说明原因", 1.25),
-    ("ship", "layers", "05    /    图层", "接口、重心分别开关", 1.2),
-    ("buildings", "district", "06    /    区划", "打开即铺满，重掷换一批建筑", 1.8),
-    ("buildings", "lock", "07    /    锁定", "锁住满意的地块，旁边的逐个换", 3.2),
-    ("buildings", "brush", "08    /    排除格", "用画笔圈出不建的地", 3.0),
-    ("buildings", "workshops", "FOLKWAYS    /    自动布线", "让两座工坊共用传动轴和线缆", 1.04),
-    ("buildings", "xray", "09    /    管线图层", "其余方块压暗，管线穿墙可见", 1.0),
-    ("buildings", "reroute", "10    /    机械动力", "抬高风扇，传动轴自动改道", 1.0),
-    ("buildings", "branch", "11    /    扩建", "第三座工坊接入两套网络", 1.05),
-    ("ship", "flight", "", "", 1.0),
+# Chapter title, take directory and shots in playback order. The last orbit of each build stays clear.
+CHAPTERS = [
+    ("建筑拼装", "buildings", [
+        ("foundation", "从空白蓝图开始，放下钟楼基座", 1.05),
+        ("walls", "叠上木构楼层和钟面", 1.15),
+        ("roof", "将铜顶吸附到塔身上方", 1.05),
+        ("reveal", "", 1.0),
+    ]),
+    ("飞艇装配", "ship", [
+        ("keel", "把驾驶舱接到龙骨前端", 1.1),
+        ("envelope", "装上硬式气囊和十字尾翼", 1.3),
+        ("engines", "在两侧接入推进吊舱", 1.25),
+        ("flight", "", 1.0),
+    ]),
+    ("自动布线", "wiring", [
+        ("workshops", "让两座工坊共用传动轴和线缆", 1.25),
+        ("xray", "开启管线图层，透过墙壁查看线路", 1.35),
+        ("reroute", "抬高风扇，传动轴自动改道", 1.18),
+        ("branch", "第三座工坊接入两套网络", 1.25),
+    ]),
 ]
 
 
 def title(tag, words, font, seconds):
     if not words:
         return ""
-    fade = f"min(1,min((t-0.2)/0.35,({min(seconds - .4, 3.9)}-t)/0.4))"
+    # Below the model, clear of the menus and the inspector. The text and its backing fade together.
+    fade = f"min(1,min((t-0.18)/0.28,({min(seconds - .25, 4.4)}-t)/0.35))"
     lines = []
-    for text, color, size, top in [(tag, "0xFFD47C", 25, 68), (words, "0xFFF9E9", 42, 110)]:
+    for text, color, size, top in [(tag, "0xFFD47C", 25, 896), (words, "0xFFF9E9", 40, 950)]:
         lines.append(f"drawtext=fontfile='{font}':text='{text}':fontcolor={color}:fontsize={size}:"
-                     f"x=320:y={top}:alpha='max(0,{fade})':shadowcolor=black@0.65:shadowx=2:shadowy=2")
+                     f"x=(w-tw)/2:y={top}:alpha='max(0,{fade})':box=1:boxcolor=0x081015@0.88:boxborderw=12")
     return "," + ",".join(lines)
 
 
@@ -128,26 +132,39 @@ def main():
     WORK.mkdir(parents=True, exist_ok=True)
     font = subprocess.check_output(["fc-match", "-f", "%{file}", "Noto Sans CJK SC:lang=zh"], text=True)
     inputs, graph, pairs = [], [], []
-    total = 0
-    for i, (editor, name, tag, words, speed) in enumerate(SHOTS):
+    metadata = [";FFMETADATA1", "title=Folkways · 编辑器"]
+    frames = 0
+    for number, (chapter, editor, shots) in enumerate(CHAPTERS, 1):
         folder = ROOT / "takes" / f"editor-{editor}"
-        path = folder / f"{name}.mp4"
         index = json.loads((folder / "index.json").read_text())
-        entry = next(e for e in index["entries"] if e["name"] == name)
-        duration = entry["gates"]["duration_s"]
-        seconds = round(duration * 60 / speed) / 60
-        total += seconds
-        print(name, round(seconds, 2), flush=True)
-        inputs += ["-threads", "2", "-i", str(path)]
-        graph.append(f"[{i}:v]setpts=N/(60*TB*{speed}),fps=60,"
-                     f"tpad=stop_mode=clone:stop_duration=0.25,trim=duration={seconds}"
-                     f"{title(tag, words, font, seconds)}[v{i}]")
-        graph.append(f"[{i}:a]asetpts=N/SR/TB,aresample=48000,atempo={speed},"
-                     f"apad,atrim=duration={seconds},volume=0.45[a{i}]")
-        pairs.append(f"[v{i}][a{i}]")
+        durations = {e["name"]: e["gates"]["duration_s"] for e in index["entries"]}
+        start = frames
+        for pos, (name, words, speed) in enumerate(shots):
+            i = len(pairs)
+            length = round(durations[name] * 60 / speed)
+            seconds = length / 60
+            tag = f"FOLKWAYS    /    {number:02}    {chapter}"
+            print(editor, name, round(frames / 60, 2), round(seconds, 2), flush=True)
+            inputs += ["-threads", "2", "-i", str(folder / f"{name}.mp4")]
+            transition = ""
+            if pos == 0 and number > 1:
+                transition += ",fade=in:d=0.3"
+            if pos == len(shots) - 1 and number < len(CHAPTERS):
+                transition += f",fade=out:st={seconds - .35}:d=0.35"
+            graph.append(f"[{i}:v]setpts=N/(60*TB*{speed}),fps=60,"
+                         f"tpad=stop_mode=clone:stop_duration=0.25,trim=end_frame={length}"
+                         f"{title(tag, words, font, seconds)}{transition}[v{i}]")
+            graph.append(f"[{i}:a]asetpts=N/SR/TB,aresample=48000,atempo={speed},"
+                         f"apad,atrim=end_sample={length * 800},volume=0.45[a{i}]")
+            pairs.append(f"[v{i}][a{i}]")
+            frames += length
+        metadata.extend(["[CHAPTER]", "TIMEBASE=1/60", f"START={start}", f"END={frames}", f"title={chapter}"])
+    total = frames / 60
+    chapters = WORK / "chapters.txt"
+    chapters.write_text("\n".join(metadata) + "\n")
     music = WORK / "score.wav"
     score(music, total)
-    inputs += ["-i", str(music)]
+    inputs += ["-i", str(music), "-f", "ffmetadata", "-i", str(chapters)]
     graph.append("".join(pairs) + f"concat=n={len(pairs)}:v=1:a=1[cut][sounds]")
     graph.append(f"[cut]fade=in:st=0:d=0.45,fade=out:st={total-1.15}:d=1.15[film]")
     graph.append(f"[{len(pairs)}:a]aresample=48000,volume=1.65[music]")
@@ -157,6 +174,7 @@ def main():
     script.write_text(";\n".join(graph))
     subprocess.run([
         "ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex_threads", "6", "-/filter_complex", str(script),
+        "-map_metadata", str(len(pairs) + 1), "-map_chapters", str(len(pairs) + 1),
         "-map", "[film]", "-map", "[mix]", "-c:v", "libx264", "-crf", "16", "-preset", "fast",
         "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart",
         str(FILM / "folkways-editor.mp4"),
