@@ -24,11 +24,16 @@ path = "mods/forge1201/build/libs/folkways-assistant-forge-*.jar"
 [mods.folkways_talk]
 path = "mods/forge1201/build/libs/folkways-talk-forge-*.jar"
 
-# Superb Warfare 0.8.9.2 accesses GeoModel timing fields removed in GeckoLib 4.8.5.
 [mods.geckolib]
+url = "https://cdn.modrinth.com/data/8BmcQJ2H/versions/l8N3pwg6/geckolib-forge-1.20.1-4.8.6.jar"
+sha512 = "48492c749e3ef4ed12ee4211430e51b67c4aa05ac022fe18b498686769b430b2de925966b6739d6f277fa8c25dc92028892e4e4259d90f1816ce1415cd37113e"
+target = ["client"]
+
+# Superb Warfare 0.8.9.2 accesses GeoModel timing fields removed in GeckoLib 4.8.5.
+[mods.geckolib_warfare]
 url = "https://cdn.modrinth.com/data/8BmcQJ2H/versions/aC5KMoNg/geckolib-forge-1.20.1-4.8.4.jar"
 sha512 = "443a321a293e3cb92fbbc3c97a38b179a45d1db703cd7bdb123270a9e04e7b7d67d5b06cd8e77a6d4d9139e033e901b9660cccf53ad5f9beaae6d06eae68febf"
-target = ["client"]
+target = []
 
 [mods.ldlib2]
 url = "https://git.tysontheember.dev/TysonTheEmber/LDLib2/releases/download/forge-1.20.1-v2.2.46.b/ldlib2-forge-1.20.1-2.2.46.b.jar"
@@ -223,7 +228,8 @@ sha512 = "985e0a3f02deddfaec95db72a3761994030fc2b72ccd53e90c0265c59d9467e09fabac
 target = []
 
 [profile.warfare.mods]
-geckolib = { target = ["client", "server"] }
+geckolib = { target = [] }
+geckolib_warfare = { target = ["server", "client"] }
 superbwarfare = { target = ["server", "client"] }
 
 [mods.epicfight]
@@ -374,11 +380,11 @@ options = { version = "3465", lang = "en_us", guiScale = "2", tutorialStep = "no
 [profile.assistant-screenshot.forge.client]
 options = { version = "3465", lang = "en_us", guiScale = "2", tutorialStep = "none", "key_key.folkways.assistant" = "key.keyboard.k" }
 
+# Use Java NIO for Epic Fight. Loading Netty 4.1.82's native epoll library can crash the JVM on login.
 [profile.epicfight.forge]
-jvm_args = ["-Xmx2G", "-Dfolkways.epicfight.evidence=true"]
+jvm_args = ["-Xmx2G", "-Dfolkways.epicfight.evidence=true", "-Dio.netty.transport.noNative=true"]
 
 [profile.epicfight-guest.forge]
-# Use Java NIO for the guest. Loading Netty 4.1.82's native epoll library can crash the rejoining JVM.
 jvm_args = ["-Xmx2G", "-Dfolkways.epicfight.evidence=true", "-Dio.netty.transport.noNative=true"]
 
 [profile.epicfight-guest.forge.client]
@@ -388,14 +394,15 @@ account = { username = "EpicFightGuest", uuid = "00000000000000000000000000ef002
 epicfight = { target = ["server", "client"] }
 
 [profile.epicfight-acceptance.forge]
-jvm_args = ["-Xmx2G", "-Dfolkways.epicfight.evidence=true"]
+jvm_args = ["-Xmx2G", "-Dfolkways.epicfight.evidence=true", "-Dio.netty.transport.noNative=true"]
 
 [profile.epicfight-acceptance.mods]
 epicfight = { target = ["server", "client"] }
 folkways_vanilla = { target = ["server", "client"] }
 
 [profile.warfare-rts.mods]
-geckolib = { target = ["server", "client"] }
+geckolib = { target = [] }
+geckolib_warfare = { target = ["server", "client"] }
 superbwarfare = { target = ["server", "client"] }
 
 [profile.warfare-rts.forge.client]

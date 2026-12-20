@@ -220,7 +220,9 @@ Refined Storage 1.12.4。使用 Refined Storage 1 时，殖民地仅在合成队
 ### TACZ 与卓越前线（Core 与 Vanilla）
 
 Forge 1.20.1 的可选战斗联动适配 TACZ 1.2.0-hotfix2、卓越前线 0.8.9.2 和 Epic Fight 20.15.3。
-请使用各模组的 Forge 版本。[卓越前线配置](../blockwright-forge.toml) 还在客户端和服务端加载 Kotlin for Forge 4.13.0 与 GeckoLib 4.8.4。卓越前线 0.8.9.2 的客户端混入需要读取模型计时字段，GeckoLib 4.8.5 已移除这些字段，因此请搭配 4.8.4。
+请使用各模组的 Forge 版本。[Forge 配置](../blockwright-forge.toml) 默认在客户端加载 GeckoLib 4.8.6，以便并行加载模型时安全地访问动画变量。
+使用卓越前线 0.8.9.2 时，请在客户端和服务端都安装 Kotlin for Forge 4.13.0，并改用 GeckoLib 4.8.4。
+卓越前线的客户端混入需要读取模型计时字段，GeckoLib 4.8.5 已移除这些字段。请勿同时安装多个版本的 GeckoLib。
 
 把受支持的枪械放入**装备方案**的库存条目，分配给居民，并在殖民地库存中备好匹配的弹药，然后安排巡逻路线或哨位，或直接指挥居民。
 居民只装填实体弹药，按枪械本身的节奏射击。同一殖民地的实体与成员玩家之间免疫伤害，自动射击会避开殖民地实体及方块。

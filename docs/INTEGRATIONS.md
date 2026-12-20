@@ -266,9 +266,10 @@ Lesson: Golems: put your Modular Golems to work.
 ### TACZ and Superb Warfare (Core and Vanilla)
 
 On Forge 1.20.1 the optional combat profiles target TACZ 1.2.0-hotfix2, Superb Warfare 0.8.9.2 and Epic Fight 20.15.3.
-Use the Forge builds of these mods. The [Superb Warfare profile](../blockwright-forge.toml) also loads Kotlin for Forge
-4.13.0 and GeckoLib 4.8.4 on both sides. Use GeckoLib 4.8.4 with Superb Warfare 0.8.9.2 because 4.8.5 removed the
-model timing fields that its client mixin accesses.
+Use the Forge builds of these mods. The [Forge profiles](../blockwright-forge.toml) default to GeckoLib 4.8.6 on
+the client for thread-safe animation variable lookup during parallel model loading. With Superb Warfare 0.8.9.2,
+install Kotlin for Forge 4.13.0 and GeckoLib 4.8.4 on both sides instead. Its client mixin reads model timing fields
+removed in GeckoLib 4.8.5. Install only one version of GeckoLib at a time.
 
 Put a supported gun in an **Equipment profile**'s inventory list, assign residents and keep matching ammunition in
 colony stores, then staff patrol routes or sentry posts or command residents directly. Residents load only real rounds
