@@ -68,6 +68,14 @@ public final class LivingContent {
     public static final ResourceLocation WHITELIST = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "food_whitelist");
     public static final ResourceLocation BLACKLIST = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "food_blacklist");
 
+    public static final ResourceLocation FLEXIBLE = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "flexible");
+    public static final ResourceLocation DAY_SHIFT = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "day_shift");
+    public static final ResourceLocation NIGHT_SHIFT = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "night_shift");
+
+    public static final Schema.Setting.Choice SHIFT = new Schema.Setting.Choice(
+        "shift", "folkways.settings.shift", ResourceLocation.withDefaultNamespace("clock"),
+        List.of(FLEXIBLE, DAY_SHIFT, NIGHT_SHIFT), FLEXIBLE);
+
     public static final Schema.Setting FOOD_MODE = new Schema.Setting.Choice(
         "food_mode", "folkways.settings.food_mode", ResourceLocation.withDefaultNamespace("cooked_beef"),
         List.of(WHITELIST, BLACKLIST), WHITELIST);
@@ -193,12 +201,36 @@ public final class LivingContent {
         }
     }
 
+    public static boolean onDuty(Colony colony, ServerLevel level, UUID resident) {
+        return colony.service(ID, LivingPresence.class).map(living -> living.onDuty(level, resident)).orElse(true);
+    }
+
+    public static void setShift(Colony colony, UUID resident, Optional<ResourceLocation> shift) {
+        if (shift.isPresent() && !SHIFT.options().contains(shift.get())) {
+            return;
+        }
+        if (colony.residents().stream().anyMatch(member -> member.id().equals(resident) && looksAfter(member))) {
+            colony.service(ID, LivingPresence.class).ifPresent(living -> living.setShift(resident, shift));
+        }
+    }
+
+    static void setShift(Body body, Optional<ResourceLocation> shift) {
+        if (body.mob().level() instanceof ServerLevel level) {
+            body.colonyId().flatMap(id -> Colonies.of(level.getServer(), id))
+                .ifPresent(colony -> setShift(colony, body.id(), shift));
+        }
+    }
+
     public static CompoundTag reading(Body body) {
         if (!looksAfter(body.resident()) || !(body.mob().level() instanceof ServerLevel level)) {
             return new CompoundTag();
         }
         return body.colonyId().flatMap(id -> Colonies.of(level.getServer(), id))
-            .flatMap(colony -> colony.service(ID, LivingPresence.class).map(living -> living.reading(body.id(), colony.view(level))))
+            .flatMap(colony -> colony.service(ID, LivingPresence.class).map(living -> {
+                CompoundTag tag = living.reading(body.id(), colony.view(level));
+                tag.putString("resident", body.id().toString());
+                return tag;
+            }))
             .orElseGet(CompoundTag::new);
     }
 
@@ -264,7 +296,7 @@ public final class LivingContent {
                 new Delegation(DINING, new Shape.Volume(4096), new Schema(List.of(DINING_FOOD, DINING_SERVINGS, DINING_DRINK)),
                     ResourceLocation.withDefaultNamespace("cake"), () -> DiningTables.anyTable() ? Optional.empty()
                         : Optional.of(Component.translatable("folkways.dining.requires_tables"))).in(Category.LIVING)),
-            new Schema(List.of(FOOD_MODE, FOOD_SAFETY, FOOD))));
+            new Schema(List.of(SHIFT, FOOD_MODE, FOOD_SAFETY, FOOD))));
     }
 
     public static void reconcileBeds(Colony colony, MinecraftServer server) {

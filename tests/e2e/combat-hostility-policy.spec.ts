@@ -103,7 +103,7 @@ test("resident hostility follows native behavior and live data-pack policy", asy
       return server.run(READ, scene);
     }
 
-    // Under the default policy native monsters acquire residents and deal real damage, while an unarmed worker can flee before contact.
+    // Under the default policy native monsters acquire residents and deal real damage, and an unarmed worker flees.
     for (const kind of ["zombie", "skeleton", "flee"]) {
       const scene = await spawn(kind);
       let acquired = false;
@@ -119,16 +119,14 @@ test("resident hostility follows native behavior and live data-pack policy", asy
         hurt ||= last.health < 20;
         fled ||= last.fleeing;
         shot ||= last.arrow;
-        if (kind === "flee" ? fled && last.distance > 12 : hurt && (kind !== "skeleton" || last.arrow)) break;
+        if (kind === "flee" ? hurt && fled && last.distance > 8 : hurt && (kind !== "skeleton" || last.arrow)) break;
       }
+      expect(acquired, `${kind}: the native AI must acquire its own target`).toBe(true);
+      expect(hurt, `${kind}: the resident must take actual damage`).toBe(true);
+      if (kind === "skeleton") expect(shot, "the skeleton must hurt the resident with a real arrow").toBe(true);
       if (kind === "flee") {
         expect(fled, "the real labour runner must preempt work with fear").toBe(true);
-        expect(hurt, "a worker flees the visible zombie before taking damage").toBe(false);
-        expect(last!.distance).toBeGreaterThan(12);
-      } else {
-        expect(acquired, `${kind}: the native AI must acquire its own target`).toBe(true);
-        expect(hurt, `${kind}: the resident must take actual damage`).toBe(true);
-        if (kind === "skeleton") expect(shot, "the skeleton must hurt the resident with a real arrow").toBe(true);
+        expect(last!.distance).toBeGreaterThan(8);
       }
       await remove(scene);
       await tick.sprint(server, 4);

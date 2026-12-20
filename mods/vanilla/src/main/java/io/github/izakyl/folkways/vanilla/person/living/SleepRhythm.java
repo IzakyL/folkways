@@ -1,13 +1,11 @@
 package io.github.izakyl.folkways.vanilla.person.living;
 
 import io.github.izakyl.folkways.core.resident.api.Gait;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.GameRules;
 
-/**
- * When a resident sleeps: lightly tired by night, only exhausted by day, judged at the hour the resident would
- * reach the bed. A level whose clock stands still keeps the purely value-driven mark.
- */
+/** Flexible residents plan around nightfall. Fixed shifts change at the same dusk and dawn for everyone. */
 final class SleepRhythm {
 
     static final int DAY = 24000;
@@ -27,15 +25,29 @@ final class SleepRhythm {
 
     private final boolean cycles;
     private final long now;
+    private final ResourceLocation shift;
 
     SleepRhythm(boolean cycles, long dayTime) {
+        this(cycles, dayTime, LivingContent.FLEXIBLE);
+    }
+
+    private SleepRhythm(boolean cycles, long dayTime, ResourceLocation shift) {
+        this.shift = shift;
         this.cycles = cycles;
         this.now = Math.floorMod(dayTime, DAY);
     }
 
-    static SleepRhythm of(ServerLevel level) {
+    static SleepRhythm of(ServerLevel level, ResourceLocation shift) {
         return new SleepRhythm(!level.dimensionType().hasFixedTime()
-            && level.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT), level.getDayTime());
+            && level.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT), level.getDayTime(), shift);
+    }
+
+    boolean scheduled() {
+        return cycles && !shift.equals(LivingContent.FLEXIBLE);
+    }
+
+    boolean onDuty() {
+        return !scheduled() || nightAt(0) == shift.equals(LivingContent.NIGHT_SHIFT);
     }
 
     boolean cycles() {
@@ -56,11 +68,19 @@ final class SleepRhythm {
 
     /** The fatigue mark that engages sleep for a resident arriving in bed {@code lead} ticks from now. */
     int holdAt(int lead) {
+        if (scheduled()) {
+            return onDuty() ? Rest.SPENT : NIGHT_HOLD;
+        }
         return !cycles ? STILL_HOLD : nightAt(lead) ? NIGHT_HOLD : DAY_HOLD;
     }
 
-    /** A night's sleep lasts until about dawn; a nap, or a still clock, only sleeps the wear off. */
+    /** Fixed shifts wake at handover. Flexible residents can sleep past dawn to recover. */
     int sleepTicks(int lead, int toSleepOff) {
+        if (scheduled()) {
+            if (onDuty()) { return toSleepOff; }
+            int start = shift.equals(LivingContent.NIGHT_SHIFT) ? DUSK : DAWN;
+            return Math.max(1, Math.floorMod(start - (int) now, DAY) - lead);
+        }
         if (!nightAt(lead)) {
             return toSleepOff;
         }

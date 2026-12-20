@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.vanilla.patrol;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
 import io.github.izakyl.folkways.core.combat.api.LoadoutProvider;
 import io.github.izakyl.folkways.core.combat.api.Loadouts;
@@ -23,6 +24,7 @@ import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.testing.TestWorker;
 import io.github.izakyl.folkways.core.work.api.Ending;
 import io.github.izakyl.folkways.core.work.api.Node;
+import io.github.izakyl.folkways.core.work.api.Urge;
 import io.github.izakyl.folkways.core.work.api.Seating;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
@@ -266,6 +268,26 @@ public final class SentryGameTests {
                 fixture.sentry.getX() < helper.absolutePos(new BlockPos(4, 1, 2)).getX(),
                 "the sentry fires from its post rather than pursuing"))
             .thenSucceed();
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core")
+    public static void aNonCombatantSentryReportsWithoutFiring(GameTestHelper helper) {
+        Fixture fixture = new Fixture(helper);
+        TestStation station = fixture.station();
+        var profiles = EquipmentProfiles.of(fixture.colony);
+        profiles.replace(profiles.assigned(fixture.sentry.id()).orElseThrow().engage(false));
+        Zombie target = fixture.zombie(new BlockPos(11, 1, 2));
+        var urge = fixture.posts.urges(worker(fixture.sentry, List.of()), fixture.colony.view(fixture.level)).getFirst();
+        helper.assertTrue(urge.weight() < Urge.DIRE, "watch duty yields to flight");
+        Node node = fixture.node();
+        fixture.tick(node);
+        helper.assertTrue(SpottedTargets.of(fixture.colony).get(fixture.sentry, target.getUUID()).isPresent(),
+            "a sentry still reports the threat");
+        helper.assertValueEqual(station.shots, 0, "the sentry does not fire the station");
+        helper.assertValueEqual(fixture.sentry.pack().count(Items.ARROW), 32, "no round is consumed");
+        node.released(fixture.level, worker(fixture.sentry, List.of()), Ending.DONE);
+        fixture.close();
+        helper.succeed();
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 240)

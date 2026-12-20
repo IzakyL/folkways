@@ -29,7 +29,7 @@ import io.github.izakyl.folkways.core.front.api.Fronts;
 import io.github.izakyl.folkways.core.front.api.ZoneView;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
-import io.github.izakyl.folkways.vanilla.combat.NearbyThreats;
+import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
@@ -54,7 +54,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
@@ -580,10 +579,10 @@ final class Dining {
         return Direction.getNearest(chair.getX() - table.at.getX(), 0, chair.getZ() - table.at.getZ());
     }
 
-    private static boolean unsafe(Mob body) {
+    private boolean unsafe(Mob body) {
         return !body.isAlive() || body.isOnFire() || body.getLastHurtByMob() != null
             && body.tickCount - body.getLastHurtByMobTimestamp() < 100
-            || NearbyThreats.any(body.level(), body.getBoundingBox().inflate(6), mob -> mob instanceof Enemy);
+            || SpottedTargets.of(colony).nearest(body, 6).isPresent();
     }
 
     void tick(MinecraftServer server) {

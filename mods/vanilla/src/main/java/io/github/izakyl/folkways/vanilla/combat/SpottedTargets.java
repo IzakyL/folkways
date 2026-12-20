@@ -21,7 +21,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
 
@@ -108,18 +107,6 @@ public final class SpottedTargets {
         return distance <= radius * radius && observer.hasLineOfSight(target);
     }
 
-    /** A personal sighting never publishes a target to the colony. */
-    public static Optional<Mob> nearestVisibleThreat(Mob observer, double range, Entity alreadyChecked) {
-        List<Mob> nearby = NearbyThreats.find(observer.level(), observer.getBoundingBox().inflate(range),
-            mob -> mob != alreadyChecked && observer.distanceToSqr(mob) <= range * range && Threats.hostile(mob, observer));
-        if (nearby.isEmpty()) {
-            return Optional.empty();
-        }
-        nearby.sort(Comparator.comparingDouble(observer::distanceToSqr));
-        Vision vision = vision(observer);
-        return nearby.stream().filter(mob -> sees(observer, mob, vision)).findFirst();
-    }
-
     private boolean member(Mob observer) {
         return Bodies.of(observer).flatMap(body -> body.colonyId()).filter(colony.id()::equals).isPresent()
             && colony.claimOf(observer.getUUID()).isPresent();
@@ -180,6 +167,25 @@ public final class SpottedTargets {
     public Optional<Spot> get(Mob defender, UUID target) {
         Spot spot = spots.get(new Key(defender.level().dimension(), target));
         return spot != null && resolve(spot, defender).isPresent() ? Optional.of(spot) : Optional.empty();
+    }
+
+    public static double dangerRange(Mob body) {
+        double weight = body instanceof ResidentEntity person ? person.traitWeight("flee") : 1;
+        return Math.clamp(16 * weight, 0, 32);
+    }
+
+    /** Read the last reported position without scanning the world or refreshing the report. */
+    public Optional<Spot> nearest(Mob resident, double range) {
+        Spot nearest = null;
+        double limit = range * range;
+        for (Spot spot : spots.values()) {
+            double distance = resident.position().distanceToSqr(spot.position());
+            if (distance <= limit && resolve(spot, resident).isPresent()) {
+                nearest = spot;
+                limit = distance;
+            }
+        }
+        return Optional.ofNullable(nearest);
     }
 
     public List<Spot> targets(Mob defender) {

@@ -13,7 +13,15 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 /** Named entries are worn; unnamed roots are personal inventory. Only worn parents own child entries. */
-public record EquipmentProfile(UUID id, String name, List<Entry> entries, boolean riding) {
+public record EquipmentProfile(UUID id, String name, List<Entry> entries, boolean riding, boolean engage, Shift shift) {
+
+    public enum Shift {
+        INHERIT, FLEXIBLE, DAY, NIGHT
+    }
+
+    public EquipmentProfile(UUID id, String name, List<Entry> entries, boolean riding) {
+        this(id, name, entries, riding, true, Shift.INHERIT);
+    }
 
     public EquipmentProfile(UUID id, String name, List<Entry> entries) {
         this(id, name, entries, false);
@@ -96,6 +104,7 @@ public record EquipmentProfile(UUID id, String name, List<Entry> entries, boolea
 
     public EquipmentProfile {
         Objects.requireNonNull(id);
+        Objects.requireNonNull(shift);
         name = Objects.requireNonNull(name).strip();
         entries = List.copyOf(entries);
         if (name.isEmpty() || name.length() > 80 || entries.size() > MAX_ENTRIES
@@ -119,7 +128,7 @@ public record EquipmentProfile(UUID id, String name, List<Entry> entries, boolea
     }
 
     public EquipmentProfile renamed(String newName) {
-        return new EquipmentProfile(id, newName, entries, riding);
+        return new EquipmentProfile(id, newName, entries, riding, engage, shift);
     }
 
     public EquipmentProfile with(List<Entry> newEntries) {
@@ -135,11 +144,19 @@ public record EquipmentProfile(UUID id, String name, List<Entry> entries, boolea
             }
         } while (changed);
         return new EquipmentProfile(id, name, newEntries.stream().filter(entry -> !removed.contains(entry.id()))
-            .toList(), riding);
+            .toList(), riding, engage, shift);
     }
 
     public EquipmentProfile riding(boolean enabled) {
-        return new EquipmentProfile(id, name, entries, enabled);
+        return new EquipmentProfile(id, name, entries, enabled, engage, shift);
+    }
+
+    public EquipmentProfile engage(boolean enabled) {
+        return new EquipmentProfile(id, name, entries, riding, enabled, shift);
+    }
+
+    public EquipmentProfile shift(Shift selected) {
+        return new EquipmentProfile(id, name, entries, riding, engage, selected);
     }
 
     /** One display stack per member item of the goods, carrying the goods' component filter. */

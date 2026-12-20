@@ -8,6 +8,7 @@ import io.github.izakyl.folkways.core.inventory.internal.InventoryObservations;
 import io.github.izakyl.folkways.core.item.api.Containers;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.plan.api.Grown;
+import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
 import io.github.izakyl.folkways.core.testing.Cleanup;
@@ -346,9 +347,11 @@ public final class PatrolGameTests {
             helper.assertTrue(patrol.urges(worker(guard, sword), colony.view(level)).isEmpty(),
                 "a resident who has not stood watch is not on patrol");
 
+            colony.hold(PersonContent.ID, Claimed.Entity.of(guard.mob())).orElseThrow();
+            arm(colony, guard, "Melee", ItemSpec.of(Items.IRON_SWORD));
             patrol.watched(guard.id(), level.getGameTime());
             helper.assertFalse(patrol.urges(worker(guard, ItemStack.EMPTY), colony.view(level)).isEmpty(),
-                "an unprofiled patroller attempts combat without probing inventory");
+                "a patroller attempts combat without probing inventory");
             List<Urge> urges = patrol.urges(worker(guard, sword), colony.view(level));
             helper.assertTrue(
                 urges.size() == 1
@@ -401,6 +404,47 @@ public final class PatrolGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void aSharedReportFollowsTheResidentsCurrentProfile(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        floor(helper, 6, 4);
+        Colony colony = Colonies.mint(level.getServer());
+        Body scout = PersonBody.RESIDENT.get().create(level);
+        Body resident = PersonBody.RESIDENT.get().create(level);
+        Zombie zombie = EntityType.ZOMBIE.create(level);
+        place(helper, resident.mob(), new BlockPos(1, 1, 1));
+        place(helper, scout.mob(), new BlockPos(4, 1, 3));
+        place(helper, zombie, new BlockPos(4, 1, 1));
+        zombie.setGlowingTag(true);
+        try {
+            for (Body body : List.of(scout, resident)) {
+                colony.hold(PersonContent.ID, Claimed.Entity.of(body.mob())).orElseThrow();
+                body.joinColony(colony.id());
+            }
+            resident.pack().insert(new ItemStack(Items.IRON_SWORD));
+            var worker = worker(resident, resident.pack());
+            var patrol = new PatrolPresence(colony);
+            var view = colony.view(level);
+            arm(colony, resident, "Defender", ItemSpec.of(Items.IRON_SWORD));
+            helper.assertTrue(patrol.urges(worker, view).isEmpty(), "ordinary work does not scan for monsters");
+            helper.assertTrue(SpottedTargets.of(colony).report(scout.mob(), zombie), "scout reports a nearby enemy");
+            var attack = patrol.urges(worker, view).getFirst().take().get();
+            helper.assertTrue(attack.readiness(level).isReady(), "an engagement can use a shared report");
+            var profiles = EquipmentProfiles.of(colony);
+            profiles.replace(profiles.assigned(resident.id()).orElseThrow().engage(false));
+            helper.assertFalse(attack.readiness(level).isReady(), "changing reaction cancels the strike");
+            helper.assertTrue(patrol.urges(worker, view).isEmpty(), "the sword cannot override flight");
+            profiles.assign(List.of(resident.id()), Optional.empty());
+            helper.assertTrue(patrol.urges(worker, view).isEmpty(), "unassigned residents do not engage");
+        } finally {
+            scout.mob().discard();
+            resident.mob().discard();
+            zombie.discard();
+            colony.raze();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void anArmedResidentDefendsItselfOffDutyAndYieldsWhenWounded(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         floor(helper, 6, 3);
@@ -416,10 +460,12 @@ public final class PatrolGameTests {
         helper.assertTrue(
             patrol.urges(worker(guard, sword), colony.view(level)).isEmpty(),
             "an off-duty resident does not seek out an unengaged monster");
+        colony.hold(PersonContent.ID, Claimed.Entity.of(guard.mob())).orElseThrow();
+        arm(colony, guard, "Melee", ItemSpec.of(Items.IRON_SWORD));
         guard.mob().hurt(level.damageSources().mobAttack(zombie), 1);
         helper.assertTrue(
             !patrol.urges(worker(guard, ItemStack.EMPTY), colony.view(level)).isEmpty(),
-            "an unprofiled resident attempts defence without probing inventory");
+            "an assigned resident attempts defence without probing inventory");
         guard.pack().insert(sword);
         Worker actual = worker(guard, guard.pack());
         List<Urge> defence = patrol.urges(actual, colony.view(level));
@@ -462,6 +508,8 @@ public final class PatrolGameTests {
         enderman.setNoAi(true);
         try {
             PatrolPresence patrol = new PatrolPresence(colony);
+            colony.hold(PersonContent.ID, Claimed.Entity.of(guard.mob())).orElseThrow();
+            arm(colony, guard, "Melee", ItemSpec.of(Items.IRON_SWORD));
             patrol.watched(guard.id(), level.getGameTime());
             Worker armed = worker(guard, new ItemStack(Items.IRON_SWORD));
             helper.assertTrue(patrol.urges(armed, colony.view(level)).isEmpty(), "neutral enderman is left alone");

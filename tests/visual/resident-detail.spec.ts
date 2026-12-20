@@ -102,7 +102,7 @@ throw new IllegalStateException("resident missing");
     await waitForPresent(server, client, "folkways.resident.mood");
     await frames(client, 10);
     await run.shot(client, "01-mood-and-recent", {
-      subject: "Resident detail: mood and fatigue meters, colored reasons, recent events on the Profile tab",
+      subject: "Resident detail: inherited shift, mood and fatigue meters, colored reasons, recent events on the Profile tab",
       worldState: { uuid }, hard: true,
     });
     await fits(client, run);
@@ -122,6 +122,44 @@ throw new IllegalStateException("resident missing");
       subject: "Housing reason: room grade and improvement advice stay translated in the tooltip",
       worldState: { uuid }, hard: true,
     });
+    const inherited = locale === "zh_cn" ? "跟随装备方案（白班）" : "Profile (Day shift)";
+    const shift = "folkways.resident.shift";
+    await scrollElementIntoView(client, { id: shift });
+    const showsShift = async (label: string) => {
+      const all = await panelElements(client);
+      return all.some(element => element.text === label && (element.id === shift
+        || ancestorsOf(all, element).some(parent => parent.id === shift)));
+    };
+    expect(await showsShift(locale === "zh_cn" ? "跟随默认（自由作息）" : "Colony default (Flexible)")).toBe(true);
+    await server.run(defineTask<{ uuid: string }, boolean>({
+      name: "folkways.resident-detail.assign-day-shift", side: "server",
+      source: javaTask({
+        imports: ["io.github.izakyl.folkways.core.colony.api.Colonies",
+          "io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles",
+          "io.github.izakyl.folkways.core.equipment.api.EquipmentProfile"],
+        body: `
+var profiles = EquipmentProfiles.of(Colonies.all(ctx.server()).getFirst());
+var day = profiles.create("Day").shift(EquipmentProfile.Shift.DAY);
+profiles.replace(day);
+profiles.assign(List.of(UUID.fromString(Args.of(ctx).string("uuid"))), Optional.of(day.id()));
+return true;`,
+      }),
+    }), { uuid });
+    await expect.poll(async () => {
+      await tick.sprint(server, 3);
+      await frames(client, 3);
+      return showsShift(inherited);
+    }).toBe(true);
+    for (const [choice, label] of [["night_shift", locale === "zh_cn" ? "夜班" : "Night shift"], ["inherit", inherited]] as const) {
+      await clickElement(client, { id: shift });
+      await clickElement(client, { id: `folkways.choice.option.folkways_vanilla.${choice}` }, { scrollIntoView: true });
+      await clickElement(client, { id: "folkways.choice.confirm" });
+      await expect.poll(async () => {
+        await tick.sprint(server, 3);
+        await frames(client, 3);
+        return showsShift(label);
+      }, { message: `server confirmed ${choice} in resident detail` }).toBe(true);
+    }
     await input.move(client, { x: 0, y: 0 });
     await clickElement(client, { id: "folkways.resident.detail.skills" });
     await scrollElementIntoView(client, { id: "folkways.resident.vocations" });

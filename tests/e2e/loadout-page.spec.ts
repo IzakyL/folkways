@@ -14,7 +14,10 @@ import { openEditor } from "../shared/ui/colony-pages";
 const KEY = "folkways.equipment.";
 const EDITOR = "folkways_core.equipment";
 const PROFILE = "Archers of the northern river watch";
-const READ = defineTask<void, { profiles: string[]; assignments: string[]; target: number; threshold: number; spectralFirst: boolean; chestplate: boolean }>({
+const READ = defineTask<void, {
+  profiles: string[]; assignments: string[]; target: number; threshold: number;
+  spectralFirst: boolean; chestplate: boolean; engage: boolean; shift: string;
+}>({
   name: "folkways.loadout-ux.read", side: "server",
   source: javaTask({ imports: [
     "io.github.izakyl.folkways.core.colony.api.Colonies",
@@ -24,7 +27,8 @@ const READ = defineTask<void, { profiles: string[]; assignments: string[]; targe
     "net.minecraft.world.item.Items",
   ], body: `
 var colony = Colonies.all(ctx.server()).getFirst(); var profiles = EquipmentProfiles.of(colony);
-var entries = profiles.all().stream().findFirst().map(p -> p.entries()).orElse(List.of());
+var first = profiles.all().stream().findFirst();
+var entries = first.map(p -> p.entries()).orElse(List.of());
 var supply = entries.stream().filter(e -> !e.slotted() && !e.weapon()).findFirst();
 boolean spectralFirst = !entries.isEmpty() && Goods.matches(new ItemStack(Items.SPECTRAL_ARROW), entries.getFirst().items());
 boolean chestplate = entries.stream().anyMatch(e -> e.slotted()
@@ -33,6 +37,8 @@ return Map.of("profiles", profiles.all().stream().map(p -> p.id().toString()).to
  "assignments", colony.residents().stream()
   .map(r -> profiles.assigned(r.id()).map(p -> p.name()).orElse("NONE")).toList(),
  "target", supply.map(e -> e.target()).orElse(0), "threshold", supply.map(e -> e.threshold()).orElse(0),
+ "engage", first.map(p -> p.engage()).orElse(false),
+ "shift", first.map(p -> p.shift().name()).orElse(""),
  "spectralFirst", spectralFirst, "chestplate", chestplate);
 ` }),
 });
@@ -89,6 +95,13 @@ test("equipment profile panes and immediate assignment work in Chinese and Engli
     await typeCell(server, client, KEY + "name", PROFILE);
     await clickElement(client, { id: KEY + "rename" });
     await expect.poll(async () => element(await panelElements(client), KEY + "profile.0").text).toBe(PROFILE);
+    expect(element(await panelElements(client), KEY + "shift").text).toBe("跟随殖民地");
+    await clickElement(client, { id: KEY + "reaction.flee" });
+    await expect.poll(async () => (await server.run(READ)).engage).toBe(false);
+    await clickElement(client, { id: KEY + "shift" });
+    await clickElement(client, { id: "folkways.choice.option.NIGHT" }, { scrollIntoView: true });
+    await clickElement(client, { id: "folkways.choice.confirm" });
+    await expect.poll(async () => element(await panelElements(client), KEY + "shift").text).toBe("夜班");
     await expect.poll(async () => element(await panelElements(client), KEY + "add").text).toBe("+ 添加");
     await clickElement(client, { id: KEY + "add" });
     await pickItem(client, "minecraft:bow");
@@ -112,6 +125,7 @@ test("equipment profile panes and immediate assignment work in Chinese and Engli
     await clickElement(client, { id: KEY + "slot.folkways_core.chest" });
     await pickItem(client, "minecraft:iron_chestplate");
     await expect.poll(async () => (await server.run(READ)).chestplate).toBe(true);
+    expect(await server.run(READ)).toMatchObject({ engage: false, shift: "NIGHT" });
     const wide = await panelElements(client);
     const left = element(wide, KEY + "profiles"), right = element(wide, KEY + "details");
     expect(left.x + left.width).toBeLessThanOrEqual(right.x);
@@ -134,6 +148,8 @@ test("equipment profile panes and immediate assignment work in Chinese and Engli
     await openEditor(client, EDITOR);
     await clickElement(client, { id: KEY + "profile.0" });
     await expect.poll(async () => element(await panelElements(client), KEY + "add").text).toBe("+ Add");
+    await expect.poll(async () => element(await panelElements(client), KEY + "shift").text).toBe("Night shift");
+    expect(element(await panelElements(client), KEY + "reaction.flee").classes).toContain("folkways_chosen");
     // The equipment editor stacks below 340 GUI units.
     await resizeWindow(client, 320, 720);
     await expect.poll(async () => {

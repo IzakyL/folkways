@@ -7,6 +7,8 @@ import io.github.izakyl.folkways.core.combat.api.Supplies;
 import io.github.izakyl.folkways.core.effect.Modifier;
 import io.github.izakyl.folkways.core.effect.Stat;
 import io.github.izakyl.folkways.core.effect.perk.Perk;
+import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
+import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.facility.api.Posts;
 import io.github.izakyl.folkways.core.front.api.Category;
@@ -15,7 +17,6 @@ import io.github.izakyl.folkways.core.front.api.Delegation;
 import io.github.izakyl.folkways.core.front.api.Enrollment;
 import io.github.izakyl.folkways.core.front.api.HoldingKind;
 import io.github.izakyl.folkways.core.front.api.Registering;
-import io.github.izakyl.folkways.core.front.api.Schema;
 import io.github.izakyl.folkways.core.front.api.Shape;
 import io.github.izakyl.folkways.core.vocation.api.Vocation;
 import io.github.izakyl.folkways.core.vocation.api.VocationGroup;
@@ -29,6 +30,7 @@ import io.github.izakyl.folkways.vanilla.combat.weapon.PatrolSupplyReadout;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.common.Tags;
 
@@ -152,17 +154,11 @@ public final class PatrolContent {
             new Shape.Path(FolkwaysVanillaConfig.maxPatrolPoints()),
             ResourceLocation.withDefaultNamespace("iron_sword")).in(Category.DEFENSE),
             new Delegation(SentryPosts.ZONE, new Shape.Volume(FolkwaysVanillaConfig.maxSentryCells()),
-                ResourceLocation.withDefaultNamespace("bow")).in(Category.DEFENSE)),
-            new Schema(
-            List.of(
-            new Schema.Setting.Choice(
-            "no_profile",
-            "folkways.loadouts.no_profile",
-            ResourceLocation.withDefaultNamespace("shield"),
-            List.of(
-            ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "flee"),
-            ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "engage")),
-            ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "flee"))))));
+                ResourceLocation.withDefaultNamespace("bow")).in(Category.DEFENSE))));
+    }
+
+    public static boolean defender(Colony colony, UUID resident) {
+        return EquipmentProfiles.of(colony).assigned(resident).map(EquipmentProfile::engage).orElse(false);
     }
 
     static Vocation trade() {

@@ -4,14 +4,18 @@ import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.testing.TestWorker;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
+import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import io.github.izakyl.folkways.vanilla.wares.WaresContent;
+import java.util.List;
+import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -36,51 +40,62 @@ public final class FearEscapeGameTests {
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core")
-    public static void aVisibleEnemyTriggersFlightBeforeItAttacks(GameTestHelper helper) {
+    public static void onlyAColonyReportTriggersFlightBeforeAnAttack(GameTestHelper helper) {
         floor(helper);
         var level = helper.getLevel();
         var colony = Colonies.mint(level.getServer());
         var body = PersonBody.RESIDENT.get().create(level);
+        var scout = PersonBody.RESIDENT.get().create(level);
         var zombie = EntityType.ZOMBIE.create(level);
-        var neutral = EntityType.ENDERMAN.create(level);
-        place(helper, body, new BlockPos(10, 1, 10));
+        settle(helper, colony, body, new BlockPos(10, 1, 10));
+        settle(helper, colony, scout, new BlockPos(14, 1, 13));
         place(helper, zombie, new BlockPos(14, 1, 10));
-        place(helper, neutral, new BlockPos(8, 1, 10));
-        helper.setBlock(new BlockPos(12, 1, 10), Blocks.STONE);
-        helper.setBlock(new BlockPos(12, 2, 10), Blocks.STONE);
+        zombie.setGlowingTag(true);
         body.getRandom().setSeed(42L);
         var fear = new FearPresence();
         var worker = TestWorker.of(body);
         var view = colony.view(level);
+        var spots = SpottedTargets.of(colony);
+        var sentry = TestWorker.of(scout);
         Cleanup.on(helper, () -> {
             body.discard();
+            scout.discard();
             zombie.discard();
-            neutral.discard();
             colony.raze();
         });
         long start = level.getGameTime();
         helper.onEachTick(() -> {
             long elapsed = level.getGameTime() - start;
             if (elapsed == 11) {
-                helper.setBlock(new BlockPos(12, 1, 10), Blocks.AIR);
-                helper.setBlock(new BlockPos(12, 2, 10), Blocks.AIR);
+                helper.assertTrue(SpottedTargets.sees(body, zombie), "the worker had an unobstructed view");
+                helper.assertTrue(spots.targets(body).isEmpty(), "the worker did not publish a personal sighting");
+                helper.setBlock(new BlockPos(12, 1, 10), Blocks.STONE);
+                helper.setBlock(new BlockPos(12, 2, 10), Blocks.STONE);
+                helper.assertFalse(SpottedTargets.sees(body, zombie), "the wall now blocks the worker's view");
+                var profiles = EquipmentProfiles.of(colony);
+                profiles.assign(List.of(scout.id()), Optional.of(profiles.create("Scout").id()));
+                helper.assertTrue(spots.report(scout, zombie), "a scout on the other side reports the zombie");
+                helper.assertTrue(spots.nearest(body, 3).isEmpty(), "a report outside the requested radius is ignored");
+            }
+            if (elapsed >= 11) {
+                helper.assertTrue(fear.urges(colony, sentry, view).isEmpty(), "the scout stands ground after reporting");
             }
             var urges = fear.urges(colony, worker, view);
             if (elapsed <= 10) {
-                helper.assertTrue(urges.isEmpty(), "a neutral enderman and a hidden zombie do not cause flight");
+                helper.assertTrue(urges.isEmpty(), "an unreported visible zombie does not cause flight");
             } else if (elapsed == 20) {
                 helper.assertTrue(zombie.getTarget() == null && body.getLastDamageSource() == null,
                     "the zombie has neither targeted nor hurt the resident");
-                helper.assertFalse(urges.isEmpty(), "the resident saw the zombie within one scan interval");
+                helper.assertFalse(urges.isEmpty(), "the worker reacts to the scout's report through the wall");
                 var to = urges.getFirst().take().get().spec().site().cell();
-                helper.assertTrue(to.getX() < body.blockPosition().getX(), "the resident flees the visible zombie");
+                helper.assertTrue(to.getX() < body.blockPosition().getX(), "the worker flees the reported position");
                 helper.succeed();
             }
         });
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core")
-    public static void aWallHidesThePursuerUntilTheNextObservation(GameTestHelper helper) {
+    public static void aDirectAttackNeedsNoReportOrSightCheck(GameTestHelper helper) {
         floor(helper);
         var level = helper.getLevel();
         var colony = Colonies.mint(level.getServer());
@@ -92,33 +107,17 @@ public final class FearEscapeGameTests {
         helper.setBlock(new BlockPos(12, 2, 10), Blocks.STONE);
         zombie.setTarget(body);
         body.hurt(level.damageSources().mobAttack(zombie), 1);
-        var fear = new FearPresence();
-        var worker = TestWorker.of(body);
+        body.getRandom().setSeed(42L);
         try {
-            helper.assertTrue(fear.urges(colony, worker, colony.view(level)).isEmpty(),
-                "the wall hides the resident's attacker");
-            helper.setBlock(new BlockPos(12, 1, 10), Blocks.AIR);
-            helper.setBlock(new BlockPos(12, 2, 10), Blocks.AIR);
-            helper.assertTrue(fear.urges(colony, worker, colony.view(level)).isEmpty(),
-                "clearing the view does not trigger another sight check in the same tick");
-        } catch (RuntimeException failure) {
+            helper.assertFalse(body.hasLineOfSight(zombie), "the wall hides the attacker");
+            var urges = new FearPresence().urges(colony, TestWorker.of(body), colony.view(level));
+            helper.assertFalse(urges.isEmpty(), "direct damage still triggers immediate flight");
+        } finally {
             body.discard();
             zombie.discard();
             colony.raze();
-            throw failure;
         }
-        helper.runAfterDelay(10, () -> {
-            try {
-                body.getRandom().setSeed(42L);
-                helper.assertFalse(fear.urges(colony, worker, colony.view(level)).isEmpty(),
-                    "the same attacker triggers flight once visible");
-                helper.succeed();
-            } finally {
-                body.discard();
-                zombie.discard();
-                colony.raze();
-            }
-        });
+        helper.succeed();
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core")
@@ -150,7 +149,7 @@ public final class FearEscapeGameTests {
                 settle(helper, colony, second, new BlockPos(6, 1, 10 + 6 * side));
                 body.getRandom().setSeed(42L);
                 var urges = new FearPresence().urges(colony, TestWorker.of(body), colony.view(level));
-                helper.assertFalse(urges.isEmpty(), "the visible zombie triggers flight");
+                helper.assertFalse(urges.isEmpty(), "the zombie attack triggers flight");
                 BlockPos to = urges.getFirst().take().get().spec().site().cell();
                 Vec3 destination = Vec3.atBottomCenterOf(to);
                 Vec3 towardSupport = Vec3.atBottomCenterOf(helper.absolutePos(new BlockPos(10, 1, store.getZ())))

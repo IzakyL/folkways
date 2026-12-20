@@ -161,6 +161,14 @@ final class EquipmentDesk {
                         CompoundTag request) {
         switch (request.getString("action")) {
             case "riding" -> profiles.replace(profile.riding(request.getBoolean("riding")));
+            case "engage" -> {
+                byte value = request.getByte("engage");
+                if (!request.contains("engage", Tag.TAG_BYTE) || value < 0 || value > 1) {
+                    throw new IllegalArgumentException("invalid combat response");
+                }
+                profiles.replace(profile.engage(request.getBoolean("engage")));
+            }
+            case "shift" -> profiles.replace(profile.shift(EquipmentProfile.Shift.valueOf(request.getString("shift"))));
             case "rename" -> profiles.replace(profile.renamed(request.getString("name")));
             case "duplicate" -> selected = profiles.duplicate(profile.id()).id();
             case "delete" -> {
@@ -315,6 +323,8 @@ final class EquipmentDesk {
         tag.putLong("revision", profiles.revision(profile.id()));
         tag.putString("name", profile.name());
         tag.putBoolean("riding", profile.riding());
+        tag.putBoolean("engage", profile.engage());
+        tag.putString("shift", profile.shift().name());
         long now = server.serverLevel().getGameTime();
         if (preview == null || !profile.id().equals(previewProfile)
             || profiles.revision(profile.id()) != previewRevision

@@ -12,6 +12,7 @@ import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
 import dev.vfyjxf.taffy.style.FlexWrap;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
 import io.github.izakyl.folkways.core.equipment.api.GearGroup;
 import io.github.izakyl.folkways.core.equipment.api.GearSlot;
 import io.github.izakyl.folkways.core.equipment.api.GearSlots;
@@ -23,6 +24,7 @@ import io.github.izakyl.folkways.core.front.api.ui.Pages;
 import io.github.izakyl.folkways.core.front.api.ui.Pane;
 import io.github.izakyl.folkways.core.front.api.ui.Picker;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
+import io.github.izakyl.folkways.core.front.api.ui.Segments;
 import io.github.izakyl.folkways.core.front.api.ui.SignLine;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.front.api.ui.Windows;
@@ -35,6 +37,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -81,7 +84,8 @@ public final class EquipmentPage implements Draw {
     private ResourceLocation accessoryGroup;
     private UIElement profileList, details, empty, figureRow, chips, accessories, accessoryChoice;
     private UIElement editorBody, boardHost, wornTrees;
-    private Button riding;
+    private Button riding, shift;
+    private Segments reaction;
     private String gearSchema = "";
     private Button createButton;
     private TextField name;
@@ -251,7 +255,41 @@ public final class EquipmentPage implements Draw {
             danger(button("delete", () -> send(request("delete")))),
             button("assign_residents", () -> assignments.open()));
         actions.layout(layout -> layout.flexWrap(FlexWrap.WRAP).gapAll(GAP));
-        return Rows.page().addChildren(line, actions);
+        return Rows.page().addChildren(line, actions, orders());
+    }
+
+    private UIElement orders() {
+        reaction = new Segments(KEY + "reaction", List.of(
+            new Picker.Row("engage", text("engage"), ItemStack.EMPTY),
+            new Picker.Row("flee", text("flee"), ItemStack.EMPTY)), null, choice -> {
+                CompoundTag request = request("engage");
+                request.putBoolean("engage", choice.equals("engage"));
+                send(request);
+            });
+        shift = button("shift", this::chooseShift);
+        UIElement response = Rows.strip().addChildren(Rows.value(text("reaction")), reaction);
+        response.layout(layout -> layout.widthAuto().flexShrink(0));
+        UIElement schedule = Rows.strip().addChildren(Rows.value(text("shift")), shift);
+        schedule.layout(layout -> layout.widthAuto().flexShrink(0));
+        UIElement orders = Rows.strip().addChildren(response, schedule);
+        orders.layout(layout -> layout.flexWrap(FlexWrap.WRAP).gapAll(GAP));
+        return orders;
+    }
+
+    private static Component shiftName(String shift) {
+        return text("shift." + shift.toLowerCase(Locale.ROOT));
+    }
+
+    private void chooseShift() {
+        CompoundTag request = request("shift");
+        List<Picker.Row> options = new ArrayList<>();
+        for (EquipmentProfile.Shift option : EquipmentProfile.Shift.values()) {
+            options.add(new Picker.Row(option.name(), shiftName(option.name()), ItemStack.EMPTY));
+        }
+        Picker.open(shift, text("shift"), options, shown.getString("shift"), choice -> {
+            request.putString("shift", choice);
+            send(request);
+        });
     }
 
     private static Button danger(Button button) {
@@ -943,6 +981,10 @@ public final class EquipmentPage implements Draw {
         riding.setText(text("riding").copy().append(shown.getBoolean("riding") ? " ☑" : " ☐"));
         ridingRows.forEach(row -> row.setDisplay(shown.getBoolean("riding")));
         boolean chosen = tag.hasUUID("profile");
+        if (chosen) {
+            reaction.mark(tag.getBoolean("engage") ? "engage" : "flee");
+            shift.setText(shiftName(tag.getString("shift")));
+        }
         if (chosen && (!previous.hasUUID("profile") || !tag.getUUID("profile").equals(previous.getUUID("profile"))
             || !tag.getString("name").equals(previous.getString("name")))) {
             name.setText(tag.getString("name"));

@@ -138,12 +138,17 @@ final class SentryWatch implements Post.Station {
             stopWeapon();
             return;
         }
-        assignTarget(level, worker, spots);
+        boolean defending = PatrolContent.defender(colony, resident);
+        if (defending) {
+            assignTarget(level, worker, spots);
+        } else {
+            fireControl.remove(fireUnit);
+        }
         for (Mob foe : seen) {
             double reach = station == null ? ResidentWeapons.rangedRange(worker, foe) : station.station().range();
             boolean withinRange = station == null ? worker.body().distanceToSqr(foe) <= reach * reach
                 : station.station().reaches(level, foe.position());
-            if (!withinRange || worker.body().distanceToSqr(foe) <= 4.5 * 4.5) {
+            if (!defending || !withinRange || worker.body().distanceToSqr(foe) <= 4.5 * 4.5) {
                 colony.service(PatrolContent.ID, PatrolPresence.class)
                     .ifPresent(patrol -> patrol.call(worker.body(), foe));
             }
@@ -157,7 +162,7 @@ final class SentryWatch implements Post.Station {
         }
         status = "fighting";
         if (station != null) {
-            status = switch (station.fire(spots, firingSpot, () -> ready(level) && present(level, post, worker.body()))) {
+            status = switch (station.fire(spots, firingSpot, () -> mayFire(level, worker))) {
                 case FIRED, COOLDOWN -> "fighting";
                 case NO_AMMO -> "no_ammo";
                 case BLOCKED -> "blocked";
@@ -182,7 +187,7 @@ final class SentryWatch implements Post.Station {
             weaponTarget = shotTarget.getUUID();
             weaponSpot = observation;
             if (!weapon.spottedTarget(shotTarget, observation.position(),
-                () -> ready(level) && present(level, post, worker.body())
+                () -> mayFire(level, worker)
                     && (!indirect && SpottedTargets.sees(worker.body(), shotTarget)
                     || spots.resolve(observation, worker.body()).isPresent()))) {
                 stopWeapon();
@@ -201,6 +206,10 @@ final class SentryWatch implements Post.Station {
         } else {
             weapon.tick();
         }
+    }
+
+    private boolean mayFire(ServerLevel level, Worker worker) {
+        return PatrolContent.defender(colony, resident) && ready(level) && present(level, post, worker.body());
     }
 
     private void assignTarget(ServerLevel level, Worker worker, SpottedTargets spots) {

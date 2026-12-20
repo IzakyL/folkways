@@ -155,8 +155,9 @@ a blocked route has **Retry route**. Valid incumbents stay, and vacant weapon st
 before zones and routes. Residents collect their assigned equipment from registered storage.
 The resident card shows their equipment.
 
-On the **Patrol** card under **Settings** → **Industries**, residents without a profile flee by default. The
-alternative lets them engage with carried equipment and never fetches gear.
+Ordinary residents use the colony’s threat reports and can react immediately to a direct attack.
+Set **Threat response** to **Engage** or **Flee** on each equipment profile. Profiles default to engaging,
+and unassigned residents flee. An explicit guard order takes precedence.
 Assigned residents choose ranged weapons at range and melee up close or without
 ammo. The RTS combat page displays these assignments.
 Combat gear is independent of production tool lists. Offhand equipment remains
@@ -185,6 +186,13 @@ the operator claim and retries after the route is cleared.
 Residents carry three days of food by default and restock when their pack falls
 below one working day. A day's ration is measured in nutrition rather than item
 count, so different foods need different amounts.
+
+Choose a **Default shift** under **Settings** → **Industries** → **Food and daily needs**. In each equipment profile,
+set **Shift** to **Follow colony**, **Flexible**, **Day shift** or **Night shift**. A shift set in a resident’s
+details takes priority. Clearing it restores the profile shift, falling back to the colony default.
+Flexible keeps the usual fatigue and sleep rules. Day shifts run from dawn to dusk and night shifts from dusk to dawn.
+Off duty, residents leave work and sleep if tired and housed. Make both shifts eligible for the same patrol route
+to let them take turns. When the daylight cycle stops, both shifts can work and rest according to fatigue.
 
 The **Food and daily needs** card under **Settings** → **Industries** has a **Food list mode** switch between whitelist and blacklist. **Pocket rations** opens the item picker, with item, tag and query rules. Switching modes keeps the same rules: a whitelist allows only matching food, and a blacklist refuses matching food. An empty whitelist allows nothing; an empty blacklist allows all safe, nourishing food. These rules govern eating from packs, ration deliveries, pack reserves and new settlers' food requirements. Dining-area meals use the area's own **Table food** selection instead. Having no usable food does not waive the food requirement.
 

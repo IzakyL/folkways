@@ -59,6 +59,10 @@ final class Watermark {
         return rising ? value >= urgentAt : value <= urgentAt;
     }
 
+    void forget(UUID resident) {
+        engaged.remove(resident);
+    }
+
     void forget() {
         engaged.clear();
     }

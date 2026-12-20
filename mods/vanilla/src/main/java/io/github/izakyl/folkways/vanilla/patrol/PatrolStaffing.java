@@ -12,6 +12,7 @@ import io.github.izakyl.folkways.core.combat.api.DefenseControl;
 import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfile;
 import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfiles;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
+import io.github.izakyl.folkways.vanilla.person.living.LivingContent;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -233,7 +234,8 @@ public final class PatrolStaffing {
     private boolean eligible(Body body) {
         return body.mob().isAlive() && !body.mob().isRemoved()
             && colony.residents().stream().anyMatch(resident -> resident.id().equals(body.id()))
-            && body.licences().of(PatrolContent.trade()).isPresent();
+            && body.licences().of(PatrolContent.trade()).isPresent()
+            && LivingContent.onDuty(colony, (ServerLevel) body.mob().level(), body.id());
     }
 
     private String status(MinecraftServer server, UUID target, int index, UUID resident) {

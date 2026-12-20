@@ -83,6 +83,8 @@ public final class EquipmentLedgerGameTests {
             CompoundTag profile = new CompoundTag();
             profile.putUUID("id", UUID.randomUUID());
             profile.putString("name", "Unavailable rifle");
+            profile.putBoolean("engage", true);
+            profile.putString("shift", "INHERIT");
             profile.put("entries", entries);
             ListTag profiles = new ListTag();
             profiles.add(profile);
@@ -94,7 +96,7 @@ public final class EquipmentLedgerGameTests {
             EquipmentProfile loaded = ledger.all().getFirst();
             helper.assertFalse(loaded.entries().getFirst().available(),
                 "a missing component codec creates an unavailable entry");
-            ledger.replace(loaded.renamed("Renamed"));
+            ledger.replace(loaded.engage(false).shift(EquipmentProfile.Shift.DAY).renamed("Renamed"));
             ledger.duplicate(loaded.id());
             var rows = colony.kept(EquipmentProfiles.ID).getList("profiles", Tag.TAG_COMPOUND);
             helper.assertValueEqual(rows.size(), 2, "duplicate keeps an independent profile");
@@ -103,8 +105,10 @@ public final class EquipmentLedgerGameTests {
                     rows.getCompound(n).getList("entries", Tag.TAG_COMPOUND).getCompound(0).getCompound("items"),
                     item, "unknown item and component data survive each save unchanged");
             }
-            helper.assertValueEqual(new ProfileLedger(colony).all().size(), 2,
-                "unavailable component entries load again safely");
+            var reloaded = new ProfileLedger(colony).all();
+            helper.assertValueEqual(reloaded.size(), 2, "unavailable component entries load again safely");
+            helper.assertTrue(reloaded.stream().allMatch(copy -> !copy.engage()
+                && copy.shift() == EquipmentProfile.Shift.DAY), "both profiles retain flight and the day shift");
         } finally {
             colony.raze();
         }

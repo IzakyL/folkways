@@ -195,7 +195,8 @@ final class PatrolTeams {
     private boolean pursuing(Team team, List<Body> bodies, long now) {
         Pursuit pursuit = team.pursuit;
         Mob target = pursuit.target;
-        List<Mob> defenders = bodies.stream().filter(body -> team(body.id()).orElse(null) == team)
+        List<Mob> defenders = bodies.stream().filter(body -> PatrolContent.defender(colony, body.id()))
+            .filter(body -> team(body.id()).orElse(null) == team)
             .map(Body::mob).filter(body -> body.level() == target.level() && Threats.hostile(target, body))
             .toList();
         if (defenders.isEmpty()) {
@@ -271,7 +272,8 @@ final class PatrolTeams {
             if (bodies.isEmpty() || team.foe != null || team.motion == null
                 || PatrolStaffing.of(colony).positions(route).stream()
                     .anyMatch(position -> position.status().equals("controlled"))
-                || bodies.stream().anyMatch(body -> !availableMember.test(body.id())
+                || bodies.stream().anyMatch(body -> !PatrolContent.defender(colony, body.id())
+                    || !availableMember.test(body.id())
                     || body.mob().level() != sentry.level()
                     || body.mob().getHealth() <= body.mob().getMaxHealth() * .35
                     || body.mob().distanceToSqr(sentry) > radius * radius)) {
@@ -312,7 +314,8 @@ final class PatrolTeams {
             return false;
         }
         DefenseControl control = DefenseControl.of(colony);
-        return response.members().stream().allMatch(member -> !control.reserved(member)
+        return response.members().stream().allMatch(member -> PatrolContent.defender(colony, member)
+            && !control.reserved(member)
             && !control.failedWaiting(member) && control.current(member).isEmpty()
             && PatrolStaffing.of(colony).targetOf(member).map(teams::get).orElse(null) == team)
             && response.members().stream().anyMatch(member -> {
@@ -332,7 +335,8 @@ final class PatrolTeams {
             return () -> true;
         }
         Response response = team.response;
-        return () -> team(worker.resident().id()).orElse(null) == team
+        return () -> PatrolContent.defender(colony, worker.resident().id())
+            && team(worker.resident().id()).orElse(null) == team
             && (response == null ? team.response == null
                 && (insideLeash(team, worker, target)
                     || team.pursuit != null && team.pursuit.target == target

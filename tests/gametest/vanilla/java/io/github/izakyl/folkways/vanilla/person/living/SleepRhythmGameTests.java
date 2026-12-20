@@ -6,6 +6,9 @@ import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.internal.ColonyData;
+import io.github.izakyl.folkways.core.front.api.Fronts;
+import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
+import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
 import io.github.izakyl.folkways.core.inventory.internal.InventoryObservations;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.runtime.ColonyLabor;
@@ -52,6 +55,60 @@ public final class SleepRhythmGameTests {
 
     // Far enough that the walk home starts before dusk, near enough that the lead stays under its cap.
     private static final int FAR = 150;
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void shiftsFollowTheColonyUnlessOverridden(GameTestHelper helper) {
+        clocked(helper, true, () -> {
+            ServerLevel level = helper.getLevel();
+            level.setDayTime(6000);
+            Fixture fixture = new Fixture(helper, 300, 0);
+            try {
+                UUID id = fixture.body.id();
+                var front = (ColonyFront) Fronts.of(fixture.colony);
+                var view = fixture.colony.view(level);
+                var living = fixture.living;
+                helper.assertTrue(living.onDuty(level, id), "flexible by default");
+                front.setSetting(LivingContent.ID, LivingContent.SHIFT.key(),
+                    new ColonySettings.Value.Choice(LivingContent.NIGHT_SHIFT));
+                helper.assertTrue(living.urges(TestWorker.of(fixture.body), view).stream().anyMatch(Urge::reservation),
+                    "the night shift is excluded from daytime labour");
+                helper.assertValueEqual(ticks(fixture.sleep().orElseThrow()), SleepRhythm.DUSK - 6000,
+                    "the night shift sleeps until dusk");
+                level.setDayTime(SleepRhythm.DUSK);
+                helper.assertTrue(fixture.sleep().isEmpty() && living.onDuty(level, id), "handover wakes the night shift");
+                living.setShift(id, Optional.of(LivingContent.DAY_SHIFT));
+                helper.assertTrue(fixture.sleep().isPresent(), "personal day shift rests at dusk");
+                var reloaded = new LivingPresence(fixture.colony);
+                helper.assertFalse(reloaded.onDuty(level, id), "a personal shift survives reload");
+                helper.assertValueEqual(reloaded.reading(id, view).getString("shift"), LivingContent.DAY_SHIFT.toString(),
+                    "detail shows the override");
+                reloaded.setShift(id, Optional.empty());
+                helper.assertTrue(new LivingPresence(fixture.colony).onDuty(level, id), "clearing restores inheritance");
+                front.setSetting(LivingContent.ID, LivingContent.SHIFT.key(),
+                    new ColonySettings.Value.Choice(LivingContent.DAY_SHIFT));
+                helper.assertFalse(reloaded.onDuty(level, id), "later changes reach inheriting residents");
+            } finally {
+                fixture.close();
+            }
+        });
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void aStoppedClockCannotLockOutAShift(GameTestHelper helper) {
+        clocked(helper, false, () -> {
+            Fixture fixture = new Fixture(helper, Rest.SLEEPY, 0);
+            try {
+                helper.getLevel().setDayTime(6000);
+                fixture.living.setShift(fixture.body.id(), Optional.of(LivingContent.NIGHT_SHIFT));
+                helper.assertTrue(fixture.living.onDuty(helper.getLevel(), fixture.body.id()), "no permanent time off");
+                helper.assertTrue(fixture.sleep().isPresent(), "fatigue still triggers sleep");
+            } finally {
+                fixture.close();
+            }
+        });
+        helper.succeed();
+    }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void theClockGatesBedtimeAndBoundsTheNight(GameTestHelper helper) {

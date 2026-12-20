@@ -18,8 +18,6 @@ import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.front.api.CoreSettings;
-import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
-import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyScopes;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
@@ -427,7 +425,7 @@ public final class LoadoutProfileGameTests {
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core")
-    public static void noProfileDefaultsToFleeAndAtHandEngagementNeverFetches(GameTestHelper helper) {
+    public static void unassignedResidentsFleeAndNeverFetchWeapons(GameTestHelper helper) {
         Scene scene = new Scene(helper, 1);
         ResidentEntity body = scene.body();
         body.pack().insert(new ItemStack(Items.IRON_SWORD));
@@ -435,23 +433,11 @@ public final class LoadoutProfileGameTests {
         helper.assertTrue(
             !ResidentWeapons.armed(worker) && ResidentWeapons.open(worker).isEmpty(),
             "default no-profile policy leaves combat to fear despite carried weapon");
-        helper.assertTrue(
-            ColonyFront.of(scene.colony)
-            .setSetting(
-            PatrolContent.ID,
-            "no_profile",
-            new ColonySettings.Value.Choice(
-            ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "engage"))),
-            "colony can choose at-hand engagement");
-        helper.assertTrue(ResidentWeapons.armed(worker), "at-hand policy recognizes existing equipment");
-        WeaponAttack attack = ResidentWeapons.open(worker).orElseThrow();
-        attack.stop();
-        body.holsterWeapon();
         scene.store(12).setItem(0, new ItemStack(Items.BOW));
         scene.supplies.resupply(worker, Optional.empty(), Long.MIN_VALUE, Long.MIN_VALUE);
         helper.assertTrue(
             scene.supplies.goals(scene.colony.view(helper.getLevel())).isEmpty(),
-            "at-hand engagement never requests gear");
+            "unassigned residents never request gear");
         helper.assertTrue(
             scene.supplies.keeps(body).isEmpty(), "no profile creates no stock target or retention allowance");
         helper.succeed();

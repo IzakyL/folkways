@@ -129,6 +129,43 @@ public final class EquipmentPageGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void shiftAndReactionBelongToTheEditedProfile(GameTestHelper helper) {
+        var colony = Colonies.mint(helper.getLevel().getServer());
+        var player = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "profile_shifts"));
+        Charters.keep(colony, Charter.founded("Shifts", player.getUUID()));
+        player.setData(FolkwaysPlayerAttachments.CURRENT_COLONY, Optional.of(colony.id()));
+        var page = new EquipmentPage(colony.id());
+        try {
+            var profiles = EquipmentProfiles.of(colony);
+            var first = profiles.create("Scouts");
+            var second = profiles.create("Guards");
+            helper.assertTrue(page.apply(player, request("select", profiles, first)), "select the scouts");
+            CompoundTag shift = request("shift", profiles, first);
+            shift.putString("shift", "NIGHT");
+            CompoundTag reaction = request("engage", profiles, first);
+            helper.assertFalse(page.apply(player, reaction), "a missing response cannot switch to flight");
+            reaction.putBoolean("engage", false);
+            helper.assertTrue(page.apply(player, reaction), "the scouts flee");
+            helper.assertFalse(page.apply(player, shift), "a stale shift change is rejected");
+            shift = request("shift", profiles, first);
+            shift.putString("shift", "UNKNOWN");
+            helper.assertFalse(page.apply(player, shift), "a forged shift is rejected");
+            shift.putString("shift", "NIGHT");
+            helper.assertTrue(page.apply(player, shift), "the scouts take the night shift");
+            var shown = (CompoundTag) page.reading(player);
+            helper.assertFalse(shown.getBoolean("engage"), "the page still shows flight");
+            helper.assertValueEqual(shown.getString("shift"), "NIGHT", "the page shows the selected shift");
+            helper.assertTrue(page.apply(player, request("select", profiles, second)), "select the guards");
+            shown = (CompoundTag) page.reading(player);
+            helper.assertTrue(shown.getBoolean("engage"), "the guards still engage");
+            helper.assertValueEqual(shown.getString("shift"), "INHERIT", "the guards still follow the colony");
+        } finally {
+            colony.raze();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void slotPicksMustFitTheirSlot(GameTestHelper helper) {
         var colony = Colonies.mint(helper.getLevel().getServer());
         var player = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "equipment_slots"));

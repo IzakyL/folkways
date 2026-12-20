@@ -245,10 +245,12 @@ public final class SentryPosts implements HoldingKind, ColonyPanel {
         }
         var service = Posts.of(colony).orElseThrow();
         return place(view.level(), assigned, worker.body()).map(post -> {
-            boolean fighting = SpottedTargets.of(colony).observe(worker.body()).stream()
-                .anyMatch(target -> worker.body().distanceTo(target) <= ResidentWeapons.rangedRange(worker, target));
+            var seen = SpottedTargets.of(colony).observe(worker.body());
             SentryWatch running = active.get(resident);
-            fighting |= running != null && running.status().equals("fighting");
+            boolean fighting = PatrolContent.defender(colony, resident)
+                && (running != null && running.status().equals("fighting")
+                    || seen.stream().anyMatch(target -> worker.body().distanceTo(target)
+                        <= ResidentWeapons.rangedRange(worker, target)));
             double weight = fighting && worker.body().getHealth() > worker.body().getMaxHealth() * .35 ? 2.5 : 1.5;
             var intent = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "sentry/" + post.key().name());
             var watch = (SentryWatch) post.station();

@@ -241,14 +241,17 @@ return selected.filter(zone -> zone.delegation().toString().equals("folkways_van
     await clickTab(client, "folkways.tab.settings");
     await openSettingsScope(server, client, "folkways_vanilla:living", "folkways.card.flag.food_safety");
     await frames(client, 8);
-    await shot("07-household-settings", "Household settings card: food policy, safety setting and food list");
+    await shot("07-household-settings", "Household settings card: default shift, food policy, safety setting and food list");
     await panelFits(client, run, "household");
     const settings = await panelElements(client);
     const visibleRow = (id: string) => settings.find(element => element.id === id && visibleBox(settings, element)
       && [element, ...ancestorsOf(settings, element)].every(parent => parent.displayed && parent.visible));
+    const shift = visibleRow("folkways.card.choice.shift");
     const policy = visibleRow("folkways.card.choice.food_mode");
     const safety = visibleRow("folkways.card.flag.food_safety.line");
+    expect(shift, "the colony default shift must be visible").toBeDefined();
     expect(policy, "the food policy row must remain visible").toBeDefined();
+    expect(policy!.y).toBeGreaterThanOrEqual(shift!.y + shift!.height + 1);
     expect(safety, "the food safety row must remain visible").toBeDefined();
     expect(safety!.y, "food policy and safety controls need separate rows").toBeGreaterThanOrEqual(policy!.y + policy!.height + 1);
     run.expectTaken(["01-claimed-private-bed", "02-unclaimed-exposed-bed", "03-resident-mood-card", "04-dining-card",
