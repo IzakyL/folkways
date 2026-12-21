@@ -2,6 +2,8 @@ package io.github.izakyl.folkways.vanilla.patrol;
 
 import io.github.izakyl.folkways.core.base.persist.Required;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
+import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.front.api.Fronts;
@@ -160,7 +162,9 @@ public final class PatrolStaffing {
 
     // Compatible unmet demand, shared by all allowed profiles; it is not additive across profiles.
     public int shortageFor(UUID profile) {
-        return compositions.keySet().stream().filter(target -> station(target) || allowed(target).contains(profile))
+        boolean engages = EquipmentProfiles.of(colony).get(profile).filter(EquipmentProfile::engage).isPresent();
+        return compositions.keySet().stream()
+            .filter(target -> station(target) ? engages : allowed(target).contains(profile))
             .mapToInt(this::shortage).sum();
     }
 
@@ -242,6 +246,9 @@ public final class PatrolStaffing {
         Optional<LoadoutProfile> assigned = LoadoutProfiles.of(colony).assigned(resident);
         if (assigned.isEmpty() || !station(target) && !allowed(target).contains(assigned.get().id())) {
             return "mismatch";
+        }
+        if (station(target) && !PatrolContent.defender(colony, resident)) {
+            return "engage_required";
         }
         if (colony.residents().stream().noneMatch(member -> member.id().equals(resident))) {
             return "departed";
@@ -329,6 +336,8 @@ public final class PatrolStaffing {
         Set<UUID> used = new HashSet<>();
         List<UUID> candidates = colony.residents().stream().map(resident -> resident.id()).sorted()
             .filter(id -> body(server, id).filter(this::eligible).isPresent()).toList();
+        boolean defended = colony.residents().stream()
+            .anyMatch(resident -> PatrolContent.defender(colony, resident.id()));
         // Reserve incumbents globally before stations and then zones/routes receive idle residents.
         for (UUID target : targets) {
             Composition composition = compositions.get(target);
@@ -346,6 +355,9 @@ public final class PatrolStaffing {
                     } else {
                         used.add(id);
                     }
+                }
+                if (reason.equals("unfilled") && station(target) && !defended) {
+                    reason = "engage_required";
                 }
                 Position next = new Position(old.id(), member, reason);
                 dirty |= !next.member().equals(old.member());

@@ -24,6 +24,7 @@ import io.github.izakyl.folkways.core.combat.api.GroupMotion;
 import io.github.izakyl.folkways.vanilla.combat.weapon.PatrolSupplies;
 import io.github.izakyl.folkways.vanilla.combat.weapon.ResidentWeapons;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -153,13 +154,16 @@ final class PatrolTeams {
                 }
             }
             long now = server.overworld().getGameTime();
-            boolean danger = bodies.stream().anyMatch(body -> body.mob().getHealth() <= body.mob().getMaxHealth() * .35
+            // Keep the route formation intact while only the responders move toward the call.
+            List<Body> moving = team.response == null ? bodies : bodies.stream()
+                .filter(body -> team.response.members().contains(body.id())).toList();
+            boolean danger = moving.stream().anyMatch(body -> body.mob().getHealth() <= body.mob().getMaxHealth() * .35
                 || PatrolSupplies.of(colony).underway(body.id()));
             Map<UUID, WorldPos> old = team.motion.destinations();
             team.motion.tick(bodies, team.foe != null, danger);
             if (team.diversion != null) {
                 Map<UUID, WorldPos> previous = team.diversion.destinations();
-                team.diversion.tick(bodies, false, danger);
+                team.diversion.tick(moving, false, danger);
                 if (!previous.equals(team.diversion.destinations())) {
                     team.generation++;
                 }
@@ -238,7 +242,7 @@ final class PatrolTeams {
 
     Optional<Mob> foe(Worker worker) {
         return team(worker.resident().id()).filter(team -> team.foe != null
-            && (team.response == null || responseValid(team, worker.body().level().getGameTime())))
+            && (team.response == null || responding(team, worker.resident().id(), worker.body().level().getGameTime())))
             .flatMap(team -> {
                 Mob body = worker.body();
                 // A moving foe can invalidate its old spot before the next observation has been published.
@@ -268,12 +272,14 @@ final class PatrolTeams {
         double radius = FolkwaysVanillaConfig.sentryCallRadius();
         for (UUID route : teams.keySet().stream().sorted().toList()) {
             Team team = teams.get(route);
-            List<Body> bodies = bodies(sentry.getServer(), route);
+            List<Body> bodies = bodies(sentry.getServer(), route).stream()
+                .filter(body -> PatrolContent.defender(colony, body.id())).toList();
             if (bodies.isEmpty() || team.foe != null || team.motion == null
                 || PatrolStaffing.of(colony).positions(route).stream()
-                    .anyMatch(position -> position.status().equals("controlled"))
-                || bodies.stream().anyMatch(body -> !PatrolContent.defender(colony, body.id())
-                    || !availableMember.test(body.id())
+                    .filter(position -> position.status().equals("controlled"))
+                    .flatMap(position -> position.member().stream())
+                    .anyMatch(member -> PatrolContent.defender(colony, member))
+                || bodies.stream().anyMatch(body -> !availableMember.test(body.id())
                     || body.mob().level() != sentry.level()
                     || body.mob().getHealth() <= body.mob().getMaxHealth() * .35
                     || body.mob().distanceToSqr(sentry) > radius * radius)) {
@@ -290,7 +296,7 @@ final class PatrolTeams {
                 }
                 team.foe = target.getUUID();
                 team.response = new Response(target.getUUID(), now + FolkwaysVanillaConfig.sentryCallTicks(),
-                    Set.copyOf(bodies.stream().map(Body::id).toList()));
+                    new HashSet<>(bodies.stream().map(Body::id).toList()));
                 team.generation++;
                 return true;
             }));
@@ -304,8 +310,12 @@ final class PatrolTeams {
     }
 
     boolean responding(UUID resident) {
-        return team(resident).filter(team -> responseValid(team,
+        return team(resident).filter(team -> responding(team, resident,
             ServerLifecycleHooks.getCurrentServer().overworld().getGameTime())).isPresent();
+    }
+
+    private boolean responding(Team team, UUID resident, long now) {
+        return responseValid(team, now) && team.response.members().contains(resident);
     }
 
     private boolean responseValid(Team team, long now) {
@@ -313,11 +323,9 @@ final class PatrolTeams {
         if (response == null || now >= response.until()) {
             return false;
         }
-        DefenseControl control = DefenseControl.of(colony);
-        return response.members().stream().allMatch(member -> PatrolContent.defender(colony, member)
-            && !control.reserved(member)
-            && !control.failedWaiting(member) && control.current(member).isEmpty()
-            && PatrolStaffing.of(colony).targetOf(member).map(teams::get).orElse(null) == team)
+        // Preserve the response identity captured by the remaining members' attack permissions.
+        response.members().removeIf(member -> !PatrolContent.defender(colony, member));
+        return response.members().stream().allMatch(member -> team(member).orElse(null) == team)
             && response.members().stream().anyMatch(member -> {
                 for (ServerLevel level : ServerLifecycleHooks.getCurrentServer().getAllLevels()) {
                     if (level.getEntity(member) instanceof Mob body
@@ -342,7 +350,7 @@ final class PatrolTeams {
                     || team.pursuit != null && team.pursuit.target == target
                     || attacking(team, worker, target))
                 : team.response == response && response.target().equals(target.getUUID())
-                && responseValid(team, worker.body().level().getGameTime()));
+                && responding(team, worker.resident().id(), worker.body().level().getGameTime()));
     }
 
     private boolean attacking(Team team, Worker worker, Mob target) {
@@ -387,9 +395,9 @@ final class PatrolTeams {
         }
         Team team = found.get();
         UUID resident = worker.resident().id();
-        DefenseControl control = DefenseControl.of(colony);
-        if (control.current(resident).isPresent() || control.reserved(resident) || control.failedWaiting(resident)
-            || PatrolSupplies.of(colony).underway(resident)) {
+        if (PatrolSupplies.of(colony).underway(resident)
+            || team.response != null && (!team.response.members().contains(resident)
+                || !PatrolContent.defender(colony, resident))) {
             return List.of();
         }
         GroupMotion motion = team.diversion == null ? team.motion : team.diversion;

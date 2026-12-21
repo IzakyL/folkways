@@ -189,6 +189,9 @@ public final class SentryPosts implements HoldingKind, ColonyPanel {
             || staffing.allowed(zone.id()).contains(profile.id())).isEmpty()) {
             return "profile_mismatch";
         }
+        if (zone.delegation().equals(STATION) && !PatrolContent.defender(colony, resident)) {
+            return "engage_required";
+        }
         if (!zone.delegation().equals(STATION) && !ranged(resident)) {
             return "ranged_required";
         }
