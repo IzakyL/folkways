@@ -133,10 +133,15 @@ async function standingCard(client: MinecraftClient, timeoutMs = 8_000) {
   }
 }
 
-/** Waits for the card standing beside the facility seen at `at`: centred over it, or under it, never on it. */
-async function standsBeside(client: MinecraftClient, at: { x: number; y: number }) {
+/**
+ * Waits for the card standing beside the facility at a spot of the world: centred over it, or under it, never on it.
+ * Picking a facility brings the camera round to it, so the spot is projected again each time.
+ */
+async function standsBeside(client: MinecraftClient, spot: Vec) {
   let stood = await standingCard(client);
-  for (const until = Date.now() + 8_000; Date.now() < until; stood = await standingCard(client)) {
+  let at = await client.run(PROJECT_POINT, { at: spot });
+  for (const until = Date.now() + 8_000; Date.now() < until;
+    stood = await standingCard(client), at = await client.run(PROJECT_POINT, { at: spot })) {
     if (Math.abs(stood.dock.x + stood.dock.width / 2 - at.x) < 24) {
       break;
     }
@@ -192,7 +197,8 @@ test("view from above: each mode wears its info cards, and a facility picked sta
 
       await tapV(client);
       await screen.waitFor(client, "OverheadScreen", { timeoutMs: 8_000 });
-      await client.run(LOOK_AT, { at: { x: origin.x + 1, y: origin.y, z: origin.z + 6 } });
+      const overview = { x: origin.x + 1, y: origin.y, z: origin.z + 6 };
+      await client.run(LOOK_AT, { at: overview });
       await input.scroll(client, { at: { x: 320, y: 180 }, yOffset: 1, count: 1 });
       // Every facility's card has come: the fields', and the gate's reading for the control mode.
       await expect.poll(async () => {
@@ -207,12 +213,13 @@ test("view from above: each mode wears its info cards, and a facility picked sta
       await run.shot(client, "build-info", { subject: "Build mode: every facility wears its build side's information",
         worldState: { mode: "build" }, hard: true });
 
-      // Building, a facility clicked stands its settings beside it, small; the camera stays where it is.
+      // Building, a facility clicked stands its settings beside it, small, and the camera comes round to it.
       // The door's leaf, closed along the west of its block.
-      const door = await client.run(PROJECT_POINT, { at: { x: gate.x + 0.1, y: gate.y + 1.5, z: gate.z + 0.5 } });
+      const leaf = { x: gate.x + 0.1, y: gate.y + 1.5, z: gate.z + 0.5 };
+      const door = await client.run(PROJECT_POINT, { at: leaf });
       await input.click(client, { x: Math.round(door.x), y: Math.round(door.y) });
       await tick.sprint(server, 10);
-      let stood = await standsBeside(client, door);
+      let stood = await standsBeside(client, leaf);
       await expect.poll(async () => {
         await frames(client, 3);
         stood = await standingCard(client);
@@ -220,9 +227,8 @@ test("view from above: each mode wears its info cards, and a facility picked sta
       }, { message: "building, the gate's card holds its settings" }).toBe(true);
       expect(has(stood.elements, "folkways.card.button.open"), "its commands are the control mode's").toBe(false);
       expect(has(stood.elements, "folkways.card.readout.lever"), "what it tells is worn, not stood").toBe(false);
-      const after = await client.run(PROJECT_POINT, { at: { x: gate.x + 0.1, y: gate.y + 1.5, z: gate.z + 0.5 } });
-      expect(Math.abs(after.x - door.x) + Math.abs(after.y - door.y), "the click leaves the camera where it is")
-        .toBeLessThan(6);
+      const after = await client.run(PROJECT_POINT, { at: leaf });
+      expect(Math.abs(after.x - after.width / 2), "the camera centres on the facility picked").toBeLessThan(24);
       await input.move(client, { x: 2, y: 2 });
       await frames(client, 3);
       await run.shot(client, "build-control", { subject: "Build mode: the gate's settings stand beside it",
@@ -239,12 +245,15 @@ test("view from above: each mode wears its info cards, and a facility picked sta
       await input.key(client, { keyCode: KEY_ESCAPE });
       await frames(client, 4);
 
+      await client.run(LOOK_AT, { at: overview });
+      await frames(client, 4);
       if (process.env.OVERHEAD_CARDS_INSPECTOR !== "0") {
         await inspect(server, client, run, origin);
       }
 
       // In control mode every facility wears what its control side tells instead, the gate whether it is open.
       await pickRtsTool(client);
+      await client.run(LOOK_AT, { at: overview });
       await tick.sprint(server, 25);
       await frames(client, 6);
       await input.move(client, { x: 2, y: 2 });
@@ -256,7 +265,7 @@ test("view from above: each mode wears its info cards, and a facility picked sta
       const at = await client.run(PROJECT, { ...gate, y: gate.y + 1, entity: "" });
       await input.click(client, at, { button: "left" });
       await waitForPresent(server, client, "folkways.card.button.open");
-      stood = await standsBeside(client, at);
+      stood = await standsBeside(client, leaf);
       expect(has(stood.elements, "folkways.card.choice.shell"), "its settings are building's").toBe(false);
       await input.move(client, { x: 2, y: 2 });
       await frames(client, 3);
@@ -267,9 +276,7 @@ test("view from above: each mode wears its info cards, and a facility picked sta
       await mustCommand(server, `fill ${gate.x - 4} ${gate.y} ${gate.z - 2} ${gate.x + 3} ${gate.y + 4} ${gate.z - 2} minecraft:stone_bricks`);
       await tick.sprint(server, 5);
       await frames(client, 6);
-      stood = await standingCard(client);
-      expect(Math.abs(stood.dock.x + stood.dock.width / 2 - at.x), "the card still stands where the hidden gate is")
-        .toBeLessThan(24);
+      await standsBeside(client, leaf);
       await input.move(client, { x: 2, y: 2 });
       await frames(client, 3);
       await run.shot(client, "control-card-hidden", { subject: "Control mode: a gate hidden behind a wall keeps its card on top",
@@ -289,7 +296,8 @@ async function inspect(server: any, client: MinecraftClient, run: VisualRun, ori
   await screen.clickWidget(client, { label: "Farm" });
   await frames(client, 4);
   const from = await client.run(PROJECT, { x: origin.x + 4, y: origin.y, z: origin.z + 4, entity: "" });
-  const to = await client.run(PROJECT, { x: origin.x + 7, y: origin.y, z: origin.z + 8, entity: "" });
+  const corner = { x: origin.x + 7, y: origin.y, z: origin.z + 8 };
+  const to = await client.run(PROJECT, { ...corner, entity: "" });
   await input.click(client, { x: Math.round(from.x), y: Math.round(from.y) });
   await tick.sprint(server, 3);
   await input.click(client, { x: Math.round(to.x), y: Math.round(to.y) });
@@ -308,7 +316,8 @@ async function inspect(server: any, client: MinecraftClient, run: VisualRun, ori
   }
   expect(inspector, "a whole box opens the inspector beside the drawing").toBeTruthy();
   const dock = shown.find(element => element.id === DOCK && element.visible);
-  expect(Math.abs(dock!.x + dock!.width / 2 - to.x), "the inspector follows the last marked corner")
+  const marked = await client.run(PROJECT, { ...corner, entity: "" });
+  expect(Math.abs(dock!.x + dock!.width / 2 - marked.x), "the inspector follows the last marked corner")
     .toBeLessThan(30);
   const ask = shown.find(element => element.id === "folkways.inspector.offer.folkways_assistant:ask" && element.visible);
   expect(ask, "the assistant's hand-over stands in the inspector's title bar").toBeTruthy();
