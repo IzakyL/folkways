@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.front.api;
 
+import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
 import java.util.List;
 import java.util.Optional;
@@ -43,6 +44,9 @@ public record Schema(List<Setting> settings) {
 
         record Count(String key, String nameKey, ResourceLocation icon, int min, int max, int byDefault)
             implements Setting {
+        }
+
+        record Hours(String key, String nameKey, ResourceLocation icon, WorkingHours byDefault) implements Setting {
         }
 
         record Choice(String key, String nameKey, ResourceLocation icon, List<ResourceLocation> options,

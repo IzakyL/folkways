@@ -1,11 +1,11 @@
 package io.github.izakyl.folkways.vanilla.person.living;
 
+import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.resident.api.Gait;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.GameRules;
 
-/** Flexible residents plan around nightfall. Fixed shifts change at the same dusk and dawn for everyone. */
+/** Flexible residents plan around nightfall. Fixed hours anchor sleep to the next start of work. */
 final class SleepRhythm {
 
     static final int DAY = 24000;
@@ -25,29 +25,29 @@ final class SleepRhythm {
 
     private final boolean cycles;
     private final long now;
-    private final ResourceLocation shift;
+    private final WorkingHours shift;
 
     SleepRhythm(boolean cycles, long dayTime) {
-        this(cycles, dayTime, LivingContent.FLEXIBLE);
+        this(cycles, dayTime, WorkingHours.FLEXIBLE);
     }
 
-    private SleepRhythm(boolean cycles, long dayTime, ResourceLocation shift) {
+    private SleepRhythm(boolean cycles, long dayTime, WorkingHours shift) {
         this.shift = shift;
         this.cycles = cycles;
         this.now = Math.floorMod(dayTime, DAY);
     }
 
-    static SleepRhythm of(ServerLevel level, ResourceLocation shift) {
+    static SleepRhythm of(ServerLevel level, WorkingHours shift) {
         return new SleepRhythm(!level.dimensionType().hasFixedTime()
             && level.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT), level.getDayTime(), shift);
     }
 
     boolean scheduled() {
-        return cycles && !shift.equals(LivingContent.FLEXIBLE);
+        return cycles && shift.fixed();
     }
 
     boolean onDuty() {
-        return !scheduled() || nightAt(0) == shift.equals(LivingContent.NIGHT_SHIFT);
+        return !scheduled() || shift.contains(now);
     }
 
     boolean cycles() {
@@ -78,8 +78,7 @@ final class SleepRhythm {
     int sleepTicks(int lead, int toSleepOff) {
         if (scheduled()) {
             if (onDuty()) { return toSleepOff; }
-            int start = shift.equals(LivingContent.NIGHT_SHIFT) ? DUSK : DAWN;
-            return Math.max(1, Math.floorMod(start - (int) now, DAY) - lead);
+            return Math.max(1, Math.floorMod(shift.start() - (int) now, DAY) - lead);
         }
         if (!nightAt(lead)) {
             return toSleepOff;

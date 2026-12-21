@@ -49,6 +49,7 @@ final class DistrictKnobs {
             UIElement control = switch (setting) {
                 case Schema.Setting.Flag flag -> flag(flag, values, changed);
                 case Schema.Setting.Count count -> count(count, values, changed);
+                case Schema.Setting.Hours ignored -> throw new IllegalArgumentException("Colony-only setting");
                 case Schema.Setting.Choice choice -> choice(choice, face, values, changed, opened);
                 case Schema.Setting.Items items -> items(items, face, values, changed, opened);
             };

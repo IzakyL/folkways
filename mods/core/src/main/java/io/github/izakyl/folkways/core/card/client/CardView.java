@@ -25,6 +25,7 @@ import io.github.izakyl.folkways.core.front.api.ui.ItemDrops;
 import io.github.izakyl.folkways.core.front.api.ui.ItemPicker;
 import io.github.izakyl.folkways.core.front.api.ui.Picker;
 import io.github.izakyl.folkways.core.front.api.ui.Segments;
+import io.github.izakyl.folkways.core.front.api.ui.WorkingHoursEditor;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Slot;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
@@ -179,6 +180,7 @@ public final class CardView {
     private final Host host;
     private final Map<String, Value> values;
     private final Map<Integer, Runnable> slots = new HashMap<>();
+    private final List<WorkingHoursEditor> editors = new ArrayList<>();
     private final List<NumberInput> numbers = new ArrayList<>();
     private UIElement page = Rows.page();
     private ScrollerView body = Rows.fills(Rows.box());
@@ -398,6 +400,7 @@ public final class CardView {
                     slot += 2;
                 }
                 case Card.Element.Flag flag -> flag(flag, index);
+                case Card.Element.Hours hours -> hours(hours, index);
                 case Card.Element.Items items -> items(items, index);
                 case Card.Element.Readout readout -> readout(readout);
                 case Card.Element.Lines ignored -> add(lines());
@@ -964,6 +967,21 @@ public final class CardView {
             new Name(icon(flag.icon(), ItemStack.EMPTY), title, null, nameRoom(), compact), 16, 16, box);
     }
 
+    public boolean draggingHours() {
+        return editors.stream().anyMatch(WorkingHoursEditor::dragging);
+    }
+
+    private void hours(Card.Element.Hours hours, int index) {
+        String param = hours.param();
+        WorkingHoursEditor editor = new WorkingHoursEditor(ID + "hours." + param, false,
+            next -> send(new CardOrders.Press.Set(index, param, Card.Element.Hours.encode(next))));
+        editor.sync(values.get(param) instanceof Value.Text text ? Card.Element.Hours.decode(text) : hours.initial(),
+            hours.initial());
+        editors.add(editor);
+        add(Rows.row().addChildren(Rows.icon(icon(hours.icon(), ItemStack.EMPTY)), Rows.name(nameOf(hours))));
+        add(editor);
+    }
+
     /** A list of item rules: the first one's icon and what they come to; a click opens the item picker on them. */
     private void items(Card.Element.Items items, int index) {
         String param = items.param();
@@ -1311,6 +1329,7 @@ public final class CardView {
             case Card.Element.Choice choice -> label(choice.label(), choice.param());
             case Card.Element.Number number -> label(number.label(), number.param());
             case Card.Element.Flag flag -> label(flag.label(), flag.param());
+            case Card.Element.Hours hours -> label(hours.label(), hours.param());
             case Card.Element.Items items -> label(items.label(), items.param());
             default -> Component.empty();
         };

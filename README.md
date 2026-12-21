@@ -29,7 +29,8 @@ versions. Back up your world before trying a nightly build.
   the site and use the colony's stores.
 - **Paint districts.** Paint residential, farm, forestry, road and wall districts; residents plan and build their
   streets and lots.
-- **Care for residents.** Set day or night shifts for the colony, an equipment profile or an individual resident.
+- **Care for residents.** Set working hours for the colony, an equipment profile or an individual resident.
+  Keep hours flexible or drag a time range on a 24-hour timeline.
   Residents eat at tables and sleep in their own beds.
   They grow better at their trades. Mood, rooms and friendships nudge how fast they work.
 - **Equip and defend.** Choose whether each equipment profile engages or flees threats reported to the colony.

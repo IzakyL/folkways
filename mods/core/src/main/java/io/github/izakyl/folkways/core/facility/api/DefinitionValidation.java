@@ -393,6 +393,7 @@ final class DefinitionValidation {
                             && number.label().filter(label -> label.text().length() > 256).isEmpty()
                             && number.initial().map(initial -> number.accepts(Value.of(initial))).orElse(true);
                         case Card.Element.Flag flag -> flag.label().filter(label -> label.text().length() > 256).isEmpty();
+                        case Card.Element.Hours ignored -> false;
                         case Card.Element.Items items -> items.label().filter(label -> label.text().length() > 256).isEmpty()
                             && items.accepts(new Value.Items(items.initial()));
                     };

@@ -12,7 +12,6 @@ import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.FlexDirection;
 import dev.vfyjxf.taffy.style.FlexWrap;
 import io.github.izakyl.folkways.core.colony.api.Colony;
-import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
 import io.github.izakyl.folkways.core.equipment.api.GearGroup;
 import io.github.izakyl.folkways.core.equipment.api.GearSlot;
 import io.github.izakyl.folkways.core.equipment.api.GearSlots;
@@ -28,16 +27,17 @@ import io.github.izakyl.folkways.core.front.api.ui.Segments;
 import io.github.izakyl.folkways.core.front.api.ui.SignLine;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.front.api.ui.Windows;
+import io.github.izakyl.folkways.core.front.api.ui.WorkingHoursEditor;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
 import io.github.izakyl.folkways.core.item.api.ItemQuery;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentKits;
+import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -84,7 +84,9 @@ public final class EquipmentPage implements Draw {
     private ResourceLocation accessoryGroup;
     private UIElement profileList, details, empty, figureRow, chips, accessories, accessoryChoice;
     private UIElement editorBody, boardHost, wornTrees;
-    private Button riding, shift;
+    private Button riding;
+    private WorkingHoursEditor shift;
+    private CompoundTag shiftRequest;
     private Segments reaction;
     private String gearSchema = "";
     private Button createButton;
@@ -266,30 +268,12 @@ public final class EquipmentPage implements Draw {
                 request.putBoolean("engage", choice.equals("engage"));
                 send(request);
             });
-        shift = button("shift", this::chooseShift);
-        UIElement response = Rows.strip().addChildren(Rows.value(text("reaction")), reaction);
-        response.layout(layout -> layout.widthAuto().flexShrink(0));
-        UIElement schedule = Rows.strip().addChildren(Rows.value(text("shift")), shift);
-        schedule.layout(layout -> layout.widthAuto().flexShrink(0));
-        UIElement orders = Rows.strip().addChildren(response, schedule);
-        orders.layout(layout -> layout.flexWrap(FlexWrap.WRAP).gapAll(GAP));
-        return orders;
-    }
-
-    private static Component shiftName(String shift) {
-        return text("shift." + shift.toLowerCase(Locale.ROOT));
-    }
-
-    private void chooseShift() {
-        CompoundTag request = request("shift");
-        List<Picker.Row> options = new ArrayList<>();
-        for (EquipmentProfile.Shift option : EquipmentProfile.Shift.values()) {
-            options.add(new Picker.Row(option.name(), shiftName(option.name()), ItemStack.EMPTY));
-        }
-        Picker.open(shift, text("shift"), options, shown.getString("shift"), choice -> {
-            request.putString("shift", choice);
-            send(request);
+        shift = new WorkingHoursEditor(KEY + "shift", true, hours -> {
+            shiftRequest.put("shift", hours.save());
+            send(shiftRequest);
         });
+        UIElement response = Rows.strip().addChildren(Rows.value(text("reaction")), reaction);
+        return Rows.page().addChildren(response, Rows.value(text("shift")), shift);
     }
 
     private static Button danger(Button button) {
@@ -983,7 +967,12 @@ public final class EquipmentPage implements Draw {
         boolean chosen = tag.hasUUID("profile");
         if (chosen) {
             reaction.mark(tag.getBoolean("engage") ? "engage" : "flee");
-            shift.setText(shiftName(tag.getString("shift")));
+            // Keep the revision the player started dragging against, even when a newer one arrives.
+            if (!shift.dragging()) {
+                shiftRequest = request("shift");
+                shift.sync(WorkingHours.read(tag.getCompound("shift")),
+                    WorkingHours.read(tag.getCompound("colonyHours")));
+            }
         }
         if (chosen && (!previous.hasUUID("profile") || !tag.getUUID("profile").equals(previous.getUUID("profile"))
             || !tag.getString("name").equals(previous.getString("name")))) {

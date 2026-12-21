@@ -5,6 +5,8 @@ import io.github.izakyl.folkways.core.card.api.notice.Meter;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.effect.Effects;
+import io.github.izakyl.folkways.core.equipment.api.EquipmentSuppliers;
+import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.front.api.Category;
 import io.github.izakyl.folkways.core.front.api.ColonyPanel;
@@ -68,13 +70,8 @@ public final class LivingContent {
     public static final ResourceLocation WHITELIST = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "food_whitelist");
     public static final ResourceLocation BLACKLIST = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "food_blacklist");
 
-    public static final ResourceLocation FLEXIBLE = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "flexible");
-    public static final ResourceLocation DAY_SHIFT = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "day_shift");
-    public static final ResourceLocation NIGHT_SHIFT = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "night_shift");
-
-    public static final Schema.Setting.Choice SHIFT = new Schema.Setting.Choice(
-        "shift", "folkways.settings.shift", ResourceLocation.withDefaultNamespace("clock"),
-        List.of(FLEXIBLE, DAY_SHIFT, NIGHT_SHIFT), FLEXIBLE);
+    public static final Schema.Setting.Hours SHIFT = new Schema.Setting.Hours(
+        "shift", "folkways.settings.shift", ResourceLocation.withDefaultNamespace("clock"), WorkingHours.FLEXIBLE);
 
     public static final Schema.Setting FOOD_MODE = new Schema.Setting.Choice(
         "food_mode", "folkways.settings.food_mode", ResourceLocation.withDefaultNamespace("cooked_beef"),
@@ -104,6 +101,7 @@ public final class LivingContent {
 
     public static void declare(Declaring declaring) {
         io.github.izakyl.folkways.core.front.api.read.Residents.install(ID, new ResidentSnapshots());
+        EquipmentSuppliers.colonyHours(colony -> Fronts.of(colony).settings(ID).hours(SHIFT.key()));
         DiningTables.installKeepout();
         InventoryProviders.register(DiningInventory.ID, new DiningInventory());
         declaring.colony(ID, scope -> {
@@ -205,8 +203,8 @@ public final class LivingContent {
         return colony.service(ID, LivingPresence.class).map(living -> living.onDuty(level, resident)).orElse(true);
     }
 
-    public static void setShift(Colony colony, UUID resident, Optional<ResourceLocation> shift) {
-        if (shift.isPresent() && !SHIFT.options().contains(shift.get())) {
+    public static void setShift(Colony colony, UUID resident, Optional<WorkingHours> shift) {
+        if (shift.filter(WorkingHours.INHERIT::equals).isPresent()) {
             return;
         }
         if (colony.residents().stream().anyMatch(member -> member.id().equals(resident) && looksAfter(member))) {
@@ -214,7 +212,7 @@ public final class LivingContent {
         }
     }
 
-    static void setShift(Body body, Optional<ResourceLocation> shift) {
+    static void setShift(Body body, Optional<WorkingHours> shift) {
         if (body.mob().level() instanceof ServerLevel level) {
             body.colonyId().flatMap(id -> Colonies.of(level.getServer(), id))
                 .ifPresent(colony -> setShift(colony, body.id(), shift));

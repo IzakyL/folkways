@@ -9,6 +9,7 @@ import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentSuppliers;
 import io.github.izakyl.folkways.core.equipment.api.GearSlot;
 import io.github.izakyl.folkways.core.equipment.api.GearSlots;
+import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.card.api.notice.Notice;
 import io.github.izakyl.folkways.core.card.api.notice.Sentence;
 import io.github.izakyl.folkways.core.front.api.ui.Inks;
@@ -168,7 +169,7 @@ final class EquipmentDesk {
                 }
                 profiles.replace(profile.engage(request.getBoolean("engage")));
             }
-            case "shift" -> profiles.replace(profile.shift(EquipmentProfile.Shift.valueOf(request.getString("shift"))));
+            case "shift" -> profiles.replace(profile.shift(WorkingHours.read(request.getCompound("shift"))));
             case "rename" -> profiles.replace(profile.renamed(request.getString("name")));
             case "duplicate" -> selected = profiles.duplicate(profile.id()).id();
             case "delete" -> {
@@ -324,7 +325,8 @@ final class EquipmentDesk {
         tag.putString("name", profile.name());
         tag.putBoolean("riding", profile.riding());
         tag.putBoolean("engage", profile.engage());
-        tag.putString("shift", profile.shift().name());
+        tag.put("shift", profile.shift().save());
+        tag.put("colonyHours", EquipmentSuppliers.colonyHours(colony).save());
         long now = server.serverLevel().getGameTime();
         if (preview == null || !profile.id().equals(previewProfile)
             || profiles.revision(profile.id()) != previewRevision

@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.equipment.api.GearSlots;
+import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import java.util.List;
 import java.util.Map;
@@ -84,7 +85,7 @@ public final class EquipmentLedgerGameTests {
             profile.putUUID("id", UUID.randomUUID());
             profile.putString("name", "Unavailable rifle");
             profile.putBoolean("engage", true);
-            profile.putString("shift", "INHERIT");
+            profile.put("shift", WorkingHours.INHERIT.save());
             profile.put("entries", entries);
             ListTag profiles = new ListTag();
             profiles.add(profile);
@@ -96,7 +97,7 @@ public final class EquipmentLedgerGameTests {
             EquipmentProfile loaded = ledger.all().getFirst();
             helper.assertFalse(loaded.entries().getFirst().available(),
                 "a missing component codec creates an unavailable entry");
-            ledger.replace(loaded.engage(false).shift(EquipmentProfile.Shift.DAY).renamed("Renamed"));
+            ledger.replace(loaded.engage(false).shift(WorkingHours.DEFAULT).renamed("Renamed"));
             ledger.duplicate(loaded.id());
             var rows = colony.kept(EquipmentProfiles.ID).getList("profiles", Tag.TAG_COMPOUND);
             helper.assertValueEqual(rows.size(), 2, "duplicate keeps an independent profile");
@@ -108,7 +109,7 @@ public final class EquipmentLedgerGameTests {
             var reloaded = new ProfileLedger(colony).all();
             helper.assertValueEqual(reloaded.size(), 2, "unavailable component entries load again safely");
             helper.assertTrue(reloaded.stream().allMatch(copy -> !copy.engage()
-                && copy.shift() == EquipmentProfile.Shift.DAY), "both profiles retain flight and the day shift");
+                && copy.shift().equals(WorkingHours.DEFAULT)), "both profiles retain flight and the working hours");
         } finally {
             colony.raze();
         }
@@ -207,6 +208,7 @@ public final class EquipmentLedgerGameTests {
             helper.assertValueEqual(ledger.all().size(), 2, "assigned and unassigned profiles survive");
             EquipmentProfile guard = ledger.get(guards).orElseThrow();
             helper.assertValueEqual(guard.name(), "Guards", "profile names survive");
+            helper.assertValueEqual(guard.shift(), WorkingHours.INHERIT, "existing profiles follow colony hours");
             helper.assertValueEqual(guard.entries().stream().map(EquipmentProfile.Entry::id).toList(),
                 loadoutRows.getCompound(0).getList("entries", Tag.TAG_COMPOUND).stream()
                     .filter(row -> !((CompoundTag) row).getString("kind").equals("MOUNT"))

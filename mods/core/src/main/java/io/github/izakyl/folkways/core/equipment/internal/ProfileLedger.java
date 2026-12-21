@@ -8,6 +8,7 @@ import io.github.izakyl.folkways.core.combat.api.Loadouts;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentSuppliers;
+import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -70,7 +71,7 @@ public final class ProfileLedger implements EquipmentProfiles {
             }
             EquipmentProfile profile = new EquipmentProfile(id, Required.string(row, "name"), entries,
                 row.getBoolean("riding"), Required.flag(row, "engage"),
-                EquipmentProfile.Shift.valueOf(Required.string(row, "shift")));
+                WorkingHours.read(Required.compound(row, "shift")));
             if (profiles.putIfAbsent(profile.id(), profile) != null) {
                 throw new IllegalArgumentException("duplicate equipment profile " + profile.id());
             }
@@ -279,7 +280,7 @@ public final class ProfileLedger implements EquipmentProfiles {
             row.putUUID("id", profile.id());
             row.putString("name", profile.name());
             row.putBoolean("engage", profile.engage());
-            row.putString("shift", profile.shift().name());
+            row.put("shift", profile.shift().save());
             if (profile.riding()) {
                 row.putBoolean("riding", true);
             }

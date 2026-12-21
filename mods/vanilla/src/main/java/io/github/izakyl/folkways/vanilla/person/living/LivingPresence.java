@@ -5,6 +5,7 @@ import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.effect.Scope;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
+import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.core.world.api.RoomUses;
 import io.github.izakyl.folkways.vanilla.wares.WaresContent;
@@ -121,7 +122,7 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
 
     private final Map<UUID, Hunger> bellies = new LinkedHashMap<>();
 
-    private final Map<UUID, ResourceLocation> shifts = new LinkedHashMap<>();
+    private final Map<UUID, WorkingHours> shifts = new LinkedHashMap<>();
     private final Map<UUID, Rest> wear = new LinkedHashMap<>();
     private final Map<UUID, SleepAction> pendingSleep = new LinkedHashMap<>();
     private final Map<UUID, AwakeTime> awakeTime = new LinkedHashMap<>();
@@ -693,7 +694,7 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         }
     }
 
-    void setShift(UUID resident, Optional<ResourceLocation> shift) {
+    void setShift(UUID resident, Optional<WorkingHours> shift) {
         if (shift.isPresent()) {
             shifts.put(resident, shift.get());
         } else {
@@ -703,23 +704,16 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         write();
     }
 
-    private EquipmentProfile.Shift profileShift(UUID resident) {
+    private WorkingHours inheritedShift(UUID resident) {
         return EquipmentProfiles.of(colony).assigned(resident)
-            .map(EquipmentProfile::shift).orElse(EquipmentProfile.Shift.INHERIT);
-    }
-
-    private ResourceLocation inheritedShift(EquipmentProfile.Shift shift) {
-        return switch (shift) {
-            case DAY -> LivingContent.DAY_SHIFT;
-            case NIGHT -> LivingContent.NIGHT_SHIFT;
-            case FLEXIBLE -> LivingContent.FLEXIBLE;
-            case INHERIT -> Fronts.of(colony).settings(LivingContent.ID).choice(LivingContent.SHIFT.key());
-        };
+            .map(EquipmentProfile::shift)
+            .filter(hours -> !hours.equals(WorkingHours.INHERIT))
+            .orElseGet(() -> Fronts.of(colony).settings(LivingContent.ID).hours(LivingContent.SHIFT.key()));
     }
 
     private SleepRhythm rhythm(ServerLevel level, UUID resident) {
-        ResourceLocation shift = shifts.get(resident);
-        return SleepRhythm.of(level, shift == null ? inheritedShift(profileShift(resident)) : shift);
+        WorkingHours shift = shifts.get(resident);
+        return SleepRhythm.of(level, shift == null ? inheritedShift(resident) : shift);
     }
 
     boolean onDuty(ServerLevel level, UUID resident) {
@@ -1165,10 +1159,8 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         tag.put("relationships", relationships);
         tag.putInt("mood", (int) mood.value);
         tag.putDouble("speed", Math.round(Mood.speed(mood.value) * 100) / 100.0);
-        EquipmentProfile.Shift inherited = profileShift(resident);
-        tag.putBoolean("profileShift", inherited != EquipmentProfile.Shift.INHERIT);
-        tag.putString("defaultShift", inheritedShift(inherited).toString());
-        tag.putString("shift", shifts.containsKey(resident) ? shifts.get(resident).toString() : "");
+        tag.put("defaultShift", inheritedShift(resident).save());
+        tag.put("shift", shifts.getOrDefault(resident, WorkingHours.INHERIT).save());
         tag.putInt("fatigue", displayedFatigue(resident, view.level()));
         CompoundTag reasons = new CompoundTag();
         mood.reasons.forEach(reasons::putInt);
@@ -1350,7 +1342,7 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
             .children("hunger", bellies.entrySet(),
                 entry -> stamped(entry.getKey(), entry.getValue().save()))
             .children("shifts", shifts.entrySet(),
-                entry -> Writer.of().uuid("resident", entry.getKey()).id("shift", entry.getValue()).tag())
+                entry -> Writer.of().uuid("resident", entry.getKey()).blob("shift", entry.getValue().save()).tag())
             .children("rest", wear.entrySet(),
                 entry -> stamped(entry.getKey(), entry.getValue().save()))
             .children("moods", moods.entrySet(), entry -> stamped(entry.getKey(), entry.getValue().save()))
@@ -1388,7 +1380,7 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
             });
         }
         for (Reader saved : reader.requiredChildren("shifts")) {
-            shifts.put(saved.uuid("resident").orElseThrow(), saved.id("shift").orElseThrow());
+            shifts.put(saved.uuid("resident").orElseThrow(), WorkingHours.read(saved.blob("shift").orElseThrow()));
         }
         for (Reader spent : reader.requiredChildren("rest")) {
             spent.uuid("resident").ifPresent(resident -> {

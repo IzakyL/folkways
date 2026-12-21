@@ -437,6 +437,7 @@ public final class DraftPanel {
             UIElement control = switch (setting) {
                 case Schema.Setting.Flag flag -> box(flag);
                 case Schema.Setting.Count count -> number(count);
+                case Schema.Setting.Hours ignored -> throw new IllegalArgumentException("Colony-only setting");
                 case Schema.Setting.Choice choice -> one(choice);
                 case Schema.Setting.Items items -> any(items);
             };
