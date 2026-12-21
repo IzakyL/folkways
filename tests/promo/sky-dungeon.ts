@@ -169,3 +169,14 @@ for (var raw : Args.of(ctx).list("at")) {
 }
 return out;` }),
 });
+
+/** Lets the husks stood by sortie-landing's FOES move and fight. */
+export const WAKE = defineTask<void, number>({
+  name: "folkways.promo.sortie-dungeon-wake", side: "server",
+  source: javaTask({ imports: ["net.minecraft.world.entity.Mob"], body: `
+int woken = 0;
+for (var entity : ctx.server().overworld().getAllEntities()) {
+  if (entity instanceof Mob mob && mob.getTags().contains("sortie_foe")) { mob.setNoAi(false); woken++; }
+}
+return woken;` }),
+});

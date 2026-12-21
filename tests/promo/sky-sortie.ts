@@ -86,7 +86,7 @@ double x = args.number("x"), y = args.number("y");
 if ((boolean) reserved.invoke(screen, x, y)) return false;
 // A roof or hillside in front of the cursor would send a valid order to the wrong block.
 var ray = Overhead.screenRay(x, y).orElseThrow();
-var hit = mc.level.clip(new ClipContext(ray.origin(), ray.origin().add(ray.direction().scale(512)),
+var hit = mc.level.clip(new ClipContext(ray.origin(), ray.origin().add(ray.direction().scale(4096)),
     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player));
 var goal = args.vec3("goal");
 return hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().getX() == Math.floor(goal.x)
