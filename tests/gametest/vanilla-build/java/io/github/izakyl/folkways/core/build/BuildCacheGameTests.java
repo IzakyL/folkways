@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.core.build;
 
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
+import io.github.izakyl.folkways.core.work.api.Need;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.work.api.Outcome;
 import io.github.izakyl.folkways.core.work.api.Worker;
@@ -122,7 +123,16 @@ public final class BuildCacheGameTests {
         BlockPos first = helper.absolutePos(new BlockPos(5, 1, 5));
         var stone = Blocks.STONE.defaultBlockState();
         var level = helper.getLevel();
-        return SiteRig.start(level, SiteRig.target(level, Map.of(first, stone, first.east(), stone)));
+        var target = SiteRig.target(level, Map.of(first, stone, first.east(), stone));
+        // Staffing stops at a wall-clock budget, so on a cold or busy machine the first turn may take one stone only.
+        for (int attempt = 0; attempt < 20; attempt++) {
+            SiteRig rig = SiteRig.start(level, target);
+            if (rig.asked.getFirst().nodes().getFirst().spec().needs().stream().mapToLong(Need::count).sum() == 2) {
+                return rig;
+            }
+            rig.site.close();
+        }
+        throw new AssertionError("no turn took both stones within the staffing budget");
     }
 
     private static Worker atTurn(GameTestHelper helper, Node turn, SimpleContainer pack) {
