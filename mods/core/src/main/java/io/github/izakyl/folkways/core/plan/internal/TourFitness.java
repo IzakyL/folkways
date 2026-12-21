@@ -86,6 +86,8 @@ final class TourFitness {
             case NOT_ASSIGNED -> Unassigned.Reason.NOT_ASSIGNED;
             case NO_TOOL -> Unassigned.Reason.NO_TOOL;
             case NO_ROOM -> Unassigned.Reason.PACK_FULL;
+            // No hand for it right now, and never a reason to refuse to grow the work.
+            case OFF_SCHEDULE -> Unassigned.Reason.NO_FREE_HAND;
         }).orElse(null);
     }
 

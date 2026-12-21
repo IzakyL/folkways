@@ -6,6 +6,9 @@ import io.github.izakyl.folkways.core.effect.Scope;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.resident.api.WorkingHours;
+import io.github.izakyl.folkways.core.schedule.api.ScheduleClock;
+import io.github.izakyl.folkways.core.schedule.api.ScheduleGate;
+import io.github.izakyl.folkways.core.schedule.api.ScheduleKind;
 import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.core.world.api.RoomUses;
 import io.github.izakyl.folkways.vanilla.wares.WaresContent;
@@ -125,6 +128,7 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
     private final Map<UUID, WorkingHours> shifts = new LinkedHashMap<>();
     private final Map<UUID, Rest> wear = new LinkedHashMap<>();
     private final Map<UUID, SleepAction> pendingSleep = new LinkedHashMap<>();
+    private final Map<UUID, Long> slots = new LinkedHashMap<>();
     private final Map<UUID, AwakeTime> awakeTime = new LinkedHashMap<>();
 
     private final Map<UUID, Component> lastWork = new LinkedHashMap<>();
@@ -392,6 +396,7 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
         opinionCache.keySet().removeIf(pair -> !belonging.contains(pair.first()) || !belonging.contains(pair.second()));
         lastWork.keySet().retainAll(belonging);
         lastRemark.keySet().retainAll(belonging);
+        slots.keySet().retainAll(belonging);
         leisure.retain(belonging);
         conversations.retain(belonging);
         hunger.retain(belonging);
@@ -722,18 +727,122 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
 
     public List<Urge> urges(Worker who, ColonyView colony) {
         List<Urge> felt = new ArrayList<>();
-        eating(who, colony).ifPresent(felt::add);
-        SleepRhythm rhythm = rhythm(colony.level(), who.resident().id());
-        sleeping(who, colony, rhythm).ifPresent(felt::add);
-        if (felt.isEmpty() && this.colony.residents().contains(who.resident())) {
-            dining.drinking(who, colony).ifPresent(felt::add);
-            if (felt.isEmpty()) { leisure.urge(who, colony).ifPresent(felt::add); }
+        ServerLevel level = colony.level();
+        SleepRhythm rhythm = rhythm(level, who.resident().id());
+        Optional<ScheduleKind> slot = ScheduleGate.now(this.colony, level, who.resident());
+        if (slot.isEmpty()) {
+            eating(who, colony).ifPresent(felt::add);
+            sleeping(who, colony, rhythm).ifPresent(felt::add);
+            if (felt.isEmpty() && this.colony.residents().contains(who.resident())) {
+                dining.drinking(who, colony).ifPresent(felt::add);
+                if (felt.isEmpty()) { leisure.urge(who, colony).ifPresent(felt::add); }
+            }
+            // A passive reservation stops colony labour without blocking meals, commands or flight.
+            if (!rhythm.onDuty()) {
+                felt.add(OFF_DUTY);
+            }
+            return List.copyOf(felt);
         }
-        // A passive reservation stops colony labour without blocking meals, commands or flight.
-        if (!rhythm.onDuty()) {
-            felt.add(OFF_DUTY);
+        // A slot boundary ends whatever the resident was doing, so nothing they started in the last slot runs on
+        // into this one: the next slot begins from where they stand.
+        if (slotEnds(who.resident().id(), level.getDayTime())) {
+            return List.of(OFF_DUTY);
+        }
+        boolean member = this.colony.residents().contains(who.resident());
+        switch (slot.get()) {
+            case WORK -> {
+                // Work is on offer and nothing else may cut into it: a meal, a drink and a stroll wait at the
+                // back as a fallback, which the runtime takes only while no work is ready, and only a critical
+                // hunger or fatigue may interrupt.
+                Optional<Urge> meal = eating(who, colony);
+                if (meal.isPresent()) {
+                    felt.add(starving(who) ? meal.get() : asFallback(meal.get()));
+                }
+                scheduledSleeping(who, colony, true).ifPresent(felt::add);
+                if (felt.isEmpty() && member) {
+                    dining.drinking(who, colony).map(LivingPresence::asFallback).ifPresent(felt::add);
+                    if (felt.isEmpty()) { leisure.urge(who, colony, true).ifPresent(felt::add); }
+                }
+                if (!rhythm.onDuty()) {
+                    felt.add(OFF_DUTY);
+                }
+            }
+            case LEISURE -> {
+                eating(who, colony).ifPresent(felt::add);
+                scheduledSleeping(who, colony, true).ifPresent(felt::add);
+                if (felt.isEmpty() && member) {
+                    dining.drinking(who, colony).ifPresent(felt::add);
+                    if (felt.isEmpty()) { leisure.urge(who, colony, true).ifPresent(felt::add); }
+                }
+                felt.add(OFF_DUTY);
+            }
+            case SLEEP -> {
+                // The night takes no work, no leisure and no ordinary meal; only a critical hunger may break it.
+                if (starving(who)) {
+                    eating(who, colony).ifPresent(felt::add);
+                }
+                scheduledSleeping(who, colony, false).ifPresent(felt::add);
+                felt.add(OFF_DUTY);
+            }
         }
         return List.copyOf(felt);
+    }
+
+    /**
+     * Whether a slot boundary lies between the slot this resident last acted in and this one, and so ends what
+     * they were doing. No activity crosses a boundary: the next slot picks again from where they stand.
+     */
+    private boolean slotEnds(UUID resident, long dayTime) {
+        long slot = ScheduleClock.absoluteSlot(dayTime);
+        Long seen = slots.put(resident, slot);
+        return seen != null && seen != slot;
+    }
+
+    /** Whether the resident's hunger has reached the point where it overrides whatever the day asks of them. */
+    private boolean starving(Worker who) {
+        return foodLevelOf(who.resident().id()).filter(hunger::urgent).isPresent();
+    }
+
+    /** The same urge, offered only while no work is ready: it ranks below work and never cuts into it. */
+    private static Urge asFallback(Urge urge) {
+        return new Urge(urge.id(), urge.weight(), false, urge.take(), Urge.Priority.IDLE,
+            urge.reservation(), false, urge.disposition());
+    }
+
+    /**
+     * Sleep as the schedule asks for it: the walk home starts with the block and never before it, the block ends
+     * on the day boundary, and outside the block only a critical fatigue may still send a resident to bed.
+     */
+    private Optional<Urge> scheduledSleeping(Worker who, ColonyView colony, boolean criticalOnly) {
+        if (directed(who.resident().id())) {
+            return Optional.empty();
+        }
+        Rest tired = wear.get(who.resident().id());
+        if (tired == null) {
+            return Optional.empty();
+        }
+        ServerLevel level = colony.level();
+        Optional<WorldPos> bed = bedFor(who.resident().id()).filter(where -> where.in(level));
+        if (bed.isEmpty()) {
+            return Optional.empty();
+        }
+        boolean urgent = tiredness.urgent(tired.tiredness());
+        if (criticalOnly && !urgent) {
+            return Optional.empty();
+        }
+        // The night runs to the day boundary; a critical nap by day sleeps off what it owes and no more.
+        int ticks = criticalOnly ? tired.ticksToSleepOff()
+            : Math.max(1, ScheduleClock.DAY_TICKS - (int) Math.floorMod(level.getDayTime(), ScheduleClock.DAY_TICKS));
+        Urge sleep = new Urge(SLEEP, urgent ? Urge.NOW : Urge.SPARE, urgent || !who.effects().has(Stats.PATIENT),
+            () -> new SleepAction(this, level, bed.get().block(level), ticks, who.resident(), !criticalOnly))
+            .withPreemption(Disposition.END);
+        return Optional.of(urgent ? sleep.asUrgent() : sleep);
+    }
+
+    /** Whether the resident's schedule has left the sleep block, whatever the night still owes. */
+    boolean sleepOverdue(ServerLevel level, Resident resident) {
+        return resident != null
+            && ScheduleGate.now(colony, level, resident).filter(kind -> kind != ScheduleKind.SLEEP).isPresent();
     }
 
     private Optional<Urge> eating(Worker who, ColonyView colony) {

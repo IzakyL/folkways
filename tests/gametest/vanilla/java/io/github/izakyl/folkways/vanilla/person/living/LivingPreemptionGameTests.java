@@ -40,6 +40,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
@@ -92,41 +93,103 @@ public final class LivingPreemptionGameTests {
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void ordinaryNeedsPreemptButStoicNeedsWaitUntilUrgent(GameTestHelper helper) {
         Colony colony = Colonies.mint(helper.getLevel().getServer());
-        Body body = PersonBody.RESIDENT.get().create(helper.getLevel());
+        ServerLevel level = helper.getLevel();
+        Body body = PersonBody.RESIDENT.get().create(level);
         UUID resident = body.resident().id();
-        WorldPos bed = WorldPos.of(helper.getLevel(), helper.absolutePos(BlockPos.ZERO));
+        WorldPos bed = WorldPos.of(level, helper.absolutePos(BlockPos.ZERO));
         try {
             body.pack().setItem(0, new ItemStack(Items.BREAD));
-            InventoryObservations.publish(colony, helper.getLevel(), Map.of(resident, body));
-            for (boolean urgent : List.of(false, true)) {
-                colony.keep(LivingContent.ID, Writer.of(new LivingPresence(colony).save()).blob("pets",
-                    Writer.of().longValue("next_attempt", -1L).uuids("pets", List.of()).tag())
-                    .children("hunger", List.of(resident), id -> Writer.of().uuid("resident", id)
-                        .integer("FoodLevel", urgent ? 4 : 14).decimal("Saturation", 0).decimal("Exhaustion", 0).tag())
-                    .children("rest", List.of(resident), id -> Writer.of().uuid("resident", id)
-                        .decimal("Tired", urgent ? Rest.SPENT : Rest.SLEEPY).tag())
-                    .children("claims", List.of(resident), id -> Writer.of().uuid("resident", id)
-                        .blob("bed", bed.save()).tag()).tag());
-                for (int stoic : List.of(0, 1)) {
-                    LivingPresence living = new LivingPresence(colony);
-                    List<Urge> offers = living.urges(worker(body, stoic), colony.view(helper.getLevel()));
-                    for (var id : List.of(LivingPresence.EAT, LivingPresence.SLEEP)) {
-                        Urge urge = offers.stream().filter(offer -> offer.id().equals(id)).findFirst().orElseThrow();
-                        helper.assertTrue(urge.preempts() == (stoic == 0 || urgent),
-                            id + " preemption policy for stoic=" + stoic + ", urgent=" + urgent);
-                        helper.assertTrue(urge.weight() == (urgent ? Urge.NOW : Urge.SPARE),
-                            "stoic affects preemption permission, not the weight of " + id);
-                        if (stoic == 0) {
-                            assertTakeover(helper, colony, body, urge, id.equals(LivingPresence.SLEEP), urgent);
+            InventoryObservations.publish(colony, level, Map.of(resident, body));
+            // A world that keeps no day clock is left to the rules it had: patience still decides whether an
+            // ordinary need may cut into work.
+            clocked(level, false, 6000, () -> {
+                for (boolean urgent : List.of(false, true)) {
+                    keep(colony, resident, bed, urgent);
+                    for (int stoic : List.of(0, 1)) {
+                        LivingPresence living = new LivingPresence(colony);
+                        List<Urge> offers = living.urges(worker(body, stoic), colony.view(level));
+                        for (var id : List.of(LivingPresence.EAT, LivingPresence.SLEEP)) {
+                            Urge urge = offers.stream().filter(offer -> offer.id().equals(id)).findFirst().orElseThrow();
+                            helper.assertTrue(urge.preempts() == (stoic == 0 || urgent),
+                                id + " preemption policy for stoic=" + stoic + ", urgent=" + urgent);
+                            helper.assertTrue(urge.weight() == (urgent ? Urge.NOW : Urge.SPARE),
+                                "stoic affects preemption permission, not the weight of " + id);
+                            if (stoic == 0) {
+                                assertTakeover(helper, colony, body, urge, id.equals(LivingPresence.SLEEP), urgent);
+                            }
                         }
                     }
                 }
-            }
+            });
+            // With a day clock the schedule decides: in a work slot an ordinary meal waits behind work as a
+            // fallback, whatever the resident's patience, and only the survival valves still cut in.
+            clocked(level, true, 6000, () -> {
+                keep(colony, resident, bed, false);
+                for (int stoic : List.of(0, 1)) {
+                    LivingPresence living = new LivingPresence(colony);
+                    List<Urge> offers = living.urges(worker(body, stoic), colony.view(level));
+                    Urge meal = offers.stream().filter(offer -> offer.id().equals(LivingPresence.EAT))
+                        .findFirst().orElseThrow();
+                    helper.assertFalse(meal.preempts(),
+                        "an ordinary meal never cuts into a work slot, stoic=" + stoic);
+                    helper.assertValueEqual(meal.priority(), Urge.Priority.IDLE, "the meal waits behind work");
+                    helper.assertValueEqual(meal.weight(), Urge.SPARE, "the fallback keeps the meal's weight");
+                    helper.assertTrue(offers.stream().noneMatch(offer -> offer.id().equals(LivingPresence.SLEEP)),
+                        "a work slot asks for no ordinary sleep");
+                    if (stoic == 0) {
+                        assertTakeover(helper, colony, body, meal, false, false);
+                    }
+                }
+                keep(colony, resident, bed, true);
+                for (int stoic : List.of(0, 1)) {
+                    LivingPresence living = new LivingPresence(colony);
+                    List<Urge> offers = living.urges(worker(body, stoic), colony.view(level));
+                    Urge meal = offers.stream().filter(offer -> offer.id().equals(LivingPresence.EAT))
+                        .findFirst().orElseThrow();
+                    helper.assertTrue(meal.preempts(), "critical hunger still cuts in, stoic=" + stoic);
+                    helper.assertValueEqual(meal.weight(), Urge.NOW, "critical hunger keeps its weight");
+                    Urge sleep = offers.stream().filter(offer -> offer.id().equals(LivingPresence.SLEEP))
+                        .findFirst().orElseThrow();
+                    helper.assertTrue(sleep.preempts() && sleep.urgent(),
+                        "critical fatigue still ends the holding, stoic=" + stoic);
+                    helper.assertValueEqual(sleep.weight(), Urge.NOW, "critical fatigue keeps its weight");
+                    if (stoic == 0) {
+                        assertTakeover(helper, colony, body, meal, false, true);
+                        assertTakeover(helper, colony, body, sleep, true, true);
+                    }
+                }
+            });
         } finally {
             body.mob().discard();
             colony.raze();
         }
         helper.succeed();
+    }
+
+    private static void keep(Colony colony, UUID resident, WorldPos bed, boolean urgent) {
+        colony.keep(LivingContent.ID, Writer.of(new LivingPresence(colony).save()).blob("pets",
+            Writer.of().longValue("next_attempt", -1L).uuids("pets", List.of()).tag())
+            .children("hunger", List.of(resident), id -> Writer.of().uuid("resident", id)
+                .integer("FoodLevel", urgent ? 4 : 14).decimal("Saturation", 0).decimal("Exhaustion", 0).tag())
+            .children("rest", List.of(resident), id -> Writer.of().uuid("resident", id)
+                .decimal("Tired", urgent ? Rest.SPENT : Rest.SLEEPY).tag())
+            .children("claims", List.of(resident), id -> Writer.of().uuid("resident", id)
+                .blob("bed", bed.save()).tag()).tag());
+    }
+
+    // The clock is moved and restored inside one synchronous call, so no other fixture sees it.
+    private static void clocked(ServerLevel level, boolean cycles, long dayTime, Runnable body) {
+        GameRules.BooleanValue rule = level.getGameRules().getRule(GameRules.RULE_DAYLIGHT);
+        boolean was = rule.get();
+        long day = level.getDayTime();
+        rule.set(cycles, level.getServer());
+        level.setDayTime(dayTime);
+        try {
+            body.run();
+        } finally {
+            level.setDayTime(day);
+            rule.set(was, level.getServer());
+        }
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")

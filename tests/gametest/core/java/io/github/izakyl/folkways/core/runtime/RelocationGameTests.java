@@ -119,7 +119,7 @@ public final class RelocationGameTests {
                 AtomicInteger accepted = new AtomicInteger();
                 Node node = node(old, accepted);
                 colony.submit(OWNER, level.dimension(), Grown.of(node), (any, how) -> { });
-                labor.run(level, new Lanes(queued::add, queued::add));
+                LaborFixture.runUnclocked(level, labor, new Lanes(queued::add, queued::add));
                 helper.assertTrue(!queued.isEmpty(), "an old-world plan must be in flight");
                 var runnersField = ColonyLabor.class.getDeclaredField("runners");
                 runnersField.setAccessible(true);
@@ -147,7 +147,7 @@ public final class RelocationGameTests {
                 while (!queued.isEmpty()) {
                     queued.removeFirst().run();
                 }
-                retired.run(level, new Lanes(queued::add, queued::add));
+                LaborFixture.runUnclocked(level, retired, new Lanes(queued::add, queued::add));
                 helper.assertTrue(accepted.get() == 0 && queued.isEmpty(),
                     "the old solve must never apply or restart after relocation");
                 Survey fresh = survey(labor);
@@ -155,7 +155,7 @@ public final class RelocationGameTests {
                         && fresh.known(WayGraph.UNBUILT, List.of()).world().stock().stashes().isEmpty(),
                     "old resident and store readings must not cross the migration boundary");
                 answer(fresh, level, data, body);
-                labor.run(level, Lanes.INLINE);
+                LaborFixture.runUnclocked(level, labor, Lanes.INLINE);
                 helper.assertTrue(reopened.get() == 1,
                     "work submitted while reopening must enter the new runtime exactly once");
                 Salvage newSalvage = (Salvage) salvageField.get(labor);
@@ -197,9 +197,13 @@ public final class RelocationGameTests {
     }
 
     private static boolean answer(Survey survey, ServerLevel level, ColonyData data, Body body) {
-        boolean changed = survey.answer(level, data, Map.of(body.id(), body), ignored -> { });
-        InventoryObservations.work(data.inventory(), level.getServer(), 100);
-        return survey.answer(level, data, Map.of(body.id(), body), ignored -> { }) || changed;
+        boolean[] changed = new boolean[1];
+        LaborFixture.unclocked(level, () -> {
+            changed[0] = survey.answer(level, data, Map.of(body.id(), body), ignored -> { });
+            InventoryObservations.work(data.inventory(), level.getServer(), 100);
+            changed[0] = survey.answer(level, data, Map.of(body.id(), body), ignored -> { }) || changed[0];
+        });
+        return changed[0];
     }
 
     private static Survey survey(ColonyLabor labor) throws ReflectiveOperationException {

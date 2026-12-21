@@ -44,6 +44,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.Parrot;
 import net.minecraft.world.entity.animal.Wolf;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -160,25 +161,60 @@ public final class LeisureGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void routedWorkDoesNotInterruptARestBreak(GameTestHelper helper) throws Exception {
+    public static void routedWorkDoesNotInterruptARestBreak(GameTestHelper helper) {
+        // A world that keeps no day clock is left to the rules it had: an exhausted resident still takes a
+        // short break, and routed work waits behind it.
         try (RoutedLeisure h = new RoutedLeisure(helper, false)) {
-            LivingPresence living = h.colony.service(LivingContent.ID, LivingPresence.class).orElseThrow();
-            Mood mood = living.assignMood(h.actor.id());
-            mood.leisure = 10;
-            mood.nextBreak = h.level.getGameTime();
-            Node job = h.queue(h.actor, h.runner);
-            h.interrupt(h.actor, h.runner);
-            helper.assertValueEqual(h.runner.ownUrge().orElseThrow(), Leisure.URGE,
-                "the exhausted resident takes a break with ready work on the route");
-            Node breakActivity = h.runner.interruptedWork().orElseThrow();
-            h.interrupt(h.actor, h.runner);
-            h.labor.tick(h.runner, h.level, h.actor);
-            helper.assertTrue(h.runner.softPreempt().isEmpty(), "routed work does not preempt the break");
-            helper.assertValueEqual(h.runner.interruptedWork().orElseThrow().id(), breakActivity.id(),
-                "the same break is still running");
-            helper.assertValueEqual(h.runner.queued(), List.of(job.id()), "work stays queued for after the break");
+            clocked(h.level, false, 6000, () -> {
+                LivingPresence living = h.colony.service(LivingContent.ID, LivingPresence.class).orElseThrow();
+                Mood mood = living.assignMood(h.actor.id());
+                mood.leisure = 10;
+                mood.nextBreak = h.level.getGameTime();
+                Node job = h.queue(h.actor, h.runner);
+                h.interrupt(h.actor, h.runner);
+                helper.assertValueEqual(h.runner.ownUrge().orElseThrow(), Leisure.URGE,
+                    "the exhausted resident takes a break with ready work on the route");
+                Node breakActivity = h.runner.interruptedWork().orElseThrow();
+                h.interrupt(h.actor, h.runner);
+                h.labor.tick(h.runner, h.level, h.actor);
+                helper.assertTrue(h.runner.softPreempt().isEmpty(), "routed work does not preempt the break");
+                helper.assertValueEqual(h.runner.interruptedWork().orElseThrow().id(), breakActivity.id(),
+                    "the same break is still running");
+                helper.assertValueEqual(h.runner.queued(), List.of(job.id()), "work stays queued for after the break");
+            });
+        }
+        // With a day clock a work slot that has ready work takes no short break at all: the break waits at the
+        // back as a fallback, and the resident works.
+        try (RoutedLeisure h = new RoutedLeisure(helper, false)) {
+            clocked(h.level, true, 6000, () -> {
+                LivingPresence living = h.colony.service(LivingContent.ID, LivingPresence.class).orElseThrow();
+                Mood mood = living.assignMood(h.actor.id());
+                mood.leisure = 10;
+                mood.nextBreak = h.level.getGameTime();
+                Node job = h.queue(h.actor, h.runner);
+                h.interrupt(h.actor, h.runner);
+                helper.assertTrue(h.runner.ownUrge().isEmpty(),
+                    "ready work in a work slot is not traded for a short break");
+                h.labor.tick(h.runner, h.level, h.actor);
+                helper.assertValueEqual(h.runner.holding().orElseThrow(), job.id(), "the resident works instead");
+            });
         }
         helper.succeed();
+    }
+
+    // The clock is moved and restored inside one synchronous call, so no other fixture sees it.
+    private static void clocked(ServerLevel level, boolean cycles, long dayTime, Runnable body) {
+        GameRules.BooleanValue rule = level.getGameRules().getRule(GameRules.RULE_DAYLIGHT);
+        boolean was = rule.get();
+        long day = level.getDayTime();
+        rule.set(cycles, level.getServer());
+        level.setDayTime(dayTime);
+        try {
+            body.run();
+        } finally {
+            level.setDayTime(day);
+            rule.set(was, level.getServer());
+        }
     }
 
     private static final class RoutedLeisure implements AutoCloseable {
@@ -211,11 +247,15 @@ public final class LeisureGameTests {
             return new BodyRunner(person.id(), labor.execution());
         }
 
-        void interrupt(ResidentEntity person, BodyRunner runner) throws ReflectiveOperationException {
-            var method = ColonyLabor.class.getDeclaredMethod("interrupt", ServerLevel.class, ColonyView.class,
-                Body.class, BodyRunner.class);
-            method.setAccessible(true);
-            method.invoke(labor, level, view, person, runner);
+        void interrupt(ResidentEntity person, BodyRunner runner) {
+            try {
+                var method = ColonyLabor.class.getDeclaredMethod("interrupt", ServerLevel.class, ColonyView.class,
+                    Body.class, BodyRunner.class);
+                method.setAccessible(true);
+                method.invoke(labor, level, view, person, runner);
+            } catch (ReflectiveOperationException failure) {
+                throw new IllegalStateException("could not interrupt the runner", failure);
+            }
         }
 
         Node queue(ResidentEntity person, BodyRunner runner) {

@@ -748,7 +748,7 @@ public final class UrgePreemptionGameTests {
             view = ColonySnapshot.of(data, level);
             body = PersonBody.RESIDENT.get().create(level);
             runner = new BodyRunner(body.resident().id(), labor.execution());
-            labor.run(level, new Lanes(task -> { }, task -> { }));
+            LaborFixture.unclocked(level, () -> labor.run(level, new Lanes(task -> { }, task -> { })));
         }
 
         BodyRunner enroll(Body worker) throws ReflectiveOperationException {
@@ -769,7 +769,7 @@ public final class UrgePreemptionGameTests {
         }
 
         void run() {
-            labor.run(level, new Lanes(task -> { }, task -> { }));
+            LaborFixture.unclocked(level, () -> labor.run(level, new Lanes(task -> { }, task -> { })));
         }
 
         Urge control(String name) {
@@ -866,7 +866,15 @@ public final class UrgePreemptionGameTests {
             var method = ColonyLabor.class.getDeclaredMethod("interrupt", ServerLevel.class, ColonyView.class,
                 Body.class, BodyRunner.class);
             method.setAccessible(true);
-            return (boolean) method.invoke(labor, level, view, body, runner);
+            boolean[] controlled = new boolean[1];
+            LaborFixture.unclocked(level, () -> {
+                try {
+                    controlled[0] = (boolean) method.invoke(labor, level, view, body, runner);
+                } catch (ReflectiveOperationException broken) {
+                    throw new IllegalStateException("could not interrupt the runner", broken);
+                }
+            });
+            return controlled[0];
         }
 
         void settle() throws ReflectiveOperationException {

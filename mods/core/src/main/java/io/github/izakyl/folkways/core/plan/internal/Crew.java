@@ -26,12 +26,24 @@ public record Crew(List<Hand> hands) {
     public record Hand(Resident who, WorldPos at, int packCells, int packCapacity, double pace,
                        List<Licence> licences, List<ItemStack> tools, Optional<UUID> holding,
                        List<ItemStack> cargo, ToolPolicy toolRules, PackSpace space, boolean personalOnly,
-                       Operators.Permissions operators) {
+                       Operators.Permissions operators, boolean workTime) {
 
         public Hand {
             licences = List.copyOf(licences);
             tools = tools.stream().map(ItemStack::copy).toList();
             cargo = cargo.stream().map(ItemStack::copy).toList();
+        }
+
+        /**
+         * A hand read without an answer from the resident's schedule: free to work, as before. Only the reader
+         * that knows the day and the resident passes {@link #workTime()}.
+         */
+        public Hand(Resident who, WorldPos at, int packCells, int packCapacity, double pace,
+                    List<Licence> licences, List<ItemStack> tools, Optional<UUID> holding,
+                    List<ItemStack> cargo, ToolPolicy toolRules, PackSpace space, boolean personalOnly,
+                    Operators.Permissions operators) {
+            this(who, at, packCells, packCapacity, pace, licences, tools, holding, cargo, toolRules, space,
+                personalOnly, operators, true);
         }
 
         public Hand(Resident who, WorldPos at, int packCells, int packCapacity, double pace,

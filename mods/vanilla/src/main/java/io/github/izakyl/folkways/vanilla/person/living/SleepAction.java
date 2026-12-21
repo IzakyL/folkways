@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.vanilla.person.living;
 
 import io.github.izakyl.folkways.core.resident.api.RefusalKind;
+import io.github.izakyl.folkways.core.resident.api.Resident;
 import io.github.izakyl.folkways.core.work.api.Ending;
 import io.github.izakyl.folkways.core.work.api.LaborRefusal;
 import io.github.izakyl.folkways.core.work.api.Node;
@@ -37,6 +38,11 @@ final class SleepAction implements Node {
     private final LivingPresence works;
     private final NodeSpec spec;
     private final int ticks;
+    // The resident whose schedule this night belongs to, when it was asked for by one; null for any other sleep.
+    private final Resident scheduled;
+    // Whether this is the night's own block of sleep, which the day boundary ends. A nap taken by day as a last
+    // resort keeps the length it asked for, and only a slot boundary ends it.
+    private final boolean block;
     private int sleptTicks;
     private long skippedTicks;
     private int pendingAdvance;
@@ -46,8 +52,14 @@ final class SleepAction implements Node {
     private boolean credited;
 
     SleepAction(LivingPresence works, ServerLevel level, BlockPos bed, int ticks) {
+        this(works, level, bed, ticks, null, false);
+    }
+
+    SleepAction(LivingPresence works, ServerLevel level, BlockPos bed, int ticks, Resident scheduled, boolean block) {
         this.works = works;
         this.ticks = ticks;
+        this.scheduled = scheduled;
+        this.block = block;
         this.spec = NodeSpec.of(UUID.randomUUID(), LivingContent.ID, WorkSite.at(level, bed),
                 Stances.of(level, Reach.workableCells(level, bed))
                     .orElseGet(() -> Stances.at(level, bed)),
@@ -138,7 +150,15 @@ final class SleepAction implements Node {
 
     @Override
     public Optional<RefusalKind> refusal(ServerLevel level) {
-        return sleeper != null && !inBed(level) ? Optional.of(LaborRefusal.WORK_BROKE) : Optional.empty();
+        if (sleeper != null && !inBed(level)) {
+            return Optional.of(LaborRefusal.WORK_BROKE);
+        }
+        // The day boundary is a hard edge: a night the schedule has left ends at once, whatever its workload
+        // still asks for, and a clock that jumped never leaves a sleeper in a working slot.
+        if (block && works.sleepOverdue(level, scheduled)) {
+            pendingAdvance = ticks;
+        }
+        return Optional.empty();
     }
 
     private boolean bedExists(ServerLevel level) {

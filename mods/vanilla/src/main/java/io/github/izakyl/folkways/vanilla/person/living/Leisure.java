@@ -51,6 +51,14 @@ final class Leisure {
     Leisure(Colony colony, LivingPresence living) { this.colony = colony; this.living = living; }
 
     Optional<Urge> urge(Worker who, ColonyView view) {
+        return urge(who, view, false);
+    }
+
+    /**
+     * A resident on a schedule takes no short break out of work: a slot with no work left is a whole fallback,
+     * not a pause in the middle of one, so the ordinary rest break never becomes an ordinary urge.
+     */
+    Optional<Urge> urge(Worker who, ColonyView view, boolean scheduled) {
         UUID id = who.resident().id();
         Session active = sessions.get(id);
         if (active != null) {
@@ -58,13 +66,13 @@ final class Leisure {
                     || view.level().getGameTime() > active.expires) {
                 cancel(id); return Optional.empty();
             }
-            boolean restBreak = active.restBreak;
+            boolean restBreak = active.restBreak && !scheduled;
             return Optional.of(new Urge(URGE, restBreak ? Urge.SPARE : Urge.IDLE, false,
                 () -> new Activity(id, active, view.level()), restBreak ? Urge.Priority.ORDINARY : Urge.Priority.IDLE));
         }
         long now = view.level().getGameTime();
         Mood mood = living.mood(id);
-        boolean restBreak = mood.leisure < 20 && now >= mood.nextBreak;
+        boolean restBreak = !scheduled && mood.leisure < 20 && now >= mood.nextBreak;
         if (now < nextTry.getOrDefault(id, 0L) || unsafe(who, false)) {
             return Optional.empty();
         }

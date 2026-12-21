@@ -18,7 +18,10 @@ final class Fitness {
         NO_LICENCE,
         NOT_ASSIGNED,
         NO_TOOL,
-        NO_ROOM
+        NO_ROOM,
+        // The resident's schedule has no work in this slot. It is a time, not a state: the work stays, and
+        // whoever may take it when the slot turns to work.
+        OFF_SCHEDULE
     }
 
     // `bound` is everyone some step is bound to: more than one, and no one is fit. `cells` is the room the work
@@ -35,6 +38,9 @@ final class Fitness {
     }
 
     static Optional<Unfit> of(Crew.Hand hand, Work work) {
+        if (!hand.workTime()) {
+            return Optional.of(Unfit.OFF_SCHEDULE);
+        }
         if (!work.bound().isEmpty() && !work.bound().equals(Set.of(hand.id()))) {
             return Optional.of(Unfit.BOUND_ELSEWHERE);
         }
