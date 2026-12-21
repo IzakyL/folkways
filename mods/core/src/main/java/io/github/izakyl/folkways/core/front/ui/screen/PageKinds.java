@@ -14,6 +14,7 @@ public final class PageKinds {
     public static final BookPage OVERVIEW = core("overview", "filled_map", "colony_panel");
     public static final BookPage CITIZENS =
         core("residents", "player_head", "residents");
+    public static final BookPage SCHEDULE = core("schedule", "clock", "colony_panel");
     public static final BookPage METRICS = core("metrics", "chest", "colony_panel");
     public static final BookPage FACILITIES = core("facilities", "lectern", "colony_panel");
     public static final BookPage BLUEPRINTS = core("blueprints", "map", "colony_panel");
@@ -23,7 +24,7 @@ public final class PageKinds {
 
     /** The book's pages, in the order its navigation lists them. */
     public static final List<BookPage> CORE =
-        List.of(OVERVIEW, CITIZENS, METRICS, FACILITIES, BLUEPRINTS, SETTINGS, MEMBERS, LESSONS);
+        List.of(OVERVIEW, CITIZENS, SCHEDULE, METRICS, FACILITIES, BLUEPRINTS, SETTINGS, MEMBERS, LESSONS);
 
     // Listed last, under the preferences heading.
     public static final List<BookPage> TRAILING = List.of(SETTINGS, MEMBERS, LESSONS);
@@ -53,6 +54,7 @@ public final class PageKinds {
     public static void registerUi(RegisteringUi event) {
         event.page(OVERVIEW.id(), OverviewPage::new);
         event.page(CITIZENS.id(), () -> Sectioned.flowing(new ResidentsPage(), ColonyPanel.Page.RESIDENTS));
+        event.page(SCHEDULE.id(), SchedulePage::new);
         event.page(METRICS.id(), () -> new Sectioned(MetricsPage.create(), ColonyPanel.Page.STOCK));
         event.page(FACILITIES.id(), () -> new Sectioned(new FacilitiesPage(), ColonyPanel.Page.FACILITIES));
         event.page(BLUEPRINTS.id(), BlueprintsPage::new);

@@ -39,6 +39,9 @@ import io.github.izakyl.folkways.core.front.ui.panel.Inlays;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.Licences;
 import io.github.izakyl.folkways.core.resident.internal.FolkwaysAttachments;
+import io.github.izakyl.folkways.core.schedule.api.ResidentSchedules;
+import io.github.izakyl.folkways.core.schedule.api.ScheduleClock;
+import io.github.izakyl.folkways.core.schedule.api.ScheduleState;
 import io.github.izakyl.folkways.core.vocation.api.Keenness;
 import io.github.izakyl.folkways.core.vocation.api.Vocation;
 import io.github.izakyl.folkways.core.vocation.api.VocationGroup;
@@ -92,6 +95,7 @@ public final class ResidentsPage implements Draw {
     private static final String MAX = "max";
     private static final String ID = "id";
     private static final String NAMED = "named";
+    private static final String SCHEDULE = "schedule";
 
     private final State state = new State();
     private ListTag roster = new ListTag();
@@ -110,6 +114,7 @@ public final class ResidentsPage implements Draw {
     private final List<UIElement> detailPages = new ArrayList<>();
     private final List<Button> detailTabs = new ArrayList<>();
     private UIElement marks;
+    private Label schedule;
     private TextField nameField;
     private Button renameButton;
     private final List<Inlay> inlays = new ArrayList<>();
@@ -212,6 +217,9 @@ public final class ResidentsPage implements Draw {
 
         doing = SignLine.of();
         marks = SignLine.of();
+        schedule = Rows.text(Component.empty());
+        schedule.setDisplay(false);
+        Tokens.name(schedule, "folkways.resident.schedule");
         tracks = Rows.page();
         facilities = Rows.page();
         Tokens.name(tracks, "folkways.resident.vocations");
@@ -226,7 +234,7 @@ public final class ResidentsPage implements Draw {
         UIElement body = Rows.page().addChildren(
             Rows.strip().addChildren(marks, doing, Rows.spacer(), back),
             Rows.strip().addChildren(nameField, rename),
-            tabs, content);
+            schedule, tabs, content);
         body.layout(layout -> layout.flexGrow(1).flexShrink(1).minHeight(0));
         return body;
     }
@@ -405,6 +413,22 @@ public final class ResidentsPage implements Draw {
         return tag;
     }
 
+    /** The resident's schedule as one line; empty for a resident no schedule is kept for. */
+    private static Component scheduleLine(Player player, Body body) {
+        if (!body.kind().workDefaults()) {
+            return Component.empty();
+        }
+        Optional<Colony> colony = Pages.colonyOf(player);
+        Optional<ServerLevel> level = Pages.levelOf(player);
+        if (colony.isEmpty() || level.isEmpty()) {
+            return Component.empty();
+        }
+        long dayTime = level.get().getDayTime();
+        ScheduleState state = ResidentSchedules.read(colony.get(), dayTime);
+        return ScheduleLine.of(state.planOf(body.id()).title(), state.overridden(body.id()),
+            state.slotsOf(body.id()), ScheduleClock.slotOf(dayTime));
+    }
+
     private static Sentence told(Body body) {
         return body.doing().map(Sentence::of)
             .orElseGet(() -> Sentence.of(Sentence.word(new Notice(UNASSIGNED, List.of()))));
@@ -429,6 +453,7 @@ public final class ResidentsPage implements Draw {
         tag.put(NAME, Pages.text(player.registryAccess(), body.get().mob().getDisplayName()));
         tag.putBoolean(NAMED, inlays.stream().anyMatch(inlay -> inlay.names(body.get())));
         tag.put(DOING, told(body.get()).save());
+        tag.put(SCHEDULE, Pages.text(player.registryAccess(), scheduleLine(player, body.get())));
         Sentence marks = Sentence.EMPTY;
         Optional<Colony> colony = Pages.colonyOf(player);
         Optional<ServerLevel> level = Pages.levelOf(player);
@@ -711,6 +736,11 @@ public final class ResidentsPage implements Draw {
         }
         if (doing != null) {
             SignLine.show(doing, Sentence.load(compound.getList(DOING, Tag.TAG_COMPOUND)));
+        }
+        if (schedule != null) {
+            Component line = Pages.readText(registries, compound.get(SCHEDULE));
+            schedule.setText(line);
+            schedule.setDisplay(!line.getString().isEmpty());
         }
         if (facilities != null && compound.hasUUID("colony")) {
             facilities.clearAllChildren();
