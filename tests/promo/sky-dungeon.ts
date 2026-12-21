@@ -170,13 +170,22 @@ for (var raw : Args.of(ctx).list("at")) {
 return out;` }),
 });
 
-/** Lets the husks stood by sortie-landing's FOES move and fight. */
-export const WAKE = defineTask<void, number>({
+/** Lets the husks stood by sortie-landing's FOES move, each at the nearest of the residents. */
+export const WAKE = defineTask<{ at: string[] }, number>({
   name: "folkways.promo.sortie-dungeon-wake", side: "server",
-  source: javaTask({ imports: ["net.minecraft.world.entity.Mob"], body: `
+  source: javaTask({ imports: ["net.minecraft.world.entity.LivingEntity", "net.minecraft.world.entity.Mob"], body: `
 int woken = 0;
+var level = ctx.server().overworld();
+var prey = new ArrayList<LivingEntity>();
+for (var id : (List<?>) ctx.arg("at")) {
+  if (level.getEntity(UUID.fromString((String) id)) instanceof LivingEntity one) prey.add(one);
+}
 for (var entity : ctx.server().overworld().getAllEntities()) {
-  if (entity instanceof Mob mob && mob.getTags().contains("sortie_foe")) { mob.setNoAi(false); woken++; }
+  if (entity instanceof Mob mob && mob.getTags().contains("sortie_foe")) {
+    mob.setNoAi(false);
+    prey.stream().min(Comparator.comparingDouble(mob::distanceToSqr)).ifPresent(mob::setTarget);
+    woken++;
+  }
 }
 return woken;` }),
 });
