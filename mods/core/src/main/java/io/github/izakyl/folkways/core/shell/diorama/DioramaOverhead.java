@@ -6,6 +6,9 @@ import com.mojang.blaze3d.vertex.BufferUploader;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.logging.LogUtils;
+import dev.diorama.MapSession;
+import dev.diorama.addon.AddonView;
 import dev.diorama.api.DioramaAddon;
 import dev.diorama.api.DioramaApi;
 import dev.diorama.api.DioramaEntrypoint;
@@ -22,10 +25,13 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
 
 /** Diorama discovers this entrypoint on the client; the view from above need not know its API. */
 @DioramaEntrypoint
 public final class DioramaOverhead implements DioramaAddon {
+    private static final Logger LOGGER = LogUtils.getLogger();
+
     @Override
     public void onReady(DioramaApi api) {
         Overhead.registerBackdrop(new Backdrop(api.openView(EnumSet.of(MapView.Part.PLAYER, MapView.Part.WAYPOINTS))));
@@ -34,6 +40,7 @@ public final class DioramaOverhead implements DioramaAddon {
     private static final class Backdrop implements OverheadBackdrop {
         private final MapView map;
         private TextureTarget target;
+        private boolean craftsUnavailable;
 
         private Backdrop(MapView map) {
             this.map = map;
@@ -83,6 +90,28 @@ public final class DioramaOverhead implements DioramaAddon {
             };
         }
 
+        /**
+         * Draws the map, then the trains, contraptions and Sable ships over it. Diorama draws those on its full map
+         * and minimap but leaves them out of an addon's view, so this reaches past the API for them; the integration
+         * is pinned to the Diorama versions it was checked against.
+         */
+        private boolean render(GuiGraphics graphics, ViewPlace place, float partialTick) {
+            if (!map.render(graphics, place, partialTick)) {
+                return false;
+            }
+            var session = MapSession.get();
+            var view = AddonView.lastDrawn;
+            if (!craftsUnavailable && session != null && view != null) {
+                try {
+                    session.crafts().draw(graphics, view, partialTick, 1);
+                } catch (LinkageError e) {
+                    craftsUnavailable = true;
+                    LOGGER.warn("This Diorama draws moving structures differently; the map shows without them", e);
+                }
+            }
+            return true;
+        }
+
         @Override
         public void draw(GuiGraphics graphics, Vec3 focus, double guiPixelsPerBlock, float alpha, float partialTick) {
             int width = graphics.guiWidth();
@@ -90,7 +119,7 @@ public final class DioramaOverhead implements DioramaAddon {
             ViewPlace place = place(focus, width, height, guiPixelsPerBlock);
             graphics.flush();
             if (alpha >= .999F) {
-                map.render(graphics, place, partialTick);
+                render(graphics, place, partialTick);
                 graphics.flush();
                 return;
             }
@@ -106,7 +135,7 @@ public final class DioramaOverhead implements DioramaAddon {
             try {
                 target.clear(Minecraft.ON_OSX);
                 target.bindWrite(true);
-                rendered = map.render(graphics, place, partialTick);
+                rendered = render(graphics, place, partialTick);
                 graphics.flush();
             } finally {
                 main.bindWrite(true);

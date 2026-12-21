@@ -368,8 +368,9 @@ motions.
 ### Diorama
 
 Scroll out in the view from above to flatten the perspective and then fade into Diorama’s map.
-Continue zooming and panning the map, or scroll back in to return to the terrain. Without Diorama,
-the view stops at the edge of the rendered terrain. The zoom bar at the right edge shows which stretch the view is in
+Continue zooming and panning the map, or scroll back in to return to the terrain. Trains, contraptions and Sable
+ships show on the map where they are. Without Diorama, the view stops at the edge of the rendered terrain. The zoom bar
+at the right edge shows which stretch the view is in
 (**3D**, **Tabletop**, **Map**) and can be dragged or clicked instead of scrolling. The integration uses Diorama’s
 experimental MapView API.
 
