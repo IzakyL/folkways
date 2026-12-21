@@ -93,14 +93,11 @@ public class ResidentPathNavigation extends GroundPathNavigation {
 
     // Vanilla puts a path off for up to a second when a block changes beside it, a door shutting behind the body
     // say, and remembers that after the walk has stopped: a resident already in bed then walked off asleep to
-    // where it had been going (issue #107). Only a walk still under way is given a new path.
+    // where it had been going (issue #107). A walk that merely ran out of path still gets its new one.
     @Override
-    public void recomputePath() {
-        if (isDone()) {
-            hasDelayedRecomputation = false;
-            return;
-        }
-        super.recomputePath();
+    public void stop() {
+        super.stop();
+        hasDelayedRecomputation = false;
     }
 
     @Override
