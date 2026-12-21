@@ -323,12 +323,15 @@ public final class SentryGameTests {
         helper.assertTrue(spots.report(scout, target), "a live scout reports the hostile");
         Spot observation = spots.get(fixture.sentry, target.getUUID()).orElseThrow();
         fixture.sentry.setNoAi(true);
+        // An awake scout keeps refreshing what it sees, so it steps behind the wall to let the report expire.
+        fixture.move(scout, new BlockPos(2, 1, 4));
         Node node = fixture.node();
         helper.startSequence().thenIdle(FolkwaysVanillaConfig.spottedTargetTtl()).thenExecute(() -> {
             fixture.tick(node);
             helper.assertValueEqual(station.shots, 0, "an expired observation never reaches operate");
             helper.assertTrue(spots.resolve(observation, fixture.sentry).isEmpty(), "expiry is checked at execution");
             helper.assertValueEqual(fixture.sentry.pack().count(Items.ARROW), 32, "expired fire spends no ammo");
+            fixture.move(scout, new BlockPos(15, 1, 4));
             helper.assertTrue(spots.report(scout, target), "the scout can make a new genuine observation");
             Spot fresh = spots.get(fixture.sentry, target.getUUID()).orElseThrow();
             fixture.move(target, new BlockPos(21, 1, 2));

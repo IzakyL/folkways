@@ -28,6 +28,9 @@ import net.minecraft.world.level.Level;
 public final class SpottedTargets {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "spotted_targets");
 
+    /** Ticks between two looks around by the same resident. */
+    public static final int LOOK_INTERVAL = 10;
+
     private record Key(ResourceKey<Level> dimension, UUID target) {
     }
 
@@ -126,6 +129,35 @@ public final class SpottedTargets {
             }
         }
         return seen;
+    }
+
+    /** Every awake resident keeps watch for the colony, whatever its work, profile or shift. */
+    public void look(MinecraftServer server) {
+        for (ServerLevel level : server.getAllLevels()) {
+            for (var resident : colony.residents()) {
+                // One tick ahead of the resident's own reaction, so a lone observer acts on a fresh position.
+                if (level.getEntity(resident.id()) instanceof Mob observer
+                    && (level.getGameTime() + observer.getId() + 1) % LOOK_INTERVAL == 0) {
+                    look(level, observer);
+                }
+            }
+        }
+    }
+
+    private void look(ServerLevel level, Mob observer) {
+        if (!observer.isAlive() || observer.isRemoved() || observer.isSleeping() || !member(observer)) {
+            return;
+        }
+        Vision vision = vision(observer);
+        // A target somebody has just reported needs no second line-of-sight check.
+        NearbyThreats.find(level, observer.getBoundingBox().inflate(vision.maximum()),
+            target -> Threats.hostile(target, observer) && !fresh(observer, target) && sees(observer, target, vision))
+            .forEach(target -> remember(level, target));
+    }
+
+    private boolean fresh(Mob observer, Mob target) {
+        return get(observer, target.getUUID())
+            .filter(spot -> observer.level().getGameTime() - spot.tick() < LOOK_INTERVAL).isPresent();
     }
 
     public boolean report(Mob observer, Mob target) {

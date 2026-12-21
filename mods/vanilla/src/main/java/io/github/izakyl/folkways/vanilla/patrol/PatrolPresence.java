@@ -347,6 +347,11 @@ final class PatrolPresence implements HoldingKind {
             calls.remove(resident);
             return idle;
         }
+        // Routine looks are too sparse to follow a moving foe: a resident already fighting keeps its eyes on it.
+        if (!watching && !retaliateOnly && working && !body.isSleeping()
+            && fighting.getOrDefault(resident, 0L) >= level.getGameTime()) {
+            spots.observe(body);
+        }
         Optional<Mob> foe =
             retaliateOnly
             ? attacker(body).filter(target -> insideLeash(level, guard, WorldSpaces.at(target)))

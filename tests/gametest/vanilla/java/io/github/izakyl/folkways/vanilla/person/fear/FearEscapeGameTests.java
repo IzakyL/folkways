@@ -4,7 +4,6 @@ import io.github.izakyl.folkways.core.colony.api.ClaimRelease;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
-import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.testing.TestWorker;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
@@ -14,8 +13,6 @@ import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import io.github.izakyl.folkways.vanilla.wares.WaresContent;
-import java.util.List;
-import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -40,57 +37,48 @@ public final class FearEscapeGameTests {
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core")
-    public static void onlyAColonyReportTriggersFlightBeforeAnAttack(GameTestHelper helper) {
+    public static void anOrdinaryResidentFleesAnEnemyItSees(GameTestHelper helper) {
+        fleesBeforeAnAttack(helper, false);
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core")
+    public static void anotherResidentsSightingWarnsAcrossAWall(GameTestHelper helper) {
+        fleesBeforeAnAttack(helper, true);
+    }
+
+    private static void fleesBeforeAnAttack(GameTestHelper helper, boolean walled) {
         floor(helper);
         var level = helper.getLevel();
         var colony = Colonies.mint(level.getServer());
         var body = PersonBody.RESIDENT.get().create(level);
-        var scout = PersonBody.RESIDENT.get().create(level);
+        var neighbour = PersonBody.RESIDENT.get().create(level);
         var zombie = EntityType.ZOMBIE.create(level);
         settle(helper, colony, body, new BlockPos(10, 1, 10));
-        settle(helper, colony, scout, new BlockPos(14, 1, 13));
+        if (walled) {
+            helper.setBlock(new BlockPos(12, 1, 10), Blocks.STONE);
+            helper.setBlock(new BlockPos(12, 2, 10), Blocks.STONE);
+            settle(helper, colony, neighbour, new BlockPos(14, 1, 13));
+        }
         place(helper, zombie, new BlockPos(14, 1, 10));
         zombie.setGlowingTag(true);
         body.getRandom().setSeed(42L);
         var fear = new FearPresence();
         var worker = TestWorker.of(body);
-        var view = colony.view(level);
-        var spots = SpottedTargets.of(colony);
-        var sentry = TestWorker.of(scout);
         Cleanup.on(helper, () -> {
             body.discard();
-            scout.discard();
+            neighbour.discard();
             zombie.discard();
             colony.raze();
         });
-        long start = level.getGameTime();
-        helper.onEachTick(() -> {
-            long elapsed = level.getGameTime() - start;
-            if (elapsed == 11) {
-                helper.assertTrue(SpottedTargets.sees(body, zombie), "the worker had an unobstructed view");
-                helper.assertTrue(spots.targets(body).isEmpty(), "the worker did not publish a personal sighting");
-                helper.setBlock(new BlockPos(12, 1, 10), Blocks.STONE);
-                helper.setBlock(new BlockPos(12, 2, 10), Blocks.STONE);
-                helper.assertFalse(SpottedTargets.sees(body, zombie), "the wall now blocks the worker's view");
-                var profiles = EquipmentProfiles.of(colony);
-                profiles.assign(List.of(scout.id()), Optional.of(profiles.create("Scout").id()));
-                helper.assertTrue(spots.report(scout, zombie), "a scout on the other side reports the zombie");
-                helper.assertTrue(spots.nearest(body, 3).isEmpty(), "a report outside the requested radius is ignored");
-            }
-            if (elapsed >= 11) {
-                helper.assertTrue(fear.urges(colony, sentry, view).isEmpty(), "the scout stands ground after reporting");
-            }
-            var urges = fear.urges(colony, worker, view);
-            if (elapsed <= 10) {
-                helper.assertTrue(urges.isEmpty(), "an unreported visible zombie does not cause flight");
-            } else if (elapsed == 20) {
-                helper.assertTrue(zombie.getTarget() == null && body.getLastDamageSource() == null,
-                    "the zombie has neither targeted nor hurt the resident");
-                helper.assertFalse(urges.isEmpty(), "the worker reacts to the scout's report through the wall");
-                var to = urges.getFirst().take().get().spec().site().cell();
-                helper.assertTrue(to.getX() < body.blockPosition().getX(), "the worker flees the reported position");
-                helper.succeed();
-            }
+        helper.assertTrue(SpottedTargets.of(colony).targets(body).isEmpty(), "nobody has looked around yet");
+        helper.succeedWhen(() -> {
+            helper.assertTrue(SpottedTargets.sees(body, zombie) != walled, "only the wall hides the zombie");
+            var urges = fear.urges(colony, worker, colony.view(level));
+            helper.assertFalse(urges.isEmpty(), "the sighting causes flight without any patrol");
+            helper.assertTrue(zombie.getTarget() == null && body.getLastDamageSource() == null,
+                "the zombie has neither targeted nor hurt the resident");
+            var to = urges.getFirst().take().get().spec().site().cell();
+            helper.assertTrue(to.getX() < body.blockPosition().getX(), "the worker flees the reported position");
         });
     }
 

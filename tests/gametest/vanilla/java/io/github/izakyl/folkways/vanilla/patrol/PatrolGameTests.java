@@ -444,6 +444,41 @@ public final class PatrolGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core")
+    public static void aLoneDefenderKeepsHoldOfAMovingFoe(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        floor(helper, 20, 4);
+        Colony colony = Colonies.mint(level.getServer());
+        Body resident = PersonBody.RESIDENT.get().create(level);
+        Zombie zombie = EntityType.ZOMBIE.create(level);
+        place(helper, resident.mob(), new BlockPos(1, 1, 1));
+        place(helper, zombie, new BlockPos(3, 1, 1));
+        resident.mob().setNoAi(true);
+        zombie.setNoAi(true);
+        zombie.setGlowingTag(true);
+        colony.hold(PersonContent.ID, Claimed.Entity.of(resident.mob())).orElseThrow();
+        resident.joinColony(colony.id());
+        resident.pack().insert(new ItemStack(Items.IRON_SWORD));
+        arm(colony, resident, "Defender", ItemSpec.of(Items.IRON_SWORD));
+        Cleanup.on(helper, () -> {
+            resident.mob().discard();
+            zombie.discard();
+            colony.raze();
+        });
+        var worker = worker(resident, resident.pack());
+        var patrol = new PatrolPresence(colony);
+        int[] engaged = {0};
+        helper.onEachTick(() -> {
+            boolean fights = !patrol.urges(worker, colony.view(level)).isEmpty();
+            helper.assertTrue(fights || engaged[0] == 0, "the engagement lapsed after " + engaged[0] + " ticks");
+            if (fights && ++engaged[0] == 25) {
+                helper.succeed();
+            } else if (fights) {
+                zombie.moveTo(zombie.getX() + .4, zombie.getY(), zombie.getZ());
+            }
+        });
+    }
+
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void anArmedResidentDefendsItselfOffDutyAndYieldsWhenWounded(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -475,10 +510,17 @@ public final class PatrolGameTests {
         Node strike = defence.getFirst().take().get();
         var attack = (Workload.Continuous) strike.spec().workload();
         zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.CARVED_PUMPKIN));
-        helper.onEachTick(() -> attack.holds(level, actual));
+        // Callbacks due on the same tick run in no fixed order, so the strike may be polled after the clean-up.
+        boolean[] over = {false};
+        helper.onEachTick(() -> {
+            if (!over[0]) {
+                attack.holds(level, actual);
+            }
+        });
         helper.runAfterDelay(
             15,
             () -> {
+                over[0] = true;
                 try {
                     helper.assertTrue(
                         zombie.getHealth() < zombie.getMaxHealth(), "self-defence reuses a real patrol strike");

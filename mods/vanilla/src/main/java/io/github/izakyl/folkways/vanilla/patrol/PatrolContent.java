@@ -101,7 +101,10 @@ public final class PatrolContent {
         declaring.colony(SpottedTargets.ID, scope -> {
             SpottedTargets spots = new SpottedTargets(scope.colony());
             scope.share(spots);
-            scope.tick(spots::tick);
+            scope.tick(server -> {
+                spots.tick(server);
+                spots.look(server);
+            });
             scope.closed(why -> spots.clear());
         });
         declaring.colony(PatrolStaffing.ID, scope -> {

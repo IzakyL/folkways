@@ -155,7 +155,8 @@ a blocked route has **Retry route**. Valid incumbents stay, and vacant weapon st
 before zones and routes. Residents collect their assigned equipment from registered storage.
 The resident card shows their equipment.
 
-Ordinary residents use the colony’s threat reports and can react immediately to a direct attack.
+Every awake resident reports the enemies it sees to the whole colony. Residents react to reports near them,
+and immediately to a direct attack.
 Set **Threat response** to **Engage** or **Flee** on each equipment profile. Profiles default to engaging,
 and unassigned residents flee. An explicit guard order takes precedence.
 Assigned residents choose ranged weapons at range and melee up close or without

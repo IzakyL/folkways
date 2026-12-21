@@ -28,8 +28,6 @@ final class FearPresence {
 
     static final ResourceLocation FLEE = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "flee");
 
-    private static final int REPORT_INTERVAL = 10;
-
     private record Escape(BlockPos to, long started, boolean environmental) {
     }
 
@@ -77,7 +75,7 @@ final class FearPresence {
         if (panic || attacker instanceof Mob mob && Threats.hostile(mob, body)) {
             from = Optional.ofNullable(attacker).map(Entity::position);
         } else {
-            if (body.isSleeping() || (now + body.getId()) % REPORT_INTERVAL != 0) {
+            if (body.isSleeping() || (now + body.getId()) % SpottedTargets.LOOK_INTERVAL != 0) {
                 return Optional.empty();
             }
             from = SpottedTargets.of(colony).nearest(body, SpottedTargets.dangerRange(body)).map(Spot::position);
