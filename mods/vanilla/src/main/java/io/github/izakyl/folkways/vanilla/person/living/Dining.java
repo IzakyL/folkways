@@ -29,7 +29,7 @@ import io.github.izakyl.folkways.core.front.api.Fronts;
 import io.github.izakyl.folkways.core.front.api.ZoneView;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
-import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
+import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
@@ -582,7 +582,7 @@ final class Dining {
     private boolean unsafe(Mob body) {
         return !body.isAlive() || body.isOnFire() || body.getLastHurtByMob() != null
             && body.tickCount - body.getLastHurtByMobTimestamp() < 100
-            || SpottedTargets.of(colony).nearest(body, 6).isPresent();
+            || ThreatMap.of(colony).nearest(body, 6).isPresent();
     }
 
     void tick(MinecraftServer server) {

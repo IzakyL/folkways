@@ -24,7 +24,7 @@ import io.github.izakyl.folkways.core.vocation.api.VocationSpec;
 import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.work.api.ToolNeed;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
-import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
+import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.combat.weapon.PatrolSupplies;
 import io.github.izakyl.folkways.vanilla.combat.weapon.PatrolSupplyReadout;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
@@ -96,10 +96,10 @@ public final class PatrolContent {
         KitRules.supplyPolicy(
             ID, (colony, body) -> !(body.mob() instanceof ResidentEntity person) || !person.weaponDrawn());
         declaring.colony(Supplies.ID, scope -> scope.share(new PatrolSupplyReadout(scope.colony())));
-        FireControl.registerSource(SpottedTargets.ID, (colony, server) ->
-            colony.service(SpottedTargets.ID, SpottedTargets.class).map(spots -> spots.contacts(server)).orElse(List.of()));
-        declaring.colony(SpottedTargets.ID, scope -> {
-            SpottedTargets spots = new SpottedTargets(scope.colony());
+        FireControl.registerSource(ThreatMap.ID, (colony, server) ->
+            colony.service(ThreatMap.ID, ThreatMap.class).map(spots -> spots.contacts(server)).orElse(List.of()));
+        declaring.colony(ThreatMap.ID, scope -> {
+            ThreatMap spots = new ThreatMap(scope.colony());
             scope.share(spots);
             scope.tick(server -> {
                 spots.tick(server);

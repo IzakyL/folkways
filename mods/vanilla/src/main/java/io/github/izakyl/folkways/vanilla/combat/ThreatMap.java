@@ -10,11 +10,15 @@ import io.github.izakyl.folkways.vanilla.patrol.PatrolContent;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -23,26 +27,52 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 
 /** Transient observations. Only a successful sight report may refresh a position or its age. */
-public final class SpottedTargets {
+public final class ThreatMap {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "spotted_targets");
 
-    /** Ticks between two looks around by the same resident. */
+    /** Routine observation interval for each enemy. */
     public static final int LOOK_INTERVAL = 10;
+
+    private static final int MAX_CHECKS = 4;
+    private static final int VIEW_INTERVAL = 5;
 
     private record Key(ResourceKey<Level> dimension, UUID target) {
     }
 
     private final Colony colony;
     private final Map<Key, Spot> spots = new LinkedHashMap<>();
+    private final Map<Mob, Search> searches = new IdentityHashMap<>();
+    private final Map<Mob, Observer> visions = new IdentityHashMap<>();
+    private final Map<Mob, View> views = new IdentityHashMap<>();
 
-    public SpottedTargets(Colony colony) {
+    public static List<Mob> find(Level level, AABB box, Predicate<Mob> matches) {
+        List<Mob> found = new ArrayList<>();
+        for (Mob mob : ThreatIndex.candidates(level, box)) {
+            if (box.intersects(mob.getBoundingBox()) && ThreatIndex.loaded(level, mob) && matches.test(mob)) {
+                found.add(mob);
+            }
+        }
+        return found;
+    }
+
+    public static boolean any(Level level, AABB box, Predicate<Mob> matches) {
+        for (Mob mob : ThreatIndex.candidates(level, box)) {
+            if (box.intersects(mob.getBoundingBox()) && ThreatIndex.loaded(level, mob) && matches.test(mob)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public ThreatMap(Colony colony) {
         this.colony = colony;
     }
 
-    public static SpottedTargets of(Colony colony) {
-        return colony.service(ID, SpottedTargets.class).orElseThrow();
+    public static ThreatMap of(Colony colony) {
+        return colony.service(ID, ThreatMap.class).orElseThrow();
     }
 
     private record Vision(double base, double magnification) {
@@ -121,7 +151,7 @@ public final class SpottedTargets {
             return List.of();
         }
         Vision vision = vision(observer);
-        List<Mob> seen = NearbyThreats.find(level, observer.getBoundingBox().inflate(vision.maximum()),
+        List<Mob> seen = ThreatMap.find(level, observer.getBoundingBox().inflate(vision.maximum()),
             target -> Threats.hostile(target, observer) && sees(observer, target, vision));
         if (member(observer)) {
             for (Mob target : seen) {
@@ -131,33 +161,119 @@ public final class SpottedTargets {
         return seen;
     }
 
-    /** Every awake resident keeps watch for the colony, whatever its work, profile or shift. */
-    public void look(MinecraftServer server) {
+    private record View(long tick, List<Mob> seen) {
+    }
+
+    /** Reusing a view must not renew the age or position of a sight report. */
+    public List<Mob> visible(Mob observer) {
+        if (!(observer.level() instanceof ServerLevel level) || !level.getServer().isSameThread()
+            || !observer.isAlive() || !ThreatIndex.loaded(level, observer)) {
+            return List.of();
+        }
+        long now = level.getGameTime();
+        View view = views.get(observer);
+        if (view == null || now < view.tick() || now - view.tick() >= VIEW_INTERVAL) {
+            view = new View(now, observe(observer));
+            views.put(observer, view);
+        }
+        return view.seen().stream()
+            .filter(target -> ThreatIndex.loaded(level, target) && Threats.hostile(target, observer)).toList();
+    }
+
+    private record Observer(Mob body, Vision vision, double maximumSquared, long tick) {
+    }
+
+    private List<Observer> observers(ServerLevel level) {
+        long now = level.getGameTime();
+        List<Observer> awake = new ArrayList<>();
+        for (var resident : colony.residents()) {
+            if (!(level.getEntity(resident.id()) instanceof Mob body) || !body.isAlive()
+                || body.isSleeping() || !member(body)) {
+                continue;
+            }
+            Observer observer = visions.get(body);
+            if (observer == null || now < observer.tick() || now - observer.tick() >= LOOK_INTERVAL) {
+                Vision vision = vision(body);
+                double maximum = vision.maximum();
+                observer = new Observer(body, vision, maximum * maximum, now);
+                visions.put(body, observer);
+            }
+            awake.add(observer);
+        }
+        return awake;
+    }
+
+    private static final class Search {
+        private final Set<Integer> tried = new HashSet<>();
+        private long last = -2;
+
+        boolean due(Mob target, long now, Spot spot) {
+            if (now - last < 2 && now >= last) {
+                return false;
+            }
+            return (now + target.getId()) % LOOK_INTERVAL == 0
+                || spot != null && spot.entityId() == target.getId()
+                && target.position().distanceToSqr(spot.position()) > 1;
+        }
+    }
+
+    /** Return the most line-of-sight checks spent on any one enemy this tick. */
+    public int look(MinecraftServer server) {
+        int mostChecks = 0;
+        searches.keySet().removeIf(target -> !target.isAlive() || !ThreatIndex.loaded(target.level(), target)
+            || !Threats.potential(target));
         for (ServerLevel level : server.getAllLevels()) {
-            for (var resident : colony.residents()) {
-                // One tick ahead of the resident's own reaction, so a lone observer acts on a fresh position.
-                if (level.getEntity(resident.id()) instanceof Mob observer
-                    && (level.getGameTime() + observer.getId() + 1) % LOOK_INTERVAL == 0) {
-                    look(level, observer);
+            long now = level.getGameTime();
+            List<Observer> awake = null;
+            for (Mob target : ThreatIndex.candidates(level)) {
+                if (!target.isAlive() || !ThreatIndex.loaded(level, target) || !level.hasChunkAt(target.blockPosition())) {
+                    continue;
                 }
+                Search search = searches.computeIfAbsent(target, unused -> new Search());
+                if (!search.due(target, now, spots.get(new Key(level.dimension(), target.getUUID())))) {
+                    continue;
+                }
+                search.last = now;
+                if (awake == null) {
+                    awake = observers(level);
+                }
+                mostChecks = Math.max(mostChecks, search(level, target, search, awake));
             }
         }
+        return mostChecks;
     }
 
-    private void look(ServerLevel level, Mob observer) {
-        if (!observer.isAlive() || observer.isRemoved() || observer.isSleeping() || !member(observer)) {
-            return;
+    private int search(ServerLevel level, Mob target, Search search, List<Observer> awake) {
+        List<Observer> nearby = new ArrayList<>();
+        for (Observer observer : awake) {
+            if (observer.body().distanceToSqr(target) <= observer.maximumSquared()) {
+                nearby.add(observer);
+            }
         }
-        Vision vision = vision(observer);
-        // A target somebody has just reported needs no second line-of-sight check.
-        NearbyThreats.find(level, observer.getBoundingBox().inflate(vision.maximum()),
-            target -> Threats.hostile(target, observer) && !fresh(observer, target) && sees(observer, target, vision))
-            .forEach(target -> remember(level, target));
-    }
-
-    private boolean fresh(Mob observer, Mob target) {
-        return get(observer, target.getUUID())
-            .filter(spot -> observer.level().getGameTime() - spot.tick() < LOOK_INTERVAL).isPresent();
+        nearby.sort(Comparator.comparingDouble(observer -> observer.body().distanceToSqr(target)));
+        int checks = 0;
+        for (Observer observer : nearby) {
+            Mob body = observer.body();
+            if (search.tried.contains(body.getId()) || !Threats.hostile(target, body)) {
+                continue;
+            }
+            double radius = observer.vision().radius(body, target);
+            if (body.distanceToSqr(target) > radius * radius) {
+                continue;
+            }
+            // Leave the remaining observers for the next round only if one is eligible.
+            if (checks == MAX_CHECKS) {
+                return checks;
+            }
+            checks++;
+            if (body.hasLineOfSight(target)) {
+                remember(level, target);
+                break;
+            }
+            search.tried.add(body.getId());
+        }
+        search.tried.clear();
+        return checks;
     }
 
     public boolean report(Mob observer, Mob target) {
@@ -227,6 +343,8 @@ public final class SpottedTargets {
     }
 
     public void tick(MinecraftServer server) {
+        visions.values().removeIf(observer -> observer.body().level().getGameTime() - observer.tick() >= LOOK_INTERVAL);
+        views.entrySet().removeIf(entry -> entry.getKey().level().getGameTime() - entry.getValue().tick() >= VIEW_INTERVAL);
         for (Map.Entry<Key, Spot> entry : new ArrayList<>(spots.entrySet())) {
             Spot spot = entry.getValue();
             ServerLevel level = server.getLevel(spot.dimension());
@@ -259,5 +377,8 @@ public final class SpottedTargets {
 
     public void clear() {
         spots.clear();
+        searches.clear();
+        visions.clear();
+        views.clear();
     }
 }

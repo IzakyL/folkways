@@ -8,7 +8,7 @@ import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.work.api.Urge;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.world.api.Reach;
-import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
+import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.combat.Threats;
 import io.github.izakyl.folkways.vanilla.patrol.PatrolContent;
 import java.util.List;
@@ -75,10 +75,10 @@ final class FearPresence {
         if (panic || attacker instanceof Mob mob && Threats.hostile(mob, body)) {
             from = Optional.ofNullable(attacker).map(Entity::position);
         } else {
-            if (body.isSleeping() || (now + body.getId()) % SpottedTargets.LOOK_INTERVAL != 0) {
+            if (body.isSleeping() || (now + body.getId()) % ThreatMap.LOOK_INTERVAL != 0) {
                 return Optional.empty();
             }
-            from = SpottedTargets.of(colony).nearest(body, SpottedTargets.dangerRange(body)).map(Spot::position);
+            from = ThreatMap.of(colony).nearest(body, ThreatMap.dangerRange(body)).map(Spot::position);
             if (from.isEmpty()) {
                 return Optional.empty();
             }

@@ -18,7 +18,7 @@ import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import io.github.izakyl.folkways.core.combat.api.DefenseControl;
 import io.github.izakyl.folkways.core.combat.api.SpottedTargets.Spot;
-import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
+import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.combat.Threats;
 import io.github.izakyl.folkways.core.combat.api.GroupMotion;
 import io.github.izakyl.folkways.vanilla.combat.weapon.PatrolSupplies;
@@ -202,7 +202,7 @@ final class PatrolTeams {
         if (defenders.isEmpty()) {
             return false;
         }
-        SpottedTargets spots = SpottedTargets.of(colony);
+        ThreatMap spots = ThreatMap.of(colony);
         if (defenders.stream().anyMatch(body -> spots.report(body, target)
             || spots.get(body, target.getUUID()).isPresent())) {
             pursuit.seenAt = now;
@@ -242,11 +242,11 @@ final class PatrolTeams {
             .flatMap(team -> {
                 Mob body = worker.body();
                 // A moving foe can invalidate its old spot before the next observation has been published.
-                if (team.pursuit != null && SpottedTargets.of(colony).report(body, team.pursuit.target)) {
+                if (team.pursuit != null && ThreatMap.of(colony).report(body, team.pursuit.target)) {
                     return Optional.of(team.pursuit.target);
                 }
-                return SpottedTargets.of(colony).get(body, team.foe)
-                    .flatMap(spot -> SpottedTargets.of(colony).resolve(spot, body));
+                return ThreatMap.of(colony).get(body, team.foe)
+                    .flatMap(spot -> ThreatMap.of(colony).resolve(spot, body));
             });
     }
 
@@ -321,7 +321,7 @@ final class PatrolTeams {
             && response.members().stream().anyMatch(member -> {
                 for (ServerLevel level : ServerLifecycleHooks.getCurrentServer().getAllLevels()) {
                     if (level.getEntity(member) instanceof Mob body
-                        && SpottedTargets.of(colony).get(body, response.target()).isPresent()) {
+                        && ThreatMap.of(colony).get(body, response.target()).isPresent()) {
                         return true;
                     }
                 }

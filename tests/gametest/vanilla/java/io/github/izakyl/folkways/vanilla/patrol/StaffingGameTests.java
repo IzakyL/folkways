@@ -24,7 +24,7 @@ import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.front.engine.colony.HeldFacilities;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
-import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
+import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfile;
 import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfiles;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
@@ -303,7 +303,7 @@ public final class StaffingGameTests {
         AtomicInteger unfinished = new AtomicInteger();
         helper.startSequence().thenIdle(30).thenExecute(() -> {
             unfinished.set(fixture.patrol.teams().stop(fixture.route));
-            helper.assertTrue(SpottedTargets.of(fixture.colony).report(sentry, fixture.zombie),
+            helper.assertTrue(ThreatMap.of(fixture.colony).report(sentry, fixture.zombie),
                 "the sentry supplies a real observation");
             fixture.patrol.call(sentry, fixture.zombie);
             helper.assertTrue(fixture.patrol.responding(first.id()) && fixture.patrol.responding(second.id()),
@@ -415,7 +415,7 @@ public final class StaffingGameTests {
         fixture.patrol.refresh(fixture.level.getServer());
         fixture.patrol.tick(fixture.level.getServer());
         fixture.patrol.urges(worker(guard), fixture.colony.view(fixture.level));
-        SpottedTargets.of(fixture.colony).report(sentry, fixture.zombie);
+        ThreatMap.of(fixture.colony).report(sentry, fixture.zombie);
         fixture.patrol.call(sentry, fixture.zombie);
         BooleanSupplier permission = fixture.patrol.teams().permission(worker(guard), fixture.zombie);
         helper.assertTrue(fixture.patrol.responding(guard.id()) && permission.getAsBoolean(), "the patrol responds");
@@ -443,11 +443,11 @@ public final class StaffingGameTests {
         fixture.patrol.tick(fixture.level.getServer());
         fixture.patrol.urges(worker(first), fixture.colony.view(fixture.level));
         fixture.patrol.urges(worker(second), fixture.colony.view(fixture.level));
-        SpottedTargets.of(fixture.colony).report(sentry, fixture.zombie);
+        ThreatMap.of(fixture.colony).report(sentry, fixture.zombie);
         fixture.patrol.call(sentry, fixture.zombie);
         BooleanSupplier permission = fixture.patrol.teams().permission(worker(first), fixture.zombie);
         helper.assertTrue(permission.getAsBoolean(), "a current team call grants a live combat permission");
-        helper.onEachTick(() -> SpottedTargets.of(fixture.colony).report(sentry, fixture.zombie));
+        helper.onEachTick(() -> ThreatMap.of(fixture.colony).report(sentry, fixture.zombie));
         helper.runAfterDelay(FolkwaysVanillaConfig.sentryCallTicks() + 1, () -> {
             helper.assertFalse(permission.getAsBoolean(), "fresh observations cannot extend the captured call lease");
             helper.assertFalse(fixture.patrol.responding(first.id()) || fixture.patrol.responding(second.id()),

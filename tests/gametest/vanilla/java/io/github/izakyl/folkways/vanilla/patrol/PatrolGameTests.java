@@ -23,7 +23,7 @@ import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
 import io.github.izakyl.folkways.core.combat.api.DefenseControl;
-import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
+import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfile;
 import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfiles;
 import io.github.izakyl.folkways.vanilla.combat.weapon.PatrolSupplies;
@@ -200,7 +200,7 @@ public final class PatrolGameTests {
                 "vigilance expands actual discovery range");
             helper.assertTrue(patrol.urges(worker(peer, sword), colony.view(level)).isEmpty(),
                 "shared spotting does not turn a melee patroller into a hunter beyond its sight");
-            helper.assertFalse(SpottedTargets.of(colony).targets(peer.mob()).isEmpty(),
+            helper.assertFalse(ThreatMap.of(colony).targets(peer.mob()).isEmpty(),
                 "the colony retains the scout's genuine observation");
         } finally {
             scout.mob().discard(); peer.mob().discard(); zombie.discard(); colony.raze();
@@ -426,7 +426,7 @@ public final class PatrolGameTests {
             var view = colony.view(level);
             arm(colony, resident, "Defender", ItemSpec.of(Items.IRON_SWORD));
             helper.assertTrue(patrol.urges(worker, view).isEmpty(), "ordinary work does not scan for monsters");
-            helper.assertTrue(SpottedTargets.of(colony).report(scout.mob(), zombie), "scout reports a nearby enemy");
+            helper.assertTrue(ThreatMap.of(colony).report(scout.mob(), zombie), "scout reports a nearby enemy");
             var attack = patrol.urges(worker, view).getFirst().take().get();
             helper.assertTrue(attack.readiness(level).isReady(), "an engagement can use a shared report");
             var profiles = EquipmentProfiles.of(colony);
@@ -548,14 +548,21 @@ public final class PatrolGameTests {
         place(helper, guard.mob(), new BlockPos(1, 1, 1));
         place(helper, enderman, new BlockPos(4, 1, 1));
         enderman.setNoAi(true);
-        try {
-            PatrolPresence patrol = new PatrolPresence(colony);
-            colony.hold(PersonContent.ID, Claimed.Entity.of(guard.mob())).orElseThrow();
-            arm(colony, guard, "Melee", ItemSpec.of(Items.IRON_SWORD));
-            patrol.watched(guard.id(), level.getGameTime());
-            Worker armed = worker(guard, new ItemStack(Items.IRON_SWORD));
-            helper.assertTrue(patrol.urges(armed, colony.view(level)).isEmpty(), "neutral enderman is left alone");
-            enderman.setTarget(guard.mob());
+        guard.mob().setNoAi(true);
+        Cleanup.on(helper, () -> {
+            guard.mob().discard();
+            enderman.discard();
+            colony.raze();
+        });
+        PatrolPresence patrol = new PatrolPresence(colony);
+        colony.hold(PersonContent.ID, Claimed.Entity.of(guard.mob())).orElseThrow();
+        arm(colony, guard, "Melee", ItemSpec.of(Items.IRON_SWORD));
+        patrol.watched(guard.id(), level.getGameTime());
+        Worker armed = worker(guard, new ItemStack(Items.IRON_SWORD));
+        helper.assertTrue(patrol.urges(armed, colony.view(level)).isEmpty(), "neutral enderman is left alone");
+        enderman.setTarget(guard.mob());
+        // Let the patrol's cached neutral view expire before it looks again.
+        helper.runAfterDelay(5, () -> {
             helper.assertFalse(
                 patrol.urges(armed, colony.view(level)).isEmpty(),
                 "an enderman that is already attacking may be opposed");
@@ -564,12 +571,8 @@ public final class PatrolGameTests {
             float before = enderman.getHealth();
             new StrikeNode(level, enderman, Stances.WHEREVER).commit(level, armed);
             helper.assertValueEqual(enderman.getHealth(), before, "a queued strike rechecks restored neutrality");
-        } finally {
-            guard.mob().discard();
-            enderman.discard();
-            colony.raze();
-        }
-        helper.succeed();
+            helper.succeed();
+        });
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")

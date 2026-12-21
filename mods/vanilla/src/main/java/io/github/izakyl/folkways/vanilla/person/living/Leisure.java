@@ -18,7 +18,7 @@ import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.core.effect.Stats;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
-import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
+import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.util.HashMap;
 import java.util.List;
@@ -77,7 +77,7 @@ final class Leisure {
                 && who.body().tickCount - who.body().getLastHurtByMobTimestamp() < 200) { return true; }
         // Stagger ongoing checks; a newly offered activity always checks immediately.
         if (underway && (who.body().tickCount + who.body().getId()) % 20 != 0) { return false; }
-        return SpottedTargets.of(colony).nearest(who.body(), 10).isPresent();
+        return ThreatMap.of(colony).nearest(who.body(), 10).isPresent();
     }
 
     static int firstActivity(ServerLevel level) {

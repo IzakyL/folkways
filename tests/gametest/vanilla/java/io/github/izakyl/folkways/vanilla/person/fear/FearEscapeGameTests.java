@@ -8,7 +8,7 @@ import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.testing.TestWorker;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
-import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
+import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
@@ -70,9 +70,9 @@ public final class FearEscapeGameTests {
             zombie.discard();
             colony.raze();
         });
-        helper.assertTrue(SpottedTargets.of(colony).targets(body).isEmpty(), "nobody has looked around yet");
+        helper.assertTrue(ThreatMap.of(colony).targets(body).isEmpty(), "nobody has looked around yet");
         helper.succeedWhen(() -> {
-            helper.assertTrue(SpottedTargets.sees(body, zombie) != walled, "only the wall hides the zombie");
+            helper.assertTrue(ThreatMap.sees(body, zombie) != walled, "only the wall hides the zombie");
             var urges = fear.urges(colony, worker, colony.view(level));
             helper.assertFalse(urges.isEmpty(), "the sighting causes flight without any patrol");
             helper.assertTrue(zombie.getTarget() == null && body.getLastDamageSource() == null,

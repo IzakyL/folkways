@@ -21,7 +21,7 @@ import io.github.izakyl.folkways.core.front.api.CoreSettings;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyScopes;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
-import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
+import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.patrol.PatrolContent;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.PersonContent;
@@ -177,9 +177,9 @@ public final class LoadoutProfileGameTests {
         target.setGlowingTag(true);
         helper.getLevel().addFreshEntity(target);
         scene.others.add(target);
-        double base = SpottedTargets.sight(scene.body(), target);
+        double base = ThreatMap.sight(scene.body(), target);
         LoadoutProfile profile = scene.profile(List.of(LoadoutProfile.Entry.supply(ItemSpec.of(Items.SPYGLASS), 1, 1)));
-        helper.assertTrue(SpottedTargets.sight(scene.body(), target)
+        helper.assertTrue(ThreatMap.sight(scene.body(), target)
             == base * FolkwaysVanillaConfig.observationSightMultiplier(),
             "assigned optics determine sight before physical collection");
         scene.simulate();
@@ -187,12 +187,12 @@ public final class LoadoutProfileGameTests {
             "normal profile logistics collect one real spyglass " + scene.supplies.status(scene.body().id())))
             .thenExecute(() -> {
                 helper.assertTrue(stock.isEmpty(), "the observation item leaves real storage exactly once");
-                helper.assertTrue(SpottedTargets.sight(scene.body(), target)
+                helper.assertTrue(ThreatMap.sight(scene.body(), target)
                     == base * FolkwaysVanillaConfig.observationSightMultiplier(),
                     "physical collection activates observation sight");
                 scene.supplies.profiles().replace(new LoadoutProfile(profile.id(), profile.name(), List.of()));
                 helper.assertTrue(scene.body().pack().count(Items.SPYGLASS) == 1
-                    && SpottedTargets.sight(scene.body(), target) == base,
+                    && ThreatMap.sight(scene.body(), target) == base,
                     "removing the profile requirement revokes the bonus while the item is still carried");
             }).thenSucceed();
     }

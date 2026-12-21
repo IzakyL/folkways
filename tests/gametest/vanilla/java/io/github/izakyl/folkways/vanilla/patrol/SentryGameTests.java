@@ -33,7 +33,7 @@ import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
-import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
+import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.combat.WeaponStations;
 import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfile;
 import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfiles;
@@ -197,35 +197,35 @@ public final class SentryGameTests {
         Fixture f = new Fixture(helper);
         f.sentry.setNoAi(true);
         Zombie target = f.zombie(new BlockPos(43, 1, 2));
-        double base = SpottedTargets.sight(f.sentry, target);
-        helper.assertFalse(SpottedTargets.sees(f.sentry, target), "the target is beyond default sight");
+        double base = ThreatMap.sight(f.sentry, target);
+        helper.assertFalse(ThreatMap.sees(f.sentry, target), "the target is beyond default sight");
         f.sentry.pack().setItem(2, new ItemStack(Items.SPYGLASS));
-        helper.assertTrue(SpottedTargets.sight(f.sentry, target) == base, "unrequested gear grants no bonus");
+        helper.assertTrue(ThreatMap.sight(f.sentry, target) == base, "unrequested gear grants no bonus");
         var profiles = LoadoutProfiles.of(f.colony);
         UUID profile = profiles.assigned(f.sentry.id()).orElseThrow().id();
         var gear = LoadoutProfile.Entry.supply(ItemSpec.of(Items.SPYGLASS), 1, 1);
         profiles.add(profile, gear);
-        helper.assertTrue(SpottedTargets.sight(f.sentry, target)
+        helper.assertTrue(ThreatMap.sight(f.sentry, target)
             == base * FolkwaysVanillaConfig.observationSightMultiplier(),
             "one physical profile spyglass adds the configured sight bonus");
-        helper.assertTrue(SpottedTargets.of(f.colony).observe(f.sentry).contains(target),
+        helper.assertTrue(ThreatMap.of(f.colony).observe(f.sentry).contains(target),
             "the longer actual scan discovers and reports the distant hostile");
-        helper.assertTrue(SpottedTargets.of(f.colony).get(f.sentry, target.getUUID()).isPresent(),
+        helper.assertTrue(ThreatMap.of(f.colony).get(f.sentry, target.getUUID()).isPresent(),
             "forward observers publish the same real observations used by indirect stations");
         f.sentry.pack().setItem(3, new ItemStack(Items.SPYGLASS));
-        helper.assertTrue(SpottedTargets.sight(f.sentry, target)
+        helper.assertTrue(ThreatMap.sight(f.sentry, target)
             == base * FolkwaysVanillaConfig.observationSightMultiplier(),
             "multiple physical spyglasses do not stack");
         f.sentry.pack().setItem(2, ItemStack.EMPTY);
         f.sentry.pack().setItem(3, ItemStack.EMPTY);
-        helper.assertTrue(SpottedTargets.sight(f.sentry, target)
+        helper.assertTrue(ThreatMap.sight(f.sentry, target)
             == base * FolkwaysVanillaConfig.observationSightMultiplier(),
             "assigned gear continues to determine sight after removal");
         var shortage = ProfileShortages.read(f.colony, profiles.get(profile).orElseThrow(), f.level.getServer());
         helper.assertValueEqual(shortage.missing().get(gear.id()), 1, "the missing physical gear is a profile deficit");
         helper.assertValueEqual(shortage.unavailableStock().get(gear.id()), 1,
             "absent stores expose a real stock shortage");
-        helper.assertTrue(SpottedTargets.of(f.colony).observe(f.sentry).contains(target),
+        helper.assertTrue(ThreatMap.of(f.colony).observe(f.sentry).contains(target),
             "assigned optics continue to discover the distant target");
         f.close();
         helper.succeed();
@@ -259,7 +259,7 @@ public final class SentryGameTests {
         LaborFixture simulation = fixture.simulate();
         helper.onEachTick(simulation::tick);
         helper.startSequence().thenIdle(30).thenExecute(() -> {
-            helper.assertTrue(SpottedTargets.of(fixture.colony).targets(fixture.sentry).isEmpty(),
+            helper.assertTrue(ThreatMap.of(fixture.colony).targets(fixture.sentry).isEmpty(),
                 "outside sight creates no observation or shot");
             fixture.move(target, new BlockPos(11, 1, 2));
         }).thenWaitUntil(() -> helper.assertTrue(target.getHealth() < target.getMaxHealth(),
@@ -281,7 +281,7 @@ public final class SentryGameTests {
         helper.assertTrue(urge.weight() < Urge.DIRE, "watch duty yields to flight");
         Node node = fixture.node();
         fixture.tick(node);
-        helper.assertTrue(SpottedTargets.of(fixture.colony).get(fixture.sentry, target.getUUID()).isPresent(),
+        helper.assertTrue(ThreatMap.of(fixture.colony).get(fixture.sentry, target.getUUID()).isPresent(),
             "a sentry still reports the threat");
         helper.assertValueEqual(station.shots, 0, "the sentry does not fire the station");
         helper.assertValueEqual(fixture.sentry.pack().count(Items.ARROW), 32, "no round is consumed");
@@ -299,7 +299,7 @@ public final class SentryGameTests {
         Zombie target = fixture.zombie(new BlockPos(17, 1, 2));
         fixture.wall();
         helper.assertFalse(fixture.sentry.hasLineOfSight(target), "the post cannot see through the wall");
-        helper.assertTrue(SpottedTargets.of(fixture.colony).report(scout, target), "only the scout sees and reports");
+        helper.assertTrue(ThreatMap.of(fixture.colony).report(scout, target), "only the scout sees and reports");
         fixture.sentry.setNoAi(true);
         Node node = fixture.node();
         fixture.tick(node);
@@ -319,7 +319,7 @@ public final class SentryGameTests {
         ResidentEntity scout = fixture.resident(new BlockPos(15, 1, 4));
         Zombie target = fixture.zombie(new BlockPos(17, 1, 2));
         fixture.wall();
-        SpottedTargets spots = SpottedTargets.of(fixture.colony);
+        ThreatMap spots = ThreatMap.of(fixture.colony);
         helper.assertTrue(spots.report(scout, target), "a live scout reports the hostile");
         Spot observation = spots.get(fixture.sentry, target.getUUID()).orElseThrow();
         fixture.sentry.setNoAi(true);
@@ -392,7 +392,7 @@ public final class SentryGameTests {
         patrol.refresh(fixture.level.getServer());
         LaborFixture simulation = fixture.simulate();
         Zombie target = fixture.zombie(new BlockPos(12, 1, 2));
-        helper.assertTrue(SpottedTargets.sees(fixture.sentry, target),
+        helper.assertTrue(ThreatMap.sees(fixture.sentry, target),
             "the sentry can observe the hostile beyond its weapon range");
         helper.assertFalse(patroller.hasLineOfSight(target),
             "the nearby responder needs the sentry's call before it can see around the wall");
@@ -471,7 +471,7 @@ public final class SentryGameTests {
         station.indirect = false;
         fixture.move(fixture.sentry, new BlockPos(6, 1, 2));
         Zombie target = fixture.zombie(new BlockPos(11, 1, 2));
-        SpottedTargets spots = SpottedTargets.of(fixture.colony);
+        ThreatMap spots = ThreatMap.of(fixture.colony);
         helper.assertTrue(spots.report(fixture.sentry, target), "the operator reports a visible hostile");
         WeaponStations.Manning lease = WeaponStations.take(station, worker(fixture.sentry, List.of())).orElseThrow();
         fixture.sessions.add(lease);
@@ -500,8 +500,8 @@ public final class SentryGameTests {
         scout.setNoGravity(true);
         Zombie target = fixture.zombie(new BlockPos(37, 1, 2));
         target.setNoGravity(true);
-        SpottedTargets spots = SpottedTargets.of(fixture.colony);
-        helper.assertFalse(SpottedTargets.sees(fixture.sentry, target), "the hostile is outside the shooter's sight");
+        ThreatMap spots = ThreatMap.of(fixture.colony);
+        helper.assertFalse(ThreatMap.sees(fixture.sentry, target), "the hostile is outside the shooter's sight");
         helper.assertTrue(spots.report(scout, target), "the scout reports a target within the long-range bow's reach");
         PatrolPresence patrol = fixture.colony.service(PatrolContent.ID, PatrolPresence.class).orElseThrow();
         patrol.watched(fixture.sentry.id(), fixture.level.getGameTime());
@@ -533,7 +533,7 @@ public final class SentryGameTests {
             fixture.level.getBrightness(net.minecraft.world.level.LightLayer.SKY, target.blockPosition()) >= 12,
             "the native target skylight has propagated before reporting visibility"))
             .thenExecute(() -> {
-                SpottedTargets spots = SpottedTargets.of(fixture.colony);
+                ThreatMap spots = ThreatMap.of(fixture.colony);
                 helper.assertTrue(spots.report(fixture.sentry, target), "the defender reports a real hostile");
                 ItemStack arrows = fixture.sentry.pack().getItem(1);
                 arrows.set(DataComponents.CUSTOM_NAME, Component.literal("physical station rounds"));

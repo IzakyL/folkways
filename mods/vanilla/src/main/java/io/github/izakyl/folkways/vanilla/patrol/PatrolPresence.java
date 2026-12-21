@@ -26,7 +26,7 @@ import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
-import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
+import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.combat.Threats;
 import io.github.izakyl.folkways.vanilla.combat.weapon.PatrolSupplies;
 import io.github.izakyl.folkways.vanilla.combat.weapon.ResidentWeapons;
@@ -317,7 +317,7 @@ final class PatrolPresence implements HoldingKind {
         } else if (who.route().stream().anyMatch(WatchNode.class::isInstance) || teams.member(resident)) {
             routeWorkers.put(resident, new RouteWorker(who, level.getGameTime()));
         }
-        SpottedTargets spots = SpottedTargets.of(colony);
+        ThreatMap spots = ThreatMap.of(colony);
         DefenseControl control = DefenseControl.of(colony);
         Optional<? extends DefenseControl.Order> order = control.current(who.resident().id());
         boolean failedWaiting = order.isEmpty() && control.failedWaiting(who.resident().id());
@@ -339,18 +339,13 @@ final class PatrolPresence implements HoldingKind {
         boolean retaliateOnly = failedWaiting || guard.filter(DefenseControl.Order::defensiveOnly).isPresent();
         boolean watching = !retaliateOnly && (guard.isPresent() || working
             && (recentlyWatched(resident, level.getGameTime()) || routeWorkers.containsKey(resident)));
-        List<Mob> seen = watching ? spots.observe(body) : List.of();
+        List<Mob> seen = watching ? spots.visible(body) : List.of();
         // Patrol observers still report when their profile says to flee. Only an explicit guard
         // order overrides the profile's automatic response.
         boolean commanded = guard.filter(DefenseControl.Order::guarding).isPresent();
         if (!commanded && body instanceof ResidentEntity && !PatrolContent.defender(colony, resident)) {
             calls.remove(resident);
             return idle;
-        }
-        // Routine looks are too sparse to follow a moving foe: a resident already fighting keeps its eyes on it.
-        if (!watching && !retaliateOnly && working && !body.isSleeping()
-            && fighting.getOrDefault(resident, 0L) >= level.getGameTime()) {
-            spots.observe(body);
         }
         Optional<Mob> foe =
             retaliateOnly
@@ -364,7 +359,7 @@ final class PatrolPresence implements HoldingKind {
                     && ResidentWeapons.planned(colony, who, target)))
                 .or(() -> nearestFoe(level, who, guard, seen))
             : attacker(body).or(() -> body.isSleeping() || !working || order.isPresent()
-                ? Optional.empty() : spots.nearest(body, SpottedTargets.dangerRange(body))
+                ? Optional.empty() : spots.nearest(body, ThreatMap.dangerRange(body))
                     .flatMap(spot -> spots.resolve(spot, body)));
         foe = foe.filter(target -> teams.permission(who, target).getAsBoolean()
             && ResidentWeapons.planned(colony, who, target));
@@ -392,7 +387,7 @@ final class PatrolPresence implements HoldingKind {
             () -> teamPermission.getAsBoolean()
                 && (response == null || calls.get(resident) == response && called(who).isPresent())
                 && (commanded || !(body instanceof ResidentEntity) || PatrolContent.defender(colony, resident))
-                && (spots.get(body, target.getUUID()).isPresent() || watching && SpottedTargets.sees(body, target)
+                && (spots.get(body, target.getUUID()).isPresent() || watching && ThreatMap.sees(body, target)
                     || attacker(body).filter(target::equals).isPresent());
         Stances stances = reach.get();
         // A waypoint detour can pull the defender out of sight of the foe before it reaches striking distance.
@@ -432,9 +427,9 @@ final class PatrolPresence implements HoldingKind {
     private Optional<Mob> nearestFoe(
         ServerLevel level, Worker worker, Optional<? extends DefenseControl.Order> guard, List<Mob> visible) {
         Mob body = worker.body();
-        SpottedTargets spots = SpottedTargets.of(colony);
+        ThreatMap spots = ThreatMap.of(colony);
         List<Mob> seen = new ArrayList<>(visible);
-        double nearby = SpottedTargets.dangerRange(body);
+        double nearby = ThreatMap.dangerRange(body);
         for (Spot spot : spots.targets(body)) {
             spots.resolve(spot, body).filter(target -> body.position().distanceToSqr(spot.position()) <= nearby * nearby
                 || ResidentWeapons.ranged(worker, target)
@@ -460,8 +455,8 @@ final class PatrolPresence implements HoldingKind {
             calls.remove(id);
             return Optional.empty();
         }
-        Optional<Mob> target = SpottedTargets.of(colony).get(worker.body(), call.spot().target())
-            .flatMap(spot -> SpottedTargets.of(colony).resolve(spot, worker.body()));
+        Optional<Mob> target = ThreatMap.of(colony).get(worker.body(), call.spot().target())
+            .flatMap(spot -> ThreatMap.of(colony).resolve(spot, worker.body()));
         if (target.isEmpty()) {
             calls.remove(id);
         }
@@ -470,7 +465,7 @@ final class PatrolPresence implements HoldingKind {
 
     void call(Mob sentry, Mob target) {
         ServerLevel level = (ServerLevel) sentry.level();
-        Optional<Spot> spot = SpottedTargets.of(colony).get(sentry, target.getUUID());
+        Optional<Spot> spot = ThreatMap.of(colony).get(sentry, target.getUUID());
         if (spot.isEmpty()) {
             return;
         }
