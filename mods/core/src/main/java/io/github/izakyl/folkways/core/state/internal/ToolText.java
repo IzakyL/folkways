@@ -190,7 +190,7 @@ public final class ToolText {
             case ColonySettings.Value.Flag flag -> Component.translatable(
                     flag.value() ? "folkways.action.on" : "folkways.action.off");
             case ColonySettings.Value.Count count -> Component.literal(Integer.toString(count.value()));
-            case ColonySettings.Value.Hours hours -> Component.literal(hours.value().toString());
+            case ColonySettings.Value.Hours hours -> hours.value().words();
             case ColonySettings.Value.Choice choice -> Component.literal(choice.value().toString());
             case ColonySettings.Value.Items items -> {
                 var words = Component.empty();

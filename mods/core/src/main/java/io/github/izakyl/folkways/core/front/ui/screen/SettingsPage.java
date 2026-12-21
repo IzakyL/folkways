@@ -342,7 +342,7 @@ public final class SettingsPage implements Draw {
             case Schema.Setting.Flag flag -> Component.translatable(
                 flagOf(held, flag) ? "folkways.action.on" : "folkways.action.off");
             case Schema.Setting.Count count -> Component.literal(Integer.toString(countOf(held, count)));
-            case Schema.Setting.Hours hours -> Component.literal(held.hours(hours.key()).toString());
+            case Schema.Setting.Hours hours -> held.hours(hours.key()).words();
             case Schema.Setting.Choice choice -> Picker.labelOf(choiceOf(held, choice));
             case Schema.Setting.Items items -> items.single()
                 ? itemsOf(held, items).stream().findFirst().map(ItemPicker::labelOf).orElse(Component.empty())

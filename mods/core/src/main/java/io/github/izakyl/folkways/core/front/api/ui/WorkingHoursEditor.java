@@ -9,7 +9,6 @@ import dev.vfyjxf.taffy.style.FlexDirection;
 import dev.vfyjxf.taffy.style.TaffyPosition;
 import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import java.util.ArrayList;
-import java.util.Locale;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -97,28 +96,19 @@ public final class WorkingHoursEditor extends UIElement {
         if (shown.fixed()) {
             show(shown);
         } else {
-            range.setText(Component.translatable("folkways.hours.flexible"));
+            range.setText(shown.words());
         }
     }
 
     private void show(WorkingHours hours) {
-        bar.from = clock(hours.start());
-        bar.to = clock(hours.end());
+        bar.from = WorkingHours.clock(hours.start());
+        bar.to = WorkingHours.clock(hours.end());
         if (bar.to == 0) {
             bar.to = DAY;
         }
         start.layout(layout -> layout.leftPercent(100f * bar.from / DAY));
         end.layout(layout -> layout.leftPercent(100f * bar.to / DAY));
-        String duration = hours.duration() / 1000 + (hours.duration() % 1000 == 0 ? "" : ".5");
-        range.setText(Component.translatable("folkways.hours.range", time(hours.start()), time(hours.end()), duration));
-    }
-
-    private static int clock(int ticks) {
-        return (ticks + 6000) % DAY;
-    }
-
-    private static String time(int ticks) {
-        return String.format(Locale.ROOT, "%02d:%02d", clock(ticks) / 1000, ticks % 1000 == 0 ? 0 : 30);
+        range.setText(hours.words());
     }
 
     private float position(UIEvent event) {

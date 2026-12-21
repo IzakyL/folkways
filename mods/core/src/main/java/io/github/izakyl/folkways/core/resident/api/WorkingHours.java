@@ -1,7 +1,9 @@
 package io.github.izakyl.folkways.core.resident.api;
 
+import java.util.Locale;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 
 /** A half-open interval in Minecraft day ticks. Two reserved pairs represent schedules without endpoints. */
 public record WorkingHours(int start, int end) {
@@ -51,6 +53,24 @@ public record WorkingHours(int start, int end) {
             throw new IllegalArgumentException("Expected two integer working hours endpoints");
         }
         return new WorkingHours(tag.getInt("start"), tag.getInt("end"));
+    }
+
+    /** The time of day on a midnight-to-midnight clock; day tick 0 is six in the morning. */
+    public static int clock(int tick) {
+        return (tick + DAY / 4) % DAY;
+    }
+
+    private static String time(int tick) {
+        return String.format(Locale.ROOT, "%02d:%02d", clock(tick) / 1000, clock(tick) % 1000 * 60 / 1000);
+    }
+
+    /** The hours as a player reads them. */
+    public Component words() {
+        if (!fixed()) {
+            return Component.translatable("folkways.hours." + this);
+        }
+        String length = duration() / 1000 + (duration() % 1000 == 0 ? "" : ".5");
+        return Component.translatable("folkways.hours.range", time(start), time(end), length);
     }
 
     @Override
