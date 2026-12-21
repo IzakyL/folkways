@@ -10,6 +10,7 @@ import io.github.izakyl.folkways.vanilla.patrol.PatrolContent;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -45,7 +46,7 @@ public final class ThreatMap {
     private final Colony colony;
     private final Map<Key, Spot> spots = new LinkedHashMap<>();
     private final Map<Mob, Search> searches = new IdentityHashMap<>();
-    private final Map<Mob, Observer> visions = new IdentityHashMap<>();
+    private final Map<ResourceKey<Level>, Watch> watches = new HashMap<>();
     private final Map<Mob, View> views = new IdentityHashMap<>();
 
     public static List<Mob> find(Level level, AABB box, Predicate<Mob> matches) {
@@ -99,7 +100,9 @@ public final class ThreatMap {
 
     private static Vision vision(Mob observer) {
         double base = FolkwaysVanillaConfig.defenderSightRadius()
-            + Bodies.of(observer).map(body -> body.effects().value(PatrolContent.ALERT_RANGE)).orElse(0.0);
+            + Bodies.of(observer).map(body -> body instanceof ResidentEntity resident
+                ? resident.abilities() : body.effects())
+                .map(effects -> effects.value(PatrolContent.ALERT_RANGE)).orElse(0.0);
         double magnification = observer instanceof ResidentEntity body && ObservationGear.assigned(body)
             ? FolkwaysVanillaConfig.observationSightMultiplier() : 1;
         return new Vision(base, magnification);
@@ -180,27 +183,36 @@ public final class ThreatMap {
             .filter(target -> ThreatIndex.loaded(level, target) && Threats.hostile(target, observer)).toList();
     }
 
-    private record Observer(Mob body, Vision vision, double maximumSquared, long tick) {
+    private record Observer(Mob body, Vision vision, double maximumSquared) {
     }
 
+    private record Nearby(Observer observer, double distanceSquared) {
+    }
+
+    private record Watch(long tick, List<Observer> observers) {
+    }
+
+    /** The residents and how far each can see, looked up once per interval and shared by every enemy. */
     private List<Observer> observers(ServerLevel level) {
         long now = level.getGameTime();
-        List<Observer> awake = new ArrayList<>();
-        for (var resident : colony.residents()) {
-            if (!(level.getEntity(resident.id()) instanceof Mob body) || !body.isAlive()
-                || body.isSleeping() || !member(body)) {
-                continue;
+        Watch watch = watches.get(level.dimension());
+        if (watch == null || now < watch.tick() || now - watch.tick() >= LOOK_INTERVAL) {
+            List<Observer> observers = new ArrayList<>();
+            for (var resident : colony.residents()) {
+                if (level.getEntity(resident.id()) instanceof Mob body && member(body)) {
+                    Vision vision = vision(body);
+                    double maximum = vision.maximum();
+                    observers.add(new Observer(body, vision, maximum * maximum));
+                }
             }
-            Observer observer = visions.get(body);
-            if (observer == null || now < observer.tick() || now - observer.tick() >= LOOK_INTERVAL) {
-                Vision vision = vision(body);
-                double maximum = vision.maximum();
-                observer = new Observer(body, vision, maximum * maximum, now);
-                visions.put(body, observer);
-            }
-            awake.add(observer);
+            watch = new Watch(now, observers);
+            watches.put(level.dimension(), watch);
         }
-        return awake;
+        return watch.observers();
+    }
+
+    private static boolean awake(ServerLevel level, Mob body) {
+        return body.isAlive() && !body.isRemoved() && body.level() == level && !body.isSleeping();
     }
 
     private static final class Search {
@@ -224,7 +236,8 @@ public final class ThreatMap {
             || !Threats.potential(target));
         for (ServerLevel level : server.getAllLevels()) {
             long now = level.getGameTime();
-            List<Observer> awake = null;
+            watches.computeIfPresent(level.dimension(),
+                (dimension, watch) -> now - watch.tick() >= LOOK_INTERVAL ? null : watch);
             for (Mob target : ThreatIndex.candidates(level)) {
                 if (!target.isAlive() || !ThreatIndex.loaded(level, target) || !level.hasChunkAt(target.blockPosition())) {
                     continue;
@@ -234,31 +247,30 @@ public final class ThreatMap {
                     continue;
                 }
                 search.last = now;
-                if (awake == null) {
-                    awake = observers(level);
-                }
-                mostChecks = Math.max(mostChecks, search(level, target, search, awake));
+                mostChecks = Math.max(mostChecks, search(level, target, search, observers(level)));
             }
         }
         return mostChecks;
     }
 
-    private int search(ServerLevel level, Mob target, Search search, List<Observer> awake) {
-        List<Observer> nearby = new ArrayList<>();
-        for (Observer observer : awake) {
-            if (observer.body().distanceToSqr(target) <= observer.maximumSquared()) {
-                nearby.add(observer);
+    private int search(ServerLevel level, Mob target, Search search, List<Observer> observers) {
+        List<Nearby> nearby = new ArrayList<>();
+        for (Observer observer : observers) {
+            double distance = observer.body().distanceToSqr(target);
+            if (distance <= observer.maximumSquared() && awake(level, observer.body())) {
+                nearby.add(new Nearby(observer, distance));
             }
         }
-        nearby.sort(Comparator.comparingDouble(observer -> observer.body().distanceToSqr(target)));
+        nearby.sort(Comparator.comparingDouble(Nearby::distanceSquared));
         int checks = 0;
-        for (Observer observer : nearby) {
+        for (Nearby near : nearby) {
+            Observer observer = near.observer();
             Mob body = observer.body();
             if (search.tried.contains(body.getId()) || !Threats.hostile(target, body)) {
                 continue;
             }
             double radius = observer.vision().radius(body, target);
-            if (body.distanceToSqr(target) > radius * radius) {
+            if (near.distanceSquared() > radius * radius) {
                 continue;
             }
             // Leave the remaining observers for the next round only if one is eligible.
@@ -343,7 +355,6 @@ public final class ThreatMap {
     }
 
     public void tick(MinecraftServer server) {
-        visions.values().removeIf(observer -> observer.body().level().getGameTime() - observer.tick() >= LOOK_INTERVAL);
         views.entrySet().removeIf(entry -> entry.getKey().level().getGameTime() - entry.getValue().tick() >= VIEW_INTERVAL);
         for (Map.Entry<Key, Spot> entry : new ArrayList<>(spots.entrySet())) {
             Spot spot = entry.getValue();
@@ -378,7 +389,7 @@ public final class ThreatMap {
     public void clear() {
         spots.clear();
         searches.clear();
-        visions.clear();
+        watches.clear();
         views.clear();
     }
 }
