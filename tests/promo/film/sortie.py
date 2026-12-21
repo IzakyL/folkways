@@ -1,77 +1,85 @@
-"""Cut the sortie to its score: the cold open in two drop pod bays cut away, then the whole raid on a When Dungeons
-Arise bandit village from the player's view from above, every order given through the marks' menus and the squad's
-card."""
+"""Cut the sortie to the game's own Aria Math: the cold open in two drop pod bays cut away, then the whole raid on a
+bandit town of When Dungeons Arise villages, seen from above at one angle."""
 from pathlib import Path
+import json
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2] / "out" / "promo"
 FILM = ROOT / "film"
-# Source, in point, source length, cut length, chapter, caption. A cut shorter than its source runs faster.
+STORE = Path(__file__).resolve().parents[3] / ".blockwright-store"
+MUSIC = "minecraft/sounds/music/game/creative/aria_math.ogg"
+# Where the track's own ending has died away; the film ends there, so its last bars play under the last shot.
+MUSIC_END = 297
+MUSIC_GAIN = 1
+# Source, in point, source length, cut length. A cut shorter than its source runs faster.
 SHOTS = [
-    # Cold open, the score's seven-bar opening, one unbroken move split only for its words: the bays cut away while the
-    # pistons load at full speed, then back until the plain is in frame for the firing, and down to the pods on it.
-    ("sortie-section/section", .3, 2.5, 2.5, "空投舱室", "居民走进载人舱"),
-    ("sortie-section/section", 2.8, 4.5, 4.5, "空投舱室", "活塞全速把舱体压进发射管"),
-    ("sortie-section/section", 7.3, 3.3, 3.3, "空投舱室  /  发射", "从舱底射出，落到地面"),
-    ("sortie-section/section", 10.6, 3.7, 3.7, "补给舱", "插入地面，再升起展开"),
-    # The body: one view from above, every order through the marks' menus and the squad's card.
-    ("sortie/map", .8, 8.8, 6, "FOLKWAYS · DIORAMA", "从地图拉近到云帆号，旁边就是强盗村落"),
-    ("sortie/helm", .3, 7.7, 5, "飞艇 · 云帆号  /  飞往", "点选飞艇，右键指定目的地"),
-    ("sortie/flight", .3, 15.5, 3.5, "WHEN DUNGEONS ARISE", "舵手驾驶飞艇，直奔强盗村落"),
-    ("sortie/aim", .5, 7.4, 4.5, "火炮指挥仪  /  瞄准", "点炮甲板的标记，菜单里瞄准弓手站的屋顶"),
-    ("sortie/fire", .4, 11.5, 5, "火炮指挥仪  /  发射", "一轮齐射，炮弹砸进村子"),
-    ("sortie/bomb-helm", .3, 5.5, 3, "", "再下舵令，飞到村子上空"),
-    ("sortie/bomb", .5, 8, 5, "炸弹挂架  /  投放", "两组挂弹架依次投放"),
-    ("sortie/launch", .5, 8.3, 5.5, "小队  /  发射", "框选舱里的小队，空投舱落在村外"),
-    ("sortie/attack", .5, 9.3, 4.5, "小队  /  攻击", "出舱仍是同一支小队，攻进村子"),
-    ("sortie/fight", .2, 11.6, 4, "", "清剿残敌"),
-    ("sortie/loot", .5, 7.5, 5.5, "搜刮区域", "点两个对角：村口地面，东北角的屋顶"),
-    ("sortie/carry", .2, 17.6, 7, "", "搜集物资、挖掉刷怪笼；Lootr 箱领取下令玩家那份"),
-    ("sortie/board", .4, 8.4, 3.5, "移动", "小队在接应点集合"),
-    ("sortie/return", .3, 6.5, 3, "飞艇 · 云帆号  /  飞往", "飞回小队上空"),
-    ("sortie/lower", .3, 8.6, 3.5, "救援绞盘  /  放下", ""),
-    ("sortie/raise", .4, 15.2, 4.5, "救援绞盘  /  升起", "绞盘把小队连同战利品吊回船上"),
-    ("sortie/end", .3, 8.5, 5, "FOLKWAYS    /    COLONY BUNDLE", "四名队员满载返航"),
+    # Cold open, one unbroken move: the bays cut away while the pistons load, then down to the pods landing in a fight.
+    ("sortie-section/section", .3, 13.4, 13.4),
+    ("sortie/map", .4, 9.4, 9.4),
+    ("sortie/shell-west", .4, 34, 14),
+    ("sortie/helm", .4, 17, 5),
+    ("sortie/shell-east", .4, 34, 12),
+    ("sortie/launch", .4, 9.4, 8),
+    ("sortie/attack", .4, 13.4, 9),
+    ("sortie/fight", .2, 11.6, 5),
+    ("sortie/loot", .4, 7.6, 6),
+    ("sortie/carry", .2, 17.6, 8),
+    ("sortie/board", .4, 8.4, 4),
+    ("sortie/return", .3, 15, 4),
+    ("sortie/lower", .3, 8.6, 4),
+    ("sortie/raise", .4, 15.2, 6),
+    ("sortie/end", .3, 8.5, 7.5),
+]
+# Film time from and to, then the lines.
+CAPTIONS = [
+    (.5, 6.6, ["发射管：可以发射居民和补给仓"]),
+    (6.9, 13, ["当安装Create：Liberate时，可以发射其战备"]),
+    (13.9, 20.5, ["当安装Diorama时，可从俯瞰模式无缝切换"]),
 ]
 
 
-def caption(font, tag, words, seconds):
-    if not tag and not words:
-        return ""
-    fade = f"max(0,min(1,min((t-.12)/.32,({seconds - .24}-t)/.4)))"
+def captions(font):
     result = ""
-    for line, size, color, y in [(tag, 26, "FFD47C", 862), (words, 48, "FFF9E9", 912)]:
-        if not line:
-            continue
-        result += (f",drawtext=fontfile='{font}':text='{line}':fontcolor=0x{color}:fontsize={size}:"
-                   f"x=94:y={y}:alpha='{fade}':borderw=2:bordercolor=black@.45:"
-                   "shadowcolor=black@.7:shadowx=2:shadowy=3")
+    for start, end, lines in CAPTIONS:
+        fade = f"max(0,min(1,min((t-{start})/.35,({end}-t)/.4)))"
+        for i, line in enumerate(reversed(lines)):
+            result += (f",drawtext=fontfile='{font}':text='{line}':fontcolor=0xFFF9E9:fontsize=50:"
+                       f"x=(w-tw)/2:y={930 - 70 * i}:alpha='{fade}':borderw=2:bordercolor=black@.5:"
+                       "shadowcolor=black@.7:shadowx=2:shadowy=3")
     return result
+
+
+def track():
+    """The track among the assets the game downloaded for the client the takes ran in."""
+    for index in STORE.glob("linktree/client-*/assets/indexes/*.json"):
+        entry = json.loads(index.read_text())["objects"].get(MUSIC)
+        if entry:
+            return index.parents[1] / "objects" / entry["hash"][:2] / entry["hash"]
+    raise SystemExit(f"{MUSIC} is not in {STORE}: record a take first")
 
 
 def main():
     FILM.mkdir(parents=True, exist_ok=True)
-    music = FILM / "sortie.wav"
-    subprocess.run(["uv", "run", str(Path(__file__).with_name("sortie_score.py")), str(music)], check=True)
     font = subprocess.check_output(["fc-match", "-f", "%{file}", "Noto Sans CJK SC:lang=zh"], text=True)
     inputs, graph, pairs = [], [], []
-    for i, (name, start, length, seconds, tag, words) in enumerate(SHOTS):
+    for i, (name, start, length, seconds) in enumerate(SHOTS):
         inputs += ["-threads", "2", "-ss", str(start), "-i", str(ROOT / "takes" / (name + ".mp4"))]
         speed = length / seconds
         graph.append(f"[{i}:v]setpts=(PTS-STARTPTS)/{speed},fps=60,tpad=stop_mode=clone:stop_duration=0.2,"
-                     f"trim=duration={seconds}{caption(font, tag, words, seconds)}[v{i}]")
+                     f"trim=duration={seconds}[v{i}]")
         # Sped-up shots keep their sound only faintly: a time-lapse is no place for its own clatter.
-        level = .55 if speed < 1.6 else .22
+        level = .5 if speed < 1.6 else .2
         graph.append(f"[{i}:a]aresample=48000,atempo={min(speed, 4) ** .5},atempo={min(speed, 4) ** .5},apad,"
                      f"atrim=duration={seconds},afade=in:d=0.05,afade=out:st={seconds-.1}:d=0.1,volume={level}[a{i}]")
         pairs.append(f"[v{i}][a{i}]")
     graph.append("".join(pairs) + f"concat=n={len(pairs)}:v=1:a=1[cut][fx]")
     total = sum(shot[3] for shot in SHOTS)
-    graph.append(f"[cut]fade=in:d=0.35,fade=out:st={total - 1}:d=1[film]")
-    graph.append(f"[{len(pairs)}:a]volume=.7[score]")
+    graph.append(f"[cut]fade=in:d=0.35{captions(font)},fade=out:st={total - 1}:d=1[film]")
+    graph.append(f"[{len(pairs)}:a]volume={MUSIC_GAIN},afade=in:d=1.5,afade=out:st={total - 1.5}:d=1.5[score]")
     graph.append("[fx][score]amix=inputs=2:duration=first:normalize=0,alimiter=limit=.94:latency=true[mix]")
     subprocess.run([
-        "ffmpeg", "-v", "error", "-y", *inputs, "-i", str(music), "-filter_complex_threads", "6",
+        "ffmpeg", "-v", "error", "-y", *inputs,
+        "-ss", str(MUSIC_END - total), "-i", str(track()), "-filter_complex_threads", "6",
         "-filter_complex", ";".join(graph), "-map", "[film]", "-map", "[mix]", "-c:v", "libx264",
         "-crf", "16", "-preset", "fast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "256k",
         "-movflags", "+faststart", str(FILM / "folkways-sortie.mp4"),

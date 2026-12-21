@@ -12,6 +12,7 @@ import { LABELS, ZOOM_BAR_ONLY, openOverheadMapped } from "./overhead-diorama";
 import { cinematicWorld, launchPromoPair, promoClip, sleepMs, take, type PromoPair } from "./promo-kit";
 import { inspectHelm, stageHelm } from "./sky-helm";
 import { QUIET_TOASTS } from "../shared/capture/ponder";
+import { FILM_LOOK } from "../shared/capture/shaders";
 import { FOES } from "./sortie-landing";
 import { LENS, UNLENS, fitLens, type Lens } from "./sortie-lens";
 import { CENSUS, DUNGEON_PACK, FOOTINGS, PACKS, PLACE, WAKE, type Box, type Census } from "./sky-dungeon";
@@ -28,7 +29,7 @@ import { GROUND, GROUNDS, LANDING, GUI_SCALE, SEAT, LOOT_AREA, LOOT_TRACE, MARKS
 // back aboard by the rescue winch. The cold open is sortie-section.take.ts.
 
 // The deck is nine blocks below the centre of mass. Assemble at cruising height, on the gun's first station.
-const ORIGIN = { x: -120, y: 114, z: 98 };
+const ORIGIN = { x: -136, y: 114, z: 100 };
 // The raid's target: a bandit village whose start is in the chunk holding this point. Its layout follows from the
 // world seed and the chunk, so every take meets the same village: towers with archers on their roofs, husks in its
 // lanes, a score of loot chests and barrels and four hoglin-rider spawners in its heart.
@@ -44,7 +45,9 @@ const LOW_CORNER = { x: -1, z: 105 };
 const HIGH_CORNER = { x: 57, z: 71 };
 // Where the hull stands to shell each village: the gun looks east from its nose and reaches some seventy blocks.
 const EAST_STATION = { x: -30, z: 96 };
-const SALVO = 5;
+const SALVO = 7;
+// How near and how far of the gun a shell comes down where it is aimed, from this height.
+const REACH = [38, 72];
 // The pods come down on the open ground between the two villages.
 const DROP_ZONE = { x: -12, z: 88 };
 // Where the commander stands on the ground while the squad fights, out of the picture and away from the spawners.
@@ -80,6 +83,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
     pair = await launchPromoPair("sortie", {
       config: "blockwright.toml#promo-sortie-dungeon",
       files: { server: DUNGEON_PACK },
+      look: { options: FILM_LOOK },
     });
     const { server, client } = pair;
     const player = (await waitForGroundedPlayer(server)).name;
@@ -97,8 +101,8 @@ test("the airship raids a When Dungeons Arise village, every order given from th
     await command("gamerule showDeathMessages false");
     await command("time set 6000");
     await command("gamemode creative " + player);
-    await command("forceload add -176 0 95 175");
-    await command(`tp ${player} -80 140 60`);
+    await command("forceload add -208 0 95 175");
+    await command(`tp ${player} -90 140 60`);
     await advance(10);
     await safeAction(() => screen.dismiss(client));
     await camera.fov(client, 58);
@@ -151,7 +155,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
     run.note("rooms", await stageRooms(server, colony_id, ORIGIN, structure));
     // Every tube carries a crew pod: the raid needs no supplies.
     run.note("stock", await stockRooms(server, colony_id, structure,
-      { shot: "createbigcannons:he_shell", count: 12, supply: false }));
+      { shot: "createbigcannons:he_shell", count: 13, supply: false }));
     await advance(60);
     run.note("pods-stocked", await server.run(PODS, { colony: colony_id, structure }));
     const squad = await seatSquad(server, colony_id, structure, player, SQUAD_SIZE) as { squad: string; riders: string[] };
@@ -271,7 +275,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
     const filmedOrder = async (leg: string, target: Destination,
       shot: { name: string; subject: string; seconds: number; to?: Lens }) => {
       if (await offered("folkways.rts.unit.move")) await input.key(client, { keyCode: ESCAPE });
-      const picked = await pickNear(target);
+      const picked = await pickNear(target, 14);
       if (!picked) throw new Error(`${leg}: no clear ground pick near ${JSON.stringify(target)}`);
       run.note(leg + "-click", { target, picked });
       await clip(shot.name, shot.subject, shot.seconds, async () => {
@@ -429,7 +433,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
 
     // 01 The guns: the deck's mark opens its menu, and house after house is aimed at and fired on, first in the west
     // village, then, the helm having brought the ship on, in the east one.
-    const houses = [west, village].map(one => one.pieces.filter(piece => /_(house|archer|assassin)_/.test(piece)).map(piece => {
+    const houses = [west, village].map(one => one.pieces.filter(piece => /_(house|deco)_/.test(piece)).map(piece => {
       const [a, b] = piece.split(" ")[1].split("..").map(corner => corner.split(",").map(Number));
       return { x: (a[0] + b[0]) / 2 + .5, z: (a[2] + b[2]) / 2 + .5 };
     }));
@@ -440,11 +444,13 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       const targets: { x: number; z: number }[] = [];
       for (const house of [...among].sort((a, b) => a.x - b.x)) {
         const ahead = house.x - gun.x, aside = Math.abs(house.z - gun.z);
-        if (ahead < 22 || Math.hypot(ahead, aside) > 72 || aside > ahead * .55) continue;
-        if (targets.some(t => Math.hypot(t.x - house.x, t.z - house.z) < 9)) continue;
+        if (ahead < REACH[0] || Math.hypot(ahead, aside) > REACH[1] || aside > ahead * .55) continue;
+        if (targets.some(t => Math.hypot(t.x - house.x, t.z - house.z) < 8)) continue;
         if (spawnersAt.some(at => Math.hypot(at[0] - house.x, at[2] - house.z) < 6)) continue;
         targets.push(house);
       }
+      // Spread over the whole reach, never one next to the last: every other one first, then those between.
+      targets.push(...targets.splice(0).map((t, i) => ({ t, turn: i % 2 })).sort((a, b) => a.turn - b.turn).map(one => one.t));
       const picks = [];
       for (const target of targets) {
         const picked = await pickNear(target, 3);
@@ -462,12 +468,13 @@ test("the airship raids a When Dungeons Arise village, every order given from th
         return undefined;
       };
       const shots: unknown[] = [];
+      let last = "";
       await clip(name, "Aim at one house after another and fire, from the gun deck's menu", 36, async () => {
         const end = Date.now() + 35_000;
         await sleepMs(700);
         run.note(name + "-select", await selectStation("gun_deck", 0, "folkways.card.target.aim"));
         await sleepMs(400);
-        for (let i = 0; Date.now() < end - 5000 && shots.length < SALVO * 2; i++) {
+        for (let i = 0; Date.now() < end - 5000 && shots.length < SALVO; i++) {
           const { goal, spot } = picks[i % picks.length];
           await clickElement(client, { id: "folkways.card.target.aim" });
           await sleepMs(250);
@@ -475,7 +482,9 @@ test("the airship raids a When Dungeons Arise village, every order given from th
           await sleepMs(250);
           const aimed = await idle(6000);
           const point = aimed?.aim?.match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [];
-          if (Math.hypot(point[0] - goal.x, point[2] - goal.z) > 3) { shots.push({ goal, missed: aimed?.aim ?? "turning" }); continue; }
+          // A house brought down since shows the ground behind it, which will do as well; an aim that never moved will not.
+          if (Math.hypot(point[0] - goal.x, point[2] - goal.z) > 3 && aimed?.aim === last) { shots.push({ goal, missed: aimed?.aim ?? "turning" }); continue; }
+          last = aimed?.aim ?? "";
           await press("folkways.card.button.fire");
           await sleepMs(150);
           shots.push({ goal, ammo: (await idle(6000))?.ammo });
@@ -497,6 +506,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
     run.note("hostiles-after-strike", await hostiles());
     run.note("heart-after-strike", await census(await heartBox()));
 
+    const foePosts: number[][] = [];
     // 04 The squad: a box round the pod bay picks the riders, and their card offers Launch.
     {
       const middle = (TUBES[1] + TUBES[2]) / 2;
@@ -538,6 +548,18 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       run.note("realms", await server.run(REALMS, { player, colony: colony_id }));
       const drops = await Promise.all(TUBES.map((_, i) => landing(i)));
       run.note("landings", drops);
+      // Husks, the village's own kind, stand on the open ground between the drop and the first houses, where the held
+      // view sees them, and wake as the squad is sent at them.
+      await lens(field);
+      await advance(5);
+      const posts: number[][] = [];
+      for (let x = 6; x <= 27 && posts.length < 12; x += 4) for (let z = DROP_ZONE.z - 4; z <= DROP_ZONE.z + 20; z += 5) {
+        const at = await pickNear({ x: x + (z % 2), z }, 1);
+        if (at && at.goal.y <= low.y + 4 && posts.length < 12) posts.push([Math.floor(at.goal.x), Math.floor(at.goal.z), 24]);
+      }
+      run.note("husks", { posts, ids: await server.run(FOES, { at: posts, face: [DROP_ZONE.x, DROP_ZONE.z] }) });
+      if (posts.length < 6) throw new Error(`Only ${posts.length} husks found open ground`);
+      foePosts.push(...posts);
       // Put the pick away, so the shot shows it made.
       await click({ x: 40, y: 300 });
       await lens(townEast);
@@ -567,16 +589,16 @@ test("the airship raids a When Dungeons Arise village, every order given from th
     {
       await closeMenus();
       const people = await people_();
-      // An open lane in the heart, where a click finds the ground rather than a roof, nearest the defenders still on
-      // their feet in the lanes.
+      // An open lane in the heart, where a click finds the ground rather than a roof, behind the husks that hold
+      // the way in.
       const lane = await (async () => {
         const cells: number[][] = [];
         for (let x = area.minX; x <= area.maxX; x++) for (let z = area.minZ; z <= area.maxZ; z++) cells.push([x, z]);
         const heights = await server.run(GROUNDS, { at: cells });
         const top = new Map(cells.map((c, i) => [c.join(), heights[i]]));
         const foes = (await census(village)).hostileAt.filter(at => at[1] <= low.y + 8 && insideSite(at[0], at[2], 8));
-        const aim = foes.length ? { x: foes.reduce((t, f) => t + f[0], 0) / foes.length, z: foes.reduce((t, f) => t + f[2], 0) / foes.length }
-          : site;
+        // Through the husks and on to the first houses.
+        const aim = { x: Math.max(...foePosts.map(f => f[0])) + 3, z: foePosts.reduce((t, f) => t + f[1], 0) / foePosts.length };
         let best: Vec | undefined;
         for (const [x, z] of cells) {
           const h = top.get([x, z].join())!;
@@ -588,13 +610,6 @@ test("the airship raids a When Dungeons Arise village, every order given from th
         return best ?? { x: Math.round(site.x), y: await ground([site.x, site.z]), z: Math.round(site.z) };
       })();
       run.note("attack-at", lane);
-      // Husks, the village's own kind, stand in its lanes beside those the guns left.
-      const posts: number[][] = [];
-      for (const [dx, dz] of [[-9, 1], [-6, 5], [-3, -3], [1, 3], [3, -2], [5, 5], [8, 0], [-12, -3]]) {
-        const x = lane.x + dx, z = lane.z + dz;
-        if (Math.abs(await ground([x, z]) - lane.y) <= 1) posts.push([x, z, 24]);
-      }
-      run.note("husks", { posts, ids: await server.run(FOES, { at: posts, face: [DROP_ZONE.x, DROP_ZONE.z] }) });
       await lens(field);
       const mark = await pickNear(lane, 4);
       if (!mark) throw new Error("No clear ground for the attack order");
@@ -726,6 +741,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       if (before.spawners.length === 0 || after.spawners.length !== 0) throw new Error(`Spawners left standing: ${JSON.stringify(result)}`);
     }
 
+    let haul = field;
     // 08 Extraction: the helm brings the winch over the squad where it finished looting, the basket comes down,
     // the squad steps on and the winch winds it in.
     {
@@ -774,6 +790,10 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       const floor = await ground([drop.x, drop.z]);
       // Place the ground order before the hull and basket cover the pickup point.
       const rendezvous = { ...drop, y: floor };
+      // Drawn back over the assembling squad until the whole hull fits above them, and its nose where it stands off west.
+      haul = fitLens([...hullBox({ ...over, y: CRUISE }), { x: standOff.x + 24, y: CRUISE, z: standOff.z },
+        { x: drop.x, y: floor, z: drop.z + 6 }], pitch, { left: .04, right: .96, top: .08, bottom: .8 });
+      run.note("haul", haul);
       const assemble = async () => {
         await closeMenus();
         await recall();
@@ -788,7 +808,9 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       await clip("board", "Recall the squad and assemble at the landing site", 9, async () => {
         await sleepMs(1300);
         await assemble();
-        await sleepMs(6800);
+        await sleepMs(3300);
+        await lens(haul, 3.2);
+        await sleepMs(3500);
       });
       for (let i = 0; i < 120; i++) {
         const people = await people_();
@@ -812,7 +834,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       }
       run.note("over-squad", await pose());
       await closeMenus();
-      await lens(field);
+      await lens(haul);
       await advance(10);
       await clip("lower", "The winch's mark opens its menu: lower the basket", 9, async () => {
         await sleepMs(600);
@@ -863,7 +885,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
     {
       await closeMenus();
       await click({ x: GUI.width * .3, y: GUI.height * .72 });
-      await lens(field);
+      await lens(haul);
       await advance(5);
       await clip("end", "The view draws back over the shelled town and the zeppelin", 9, async () => {
         await lens({ focus: { ...townEast.focus, x: townEast.focus.x + 20 }, span: townEast.span }, 6);
