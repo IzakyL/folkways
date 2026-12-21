@@ -273,7 +273,7 @@ public final class SentryGameTests {
     @GameTest(template = "empty_large", templateNamespace = "folkways_core")
     public static void aNonCombatantSentryReportsWithoutFiring(GameTestHelper helper) {
         Fixture fixture = new Fixture(helper);
-        TestStation station = fixture.station();
+        fixture.assign();
         var profiles = EquipmentProfiles.of(fixture.colony);
         profiles.replace(profiles.assigned(fixture.sentry.id()).orElseThrow().engage(false));
         Zombie target = fixture.zombie(new BlockPos(11, 1, 2));
@@ -283,9 +283,41 @@ public final class SentryGameTests {
         fixture.tick(node);
         helper.assertTrue(ThreatMap.of(fixture.colony).get(fixture.sentry, target.getUUID()).isPresent(),
             "a sentry still reports the threat");
-        helper.assertValueEqual(station.shots, 0, "the sentry does not fire the station");
         helper.assertValueEqual(fixture.sentry.pack().count(Items.ARROW), 32, "no round is consumed");
         node.released(fixture.level, worker(fixture.sentry, List.of()), Ending.DONE);
+        fixture.close();
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core")
+    public static void weaponStationRequiresAnEngagingOperator(GameTestHelper helper) {
+        Fixture fixture = new Fixture(helper);
+        var profiles = EquipmentProfiles.of(fixture.colony);
+        var bow = profiles.assigned(fixture.sentry.id()).orElseThrow();
+        profiles.replace(bow.engage(false));
+        TestStation station = fixture.station();
+        var staffing = PatrolStaffing.of(fixture.colony);
+        helper.assertTrue(staffing.positions(fixture.zone).getFirst().member().isEmpty(),
+            "a fleeing resident cannot take a station");
+        helper.assertValueEqual(staffing.positions(fixture.zone).getFirst().status(), "engage_required",
+            "the vacancy explains the required profile");
+        helper.assertValueEqual(staffing.shortageFor(bow.id()), 0, "a fleeing profile cannot fill this shortage");
+
+        profiles.replace(bow);
+        helper.assertValueEqual(staffing.shortageFor(bow.id()), 1, "an engaging profile can fill the station");
+        staffing.tick(fixture.level.getServer());
+        fixture.tick(fixture.node());
+        ResidentEntity replacement = fixture.resident(new BlockPos(5, 1, 2));
+        arm(fixture.colony, replacement, "Melee", ItemSpec.of(Items.IRON_SWORD));
+        profiles.replace(bow.engage(false));
+        var zone = fixture.posts.zone(fixture.level, fixture.zone).orElseThrow();
+        helper.assertValueEqual(fixture.posts.status(fixture.level, fixture.sentry.id(), zone), "engage_required",
+            "a changed profile immediately disqualifies the operator");
+        staffing.tick(fixture.level.getServer());
+        fixture.posts.tick(fixture.level.getServer());
+        helper.assertValueEqual(station.releases, 1, "the former operator releases the lease");
+        helper.assertValueEqual(staffing.members(fixture.zone), List.of(replacement.id()),
+            "an engaging resident takes over without a grace period");
         fixture.close();
         helper.succeed();
     }

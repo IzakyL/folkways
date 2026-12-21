@@ -152,14 +152,17 @@ in the multi-select popup and enter one total **Headcount**. Idle residents with
 assigned profile fill it automatically; zero headcount disables it. Sentries still need ranged
 profiles and safe standing capacity. The card shows staffed/desired counts and shortage reasons;
 a blocked route has **Retry route**. Valid incumbents stay, and vacant weapon stations fill
-before zones and routes. Residents collect their assigned equipment from registered storage.
+before zones and routes. Weapon stations require **Engage**. Switching to **Flee** frees the station.
+Residents collect their assigned equipment from registered storage.
 The resident card shows their equipment.
 
 Every awake resident reports the enemies it sees to the whole colony. Residents react to reports near them,
 and immediately to a direct attack.
 Set **Threat response** to **Engage** or **Flee** on each equipment profile. Profiles default to engaging,
 and unassigned residents flee. An explicit guard order takes precedence.
-Assigned residents choose ranged weapons at range and melee up close or without
+The card marks **Flee** profiles as watchers. They patrol or stand sentry, report enemies and call for help,
+then flee when danger draws near. Only **Engage** members answer calls. The team regroups and resumes its route afterward.
+Residents who fight choose ranged weapons at range and melee up close or without
 ammo. The RTS combat page displays these assignments.
 Combat gear is independent of production tool lists. Offhand equipment remains
 outside the existing armor handling.
