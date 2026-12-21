@@ -122,45 +122,52 @@ throw new IllegalStateException("resident missing");
       subject: "Housing reason: room grade and improvement advice stay translated in the tooltip",
       worldState: { uuid }, hard: true,
     });
-    const inherited = locale === "zh_cn" ? "跟随装备方案（白班）" : "Profile (Day shift)";
     const shift = "folkways.resident.shift";
-    await scrollElementIntoView(client, { id: shift });
-    const showsShift = async (label: string) => {
-      const all = await panelElements(client);
-      return all.some(element => element.text === label && (element.id === shift
-        || ancestorsOf(all, element).some(parent => parent.id === shift)));
-    };
-    expect(await showsShift(locale === "zh_cn" ? "跟随默认（自由作息）" : "Colony default (Flexible)")).toBe(true);
+    await scrollElementIntoView(client, { id: shift + ".inherit" });
+    expect((await waitForElement(client, { id: shift + ".inherit" }))?.classes).toContain("folkways_chosen");
     await server.run(defineTask<{ uuid: string }, boolean>({
-      name: "folkways.resident-detail.assign-day-shift", side: "server",
+      name: "folkways.resident-detail.assign-hours", side: "server",
       source: javaTask({
         imports: ["io.github.izakyl.folkways.core.colony.api.Colonies",
           "io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles",
-          "io.github.izakyl.folkways.core.equipment.api.EquipmentProfile"],
+          "io.github.izakyl.folkways.core.resident.api.WorkingHours"],
         body: `
 var profiles = EquipmentProfiles.of(Colonies.all(ctx.server()).getFirst());
-var day = profiles.create("Day").shift(EquipmentProfile.Shift.DAY);
-profiles.replace(day);
-profiles.assign(List.of(UUID.fromString(Args.of(ctx).string("uuid"))), Optional.of(day.id()));
+var profile = profiles.create("Watch").shift(new WorkingHours(12500, 23500));
+profiles.replace(profile);
+profiles.assign(List.of(UUID.fromString(Args.of(ctx).string("uuid"))), Optional.of(profile.id()));
 return true;`,
       }),
     }), { uuid });
-    await expect.poll(async () => {
-      await tick.sprint(server, 3);
-      await frames(client, 3);
-      return showsShift(inherited);
-    }).toBe(true);
-    for (const [choice, label] of [["night_shift", locale === "zh_cn" ? "夜班" : "Night shift"], ["inherit", inherited]] as const) {
-      await clickElement(client, { id: shift });
-      await clickElement(client, { id: `folkways.choice.option.folkways_vanilla.${choice}` }, { scrollIntoView: true });
-      await clickElement(client, { id: "folkways.choice.confirm" });
+    const checkHours = async (mode: string, range?: string) => {
       await expect.poll(async () => {
         await tick.sprint(server, 3);
         await frames(client, 3);
-        return showsShift(label);
-      }, { message: `server confirmed ${choice} in resident detail` }).toBe(true);
-    }
+        const all = await panelElements(client);
+        return all.find(element => element.id === shift + "." + mode)?.classes?.includes("folkways_chosen")
+          && (!range || all.find(element => element.id === shift + ".range")?.text?.includes(range));
+      }, { message: `resident detail shows ${mode} hours` }).toBe(true);
+    };
+    await checkHours("inherit", "18:30–05:30");
+    await clickElement(client, { id: shift + ".flexible" });
+    await checkHours("flexible");
+    await clickElement(client, { id: shift + ".fixed" });
+    await checkHours("fixed", "05:30–18:30");
+    await scrollElementIntoView(client, { id: shift + ".bar" });
     await input.move(client, { x: 0, y: 0 });
+    await run.shot(client, "02-fixed-hours", {
+      subject: "Resident working hours with start and end handles in the narrow profile",
+      worldState: { uuid }, hard: true,
+    });
+    await fits(client, run);
+    await clickElement(client, { id: shift + ".inherit" }, { scrollIntoView: true });
+    await checkHours("inherit", "18:30–05:30");
+    await scrollElementIntoView(client, { id: shift + ".bar" });
+    await input.move(client, { x: 0, y: 0 });
+    await run.shot(client, "02-inherited-hours", {
+      subject: "Read-only profile working hours crossing midnight",
+      worldState: { uuid }, hard: true,
+    });
     await clickElement(client, { id: "folkways.resident.detail.skills" });
     await scrollElementIntoView(client, { id: "folkways.resident.vocations" });
     await frames(client, 3);

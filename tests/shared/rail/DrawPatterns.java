@@ -34,6 +34,7 @@ public final class Task {
                     case Schema.Setting.Flag flag -> values.put(flag.key(), set == null ? flag.byDefault() : (Boolean) set);
                     case Schema.Setting.Count count -> values.put(count.key(), set == null ? count.byDefault()
                         : Math.max(count.min(), Math.min(count.max(), ((Number) set).intValue())));
+                    case Schema.Setting.Hours ignored -> throw new IllegalArgumentException("Colony-only setting");
                     case Schema.Setting.Choice choice -> values.put(choice.key(), set == null ? choice.byDefault()
                         : choice.options().stream().filter(o -> o.getPath().equals(set) || o.toString().equals(set))
                             .findFirst().orElseThrow(() -> new IllegalArgumentException(choice.key() + " has no option " + set)));

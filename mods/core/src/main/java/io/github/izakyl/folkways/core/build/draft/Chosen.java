@@ -30,6 +30,7 @@ public final class Chosen implements Settings {
                 case Schema.Setting.Flag flag -> chosen.flags.put(key, picked.flag(key));
                 case Schema.Setting.Count count ->
                     chosen.counts.put(key, checked(count, picked.count(key)));
+                case Schema.Setting.Hours ignored -> throw new IllegalArgumentException("Colony-only setting");
                 case Schema.Setting.Choice choice -> chosen.choices.put(key, checked(choice, picked.choice(key)));
                 case Schema.Setting.Items items -> picked.items(key).ifPresent(spec -> chosen.lists.put(key, spec));
             }
@@ -51,6 +52,7 @@ public final class Chosen implements Settings {
                 case Schema.Setting.Flag flag -> read.flags.put(key, reader.flag(key).orElseThrow());
                 case Schema.Setting.Count count ->
                     read.counts.put(key, checked(count, reader.integer(key).orElseThrow()));
+                case Schema.Setting.Hours ignored -> throw new IllegalArgumentException("Colony-only setting");
                 case Schema.Setting.Choice choice ->
                     read.choices.put(key, checked(choice, reader.id(key).orElseThrow()));
                 case Schema.Setting.Items items -> {
@@ -77,6 +79,7 @@ public final class Chosen implements Settings {
                 case Schema.Setting.Flag flag -> read.flags.put(key, reader.flag(key).orElse(flag.byDefault()));
                 case Schema.Setting.Count count -> read.counts.put(key,
                     Math.max(count.min(), Math.min(count.max(), reader.integer(key).orElse(count.byDefault()))));
+                case Schema.Setting.Hours ignored -> throw new IllegalArgumentException("Colony-only setting");
                 case Schema.Setting.Choice choice -> read.choices.put(key, within(choice, reader.id(key).orElse(null)));
                 case Schema.Setting.Items items -> {
                     if (saved.contains(key)) {

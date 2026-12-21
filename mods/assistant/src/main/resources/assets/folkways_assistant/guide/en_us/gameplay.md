@@ -191,12 +191,16 @@ Residents carry three days of food by default and restock when their pack falls
 below one working day. A day's ration is measured in nutrition rather than item
 count, so different foods need different amounts.
 
-Choose a **Default shift** under **Settings** → **Industries** → **Food and daily needs**. In each equipment profile,
-set **Shift** to **Follow colony**, **Flexible**, **Day shift** or **Night shift**. A shift set in a resident’s
-details takes priority. Clearing it restores the profile shift, falling back to the colony default.
-Flexible keeps the usual fatigue and sleep rules. Day shifts run from dawn to dusk and night shifts from dusk to dawn.
-Off duty, residents leave work and sleep if tired and housed. Make both shifts eligible for the same patrol route
-to let them take turns. When the daylight cycle stops, both shifts can work and rest according to fatigue.
+Set **Default working hours** under **Settings** → **Industries** → **Food and daily needs**.
+The colony starts on **Flexible**, so residents rest according to fatigue. Under **Working hours**, choose
+**Follow** in an equipment profile to use the colony default, or in a resident’s details to use the profile’s
+hours. Individual settings take priority over the profile, which takes priority over the colony.
+
+Choose **Fixed** to start with 05:30–18:30. Drag either end on the 24-hour timeline to change it, or drag
+the whole span to move it. Hours can cross midnight and change in half-hour steps. Leave at least one hour
+each for work and rest. Off duty, residents leave work and sleep if tired and housed. Assign residents with
+complementary hours to the same patrol route so they can take turns. When the daylight cycle stops,
+everyone can work and rest according to fatigue.
 
 The **Food and daily needs** card under **Settings** → **Industries** has a **Food list mode** switch between whitelist and blacklist. **Pocket rations** opens the item picker, with item, tag and query rules. Switching modes keeps the same rules: a whitelist allows only matching food, and a blacklist refuses matching food. An empty whitelist allows nothing; an empty blacklist allows all safe, nourishing food. These rules govern eating from packs, ration deliveries, pack reserves and new settlers' food requirements. Dining-area meals use the area's own **Table food** selection instead. Having no usable food does not waive the food requirement.
 

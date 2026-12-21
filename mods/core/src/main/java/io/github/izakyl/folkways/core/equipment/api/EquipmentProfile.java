@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.equipment.api;
 
+import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.combat.api.Loadouts;
 import io.github.izakyl.folkways.core.item.api.Goods;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
@@ -13,14 +14,11 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 /** Named entries are worn; unnamed roots are personal inventory. Only worn parents own child entries. */
-public record EquipmentProfile(UUID id, String name, List<Entry> entries, boolean riding, boolean engage, Shift shift) {
-
-    public enum Shift {
-        INHERIT, FLEXIBLE, DAY, NIGHT
-    }
+public record EquipmentProfile(UUID id, String name, List<Entry> entries, boolean riding, boolean engage,
+                               WorkingHours shift) {
 
     public EquipmentProfile(UUID id, String name, List<Entry> entries, boolean riding) {
-        this(id, name, entries, riding, true, Shift.INHERIT);
+        this(id, name, entries, riding, true, WorkingHours.INHERIT);
     }
 
     public EquipmentProfile(UUID id, String name, List<Entry> entries) {
@@ -155,7 +153,7 @@ public record EquipmentProfile(UUID id, String name, List<Entry> entries, boolea
         return new EquipmentProfile(id, name, entries, riding, enabled, shift);
     }
 
-    public EquipmentProfile shift(Shift selected) {
+    public EquipmentProfile shift(WorkingHours selected) {
         return new EquipmentProfile(id, name, entries, riding, engage, selected);
     }
 

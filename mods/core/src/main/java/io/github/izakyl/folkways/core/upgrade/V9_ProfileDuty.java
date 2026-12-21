@@ -24,7 +24,10 @@ public final class V9_ProfileDuty implements Step {
             for (Tag row : equipment.getList("profiles", Tag.TAG_COMPOUND)) {
                 CompoundTag profile = (CompoundTag) row;
                 profile.putBoolean("engage", true);
-                profile.putString("shift", "INHERIT");
+                CompoundTag inherited = new CompoundTag();
+                inherited.putInt("start", -1);
+                inherited.putInt("end", -1);
+                profile.put("shift", inherited);
             }
         }
     }

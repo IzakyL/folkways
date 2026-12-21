@@ -1,18 +1,18 @@
 package io.github.izakyl.folkways.vanilla.person.living;
 
+import com.lowdragmc.lowdraglib2.gui.sync.bindings.IDataSource;
 import com.lowdragmc.lowdraglib2.gui.sync.bindings.impl.DataBindingBuilder;
 import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
-import com.lowdragmc.lowdraglib2.gui.ui.elements.Button;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import dev.vfyjxf.taffy.style.FlexWrap;
+import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Inlay;
 import io.github.izakyl.folkways.core.front.api.ui.Nook;
 import io.github.izakyl.folkways.core.front.api.ui.Pages;
-import io.github.izakyl.folkways.core.front.api.ui.Picker;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
-import java.util.ArrayList;
+import io.github.izakyl.folkways.core.front.api.ui.WorkingHoursEditor;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -21,12 +21,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ItemStack;
 
 public final class LivingInlay implements Inlay {
-
-    private static final ResourceLocation INHERIT = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "inherit");
 
     private static final int GOOD = Inks.GOOD;
     private static final int BAD = Inks.BAD;
@@ -39,42 +35,56 @@ public final class LivingInlay implements Inlay {
         UIElement page = Rows.page();
         Tokens.name(page, "folkways.resident.living");
         page.setDisplay(false);
-        // Resolve the authorised selection again, in case it changed while the picker was open.
-        Picker.Asking shifts = new Picker.Asking(page, (resident, choice) -> nook.subject()
-            .filter(body -> body.id().toString().equals(resident))
-            .ifPresent(body -> LivingContent.setShift(body, choice.equals(INHERIT) ? Optional.empty() : Optional.of(choice))));
+        UIElement details = Rows.page();
+        ShiftRequest request = new ShiftRequest();
+        WorkingHoursEditor hours = new WorkingHoursEditor("folkways.resident.shift", true, request::send);
+        page.addChildren(Rows.heading(Component.translatable("folkways.resident.shift")), hours, details);
+        var binding = DataBindingBuilder.tagC2S(tag -> {
+            if (tag instanceof CompoundTag change) {
+                request.apply(nook, change);
+            }
+        }).build();
+        binding.setRemoteDataSource(IDataSource.of(ignored -> { }, () -> request.outgoing));
+        page.addSyncValue(binding.getSyncValue());
         page.addSyncValue(DataBindingBuilder.tagS2C(() -> nook.subject()
                 .map(LivingContent::reading).orElseGet(CompoundTag::new))
             .onSyncReceived(tag -> {
                 CompoundTag read = tag instanceof CompoundTag compound ? compound : new CompoundTag();
                 page.setDisplay(read.contains("mood"));
-                page.clearAllChildren();
+                details.clearAllChildren();
                 if (read.contains("mood")) {
-                    page.addChildren(shiftRow(read, shifts));
-                    show(page, read);
+                    request.resident = read.getString("resident");
+                    hours.sync(WorkingHours.read(read.getCompound("shift")), WorkingHours.read(read.getCompound("defaultShift")));
+                    show(details, read);
                 }
             }).build().getSyncValue());
         return page;
     }
 
-    private static UIElement shiftRow(CompoundTag read, Picker.Asking shifts) {
-        Component inherited = Component.translatable(read.getBoolean("profileShift")
-            ? "folkways.resident.shift.profile" : "folkways.resident.shift.inherit",
-            Picker.labelOf(ResourceLocation.parse(read.getString("defaultShift"))));
-        String selected = read.getString("shift");
-        ResourceLocation current = selected.isEmpty() ? INHERIT : ResourceLocation.parse(selected);
-        Button button = new Button().setText(current.equals(INHERIT) ? inherited : Picker.labelOf(current));
-        Tokens.name(button, "folkways.resident.shift");
-        button.setOnClick(event -> {
-            List<Picker.Row> rows = new ArrayList<>();
-            rows.add(new Picker.Row(INHERIT.toString(), inherited, ItemStack.EMPTY));
-            for (ResourceLocation option : LivingContent.SHIFT.options()) {
-                rows.add(new Picker.Row(option.toString(), Picker.labelOf(option), ItemStack.EMPTY));
+    private static final class ShiftRequest {
+        private String resident = "";
+        private CompoundTag outgoing = new CompoundTag();
+        private int sequence;
+
+        void send(WorkingHours hours) {
+            outgoing = new CompoundTag();
+            outgoing.putInt("sequence", ++sequence);
+            outgoing.putString("resident", resident);
+            outgoing.put("shift", hours.save());
+        }
+
+        void apply(Nook nook, CompoundTag change) {
+            WorkingHours hours;
+            try {
+                hours = WorkingHours.read(change.getCompound("shift"));
+            } catch (IllegalArgumentException invalid) {
+                return;
             }
-            Picker.open(button, "folkways.resident.shift", rows, current.toString(),
-                key -> shifts.ask(read.getString("resident"), ResourceLocation.parse(key)));
-        });
-        return Rows.strip().addChildren(caption("folkways.resident.shift"), button);
+            // Resolve the authorised selection again in case the player changed residents.
+            nook.subject().filter(body -> body.id().toString().equals(change.getString("resident")))
+                .ifPresent(body -> LivingContent.setShift(body,
+                    hours.equals(WorkingHours.INHERIT) ? Optional.empty() : Optional.of(hours)));
+        }
     }
 
     private static void show(UIElement page, CompoundTag read) {

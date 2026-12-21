@@ -158,6 +158,7 @@ final class DefinitionCardCodec {
                 flag.label().ifPresent(label -> data.put("label", label.text()));
                 data.put("default", flag.initial());
             }
+            case Card.Element.Hours ignored -> throw new IllegalArgumentException("Colony setting on facility");
             case Card.Element.Items items -> {
                 data.put("items", items.param());
                 items.icon().ifPresent(icon -> data.put("icon", icon.toString()));
