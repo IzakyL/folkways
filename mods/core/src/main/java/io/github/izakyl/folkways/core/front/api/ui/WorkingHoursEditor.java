@@ -22,6 +22,9 @@ public final class WorkingHoursEditor extends UIElement {
     private static final int MINIMUM = WorkingHours.MINIMUM;
     private static final int MAXIMUM = DAY - MINIMUM;
 
+    // Inherited hours keep the colour of work, faded because they cannot be dragged.
+    private static final int INHERITED = Inks.SELECTED & 0xFFFFFF | 0xA0000000;
+
     private final Segments modes;
     private final Label range = Rows.value(Component.empty());
     private final Bar bar = new Bar();
@@ -36,7 +39,7 @@ public final class WorkingHoursEditor extends UIElement {
 
     public WorkingHoursEditor(String token, boolean allowInherit, Consumer<WorkingHours> save) {
         this.save = save;
-        layout(layout -> layout.flexDirection(FlexDirection.COLUMN).widthPercent(100).flexShrink(0).gapAll(2));
+        layout(layout -> layout.flexDirection(FlexDirection.COLUMN).widthPercent(100).flexShrink(0).gapAll(4));
         var options = new ArrayList<Picker.Row>();
         if (allowInherit) {
             options.add(option("inherit"));
@@ -173,7 +176,7 @@ public final class WorkingHoursEditor extends UIElement {
             graphics.fill(x + width * 11 / 48, y + 2, x + width * 37 / 48, y + 12, Inks.BED);
             int left = x + Math.round(width * (float) from / DAY);
             int right = x + Math.round(width * (float) to / DAY);
-            int fill = selected.fixed() ? Inks.SELECTED : Inks.PALE;
+            int fill = selected.fixed() ? Inks.SELECTED : INHERITED;
             if (from < to) {
                 graphics.fill(left, y + 4, right, y + 10, fill);
             } else {
