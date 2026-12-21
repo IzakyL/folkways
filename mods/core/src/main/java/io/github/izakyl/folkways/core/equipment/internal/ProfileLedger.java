@@ -8,6 +8,7 @@ import io.github.izakyl.folkways.core.combat.api.Loadouts;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentSuppliers;
+import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -69,7 +70,8 @@ public final class ProfileLedger implements EquipmentProfiles {
                         ? Optional.of(Required.uuid(entry, "parent")) : Optional.empty()));
             }
             EquipmentProfile profile = new EquipmentProfile(id, Required.string(row, "name"), entries,
-                row.getBoolean("riding"));
+                row.getBoolean("riding"), Required.flag(row, "engage"),
+                WorkingHours.read(Required.compound(row, "shift")));
             if (profiles.putIfAbsent(profile.id(), profile) != null) {
                 throw new IllegalArgumentException("duplicate equipment profile " + profile.id());
             }
@@ -148,7 +150,8 @@ public final class ProfileLedger implements EquipmentProfiles {
                 unavailableItems.put(new EntryKey(copy.id(), entry.id()), raw.copy());
             }
         }
-        replace(new EquipmentProfile(copy.id(), copy.name(), source.entries(), source.riding()));
+        replace(new EquipmentProfile(copy.id(), copy.name(), source.entries(), source.riding(),
+            source.engage(), source.shift()));
         return get(copy.id()).orElseThrow();
     }
 
@@ -158,7 +161,7 @@ public final class ProfileLedger implements EquipmentProfiles {
         EquipmentProfile previous = get(replacement.id())
             .orElseThrow(() -> new IllegalArgumentException("unknown profile"));
         EquipmentProfile profile = previous.with(replacement.entries()).renamed(replacement.name())
-            .riding(replacement.riding());
+            .riding(replacement.riding()).engage(replacement.engage()).shift(replacement.shift());
         if (previous.equals(profile)) {
             return;
         }
@@ -276,6 +279,8 @@ public final class ProfileLedger implements EquipmentProfiles {
             CompoundTag row = new CompoundTag();
             row.putUUID("id", profile.id());
             row.putString("name", profile.name());
+            row.putBoolean("engage", profile.engage());
+            row.put("shift", profile.shift().save());
             if (profile.riding()) {
                 row.putBoolean("riding", true);
             }

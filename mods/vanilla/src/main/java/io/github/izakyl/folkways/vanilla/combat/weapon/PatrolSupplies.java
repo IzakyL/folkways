@@ -23,10 +23,10 @@ import io.github.izakyl.folkways.core.work.api.WorkSite;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
-import io.github.izakyl.folkways.core.front.api.Fronts;
 import io.github.izakyl.folkways.core.combat.api.DefenseControl;
 import io.github.izakyl.folkways.vanilla.patrol.PatrolContent;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
+import io.github.izakyl.folkways.vanilla.person.living.LivingContent;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -119,11 +119,6 @@ public final class PatrolSupplies {
     public void clear(Body body) {
         validate(body);
         profiles().assign(List.of(body.id()), Optional.empty());
-    }
-
-    public boolean mayEngage(UUID resident) {
-        return profiles().assigned(resident).isPresent()
-            || Fronts.of(colony).settings(PatrolContent.ID).choice("no_profile").getPath().equals("engage");
     }
 
     void weaponFailed(UUID resident) {
@@ -312,7 +307,8 @@ public final class PatrolSupplies {
             duty = 0;
             until = Long.MAX_VALUE;
         }
-        boolean authorized = order.map(DefenseControl.Order::guarding).orElse(level.getGameTime() <= until);
+        boolean authorized = order.map(DefenseControl.Order::guarding)
+            .orElse(level.getGameTime() <= until && LivingContent.onDuty(colony, level, body.id()));
         if (!authorized) {
             duties.remove(body.id());
             if (withdraw(body.id())) {

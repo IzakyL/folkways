@@ -28,7 +28,7 @@ import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.front.api.ColonyPanel;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import io.github.izakyl.folkways.core.combat.api.DefenseControl;
-import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
+import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.combat.WeaponStations;
 import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfile;
 import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfiles;
@@ -189,6 +189,9 @@ public final class SentryPosts implements HoldingKind, ColonyPanel {
             || staffing.allowed(zone.id()).contains(profile.id())).isEmpty()) {
             return "profile_mismatch";
         }
+        if (zone.delegation().equals(STATION) && !PatrolContent.defender(colony, resident)) {
+            return "engage_required";
+        }
         if (!zone.delegation().equals(STATION) && !ranged(resident)) {
             return "ranged_required";
         }
@@ -245,10 +248,12 @@ public final class SentryPosts implements HoldingKind, ColonyPanel {
         }
         var service = Posts.of(colony).orElseThrow();
         return place(view.level(), assigned, worker.body()).map(post -> {
-            boolean fighting = SpottedTargets.of(colony).observe(worker.body()).stream()
-                .anyMatch(target -> worker.body().distanceTo(target) <= ResidentWeapons.rangedRange(worker, target));
+            var seen = ThreatMap.of(colony).visible(worker.body());
             SentryWatch running = active.get(resident);
-            fighting |= running != null && running.status().equals("fighting");
+            boolean fighting = PatrolContent.defender(colony, resident)
+                && (running != null && running.status().equals("fighting")
+                    || seen.stream().anyMatch(target -> worker.body().distanceTo(target)
+                        <= ResidentWeapons.rangedRange(worker, target)));
             double weight = fighting && worker.body().getHealth() > worker.body().getMaxHealth() * .35 ? 2.5 : 1.5;
             var intent = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "sentry/" + post.key().name());
             var watch = (SentryWatch) post.station();
@@ -385,7 +390,7 @@ public final class SentryPosts implements HoldingKind, ColonyPanel {
             double radius = FolkwaysVanillaConfig.maximumSightRadius();
             BlockPos center = cells.get(stance);
             if (view.level().getEntity(posted.get(index)) instanceof ResidentEntity body) {
-                radius = SpottedTargets.maximumSight(body);
+                radius = ThreatMap.maximumSight(body);
                 if (Lease.ownsSeat(body)) {
                     center = WorldSpaces.storage(view.level(), WorldSpaces.at(body)).orElse(body.blockPosition());
                 }

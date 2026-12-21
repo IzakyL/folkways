@@ -15,5 +15,6 @@ public final class VanillaUpgrades {
         Upgrades.part("vanilla/compost_settings", new V5_CompostSettings());
         Upgrades.part("vanilla/plot_seed_reserves", new V8_PlotSeedReserves());
         Upgrades.part("vanilla/seed_grassland", new V8_SeedGrassland());
+        Upgrades.part("vanilla/resident_shifts", new V9_ResidentShifts());
     }
 }

@@ -224,8 +224,12 @@ public class ResidentEntity extends PathfinderMob implements WeaponHands {
 
     @Override
     public Effects effects() {
-        return WeaponHands.super.effects().with(Traits.effects(
-            level().registryAccess(), traits())).with(LivingContent.effects(this));
+        return abilities().with(LivingContent.effects(this));
+    }
+
+    /** Effects of perks and traits alone, without the search for the room the resident is in that living effects need. */
+    public Effects abilities() {
+        return WeaponHands.super.effects().with(Traits.effects(level().registryAccess(), traits()));
     }
 
     @Override

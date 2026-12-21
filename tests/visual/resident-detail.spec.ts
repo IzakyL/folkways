@@ -44,18 +44,18 @@ var mood = find.invoke(living, body.id());
 long now = level.getGameTime();
 var step = mood.getClass().getDeclaredMethod("step", long.class, int.class, int.class, int.class, double.class, boolean.class);
 step.setAccessible(true);
-step.invoke(mood, now - 12001, 20, 1200, -6, 0.0, false);
+step.invoke(mood, now - 12001, 20, 0, -6, 0.0, false);
 var dined = living.getClass().getDeclaredMethod("dined", UUID.class, long.class, int.class);
 dined.setAccessible(true);
 dined.invoke(living, body.id(), now - 12000, 4);
-step.invoke(mood, now - 12000, 20, 1200, -6, 0.0, false);
+step.invoke(mood, now - 12000, 20, 0, -6, 0.0, false);
 var attacked = mood.getClass().getDeclaredMethod("attacked", long.class);
 attacked.setAccessible(true);
 attacked.invoke(mood, now);
 var value = mood.getClass().getDeclaredField("value");
 value.setAccessible(true);
 value.setDouble(mood, 72);
-step.invoke(mood, now, 20, 1200, 6, 0.0, false);
+step.invoke(mood, now, 20, 0, 6, 0.0, false);
 return Map.of("ok", LivingContent.reading(body).getCompound("reasons").getInt("housing") == 6);
 `,
   }),
@@ -102,12 +102,18 @@ throw new IllegalStateException("resident missing");
     await waitForPresent(server, client, "folkways.resident.mood");
     await frames(client, 10);
     await run.shot(client, "01-mood-and-recent", {
-      subject: "Resident detail: mood and alertness meters, colored reasons, recent events on the Profile tab",
+      subject: "Resident detail: inherited shift, mood and fatigue meters, colored reasons, recent events on the Profile tab",
       worldState: { uuid }, hard: true,
     });
     await fits(client, run);
-    const rested = await waitForElement(client, { id: "folkways.resident.alertness" });
-    expect(rested.width).toBeGreaterThan(50);
+    const fatigue = await waitForElement(client, { id: "folkways.resident.fatigue" });
+    expect(fatigue.width).toBeGreaterThan(50);
+    expect((await panelElements(client)).some(element => element.text === (locale === "zh_cn" ? "疲劳" : "Fatigue"))).toBe(true);
+    expect(await run.hover(client, "folkways.resident.fatigue")).toBeTruthy();
+    await run.shot(client, "01-fatigue-tooltip", {
+      subject: "The fatigue meter explains the direction and negative values",
+      worldState: { uuid }, hard: true,
+    });
     for (const gone of ["fullness", "leisure"]) {
       expect((await panelElements(client)).some(element => element.id === `folkways.resident.${gone}`)).toBe(false);
     }
@@ -116,7 +122,52 @@ throw new IllegalStateException("resident missing");
       subject: "Housing reason: room grade and improvement advice stay translated in the tooltip",
       worldState: { uuid }, hard: true,
     });
+    const shift = "folkways.resident.shift";
+    await scrollElementIntoView(client, { id: shift + ".inherit" });
+    expect((await waitForElement(client, { id: shift + ".inherit" }))?.classes).toContain("folkways_chosen");
+    await server.run(defineTask<{ uuid: string }, boolean>({
+      name: "folkways.resident-detail.assign-hours", side: "server",
+      source: javaTask({
+        imports: ["io.github.izakyl.folkways.core.colony.api.Colonies",
+          "io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles",
+          "io.github.izakyl.folkways.core.resident.api.WorkingHours"],
+        body: `
+var profiles = EquipmentProfiles.of(Colonies.all(ctx.server()).getFirst());
+var profile = profiles.create("Watch").shift(new WorkingHours(12500, 23500));
+profiles.replace(profile);
+profiles.assign(List.of(UUID.fromString(Args.of(ctx).string("uuid"))), Optional.of(profile.id()));
+return true;`,
+      }),
+    }), { uuid });
+    const checkHours = async (mode: string, range?: string) => {
+      await expect.poll(async () => {
+        await tick.sprint(server, 3);
+        await frames(client, 3);
+        const all = await panelElements(client);
+        return all.find(element => element.id === shift + "." + mode)?.classes?.includes("folkways_chosen")
+          && (!range || all.find(element => element.id === shift + ".range")?.text?.includes(range));
+      }, { message: `resident detail shows ${mode} hours` }).toBe(true);
+    };
+    await checkHours("inherit", "18:30–05:30");
+    await clickElement(client, { id: shift + ".flexible" });
+    await checkHours("flexible");
+    await clickElement(client, { id: shift + ".fixed" });
+    await checkHours("fixed", "05:30–18:30");
+    await scrollElementIntoView(client, { id: shift + ".bar" });
     await input.move(client, { x: 0, y: 0 });
+    await run.shot(client, "02-fixed-hours", {
+      subject: "Resident working hours with start and end handles in the narrow profile",
+      worldState: { uuid }, hard: true,
+    });
+    await fits(client, run);
+    await clickElement(client, { id: shift + ".inherit" }, { scrollIntoView: true });
+    await checkHours("inherit", "18:30–05:30");
+    await scrollElementIntoView(client, { id: shift + ".bar" });
+    await input.move(client, { x: 0, y: 0 });
+    await run.shot(client, "02-inherited-hours", {
+      subject: "Read-only profile working hours crossing midnight",
+      worldState: { uuid }, hard: true,
+    });
     await clickElement(client, { id: "folkways.resident.detail.skills" });
     await scrollElementIntoView(client, { id: "folkways.resident.vocations" });
     await frames(client, 3);

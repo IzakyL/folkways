@@ -3,11 +3,11 @@ package io.github.izakyl.folkways.vanilla.patrol;
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
+import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.front.api.HoldingKind.Held;
-import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfile;
-import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfiles;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -79,10 +79,15 @@ final class StaffingCard {
         }
         Set<UUID> allowed = PatrolStaffing.of(colony).allowed(held.id());
         List<Card.Row> rows = new ArrayList<>();
-        for (LoadoutProfile profile : LoadoutProfiles.of(colony).all()) {
+        for (EquipmentProfile profile : EquipmentProfiles.of(colony).all()) {
             boolean on = allowed.contains(profile.id());
+            List<Line> details = new ArrayList<>();
+            details.add(Line.text(Component.translatable(KEY + (on ? "profile_allowed" : "profile_barred"))));
+            if (!profile.engage()) {
+                details.add(Line.text(Component.translatable(KEY + "profile_watch")));
+            }
             rows.add(Card.Row.of(new ItemStack(Items.IRON_CHESTPLATE), Line.text(Component.literal(profile.name())),
-                    List.of(Line.text(Component.translatable(KEY + (on ? "profile_allowed" : "profile_barred")))))
+                    details)
                 .with(new Card.Act.Run(ALLOW, Map.of(PROFILE, new Value.Text(profile.id().toString()),
                     ON, Value.of(!on)), new Card.Label(KEY + (on ? "bar" : "allow"), true), Optional.empty())));
         }

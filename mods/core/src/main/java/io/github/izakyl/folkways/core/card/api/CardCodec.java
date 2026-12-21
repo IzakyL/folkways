@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.card.api;
 
+import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
@@ -126,6 +127,13 @@ public final class CardCodec {
                     label(b, flag.label());
                     b.writeBoolean(flag.initial());
                 }
+                case Card.Element.Hours hours -> {
+                    b.writeByte(13);
+                    b.writeUtf(hours.param(), TEXT);
+                    b.writeOptional(hours.icon(), (out, icon) -> out.writeResourceLocation(icon));
+                    label(b, hours.label());
+                    b.writeUtf(hours.initial().toString(), TEXT);
+                }
                 case Card.Element.Items items -> {
                     b.writeByte(8);
                     b.writeUtf(items.param(), TEXT);
@@ -192,6 +200,8 @@ public final class CardCodec {
                 case 9 -> new Card.Element.Lines();
                 case 10 -> new Card.Element.Rows(b.readUtf(TEXT), label(b));
                 case 11 -> new Card.Element.Heading(label(b).orElseThrow(), b.readEnum(Card.Layout.class));
+                case 13 -> new Card.Element.Hours(b.readUtf(TEXT), b.readOptional(in -> in.readResourceLocation()),
+                    label(b), WorkingHours.parse(b.readUtf(TEXT)));
                 case 12 -> new Card.Element.Note(label(b).orElseThrow());
                 default -> throw new IllegalArgumentException("invalid card element");
             });

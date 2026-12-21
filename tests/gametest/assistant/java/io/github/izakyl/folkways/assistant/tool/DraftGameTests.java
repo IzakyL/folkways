@@ -95,11 +95,12 @@ public final class DraftGameTests {
         both.remove("source");
         both.remove("pattern");
         error(helper, pureDraft(helper, fixture, both).getNow(null), "invalid_arguments");
-        CompletableFuture<Void> check = pureDraft(helper, fixture, args).thenCompose(reply -> {
+        CompletableFuture<Void> check = pureDraft(helper, fixture, args).thenComposeAsync(reply -> {
             checkDiagnostic(helper, reply, ":2:");
             args.addProperty("source", "def draw(site):\n    fail('try again')\n");
+            // The purity check needs a world that holds still, so it stays on the server thread.
             return pureDraft(helper, fixture, args);
-        }).thenAccept(reply -> checkDiagnostic(helper, reply, ":2:"));
+        }, helper.getLevel().getServer()).thenAccept(reply -> checkDiagnostic(helper, reply, ":2:"));
         finish(helper, fixture, check);
     }
 

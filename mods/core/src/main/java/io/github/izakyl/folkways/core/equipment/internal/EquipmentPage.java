@@ -23,14 +23,17 @@ import io.github.izakyl.folkways.core.front.api.ui.Pages;
 import io.github.izakyl.folkways.core.front.api.ui.Pane;
 import io.github.izakyl.folkways.core.front.api.ui.Picker;
 import io.github.izakyl.folkways.core.front.api.ui.Rows;
+import io.github.izakyl.folkways.core.front.api.ui.Segments;
 import io.github.izakyl.folkways.core.front.api.ui.SignLine;
 import io.github.izakyl.folkways.core.front.api.ui.Tokens;
 import io.github.izakyl.folkways.core.front.api.ui.Windows;
+import io.github.izakyl.folkways.core.front.api.ui.WorkingHoursEditor;
 import io.github.izakyl.folkways.core.item.api.ItemFilter;
 import io.github.izakyl.folkways.core.item.api.ItemQuery;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentKits;
+import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -82,6 +85,9 @@ public final class EquipmentPage implements Draw {
     private UIElement profileList, details, empty, figureRow, chips, accessories, accessoryChoice;
     private UIElement editorBody, boardHost, wornTrees;
     private Button riding;
+    private WorkingHoursEditor shift;
+    private CompoundTag shiftRequest;
+    private Segments reaction;
     private String gearSchema = "";
     private Button createButton;
     private TextField name;
@@ -251,7 +257,23 @@ public final class EquipmentPage implements Draw {
             danger(button("delete", () -> send(request("delete")))),
             button("assign_residents", () -> assignments.open()));
         actions.layout(layout -> layout.flexWrap(FlexWrap.WRAP).gapAll(GAP));
-        return Rows.page().addChildren(line, actions);
+        return Rows.page().addChildren(line, actions, orders());
+    }
+
+    private UIElement orders() {
+        reaction = new Segments(KEY + "reaction", List.of(
+            new Picker.Row("engage", text("engage"), ItemStack.EMPTY),
+            new Picker.Row("flee", text("flee"), ItemStack.EMPTY)), null, choice -> {
+                CompoundTag request = request("engage");
+                request.putBoolean("engage", choice.equals("engage"));
+                send(request);
+            });
+        shift = new WorkingHoursEditor(KEY + "shift", true, hours -> {
+            shiftRequest.put("shift", hours.save());
+            send(shiftRequest);
+        });
+        UIElement response = Rows.strip().addChildren(Rows.value(text("reaction")), reaction);
+        return Rows.page().addChildren(response, Rows.value(text("shift")), shift);
     }
 
     private static Button danger(Button button) {
@@ -943,6 +965,15 @@ public final class EquipmentPage implements Draw {
         riding.setText(text("riding").copy().append(shown.getBoolean("riding") ? " ☑" : " ☐"));
         ridingRows.forEach(row -> row.setDisplay(shown.getBoolean("riding")));
         boolean chosen = tag.hasUUID("profile");
+        if (chosen) {
+            reaction.mark(tag.getBoolean("engage") ? "engage" : "flee");
+            // Keep the revision the player started dragging against, even when a newer one arrives.
+            if (!shift.dragging()) {
+                shiftRequest = request("shift");
+                shift.sync(WorkingHours.read(tag.getCompound("shift")),
+                    WorkingHours.read(tag.getCompound("colonyHours")));
+            }
+        }
         if (chosen && (!previous.hasUUID("profile") || !tag.getUUID("profile").equals(previous.getUUID("profile"))
             || !tag.getString("name").equals(previous.getString("name")))) {
             name.setText(tag.getString("name"));

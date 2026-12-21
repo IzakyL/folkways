@@ -43,6 +43,8 @@ public final class SettingChanges {
             case Schema.Setting.Count count -> value instanceof ColonySettings.Value.Count set
                     ? Optional.of(new ColonySettings.Value.Count(Math.clamp(set.value(), count.min(), count.max())))
                     : Optional.empty();
+            case Schema.Setting.Hours ignored -> value instanceof ColonySettings.Value.Hours
+                    ? Optional.of(value) : Optional.empty();
             case Schema.Setting.Choice choice -> value instanceof ColonySettings.Value.Choice set
                     && choice.options().contains(set.value()) ? Optional.of(value) : Optional.empty();
             case Schema.Setting.Items items -> {

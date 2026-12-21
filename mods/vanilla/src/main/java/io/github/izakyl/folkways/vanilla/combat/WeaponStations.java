@@ -206,7 +206,7 @@ public final class WeaponStations {
          * Lays the gun and fires it by
          * pressing its trigger (feeding the gun a carried round when it has none) or by loading a carried round.
          */
-        public Engagement fire(SpottedTargets spots, Spot observation, BooleanSupplier authorized) {
+        public Engagement fire(ThreatMap spots, Spot observation, BooleanSupplier authorized) {
             Engagement checked = check(spots, observation, authorized);
             if (checked != null) {
                 return checked;
@@ -303,7 +303,7 @@ public final class WeaponStations {
             return Engagement.NO_AMMO;
         }
 
-        private Engagement check(SpottedTargets spots, Spot observation, BooleanSupplier authorized) {
+        private Engagement check(ThreatMap spots, Spot observation, BooleanSupplier authorized) {
             Mob body = lease.worker().body();
             if (!lease.open()
                 || !(body.level() instanceof ServerLevel level)

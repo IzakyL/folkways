@@ -270,6 +270,7 @@ final class KindInspector {
         UIElement control = switch (setting) {
             case Schema.Setting.Flag flag -> flag(flag);
             case Schema.Setting.Count count -> count(count);
+            case Schema.Setting.Hours ignored -> throw new IllegalArgumentException("Colony-only setting");
             case Schema.Setting.Choice choice -> choice(choice);
             case Schema.Setting.Items ignored -> {
                 Label later = Rows.value(Component.translatable(TOKEN + ".on_card"));

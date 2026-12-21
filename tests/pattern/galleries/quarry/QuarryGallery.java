@@ -24,6 +24,7 @@ public final class Task {
                 switch (setting) {
                     case Schema.Setting.Flag flag -> values.put(flag.key(), flag.byDefault());
                     case Schema.Setting.Count count -> values.put(count.key(), count.byDefault());
+                    case Schema.Setting.Hours ignored -> throw new IllegalArgumentException("Colony-only setting");
                     case Schema.Setting.Choice choice -> values.put(choice.key(), choice.byDefault());
                     case Schema.Setting.Items items -> values.put(items.key(), spec(items.byDefault()));
                 }

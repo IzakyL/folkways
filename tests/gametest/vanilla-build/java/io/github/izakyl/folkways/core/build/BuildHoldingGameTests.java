@@ -345,12 +345,32 @@ public final class BuildHoldingGameTests {
                 }
                 temporary.added(cleanup.stream().map(cell -> WorldPos.of(level, cell)).toList());
             }
-            site = new BuildSite(UUID.randomUUID(), this,
-                new BuildTarget(WorldPos.of(level, targets.keySet().iterator().next()).realm(), targets), temporary);
-            site.start(level, Set.of());
+            site = cleaning ? open(temporary) : openWithFullBatch();
             if (cleaning) {
                 site.tick(level);
             }
+        }
+
+        private BuildSite open(TemporaryScaffolds temporary) {
+            BuildSite opened = new BuildSite(UUID.randomUUID(), this,
+                new BuildTarget(WorldPos.of(level, targets.keySet().iterator().next()).realm(), targets), temporary);
+            opened.start(level, Set.of());
+            return opened;
+        }
+
+        // Staffing stops at a wall-clock budget, so on a cold or busy machine the first turn may take fewer stones.
+        private BuildSite openWithFullBatch() {
+            for (int attempt = 0; attempt < 20; attempt++) {
+                BuildSite opened = open(new TemporaryScaffolds(() -> { }));
+                if (asked.size() == 1 && batch(asked.getFirst()) == targets.size()) {
+                    return opened;
+                }
+                opened.close();
+                asked.clear();
+                callbacks.clear();
+                withdrawn.clear();
+            }
+            throw new AssertionError("no turn took every stone within the staffing budget");
         }
 
         @Override

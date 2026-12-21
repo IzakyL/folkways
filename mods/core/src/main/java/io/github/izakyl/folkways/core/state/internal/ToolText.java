@@ -128,6 +128,12 @@ public final class ToolText {
                     field.addProperty("max", count.max());
                     field.addProperty("default", count.byDefault());
                 }
+                case Schema.Setting.Hours hours -> {
+                    field.addProperty("type", "working_hours");
+                    field.addProperty("default", hours.byDefault().toString());
+                    field.addProperty("format", "flexible or start-end in day ticks (0 = 06:00, step 500, "
+                        + "work and rest each at least 1000 ticks)");
+                }
                 case Schema.Setting.Choice choice -> {
                     field.addProperty("type", "choice");
                     JsonArray choices = new JsonArray();
@@ -169,6 +175,7 @@ public final class ToolText {
         return switch (value) {
             case ColonySettings.Value.Flag flag -> new JsonPrimitive(flag.value());
             case ColonySettings.Value.Count count -> new JsonPrimitive(count.value());
+            case ColonySettings.Value.Hours hours -> new JsonPrimitive(hours.value().toString());
             case ColonySettings.Value.Choice choice -> new JsonPrimitive(choice.value().toString());
             case ColonySettings.Value.Items items -> {
                 JsonArray entries = new JsonArray();
@@ -183,6 +190,7 @@ public final class ToolText {
             case ColonySettings.Value.Flag flag -> Component.translatable(
                     flag.value() ? "folkways.action.on" : "folkways.action.off");
             case ColonySettings.Value.Count count -> Component.literal(Integer.toString(count.value()));
+            case ColonySettings.Value.Hours hours -> hours.value().words();
             case ColonySettings.Value.Choice choice -> Component.literal(choice.value().toString());
             case ColonySettings.Value.Items items -> {
                 var words = Component.empty();

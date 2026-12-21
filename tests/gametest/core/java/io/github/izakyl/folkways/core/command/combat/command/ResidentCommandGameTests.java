@@ -19,7 +19,6 @@ import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
-import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
 import io.github.izakyl.folkways.vanilla.combat.WeaponStations;
 import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfile;
 import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfiles;
@@ -171,7 +170,7 @@ public final class ResidentCommandGameTests {
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 650)
-    public static void aWoundedGuardYieldsToFearAndRetreatStillTakesPriorityOverCombat(GameTestHelper helper) {
+    public static void aWoundedGuardStandsFirmAndRetreatStillTakesPriorityOverCombat(GameTestHelper helper) {
         Fixture f = new Fixture(helper);
         Body body = f.resident(new BlockPos(10, 1, 5));
         body.pack().insert(new ItemStack(Items.IRON_SWORD));
@@ -198,9 +197,9 @@ public final class ResidentCommandGameTests {
                 body.mob().setHealth(body.mob().getMaxHealth() * .25F);
                 enemy.setTarget(body.mob());
             })
-            .thenWaitUntil(
-            () ->
-                helper.assertTrue(
+            .thenExecuteFor(30,
+            () -> {
+                helper.assertFalse(
                     body.doing()
                     .filter(
                     doing ->
@@ -208,12 +207,13 @@ public final class ResidentCommandGameTests {
                             .orElse(doing.what())
                             .equals(FearContent.FLEEING))
                     .isPresent(),
-                    "low-health fear interrupts both the guard slot and its combat urge"))
-            .thenExecute(
-            () -> {
+                    "an explicit guard order overrides fear of an attacker even at low health");
                 helper.assertTrue(
                     f.commands.current(body.id()).orElseThrow() == guard,
-                    "fear temporarily yields the same guard handle rather than deleting its return slot");
+                    "the wounded guard keeps its order");
+            })
+            .thenExecute(
+            () -> {
                 retreat.set(f.commands.retreat(body, f.at(4, 1, 5)));
                 helper.assertFalse(guard.engaged(), "a replaced guard cannot retain an engagement lease");
             })

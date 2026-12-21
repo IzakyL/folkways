@@ -12,7 +12,7 @@ import io.github.izakyl.folkways.core.work.api.WorkEffort;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
-import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
+import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.combat.WeaponStations;
 import io.github.izakyl.folkways.vanilla.combat.weapon.ResidentWeapons;
 import java.util.List;
@@ -128,8 +128,8 @@ final class SentryWatch implements Post.Station {
             station = WeaponStations.manning(leases.getFirst());
         }
         status = "watching";
-        SpottedTargets spots = SpottedTargets.of(colony);
-        List<Mob> seen = spots.observe(worker.body());
+        ThreatMap spots = ThreatMap.of(colony);
+        List<Mob> seen = spots.visible(worker.body());
         target = null;
         if (stationAnchor.isPresent() && station == null) {
             fireControl.remove(fireUnit);
@@ -138,12 +138,17 @@ final class SentryWatch implements Post.Station {
             stopWeapon();
             return;
         }
-        assignTarget(level, worker, spots);
+        boolean defending = PatrolContent.defender(colony, resident);
+        if (defending) {
+            assignTarget(level, worker, spots);
+        } else {
+            fireControl.remove(fireUnit);
+        }
         for (Mob foe : seen) {
             double reach = station == null ? ResidentWeapons.rangedRange(worker, foe) : station.station().range();
             boolean withinRange = station == null ? worker.body().distanceToSqr(foe) <= reach * reach
                 : station.station().reaches(level, foe.position());
-            if (!withinRange || worker.body().distanceToSqr(foe) <= 4.5 * 4.5) {
+            if (!defending || !withinRange || worker.body().distanceToSqr(foe) <= 4.5 * 4.5) {
                 colony.service(PatrolContent.ID, PatrolPresence.class)
                     .ifPresent(patrol -> patrol.call(worker.body(), foe));
             }
@@ -157,7 +162,7 @@ final class SentryWatch implements Post.Station {
         }
         status = "fighting";
         if (station != null) {
-            status = switch (station.fire(spots, firingSpot, () -> ready(level) && present(level, post, worker.body()))) {
+            status = switch (station.fire(spots, firingSpot, () -> mayFire(level, worker))) {
                 case FIRED, COOLDOWN -> "fighting";
                 case NO_AMMO -> "no_ammo";
                 case BLOCKED -> "blocked";
@@ -182,8 +187,8 @@ final class SentryWatch implements Post.Station {
             weaponTarget = shotTarget.getUUID();
             weaponSpot = observation;
             if (!weapon.spottedTarget(shotTarget, observation.position(),
-                () -> ready(level) && present(level, post, worker.body())
-                    && (!indirect && SpottedTargets.sees(worker.body(), shotTarget)
+                () -> mayFire(level, worker)
+                    && (!indirect && ThreatMap.sees(worker.body(), shotTarget)
                     || spots.resolve(observation, worker.body()).isPresent()))) {
                 stopWeapon();
                 status = "no_weapon";
@@ -196,14 +201,18 @@ final class SentryWatch implements Post.Station {
             }
         }
         if (weaponSpot == null || spots.resolve(weaponSpot, worker.body()).isEmpty()
-            && (indirect || !SpottedTargets.sees(worker.body(), target))) {
+            && (indirect || !ThreatMap.sees(worker.body(), target))) {
             stopWeapon();
         } else {
             weapon.tick();
         }
     }
 
-    private void assignTarget(ServerLevel level, Worker worker, SpottedTargets spots) {
+    private boolean mayFire(ServerLevel level, Worker worker) {
+        return PatrolContent.defender(colony, resident) && ready(level) && present(level, post, worker.body());
+    }
+
+    private void assignTarget(ServerLevel level, Worker worker, ThreatMap spots) {
         Mob body = worker.body();
         WeaponStations.Station fixed = station == null ? null : station.station();
         Optional<Vec3> origin = fixed == null ? Optional.of(body.position()) : fixed.origin(level);
@@ -226,7 +235,7 @@ final class SentryWatch implements Post.Station {
             });
     }
 
-    private Optional<FireControl.Reach> reach(Worker worker, SpottedTargets spots,
+    private Optional<FireControl.Reach> reach(Worker worker, ThreatMap spots,
                                                      WeaponStations.Station fixed, Spot spot) {
         return spots.resolve(spot, worker.body()).flatMap(foe -> {
             double range = fixed == null ? ResidentWeapons.rangedRange(worker, foe) : fixed.range();

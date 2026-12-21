@@ -15,6 +15,7 @@ import io.github.izakyl.folkways.core.shell.warfare.WarfareAirfields;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareVehicles;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
+import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -209,7 +210,7 @@ final class VehicleTactics {
             }
             var target = ordered;
             if (target == null && rule.mode() == WeaponRules.Mode.FREE) {
-                target = level.getEntitiesOfClass(Mob.class,
+                target = ThreatMap.find(level,
                     vehicle.getBoundingBox().inflate(data.get(GunProp.RANGE)),
                     foe -> Combatant.get().hostile(foe, operator))
                     .stream().filter(foe -> rule.permits(false, vehicle.distanceTo(foe), false))

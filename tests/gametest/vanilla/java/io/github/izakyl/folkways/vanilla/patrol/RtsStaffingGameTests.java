@@ -9,7 +9,7 @@ import io.github.izakyl.folkways.core.testing.TestWorker;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.support.Tools;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
-import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
+import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfile;
 import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfiles;
 import io.github.izakyl.folkways.vanilla.combat.weapon.PatrolSupplies;
@@ -91,7 +91,7 @@ public final class RtsStaffingGameTests {
             patrol.tick(level.getServer());
             patrol.urges(worker(first), colony.view(level));
             patrol.urges(worker(second), colony.view(level));
-            SpottedTargets.of(colony).report(people.get(2), target);
+            ThreatMap.of(colony).report(people.get(2), target);
             patrol.call(people.get(2), target);
             BooleanSupplier permission = patrol.teams().permission(worker(first), target);
             helper.assertTrue(permission.getAsBoolean() && patrol.responding(second.id()),

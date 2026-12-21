@@ -59,7 +59,7 @@ final class FacilityScans {
 
     static Optional<List<Mob>> targets(ServerLevel level, WorldPos at, double range) {
         return WorldSpaces.world(level, at).filter(pos -> level.hasChunkAt(BlockPos.containing(pos)))
-            .map(origin -> level.getEntitiesOfClass(Mob.class, AABB.ofSize(origin, 2 * range, 2 * range, 2 * range),
+            .map(origin -> ThreatMap.find(level, AABB.ofSize(origin, 2 * range, 2 * range, 2 * range),
                 mob -> mob.distanceToSqr(origin) <= range * range && Combatant.get().hostile(mob)));
     }
 

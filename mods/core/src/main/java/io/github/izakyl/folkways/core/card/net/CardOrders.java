@@ -123,6 +123,7 @@ public final class CardOrders {
             }
             case Press.Set set -> {
                 boolean settable = element instanceof Card.Element.Flag || element instanceof Card.Element.Items
+                    || element instanceof Card.Element.Hours
                     || element instanceof Card.Element.Number number && number.typed();
                 if (!settable || !((Card.Element.Parameter) element).param().equals(name)) {
                     return refused("hidden");

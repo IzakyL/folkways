@@ -13,7 +13,7 @@ import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.core.work.api.Xp;
 import io.github.izakyl.folkways.core.combat.api.SpottedTargets.Spot;
-import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
+import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.combat.Threats;
 import io.github.izakyl.folkways.core.combat.api.WeaponAttack;
 import io.github.izakyl.folkways.vanilla.combat.weapon.ResidentWeapons;
@@ -128,7 +128,7 @@ final class StrikeNode implements Node {
             return false;
         }
         if (ResidentWeapons.indirect(who, target) || ResidentWeapons.longRange(who, target)) {
-            Optional<SpottedTargets> spots = colony.map(SpottedTargets::of);
+            Optional<ThreatMap> spots = colony.map(ThreatMap::of);
             Optional<Spot> spot = spots.flatMap(shared -> shared.get(who.body(), foe));
             if (spot.isEmpty() || !attack.spottedTarget(target, spot.get().position(),
                 () -> authorized.getAsBoolean() && spots.get().resolve(spot.get(), who.body()).isPresent())) {

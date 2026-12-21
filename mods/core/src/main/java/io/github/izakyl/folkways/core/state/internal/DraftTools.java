@@ -178,6 +178,7 @@ public final class DraftTools {
                 switch (valid) {
                     case ColonySettings.Value.Flag flag -> settings.flag(entry.getKey(), flag.value());
                     case ColonySettings.Value.Count count -> settings.integer(entry.getKey(), count.value());
+                    case ColonySettings.Value.Hours ignored -> throw new IllegalArgumentException("Colony-only setting");
                     case ColonySettings.Value.Choice choice -> settings.id(entry.getKey(), choice.value());
                     case ColonySettings.Value.Items items -> settings.blob(entry.getKey(), ColonySettings.empty()
                             .with(entry.getKey(), items).items(entry.getKey())

@@ -45,7 +45,7 @@ import io.github.izakyl.folkways.core.world.api.Reach;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
-import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
+import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.combat.WeaponStations;
 import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfile;
 import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfiles;
@@ -441,7 +441,7 @@ public final class WarfareGameTests {
         f.postStation();
         Zombie target = f.enemy(80, 10);
         Spot spot = f.spot(target);
-        helper.assertFalse(SpottedTargets.sees(f.body, target), "the sentry cannot observe this target itself");
+        helper.assertFalse(ThreatMap.sees(f.body, target), "the sentry cannot observe this target itself");
         Node node = f.node();
         helper.onEachTick(() -> f.tick(node));
         helper.startSequence()
@@ -495,7 +495,7 @@ public final class WarfareGameTests {
                 f.spot(target);
                 helper.onEachTick(() -> {
                     f.tick(node);
-                    helper.assertTrue(SpottedTargets.of(f.colony).get(f.body, target.getUUID()).isPresent(),
+                    helper.assertTrue(ThreatMap.of(f.colony).get(f.body, target.getUUID()).isPresent(),
                         "the report remains fresh throughout both unsafe impact holds");
                     helper.assertValueEqual(mortar.getEntityData().get(MortarEntity.FIRE_TIME), 0,
                         "an unsafe predicted impact never starts preparation");
@@ -629,10 +629,10 @@ public final class WarfareGameTests {
         var profile = profiles.create("Forward observer");
         profiles.add(profile.id(), LoadoutProfile.Entry.supply(ItemSpec.of(Items.SPYGLASS), 1, 1));
         profiles.assign(List.of(scout.id()), Optional.of(profile.id()));
-        helper.assertTrue(SpottedTargets.of(f.colony).report(scout, target),
+        helper.assertTrue(ThreatMap.of(f.colony).report(scout, target),
             "assigned optics allow the distant report before physical delivery");
         scout.pack().insert(new ItemStack(Items.SPYGLASS));
-        helper.assertTrue(SpottedTargets.of(f.colony).observe(scout).contains(target),
+        helper.assertTrue(ThreatMap.of(f.colony).observe(scout).contains(target),
             "the physical spyglass lets the forward observer discover the target forty blocks away");
         f.place(scout, 3, 20);
         Node node = f.node();
@@ -925,7 +925,7 @@ public final class WarfareGameTests {
             .thenExecute(
             () -> {
                 helper.assertTrue(
-                    SpottedTargets.of(f.colony).resolve(spot, f.body).isEmpty(),
+                    ThreatMap.of(f.colony).resolve(spot, f.body).isEmpty(),
                     "hidden movement invalidates the immutable report");
                 helper.assertValueEqual(
                     f.body.pack().count(ModItems.MORTAR_SHELL.get()),
@@ -1155,7 +1155,7 @@ public final class WarfareGameTests {
         f.entities.add(scout);
         AtomicBoolean noRoute = new AtomicBoolean();
         helper.onEachTick(() -> {
-            SpottedTargets.of(f.colony).report(scout, target);
+            ThreatMap.of(f.colony).report(scout, target);
             Bodies.of(f.body).flatMap(body -> body.balk()).filter(balk -> balk.why() == LaborRefusal.NO_WAY_THERE)
                 .ifPresent(balk -> noRoute.set(true));
             if (Lease.ownsSeat(f.body)) {
@@ -1420,10 +1420,10 @@ public final class WarfareGameTests {
             colony.hold(PatrolContent.BEAT, new Claimed.Line(List.of(at(3, 0, 20), at(5, 0, 20)))).orElseThrow();
             WarfarePatrolFixture.observe(colony, level, route -> worker(scout, route));
             helper.assertTrue(
-                SpottedTargets.of(colony).get(body, target.getUUID()).isPresent(),
+                ThreatMap.of(colony).get(body, target.getUUID()).isPresent(),
                 "the distant route worker supplies the only genuine sight report");
             place(scout, 3, 20);
-            return SpottedTargets.of(colony).get(body, target.getUUID()).orElseThrow();
+            return ThreatMap.of(colony).get(body, target.getUUID()).orElseThrow();
         }
 
         Node node() {

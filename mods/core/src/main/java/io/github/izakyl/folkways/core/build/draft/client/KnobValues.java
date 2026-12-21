@@ -34,6 +34,7 @@ public final class KnobValues implements Settings {
             switch (setting) {
                 case Schema.Setting.Flag flag -> values.flags.put(flag.key(), flag.byDefault());
                 case Schema.Setting.Count count -> values.counts.put(count.key(), count.byDefault());
+                case Schema.Setting.Hours ignored -> throw new IllegalArgumentException("Colony-only setting");
                 case Schema.Setting.Choice choice -> values.choices.put(choice.key(), choice.byDefault());
                 case Schema.Setting.Items items -> specOf(items.byDefault())
                     .ifPresent(spec -> values.lists.put(items.key(), spec));
@@ -53,6 +54,7 @@ public final class KnobValues implements Settings {
             switch (setting) {
                 case Schema.Setting.Flag flag -> values.flags.put(key, chosen.flag(key));
                 case Schema.Setting.Count count -> values.counts.put(key, chosen.count(key));
+                case Schema.Setting.Hours ignored -> throw new IllegalArgumentException("Colony-only setting");
                 case Schema.Setting.Choice choice -> values.choices.put(key, chosen.choice(key));
                 case Schema.Setting.Items items -> {
                     values.lists.remove(key);

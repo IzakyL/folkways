@@ -152,6 +152,7 @@ final class DistrictDesk {
                     entry.addProperty("max", count.max());
                     entry.addProperty("default", count.byDefault());
                 }
+                case Schema.Setting.Hours ignored -> throw new IllegalArgumentException("Colony-only setting");
                 case Schema.Setting.Choice choice -> {
                     entry.addProperty("type", "choice");
                     JsonArray options = new JsonArray();

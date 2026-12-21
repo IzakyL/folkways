@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfile;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.equipment.api.GearSlots;
+import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.colony.charter.Charter;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
 import io.github.izakyl.folkways.core.front.engine.registry.FolkwaysPlayerAttachments;
@@ -122,6 +123,50 @@ public final class EquipmentPageGameTests {
             helper.assertFalse(page.apply(intruder, create), "forged current-colony state confers no keeper authority");
             Charters.keep(colony, Charter.founded("revoked", UUID.randomUUID()));
             helper.assertFalse(page.apply(player, create), "page authority is rechecked after revocation");
+        } finally {
+            colony.raze();
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void shiftAndReactionBelongToTheEditedProfile(GameTestHelper helper) {
+        var colony = Colonies.mint(helper.getLevel().getServer());
+        var player = FakePlayerFactory.get(helper.getLevel(), new GameProfile(UUID.randomUUID(), "profile_shifts"));
+        Charters.keep(colony, Charter.founded("Shifts", player.getUUID()));
+        player.setData(FolkwaysPlayerAttachments.CURRENT_COLONY, Optional.of(colony.id()));
+        var page = new EquipmentPage(colony.id());
+        try {
+            var profiles = EquipmentProfiles.of(colony);
+            var first = profiles.create("Scouts");
+            var second = profiles.create("Guards");
+            helper.assertTrue(page.apply(player, request("select", profiles, first)), "select the scouts");
+            WorkingHours hours = new WorkingHours(12500, 23500);
+            CompoundTag shift = request("shift", profiles, first);
+            shift.put("shift", hours.save());
+            CompoundTag reaction = request("engage", profiles, first);
+            helper.assertFalse(page.apply(player, reaction), "a missing response cannot switch to flight");
+            reaction.putBoolean("engage", false);
+            helper.assertTrue(page.apply(player, reaction), "the scouts flee");
+            helper.assertFalse(page.apply(player, shift), "a stale shift change is rejected");
+            shift = request("shift", profiles, first);
+            helper.assertFalse(page.apply(player, shift), "missing hours are rejected");
+            for (int end : List.of(12500, 13000, 13501, 12000, 24000, -500)) {
+                CompoundTag invalid = hours.save();
+                invalid.putInt("end", end);
+                shift.put("shift", invalid);
+                helper.assertFalse(page.apply(player, shift), "invalid end tick rejected: " + end);
+            }
+            shift.put("shift", hours.save());
+            helper.assertTrue(page.apply(player, shift), "the scouts work across midnight");
+            var shown = (CompoundTag) page.reading(player);
+            helper.assertFalse(shown.getBoolean("engage"), "the page still shows flight");
+            helper.assertValueEqual(shown.getCompound("shift"), hours.save(), "the page shows the selected hours");
+            helper.assertTrue(page.apply(player, request("select", profiles, second)), "select the guards");
+            shown = (CompoundTag) page.reading(player);
+            helper.assertTrue(shown.getBoolean("engage"), "the guards still engage");
+            helper.assertValueEqual(shown.getCompound("shift"), WorkingHours.INHERIT.save(),
+                "the guards still follow the colony");
         } finally {
             colony.raze();
         }

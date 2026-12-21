@@ -1,13 +1,11 @@
 package io.github.izakyl.folkways.vanilla.person.living;
 
+import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.resident.api.Gait;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.GameRules;
 
-/**
- * When a resident sleeps: lightly tired by night, only exhausted by day, judged at the hour the resident would
- * reach the bed. A level whose clock stands still keeps the purely value-driven mark.
- */
+/** Flexible residents plan around nightfall. Fixed hours anchor sleep to the next start of work. */
 final class SleepRhythm {
 
     static final int DAY = 24000;
@@ -16,10 +14,10 @@ final class SleepRhythm {
     static final int DUSK = 12500;
     static final int DAWN = 23500;
 
-    // Alertness at or below which sleep engages: a night's sleep needs a little wear, a nap by day nearly all of it.
-    static final int NIGHT_HOLD = Rest.SPENT - 50;
-    static final int DAY_HOLD = Rest.SPENT - 1000;
-    static final int STILL_HOLD = Rest.SPENT - Rest.SLEEPY;
+    // Fatigue at or above which sleep engages: a night's sleep needs a little wear, a nap by day nearly all of it.
+    static final int NIGHT_HOLD = 50;
+    static final int DAY_HOLD = 1000;
+    static final int STILL_HOLD = Rest.SLEEPY;
 
     // Walks bend around buildings; a far bed never brings bedtime forward by more than three hours.
     static final double DETOUR = 1.5D;
@@ -27,15 +25,29 @@ final class SleepRhythm {
 
     private final boolean cycles;
     private final long now;
+    private final WorkingHours shift;
 
     SleepRhythm(boolean cycles, long dayTime) {
+        this(cycles, dayTime, WorkingHours.FLEXIBLE);
+    }
+
+    private SleepRhythm(boolean cycles, long dayTime, WorkingHours shift) {
+        this.shift = shift;
         this.cycles = cycles;
         this.now = Math.floorMod(dayTime, DAY);
     }
 
-    static SleepRhythm of(ServerLevel level) {
+    static SleepRhythm of(ServerLevel level, WorkingHours shift) {
         return new SleepRhythm(!level.dimensionType().hasFixedTime()
-            && level.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT), level.getDayTime());
+            && level.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT), level.getDayTime(), shift);
+    }
+
+    boolean scheduled() {
+        return cycles && shift.fixed();
+    }
+
+    boolean onDuty() {
+        return !scheduled() || shift.contains(now);
     }
 
     boolean cycles() {
@@ -54,13 +66,20 @@ final class SleepRhythm {
         return cycles && night(now + lead);
     }
 
-    /** The alertness mark that engages sleep for a resident arriving in bed {@code lead} ticks from now. */
+    /** The fatigue mark that engages sleep for a resident arriving in bed {@code lead} ticks from now. */
     int holdAt(int lead) {
+        if (scheduled()) {
+            return onDuty() ? Rest.SPENT : NIGHT_HOLD;
+        }
         return !cycles ? STILL_HOLD : nightAt(lead) ? NIGHT_HOLD : DAY_HOLD;
     }
 
-    /** A night's sleep lasts until about dawn; a nap, or a still clock, only sleeps the wear off. */
+    /** Fixed shifts wake at handover. Flexible residents can sleep past dawn to recover. */
     int sleepTicks(int lead, int toSleepOff) {
+        if (scheduled()) {
+            if (onDuty()) { return toSleepOff; }
+            return Math.max(1, Math.floorMod(shift.start() - (int) now, DAY) - lead);
+        }
         if (!nightAt(lead)) {
             return toSleepOff;
         }

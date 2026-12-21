@@ -29,10 +29,12 @@ versions. Back up your world before trying a nightly build.
   the site and use the colony's stores.
 - **Paint districts.** Paint residential, farm, forestry, road and wall districts; residents plan and build their
   streets and lots.
-- **Care for residents.** They sleep in their own beds, eat at tables, tire from work, flee danger and grow better
-  at their trades. Mood, rooms and friendships nudge how fast they work.
-- **Equip and defend.** Assign equipment profiles, staff patrol routes and sentry posts, or command residents and
-  golems directly.
+- **Care for residents.** Set working hours for the colony, an equipment profile or an individual resident.
+  Keep hours flexible or drag a time range on a 24-hour timeline.
+  Residents eat at tables and sleep in their own beds.
+  They grow better at their trades. Mood, rooms and friendships nudge how fast they work.
+- **Equip and defend.** Choose whether each equipment profile engages or flees threats reported to the colony.
+  Staff patrol routes and sentry posts, or command residents and golems directly.
 - **Protect and restore buildings.** Damage-control areas put out fires and replace lost blocks from colony stores.
 - **Talk and ask.** With Talk, residents chat about what happened to them; with Assistant, a language model you
   configure answers questions about the colony ([details](docs/INTEGRATIONS.md#colony-assistant)).
