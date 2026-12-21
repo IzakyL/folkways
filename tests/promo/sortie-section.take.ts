@@ -235,7 +235,6 @@ test("two drop pod bays in section: loaded at full stroke and fired down into a 
     await tick.sprint(server, 40);
     const crew = await stageCrew(server, tubes.slice(0, 2));
     const people = crew.map(rider => rider.resident);
-    run.note("squad", await server.run(ENLIST, { colony, crew: people }));
     // The husks wait beyond the landing spots, on grass cut short enough to see them whole.
     const line = tubes[0].x;
     for (const plant of ["short_grass", "tall_grass"]) {
@@ -247,7 +246,6 @@ test("two drop pod bays in section: loaded at full stroke and fired down into a 
         .map(([x, dz, health]) => [line + x, z + dz, health]),
       face: [line + 4, z],
     });
-    await server.run(WATCH, { colony, crew: people, foes, point: [line - 1, z - 5] });
 
     const middle = (tubes[0].x + tubes[3].x) / 2 + .5;
     const floor = tubes[0].y;
@@ -293,6 +291,8 @@ test("two drop pod bays in section: loaded at full stroke and fired down into a 
         run.note("loaded", loaded);
         expect(loaded.map(tube => tube.loaded)).toEqual([true, true, true, true]);
         expect(loaded.map(tube => tube.passenger)).toEqual([true, true, false, false]);
+        run.note("squad", await server.run(ENLIST, { colony, crew: people }));
+        await server.run(WATCH, { colony, crew: people, foes, point: [line - 1, z - 5] });
         // Fire as the view starts down, so the pods run ahead of it to the ground.
         for (const [i, at] of [5900, 6200, 6500, 7300].entries()) {
           await waitUntil(at);

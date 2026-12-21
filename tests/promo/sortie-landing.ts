@@ -3,7 +3,10 @@ import { defineTask, javaTask } from "@izakyl/blockwright-minecraft";
 // The cold open's fight on the plain: the pods' crew as an armed squad, the husks waiting where the pods come down,
 // and a record of who hit what, so the take proves the fight is the squad's and the sentry's own.
 
-/** Takes the two staged residents into the colony as one squad: a sword for the first, an axe for the second. */
+/**
+ * Takes the two residents into the colony as one squad, a sword for the first and an axe for the second, and lets their
+ * own minds take over. Run it once they are in the tubes: before that they would sit down for a rest on the catwalk.
+ */
 export const ENLIST = defineTask<{ colony: string; crew: string[] }, { squad: string }>({
   name: "folkways.promo.sortie-landing-enlist", side: "server",
   source: javaTask({
@@ -41,6 +44,7 @@ for (var raw : args.list("crew")) {
     body.getAttribute(Attributes.MAX_HEALTH).setBaseValue(200);
     body.setHealth(200);
     body.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+    body.setNoAi(false);
     bodies.add(body);
 }
 return Map.of("squad", UnitGroups.of(colony).form(bodies).id().toString());`,
