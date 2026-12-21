@@ -86,7 +86,7 @@ final class SleepAction implements Node {
     }
 
     Rest preview(Rest rest, double rate) {
-        return rest.preview(sleptTicks * rate, skippedTicks * rate);
+        return rest.preview((sleptTicks + skippedTicks) * rate);
     }
 
     static void skip(ServerLevel level, long skipped) {
@@ -161,7 +161,7 @@ final class SleepAction implements Node {
         if (!credited) {
             works.forgetSleep(resident, this);
             credited = true;
-            if (!works.slept(who.resident().id(), sleptTicks, skippedTicks, level, true)) {
+            if (!works.slept(who.resident().id(), sleptTicks + skippedTicks, level, true)) {
                 return Outcome.failed(LivingRefusal.NOT_ON_THE_BOOKS);
             }
         }
@@ -174,7 +174,7 @@ final class SleepAction implements Node {
             works.forgetSleep(resident, this);
             credited = true;
             boolean restorative = (sleptTicks + skippedTicks) * RESTORATIVE_SLEEP_DIVISOR >= ticks;
-            works.slept(who.resident().id(), sleptTicks, skippedTicks, level, restorative);
+            works.slept(who.resident().id(), sleptTicks + skippedTicks, level, restorative);
         }
     }
 }

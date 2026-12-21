@@ -252,35 +252,34 @@ public final class SleepRhythmGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void loadedTirednessClampsOnlyAtExhaustion(GameTestHelper helper) {
+    public static void loadedTirednessStaysWithinItsBounds(GameTestHelper helper) {
         Rest rest = new Rest();
         rest.load(Reader.of(Writer.of().decimal("Tired", Rest.SPENT + 1).tag()));
         helper.assertValueEqual(rest.tiredness(), Rest.SPENT, "the load clamp respects exhaustion");
+        rest.load(Reader.of(Writer.of().decimal("Tired", Rest.FLOOR - 1500).tag()));
+        helper.assertValueEqual(rest.tiredness(), Rest.FLOOR, "an oversized bank from an older save shrinks to the floor");
         helper.succeed();
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void skippingTheNightCreditsTheWholeJumpAndWakesTheSleeper(GameTestHelper helper) {
+    public static void skippingTheNightWakesTheSleeperRestedButReadyForTheNextNight(GameTestHelper helper) {
         try (SleepRun run = new SleepRun(helper, 10500, false)) {
             run.tick(100);
             run.assertDisplayedFatigue(784);
             helper.assertValueEqual(run.tiredness(), (float) Rest.SLEEPY, "reading the gauges does not settle sleep");
             run.skipNight(10900);
-            run.assertDisplayedFatigue(-960);
+            run.assertDisplayedFatigue(Rest.FLOOR);
             run.tick(1);
             helper.assertValueEqual(run.runner.lastDone(), run.sleep, "the skipped night completes sleep");
             helper.assertFalse(run.fixture.body.mob().isSleeping(), "the resident gets up in the morning");
-            // 100 ticks in bed plus all 10900 skipped ticks, even the 500 past the planned dawn.
-            int expected = Rest.SLEEPY - 1760;
-            run.assertDisplayedFatigue(expected);
-            helper.assertValueEqual(run.tiredness(), (float) expected, "outdoor recovery exceeds the normal bank");
-            Rest loaded = new Rest();
-            loaded.load(Reader.of(run.fixture.living.save().getList("rest", 10).getCompound(0)));
-            helper.assertValueEqual(loaded.tiredness(), expected, "the full bank survives loading");
-            loaded.sleep(20, 0);
-            helper.assertValueEqual(loaded.tiredness(), expected, "ordinary sleep preserves surplus rest");
-            loaded.awake(30);
-            helper.assertValueEqual(loaded.tiredness(), expected + 1, "awake time spends the surplus normally");
+            run.assertDisplayedFatigue(Rest.FLOOR);
+            helper.assertValueEqual(run.tiredness(), (float) Rest.FLOOR, "a skipped night banks no more than a slept one");
+            Rest nextDay = new Rest();
+            nextDay.load(Reader.of(run.fixture.living.save().getList("rest", 10).getCompound(0)));
+            nextDay.awake(SleepRhythm.DUSK);
+            clocked(helper, true, () -> helper.assertTrue(
+                sleep(helper, nextDay.tiredness(), SleepRhythm.DUSK, 0).isPresent(),
+                "the resident goes to bed again the next night"));
         }
         helper.succeed();
     }

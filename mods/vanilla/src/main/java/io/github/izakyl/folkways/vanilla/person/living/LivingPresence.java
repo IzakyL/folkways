@@ -992,16 +992,15 @@ final class LivingPresence implements ResidentLines, GhostSource, HoldingKind, C
     }
 
     boolean slept(UUID resident, int ticks, ServerLevel level) {
-        return slept(resident, ticks, 0, level, true);
+        return slept(resident, ticks, level, true);
     }
 
-    boolean slept(UUID resident, int ticks, long skippedTicks, ServerLevel level, boolean restorative) {
+    boolean slept(UUID resident, long ticks, ServerLevel level, boolean restorative) {
         Rest tired = wear.get(resident);
         if (tired == null) {
             return false;
         }
-        double rate = restRate(resident, level);
-        tired.sleep(ticks * rate, skippedTicks * rate);
+        tired.sleep(ticks * restRate(resident, level));
         if (restorative) {
             String grade = bedroom(level, resident).map(room -> room.grade().name().toLowerCase(java.util.Locale.ROOT))
                 .orElse("");
