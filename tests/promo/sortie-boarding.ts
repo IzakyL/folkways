@@ -69,7 +69,11 @@ for (var raw : args.list("crew")) {
             rider.setYHeadRot(yaw);
             rider.setYBodyRot(yaw);
             if (t == 21) rider.startRiding(pod, true);
-            if (t == 29) NeoForge.EVENT_BUS.unregister(this);
+            if (t == 29) {
+                // Aboard, their own minds take over again: they have a fight to join once they land.
+                rider.setNoAi(false);
+                NeoForge.EVENT_BUS.unregister(this);
+            }
         }
     };
     NeoForge.EVENT_BUS.addListener(ServerTickEvent.Post.class, walk);

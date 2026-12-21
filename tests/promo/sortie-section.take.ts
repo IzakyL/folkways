@@ -4,12 +4,14 @@ import { camera, defineTask, javaTask, screen, tick, world } from "@izakyl/block
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { safeAction, tryCommand } from "../shared/harness/bw-helpers";
 import { cinematicWorld, launchPromoPair, promoClip, sleepMs, take, type PromoPair } from "./promo-kit";
+import { BIND_COLONY, runColonyTask } from "../shared/colony/colony-tasks";
 import { boardCrew, stageCrew } from "./sortie-boarding";
+import { ENLIST, FOES, LANDING_LOG, WATCH } from "./sortie-landing";
 
 // The sortie's cold open, a set of its own that shows only how a drop pod bay works: two drop pod bays side by side,
 // standing alone over open plain and cut open in section. Create pistons, driven as fast as Create lets a motor turn,
 // press two crew pods with their residents, a Liberate sentry pod and a supply pod down into the launch tubes; the view
-// then pulls back until the plain is in frame too, and the tubes fire the pods down onto it.
+// then follows the pods down to the plain, where the residents and the sentry take on the husks waiting there.
 
 // The bays hang over open plain south of the lake, found at the start, so the pods come down on grass rather than
 // into the lake or the trees.
@@ -189,7 +191,7 @@ return Map.of("loaded", gate.loaded(), "passenger", pod != null && pod.getFirstP
   }),
 });
 
-test("two drop pod bays in section: loaded at full stroke and fired down onto the plain", async ({}, info) => {
+test("two drop pod bays in section: loaded at full stroke and fired down into a fight on the plain", async ({}, info) => {
   test.setTimeout(Math.max(info.timeout, 30 * 60_000));
   const run = take("sortie-section");
   let pair: PromoPair | undefined;
@@ -202,6 +204,11 @@ test("two drop pod bays in section: loaded at full stroke and fired down onto th
     await cinematicWorld(server);
     await command("time set 2000");
     await command("gamerule doMobSpawning false");
+    await command("difficulty normal");
+    await command(`item replace entity ${player} weapon.mainhand with folkways_core:colony_book`);
+    const colony = String((await runColonyTask(server, BIND_COLONY, { player })).colony_id);
+    // With the book put away the residents' cards stay out of the picture.
+    await command(`item replace entity ${player} weapon.mainhand with minecraft:air`);
     await command("gamemode spectator " + player);
     await command(`forceload add ${SEARCH.minX - 64} ${SEARCH.minZ - 24} ${SEARCH.maxX + 64} ${SEARCH.maxZ + 24}`);
     await tick.sprint(server, 10);
@@ -225,27 +232,35 @@ test("two drop pod bays in section: loaded at full stroke and fired down onto th
     // A narrow catwalk lets the crew approach the open fronts without concealing the two-block tubes.
     const deck = tubes[0].y + 1;
     await command(`fill ${tubes[0].x - 1} ${deck} ${z + 1} ${tubes[1].x + 1} ${deck} ${z + 1} minecraft:spruce_trapdoor[half=top]`);
-    // Leave the approach to the supply ramp clear in the landing close-up.
-    const supply = tubes[3];
-    await command(`fill ${supply.x - 1} ${spot.y - 3} ${z - 1} ${supply.x + 1} ${spot.y + 1} ${z + 2} minecraft:air replace minecraft:short_grass`);
     await tick.sprint(server, 40);
     const crew = await stageCrew(server, tubes.slice(0, 2));
+    const people = crew.map(rider => rider.resident);
+    run.note("squad", await server.run(ENLIST, { colony, crew: people }));
+    // The husks wait beyond the landing spots, on grass cut short enough to see them whole.
+    const line = tubes[0].x;
+    for (const plant of ["short_grass", "tall_grass"]) {
+      await command(`fill ${line - 12} ${spot.y - 4} ${z - 11} ${line + 14} ${spot.y + 3} ${z + 7} minecraft:air replace minecraft:${plant}`);
+    }
+    const foes = await server.run(FOES, {
+      // The two in front fall to the residents' blades; the sturdier ones behind keep the sentry busy.
+      at: [[-2, -4, 30], [-5, -7, 340], [3, -4, 30], [0, -8, 340], [4, -7, 340], [7, -8, 340]]
+        .map(([x, dz, health]) => [line + x, z + dz, health]),
+      face: [line + 4, z],
+    });
+    await server.run(WATCH, { colony, crew: people, foes, point: [line - 1, z - 5] });
 
     const middle = (tubes[0].x + tubes[3].x) / 2 + .5;
     const floor = tubes[0].y;
     const land = spot.y;
     run.note("ground", land);
-    // Hold both bays through boarding and loading. Widen once for the fall, then show the supply pod opening.
+    // Hold both bays through boarding and loading, then ride down after the pods in one move and stay with the fight.
     const bays = { position: { x: middle, y: floor + 3, z: z + 12 }, target: { x: middle, y: floor + 2.5, z: z + .5 }, fov: 54 };
-    const wide = { position: { x: middle, y: land + 16, z: z + 30 }, target: { x: middle, y: land + 14.5, z: z + .5 }, fov: 62 };
-    const ground = { position: { x: middle + 4.5, y: land + 2.2, z: z + 7 },
-      target: { x: supply.x + .5, y: land + 1.1, z: z + .5 }, fov: 48 };
+    const ground = { position: { x: middle + 1.5, y: land + 4.2, z: z + 9 },
+      target: { x: middle - 2.5, y: land + .8, z: z - 2.5 }, fov: 54 };
     const path = cameraPath([
       { at: 0, ...bays },
-      { at: 5, ...bays, ease: "inOut" },
-      { at: 7.2, ...wide },
-      { at: 9, ...wide, ease: "inOut" },
-      { at: 10.6, ...ground },
+      { at: 5.1, ...bays, ease: "inOut" },
+      { at: 7.5, ...ground },
     ], { curve: "linear" });
     const seconds = path.end;
     const poses = Array.from({ length: Math.round(seconds * 10) + 1 }, (_, i) => path.at(i / 10));
@@ -257,8 +272,8 @@ test("two drop pod bays in section: loaded at full stroke and fired down onto th
     await sleepMs(4000);
     await tick.freeze(server, true);
     await promoClip(run, client, server, "section", {
-      subject: "Two drop pod bays in section over open plain: two residents walk aboard, pistons at full speed press two crewed pods, a Liberate pod and a supply pod into the tubes, then the view pulls back and the tubes fire them down onto the grass",
-      seconds: 14.7,
+      subject: "Two drop pod bays in section over open plain: two residents walk aboard, pistons press the pods into the tubes, the view follows them down, and the residents and the sentry fight the husks where they land",
+      seconds: 16,
       during: async () => {
         await camera.fly(client, { poses, durationMs: seconds * 1000 });
         const start = Date.now();
@@ -278,14 +293,25 @@ test("two drop pod bays in section: loaded at full stroke and fired down onto th
         run.note("loaded", loaded);
         expect(loaded.map(tube => tube.loaded)).toEqual([true, true, true, true]);
         expect(loaded.map(tube => tube.passenger)).toEqual([true, true, false, false]);
-        // Fire once the pull-back has settled on the wide view.
-        for (const [i, at] of [7500, 7950, 8400, 10350].entries()) {
+        // Fire as the view starts down, so the pods run ahead of it to the ground.
+        for (const [i, at] of [5900, 6200, 6500, 7300].entries()) {
           await waitUntil(at);
-          run.note(`fired-${i}`, await server.run(STROKE, { ...tubes[i], action: "fire" }));
+          run.note(`fired-${i}`, { at: (Date.now() - start) / 1000, ...await server.run(STROKE, { ...tubes[i], action: "fire" }) });
         }
+        await waitUntil(15400);
+        // Seconds are from the camera's start, a moment into the clip.
+        const log = (await server.run(LANDING_LOG)).map(e => ({ ...e, at: (e.at - start) / 1000 }));
+        run.note("fight", log);
+        const deaths = log.filter(e => e.event === "death" && e.victim?.startsWith("foe"));
+        run.note("deaths", deaths);
       },
     });
     await camera.reset(client);
+    const fight = await server.run(LANDING_LOG);
+    const hitters = new Set(fight.filter(e => e.event === "hit" && e.victim?.startsWith("foe")).map(e => e.by));
+    expect(hitters.has("resident-0") && hitters.has("resident-1"), JSON.stringify([...hitters])).toBe(true);
+    expect(fight.some(e => e.event === "death" && e.victim?.startsWith("foe"))).toBe(true);
+    expect(fight.some(e => e.event === "death" && e.victim?.startsWith("resident"))).toBe(false);
   } catch (error) {
     pair?.failing(error);
     throw error;
