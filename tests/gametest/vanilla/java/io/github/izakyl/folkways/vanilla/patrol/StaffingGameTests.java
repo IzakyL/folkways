@@ -308,6 +308,8 @@ public final class StaffingGameTests {
         AtomicInteger unfinished = new AtomicInteger();
         helper.startSequence().thenIdle(30).thenExecute(() -> {
             unfinished.set(fixture.patrol.teams().stop(fixture.route));
+            // The sentry has been fleeing, by night beyond its own sight.
+            fixture.move(sentry, 8, 15);
             helper.assertTrue(ThreatMap.of(fixture.colony).report(sentry, fixture.zombie),
                 "the sentry supplies a real observation");
             fixture.patrol.call(sentry, fixture.zombie);
