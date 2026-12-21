@@ -91,6 +91,18 @@ public class ResidentPathNavigation extends GroundPathNavigation {
         return ClimbableBlocks.isClimbable(level.getBlockState(at.below())) ? Math.max(ground, at.getY()) : ground;
     }
 
+    // Vanilla puts a path off for up to a second when a block changes beside it, a door shutting behind the body
+    // say, and remembers that after the walk has stopped: a resident already in bed then walked off asleep to
+    // where it had been going (issue #107). Only a walk still under way is given a new path.
+    @Override
+    public void recomputePath() {
+        if (isDone()) {
+            hasDelayedRecomputation = false;
+            return;
+        }
+        super.recomputePath();
+    }
+
     @Override
     protected boolean canUpdatePath() {
         return super.canUpdatePath()
