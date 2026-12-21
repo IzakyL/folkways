@@ -6,7 +6,7 @@ import { box, detail, picture } from "../shared/capture/pixels";
 import { VisualRun } from "../shared/capture/visual-kit";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { foundBookColony, layFloor, openRtsTool } from "../shared/combat/overhead";
-import { FREE, HOUSED, MARKS, MENUS, PLACE_LEVERS, SET_UP, VIEW_FROM, type Mark } from "../shared/combat/readings";
+import { FLATTEN, FREE, HOUSED, MARKS, MENUS, PLACE_LEVERS, SET_UP, VIEW_FROM, type Mark } from "../shared/combat/readings";
 import { RESIZE } from "../shared/combat/rts-fixtures";
 import { BUDGET } from "../shared/harness/budgets";
 import { frames } from "../shared/harness/bw-helpers";
@@ -99,6 +99,18 @@ test("view from above: control marks by distance, in a crowd, with menus and at 
           expect(detail(shot.image, area(mark)), `${name}'s diamond is drawn`).toBeGreaterThan(6);
         }
       }
+      // Zoomed out past the dolly, the lens flattens the view: the marks stay on their levers.
+      const lever = { x: site.x + 0.5, y: site.y + 0.5, z: site.z + 0.5 };
+      await client.run(FLATTEN, { zoom: 0.75, at: lever });
+      await frames(client, 10);
+      await waitForMarks(levers);
+      const seen = await client.run(FLATTEN, { zoom: 0.75, at: lever });
+      expect(seen.stretched).toBe(true);
+      const gearbox = await markOf("Gearbox");
+      expect(Math.hypot(gearbox.x - seen.x, gearbox.y - seen.y), "the mark stands on its lever").toBeLessThan(12);
+      await shoot("marks-flattened", "The flattened view keeps the marks on their levers", 0);
+      await view(middle, 16);
+      await waitForMarks(levers);
       await shoot("marks-hover", "The pointer over a housed lever shows its reading", 16, await markOf("Pump 1"));
 
       await view({ x: crowd.x - 0.5, y: crowd.y, z: crowd.z - 0.5 }, 24);

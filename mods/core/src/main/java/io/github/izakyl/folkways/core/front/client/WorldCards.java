@@ -86,6 +86,8 @@ final class WorldCards {
     private static final float LEAST_FIT = 0.45F;
     // How far a card keeps in from the screen's edges, as a share of the screen's height.
     private static final float TOP_MARGIN = 0.02F;
+    // How far in front of a card blocks are looked for that hide it.
+    private static final double SIGHT = 256.0D;
     // Share of the way a card's ink moves toward its backdrop's each frame, so a passing cloud fades rather than flickers.
     static final float INK_EASE = 0.15F;
 
@@ -131,6 +133,8 @@ final class WorldCards {
 
         Camera view = minecraft.gameRenderer.getMainCamera();
         Quaternionf toView = new Quaternionf(view.rotation()).conjugate();
+        // The flattened view from above is seen from farther back than its camera stands.
+        Vec3 eye = Overhead.virtualPosition(minecraft, view);
         Map<String, CardBackdrop.Ink> inks = new HashMap<>();
         List<ScreenRectangle> taken = new ArrayList<>();
         CardDock.DOCK.standing().ifPresent(taken::add);
@@ -154,7 +158,7 @@ final class WorldCards {
         float[] screen = viewPlane(minecraft, new ScreenRectangle(0, 0, minecraft.getWindow().getGuiScaledWidth(),
             minecraft.getWindow().getGuiScaledHeight()));
         List<Queued> readings = queued.stream().filter(card -> card.reading().isPresent()).toList();
-        ControlMarks.flush(minecraft, camera, screen, readings.stream().map(card -> new ControlMarks.Queued(
+        ControlMarks.flush(minecraft, eye, screen, readings.stream().map(card -> new ControlMarks.Queued(
             card.anchor(), card.rows(), card.reading().orElseThrow())).toList());
         List<float[]> shown = new ArrayList<>();
         taken.forEach(rect -> shown.add(viewPlane(minecraft, rect)));
@@ -163,14 +167,14 @@ final class WorldCards {
                 continue;
             }
             LookCardLayout.Laid laid = LookCardLayout.of(minecraft.font, queuedCard.rows());
-            Queued card = fitted(sized(queuedCard, camera, toView, screen,
-                minecraft.getWindow().getGuiScaledHeight()), laid, view, camera, toView, screen);
+            Queued card = fitted(sized(queuedCard, eye, toView, screen,
+                minecraft.getWindow().getGuiScaledHeight()), laid, view, eye, toView, screen);
             Vec3[] spots = spots(view, card, laid);
-            int hidden = hidden(minecraft.level, view.getPosition(), spots);
+            int hidden = hidden(minecraft.level, eye, spots);
             if (hidden == spots.length) {
                 continue;
             }
-            float[] rect = screenRect(card, laid, camera, toView);
+            float[] rect = screenRect(card, laid, eye, toView);
             if (rect != null && shown.stream().anyMatch(other -> overlaps(rect, other))) {
                 continue;
             }
@@ -210,10 +214,16 @@ final class WorldCards {
             bottom.subtract(side)};
     }
 
+    /** Where a look from {@code eye} at a spot starts: no farther off than anything in the world could stand between. */
+    static Vec3 sightFrom(Vec3 eye, Vec3 spot) {
+        double distance = eye.distanceTo(spot);
+        return distance <= SIGHT ? eye : spot.lerp(eye, SIGHT / distance);
+    }
+
     private static int hidden(ClientLevel level, Vec3 camera, Vec3[] spots) {
         int hidden = 0;
         for (Vec3 spot : spots) {
-            BlockHitResult hit = level.clip(new ClipContext(camera, spot, ClipContext.Block.VISUAL,
+            BlockHitResult hit = level.clip(new ClipContext(sightFrom(camera, spot), spot, ClipContext.Block.VISUAL,
                 ClipContext.Fluid.NONE, CollisionContext.empty()));
             if (hit.getType() == HitResult.Type.BLOCK
                     && camera.distanceToSqr(hit.getLocation()) < camera.distanceToSqr(spot)) {

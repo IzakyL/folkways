@@ -172,7 +172,8 @@ public final class ControlMarks {
 
     /**
      * Finds where this frame's marks stand on the screen, in GUI pixels, and what of them blocks hide; they are drawn
-     * over the view by {@link #render}. {@code screen} is the view plane at unit depth.
+     * over the view by {@link #render}. {@code camera} is where the view is seen
+     * from, and {@code screen} the view plane at unit depth.
      */
     static void flush(Minecraft minecraft, Vec3 camera, float[] screen, List<Queued> queued) {
         DRAWN.clear();
@@ -189,7 +190,7 @@ public final class ControlMarks {
         int height = minecraft.getWindow().getGuiScaledHeight();
         float pixelsX = width / (screen[2] - screen[0]);
         float pixelsY = height / (screen[3] - screen[1]);
-        boolean[] hidden = looks(minecraft.level, view, queued);
+        boolean[] hidden = looks(minecraft.level, camera, queued);
         List<Drawn> marks = new ArrayList<>();
         List<Drawn> edges = new ArrayList<>();
         for (int index = 0; index < queued.size(); index++) {
@@ -247,7 +248,7 @@ public final class ControlMarks {
      * Whether blocks stand between each mark and the camera: looked at afresh for at most {@link #LOOKS_PER_FRAME}
      * marks a frame, those looked at longest ago first, and otherwise as last seen.
      */
-    private static boolean[] looks(ClientLevel level, Camera view, List<Queued> queued) {
+    private static boolean[] looks(ClientLevel level, Vec3 camera, List<Queued> queued) {
         boolean[] hidden = new boolean[queued.size()];
         List<Integer> stale = new ArrayList<>();
         for (int index = 0; index < queued.size(); index++) {
@@ -261,11 +262,10 @@ public final class ControlMarks {
             Look look = LOOKS.get(queued.get(index).tag().id());
             return look == null ? -1 : look.frame();
         }));
-        Vec3 camera = view.getPosition();
         for (int at = 0; at < Math.min(stale.size(), LOOKS_PER_FRAME); at++) {
             int index = stale.get(at);
             Queued mark = queued.get(index);
-            BlockHitResult hit = level.clip(new ClipContext(camera, mark.anchor(), ClipContext.Block.VISUAL,
+            BlockHitResult hit = level.clip(new ClipContext(WorldCards.sightFrom(camera, mark.anchor()), mark.anchor(), ClipContext.Block.VISUAL,
                 ClipContext.Fluid.NONE, CollisionContext.empty()));
             hidden[index] = hit.getType() == HitResult.Type.BLOCK
                 && camera.distanceToSqr(hit.getLocation()) < camera.distanceToSqr(mark.anchor()) - 0.01D;

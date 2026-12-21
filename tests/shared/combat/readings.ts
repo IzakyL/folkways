@@ -162,3 +162,19 @@ place.invoke(null, at.subtract(eye.getLookAngle().scale(a.number("distance"))), 
 return eye.position().distanceTo(at);`,
   }),
 });
+
+/** Zooms out past the camera's reach, where the lens flattens the view, and answers where a point then shows. */
+export const FLATTEN = defineTask<{ zoom: number; at: Vec }, { stretched: boolean; x: number; y: number }>({
+  name: "folkways.readings.flatten", side: "client",
+  source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.front.client.Overhead", "net.minecraft.client.Minecraft"],
+    body: `
+var a = Args.of(ctx);
+var mc = Minecraft.getInstance();
+var zoomTo = Overhead.class.getDeclaredMethod("zoomTo", double.class);
+zoomTo.setAccessible(true);
+zoomTo.invoke(null, a.number("zoom"));
+var pixel = Overhead.projection(mc).point(a.vec3("at")).orElseThrow();
+return Map.of("stretched", Overhead.lens(mc).isPresent(), "x", pixel.x(), "y", pixel.y());`,
+  }),
+});
