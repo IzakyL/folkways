@@ -120,7 +120,8 @@ final class HelmOrders {
             switches.put(key, new FacilityDefinition.Switch(new Trigger.Manual(key), true));
             var label = Optional.of(new Card.Label("folkways.autopilot." + key, true));
             elements.add(order.picks()
-                ? new Card.Element.Target(key, Card.Pick.GROUND, Optional.of(order.icon), label, order == Order.FLY, Map.of())
+                ? new Card.Element.Target(key, Card.Pick.GROUND, Optional.of(order.icon), label, order == Order.FLY, Map.of(),
+                    Map.of(), false)
                 : new Card.Element.Button(key, Optional.of(order.icon), Map.of(), label));
         }
         var seat = at.at(at.cell().offset(helm.seat().subtract(helm.getBlockPos())));

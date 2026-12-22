@@ -282,6 +282,8 @@ is never a right-click default. Whatever the pick, the value arrives as `args["t
 read it there and pass it as `target` when you trial the routine. On a world right-click,
 the card uses the first target with `default: True` that accepts what is under the cursor.
 Targets accept `icon`, `label` and `enabled_when`, and are disabled while their routine runs.
+A click passes through water and lava to the block below. Set `through_liquids: False` to stop at the surface instead,
+for a ship or anything else sent over water: `ground` then gives the position just above the liquid.
 
 A conditional trigger uses `{"kind": "condition", "routine": "close", "enabled": True,
 "when": {"lever": True}, "period": 20, "cooldown": 100, "hysteresis": 2}`. Every reading in

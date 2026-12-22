@@ -176,7 +176,7 @@ public final class PlayerFacilityGameTests {
             var note = Map.of("note", "A note");
             var rows = Map.of("rows", "entries");
             var manual = Map.of("heading", "Operate");
-            var target = Map.of("target", "open", "pick", "pos");
+            var target = Map.of("target", "open", "pick", "pos", "through_liquids", false);
             var button = Map.of("button", "open");
             var toggle = Map.of("toggle", "open");
             var run = Map.of("choice", "action", "options", List.of("on"), "run", "open");

@@ -807,10 +807,10 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         Minecraft minecraft = Minecraft.getInstance();
         Card.Pick kind = pick.target().pick();
         Optional<UUID> entity = aimedEntity(x, y, candidate -> candidate != minecraft.player
-            && kind.acceptsEntity(candidate instanceof ItemEntity), true).map(Entity::getUUID);
+            && kind.acceptsEntity(candidate instanceof ItemEntity), true, liquids(pick.target())).map(Entity::getUUID);
         Optional<WorldPos> position = !kind.acceptsPosition() || entity.isPresent() ? Optional.empty()
-            : kind == Card.Pick.GROUND ? facilityGround(x, y)
-                : blockHit(x, y).map(hit -> WorldPos.of(minecraft.level, hit.getBlockPos()));
+            : kind == Card.Pick.GROUND ? facilityGround(x, y, pick.target())
+                : blockHit(x, y, liquids(pick.target())).map(hit -> WorldPos.of(minecraft.level, hit.getBlockPos()));
         if (entity.isEmpty() && position.isEmpty()) {
             fail("folkways.rts.facility.error.pick");
             return false;
@@ -822,7 +822,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     /** A box is two clicked blocks, its opposite corners; true once the second is clicked and the box sent. */
     private boolean pickBoxCorner(double x, double y) {
         Minecraft minecraft = Minecraft.getInstance();
-        Optional<BlockPos> hit = blockHit(x, y).map(CombatController::worldCell);
+        Optional<BlockPos> hit = boxHit(x, y);
         if (hit.isEmpty()) {
             fail("folkways.rts.facility.error.pick");
             return false;
@@ -896,15 +896,15 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         UUID id = List.copyOf(facilities()).getLast();
         var card = unit(id).flatMap(UnitSnapshot.Unit::facility).map(facility -> facility.card().elements()).orElse(List.of());
         var minecraft = Minecraft.getInstance();
-        var entity = aimedEntity(x, y, candidate -> candidate != minecraft.player, true);
-        var block = blockHit(x, y);
-        boolean attachment = block.filter(hit -> hit.getDirection() != Direction.UP
-            || minecraft.level.getBlockEntity(hit.getBlockPos()) != null).isPresent();
         for (int index = 0; index < card.size(); index++) {
             if (!(card.get(index) instanceof Card.Element.Target target) || !target.defaultCommand()) {
                 continue;
             }
             var pick = new FacilityPick(id, index, target);
+            var entity = aimedEntity(x, y, candidate -> candidate != minecraft.player, true, liquids(target));
+            var block = blockHit(x, y, liquids(target));
+            boolean attachment = block.filter(hit -> hit.getDirection() != Direction.UP
+                || minecraft.level.getBlockEntity(hit.getBlockPos()) != null).isPresent();
             if (entity.isPresent()) {
                 if (target.pick().acceptsEntity(entity.get() instanceof ItemEntity)) {
                     sendFacilityTarget(pick, entity.map(Entity::getUUID), Optional.empty());
@@ -913,7 +913,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                 continue;
             }
             Optional<WorldPos> point = switch (target.pick()) {
-                case GROUND -> facilityGround(x, y);
+                case GROUND -> facilityGround(x, y, target);
                 case BLOCK, POS, ENTITY_OR_POS -> block.map(hit -> WorldPos.of(minecraft.level, hit.getBlockPos()));
                 case ENTITY_OR_BLOCK -> block.filter(hit -> attachment)
                     .map(hit -> WorldPos.of(minecraft.level, hit.getBlockPos()));
@@ -1437,10 +1437,11 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     }
 
     private Optional<Entity> aimedEntity(double x, double y, Predicate<Entity> eligible) {
-        return aimedEntity(x, y, eligible, false);
+        return aimedEntity(x, y, eligible, false, ClipContext.Fluid.NONE);
     }
 
-    private Optional<Entity> aimedEntity(double x, double y, Predicate<Entity> eligible, boolean includeItems) {
+    private Optional<Entity> aimedEntity(double x, double y, Predicate<Entity> eligible, boolean includeItems,
+                                         ClipContext.Fluid liquids) {
         Minecraft minecraft = Minecraft.getInstance();
         return Overhead.screenRay(x, y)
             .flatMap(
@@ -1452,7 +1453,7 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
                     ray.origin(),
                     end,
                     ClipContext.Block.COLLIDER,
-                    ClipContext.Fluid.NONE,
+                    liquids,
                     minecraft.player));
                 double nearest = obstruction.getLocation().distanceToSqr(ray.origin());
                 Entity aimed = null;
@@ -1471,11 +1472,25 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             });
     }
 
+    private static ClipContext.Fluid liquids(Card.Element.Target target) {
+        return target.throughLiquids() ? ClipContext.Fluid.NONE : ClipContext.Fluid.ANY;
+    }
+
+    /** The world cell under the pointer while a box is being picked, for looting or for a facility. */
+    private Optional<BlockPos> boxHit(double x, double y) {
+        return blockHit(x, y, armed == Command.LOOT || facilityPick == null ? ClipContext.Fluid.NONE
+            : liquids(facilityPick.target())).map(CombatController::worldCell);
+    }
+
     private Optional<BlockHitResult> blockHit(double x, double y) {
+        return blockHit(x, y, ClipContext.Fluid.NONE);
+    }
+
+    private Optional<BlockHitResult> blockHit(double x, double y, ClipContext.Fluid liquids) {
         Minecraft minecraft = Minecraft.getInstance();
         return Overhead.screenRay(x, y).map(ray -> minecraft.level.clip(new ClipContext(
             ray.origin(), ray.origin().add(ray.direction().scale(512)), ClipContext.Block.COLLIDER,
-            ClipContext.Fluid.NONE, minecraft.player))).filter(hit -> hit.getType() == HitResult.Type.BLOCK);
+            liquids, minecraft.player))).filter(hit -> hit.getType() == HitResult.Type.BLOCK);
     }
 
     private Optional<WorldPos> ground(double x, double y) {
@@ -1483,8 +1498,23 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
     }
 
     // Facility target requests carry world coordinates, even when the player stands on a moving structure.
-    private Optional<WorldPos> facilityGround(double x, double y) {
-        return footing(x, y).filter(point -> point.realm() instanceof Realm.Dimension);
+    private Optional<WorldPos> facilityGround(double x, double y, Card.Element.Target target) {
+        Optional<WorldPos> surface = target.throughLiquids() ? Optional.empty() : liquidSurface(x, y);
+        return surface.or(() -> footing(x, y)).filter(point -> point.realm() instanceof Realm.Dimension);
+    }
+
+    // The open cell above the liquid under the pointer, when liquid is what the pointer meets first.
+    private Optional<WorldPos> liquidSurface(double x, double y) {
+        var level = Minecraft.getInstance().level;
+        return blockHit(x, y, ClipContext.Fluid.ANY).map(BlockHitResult::getBlockPos)
+            .filter(cell -> !level.getFluidState(cell).isEmpty())
+            .map(cell -> {
+                BlockPos above = cell.above();
+                while (!level.getFluidState(above).isEmpty()) {
+                    above = above.above();
+                }
+                return WorldPos.of(level, above);
+            });
     }
 
     private Optional<WorldPos> footing(double x, double y) {
@@ -1576,20 +1606,22 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
         boolean picking = pickingFacilityTarget();
         boolean cornered = boxCorner != null && (armed == Command.LOOT || picking);
         if (cornered) {
-            BlockPos to = blockHit(mouseX, mouseY).map(CombatController::worldCell).orElse(boxCorner);
+            BlockPos to = boxHit(mouseX, mouseY).orElse(boxCorner);
             drawPickedBox(graphics, projection, to);
         }
         if (picking || armed != Command.NONE) {
             // The armed command rides the pointer until a click completes or cancels it.
             Component label;
             if (cornered) {
-                BlockPos to = blockHit(mouseX, mouseY).map(CombatController::worldCell).orElse(boxCorner);
+                BlockPos to = boxHit(mouseX, mouseY).orElse(boxCorner);
                 label = Component.translatable("folkways.rts.facility.target.pick.box.second",
                     Math.abs(to.getX() - boxCorner.getX()) + 1, Math.abs(to.getY() - boxCorner.getY()) + 1,
                     Math.abs(to.getZ() - boxCorner.getZ()) + 1);
             } else {
                 label = picking
-                    ? Component.translatable("folkways.rts.facility.target.pick." + facilityPick.target().pick().key())
+                    ? Component.translatable("folkways.rts.facility.target.pick." + facilityPick.target().pick().key()
+                        + (facilityPick.target().pick() == Card.Pick.GROUND && !facilityPick.target().throughLiquids()
+                            ? ".liquid" : ""))
                     : Component.translatable("folkways.rts.armed." + armed.name().toLowerCase(java.util.Locale.ROOT));
             }
             int width = minecraft.font.width(label);

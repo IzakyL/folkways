@@ -37,8 +37,8 @@ public final class HelmFixture {
         var facility = runtime.orElseThrow().facility();
         helper.assertTrue(runtime.orElseThrow().selection().isPresent(), "the entire hull can be selected");
         helper.assertTrue(facility.card().control().stream().anyMatch(element ->
-            element instanceof Card.Element.Target target && target.defaultCommand() && target.pick() == Card.Pick.GROUND),
-            "right click gives a destination");
+            element instanceof Card.Element.Target target && target.defaultCommand() && target.pick() == Card.Pick.GROUND
+                && !target.throughLiquids()), "right click gives a destination, on water too");
         helper.assertTrue(service.crew(helm.id()).orElseThrow().posts(level) == 1, "one resident post");
         var drive = (Signal) facility.resolve(level).get("fly");
         Value goal = Value.of(10, 80, 10);
@@ -74,7 +74,7 @@ public final class HelmFixture {
         helper.assertTrue(service.crew(helm.id()).orElseThrow().staffed(level) == 1, "resident takes the helm");
         var operating = Operations.find(colony, helm.id()).orElseThrow();
         var result = service.recent(service.facility(helm.id()).orElseThrow().name());
-        helper.assertTrue(result.filter(r -> r.routine().equals("fly") && r.ending().equals("failed")).isPresent(),
+        helper.assertTrue(result.filter(r -> r.routine().equals("fly") && r.ending().equals("stalled")).isPresent(),
             "the resident rejects flight without directional thrust: " + result);
         var index = operating.card().elements().size() - 1;
         var refusal = CardOrders.apply(FakePlayerFactory.getMinecraft(level), operating,

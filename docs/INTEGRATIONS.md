@@ -193,7 +193,7 @@ Click **Save blueprint** to add the ship to your blueprints. Choose **Edit** to 
 To modify a finished ship, choose **Edit built airship**, then **Order refit** to have residents build your changes.
 
 With Create Aeronautics, switch to **Control** in the overhead view. Select the colony's airship and right-click
-a ground point to fly there at the current altitude and hover. The card also offers **Hover**, **Climb 5 blocks**,
+the ground or the water to fly there at the current altitude and hover. The card also offers **Hover**, **Climb 5 blocks**,
 **Descend 5 blocks** and **Face point**. Pick a direction for cruise at 4 or 8 blocks per second. Use **Hover**
 to brake. **End flight** releases the flight controls, so secure the ship first.
 

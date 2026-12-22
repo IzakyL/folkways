@@ -130,6 +130,22 @@ test("RTS facility card opens and closes a gate with both camera layouts; buildi
     await input.click(client, await worldPoint(-3), { button: "right" });
     await waitForTargetRun(false);
 
+    // A pool: a click goes through the water to its bed, or stops at the surface when the target says so.
+    await mustCommand(server, `fill ${gate.x + 1} ${gate.y} ${gate.z - 3} ${gate.x + 6} ${gate.y} ${gate.z + 4} minecraft:stone`);
+    await mustCommand(server, `fill ${gate.x + 2} ${gate.y} ${gate.z - 2} ${gate.x + 5} ${gate.y} ${gate.z + 3} minecraft:water`);
+    await tick.sprint(server, 10);
+    await frames(client, 10);
+    await input.click(client, await worldPoint(3), { button: "right" });
+    await waitForTargetRun(true);
+    await server.run(STOP_AT_WATER, gate);
+    await expect.poll(async () => {
+      await tick.sprint(server, 10);
+      await frames(client, 3);
+      return client.run(STOPS_AT_WATER);
+    }).toBe(true);
+    await input.click(client, await worldPoint(3), { button: "right" });
+    await waitForTargetRun(false);
+
     // Without posts the card has no crew group. A seat post gives it one: Board calls a resident to the post,
     // Disembark sends it back to work, and the release setting is kept on the facility.
     expect(selectElement(await card(), { id: CREW })).toBeUndefined();
@@ -208,6 +224,35 @@ return Map.of("shell", parameters.get("shell"), "charges", parameters.get("charg
 });
 
 // A create seat west of the lever becomes an on-demand post of the gate.
+const STOP_AT_WATER = defineTask<Vec & { colony: string }, boolean>({
+  name: "folkways.rts-facility-card.stop-at-water", side: "server",
+  source: javaTask({ imports: SERVER_IMPORTS, body: GATE_SCENE + `
+var data = new LinkedHashMap<String, Object>(facilities.read(name).orElseThrow().data());
+var card = (Map<?, ?>) ((Map<?, ?>) data.get("ui")).get("card");
+var control = new ArrayList<Object>();
+for (var element : (List<?>) card.get("control")) {
+  control.add(((Map<?, ?>) element).containsKey("target")
+    ? Map.of("target", "pick", "pick", "ground", "default", true, "through_liquids", false) : element);
+}
+data.put("ui", Map.of("card", Map.of("build", card.get("build"), "control", control)));
+var problems = facilities.apply(facilities.preview(name, Optional.of(data)));
+if (!problems.isEmpty()) {
+  throw new IllegalStateException(problems.toString());
+}
+return true;
+` }),
+});
+
+// The card the client picks by, which hears of a changed facility a little later.
+const STOPS_AT_WATER = defineTask<void, boolean>({
+  name: "folkways.rts-facility-card.stops-at-water", side: "client",
+  source: javaTask({ imports: ["io.github.izakyl.folkways.core.card.api.Card", "io.github.izakyl.folkways.core.command.combat.net.ClientUnits"], body: `
+return ClientUnits.units().stream().flatMap(unit -> unit.facility().stream())
+  .flatMap(facility -> facility.card().elements().stream())
+  .anyMatch(element -> element instanceof Card.Element.Target target && !target.throughLiquids());
+` }),
+});
+
 const ADD_POST = defineTask<Vec & { colony: string }, boolean>({
   name: "folkways.rts-facility-card.add-post", side: "server",
   source: javaTask({ imports: [...SERVER_IMPORTS, "net.minecraft.core.registries.BuiltInRegistries",

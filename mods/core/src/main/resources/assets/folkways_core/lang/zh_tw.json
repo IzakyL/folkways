@@ -1426,6 +1426,7 @@
   "folkways.rts.facility.target.pick.item": "選取物品 · 按 Esc 取消",
   "folkways.rts.facility.target.pick.block": "選取方塊 · 按 Esc 取消",
   "folkways.rts.facility.target.pick.ground": "選取地面上的位置 · 按 Esc 取消",
+  "folkways.rts.facility.target.pick.ground.liquid": "選取地面或水面上的位置 · 按 Esc 取消",
   "folkways.rts.facility.target.pick.entity|block": "選取實體或方塊 · 按 Esc 取消",
   "folkways.rts.facility.target.pick.surface_pos": "選取表面上的位置 · 按 Esc 取消",
   "folkways.rts.facility.target.pick.box": "點選一角 · Esc 取消",

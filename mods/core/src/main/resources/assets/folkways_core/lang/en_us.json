@@ -1426,6 +1426,7 @@
   "folkways.rts.facility.target.pick.item": "Pick an item · Esc to cancel",
   "folkways.rts.facility.target.pick.block": "Pick a block · Esc to cancel",
   "folkways.rts.facility.target.pick.ground": "Pick a spot on the ground · Esc to cancel",
+  "folkways.rts.facility.target.pick.ground.liquid": "Pick a spot on the ground or water · Esc to cancel",
   "folkways.rts.facility.target.pick.entity|block": "Pick an entity or block · Esc to cancel",
   "folkways.rts.facility.target.pick.surface_pos": "Pick a spot on a surface · Esc to cancel",
   "folkways.rts.facility.target.pick.box": "Click a corner · Esc to cancel",

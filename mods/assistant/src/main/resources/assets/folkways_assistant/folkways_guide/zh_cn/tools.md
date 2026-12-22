@@ -247,6 +247,8 @@ set("facilities/north_gate/definition", {
 无论哪种 `pick`，选中的值都只以 `args["target"]` 传入，不会用其他名字；规程从这里读取，试运行时也以 `target` 传入。
 选中设施后右键世界，命令卡会使用第一个设置了 `default: True` 且接受光标下目标的元素。
 目标元素支持 `icon`、`label` 和 `enabled_when`，规程运行时禁用。
+点击默认穿过水和岩浆，选中下面的方块。设为 `through_liquids: False` 则停在液面，适合船只等要派到水上的设施，
+此时 `ground` 传入液面上方的位置。
 
 条件触发可写为 `{"kind": "condition", "routine": "close", "enabled": True,
 "when": {"lever": True}, "period": 20, "cooldown": 100, "hysteresis": 2}`。

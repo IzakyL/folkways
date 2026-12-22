@@ -48,8 +48,10 @@ Routines.register(new Routine() {
       return Optional.empty();
     }
     var target = vector.values();
-    boolean open = target.get(0) == x + 3;
-    if ((!open && target.get(0) != x - 3) || target.get(1) != y - 1 || target.get(2) != z) {
+    // Above the pool the suite fills, or on the ground, its bed included.
+    boolean surface = target.get(0) > x + 1 && target.get(1) == y + 1;
+    boolean open = target.get(0) > x + 1 && target.get(1) == y - 1;
+    if (!surface && !open && (target.get(0) != x - 3 || target.get(1) != y - 1 || target.get(2) != z)) {
       return Optional.empty();
     }
     return Routines.of(Routines.WRITE_ALL).orElseThrow().expand(new Call(call.id(), call.owner(), call.facility(),
