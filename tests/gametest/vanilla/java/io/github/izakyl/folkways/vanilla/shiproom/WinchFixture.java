@@ -100,7 +100,13 @@ final class WinchFixture {
                 "order still running while the basket descends");
         }).thenWaitUntil(() -> checkState(helper, drum, "down")).thenWaitUntil(() ->
             helper.assertTrue(facilities.running(facilities.list().getFirst()).isEmpty(), "operator finished")
-        ).thenSucceed();
+        ).thenExecute(() -> helper.assertTrue(facilities.run(facilities.list().getFirst(), "lower", Map.of()).isEmpty(),
+            "ordered down again")
+        ).thenWaitUntil(() -> helper.assertTrue(facilities.recent(facilities.list().getFirst())
+            .filter(recent -> recent.ending().equals("stalled")).isPresent(), "the drum refused it for good")
+        ).thenExecute(() -> helper.assertTrue(facilities.run(facilities.list().getFirst(), "raise", Map.of()).isEmpty(),
+            "a refused order leaves the card free")
+        ).thenWaitUntil(() -> checkState(helper, drum, "raising")).thenSucceed();
     }
 
     static void run(GameTestHelper helper) {

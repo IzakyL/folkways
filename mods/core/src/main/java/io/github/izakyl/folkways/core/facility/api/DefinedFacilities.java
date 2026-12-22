@@ -990,7 +990,10 @@ public final class DefinedFacilities {
         if (ending instanceof Ending.Failed failure) {
             var why = failure.why();
             boolean retryable = why instanceof Routine.Failure reported ? reported.retryable()
-                : why != FacilityRefusal.GONE && why != FacilityRefusal.INVALID;
+                : why != FacilityRefusal.GONE && why != FacilityRefusal.INVALID
+                    // What the control refuses once it refuses again, and the player's next press would wait for it.
+                    && !(why == FacilityRefusal.REFUSED
+                        && entry.facility.switches().get(key).trigger() instanceof Trigger.Manual);
             failed(entry, key, request, new Routine.Failure(why.translationKey(), retryable));
             return;
         }
