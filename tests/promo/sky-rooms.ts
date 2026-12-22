@@ -274,16 +274,17 @@ export const SQUAD = defineTask<Record<string, unknown>, Record<string, unknown>
       "io.github.izakyl.folkways.core.colony.api.Colonies",
       "io.github.izakyl.folkways.core.combat.api.Vehicles",
       "io.github.izakyl.folkways.core.command.combat.group.UnitGroups",
-      "io.github.izakyl.folkways.core.equipment.api.EquipmentProfile",
-      "io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles",
       "io.github.izakyl.folkways.core.item.api.ItemSpec",
       "io.github.izakyl.folkways.core.world.api.WorldSpaces",
       "io.github.izakyl.folkways.vanilla.droppod.LauncherBlockEntity",
       "io.github.izakyl.folkways.vanilla.person.PersonBody",
       "io.github.izakyl.folkways.vanilla.person.PersonContent",
       "io.github.izakyl.folkways.vanilla.person.ResidentEntity",
+      "io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfile",
+      "io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfiles",
       "net.minecraft.core.BlockPos",
       "net.minecraft.world.entity.EquipmentSlot",
+      "net.minecraft.world.entity.ai.attributes.Attributes",
       "net.minecraft.world.item.ItemStack",
       "net.minecraft.world.item.Items",
     ],
@@ -298,6 +299,7 @@ tubes.sort(Comparator.comparingInt(BlockPos::getX));
 var riders = new ArrayList<ResidentEntity>();
 var pods = new ArrayList<Object>();
 int count = (int) args.integer("count");
+var loadouts = LoadoutProfiles.of(colony);
 ItemStack[] arms = {new ItemStack(Items.IRON_SWORD), new ItemStack(Items.BOW), new ItemStack(Items.IRON_AXE),
     new ItemStack(Items.BOW)};
 for (int i = 0; i < count; i++) {
@@ -312,20 +314,21 @@ for (int i = 0; i < count; i++) {
     body.setItemSlot(EquipmentSlot.MAINHAND, arms[i % arms.length].copy());
     body.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
     body.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
-    if (i % 2 == 1) body.pack().setItem(0, new ItemStack(Items.ARROW, i == 1 ? 6 : 24));
+    if (i % 2 == 1) body.pack().setItem(0, new ItemStack(Items.ARROW, 64));
     var result = Vehicles.of(pod).orElseThrow().boardAvailable(pod, colony, List.of(body));
     if (!result.accepted()) throw new IllegalStateException(result.key());
+    // Each fights with the weapon it came with. A resident has one profile only, and without a weapon in it would walk
+    // on through the enemy.
+    var loadout = loadouts.create("突击 " + (i + 1));
+    loadouts.add(loadout.id(), LoadoutProfile.Entry.weapon(ItemSpec.of(arms[i % arms.length].getItem())));
+    loadouts.assign(List.of(body.id()), Optional.of(loadout.id()));
+    body.getAttribute(Attributes.MAX_HEALTH).setBaseValue(60);
+    body.setHealth(60);
     riders.add(body);
     pods.add(pod.getUUID().toString());
 }
 var groups = UnitGroups.of(colony);
 var squad = groups.form(List.copyOf(riders));
-// Rations and arrows they will fetch for themselves from the nearest store once on the ground.
-var profiles = EquipmentProfiles.of(colony);
-var kit = profiles.create("突击小队");
-kit = profiles.add(kit.id(), EquipmentProfile.Entry.carried(ItemSpec.of(Items.BREAD), 16, 8));
-kit = profiles.add(kit.id(), EquipmentProfile.Entry.carried(ItemSpec.of(Items.ARROW), 32, 16));
-profiles.assign(riders.stream().map(ResidentEntity::id).toList(), Optional.of(kit.id()));
 return Map.of("squad", squad.id().toString(), "riders", riders.stream().map(r -> r.getUUID().toString()).toList(),
     "pods", pods);
 `,

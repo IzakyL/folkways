@@ -15,7 +15,7 @@ import { QUIET_TOASTS } from "../shared/capture/ponder";
 import { FILM_LOOK } from "../shared/capture/shaders";
 import { FOES } from "./sortie-landing";
 import { LENS, UNLENS, fitLens, type Lens } from "./sortie-lens";
-import { CENSUS, DUNGEON_PACK, FOOTINGS, PACKS, PLACE, WAKE, type Box, type Census } from "./sky-dungeon";
+import { CENSUS, DUNGEON_PACK, FOOTINGS, PACKS, PLACE, FOES_LEFT, WAKE, type Box, type Census } from "./sky-dungeon";
 import { seatSquad, stageRooms, stations, stockRooms } from "./sky-rooms";
 import { stageDeckHands } from "./sky-ship";
 import { BOUNDS, SORTIE_SCENE as SCENE } from "./sky-zeppelin";
@@ -45,6 +45,8 @@ const LOW_CORNER = { x: -1, z: 105 };
 const HIGH_CORNER = { x: 57, z: 71 };
 // Where the hull stands to shell each village: the gun looks east from its nose and reaches some seventy blocks.
 const EAST_STATION = { x: -30, z: 96 };
+// Where the husks bar the way from the drop to the first houses.
+const HUSKS = { x: 7, z: 93 };
 const SALVO = 7;
 // How near and how far of the gun a shell comes down where it is aimed, from this height.
 const REACH = [38, 72];
@@ -97,7 +99,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
 
     await tryCommand(server, "op " + player);
     await cinematicWorld(server);
-    await command("difficulty normal");
+    await command("difficulty easy");
     await command("gamerule showDeathMessages false");
     await command("time set 6000");
     await command("gamemode creative " + player);
@@ -250,6 +252,8 @@ test("the airship raids a When Dungeons Arise village, every order given from th
         if (state.orderTick === previous) continue;
         run.note(leg + "-order", state);
         if (state.orderName === name && state.orderEnd === "done" && state.operating) return true;
+        // Done, but the session it opens is only just starting.
+        if (state.orderName === name && state.orderEnd === "done" && i < 15) continue;
         throw new Error(`${leg}: helm rejected ${name}: ${JSON.stringify(state)}`);
       }
       return false;
@@ -461,34 +465,39 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       }
       run.note(name + "-targets", { targets, picks });
       if (picks.length < 3) throw new Error(`${name}: only ${picks.length} houses under the gun`);
-      const idle = async (limit: number) => {
+      // Between clips the world stands still, and is moved on by hand.
+      const idle = async (limit: number, filming = true) => {
         const end = Date.now() + limit;
         while (Date.now() < end) {
           const gunNow = await read("gun_deck", 0, "fire");
           if (gunNow.busy === "Bool[on=false]") return gunNow;
-          await sleepMs(120);
+          if (filming) await sleepMs(120);
+          else await advance(5);
         }
         return undefined;
       };
-      const aimAt = async (spot: { x: number; y: number }) => {
+      const aimAt = async (spot: { x: number; y: number }, filming = true) => {
         await clickElement(client, { id: "folkways.card.target.aim" });
         await sleepMs(250);
         await click(spot);
         await sleepMs(250);
-        const aimed = await idle(6000);
+        if (!filming) await advance(5);
+        const aimed = await idle(6000, filming);
         return { text: aimed?.aim ?? "", point: aimed?.aim?.match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [] };
       };
       // Laid on each house once off camera, so the barrage calls only those the gun really bears on.
       await selectStation("gun_deck", 0, "folkways.card.target.aim");
       const borne: typeof picks = [];
       for (const pick of picks) {
-        const { point } = await aimAt(pick.spot);
+        const { point } = await aimAt(pick.spot, false);
         if (Math.hypot(point[0] - pick.goal.x, point[2] - pick.goal.z) <= 3) borne.push(pick);
       }
       run.note(name + "-borne", borne);
       if (borne.length < 3) throw new Error(`${name}: the gun bears on only ${borne.length} houses`);
       await closeMenus();
-      await sleepMs(2500);
+      // The last refusal, if any, leaves the corner of the picture.
+      await advance(60);
+      await sleepMs(3500);
       const shots: unknown[] = [];
       let last = "";
       await clip(name, "Aim at one house after another and fire, from the gun deck's menu", 36, async () => {
@@ -570,9 +579,9 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       await lens(field);
       await advance(5);
       const posts: number[][] = [];
-      for (let x = 6; x <= 27 && posts.length < 12; x += 4) for (let z = DROP_ZONE.z - 4; z <= DROP_ZONE.z + 20; z += 5) {
+      for (let x = 2; x <= 13 && posts.length < 9; x += 4) for (let z = DROP_ZONE.z - 3; z <= DROP_ZONE.z + 13; z += 5) {
         const at = await pickNear({ x: x + (z % 2), z }, 1);
-        if (at && at.goal.y <= low.y + 4 && posts.length < 12) posts.push([Math.floor(at.goal.x), Math.floor(at.goal.z), 24]);
+        if (at && at.goal.y <= low.y + 4 && posts.length < 9) posts.push([Math.floor(at.goal.x), Math.floor(at.goal.z), 16]);
       }
       run.note("husks", { posts, ids: await server.run(FOES, { at: posts, face: [DROP_ZONE.x, DROP_ZONE.z] }) });
       if (posts.length < 6) throw new Error(`Only ${posts.length} husks found open ground`);
@@ -613,7 +622,6 @@ test("the airship raids a When Dungeons Arise village, every order given from th
         const heights = await server.run(GROUNDS, { at: cells });
         const top = new Map(cells.map((c, i) => [c.join(), heights[i]]));
         const foes = (await census(village)).hostileAt.filter(at => at[1] <= low.y + 8 && insideSite(at[0], at[2], 8));
-        // Through the husks and on into the lanes in the middle.
         const aim = { x: 38, z: 102 };
         let best: Vec | undefined;
         for (const [x, z] of cells) {
@@ -627,8 +635,10 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       })();
       run.note("attack-at", lane);
       await lens(field);
-      const mark = await pickNear(lane, 4);
-      if (!mark) throw new Error("No clear ground for the attack order");
+      // At the husks first: a squad on the attack takes on only what stands within a dozen blocks of where it is sent.
+      const mark = await pickNear(HUSKS, 4);
+      const next = await pickNear(lane, 4);
+      if (!mark || !next) throw new Error("No clear ground for the attack order");
       await advance(5);
       run.note("woken", await server.run(WAKE, { at: squadIds }));
       await clip("attack", "Attack with the squad's card, into the village", 14, async () => {
@@ -646,12 +656,25 @@ test("the airship raids a When Dungeons Arise village, every order given from th
         await rest();
         await sleepMs(10800);
       });
-      // The fight, sped up: the server runs ahead while the camera rolls, until the village's defenders are down.
+      // Seen through off camera if it has to be, then on into the village: the same order again, sped up, until its
+      // defenders are down.
+      const foes = () => server.run(FOES_LEFT);
+      for (let i = 0; i < 30 && await foes(); i++) await advance(20);
+      const standing = await foes();
+      run.note("husks-left", standing);
+      if (standing > 3) throw new Error(`The squad left ${standing} husks standing`);
+      run.note("after-husks", await people_());
       let left = await hostiles();
-      await clip("fight", "The fight, sped up", 12, async () => {
-        const end = Date.now() + 11500;
-        while (Date.now() < end && left > 0) {
-          await advance(20);
+      await clip("fight", "Attack again, into the village, sped up", 14, async () => {
+        const end = Date.now() + 13500;
+        await sleepMs(500);
+        await press("folkways.rts.unit.attack");
+        await sleepMs(400);
+        await click(next.spot);
+        await rest();
+        await sleepMs(500);
+        while (Date.now() < end) {
+          await advance(10);
           left = await hostiles();
         }
       });

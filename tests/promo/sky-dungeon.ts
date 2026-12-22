@@ -189,3 +189,14 @@ for (var entity : ctx.server().overworld().getAllEntities()) {
 }
 return woken;` }),
 });
+
+/** How many of those husks still stand. */
+export const FOES_LEFT = defineTask<void, number>({
+  name: "folkways.promo.sortie-dungeon-foes-left", side: "server",
+  source: javaTask({ body: `
+int left = 0;
+for (var entity : ctx.server().overworld().getAllEntities()) {
+  if (entity.isAlive() && entity.getTags().contains("sortie_foe")) left++;
+}
+return left;` }),
+});
