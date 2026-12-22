@@ -322,7 +322,10 @@ test("the airship raids a When Dungeons Arise village, every order given from th
         if (cover) throw new Error(`${leg}: the menu ${JSON.stringify(cover)} stands over ${JSON.stringify(picked)}`);
         await click(picked.spot, "right");
         if (!await awaitOrder(leg, "fly", previous, true)) throw new Error(`${leg}: the helm received no order`);
-        if (shot.to) await lens(shot.to, shot.seconds - 3.5);
+        // The menu has served, and would stand over the flight.
+        await sleepMs(700);
+        await closeMenus();
+        if (shot.to) await lens(shot.to, shot.seconds - 4.5);
         await sleepMs(Math.max(0, end - Date.now()));
       });
       return { x: picked.goal.x, z: picked.goal.z };
@@ -423,8 +426,8 @@ test("the airship raids a When Dungeons Arise village, every order given from th
     let townWest = over(ship);
     const townEast = { ...fitLens([...hullBox({ ...EAST_STATION, y: CRUISE }), { x: 66, y: 75, z: 60 }, { x: 40, y: 72, z: 122 }], pitch),
       span: townWest.span };
-    const field = fitLens([{ x: DROP_ZONE.x - 10, y: 70, z: DROP_ZONE.z + 4 }, ...(await heartPoints()), { x: 50, y: 121, z: 92 }],
-      pitch, { left: .06, right: .8, top: .06, bottom: .94 });
+    const field = fitLens([{ x: DROP_ZONE.x - 2, y: 70, z: DROP_ZONE.z + 4 }, ...(await heartPoints()), { x: 50, y: 121, z: 92 }],
+      pitch, { left: .06, right: .74, top: .06, bottom: .94 });
     run.note("lenses", { townWest, townEast, field });
     await lens(townWest);
     await rest();
@@ -694,7 +697,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
         run.note(name + "-squad", people);
         if (people.length !== SQUAD_SIZE) throw new Error(`${name}: only ${people.length} of the squad live`);
       };
-      const fought = async (ids: string[]) => { for (let i = 0; i < 60 && await foes(ids); i++) await sleepMs(500); };
+      const fought = async (ids: string[]) => { for (let i = 0; i < 40 && await foes(ids); i++) await sleepMs(500); };
       await advance(5);
       const awake = await server.run(WAKE, { at: squadIds, foes: huskIds });
       run.note("woken", awake);
