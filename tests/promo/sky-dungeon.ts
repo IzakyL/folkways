@@ -124,7 +124,7 @@ for (int cx = box.minX() >> 4; cx <= box.maxX() >> 4; cx++) for (int cz = box.mi
 var hostiles = new TreeMap<String, Integer>();
 var hostileAt = new ArrayList<Object>();
 for (var mob : level.getEntitiesOfClass(LivingEntity.class, AABB.of(box), e -> e instanceof Enemy && e.isAlive())) {
-  hostiles.merge(BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath(), 1, Integer::sum);
+  hostiles.merge(BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).toString(), 1, Integer::sum);
   hostileAt.add(List.of(mob.getBlockX(), mob.getBlockY(), mob.getBlockZ()));
 }
 var out = new LinkedHashMap<String, Object>();
