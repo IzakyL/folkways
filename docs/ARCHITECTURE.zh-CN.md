@@ -170,7 +170,9 @@ record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // 连�
   用 `attach` 连接具名接口，用 `route` 组装舰船并布线。客户端在已同步的样式与舰船风格上运行同一套 `ShipAssemblies` 逻辑。
   `ShipEditorPackets` 把结果存到玩家的蓝图架，已建成的船则交给 `ShipConstruction.edit`。
   安装 Sable 时，`SableBalance` 按 Sable 自己的方块质量求和，在检查中显示质量与质心。
-- **终端**：完工舱室带 `terminal` 标签的接收器无线连接到同一艘船上最近的带 `helm` 标签的不记名打字机，保留已有连接。
+- **终端和工位**。完工时，带 `terminal` 标签的接收器和舱室工位各自连接到同一艘船上最近的带 `helm` 标签的不记名打字机。
+  打字机保留已有连接，以相对坐标保存两类位置。`HubPosts` 让就座居民在持有动力终端租约时也能操作已连接的工位。
+  无人就座时，`PostRuns` 将工位任务留给聚落规划器，由它派居民前往工位。
 - **设施控制**。图案中标有信号适配器路径或 `facility` 的方块通过 `RoutineCards.signals` 提供操作卡。
   脉冲信号对应按钮，三轴向量信号可在地面选点。卡片操作和自动触发都需要居民写入工位信号。
   火炮瞄准、装填或绞盘升降吊篮期间，操作员一直持有相应控件的租约。

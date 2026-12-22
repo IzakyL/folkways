@@ -28,7 +28,14 @@ final class ShipTerminals {
 
     static boolean hasMarks(Building building) {
         return building.marks().cells().containsKey("label:helm")
-            || building.marks().cells().containsKey("label:terminal");
+            || building.marks().cells().containsKey("label:terminal")
+            || !building.marks().stations().isEmpty();
+    }
+
+    private static List<BlockPos> markedTargets(Building building, WorldSpaces.Frame frame) {
+        List<BlockPos> targets = new ArrayList<>(marked(building, "terminal", frame));
+        building.marks().stations().stream().map(frame::storage).forEach(targets::add);
+        return targets;
     }
 
     static void completed(Colony colony, ServerLevel level, Building building) {
@@ -54,23 +61,23 @@ final class ShipTerminals {
         }
         Set<BlockPos> bound = bound(level, space);
         helms.values().forEach(bound::addAll);
-        List<BlockPos> terminals = new ArrayList<>(marked(building, "terminal", space));
+        List<BlockPos> targets = markedTargets(building, space);
         if (marked(building, "helm", space).stream().anyMatch(helms::containsKey)) {
             for (Building other : Buildings.all(colony)) {
                 if (other.anchor().realm().equals(realm)) {
-                    terminals.addAll(marked(other, "terminal", space));
+                    targets.addAll(markedTargets(other, space));
                 }
             }
         }
-        for (BlockPos terminal : terminals) {
-            if (bound.contains(terminal)) {
+        for (BlockPos target : targets) {
+            if (bound.contains(target)) {
                 continue;
             }
-            helms.keySet().stream().filter(helm -> linker.refusal(level, helm, terminal).isEmpty())
-                .min(Comparator.<BlockPos>comparingDouble(terminal::distSqr).thenComparing(Comparator.naturalOrder()))
+            helms.keySet().stream().filter(helm -> linker.refusal(level, helm, target).isEmpty())
+                .min(Comparator.<BlockPos>comparingDouble(target::distSqr).thenComparing(Comparator.naturalOrder()))
                 .ifPresent(helm -> {
                     List<BlockPos> links = new ArrayList<>(helms.get(helm));
-                    links.add(terminal);
+                    links.add(target);
                     linker.link(level, helm, links);
                     linker.links(level, helm).ifPresent(updated -> {
                         helms.put(helm, updated);

@@ -12,7 +12,7 @@ server and every client.
 | Mod | Folkways jar | Adds |
 |---|---|---|
 | [Create](https://modrinth.com/mod/create) [6.0.7,7.0) | Core / Vanilla | Schematic building, trains, elevators, rail laying, ordering through package networks, fan stream readings for facilities |
-| Create Simulated 1.3.2+ (also bundled with Create Aeronautics), with Create | Core | Control hubs: an Anonymous Typewriter linking Control Terminals to one resident seat |
+| Create Simulated 1.3.2+ (also bundled with Create Aeronautics), with Create | Core | Control hubs: an Anonymous Typewriter linking Control Terminals and facility stations to one resident seat |
 | [Create: FireFighting Additions](https://modrinth.com/mod/create-firefighting-additions) 0.2.3-beta+ | Core / Vanilla | Extinguishers and hydrant hoses for damage control |
 | [Create Big Cannons](https://modrinth.com/mod/create-big-cannons) 5.11.7 | Core | Facility controls and readings for cannon mounts, autocannons and drop mortars |
 | Create: Liberate 26.2.607-fix1 | Vanilla | Optional equipment and effect pods |
@@ -91,10 +91,13 @@ Residents keep out of moving contraptions. With Create installed:
 - **Cranks and valve handles.** A resident can turn a Hand Crank or Valve Handle a set number of times, so a
   facility can open a door or swing a bearing it drives.
 - **Control hubs.** Needs Create Simulated, which Create Aeronautics bundles. Craft an **Anonymous Typewriter** from
-  a **Linked Typewriter** (and back), right-click empty-frequency Redstone Link receivers with it to convert them to
-  **Control Terminals**, place it and put a Create seat against its marked face. A facility can then call a resident
-  to that seat to operate the terminals. Breaking the typewriter restores the receivers.
-  Scripts can set the terminal cells in the same structure through `blocks/<realm>/<x>,<y>,<z>/links`.
+  a **Linked Typewriter** (and back). Right-click empty-frequency Redstone Link receivers with it to convert them
+  to **Control Terminals**. Right-click a facility station with a button or world-point control to link it,
+  and repeat to unlink it. Place the typewriter and put a Create seat against its marked face. A facility can
+  call a resident to that seat to operate the terminals. The seated resident can also operate linked stations,
+  including launch tubes, without interrupting a flight. If the seat is empty, station orders send a resident
+  to the station itself. Breaking the typewriter restores the receivers.
+  Scripts set the full list of terminal and station cells in the same structure through `blocks/<realm>/<x>,<y>,<z>/links`.
 - **Fan streams.** A facility built around an encased fan can read what its stream does at a depot or belt.
 
 Lessons: Rail, Dispatch, Elevators and Handing a Create schematic to the colony.
@@ -155,7 +158,7 @@ the shore.
 
 Structures built from drawings placed aboard become part of the ship. **Build as a Sable ship** creates a new,
 moored ship. This option is on by default for airship blueprints. Blueprints retain the room assembly, and
-terminals connect to the helm when construction finishes.
+terminals and room stations connect to the nearest helm when construction finishes. Existing links are kept.
 
 Choose **New airship** on the **Blueprints** page to open the **Airship editor**. The full-screen view shows
 only your ship and a ground grid, with the same camera controls as the overhead view. **Hierarchy** opens on the left.

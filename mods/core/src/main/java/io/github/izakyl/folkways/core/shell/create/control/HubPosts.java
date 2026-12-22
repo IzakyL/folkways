@@ -171,11 +171,13 @@ public final class HubPosts {
     }
 
     static Optional<Post> post(ServerLevel level, Typewriter hub) {
-        if (hub.points().isEmpty()) {
+        if (hub.points().isEmpty() && hub.stations().isEmpty()) {
             return Optional.empty();
         }
         return PostDefinition.atSeatBlock(level, WorldSpaces.at(level, hub.seat()), key(level, hub), ref ->
             ref.part().startsWith("flight/") && ref.at().equals(WorldSpaces.at(level, hub.getBlockPos()))
+                || ref.at().in(level) && hub.coversStation(ref.at().block(level))
+                    && Controls.signal(level, ref.at(), ref.part()).filter(Links::linkable).isPresent()
                 || ref.part().equals(PART)
                     && Optional.ofNullable(terminal(level, ref.at())).flatMap(Terminal::hub).orElse(null) == hub,
             new Post.Demand(Post.Staffing.ON_DEMAND));

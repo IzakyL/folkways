@@ -13,7 +13,7 @@ import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 
-/** Links a typewriter to terminals by state, as the typewriter item does by hand. */
+/** Links a typewriter to terminals and stations by state, as the typewriter item does by hand. */
 final class TypewriterLinks implements BlockLinks.Linker {
 
     @Override
@@ -22,7 +22,7 @@ final class TypewriterLinks implements BlockLinks.Linker {
             return Optional.empty();
         }
         writer.reconcile();
-        return Optional.of(writer.points());
+        return Optional.of(writer.links());
     }
 
     @Override
@@ -46,7 +46,8 @@ final class TypewriterLinks implements BlockLinks.Linker {
             terminal.reconcile();
             return terminal.unbound() || terminal.belongsTo(writer) ? Optional.empty() : Optional.of("bound");
         }
-        return Links.eligible(entity) ? Optional.empty() : Optional.of("not_a_terminal");
+        return Links.eligible(entity) || Links.station(level, target)
+            ? Optional.empty() : Optional.of("not_a_terminal");
     }
 
     @Override
@@ -55,20 +56,22 @@ final class TypewriterLinks implements BlockLinks.Linker {
             return;
         }
         writer.reconcile();
-        for (BlockPos old : writer.points()) {
+        for (BlockPos old : writer.links()) {
             if (!targets.contains(old)) {
+                boolean receiver = writer.connected(old);
                 writer.remove(old);
-                if (level.isLoaded(old) && level.getBlockEntity(old) instanceof Terminal terminal) {
+                if (receiver && level.isLoaded(old) && level.getBlockEntity(old) instanceof Terminal terminal) {
                     terminal.restore();
                 }
             }
         }
         for (BlockPos target : targets) {
-            if (writer.connected(target) || refusal(level, hub, target).isPresent()) {
+            if (writer.connected(target) || writer.coversStation(target)
+                    || refusal(level, hub, target).isPresent()) {
                 continue;
             }
             var entity = level.getBlockEntity(target);
-            if (!(entity instanceof Terminal)) {
+            if (entity instanceof RedstoneLinkBlockEntity) {
                 var facing = entity.getBlockState().getValue(RedstoneLinkBlock.FACING);
                 level.setBlockAndUpdate(target, ControlHub.TERMINAL.get().defaultBlockState()
                     .setValue(TerminalBlock.FACING, facing));
@@ -81,8 +84,8 @@ final class TypewriterLinks implements BlockLinks.Linker {
     public Map<BlockPos, List<BlockPos>> hubs(ServerLevel level) {
         Map<BlockPos, List<BlockPos>> hubs = new LinkedHashMap<>();
         for (Typewriter writer : HubPosts.hubs(level)) {
-            if (!writer.isRemoved() && level.isLoaded(writer.getBlockPos()) && !writer.points().isEmpty()) {
-                hubs.put(writer.getBlockPos(), writer.points());
+            if (!writer.isRemoved() && level.isLoaded(writer.getBlockPos()) && !writer.links().isEmpty()) {
+                hubs.put(writer.getBlockPos(), writer.links());
             }
         }
         return hubs;
