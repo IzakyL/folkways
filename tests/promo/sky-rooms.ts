@@ -314,6 +314,8 @@ for (int i = 0; i < count; i++) {
     body.setItemSlot(EquipmentSlot.MAINHAND, arms[i % arms.length].copy());
     body.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
     body.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+    body.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+    body.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
     if (i % 2 == 1) body.pack().setItem(0, new ItemStack(Items.ARROW, 64));
     var result = Vehicles.of(pod).orElseThrow().boardAvailable(pod, colony, List.of(body));
     if (!result.accepted()) throw new IllegalStateException(result.key());

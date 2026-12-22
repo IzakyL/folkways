@@ -173,7 +173,8 @@ return out;` }),
 /** Lets the husks stood by sortie-landing's FOES move, each at the nearest of the residents. */
 export const WAKE = defineTask<{ at: string[] }, number>({
   name: "folkways.promo.sortie-dungeon-wake", side: "server",
-  source: javaTask({ imports: ["net.minecraft.world.entity.LivingEntity", "net.minecraft.world.entity.Mob"], body: `
+  source: javaTask({ imports: ["net.minecraft.world.entity.LivingEntity", "net.minecraft.world.entity.Mob",
+    "net.minecraft.world.entity.ai.attributes.Attributes"], body: `
 int woken = 0;
 var level = ctx.server().overworld();
 var prey = new ArrayList<LivingEntity>();
@@ -183,6 +184,8 @@ for (var id : (List<?>) ctx.arg("at")) {
 for (var entity : ctx.server().overworld().getAllEntities()) {
   if (entity instanceof Mob mob && mob.getTags().contains("sortie_foe")) {
     mob.setNoAi(false);
+    // Slow, so they are met where they stand: a squad on the attack fights only near where it is sent.
+    mob.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(.1);
     prey.stream().min(Comparator.comparingDouble(mob::distanceToSqr)).ifPresent(mob::setTarget);
     woken++;
   }

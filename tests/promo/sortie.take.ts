@@ -639,9 +639,26 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       const mark = await pickNear(HUSKS, 4);
       const next = await pickNear(lane, 4);
       if (!mark || !next) throw new Error("No clear ground for the attack order");
+      // Drawn a little nearer over each fight and back again, at the same angle; the fight left of the squad's card.
+      const nearer = (at: { x: number; z: number }): Lens => ({ focus: { x: at.x + 9, y: low.y, z: at.z }, span: field.span * .68 });
+      // The whole squad has to come home for the shots after.
+      for (const id of squadIds) await command(`effect give ${id} minecraft:resistance infinite 1 true`);
+      const foes = () => server.run(FOES_LEFT);
+      // Seen through off camera if it has to be; those that strayed out of the squad's reach are taken away.
+      const mopUp = async (name: string) => {
+        for (let i = 0; i < 12 && await foes(); i++) await advance(20);
+        const standing = await foes();
+        run.note(name, standing);
+        if (standing > 4) throw new Error(`${name}: ${standing} husks standing`);
+        if (standing) await command("kill @e[tag=sortie_foe]");
+        await advance(25);
+        const people = await people_();
+        run.note(name + "-squad", people);
+        if (people.length !== SQUAD_SIZE) throw new Error(`${name}: only ${people.length} of the squad live`);
+      };
       await advance(5);
       run.note("woken", await server.run(WAKE, { at: squadIds }));
-      await clip("attack", "Attack with the squad's card, into the village", 14, async () => {
+      await clip("attack", "Attack with the squad's card, at the husks before the village", 17, async () => {
         await sleepMs(800);
         if (!(await offered("folkways.rts.unit.attack"))) {
           await dragAround(people.map(p => ({ x: p.x, y: p.y + 1, z: p.z })));
@@ -654,30 +671,36 @@ test("the airship raids a When Dungeons Arise village, every order given from th
         // Ctrl+1 lets the commander recall this squad after selecting a station.
         await input.key(client, { keyCode: KEY_1, modifiers: ["ctrl"] });
         await rest();
-        await sleepMs(10800);
+        await lens(nearer({ x: HUSKS.x - 5, z: HUSKS.z }), 3);
+        await sleepMs(10300);
+        await lens(field, 2.5);
+        await sleepMs(3000);
       });
-      // Seen through off camera if it has to be, then on into the village: the same order again, sped up, until its
-      // defenders are down.
-      const foes = () => server.run(FOES_LEFT);
-      for (let i = 0; i < 30 && await foes(); i++) await advance(20);
-      const standing = await foes();
-      run.note("husks-left", standing);
-      if (standing > 3) throw new Error(`The squad left ${standing} husks standing`);
-      run.note("after-husks", await people_());
-      let left = await hostiles();
-      await clip("fight", "Attack again, into the village, sped up", 14, async () => {
-        const end = Date.now() + 13500;
+      await mopUp("husks-left");
+      // More of them in the lanes ahead, for the same order again.
+      const ahead: number[][] = [];
+      for (const [dx, dz] of [[-5, -3], [-3, 4], [2, -5], [4, 3], [6, -1], [0, 7], [-8, 1], [8, 5]]) {
+        const at = await pickNear({ x: lane.x + dx, z: lane.z + dz }, 1);
+        if (at && at.goal.y <= low.y + 6 && ahead.length < 6) ahead.push([Math.floor(at.goal.x), Math.floor(at.goal.z), 16]);
+      }
+      run.note("ahead", ahead);
+      if (ahead.length < 3) throw new Error(`Only ${ahead.length} husks found open ground in the lanes`);
+      await server.run(FOES, { at: ahead, face: [HUSKS.x, HUSKS.z] });
+      await advance(5);
+      await server.run(WAKE, { at: squadIds });
+      await clip("fight", "Attack again, into the village", 15, async () => {
         await sleepMs(500);
         await press("folkways.rts.unit.attack");
         await sleepMs(400);
         await click(next.spot);
         await rest();
-        await sleepMs(500);
-        while (Date.now() < end) {
-          await advance(10);
-          left = await hostiles();
-        }
+        await lens(nearer({ x: lane.x - 7, z: lane.z }), 3.5);
+        await sleepMs(10000);
+        await lens(field, 2.5);
+        await sleepMs(3000);
       });
+      await mopUp("ahead-left");
+      const left = await hostiles();
       run.note("hostiles-after-fight", left);
       run.note("after-fight", await people_());
       run.note("units-after-fight", await client.run(UNITS));
