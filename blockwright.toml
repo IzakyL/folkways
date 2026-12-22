@@ -1216,11 +1216,11 @@ jvm_args = ["-Xmx3G"]
 
 [profile.promo-sortie-dungeon.neoforge.server]
 world = "vanilla"
-properties = { "level-seed" = "folkways-promo", "view-distance" = "12" }
+properties = { "level-seed" = "folkways-promo", "view-distance" = "14" }
 
 [profile.promo-sortie-dungeon.neoforge.client]
 game_args = ["--width", "1920", "--height", "1080"]
-options = { lang = "zh_cn", guiScale = "2", overrideWidth = "1920", overrideHeight = "1080", maxFps = "260", renderDistance = "12", graphicsMode = "1", entityShadows = "true", entityDistanceScaling = "4.0", biomeBlendRadius = "3", ao = "true", tutorialStep = "none", pauseOnLostFocus = "false", bobView = "false", fovEffectScale = "0.0", soundCategory_music = "0.0", soundCategory_record = "0.0", soundCategory_ambient = "0.0" }
+options = { lang = "zh_cn", guiScale = "2", overrideWidth = "1920", overrideHeight = "1080", maxFps = "260", renderDistance = "14", graphicsMode = "1", entityShadows = "true", entityDistanceScaling = "4.0", biomeBlendRadius = "3", ao = "true", tutorialStep = "none", pauseOnLostFocus = "false", bobView = "false", fovEffectScale = "0.0", soundCategory_music = "0.0", soundCategory_record = "0.0", soundCategory_ambient = "0.0" }
 
 [profile.promo-sortie-dungeon.neoforge.client.display]
 device = "gpu"

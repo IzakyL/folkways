@@ -4,18 +4,18 @@ import { clickElement, panelElements } from "../ldlib2";
 import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { runColonyTask } from "../shared/colony/colony-tasks";
 import { shipPose } from "../shared/colony/sable-probe";
-import { pickRtsTool, tapV } from "../shared/combat/overhead";
+import { pickRtsTool } from "../shared/combat/overhead";
 import { PROJECT_POINT } from "../shared/combat/rts-fixtures";
 import { frames, safeAction, tryCommand } from "../shared/harness/bw-helpers";
 import { foundPromoColonyFast } from "./fast-setup";
-import { LABELS, ZOOM_BAR_ONLY, openOverheadMapped } from "./overhead-diorama";
+import { LABELS, openOverheadMapped } from "./overhead-diorama";
 import { cinematicWorld, launchPromoPair, promoClip, sleepMs, take, type PromoPair } from "./promo-kit";
 import { inspectHelm, stageHelm } from "./sky-helm";
 import { QUIET_TOASTS } from "../shared/capture/ponder";
 import { FILM_LOOK } from "../shared/capture/shaders";
 import { FOES } from "./sortie-landing";
 import { LENS, UNLENS, fitLens, type Lens } from "./sortie-lens";
-import { CENSUS, DUNGEON_PACK, FOOTINGS, PACKS, PLACE, FOES_LEFT, WAKE, type Box, type Census } from "./sky-dungeon";
+import { CENSUS, DUNGEON_PACK, FOOTINGS, PACKS, PLACE, DISMISS, FACILITIES, FOES_LEFT, SHELTER, WAKE, type Box, type Census } from "./sky-dungeon";
 import { seatSquad, stageRooms, stations, stockRooms } from "./sky-rooms";
 import { stageDeckHands } from "./sky-ship";
 import { BOUNDS, SORTIE_SCENE as SCENE } from "./sky-zeppelin";
@@ -90,7 +90,12 @@ test("the airship raids a When Dungeons Arise village, every order given from th
     const { server, client } = pair;
     const player = (await waitForGroundedPlayer(server)).name;
     const command = (line: string) => world.command(server, line);
-    const advance = (ticks: number) => tick.sprint(server, ticks);
+    // The raid is one unbroken shot. While it rolls the world runs live and is only waited for; before, it stands still
+    // and is moved on by hand. What each stretch of the shot shows is marked, for the cut to set its pace by.
+    let rolling = 0;
+    const marks: { name: string; from: number; to: number }[] = [];
+    const elapsed = () => (Date.now() - rolling) / 1000;
+    const advance = async (ticks: number) => { if (rolling) await sleepMs(ticks * 50); else await tick.sprint(server, ticks); };
     const click = (at: { x: number; y: number }, button: "left" | "right" = "left") =>
       input.click(client, { x: at.x, y: at.y }, { button });
     const project = (at: Vec) => client.run(PROJECT_POINT, { at });
@@ -183,7 +188,15 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       await client.run(UNLENS);
       return client.run(SORTIE_VIEW, to);
     };
-    const lens = (to: Lens, seconds?: number) => client.run(LENS, { ...to, seconds });
+    let held: Lens | undefined;
+    const lens = async (to: Lens, seconds?: number) => {
+      const same = held && Math.hypot(held.focus.x - to.focus.x, held.focus.z - to.focus.z) < .5 && Math.abs(held.span - to.span) < .5;
+      if (rolling && same) return;
+      held = to;
+      // On camera the view never jumps.
+      await client.run(LENS, { ...to, seconds: seconds ?? (rolling ? 2 : undefined) });
+      if (rolling && seconds === undefined) await sleepMs(2100);
+    };
     // The nearest column to a target whose top a click at the pointer would really land on.
     const pickNear = async (at: { x: number; z: number }, reach = 6) => {
       const cells: number[][] = [];
@@ -199,8 +212,13 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       }
       return undefined;
     };
-    const clip = (name: string, subject: string, seconds: number, during: () => Promise<unknown>) =>
-      promoClip(run, client, server, name, { subject, seconds, during });
+    // One stretch of the shot. Everything between two of them is marked too, by what is left over.
+    const clip = async (name: string, _subject: string, _seconds: number, during: () => Promise<unknown>) => {
+      const from = elapsed();
+      await during();
+      marks.push({ name, from, to: elapsed() });
+      run.note("marks", marks);
+    };
     const elements = async () => (await panelElements(client)).map(el => el.id).filter(Boolean) as string[];
     const offered = async (id: string) => (await elements()).includes(id);
     const rest = () => input.move(client, { x: GUI.width - 6, y: GUI.height / 2 });
@@ -289,7 +307,9 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       run.note(leg + "-click", { target, picked });
       await clip(shot.name, shot.subject, shot.seconds, async () => {
         const end = Date.now() + shot.seconds * 1000 - 300;
-        await sleepMs(700);
+        await sleepMs(500);
+        // A squad still selected would take the right-click for itself.
+        if (await offered("folkways.rts.unit.move")) await click({ x: GUI.width * .3, y: GUI.height * .72 });
         await selectHull();
         const previous = (await helm()).orderTick;
         await input.move(client, picked.spot);
@@ -302,7 +322,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       return { x: picked.goal.x, z: picked.goal.z };
     };
     const helmOrder = async (leg: string, target: Destination, shot?: { name: string; subject: string; seconds: number; to?: Lens }): Promise<Destination> => {
-      if (shot) return filmedOrder(leg, target, shot);
+      if (shot || rolling) return filmedOrder(leg, target, shot ?? { name: leg, subject: leg, seconds: 3 });
       const at = await pose();
       const floor = await ground([target.x, target.z]);
       const goal = { x: Math.floor(target.x) + .5, y: floor, z: Math.floor(target.z) + .5 };
@@ -318,16 +338,18 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       for (const offset of [0, 180, 90, -90]) {
         await view({ focus: goal, yaw: panorama.yaw + offset, pitch: 80, distance: 65 });
         await frames(client, 6);
-        const spot = await project(goal);
-        if (!inside(spot)) continue;
+        // The nearest column that can be picked: straight below may be water or a tree.
+        const picked = await pickNear(goal, 8);
+        if (!picked) continue;
+        const { spot } = picked;
         await input.move(client, spot);
         await sleepMs(250);
-        if (!await client.run(CLEAR_PICK, { x: spot.x, y: spot.y, goal })) continue;
+        if (!await client.run(CLEAR_PICK, { x: spot.x, y: spot.y, goal: picked.goal })) continue;
         run.note(leg + "-click", { at, target, spot });
         await click(spot, "right");
         // Scenery or a passing entity can intercept a ground pick. Try another view only
         // when the helm received nothing. A rejected order always fails the take.
-        if (await awaitOrder(leg, "fly", previous, false)) return target;
+        if (await awaitOrder(leg, "fly", previous, false)) return { x: picked.goal.x, z: picked.goal.z };
       }
       throw new Error(`${leg}: no clear ground pick for ${JSON.stringify(goal)}`);
     };
@@ -379,12 +401,14 @@ test("the airship raids a When Dungeons Arise village, every order given from th
     await tick.freeze(server, true);
     run.note("seated", await server.run(REALMS, { player, colony: colony_id }));
 
-    // Opening: Diorama's map of the region, then down the zoom bar through the tabletop to the zeppelin.
+    // The view from above in the control mode, with the marks over the colony's things, as the shot opens.
     await camera.hud(client, false);
     await openOverheadMapped(server, client, 20);
-    await client.run(LABELS, { shown: false });
-    await frames(client, 5);
-    await client.run(ZOOM_BAR_ONLY);
+    await pickRtsTool(client);
+    await client.run(LABELS, { shown: true });
+    await client.run(GUI_SCALE, { scale: 3 });
+    await client.run(QUIET_TOASTS);
+    await frames(client, 20);
     const ship = await shipPose(server, structure);
     // Three framings at the map's angle: the west village under the guns, the east one, and the ground the squad fights over.
     const { pitch } = await client.run(LENS, { focus: { x: ship.x, y: 80, z: ship.z }, span: 200 });
@@ -396,25 +420,8 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       pitch, { left: .06, right: .8, top: .06, bottom: .94 });
     run.note("lenses", { townWest, townEast, field });
     const far: Lens = { focus: townWest.focus, span: 200 };
-    await lens(far);
-    await input.move(client, { x: 2, y: 2 });
-    await sleepMs(1500);
-    await clip("map", "Diorama's map, the zeppelin on it, zooms straight down onto the town", 10, async () => {
-      await sleepMs(1200);
-      await lens(townWest, 7);
-      await sleepMs(8500);
-    });
-    // The same view with its tools back: closed and opened again where the zoom left it, then the control mode with
-    // the marks over the colony's things.
-    await tapV(client);
-    await tapV(client);
-    await screen.waitFor(client, "OverheadScreen", { timeoutMs: 8_000 });
-    await pickRtsTool(client);
-    await client.run(LABELS, { shown: true });
-    await client.run(GUI_SCALE, { scale: 3 });
     await lens(townWest);
     await rest();
-    await client.run(QUIET_TOASTS);
     await frames(client, 20);
 
     // Bring the drives online at the mooring. Cast off only once the gas supports the hull.
@@ -422,15 +429,15 @@ test("the airship raids a When Dungeons Arise village, every order given from th
     const beforeHold = await helm();
     await press("folkways.card.button.hold");
     // The order waits, its button greyed, for the pilot to reach the helm; a click that missed leaves it to be pressed.
-    let held = false;
-    for (let i = 0; i < 20 && !held; i++) {
-      held = await awaitOrder("launch", "hold", beforeHold.orderTick, false);
-      if (held) break;
+    let holding = false;
+    for (let i = 0; i < 20 && !holding; i++) {
+      holding = await awaitOrder("launch", "hold", beforeHold.orderTick, false);
+      if (holding) break;
       const button = (await panelElements(client)).find(el => el.id === "folkways.card.button.hold");
       if (!button) await selectHull();
       else if (button.active) await press("folkways.card.button.hold");
     }
-    expect(held).toBe(true);
+    expect(holding).toBe(true);
     let warm = await helm();
     for (let i = 0; i < 90 && warm.operating && Number(warm.liftRatio) < .97; i++) {
       await advance(20);
@@ -451,7 +458,28 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       return { x: (a[0] + b[0]) / 2 + .5, z: (a[2] + b[2]) / 2 + .5 };
     }));
     const spawnersAt = (await census(village)).spawners;
-    const shell = async (name: string, among: { x: number; z: number }[], station: Vec) => {
+    type Pick = NonNullable<Awaited<ReturnType<typeof pickNear>>>;
+    const idle = async (limit: number) => {
+      const end = Date.now() + limit;
+      while (Date.now() < end) {
+        const gunNow = await read("gun_deck", 0, "fire");
+        if (gunNow.busy === "Bool[on=false]") return gunNow;
+        if (rolling) await sleepMs(120);
+        else await advance(5);
+      }
+      return undefined;
+    };
+    const aimAt = async (spot: { x: number; y: number }) => {
+      await clickElement(client, { id: "folkways.card.target.aim" });
+      await sleepMs(250);
+      await click(spot);
+      await sleepMs(250);
+      if (!rolling) await advance(5);
+      const aimed = await idle(6000);
+      return { text: aimed?.aim ?? "", point: aimed?.aim?.match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [] };
+    };
+    // Rehearsed before the shot: the gun is laid on each house once, so the barrage calls only those it bears on.
+    const rehearse = async (name: string, among: { x: number; z: number }[], station: Vec): Promise<Pick[]> => {
       const gun = { x: station.x + GUN.x, z: station.z + GUN.z };
       // Within the gun's reach and the arc its opening leaves, well apart from one another, and clear of the spawners.
       const targets: { x: number; z: number }[] = [];
@@ -471,71 +499,107 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       }
       run.note(name + "-targets", { targets, picks });
       if (picks.length < 3) throw new Error(`${name}: only ${picks.length} houses under the gun`);
-      // Between clips the world stands still, and is moved on by hand.
-      const idle = async (limit: number, filming = true) => {
-        const end = Date.now() + limit;
-        while (Date.now() < end) {
-          const gunNow = await read("gun_deck", 0, "fire");
-          if (gunNow.busy === "Bool[on=false]") return gunNow;
-          if (filming) await sleepMs(120);
-          else await advance(5);
-        }
-        return undefined;
-      };
-      const aimAt = async (spot: { x: number; y: number }, filming = true) => {
-        await clickElement(client, { id: "folkways.card.target.aim" });
-        await sleepMs(250);
-        await click(spot);
-        await sleepMs(250);
-        if (!filming) await advance(5);
-        const aimed = await idle(6000, filming);
-        return { text: aimed?.aim ?? "", point: aimed?.aim?.match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [] };
-      };
-      // Laid on each house once off camera, so the barrage calls only those the gun really bears on.
       await selectStation("gun_deck", 0, "folkways.card.target.aim");
-      const borne: typeof picks = [];
+      const borne: Pick[] = [];
       for (const pick of picks) {
-        const { point } = await aimAt(pick.spot, false);
+        const { point } = await aimAt(pick.spot);
         if (Math.hypot(point[0] - pick.goal.x, point[2] - pick.goal.z) <= 3) borne.push(pick);
       }
       run.note(name + "-borne", borne);
       if (borne.length < 3) throw new Error(`${name}: the gun bears on only ${borne.length} houses`);
       await closeMenus();
-      // The last refusal, if any, leaves the corner of the picture.
-      await advance(60);
-      await sleepMs(3500);
+      return borne;
+    };
+    const shell = async (name: string, borne: Pick[]) => {
       const shots: unknown[] = [];
-      let last = "";
       await clip(name, "Aim at one house after another and fire, from the gun deck's menu", 36, async () => {
-        const end = Date.now() + 35_000;
-        await sleepMs(700);
         run.note(name + "-select", await selectStation("gun_deck", 0, "folkways.card.target.aim"));
         await sleepMs(400);
-        for (let i = 0; Date.now() < end - 5000 && shots.length < SALVO; i++) {
-          const { goal, spot } = borne[i % borne.length];
-          const { text, point } = await aimAt(spot);
-          // A house brought down since shows the ground behind it, which will do as well; an aim that never moved will not.
-          if (Math.hypot(point[0] - goal.x, point[2] - goal.z) > 3 && text === last) { shots.push({ goal, missed: text }); continue; }
-          last = text;
+        for (const { goal } of borne.slice(0, SALVO)) {
+          const picked = await pickNear(goal, 2);
+          if (!picked) continue;
+          const { point } = await aimAt(picked.spot);
+          if (Math.hypot(point[0] - goal.x, point[2] - goal.z) > 5) { shots.push({ goal, missed: point }); continue; }
           await press("folkways.card.button.fire");
           await sleepMs(150);
           shots.push({ goal, ammo: (await idle(6000))?.ammo });
         }
-        run.note(name + "-seconds", 35 - (end - Date.now()) / 1000);
-        await sleepMs(Math.min(3000, Math.max(0, end - Date.now())));
+        // The last shell comes down, and its smoke thins.
+        await sleepMs(3500);
       });
       run.note(name + "-shots", shots);
       if (shots.filter(one => (one as { ammo?: string }).ammo).length < 3) throw new Error(`${name}: the guns hardly fired: ${JSON.stringify(shots)}`);
       await closeMenus();
     };
+    const westHouses = await rehearse("shell-west", houses[0], ship);
+    const eastAt = await arrive("rehearse-east", await helmOrder("rehearse-east", EAST_STATION));
+    await lens(townEast);
+    await advance(10);
+    const eastHouses = await rehearse("shell-east", houses[1], eastAt);
+    // Husks, the village's own kind, stand ready before the shot: on the open ground between the drop and the first
+    // houses, and in the lanes behind. They sleep, and nothing harms them, until the squad is sent at them.
+    await lens(field);
+    await advance(5);
+    const posts: number[][] = [];
+    for (let x = 2; x <= 13 && posts.length < 9; x += 4) for (let z = DROP_ZONE.z - 3; z <= DROP_ZONE.z + 13; z += 5) {
+      const at = await pickNear({ x: x + (z % 2), z }, 1);
+      if (at && at.goal.y <= low.y + 4 && posts.length < 9) posts.push([Math.floor(at.goal.x), Math.floor(at.goal.z), 10]);
+    }
+    if (posts.length < 6) throw new Error(`Only ${posts.length} husks found open ground`);
+    // An open lane in the heart, where a click finds the ground rather than a roof, behind the husks that hold
+    // the way in.
+    const lane = await (async () => {
+      const cells: number[][] = [];
+      for (let x = area.minX; x <= area.maxX; x++) for (let z = area.minZ; z <= area.maxZ; z++) cells.push([x, z]);
+      const heights = await server.run(GROUNDS, { at: cells });
+      const top = new Map(cells.map((c, i) => [c.join(), heights[i]]));
+      const foes = (await census(village)).hostileAt.filter(at => at[1] <= low.y + 8 && insideSite(at[0], at[2], 8));
+      const aim = { x: 38, z: 102 };
+      let best: Vec | undefined;
+      for (const [x, z] of cells) {
+        const h = top.get([x, z].join())!;
+        const around = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]].map(([dx, dz]) => top.get([x + dx, z + dz].join()));
+        if (h > low.y + 5 || around.some(n => n === undefined || Math.abs(n - h) > 1)) continue;
+        if (!best || Math.hypot(x - aim.x, z - aim.z) < Math.hypot(best.x - aim.x, best.z - aim.z)) best = { x, y: h, z };
+      }
+      run.note("attack-foes", foes);
+      return best ?? { x: Math.round(site.x), y: await ground([site.x, site.z]), z: Math.round(site.z) };
+    })();
+    run.note("attack-at", lane);
+    const ahead: number[][] = [];
+    for (const [dx, dz] of [[-5, -3], [-3, 4], [2, -5], [4, 3], [6, -1], [0, 7], [-8, 1], [8, 5]]) {
+      const at = await pickNear({ x: lane.x + dx, z: lane.z + dz }, 1);
+      if (at && at.goal.y <= low.y + 6 && ahead.length < 6) ahead.push([Math.floor(at.goal.x), Math.floor(at.goal.z), 10]);
+    }
+    run.note("husks", { posts, ahead });
+    if (ahead.length < 3) throw new Error(`Only ${ahead.length} husks found open ground in the lanes`);
+    const huskIds = await server.run(FOES, { at: posts, face: [DROP_ZONE.x, DROP_ZONE.z] });
+    const aheadIds = await server.run(FOES, { at: ahead, face: [HUSKS.x, HUSKS.z] });
+    await server.run(SHELTER, { foes: [...huskIds, ...aheadIds] });
+    await arrive("rehearse-west", await helmOrder("rehearse-west", ship));
+    await closeMenus();
+    run.note("facilities", await server.run(FACILITIES, { colony: colony_id }));
+    await lens(far);
+    await rest();
+    await frames(client, 40);
+    // The last refusal, if any, leaves the corner of the picture.
+    await sleepMs(4500);
+
+    const raid = async () => {
+    rolling = Date.now();
+    await clip("map", "Diorama's map, the zeppelin on it, zooms straight down onto the town", 10, async () => {
+      await sleepMs(1200);
+      await lens(townWest, 7);
+      await sleepMs(7400);
+    });
     run.note("hostiles-before-strike", (await census(village)).hostiles);
-    await shell("shell-west", houses[0], ship);
-    const station = await helmOrder("helm", EAST_STATION, { name: "helm", seconds: 18, to: townEast,
+    await shell("shell-west", westHouses);
+    const station = await helmOrder("helm", EAST_STATION, { name: "helm", seconds: 24, to: townEast,
       subject: "Select the zeppelin, right-click east of it: the helm takes it on over the town" });
     const east = await arrive("helm", station);
     await lens(townEast);
     await advance(10);
-    await shell("shell-east", houses[1], east);
+    await shell("shell-east", eastHouses);
     run.note("hostiles-after-strike", (await census(village)).hostiles);
     run.note("heart-after-strike", await census(await heartBox()));
 
@@ -543,8 +607,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
     {
       const middle = (TUBES[1] + TUBES[2]) / 2;
       const launch = { x: DROP_ZONE.x - middle, z: DROP_ZONE.z - TUBE_Z };
-      await helmOrder("drop", launch);
-      await arrive("drop", launch);
+      await arrive("drop", await helmOrder("drop", launch));
       await closeMenus();
       run.note("reseat", await seat(false));
       run.note("pods", await server.run(PODS, { colony: colony_id, structure }));
@@ -568,29 +631,9 @@ test("the airship raids a When Dungeons Arise village, every order given from th
           && realms.squad.length === squadIds.length && realms.squad.every(rider => rider.startsWith("Dimension"))) {
         await standOnPlain();
       }
-      let ready = false;
-      for (let i = 0; i < 20 && !ready; i++) {
-        if (i % 2) await client.run(PICK, { residents: squad.riders });
-        else await dragAround(bay, 20);
-        await advance(10);
-        await sleepMs(300);
-        ready = await offered("folkways.rts.unit.launch");
-      }
-      run.note("launch-offered", ready);
       run.note("realms", await server.run(REALMS, { player, colony: colony_id }));
       const drops = await Promise.all(TUBES.map((_, i) => landing(i)));
       run.note("landings", drops);
-      // Husks, the village's own kind, stand on the open ground between the drop and the first houses, where the held
-      // view sees them, and wake as the squad is sent at them.
-      await lens(field);
-      await advance(5);
-      const posts: number[][] = [];
-      for (let x = 2; x <= 13 && posts.length < 9; x += 4) for (let z = DROP_ZONE.z - 3; z <= DROP_ZONE.z + 13; z += 5) {
-        const at = await pickNear({ x: x + (z % 2), z }, 1);
-        if (at && at.goal.y <= low.y + 4 && posts.length < 9) posts.push([Math.floor(at.goal.x), Math.floor(at.goal.z), 10]);
-      }
-      run.note("husks", { posts, ids: await server.run(FOES, { at: posts, face: [DROP_ZONE.x, DROP_ZONE.z] }) });
-      if (posts.length < 6) throw new Error(`Only ${posts.length} husks found open ground`);
       // Put the pick away, so the shot shows it made.
       await click({ x: 40, y: 300 });
       await lens(townEast);
@@ -620,26 +663,6 @@ test("the airship raids a When Dungeons Arise village, every order given from th
     {
       await closeMenus();
       const people = await people_();
-      // An open lane in the heart, where a click finds the ground rather than a roof, behind the husks that hold
-      // the way in.
-      const lane = await (async () => {
-        const cells: number[][] = [];
-        for (let x = area.minX; x <= area.maxX; x++) for (let z = area.minZ; z <= area.maxZ; z++) cells.push([x, z]);
-        const heights = await server.run(GROUNDS, { at: cells });
-        const top = new Map(cells.map((c, i) => [c.join(), heights[i]]));
-        const foes = (await census(village)).hostileAt.filter(at => at[1] <= low.y + 8 && insideSite(at[0], at[2], 8));
-        const aim = { x: 38, z: 102 };
-        let best: Vec | undefined;
-        for (const [x, z] of cells) {
-          const h = top.get([x, z].join())!;
-          const around = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]].map(([dx, dz]) => top.get([x + dx, z + dz].join()));
-          if (h > low.y + 5 || around.some(n => n === undefined || Math.abs(n - h) > 1)) continue;
-          if (!best || Math.hypot(x - aim.x, z - aim.z) < Math.hypot(best.x - aim.x, best.z - aim.z)) best = { x, y: h, z };
-        }
-        run.note("attack-foes", foes);
-        return best ?? { x: Math.round(site.x), y: await ground([site.x, site.z]), z: Math.round(site.z) };
-      })();
-      run.note("attack-at", lane);
       await lens(field);
       // At the husks first: a squad on the attack takes on only what stands within a dozen blocks of where it is sent.
       const mark = await pickNear(HUSKS, 4);
@@ -649,21 +672,20 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       const nearer = (at: { x: number; z: number }): Lens => ({ focus: { x: at.x + 9, y: low.y, z: at.z }, span: field.span * .68 });
       // The whole squad has to come home for the shots after.
       for (const id of squadIds) await command(`effect give ${id} minecraft:resistance infinite 1 true`);
-      const foes = () => server.run(FOES_LEFT);
+      const foes = (ids: string[]) => server.run(FOES_LEFT, { foes: ids });
       // Seen through off camera if it has to be; those that strayed out of the squad's reach are taken away.
-      const mopUp = async (name: string, stood: number) => {
-        for (let i = 0; i < 12 && await foes(); i++) await advance(20);
-        const standing = await foes();
+      const mopUp = async (name: string, ids: string[]) => {
+        const standing = await foes(ids);
         run.note(name, standing);
-        if (stood - standing < 3) throw new Error(`${name}: ${standing} of ${stood} husks standing`);
-        if (standing) await command("kill @e[tag=sortie_foe]");
-        await advance(25);
+        if (ids.length - standing < 3) throw new Error(`${name}: ${standing} of ${ids.length} husks standing`);
+        if (standing) await server.run(DISMISS, { foes: ids });
         const people = await people_();
         run.note(name + "-squad", people);
         if (people.length !== SQUAD_SIZE) throw new Error(`${name}: only ${people.length} of the squad live`);
       };
+      const fought = async (ids: string[]) => { for (let i = 0; i < 60 && await foes(ids); i++) await sleepMs(500); };
       await advance(5);
-      const awake = await server.run(WAKE, { at: squadIds });
+      const awake = await server.run(WAKE, { at: squadIds, foes: huskIds });
       run.note("woken", awake);
       await clip("attack", "Attack with the squad's card, at the husks before the village", 17, async () => {
         await sleepMs(800);
@@ -679,22 +701,14 @@ test("the airship raids a When Dungeons Arise village, every order given from th
         await input.key(client, { keyCode: KEY_1, modifiers: ["ctrl"] });
         await rest();
         await lens(nearer({ x: HUSKS.x - 5, z: HUSKS.z }), 3);
-        await sleepMs(10300);
-        await lens(field, 2.5);
         await sleepMs(3000);
+        await fought(huskIds);
+        await sleepMs(800);
+        await lens(field, 2.5);
+        await sleepMs(2700);
       });
-      await mopUp("husks-left", awake);
-      // More of them in the lanes ahead, for the same order again.
-      const ahead: number[][] = [];
-      for (const [dx, dz] of [[-5, -3], [-3, 4], [2, -5], [4, 3], [6, -1], [0, 7], [-8, 1], [8, 5]]) {
-        const at = await pickNear({ x: lane.x + dx, z: lane.z + dz }, 1);
-        if (at && at.goal.y <= low.y + 6 && ahead.length < 6) ahead.push([Math.floor(at.goal.x), Math.floor(at.goal.z), 10]);
-      }
-      run.note("ahead", ahead);
-      if (ahead.length < 3) throw new Error(`Only ${ahead.length} husks found open ground in the lanes`);
-      await server.run(FOES, { at: ahead, face: [HUSKS.x, HUSKS.z] });
-      await advance(5);
-      await server.run(WAKE, { at: squadIds });
+      await mopUp("husks-left", huskIds);
+      await server.run(WAKE, { at: squadIds, foes: aheadIds });
       await clip("fight", "Attack again, into the village", 15, async () => {
         await sleepMs(500);
         await press("folkways.rts.unit.attack");
@@ -702,11 +716,13 @@ test("the airship raids a When Dungeons Arise village, every order given from th
         await click(next.spot);
         await rest();
         await lens(nearer({ x: lane.x - 7, z: lane.z }), 3.5);
-        await sleepMs(10000);
+        await sleepMs(3500);
+        await fought(aheadIds);
+        await sleepMs(800);
         await lens(field, 2.5);
-        await sleepMs(3000);
+        await sleepMs(2700);
       });
-      await mopUp("ahead-left", ahead.length);
+      await mopUp("ahead-left", aheadIds);
       // Those shut up in the towers would have the looters break off again and again for foes they cannot reach.
       const left = (await census(village)).hostiles;
       await clearTowers();
@@ -714,8 +730,8 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       run.note("after-fight", await people_());
       run.note("units-after-fight", await client.run(UNITS));
       // The hull stands off west while the squad works, its shadow clear of the village.
-      await helmOrder("stand-off", standOff);
-      run.note("clear", await arrive("stand-off", standOff));
+      await lens(townEast);
+      run.note("clear", await arrive("stand-off", await helmOrder("stand-off", standOff)));
       await closeMenus();
       await lens(field);
     }
@@ -733,7 +749,6 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       await lens(field);
       await advance(5);
       await clip("loot", "Select the squad, Loot area, and click the heart's low and high corners", 8, async () => {
-        await tick.freeze(server, true);
         await sleepMs(700);
         // The squad comes back from its group card, whole.
         await recall();
@@ -784,9 +799,9 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       });
       // Whatever the camera did not see through finishes off it, so the count is of the whole order.
       while (looted < 6000 && !(await done())) {
-        if (looted % 1000 < 100) await clearTowers();
-        await advance(100);
-        looted += 100;
+        if (looted % 1000 < 40) await clearTowers();
+        await advance(40);
+        looted += 40;
         if (looted % 200 === 0) trace.push(`${looted} ${await server.run(LOOT_TRACE, { colony: colony_id, resident: squadIds[0], player })}`);
       }
       run.note("loot-trace", trace);
@@ -968,6 +983,11 @@ test("the airship raids a When Dungeons Arise village, every order given from th
         await sleepMs(8600);
       });
     }
+    };
+    await promoClip(run, client, server, "raid", { subject: "The whole raid, from the map to the zeppelin over the looted town, in one unbroken shot",
+      seconds: 1, during: raid });
+    rolling = 0;
+    run.note("facilities-after", await server.run(FACILITIES, { colony: colony_id }));
   } catch (error) {
     pair?.failing(error);
     throw error;

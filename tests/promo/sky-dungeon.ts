@@ -170,36 +170,73 @@ for (var raw : Args.of(ctx).list("at")) {
 return out;` }),
 });
 
-/** Lets the husks stood by sortie-landing's FOES move, each at the nearest of the residents. */
-export const WAKE = defineTask<{ at: string[] }, number>({
+const HUSKS = `
+var foes = new ArrayList<Mob>();
+for (var id : (List<?>) ctx.arg("foes")) {
+  if (ctx.server().overworld().getEntity(UUID.fromString((String) id)) instanceof Mob mob && mob.isAlive()) foes.add(mob);
+}
+`;
+
+/** Keeps the husks stood by sortie-landing's FOES whole through the barrage. */
+export const SHELTER = defineTask<{ foes: string[] }, number>({
+  name: "folkways.promo.sortie-dungeon-shelter", side: "server",
+  source: javaTask({ imports: ["net.minecraft.world.entity.Mob"], body: `${HUSKS}
+foes.forEach(mob -> mob.setInvulnerable(true));
+return foes.size();` }),
+});
+
+/** Lets those husks move, each at the nearest of the residents. */
+export const WAKE = defineTask<{ at: string[]; foes: string[] }, number>({
   name: "folkways.promo.sortie-dungeon-wake", side: "server",
   source: javaTask({ imports: ["net.minecraft.world.entity.LivingEntity", "net.minecraft.world.entity.Mob",
-    "net.minecraft.world.entity.ai.attributes.Attributes"], body: `
-int woken = 0;
-var level = ctx.server().overworld();
+    "net.minecraft.world.entity.ai.attributes.Attributes"], body: `${HUSKS}
 var prey = new ArrayList<LivingEntity>();
 for (var id : (List<?>) ctx.arg("at")) {
-  if (level.getEntity(UUID.fromString((String) id)) instanceof LivingEntity one) prey.add(one);
+  if (ctx.server().overworld().getEntity(UUID.fromString((String) id)) instanceof LivingEntity one) prey.add(one);
 }
-for (var entity : ctx.server().overworld().getAllEntities()) {
-  if (entity instanceof Mob mob && mob.getTags().contains("sortie_foe")) {
-    mob.setNoAi(false);
-    // Slow, so they are met where they stand: a squad on the attack fights only near where it is sent.
-    mob.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(.1);
-    prey.stream().min(Comparator.comparingDouble(mob::distanceToSqr)).ifPresent(mob::setTarget);
-    woken++;
-  }
+for (var mob : foes) {
+  mob.setInvulnerable(false);
+  mob.setNoAi(false);
+  // Slow, so they are met where they stand: a squad on the attack fights only near where it is sent.
+  mob.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(.1);
+  prey.stream().min(Comparator.comparingDouble(mob::distanceToSqr)).ifPresent(mob::setTarget);
 }
-return woken;` }),
+return foes.size();` }),
 });
 
 /** How many of those husks still stand. */
-export const FOES_LEFT = defineTask<void, number>({
+export const FOES_LEFT = defineTask<{ foes: string[] }, number>({
   name: "folkways.promo.sortie-dungeon-foes-left", side: "server",
-  source: javaTask({ body: `
-int left = 0;
-for (var entity : ctx.server().overworld().getAllEntities()) {
-  if (entity.isAlive() && entity.getTags().contains("sortie_foe")) left++;
+  source: javaTask({ imports: ["net.minecraft.world.entity.Mob"], body: `${HUSKS}
+return foes.size();` }),
+});
+
+/** Takes away those that strayed out of the squad's reach. */
+export const DISMISS = defineTask<{ foes: string[] }, number>({
+  name: "folkways.promo.sortie-dungeon-dismiss", side: "server",
+  source: javaTask({ imports: ["net.minecraft.world.entity.Mob"], body: `${HUSKS}
+foes.forEach(Mob::kill);
+return foes.size();` }),
+});
+
+/** Every facility of the colony as its card tells it, and the beef its cooks have in store. */
+export const FACILITIES = defineTask<{ colony: string }, Record<string, unknown>>({
+  name: "folkways.promo.sortie-facilities", side: "server",
+  source: javaTask({ imports: ["io.github.izakyl.folkways.core.colony.api.Colonies",
+    "io.github.izakyl.folkways.core.facility.api.Operations"], body: `
+var colony = Colonies.of(ctx.server(), UUID.fromString(Args.of(ctx).string("colony"))).orElseThrow();
+var list = new ArrayList<String>();
+for (var one : Operations.all(colony)) {
+  var level = one.loaded(ctx.server()).orElse(null);
+  var readings = new TreeMap<String, String>();
+  if (level != null) one.readings(level).forEach((name, reading) ->
+    readings.put(name, reading.read(level).map(Object::toString).orElse("-")));
+  list.add(one.title().getString() + " | " + one.kind() + " | loaded=" + (level != null) + " | "
+    + (level == null ? "" : one.facility().invalidReason(level).map(why -> "invalid: " + why.getString()).orElse("valid"))
+    + " | operators=" + one.operators(colony).size() + " | running=" + one.running() + " recent=" + one.recent() + " | " + readings);
 }
-return left;` }),
+var goods = new TreeMap<String, Integer>();
+colony.inventory().snapshot().stores().values().forEach(store -> store.entries().forEach(held ->
+  goods.merge(held.prototype().getItem().toString(), 1, Integer::sum)));
+return Map.of("facilities", list, "goods", goods);` }),
 });
