@@ -37,6 +37,10 @@ var out = new TreeMap<String, Object>();
 if (signal instanceof io.github.izakyl.folkways.core.facility.api.control.Control control) {
     for (var entry : control.readings().entrySet()) out.put(entry.getKey(), String.valueOf(entry.getValue().read(level).orElse(null)));
 }
+// The order in hand: it lasts until whoever carries it out is done.
+var facility = UUID.nameUUIDFromBytes((building.id() + "/signal/" + cells.get((int) args.integer("index")).asLong())
+    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+out.put("running", io.github.izakyl.folkways.core.facility.api.Operations.find(colony, facility).orElseThrow().running().toString());
 return out;`,
   }),
 });

@@ -167,6 +167,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
     await advance(15);
     run.note("drives", await stageHelm(server, colony_id, ORIGIN, structure));
     run.note("rooms", await stageRooms(server, colony_id, ORIGIN, structure));
+    run.note("fitted", await server.run(FACILITIES, { colony: colony_id }));
     // Every tube carries a crew pod: the raid needs no supplies.
     run.note("stock", await stockRooms(server, colony_id, structure,
       { shot: "createbigcannons:he_shell", count: 13, supply: false }));
@@ -477,7 +478,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       const end = Date.now() + limit;
       while (Date.now() < end) {
         const gunNow = await read("gun_deck", 0, "fire");
-        if (gunNow.busy === "Bool[on=false]") return gunNow;
+        if (gunNow.busy === "Bool[on=false]" && gunNow.running === "[]") return gunNow;
         if (rolling) await sleepMs(120);
         else await advance(5);
       }
@@ -488,8 +489,9 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       await sleepMs(250);
       await click(spot);
       await sleepMs(250);
-      if (!rolling) await advance(5);
-      const aimed = await idle(6000);
+      const aimed = await idle(12000);
+      // The card hears of it within half a second, and its buttons come back.
+      if (!rolling) await advance(12);
       return { text: aimed?.aim ?? "", point: aimed?.aim?.match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [] };
     };
     // Rehearsed before the shot: the gun is laid on each house once, so the barrage calls only those it bears on.
@@ -536,7 +538,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
           if (Math.hypot(point[0] - goal.x, point[2] - goal.z) > 5) { shots.push({ goal, missed: point }); continue; }
           await press("folkways.card.button.fire");
           await sleepMs(150);
-          shots.push({ goal, ammo: (await idle(6000))?.ammo });
+          shots.push({ goal, ammo: (await idle(12000))?.ammo });
         }
         // The last shell comes down, and its smoke thins.
         await sleepMs(3500);
