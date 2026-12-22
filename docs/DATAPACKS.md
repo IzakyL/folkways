@@ -38,46 +38,13 @@ goes on its own *shelf*:
 
 A player's client reads its own `<game>/folkways/` too, but only for building:
 
-- **Patterns, districts and pieces:** the player's own copies are added to what the server
+- **Patterns and pieces:** the player's own copies are added to what the server
   offers. If one has the same id as the server's, the player's copy wins.
 - **Blueprints:** they appear under **Your folder** on the **Blueprints** page and are
   uploaded when placed. Sharing a client file creates a managed copy on the server. The limit is 2 MiB per file.
 - **Resident models and skins come from the server only.** The client keeps what
   the server sent in `<game>/folkways/.cache/resident_models/`. Do not edit that
   cache.
-
-### Building editor
-
-Open **Building editor** on **Blueprints**. **Hierarchy** opens on the left. Use **View** to reopen it or show
-the **Inspector**, **Block counts** or **AI agent**. Drag windows by their title bars. Fly as in Overhead, press
-F to frame the drawing and press ? for shortcuts.
-
-Open **Library** on the top bar. Drag a pattern or blueprint onto the ground or a face of an existing part.
-You can also click a template to place the first part immediately. Subsequent parts follow the pointer until
-you click to place them. Press R to rotate, hold Shift to place more, or press Esc or right-click to cancel.
-Select a part and drag the arrows to move it or the handles on its faces to resize it. The **Edit** menu offers
-**Undo** (Ctrl+Z), **Duplicate** (Ctrl+D) and **Delete** (Del).
-
-Open **File** → **Design script** to see how each placed part and its position appear in Starlark as an
-`instance` call. You can edit your own local scripts directly. Built-in templates and data pack templates are
-read-only. Choose **Create from template** to edit a draft, or start with **File** → **New pattern**.
-Select **Preview** to check your changes.
-
-**Save** on the top bar writes a Starlark file (`.star`) to your local `pattern` or `district` folder. It appears
-under the `local` namespace. In the source and design script windows, use **Save script**. Keep the name to
-update the local file you opened or just saved, or enter a new name to save a copy. To export the finished
-blocks, choose **File** → **Export blueprint**. This creates a new `.nbt` file in the local `blueprint` folder.
-
-Free shaft and RS2 ports use the same routing as airship rooms. In either editor, turn on **Layers** → **Wiring**
-(or press X) to make other blocks translucent and see connections through walls.
-
-A pattern can define `handles(site)` returning a dictionary from count keys to distinct points relative to the
-mark anchor. A district preview fills the view once with a sample area whose edges have size knobs. **Exclude
-cells** is a brush: drag over the ground to exclude or restore cells. The **Seed** lays the district out, can be
-undone, and **New seed** generates a new layout. Lot-based kinds also show streets and parcels, and each role picks its
-building from a weighted table. Click a lot to **Lock** its building or choose **Swap building**. Under **Sample buildings**,
-choose a building for each role or hide the buildings to edit covered cells. These choices apply only to the preview. District copies may set `pattern_namespace` to resolve relative pattern names
-in the original pack. Install the file on the server and reload it for use by live districts.
 
 ### Shelf rules and limits
 
@@ -116,6 +83,7 @@ in the original pack. Install the file on the server and reload it for use by li
 - Server-side district kinds declare a layer (`base` or `right_of_way`), knobs, lot and street parameters,
   role-to-pattern templates, crossing patterns and a layout, which assigns roles with `place(role, per = N)` and
   weighted `fill(weights)`.
+- District copies may set `pattern_namespace` to resolve relative pattern names in the original pack.
 - A right of way whose `pattern` accepts a path is drawn along the centre lines of its painted band, with the band's
   width passed to the knob named by `breadth`. `bridge` and `bridge_knobs` choose the pattern over water or gaps,
   `fixed` passes constant knob values and `requires` lists the mods the kind needs. Linear kinds may set

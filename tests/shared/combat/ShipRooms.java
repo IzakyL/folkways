@@ -22,7 +22,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Rotation;
 
 /**
- * An airship of every combat room, put together as the ship editor joins them and set down in the world at the
+ * An airship of every combat room, joined at their ports and set down in the world at the
  * given corner: a cockpit, four corridors, the power room at the far end, and on the corridors' sides the lookout,
  * medbay, cargo hold, bomb bay, winch, drop pod bay and gun deck, with the magazine hung under the gun deck's hoist.
  * With a colony it is also the colony's finished building, so its labelled stations are facilities of Control.

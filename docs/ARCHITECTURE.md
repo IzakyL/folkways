@@ -144,24 +144,6 @@ live under Vanilla's `folkways/pattern/`. `BuildOrders` and `BuildSite` break a 
 recorded baseline, and a finished construction gets a damage control zone by default. `Buildings` keeps a light record
 of each finished construction for its drawing's `on_built` script, whose changes can be undone and rerun.
 
-The **Building editor** and **Airship editor** share an isolated, full-screen overhead scene with draggable windows
-and switchable overlays. In the building editor, **Hierarchy** links preview shapes to the Starlark calls
-that produced them. `ShapeEdits` can change a literal or append a transform to a scope. When a call produces
-several shapes, editing that call requires selecting **Shared call**. `KnobEdits` writes parameter changes to
-their defaults. The editor explains and refuses ambiguous edits.
-
-The selected pattern and the whole design have separate source windows. **Design script** uses `instance`
-for placed parts. Scripts can join named ports with `attach` and wire selected terminals with `route`.
-The editor replays the script before saving and checks it against the preview. `DesignSource` recovers separate
-parts only when it can reproduce the source exactly, preserving custom scripts as a whole. Players can also
-export a finished blueprint. `DesignPreview` samples districts on flat ground. Only the current request can
-update the preview. District masks and seeds stay in the undo history for the session. Construction and
-district growth still read the level.
-
-When the player asks the AI agent, its `run(script)` reads a snapshot under `client/view` and can leave
-a proposal in `client/scratch/design`. The editor checks the revision before trying the suggestion. World changes
-cannot be confirmed from a design request.
-
 ### Ship rooms
 
 `core/build/ship` assembles a ship out of rooms, directly joined at their ports. A ship style (`folkways/ship/`)
@@ -190,19 +172,6 @@ record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // join
 - **Construction and editing**: a compiled blueprint can build a new Sable ship (`Hull.New`). A server-side edit
   compares the old and new compilations in the same frame, filing a drawing of changed cells (including air for
   removal). The record is updated when work completes.
-- **Editing logic**: `ShipEdits` applies one editor step to an assembly and either returns the new assembly or a
-  refusal with the cells to mark. Adding a room also joins any other ports that now meet. Resizing a room shifts the
-  rooms on the far side of each of its moved ports; a step that would make rooms collide, take away a joined port or
-  pull one room two ways is refused. Nets keep their routed cells while their ends stay put, move with them when they
-  all shift together, and are otherwise rerouted.
-- **Editor**: `core/build/ship/client` is a client-only editor. `ShipScene` draws the compiled ship in a dummy world
-  with ports, blocked areas, wiring and the centre of mass as switchable layers, handles on the picked room and a ghost of the room
-  in hand. The camera follows the `Overhead` controls. `ShipEditor` keeps the room hierarchy, source and checks
-  in draggable windows. Starlark uses `room` for individual rooms, `attach` for joins at named
-  ports and `route` for the assembled ship and its wiring. The client runs the same `ShipAssemblies` logic on the
-  synced patterns and ship styles. `ShipEditorPackets` saves the result to the
-  player's blueprint shelf, or, for a built ship, hands it to `ShipConstruction.edit`. When Sable is installed,
-  `SableBalance` sums Sable's own block masses for the mass and centre of mass shown among the checks.
 - **Terminals and stations**. On completion, each `terminal`-labelled receiver and each room station links to the
   nearest `helm`-labelled Anonymous Typewriter aboard the ship. The typewriter keeps existing links and stores
   both sets of positions as relative offsets. `HubPosts` lets the seated resident operate linked stations

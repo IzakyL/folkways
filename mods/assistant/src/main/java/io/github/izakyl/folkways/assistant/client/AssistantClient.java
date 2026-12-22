@@ -1,7 +1,6 @@
 package io.github.izakyl.folkways.assistant.client;
 
 import io.github.izakyl.folkways.assistant.AssistantMod;
-import io.github.izakyl.folkways.core.build.draft.client.DesignAssistant;
 import io.github.izakyl.folkways.core.front.api.ui.DeskLaunchers;
 import io.github.izakyl.folkways.assistant.net.ToolNetwork;
 import net.minecraft.client.KeyMapping;
@@ -44,7 +43,6 @@ public final class AssistantClient {
             ToolNetwork.marks(CalibrationMarks::receive);
             DeskLaunchers.register(new DeskLaunchers.Launcher(LAUNCHER, ICON, "folkways.assistant.title",
                     AssistantPanel::open));
-            DesignAssistant.Panel.install(() -> AssistantSession.current());
             AskOffer.register();
         });
     }

@@ -15,12 +15,6 @@ public final class DistrictKinds {
     public static final Shelves.Shelf SHELF = new Shelves.Shelf("district");
     private static volatile Map<ResourceLocation, DistrictKind> kinds = Map.of();
 
-    private static volatile Map<ResourceLocation, String> sources = Map.of();
-
-    public static Map<ResourceLocation, String> sources() {
-        return sources;
-    }
-
     private DistrictKinds() {
     }
 
@@ -63,7 +57,6 @@ public final class DistrictKinds {
                 stock.rejected(id + ": " + failure.getMessage());
             }
         });
-        DistrictKinds.sources = Map.copyOf(sources);
         kinds = Map.copyOf(loaded);
         SHELF.report(stock.build());
     }

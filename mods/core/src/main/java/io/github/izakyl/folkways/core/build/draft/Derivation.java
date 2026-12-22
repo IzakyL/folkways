@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -42,9 +41,6 @@ final class Derivation {
     private final Area area;
     private final List<String> phases;
     private final List<PriorityQueue<Queued>> queues = new ArrayList<>();
-    private final List<ShapeTrace> shapes = new ArrayList<>();
-    private final Set<BlockPos> composed = new HashSet<>();
-    private final List<DesignPreview.Part> placed = new ArrayList<>();
     private final List<Committed> parts = new ArrayList<>();
     private final List<Joint> joints = new ArrayList<>();
     private final List<List<Marked>> marked = new ArrayList<>();
@@ -56,7 +52,6 @@ final class Derivation {
     private final Map<String, Double> reports = new LinkedHashMap<>();
     private final Set<ResourceLocation> missing = new TreeSet<>();
 
-    private ShipVocabulary.Result ship;
     private int painted;
     private int queued;
 
@@ -132,14 +127,6 @@ final class Derivation {
         return mixed ^ (mixed >>> 32);
     }
 
-    List<DesignPreview.Part> placed() {
-        return placed;
-    }
-
-    List<ShapeTrace> shapes() {
-        return shapes;
-    }
-
     List<Joint> joints() {
         return List.copyOf(joints);
     }
@@ -200,11 +187,6 @@ final class Derivation {
         thread.setThreadLocal(Derivation.class, this);
         phase = 0;
         Object answered = Starlark.call(thread, draw, List.of(site), Map.of());
-        ship = thread.getThreadLocal(ShipVocabulary.Result.class);
-        if (ship != null && answered != ship.shape()
-                && !(answered instanceof Sequence<?> list && list.size() == 1 && list.get(0) == ship.shape())) {
-            ship = null;
-        }
         collect(null, answered);
         for (phase = 0; phase < phases.size(); phase++) {
             PriorityQueue<Queued> queue = queues.get(phase);
@@ -230,10 +212,6 @@ final class Derivation {
             drawn.add(committed.part());
         }
         return drawn;
-    }
-
-    ShipVocabulary.Result ship() {
-        return ship;
     }
 
     int phaseOf(Rule rule) throws EvalException {
@@ -266,24 +244,8 @@ final class Derivation {
             joints.add(joined.joint());
             return;
         }
-        if (made instanceof Composed shape) {
-            shape.claim(composed);
-            if (commission.world() == DesignPreview.FLOOR && !shape.role().equals("route")) {
-                placed.add(shape.part());
-            }
-            joints.addAll(shape.joints());
-            for (Vocabulary.Made part : shape.parts()) {
-                collect(owner, part);
-            }
-            return;
-        }
         if (made instanceof Vocabulary.Made one) {
-            String path = childPath(owner, one.part().role());
-            parts.add(new Committed(one.part().at(path), owner, phase));
-            if (commission.world() == DesignPreview.FLOOR) {
-                shapes.add(new ShapeTrace(path, owner == null ? "" : owner.path(), one.part().role(),
-                    one.scope(), one.location(), one.scopeSlot()));
-            }
+            parts.add(new Committed(one.part().at(childPath(owner, one.part().role())), owner, phase));
             return;
         }
         if (made instanceof Rule.Node node) {
@@ -292,10 +254,6 @@ final class Derivation {
                     phases.get(node.phase()));
             }
             Rule.Node placed = node.placed(owner, childPath(owner, node.segment()));
-            if (commission.world() == DesignPreview.FLOOR) {
-                shapes.add(new ShapeTrace(placed.path(), owner == null ? "" : owner.path(), placed.rule().name(),
-                    Optional.of(placed.scope()), placed.location(), 0));
-            }
             queues.get(placed.phase()).add(new Queued(placed, queued++));
             if (!placed.labels().isEmpty()) {
                 marked.get(placed.phase()).add(new Marked(placed.scope(), placed.labels(), placed));

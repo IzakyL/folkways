@@ -39,13 +39,6 @@ public final class ShipStyles {
         return () -> styles = before;
     }
 
-    /** The styles the server offers; a client sharing its JVM already holds them. */
-    public static void acceptFromServer(Map<ResourceLocation, ShipStyle> offered) {
-        if (net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer() == null) {
-            styles = Map.copyOf(offered);
-        }
-    }
-
     public static void reload(ResourceManager resources) {
         Map<ResourceLocation, ShipStyle> loaded = new LinkedHashMap<>();
         var stock = Shelves.Stock.builder();

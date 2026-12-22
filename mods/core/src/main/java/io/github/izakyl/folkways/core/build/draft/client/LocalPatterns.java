@@ -55,44 +55,31 @@ public final class LocalPatterns {
         return mine != null && !Objects.equals(mine, Patterns.sources().get(pattern.id()));
     }
 
-    public static Map<ResourceLocation, String> sources() {
-        Map<ResourceLocation, String> result = new LinkedHashMap<>(Patterns.sources());
-        result.putAll(own);
-        return Map.copyOf(result);
-    }
-
     public static List<Pattern> available() {
-        return available(new LinkedHashMap<>());
-    }
-
-    static List<Pattern> available(Map<ResourceLocation, Path> files) {
         Map<ResourceLocation, Pattern> byId = new LinkedHashMap<>();
         for (Pattern offered : Patterns.all()) {
             byId.put(offered.id(), offered);
         }
-        for (Pattern mine : scan(files)) {
+        for (Pattern mine : scan()) {
             byId.put(mine.id(), mine);
         }
         return List.copyOf(byId.values());
     }
 
-    private static List<Pattern> scan(Map<ResourceLocation, Path> files) {
+    private static List<Pattern> scan() {
         Map<ResourceLocation, CompoundTag> pieces = new LinkedHashMap<>();
         walk(Templates.SHELF, STRUCTURE, "", (id, file) -> readStructure(file).ifPresent(tag -> pieces.put(id, tag)));
         Templates.adoptOwn(pieces).forEach((id, why) -> LOGGER.error("{}: {}", id, why));
 
         Map<ResourceLocation, String> sources = new LinkedHashMap<>();
-        walk(Patterns.SHELF, PATTERN, "", (id, file) -> readText(file).ifPresent(source -> {
-            sources.put(id, source);
-            files.put(id, file);
-        }));
+        walk(Patterns.SHELF, PATTERN, "", (id, file) -> readText(file).ifPresent(source -> sources.put(id, source)));
         own = Map.copyOf(sources);
 
         Map<ResourceLocation, String> offered = Patterns.sources();
         List<Pattern> found = new ArrayList<>();
         sources.forEach((id, source) -> Pattern.parse(id, source,
                 wanted -> Optional.ofNullable(sources.getOrDefault(wanted, offered.get(wanted))))
-            .ifPresentOrElse(found::add, () -> files.remove(id)));
+            .ifPresent(found::add));
         return found;
     }
 

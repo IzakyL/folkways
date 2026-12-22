@@ -68,7 +68,6 @@ public final class Window implements Pane {
     private boolean staggerBeside;
     private IGuiTexture dressedPlate;
     private boolean overlapping;
-    private boolean anchored;
 
     private Window(String id, Component title, WindowGeometry.Box byDefault,
             float minWidth, float minHeight) {
@@ -396,7 +395,7 @@ public final class Window implements Pane {
         open = true;
         if (LDLib2.isRemote()) {
             WindowGeometry.Box remembered = WindowGeometry.of(id, byDefault);
-            centring = !anchored && remembered == byDefault;
+            centring = remembered == byDefault;
             automaticPosition = centring;
             apply(remembered);
         }
@@ -468,12 +467,6 @@ public final class Window implements Pane {
     @Override
     public void onClose(Runnable closed) {
         onClose = closed;
-    }
-
-    /** Opens where it was made to stand until the player moves it, rather than in the middle of the desk. */
-    public Window anchored() {
-        anchored = true;
-        return this;
     }
 
     public Window setOnClose(Runnable closed) {

@@ -3,11 +3,8 @@ package io.github.izakyl.folkways.core.build;
 import dev.eriksonn.aeronautics.content.blocks.hot_air.balloon.ServerBalloon;
 import dev.eriksonn.aeronautics.content.blocks.hot_air.hot_air_burner.HotAirBurnerBlockEntity;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
-import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.build.draft.Chosen;
 import io.github.izakyl.folkways.core.build.draft.Patterns;
-import io.github.izakyl.folkways.core.build.draft.Templates;
-import io.github.izakyl.folkways.core.build.ship.AssemblyDrawing;
 import io.github.izakyl.folkways.core.build.ship.ShipAssemblies;
 import io.github.izakyl.folkways.core.build.ship.ShipAssembly;
 import io.github.izakyl.folkways.core.build.ship.ShipEdits;
@@ -15,7 +12,6 @@ import io.github.izakyl.folkways.core.build.ship.ShipStyles;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.facility.api.linkage.Linkage;
-import io.github.izakyl.folkways.core.library.Shelves;
 import io.github.izakyl.folkways.core.shell.create.control.HelmFixture;
 import io.github.izakyl.folkways.core.shell.create.control.Typewriter;
 import io.github.izakyl.folkways.core.testing.AsyncWait;
@@ -23,11 +19,10 @@ import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.world.api.Realm;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
-import java.io.IOException;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -63,6 +58,13 @@ public final class ShipModuleGameTests {
         return new ShipAssembly.Room(UUID.randomUUID(), id, Chosen.defaults(schema).save(), BlockPos.ZERO, Rotation.NONE);
     }
 
+    private static ShipAssembly.Room room(String pattern, Map<String, Integer> counts) {
+        var room = room(pattern);
+        var knobs = room.knobs();
+        counts.forEach(knobs::putInt);
+        return new ShipAssembly.Room(room.id(), room.pattern(), knobs, room.origin(), room.rotation());
+    }
+
     static ShipAssembly attach(ShipAssemblies logic, ShipAssembly assembly, ShipAssembly.Room existing,
             String port, ShipAssembly.Room room, String newPort) {
         var snap = logic.snap(assembly, new ShipAssembly.End(existing.id(), port), room, newPort).stream()
@@ -84,7 +86,12 @@ public final class ShipModuleGameTests {
 
     private static ShipAssembly dock(ShipAssemblies logic, ShipAssembly assembly, ShipAssembly.Room existing,
             String port, String pattern, String newPort) {
-        var snap = logic.snap(assembly, new ShipAssembly.End(existing.id(), port), room(pattern), newPort).stream()
+        return dock(logic, assembly, existing, port, room(pattern), newPort);
+    }
+
+    private static ShipAssembly dock(ShipAssemblies logic, ShipAssembly assembly, ShipAssembly.Room existing,
+            String port, ShipAssembly.Room room, String newPort) {
+        var snap = logic.snap(assembly, new ShipAssembly.End(existing.id(), port), room, newPort).stream()
             .filter(ShipAssemblies.Snap::fits).findFirst().orElseThrow();
         return ShipEdits.add(logic, assembly, snap);
     }
@@ -97,29 +104,21 @@ public final class ShipModuleGameTests {
         assembly = dock(logic, assembly, keel, "bridge", "cockpit", "door");
         var cockpit = assembly.rooms().getLast();
         helper.assertTrue(assembly.nets().isEmpty(), "free keel outlets stay clear for docking");
-        assembly = dock(logic, assembly, keel, "mast", "envelope", "mast");
+        assembly = dock(logic, assembly, keel, "mast", room("envelope", Map.of("length", 56, "radius", 10)), "mast");
         var envelope = assembly.rooms().getLast();
         assembly = dock(logic, assembly, envelope, "tail", "tail", "root");
-
-        var knobs = envelope.knobs();
-        knobs.putInt("length", 56);
-        knobs.putInt("radius", 10);
-        var edit = ShipEdits.retune(logic, assembly, envelope.id(), knobs);
-        helper.assertTrue(edit instanceof ShipEdits.Done, "the longer envelope fits");
-        var longer = ((ShipEdits.Done) edit).assembly();
-        var tail = longer.rooms().getLast();
+        var tail = assembly.rooms().getLast();
         var root = logic.geometry(tail).ports().get("root");
-        helper.assertValueEqual(root.at(), envelope.origin().offset(0, 11, 28), "tail follows the new axis and stern");
+        helper.assertValueEqual(root.at(), envelope.origin().offset(0, 11, 28), "tail sits on the envelope's axis and stern");
 
         var roof = new ShipAssembly.End(cockpit.id(), "roof_mount");
-        var snaps = logic.snap(longer, roof, room("lift"), "mount");
+        var snaps = logic.snap(assembly, roof, room("lift"), "mount");
         helper.assertTrue(!snaps.isEmpty() && snaps.stream().noneMatch(ShipAssemblies.Snap::fits),
             "the envelope occupies the space above the cockpit");
         helper.succeed();
     }
 
-    private static ShipAssembly rigidAirship(ShipAssemblies logic) {
-        var keel = room("keel");
+    private static ShipAssembly rigidAirship(ShipAssemblies logic, ShipAssembly.Room keel) {
         var assembly = new ShipAssembly(List.of(keel), List.of());
         assembly = dock(logic, assembly, keel, "bridge", "cockpit", "door");
         assembly = dock(logic, assembly, keel, "mast", "envelope", "mast");
@@ -132,24 +131,17 @@ public final class ShipModuleGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void rigidAirshipCarriesBothDrivesWhenTheOutriggersWiden(GameTestHelper helper) {
+    public static void rigidAirshipDrivesBothPropellersOnWideOutriggers(GameTestHelper helper) {
         var logic = new ShipAssemblies();
-        var assembly = rigidAirship(logic);
-        var keel = assembly.rooms().getFirst();
-        helper.assertTrue(ShipEditorPackets.refusal(assembly).isEmpty(), "rigid airship accepted");
-
-        var knobs = keel.knobs();
-        knobs.putInt("span", 10);
-        var edit = ShipEdits.retune(logic, assembly, keel.id(), knobs);
-        helper.assertTrue(edit instanceof ShipEdits.Done, "widening the outriggers failed");
-        var wider = ((ShipEdits.Done) edit).assembly();
-        var check = logic.check(wider, ShipStyles.of(keel.pattern()).orElseThrow(), mod -> true);
+        var keel = room("keel", Map.of("span", 10));
+        var assembly = rigidAirship(logic, keel);
+        var check = logic.check(assembly, ShipStyles.of(keel.pattern()).orElseThrow(), mod -> true);
         helper.assertTrue(check.problems().isEmpty(), "ship assembly rejected: " + check.problems());
         helper.assertTrue(check.hints().isEmpty(), "drive trouble: " + check.hints());
         helper.assertTrue(check.free().stream().noneMatch(end -> end.port().equals("drive")),
             "both nacelles join the keel shafts automatically");
 
-        var marks = logic.compile(wider, "Airship", 0).marks().cells();
+        var marks = logic.compile(assembly, "Airship", 0).marks().cells();
         var bearings = marks.getOrDefault("label:propeller", List.of());
         helper.assertValueEqual(bearings.size(), 2, "propeller bearings");
         helper.assertValueEqual(Math.abs(bearings.getFirst().getX() - bearings.getLast().getX()), 20,
@@ -167,7 +159,7 @@ public final class ShipModuleGameTests {
         Colony colony = Colonies.mint(level.getServer());
         var presence = colony.service(BuildContent.ID, BuildPresence.class).orElseThrow();
         var logic = new ShipAssemblies();
-        var blueprint = logic.compile(rigidAirship(logic), "Zeppelin", level.getGameTime()).blueprint();
+        var blueprint = logic.compile(rigidAirship(logic, room("keel")), "Zeppelin", level.getGameTime()).blueprint();
         BlockPos corner = new BlockPos(480, 100, 320);
         forceAround(helper, corner);
         forceAround(helper, corner.south(32));
@@ -253,44 +245,7 @@ public final class ShipModuleGameTests {
         var check = logic.check(assembly, ShipStyles.of(cockpit.pattern()).orElseThrow(), mod -> true);
         helper.assertTrue(check.free().isEmpty(), "mounts and shafts join together");
         helper.assertTrue(check.hints().isEmpty(), "shaft spins agree");
-        helper.assertTrue(ShipEditorPackets.refusal(assembly).isEmpty(), "airship accepted");
-        helper.succeed();
-    }
-
-    @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void theEditorSavesAnAssemblyAsTheOwnersBlueprint(GameTestHelper helper) throws IOException {
-        var logic = new ShipAssemblies();
-        var cockpit = room("cockpit");
-        var assembly = attach(logic, new ShipAssembly(List.of(cockpit), List.of()), cockpit, "door",
-            room("corridor"), "back");
-        helper.assertTrue(ShipEditorPackets.refusal(assembly).isEmpty(), "assembly accepted");
-        helper.assertValueEqual(ShipEditorPackets.refusal(new ShipAssembly(List.of(), List.of())),
-            Optional.of("empty"), "empty assembly refused");
-
-        var server = helper.getLevel().getServer();
-        UUID owner = UUID.randomUUID();
-        String name = "gametest_ship_editor_" + UUID.randomUUID();
-        ResourceLocation id = ResourceLocation.fromNamespaceAndPath(Shelves.NAMESPACE, Templates.BLUEPRINT + name);
-        try {
-            ShipEditorPackets.saveBlueprint(server, owner, name, assembly, false);
-            var file = Templates.blueprint(id).orElseThrow();
-            helper.assertValueEqual(BlueprintShelf.owner(file), Optional.of(owner), "blueprint owner");
-            var drawing = AssemblyDrawing.load(Reader.of(file.getCompound(AssemblyDrawing.TAG)));
-            helper.assertValueEqual(drawing.assembly(), assembly, "blueprint retains assembly");
-
-            try {
-                ShipEditorPackets.saveBlueprint(server, owner, name, assembly, false);
-                helper.fail("expected refusal: name_taken");
-            } catch (BlueprintShelf.Refusal refusal) {
-                helper.assertValueEqual(refusal.key, "folkways.blueprints.name_taken", "duplicate name refused");
-            }
-            ShipEditorPackets.saveBlueprint(server, owner, name, assembly, true);
-        } finally {
-            if (Files.exists(BlueprintShelf.file(name, ".nbt"))) {
-                BlueprintShelf.delete(name, true);
-            }
-            Templates.reload(helper.getLevel().getServer().getResourceManager());
-        }
+        helper.assertTrue(check.problems().isEmpty(), check.problems().toString());
         helper.succeed();
     }
 
