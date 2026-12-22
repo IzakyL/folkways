@@ -12,6 +12,7 @@ import io.github.izakyl.folkways.core.work.api.Ending;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.work.api.Need;
 import io.github.izakyl.folkways.core.work.api.Worker;
+import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.core.work.api.ReservationPool;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -42,27 +43,27 @@ final class PostRuns {
     }
 
     boolean start(ServerLevel level, FacilityDefinition facility, UUID id, ResourceLocation owner, Grown graph,
-            boolean resumed, BiConsumer<UUID, Ending> ended) {
-        return start(level, facility, id, owner, graph, null, resumed, false, false, ended);
+            boolean resumed, FacilityRides ride, BiConsumer<UUID, Ending> ended) {
+        return start(level, facility, id, owner, graph, null, resumed, ride, false, ended);
     }
 
-    boolean start(ServerLevel level, FacilityDefinition facility, ScriptBatch batch, boolean resumed, boolean ride,
+    boolean start(ServerLevel level, FacilityDefinition facility, ScriptBatch batch, boolean resumed, FacilityRides ride,
             BiConsumer<UUID, Ending> ended) {
         return batch.holds().isEmpty() && start(level, facility, batch.id(), DefinedFacilities.ID, batch.graph(),
             batch.reservations(), resumed, ride, false, ended);
     }
 
     boolean startStaffedCollection(ServerLevel level, FacilityDefinition facility, ScriptBatch batch,
-            boolean resumed, boolean ride, BiConsumer<UUID, Ending> ended) {
+            boolean resumed, FacilityRides ride, BiConsumer<UUID, Ending> ended) {
         return batch.holds().isEmpty() && start(level, facility, batch.id(), DefinedFacilities.ID, batch.graph(),
             batch.reservations(), resumed, ride, true, ended);
     }
 
     private boolean start(ServerLevel level, FacilityDefinition facility, UUID id, ResourceLocation owner, Grown graph,
-            ReservationPool reservations, boolean resumed, boolean ride, boolean staffedCollection,
+            ReservationPool reservations, boolean resumed, FacilityRides ride, boolean staffedCollection,
             BiConsumer<UUID, Ending> ended) {
         List<Post> resolved = posts.resolve(level, facility);
-        boolean direct = ride;
+        boolean direct = ride != null;
         Map<UUID, Action> collections = new HashMap<>();
         for (Node node : graph.nodes()) {
             if (node instanceof WriteSequence.Sequence sequence) {
@@ -147,7 +148,7 @@ final class PostRuns {
         private final Grown graph;
         private final ReservationPool reservations;
         private final boolean resumed;
-        private final boolean ride;
+        private final FacilityRides ride;
         private final BiConsumer<UUID, Ending> ended;
         private final Set<UUID> done = new HashSet<>();
         private final Set<UUID> planned = new HashSet<>();
@@ -158,7 +159,7 @@ final class PostRuns {
         private final Map<UUID, Long> settling = new HashMap<>();
 
         Execution(ServerLevel level, FacilityDefinition facility, UUID id, ResourceLocation owner, Grown graph,
-                ReservationPool reservations, boolean resumed, boolean ride, BiConsumer<UUID, Ending> ended) {
+                ReservationPool reservations, boolean resumed, FacilityRides ride, BiConsumer<UUID, Ending> ended) {
             this.level = level;
             this.facility = facility;
             this.id = id;
@@ -190,13 +191,18 @@ final class PostRuns {
                     }
                     continue;
                 }
-                if (ride && (node instanceof ScriptAwait || node instanceof SignalWrite write && write.remote())) {
-                    if (!unattended(node)) {
+                if (ride != null && node instanceof ScriptAwait await) {
+                    if (!awaitReading(await)) {
                         return;
                     }
                     continue;
                 }
-                Action action = writing.computeIfAbsent(node.id(), ignored -> choose(level, resolved, facility, node, resumed));
+                // The only available resident may already be aboard, busy travelling to another job.
+                Optional<Worker> rider = ride != null && node instanceof SignalWrite write
+                    ? ride.operator(colony, level, write.step().ref()) : Optional.empty();
+                Action action = writing.computeIfAbsent(node.id(), ignored ->
+                    rider.isPresent() ? new Action(null, (SignalWrite) node)
+                        : choose(level, resolved, facility, node, resumed));
                 if (action == null) {
                     planned.add(node.id());
                     submit(node, this::childEnded);
@@ -241,7 +247,7 @@ final class PostRuns {
                         }
                     }
                 }
-                if (action.tick(level, resolved, reservations)) {
+                if (action.tick(level, resolved, reservations, rider)) {
                     continue;
                 }
                 action.closeControls(level);
@@ -266,13 +272,12 @@ final class PostRuns {
             }
         }
 
-        // A rider can be the only resident. Remote writes and reading checks need no other worker.
-        private boolean unattended(Node node) {
+        private boolean awaitReading(ScriptAwait node) {
             long now = level.getGameTime();
             if (retrying.getOrDefault(node.id(), now) > now) {
                 return true;
             }
-            Outcome result = node instanceof SignalWrite write ? write.writeRemote(level) : node.commit(level, null);
+            Outcome result = node.commit(level, null);
             if (result instanceof Outcome.Failed failure) {
                 if (node.failing(level, failure.why()) instanceof Recourse.Wait wait) {
                     retrying.put(node.id(), now + wait.ticks());
@@ -357,7 +362,11 @@ final class PostRuns {
             sequence = false;
             transfer = null;
             pulse = write.simple() ? null : write;
-            clock = new WriteSequence.Clock(List.of(write.step()), write.untilRead());
+            var step = write.step();
+            if (key == null && write.spec().workload() instanceof Workload.Once once) {
+                step = new WriteSequence.Write(step.ref(), step.value(), once.baseTicks());
+            }
+            clock = new WriteSequence.Clock(List.of(step), write.untilRead());
         }
 
         Action(PostKey key, PostTransfer transfer) {
@@ -385,9 +394,12 @@ final class PostRuns {
             }
         }
 
-        boolean tick(ServerLevel level, List<Post> resolved, ReservationPool reservations) {
-            var post = post(level, resolved);
-            var occupant = post.flatMap(place -> posts.occupant(level, place));
+        boolean tick(ServerLevel level, List<Post> resolved, ReservationPool reservations, Optional<Worker> rider) {
+            var post = key == null ? Optional.<Post>empty() : post(level, resolved);
+            var occupant = key == null ? rider : post.flatMap(place -> posts.occupant(level, place));
+            if (key == null && !started) {
+                recipient = rider.orElseThrow();
+            }
             post.ifPresent(place -> retain(level, place));
             if (recipient != null && occupant.filter(worker -> worker.body() == recipient.body()).isEmpty()) {
                 failure = FacilityRefusal.POST_UNAVAILABLE;

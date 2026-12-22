@@ -4,9 +4,19 @@ import io.github.izakyl.folkways.core.facility.api.control.Control;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
 import io.github.izakyl.folkways.core.facility.api.control.ResourceKind;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
+import io.github.izakyl.folkways.core.item.api.Goods;
+import io.github.izakyl.folkways.core.item.api.ItemSpec;
+import io.github.izakyl.folkways.core.plan.api.Grown;
 import io.github.izakyl.folkways.core.plan.api.Refinement;
+import io.github.izakyl.folkways.core.work.api.LaborRefusal;
+import io.github.izakyl.folkways.core.work.api.Need;
+import io.github.izakyl.folkways.core.work.api.Node;
+import io.github.izakyl.folkways.core.work.api.NodeSpec;
 import io.github.izakyl.folkways.core.work.api.Outcome;
 import io.github.izakyl.folkways.core.work.api.Worker;
+import io.github.izakyl.folkways.core.work.api.Workload;
+import io.github.izakyl.folkways.core.world.api.Stances;
+import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +33,17 @@ import net.minecraft.world.item.ItemStack;
  * Accepts a single control name or a sequence of control names in preference order.
  */
 public final class Deposit implements Routine {
+
+    @FunctionalInterface
+    public interface Pickup {
+        Node create(UUID drop, WorldPos at, ItemSpec goods, long count, Stances stances);
+    }
+
+    private final Pickup pickup;
+
+    public Deposit(Pickup pickup) {
+        this.pickup = pickup;
+    }
 
     @Override
     public com.google.gson.JsonObject argumentSchema() {
@@ -75,12 +96,45 @@ public final class Deposit implements Routine {
         }
     }
 
-    @Override
-    public Optional<Outcome> direct(ServerLevel level, FacilityDefinition facility, Call call) {
-        return direct(level, facility, call, null);
+    // The chosen entity and its reachable footings are resolved on the server at submission.
+    Grown carry(ServerLevel level, Call call) {
+        if (!(target(call).map(level::getEntity).orElse(null) instanceof ItemEntity item)
+                || !item.isAlive() || item.getItem().isEmpty()) {
+            throw new IllegalArgumentException(LaborRefusal.GOODS_GONE.translationKey());
+        }
+        var at = WorldSpaces.at(item);
+        var stances = Control.reach(level, at).orElseThrow(() ->
+            new IllegalArgumentException(FacilityRefusal.REFUSED.translationKey()));
+        ItemStack stack = item.getItem();
+        for (String name : destinations(call.arguments())) {
+            var part = call.rig().flatMap(rig -> rig.part(name)).orElse(null);
+            if (part == null || WorldSpaces.world(level, part.ref().at())
+                    .filter(point -> item.position().distanceToSqr(point) <= 9).isEmpty()) {
+                continue;
+            }
+            var port = PostTransfer.port(level, part.ref()).orElse(null);
+            if (port == null || !port.direct()) {
+                continue;
+            }
+            var goods = Goods.specOf(stack);
+            var collect = pickup.create(item.getUUID(), at, goods, stack.getCount(), stances);
+            var spec = NodeSpec.of(call.id(), call.owner(), part.site(), part.stances(), Workload.Once.of(0)).done();
+            var deposit = new Unload(spec, PostTransfer.deposit(part.ref(), new Need(goods, stack.getCount())));
+            return Grown.then(collect, deposit).byOneWorker();
+        }
+        throw new IllegalArgumentException(FacilityRefusal.GONE.translationKey());
     }
 
-    Optional<Outcome> direct(ServerLevel level, FacilityDefinition facility, Call call, Posts posts) {
+    // Use the pack populated by this pickup. A planner need could source an unrelated stack instead.
+    private record Unload(NodeSpec spec, PostTransfer transfer) implements Node {
+        @Override
+        public Outcome commit(ServerLevel level, Worker worker) {
+            var failure = transfer.move(level, worker, null, List.of());
+            return failure == null ? Outcome.done() : Outcome.failed(failure);
+        }
+    }
+
+    Optional<Outcome> atPost(ServerLevel level, FacilityDefinition facility, Call call, Posts posts) {
         if (target(call).map(level::getEntity).orElse(null) instanceof ItemEntity item
                 && item.isAlive() && !item.getItem().isEmpty()) {
             var controls = facility.resolve(level);
@@ -90,9 +144,9 @@ public final class Deposit implements Routine {
                         .filter(at -> item.position().distanceToSqr(at) <= 9).isEmpty()) {
                     continue;
                 }
-                Worker worker = posts == null ? null : posts.coveringPost(level, facility, control.ref())
+                Worker worker = posts.coveringPost(level, facility, control.ref())
                     .flatMap(post -> posts.occupant(level, post)).orElse(null);
-                if (worker == null && !isRemoteItemPort(control)) {
+                if (worker == null) {
                     continue;
                 }
                 ItemStack inserted = PostTransfer.port(level, control.ref())
@@ -106,14 +160,11 @@ public final class Deposit implements Routine {
                 }
             }
         }
-        return Optional.of(Outcome.failed(FacilityRefusal.INVALID));
+        return Optional.empty();
     }
 
     private static ItemStack insert(ServerLevel level, Port<ItemStack> port, Worker worker, ItemEntity item) {
         ItemStack offered = item.getItem().copy();
-        if (worker == null) {
-            return port.deposit(level, null, offered, false);
-        }
         if (!port.admits(worker.body())) {
             return ItemStack.EMPTY;
         }
@@ -132,12 +183,8 @@ public final class Deposit implements Routine {
         }
     }
 
-    private static boolean isItemPort(Control control) {
+    static boolean isItemPort(Control control) {
         return control instanceof Port<?> port && ResourceKind.ITEM.equals(port.resource());
-    }
-
-    static boolean isRemoteItemPort(Control control) {
-        return isItemPort(control) && control.cost() instanceof Control.Cost.Remote;
     }
 
     private static List<String> destinations(Map<String, Value> arguments) {

@@ -78,7 +78,6 @@ final class SignalWrite implements Node {
         }
         return switch (part.cost()) {
             case Control.Cost.Instant ignored -> Workload.Once.of(0);
-            case Control.Cost.Remote ignored -> Workload.Once.of(0);
             case Control.Cost.Ticks(int ticks) -> Workload.Once.of(ticks);
             // A crank is turned until what it drives shows the target.
             case Control.Cost.UntilRead ignored -> (Workload.Continuous) (level, who) ->
@@ -150,21 +149,6 @@ final class SignalWrite implements Node {
 
     boolean simple() {
         return !presses;
-    }
-
-    boolean remote() {
-        return simple() && part.cost() instanceof Control.Cost.Remote;
-    }
-
-    Outcome writeRemote(ServerLevel level) {
-        var live = signal(level).orElse(null);
-        if (live == null || !(live.cost() instanceof Control.Cost.Remote)) {
-            return Outcome.failed(FacilityRefusal.GONE);
-        }
-        if (Lease.held(live).isPresent()) {
-            return Outcome.failed(FacilityRefusal.BUSY);
-        }
-        return write(level, live, null);
     }
 
     boolean untilRead() {

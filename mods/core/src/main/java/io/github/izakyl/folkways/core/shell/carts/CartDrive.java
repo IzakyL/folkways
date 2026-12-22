@@ -62,8 +62,8 @@ record CartDrive(AbstractDrawnEntity cart) implements Signal {
     }
 
     @Override
-    public Cost cost() {
-        return Cost.REMOTE;
+    public Optional<Mob> puller() {
+        return cart.getPulling() instanceof Mob puller ? Optional.of(puller) : Optional.empty();
     }
 
     @Override
@@ -73,12 +73,12 @@ record CartDrive(AbstractDrawnEntity cart) implements Signal {
 
     @Override
     public Write write(ServerLevel level, Mob writer, Value value) {
-        if (writer != null && !enter(writer)) {
+        if (writer == null || !enter(writer)) {
             return Write.REFUSED;
         }
         var cell = Value.blockPosition(value).orElse(null);
         if (!valid(level) || cell == null || !level.isInWorldBounds(cell) || !level.hasChunkAt(cell)
-                || !(cart.getPulling() instanceof Mob puller)
+                || !(cart.getPulling() instanceof Mob puller) || !puller.isAlive()
                 || puller.getControllingPassenger() instanceof Player || cart.getControllingPassenger() instanceof Player) {
             return Write.REFUSED;
         }

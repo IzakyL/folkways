@@ -106,18 +106,23 @@ public final class Routines {
             java.util.function.BiConsumer<UUID, Ending> ended) {
         Objects.requireNonNull(ended, "ended");
         Run run = run(level, facility, name, arguments, owner);
-        return submitTracked(colony, level, facility, run, ended);
+        return submitTracked(colony, level, facility, run, null, ended);
     }
 
-    static UUID submitTracked(Colony colony, ServerLevel level, Facility facility, Run run,
+    static UUID submitTracked(Colony colony, ServerLevel level, Facility facility, Run run, FacilityRides ride,
             java.util.function.BiConsumer<UUID, Ending> ended) {
+        if (of(run.routine()).orElseThrow() instanceof Deposit deposit) {
+            var batch = new ScriptBatch(run.spec(), deposit.carry(level, run.call()), List.of(), null);
+            colony.submit(run.call().owner(), level.dimension(), Grown.of(batch).atFacility(facility.id()), ended);
+            return run.id();
+        }
         var service = DefinedFacilities.of(colony);
         if (facility instanceof FacilityDefinition definition && service.isPresent()
                 && (run.routine().equals(WRITE_ALL) || run.routine().equals(WRITE_STAGES)
                     || run.routine().equals(WRITE_SEQUENCE) || of(run.routine()).orElseThrow().runsAtPosts())) {
             var graph = of(run.routine()).orElseThrow().expand(run.call()).map(Refinement.Change::replacement);
             if (graph.isPresent() && service.get().postRuns()
-                    .start(level, definition, run.id(), run.call().owner(), graph.get(), run.resumed(), ended)) {
+                    .start(level, definition, run.id(), run.call().owner(), graph.get(), run.resumed(), ride, ended)) {
                 return run.id();
             }
             if (run.routine().equals(WRITE_SEQUENCE)) {

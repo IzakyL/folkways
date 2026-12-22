@@ -1,6 +1,8 @@
 package io.github.izakyl.folkways.core.facility.api;
 
 import io.github.izakyl.folkways.core.facility.api.control.Value;
+import io.github.izakyl.folkways.core.resident.api.Bodies;
+import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.resident.api.Conveyance;
 import io.github.izakyl.folkways.core.resident.api.Doing;
 import io.github.izakyl.folkways.core.resident.api.Doings;
@@ -10,6 +12,7 @@ import io.github.izakyl.folkways.core.resident.api.RefusalKind;
 import io.github.izakyl.folkways.core.travel.api.Fare;
 import io.github.izakyl.folkways.core.travel.api.Hop;
 import io.github.izakyl.folkways.core.travel.api.Passage;
+import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.LinkedHashMap;
@@ -19,6 +22,7 @@ import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -27,6 +31,12 @@ import net.minecraft.world.entity.Mob;
 public final class FacilityRidePassage implements Passage {
 
     private static final ResourceLocation ID = ResourceLocation.parse("folkways_core:facility_ride");
+
+    private final Function<Body, Worker> hands;
+
+    public FacilityRidePassage(Function<Body, Worker> hands) {
+        this.hands = hands;
+    }
 
     record RideFare(FacilityDefinition facility, int index, String from, String to) implements Fare {
 
@@ -119,6 +129,7 @@ public final class FacilityRidePassage implements Passage {
                         return new Going.Failed(lost);
                     }
                     ticket = service.queueRide(fare, hop, body, level);
+                    ticket.worker = Bodies.of(body).map(hands).orElse(null);
                 }
                 return switch (ticket.state) {
                     case WAITING, RIDING -> Going.UNDERWAY;

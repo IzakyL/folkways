@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.build.Building;
 import io.github.izakyl.folkways.core.build.Buildings;
 import io.github.izakyl.folkways.core.build.Marks;
 import io.github.izakyl.folkways.core.card.api.Card;
+import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.combat.api.Vehicles;
 import io.github.izakyl.folkways.core.combat.api.WeaponRules;
@@ -16,8 +17,10 @@ import io.github.izakyl.folkways.core.facility.api.control.Reading;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.SignalType;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
+import io.github.izakyl.folkways.core.runtime.LaborFixture;
 import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
+import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,7 +56,7 @@ public final class FacilityVectorTests {
             (level, at) -> TARGETS.containsKey(at) ? List.of(new Aim(at)) : List.of());
     }
 
-    @GameTest(template = "empty", templateNamespace = "folkways_core")
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 600)
     public static void groundPickWritesTheSignalAndShowsItsWorldReading(GameTestHelper helper) {
         var level = helper.getLevel();
         var colony = Colonies.mint(level.getServer());
@@ -62,13 +65,26 @@ public final class FacilityVectorTests {
         WorldPos anchor = WorldPos.of(level, cell);
         level.setBlockAndUpdate(cell, Blocks.GOLD_BLOCK.defaultBlockState());
         TARGETS.put(anchor, Value.of(0, 0, 0));
+        var labor = new LaborFixture(colony, level);
+        var operator = PersonBody.RESIDENT.get().create(level);
+        level.setBlockAndUpdate(cell.west().below(), Blocks.STONE.defaultBlockState());
+        operator.moveTo(cell.west().getBottomCenter());
+        operator.setOnGround(true);
+        level.addFreshEntity(operator);
+        colony.hold(PersonBody.ID, Claimed.Entity.of(operator)).orElseThrow();
+        operator.joinColony(colony.id());
+        colony.entered(operator);
+        helper.onEachTick(labor::tick);
         Cleanup.on(helper, () -> {
+            labor.close();
+            operator.discard();
             TARGETS.remove(anchor);
             colony.raze();
         });
         Buildings.completed(colony, new Building(UUID.randomUUID(), "test", new CompoundTag(), "Deck", anchor,
             Direction.NORTH, List.of(cell), new Marks(Map.of("label:gun_deck", List.of(cell))), level.getGameTime()));
 
+        BlockPos point = helper.absolutePos(new BlockPos(4, 1, 3));
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(!FacilityOrders.units(player, colony).isEmpty(),
             "waiting for the labelled block to appear in Control")).thenExecute(() -> {
             helper.assertTrue(Facilities.colonyAt(level, anchor).filter(colony.id()::equals).isPresent(),
@@ -77,13 +93,14 @@ public final class FacilityVectorTests {
             var element = unit.facility().orElseThrow().card().elements().getFirst();
             helper.assertTrue(element instanceof Card.Element.Target target && target.pick() == Card.Pick.GROUND,
                 "the vector signal offers a ground pick");
-            BlockPos point = helper.absolutePos(new BlockPos(4, 1, 3));
             var order = new Vehicles.Order(Vehicles.Action.STOP, List.of(WorldPos.of(level, point)), -1,
                 Optional.empty(), Optional.empty());
             var request = new UnitRequest(0, colony.id(), unit.id(), UnitRequest.Operation.FACILITY_TARGET,
                 List.of(), -1, 0, order, "aim", WeaponRules.DEFAULT, Optional.empty());
             var result = FacilityOrders.apply(player, colony, request);
             helper.assertTrue(result.accepted(), "the card accepts the picked point: " + result);
+        }).thenWaitUntil(() -> {
+            var unit = FacilityOrders.units(player, colony).getFirst();
             helper.assertValueEqual(TARGETS.get(anchor), Value.of(point.getX(), point.getY(), point.getZ()),
                 "the native signal received world coordinates");
             var status = FacilityOrders.status(level.getServer(), colony, unit.id()).orElseThrow();
@@ -105,12 +122,10 @@ public final class FacilityVectorTests {
         }
 
         @Override
-        public Cost cost() {
-            return Cost.REMOTE;
-        }
-
-        @Override
         public Write write(ServerLevel level, Mob writer, Value value) {
+            if (writer == null) {
+                return Write.REFUSED;
+            }
             TARGETS.put(anchor, value);
             return Write.WRITTEN;
         }

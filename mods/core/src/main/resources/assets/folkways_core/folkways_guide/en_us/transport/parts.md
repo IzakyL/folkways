@@ -10,8 +10,8 @@ name. The suffix identifies the train or vehicle, so keep the discovered ID incl
   select by station ID. Wait for previous navigation to finish. The adapter finds a native route, selects a matching
   entry on a running schedule when possible, otherwise starts navigation directly and pauses the current schedule.
   Use the train's current station and navigation state to confirm arrival before unloading.
-- AstikorCarts Redux. Attach a mob puller natively first. An operator must sit on the horse, or be the mob doing the
-  pulling. Give a reachable loaded cell and wait for the cart itself to reach the loading area. Folkways requests
+- AstikorCarts Redux. Attach a mob puller natively first. The puller follows the order itself, even if a horse has
+  no rider. Give a reachable loaded cell and wait for the cart itself to reach the loading area. Folkways requests
   navigation from the puller. Native pulling then moves the cart, including its lag behind corners. A player
   controlling either entity blocks the write. Use the plowing signal to engage the blades.
 - Superb Warfare. This part requests native vehicle movement through the Folkways vehicle provider. Use an unlocked,
@@ -28,10 +28,12 @@ Transfers items to or from a Create train carriage or an AstikorCarts cargo cart
 Item stack and positive integer count. The native container defines filters, slot limits and available counts.
 The suffix is a carriage entity or cart UUID. Park at the loading area, transfer exact stacks and verify the moved
 count before dispatch. Do not assume all cargo on a train is in a single carriage.
+For a card deposit, pick a dropped stack within three blocks of the cargo port. A resident carries it to the
+vehicle unless a resident at a covering post loads it from there.
 
 - Create exposes the carriage's mounted item handler when there are accessible slots. Native mounted storage
-  decides which blocks supply slots; tanks do not become item slots. The port moves with the carriage and is remote.
-- AstikorCarts Redux exposes the native inventory of cargo-bearing carts as a remote port. A seat is
+  decides which blocks supply slots; tanks do not become item slots. The port moves with the carriage.
+- AstikorCarts Redux exposes the native inventory of cargo-bearing carts as an item port. A seat is
   distinct from the cargo port. Drawn entities without a cargo inventory, including a plow, have no cargo part.
 
 ## `plowing/<uuid>`
