@@ -27,20 +27,23 @@ BETWEEN = 16
 EASE = 3.5
 # Frames of the shot blended into one of the film where it runs fast.
 BLEND = 6
-# Film time from and to, then the line.
+# Film time from and to, the line, and where it stands: beside what it tells of, on a quiet part of the picture.
 CAPTIONS = [
-    (.5, 6.6, "发射管：可以发射居民和补给仓"),
-    (6.9, 13, "当安装Create：Liberate时，可以发射其战备"),
-    (14.2, 20.8, "当安装Diorama时，可从俯瞰模式无缝切换"),
+    # On the water under the tubes.
+    (.5, 6.2, "发射管：可以发射居民和补给仓", "130", 925),
+    # On the grass at the turret's feet, gone before the picture whitens.
+    (6.7, 12.3, "当安装Create：Liberate时，可以发射其战备", "w-tw-110", 925),
+    # Above the zeppelin.
+    (14.2, 20.8, "当安装Diorama时，可从俯瞰模式无缝切换", "330", 135),
 ]
 
 
 def captions(font):
     result = ""
-    for start, end, line in CAPTIONS:
+    for start, end, line, x, y in CAPTIONS:
         fade = f"max(0,min(1,min((t-{start})/.35,({end}-t)/.4)))"
         result += (f",drawtext=fontfile='{font}':text='{line}':fontcolor=0xFFF9E9:fontsize=50:"
-                   f"x=(w-tw)/2:y=930:alpha='{fade}':borderw=2:bordercolor=black@.5:"
+                   f"x={x}:y={y}:alpha='{fade}':borderw=2:bordercolor=black@.5:"
                    "shadowcolor=black@.7:shadowx=2:shadowy=3")
     return result
 
