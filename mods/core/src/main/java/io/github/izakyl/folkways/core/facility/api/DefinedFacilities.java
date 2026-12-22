@@ -904,7 +904,7 @@ public final class DefinedFacilities {
                     finished(entry, key, "done");
                     return List.of();
                 }
-                id = Routines.submitTracked(colony, level, facility, run,
+                id = Routines.submitTracked(colony, level, facility, run, null,
                     (batch, ending) -> server.execute(() -> ended(entry, key, batch, ending)));
             }
             entry.runs.put(id, routine);
@@ -933,7 +933,7 @@ public final class DefinedFacilities {
                     rideResult(entry, routine, failure);
                     return;
                 }
-                id = Routines.submitTracked(colony, level, entry.facility, run, (batch, ending) ->
+                id = Routines.submitTracked(colony, level, entry.facility, run, rides, (batch, ending) ->
                     server.tell(new net.minecraft.server.TickTask(server.getTickCount(),
                         () -> rideEnded(entry, routine, batch, ending))));
             }
@@ -948,7 +948,7 @@ public final class DefinedFacilities {
     private Optional<Outcome> direct(FacilityDefinition facility, ServerLevel level, Run run) {
         Routine operation = Routines.of(run.routine()).orElseThrow();
         return operation instanceof Deposit deposit
-            ? deposit.direct(level, facility, run.call(), posts) : operation.direct(level, facility, run.call());
+            ? deposit.atPost(level, facility, run.call(), posts) : operation.direct(level, facility, run.call());
     }
 
     private void rideEnded(Entry entry, String routine, UUID id, Ending ending) {

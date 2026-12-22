@@ -218,7 +218,7 @@ public final class Vehicles {
 
     /** A passenger stays with their squad while this vehicle carries them to the ground. */
     public interface Launchable extends Provider {
-        /** A remote pulse, only while the occupied vehicle is ready for launch. */
+        /** A pulse from a rider, only while the occupied vehicle is ready for launch. */
         Optional<Signal> launcher(Entity vehicle, Colony colony);
     }
 

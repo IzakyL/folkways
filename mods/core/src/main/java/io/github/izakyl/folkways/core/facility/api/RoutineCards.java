@@ -76,7 +76,7 @@ public final class RoutineCards {
             target(switches, card, "move_to", Card.Pick.GROUND, "compass");
         }
         List<Value> into = cargo.stream().filter(parts::containsKey)
-            .filter(port -> Deposit.isRemoteItemPort(controls.get(port))).<Value>map(Value.Text::new).toList();
+            .filter(port -> Deposit.isItemPort(controls.get(port))).<Value>map(Value.Text::new).toList();
         if (!into.isEmpty()) {
             routines.put("deposit", new Routine.Use(Routines.DEPOSIT, Map.of("into", new Value.Sequence(into))));
             target(switches, card, "deposit", Card.Pick.ITEM, "chest");

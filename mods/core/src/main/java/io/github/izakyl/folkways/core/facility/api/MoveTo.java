@@ -19,7 +19,7 @@ import net.minecraft.server.level.ServerLevel;
 
 /**
  * Sends `target` to the named drive signal, defaulting to the `destination` control. A continuous drive reports arrival
- * through its feedback. A remote signal can be written immediately.
+ * through its feedback. A drive with its own puller takes the order directly.
  */
 public final class MoveTo implements Routine {
 
@@ -95,7 +95,7 @@ public final class MoveTo implements Routine {
         if (target == null) {
             return Optional.of("move_to needs a target");
         }
-        if (type instanceof SignalType.Data || drive.get().cost() instanceof Control.Cost.Remote) {
+        if (type instanceof SignalType.Data) {
             return Optional.empty(); // The native signal validated the target in snapshot.
         }
         return type.check(target).map(wrong -> "target: " + wrong);
@@ -119,12 +119,13 @@ public final class MoveTo implements Routine {
 
     @Override
     public Optional<Outcome> direct(ServerLevel level, FacilityDefinition facility, Call call) {
-        if (drive(call).filter(part -> part.cost() instanceof Control.Cost.Remote).isEmpty()) {
-            return Optional.empty();
-        }
-        boolean written = signal(level, call).filter(signal -> signal.valid(level)
-            && signal.write(level, null, call.arguments().get("target")) == Signal.Write.WRITTEN).isPresent();
-        return Optional.of(written ? Outcome.done() : Outcome.failed(FacilityRefusal.INVALID));
+        return signal(level, call).flatMap(drive -> drive.puller().map(puller -> {
+            if (Lease.held(drive).isPresent()) {
+                return Outcome.failed(FacilityRefusal.BUSY);
+            }
+            return drive.valid(level) && drive.write(level, puller, call.arguments().get("target")) == Signal.Write.WRITTEN
+                ? Outcome.done() : Outcome.failed(FacilityRefusal.REFUSED);
+        }));
     }
 
     private static Optional<Signal> signal(ServerLevel level, Call call) {

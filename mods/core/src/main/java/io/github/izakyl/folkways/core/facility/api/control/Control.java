@@ -93,11 +93,6 @@ public sealed interface Control extends Fitting permits Signal, Port {
     sealed interface Cost {
 
         Instant INSTANT = new Instant();
-        Remote REMOTE = new Remote();
-
-        /** The native control can execute a write without an on-site writer. */
-        record Remote() implements Cost {
-        }
 
         record Instant() implements Cost {
         }

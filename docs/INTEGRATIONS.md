@@ -80,7 +80,10 @@ Residents keep out of moving contraptions. With Create installed:
 - **Trains.** With the book in the off hand, use a Train Schedule on the driver's seat of a train without one.
   Residents with the **Drive** trade run it and others ride as passengers. It needs at least two named stations and
   only time-based waits. Use an empty hand on the seat to take the schedule back. A destination order on the
-  facility card goes to the driver and calls one to the seat if it is empty.
+  facility card goes to the driver and calls one to the seat if it is empty. To load a carriage or cart from its
+  card, pick a dropped item within three blocks of the cargo port. A resident picks it up and carries it to the
+  vehicle, or a resident at a post covering the port loads it from there. If the item disappears or the vehicle
+  leaves, the order fails.
 - **Elevators.** Left-click a powered Create elevator's pulley with **Take in** picked. Residents walk in, ride
   and walk out; landings must be clear and walkable.
 - **Rail laying.** Draw a path with **Pattern** picked and choose **Railway**, or paint a **Railway** district.
@@ -225,8 +228,9 @@ carts need a tamed adult horse from a pasture. The cart stops at every station t
 Routes need wide gateways and room at corners; jumps, drops and climbs are refused, and carts do not ride trains or
 elevators.
 
-Colony carts also appear as facilities whose card moves the puller, and a plow can be raised, lowered and stocked by a
-facility.
+On a colony cart's facility card, a destination order goes straight to the animal pulling it. A horse can go
+alone or with a resident riding it. The cart refuses the order if it has no puller or a player is driving.
+Loading works like [loading a train carriage](#create). A facility can also raise, lower and stock a plow.
 
 Lesson: Cart lines: stations and laps.
 

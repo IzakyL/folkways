@@ -82,7 +82,9 @@ affects other systems through contributions.
   definitions (`DefinedFacilities`), blocks recognized as workstations (`Prefabs`) and entities or services such as
   minecarts, trains and build orders (`RuntimeFacilities`).
 - **Lanes and control writes.** Lanes come only from facilities, never from block layout, and control writes belong
-  to routine runs.
+  to routine runs. Each write needs a resident or a directly commanded animal. A resident riding a facility can
+  operate controls from their current position. Other writes go to a resident at a covering post or to the colony
+  plan. Checking a reading needs no operator.
 - **Scripts.** A player-defined facility's gameplay decisions live in its Starlark script. Keep arithmetic too slow
   for Starlark in Java builtins, and pass world data to scripts as readings taken on the main thread.
 

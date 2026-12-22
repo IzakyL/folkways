@@ -98,11 +98,6 @@ public record RailCargo(CarriageContraptionEntity entity) implements Port<ItemSt
     }
 
     @Override
-    public Cost cost() {
-        return Cost.REMOTE;
-    }
-
-    @Override
     public ItemStack deposit(ServerLevel level, Mob writer, ItemStack offered, boolean simulate) {
         IItemHandler items = loadedStorage(level);
         if (items == null) {

@@ -18,15 +18,20 @@ public non-sealed interface Signal extends Control {
         return type().check(value);
     }
 
+    /** The animal or resident that takes a destination order directly, when the drive has its own puller. */
+    default Optional<Mob> puller() {
+        return Optional.empty();
+    }
+
     /** The fixed wind-up for one write, in ticks. */
     default int writeTicks() {
         return cost() instanceof Cost.Ticks(int ticks) ? ticks : 0;
     }
 
     /**
-     * Sets the signal, on the server thread, with the writer at its stance and holding its lease. The value has passed
-     * {@link #check}. A remote write may have a null writer. Anything but {@link Write#WRITTEN} leaves the signal
-     * as it was.
+     * Sets the signal on the server thread. The writer holds the lease at its stance or takes a destination order
+     * directly as the {@link #puller}. The value has passed {@link #check}. Anything but {@link Write#WRITTEN}
+     * leaves the signal as it was.
      */
     Write write(ServerLevel level, Mob writer, Value value);
 
@@ -86,7 +91,7 @@ public non-sealed interface Signal extends Control {
         WRITTEN,
         // Not now: the control is in use or still moving, and may take the value later.
         BUSY,
-        // Not this value, or not by a resident.
+        // Not this value, or not by this writer.
         REFUSED
     }
 }

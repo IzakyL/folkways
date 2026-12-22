@@ -274,13 +274,8 @@ public final class RideGameTests {
         }
 
         @Override
-        public Cost cost() {
-            return Cost.REMOTE;
-        }
-
-        @Override
         public Optional<Stances> stance(ServerLevel level) {
-            return Optional.of(Stances.WHEREVER);
+            return Optional.of(Stances.at(anchor));
         }
 
         @Override
@@ -290,7 +285,10 @@ public final class RideGameTests {
 
         @Override
         public Write write(ServerLevel level, Mob writer, Value value) {
-            rider.setPos(Vec3.atBottomCenterOf(landing));
+            if (writer != rider) {
+                return Write.REFUSED;
+            }
+            writer.setPos(Vec3.atBottomCenterOf(landing));
             moved = true;
             return Write.WRITTEN;
         }

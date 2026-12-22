@@ -53,8 +53,9 @@ unload or a revoked permission. The work keeps its booked goods and resumes late
 
 **Facility parts.** Controls are operation points: a signal sets a value (a lever, a gear, an angle) and a port moves
 items, fluid or energy. Readings are the values a facility reports; parameters are its settings. A routine is a
-sequence of operations that becomes plan work, so residents carry it out like any other work; remote controls run
-without a resident. Triggers start routines: manual (card buttons and `run`), schedule, condition, standing and
+sequence of operations. Residents carry out the work, except when an animal receives a direct order, such as
+a destination for a cart it pulls.
+Triggers start routines: manual (card buttons and `run`), schedule, condition, standing and
 demand (a workshop pulled by the plan). Projections tell the rest of the colony what the facility means: gates
 residents may pass, lanes that carry goods, keep-out areas, workshops that offer recipes and protected cells.
 
@@ -367,8 +368,9 @@ If the routine fails, the resident leaves the ride, or the leg times out, the le
 Use `controls(area)` to find the lift's inputs and feedback. Try candidate values with
 `probe(control={"x": x, "y": y, "z": z, "part": part}, value=value, at=cabin_pos)`. Try both directions,
 check which input moves the cabin, and record the arrival reading and travel time at each stop.
-Use those values in `routines.ride.source`. A remote control can be written with only the rider present.
-Provide an operator for a local control. This example assumes `destination` selects a floor and
+Use those values in `routines.ride.source`. A resident can operate the lift from the cabin if the controls are
+within reach. Otherwise arrange for another resident to operate them. Reading checks need no operator.
+This example assumes `destination` selects a floor and
 `cabin_at` reports the floor the cabin has reached. It also assumes the cabin is already at the
 boarding stop or the machine fetches it as part of serving the request.
 

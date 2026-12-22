@@ -4,12 +4,17 @@ import com.jusipat.astikorcartsredux.entity.AbstractCargoCart;
 import com.jusipat.astikorcartsredux.entity.PlowEntity;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
+import io.github.izakyl.folkways.core.colony.api.WorkDefaults;
 import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
+import io.github.izakyl.folkways.core.facility.api.FacilityRefusal;
 import io.github.izakyl.folkways.core.facility.api.Ports;
 import io.github.izakyl.folkways.core.facility.api.control.Port;
 import io.github.izakyl.folkways.core.facility.api.control.ResourceKind;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
+import io.github.izakyl.folkways.core.runtime.LaborFixture;
+import io.github.izakyl.folkways.core.testing.Cleanup;
+import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import java.util.List;
 import java.util.Map;
@@ -40,8 +45,108 @@ public final class CartFacilityGameTests {
         event.register(CartFacilityGameTests.class);
     }
 
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 600)
+    public static void depositReportsMissingDropAndDepartedCart(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(11, 1, 4));
+        for (BlockPos floor : BlockPos.betweenClosed(at.offset(-10, -1, -3), at.offset(4, -1, 3))) {
+            level.setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState());
+        }
+        var colony = Colonies.mint(level.getServer());
+        var labor = new LaborFixture(colony, level);
+        var cart = (AbstractCargoCart) BuiltInRegistries.ENTITY_TYPE
+            .get(ResourceLocation.parse("astikorcartsredux:supply_cart")).create(level);
+        cart.moveTo(at.getBottomCenter());
+        level.addFreshEntity(cart);
+        colony.hold(CartsPlugin.OWNER, Claimed.Entity.of(cart)).orElseThrow();
+        var resident = PersonBody.RESIDENT.get().create(level);
+        resident.moveTo(at.west(9).getBottomCenter());
+        level.addFreshEntity(resident);
+        colony.hold(PersonBody.ID, Claimed.Entity.of(resident)).orElseThrow();
+        resident.joinColony(colony.id());
+        colony.entered(resident);
+        WorkDefaults.set(colony, PersonBody.ID, Vocations.HAULING, true, 1);
+        var facilities = DefinedFacilities.of(colony).orElseThrow();
+        String name = "cart_" + cart.getUUID();
+        var drop = at.west(2).getBottomCenter();
+        var item = new ItemEntity(level, drop.x, drop.y, drop.z, new ItemStack(Items.IRON_INGOT, 3));
+        item.setDeltaMovement(Vec3.ZERO);
+        level.addFreshEntity(item);
+        Cleanup.on(helper, () -> {
+            labor.close();
+            resident.discard();
+            cart.discard();
+            item.discard();
+            colony.raze();
+        });
+        helper.onEachTick(labor::tick);
+        helper.startSequence().thenIdle(5).thenExecute(() -> {
+            var missing = new Value.Text(java.util.UUID.randomUUID().toString());
+            helper.assertTrue(!facilities.run(name, "deposit", Map.of("target", missing)).isEmpty()
+                    && facilities.recent(name).flatMap(DefinedFacilities.Result::reason).isPresent(),
+                "a missing drop is refused with a reason");
+            var result = facilities.run(name, "deposit", Map.of("target", new Value.Text(item.getUUID().toString())));
+            helper.assertTrue(result.isEmpty(), "the live drop can be ordered: " + result);
+        }).thenWaitUntil(() -> helper.assertTrue(item.isRemoved() && cart.isEmpty(),
+            "the resident picked up the stack")).thenExecute(() -> cart.moveTo(at.east(3).getBottomCenter()))
+            .thenWaitUntil(() -> helper.assertTrue(cart.isEmpty() && facilities.recent(name)
+                    .flatMap(DefinedFacilities.Result::reason).filter(FacilityRefusal.GONE.translationKey()::equals).isPresent(),
+                "the departed cart cannot be loaded: " + facilities.recent(name)))
+            .thenSucceed();
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 600)
+    public static void depositWaitsForAResidentToCarryThePickedStack(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos at = helper.absolutePos(new BlockPos(11, 1, 4));
+        for (BlockPos floor : BlockPos.betweenClosed(at.offset(-10, -1, -3), at.offset(3, -1, 3))) {
+            level.setBlockAndUpdate(floor, Blocks.STONE.defaultBlockState());
+        }
+        var colony = Colonies.mint(level.getServer());
+        var labor = new LaborFixture(colony, level);
+        var cart = (AbstractCargoCart) BuiltInRegistries.ENTITY_TYPE
+            .get(ResourceLocation.parse("astikorcartsredux:supply_cart")).create(level);
+        cart.moveTo(at.getBottomCenter());
+        level.addFreshEntity(cart);
+        colony.hold(CartsPlugin.OWNER, Claimed.Entity.of(cart)).orElseThrow();
+        var drop = at.west(2).getBottomCenter();
+        var item = new ItemEntity(level, drop.x, drop.y, drop.z, new ItemStack(Items.IRON_INGOT, 3));
+        item.setDeltaMovement(Vec3.ZERO);
+        level.addFreshEntity(item);
+        var resident = PersonBody.RESIDENT.get().create(level);
+        Cleanup.on(helper, () -> {
+            labor.close();
+            resident.discard();
+            cart.discard();
+            item.discard();
+            colony.raze();
+        });
+        helper.onEachTick(labor::tick);
+        helper.startSequence().thenIdle(5).thenExecute(() -> {
+            var facilities = DefinedFacilities.of(colony).orElseThrow();
+            var result = facilities.run("cart_" + cart.getUUID(), "deposit",
+                Map.of("target", new Value.Text(item.getUUID().toString())));
+            helper.assertTrue(result.isEmpty(), "the deposit order was accepted: " + result);
+        }).thenExecuteAfter(30, () -> {
+            helper.assertTrue(item.isAlive() && cart.isEmpty(), "without a resident the stack stays on the ground");
+            resident.moveTo(at.west(9).getBottomCenter());
+            level.addFreshEntity(resident);
+            colony.hold(PersonBody.ID, Claimed.Entity.of(resident)).orElseThrow();
+            resident.joinColony(colony.id());
+            colony.entered(resident);
+            WorkDefaults.set(colony, PersonBody.ID, Vocations.HAULING, true, 1);
+        }).thenWaitUntil(() -> helper.assertTrue(item.isRemoved() && cart.isEmpty()
+                && resident.pack().count(Items.IRON_INGOT) == 3,
+            "the resident picked up and carried the selected stack: " + resident.position()))
+            .thenWaitUntil(() -> helper.assertTrue(resident.pack().count(Items.IRON_INGOT) == 0
+                    && cart.getItemStacks().stream().filter(stack -> stack.is(Items.IRON_INGOT))
+                        .mapToInt(ItemStack::getCount).sum() == 3,
+                "the resident put the stack in the cart: " + resident.position()))
+            .thenSucceed();
+    }
+
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void claimedCartAcceptsDestinationAndCargo(GameTestHelper helper) {
+    public static void horsePullsCartToDestinationWithoutResidents(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos start = helper.absolutePos(new BlockPos(2, 1, 2));
         BlockPos goal = start.east(4);
@@ -62,31 +167,32 @@ public final class CartFacilityGameTests {
         colony.hold(CartsPlugin.OWNER, Claimed.Entity.of(cart)).orElseThrow();
         cart.setPulling(horse);
 
-        helper.runAfterDelay(5, () -> {
-            var facilities = DefinedFacilities.of(colony).orElseThrow();
-            String name = "cart_" + cart.getUUID();
-            helper.assertTrue(facilities.list().contains(name), "the claimed cart is listed");
-            var target = new Value.Vector(List.of((double) goal.getX(), (double) goal.getY(), (double) goal.getZ()));
-            cart.setPulling(horse);
-            horse.setOnGround(true);
-            var movement = facilities.run(name, "move_to", Map.of("target", target));
-            helper.assertTrue(movement.isEmpty(), "the destination is accepted: " + movement);
-            var path = horse.getNavigation().getPath();
-            helper.assertTrue(path != null && path.getTarget().equals(goal), "the native puller received the goal");
-
-            var item = new ItemEntity(level, cart.getX(), cart.getY(), cart.getZ(), new ItemStack(Items.APPLE, 3));
-            level.addFreshEntity(item);
-            var deposit = facilities.run(name, "deposit", Map.of("target", new Value.Text(item.getUUID().toString())));
-            helper.assertTrue(deposit.isEmpty(), "the dropped stack is accepted: " + deposit);
-            helper.assertTrue(item.isRemoved(), "the transferred drop is gone");
-            int apples = cart.getItemStacks().stream().filter(stack -> stack.is(Items.APPLE))
-                .mapToInt(ItemStack::getCount).sum();
-            helper.assertTrue(apples == 3, "the cart holds the whole stack");
-            cart.discard();
-            horse.discard();
-            colony.raze();
-            helper.succeed();
-        });
+        var facilities = DefinedFacilities.of(colony).orElseThrow();
+        String name = "cart_" + cart.getUUID();
+        helper.startSequence()
+            .thenIdle(5)
+            .thenExecute(() -> {
+                helper.assertTrue(facilities.list().contains(name), "the claimed cart is listed");
+                cart.setPulling(horse);
+                horse.setOnGround(true);
+                var drive = (Signal) facilities.facility(cart.getUUID()).orElseThrow().resolve(level).get("destination");
+                helper.assertTrue(drive.puller().orElseThrow() == horse, "the horse takes its own destination order");
+                var movement = facilities.run(name, "move_to", Map.of("target", target(goal)));
+                helper.assertTrue(movement.isEmpty(), "the destination is accepted: " + movement);
+                var path = horse.getNavigation().getPath();
+                helper.assertTrue(path != null && path.getTarget().equals(goal), "the native puller received the goal");
+            })
+            .thenWaitUntil(() -> helper.assertTrue(horse.distanceToSqr(goal.getBottomCenter()) < 2
+                && cart.getPulling() == horse && cart.getX() > start.getX(), "the horse pulls the cart to the goal"))
+            .thenExecute(() -> {
+                cart.setPulling(null);
+                helper.assertFalse(facilities.run(name, "move_to", Map.of("target", target(start))).isEmpty(),
+                    "the unhitched cart refuses a destination");
+                cart.discard();
+                horse.discard();
+                colony.raze();
+            })
+            .thenSucceed();
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 160)

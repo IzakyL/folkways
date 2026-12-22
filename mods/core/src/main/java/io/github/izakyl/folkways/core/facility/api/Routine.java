@@ -76,7 +76,7 @@ public interface Routine {
         return false;
     }
 
-    /** Executes a checked call on the server thread when all its writes can be done remotely. */
+    /** Executes a checked call on the server thread when the control supplies its own operator. */
     default Optional<Outcome> direct(ServerLevel level, FacilityDefinition facility, Call call) {
         return Optional.empty();
     }
