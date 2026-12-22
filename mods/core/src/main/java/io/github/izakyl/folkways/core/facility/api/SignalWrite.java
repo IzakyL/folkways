@@ -57,7 +57,7 @@ final class SignalWrite implements Node {
     }
 
     /**
-     * A write that {@code presses} is a pulse held until the control settles it: the writer keeps the lease while a
+     * A write that {@code presses} is held until the control settles it: the writer keeps the lease while a
      * native action it started is still under way, such as a turret's queued shot.
      */
     SignalWrite(UUID id, ResourceLocation owner, Rig.Part part, SignalType type, Value target,
@@ -89,12 +89,16 @@ final class SignalWrite implements Node {
     }
 
     private boolean pressing(ServerLevel level, Worker worker) {
-        if (pressedAt >= 0) {
-            return settled == null && level.getGameTime() - pressedAt < 200;
-        }
         Signal pulse = signal(level).orElse(null);
         if (pulse == null || lease == null || !lease.open()
                 || !lease.control().leaseKey().equals(pulse.leaseKey())) {
+            settled = Signal.Write.REFUSED;
+            return false;
+        }
+        if (pressedAt >= 0) {
+            return settled == null && level.getGameTime() - pressedAt < pulse.pressTimeout();
+        }
+        if (!pulse.type().equals(type) || pulse.check(target).isPresent()) {
             settled = Signal.Write.REFUSED;
             return false;
         }
@@ -118,7 +122,7 @@ final class SignalWrite implements Node {
         }
         long attempt = level.getGameTime();
         pressedAt = attempt;
-        Signal.Write written = pulse.press(level, worker.body(), result -> {
+        Signal.Write written = pulse.press(level, worker.body(), target, result -> {
             if (pressedAt == attempt) {
                 settled = result;
             }

@@ -13,6 +13,7 @@ import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -34,8 +35,20 @@ record GunDeckControl(WorldPos anchor, String part, GunDirectorBlockEntity direc
     }
 
     @Override
-    public Cost cost() {
-        return Cost.REMOTE;
+    public int pressTimeout() {
+        return 1240;
+    }
+
+    @Override
+    public Write press(ServerLevel level, Mob writer, Consumer<Write> settled) {
+        return press(level, writer, Value.PULSE, settled);
+    }
+
+    @Override
+    public Write press(ServerLevel level, Mob writer, Value target, Consumer<Write> settled) {
+        var result = write(level, writer, target);
+        if (result == Write.WRITTEN) director.whenReady(settled);
+        return result;
     }
 
     @Override
@@ -57,27 +70,30 @@ record GunDeckControl(WorldPos anchor, String part, GunDirectorBlockEntity direc
 
     @Override
     public boolean enter(Mob writer) {
-        if (writer == null) return true;
+        // An operator at a covering post stays in that post's seat.
+        if (writer == null) return false;
+        if (writer.isPassenger()) return true;
         var level = (ServerLevel) writer.level();
         var seat = director.seat(level).orElse(null);
         if (seat == null) return true;
         var cell = seat.block(level);
         var adapter = BlockSeats.at(level, cell).orElseThrow();
-        if (adapter.sitting(level, cell).filter(writer.getUUID()::equals).isEmpty()
-            && !adapter.sit(level, cell, writer)) return false;
+        if (!adapter.sit(level, cell, writer)) return false;
+        director.gunner = writer.getUUID();
         return Seating.sit(level, writer, new Stances.Seat(writer.getVehicle().getUUID(), 0));
     }
 
     @Override
     public void leave(Mob writer) {
-        if (writer != null && writer.level() instanceof ServerLevel level && director.seat(level)
-            .flatMap(seat -> BlockSeats.at(level, seat.block(level)).flatMap(it -> it.sitting(level, seat.block(level))))
-            .filter(writer.getUUID()::equals).isPresent()) Seating.rise(writer);
+        if (writer != null && writer.getUUID().equals(director.gunner)) {
+            director.gunner = null;
+            Seating.rise(writer);
+        }
     }
 
     @Override
     public Write write(ServerLevel level, Mob writer, Value value) {
-        if (check(value).isPresent()) return Write.REFUSED;
+        if (writer == null || check(value).isPresent()) return Write.REFUSED;
         if (director.busy()) return Write.BUSY;
         return director.mount(level).map(mount -> value instanceof Value.Vector point
             ? director.aim(level, mount, writer, point) : director.fire(level, mount, writer)).orElse(Write.REFUSED);

@@ -30,6 +30,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 
 /** Authentication and all-or-reject validation precede integration mutations. */
 public final class UnitOrders {
@@ -92,8 +93,8 @@ public final class UnitOrders {
         if (request.operation() == UnitRequest.Operation.LAUNCH) {
             var ready = launchers(player, colony, group.orElseThrow());
             if (ready.isEmpty()) return Vehicles.Result.refused("unavailable");
-            for (Signal signal : ready) {
-                if (signal.write(player.serverLevel(), null, Value.PULSE) != Signal.Write.WRITTEN) {
+            for (Launch launch : ready) {
+                if (launch.signal().write(player.serverLevel(), launch.rider(), Value.PULSE) != Signal.Write.WRITTEN) {
                     return Vehicles.Result.refused("unavailable");
                 }
             }
@@ -231,16 +232,19 @@ public final class UnitOrders {
                     && CombatSelectionOwnership.of(colony).available(player, body.id())).isPresent());
     }
 
+    private record Launch(Signal signal, Mob rider) {
+    }
+
     /** Resolve actual seats again on every press. The client never chooses a launcher or its passengers. */
-    private static List<Signal> launchers(ServerPlayer player, Colony colony, UnitGroup group) {
-        List<Signal> ready = new ArrayList<>();
+    private static List<Launch> launchers(ServerPlayer player, Colony colony, UnitGroup group) {
+        List<Launch> ready = new ArrayList<>();
         for (var id : group.members()) {
-            Entity rider = player.serverLevel().getEntity(id);
-            if (rider == null || !rider.isAlive() || !rider.isPassenger() || colony.claimOf(id).isEmpty()) continue;
+            if (!(player.serverLevel().getEntity(id) instanceof Mob rider)
+                || !rider.isAlive() || !rider.isPassenger() || colony.claimOf(id).isEmpty()) continue;
             Entity vehicle = rider.getVehicle();
             if (Vehicles.of(vehicle).orElse(null) instanceof Vehicles.Launchable provider
                 && available(player, colony, vehicle)) {
-                provider.launcher(vehicle, colony).ifPresent(ready::add);
+                provider.launcher(vehicle, colony).ifPresent(signal -> ready.add(new Launch(signal, rider)));
             }
         }
         return ready;

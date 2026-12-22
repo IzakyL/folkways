@@ -205,6 +205,8 @@ record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // join
   `helm`-labelled Anonymous Typewriter aboard the ship; existing links are kept.
 - **Facility controls**. A pattern label matching a signal adapter’s path (or `facility`) exposes a station
   through `RoutineCards.signals`. Pulses become buttons and three-axis vectors take ground picks.
+  Card presses and automatic triggers both require a resident to write the station signal. The operator
+  holds the control lease while the gun aims or loads and while the winch moves its basket.
   `Reading.worldPoint` marks an XYZ reading in the overlay of a facility whose menu is open.
 - **Autopilot** publishes the colony's marked helms as runtime facilities in **Control**. The hull is selectable
   while the facility owns only the helm and seat. Orders use the existing typewriter duty post. The seated resident

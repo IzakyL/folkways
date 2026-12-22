@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.SignalType;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
+import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -62,8 +63,11 @@ public final class ShipRoomGameTests {
             && Math.abs(point.values().get(1) - ground.getY() - 1) < .2
             && Math.abs(point.values().get(2) - ground.getZ() - .5) < .01,
             "impact on the stone below the closed hatch: " + impact);
+        var operator = PersonBody.RESIDENT.get().create(level);
+        operator.setPos(rack.south().getBottomCenter());
+        helper.assertTrue(release.write(level, null, Value.PULSE) == Signal.Write.REFUSED, "release needs an operator");
         helper.assertTrue(release.part().equals("release") && release.type().equals(SignalType.PULSE)
-            && release.write(level, null, Value.PULSE) == Signal.Write.WRITTEN, "remote release accepted");
+            && release.write(level, operator, Value.PULSE) == Signal.Write.WRITTEN, "release accepted");
         var dropped = level.getEntitiesOfClass(PrimedTnt.class, new AABB(hatch.below()));
         dropped.forEach(PrimedTnt::discard);
         helper.assertTrue(dropped.size() == 1 && dropped.getFirst().getFuse() >= 10, "one primed TNT below hatch");
@@ -80,6 +84,11 @@ public final class ShipRoomGameTests {
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 500)
     public static void winchLiftsResident(GameTestHelper helper) {
         WinchFixture.run(helper);
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 500)
+    public static void winchWaitsForAnOperator(GameTestHelper helper) {
+        WinchFixture.order(helper);
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 160)

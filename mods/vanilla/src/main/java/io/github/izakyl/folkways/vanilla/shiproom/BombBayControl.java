@@ -39,13 +39,9 @@ record BombBayControl(WorldPos anchor, BombRackBlockEntity rack) implements Sign
     }
 
     @Override
-    public Cost cost() {
-        return Cost.REMOTE;
-    }
-
-    @Override
     public Write write(ServerLevel level, Mob writer, Value value) {
-        return value instanceof Value.Pulse && rack.release(level) ? Write.WRITTEN : Write.REFUSED;
+        if (writer == null || !(value instanceof Value.Pulse)) return Write.REFUSED;
+        return rack.release(level) ? Write.WRITTEN : Write.REFUSED;
     }
 
     @Override

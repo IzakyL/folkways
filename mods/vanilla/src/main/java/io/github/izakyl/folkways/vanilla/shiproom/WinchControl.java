@@ -9,6 +9,7 @@ import io.github.izakyl.folkways.core.world.api.WorldPos;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
@@ -26,13 +27,25 @@ record WinchControl(WorldPos anchor, String part, WinchBlockEntity drum) impleme
     }
 
     @Override
-    public Cost cost() {
-        return Cost.REMOTE;
+    public Object leaseKey() {
+        return anchor;
+    }
+
+    @Override
+    public int pressTimeout() {
+        return 12000;
+    }
+
+    @Override
+    public Write press(ServerLevel level, Mob writer, Consumer<Write> settled) {
+        var result = write(level, writer, Value.PULSE);
+        if (result == Write.WRITTEN) drum.whenStopped(settled);
+        return result;
     }
 
     @Override
     public Write write(ServerLevel level, Mob writer, Value value) {
-        if (!(value instanceof Value.Pulse)) return Write.REFUSED;
+        if (writer == null || !(value instanceof Value.Pulse)) return Write.REFUSED;
         if (drum.moving()) return Write.BUSY;
         return drum.start(part.equals("raise")) ? Write.WRITTEN : Write.REFUSED;
     }

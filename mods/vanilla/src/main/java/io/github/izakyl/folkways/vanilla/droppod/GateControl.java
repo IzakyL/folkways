@@ -33,15 +33,10 @@ record GateControl(WorldPos anchor, LauncherBlockEntity gate) implements Signal 
     }
 
     @Override
-    public Cost cost() {
-        return Cost.REMOTE;
-    }
-
-    @Override
     public Write write(ServerLevel level, Mob writer, Value value) {
-        if (!(value instanceof Value.Pulse)) return Write.REFUSED;
+        if (writer == null || !(value instanceof Value.Pulse) || !gate.loaded() || gate.blocked()) return Write.REFUSED;
         gate.fire();
-        return Write.WRITTEN;
+        return gate.loaded() ? Write.REFUSED : Write.WRITTEN;
     }
 
     @Override

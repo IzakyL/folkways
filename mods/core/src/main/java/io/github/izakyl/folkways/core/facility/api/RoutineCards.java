@@ -25,7 +25,7 @@ public final class RoutineCards {
 
     /**
      * A block whose pulse signals are buttons and whose three-axis signals take a picked world point.
-     * MoveTo passes its target to the named signal, including its native validation and remote write path.
+     * MoveTo passes its target to the named signal, with a resident holding the control until it settles.
      */
     public static Optional<FacilityDefinition> signals(ServerLevel level, WorldPos anchor, UUID id, String name) {
         Map<String, FacilityDefinition.Placed> parts = new LinkedHashMap<>();

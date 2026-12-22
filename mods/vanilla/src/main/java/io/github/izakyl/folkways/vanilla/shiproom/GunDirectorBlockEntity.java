@@ -12,6 +12,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -30,11 +31,14 @@ public final class GunDirectorBlockEntity extends BlockEntity {
         .sorted(Comparator.comparingDouble(offset -> offset.distSqr(BlockPos.ZERO)))
         .toList();
 
+    // Only the lease that seated a gunner may stand them up again.
+    UUID gunner;
     private WorldPos mount;
     private Value.Vector target;
     private Value turning;
     private Shot shot;
     private long deadline;
+    private Consumer<Write> settled;
 
     public GunDirectorBlockEntity(BlockPos pos, BlockState state) {
         super(ShipRoomContent.GUN_DIRECTOR_ENTITY.get(), pos, state);
@@ -70,6 +74,11 @@ public final class GunDirectorBlockEntity extends BlockEntity {
         return turning != null || shot != null;
     }
 
+    void whenReady(Consumer<Write> settled) {
+        if (busy()) this.settled = settled;
+        else settled.accept(Write.WRITTEN);
+    }
+
     Value target(GunMount gun) {
         return target == null ? gun.borePoint() : target;
     }
@@ -90,7 +99,7 @@ public final class GunDirectorBlockEntity extends BlockEntity {
     }
 
     Write fire(ServerLevel level, WorldPos at, Mob writer) {
-        var operator = writer == null ? null : writer.getUUID();
+        var operator = writer.getUUID();
         if (GunMount.loaded(level, at)) {
             var result = trigger(level, at, writer);
             if (result != Write.BUSY) return result;
@@ -116,22 +125,32 @@ public final class GunDirectorBlockEntity extends BlockEntity {
 
     void tick() {
         if (!busy() || !(level instanceof ServerLevel server)) return;
+        var result = step(server);
+        if (result == Write.BUSY) return;
+        turning = null;
+        shot = null;
+        if (settled != null) {
+            settled.accept(result);
+            settled = null;
+        }
+    }
+
+    private Write step(ServerLevel server) {
         if (server.getGameTime() > deadline || mount == null || !GunMount.assembled(server, mount)) {
-            turning = null;
-            shot = null;
-        } else if (turning != null) {
+            return Write.REFUSED;
+        }
+        if (turning != null) {
             var reached = Controls.signal(server, mount, "aim").flatMap(it -> it.commandFeedback())
                 .flatMap(it -> it.read(server));
-            if (reached.filter(turning::equals).isPresent()) turning = null;
-        } else if (!mount.equals(shot.mount()) || shot.step(server) != Write.BUSY) {
-            shot = null;
+            return reached.filter(turning::equals).isPresent() ? Write.WRITTEN : Write.BUSY;
         }
+        return mount.equals(shot.mount()) ? shot.step(server) : Write.REFUSED;
     }
 
     // Only the request is queued. Items remain in the rack until the native port can take them.
     private record Shot(WorldPos mount, UUID operator, WorldPos rack, ArrayDeque<ItemStack> pending) {
         Write step(ServerLevel level) {
-            Mob writer = operator != null && level.getEntity(operator) instanceof Mob mob ? mob : null;
+            if (!(level.getEntity(operator) instanceof Mob writer) || !writer.isAlive()) return Write.REFUSED;
             if (GunMount.loaded(level, mount)) return trigger(level, mount, writer);
             if (pending.isEmpty()) return Write.REFUSED;
             var breech = Ports.at(level, mount, ResourceKind.ITEM, "breech").orElse(null);

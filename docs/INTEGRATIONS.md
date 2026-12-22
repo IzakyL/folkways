@@ -115,8 +115,9 @@ avoids colony entities and blocks.
 ### Drop pods
 
 With Create, Vanilla adds the **Launch Tube**, **Crew Pod** and **Supply Pod**, usable aboard Sable ships.
-In **Control**, select a launch tube in a drop pod bay to see the predicted landing point and launch the pod.
-On an airship, **Launch** on the squad card launches only ready Crew Pods carrying members of that squad.
+In **Control**, select a launch tube in a drop pod bay to see the predicted landing point. Firing from the
+facility card orders a resident to operate the tube. On an airship, **Launch** on the squad card lets the
+riders launch their own pods. Only ready Crew Pods carrying members of that squad launch.
 Members who ride in separate Crew Pods stay in the same squad. Each member holds at their own landing site
 as soon as they leave the pod.
 
@@ -130,9 +131,9 @@ item in any container within four blocks aboard, such as the bay's pod barrels o
 
 ### Airship combat rooms
 
-With Create, the **Airship editor** also offers rooms for raids. Each room's station block is a facility control of
-its own, so you work it from its facility card like any other control: there is no separate order for strikes, drops
-or extraction. Fly the ship with the helm orders, then operate the rooms.
+With Create, the **Airship editor** also offers rooms for raids. Use the facility card to order a resident to
+operate a station. Automatic triggers need an operator too. The gunner takes the gunner's seat and stays through
+aiming and loading. Other operators work beside the station. The winch operator stays until the basket stops.
 
 | Room | What is in it | Controls and readings |
 |---|---|---|

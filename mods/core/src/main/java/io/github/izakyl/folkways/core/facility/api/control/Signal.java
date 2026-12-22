@@ -66,6 +66,22 @@ public non-sealed interface Signal extends Control {
         return result;
     }
 
+    /** A station order may carry a target and keep its operator until the native action finishes. */
+    default Write press(ServerLevel level, Mob writer, Value target, Consumer<Write> settled) {
+        if (target instanceof Value.Pulse) {
+            return press(level, writer, settled);
+        }
+        Write result = write(level, writer, target);
+        if (result == Write.WRITTEN) {
+            settled.accept(result);
+        }
+        return result;
+    }
+
+    default int pressTimeout() {
+        return 200;
+    }
+
     enum Write {
         WRITTEN,
         // Not now: the control is in use or still moving, and may take the value later.

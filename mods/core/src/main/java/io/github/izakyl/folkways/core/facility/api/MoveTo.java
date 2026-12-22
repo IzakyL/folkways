@@ -57,6 +57,12 @@ public final class MoveTo implements Routine {
         }
         Rig.Part drive = drive(call).orElseThrow();
         Value target = call.arguments().get("target");
+        if (drive.cost() instanceof Control.Cost.Instant
+                && (target instanceof Value.Pulse || target instanceof Value.Vector)) {
+            var type = ((Rig.Signalled) drive.kind()).type();
+            var press = new SignalWrite(call.id(), call.owner(), drive, type, target, List.of(), true);
+            return Optional.of(Refinement.Change.of(Grown.of(press)));
+        }
         if (!(drive.cost() instanceof Control.Cost.UntilRead)) {
             return Optional.of(Refinement.Change.of(Grown.of(Routines.write(call.id(), call.owner(), drive, target))));
         }
