@@ -41,14 +41,14 @@ import net.minecraft.world.phys.Vec3;
 public record CardStatus(UUID colony, UUID facility, Component title, Card card, Map<String, Value> parameters,
                          Map<String, Boolean> triggers, List<Reading> readings, Map<String, String> disabled,
                          List<String> running, Optional<Operating.Recent> recent, List<Line> lines,
-                         Map<String, List<Card.Row>> rows, List<Operating.Overlay> overlays, Optional<GlobalPos> site,
-                         Optional<Vec3> stands, Optional<Vec3> buildStands)
+                         Map<String, List<Card.Row>> rows, List<Operating.Overlay> overlays, List<String> markers,
+                         Optional<GlobalPos> site, Optional<Vec3> stands, Optional<Vec3> buildStands)
     implements CustomPacketPayload {
     public static final Type<CardStatus> TYPE =
         new Type<>(ResourceLocation.fromNamespaceAndPath("folkways_core", "card_status"));
     public static final StreamCodec<RegistryFriendlyByteBuf, CardStatus> STREAM_CODEC =
         StreamCodec.ofMember(CardStatus::encode, CardStatus::decode);
-    private static final int MAX = 256;
+    static final int MAX = 256;
     private static final int MOST_LINES = 32;
 
     /** A reading by name; {@code range} bounds a number when its signal declares one. */
@@ -74,7 +74,9 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
         lines = List.copyOf(lines);
         rows = Map.copyOf(rows);
         overlays = List.copyOf(overlays);
-        if (readings.size() > MAX || disabled.size() > MAX || running.size() > MAX || overlays.size() > MAX
+        markers = List.copyOf(markers);
+        if (markers.size() > overlays.size() || readings.size() > MAX || disabled.size() > MAX
+                || running.size() > MAX || overlays.size() > MAX
                 || rows.size() > MAX || overlays.stream().anyMatch(overlay -> overlay instanceof Operating.Overlay.Path line
                     && (line.points().isEmpty() || line.points().size() > MAX))) {
             throw new IllegalArgumentException("card status too large");
@@ -111,15 +113,17 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
             level == null ? Map.of() : operating.readings(level);
         Map<String, Value> taken = new LinkedHashMap<>();
         List<Operating.Overlay> overlays = new ArrayList<>();
+        List<String> markers = new ArrayList<>();
         if (level != null) {
             overlays.addAll(operating.overlays(level));
             sources.forEach((name, reading) -> reading.read(level).ifPresent(value -> {
                 taken.put(name, value);
-                if (overlays.size() < MAX && reading.isWorldPoint()
-                        && value instanceof Value.Vector(List<Double> xyz) && xyz.size() == 3) {
-                    // A one-point path draws only its end marker.
-                    Vec3 point = new Vec3(xyz.get(0), xyz.get(1), xyz.get(2));
-                    overlays.add(new Operating.Overlay.Path(List.of(point), true));
+                if (overlays.size() < MAX && reading.isWorldPoint()) {
+                    CardPoints.point(value).ifPresent(point -> {
+                        // Only the trailing paths are reading markers, in the same order as their names.
+                        markers.add(name);
+                        overlays.add(new Operating.Overlay.Path(List.of(point), true));
+                    });
                 }
             }));
         }
@@ -172,7 +176,7 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
             ? Optional.empty() : Optional.of(GlobalPos.of(level.dimension(), at.block(level)));
         return new CardStatus(colony.id(), operating.id(), operating.title(), card, operating.parameters(),
             operating.switches(), readings, disabled, operating.running(), operating.recent(),
-            lines.subList(0, Math.min(lines.size(), MOST_LINES)), rows, overlays, site,
+            lines.subList(0, Math.min(lines.size(), MOST_LINES)), rows, overlays, markers, site,
             site.isEmpty() ? Optional.empty() : CardPlaces.at(level, operating.facility(), Card.Side.CONTROL, Card.Face.CONTROL),
             site.isEmpty() ? Optional.empty() : CardPlaces.at(level, operating.facility(), Card.Side.BUILD, Card.Face.CONTROL));
     }
@@ -238,6 +242,8 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
                 }
             }
         }
+        b.writeVarInt(markers.size());
+        markers.forEach(b::writeUtf);
         b.writeOptional(site, GlobalPos.STREAM_CODEC);
         b.writeOptional(stands, (out, at) -> out.writeVec3(at));
         b.writeOptional(buildStands, (out, at) -> out.writeVec3(at));
@@ -290,12 +296,16 @@ public record CardStatus(UUID colony, UUID facility, Component title, Card card,
                 default -> throw new IllegalArgumentException("invalid card overlay");
             });
         }
+        List<String> markers = new ArrayList<>();
+        for (int n = count(b); n > 0; n--) {
+            markers.add(b.readUtf());
+        }
         return new CardStatus(colony, facility, title, card, parameters, triggers, readings, disabled, running, recent,
-            lines, rows, overlays, b.readOptional(GlobalPos.STREAM_CODEC), b.readOptional(in -> in.readVec3()),
+            lines, rows, overlays, markers, b.readOptional(GlobalPos.STREAM_CODEC), b.readOptional(in -> in.readVec3()),
             b.readOptional(in -> in.readVec3()));
     }
 
-    private static int count(RegistryFriendlyByteBuf b) {
+    static int count(RegistryFriendlyByteBuf b) {
         int count = b.readVarInt();
         if (count < 0 || count > MAX || count > b.readableBytes()) {
             throw new IllegalArgumentException("invalid card status count");
