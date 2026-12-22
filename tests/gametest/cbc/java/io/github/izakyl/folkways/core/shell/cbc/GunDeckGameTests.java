@@ -7,6 +7,7 @@ import io.github.izakyl.folkways.core.shell.cbc.mixin.CannonMountAccess;
 import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
+import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
@@ -14,6 +15,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
@@ -95,6 +97,34 @@ public final class GunDeckGameTests {
             helper.assertTrue(read(level, anchor, "loaded").equals(Value.of(false)), "the shot emptied the bore");
             mount.disassemble();
         }).thenSucceed();
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 100)
+    public static void aimFailsOnceTheMountStopsShort(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var base = helper.absolutePos(new BlockPos(4, 2, 4));
+        CbcGameTests.crankDrivenBronzeMount(level, base);
+        var director = base.south().west();
+        level.setBlockAndUpdate(director, BuiltInRegistries.BLOCK.get(
+            ResourceLocation.parse("folkways_vanilla:gun_director")).defaultBlockState());
+        level.setBlockAndUpdate(base.south(), Blocks.BARREL.defaultBlockState());
+        var rack = (Container) level.getBlockEntity(base.south());
+        rack.setItem(0, new ItemStack(CbcGameTests.block("powder_charge")));
+        rack.setItem(1, new ItemStack(CbcGameTests.block("solid_shot")));
+        level.setBlockAndUpdate(base.west(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+        var gunner = EntityType.VILLAGER.create(level);
+        gunner.moveTo(director.getCenter());
+        var anchor = WorldPos.of(level, director);
+        var point = base.above(2).getCenter().add(16, 0, 8);
+        var settled = new AtomicReference<Signal.Write>();
+        helper.startSequence().thenExecuteAfter(5, () -> helper.assertTrue(part(level, anchor, "aim").press(level, gunner,
+            Value.of(point.x, point.y, point.z), settled::set) == Signal.Write.WRITTEN, "took the order"))
+        .thenExecuteAfter(2, () -> BlockPos.betweenClosedStream(new AABB(base).inflate(6))
+            .filter(at -> level.getBlockState(at).is(BuiltInRegistries.BLOCK.get(ResourceLocation.parse("create:hand_crank"))))
+            .map(BlockPos::immutable).toList().forEach(at -> level.removeBlock(at, false)))
+        .thenWaitUntil(() -> helper.assertTrue(settled.get() == Signal.Write.REFUSED, "gave the order up"))
+        .thenExecute(() -> helper.assertTrue(read(level, anchor, "busy").equals(Value.of(false)), "free for the next"))
+        .thenSucceed();
     }
 
     private static Signal part(ServerLevel level, WorldPos anchor, String part) {
