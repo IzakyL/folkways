@@ -492,7 +492,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       const aimed = await idle(12000);
       // The card hears of it within half a second, and its buttons come back.
       if (!rolling) await advance(12);
-      return { text: aimed?.aim ?? "", point: aimed?.aim?.match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [] };
+      return { laid: aimed?.ending === "done", point: aimed?.aim?.match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [] };
     };
     // Rehearsed before the shot: the gun is laid on each house once, so the barrage calls only those it bears on.
     const rehearse = async (name: string, among: { x: number; z: number }[], station: Vec): Promise<Pick[]> => {
@@ -518,8 +518,8 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       await selectStation("gun_deck", 0, "folkways.card.target.aim");
       const borne: Pick[] = [];
       for (const pick of picks) {
-        const { point } = await aimAt(pick.spot);
-        if (Math.hypot(point[0] - pick.goal.x, point[2] - pick.goal.z) <= 3) borne.push(pick);
+        const { laid, point } = await aimAt(pick.spot);
+        if (laid && Math.hypot(point[0] - pick.goal.x, point[2] - pick.goal.z) <= 3) borne.push(pick);
       }
       run.note(name + "-borne", borne);
       if (borne.length < 3) throw new Error(`${name}: the gun bears on only ${borne.length} houses`);
@@ -534,8 +534,8 @@ test("the airship raids a When Dungeons Arise village, every order given from th
         for (const { goal } of borne.slice(0, SALVO)) {
           const picked = await pickNear(goal, 2);
           if (!picked) continue;
-          const { point } = await aimAt(picked.spot);
-          if (Math.hypot(point[0] - goal.x, point[2] - goal.z) > 5) { shots.push({ goal, missed: point }); continue; }
+          const { laid, point } = await aimAt(picked.spot);
+          if (!laid || Math.hypot(point[0] - goal.x, point[2] - goal.z) > 5) { shots.push({ goal, missed: point }); continue; }
           await press("folkways.card.button.fire");
           await sleepMs(150);
           shots.push({ goal, ammo: (await idle(12000))?.ammo });

@@ -40,7 +40,9 @@ if (signal instanceof io.github.izakyl.folkways.core.facility.api.control.Contro
 // The order in hand: it lasts until whoever carries it out is done.
 var facility = UUID.nameUUIDFromBytes((building.id() + "/signal/" + cells.get((int) args.integer("index")).asLong())
     .getBytes(java.nio.charset.StandardCharsets.UTF_8));
-out.put("running", io.github.izakyl.folkways.core.facility.api.Operations.find(colony, facility).orElseThrow().running().toString());
+var station = io.github.izakyl.folkways.core.facility.api.Operations.find(colony, facility).orElseThrow();
+out.put("running", station.running().toString());
+out.put("ending", station.recent().map(recent -> recent.ending()).orElse(""));
 return out;`,
   }),
 });

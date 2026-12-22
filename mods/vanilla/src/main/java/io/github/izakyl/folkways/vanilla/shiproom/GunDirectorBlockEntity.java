@@ -31,11 +31,16 @@ public final class GunDirectorBlockEntity extends BlockEntity {
         .sorted(Comparator.comparingDouble(offset -> offset.distSqr(BlockPos.ZERO)))
         .toList();
 
+    private static final int STALLED = 20;
+
     // Only the lease that seated a gunner may stand them up again.
     UUID gunner;
     private WorldPos mount;
     private Value.Vector target;
     private Value turning;
+    // Where the mount stood when last seen to move, and since when it has not.
+    private Value laid;
+    private long laidAt;
     private Shot shot;
     private long deadline;
     private Consumer<Write> settled;
@@ -92,6 +97,7 @@ public final class GunDirectorBlockEntity extends BlockEntity {
         if (result == Write.WRITTEN) {
             target = point;
             turning = angles;
+            laid = null;
             deadline = level.getGameTime() + 1220;
             setChanged();
         }
@@ -140,9 +146,18 @@ public final class GunDirectorBlockEntity extends BlockEntity {
             return Write.REFUSED;
         }
         if (turning != null) {
-            var reached = Controls.signal(server, mount, "aim").flatMap(it -> it.commandFeedback())
-                .flatMap(it -> it.read(server));
-            return reached.filter(turning::equals).isPresent() ? Write.WRITTEN : Write.BUSY;
+            var aim = Controls.signal(server, mount, "aim");
+            if (aim.flatMap(it -> it.commandFeedback()).flatMap(it -> it.read(server))
+                    .filter(turning::equals).isPresent()) {
+                return Write.WRITTEN;
+            }
+            var now = aim.flatMap(it -> it.feedback()).flatMap(it -> it.read(server)).orElse(null);
+            if (now == null || !now.equals(laid)) {
+                laid = now;
+                laidAt = server.getGameTime();
+            }
+            // At the end of its travel the mount stops short of the point.
+            return server.getGameTime() - laidAt > STALLED ? Write.REFUSED : Write.BUSY;
         }
         return mount.equals(shot.mount()) ? shot.step(server) : Write.REFUSED;
     }
