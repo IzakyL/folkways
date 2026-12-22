@@ -21,7 +21,7 @@ MELT = 1
 # How long each stretch the take marked should run in the film, in seconds, and how much faster than life what lies
 # between them passes. No stretch runs slower than life.
 PACE = {"map": 8.5, "shell-west": 11, "helm": 5, "shell-east": 11, "drop": 1.5, "launch": 8, "attack": 11, "stand-off": 1,
-        "fight": 10, "loot": 6, "carry": 8, "board": 4, "return": 4, "lower": 4, "raise": 6, "end": 8}
+        "fight": 10, "loot": 6, "carry": 8, "board": 4, "return": 4, "return-trim": 1, "lower": 4, "raise": 6, "end": 8}
 BETWEEN = 16
 # How fast the pace may change: e-folds a second of film.
 EASE = 3.5

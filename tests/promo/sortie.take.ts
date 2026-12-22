@@ -129,7 +129,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       if (!whole.lootr || whole.spawners.length < 4) throw new Error(`Not the village the take expects: ${JSON.stringify(whole)}`);
     }
     // The loot box, from the blocks the two clicks will land on.
-    const low = { x: LOW_CORNER.x, y: await ground([LOW_CORNER.x, LOW_CORNER.z]) - 1, z: LOW_CORNER.z };
+    let low = { x: LOW_CORNER.x, y: await ground([LOW_CORNER.x, LOW_CORNER.z]) - 1, z: LOW_CORNER.z };
     const highTop = async () => ({ x: HIGH_CORNER.x, y: await ground([HIGH_CORNER.x, HIGH_CORNER.z]) - 1, z: HIGH_CORNER.z });
     const heartBox = async (): Promise<Box> => {
       const high = await highTop();
@@ -200,7 +200,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       if (rolling && seconds === undefined) await sleepMs(2100);
     };
     // The nearest column to a target whose top a click at the pointer would really land on.
-    const pickNear = async (at: { x: number; z: number }, reach = 6) => {
+    const pickNear = async (at: { x: number; z: number }, reach = 6, ceiling = Infinity) => {
       const cells: number[][] = [];
       for (let dx = -reach; dx <= reach; dx++) for (let dz = -reach; dz <= reach; dz++) {
         cells.push([Math.floor(at.x) + dx, Math.floor(at.z) + dz]);
@@ -209,7 +209,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       const tops = await server.run(GROUNDS, { at: cells });
       for (const [i, [x, z]] of cells.entries()) {
         const y = tops[i];
-        if (y === null) continue;
+        if (y === null || y > ceiling) continue;
         const goal = { x: x + .5, y, z: z + .5 };
         const spot = await project(goal);
         if (inside(spot) && await client.run(CLEAR_PICK, { x: spot.x, y: spot.y, goal })) return { goal, spot };
@@ -753,6 +753,12 @@ test("the airship raids a When Dungeons Arise village, every order given from th
     }
 
     // 06 Loot area: the squad recalled from its card, Loot area, then the two corners of the village's heart.
+    await lens(field);
+    await advance(5);
+    // A palm may stand between the view and the planned corner: take the nearest open ground a click really lands on.
+    const corner = await pickNear({ x: low.x + .5, z: low.z + .5 }, 9, low.y + 3);
+    if (!corner) throw new Error(`No open ground to click near the low corner ${JSON.stringify(low)}`);
+    low = { x: Math.floor(corner.goal.x), y: corner.goal.y - 1, z: Math.floor(corner.goal.z) };
     const heart = await heartBox();
     // Counted a little beyond the planned box: a corner's click may land a block off, and the count is cut down to the
     // box the order really covers once it is given.
@@ -762,8 +768,6 @@ test("the airship raids a When Dungeons Arise village, every order given from th
     let ordered: number[] = [];
     {
       const high = await highTop();
-      await lens(field);
-      await advance(5);
       await clip("loot", "Select the squad, Loot area, and click the heart's low and high corners", 8, async () => {
         await sleepMs(700);
         // The squad comes back from its group card, whole.
@@ -862,7 +866,8 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       const heights = await server.run(GROUNDS, { at: cells });
       const levelPatch = (index: number, span: number) => {
         const [x, z] = cells[index];
-        if (heights[index] > low.y + 5) return false;
+        const height = heights[index];
+        if (height === null || height > low.y + 5) return false;
         if (Math.abs(x - Math.round(centre.x)) > radius - 3 || Math.abs(z - Math.round(centre.z)) > radius - 3) return false;
         for (let i = -span; i <= span; i++) for (let j = -span; j <= span; j++) {
           if (heights[index + i * width + j] !== heights[index]) return false;
