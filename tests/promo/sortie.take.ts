@@ -484,17 +484,12 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       }
       return undefined;
     };
-    const layings: unknown[] = [];
     const aimAt = async (spot: { x: number; y: number }) => {
       await clickElement(client, { id: "folkways.card.target.aim" });
       await sleepMs(250);
       await click(spot);
       await sleepMs(250);
-      const before = await read("gun_deck", 0, "fire");
       const aimed = await idle(12000);
-      const after = await read("gun_deck", 0, "fire");
-      layings.push({ rolling: rolling > 0, spot, before, after });
-      run.note("layings", layings);
       // The card hears of it within half a second, and its buttons come back.
       if (!rolling) await advance(12);
       return { laid: aimed?.ending === "done", point: aimed?.aim?.match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [] };

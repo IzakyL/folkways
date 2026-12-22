@@ -43,16 +43,6 @@ var facility = UUID.nameUUIDFromBytes((building.id() + "/signal/" + cells.get((i
 var station = io.github.izakyl.folkways.core.facility.api.Operations.find(colony, facility).orElseThrow();
 out.put("running", station.running().toString());
 out.put("reason", station.recent().flatMap(recent -> recent.reason()).orElse(""));
-if (level.getBlockEntity(at.block(level)) instanceof io.github.izakyl.folkways.vanilla.shiproom.GunDirectorBlockEntity) {
-  var laying = new ArrayList<String>();
-  for (var near : BlockPos.betweenClosed(at.block(level).offset(-3, -2, -3), at.block(level).offset(3, 3, 3))) {
-    for (var one : Controls.signals(level, WorldPos.of(level, near.immutable()))) {
-      if (one.part().equals("aim") && !one.anchor().equals(at)) laying.add(one.feedback().flatMap(it -> it.read(level)) + " reached "
-        + one.commandFeedback().flatMap(it -> it.read(level)).isPresent());
-    }
-  }
-  out.put("laying", laying.toString());
-}
 out.put("ending", station.recent().map(recent -> recent.ending()).orElse(""));
 return out;`,
   }),
