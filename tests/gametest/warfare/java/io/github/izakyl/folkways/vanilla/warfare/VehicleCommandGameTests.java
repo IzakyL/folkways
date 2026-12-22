@@ -21,6 +21,8 @@ import io.github.izakyl.folkways.airline.Airport;
 import io.github.izakyl.folkways.airline.AirportRegistry;
 import io.github.izakyl.folkways.airline.Airports;
 import io.github.izakyl.folkways.airline.GroundGraph;
+import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
+import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.facility.api.Post;
 import io.github.izakyl.folkways.core.facility.api.Posts;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
@@ -711,6 +713,30 @@ public final class VehicleCommandGameTests {
         helper.assertTrue(WarfareVehicles.provider().seats(f.vehicle).getFirst().occupant()
             .filter(f.body.getUUID()::equals).isPresent(), "vehicle roster exposes its resident");
         helper.succeed();
+    }
+
+    @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",
+        timeoutTicks = 900)
+    public static void facilityDestinationCallsADriver(GameTestHelper helper) {
+        Scene f = new Scene(helper, "lav_150", 128, 64);
+        f.body.stopRiding();
+        f.body.moveTo(f.start.add(-7, 0, 0));
+        VehicleSeats.own(f.vehicle, f.colony.id());
+        var facilities = DefinedFacilities.of(f.colony).orElseThrow();
+        String name = "warfare_" + f.vehicle.getUUID();
+        var goal = BlockPos.containing(f.start.add(35, 0, 0));
+        helper.startSequence()
+            .thenIdle(5)
+            .thenExecute(() -> {
+                var problems = facilities.run(name, "move_to", Map.of("target", Value.of(goal.getX(), goal.getY(), goal.getZ())));
+                helper.assertTrue(problems.isEmpty(), "the facility accepts the destination " + problems);
+                helper.assertTrue(WarfareVehicles.provider().status(f.vehicle).route().points().isEmpty(),
+                    "the hull has no destination before boarding");
+            })
+            .thenWaitUntil(() -> helper.assertTrue(WarfareVehicles.provider().status(f.vehicle).route().points()
+                .contains(WorldSpaces.at(f.level, goal)), "the driver gives the order " + f.labor.diagnosis()))
+            .thenExecute(() -> helper.assertTrue(f.vehicle.getNthEntity(0) == f.body, "the resident drives from seat zero"))
+            .thenSucceed();
     }
 
     @GameTest(templateNamespace = "folkways_vanilla", template = "warfare_range", batch = "vehicle_commands",

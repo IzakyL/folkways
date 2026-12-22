@@ -145,8 +145,9 @@ public record RailDrive(CarriageContraptionEntity entity, Train train) implement
     }
 
     @Override
-    public Cost cost() {
-        return Cost.REMOTE;
+    public boolean direct() {
+        // Wait for the train's conductor duty, which can be in a different carriage.
+        return false;
     }
 
     @Override
@@ -163,12 +164,12 @@ public record RailDrive(CarriageContraptionEntity entity, Train train) implement
 
     @Override
     public Write write(ServerLevel level, Mob writer, Value value) {
-        if (writer != null && (!(writer.getVehicle() instanceof CarriageContraptionEntity carriage)
+        if (writer == null || !(writer.getVehicle() instanceof CarriageContraptionEntity carriage)
                 || carriage.getCarriage() == null || carriage.getCarriage().train != train
                 || !(carriage.getContraption() instanceof CarriageContraption contraption)
                 || contraption.conductorSeats.keySet().stream().map(contraption.getSeats()::indexOf)
                     .noneMatch(index -> index >= 0 && ContraptionSeats.occupant(carriage, index)
-                        .filter(writer.getUUID()::equals).isPresent()))) {
+                        .filter(writer.getUUID()::equals).isPresent())) {
             return Write.REFUSED;
         }
         Value target = value;

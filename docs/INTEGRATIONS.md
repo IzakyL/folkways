@@ -79,7 +79,8 @@ Residents keep out of moving contraptions. With Create installed:
   can look after the result.
 - **Trains.** With the book in the off hand, use a Train Schedule on the driver's seat of a train without one.
   Residents with the **Drive** trade run it and others ride as passengers. It needs at least two named stations and
-  only time-based waits; use an empty hand on the seat to take it back.
+  only time-based waits. Use an empty hand on the seat to take the schedule back. A destination order on the
+  facility card goes to the driver and calls one to the seat if it is empty.
 - **Elevators.** Left-click a powered Create elevator's pulley with **Take in** picked. Residents walk in, ride
   and walk out; landings must be clear and walkable.
 - **Rail laying.** Draw a path with **Pattern** picked and choose **Railway**, or paint a **Railway** district.
@@ -340,7 +341,8 @@ avoids colony entities and blocks.
 
 Colony-owned Superb Warfare vehicles are facilities. Enable **Vehicle crew** for residents who may board; the
 **Vehicle profile** page sets each vehicle type's required seats, crew equipment and supplies. Driver and armed seats are crew posts by default; other seats are
-passenger berths needing no trade. **Board** fills empty crew posts. In **Control** mode a
+passenger berths needing no trade. **Board** fills empty crew posts. A destination order on the facility card
+goes to the driver. If the driver's seat is empty, the order calls a crew member to it. In **Control** mode a
 vehicle's command card fits its airframe (**Move**, **Attack**, **Stop**, **Loiter**, **Land**), and aircraft take off
 and land at colony airports. **Release ownership** on the command card gives a vehicle up.
 

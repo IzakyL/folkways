@@ -70,7 +70,7 @@ public record WarfareDrive(VehicleEntity vehicle) implements Signal {
         // Whoever drives is whoever sits in the driver's seat for the owning colony; no one is pinned to it.
         return Bodies.of(writer).filter(body -> VehicleSeats.holds(vehicle, body, 0)
             || writer.getVehicle() != vehicle && VehicleSeats.owner(vehicle).equals(body.colonyId())
-                && vehicle.getNthEntity(0) == null).isPresent();
+                && vehicle.getNthEntity(0) == null && WarfareVehicles.provider().mayBoard(vehicle, body, 0)).isPresent();
     }
 
     @Override
@@ -79,8 +79,9 @@ public record WarfareDrive(VehicleEntity vehicle) implements Signal {
     }
 
     @Override
-    public Cost cost() {
-        return Cost.REMOTE;
+    public boolean direct() {
+        // A seated driver may still be taking up the crew post. Wait for it instead of calling a second driver.
+        return vehicle.getNthEntity(0) == null;
     }
 
     @Override
@@ -90,7 +91,7 @@ public record WarfareDrive(VehicleEntity vehicle) implements Signal {
 
     @Override
     public Write write(ServerLevel level, Mob writer, Value value) {
-        if (writer != null && !enter(writer)) {
+        if (writer == null || !enter(writer)) {
             return Write.REFUSED;
         }
         BlockPos cell = Value.blockPosition(value).orElse(null);
