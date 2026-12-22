@@ -383,6 +383,37 @@ public final class ShipModuleGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 400)
+    public static void completionLinksBombRacksToHelm(GameTestHelper helper) {
+        var level = helper.getLevel();
+        Colony colony = Colonies.mint(level.getServer());
+        var presence = colony.service(BuildContent.ID, BuildPresence.class).orElseThrow();
+        var logic = new ShipAssemblies();
+        var cockpit = room("cockpit");
+        var assembly = attach(logic, new ShipAssembly(List.of(cockpit), List.of()),
+            cockpit, "door", room("bomb_bay"), "door");
+        var built = logic.compile(assembly, "Bomb bay", level.getGameTime());
+        BlockPos corner = new BlockPos(360, 100, 320);
+        forceAround(helper, corner);
+        BlockPos anchor = presence.lay(level, Hull.NEW, corner, built.blueprint()).orElseThrow();
+        var realm = (Realm.Frame) WorldPos.of(level, anchor).realm();
+        var frame = WorldSpaces.frame(level, realm.structure()).orElseThrow();
+        cleanupShip(helper, colony, realm);
+        var raised = BuildPackets.raised(level, presence, built.blueprint(), anchor, "blueprint:bomb_bay",
+            BuildPackets.maintenance(new CompoundTag(), false), Direction.NORTH, Marks.EMPTY, Optional.empty());
+        helper.startSequence()
+            .thenWaitUntil(AsyncWait.until(helper, raised::isDone, "bomb bay printed"))
+            .thenExecute(() -> {
+                helper.assertTrue(raised.join().filed(), "bomb bay built");
+                presence.laid(anchor, level);
+                Building record = Buildings.all(colony).getFirst();
+                Typewriter writer = (Typewriter) level.getBlockEntity(frame.storage(mark(record, "helm")));
+                var racks = ShipTerminals.marked(record, "bomb_bay", frame);
+                helper.assertValueEqual(racks.size(), 2, "both racks built");
+                helper.assertValueEqual(Set.copyOf(writer.stations()), Set.copyOf(racks), "helm linked to both racks");
+            }).thenSucceed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 400)
     public static void aMountedLiftHasAHelmControlledBurner(GameTestHelper helper) {
         var level = helper.getLevel();
         Colony colony = Colonies.mint(level.getServer());

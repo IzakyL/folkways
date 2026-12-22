@@ -1,15 +1,27 @@
 package io.github.izakyl.folkways.vanilla.shiproom;
 
+import io.github.izakyl.folkways.core.build.Building;
+import io.github.izakyl.folkways.core.build.Buildings;
+import io.github.izakyl.folkways.core.build.Marks;
+import io.github.izakyl.folkways.core.colony.api.Claimed;
+import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.facility.api.Controls;
+import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
+import io.github.izakyl.folkways.core.runtime.LaborFixture;
 import io.github.izakyl.folkways.core.testing.Cleanup;
+import io.github.izakyl.folkways.core.world.api.Reach;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -21,7 +33,7 @@ final class WinchFixture {
         return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("create", path)).defaultBlockState();
     }
 
-    static void run(GameTestHelper helper) {
+    private static BlockPos build(GameTestHelper helper) {
         var level = helper.getLevel();
         BlockPos pulley = helper.absolutePos(new BlockPos(6, 9, 4));
         BlockPos drum = pulley.west(2).south();
@@ -43,6 +55,59 @@ final class WinchFixture {
         level.setBlockAndUpdate(pulley.west(4), shaft);
         level.setBlockAndUpdate(pulley.west(5), create("creative_motor").setValue(BlockStateProperties.FACING, Direction.EAST));
 
+        return pulley;
+    }
+
+    static void order(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var drum = build(helper).west(2).south();
+        var start = drum.south(9);
+        for (var cell : BlockPos.betweenClosed(drum.below().west(), start.below())) {
+            level.setBlockAndUpdate(cell, Blocks.STONE.defaultBlockState());
+        }
+        var colony = Colonies.mint(level.getServer());
+        var labor = new LaborFixture(colony, level);
+        var operator = PersonBody.RESIDENT.get().create(level);
+        Cleanup.on(helper, () -> {
+            labor.close();
+            operator.discard();
+            colony.raze();
+        });
+        helper.onEachTick(labor::tick);
+        var marks = new Marks(Map.of("label:winch", List.of(drum)));
+        Buildings.completed(colony, new Building(UUID.randomUUID(), "pattern:folkways_vanilla:test/winch",
+            new CompoundTag(), "Winch", WorldPos.of(level, drum), Direction.NORTH, List.of(drum), marks,
+            level.getGameTime()));
+        var facilities = DefinedFacilities.of(colony).orElseThrow();
+        helper.startSequence().thenIdle(15).thenWaitUntil(() ->
+            helper.assertTrue(!facilities.list().isEmpty(), "winch card available")
+        ).thenExecute(() -> {
+            var problems = facilities.run(facilities.list().getFirst(), "lower", Map.of());
+            helper.assertTrue(problems.isEmpty(), "lower ordered: " + problems);
+        }).thenExecuteAfter(40, () -> {
+            checkState(helper, drum, "stowed");
+            operator.moveTo(start.getBottomCenter());
+            operator.setOnGround(true);
+            helper.assertTrue(level.addFreshEntity(operator), "operator spawned");
+            colony.hold(PersonBody.ID, Claimed.Entity.of(operator)).orElseThrow();
+            operator.joinColony(colony.id());
+            colony.entered(operator);
+        }).thenWaitUntil(() -> checkState(helper, drum, "lowering")).thenExecute(() -> {
+            var stances = signal(helper, drum, "lower").stance(level).orElseThrow();
+            helper.assertTrue(stances.cells().stream().anyMatch(at -> Reach.standingAt(operator.position(), at.block(level))),
+                "operator reached the drum before lowering");
+            helper.assertTrue(facilities.running(facilities.list().getFirst()).contains("lower"),
+                "order still running while the basket descends");
+        }).thenWaitUntil(() -> checkState(helper, drum, "down")).thenWaitUntil(() ->
+            helper.assertTrue(facilities.running(facilities.list().getFirst()).isEmpty(), "operator finished")
+        ).thenSucceed();
+    }
+
+    static void run(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var pulley = build(helper);
+        var drum = pulley.west(2).south();
+        var chassis = create("linear_chassis");
         var resident = PersonBody.RESIDENT.get().create(level);
         Cleanup.on(helper, resident::discard);
         helper.startSequence().thenIdle(15).thenExecute(() -> {
@@ -78,7 +143,12 @@ final class WinchFixture {
     }
 
     private static void press(GameTestHelper helper, BlockPos drum, String part) {
-        helper.assertTrue(signal(helper, drum, part).write(helper.getLevel(), null, Value.PULSE) == Signal.Write.WRITTEN,
+        var operator = PersonBody.RESIDENT.get().create(helper.getLevel());
+        operator.setPos(drum.west().above().getBottomCenter());
+        var signal = signal(helper, drum, part);
+        helper.assertTrue(signal.write(helper.getLevel(), null, Value.PULSE) == Signal.Write.REFUSED,
+            "winch needs an operator");
+        helper.assertTrue(signal.write(helper.getLevel(), operator, Value.PULSE) == Signal.Write.WRITTEN,
             "winch accepted " + part);
     }
 

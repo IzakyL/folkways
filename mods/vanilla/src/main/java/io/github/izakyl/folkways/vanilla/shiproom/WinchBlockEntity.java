@@ -2,11 +2,13 @@ package io.github.izakyl.folkways.vanilla.shiproom;
 
 import com.simibubi.create.content.contraptions.pulley.PulleyBlockEntity;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import io.github.izakyl.folkways.core.facility.api.control.Signal.Write;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -22,6 +24,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 
 public final class WinchBlockEntity extends BlockEntity {
     private final Map<ResidentEntity, Vec3> standing = new HashMap<>();
+    private Consumer<Write> settled;
     private boolean moving;
     private boolean raising;
     private boolean reversed;
@@ -56,6 +59,10 @@ public final class WinchBlockEntity extends BlockEntity {
 
     boolean moving() {
         return moving;
+    }
+
+    void whenStopped(Consumer<Write> settled) {
+        this.settled = settled;
     }
 
     boolean reversed() {
@@ -178,6 +185,11 @@ public final class WinchBlockEntity extends BlockEntity {
         standing.clear();
         moving = false;
         updateDrive();
+        if (settled != null) {
+            boolean arrived = pulley != null && (raising ? pulley.offset == 0 : pulley.offset > 0);
+            settled.accept(arrived ? Write.WRITTEN : Write.REFUSED);
+            settled = null;
+        }
     }
 
     @Override

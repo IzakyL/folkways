@@ -12,7 +12,7 @@ server and every client.
 | Mod | Folkways jar | Adds |
 |---|---|---|
 | [Create](https://modrinth.com/mod/create) [6.0.7,7.0) | Core / Vanilla | Schematic building, trains, elevators, rail laying, ordering through package networks, fan stream readings for facilities |
-| Create Simulated 1.3.2+ (also bundled with Create Aeronautics), with Create | Core | Control hubs: an Anonymous Typewriter linking Control Terminals to one resident seat |
+| Create Simulated 1.3.2+ (also bundled with Create Aeronautics), with Create | Core | Control hubs: an Anonymous Typewriter linking Control Terminals and facility stations to one resident seat |
 | [Create: FireFighting Additions](https://modrinth.com/mod/create-firefighting-additions) 0.2.3-beta+ | Core / Vanilla | Extinguishers and hydrant hoses for damage control |
 | [Create Big Cannons](https://modrinth.com/mod/create-big-cannons) 5.11.7 | Core | Facility controls and readings for cannon mounts, autocannons and drop mortars |
 | Create: Liberate 26.2.607-fix1 | Vanilla | Optional equipment and effect pods |
@@ -79,7 +79,8 @@ Residents keep out of moving contraptions. With Create installed:
   can look after the result.
 - **Trains.** With the book in the off hand, use a Train Schedule on the driver's seat of a train without one.
   Residents with the **Drive** trade run it and others ride as passengers. It needs at least two named stations and
-  only time-based waits; use an empty hand on the seat to take it back.
+  only time-based waits. Use an empty hand on the seat to take the schedule back. A destination order on the
+  facility card goes to the driver and calls one to the seat if it is empty.
 - **Elevators.** Left-click a powered Create elevator's pulley with **Take in** picked. Residents walk in, ride
   and walk out; landings must be clear and walkable.
 - **Rail laying.** Draw a path with **Pattern** picked and choose **Railway**, or paint a **Railway** district.
@@ -91,10 +92,13 @@ Residents keep out of moving contraptions. With Create installed:
 - **Cranks and valve handles.** A resident can turn a Hand Crank or Valve Handle a set number of times, so a
   facility can open a door or swing a bearing it drives.
 - **Control hubs.** Needs Create Simulated, which Create Aeronautics bundles. Craft an **Anonymous Typewriter** from
-  a **Linked Typewriter** (and back), right-click empty-frequency Redstone Link receivers with it to convert them to
-  **Control Terminals**, place it and put a Create seat against its marked face. A facility can then call a resident
-  to that seat to operate the terminals. Breaking the typewriter restores the receivers.
-  Scripts can set the terminal cells in the same structure through `blocks/<realm>/<x>,<y>,<z>/links`.
+  a **Linked Typewriter** (and back). Right-click empty-frequency Redstone Link receivers with it to convert them
+  to **Control Terminals**. Right-click a facility station with a button or world-point control to link it,
+  and repeat to unlink it. Place the typewriter and put a Create seat against its marked face. A facility can
+  call a resident to that seat to operate the terminals. The seated resident can also operate linked stations,
+  including launch tubes, without interrupting a flight. If the seat is empty, station orders send a resident
+  to the station itself. Breaking the typewriter restores the receivers.
+  Scripts set the full list of terminal and station cells in the same structure through `blocks/<realm>/<x>,<y>,<z>/links`.
 - **Fan streams.** A facility built around an encased fan can read what its stream does at a depot or belt.
 
 Lessons: Rail, Dispatch, Elevators and Handing a Create schematic to the colony.
@@ -115,8 +119,9 @@ avoids colony entities and blocks.
 ### Drop pods
 
 With Create, Vanilla adds the **Launch Tube**, **Crew Pod** and **Supply Pod**, usable aboard Sable ships.
-In **Control**, select a launch tube in a drop pod bay to see the predicted landing point and launch the pod.
-On an airship, **Launch** on the squad card launches only ready Crew Pods carrying members of that squad.
+In **Control**, select a launch tube in a drop pod bay to see the predicted landing point. Firing from the
+facility card orders a resident to operate the tube. On an airship, **Launch** on the squad card lets the
+riders launch their own pods. Only ready Crew Pods carrying members of that squad launch.
 Members who ride in separate Crew Pods stay in the same squad. Each member holds at their own landing site
 as soon as they leave the pod.
 
@@ -130,9 +135,9 @@ item in any container within four blocks aboard, such as the bay's pod barrels o
 
 ### Airship combat rooms
 
-With Create, the **Airship editor** also offers rooms for raids. Each room's station block is a facility control of
-its own, so you work it from its facility card like any other control: there is no separate order for strikes, drops
-or extraction. Fly the ship with the helm orders, then operate the rooms.
+With Create, the **Airship editor** also offers rooms for raids. Use the facility card to order a resident to
+operate a station. Automatic triggers need an operator too. The gunner takes the gunner's seat and stays through
+aiming and loading. Other operators work beside the station. The winch operator stays until the basket stops.
 
 | Room | What is in it | Controls and readings |
 |---|---|---|
@@ -154,7 +159,7 @@ the shore.
 
 Structures built from drawings placed aboard become part of the ship. **Build as a Sable ship** creates a new,
 moored ship. This option is on by default for airship blueprints. Blueprints retain the room assembly, and
-terminals connect to the helm when construction finishes.
+terminals and room stations connect to the nearest helm when construction finishes. Existing links are kept.
 
 Choose **New airship** on the **Blueprints** page to open the **Airship editor**. The full-screen view shows
 only your ship and a ground grid, with the same camera controls as the overhead view. **Hierarchy** opens on the left.
@@ -336,7 +341,8 @@ avoids colony entities and blocks.
 
 Colony-owned Superb Warfare vehicles are facilities. Enable **Vehicle crew** for residents who may board; the
 **Vehicle profile** page sets each vehicle type's required seats, crew equipment and supplies. Driver and armed seats are crew posts by default; other seats are
-passenger berths needing no trade. **Board** fills empty crew posts. In **Control** mode a
+passenger berths needing no trade. **Board** fills empty crew posts. A destination order on the facility card
+goes to the driver. If the driver's seat is empty, the order calls a crew member to it. In **Control** mode a
 vehicle's command card fits its airframe (**Move**, **Attack**, **Stop**, **Loiter**, **Land**), and aircraft take off
 and land at colony airports. **Release ownership** on the command card gives a vehicle up.
 

@@ -84,7 +84,7 @@ public final class GroundStatePaths {
         }, (keys, value) -> new StateRegistry.Operation("release_block", blockArguments(keys)),
                 (before, after) -> blockValue(delegation(after.getAsJsonObject().get("as").getAsString()).id()),
                 (context, keys, value) -> Scope.Affected.local(FacilityExtent.blocks(List.of(parse(keys)))));
-        var link = QueryRegistry.spec("link_block", "Link a typewriter to terminals in its own structure.",
+        var link = QueryRegistry.spec("link_block", "Link a typewriter to terminals and stations in its own structure.",
                 ActionTools.fields("dimension:string", "cell:string", "links:array"), "dimension", "cell", "links");
         actions.registerInternal(new OperationRegistry.Spec(link, "building", true), GroundStatePaths::link);
         registry.register("blocks/*/*/links", GroundStatePaths::parse, (keys, value) -> {
@@ -191,7 +191,7 @@ public final class GroundStatePaths {
             targets.add(stored);
         }
         return new OperationRegistry.Plan(Component.literal(targets.isEmpty() ? "Unlink typewriter"
-                : "Link typewriter to " + targets.size() + " terminal(s)"), args, String.valueOf(before.size()), () -> {
+                : "Link typewriter to " + targets.size() + " block(s)"), args, String.valueOf(before.size()), () -> {
                     if (!WorldPos.of(level, hub).equals(at) || linker.links(level, hub).isEmpty()) {
                         throw new OperationRegistry.Refused("invalid_arguments");
                     }

@@ -10,6 +10,7 @@ import io.github.izakyl.folkways.vanilla.droppod.DropPodLauncher;
 import io.github.izakyl.folkways.vanilla.droppod.LauncherBlockEntity;
 import io.github.izakyl.folkways.vanilla.droppod.PodBlock;
 import io.github.izakyl.folkways.vanilla.droppod.PodBlockEntity;
+import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -52,8 +53,11 @@ final class PodReloadFixture {
                 "each tube docked one crew seat");
             var owner = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "drop_pod_launcher");
             var fire = Controls.signals(level, WorldPos.of(level, pos), owner).getFirst();
-            helper.assertTrue(fire.part().equals("fire") && fire.write(level, null, Value.PULSE) == Signal.Write.WRITTEN,
-                "the first launcher accepts a remote pulse");
+            var operator = PersonBody.RESIDENT.get().create(level);
+            operator.setPos(pos.south().getBottomCenter());
+            helper.assertTrue(fire.write(level, null, Value.PULSE) == Signal.Write.REFUSED, "launcher needs an operator");
+            helper.assertTrue(fire.part().equals("fire") && fire.write(level, operator, Value.PULSE) == Signal.Write.WRITTEN,
+                "the first launcher accepts the operator's pulse");
             helper.assertTrue(!crew.docked() && !first.loaded() && neighbour.docked() && second.loaded(),
                 "only the addressed tube launched");
         }).thenWaitUntil(() -> helper.assertTrue(first.loaded(), "the first tube reloaded")).thenExecute(() -> {

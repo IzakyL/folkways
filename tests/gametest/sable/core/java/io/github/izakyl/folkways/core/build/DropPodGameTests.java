@@ -226,7 +226,9 @@ public final class DropPodGameTests {
         }
 
         void launch(GameTestHelper helper) {
-            helper.assertTrue(fire.write(level(), null, Value.PULSE) == Signal.Write.WRITTEN, "fire pulse accepted");
+            var operator = PersonBody.RESIDENT.get().create(level());
+            operator.setPos(deck.space().toWorld(deck.deck().east().above().getBottomCenter()));
+            helper.assertTrue(fire.write(level(), operator, Value.PULSE) == Signal.Write.WRITTEN, "fire pulse accepted");
             helper.assertTrue(!gate.loaded(), "ship gate cleared");
         }
     }

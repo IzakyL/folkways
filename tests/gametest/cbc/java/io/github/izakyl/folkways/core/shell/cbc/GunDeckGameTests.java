@@ -4,7 +4,9 @@ import io.github.izakyl.folkways.core.facility.api.Controls;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.shell.cbc.mixin.CannonMountAccess;
+import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
+import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
@@ -54,13 +56,19 @@ public final class GunDeckGameTests {
         rack.setItem(1, new ItemStack(CbcGameTests.block("solid_shot")));
         level.setBlockAndUpdate(base.west(), Blocks.REDSTONE_BLOCK.defaultBlockState());
 
+        var gunner = PersonBody.RESIDENT.get().create(level);
+        level.setBlockAndUpdate(director.south().below(), Blocks.STONE.defaultBlockState());
+        gunner.moveTo(director.south().getBottomCenter());
+        helper.assertTrue(level.addFreshEntity(gunner), "gunner at director");
+        Cleanup.on(helper, gunner::discard);
         var anchor = WorldPos.of(level, director);
         var point = base.above(2).getCenter().add(16, 0, 4);
         var target = Value.of(point.x, point.y, point.z);
         helper.startSequence().thenExecuteAfter(5, () -> {
             var aim = part(level, anchor, "aim");
             helper.assertTrue(aim.valid(level), "director found the assembled mount");
-            helper.assertTrue(aim.write(level, null, target) == Signal.Write.WRITTEN, "accepted a world point");
+            helper.assertTrue(aim.write(level, null, target) == Signal.Write.REFUSED, "aim requires a gunner");
+            helper.assertTrue(aim.write(level, gunner, target) == Signal.Write.WRITTEN, "accepted a world point");
         }).thenWaitUntil(() -> {
             helper.assertTrue(CbcCrankAim.reached(mount).isPresent(), "both hand cranks reached the commanded angles");
             var angles = (CannonMountAccess) mount;
@@ -74,8 +82,8 @@ public final class GunDeckGameTests {
                 "default round reaches the target");
             helper.assertTrue(read(level, anchor, "ammo").equals(Value.of(1)), "only the projectile counts as ammo");
             helper.assertTrue(read(level, anchor, "loaded").equals(Value.of(false)), "starts unloaded");
-            helper.assertTrue(part(level, anchor, "fire").write(level, null, Value.PULSE) == Signal.Write.WRITTEN,
-                "one remote pulse starts the loading cycle");
+            helper.assertTrue(part(level, anchor, "fire").write(level, gunner, Value.PULSE) == Signal.Write.WRITTEN,
+                "one pulse from the gunner starts the loading cycle");
             helper.assertTrue(read(level, anchor, "busy").equals(Value.of(true)), "busy while loading");
         }).thenWaitUntil(() -> {
             var rounds = level.getEntitiesOfClass(AbstractBigCannonProjectile.class, new AABB(base).inflate(12));

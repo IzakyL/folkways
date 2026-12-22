@@ -8,6 +8,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.SectionPos;
@@ -20,6 +21,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public final class Typewriter extends BlockEntity {
     private final Set<BlockPos> points = new LinkedHashSet<>();
+    private final Set<BlockPos> stations = new LinkedHashSet<>();
     private static final long TERMINAL = Interests.register("typewriter_terminal",
         state -> state.getBlock() instanceof TerminalBlock);
     private BlockWatch.Handle watch;
@@ -32,6 +34,18 @@ public final class Typewriter extends BlockEntity {
 
     public List<BlockPos> points() {
         return List.copyOf(points);
+    }
+
+    public List<BlockPos> stations() {
+        return List.copyOf(stations);
+    }
+
+    List<BlockPos> links() {
+        return Stream.concat(points.stream(), stations.stream()).toList();
+    }
+
+    boolean coversStation(BlockPos pos) {
+        return stations.contains(pos);
     }
 
     UUID id() {
@@ -47,26 +61,31 @@ public final class Typewriter extends BlockEntity {
     }
 
     void claim(BlockPos pos) {
-        if (level == null || !level.hasChunkAt(pos)
+        if (!(level instanceof ServerLevel world) || !world.hasChunkAt(pos)
                 || !WorldSpaces.containing(level, worldPosition).map(WorldSpaces.Frame::id)
-                    .equals(WorldSpaces.containing(level, pos).map(WorldSpaces.Frame::id))
-                || !(level.getBlockEntity(pos) instanceof Terminal terminal)) {
+                    .equals(WorldSpaces.containing(level, pos).map(WorldSpaces.Frame::id))) {
             return;
         }
-        terminal.validateOwner();
-        if (terminal.unbound() && points.add(pos.immutable())) {
-            if (level instanceof ServerLevel world) {
-                HubPosts.loaded(world, this);
+        if (world.getBlockEntity(pos) instanceof Terminal terminal) {
+            terminal.validateOwner();
+            if (!terminal.unbound() || !points.add(pos.immutable())) {
+                return;
             }
+            stations.remove(pos);
             terminal.attach(this);
             watchPoints();
-            sync();
+        } else if (!Links.station(world, pos) || !stations.add(pos.immutable())) {
+            return;
         }
+        HubPosts.loaded(world, this);
+        sync();
     }
 
     void remove(BlockPos pos) {
         if (points.remove(pos)) {
             watchPoints();
+            sync();
+        } else if (stations.remove(pos)) {
             sync();
         }
     }
@@ -100,6 +119,9 @@ public final class Typewriter extends BlockEntity {
         }
         // The periodic pass also catches changes to connection NBT without a block write.
         if (level.getGameTime() % 20 == 0) {
+            if (stations.removeIf(pos -> level.hasChunkAt(pos) && level.isEmptyBlock(pos))) {
+                sync();
+            }
             pending.addAll(points);
         }
         for (BlockPos pos : Set.copyOf(pending)) {
@@ -154,8 +176,19 @@ public final class Typewriter extends BlockEntity {
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider lookup) {
         super.saveAdditional(tag, lookup);
         tag.putUUID("Hub", id);
-        tag.putLongArray("Points", points.stream().map(pos -> pos.subtract(worldPosition))
-            .mapToLong(BlockPos::asLong).toArray());
+        tag.putLongArray("Points", offsets(points));
+        if (!stations.isEmpty()) {
+            tag.putLongArray("Stations", offsets(stations));
+        }
+    }
+
+    private long[] offsets(Set<BlockPos> cells) {
+        return cells.stream().map(pos -> pos.subtract(worldPosition)).mapToLong(BlockPos::asLong).toArray();
+    }
+
+    private void restore(Set<BlockPos> cells, long[] offsets) {
+        cells.clear();
+        Arrays.stream(offsets).mapToObj(BlockPos::of).map(worldPosition::offset).forEach(cells::add);
     }
 
     @Override
@@ -164,9 +197,8 @@ public final class Typewriter extends BlockEntity {
         if (tag.hasUUID("Hub")) {
             id = tag.getUUID("Hub");
         }
-        points.clear();
-        Arrays.stream(tag.getLongArray("Points")).mapToObj(BlockPos::of).map(worldPosition::offset)
-            .forEach(points::add);
+        restore(points, tag.getLongArray("Points"));
+        restore(stations, tag.getLongArray("Stations"));
         pending.addAll(points);
         if (watch != null) {
             watchPoints();
