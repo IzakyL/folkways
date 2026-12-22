@@ -223,6 +223,7 @@ return foes.size();` }),
 export const FACILITIES = defineTask<{ colony: string }, Record<string, unknown>>({
   name: "folkways.promo.sortie-facilities", side: "server",
   source: javaTask({ imports: ["io.github.izakyl.folkways.core.colony.api.Colonies",
+    "io.github.izakyl.folkways.core.world.api.BlockLinks",
     "io.github.izakyl.folkways.core.facility.api.Operations"], body: `
 var colony = Colonies.of(ctx.server(), UUID.fromString(Args.of(ctx).string("colony"))).orElseThrow();
 var list = new ArrayList<String>();
@@ -238,5 +239,9 @@ for (var one : Operations.all(colony)) {
 var goods = new TreeMap<String, Integer>();
 colony.inventory().snapshot().stores().values().forEach(store -> store.entries().forEach(held ->
   goods.merge(held.prototype().getItem().toString(), 1, Integer::sum)));
-return Map.of("facilities", list, "goods", goods);` }),
+var links = new LinkedHashMap<String, Object>();
+var level = ctx.server().overworld();
+BlockLinks.linker().ifPresent(linker -> linker.hubs(level).forEach((hub, to) ->
+  links.put(hub.toShortString(), to.stream().map(at -> level.getBlockState(at).getBlock().toString()).sorted().toList())));
+return Map.of("facilities", list, "goods", goods, "links", links);` }),
 });
