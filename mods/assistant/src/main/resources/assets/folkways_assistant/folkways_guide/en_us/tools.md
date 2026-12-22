@@ -228,8 +228,8 @@ The preview lists prefab coverage changes and the gate and protection projection
 ```python
 lever = [c for c in get("client/scratch/north_gate_candidates")
          if c["part"] == "lever" and (c["x"], c["y"], c["z"]) == (119, 64, -30)][0]
-set("facilities/north_gate/definition", {
-    "name": "north_gate",
+set("facilities/North Gate/definition", {
+    "name": "North Gate",
     "extent": {"elements": [{"space": {"dimension": lever["dimension"]},
                "min": [119, 64, -30], "max": [120, 65, -30]}]},
     "anchor": [lever["x"], lever["y"], lever["z"]],
@@ -272,6 +272,11 @@ reading's name; write labels and routine names in the player's language. Keep ev
 two words for the action or the state, such as Dig, Open or Parked, never a sentence saying what it does. Use the
 same names when you tell the player how to use the card.
 
+The facility's `name` heads its card and stands by its mark. Name what the player works with it, in the player's
+language: the thing itself when there is one, such as Cannon or North Gate, or the thing and the job when it has several,
+such as Airship Movement. Do not name the console, seat or part that works it (Gun Director, Winch Drum), give it a
+code name, or write a sentence. Leave `/` out of it. Tell apart two of a kind by place or number: East Cannon, Cannon 2.
+
 Add `{"target": routine, "pick": "entity|pos"}` for a manual routine that takes `target`.
 Click its card slot and left-click an entity or block in the world. Press Esc to cancel.
 Set `pick` to `entity` for an entity UUID, `pos` for the block's world coordinates `[x, y, z]`,
@@ -302,9 +307,9 @@ the facility as the scan origin, defaulting to the anchor. Residents' sightings 
 An accepted RTS attack on a hostile marks it for five seconds of server game time. Fire control
 prioritizes it, and the commanding player sees a marker above the target.
 
-List facilities with `ls("facilities")`. Read `facilities/north_gate/definition` for the editable definition,
+List facilities with `ls("facilities")`. Read `facilities/North Gate/definition` for the editable definition,
 and the `readings`, `recent`, and `runs` paths under that facility for live information.
-Delete `facilities/north_gate/definition` to remove the facility and restore the covered prefab.
+Delete `facilities/North Gate/definition` to remove the facility and restore the covered prefab.
 Delete `facilities/<id>/runs/<run id>` to stage cancellation of an active script run.
 
 Write `facilities/<id>/runs/<new name>` with `routine` to stage a manual trigger. `args` is an optional
@@ -313,8 +318,8 @@ the `recipe` a workshop run would get. The routine needs a trigger of kind `manu
 On approval, all state writes apply before any run, in the following example too.
 
 ```python
-set("facilities/north_gate/runs/open", {"routine": "open"})
-set("facilities/north_gate/triggers/night/enabled", False)
+set("facilities/North Gate/runs/open", {"routine": "open"})
+set("facilities/North Gate/triggers/night/enabled", False)
 ```
 
 A card can let the player pick one of several values and adjust a number. Keep each in `parameters`, for example
@@ -560,8 +565,8 @@ def step(state, input, args):
                              collect("outlet", args["recipe"]["outputs"])]
     return state, [done]
 """
-set("facilities/workshop/definition", {
-    "name": "workshop",
+set("facilities/Workshop/definition", {
+    "name": "Workshop",
     "extent": {"elements": [{"space": {"dimension": "minecraft:overworld"},
                "min": [100, 64, 20], "max": [102, 64, 20]}]},
     "controls": {
@@ -629,8 +634,8 @@ from the inlet to the outlet. The plan can use it for matching requests and send
 when the outlet's item count rises. If the outlet times out, the plan can choose another way to move the goods.
 
 ```python
-set("facilities/lane/definition", {
-    "name": "lane",
+set("facilities/Lane/definition", {
+    "name": "Lane",
     "extent": {"elements": [{"space": {"dimension": "minecraft:overworld"},
                "min": [80, 64, -10], "max": [96, 66, -10]}]},
     "anchor": [80, 65, -10],
@@ -682,8 +687,8 @@ def readings(readings, args):
 def check(args):
     return shoot_check(args)
 """
-set("facilities/gun/definition", {
-    "name": "gun",
+set("facilities/Cannon/definition", {
+    "name": "Cannon",
     "extent": {"elements": [{"space": {"dimension": "minecraft:overworld"},
                "min": [130, 64, -30], "max": [130, 64, -30]}]},
     "controls": {
@@ -714,8 +719,8 @@ load through its `ammo` port:
 
 ```python
 gun = "<UUID>"
-set("facilities/turret/definition", {
-    "name": "turret",
+set("facilities/Turret/definition", {
+    "name": "Turret",
     "extent": {"elements": [{"space": {"dimension": "minecraft:overworld"},
                "min": [130, 64, -30], "max": [130, 64, -30]}, {"entity": gun}]},
     "controls": {"aim": {"part": "aim/" + gun, "offset": [0, 0, 0]},
@@ -732,7 +737,7 @@ set("facilities/turret/definition", {
 
 The resident sits in the gunner's seat, lays the gun, puts a shell in the gun's container when it has none and fires
 once the gun has reloaded. Fire control supplies `target` from the colony's reported contacts, and the manual trigger
-takes one as well: `set("facilities/gun/runs/shoot", {"routine": "shoot", "args": {"target": [145, 64, -30]}})`.
+takes one as well: `set("facilities/Cannon/runs/shoot", {"routine": "shoot", "args": {"target": [145, 64, -30]}})`.
 
 Arguments of `shoot_step` (each except `target` falls back to a facility parameter of the same name):
 
@@ -849,8 +854,8 @@ it.
 ```python
 found = controls(structure="replace-with-the-structure-uuid")
 drive = [c for c in found["controls"] if c["part"] == "destination"][0]
-set("facilities/vehicle/definition", {
-    "name": "vehicle",
+set("facilities/Vehicle Movement/definition", {
+    "name": "Vehicle Movement",
     "extent": found["extent"],
     "anchor": [drive["x"], drive["y"], drive["z"]],
     "controls": {"destination": {"part": "destination", "offset": [0, 0, 0]}},
@@ -952,8 +957,8 @@ result = {"forward": forward["summary"], "backward": backward["summary"]}
 ```
 
 ```python
-set("facilities/machine/definition", {
-    "name": "machine",
+set("facilities/Machine/definition", {
+    "name": "Machine",
     "extent": {"elements": [{"space": {"dimension": "minecraft:overworld"},
                "min": [10, 62, 5], "max": [10, 66, 7]}]},
     "anchor": [10, 64, 5],

@@ -1077,6 +1077,7 @@
   "folkways.drop_pod.blocked_below": "The space below the Launch Tube at %s is blocked",
   "folkways.drop_pod.blocked_above": "The space above the Launch Tube at %s is blocked",
   "block.folkways_vanilla.gun_director": "Gun Director",
+  "block.folkways_vanilla.gun_director.facility": "Cannon",
   "block.folkways_vanilla.bomb_rack": "Bomb Rack",
   "block.folkways_vanilla.winch_drum": "Winch Drum",
   "block.folkways_vanilla.spotting_scope": "Spotting Scope",

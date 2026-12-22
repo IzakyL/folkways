@@ -199,8 +199,8 @@ result = {"count": len(found["controls"]), "prefabs": len(found["prefabs"])}
 ```python
 lever = [c for c in get("client/scratch/north_gate_candidates")
          if c["part"] == "lever" and (c["x"], c["y"], c["z"]) == (119, 64, -30)][0]
-set("facilities/north_gate/definition", {
-    "name": "north_gate",
+set("facilities/北门/definition", {
+    "name": "北门",
     "extent": {"elements": [{"space": {"dimension": lever["dimension"]},
                "min": [119, 64, -30], "max": [120, 65, -30]}]},
     "anchor": [lever["x"], lever["y"], lever["z"]],
@@ -239,6 +239,10 @@ set("facilities/north_gate/definition", {
 卡片上的名称都要短：用一两个词说出动作或状态，例如“挖掘”“开门”“已停驻”，不要写成说明用途的句子。
 向玩家介绍卡片用法时也用这些名称。
 
+设施的 `name` 是卡片标题，也显示在设施标记旁。用玩家的语言，按玩家通过它控制的东西命名：只控制一样东西就直接写它，
+例如“火炮”“北门”；同一样东西有多项功能时写“对象 + 功能”，例如“飞艇移动控制”。不要用操作台、座位或零件的名字（“火炮指挥仪”
+“绞车卷筒”），不要起代号，不要写成句子，也不能含 `/`。同类设施有多个时用方位或编号区分，例如“东侧火炮”“火炮 2”。
+
 为带 `target` 参数的手动规程添加 `{"target": 规程, "pick": "entity|pos"}`。
 点击命令卡槽位，再用左键点击世界中的实体或方块，按 Esc 可取消。`pick` 为 `entity`
 时传入实体 UUID，为 `pos` 时传入方块的世界坐标 `[x, y, z]`，为 `entity|pos` 时两者皆可，
@@ -264,9 +268,9 @@ set("facilities/north_gate/definition", {
 扫描起点，默认使用锚点。居民目击也会上报。RTS 对敌对实体的攻击命令获准后，会添加持续
 五秒游戏时间的集火标记，火控优先分配此目标，下令的玩家会在目标上方看到标记。
 
-用 `ls("facilities")` 列出设施。读取 `facilities/north_gate/definition` 获取可编辑的定义，
+用 `ls("facilities")` 列出设施。读取 `facilities/北门/definition` 获取可编辑的定义，
 读取该设施下的 `readings`、`recent` 和 `runs` 查看运行信息。删除
-`facilities/north_gate/definition` 会移除设施并恢复被覆盖的预制设施。
+`facilities/北门/definition` 会移除设施并恢复被覆盖的预制设施。
 删除 `facilities/<id>/runs/<run id>` 可暂存对运行中脚本的取消请求。
 
 向 `facilities/<id>/runs/<new name>` 写入 `routine` 可暂存一次手动触发。`args` 是可选的规程参数字典，值可以是嵌套的字典和列表，
@@ -275,8 +279,8 @@ set("facilities/north_gate/definition", {
 下面的脚本也按此顺序执行。
 
 ```python
-set("facilities/north_gate/runs/open", {"routine": "open"})
-set("facilities/north_gate/triggers/night/enabled", False)
+set("facilities/北门/runs/open", {"routine": "open"})
+set("facilities/北门/triggers/night/enabled", False)
 ```
 
 命令卡可以让玩家从几个值中选一个，并调整一个数值。两者都保存在 `parameters` 中，例如
@@ -495,8 +499,8 @@ def step(state, input, args):
                              collect("outlet", args["recipe"]["outputs"])]
     return state, [done]
 """
-set("facilities/workshop/definition", {
-    "name": "workshop",
+set("facilities/工坊/definition", {
+    "name": "工坊",
     "extent": {"elements": [{"space": {"dimension": "minecraft:overworld"},
                "min": [100, 64, 20], "max": [102, 64, 20]}]},
     "controls": {
@@ -563,8 +567,8 @@ def step(state, input, args):
 出口等货超时后，计划可以改用别的运输方式。
 
 ```python
-set("facilities/lane/definition", {
-    "name": "lane",
+set("facilities/通道/definition", {
+    "name": "通道",
     "extent": {"elements": [{"space": {"dimension": "minecraft:overworld"},
                "min": [80, 64, -10], "max": [96, 66, -10]}]},
     "anchor": [80, 65, -10],
@@ -611,8 +615,8 @@ def readings(readings, args):
 def check(args):
     return shoot_check(args)
 """
-set("facilities/gun/definition", {
-    "name": "gun",
+set("facilities/火炮/definition", {
+    "name": "火炮",
     "extent": {"elements": [{"space": {"dimension": "minecraft:overworld"},
                "min": [130, 64, -30], "max": [130, 64, -30]}]},
     "controls": {
@@ -642,8 +646,8 @@ set("facilities/gun/definition", {
 
 ```python
 gun = "<UUID>"
-set("facilities/turret/definition", {
-    "name": "turret",
+set("facilities/炮塔/definition", {
+    "name": "炮塔",
     "extent": {"elements": [{"space": {"dimension": "minecraft:overworld"},
                "min": [130, 64, -30], "max": [130, 64, -30]}, {"entity": gun}]},
     "controls": {"aim": {"part": "aim/" + gun, "offset": [0, 0, 0]},
@@ -660,7 +664,7 @@ set("facilities/turret/definition", {
 
 居民坐进炮手座位、瞄准，武器内没有炮弹时往它的弹药容器里放一发，等武器装填完毕后开火。火控从聚落已收到的
 上报中分配 `target`，手动触发也可以传入目标：
-`set("facilities/gun/runs/shoot", {"routine": "shoot", "args": {"target": [145, 64, -30]}})`。
+`set("facilities/火炮/runs/shoot", {"routine": "shoot", "args": {"target": [145, 64, -30]}})`。
 
 `shoot_step` 的参数（除 `target` 外，缺省时都读取同名的设施参数）：
 
@@ -764,8 +768,8 @@ def step(state, readings, args):
 ```python
 found = controls(structure="replace-with-the-structure-uuid")
 drive = [c for c in found["controls"] if c["part"] == "destination"][0]
-set("facilities/vehicle/definition", {
-    "name": "vehicle",
+set("facilities/载具移动控制/definition", {
+    "name": "载具移动控制",
     "extent": found["extent"],
     "anchor": [drive["x"], drive["y"], drive["z"]],
     "controls": {"destination": {"part": "destination", "offset": [0, 0, 0]}},
@@ -849,8 +853,8 @@ result = {"forward": forward["summary"], "backward": backward["summary"]}
 ```
 
 ```python
-set("facilities/machine/definition", {
-    "name": "machine",
+set("facilities/机器/definition", {
+    "name": "机器",
     "extent": {"elements": [{"space": {"dimension": "minecraft:overworld"},
                "min": [10, 62, 5], "max": [10, 66, 7]}]},
     "anchor": [10, 64, 5],

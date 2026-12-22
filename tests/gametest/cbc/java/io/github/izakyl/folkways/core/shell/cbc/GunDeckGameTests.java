@@ -1,22 +1,33 @@
 package io.github.izakyl.folkways.core.shell.cbc;
 
+import io.github.izakyl.folkways.core.build.Building;
+import io.github.izakyl.folkways.core.build.Buildings;
+import io.github.izakyl.folkways.core.build.Marks;
+import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.facility.api.Controls;
+import io.github.izakyl.folkways.core.facility.api.DefinedFacilities;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.shell.cbc.mixin.CannonMountAccess;
 import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
@@ -125,6 +136,28 @@ public final class GunDeckGameTests {
         .thenWaitUntil(() -> helper.assertTrue(settled.get() == Signal.Write.REFUSED, "gave the order up"))
         .thenExecute(() -> helper.assertTrue(read(level, anchor, "busy").equals(Value.of(false)), "free for the next"))
         .thenSucceed();
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 100)
+    public static void cardIsNamedForTheGunNotItsConsole(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var base = helper.absolutePos(new BlockPos(4, 2, 4));
+        CbcGameTests.crankDrivenBronzeMount(level, base);
+        var director = base.south().west();
+        level.setBlockAndUpdate(director, BuiltInRegistries.BLOCK.get(
+            ResourceLocation.parse("folkways_vanilla:gun_director")).defaultBlockState());
+        var colony = Colonies.mint(level.getServer());
+        Cleanup.on(helper, colony::raze);
+        Buildings.completed(colony, new Building(UUID.randomUUID(), "pattern:folkways_vanilla:test/gun_deck",
+            new CompoundTag(), "Gun deck", WorldPos.of(level, director), Direction.NORTH, List.of(director),
+            new Marks(Map.of("label:gun_deck", List.of(director))), level.getGameTime()));
+        var facilities = DefinedFacilities.of(colony).orElseThrow();
+        helper.succeedWhen(() -> {
+            helper.assertTrue(!facilities.list().isEmpty(), "gun card available");
+            var id = facilities.facilities().iterator().next().id();
+            helper.assertValueEqual(facilities.runtime(id).orElseThrow().title(),
+                Component.translatable("block.folkways_vanilla.gun_director.facility"), "card title");
+        });
     }
 
     private static Signal part(ServerLevel level, WorldPos anchor, String part) {

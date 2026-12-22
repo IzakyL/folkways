@@ -1077,6 +1077,7 @@
   "folkways.drop_pod.blocked_below": "發射管（%s）下方有障礙物",
   "folkways.drop_pod.blocked_above": "發射管（%s）上方有障礙物",
   "block.folkways_vanilla.gun_director": "火砲指揮儀",
+  "block.folkways_vanilla.gun_director.facility": "火砲",
   "block.folkways_vanilla.bomb_rack": "炸彈掛架",
   "block.folkways_vanilla.winch_drum": "絞車捲筒",
   "block.folkways_vanilla.spotting_scope": "觀測鏡",
