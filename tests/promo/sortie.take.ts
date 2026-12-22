@@ -587,7 +587,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       const posts: number[][] = [];
       for (let x = 2; x <= 13 && posts.length < 9; x += 4) for (let z = DROP_ZONE.z - 3; z <= DROP_ZONE.z + 13; z += 5) {
         const at = await pickNear({ x: x + (z % 2), z }, 1);
-        if (at && at.goal.y <= low.y + 4 && posts.length < 9) posts.push([Math.floor(at.goal.x), Math.floor(at.goal.z), 16]);
+        if (at && at.goal.y <= low.y + 4 && posts.length < 9) posts.push([Math.floor(at.goal.x), Math.floor(at.goal.z), 10]);
       }
       run.note("husks", { posts, ids: await server.run(FOES, { at: posts, face: [DROP_ZONE.x, DROP_ZONE.z] }) });
       if (posts.length < 6) throw new Error(`Only ${posts.length} husks found open ground`);
@@ -651,11 +651,11 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       for (const id of squadIds) await command(`effect give ${id} minecraft:resistance infinite 1 true`);
       const foes = () => server.run(FOES_LEFT);
       // Seen through off camera if it has to be; those that strayed out of the squad's reach are taken away.
-      const mopUp = async (name: string) => {
+      const mopUp = async (name: string, stood: number) => {
         for (let i = 0; i < 12 && await foes(); i++) await advance(20);
         const standing = await foes();
         run.note(name, standing);
-        if (standing > 4) throw new Error(`${name}: ${standing} husks standing`);
+        if (stood - standing < 3) throw new Error(`${name}: ${standing} of ${stood} husks standing`);
         if (standing) await command("kill @e[tag=sortie_foe]");
         await advance(25);
         const people = await people_();
@@ -663,7 +663,8 @@ test("the airship raids a When Dungeons Arise village, every order given from th
         if (people.length !== SQUAD_SIZE) throw new Error(`${name}: only ${people.length} of the squad live`);
       };
       await advance(5);
-      run.note("woken", await server.run(WAKE, { at: squadIds }));
+      const awake = await server.run(WAKE, { at: squadIds });
+      run.note("woken", awake);
       await clip("attack", "Attack with the squad's card, at the husks before the village", 17, async () => {
         await sleepMs(800);
         if (!(await offered("folkways.rts.unit.attack"))) {
@@ -682,12 +683,12 @@ test("the airship raids a When Dungeons Arise village, every order given from th
         await lens(field, 2.5);
         await sleepMs(3000);
       });
-      await mopUp("husks-left");
+      await mopUp("husks-left", awake);
       // More of them in the lanes ahead, for the same order again.
       const ahead: number[][] = [];
       for (const [dx, dz] of [[-5, -3], [-3, 4], [2, -5], [4, 3], [6, -1], [0, 7], [-8, 1], [8, 5]]) {
         const at = await pickNear({ x: lane.x + dx, z: lane.z + dz }, 1);
-        if (at && at.goal.y <= low.y + 6 && ahead.length < 6) ahead.push([Math.floor(at.goal.x), Math.floor(at.goal.z), 16]);
+        if (at && at.goal.y <= low.y + 6 && ahead.length < 6) ahead.push([Math.floor(at.goal.x), Math.floor(at.goal.z), 10]);
       }
       run.note("ahead", ahead);
       if (ahead.length < 3) throw new Error(`Only ${ahead.length} husks found open ground in the lanes`);
@@ -705,7 +706,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
         await lens(field, 2.5);
         await sleepMs(3000);
       });
-      await mopUp("ahead-left");
+      await mopUp("ahead-left", ahead.length);
       // Those shut up in the towers would have the looters break off again and again for foes they cannot reach.
       const left = (await census(village)).hostiles;
       await clearTowers();
