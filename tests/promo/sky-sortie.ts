@@ -293,15 +293,17 @@ return -1;`,
 });
 
 /** The top of each column, as GROUND reads one. */
-export const GROUNDS = defineTask<{ at: number[][] }, number[]>({
+export const GROUNDS = defineTask<{ at: number[][] }, (number | null)[]>({
   name: "folkways.promo.sortie-grounds", side: "server",
   source: javaTask({ body: `
 var level = ctx.server().overworld();
+// An order needs dry ground: a column under water answers nothing.
 var out = new ArrayList<Integer>();
 for (var raw : Args.of(ctx).list("at")) {
     var p = (List<?>) raw;
     int x = (int) Math.floor(((Number) p.get(0)).doubleValue()), z = (int) Math.floor(((Number) p.get(1)).doubleValue());
-    out.add(level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z));
+    int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z);
+    out.add(level.getFluidState(new net.minecraft.core.BlockPos(x, top - 1, z)).isEmpty() ? top : null);
 }
 return out;` }),
 });

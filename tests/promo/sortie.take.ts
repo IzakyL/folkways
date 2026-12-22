@@ -50,8 +50,9 @@ const HUSKS = { x: 7, z: 93 };
 const SALVO = 7;
 // How near and how far of the gun a shell comes down where it is aimed, from this height.
 const REACH = [38, 72];
-// The pods come down on the open ground between the two villages.
-const DROP_ZONE = { x: -12, z: 88 };
+// The pods come down on the open ground between the two villages, where the helm's menu, right of the bow, leaves the
+// ground below the drop free to be clicked.
+const DROP_ZONE = { x: -22, z: 88 };
 // Where the commander stands on the ground while the squad fights, out of the picture and away from the spawners.
 const STAND_AT = { x: -26, z: 58 };
 // High enough to clear the village's tallest tower when the hull stands over it, low enough for the winch and pods.
@@ -206,7 +207,9 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       cells.sort((a, b) => Math.hypot(a[0] + .5 - at.x, a[1] + .5 - at.z) - Math.hypot(b[0] + .5 - at.x, b[1] + .5 - at.z));
       const tops = await server.run(GROUNDS, { at: cells });
       for (const [i, [x, z]] of cells.entries()) {
-        const goal = { x: x + .5, y: tops[i], z: z + .5 };
+        const y = tops[i];
+        if (y === null) continue;
+        const goal = { x: x + .5, y, z: z + .5 };
         const spot = await project(goal);
         if (inside(spot) && await client.run(CLEAR_PICK, { x: spot.x, y: spot.y, goal })) return { goal, spot };
       }
@@ -314,6 +317,9 @@ test("the airship raids a When Dungeons Arise village, every order given from th
         const previous = (await helm()).orderTick;
         await input.move(client, picked.spot);
         await sleepMs(300);
+        const cover = (await client.run(MENUS)).find(menu => picked.spot.x > menu.left - 2 && picked.spot.x < menu.right + 2
+          && picked.spot.y > menu.top - 2 && picked.spot.y < menu.bottom + 2);
+        if (cover) throw new Error(`${leg}: the menu ${JSON.stringify(cover)} stands over ${JSON.stringify(picked)}`);
         await click(picked.spot, "right");
         if (!await awaitOrder(leg, "fly", previous, true)) throw new Error(`${leg}: the helm received no order`);
         if (shot.to) await lens(shot.to, shot.seconds - 3.5);
@@ -339,7 +345,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
         await view({ focus: goal, yaw: panorama.yaw + offset, pitch: 80, distance: 65 });
         await frames(client, 6);
         // The nearest column that can be picked: straight below may be water or a tree.
-        const picked = await pickNear(goal, 8);
+        const picked = await pickNear(goal, 24);
         if (!picked) continue;
         const { spot } = picked;
         await input.move(client, spot);
@@ -413,13 +419,13 @@ test("the airship raids a When Dungeons Arise village, every order given from th
     // Three framings at the map's angle: the west village under the guns, the east one, and the ground the squad fights over.
     const { pitch } = await client.run(LENS, { focus: { x: ship.x, y: 80, z: ship.z }, span: 200 });
     run.note("map-pitch", pitch);
-    const townWest = fitLens([...hullBox(ship), { x: -35, y: 70, z: 62 }, { x: -110, y: 66, z: 142 }], pitch);
+    const over = (at: Vec) => fitLens([...hullBox(at), { x: -35, y: 70, z: 62 }, { x: -110, y: 66, z: 142 }], pitch);
+    let townWest = over(ship);
     const townEast = { ...fitLens([...hullBox({ ...EAST_STATION, y: CRUISE }), { x: 66, y: 75, z: 60 }, { x: 40, y: 72, z: 122 }], pitch),
       span: townWest.span };
     const field = fitLens([{ x: DROP_ZONE.x - 10, y: 70, z: DROP_ZONE.z + 4 }, ...(await heartPoints()), { x: 50, y: 121, z: 92 }],
       pitch, { left: .06, right: .8, top: .06, bottom: .94 });
     run.note("lenses", { townWest, townEast, field });
-    const far: Lens = { focus: townWest.focus, span: 200 };
     await lens(townWest);
     await rest();
     await frames(client, 20);
@@ -450,6 +456,11 @@ test("the airship raids a When Dungeons Arise village, every order given from th
     await server.run(CAST_OFF, { structure });
     await advance(60);
     run.note("cruise", await arrive("launch", ship));
+    // The mooring lies over water, where no order can send the ship back to: the shot opens from the shore beside it.
+    const shore = await arrive("shore", await helmOrder("shore", ship));
+    townWest = over(shore);
+    await lens(townWest);
+    await advance(10);
 
     // 01 The guns: the deck's mark opens its menu, and house after house is aimed at and fired on, first in the west
     // village, then, the helm having brought the ship on, in the east one.
@@ -531,7 +542,7 @@ test("the airship raids a When Dungeons Arise village, every order given from th
       if (shots.filter(one => (one as { ammo?: string }).ammo).length < 3) throw new Error(`${name}: the guns hardly fired: ${JSON.stringify(shots)}`);
       await closeMenus();
     };
-    const westHouses = await rehearse("shell-west", houses[0], ship);
+    const westHouses = await rehearse("shell-west", houses[0], shore);
     const eastAt = await arrive("rehearse-east", await helmOrder("rehearse-east", EAST_STATION));
     await lens(townEast);
     await advance(10);
@@ -576,10 +587,10 @@ test("the airship raids a When Dungeons Arise village, every order given from th
     const huskIds = await server.run(FOES, { at: posts, face: [DROP_ZONE.x, DROP_ZONE.z] });
     const aheadIds = await server.run(FOES, { at: ahead, face: [HUSKS.x, HUSKS.z] });
     await server.run(SHELTER, { foes: [...huskIds, ...aheadIds] });
-    await arrive("rehearse-west", await helmOrder("rehearse-west", ship));
+    await arrive("rehearse-west", await helmOrder("rehearse-west", shore));
     await closeMenus();
     run.note("facilities", await server.run(FACILITIES, { colony: colony_id }));
-    await lens(far);
+    await lens({ focus: townWest.focus, span: 200 });
     await rest();
     await frames(client, 40);
     // The last refusal, if any, leaves the corner of the picture.
