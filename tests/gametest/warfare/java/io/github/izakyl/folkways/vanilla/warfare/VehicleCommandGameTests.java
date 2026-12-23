@@ -1206,7 +1206,7 @@ public final class VehicleCommandGameTests {
             helper.assertTrue(reply.accepted(), "altitude button accepted: " + reply);
         }).thenWaitUntil(() -> helper.assertValueEqual(Vehicles.altitude(f.vehicle), Vehicles.Altitude.HIGH,
             "the driver sets the band")).thenExecute(() -> {
-            var decoded = roundTrip(f, UnitOrders.snapshot(commander(f), f.colony)).units().stream()
+            var decoded = roundTrip(f, UnitOrders.snapshot(f.commander(), f.colony)).units().stream()
                 .filter(unit -> unit.id().equals(f.vehicle.getUUID())).findFirst().orElseThrow();
             helper.assertValueEqual(decoded.altitude(), Vehicles.Altitude.HIGH, "snapshot carries the band");
             helper.assertValueEqual(decoded.capabilities().airframe(), Vehicles.Airframe.HELICOPTER,
@@ -2951,7 +2951,7 @@ public final class VehicleCommandGameTests {
 
     private static Vehicles.Result operate(Scene f, UnitRequest.Operation operation, String routine,
             Optional<UUID> target, List<WorldPos> points) {
-        var player = commander(f);
+        var player = f.commander();
         CombatSelectionOwnership.of(f.colony).select(player, List.of(f.vehicle.getUUID()));
         return UnitOrders.handle(player, new UnitRequest(1, f.colony.id(), f.vehicle.getUUID(), operation, List.of(),
             -1, card(f).indexOf(routine), new Vehicles.Order(Vehicles.Action.STOP, points, -1, target,
@@ -2996,6 +2996,7 @@ public final class VehicleCommandGameTests {
         final Colony colony;
         final LaborFixture labor;
         final List<ResidentEntity> people = new ArrayList<>();
+        private ServerPlayer commander;
 
         Scene(GameTestHelper helper, String type, int length, int width) {
             this(helper, type, length, width, true);
@@ -3015,6 +3016,14 @@ public final class VehicleCommandGameTests {
                 colony.raze();
             });
             join(body);
+        }
+
+        /** The one player who gives this scene's card orders. */
+        ServerPlayer commander() {
+            if (commander == null) {
+                commander = VehicleCommandGameTests.commander(this);
+            }
+            return commander;
         }
 
         void join(ResidentEntity resident) {

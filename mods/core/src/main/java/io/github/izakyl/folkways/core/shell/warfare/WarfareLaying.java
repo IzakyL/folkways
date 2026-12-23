@@ -6,7 +6,6 @@ import io.github.izakyl.folkways.core.facility.api.control.SignalType;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
-import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -19,7 +18,7 @@ import net.minecraft.world.phys.Vec3;
  * A gun position laid on something instead of an angle: an entity's UUID, or a block position. The gun's own shell
  * flight gives the {@link WarfareMount aim}; a target it cannot reach is refused.
  */
-public record WarfareLaying(VehicleEntity vehicle) implements Signal {
+record WarfareLaying(VehicleEntity vehicle) implements Signal {
 
     public static final String TARGET = "target";
 

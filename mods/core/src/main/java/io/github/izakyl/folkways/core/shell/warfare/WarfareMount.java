@@ -90,6 +90,11 @@ public record WarfareMount(VehicleEntity vehicle) implements Signal {
             vehicle -> emplacement(vehicle) && WorldSpaces.at(vehicle).equals(cell));
     }
 
+    /** The same gun laid on a target instead of an angle. */
+    public Signal laying() {
+        return new WarfareLaying(vehicle);
+    }
+
     /** The seat a turret is written from: its gunner's; empty for a mortar, written from beside it. */
     public static Optional<Stances.Seat> seat(VehicleEntity vehicle) {
         return vehicle instanceof MortarEntity ? Optional.empty()

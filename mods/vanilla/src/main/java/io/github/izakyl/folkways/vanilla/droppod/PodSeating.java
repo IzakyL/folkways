@@ -4,6 +4,7 @@ import io.github.izakyl.folkways.core.resident.api.Bodies;
 import io.github.izakyl.folkways.core.work.api.Seating;
 import io.github.izakyl.folkways.core.world.api.Reach;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
+import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.Set;
 import java.util.stream.Collectors;
 import net.minecraft.server.level.ServerLevel;
@@ -23,6 +24,8 @@ final class PodSeating implements Seating.Adapter {
         WorldPos anchor = pod.anchor().get();
         if (!anchor.in(level)) return Set.of();
         return Reach.workableCells(level, anchor.block(level)).stream().map(cell -> WorldPos.of(level, cell))
+            .filter(cell -> WorldSpaces.world(level, cell)
+                .filter(at -> at.distanceToSqr(pod.position()) < LauncherVehicles.BOARDING_SQR).isPresent())
             .collect(Collectors.toSet());
     }
 

@@ -16,7 +16,6 @@ import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareAmmo;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareBreech;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareBallistics;
-import io.github.izakyl.folkways.core.shell.warfare.WarfareLaying;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareMount;
 import io.github.izakyl.folkways.core.shell.warfare.WarfareTrigger;
 import io.github.izakyl.folkways.core.work.api.Worker;
@@ -165,7 +164,7 @@ final class WarfareStation implements WeaponStations.Station {
 
     @Override
     public List<Signal> controls(ServerLevel level) {
-        return List.of(new WarfareLaying(station));
+        return List.of(mount.laying());
     }
 
     @Override

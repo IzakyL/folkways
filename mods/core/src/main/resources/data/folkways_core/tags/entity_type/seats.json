@@ -11,6 +11,10 @@
     {
       "id": "create:carriage_contraption",
       "required": false
+    },
+    {
+      "id": "folkways_vanilla:drop_pod",
+      "required": false
     }
   ]
 }

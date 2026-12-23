@@ -13,6 +13,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 
 final class LauncherVehicles implements Vehicles.Provider {
+    /** How far from the pod, squared, a resident can climb in. */
+    static final double BOARDING_SQR = 4;
+
     @Override
     public boolean accepts(Entity entity) {
         return entity instanceof DropPodEntity pod && pod.kind() == PodBlock.Kind.CREW
@@ -53,7 +56,7 @@ final class LauncherVehicles implements Vehicles.Provider {
             || pod.kind() != PodBlock.Kind.CREW || !pod.docked() || pod.getFirstPassenger() != null) {
             return Vehicles.Result.refused("unavailable");
         }
-        if (body.mob().distanceToSqr(entity) > 4 || !body.mob().startRiding(entity, true)) {
+        if (body.mob().distanceToSqr(entity) > BOARDING_SQR || !body.mob().startRiding(entity, true)) {
             return Vehicles.Result.refused("destination");
         }
         UUID colony = body.colonyId().orElseThrow();

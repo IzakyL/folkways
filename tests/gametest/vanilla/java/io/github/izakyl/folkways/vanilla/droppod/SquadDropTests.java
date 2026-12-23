@@ -42,6 +42,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -172,10 +173,11 @@ public final class SquadDropTests {
         var rider = resident(helper, colony, 3);
         rider.setNoAi(false);
         var at = helper.absolutePos(new BlockPos(1, 2, 1));
-        var gate = DropPodContent.LAUNCHER.get().defaultBlockState();
-        level.setBlockAndUpdate(at, gate);
-        level.setBlockAndUpdate(at.above(), gate.setValue(DropPodLauncher.HALF, DoubleBlockHalf.UPPER));
-        var pod = DropPodEntity.createDocked(level, at, PodBlock.Kind.CREW, "");
+        var stack = DropPodContent.stack(PodBlock.Kind.CREW, "");
+        var block = (PodBlock) ((BlockItem) stack.getItem()).getBlock();
+        level.setBlockAndUpdate(at, block.defaultBlockState());
+        block.setPlacedBy(level, at, block.defaultBlockState(), null, stack);
+        var pod = level.getEntitiesOfClass(DropPodEntity.class, new AABB(at).inflate(2)).getFirst();
         Cleanup.on(helper, pod::discard);
         var labor = new LaborFixture(colony, level);
         Cleanup.on(helper, labor::close);
@@ -187,7 +189,6 @@ public final class SquadDropTests {
             Map.of("entity", pod.getUUID().toString())));
         var preview = services.preview("Drop bay", Optional.of(Map.of("name", "Drop bay",
             "extent", extent, "anchor", xyz,
-            "controls", Map.of("fire", Map.of("part", "fire", "offset", List.of(0, 0, 0))),
             "posts", Map.of("trooper", Map.of("stance", Map.of("seat_entity", pod.getUUID().toString()))))));
         helper.assertTrue(services.apply(preview).isEmpty(), "a crew pod is a seat: " + preview.problems());
         helper.succeedWhen(() -> helper.assertTrue(rider.getVehicle() == pod,
