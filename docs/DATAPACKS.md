@@ -239,7 +239,7 @@ smithy, farm, pasture and mine spaces.
 | `folkways_core:housing/{storage,table,lighting}` | block | Functional furnishings required by room uses |
 | `folkways_core:field/<field>/<strength>` | block | Local `comfort` and `safety` sources |
 | `folkways_core:field/noisy_workstations` | block | Completed work at these blocks produces temporary noise |
-| `folkways_vanilla:dining/tables` | block | Dining tables |
+| `folkways_vanilla:dining/tables` | block | Dining tables. Empty by default. Fences and slabs do not count unless explicitly tagged or supported by an integration. |
 | `folkways_vanilla:dining/chairs` | block | Seats; bottom-half stairs always count |
 
 **Farming, foraging and clearing**

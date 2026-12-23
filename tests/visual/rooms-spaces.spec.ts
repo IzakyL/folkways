@@ -155,7 +155,7 @@ test("view from above: the Rooms lens grades farms, a pasture, a mine and vocati
       `fill ${s({ x: poorMin.x, y, z: poorMin.z + 2 })} ${s({ x: poorMax.x, y, z: poorMin.z + 2 })} minecraft:wheat[age=2]`,
     );
 
-    // The pasture: a walled grass pen (fences would read as dining tables) with a pond in one corner and a lean-to
+    // The pasture: a walled grass pen with a pond in one corner and a lean-to
     // roof over two of its five rows, two sheep inside.
     const penMin = p(7, -1, 2);
     const penMax = p(11, -1, 6);

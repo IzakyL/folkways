@@ -197,7 +197,7 @@ Vanilla 提供 `founding`、`hamlet`、`village` 和 `town`。
 | `folkways_core:housing/{storage,table,lighting}` | 方块 | 房间用途需要的功能件 |
 | `folkways_core:field/<场>/<强度>` | 方块 | 局部舒适（`comfort`）与安全（`safety`）场源 |
 | `folkways_core:field/noisy_workstations` | 方块 | 在这些方块完成工作会产生临时噪声 |
-| `folkways_vanilla:dining/tables` | 方块 | 餐桌 |
+| `folkways_vanilla:dining/tables` | 方块 | 餐桌。默认为空。栅栏和半砖默认不算餐桌，除非数据包明确标记或模组集成提供支持。 |
 | `folkways_vanilla:dining/chairs` | 方块 | 座位；下半台阶始终算作座位 |
 
 **耕作、采集与清场**
