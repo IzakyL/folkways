@@ -78,12 +78,15 @@ test("RTS zooms aboard and selects a facility before and after its Sable deck mo
     await input.click(client, { x: moved.x, y: moved.y }, { button: "left" });
     await waitForElement(client, BUTTON);
     await input.key(client, { keyCode: 256 });
+    await waitForElement(client, BUTTON, { state: "absent" });
+    // A menu opens from a click on its facility or mark only; a box over the deck picks troops, not the facility.
     await input.drag(client, {
       from: { x: moved.x - 18, y: moved.y - 18 },
       to: { x: moved.x + 18, y: moved.y + 18 },
       steps: 8, button: "left",
     });
-    await waitForElement(client, BUTTON);
+    await frames(client, 10);
+    await waitForElement(client, BUTTON, { state: "absent" });
   } catch (error) {
     pair?.failing(error);
     throw error;
