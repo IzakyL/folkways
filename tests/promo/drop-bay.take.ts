@@ -154,7 +154,7 @@ test("two Create pistons seat a crew pod and an emplacement pod", async ({}, tes
   const run = take("drop-bay");
   let pair: PromoPair | undefined;
   try {
-    pair = await launchPromoPair("drop-bay", { config: "blockwright.toml#promo-sortie" });
+    pair = await launchPromoPair("drop-bay", { config: "blockwright.toml#promo-drop-bay" });
     const { client, server } = pair;
     const player = (await waitForGroundedPlayer(server)).name;
     await tryCommand(server, `op ${player}`);

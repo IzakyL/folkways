@@ -1,5 +1,6 @@
 {
   "folkways.autopilot.title": "飞艇移动控制 · %s",
+  "folkways.autopilot.unnamed": "飞艇移动控制",
   "folkways.autopilot.fly": "飞往",
   "folkways.autopilot.hold": "悬停",
   "folkways.autopilot.climb": "上升 5 格",
@@ -1634,15 +1635,11 @@
   "folkways.tool.building.rename": "重命名建筑 %s",
   "folkways.tool.block.release": "移出方块",
   "folkways.tool.block.add": "纳入方块",
-  "folkways.build.hull.off": "作为 Sable 结构建造：关闭",
-  "folkways.build.hull.on": "作为 Sable 结构建造：开启",
-  "folkways.build.hull.unavailable": "需要安装 Sable 才能在这里建造船体",
   "folkways.ship.linkage.unknown_element": "无法识别线路中的元件",
   "folkways.ship.linkage.unknown_signal_source": "可能有其他信号驱动它",
   "folkways.ship.linkage.loop": "线路形成回路",
   "folkways.ship.linkage.unloaded": "部分未加载",
   "folkways.ship.linkage.crosses_realm": "线路离开了船体",
   "folkways.ship.linkage.unknown_merge": "无法判断信号如何合并",
-  "folkways.ship.linkage.unpowered_kinetic_input": "传动系统缺少动力",
-  "folkways.building.moored": "%s 已系泊，启航前不会移动"
+  "folkways.ship.linkage.unpowered_kinetic_input": "传动系统缺少动力"
 }

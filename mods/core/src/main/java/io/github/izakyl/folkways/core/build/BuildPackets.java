@@ -7,7 +7,6 @@ import io.github.izakyl.folkways.core.library.FileNames;
 import io.github.izakyl.folkways.core.work.api.Joint;
 import io.github.izakyl.folkways.core.work.api.Joints;
 import io.github.izakyl.folkways.core.work.api.StructureCompat;
-import io.github.izakyl.folkways.core.world.api.Shipyards;
 import io.github.izakyl.folkways.core.build.draft.Chosen;
 import io.github.izakyl.folkways.core.build.draft.Drafting;
 import io.github.izakyl.folkways.core.build.draft.Hint;
@@ -41,8 +40,6 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 public final class BuildPackets {
-
-    static final String HULL_UNAVAILABLE = "folkways.build.hull.unavailable";
 
     private BuildPackets() {
     }
@@ -178,7 +175,7 @@ public final class BuildPackets {
                     if (!player.isRemoved()) {
                         setDown(player, packet.colonyId(), name.orElse(""), file, packet.siteName(), packet.anchor(),
                             packet.airIsEmpty(), packet.rotation(), packet.mirror(), packet.raiseInCreative(),
-                            packet.autoDamageControl(), packet.hull(), Optional.empty());
+                            packet.autoDamageControl(), Optional.empty());
                     }
                 }));
         });
@@ -193,14 +190,14 @@ public final class BuildPackets {
             setDown(player, packet.colonyId(), FileNames.decodePath(path.substring(path.lastIndexOf('/') + 1)),
                 Templates.blueprint(packet.blueprint()).filter(file -> PatternPackets.visible(player, file)), packet.siteName(), packet.anchor(), packet.airIsEmpty(),
                 packet.rotation(), packet.mirror(), packet.raiseInCreative(), packet.autoDamageControl(),
-                packet.hull(), Optional.of(packet.blueprint()));
+                Optional.of(packet.blueprint()));
         });
     }
 
     // A structure file set down whole at anchor, turned and flipped so: filed with the colony, or raised at once.
     private static void setDown(ServerPlayer player, UUID colonyId, String name, Optional<CompoundTag> file,
             String siteName, BlockPos anchor, boolean airIsEmpty, Rotation rotation, Mirror mirror,
-            boolean raiseInCreative, boolean autoDamageControl, Hull hull, Optional<ResourceLocation> source) {
+            boolean raiseInCreative, boolean autoDamageControl, Optional<ResourceLocation> source) {
         Optional<BuildPresence> site = Books.actingFor(player, colonyId)
             .flatMap(colony -> BuildContent.presenceIn(colony.service(BuildContent.ID, Object.class)));
         if (site.isEmpty()) {
@@ -210,10 +207,6 @@ public final class BuildPackets {
         ServerLevel level = player.serverLevel();
         if (file.isEmpty()) {
             refuse(player, Component.translatable("folkways.blueprint.unreadable"));
-            return;
-        }
-        if (hull instanceof Hull.New && !Shipyards.available()) {
-            refuse(player, Component.translatable(HULL_UNAVAILABLE));
             return;
         }
         StructureNbt.AirMeaning airMeaning = airIsEmpty
@@ -239,26 +232,20 @@ public final class BuildPackets {
                         : Component.translatable("folkways.refusal.build.micro_data_invalid"));
                     return;
                 }
-                filePrepared(player, colonyId, prepared, anchor, siteName, raise, autoDamageControl, hull,
+                filePrepared(player, colonyId, prepared, anchor, siteName, raise, autoDamageControl,
                     "blueprint:" + source.map(ResourceLocation::toString).orElse(prepared.id().toString()),
                     rotation.rotate(Direction.NORTH));
             }));
     }
 
-    private static void filePrepared(ServerPlayer player, UUID colonyId, Blueprint prepared, BlockPos corner,
-            String siteName, boolean raise, boolean autoDamageControl, Hull hull, String source, Direction facing) {
+    private static void filePrepared(ServerPlayer player, UUID colonyId, Blueprint prepared, BlockPos anchor,
+            String siteName, boolean raise, boolean autoDamageControl, String source, Direction facing) {
         ServerLevel level = player.serverLevel();
         Optional<BuildPresence> site = Books.actingFor(player, colonyId)
             .flatMap(colony -> BuildContent.presenceIn(colony.service(BuildContent.ID, Object.class)));
         if (site.isEmpty()) {
             return;
         }
-        Optional<BlockPos> laid = site.get().lay(level, hull, corner, prepared);
-        if (laid.isEmpty()) {
-            refuse(player, Component.translatable(HULL_UNAVAILABLE));
-            return;
-        }
-        BlockPos anchor = laid.get();
         if (raise) {
             raise(player, site.get(), prepared, anchor, source, maintenance(new CompoundTag(), autoDamageControl),
                 facing, Marks.EMPTY);
@@ -272,8 +259,6 @@ public final class BuildPackets {
         } catch (StructureCompat.Failure failed) {
             refuse(player, failed.component());
             return;
-        } finally {
-            site.get().laid(anchor, level);
         }
         if (filed.isEmpty()) {
             refuse(player, Component.translatable("folkways.blueprint.too_many",
@@ -309,35 +294,26 @@ public final class BuildPackets {
                 refuse(player, Component.translatable("folkways.draft.stale", packet.pattern().toString()));
                 return;
             }
-            if (packet.hull() instanceof Hull.New && !Shipyards.available()) {
-                refuse(player, Component.translatable(HULL_UNAVAILABLE));
-                return;
-            }
             if (packet.raiseInCreative() && player.isCreative()) {
                 raiseOnce(level, player, site.get(), pattern.get(), hint.get(), settings, packet.facing(),
-                    packet.autoDamageControl(), packet.hull());
+                    packet.autoDamageControl());
                 return;
             }
             Rounds.logged(Commissions.file(level, site.get(), pattern.get(), hint.get(), settings,
                     packet.facing(), packet.siteName(), Optional.of(player.getUUID()),
-                    player.getGameProfile().getName(), Optional.empty(), packet.autoDamageControl(), packet.hull())
+                    player.getGameProfile().getName(), Optional.empty(), packet.autoDamageControl())
                 .thenAccept(said -> player.displayClientMessage(said.message(), true)));
         });
     }
 
     private static void raiseOnce(ServerLevel level, ServerPlayer player, BuildPresence site, Pattern pattern, Hint hint,
-            Chosen settings, Direction facing, boolean autoDamageControl, Hull hull) {
+            Chosen settings, Direction facing, boolean autoDamageControl) {
         Rounds.logged(Rounds.drawOnce(level, pattern, hint, settings, facing).thenAccept(once -> {
             if (!(once instanceof Rounds.Once.Drafted drafted)) {
                 refuse(player, ((Rounds.Once.Refused) once).why());
                 return;
             }
-            Optional<BlockPos> laid = site.lay(level, hull, drafted.corner(), drafted.blueprint());
-            if (laid.isEmpty()) {
-                refuse(player, Component.translatable(HULL_UNAVAILABLE));
-                return;
-            }
-            raise(player, site, drafted.blueprint(), laid.get(), "pattern:" + pattern.id(),
+            raise(player, site, drafted.blueprint(), drafted.corner(), "pattern:" + pattern.id(),
                 maintenance(settings.save(), autoDamageControl), facing, drafted.marks());
         }));
     }
@@ -345,8 +321,7 @@ public final class BuildPackets {
     private static void raise(ServerPlayer player, BuildPresence site, Blueprint blueprint, BlockPos anchor,
             String source, CompoundTag settings, Direction facing, Marks marks) {
         Rounds.logged(raised(player.serverLevel(), site, blueprint, anchor, source, settings, facing, marks,
-            Optional.of(player.getUUID())).whenComplete((result, failure) -> site.laid(anchor, player.serverLevel()))
-            .thenAccept(result -> {
+            Optional.of(player.getUUID())).thenAccept(result -> {
             if (!player.isRemoved()) {
                 refuse(player, result.message());
             }

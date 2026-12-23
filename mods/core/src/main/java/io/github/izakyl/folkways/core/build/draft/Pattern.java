@@ -1,6 +1,5 @@
 package io.github.izakyl.folkways.core.build.draft;
 
-import io.github.izakyl.folkways.core.build.ship.RoomPort;
 import io.github.izakyl.folkways.core.front.api.Schema;
 import io.github.izakyl.folkways.core.front.api.Settings;
 import io.github.izakyl.folkways.core.card.api.notice.Notice;
@@ -56,7 +55,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public record Pattern(ResourceLocation id, Schema knobs, Face face, Set<String> accepts, List<String> phases,
-        Capture capture, String detail, int grain, Object draw, Optional<String> postSource, Optional<Footprint> footprint, Set<String> mounts, WayLimits wayLimits, Object ports) {
+        Capture capture, String detail, int grain, Object draw, Optional<String> postSource, Optional<Footprint> footprint, Set<String> mounts, WayLimits wayLimits) {
 
     /** The constraints a path planner can satisfy before submitting a drawing. Zero means unspecified. */
     public record WayLimits(int minimum, int gradeRun, int landing, int widthMargin, int wetDepth, int wetLength) {
@@ -160,10 +159,6 @@ public record Pattern(ResourceLocation id, Schema knobs, Face face, Set<String> 
             if (drawing == null) {
                 return Optional.empty();
             }
-            Object ports = module.getGlobal("ports");
-            if (ports != null && !(ports instanceof StarlarkCallable)) {
-                throw Starlark.errorf("ports must be a function");
-            }
             String detail = detail(module.getGlobal("detail"));
             Pattern pattern = new Pattern(id, schema(module.getGlobal(KNOBS)),
                 face(module, loaded.libraries()),
@@ -171,7 +166,7 @@ public record Pattern(ResourceLocation id, Schema knobs, Face face, Set<String> 
                 Capture.parse(module.getGlobal(CAPTURE)), detail, grain(module.getGlobal("grain"), detail), drawing,
                 module.getGlobal("on_built") == null ? Optional.empty() : Optional.of(source),
                 Optional.ofNullable((Footprint) module.getGlobal("footprint")), mounts(module.getGlobal("mounts")),
-                WayLimits.parse(module.getGlobal("way_limits")), ports);
+                WayLimits.parse(module.getGlobal("way_limits")));
             Set<ResourceLocation> unloaded = pattern.unloaded();
             if (!unloaded.isEmpty()) {
                 LOGGER.warn("{}: needs {}, which this game has not loaded", id, unloaded);
@@ -308,32 +303,6 @@ public record Pattern(ResourceLocation id, Schema knobs, Face face, Set<String> 
      */
     public World capture(Level level, Hint hint) {
         return World.capture(level, area(hint));
-    }
-
-    /** Room ports are evaluated in exactly the same unrotated, world-free site as its drawing. */
-    public List<RoomPort> roomPorts(Settings settings) {
-        if (ports == null) {
-            return List.of();
-        }
-        Commission commission = new Commission(new Hint.Zone(BlockPos.ZERO, BlockPos.ZERO), settings, 0);
-        ScriptRuntime runtime = new ScriptRuntime(profile(FolkwaysConfig.drawSeconds()));
-        return ScriptRuntime.result(runtime.submit(() -> runtime.run(id, thread -> {
-            Derivation drawing = new Derivation(commission, area(commission.hint()), phases, face);
-            Object result = Starlark.call(thread, ports, List.of(new DraftSite(drawing)), Map.of());
-            if (!(result instanceof Sequence<?> sequence)) {
-                throw Starlark.errorf("ports(site) must return a list of ports");
-            }
-            List<RoomPort> found = new ArrayList<>();
-            Set<String> ids = new LinkedHashSet<>();
-            for (Object value : sequence) {
-                if (!(value instanceof RoomPort port)
-                        || !ids.add(port.id())) {
-                    throw Starlark.errorf("ports must have unique ids");
-                }
-                found.add(port);
-            }
-            return List.copyOf(found);
-        })));
     }
 
     public Drawn drawOn(Commission commission) {

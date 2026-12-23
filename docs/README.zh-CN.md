@@ -60,9 +60,9 @@ Folkways 是面向 **Minecraft 1.21.1 / NeoForge** 的聚落模组。
 `folkways-golems-*.jar`、`folkways-epicfight-*.jar`、`folkways-carving-*.jar`、`folkways-chiselsandbits-*.jar`、
 `folkways-cookery-*.jar`、`folkways-carts-*.jar`、`folkways-firearms-*.jar` 和 `folkways-create-*.jar`。
 
-安装机械动力后，Vanilla 还提供空投舱；见[空投舱](INTEGRATIONS.zh-CN.md#空投舱)。飞艇舱室中还有作战舱室，
-其工位就是设施控件：炮甲板和弹药库（需 Create Big Cannons）、炸弹舱、货舱、救援绞盘、瞭望台和医务室；
-见[飞艇作战舱室](INTEGRATIONS.zh-CN.md#飞艇作战舱室)。
+安装机械动力后，Vanilla 还提供空投舱；见[空投舱](INTEGRATIONS.zh-CN.md#空投舱)。自己造的船上还可以布置作战工位，
+作为设施控件使用：火炮指挥仪（需 Create Big Cannons）、炸弹挂架、救援绞盘和观测镜；
+见[飞艇作战工位](INTEGRATIONS.zh-CN.md#飞艇作战工位)。
 
 ## 安装
 

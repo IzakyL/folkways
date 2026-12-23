@@ -172,16 +172,16 @@ public final class HeldBlueprints {
 
         @Override
         public void place(BlockPos corner, Rotation rotation, Mirror mirror) {
-            BlueprintHandoffPanel.open(MissingBlocks.warning(blueprint.missing()), blueprint.assembly().isPresent(),
-                (excavate, siteName, raise, autoDamageControl, hull) -> {
-                    if (send(corner, rotation, mirror, excavate, siteName, raise, autoDamageControl, hull)) {
+            BlueprintHandoffPanel.open(MissingBlocks.warning(blueprint.missing()),
+                (excavate, siteName, raise, autoDamageControl) -> {
+                    if (send(corner, rotation, mirror, excavate, siteName, raise, autoDamageControl)) {
                         Placing.drop();
                     }
                 });
         }
 
         private boolean send(BlockPos corner, Rotation rotation, Mirror mirror, boolean excavate, String siteName,
-                boolean raise, boolean autoDamageControl, Hull chosen) {
+                boolean raise, boolean autoDamageControl) {
             Player player = Minecraft.getInstance().player;
             Optional<UUID> colony = player == null ? Optional.empty() : Books.heldColony(player);
             if (colony.isEmpty()) {
@@ -190,11 +190,9 @@ public final class HeldBlueprints {
                 }
                 return false;
             }
-            // A blueprint set down on a ship is built into it.
-            Hull hull = Hull.at(player.level(), corner, chosen);
             if (!entry.local()) {
                 PacketDistributor.sendToServer(new PlaceBlueprintPacket(colony.get(), entry.id(), siteName, corner,
-                    excavate, rotation, mirror, raise, autoDamageControl, hull));
+                    excavate, rotation, mirror, raise, autoDamageControl));
                 return true;
             }
             Optional<byte[]> bytes = bytesOf(file).filter(BlueprintUploads::fits);
@@ -203,7 +201,7 @@ public final class HeldBlueprints {
                 return false;
             }
             BlueprintUploads.send(new UploadBlueprintPacket(colony.get(), nameOf(entry.id()), siteName, bytes.get(),
-                corner, excavate, rotation, mirror, raise, autoDamageControl, hull), PacketDistributor::sendToServer);
+                corner, excavate, rotation, mirror, raise, autoDamageControl), PacketDistributor::sendToServer);
             return true;
         }
 

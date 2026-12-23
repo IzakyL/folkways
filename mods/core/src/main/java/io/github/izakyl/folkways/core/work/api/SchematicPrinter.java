@@ -1,19 +1,15 @@
 package io.github.izakyl.folkways.core.work.api;
 
 import io.github.izakyl.folkways.core.world.api.StructurePayload;
-import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -97,10 +93,7 @@ public final class SchematicPrinter {
                 Function<BlockPos, BlockData> data, ItemStack stack) {
             BlockState state = states.apply(launch.anchor());
             BlockData kept = data.apply(launch.anchor());
-            var part = simplePart(state, kept);
-            if (part.isPresent()) {
-                place(level, launch.anchor(), state, stack, part.get().data());
-            } else if (StructureCompat.of(state).isPresent()) {
+            if (StructureCompat.of(state).isPresent()) {
                 StructurePayload payload = kept.payload(state);
                 StructureCompat.inspect(state, payload);
                 CompoundTag nativeData = StructureCompat.of(state).orElseThrow()
@@ -111,30 +104,6 @@ public final class SchematicPrinter {
                 place(level, launch.anchor(), state, stack, prepare(level, state, entity));
             }
         }
-    }
-
-    /** An integration's fixed, inventory-free multipart configuration with its material. */
-    public record SimplePart(CompoundTag data, Need material) {
-        public SimplePart {
-            data = data.copy();
-        }
-
-        @Override
-        public CompoundTag data() {
-            return data.copy();
-        }
-    }
-
-    private static final Map<ResourceLocation, SimplePart> SIMPLE_PARTS = new HashMap<>();
-
-    public static void registerPart(ResourceLocation block, SimplePart part) {
-        SIMPLE_PARTS.put(block, part);
-    }
-
-    /** Exactly the registered configuration, never arbitrary block entity data. */
-    public static Optional<SimplePart> simplePart(BlockState state, BlockData data) {
-        return Optional.ofNullable(SIMPLE_PARTS.get(BuiltInRegistries.BLOCK.getKey(state.getBlock())))
-            .filter(part -> part.data().equals(data.tag()));
     }
 
     private static volatile Adapter adapter = new VanillaSchematics();

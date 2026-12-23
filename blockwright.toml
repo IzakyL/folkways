@@ -544,8 +544,8 @@ jecharacters5 = { target = ["client"] }
 [profile.sable.mods]
 sable = { target = ["server", "client"] }
 
-# The airship combat rooms on camera, with Create Big Cannons for the gun deck.
-[profile.visual-ship-rooms.mods]
+# The combat stations on camera, with Create Big Cannons for the gun director.
+[profile.visual-stations.mods]
 sable = { target = ["server", "client"] }
 create-aeronautics = { target = ["server", "client"] }
 createbigcannons = { target = ["server", "client"] }
@@ -1148,23 +1148,23 @@ geckolib = { target = ["server", "client"] }
 createbigcannons = { target = ["server", "client"] }
 ritchiesprojectilelib = { target = ["server", "client"] }
 
-[profile.promo-sortie.neoforge]
+[profile.promo-drop-bay.neoforge]
 jvm_args = ["-Xmx3G"]
 
-[profile.promo-sortie.neoforge.server]
+[profile.promo-drop-bay.neoforge.server]
 world = "vanilla"
 properties = { "level-seed" = "folkways-promo", "view-distance" = "12" }
 
-[profile.promo-sortie.neoforge.client]
+[profile.promo-drop-bay.neoforge.client]
 game_args = ["--width", "1920", "--height", "1080"]
 options = { lang = "zh_cn", guiScale = "2", overrideWidth = "1920", overrideHeight = "1080", maxFps = "260", renderDistance = "12", graphicsMode = "1", entityShadows = "true", entityDistanceScaling = "4.0", biomeBlendRadius = "3", ao = "true", tutorialStep = "none", pauseOnLostFocus = "false", bobView = "false", fovEffectScale = "0.0", soundCategory_music = "0.0", soundCategory_record = "0.0", soundCategory_ambient = "0.0" }
 
-[profile.promo-sortie.neoforge.client.display]
+[profile.promo-drop-bay.neoforge.client.display]
 device = "gpu"
 width = 1920
 height = 1080
 
-[profile.promo-sortie.mods]
+[profile.promo-drop-bay.mods]
 sodium = { target = ["client"] }
 iris = { target = ["client"] }
 sable = { target = ["server", "client"] }
@@ -1176,39 +1176,6 @@ geckolib = { target = ["server", "client"] }
 createbigcannons = { target = ["server", "client"] }
 ritchiesprojectilelib = { target = ["server", "client"] }
 diorama = { target = ["client"] }
-
-# The sortie's raid: the promo-sortie set over a When Dungeons Arise structure, its loot chests per player through
-# Lootr. The take turns the dungeons' own world generation off, so the world is the same as promo-sortie's.
-[profile.promo-sortie-dungeon.neoforge]
-jvm_args = ["-Xmx3G"]
-
-[profile.promo-sortie-dungeon.neoforge.server]
-world = "vanilla"
-properties = { "level-seed" = "folkways-promo", "view-distance" = "14" }
-
-[profile.promo-sortie-dungeon.neoforge.client]
-game_args = ["--width", "1920", "--height", "1080"]
-options = { lang = "zh_cn", guiScale = "2", overrideWidth = "1920", overrideHeight = "1080", maxFps = "260", renderDistance = "14", graphicsMode = "1", entityShadows = "true", entityDistanceScaling = "4.0", biomeBlendRadius = "3", ao = "true", tutorialStep = "none", pauseOnLostFocus = "false", bobView = "false", fovEffectScale = "0.0", soundCategory_music = "0.0", soundCategory_record = "0.0", soundCategory_ambient = "0.0" }
-
-[profile.promo-sortie-dungeon.neoforge.client.display]
-device = "gpu"
-width = 1920
-height = 1080
-
-[profile.promo-sortie-dungeon.mods]
-sodium = { target = ["client"] }
-iris = { target = ["client"] }
-sable = { target = ["server", "client"] }
-create-aeronautics = { target = ["server", "client"] }
-let_it_walk = { target = ["server", "client"] }
-createliberate = { target = ["server", "client"] }
-curios-liberate = { target = ["server", "client"] }
-geckolib = { target = ["server", "client"] }
-createbigcannons = { target = ["server", "client"] }
-ritchiesprojectilelib = { target = ["server", "client"] }
-diorama = { target = ["client"] }
-when-dungeons-arise = { target = ["server", "client"] }
-lootr = { target = ["server", "client"] }
 
 [mods.diorama]
 url = "https://cdn.modrinth.com/data/kwpTgbCk/versions/z0hfNJpM/diorama-0.13.0%2Bneoforge-1.21.1.jar"
@@ -1218,7 +1185,7 @@ target = []
 [profile.diorama.mods]
 diorama = { target = ["client"] }
 
-# Ship combat rooms: Create: Warnautics bombs for the bomb bay (GPL-3.0, never bundled). It needs NeoForge 21.1.234+,
+# Create: Warnautics bombs for the bomb rack (GPL-3.0, never bundled). It needs NeoForge 21.1.234+,
 # CBC and the Sable / Aeronautics stack.
 [mods.warnautics]
 url = "https://cdn.modrinth.com/data/DtRY2QQN/versions/jpF6JTEp/Create_Warnautics-1.1%2Bmc.1.21.1.jar"

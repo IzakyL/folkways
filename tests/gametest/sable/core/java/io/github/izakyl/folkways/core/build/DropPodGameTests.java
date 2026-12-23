@@ -1,5 +1,6 @@
 package io.github.izakyl.folkways.core.build;
 
+import io.github.izakyl.folkways.core.shell.create.control.AirshipGameTests;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
@@ -214,7 +215,7 @@ public final class DropPodGameTests {
             "only the original supplies spilled, with no supply pod item: " + drops);
     }
 
-    private record LandingRig(SableShipyardGameTests.Deck deck, LauncherBlockEntity gate,
+    private record LandingRig(AirshipGameTests.Deck deck, LauncherBlockEntity gate,
                               DropPodEntity pod, Signal fire, BlockPos floor) {
         ServerLevel level() {
             return deck.level();
@@ -234,7 +235,7 @@ public final class DropPodGameTests {
     }
 
     private static LandingRig landingRig(GameTestHelper helper, int x) {
-        var deck = SableShipyardGameTests.deck(helper, new BlockPos(x, 100, 192), 3);
+        var deck = AirshipGameTests.deck(helper, new BlockPos(x, 100, 192), 3);
         var level = deck.level();
         var floor = new BlockPos(x, 70, 192);
         var previous = new LinkedHashMap<BlockPos, BlockState>();
@@ -507,7 +508,7 @@ public final class DropPodGameTests {
 
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 200)
     public static void aResidentStaysWithAPistonLoadedPodOnAShip(GameTestHelper helper) {
-        var deck = SableShipyardGameTests.deck(helper, new BlockPos(100, 100, 156), 3);
+        var deck = AirshipGameTests.deck(helper, new BlockPos(100, 100, 156), 3);
         var level = deck.level();
         BlockPos pos = deck.stored(deck.deck().below());
         var gate = tube(level, pos);

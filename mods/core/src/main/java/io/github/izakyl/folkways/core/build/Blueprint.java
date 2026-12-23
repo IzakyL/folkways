@@ -8,7 +8,6 @@ import io.github.izakyl.folkways.core.work.api.StructureCompat;
 import io.github.izakyl.folkways.core.work.api.UnloadedBlock;
 import io.github.izakyl.folkways.core.world.api.StructurePayload;
 import io.github.izakyl.folkways.core.build.draft.Drafting;
-import io.github.izakyl.folkways.core.build.ship.AssemblyDrawing;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -33,7 +32,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 
 public record Blueprint(UUID id, String name, List<BlueprintBlock> blocks, List<UnloadedBlock> unloaded,
         List<Joint> joints, BlueprintVolume volume, long createdGameTime, boolean confirmed,
-        List<ResourceLocation> missing, Optional<AssemblyDrawing> assembly) {
+        List<ResourceLocation> missing) {
     private static final String TAG_CONFIRMED = "printed";
     private static final String TAG_ID = "id";
     private static final String TAG_NAME = "name";
@@ -59,17 +58,6 @@ public record Blueprint(UUID id, String name, List<BlueprintBlock> blocks, List<
         missing = Stream.concat(missing.stream(), unloaded.stream()
             .map(cell -> ResourceLocation.tryParse(cell.block())).filter(Objects::nonNull))
             .distinct().sorted().toList();
-    }
-
-    public Blueprint(UUID id, String name, List<BlueprintBlock> blocks, List<UnloadedBlock> unloaded,
-            List<Joint> joints, BlueprintVolume volume, long createdGameTime, boolean confirmed,
-            List<ResourceLocation> missing) {
-        this(id, name, blocks, unloaded, joints, volume, createdGameTime, confirmed, missing, Optional.empty());
-    }
-
-    public Blueprint withAssembly(AssemblyDrawing drawing) {
-        return new Blueprint(id, name, blocks, unloaded, joints, volume, createdGameTime, confirmed, missing,
-            Optional.of(drawing));
     }
 
     public Blueprint(UUID id, String name, List<BlueprintBlock> blocks, List<UnloadedBlock> unloaded,
@@ -107,7 +95,7 @@ public record Blueprint(UUID id, String name, List<BlueprintBlock> blocks, List<
                     prepared.add(new BlueprintBlock(block.offset(), block.state(), BlockData.of(payload.tag())));
                 }
             }
-            return new Blueprint(id, name, prepared, unloaded, joints, volume, createdGameTime, confirmed, missing, assembly);
+            return new Blueprint(id, name, prepared, unloaded, joints, volume, createdGameTime, confirmed, missing);
         });
     }
 
@@ -145,9 +133,6 @@ public record Blueprint(UUID id, String name, List<BlueprintBlock> blocks, List<
         if (rotation == Rotation.NONE && mirror == Mirror.NONE) {
             return Optional.of(this);
         }
-        if (assembly.isPresent() && mirror != Mirror.NONE) {
-            return Optional.empty();
-        }
         Vec3i size = volume.size();
         BlockPos near = StructureTemplate.transform(BlockPos.ZERO, mirror, rotation, BlockPos.ZERO);
         BlockPos far = StructureTemplate.transform(
@@ -169,14 +154,14 @@ public record Blueprint(UUID id, String name, List<BlueprintBlock> blocks, List<
         return BlueprintVolume
             .of(swapsAxes ? size.getZ() : size.getX(), size.getY(), swapsAxes ? size.getX() : size.getZ())
             .map(space -> new Blueprint(id, name, turned, turnedUnloaded, turnedJoints, space, createdGameTime,
-                false, missing, assembly.map(drawing -> drawing.rotated(rotation, corner))));
+                false, missing));
     }
 
     public CompoundTag save(HolderLookup.Provider provider) {
         Vec3i size = volume.size();
         List<CompoundTag> cells = Stream.concat(blocks.stream().map(block -> block.save(provider)),
             unloaded.stream().map(UnloadedBlock::save)).toList();
-        Writer writer = Writer.of()
+        return Writer.of()
             .flag(TAG_CONFIRMED, confirmed)
             .uuid(TAG_ID, id)
             .string(TAG_NAME, name)
@@ -186,9 +171,8 @@ public record Blueprint(UUID id, String name, List<BlueprintBlock> blocks, List<
             .children(TAG_JOINTS, joints, joint -> Writer.of()
                 .blockPos(TAG_FROM, joint.from())
                 .blockPos(TAG_TO, joint.to())
-                .tag());
-        assembly.ifPresent(drawing -> writer.blob(AssemblyDrawing.TAG, drawing.save()));
-        return writer.tag();
+                .tag())
+            .tag();
     }
 
     public static Optional<Blueprint> load(Reader reader, HolderLookup.Provider provider) {
@@ -228,7 +212,7 @@ public record Blueprint(UUID id, String name, List<BlueprintBlock> blocks, List<
             .flatMap(stored -> BlueprintVolume.of(stored[0], stored[1], stored[2]));
         return volume.map(parsed -> new Blueprint(id.get(), reader.string(TAG_NAME).orElseThrow(), blocks, unloaded,
             joints, parsed, reader.longValue(TAG_CREATED_GAME_TIME).orElseThrow(),
-            reader.flag(TAG_CONFIRMED).orElseThrow(), List.of(), reader.child(AssemblyDrawing.TAG).map(AssemblyDrawing::load)));
+            reader.flag(TAG_CONFIRMED).orElseThrow()));
     }
 
     private static String normalizeName(String value) {

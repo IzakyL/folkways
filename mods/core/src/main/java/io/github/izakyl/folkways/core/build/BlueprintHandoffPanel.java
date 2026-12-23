@@ -29,8 +29,6 @@ public final class BlueprintHandoffPanel {
 
     private boolean excavate;
     private boolean autoDamageControl = true;
-    private Hull hull = Hull.GROUND;
-    private boolean ship;
 
     private BlueprintHandoffPanel(Handing handOff) {
         this.handOff = handOff;
@@ -39,7 +37,7 @@ public final class BlueprintHandoffPanel {
     // What becomes of the blueprint once the page is settled: filed with the colony, or in creative raised at once.
     @FunctionalInterface
     public interface Handing {
-        void hand(boolean excavate, String siteName, boolean raise, boolean autoDamageControl, Hull hull);
+        void hand(boolean excavate, String siteName, boolean raise, boolean autoDamageControl);
     }
 
     public static void open(Handing handOff) {
@@ -47,14 +45,8 @@ public final class BlueprintHandoffPanel {
     }
 
     public static void open(Component warning, Handing handOff) {
-        open(warning, false, handOff);
-    }
-
-    /** A blueprint that is a ship of its own, as an airship's is, starts with building it as a Sable ship. */
-    public static void open(Component warning, boolean ship, Handing handOff) {
         BlueprintHandoffPanel panel = new BlueprintHandoffPanel(handOff);
         panel.warning = warning;
-        panel.ship = ship;
         Inspector.open(ID, Component.translatable(TOKEN), WIDTH, HEIGHT, panel::build);
     }
 
@@ -67,7 +59,7 @@ public final class BlueprintHandoffPanel {
         Tokens.name(air, TOKEN + ".air");
 
         Runnable file = () -> {
-            handOff.hand(excavate, name.typed(), false, autoDamageControl, hull);
+            handOff.hand(excavate, name.typed(), false, autoDamageControl);
             pane.close();
         };
         Button confirm = Confirms.mark(new Button().setText(Component.translatable(TOKEN + ".confirm")), file);
@@ -77,7 +69,7 @@ public final class BlueprintHandoffPanel {
         Button raise = new Button()
             .setText(Component.translatable("folkways.draft.raise"))
             .setOnClick(event -> {
-                handOff.hand(excavate, name.typed(), true, autoDamageControl, hull);
+                handOff.hand(excavate, name.typed(), true, autoDamageControl);
                 pane.close();
             });
         Tokens.name(raise, TOKEN + ".raise");
@@ -91,13 +83,11 @@ public final class BlueprintHandoffPanel {
                 + (autoDamageControl ? "on" : "off")));
         });
         Tokens.name(maintain, "folkways.build.auto_damage_control");
-        Button hullToggle = HullToggle.button(ship, chosen -> hull = chosen);
         refresh();
         UIElement page = Rows.page().addChildren(
             name.row(),
             Rows.row().addChildren(Rows.name(Component.translatable(TOKEN + ".air.heading")), air),
             maintain,
-            hullToggle,
             Rows.text(warning),
             Rows.spacer(),
             Rows.actions(confirm, raise));

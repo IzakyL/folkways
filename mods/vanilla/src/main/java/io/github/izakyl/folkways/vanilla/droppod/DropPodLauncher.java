@@ -1,12 +1,8 @@
 package io.github.izakyl.folkways.vanilla.droppod;
 
-import io.github.izakyl.folkways.core.build.api.ShipDiagnostics;
 import io.github.izakyl.folkways.core.facility.api.linkage.RedstonePulseReceiver;
-import java.util.ArrayList;
-import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -31,7 +27,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-public final class DropPodLauncher extends Block implements EntityBlock, RedstonePulseReceiver, ShipDiagnostics {
+public final class DropPodLauncher extends Block implements EntityBlock, RedstonePulseReceiver {
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
     private static final VoxelShape TUBE = Shapes.or(box(0, 0, 0, 2, 16, 16),
@@ -97,25 +93,6 @@ public final class DropPodLauncher extends Block implements EntityBlock, Redston
     @Override
     public boolean canConnectRedstone(BlockState state, BlockGetter level, BlockPos pos, Direction side) {
         return true;
-    }
-
-    @Override
-    public List<String> shipWarnings(ServerLevel level, BlockPos position) {
-        if (!lower(level.getBlockState(position))) return List.of();
-        List<String> warnings = new ArrayList<>();
-        BlockPos below = position.below();
-        if (!level.getBlockState(below).getCollisionShape(level, below).isEmpty()) {
-            warnings.add("folkways.drop_pod.blocked_below");
-        }
-        for (int i = 2; i <= 3; i++) {
-            BlockPos at = position.above(i);
-            BlockState state = level.getBlockState(at);
-            if (!(state.getBlock() instanceof PodBlock) && !state.getCollisionShape(level, at).isEmpty()) {
-                warnings.add("folkways.drop_pod.blocked_above");
-                break;
-            }
-        }
-        return warnings;
     }
 
     @Override

@@ -33,7 +33,7 @@ public final class HelmFixture {
         var level = helper.getLevel();
         var service = DefinedFacilities.of(colony).orElseThrow();
         var runtime = service.runtime(helm.id());
-        helper.assertTrue(runtime.isPresent(), "completed ship has a control card");
+        helper.assertTrue(runtime.isPresent(), "linked ship has a control card");
         var facility = runtime.orElseThrow().facility();
         helper.assertTrue(runtime.orElseThrow().selection().isPresent(), "the entire hull can be selected");
         helper.assertTrue(facility.card().control().stream().anyMatch(element ->
@@ -113,7 +113,7 @@ public final class HelmFixture {
     public static void checkHoverAllocation(GameTestHelper helper, Typewriter helm) {
         var level = helper.getLevel();
         var flight = HelmFlight.survey(level, helm);
-        helper.assertTrue(flight != null, "the helm surveys the four gas cells and two propellers");
+        helper.assertTrue(flight != null, "the helm surveys its gas cells and propellers");
         var pose = flight.ship.logicalPose();
         var links = Linkage.analyze(level, helm.points()).accepted();
         double[] lift = new double[links.size()];

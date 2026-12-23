@@ -12,7 +12,6 @@
 |---|---|---|---|
 | `pattern` | `<游戏目录>/folkways/pattern/` | `data/<ns>/folkways/pattern/` | Starlark 建筑样式（`.star`） |
 | `district` | `<游戏目录>/folkways/district/` | `data/<ns>/folkways/district/` | Starlark 区划种类（`.star`） |
-| `ship` | `<游戏目录>/folkways/ship/` | `data/<ns>/folkways/ship/` | Starlark 舰船风格（`.star`） |
 | `piece` | `<游戏目录>/folkways/piece/` | `data/<ns>/folkways/piece/` | 供样式拼接使用的结构构件（`.nbt`） |
 | `blueprint` | `<游戏目录>/folkways/blueprint/` | `data/<ns>/folkways/blueprint/` | 整栋建筑，在“蓝图”页放置（`.nbt`） |
 | `resident_model` | `<游戏目录>/folkways/resident_model/` | `data/<ns>/folkways/resident_model/` | 基岩版格式的居民模型 |
@@ -47,16 +46,6 @@
   服务器发给每名玩家的样式源码也有总量上限。
 - 样式自身文本的翻译方式见 [CONTRIBUTING.zh-CN.md](CONTRIBUTING.zh-CN.md#翻译与建筑样式)。
 
-- 舰船舱室定义 `ports(site)`，返回 `port(id, type, face, at, spin = "any")` 的列表。ID 在舱室内唯一；
-  `type` 为 `walk`、`shaft`、`chain`、`ae2`、`rs2`、`mount` 或 `hoist`
-  （弹药提升井，与 `mount` 一样直接接通，不参与布线）。
-  `face` 为向外的方向，`at` 为舱室边界的 `point(x, y, z)`，相对于与 `draw(site)` 相同的朝北原点。
-  两个函数均可读取参数。例如 `port("door", "walk", "south", point(0, 0, 0))`。接通的墙壁共用一层。
-  传动接口可声明 `spin` 为 `clockwise`（顺时针）或 `counter-clockwise`（逆时针），以从舱外看向接口为准；
-  默认值 `any` 不限制方向。
-  在舱室方块上使用 `rotation_source` 和 `rotation_consumer` 标签即可启用传动网络检查。
-  带 `terminal` 标签的空频率红石链接接收器无线连接到同船最近的带 `helm` 标签的不记名打字机。
-
 **`district`（`.star`）**
 - 服务端的区划种类声明所属层（`base` 或 `right_of_way`）、参数、地块与街巷参数、角色对应的建筑样式模板、交叉样式及布局；
   布局用 `place(role, per = N)` 和加权的 `fill(weights)` 分配角色。
@@ -69,14 +58,6 @@
 - 基础种类可改用 `field = "namespace:zone_kind"`：在涂抹的地面上建一个区域设施，同名参数传给设施，可选用 `fence` 样式和 `street` 栅栏门交叉围起来。
 - 原版模块提供居民区、农场、林场、道路、城墙、清场以及（安装 Create 时的）铁路种类。
 - 建筑样式可静态声明 `footprint(width=(a,b), depth=(c,d), front="street")`，并以标签 `entry` 标记入口。
-
-**`ship`（`.star`）**
-- 舰船风格声明舱室样式 `modules` 与所需模组 `requires`。
-- `modules` 可以是样式名称列表，也可以是字典，例如 `{"ship_cabin": [], "ship_workshop": ["create"]}`。
-  字典中的舱室仅在其列出的所有模组均可用时提供。风格和舱室的模组要求均需对应模组已加载；对于 Core 的可选联动，还需启用对应联动。
-- Vanilla 的 `airship` 风格需要 Create、Sable 和 Create Simulated，使用 `ship_cockpit`、`ship_power`、`ship_cabin`、`ship_corridor`、`ship_conservatory`、`ship_fin`、`ship_reverser` 和 `ship_droppod`；加载 Create Aeronautics（`aeronautics`）时还有 `ship_engine` 和 `ship_lift`。
-- 拼装硬式飞艇时，`ship_keel` 可连接驾驶舱并提供两个带传动轴的挂点。`ship_tail` 可接到 `ship_envelope` 尾端的挂点。
-  `ship_envelope` 和 `ship_nacelle` 需要 Create Aeronautics。
 
 **`piece`（`.nbt`）**
 - 原版结构文件，压缩或未压缩均可，每个上限 8 MiB。

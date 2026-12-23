@@ -50,7 +50,7 @@ public final class GroundStatePaths {
         actions.registerInternal(new OperationRegistry.Spec(hold, "building", false), GroundStatePaths::block);
         actions.registerInternal(new OperationRegistry.Spec(release, "building", true), GroundStatePaths::block);
 
-        var edit = QueryRegistry.spec("building_action", "Undo, rerun, delete or launch (let a moored ship go) a completed building.",
+        var edit = QueryRegistry.spec("building_action", "Undo, rerun or delete a completed building.",
                 ActionTools.fields("id:string", "do:string"), "id", "do");
         actions.registerInternal(new OperationRegistry.Spec(edit, "building", true), GroundStatePaths::buildingAction);
         registry.register("buildings/*", keys -> buildingId(keys.getFirst()), null,
@@ -58,7 +58,7 @@ public final class GroundStatePaths {
         registry.registerCreation("buildings/*/actions/*", keys -> buildingId(keys.getFirst()), (keys, value) -> {
             var args = StateTools.object(value);
             if (args.size() != 1 || !(args.get("do") instanceof JsonPrimitive verb) || !verb.isString()
-                    || !List.of("undo", "rerun", "launch").contains(verb.getAsString())) {
+                    || !List.of("undo", "rerun").contains(verb.getAsString())) {
                 throw new OperationRegistry.Refused("invalid_arguments");
             }
             return action(keys.getFirst(), verb.getAsString());
@@ -233,7 +233,6 @@ public final class GroundStatePaths {
                         case "undo" -> Buildings.undo(context.colony(), current);
                         case "rerun" -> Buildings.rerun(context.colony(), current);
                         case "delete" -> Buildings.delete(context.colony(), current);
-                        case "launch" -> Buildings.launch(context.colony(), current);
                         default -> throw new OperationRegistry.Refused("invalid_arguments");
                     };
                     JsonObject reply = new JsonObject();

@@ -404,9 +404,7 @@ final class Derivation {
     }
 
     Integer ground(int x, int z) throws EvalException {
-        Integer found = highest(x, z, GROUND);
-        // Aboard a ship, a column off the hull stands on a level deck one under the site.
-        return found;
+        return highest(x, z, GROUND);
     }
 
     EvalException stop(DraftRefusal why, String detail) {

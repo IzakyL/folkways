@@ -2,6 +2,7 @@ package io.github.izakyl.folkways.core.facility.api;
 
 import io.github.izakyl.folkways.core.colony.api.Visibility;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.world.api.Realm;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -60,6 +61,12 @@ public final class RuntimeFacilities {
 
     public static void register(BiFunction<Colony, Entity, Optional<RuntimeFacility>> source) {
         SOURCES.add(source);
+    }
+
+    /** A colony works a ship once it has taken in a block aboard it. */
+    public static boolean works(Colony colony, Realm.Frame ship) {
+        return colony.claims().stream().flatMap(claim -> claim.what().cells().stream())
+            .anyMatch(cell -> cell.realm().equals(ship));
     }
 
     static boolean hasSources() {

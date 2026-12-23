@@ -124,6 +124,4 @@ public sealed interface Hint {
             return points.stream().map(point -> point.subtract(anchor)).toList();
         }
     }
-
-
 }

@@ -16,7 +16,6 @@ goes on its own *shelf*:
 |---|---|---|---|
 | `pattern` | `<game>/folkways/pattern/` | `data/<ns>/folkways/pattern/` | Starlark building patterns (`.star`) |
 | `district` | `<game>/folkways/district/` | `data/<ns>/folkways/district/` | Starlark district kinds (`.star`) |
-| `ship` | `<game>/folkways/ship/` | `data/<ns>/folkways/ship/` | Starlark ship styles (`.star`) |
 | `piece` | `<game>/folkways/piece/` | `data/<ns>/folkways/piece/` | Structure pieces that patterns stamp (`.nbt`) |
 | `blueprint` | `<game>/folkways/blueprint/` | `data/<ns>/folkways/blueprint/` | Whole buildings, placed from the **Blueprints** page (`.nbt`) |
 | `resident_model` | `<game>/folkways/resident_model/` | `data/<ns>/folkways/resident_model/` | Bedrock-format resident models |
@@ -67,18 +66,6 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
 - [CONTRIBUTING.md](CONTRIBUTING.md#translations-and-patterns) explains how patterns
   translate their own words.
 
-- A ship room defines `ports(site)`, returning a list of `port(id, type, face, at, spin = "any")` values.
-  IDs are unique within the room; `type` is `walk`, `shaft`, `chain`, `ae2`, `rs2`, `mount` or `hoist`
-  (an ammunition hoist that, like `mount`, joins directly and is never routed);
-  `face` is an outward direction and `at` is a `point(x, y, z)`
-  on the room boundary, relative to the same north-facing origin as `draw(site)`. Both functions may read knobs.
-  For example, `port("door", "walk", "south", point(0, 0, 0))`. Joined walls share one layer.
-  Shaft ports may declare `spin` as `clockwise` or `counter-clockwise` looking into the port
-  from outside; the default `any` imposes no direction constraint.
-  Use the labels `rotation_source` and `rotation_consumer` on room blocks to enable shaft network checks.
-  Empty-frequency redstone link receivers labelled `terminal` link wirelessly to the ship's nearest
-  Anonymous Typewriter labelled `helm`.
-
 **`district`** (`.star`)
 - Server-side district kinds declare a layer (`base` or `right_of_way`), knobs, lot and street parameters,
   role-to-pattern templates, crossing patterns and a layout, which assigns roles with `place(role, per = N)` and
@@ -97,17 +84,6 @@ A player's client reads its own `<game>/folkways/` too, but only for building:
 - Vanilla provides residential, farm, forestry, road, wall, clearing and (with Create) railway kinds.
 - Building patterns can declare a static `footprint(width=(a,b), depth=(c,d), front="street")`
   and mark their entrance with the label `entry`.
-
-**`ship`** (`.star`)
-- A ship style lists its room patterns in `modules` and the mods it `requires`.
-- `modules` may be a list of pattern names, or a dictionary such as `{"ship_cabin": [], "ship_workshop": ["create"]}`.
-  Each module in the dictionary is offered only when all its listed mods are available. Both style and module
-  requirements need the mod to be loaded and, for Core's optional integrations, enabled.
-- Vanilla's `airship` style requires Create, Sable and Create Simulated, and uses `ship_cockpit`, `ship_power`,
-  `ship_cabin`, `ship_corridor`, `ship_conservatory`, `ship_fin`, `ship_reverser` and `ship_droppod`. Create Aeronautics
-  (`aeronautics`) adds `ship_engine` and `ship_lift`.
-- For a rigid airship, `ship_keel` carries the cockpit and two shaft-driven mounts. `ship_tail` fits the aft mount of
-  `ship_envelope`. The envelope and `ship_nacelle` require Create Aeronautics.
 
 **`piece`** (`.nbt`)
 - Vanilla structure files, compressed or plain, up to 8 MiB each.

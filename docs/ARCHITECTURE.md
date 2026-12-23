@@ -144,45 +144,23 @@ live under Vanilla's `folkways/pattern/`. `BuildOrders` and `BuildSite` break a 
 recorded baseline, and a finished construction gets a damage control zone by default. `Buildings` keeps a light record
 of each finished construction for its drawing's `on_built` script, whose changes can be undone and rerun.
 
-### Ship rooms
+### Ship controls
 
-`core/build/ship` assembles a ship out of rooms, directly joined at their ports. A ship style (`folkways/ship/`)
-names room patterns and their required mods.
+A colony works a ship once it has taken in any block aboard (`RuntimeFacilities.works`). The controls themselves come
+from the blocks and their links; nothing about the ship is recorded apart from them.
 
-```java
-record Room(UUID id, ResourceLocation pattern, CompoundTag knobs, BlockPos origin, Rotation rotation)
-record RoomPort(String id, String type, Direction face, BlockPos at, Spin spin)
-record ShipAssembly(List<Room> rooms, List<Join> joins, List<Net> nets)  // joins name the two room/port ids
-```
-
-- **Snapping**: ports of the same type meet at the same cell, with opposing faces. Room bounds may intersect only
-  on the single shared wall layer of a joined pair. Candidate rotations are checked before attachment.
-- **Checks**: free ports, overlap, invalid joins and mod requirements are reported. Networks reaching a rotation
-  consumer without a power source, or with incompatible spin declarations, produce hints, not refusals.
-- **Routing**: free shaft and RS2 ports of each type form one net when there are at least two terminals.
-  `NegotiatedRouter` grows multi-terminal trees in unoccupied space near rooms, negotiating cell and adjacency
-  conflicts by increasing their costs. Shaft turns use gearboxes; routes track spin through each branch and may insert reversing gearboxes.
-  Walk, mount and ammunition hoist ports join directly, while AE2 (channel limits deferred) and chain interfaces
-  are reported but not grid-routed. Existing routes are preserved where possible; failed nets are reported
-  with their reason and congested cells.
-- **Compilation**: room patterns are drawn in a world-free site, rotated and assembled into a blueprint. Port cells
-  and explicit openings win over ordinary walls; equal priorities keep the first room in assembly order. Marks
-  preserve room identities, helms and terminals. A blueprint carries the assembly and its origin relative to the
-  blueprint corner; the completed building retains it in the ship's frame.
-- **Construction and editing**: a compiled blueprint can build a new Sable ship (`Hull.New`). A server-side edit
-  compares the old and new compilations in the same frame, filing a drawing of changed cells (including air for
-  removal). The record is updated when work completes.
-- **Terminals and stations**. On completion, each `terminal`-labelled receiver and each room station links to the
-  nearest `helm`-labelled Anonymous Typewriter aboard the ship. The typewriter keeps existing links and stores
-  both sets of positions as relative offsets. `HubPosts` lets the seated resident operate linked stations
+- **Terminals and stations**. The player links redstone link receivers, which become terminals, and station blocks to
+  an Anonymous Typewriter aboard (`BlockLinks`; scripts use the `links` state path of the block). The typewriter
+  stores both sets of positions as relative offsets. `HubPosts` lets the seated resident operate linked stations
   while holding propulsion terminal leases. With no seated operator, `PostRuns` leaves station work to the
   colony planner, which sends a resident to the station.
-- **Facility controls**. A pattern label matching a signal adapter’s path (or `facility`) exposes a station
-  through `RoutineCards.signals`. Pulses become buttons and three-axis vectors take ground picks.
+- **Facility controls**. A station linked aboard a ship, or a pattern label matching a signal adapter’s path (or
+  `facility`), gets a card through `RoutineCards.signals`. Pulses become buttons and three-axis vectors take ground picks.
   Card presses and automatic triggers both require a resident to write the station signal. The operator
   holds the control lease while the gun aims or loads and while the winch moves its basket.
   `Reading.worldPoint` marks an XYZ reading in the overlay of a facility whose menu is open.
-- **Autopilot** publishes the colony's marked helms as runtime facilities in **Control**. The hull is selectable
+- **Autopilot** publishes each typewriter with linked terminals aboard such a ship as a runtime facility in
+  **Control**. The hull is selectable
   while the facility owns only the helm and seat. Orders use the existing typewriter duty post. The seated resident
   holds the propulsion terminal leases until flight ends or the post is vacated. `HelmFlight` surveys linked burners
   and propeller bearings. `AirshipPilot` computes discrete LQR corrections and `PriorityFit` allocates force and

@@ -72,9 +72,9 @@ public final class BlueprintCapture {
         return Buildings.all(colony).stream()
             // A record's cells include the drawing's air, so the building counts as still there when the box holds
             // all its cells, loaded, and some of them are not air.
-            .filter(building -> !building.cells().isEmpty() && building.stored(level).filter(cells ->
-                cells.stream().allMatch(at -> box.isInside(at) && level.hasChunkAt(at))
-                    && cells.stream().anyMatch(at -> !level.isEmptyBlock(at))).isPresent())
+            .filter(building -> building.anchor().in(level) && !building.cells().isEmpty()
+                && building.cells().stream().allMatch(at -> box.isInside(at) && level.hasChunkAt(at))
+                && building.cells().stream().anyMatch(at -> !level.isEmptyBlock(at)))
             .map(BuildingScripts::source).flatMap(Optional::stream).findFirst();
     }
 

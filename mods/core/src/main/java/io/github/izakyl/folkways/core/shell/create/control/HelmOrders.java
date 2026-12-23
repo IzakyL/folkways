@@ -1,6 +1,6 @@
 package io.github.izakyl.folkways.core.shell.create.control;
 
-import io.github.izakyl.folkways.core.build.Buildings;
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import io.github.izakyl.folkways.core.card.api.Card;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
@@ -24,6 +24,7 @@ import io.github.izakyl.folkways.core.solve.control.AirshipPilot.Target;
 import io.github.izakyl.folkways.core.world.api.Realm;
 import io.github.izakyl.folkways.core.world.api.Stances;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
+import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -90,23 +91,29 @@ final class HelmOrders {
 
     private static List<RuntimeFacility> ships(MinecraftServer server, Colony colony) {
         List<RuntimeFacility> ships = new ArrayList<>();
-        for (var building : Buildings.all(colony)) {
-            if (!(building.anchor().realm() instanceof Realm.Frame frame)) {
-                continue;
-            }
-            for (var cell : building.marks().cells().getOrDefault("label:helm", List.of())) {
-                WorldPos at = building.anchor().at(cell);
-                var level = at.level(server).orElse(null);
-                if (level != null && level.isLoaded(at.block(level))
-                        && level.getBlockEntity(at.block(level)) instanceof Typewriter helm && !helm.points().isEmpty()) {
-                    ships.add(card(at, helm, building.name(), FacilityExtent.structure(level, frame.structure())));
+        for (ServerLevel level : server.getAllLevels()) {
+            for (Typewriter helm : HubPosts.hubs(level)) {
+                if (helm.isRemoved() || !level.isLoaded(helm.getBlockPos()) || helm.points().isEmpty()) {
+                    continue;
+                }
+                WorldPos at = WorldSpaces.at(level, helm.getBlockPos());
+                if (at.realm() instanceof Realm.Frame frame && RuntimeFacilities.works(colony, frame)) {
+                    ships.add(card(at, helm, title(level, frame), FacilityExtent.structure(level, frame.structure())));
                 }
             }
         }
         return ships;
     }
 
-    private static RuntimeFacility card(WorldPos at, Typewriter helm, String title, Optional<FacilityExtent> hull) {
+    private static Component title(ServerLevel level, Realm.Frame frame) {
+        var container = SubLevelContainer.getContainer(level);
+        var ship = container == null ? null : container.getSubLevel(frame.structure());
+        String name = ship == null ? null : ship.getName();
+        return name == null || name.isBlank() ? Component.translatable("folkways.autopilot.unnamed")
+            : Component.translatable("folkways.autopilot.title", name);
+    }
+
+    private static RuntimeFacility card(WorldPos at, Typewriter helm, Component title, Optional<FacilityExtent> hull) {
         Map<String, FacilityDefinition.Placed> controls = new LinkedHashMap<>();
         Map<String, Routine.Use> routines = new LinkedHashMap<>();
         Map<String, FacilityDefinition.Switch> switches = new LinkedHashMap<>();
@@ -128,7 +135,7 @@ final class HelmOrders {
         var facility = new FacilityDefinition(helm.id(), at, controls, routines, Map.of(), Map.of(),
             "airship_" + helm.id(), FacilityExtent.blocks(List.of(at, seat)),
             new Card(List.of(), elements, List.of(), Card.Places.ON_TOP), List.of(), switches, Optional.empty(), List.of());
-        return new RuntimeFacility(facility, Component.translatable("folkways.autopilot.title", title),
+        return new RuntimeFacility(facility, title,
             Visibility.SHOWN, List.of(), Optional.empty(), Optional.empty(), hull, ACTIVE.containsKey(helm));
     }
 

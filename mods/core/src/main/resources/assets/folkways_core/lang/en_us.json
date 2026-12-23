@@ -1,5 +1,6 @@
 {
   "folkways.autopilot.title": "Airship Movement · %s",
+  "folkways.autopilot.unnamed": "Airship Movement",
   "folkways.autopilot.fly": "Fly to",
   "folkways.autopilot.hold": "Hover",
   "folkways.autopilot.climb": "Climb 5 blocks",
@@ -1634,15 +1635,11 @@
   "folkways.tool.building.rename": "Rename building %s",
   "folkways.tool.block.release": "Release block",
   "folkways.tool.block.add": "Take in block",
-  "folkways.build.hull.off": "Build as a Sable ship: Off",
-  "folkways.build.hull.on": "Build as a Sable ship: On",
-  "folkways.build.hull.unavailable": "Building a hull here requires Sable",
   "folkways.ship.linkage.unknown_element": "unrecognized component",
   "folkways.ship.linkage.unknown_signal_source": "another signal could drive it",
   "folkways.ship.linkage.loop": "the circuit loops back on itself",
   "folkways.ship.linkage.unloaded": "part of it is not loaded",
   "folkways.ship.linkage.crosses_realm": "it leaves the ship",
   "folkways.ship.linkage.unknown_merge": "unclear how signals combine",
-  "folkways.ship.linkage.unpowered_kinetic_input": "the drive has no power",
-  "folkways.building.moored": "%s stays moored until it is launched"
+  "folkways.ship.linkage.unpowered_kinetic_input": "the drive has no power"
 }

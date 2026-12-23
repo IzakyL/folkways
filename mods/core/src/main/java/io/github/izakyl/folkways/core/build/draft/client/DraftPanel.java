@@ -35,8 +35,6 @@ import io.github.izakyl.folkways.core.build.draft.Hint;
 import io.github.izakyl.folkways.core.build.draft.Pattern;
 import io.github.izakyl.folkways.core.build.draft.Patterns;
 import io.github.izakyl.folkways.core.build.draft.World;
-import io.github.izakyl.folkways.core.build.Hull;
-import io.github.izakyl.folkways.core.build.HullToggle;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -79,8 +77,7 @@ public final class DraftPanel {
      */
     @FunctionalInterface
     interface HandOff {
-        void send(CompoundTag file, BlockPos corner, String siteName, boolean raise, boolean autoDamageControl,
-            Hull hull);
+        void send(CompoundTag file, BlockPos corner, String siteName, boolean raise, boolean autoDamageControl);
     }
 
     /**
@@ -100,7 +97,6 @@ public final class DraftPanel {
     }
 
     private final Hint hint;
-
     private final HandOff handOff;
     private final Taking taking;
     private final List<Pattern> patterns;
@@ -117,7 +113,6 @@ public final class DraftPanel {
     private Button confirm;
     private Button raiseNow;
     private boolean autoDamageControl = true;
-    private Hull hull = Hull.GROUND;
     /** The knobs the last preview was drawn with, and how long until changed ones are drawn again. */
     private CompoundTag previewedWith;
     private int previewIn = -1;
@@ -132,16 +127,15 @@ public final class DraftPanel {
         this.hint = hint;
         this.handOff = handOff;
         this.taking = taking;
+        this.patterns = LocalPatterns.available().stream().filter(pattern -> pattern.accepts(hint))
+            .sorted(Comparator.comparing(LocalPatterns::local).thenComparing(pattern -> pattern.id().toString()))
+            .toList();
         this.resumed = Optional.ofNullable(kept).filter(held -> held.hint().equals(hint) && taking.previewed());
         // The way the player faced when the page first opened stands until it is built, wherever they have
         // walked off to look at the preview.
         Minecraft minecraft = Minecraft.getInstance();
         this.front = resumed.map(Kept::front).orElseGet(() -> minecraft.player == null
             ? Direction.NORTH : minecraft.player.getDirection().getOpposite());
-        this.patterns = LocalPatterns.available().stream()
-            .filter(pattern -> pattern.accepts(hint) && pattern.ports() == null)
-            .sorted(Comparator.comparing(LocalPatterns::local).thenComparing(pattern -> pattern.id().toString()))
-            .toList();
     }
 
     /**
@@ -192,10 +186,7 @@ public final class DraftPanel {
                 + (autoDamageControl ? "on" : "off")));
         });
         Tokens.name(maintain, "folkways.build.auto_damage_control");
-        Button ship = HullToggle.button(chosen -> hull = chosen);
-        // A mark already aboard a ship is built into it; only one on the ground can become a new ship.
-        ship.setDisplay(net.neoforged.fml.ModList.get().isLoaded("sable") && DraftOffer.onShip(hint.anchor(), Hull.GROUND) == Hull.GROUND);
-        UIElement page = Rows.page().addChildren(scroller, name.row(), maintain, ship, Rows.actions(confirm, raiseNow));
+        UIElement page = Rows.page().addChildren(scroller, name.row(), maintain, Rows.actions(confirm, raiseNow));
         page.layout(layout -> layout.flexGrow(1).flexShrink(1).minWidth(0).minHeight(0));
         // A drawing is taken up only while the page is open; one that comes back after it has closed is let go.
         page.addEventListener(UIEvents.TICK, event -> tick());
@@ -310,9 +301,9 @@ public final class DraftPanel {
         draw(by, ready -> {
             Runnable file = () -> {
                 if (LocalPatterns.local(chosen)) {
-                    handOff.send(fileOf(ready), ready.corner(), typed, now, autoDamageControl, hull);
+                    handOff.send(fileOf(ready), ready.corner(), typed, now, autoDamageControl);
                 } else {
-                    DraftOffer.commission(chosen, hint, settings, front, typed, now, autoDamageControl, hull);
+                    DraftOffer.commission(chosen, hint, settings, front, typed, now, autoDamageControl);
                 }
                 RememberedPatternSettings.save("pattern/" + chosen.id(), values.save(chosen.knobs()));
                 kept = null;
@@ -337,11 +328,10 @@ public final class DraftPanel {
             return;
         }
         Level level = Minecraft.getInstance().level;
-        Hint drawn = hint;
-        World world = level == null ? World.NONE : chosen.capture(level, drawn);
+        World world = level == null ? World.NONE : chosen.capture(level, hint);
         // The knobs are copied as they stand, as they may be turned while it is drawn.
-        Commission commission = new Commission(drawn, Chosen.of(chosen.knobs(), values), world, front,
-            Patterns.seedOf(chosen, drawn));
+        Commission commission = new Commission(hint, Chosen.of(chosen.knobs(), values), world, front,
+            Patterns.seedOf(chosen, hint));
         asked = new Asked(Drafting.draw(chosen, commission), by, then);
         refusal.setDisplay(false);
         missing.setText(Component.empty());

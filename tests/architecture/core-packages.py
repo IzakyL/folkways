@@ -27,7 +27,6 @@ BUILD_API = {
     "build.BuildOrders",
     "build.ConstructionNeeds",
     "build.DistrictPreparation",
-    "build.Hull",
     "build.MaintenanceOrders",
     "build.SiteTravel",
     "build.UploadBlueprintPacket",

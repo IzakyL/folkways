@@ -8,7 +8,7 @@ import { waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import { foundBookColony, layFloor, openRtsTool } from "../shared/combat/overhead";
 import { MENUS, VIEW_FROM } from "../shared/combat/readings";
 import { PROJECT_POINT, RESIZE, type Vec } from "../shared/combat/rts-fixtures";
-import { COMBAT_SHIP } from "../shared/combat/ship-rooms";
+import { STATIONS } from "../shared/combat/stations";
 import { BUDGET } from "../shared/harness/budgets";
 import { frames } from "../shared/harness/bw-helpers";
 import { tracePath } from "../shared/harness/out-paths";
@@ -16,7 +16,7 @@ import { launchPair, type E2EPair } from "../shared/harness/pair";
 import { newRunId } from "../shared/harness/run-id";
 import { mustCommand } from "../shared/ui/world-ui";
 
-const PROFILE = `${CONFIG_PATH}#visual-ship-rooms`;
+const PROFILE = `${CONFIG_PATH}#visual-stations`;
 const MENU = "folkways.window.folkways_menu";
 const SCALE = 2;
 // The colour a selected facility's path and end marker are drawn in (CombatController.PATH, #FF776E).
@@ -66,7 +66,7 @@ return out;`,
 });
 
 // Shows the facility of the station at a block as the book or a card shows one: selected in control mode, its card
-// open beside it. Its block stands under the ship's roof, out of reach of a click from above.
+// open beside it. Its block may stand under others, out of reach of a click from above.
 const SHOW_STATION = defineTask<Vec, string>({
   name: "folkways.visual.facility-markers.show-station", side: "client",
   source: javaTask({
@@ -136,7 +136,7 @@ return Map.of("x", hit.getLocation().x, "y", hit.getLocation().y, "z", hit.getLo
   }),
 });
 
-// The world marks of the airship's stations, each selected from above in control mode: where a drop pod launcher's pod
+// The world marks of the combat stations on a platform in the air, each selected from above in control mode: where a drop pod launcher's pod
 // would land, where a bomb rack's bombs would fall, where the winch's basket hangs, and where the gun deck aims once a
 // point on the ground is picked with its card's target. Each mark must be told to the client and drawn where its
 // point shows on the screen.
@@ -161,13 +161,9 @@ test("facility world marks: drop landing, bomb impact, winch basket and the gun'
     }
     await layFloor(server, { x: origin.x - 12, z: origin.z - 12 }, { x: origin.x + 12, z: origin.z + 12 }, origin.y);
     const { colony } = await foundBookColony(server, client, player.name, origin, 1);
-    // The airship hangs ten blocks over the ground beside the colony, as the colony's finished building.
-    const ship = await server.run(COMBAT_SHIP, { x: origin.x + 16, y: origin.y + 10, z: origin.z - 20, colony, stamp: 1 });
-    expect(ship.building, "the airship is the colony's building").toMatch(/^[0-9a-f-]{36}$/);
-    run.note("labels", ship.labels);
-    for (const label of ["drop_pod_launcher", "bomb_bay", "winch", "gun_deck"]) {
-      expect(ship.labels[label]?.length, `the ship has a ${label} station`).toBeGreaterThan(0);
-    }
+    // The platform hangs ten blocks over the ground beside the colony, as the colony's finished building.
+    const stations = await server.run(STATIONS, { x: origin.x + 16, y: origin.y + 10, z: origin.z - 20, colony });
+    run.note("stations", stations);
     await mustCommand(server, `tp ${player.name} ${origin.x + 0.5} ${origin.y} ${origin.z + 0.5} 0 0`);
     await tick.sprint(server, 40);
     await client.run(RESIZE, { width: 1280, height: 720, scale: SCALE });
@@ -215,30 +211,30 @@ test("facility world marks: drop landing, bomb impact, winch basket and the gun'
       return now;
     };
 
-    // The drop pod launcher marks where its pod lands: on the ground below the ship.
-    const launcher = ship.labels.drop_pod_launcher[0];
+    // The drop pod launcher marks where its pod lands: on the ground below the platform.
+    const launcher = stations.drop_pod_launcher;
     await select(launcher);
     const landing = await markOf("the launcher marks its landing");
-    expect(landing.y, "the pod lands on the ground under the ship").toBeLessThan(launcher.y - 4);
+    expect(landing.y, "the pod lands on the ground under the platform").toBeLessThan(launcher.y - 4);
     expect(Math.hypot(landing.x - launcher.x - 0.5, landing.z - launcher.z - 0.5), "straight down").toBeLessThan(4);
     await shoot("drop-landing", "Drop pod launcher selected: its landing marked on the ground below", landing);
 
     // The bomb rack marks where its bombs fall.
-    const rack = ship.labels.bomb_bay[0];
+    const rack = stations.bomb_bay;
     await select(rack);
     const impact = await markOf("the bomb rack marks its impact");
-    expect(impact.y, "the bombs fall to the ground under the ship").toBeLessThan(rack.y - 4);
+    expect(impact.y, "the bombs fall to the ground under the platform").toBeLessThan(rack.y - 4);
     await shoot("bomb-impact", "Bomb rack selected: where its bombs would fall", impact);
 
     // The winch marks where its basket hangs.
-    const winch = ship.labels.winch[0];
+    const winch = stations.winch;
     await select(winch);
     const basket = await markOf("the winch marks its basket");
     expect(basket.y, "the basket hangs under the drum").toBeLessThan(winch.y + 0.5);
     await shoot("winch-basket", "Winch selected: where its basket hangs", basket);
 
     // The gun deck's card picks a point on the ground; the gun's aim is then marked there.
-    const director = ship.labels.gun_deck[0];
+    const director = stations.gun_deck;
     const station = await select(director);
     await settle();
     await waitForElement(client, { id: "folkways.card.target.aim" });
@@ -246,7 +242,7 @@ test("facility world marks: drop landing, bomb impact, winch basket and the gun'
       worldState: { facility: "gun_deck" }, hard: true });
     await clickElement(client, { id: "folkways.card.target.aim" });
     // A spot on the open ground off the gun's muzzle, far enough out for its barrel to bear on it, where the pointer
-    // is over neither the ship nor the menu.
+    // is over neither the platform nor the menu.
     const bore = (await client.run(MARKS, {}))[0];
     expect(bore, "the assembled gun marks where its bore points").toBeTruthy();
     const out = { x: Math.sign(bore.x - director.x), z: Math.sign(bore.z - director.z) };
@@ -269,7 +265,7 @@ test("facility world marks: drop landing, bomb impact, winch basket and the gun'
         break;
       }
     }
-    expect(ground, "some open ground beside the ship is on the screen").toBeTruthy();
+    expect(ground, "some open ground beside the platform is on the screen").toBeTruthy();
     await input.move(client, { x: Math.round(aimAt!.x), y: Math.round(aimAt!.y) });
     await frames(client, 6);
     await run.shot(client, "gun-picking", { subject: "Picking the gun's aim on the ground: the pointer over the spot",

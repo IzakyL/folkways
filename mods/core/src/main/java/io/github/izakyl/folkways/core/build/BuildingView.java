@@ -5,8 +5,6 @@ import io.github.izakyl.folkways.core.front.engine.colony.ColonySites;
 import io.github.izakyl.folkways.core.script.api.ScriptRuntime;
 import io.github.izakyl.folkways.core.script.api.ScriptValues;
 import io.github.izakyl.folkways.core.state.api.StateRegistry;
-import io.github.izakyl.folkways.core.world.api.Realm;
-import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.List;
 import java.util.HashSet;
 import java.util.HashMap;
@@ -44,28 +42,17 @@ public final class BuildingView implements StarlarkValue {
     private final Map<BlockPos, BlockState> states;
     private Map<BlockPos, String> delegations = Map.of();
 
-    /** Cells are the building's own, as its realm has them; a ship's are read where the level stores them. */
     public BuildingView(Building building, ServerLevel level) {
-        this(building, level.dimension().location().toString(), readings(building, level));
+        this(building, level.dimension().location().toString(), building.cells().stream().distinct()
+            .collect(java.util.stream.Collectors.toMap(cell -> cell, level::getBlockState)));
         var kinds = new HashMap<BlockPos, String>();
         for (BlockPos cell : building.cells()) {
-            WorldSpaces.storage(level, building.anchor().at(cell)).ifPresent(stored -> {
-                if (ColonySites.anchor(level, stored).equals(stored)) {
-                    ColonySites.accepting(level, stored)
-                        .ifPresent(kind -> kinds.put(cell, kind.id().toString()));
-                }
-            });
+            if (ColonySites.anchor(level, cell).equals(cell)) {
+                ColonySites.accepting(level, cell)
+                    .ifPresent(kind -> kinds.put(cell, kind.id().toString()));
+            }
         }
         delegations = Map.copyOf(kinds);
-    }
-
-    private static Map<BlockPos, BlockState> readings(Building building, ServerLevel level) {
-        Map<BlockPos, BlockState> states = new HashMap<>();
-        for (BlockPos cell : building.cells()) {
-            WorldSpaces.storage(level, building.anchor().at(cell))
-                .ifPresent(stored -> states.putIfAbsent(cell, level.getBlockState(stored)));
-        }
-        return states;
     }
 
     BuildingView(Building building, String dim, Map<BlockPos, BlockState> states) {
@@ -94,19 +81,7 @@ public final class BuildingView implements StarlarkValue {
         return dim;
     }
 
-    @StarlarkMethod(name = "realm", doc = "Realm of the cells: the dimension, or frame:<uuid> on a ship.",
-        structField = true)
-    public String realm() {
-        return building.anchor().realm().key();
-    }
-
-    @StarlarkMethod(name = "structure", doc = "Ship the building stands in, or None.", structField = true,
-        allowReturnNones = true)
-    public Object structure() {
-        return building.anchor().realm() instanceof Realm.Frame(java.util.UUID id) ? id.toString() : Starlark.NONE;
-    }
-
-    @StarlarkMethod(name = "cells", doc = "Cells in the realm's own coordinates.", structField = true)
+    @StarlarkMethod(name = "cells", doc = "World cells.", structField = true)
     public StarlarkList<Tuple> cells() {
         return tuples(building.cells());
     }
@@ -202,7 +177,7 @@ public final class BuildingView implements StarlarkValue {
         if (cell.size() != 3 || cell.stream().anyMatch(value -> !(value instanceof StarlarkInt))) {
             throw Starlark.errorf("expected a cell tuple");
         }
-        return "blocks/" + StateRegistry.segment(realm()) + "/" + cell.get(0) + "," + cell.get(1) + "," + cell.get(2);
+        return "blocks/" + StateRegistry.segment(dim) + "/" + cell.get(0) + "," + cell.get(1) + "," + cell.get(2);
     }
 
     @StarlarkMethod(name = "delegation", doc = "Default registration for a cell.", parameters = {@Param(name = "cell")})

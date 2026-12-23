@@ -12,7 +12,6 @@ import io.github.izakyl.folkways.core.state.api.StateContext;
 import io.github.izakyl.folkways.core.state.api.StateRegistry;
 import io.github.izakyl.folkways.core.world.api.BlockWatch;
 import io.github.izakyl.folkways.core.world.api.Interests;
-import io.github.izakyl.folkways.core.world.api.Realm;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Comparator;
@@ -30,7 +29,6 @@ import net.minecraft.server.level.ServerLevel;
 import java.util.function.Function;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
-import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 public final class Buildings {
 
@@ -89,12 +87,7 @@ public final class Buildings {
             new ColonyTopics.Content(ColonyTopics.ContentType.OTHER, ResourceLocation.fromNamespaceAndPath("folkways_core", "building"), 1),
             building.anchor(), Optional.of(building.id()), Optional.of(Component.literal(building.name())),
             building.builtAt(), Set.of(), 1));
-        Building completed = execute(colony, building, inline, true);
-        if (completed.anchor().realm() instanceof Realm.Frame && ShipTerminals.hasMarks(completed)) {
-            completed.anchor().level(ServerLifecycleHooks.getCurrentServer())
-                .ifPresent(level -> ShipTerminals.completed(colony, level, completed));
-        }
-        return completed;
+        return execute(colony, building, inline, true);
     }
 
     private static Building execute(Colony colony, Building building, Optional<String> inline, boolean capture) {
@@ -190,13 +183,6 @@ public final class Buildings {
         return result;
     }
 
-    /** Lets the ship a building was built as go from its moorings; fails when it is not held for this colony. */
-    public static UndoResult launch(Colony colony, Building building) {
-        boolean let = building.anchor().realm() instanceof Realm.Frame(UUID ship)
-            && colony.service(BuildContent.ID, BuildPresence.class).map(site -> site.launch(ship)).orElse(false);
-        return new UndoResult(List.of(), let ? List.of() : List.of("not_moored"), building.ledger());
-    }
-
     public static boolean rename(Colony colony, UUID id, String name) {
         Building record = cached(colony).buildings().get(id);
         if (record == null) {
@@ -264,20 +250,19 @@ public final class Buildings {
                 if (building.cells().isEmpty()) {
                     continue;
                 }
-                // A ship's building is watched in its stored cells, wherever the ship has gone.
-                building.anchor().level(server).ifPresent(level -> building.stored(level).ifPresent(cells -> {
+                building.anchor().level(server).ifPresent(level -> {
                     Observation watch = watches.records.get(building.id());
-                    if (watch == null || watch.level != level || !watch.cells.equals(cells)) {
+                    if (watch == null || watch.level != level || !watch.cells.equals(building.cells())) {
                         if (watch != null) {
                             watch.handle.close();
                         }
-                        watch = new Observation(level, cells, () -> watches.pending.add(building.id()));
+                        watch = new Observation(level, building.cells(), () -> watches.pending.add(building.id()));
                         watches.records.put(building.id(), watch);
                         if (watch.occupied.isEmpty()) {
                             watches.pending.add(building.id());
                         }
                     }
-                }));
+                });
             }
             watches.records.keySet().removeIf(id -> {
                 if (!exists(colony, id)) {

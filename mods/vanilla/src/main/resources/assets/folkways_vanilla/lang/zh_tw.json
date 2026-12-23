@@ -1074,8 +1074,6 @@
   "block.folkways_vanilla.supply_pod": "補給艙",
   "block.folkways_vanilla.emplacement_pod": "布防艙",
   "folkways.drop_pod.named": "%s（%s）",
-  "folkways.drop_pod.blocked_below": "發射管（%s）下方有障礙物",
-  "folkways.drop_pod.blocked_above": "發射管（%s）上方有障礙物",
   "block.folkways_vanilla.gun_director": "火砲指揮儀",
   "block.folkways_vanilla.gun_director.facility": "火砲",
   "block.folkways_vanilla.bomb_rack": "炸彈掛架",

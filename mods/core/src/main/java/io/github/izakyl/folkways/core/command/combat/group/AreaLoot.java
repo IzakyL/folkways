@@ -175,8 +175,6 @@ final class AreaLoot {
             for (var building : Buildings.all(colony)) {
                 if (!building.anchor().in(level.dimension())) continue;
                 building.cells().stream().filter(bounds::isInside).map(building.anchor()::at).forEach(cells::add);
-                building.marks().cells().getOrDefault("label:cargo_hold", List.of())
-                    .forEach(pos -> cells.add(building.anchor().at(pos)));
             }
         }
         return cells;
