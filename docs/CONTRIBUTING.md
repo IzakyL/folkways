@@ -56,8 +56,8 @@ name, `Class#method`, registered test name (generated tests included) or `/regex
 ```
 
 Each mod and each integration has its own suite (`core`, `vanilla`, `create`, `storage-drawers`…);
-`tests/gametest/suites.json` lists them with the mods they load, and `save-upgrade` reloads a released save. Run suites
-one at a time to bound memory, after accepting the Minecraft EULA in the run directory's `eula.txt`.
+`tests/gametest/suites.json` lists them with the mods they load, and `save-upgrade` reloads a released save.
+Accept the Minecraft EULA in the run directory's `eula.txt` first.
 `npm run test:airline:shards` runs the Airline suite in parallel servers.
 
 CI runs the build checks, the per-mod GameTests and a real-client smoke test (`.github/workflows/build.yml`).
