@@ -92,13 +92,14 @@ for (const stage of twins()) test(stage.title("zone gesture: mark, push a face, 
     evidence.push_far_back = await heldScroll(server, client, [KEY_LEFT_ALT], -1);
     expect(evidence.push_far_back.box.size, "and back towards the player again").toEqual([1, 2, 1]);
 
+    const stored = stage.at(farmGround);
     evidence.shift = await heldScroll(server, client, [KEY_LEFT_CONTROL, KEY_LEFT_ALT], -1);
     expect(
       evidence.shift.box.min,
       "with both keys a turn down moves the whole box towards the player, one block up",
-    ).toEqual([farmGround.x, farmGround.y + 1, farmGround.z]);
+    ).toEqual([stored.x, stored.y + 1, stored.z]);
     evidence.shift_back = await heldScroll(server, client, [KEY_LEFT_CONTROL, KEY_LEFT_ALT], 1);
-    expect(evidence.shift_back.box.min).toEqual([farmGround.x, farmGround.y, farmGround.z]);
+    expect(evidence.shift_back.box.min).toEqual([stored.x, stored.y, stored.z]);
 
     evidence.configure = await createMarkedZone(server, client, playerName, standBlock, "farm", stage);
 
