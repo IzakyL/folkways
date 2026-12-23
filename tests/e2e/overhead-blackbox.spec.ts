@@ -154,7 +154,7 @@ for (const stage of twins()) test(stage.title("view from above: the book's box g
     await tick.sprint(server, 3);
     await frames(client, 4);
     evidence.second_point = await readActionBar(client);
-    expect(evidence.second_point.text, "with a route picked from the toolbar, two clicks set two points").toMatch(/^Point 2 set down/);
+    expect(evidence.second_point.text, "with a route picked from the toolbar, two clicks set two points").toMatch(/^Point 2 placed/);
     await waitForElement(client, { id: INSPECTOR });
     evidence.drawing = (await screen.widgets(client)).map((widget: any) => widget.label);
     expect(evidence.drawing, "the layers stay along the right").toEqual(expect.arrayContaining(["Zones", "Paths", "Works", "Residents"]));
@@ -206,7 +206,7 @@ for (const stage of twins()) test(stage.title("view from above: the book's box g
     await frames(client, 4);
     evidence.backspaced = { bar: await readActionBar(client), widgets: (await screen.widgets(client)).map((widget: any) => widget.label) };
     expect(evidence.backspaced.bar.text, "Backspace takes back the only point, letting go of the line")
-      .toMatch(/^Let go of it/);
+      .toMatch(/^Canceled/);
     expect(evidence.backspaced.widgets).not.toContain("Discard");
     // Tab walks the modes in order, rather than changing the open category.
     evidence.tabbed = [];
