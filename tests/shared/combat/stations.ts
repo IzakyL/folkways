@@ -4,7 +4,7 @@ import type { Vec } from "./rts-fixtures";
 
 /**
  * Sets a platform carrying one of each combat station down with its north-west corner at the point, as a finished
- * building of the colony (see Stations.java). Needs the visual-stations profile's mods.
+ * building of the colony, its first resident up there as the gunner (see Stations.java). Needs the visual-stations profile's mods.
  */
 export const STATIONS = defineTask<Vec & { colony: string },
   Record<"drop_pod_launcher" | "bomb_bay" | "winch" | "gun_deck", Vec>>({

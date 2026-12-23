@@ -22,7 +22,8 @@ import net.minecraft.nbt.CompoundTag;
  * A platform in the air with one of each combat station on it, hand-placed: a drop pod launcher and a bomb rack over
  * openings, a winch with its basket, and a cannon on its mount with the gun director beside it, muzzle to the north
  * over the platform's edge. It is the colony's finished building, so its labelled stations are facilities of Control.
- * Answers where each station stands.
+ * The colony's first resident is put behind the gun director, since nobody can climb up to it. Answers where each
+ * station stands.
  */
 public final class Task {
     public static Object run(Context ctx) {
@@ -117,6 +118,7 @@ public final class Task {
         var owner = Colonies.of(ctx.server(), UUID.fromString(args.string("colony"))).orElseThrow();
         Buildings.completed(owner, new Building(UUID.randomUUID(), "blueprint:stations", new CompoundTag(),
             "Combat stations", WorldPos.of(level, base), Direction.NORTH, cells, new Marks(marks), level.getGameTime()));
+        level.getEntity(owner.residents().getFirst().id()).moveTo(base.offset(director.south(2)).getBottomCenter());
         return answer;
     }
 

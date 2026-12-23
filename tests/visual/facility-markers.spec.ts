@@ -243,9 +243,10 @@ test("facility world marks: drop landing, bomb impact, winch basket and the gun'
     await clickElement(client, { id: "folkways.card.target.aim" });
     // A spot on the open ground off the gun's muzzle, far enough out for its barrel to bear on it, where the pointer
     // is over neither the platform nor the menu.
+    const out = { x: 0, z: -1 };
     const bore = (await client.run(MARKS, {}))[0];
-    expect(bore, "the assembled gun marks where its bore points").toBeTruthy();
-    const out = { x: Math.sign(bore.x - director.x), z: Math.sign(bore.z - director.z) };
+    expect(bore, "the assembled gun marks where a shot would land").toBeTruthy();
+    expect(Math.abs(bore.y - origin.y), "the level bore's shot falls to the ground").toBeLessThan(0.1);
     await client.run(VIEW_FROM, { at: { x: director.x + out.x * 20, y: origin.y, z: director.z + out.z * 20 }, distance: 48 });
     await settle();
     const menu = (await panelElements(client)).find(element => element.id === MENU && element.visible);
@@ -272,8 +273,16 @@ test("facility world marks: drop landing, bomb impact, winch basket and the gun'
       worldState: { facility: "gun_deck", picking: ground }, hard: true });
     await input.click(client, { x: Math.round(aimAt!.x), y: Math.round(aimAt!.y) }, { button: "left" });
     run.note("gun-readings", await server.run(GUN_READINGS, director));
-    const aim = await markOf(`the gun marks the point it was given: ${JSON.stringify(await server.run(GUN_READINGS, director))}`);
-    expect(Math.hypot(aim.x - ground!.x, aim.z - ground!.z), "the aim is where the ground was picked").toBeLessThan(2.5);
+    // The mark follows the bore while the gunner takes the seat and turns the cranks.
+    await expect.poll(async () => {
+      await tick.sprint(server, 10);
+      const mark = await markOf("the gun keeps marking where a shot would land");
+      return Math.hypot(mark.x - ground!.x, mark.z - ground!.z);
+    }, { timeout: 60_000, message: "the aim is where the ground was picked" }).toBeLessThan(2.5);
+    const aim = await markOf("the laid gun marks its aim");
+    const miss = Math.hypot(aim.x - ground!.x, aim.z - ground!.z);
+    run.note("aim-miss", miss);
+    expect(miss, "the aim stays where the ground was picked").toBeLessThan(2.5);
     await shoot("gun-aim", "Gun director selected: its aim marked on the picked ground", aim);
     expect((await client.run(MENUS, {})).some(menu => menu.id === station),
       "the gun's menu stays open even when the director is off screen").toBe(true);

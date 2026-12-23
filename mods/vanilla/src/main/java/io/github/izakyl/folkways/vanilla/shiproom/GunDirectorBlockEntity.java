@@ -15,8 +15,6 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
@@ -36,7 +34,6 @@ public final class GunDirectorBlockEntity extends BlockEntity {
     // Only the lease that seated a gunner may stand them up again.
     UUID gunner;
     private WorldPos mount;
-    private Value.Vector target;
     private Value turning;
     // Where the mount stood when last seen to move, and since when it has not.
     private Value laid;
@@ -84,10 +81,6 @@ public final class GunDirectorBlockEntity extends BlockEntity {
         else settled.accept(Write.WRITTEN);
     }
 
-    Value target(GunMount gun) {
-        return target == null ? gun.borePoint() : target;
-    }
-
     Write aim(ServerLevel level, WorldPos at, Mob writer, Value.Vector point) {
         var gun = GunMount.read(level, at).orElse(null);
         if (gun == null) return Write.REFUSED;
@@ -95,11 +88,9 @@ public final class GunDirectorBlockEntity extends BlockEntity {
         if (angles == null) return Write.REFUSED;
         var result = gun.aim().write(level, writer, angles);
         if (result == Write.WRITTEN) {
-            target = point;
             turning = angles;
             laid = null;
             deadline = level.getGameTime() + 1220;
-            setChanged();
         }
         return result;
     }
@@ -183,18 +174,5 @@ public final class GunDirectorBlockEntity extends BlockEntity {
             pending.removeFirst();
             return Write.BUSY;
         }
-    }
-
-    @Override
-    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider lookup) {
-        super.saveAdditional(tag, lookup);
-        if (target != null) tag.put("target", target.save());
-    }
-
-    @Override
-    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider lookup) {
-        super.loadAdditional(tag, lookup);
-        target = tag.contains("target") && Value.load(tag.getCompound("target")) instanceof Value.Vector point
-            ? point : null;
     }
 }

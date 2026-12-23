@@ -1,6 +1,7 @@
 package io.github.izakyl.folkways.vanilla.shiproom;
 
 import io.github.izakyl.folkways.core.combat.api.Gunnery;
+import io.github.izakyl.folkways.core.combat.api.Trajectories;
 import io.github.izakyl.folkways.core.facility.api.Controls;
 import io.github.izakyl.folkways.core.facility.api.DefinitionCodec;
 import io.github.izakyl.folkways.core.facility.api.Ports;
@@ -53,11 +54,15 @@ record GunMount(ServerLevel level, WorldPos at, Signal aim, Map<?, ?> data) {
             .orElseGet(() -> Ballistics.position(model, angle, Ballistics.MAX_TICKS)).horizontalDistance();
     }
 
-    Value borePoint() {
-        var facing = (List<?>) data.get("facing");
-        var direction = new Vec3((double) facing.get(0), (double) facing.get(1), (double) facing.get(2));
-        var point = Gunnery.Weapon.of(data).pivot().add(direction.scale(reach()));
-        return Value.of(point.x, point.y, point.z);
+    /** Where a shot fired as the cannon stands now strikes; empty when its flight leaves the loaded world. */
+    Optional<Value> impact() {
+        var weapon = Gunnery.Weapon.of(data);
+        var bore = Gunnery.vector(data.get("facing"), "facing");
+        var path = Trajectories.trace(level, new Trajectories.Launch(weapon.pivot().add(bore.scale(weapon.muzzle())),
+            Gunnery.bearing(bore), model()));
+        if (!path.endsAtMark()) return Optional.empty();
+        var point = path.points().getLast();
+        return Optional.of(Value.of(point.x, point.y, point.z));
     }
 
     Optional<Value> angles(Value.Vector point) {

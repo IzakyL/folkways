@@ -146,7 +146,7 @@ stops.
 
 | Station | How to set it up | Controls and readings |
 |---|---|---|
-| **Gun Director** (Create Big Cannons) | Beside a cannon on a mount turned by hand cranks, with a seat for the gunner and a container of ammunition by the breech | `aim` takes a world point, `fire` loads shell and charge from the container if needed and fires; `loaded`, `ammo`, `aim`, `reach`, `busy` |
+| **Gun Director** (Create Big Cannons) | Beside a cannon on a mount turned by hand cranks, with a seat for the gunner and a container of ammunition by the breech | `aim` takes a world point, `fire` loads shell and charge from the container if needed and fires; `loaded`, `ammo`, `aim` (where a shot would land now), `reach`, `busy` |
 | **Bomb Rack** | Over an opening or iron trapdoors. It holds TNT, or with Create: Warnautics its bombs; release opens the doors and drops the next one | `release`; `loaded`, `bombs`, `impact` (predicted landing point) |
 | **Winch Drum** | Beside the clutch and gearshift that drive a rope pulley; the basket stops at the ground below the ship and carries the crew standing in it back up; needs rotation | `lower`, `raise`; `state`, `basket`, `riders`, `length` |
 | **Spotting Scope** | High up. It needs no operator or link; a facility reads it for its triggers | `reach`: 96 m plus the scope's height above the ground, at most 192 m |
