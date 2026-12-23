@@ -177,13 +177,16 @@ final class CardDock implements Dock.Host {
         return Optional.ofNullable(content);
     }
 
-    /** The subject in world coordinates, including a moving structure's transform. */
+    /**
+     * The subject in world coordinates, including a moving structure's transform. The inspector of a shape being handed
+     * over has none: the shape is still being worked, so the camera stays where it is.
+     */
     Optional<Vec3> subject() {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null) {
             return Optional.empty();
         }
-        return shown().flatMap(Dock.Content::stands).map(spot ->
+        return shown().filter(card -> !card.inspects()).flatMap(Dock.Content::stands).map(spot ->
             Placed.at(minecraft.level, spot.site(), 1.0F).point(spot.at().subtract(Vec3.atLowerCornerOf(spot.site()))));
     }
 

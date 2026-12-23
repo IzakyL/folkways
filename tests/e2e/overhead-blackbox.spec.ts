@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { camera, input, screen, tick } from "@izakyl/blockwright-minecraft";
+import { camera, defineTask, input, javaTask, screen, tick } from "@izakyl/blockwright-minecraft";
 import { commandPos, createColonyViaBook, tryCommand, waitForGroundedPlayer } from "../shared/colony/colony-founding";
 import {
   boxSelection,
@@ -30,6 +30,17 @@ const KEY_BACKSPACE = 259;
 const PATH_KIND = "Patrol route";
 const INSPECTOR = "folkways.inspector.confirm";
 const DOCK = "folkways.window.folkways_dock";
+
+const VIEW = defineTask<void, number[]>({
+  name: "folkways.overhead.view", side: "client",
+  source: javaTask({
+    imports: ["io.github.izakyl.folkways.core.front.client.Overhead"],
+    body: `
+var at = Overhead.camera().orElseThrow().position();
+return List.of(at.x, at.y, at.z);
+`,
+  }),
+});
 
 for (const stage of twins()) test(stage.title("view from above: the book's box gesture worked with the mouse from a camera off the player"), async ({}, testInfo) => {
   test.setTimeout(BUDGET.quick);
@@ -102,12 +113,17 @@ for (const stage of twins()) test(stage.title("view from above: the book's box g
     evidence.corner = await boxSelection(client);
     expect(evidence.corner.corners, "a left click under the mouse sets the first corner").toHaveLength(1);
 
+    const view = await client.run(VIEW);
     await input.click(client, { x: centre.x + 60, y: centre.y - 30 });
     await tick.sprint(server, 3);
     evidence.marked = await boxSelection(client);
     const marked = evidence.marked.size;
     expect(marked).toHaveLength(3);
     expect(marked[0] * marked[2], "the two clicks were on different cells of the floor").toBeGreaterThan(1);
+
+    await waitForElement(client, { id: INSPECTOR });
+    await frames(client, 4);
+    expect(await client.run(VIEW), "the inspector opens without moving the camera").toEqual(view);
 
     await input.move(client, { x: centre.x + 30, y: centre.y - 15 });
     evidence.push = await heldScroll(server, client, [KEY_LEFT_CONTROL], -2);
