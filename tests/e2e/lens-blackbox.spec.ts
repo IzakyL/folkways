@@ -165,7 +165,10 @@ for (const stage of twins()) test(stage.title("held-book lens: the footprint rea
       .toBeCloseTo(1.0, 3);
 
     expect(distance(eyeOf(near), cardAnchor), "phase 1 must sit inside the card band").toBeLessThan(CARD_RANGE);
-    expect(zoneCards(nearCapture, near, cardAnchor).length, "within 128 blocks the zone's card, headed by its kind, should be drawn").toBe(1);
+    // Looking down at a vanilla outline moves the fitted card to the screen edge.
+    // Check its position while facing the farm, including at both sides of the card limit.
+    evidence.nearTexts = worldTexts(aimedCapture).slice(0, 20);
+    expect(zoneCards(aimedCapture, near, cardAnchor).length, "within 128 blocks the zone's card, headed by its kind, should be drawn").toBe(1);
 
     const beyondMember = { x: zoneCenter.x, y: origin.y, z: zoneCenter.z - 60 };
     const beyondMemberCapture = await standAndCapture(server, client, playerName, beyondMember, groundY);
@@ -178,7 +181,11 @@ for (const stage of twins()) test(stage.title("held-book lens: the footprint rea
 
     expect(await client.run(OUTLINES, undefined), "at 60 blocks the footprint is still there").toBe(1);
     expect(findZoneFill(beyondMemberCapture, zoneBox)).toHaveLength(0);
-    expect(zoneCards(beyondMemberCapture, beyondMember, cardAnchor).length, "at 60 blocks the card is still there").toBe(1);
+    await player.aim(server, stage.world(zoneMin), { from: beyondMember });
+    const beyondMemberAimed = await captureWorld(server, client, { syncRounds: 2, renderFrames: 6 });
+    expect(beyondMemberAimed.droppedEntries).toBe(0);
+    expect(beyondMemberAimed.frameCount).toBeGreaterThan(0);
+    expect(zoneCards(beyondMemberAimed, beyondMember, cardAnchor).length, "at 60 blocks the card is still there").toBe(1);
     expect(memberBoxes(beyondMemberCapture, chestBox).length, "beyond 48 blocks no member highlight should be drawn").toBe(0);
 
     const beyondFill = { x: zoneCenter.x, y: origin.y, z: zoneCenter.z - 140 };
@@ -192,7 +199,11 @@ for (const stage of twins()) test(stage.title("held-book lens: the footprint rea
 
     expect(await client.run(OUTLINES, undefined), "at 140 blocks the footprint is still drawn").toBe(1);
     expect(findZoneFill(beyondFillCapture, zoneBox).length, "beyond 128 blocks no ground fill should be drawn").toBe(0);
-    expect(zoneCards(beyondFillCapture, beyondFill, cardAnchor).length, "beyond 128 blocks no card should be drawn").toBe(0);
+    await player.aim(server, stage.world(zoneMin), { from: beyondFill });
+    const beyondFillAimed = await captureWorld(server, client, { syncRounds: 2, renderFrames: 6 });
+    expect(beyondFillAimed.droppedEntries).toBe(0);
+    expect(beyondFillAimed.frameCount).toBeGreaterThan(0);
+    expect(zoneCards(beyondFillAimed, beyondFill, cardAnchor).length, "beyond 128 blocks no card should be drawn").toBe(0);
 
     const far = { x: zoneCenter.x, y: origin.y, z: zoneCenter.z - 170 };
     const farCapture = await standAndCapture(server, client, playerName, far, groundY);
