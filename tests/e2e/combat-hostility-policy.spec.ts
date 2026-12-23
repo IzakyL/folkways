@@ -17,6 +17,7 @@ type Reading = {
   fuseStarted: boolean;
   fleeing: boolean;
   distance: number;
+  residentX: number;
 };
 type TagState = { probe: boolean; silverfish: boolean; spiderIgnored: boolean };
 
@@ -103,34 +104,41 @@ test("resident hostility follows native behavior and live data-pack policy", asy
       return server.run(READ, scene);
     }
 
-    // Under the default policy native monsters acquire residents and deal real damage, and an unarmed worker flees.
-    for (const kind of ["zombie", "skeleton", "flee"]) {
+    // Stationary residents let both native attacks land.
+    for (const kind of ["zombie", "skeleton"]) {
       const scene = await spawn(kind);
       let acquired = false;
       let hurt = false;
-      let fled = false;
       let shot = false;
-      let last: Reading | undefined;
       for (let elapsed = 0; elapsed < 360; elapsed += 4) {
         await tick.sprint(server, 4);
-        last = await server.run(READ, scene);
+        const last = await server.run(READ, scene);
         expect(last.health, `${kind}: the resident must survive`).toBeGreaterThan(0);
         acquired ||= last.targeted;
         hurt ||= last.health < 20;
-        fled ||= last.fleeing;
         shot ||= last.arrow;
-        if (kind === "flee" ? hurt && fled && last.distance > 8 : hurt && (kind !== "skeleton" || last.arrow)) break;
+        if (hurt && (kind !== "skeleton" || shot)) break;
       }
       expect(acquired, `${kind}: the native AI must acquire its own target`).toBe(true);
       expect(hurt, `${kind}: the resident must take actual damage`).toBe(true);
       if (kind === "skeleton") expect(shot, "the skeleton must hurt the resident with a real arrow").toBe(true);
-      if (kind === "flee") {
-        expect(fled, "the real labour runner must preempt work with fear").toBe(true);
-        expect(last!.distance).toBeGreaterThan(8);
-      }
       await remove(scene);
       await tick.sprint(server, 4);
     }
+
+    // The zombie starts west of the worker. The initial gap alone cannot prove the worker moved.
+    const worker = await spawn("flee");
+    const start = await server.run(READ, worker);
+    let pursued = false;
+    let fled = false;
+    await waitFor("unarmed worker escapes the zombie before taking damage", worker, reading => {
+      expect(reading.health, "the worker must react to the sighting before the first hit").toBe(start.health);
+      pursued ||= reading.targeted;
+      fled ||= reading.fleeing;
+      return pursued && fled && reading.residentX > start.residentX + 2 && reading.distance > 8;
+    }, 360);
+    await remove(worker);
+    await tick.sprint(server, 4);
 
     const pack = await server.run(DATAPACK_DIR, undefined);
     if (typeof pack?.dir !== "string" || typeof pack.format !== "number") {
@@ -305,7 +313,7 @@ var level = ((MinecraftServer)ctx.server()).overworld();
 var resident = (Body)level.getEntity(UUID.fromString(args.string("resident")));
 var monster = (Mob)level.getEntity(UUID.fromString(args.string("monster")));
 if (resident == null) return Map.of("monsterPresent", monster != null, "health", 0, "targeted", false, "lastDamage", "missing",
-  "explosion", false, "arrow", false, "fuseStarted", false, "fleeing", false, "distance", 0);
+  "explosion", false, "arrow", false, "fuseStarted", false, "fleeing", false, "distance", 0, "residentX", 0);
 var damage = resident.mob().getLastDamageSource();
 return Map.of("monsterPresent", monster != null, "health", resident.mob().getHealth(), "targeted", monster != null && monster.getTarget() == resident.mob(),
   "lastDamage", damage == null ? "none" : damage.getMsgId(),
@@ -314,7 +322,7 @@ return Map.of("monsterPresent", monster != null, "health", resident.mob().getHea
   "fuseStarted", monster instanceof Creeper creeper && creeper.getSwellDir() > 0,
   "fleeing", resident.doing().map(doing -> doing.what().getPath().equals("fleeing")
     || doing.toward().filter(id -> id.getPath().equals("fleeing")).isPresent()).orElse(false),
-  "distance", monster == null ? -1 : resident.mob().distanceTo(monster));
+  "distance", monster == null ? -1 : resident.mob().distanceTo(monster), "residentX", resident.mob().getX());
 ` }),
 });
 

@@ -69,13 +69,15 @@ test("Epic Fight saves a real borrowed weapon, fully exits and reloads the same 
     evidence.push({ step: "same resident UUID and physical components loaded from the same world on a new JVM", value: loaded });
     expect(loaded.pid).not.toBe(beforePid);
     physical(loaded, scene);
+    expect(loaded.dutyCount).toBe(1);
     expect(loaded.order, "the autonomous fixture has no manual RTS order").toBe("NONE");
     for (let elapsed = 0; elapsed < 40; elapsed++) {
       const row = await pair.server.run(READ, scene);
       evidence.push({ step: `reloaded resident has no old native action at tick ${elapsed}`, value: row });
       physical(row, scene);
       expect(row.controller || row.attack || row.using).toBe(false);
-      expect(row.handEmpty).toBe(true);
+      // The resumed patrol may display a copy. physical() checks the unique real spear is in the pack.
+      expect(row.drawn).toBe(false);
       expect(row.order).toBe("NONE");
       await tick.sprint(pair.server, 1); await frames(pair.client, 2);
     }
@@ -91,8 +93,8 @@ test("Epic Fight saves a real borrowed weapon, fully exits and reloads the same 
       .toBeGreaterThan(loaded.gear.find(item => item.name === `${run}/mainhand`)!.damage);
     await pair.server.run(RELEASE, scene);
     const released = await observe(pair, scene, evidence, "staffing withdrawal after reload closes the new action and returns its unique real weapon", row =>
-      !row.controller && !row.using && row.order === "NONE", 100, false);
-    expect(released.handEmpty).toBe(true);
+      !row.controller && !row.using && !row.drawn && row.handEmpty && row.order === "NONE", 100, false);
+    expect(released.dutyCount).toBe(0);
     expect(released.gear.find(item => item.name === `${run}/mainhand`)!.place).toMatch(/^pack:/);
     verified = true;
   } catch (error) {
@@ -202,9 +204,9 @@ var out=new LinkedHashMap<String,Object>();out.put("pid",ProcessHandle.current()
 out.put("attack",patch!=null&&patch.getAnimator().getPlayerFor(null).getRealAnimation().get() instanceof AttackAnimation);out.put("using",body.isUsingItem());out.put("sprinting",body.isSprinting());out.put("handEmpty",body.getMainHandItem().isEmpty());out.put("order",order==null?"NONE":order.getClass().getName());
 out.put("profile",assigned.id().toString());out.put("dutyCount",PatrolStaffing.of(colony).count(UUID.fromString(a.string("duty"))));out.put("targetHealth",target==null?-1:target.getHealth());out.put("targetMax",target==null?-1:target.getMaxHealth());out.put("attacker",target!=null&&target.getLastDamageSource()!=null&&target.getLastDamageSource().getEntity()==body);out.put("gear",gear);out.put("expectedCount",expected.getAllKeys().size());out.put("health",body.getHealth());out.put("x",body.getX());out.put("z",body.getZ());return out;` }) });
 const NEW_THREAT = defineTask<Scene, string>({ name: "folkways.epicfight.lifecycle.fresh-autonomous-threat", side: "server", source: javaTask({ imports: IMPORTS, body: `
-var a=Args.of(ctx);var level=((MinecraftServer)ctx.server()).overworld();var body=(ResidentEntity)level.getEntity(UUID.fromString(a.string("resident")));var colony=Colonies.of(level.getServer(),UUID.fromString(a.string("colony"))).orElseThrow();
+var a=Args.of(ctx);var level=((MinecraftServer)ctx.server()).overworld();var body=(ResidentEntity)level.getEntity(UUID.fromString(a.string("resident")));
 var target=EntityType.ZOMBIE.create(level);target.setNoAi(true);target.setPersistenceRequired();target.moveTo(body.getX()+1.2,body.getY(),body.getZ());target.getAttribute(Attributes.MAX_HEALTH).setBaseValue(160);target.setHealth(160);target.setItemSlot(EquipmentSlot.HEAD,new ItemStack(Items.CARVED_PUMPKIN));if(!level.addFreshEntity(target))throw new IllegalStateException("fresh target spawn failed");
-PatrolStaffing.of(colony).configure(level,UUID.fromString(a.string("duty")),Set.of(UUID.fromString(a.string("profile"))),1);return target.getUUID().toString();` }) });
+return target.getUUID().toString();` }) });
 const RELEASE = defineTask<Scene, boolean>({ name: "folkways.epicfight.lifecycle.withdraw-production-staffing", side: "server", source: javaTask({ imports: IMPORTS, body: `
 var a=Args.of(ctx);var level=((MinecraftServer)ctx.server()).overworld();var body=(ResidentEntity)level.getEntity(UUID.fromString(a.string("resident")));var colony=Colonies.of(level.getServer(),UUID.fromString(a.string("colony"))).orElseThrow();
 var target=level.getEntity(UUID.fromString(a.string("monster")));if(target!=null)target.discard();PatrolStaffing.of(colony).configure(level,UUID.fromString(a.string("duty")),Set.of(),0);return true;` }) });
