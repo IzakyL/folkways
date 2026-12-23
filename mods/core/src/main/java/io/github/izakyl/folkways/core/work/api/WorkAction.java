@@ -32,5 +32,10 @@ public interface WorkAction {
         return false;
     }
 
+    // Extra elapsed time since the last wind-up tick, consumed once before the gesture advances.
+    default int takeWindupAdvance() {
+        return 0;
+    }
+
     Outcome commit(ServerLevel level, Worker who);
 }

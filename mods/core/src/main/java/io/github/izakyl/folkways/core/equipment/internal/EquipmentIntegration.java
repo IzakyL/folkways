@@ -47,7 +47,7 @@ public final class EquipmentIntegration {
         bus.addListener(RegisteringUi.class, event -> {
             event.inlay(Bay.RESIDENT, EquipmentProfiles.ID, EquipmentInlay::new);
             event.editor(ColonyPanel.Page.RESIDENTS, new Editor(EquipmentProfiles.ID, "folkways.equipment.title",
-                ResourceLocation.withDefaultNamespace("armor_stand"), 560, 330, EquipmentPage::new));
+                ResourceLocation.withDefaultNamespace("armor_stand"), 560, 404, EquipmentPage::new));
             event.editor(ColonyPanel.Page.RESIDENTS, new Editor(VehicleProfiles.ID, "combat.vehicle.profile",
                 ResourceLocation.withDefaultNamespace("minecart"), 420, 300, VehicleProfilePage::new));
         });

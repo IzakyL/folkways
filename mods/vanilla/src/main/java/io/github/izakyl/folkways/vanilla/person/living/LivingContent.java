@@ -5,6 +5,8 @@ import io.github.izakyl.folkways.core.card.api.notice.Meter;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.effect.Effects;
+import io.github.izakyl.folkways.core.equipment.api.EquipmentSuppliers;
+import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.extension.api.Declaring;
 import io.github.izakyl.folkways.core.front.api.Category;
 import io.github.izakyl.folkways.core.front.api.ColonyPanel;
@@ -46,6 +48,7 @@ import net.minecraft.world.entity.animal.Parrot;
 import net.minecraft.world.entity.monster.Monster;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.level.SleepFinishedTimeEvent;
 
 public final class LivingContent {
 
@@ -67,6 +70,9 @@ public final class LivingContent {
     public static final ResourceLocation WHITELIST = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "food_whitelist");
     public static final ResourceLocation BLACKLIST = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "food_blacklist");
 
+    public static final Schema.Setting.Hours SHIFT = new Schema.Setting.Hours(
+        "shift", "folkways.settings.shift", ResourceLocation.withDefaultNamespace("clock"), WorkingHours.FLEXIBLE);
+
     public static final Schema.Setting FOOD_MODE = new Schema.Setting.Choice(
         "food_mode", "folkways.settings.food_mode", ResourceLocation.withDefaultNamespace("cooked_beef"),
         List.of(WHITELIST, BLACKLIST), WHITELIST);
@@ -86,15 +92,16 @@ public final class LivingContent {
         "food", "folkways.settings.food", ResourceLocation.withDefaultNamespace("cooked_beef"),
         List.of(ItemFilter.tag(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "resident_food"))));
 
-    // A resident's belly and sleep on his card: the survival HUD's drumstick, and our own moon for rest.
+    // A resident's belly and sleep on his card: the survival HUD's drumstick, and our own moon for fatigue.
     static final Meter FULLNESS =
         new Meter(ResourceLocation.withDefaultNamespace("hud/food_full"), 0xFFC8813A);
 
-    static final Meter ALERTNESS =
+    static final Meter FATIGUE =
         new Meter(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "hud/rest"), 0xFFE8D98C);
 
     public static void declare(Declaring declaring) {
         io.github.izakyl.folkways.core.front.api.read.Residents.install(ID, new ResidentSnapshots());
+        EquipmentSuppliers.colonyHours(colony -> Fronts.of(colony).settings(ID).hours(SHIFT.key()));
         DiningTables.installKeepout();
         InventoryProviders.register(DiningInventory.ID, new DiningInventory());
         declaring.colony(ID, scope -> {
@@ -192,18 +199,51 @@ public final class LivingContent {
         }
     }
 
+    public static boolean onDuty(Colony colony, ServerLevel level, UUID resident) {
+        return colony.service(ID, LivingPresence.class).map(living -> living.onDuty(level, resident)).orElse(true);
+    }
+
+    public static void setShift(Colony colony, UUID resident, Optional<WorkingHours> shift) {
+        if (shift.filter(WorkingHours.INHERIT::equals).isPresent()) {
+            return;
+        }
+        if (colony.residents().stream().anyMatch(member -> member.id().equals(resident) && looksAfter(member))) {
+            colony.service(ID, LivingPresence.class).ifPresent(living -> living.setShift(resident, shift));
+        }
+    }
+
+    static void setShift(Body body, Optional<WorkingHours> shift) {
+        if (body.mob().level() instanceof ServerLevel level) {
+            body.colonyId().flatMap(id -> Colonies.of(level.getServer(), id))
+                .ifPresent(colony -> setShift(colony, body.id(), shift));
+        }
+    }
+
     public static CompoundTag reading(Body body) {
         if (!looksAfter(body.resident()) || !(body.mob().level() instanceof ServerLevel level)) {
             return new CompoundTag();
         }
         return body.colonyId().flatMap(id -> Colonies.of(level.getServer(), id))
-            .flatMap(colony -> colony.service(ID, LivingPresence.class).map(living -> living.reading(body.id(), colony.view(level))))
+            .flatMap(colony -> colony.service(ID, LivingPresence.class).map(living -> {
+                CompoundTag tag = living.reading(body.id(), colony.view(level));
+                tag.putString("resident", body.id().toString());
+                return tag;
+            }))
             .orElseGet(CompoundTag::new);
     }
 
     public static boolean colonyPet(Entity entity, UUID colony) {
         return entity.level() instanceof ServerLevel level && Colonies.of(level.getServer(), colony)
             .filter(found -> ColonyPets.belongsTo(entity, found)).isPresent();
+    }
+
+    public static void sleepFinished(SleepFinishedTimeEvent event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            long skipped = event.getNewTime() - level.getDayTime();
+            if (skipped > 0) {
+                SleepAction.skip(level, skipped);
+            }
+        }
     }
 
     public static void petRemoved(EntityLeaveLevelEvent event) {
@@ -254,7 +294,7 @@ public final class LivingContent {
                 new Delegation(DINING, new Shape.Volume(4096), new Schema(List.of(DINING_FOOD, DINING_SERVINGS, DINING_DRINK)),
                     ResourceLocation.withDefaultNamespace("cake"), () -> DiningTables.anyTable() ? Optional.empty()
                         : Optional.of(Component.translatable("folkways.dining.requires_tables"))).in(Category.LIVING)),
-            new Schema(List.of(FOOD_MODE, FOOD_SAFETY, FOOD))));
+            new Schema(List.of(SHIFT, FOOD_MODE, FOOD_SAFETY, FOOD))));
     }
 
     public static void reconcileBeds(Colony colony, MinecraftServer server) {

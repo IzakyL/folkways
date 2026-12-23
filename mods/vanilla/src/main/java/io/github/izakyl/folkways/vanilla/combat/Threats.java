@@ -13,9 +13,13 @@ public final class Threats {
     private Threats() {
     }
 
+    static boolean potential(Mob mob) {
+        return mob instanceof Enemy || mob.getType().is(CombatTags.PATROL_TARGETS);
+    }
+
     public static boolean hostile(Mob mob, LivingEntity resident) {
         return mob != resident
-            && (mob instanceof Enemy || mob.getType().is(CombatTags.PATROL_TARGETS))
+            && potential(mob)
             && !mob.getType().is(CombatTags.IGNORED)
             && mob.isAlive()
             && !mob.isRemoved()

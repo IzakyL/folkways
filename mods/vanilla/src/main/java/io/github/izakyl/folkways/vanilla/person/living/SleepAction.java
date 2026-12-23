@@ -14,8 +14,11 @@ import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.work.api.Workload;
 import io.github.izakyl.folkways.core.world.api.Reach;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
+import java.util.Collections;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.function.Consumer;
 
 import io.github.izakyl.folkways.core.world.api.BlockWatch;
@@ -28,10 +31,16 @@ final class SleepAction implements Node {
 
     private static final int RESTORATIVE_SLEEP_DIVISOR = 4;
 
+    // Only gestures currently lying down participate in a player sleep skip.
+    private static final Set<SleepAction> SLEEPERS = Collections.newSetFromMap(new WeakHashMap<>());
+
     private final LivingPresence works;
     private final NodeSpec spec;
     private final int ticks;
     private int sleptTicks;
+    private long skippedTicks;
+    private int pendingAdvance;
+    private UUID resident;
     private LivingEntity sleeper;
     private BlockWatch.Handle blockWatch;
     private boolean credited;
@@ -50,9 +59,14 @@ final class SleepAction implements Node {
                         sleeper = body;
                         if (bedExists(level)) {
                             WorkGesture.LIE.perform(body, 0, at);
+                            SLEEPERS.add(SleepAction.this);
                         }
                     }
                     if (tick < duration && sleeper == body && inBed(level)) {
+                        if (sleptTicks == 0) {
+                            resident = body.getUUID();
+                            works.trackSleep(resident, SleepAction.this);
+                        }
                         sleptTicks++;
                     }
                 }
@@ -60,6 +74,7 @@ final class SleepAction implements Node {
                 @Override
                 public void release(LivingEntity body) {
                     if (sleeper != null) {
+                        SLEEPERS.remove(SleepAction.this);
                         WorkGesture.LIE.release(sleeper);
                         sleeper = null;
                     }
@@ -68,6 +83,27 @@ final class SleepAction implements Node {
             .effort(WorkEffort.NONE)
             .doing(LivingContent.SLEEPING)
             .done();
+    }
+
+    Rest preview(Rest rest, double rate) {
+        return rest.preview((sleptTicks + skippedTicks) * rate);
+    }
+
+    static void skip(ServerLevel level, long skipped) {
+        for (SleepAction sleep : SLEEPERS) {
+            if (sleep.inBed(level)) {
+                // A skip can last past the scheduled wake-up. Credit the entire interval.
+                sleep.skippedTicks += skipped;
+                sleep.pendingAdvance = (int) Math.min(sleep.ticks, sleep.pendingAdvance + skipped);
+            }
+        }
+    }
+
+    @Override
+    public int takeWindupAdvance() {
+        int advance = pendingAdvance;
+        pendingAdvance = 0;
+        return advance;
     }
 
     @Override
@@ -88,6 +124,7 @@ final class SleepAction implements Node {
 
     @Override
     public void ended(ServerLevel level, Ending how) {
+        works.forgetSleep(resident, this);
         if (blockWatch != null) {
             blockWatch.close();
             blockWatch = null;
@@ -122,8 +159,9 @@ final class SleepAction implements Node {
             return Outcome.failed(LaborRefusal.WORK_BROKE);
         }
         if (!credited) {
+            works.forgetSleep(resident, this);
             credited = true;
-            if (!works.slept(who.resident().id(), sleptTicks, level)) {
+            if (!works.slept(who.resident().id(), sleptTicks + skippedTicks, level, true)) {
                 return Outcome.failed(LivingRefusal.NOT_ON_THE_BOOKS);
             }
         }
@@ -133,9 +171,10 @@ final class SleepAction implements Node {
     @Override
     public void released(ServerLevel level, Worker who, Ending how) {
         if (!credited && sleptTicks > 0) {
+            works.forgetSleep(resident, this);
             credited = true;
-            boolean restorative = (long) sleptTicks * RESTORATIVE_SLEEP_DIVISOR >= ticks;
-            works.slept(who.resident().id(), sleptTicks, level, restorative);
+            boolean restorative = (sleptTicks + skippedTicks) * RESTORATIVE_SLEEP_DIVISOR >= ticks;
+            works.slept(who.resident().id(), sleptTicks + skippedTicks, level, restorative);
         }
     }
 }

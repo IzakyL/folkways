@@ -164,6 +164,7 @@ public final class SurvivalCommissions implements Commissioning.Source {
                     require(saved.contains(key, Tag.TAG_INT));
                     yield new ColonySettings.Value.Count(saved.getInt(key));
                 }
+                case Schema.Setting.Hours ignored -> throw new IllegalArgumentException("Colony-only setting");
                 case Schema.Setting.Choice ignored -> {
                     require(saved.contains(key, Tag.TAG_STRING));
                     ResourceLocation chosen = ResourceLocation.tryParse(saved.getString(key));
@@ -184,6 +185,7 @@ public final class SurvivalCommissions implements Commissioning.Source {
             switch (valid) {
                 case ColonySettings.Value.Flag flag -> effective.putBoolean(key, flag.value());
                 case ColonySettings.Value.Count count -> effective.putInt(key, count.value());
+                case ColonySettings.Value.Hours ignored -> throw new IllegalArgumentException("Colony-only setting");
                 case ColonySettings.Value.Choice choice -> effective.putString(key, choice.value().toString());
                 case ColonySettings.Value.Items items -> {
                     var chosen = ColonySettings.empty().with(key, items).items(key);

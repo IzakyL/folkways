@@ -3,15 +3,15 @@ package io.github.izakyl.folkways.vanilla.person.fear;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.command.combat.command.ResidentCommands;
+import io.github.izakyl.folkways.core.effect.Effects;
+import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.testing.TestWorker;
 import io.github.izakyl.folkways.core.work.api.Urge;
 import io.github.izakyl.folkways.core.work.api.Worker;
-import io.github.izakyl.folkways.core.effect.Effects;
-import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
-import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
+import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
-import io.github.izakyl.folkways.vanilla.patrol.PatrolContent;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import java.util.List;
@@ -19,7 +19,6 @@ import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -43,7 +42,7 @@ public final class FearGameTests {
     @GameTest(template = "empty_large", templateNamespace = "folkways_core")
     public static void aCampfireBurnSendsTheResidentAway(GameTestHelper helper) {
         floor(helper);
-        Body body = PersonBody.RESIDENT.get().create(helper.getLevel());
+        var body = PersonBody.RESIDENT.get().create(helper.getLevel());
         Colony colony = Colonies.mint(helper.getLevel().getServer());
         BlockPos at = helper.absolutePos(new BlockPos(10, 1, 10));
         body.mob().moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
@@ -54,6 +53,11 @@ public final class FearGameTests {
             FearPresence fear = new FearPresence();
             helper.assertTrue(fear.urges(colony, worker(body), colony.view(helper.getLevel())).isEmpty(),
                 "an unhurt resident has nothing to flee");
+            colony.hold(PersonContent.ID, Claimed.Entity.of(body)).orElseThrow();
+            body.joinColony(colony.id());
+            colony.entered(body);
+            var profiles = EquipmentProfiles.of(colony);
+            profiles.assign(List.of(body.id()), Optional.of(profiles.create("Guard").id()));
             body.mob().hurt(helper.getLevel().damageSources().campfire(), 1.0F);
             // Unattributed fire damage searches randomly rather than sampling an attacker direction.
             // Like the real urge poll, retry if the first search happens not to find a safe footprint.
@@ -62,7 +66,7 @@ public final class FearGameTests {
                 urges = fear.urges(colony, worker(body), colony.view(helper.getLevel()));
             }
             helper.assertTrue(urges.stream().anyMatch(urge -> urge.id().equals(FearPresence.FLEE)),
-                "a campfire burn must make the resident flee");
+                "even a defender flees a campfire burn");
         } finally {
             body.mob().discard();
             colony.raze();
@@ -125,9 +129,8 @@ public final class FearGameTests {
         helper.succeed();
     }
 
-    // Arming policy is LoadoutProfileGameTests' concern; here only fear's answer to real hostile damage.
     @GameTest(template = "empty_large", templateNamespace = "folkways_core")
-    public static void hostileDamageKeepsFearUnderEitherNoProfilePolicy(GameTestHelper helper) {
+    public static void profileResponseDeterminesFlightEvenWhenWounded(GameTestHelper helper) {
         floor(helper);
         var body = PersonBody.RESIDENT.get().create(helper.getLevel());
         var zombie = EntityType.ZOMBIE.create(helper.getLevel());
@@ -143,19 +146,34 @@ public final class FearGameTests {
         helper.getLevel().addFreshEntity(zombie);
         colony.hold(PersonContent.ID, Claimed.Entity.of(body)).orElseThrow();
         body.joinColony(colony.id());
+        colony.entered(body);
         body.pack().insert(new ItemStack(Items.IRON_SWORD));
-        zombie.setTarget(body);
         body.hurt(helper.getLevel().damageSources().mobAttack(zombie), 1);
         try {
             FearPresence fear = new FearPresence();
             var who = worker(body);
             helper.assertFalse(fear.urges(colony, who, colony.view(helper.getLevel())).isEmpty(),
                 "actual hostile damage retains the existing flee urge");
-            ColonyFront.of(colony).setSetting(PatrolContent.ID, "no_profile",
-                new ColonySettings.Value.Choice(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "engage")));
+            var profiles = EquipmentProfiles.of(colony);
+            var profile = profiles.create("Guard");
+            profiles.assign(List.of(body.id()), Optional.of(profile.id()));
             body.setHealth(body.getMaxHealth() * .25F);
+            helper.assertTrue(fear.urges(colony, who, colony.view(helper.getLevel())).isEmpty(),
+                "assigning a profile cancels an ongoing escape even for a wounded resident");
+            helper.assertTrue(fear.urges(colony, who, colony.view(helper.getLevel())).isEmpty(),
+                "a defender does not start a new escape from an attack");
+            profiles.replace(profile.engage(false));
             helper.assertFalse(fear.urges(colony, who, colony.view(helper.getLevel())).isEmpty(),
-                "engage policy does not disable wounded fear");
+                "a profile set to flee permits an immediate escape");
+            profiles.replace(profile.engage(true));
+            helper.assertTrue(fear.urges(colony, who, colony.view(helper.getLevel())).isEmpty(),
+                "switching back to engage cancels the escape");
+            profiles.assign(List.of(body.id()), Optional.empty());
+            helper.assertFalse(fear.urges(colony, who, colony.view(helper.getLevel())).isEmpty(),
+                "a sword alone does not make a resident a defender");
+            ResidentCommands.of(colony).guard(body, WorldSpaces.at(body), new Vec3(1, 0, 0));
+            helper.assertTrue(fear.urges(colony, who, colony.view(helper.getLevel())).isEmpty(),
+                "an explicit guard order takes priority over the default flight response");
         } finally {
             body.discard();
             zombie.discard();

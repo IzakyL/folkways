@@ -183,7 +183,7 @@ public final class ResidentWeapons {
     }
 
     public static boolean permitted(Worker worker) {
-        return supplies(worker).map(supplies -> supplies.mayEngage(worker.resident().id())).orElse(true);
+        return supplies(worker).map(supplies -> supplies.profiles().assigned(worker.resident().id()).isPresent()).orElse(true);
     }
 
     public static boolean ranged(Worker worker, Entity target) {

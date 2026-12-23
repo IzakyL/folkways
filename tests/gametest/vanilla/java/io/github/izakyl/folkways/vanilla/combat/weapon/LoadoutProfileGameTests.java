@@ -18,12 +18,10 @@ import io.github.izakyl.folkways.core.vocation.api.Vocations;
 import io.github.izakyl.folkways.core.work.api.Worker;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.front.api.CoreSettings;
-import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
-import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
 import io.github.izakyl.folkways.core.front.engine.colony.ColonyScopes;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
-import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
+import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.patrol.PatrolContent;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.PersonContent;
@@ -172,15 +170,16 @@ public final class LoadoutProfileGameTests {
         Scene scene = new Scene(helper, 1);
         Container stock = scene.store(12);
         stock.setItem(0, new ItemStack(Items.SPYGLASS));
-        Zombie target = EntityType.ZOMBIE.create(helper.getLevel());
+        // Measure optics without triggering flight during the supply trip.
+        var target = EntityType.COW.create(helper.getLevel());
         target.moveTo(scene.body().position().add(8, 0, 0));
         target.setNoAi(true);
         target.setGlowingTag(true);
         helper.getLevel().addFreshEntity(target);
         scene.others.add(target);
-        double base = SpottedTargets.sight(scene.body(), target);
+        double base = ThreatMap.sight(scene.body(), target);
         LoadoutProfile profile = scene.profile(List.of(LoadoutProfile.Entry.supply(ItemSpec.of(Items.SPYGLASS), 1, 1)));
-        helper.assertTrue(SpottedTargets.sight(scene.body(), target)
+        helper.assertTrue(ThreatMap.sight(scene.body(), target)
             == base * FolkwaysVanillaConfig.observationSightMultiplier(),
             "assigned optics determine sight before physical collection");
         scene.simulate();
@@ -188,12 +187,12 @@ public final class LoadoutProfileGameTests {
             "normal profile logistics collect one real spyglass " + scene.supplies.status(scene.body().id())))
             .thenExecute(() -> {
                 helper.assertTrue(stock.isEmpty(), "the observation item leaves real storage exactly once");
-                helper.assertTrue(SpottedTargets.sight(scene.body(), target)
+                helper.assertTrue(ThreatMap.sight(scene.body(), target)
                     == base * FolkwaysVanillaConfig.observationSightMultiplier(),
                     "physical collection activates observation sight");
                 scene.supplies.profiles().replace(new LoadoutProfile(profile.id(), profile.name(), List.of()));
                 helper.assertTrue(scene.body().pack().count(Items.SPYGLASS) == 1
-                    && SpottedTargets.sight(scene.body(), target) == base,
+                    && ThreatMap.sight(scene.body(), target) == base,
                     "removing the profile requirement revokes the bonus while the item is still carried");
             }).thenSucceed();
     }
@@ -426,7 +425,7 @@ public final class LoadoutProfileGameTests {
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core")
-    public static void noProfileDefaultsToFleeAndAtHandEngagementNeverFetches(GameTestHelper helper) {
+    public static void unassignedResidentsFleeAndNeverFetchWeapons(GameTestHelper helper) {
         Scene scene = new Scene(helper, 1);
         ResidentEntity body = scene.body();
         body.pack().insert(new ItemStack(Items.IRON_SWORD));
@@ -434,23 +433,11 @@ public final class LoadoutProfileGameTests {
         helper.assertTrue(
             !ResidentWeapons.armed(worker) && ResidentWeapons.open(worker).isEmpty(),
             "default no-profile policy leaves combat to fear despite carried weapon");
-        helper.assertTrue(
-            ColonyFront.of(scene.colony)
-            .setSetting(
-            PatrolContent.ID,
-            "no_profile",
-            new ColonySettings.Value.Choice(
-            ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "engage"))),
-            "colony can choose at-hand engagement");
-        helper.assertTrue(ResidentWeapons.armed(worker), "at-hand policy recognizes existing equipment");
-        WeaponAttack attack = ResidentWeapons.open(worker).orElseThrow();
-        attack.stop();
-        body.holsterWeapon();
         scene.store(12).setItem(0, new ItemStack(Items.BOW));
         scene.supplies.resupply(worker, Optional.empty(), Long.MIN_VALUE, Long.MIN_VALUE);
         helper.assertTrue(
             scene.supplies.goals(scene.colony.view(helper.getLevel())).isEmpty(),
-            "at-hand engagement never requests gear");
+            "unassigned residents never request gear");
         helper.assertTrue(
             scene.supplies.keeps(body).isEmpty(), "no profile creates no stock target or retention allowance");
         helper.succeed();

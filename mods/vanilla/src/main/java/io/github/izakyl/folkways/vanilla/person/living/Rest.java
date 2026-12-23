@@ -11,7 +11,6 @@ final class Rest {
     static final int FLOOR = -300;
     static final int RESTED = 0;
     static final int SPENT = 1200;
-    static final int MAX_ALERTNESS = SPENT - FLOOR;
     static final int SLEEPY = 800;
 
     // One loaded day awake reaches the sleep threshold; walking can bring it forward.
@@ -24,13 +23,9 @@ final class Rest {
 
     private double tired;
 
-    int alertness() {
-        return SPENT - tiredness();
-    }
-
-    // Alertness left on reaching a bed: the walk there is awake time and distance both.
-    int alertnessAfter(int ticks, double blocks) {
-        return SPENT - (int) Math.round(Math.min(SPENT, tired + ticks * PER_AWAKE_TICK + blocks * PER_BLOCK_WALKED));
+    // The walk to bed contributes both awake time and distance.
+    int tirednessAfter(int ticks, double blocks) {
+        return (int) Math.round(Math.min(SPENT, tired + ticks * PER_AWAKE_TICK + blocks * PER_BLOCK_WALKED));
     }
 
     void awake(double ticks) {
@@ -41,6 +36,14 @@ final class Rest {
         tired = Math.min(SPENT, tired + blocks * PER_BLOCK_WALKED);
     }
 
+    Rest preview(double ticks) {
+        Rest reading = new Rest();
+        reading.tired = tired;
+        reading.sleep(ticks);
+        return reading;
+    }
+
+    // The floor also bounds skipped nights, or the surplus would keep the resident awake the next night.
     void sleep(double ticks) {
         tired = Math.max(FLOOR, tired - ticks * PER_TICK_ASLEEP);
     }

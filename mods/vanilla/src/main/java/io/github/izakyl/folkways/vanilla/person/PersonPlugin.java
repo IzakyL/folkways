@@ -84,6 +84,7 @@ public final class PersonPlugin {
         NeoForge.EVENT_BUS.addListener(LivingContent::exerted);
         NeoForge.EVENT_BUS.addListener(LivingContent::damaged);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, LivingContent::monsterSlain);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, LivingContent::sleepFinished);
         NeoForge.EVENT_BUS.addListener(LivingContent::petRemoved);
         PackKeeps.add(LivingContent::rations);
         NeoForge.EVENT_BUS.addListener(ResidentModelPackets::onPlayerLoggedIn);

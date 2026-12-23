@@ -3,10 +3,16 @@ package io.github.izakyl.folkways.vanilla.patrol;
 import com.mojang.authlib.GameProfile;
 import io.github.izakyl.folkways.core.FolkwaysCoreMod;
 import io.github.izakyl.folkways.core.card.api.Card;
+import io.github.izakyl.folkways.core.card.api.notice.Line;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
 import io.github.izakyl.folkways.core.colony.api.Colony;
+import io.github.izakyl.folkways.core.equipment.api.EquipmentProfiles;
+import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
+import io.github.izakyl.folkways.core.front.api.Fronts;
+import io.github.izakyl.folkways.core.front.engine.colony.ColonyFront;
+import io.github.izakyl.folkways.core.front.engine.colony.ColonySettings;
 import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import io.github.izakyl.folkways.core.runtime.LaborFixture;
 import io.github.izakyl.folkways.core.testing.Cleanup;
@@ -19,12 +25,13 @@ import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.front.engine.colony.HeldFacilities;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaConfig;
 import io.github.izakyl.folkways.vanilla.FolkwaysVanillaMod;
-import io.github.izakyl.folkways.vanilla.combat.SpottedTargets;
+import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfile;
 import io.github.izakyl.folkways.vanilla.combat.weapon.LoadoutProfiles;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.PersonContent;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
+import io.github.izakyl.folkways.vanilla.person.living.LivingContent;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -37,6 +44,7 @@ import java.util.function.BooleanSupplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -45,6 +53,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -61,6 +70,65 @@ public final class StaffingGameTests {
     @SubscribeEvent
     public static void register(RegisterGameTestsEvent event) {
         event.register(StaffingGameTests.class);
+    }
+
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core")
+    public static void shiftsHandOverTheSameRouteAtDuskAndDawn(GameTestHelper helper) {
+        Fixture fixture = new Fixture(helper);
+        ResidentEntity day = fixture.resident(2, 3, fixture.heavy);
+        ResidentEntity night = fixture.resident(2, 6, fixture.heavy);
+        WorkingHours overnight = new WorkingHours(12500, 23500);
+        ((ColonyFront) Fronts.of(fixture.colony)).setSetting(LivingContent.ID, LivingContent.SHIFT.key(),
+            new ColonySettings.Value.Hours(WorkingHours.DEFAULT));
+        LivingContent.setShift(fixture.colony, night.id(), Optional.of(overnight));
+        ServerLevel level = fixture.level;
+        var server = level.getServer();
+        var rule = level.getGameRules().getRule(GameRules.RULE_DAYLIGHT);
+        boolean cycles = rule.get();
+        long time = level.getDayTime();
+        try {
+            rule.set(true, server);
+            level.setDayTime(12499);
+            var profiles = EquipmentProfiles.of(fixture.colony);
+            var shared = profiles.get(fixture.heavy).orElseThrow();
+            profiles.replace(shared.shift(overnight));
+            helper.assertFalse(LivingContent.onDuty(fixture.colony, level, day.id()), "profile overrides colony");
+            profiles.replace(shared.shift(WorkingHours.DEFAULT));
+            helper.assertFalse(LivingContent.onDuty(fixture.colony, level, night.id()), "resident overrides profile");
+            LivingContent.setShift(fixture.colony, night.id(), Optional.empty());
+            helper.assertTrue(LivingContent.onDuty(fixture.colony, level, night.id()), "clearing inherits the profile");
+            profiles.replace(shared.shift(WorkingHours.FLEXIBLE));
+            level.setDayTime(18000);
+            helper.assertTrue(LivingContent.onDuty(fixture.colony, level, day.id()), "flexible is an explicit override");
+            profiles.replace(shared);
+            helper.assertFalse(LivingContent.onDuty(fixture.colony, level, day.id()), "clearing profile inherits colony");
+            level.setDayTime(12499);
+            LivingContent.setShift(fixture.colony, night.id(), Optional.of(overnight));
+            add(fixture, fixture.route, fixture.heavy);
+            fixture.patrol.refresh(server);
+            fixture.patrol.tick(server);
+            helper.assertValueEqual(fixture.staffing.members(fixture.route), List.of(day.id()), "day shift on duty");
+            var duty = fixture.patrol.urges(worker(day), fixture.colony.view(level)).getFirst().take().get();
+
+            level.setDayTime(12500);
+            fixture.staffing.tick(server);
+            fixture.patrol.tick(server);
+            helper.assertValueEqual(fixture.staffing.members(fixture.route), List.of(night.id()), "night takes over");
+            helper.assertFalse(duty.readiness(level).isReady(), "the day patrol cannot resume its old duty");
+            helper.assertTrue(fixture.patrol.urges(worker(day), fixture.colony.view(level)).isEmpty(),
+                "no further route work for the day shift");
+            helper.assertFalse(fixture.patrol.urges(worker(night), fixture.colony.view(level)).isEmpty(),
+                "the replacement receives route work");
+
+            level.setDayTime(23500);
+            fixture.staffing.tick(server);
+            helper.assertValueEqual(fixture.staffing.members(fixture.route), List.of(day.id()), "day takes over");
+        } finally {
+            level.setDayTime(time);
+            rule.set(cycles, server);
+            fixture.close();
+        }
+        helper.succeed();
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core")
@@ -223,32 +291,43 @@ public final class StaffingGameTests {
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 1000)
-    public static void sentryCallDivertsWholeTeamAndRetainsRouteStop(GameTestHelper helper) {
+    public static void sentryCallDivertsOnlyDefendersAndRetainsRouteStop(GameTestHelper helper) {
         Fixture fixture = new Fixture(helper);
         ResidentEntity first = fixture.resident(2, 3, fixture.heavy);
         ResidentEntity second = fixture.resident(2, 6, fixture.heavy);
+        ResidentEntity watcher = fixture.resident(3, 5, fixture.archer);
+        add(fixture, fixture.route, fixture.heavy);
+        add(fixture, fixture.route, fixture.heavy);
+        add(fixture, fixture.route, fixture.archer);
         ResidentEntity sentry = fixture.resident(8, 15, fixture.archer);
-        add(fixture, fixture.route, fixture.heavy);
-        add(fixture, fixture.route, fixture.heavy);
+        // The caller must leave the zombie alive for the responding team to reach it.
+        var profiles = EquipmentProfiles.of(fixture.colony);
+        profiles.replace(profiles.assigned(sentry.id()).orElseThrow().engage(false));
         fixture.zombie = fixture.zombie(9, 18);
         fixture.simulate(helper);
         AtomicInteger unfinished = new AtomicInteger();
         helper.startSequence().thenIdle(30).thenExecute(() -> {
             unfinished.set(fixture.patrol.teams().stop(fixture.route));
-            helper.assertTrue(SpottedTargets.of(fixture.colony).report(sentry, fixture.zombie),
+            // The sentry has been fleeing, by night beyond its own sight.
+            fixture.move(sentry, 8, 15);
+            helper.assertTrue(ThreatMap.of(fixture.colony).report(sentry, fixture.zombie),
                 "the sentry supplies a real observation");
             fixture.patrol.call(sentry, fixture.zombie);
             helper.assertTrue(fixture.patrol.responding(first.id()) && fixture.patrol.responding(second.id()),
-                "the entire team answers as one responder unit");
+                "both defenders answer as one responder unit");
+            helper.assertFalse(fixture.patrol.responding(watcher.id()), "the watcher stays off the call");
         }).thenWaitUntil(() -> helper.assertTrue(first.getZ() > fixture.z(9) && second.getZ() > fixture.z(9),
             "both members physically divert toward the sentry call"))
             .thenExecute(() -> {
+                helper.assertTrue(watcher.getZ() < fixture.z(9), "the watcher does not follow the diversion");
                 helper.assertValueEqual(fixture.patrol.teams().stop(fixture.route), unfinished.get(),
                     "answering a call preserves the unfinished stop");
                 fixture.zombie.discard();
             }).thenWaitUntil(() -> helper.assertTrue(!fixture.patrol.responding(first.id())
                 && first.getZ() < fixture.z(8) && second.getZ() < fixture.z(8),
-                "both responders reform on the route after the target disappears")).thenSucceed();
+                "both responders reform on the route after the target disappears"))
+            .thenWaitUntil(() -> helper.assertTrue(first.getX() > fixture.x(18) && second.getX() > fixture.x(18)
+                && watcher.getX() > fixture.x(18), "the whole team resumes the route")).thenSucceed();
     }
 
     @GameTest(template = "empty_large", templateNamespace = "folkways_core")
@@ -313,13 +392,22 @@ public final class StaffingGameTests {
         helper.assertValueEqual(route.parameters().get(StaffingCard.COUNT), Value.of(3), "the card reads it back");
         helper.assertFalse(route.setParameter(StaffingCard.COUNT, Value.of(2.5)).isEmpty(),
             "a headcount is a whole number");
+        var profiles = EquipmentProfiles.of(fixture.colony);
+        profiles.replace(profiles.all().getFirst().engage(false));
         var rows = route.rows(fixture.level, StaffingCard.PROFILES, Map.of());
         helper.assertValueEqual(rows.size(), 2, "each equipment profile is a row");
+        Line barred = Line.text(Component.translatable("folkways.staffing.profile_barred"));
+        Line watch = Line.text(Component.translatable("folkways.staffing.profile_watch"));
+        helper.assertValueEqual(rows.getFirst().details(), List.of(barred, watch), "watchers are marked before selection");
+        helper.assertValueEqual(rows.getLast().details(), List.of(barred), "engaging profiles show only eligibility");
         var allow = (Card.Act.Run) rows.getFirst().acts().getFirst();
         helper.assertTrue(route.run(player, allow.routine(), allow.arguments()).isEmpty(), "a row's act allows it");
         helper.assertValueEqual(fixture.staffing.allowed(fixture.route).size(), 1, "one profile allowed");
-        var bar = (Card.Act.Run) route.rows(fixture.level, StaffingCard.PROFILES, Map.of()).getFirst().acts()
-            .getFirst();
+        var selected = route.rows(fixture.level, StaffingCard.PROFILES, Map.of()).getFirst();
+        helper.assertValueEqual(selected.details(),
+            List.of(Line.text(Component.translatable("folkways.staffing.profile_allowed")), watch),
+            "allowing a watcher keeps the warning alongside the new state");
+        var bar = (Card.Act.Run) selected.acts().getFirst();
         helper.assertTrue(route.run(player, bar.routine(), bar.arguments()).isEmpty(), "and again bars it");
         helper.assertTrue(fixture.staffing.allowed(fixture.route).isEmpty(), "no profile allowed");
         var deleted = route.run(player, StaffingCard.ALLOW, Map.of("profile",
@@ -337,6 +425,44 @@ public final class StaffingGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = "empty_large", templateNamespace = "folkways_core")
+    public static void teamRespondsUntilTheLastDefenderSwitchesToFlight(GameTestHelper helper) {
+        Fixture fixture = new Fixture(helper);
+        ResidentEntity guard = fixture.resident(2, 3, fixture.heavy);
+        ResidentEntity second = fixture.resident(2, 6, fixture.archer);
+        add(fixture, fixture.route, fixture.heavy);
+        add(fixture, fixture.route, fixture.archer);
+        ResidentEntity sentry = fixture.resident(8, 15, fixture.archer);
+        fixture.patrol.refresh(fixture.level.getServer());
+        fixture.patrol.tick(fixture.level.getServer());
+        fixture.patrol.urges(worker(guard), fixture.colony.view(fixture.level));
+        fixture.patrol.urges(worker(second), fixture.colony.view(fixture.level));
+        fixture.zombie = fixture.zombie(9, 18);
+        ThreatMap.of(fixture.colony).report(sentry, fixture.zombie);
+        fixture.patrol.call(sentry, fixture.zombie);
+        BooleanSupplier permission = fixture.patrol.teams().permission(worker(guard), fixture.zombie);
+        BooleanSupplier remaining = fixture.patrol.teams().permission(worker(second), fixture.zombie);
+        helper.assertTrue(permission.getAsBoolean() && remaining.getAsBoolean()
+            && fixture.patrol.responding(guard.id()) && fixture.patrol.responding(second.id()), "both respond");
+        var profiles = EquipmentProfiles.of(fixture.colony);
+        profiles.replace(profiles.assigned(guard.id()).orElseThrow().engage(false));
+        helper.assertFalse(permission.getAsBoolean(), "the old attack loses authorization immediately");
+        helper.assertFalse(fixture.patrol.responding(guard.id()), "the watcher leaves the response immediately");
+        fixture.patrol.tick(fixture.level.getServer());
+        helper.assertTrue(fixture.patrol.responding(second.id()) && remaining.getAsBoolean(),
+            "the remaining defender carries on without a new call");
+        profiles.replace(profiles.assigned(second.id()).orElseThrow().engage(false));
+        helper.assertFalse(remaining.getAsBoolean() || fixture.patrol.responding(second.id()),
+            "the last defender switching ends the response");
+        fixture.patrol.tick(fixture.level.getServer());
+        fixture.patrol.call(sentry, fixture.zombie);
+        helper.assertFalse(fixture.patrol.responding(guard.id()) || fixture.patrol.responding(second.id()),
+            "a team of watchers cannot be called back");
+        helper.assertFalse(fixture.patrol.teams().urges(worker(guard)).isEmpty(), "the route remains staffed");
+        fixture.close();
+        helper.succeed();
+    }
+
     @GameTest(template = "empty_large", templateNamespace = "folkways_core", timeoutTicks = 350)
     public static void teamCallExpiryRevokesCapturedCombatPermission(GameTestHelper helper) {
         Fixture fixture = new Fixture(helper);
@@ -350,11 +476,11 @@ public final class StaffingGameTests {
         fixture.patrol.tick(fixture.level.getServer());
         fixture.patrol.urges(worker(first), fixture.colony.view(fixture.level));
         fixture.patrol.urges(worker(second), fixture.colony.view(fixture.level));
-        SpottedTargets.of(fixture.colony).report(sentry, fixture.zombie);
+        ThreatMap.of(fixture.colony).report(sentry, fixture.zombie);
         fixture.patrol.call(sentry, fixture.zombie);
         BooleanSupplier permission = fixture.patrol.teams().permission(worker(first), fixture.zombie);
         helper.assertTrue(permission.getAsBoolean(), "a current team call grants a live combat permission");
-        helper.onEachTick(() -> SpottedTargets.of(fixture.colony).report(sentry, fixture.zombie));
+        helper.onEachTick(() -> ThreatMap.of(fixture.colony).report(sentry, fixture.zombie));
         helper.runAfterDelay(FolkwaysVanillaConfig.sentryCallTicks() + 1, () -> {
             helper.assertFalse(permission.getAsBoolean(), "fresh observations cannot extend the captured call lease");
             helper.assertFalse(fixture.patrol.responding(first.id()) || fixture.patrol.responding(second.id()),

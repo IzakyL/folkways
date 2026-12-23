@@ -18,6 +18,7 @@ import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import io.github.izakyl.folkways.core.effect.Stats;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
+import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import java.util.HashMap;
 import java.util.List;
@@ -32,12 +33,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.Cat;
 import net.minecraft.world.entity.animal.Parrot;
 import net.minecraft.world.entity.animal.Wolf;
-import net.minecraft.world.entity.monster.Enemy;
 
 // Reservations live only while actions do. Cancellation and unloading release reservations.
 final class Leisure {
@@ -55,7 +54,7 @@ final class Leisure {
         UUID id = who.resident().id();
         Session active = sessions.get(id);
         if (active != null) {
-            if (active.cancelled || unsafe(who, view.level(), true)
+            if (active.cancelled || unsafe(who, true)
                     || view.level().getGameTime() > active.expires) {
                 cancel(id); return Optional.empty();
             }
@@ -66,20 +65,19 @@ final class Leisure {
         long now = view.level().getGameTime();
         Mood mood = living.mood(id);
         boolean restBreak = mood.leisure < 20 && now >= mood.nextBreak;
-        if (now < nextTry.getOrDefault(id, 0L) || unsafe(who, view.level(), false)) {
+        if (now < nextTry.getOrDefault(id, 0L) || unsafe(who, false)) {
             return Optional.empty();
         }
         return Optional.of(new Urge(URGE, restBreak ? Urge.SPARE : Urge.IDLE, false,
             () -> choose(who, view, restBreak), restBreak ? Urge.Priority.ORDINARY : Urge.Priority.IDLE));
     }
 
-    private static boolean unsafe(Worker who, ServerLevel level, boolean underway) {
+    private boolean unsafe(Worker who, boolean underway) {
         if (who.body().getLastHurtByMob() != null
                 && who.body().tickCount - who.body().getLastHurtByMobTimestamp() < 200) { return true; }
         // Stagger ongoing checks; a newly offered activity always checks immediately.
         if (underway && (who.body().tickCount + who.body().getId()) % 20 != 0) { return false; }
-        return !level.getEntitiesOfClass(Mob.class, who.body().getBoundingBox().inflate(10),
-            mob -> mob instanceof Enemy).isEmpty();
+        return ThreatMap.of(colony).nearest(who.body(), 10).isPresent();
     }
 
     static int firstActivity(ServerLevel level) {

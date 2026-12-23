@@ -6,6 +6,7 @@ import io.github.izakyl.folkways.core.base.persist.Writer;
 import io.github.izakyl.folkways.core.colony.api.Colony;
 import io.github.izakyl.folkways.core.colony.api.ColonyView;
 import io.github.izakyl.folkways.core.world.api.Footing;
+import io.github.izakyl.folkways.vanilla.combat.ThreatMap;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -122,7 +123,7 @@ final class ColonyPets {
         pet.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
         if (!level.noCollision(pet) || level.containsAnyLiquid(pet.getBoundingBox())) { return false; }
         AABB nearby = pet.getBoundingBox().inflate(12);
-        if (!level.getEntitiesOfClass(Mob.class, nearby, mob -> mob instanceof Enemy && mob.isAlive()).isEmpty()
+        if (ThreatMap.any(level, nearby, mob -> mob instanceof Enemy && mob.isAlive())
                 || level.hasNearbyAlivePlayer(pet.getX(), pet.getY(), pet.getZ(), 8)) { return false; }
         return colony.view(level).residents().stream().filter(LivingContent::looksAfter)
             .map(resident -> level.getEntity(resident.id()))

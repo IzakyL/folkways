@@ -717,11 +717,15 @@ public final class ResidentMountGameTests {
         scene.refresh();
         helper.assertTrue(ResidentMounts.board(scene.body), "test rider boards before starting work");
         Zombie target = target(scene, horse.position().add(distance, 0, 0));
-        Node node = new Node() {
+        var node = new Node() {
             private WeaponAttack attack;
+            private Worker worker;
+            private long advancedAt;
             private final NodeSpec spec = NodeSpec.of(UUID.randomUUID(), PersonContent.ID,
                 WorkSite.on(target), Stances.WHEREVER, (Workload.Continuous) (level, who) -> {
                     helper.assertTrue(who.body().getVehicle() == horse, "the runner starts combat in the saddle");
+                    worker = who;
+                    advancedAt = level.getGameTime();
                     attack = ResidentWeapons.select(who, target, attack);
                     if (attack.state() == WeaponAttack.State.READY) {
                         attack.fire(target);
@@ -729,6 +733,15 @@ public final class ResidentMountGameTests {
                     attack.tick();
                     return target.getHealth() == target.getMaxHealth();
                 }).done();
+
+            // The rider's own urge to engage may suspend this work, which must not keep the weapon busy meanwhile.
+            void lapse() {
+                if (attack != null && helper.getLevel().getGameTime() - advancedAt > 1) {
+                    attack.stop();
+                    ResidentWeapons.holster(worker);
+                    attack = null;
+                }
+            }
 
             public NodeSpec spec() {
                 return spec;
@@ -744,7 +757,10 @@ public final class ResidentMountGameTests {
         };
         scene.colony.submit(PersonContent.ID, helper.getLevel().dimension(), Grown.of(node), (id, how) -> { });
         scene.labor = new LaborFixture(scene.colony, helper.getLevel());
-        helper.onEachTick(scene.labor::tick);
+        helper.onEachTick(() -> {
+            scene.labor.tick();
+            node.lapse();
+        });
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(target.getHealth() < target.getMaxHealth(),
             "the runner lands a mounted weapon hit")).thenSucceed();
     }

@@ -152,12 +152,17 @@ in the multi-select popup and enter one total **Headcount**. Idle residents with
 assigned profile fill it automatically; zero headcount disables it. Sentries still need ranged
 profiles and safe standing capacity. The card shows staffed/desired counts and shortage reasons;
 a blocked route has **Retry route**. Valid incumbents stay, and vacant weapon stations fill
-before zones and routes. Residents collect their assigned equipment from colony stores.
+before zones and routes. Weapon stations require **Engage**. Switching to **Flee** frees the station.
+Residents collect their assigned equipment from colony stores.
 The resident card shows their equipment.
 
-On the **Patrol** card under **Settings** → **Industries**, residents without a profile flee by default. The
-alternative lets them engage with carried equipment and never fetches gear.
-Assigned residents choose ranged weapons at range and melee up close or without
+Every awake resident reports the enemies it sees to the whole colony. Residents react to reports near them,
+and immediately to a direct attack.
+Set **Threat response** to **Engage** or **Flee** on each equipment profile. Profiles default to engaging,
+and unassigned residents flee. An explicit guard order takes precedence.
+The card marks **Flee** profiles as watchers. They patrol or stand sentry, report enemies and call for help,
+then flee when danger draws near. Only **Engage** members answer calls. The team regroups and resumes its route afterward.
+Residents who fight choose ranged weapons at range and melee up close or without
 ammo. The RTS combat page displays these assignments.
 Combat gear is independent of production tool lists. Offhand equipment remains
 outside the existing armor handling.
@@ -185,6 +190,17 @@ the operator claim and retries after the route is cleared.
 Residents carry three days of food by default and restock when their pack falls
 below one working day. A day's ration is measured in nutrition rather than item
 count, so different foods need different amounts.
+
+Set **Default working hours** under **Settings** → **Industries** → **Food and daily needs**.
+The colony starts on **Flexible**, so residents rest according to fatigue. Under **Working hours**, choose
+**Follow** in an equipment profile to use the colony default, or in a resident’s details to use the profile’s
+hours. Individual settings take priority over the profile, which takes priority over the colony.
+
+Choose **Fixed** to start with 05:30–18:30. Drag either end on the 24-hour timeline to change it, or drag
+the whole span to move it. Hours can cross midnight and change in half-hour steps. Leave at least one hour
+each for work and rest. Off duty, residents leave work and sleep if tired and housed. Assign residents with
+complementary hours to the same patrol route so they can take turns. When the daylight cycle stops,
+everyone can work and rest according to fatigue.
 
 The **Food and daily needs** card under **Settings** → **Industries** has a **Food list mode** switch between whitelist and blacklist. **Pocket rations** opens the item picker, with item, tag and query rules. Switching modes keeps the same rules: a whitelist allows only matching food, and a blacklist refuses matching food. An empty whitelist allows nothing; an empty blacklist allows all safe, nourishing food. These rules govern eating from packs, ration deliveries, pack reserves and new settlers' food requirements. Dining-area meals use the area's own **Table food** selection instead. Having no usable food does not waive the food requirement.
 
@@ -256,7 +272,8 @@ Human residents have a mood from 0 to 100. Food, housing, rest, recreation,
 company, safety and surroundings set its target, and mood moves gradually toward
 it. Work speed ranges from 75% at mood 0, through 100% at 60, to 115% at 100. The
 resident's detail window lists every contribution; the overhead card keeps the
-summary beside fullness and rest.
+summary beside fullness and fatigue. The moon fills as fatigue rises. Negative
+fatigue means the resident can stay awake longer before needing sleep.
 
 ## Recreation and visiting animals
 

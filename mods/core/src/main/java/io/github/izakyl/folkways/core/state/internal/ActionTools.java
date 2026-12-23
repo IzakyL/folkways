@@ -3,6 +3,7 @@ package io.github.izakyl.folkways.core.state.internal;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import io.github.izakyl.folkways.core.resident.api.WorkingHours;
 import io.github.izakyl.folkways.core.colony.api.Claimed;
 import io.github.izakyl.folkways.core.colony.api.WorkDefaults;
 import io.github.izakyl.folkways.core.colony.charter.Charters;
@@ -56,7 +57,7 @@ public final class ActionTools {
         JsonObject setting = fields("scope:string", "key:string", "zone_or_path:string");
         setting.add("value", new JsonObject());
         register(registry, "set_setting",
-                "Set a schema setting. Value is a boolean, count, choice id, or item-query list.",
+                "Set a schema setting. Value is a boolean, count, choice id, working hours, or item-query list.",
                 "settings", false, setting, ActionTools::setting, "scope", "key", "value");
         register(registry, "set_work", "Set a loaded resident's work permission and/or keenness (1 through 4).",
                 "work", false, fields("resident_id:string", "vocation:string", "allowed:boolean", "keenness:integer"),
@@ -165,6 +166,14 @@ public final class ActionTools {
                 yield new ColonySettings.Value.Flag(value.getAsBoolean());
             }
             case Schema.Setting.Count ignored -> new ColonySettings.Value.Count(integer(value));
+            case Schema.Setting.Hours ignored -> {
+                require(value.isJsonPrimitive() && value.getAsJsonPrimitive().isString(), "invalid_setting_value");
+                try {
+                    yield new ColonySettings.Value.Hours(WorkingHours.parse(value.getAsString()));
+                } catch (IllegalArgumentException malformed) {
+                    throw refused("invalid_setting_value");
+                }
+            }
             case Schema.Setting.Choice ignored -> {
                 require(value.isJsonPrimitive() && value.getAsJsonPrimitive().isString(), "invalid_setting_value");
                 ResourceLocation chosen = ResourceLocation.tryParse(value.getAsString());

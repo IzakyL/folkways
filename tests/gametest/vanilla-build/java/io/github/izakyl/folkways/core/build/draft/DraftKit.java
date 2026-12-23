@@ -225,6 +225,7 @@ final class DraftKit {
                 switch (setting) {
                     case Schema.Setting.Flag flag -> filled.values.put(flag.key(), flag.byDefault());
                     case Schema.Setting.Count count -> filled.values.put(count.key(), count.byDefault());
+                    case Schema.Setting.Hours ignored -> throw new IllegalArgumentException("Colony-only setting");
                     case Schema.Setting.Choice choice -> filled.values.put(choice.key(), choice.byDefault());
                     case Schema.Setting.Items items -> filled.values.put(items.key(), specOf(items.byDefault()));
                 }

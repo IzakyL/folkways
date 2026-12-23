@@ -244,7 +244,8 @@ test("view from above: each mode wears its info cards, and a facility picked sta
 
       await tapV(client);
       await screen.waitFor(client, "OverheadScreen", { timeoutMs: 8_000 });
-      await client.run(LOOK_AT, { at: { x: origin.x + 1, y: origin.y, z: origin.z + 6 } });
+      const overview = { x: origin.x + 1, y: origin.y, z: origin.z + 6 };
+      await client.run(LOOK_AT, { at: overview });
       await input.scroll(client, { at: { x: 320, y: 180 }, yOffset: 1, count: 1 });
       // Every facility's card has come: the fields', and the gate's reading for the control mode.
       await expect.poll(async () => {
@@ -292,12 +293,15 @@ test("view from above: each mode wears its info cards, and a facility picked sta
       await input.key(client, { keyCode: KEY_ESCAPE });
       await frames(client, 4);
 
+      await client.run(LOOK_AT, { at: overview });
+      await frames(client, 4);
       if (process.env.OVERHEAD_CARDS_INSPECTOR !== "0") {
         await inspect(server, client, run, origin);
       }
 
       // In control mode every facility it can work wears a mark, and the pointer over one tells its card in a line.
       await pickRtsTool(client);
+      await client.run(LOOK_AT, { at: overview });
       await tick.sprint(server, 25);
       await frames(client, 6);
       await input.move(client, { x: 2, y: 2 });
@@ -362,7 +366,8 @@ async function inspect(server: any, client: MinecraftClient, run: VisualRun, ori
   await screen.clickWidget(client, { label: "Farm" });
   await frames(client, 4);
   const from = await client.run(PROJECT, { x: origin.x + 4, y: origin.y, z: origin.z + 4, entity: "" });
-  const to = await client.run(PROJECT, { x: origin.x + 7, y: origin.y, z: origin.z + 8, entity: "" });
+  const corner = { x: origin.x + 7, y: origin.y, z: origin.z + 8 };
+  const to = await client.run(PROJECT, { ...corner, entity: "" });
   await input.click(client, { x: Math.round(from.x), y: Math.round(from.y) });
   await tick.sprint(server, 3);
   await input.click(client, { x: Math.round(to.x), y: Math.round(to.y) });
@@ -381,7 +386,8 @@ async function inspect(server: any, client: MinecraftClient, run: VisualRun, ori
   }
   expect(inspector, "a whole box opens the inspector beside the drawing").toBeTruthy();
   const dock = shown.find(element => element.id === DOCK && element.visible);
-  expect(Math.abs(dock!.x + dock!.width / 2 - to.x), "the inspector follows the last marked corner")
+  const marked = await client.run(PROJECT, { ...corner, entity: "" });
+  expect(Math.abs(dock!.x + dock!.width / 2 - marked.x), "the inspector follows the last marked corner")
     .toBeLessThan(30);
   const ask = shown.find(element => element.id === "folkways.inspector.offer.folkways_assistant:ask" && element.visible);
   expect(ask, "the assistant's hand-over stands in the inspector's title bar").toBeTruthy();

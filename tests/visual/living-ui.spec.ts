@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { defineTask, input, javaTask, screen, tick, world } from "@izakyl/blockwright-minecraft";
 import { cameraLookingAt } from "@izakyl/blockwright-minecraft/internal";
-import { ancestorsOf, panelElements, visibleBox } from "../ldlib2";
+import { ancestorsOf, clickElement, panelElements, visibleBox } from "../ldlib2";
 import { foundColonyFast, isColonyMember, openColonyPanelViaBook, waitForGroundedPlayer, type Vec } from "../shared/colony/colony-founding";
 import { MARK_MEMBERS, runColonyTask } from "../shared/colony/colony-tasks";
 import { VisualRun } from "../shared/capture/visual-kit";
@@ -186,7 +186,7 @@ player.getAbilities().flying = true; player.onUpdateAbilities(); return true;
     expect(await client.run(SYNC_RESIDENT_POSE, { uuid: pose.uuid, x: pose.position[0], y: pose.position[1], z: pose.position[2] })).toBe(true);
     await new Promise(resolve => setTimeout(resolve, 600));
     await expect.poll(() => client.run(RESIDENT_CARD), { timeout: 15_000 }).toBe(true);
-    await shot("03-resident-mood-card", "Resident world card: mood glyph after the name, fullness and rest gauges");
+    await shot("03-resident-mood-card", "Resident world card: mood glyph after the name, fullness and fatigue gauges");
 
     const boxes = [
       { kind: "dining", min: { x: x + 3, y: y - 1, z: z + 9 }, max: { x: x + 8, y, z: z + 13 } },
@@ -240,15 +240,20 @@ return selected.filter(zone -> zone.delegation().toString().equals("folkways_van
     await openColonyPanelViaBook(server, client, who, founding.standBlock);
     await clickTab(client, "folkways.tab.settings");
     await openSettingsScope(server, client, "folkways_vanilla:living", "folkways.card.flag.food_safety");
+    await clickElement(client, { id: "folkways.card.hours.shift.fixed" }, { scrollIntoView: true });
+    await waitForPresent(server, client, "folkways.card.hours.shift.bar");
     await frames(client, 8);
-    await shot("07-household-settings", "Household settings card: food policy, safety setting and food list");
+    await shot("07-household-settings", "Household settings card: working hours timeline, food policy, safety setting and food list");
     await panelFits(client, run, "household");
     const settings = await panelElements(client);
     const visibleRow = (id: string) => settings.find(element => element.id === id && visibleBox(settings, element)
       && [element, ...ancestorsOf(settings, element)].every(parent => parent.displayed && parent.visible));
+    const shift = visibleRow("folkways.card.hours.shift.bar");
     const policy = visibleRow("folkways.card.choice.food_mode");
     const safety = visibleRow("folkways.card.flag.food_safety.line");
+    expect(shift, "the colony working hours timeline must be visible").toBeDefined();
     expect(policy, "the food policy row must remain visible").toBeDefined();
+    expect(policy!.y).toBeGreaterThanOrEqual(shift!.y + shift!.height + 1);
     expect(safety, "the food safety row must remain visible").toBeDefined();
     expect(safety!.y, "food policy and safety controls need separate rows").toBeGreaterThanOrEqual(policy!.y + policy!.height + 1);
     run.expectTaken(["01-claimed-private-bed", "02-unclaimed-exposed-bed", "03-resident-mood-card", "04-dining-card",
