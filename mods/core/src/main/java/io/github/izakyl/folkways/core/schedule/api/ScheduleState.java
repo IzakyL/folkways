@@ -25,7 +25,9 @@ public final class ScheduleState {
     public static final String REFUSED_IN_USE = "folkways.schedule.refusal.in_use";
     public static final String REFUSED_TAKEN = "folkways.schedule.refusal.taken";
     public static final String REFUSED_NAME = "folkways.schedule.refusal.name";
-    public static final String REFUSED_LOCKED = "folkways.schedule.refusal.locked";
+    public static final String REFUSED_SLOT = "folkways.schedule.refusal.slot";
+    public static final String REFUSED_SLEEP_LIMIT = "folkways.schedule.refusal.sleep_limit";
+    public static final String REFUSED_SLEEP_CONTIGUOUS = "folkways.schedule.refusal.sleep_contiguous";
 
     private static final String PLANS = "plans";
     private static final String ASSIGNED = "assigned";
@@ -103,7 +105,7 @@ public final class ScheduleState {
         return overrides.containsKey(resident);
     }
 
-    /** The resident's own seven slots, when they have any. */
+    /** The resident's own ten slots, when they have any. */
     public Optional<String> overrideSlots(UUID resident) {
         return Optional.ofNullable(overrides.get(resident));
     }
@@ -111,13 +113,38 @@ public final class ScheduleState {
     /** The ten slots this resident keeps to: their own, or their plan's. */
     public String slotsOf(UUID resident) {
         String own = overrides.get(resident);
-        return own != null ? own + sleepBlock() : planOf(resident).slots();
+        return own != null ? own : planOf(resident).slots();
     }
 
     /** What this resident does at a day time. */
     public ScheduleKind kindAt(UUID resident, long dayTime) {
         String slots = slotsOf(resident);
         return ScheduleKind.ofLetter(slots.charAt(ScheduleClock.slotOf(dayTime))).orElse(ScheduleKind.WORK);
+    }
+
+    /** How many of the day's slots this resident sleeps in. */
+    public int sleepSlots(UUID resident) {
+        return SchedulePlan.sleepCount(slotsOf(resident));
+    }
+
+    /** How many sleep slots short of a full night this resident's schedule leaves them: zero to three. */
+    public int sleepDeficit(UUID resident) {
+        return Math.max(0, ScheduleClock.MAX_SLEEP_SLOTS - sleepSlots(resident));
+    }
+
+    /** The ticks left in the sleep run the day time falls in; zero when it falls outside sleep. */
+    public int sleepTicksLeft(UUID resident, long dayTime) {
+        String slots = slotsOf(resident);
+        int slot = ScheduleClock.slotOf(dayTime);
+        if (slots.charAt(slot) != ScheduleKind.SLEEP.letter()) {
+            return 0;
+        }
+        int end = slot + 1;
+        while (end < ScheduleClock.SLOTS && slots.charAt(end) == ScheduleKind.SLEEP.letter()) {
+            end++;
+        }
+        long intoDay = Math.floorMod(dayTime, (long) ScheduleClock.DAY_TICKS);
+        return (int) Math.max(1L, ScheduleClock.tickOf(end) - intoDay);
     }
 
     /**
@@ -216,8 +243,13 @@ public final class ScheduleState {
         if (plan == null) {
             return Edit.refused(REFUSED_UNKNOWN);
         }
-        if (!ScheduleClock.editable(slot) || kind == null || kind == ScheduleKind.SLEEP) {
-            return Edit.refused(REFUSED_LOCKED);
+        if (!ScheduleClock.editable(slot) || kind == null) {
+            return Edit.refused(REFUSED_SLOT);
+        }
+        String changed = SchedulePlan.replace(plan.slots(), slot, kind);
+        String refusal = SchedulePlan.sleepRefusal(changed);
+        if (!refusal.isEmpty()) {
+            return Edit.refused(refusal);
         }
         Map<String, SchedulePlan> next = new LinkedHashMap<>(plans);
         next.put(planId, plan.withSlot(slot, kind));
@@ -229,19 +261,21 @@ public final class ScheduleState {
         if (resident == null) {
             return Edit.refused(REFUSED_UNKNOWN);
         }
-        if (!ScheduleClock.editable(slot) || kind == null || kind == ScheduleKind.SLEEP) {
-            return Edit.refused(REFUSED_LOCKED);
+        if (!ScheduleClock.editable(slot) || kind == null) {
+            return Edit.refused(REFUSED_SLOT);
         }
         String held = overrides.get(resident);
-        String own = held != null ? held
-            : planOf(resident).slots().substring(0, ScheduleClock.EDITABLE_SLOTS);
+        String own = held != null ? held : planOf(resident).slots();
         if (held != null && own.charAt(slot) == kind.letter()) {
             return Edit.of(this);
         }
-        StringBuilder next = new StringBuilder(own);
-        next.setCharAt(slot, kind.letter());
+        String changed = SchedulePlan.replace(own, slot, kind);
+        String refusal = SchedulePlan.sleepRefusal(changed);
+        if (!refusal.isEmpty()) {
+            return Edit.refused(refusal);
+        }
         Map<UUID, String> updated = new LinkedHashMap<>(overrides);
-        updated.put(resident, next.toString());
+        updated.put(resident, changed);
         return Edit.of(with(plans, assigned, updated));
     }
 
@@ -308,15 +342,36 @@ public final class ScheduleState {
         CompoundTag own = tag.getCompound(OVERRIDES);
         for (String key : own.getAllKeys()) {
             UUID resident = uuid(key);
-            String slots = own.getString(key);
-            if (resident != null && slots.length() == ScheduleClock.EDITABLE_SLOTS && editableOnly(slots)) {
+            String slots = tenSlots(own.getString(key));
+            if (resident != null && slots != null) {
                 overrides.put(resident, slots);
             }
         }
         return new ScheduleState(plans, assigned, overrides);
     }
 
-    private static boolean editableOnly(String slots) {
+    /**
+     * A saved override as ten slots: the old seven editable slots kept their fixed sleep block, so those three
+     * sleep slots are put back where they always stood. Anything damaged or misshapen is dropped.
+     */
+    private static String tenSlots(String saved) {
+        String slots;
+        if (saved.length() == ScheduleClock.SLOTS) {
+            slots = saved;
+        } else if (saved.length() == ScheduleClock.SLOTS - ScheduleClock.MAX_SLEEP_SLOTS && workOrLeisure(saved)) {
+            slots = saved + String.valueOf(ScheduleKind.SLEEP.letter()).repeat(ScheduleClock.MAX_SLEEP_SLOTS);
+        } else {
+            return null;
+        }
+        for (int slot = 0; slot < slots.length(); slot++) {
+            if (ScheduleKind.ofLetter(slots.charAt(slot)).isEmpty()) {
+                return null;
+            }
+        }
+        return SchedulePlan.sleepRefusal(slots).isEmpty() ? slots : null;
+    }
+
+    private static boolean workOrLeisure(String slots) {
         for (int slot = 0; slot < slots.length(); slot++) {
             Optional<ScheduleKind> kind = ScheduleKind.ofLetter(slots.charAt(slot));
             if (kind.isEmpty() || kind.get() == ScheduleKind.SLEEP) {
@@ -332,10 +387,6 @@ public final class ScheduleState {
         } catch (IllegalArgumentException notOne) {
             return null;
         }
-    }
-
-    private static String sleepBlock() {
-        return String.valueOf(ScheduleKind.SLEEP.letter()).repeat(ScheduleClock.SLOTS - ScheduleClock.EDITABLE_SLOTS);
     }
 
     private static ScheduleState with(Map<String, SchedulePlan> plans, Map<UUID, String> assigned,

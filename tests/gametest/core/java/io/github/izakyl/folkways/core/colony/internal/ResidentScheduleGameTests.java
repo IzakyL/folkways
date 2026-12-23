@@ -22,8 +22,9 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * A colony's schedules on a live server: what a colony with nothing kept gives its residents, that plans,
- * assignments and personal overrides come back after the colony is saved and read again, that no edit moves, drops
- * or adds sleep, and that all of it holds on a server run with no client attached and no talk mod loaded.
+ * assignments and personal overrides come back after the colony is saved and read again, that sleep may move but
+ * never split or grow past three slots, and that all of it holds on a server run with no client attached and no talk
+ * mod loaded.
  */
 @EventBusSubscriber(modid = FolkwaysCoreMod.CORE_ID, bus = EventBusSubscriber.Bus.MOD)
 @GameTestHolder(FolkwaysCoreMod.MOD_ID)
@@ -50,8 +51,8 @@ public final class ResidentScheduleGameTests {
             "the standard day is six slots of work, one of leisure and three of sleep");
         helper.assertTrue(ScheduleClock.slotOf(0L) == 0, "day tick 0, six in the morning, is slot 0");
         helper.assertTrue(ScheduleClock.slotOf(23_999L) == ScheduleClock.LAST_SLOT, "the day ends in the last slot");
-        helper.assertTrue(ScheduleClock.sleeping(7) && ScheduleClock.sleeping(8) && ScheduleClock.sleeping(9)
-            && !ScheduleClock.sleeping(6), "sleep is the last three slots and nothing else");
+        helper.assertValueEqual(SchedulePlan.standard().count(ScheduleKind.SLEEP), ScheduleClock.MAX_SLEEP_SLOTS,
+            "the standard day keeps a full night of three sleep slots");
         helper.assertValueEqual(state.kindAt(resident, 7 * 2400L), ScheduleKind.SLEEP, "a sleeping slot holds sleep");
         helper.succeed();
     }
@@ -66,7 +67,7 @@ public final class ResidentScheduleGameTests {
             .filter(id -> !id.equals(SchedulePlan.STANDARD_ID) && !id.equals(SchedulePlan.BALANCED_ID))
             .findFirst().orElseThrow();
         helper.assertTrue(ResidentSchedules.setSlot(colony, IN_SLOT_THREE, plan, 0, ScheduleKind.LEISURE).isEmpty(),
-            "one of the first seven slots can be set");
+            "any slot can be set while the sleep stays whole");
         helper.assertTrue(ResidentSchedules.assign(colony, IN_SLOT_THREE, resident, plan).isEmpty(),
             "a resident can be given the plan");
         helper.assertTrue(ResidentSchedules.override(colony, IN_SLOT_THREE, resident, 1, ScheduleKind.LEISURE).isEmpty(),
@@ -87,18 +88,25 @@ public final class ResidentScheduleGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void noEditMovesDropsOrAddsSleep(GameTestHelper helper) {
+    public static void sleepMayMoveButNeverSplitOrOverfillTheNight(GameTestHelper helper) {
         Colony colony = new ColonyData().works();
-        for (int slot : new int[]{7, 8, 9}) {
-            helper.assertTrue(ResidentSchedules.setSlot(colony, IN_SLOT_THREE, SchedulePlan.STANDARD_ID, slot,
-                ScheduleKind.LEISURE).isPresent(), "slot " + slot + " cannot be set");
-            helper.assertTrue(ResidentSchedules.override(colony, IN_SLOT_THREE, UUID.randomUUID(), slot,
-                ScheduleKind.WORK).isPresent(), "slot " + slot + " cannot be overridden");
-        }
         helper.assertTrue(ResidentSchedules.setSlot(colony, IN_SLOT_THREE, SchedulePlan.STANDARD_ID, 0,
-            ScheduleKind.SLEEP).isPresent(), "a slot a player may set takes no sleep");
+            ScheduleKind.SLEEP).isPresent(), "a fourth sleep slot is refused");
         helper.assertValueEqual(ResidentSchedules.read(colony, SLOT_FOUR).plan(SchedulePlan.STANDARD_ID)
             .orElseThrow().slots(), SchedulePlan.STANDARD_SLOTS, "a refused edit writes nothing");
+        UUID resident = UUID.randomUUID();
+        helper.assertTrue(ResidentSchedules.override(colony, IN_SLOT_THREE, resident, 8,
+            ScheduleKind.WORK).isPresent(), "splitting the sleep slots is refused");
+        helper.assertFalse(ResidentSchedules.read(colony, SLOT_FOUR).overridden(resident),
+            "a refused override writes nothing");
+        helper.assertTrue(ResidentSchedules.setSlot(colony, IN_SLOT_THREE, SchedulePlan.STANDARD_ID, 7,
+            ScheduleKind.LEISURE).isEmpty(), "the first sleep slot may become leisure, leaving two");
+        helper.assertValueEqual(ResidentSchedules.read(colony, SLOT_FOUR).plan(SchedulePlan.STANDARD_ID)
+            .orElseThrow().slots(), "WWWWWWLLSS", "the shortened night is kept");
+        helper.assertTrue(ResidentSchedules.setSlot(colony, IN_SLOT_THREE, SchedulePlan.STANDARD_ID, 9,
+            ScheduleKind.WORK).isEmpty(), "the last sleep slot may become work too");
+        helper.assertValueEqual(ResidentSchedules.read(colony, SLOT_FOUR).plan(SchedulePlan.STANDARD_ID)
+            .orElseThrow().slots(), "WWWWWWLLSW", "only the one sleep slot that was left stands");
         helper.succeed();
     }
 

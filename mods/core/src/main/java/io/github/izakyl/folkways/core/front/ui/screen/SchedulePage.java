@@ -244,7 +244,7 @@ final class SchedulePage implements Draw {
             change.putString(KIND, kind.key());
         }), () -> render(player));
         bar.sync(slots, read.getInt(SLOT));
-        page.addChildren(bar, Rows.note(stats(slots)));
+        page.addChildren(bar, Rows.note(stats(slots)), Rows.note(Component.translatable("folkways.schedule.sleep_rule")));
         pending().ifPresent(page::addChildren);
 
         Button rename = new Button().setText(Component.translatable("folkways.schedule.plan.rename"));
@@ -292,7 +292,7 @@ final class SchedulePage implements Draw {
             change.putString(KIND, kind.key());
         }), () -> render(player));
         bar.sync(slots, read.getInt(SLOT));
-        page.addChildren(bar, Rows.note(stats(slots)));
+        page.addChildren(bar, Rows.note(stats(slots)), Rows.note(Component.translatable("folkways.schedule.sleep_rule")));
         pending().ifPresent(page::addChildren);
 
         page.addChildren(Rows.heading(Component.translatable("folkways.schedule.resident.plan")));

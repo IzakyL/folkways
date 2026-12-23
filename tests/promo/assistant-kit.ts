@@ -84,7 +84,7 @@ export async function castColony(stage: Stage, members: Vec[], count: number, st
     await world.command(server, `data merge entity ${uuid} {Invulnerable:1b}`);
   }
   // Fed and rested, so nobody lies down to sleep on the grass in the middle of a shot.
-  await setVitals(server, founded.colony_id, residents.map(uuid => ({ uuid, food: 20, tired: 0 })));
+  await setVitals(server, founded.colony_id, residents.map(uuid => ({ uuid, food: 20 })));
   // The book's world cards are not part of these shots: the assistant is opened by its key.
   await world.command(server, `item replace entity ${player} weapon.mainhand with minecraft:air`);
   return { colony_id: founded.colony_id, residents };

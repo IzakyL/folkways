@@ -11,6 +11,7 @@ import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.runtime.ColonyLabor;
 import io.github.izakyl.folkways.core.schedule.api.ScheduleGate;
 import io.github.izakyl.folkways.core.schedule.api.ScheduleKind;
+import io.github.izakyl.folkways.core.testing.DayClock;
 import io.github.izakyl.folkways.core.testing.TestWorker;
 import io.github.izakyl.folkways.core.work.api.Node;
 import io.github.izakyl.folkways.core.work.api.Urge;
@@ -32,7 +33,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BedPart;
@@ -61,8 +61,8 @@ public final class ScheduleGatesGameTests {
     // 06:00 gets the resident up again.
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void theStandardDayOpensWorkThenLeisureThenSleep(GameTestHelper helper) {
-        clocked(helper, true, () -> {
-            Fixture fixture = new Fixture(helper, 300, 20, 0);
+        atHour(helper, () -> {
+            Fixture fixture = new Fixture(helper, 20, 0);
             try {
                 List<Urge> work = fixture.settled(0);
                 helper.assertValueEqual(ScheduleGate.now(fixture.colony, fixture.level, fixture.body.resident())
@@ -93,8 +93,8 @@ public final class ScheduleGatesGameTests {
     // Acceptance 5: nothing sets off for the next slot's activity, and the walk-home lead never applies.
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void nothingSetsOffBeforeItsOwnSlot(GameTestHelper helper) {
-        clocked(helper, true, () -> {
-            Fixture fixture = new Fixture(helper, 400, 20, 24);
+        atHour(helper, () -> {
+            Fixture fixture = new Fixture(helper, 20, 24);
             try {
                 helper.assertTrue(SleepRhythm.lead(24) > 0, "a far bed does have a lead under the old rhythm");
                 helper.assertTrue(fixture.sleep(fixture.settled(12000)).isEmpty(),
@@ -115,8 +115,8 @@ public final class ScheduleGatesGameTests {
     // Acceptance 6: a slot boundary ends whatever was running, and the next slot starts from where they stand.
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void aSlotBoundaryEndsWhateverWasRunning(GameTestHelper helper) {
-        clocked(helper, true, () -> {
-            Fixture fixture = new Fixture(helper, 300, 20, 0);
+        atHour(helper, () -> {
+            Fixture fixture = new Fixture(helper, 20, 0);
             try {
                 List<Urge> before = fixture.settled(0);
                 helper.assertFalse(before.stream().anyMatch(Urge::reservation), "the first slot runs without a cut");
@@ -140,8 +140,8 @@ public final class ScheduleGatesGameTests {
     // survival valves still cut in.
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void workOffersNoMealLeisureOrShortBreak(GameTestHelper helper) {
-        clocked(helper, true, () -> {
-            Fixture fixture = new Fixture(helper, 300, 14, 0);
+        atHour(helper, () -> {
+            Fixture fixture = new Fixture(helper, 14, 0);
             try {
                 fixture.body.pack().setItem(0, new ItemStack(Items.BREAD));
                 InventoryObservations.publish(fixture.colony, fixture.level, Map.of(fixture.body.id(), fixture.body));
@@ -158,7 +158,7 @@ public final class ScheduleGatesGameTests {
                 helper.assertTrue(fixture.urge(night, Leisure.URGE).isEmpty(),
                     "the sleep block takes no active leisure");
 
-                Fixture starving = new Fixture(helper, 300, 3, 0);
+                Fixture starving = new Fixture(helper, 3, 0);
                 try {
                     starving.body.pack().setItem(0, new ItemStack(Items.BREAD));
                     InventoryObservations.publish(starving.colony, starving.level,
@@ -179,8 +179,8 @@ public final class ScheduleGatesGameTests {
     // Acceptance 9 and 9.3: a work slot with no suitable work falls back to leisure, and stays a work slot.
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void aWorkSlotWithNoWorkFallsBackToLeisure(GameTestHelper helper) {
-        clocked(helper, true, () -> {
-            Fixture fixture = new Fixture(helper, 300, 20, 0);
+        atHour(helper, () -> {
+            Fixture fixture = new Fixture(helper, 20, 0);
             try {
                 List<Urge> work = fixture.settled(2400);
                 Optional<Urge> stroll = fixture.urge(work, Leisure.URGE);
@@ -201,8 +201,8 @@ public final class ScheduleGatesGameTests {
     // Acceptance 9.4: a fallback walk or meal ends at the slot boundary like any other activity.
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void aFallbackEndsAtTheSlotBoundary(GameTestHelper helper) {
-        clocked(helper, true, () -> {
-            Fixture fixture = new Fixture(helper, 300, 20, 0);
+        atHour(helper, () -> {
+            Fixture fixture = new Fixture(helper, 20, 0);
             try {
                 helper.assertTrue(fixture.urge(fixture.settled(2400), Leisure.URGE).isPresent(),
                     "the fallback is running in the work slot");
@@ -219,8 +219,8 @@ public final class ScheduleGatesGameTests {
     // boundary.
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void theSleepBlockTakesNoWorkLeisureOrMeal(GameTestHelper helper) {
-        clocked(helper, true, () -> {
-            Fixture fixture = new Fixture(helper, 300, 20, 0);
+        atHour(helper, () -> {
+            Fixture fixture = new Fixture(helper, 20, 0);
             try {
                 List<Urge> night = fixture.settled(16800);
                 helper.assertTrue(night.stream().anyMatch(Urge::reservation), "the sleep block takes no work");
@@ -229,7 +229,7 @@ public final class ScheduleGatesGameTests {
                 Urge sleep = fixture.sleep(night).orElseThrow();
                 helper.assertValueEqual(ticks(sleep), 24000 - 16800, "the night runs to the 06:00 day boundary");
                 helper.assertTrue(fixture.sleep(fixture.settled(21600)).isPresent(),
-                    "a resident who is not tired still keeps the fixed block");
+                    "the schedule keeps its sleep block whenever the slot opens");
             } finally {
                 fixture.close();
             }
@@ -241,8 +241,8 @@ public final class ScheduleGatesGameTests {
     // replayed.
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void skippingTheNightEndsTheSleepAtSix(GameTestHelper helper) {
-        clocked(helper, true, () -> {
-            try (Sleeper sleeper = new Sleeper(helper, Rest.SPENT)) {
+        atHour(helper, () -> {
+            try (Sleeper sleeper = new Sleeper(helper)) {
                 sleeper.lieDown(helper, 18000);
                 long morning = 24000L;
                 sleeper.level.setDayTime(morning - 100);
@@ -263,8 +263,8 @@ public final class ScheduleGatesGameTests {
     // sleep node behind.
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void aCommandTimeJumpLeavesNoSleepBehind(GameTestHelper helper) {
-        clocked(helper, true, () -> {
-            try (Sleeper sleeper = new Sleeper(helper, Rest.SLEEPY)) {
+        atHour(helper, () -> {
+            try (Sleeper sleeper = new Sleeper(helper)) {
                 sleeper.lieDown(helper, 18000);
                 sleeper.level.setDayTime(6000);
                 helper.assertValueEqual(ScheduleGate.now(sleeper.colony, sleeper.level, sleeper.body.resident())
@@ -281,8 +281,8 @@ public final class ScheduleGatesGameTests {
     // Acceptance 13: leisure is the existing system, and the resident's own Mood.leisure is what moves.
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void leisureRunsTheExistingActivitiesAndMovesTheSameMood(GameTestHelper helper) {
-        clocked(helper, true, () -> {
-            Fixture fixture = new Fixture(helper, 300, 20, 0);
+        atHour(helper, () -> {
+            Fixture fixture = new Fixture(helper, 20, 0);
             ColonyData data = ColonyData.find(fixture.level.getServer(), fixture.colony.id()).orElseThrow();
             ColonyLabor labor = new ColonyLabor(data, fixture.level.dimension());
             BodyRunner runner = new BodyRunner(fixture.body.id(), labor.execution());
@@ -311,18 +311,15 @@ public final class ScheduleGatesGameTests {
         return ((Workload.Once) urge.take().get().spec().workload()).baseTicks();
     }
 
-    // The clock is moved and restored inside one synchronous call, so no other fixture sees it.
-    private static void clocked(GameTestHelper helper, boolean cycles, Runnable body) {
+    // The hour is moved and restored inside one synchronous call, so no other fixture sees it. Each fixture asks
+    // for a day clock on its own colony and hands it back when it closes; the world's rule is never moved.
+    private static void atHour(GameTestHelper helper, Runnable body) {
         ServerLevel level = helper.getLevel();
-        GameRules.BooleanValue rule = level.getGameRules().getRule(GameRules.RULE_DAYLIGHT);
-        boolean was = rule.get();
         long day = level.getDayTime();
-        rule.set(cycles, level.getServer());
         try {
             body.run();
         } finally {
             level.setDayTime(day);
-            rule.set(was, level.getServer());
         }
     }
 
@@ -334,10 +331,12 @@ public final class ScheduleGatesGameTests {
         final LivingPresence living;
         final ColonyLabor labor;
         final BodyRunner runner;
+        private final DayClock clock;
 
-        Sleeper(GameTestHelper helper, int tired) {
+        Sleeper(GameTestHelper helper) {
             level = helper.getLevel();
             colony = Colonies.mint(level.getServer());
+            clock = DayClock.of(colony, true);
             body = PersonBody.RESIDENT.get().create(level);
             BlockPos bed = helper.absolutePos(new BlockPos(1, 2, 1));
             level.setBlockAndUpdate(bed.east().below(), Blocks.STONE.defaultBlockState());
@@ -349,8 +348,6 @@ public final class ScheduleGatesGameTests {
             UUID resident = body.resident().id();
             colony.keep(LivingContent.ID, Writer.of(new LivingPresence(colony).save()).blob("pets",
                 Writer.of().longValue("next_attempt", -1L).uuids("pets", List.of()).tag())
-                .children("rest", List.of(resident), id -> Writer.of().uuid("resident", id)
-                    .decimal("Tired", tired).tag())
                 .children("claims", List.of(resident), id -> Writer.of().uuid("resident", id)
                     .blob("bed", WorldPos.of(level, bed).save()).tag()).tag());
             living = new LivingPresence(colony);
@@ -403,6 +400,7 @@ public final class ScheduleGatesGameTests {
             labor.close();
             body.mob().discard();
             colony.raze();
+            clock.close();
         }
     }
 
@@ -412,11 +410,13 @@ public final class ScheduleGatesGameTests {
         private final Colony colony;
         private final Body body;
         private final LivingPresence living;
+        private final DayClock clock;
 
-        Fixture(GameTestHelper helper, int tired, int food, int apart) {
+        Fixture(GameTestHelper helper, int food, int apart) {
             this.helper = helper;
             level = helper.getLevel();
             colony = Colonies.mint(level.getServer());
+            clock = DayClock.of(colony, true);
             body = PersonBody.RESIDENT.get().create(level);
             BlockPos bed = helper.absolutePos(new BlockPos(1, 2, 1));
             level.setBlockAndUpdate(bed.east().below(), Blocks.STONE.defaultBlockState());
@@ -430,8 +430,6 @@ public final class ScheduleGatesGameTests {
                 Writer.of().longValue("next_attempt", -1L).uuids("pets", List.of()).tag())
                 .children("hunger", List.of(resident), id -> Writer.of().uuid("resident", id)
                     .integer("FoodLevel", food).decimal("Saturation", 5).decimal("Exhaustion", 0).tag())
-                .children("rest", List.of(resident), id -> Writer.of().uuid("resident", id)
-                    .decimal("Tired", tired).tag())
                 .children("claims", List.of(resident), id -> Writer.of().uuid("resident", id)
                     .blob("bed", WorldPos.of(level, bed).save()).tag()).tag());
             living = new LivingPresence(colony);
@@ -471,6 +469,7 @@ public final class ScheduleGatesGameTests {
         public void close() {
             body.mob().discard();
             colony.raze();
+            clock.close();
         }
     }
 }

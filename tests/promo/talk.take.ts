@@ -686,7 +686,7 @@ test("talk: residents say what the model writes, at work and at leisure", async 
         doings: KITCHEN_WORK, need: 2, look: { side: 1, dist: 5.0, height: 3.0, lookY: 1.2, fov: 68 }, keeps: true,
         visible: inKitchen, still: kitchenShot,
         arm: async () => ({
-          vitals: await setVitals(server, cast.colony, crewOf(cooks).map(id => ({ uuid: id, food: 20, tired: 0 }))),
+          vitals: await setVitals(server, cast.colony, crewOf(cooks).map(id => ({ uuid: id, food: 20 }))),
           // Crafting first, hauling after; a meal in the pack so no cook leaves the kitchen to eat.
           roles: await preferCrafting(server, crewOf(cooks), [["minecraft:cooked_beef", 24]]),
           dining: await drawZone(server, cast.colony, "folkways_vanilla:dining", ka(5, -6, -1), ka(10, 0),
@@ -722,7 +722,7 @@ test("talk: residents say what the model writes, at work and at leisure", async 
           const diners = crewOf(["dineA", "dineB"]);
           await tick.freeze(server, true);
           await armCrew(server, diners.map(id => ({ uuid: id, pack: [] })), true);
-          await setVitals(server, cast.colony, diners.map(id => ({ uuid: id, food: 20, tired: 0 })));
+          await setVitals(server, cast.colony, diners.map(id => ({ uuid: id, food: 20 })));
           const laid = await layDiningTable(server, larder, [
             { at: at(H - 1, -1), item: K + "dongpo_pork" },
             { at: at(H, -1), item: K + "pork_bone_soup" },
@@ -733,7 +733,7 @@ test("talk: residents say what the model writes, at work and at leisure", async 
           drawn.push(area.zone);
           // Let the normal dining sweep and inventory observations see the laid dishes before anyone is hungry.
           await tick.sprint(server, 120);
-          const hunger = await setVitals(server, cast.colony, diners.map(id => ({ uuid: id, food: 0, tired: 0 })));
+          const hunger = await setVitals(server, cast.colony, diners.map(id => ({ uuid: id, food: 0 })));
           await armCrew(server, (["dineA", "dineB"] as const).map(role => ({ uuid: uuid[role], at: spots[role], pack: [] })));
           return { laid, area, hunger };
         } },

@@ -16,7 +16,7 @@ import { shaderEvidence } from "../shared/capture/shaders";
 // One shot of a small homestead. The player only looks over the workforce page, where each resident is allowed one
 // trade or another, and closes it. Nobody has a tool for their trade: the crafter makes a hoe for each farmer and a
 // rod for the fisher from the planks, sticks and string in store, and they go to work with them, while one resident
-// stops to eat and another, worn out, goes to bed.
+// stops to eat and another, once its sleep slots are staged, goes to bed.
 
 const EYE = 1.62;
 // Each resident's trades, in the order they are cast. Everyone hauls too: a resident's own tools and meals come into
@@ -29,14 +29,14 @@ const CREW: Array<{ role: string; trades: string[]; post: [number, number] }> = 
   { role: "hungry", trades: ["farming", "hauling"], post: [-1, -5] },
   { role: "tired", trades: ["hauling"], post: [2, -3] },
 ];
-// Food and tiredness per role: the hungry one below the mark where work stops for a meal (14), the tired one past the
-// mark where it stops for bed (800); everyone else well clear of both, so only those two break off on camera.
-const VITALS: Record<string, { food: number; tired: number }> = {
-  crafter: { food: 19, tired: 100 },
-  farmer: { food: 19, tired: 150 },
-  fisher: { food: 18, tired: 120 },
-  hungry: { food: 8, tired: 200 },
-  tired: { food: 19, tired: 1000 },
+// Food per role: the hungry one sits below the mark where work stops for a meal (14), so only that one breaks off on
+// camera to eat. Fatigue is now read from each resident's schedule, so a sleeper needs its sleep slots staged here.
+const VITALS: Record<string, { food: number }> = {
+  crafter: { food: 19 },
+  farmer: { food: 19 },
+  fisher: { food: 18 },
+  hungry: { food: 8 },
+  tired: { food: 19 },
 };
 const STORE: Array<[string, number]> = [
   ["minecraft:oak_planks", 16], ["minecraft:stick", 16], ["minecraft:string", 8],
@@ -154,7 +154,7 @@ test("residents work by their licences, fetch their own tools, eat and sleep", a
     expect(seen.hoes, "every farmer must be handed a hoe on camera").toBe(true);
     expect(seen.rod, "the fisher must be handed a rod on camera").toBe(true);
     expect(seen.ate, "the hungry resident must eat on camera").toBe(true);
-    expect(seen.slept, "the tired resident must go to bed on camera").toBe(true);
+    expect(seen.slept, "the sleeper resident must go to bed on camera").toBe(true);
     expect(seen.sown, "the field must be sown on camera").toBe(true);
     expect(seen.fishing, "the fisher must fish on camera").toBe(true);
     run.note("shaders", shaderEvidence(clientInstance));
@@ -249,7 +249,7 @@ async function glideCursor(client: MinecraftClient, from: { x: number; y: number
 }
 
 // Polls the crew until everything the shot is for has happened on camera: each farmer holds a hoe and the fisher a
-// rod, the hungry one has eaten, the tired one has slept, wheat is up in the field and the fisher has cast.
+// rod, the hungry one has eaten, the sleeper has slept, wheat is up in the field and the fisher has cast.
 async function watch(server: any, colony_id: string, mark: Mark,
   who: { farmers: string[]; fisher: string; hungry: string; tired: string; field: Box }) {
   const seen = { hoes: false, rod: false, ate: false, slept: false, sown: false, fishing: false };
@@ -427,7 +427,7 @@ return Sync.stamp(Map.of("ok",true,"emptied",out));
   }),
 });
 
-// Sets each resident's food and tiredness, the same way the vitals of the tour are spread out.
+// Sets each resident's food, the same way the vitals of the tour are spread out.
 const SET_VITALS = defineTask<Record<string, any>, Record<string, any>>({
   name: "folkways.promo.household-vitals",
   side: "server",
@@ -446,21 +446,15 @@ Colony colony=ColonyGround.of(server,UUID.fromString(args.string("colony_id"))).
 Object presence=colony.service(LivingContent.ID,Object.class).orElseThrow();
 @SuppressWarnings("unchecked")
 Map<UUID,Object> bellies=(Map<UUID,Object>)open(presence.getClass().getDeclaredField("bellies")).get(presence);
-@SuppressWarnings("unchecked")
-Map<UUID,Object> wear=(Map<UUID,Object>)open(presence.getClass().getDeclaredField("wear")).get(presence);
 Class<?> hungerType=Class.forName("io.github.izakyl.folkways.vanilla.person.living.Hunger");
-Class<?> restType=Class.forName("io.github.izakyl.folkways.vanilla.person.living.Rest");
 Constructor<?> newHunger=open(hungerType.getDeclaredConstructor());
-Constructor<?> newRest=open(restType.getDeclaredConstructor());
 var set=new ArrayList<Object>();
 for(var raw:args.list("vitals")){
   var one=(Map<?,?>)raw;var id=UUID.fromString(String.valueOf(one.get("uuid")));
   Object belly=bellies.computeIfAbsent(id,key->make(newHunger));
   open(hungerType.getDeclaredField("foodLevel")).setInt(belly,((Number)one.get("food")).intValue());
   open(hungerType.getDeclaredField("saturationLevel")).setFloat(belly,0.0F);
-  Object rest=wear.computeIfAbsent(id,key->make(newRest));
-  open(restType.getDeclaredField("tired")).setDouble(rest,((Number)one.get("tired")).doubleValue());
-  set.add(Map.of("uuid",id.toString(),"food",one.get("food"),"tired",one.get("tired")));
+  set.add(Map.of("uuid",id.toString(),"food",one.get("food")));
 }
 return Sync.stamp(Map.of("ok",true,"set",set));
 `,

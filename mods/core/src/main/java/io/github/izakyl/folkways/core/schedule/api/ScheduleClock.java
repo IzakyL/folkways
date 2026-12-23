@@ -3,19 +3,17 @@ package io.github.izakyl.folkways.core.schedule.api;
 import java.util.Locale;
 
 /**
- * A day cut into ten equal slots. Day tick 0 is six in the morning, so slot 0 opens at 06:00 and the fixed sleep
- * block of slots 7, 8 and 9 ends exactly on the 06:00 day boundary. Nothing here keeps a calendar: a schedule is one
- * day, repeated every day.
+ * A day cut into ten equal slots. Day tick 0 is six in the morning, so slot 0 opens at 06:00 and slot 9 closes on
+ * the 06:00 day boundary. Nothing here keeps a calendar: a schedule is one day, repeated every day. Sleep may sit
+ * in any slot, so long as it is one unbroken run of at most three slots.
  */
 public final class ScheduleClock {
 
     public static final int DAY_TICKS = 24_000;
     public static final int SLOTS = 10;
     public static final int SLOT_TICKS = DAY_TICKS / SLOTS;
-    /** The slots a player may set: work or leisure, nothing else. */
-    public static final int EDITABLE_SLOTS = 7;
-    /** The first slot of the fixed sleep block. */
-    public static final int FIRST_SLEEP_SLOT = 7;
+    /** The most sleep a day can hold; a shorter night leaves a fatigue deficit. */
+    public static final int MAX_SLEEP_SLOTS = 3;
     public static final int LAST_SLOT = SLOTS - 1;
 
     private ScheduleClock() {
@@ -35,12 +33,9 @@ public final class ScheduleClock {
         return slot * SLOT_TICKS;
     }
 
+    /** Every slot of the day may be given a kind of its own. */
     public static boolean editable(int slot) {
-        return slot >= 0 && slot < EDITABLE_SLOTS;
-    }
-
-    public static boolean sleeping(int slot) {
-        return slot >= FIRST_SLEEP_SLOT && slot < SLOTS;
+        return slot >= 0 && slot < SLOTS;
     }
 
     /** The slot after this one; slot 9 is followed by slot 0 of the next day. */

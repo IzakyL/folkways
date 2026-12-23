@@ -25,7 +25,6 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.GameRules;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
@@ -59,7 +58,7 @@ public final class ScheduleGateGameTests {
                     ResidentKinds.of(kind).orElseThrow().workDefaults(),
                     "only the kinds that work by default are covered: " + kind);
             }
-            clocked(helper, true, () -> {
+            clocked(colony, helper, true, () -> {
                 helper.assertValueEqual(now(colony, level, resident, 0), ScheduleKind.WORK, "06:00 opens work");
                 helper.assertValueEqual(now(colony, level, resident, 14399), ScheduleKind.WORK,
                     "the work slot runs to 20:24");
@@ -80,7 +79,7 @@ public final class ScheduleGateGameTests {
                 level.setDayTime(16800);
                 helper.assertFalse(ScheduleGate.workTime(colony, level, resident), "the night offers no work");
             });
-            clocked(helper, false, () -> {
+            clocked(colony, helper, false, () -> {
                 level.setDayTime(16800);
                 helper.assertTrue(ScheduleGate.now(colony, level, resident).isEmpty(),
                     "a world with no day clock keeps no schedule");
@@ -103,7 +102,7 @@ public final class ScheduleGateGameTests {
         Body body = PersonBody.RESIDENT.get().create(level);
         try {
             Resident resident = body.resident();
-            clocked(helper, true, () -> {
+            clocked(colony, helper, true, () -> {
                 // Every editable slot is set to leisure inside slot 0, the slot in hand.
                 level.setDayTime(0);
                 for (int slot = 0; slot < 7; slot++) {
@@ -147,7 +146,7 @@ public final class ScheduleGateGameTests {
             body.joinColony(colony.id());
             InventoryObservations.publish(data, level, Map.of(body.id(), body), 100);
             Map<UUID, Body> present = Map.of(body.id(), body);
-            clocked(helper, true, () -> {
+            clocked(colony, helper, true, () -> {
                 level.setDayTime(0);
                 survey.answer(level, data, present, (seen, supply) -> { }, ignored -> { });
                 Optional<Crew.Hand> work = hand(survey, body.id());
@@ -197,17 +196,20 @@ public final class ScheduleGateGameTests {
         return survey.hands().stream().filter(hand -> hand.id().equals(resident)).findFirst();
     }
 
-    private static void clocked(GameTestHelper helper, boolean cycles, Runnable body) {
+    /**
+     * Runs the body with this colony's day clock answered as asked, and the hour back where the world had it.
+     * The world's own rule is never moved: a batch runs side by side, and the answer here is one colony's alone.
+     */
+    private static void clocked(Colony colony, GameTestHelper helper, boolean cycles, Runnable body) {
         ServerLevel level = helper.getLevel();
-        GameRules.BooleanValue rule = level.getGameRules().getRule(GameRules.RULE_DAYLIGHT);
-        boolean was = rule.get();
         long day = level.getDayTime();
-        rule.set(cycles, level.getServer());
+        Boolean was = ScheduleGate.forcedCycles(colony);
+        ScheduleGate.forceCycles(colony, cycles);
         try {
             body.run();
         } finally {
             level.setDayTime(day);
-            rule.set(was, level.getServer());
+            ScheduleGate.forceCycles(colony, was);
         }
     }
 }

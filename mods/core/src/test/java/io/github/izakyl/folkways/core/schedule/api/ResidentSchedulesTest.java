@@ -85,9 +85,9 @@ public final class ResidentSchedulesTest {
     public void aRefusedEditLeavesTheBagAsItWas() {
         CompoundTag kept = new CompoundTag();
         ResidentSchedules.Outcome outcome = ResidentSchedules.rewritten(kept, IN_SLOT_THREE,
-            state -> state.setSlot(SchedulePlan.STANDARD_ID, 7, ScheduleKind.LEISURE));
+            state -> state.setSlot(SchedulePlan.STANDARD_ID, 0, ScheduleKind.SLEEP));
         assertTrue(outcome.refused());
-        assertEquals(ScheduleState.REFUSED_LOCKED, outcome.refusal());
+        assertEquals(ScheduleState.REFUSED_SLEEP_LIMIT, outcome.refusal());
         assertNull(outcome.bag());
     }
 

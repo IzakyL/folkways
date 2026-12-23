@@ -6,6 +6,7 @@ import com.lowdragmc.lowdraglib2.gui.ui.UIElement;
 import com.lowdragmc.lowdraglib2.gui.ui.elements.Label;
 import dev.vfyjxf.taffy.style.FlexWrap;
 import io.github.izakyl.folkways.core.resident.api.WorkingHours;
+import io.github.izakyl.folkways.core.schedule.api.ScheduleClock;
 import io.github.izakyl.folkways.core.front.api.ui.Inks;
 import io.github.izakyl.folkways.core.front.api.ui.Inlay;
 import io.github.izakyl.folkways.core.front.api.ui.Nook;
@@ -99,13 +100,14 @@ public final class LivingInlay implements Inlay {
                 Rows.value(Component.literal(Long.toString(Math.round(mood)))),
                 Rows.value(Component.translatable("folkways.mood.work_speed", String.format(Locale.ROOT, "%.2f", read.getDouble("speed"))))));
         int fatigue = read.getInt("fatigue");
+        int sleepSlots = read.contains("sleep_slots") ? read.getInt("sleep_slots") : ScheduleClock.MAX_SLEEP_SLOTS;
         UIElement tired = Rows.meter();
-        Rows.meterFill(tired, 100f * fatigue / Rest.SPENT, fatigue > Rest.SLEEPY ? BAD : NEUTRAL);
+        Rows.meterFill(tired, 100f * fatigue / ScheduleClock.MAX_SLEEP_SLOTS, fatigue > 0 ? BAD : NEUTRAL);
         Tokens.name(tired, "folkways.resident.fatigue");
         tired.layout(layout -> layout.width(METER_WIDTH).flexGrow(0).flexShrink(0));
-        tired.style(style -> style.tooltips(Component.translatable("folkways.mood.fatigue.tip")));
+        tired.style(style -> style.tooltips(Component.translatable("folkways.mood.fatigue.tip", sleepSlots)));
         page.addChildren(Rows.strip().addChildren(caption("folkways.mood.fatigue"), tired,
-            Rows.value(Component.literal(fatigue + "/" + Rest.SPENT))));
+            Rows.value(Component.literal(fatigue + "/" + ScheduleClock.MAX_SLEEP_SLOTS))));
 
         UIElement reasons = Rows.strip();
         reasons.layout(layout -> layout.flexWrap(FlexWrap.WRAP));

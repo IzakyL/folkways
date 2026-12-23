@@ -216,7 +216,7 @@ async function finish(pair: PromoPair, run: ReturnType<typeof take>, s: {
   run.note("zones", await server.run(MAKE_ZONES, { colony_id, zones: [
     { kind: "folkways_vanilla:farm", ...s.field, crop: "minecraft:wheat" },
   ] }));
-  run.note("vitals", await setVitals(server, colony_id, s.uuids.map(uuid => ({ uuid, food: 19, tired: 100 }))));
+  run.note("vitals", await setVitals(server, colony_id, s.uuids.map(uuid => ({ uuid, food: 19 }))));
 
   const conductor = s.crew.conductor;
   const post = { x: railOrigin.x + 5, y: railOrigin.y + 2, z: railOrigin.z + 10 };
@@ -369,7 +369,7 @@ async function tour(run: ReturnType<typeof take>, pair: PromoPair, s: Staged) {
 
   // 07 — hunger breaks into work: the urge preempts the farming and the resident goes to the larder to eat.
   // The same farmer, now hungry: hunger breaks into its work.
-  run.note("hungry-vitals", await setVitals(server, colony_id, [{ uuid: crew.farmer, food: 3, tired: 150 }]));
+  run.note("hungry-vitals", await setVitals(server, colony_id, [{ uuid: crew.farmer, food: 3 }]));
   evidence.hungryReady = await aim({ follow: crew.farmer, offset: { x: -3.4, y: 2.8, z: -3.0 }, lookAt: crew.farmer, omega: 2.5 }, `resident:${crew.farmer}`);
   evidence.hungry = await shot(run, pair, "07-hungry", "A hungry resident: the hunger urge preempts its work, the card shows "
     + "the urge, the recent events and the hunger watermarks as it walks to the larder and eats", 14, async () => {
@@ -424,9 +424,9 @@ async function tour(run: ReturnType<typeof take>, pair: PromoPair, s: Staged) {
   run.note("platform-marks", marks);
   evidence.rode = rode;
 
-  // 09 — worn out: a sleeper walks into the elevator, rides up to the loft and goes to bed.
+  // 09 — sleep block: two sleepers walk into the elevator, ride up to the loft and go to bed.
   run.note("tired-vitals", await setVitals(server, colony_id, [
-    { uuid: crew.sleeper, food: 19, tired: 1100 }, { uuid: crew.sleeper2, food: 19, tired: 1100 }]));
+    { uuid: crew.sleeper, food: 19 }, { uuid: crew.sleeper2, food: 19 }]));
   const lift = { min: { x: E.x - 2, z: E.z - 6 }, max: { x: E.x + 3, z: E.z - 1 } };
   const inCabin = (one: any) => one && one.x >= lift.min.x && one.x <= lift.max.x && one.z >= lift.min.z && one.z <= lift.max.z;
   evidence.boardingLift = await until("lift", 90_000, (c) => inCabin(c.sleeper) || inCabin(c.sleeper2));
@@ -435,8 +435,8 @@ async function tour(run: ReturnType<typeof take>, pair: PromoPair, s: Staged) {
   const liftEye = [{ x: E.x - 3.5, y: E.y + 7.5, z: E.z - 15.5 }, { x: E.x - 6.5, y: E.y + 9.5, z: E.z - 15 }];
   evidence.sleeperReady = await aim({ eye: [liftEye[0]], lookAt: crew[sleeper] }, `resident:${crew[sleeper]}`);
   const lifted: any[] = [];
-  evidence.elevator = await shot(run, pair, "09-elevator", "A worn-out resident rides the Create elevator up to the loft "
-    + "and goes to bed; its card shows the sleep urge, its home bed and the tiredness watermarks", 18, async () => {
+  evidence.elevator = await shot(run, pair, "09-elevator", "A resident whose schedule reached its sleep slots rides the Create elevator up to the loft "
+    + "and goes to bed; its card shows the sleep urge, its home bed and the sleep status", 18, async () => {
       await rigMove(client, { eye: liftEye, lookAt: crew[sleeper], seconds: 18, carry: true,
         scroll: { from: 0, to: 600, delay: 9, seconds: 5 } });
     }, async () => {

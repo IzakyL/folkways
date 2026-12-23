@@ -56,7 +56,7 @@ test("wine: trellised grapes become wine served at the bar", async ({}, testInfo
     // The two drinkers wait apart, out at the end of the bar and down by the vineyard path.
     await place(server, diners[0], at(13, -2));
     await place(server, diners[1], at(15.5, 2.5));
-    run.note("vitals", await setVitals(server, cast.colony_id, cast.residents.map(uuid => ({ uuid, food: 20, tired: 0 }))));
+    run.note("vitals", await setVitals(server, cast.colony_id, cast.residents.map(uuid => ({ uuid, food: 20 }))));
     run.note("diningSetup", await stageDining(server, cast.colony_id, [area], 200));
     // The winery faces north, so the camera stands on that side. One fixed view holds the vineyard, the winery and the
     // bar for the whole take.

@@ -81,6 +81,29 @@ public final class NamespaceUpgradeGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
+    public static void v10DropsTheOldRestFieldAndLeavesTheRestOfTheLivingBag(GameTestHelper helper) throws Exception {
+        helper.assertValueEqual(DataVersion.CURRENT, 10,
+            "schedule-derived fatigue raises the data version to ten");
+        var raw = TagParser.parseTag("""
+            {colonies:[{keeps:{"folkways_vanilla:living":{moods:[],hunger:[],rest:[{resident:"a",Tired:950.0f}]},
+              "folkways_vanilla:other":{rest:1}}},{keeps:{"folkways_vanilla:farming":{plans:{}}}}]}
+            """);
+        Upgrades.upgrade(Surface.COLONY_REGISTRY, raw, 9);
+        var colonies = raw.getList("colonies", 10);
+        var living = colonies.getCompound(0).getCompound("keeps").getCompound("folkways_vanilla:living");
+        helper.assertFalse(living.contains("rest"), "the old fatigue field is dropped");
+        helper.assertTrue(living.contains("moods") && living.contains("hunger"), "the rest of the living bag is kept");
+        helper.assertTrue(colonies.getCompound(0).getCompound("keeps").contains("folkways_vanilla:other"),
+            "other living bags are untouched");
+        helper.assertTrue(colonies.getCompound(1).getCompound("keeps").contains("folkways_vanilla:farming"),
+            "colonies without the living bag are untouched");
+        Upgrades.upgrade(Surface.COLONY_REGISTRY, raw, 9);
+        helper.assertFalse(colonies.getCompound(0).getCompound("keeps").getCompound("folkways_vanilla:living")
+            .contains("rest"), "running the step again changes nothing");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void v2PatrolLoadoutsUpgradeThroughNamespacesAndEquipment(GameTestHelper helper) throws Exception {
         CompoundTag raw = TagParser.parseTag("""
             {colonies:[{keeps:{"folkways:patrol_loadouts":{profiles:[],assignments:[]},

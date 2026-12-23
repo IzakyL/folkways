@@ -18,9 +18,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * A day as ten slots. Slots 0 to 6 are clicked or dragged to work or leisure; slots 7 to 9 are sleep, carry a lock
- * and cannot be touched. Every slot shows its letter and an icon as well as its colour, and says its hours and what
- * it is when pointed at; the slot in hand is framed.
+ * A day as ten slots. Every slot is clicked or dragged through work, leisure and sleep; the server keeps the sleep
+ * one unbroken run of at most three slots and refuses a shape that breaks that. Every slot shows its letter and an
+ * icon as well as its colour, and says its hours and what it is when pointed at; the slot in hand is framed.
  */
 public final class ScheduleBar extends UIElement {
 
@@ -96,28 +96,21 @@ public final class ScheduleBar extends UIElement {
 
     private UIElement cell(int slot) {
         ScheduleKind kind = kindAt(slot);
-        boolean locked = !ScheduleClock.editable(slot);
         Cell cell = new Cell(slot == current);
         cell.layout(layout -> layout.flexGrow(1).flexShrink(1).minWidth(0).heightPercent(100)
             .flexDirection(FlexDirection.COLUMN).alignItems(AlignItems.CENTER).gapAll(1));
         cell.style(style -> style.background(new ColorRectTexture(bed(kind))));
         cell.addChildren(icon(kind), letter(kind));
-        if (locked) {
-            cell.addChildren(new Lock());
-        }
-        cell.style(style -> style.tooltips(toolTip(slot, kind, locked, slot == current)));
+        cell.style(style -> style.tooltips(toolTip(slot, kind, slot == current)));
         Tokens.name(cell, token + ".slot." + slot);
         return cell;
     }
 
-    private Component[] toolTip(int slot, ScheduleKind kind, boolean locked, boolean now) {
+    private Component[] toolTip(int slot, ScheduleKind kind, boolean now) {
         Component tip = Component.translatable("folkways.schedule.slot.tip",
             ScheduleClock.range(slot), Component.translatable("folkways.schedule.kind." + kind.key()));
         if (now) {
             return new Component[]{tip, Component.translatable("folkways.schedule.slot.now")};
-        }
-        if (locked) {
-            return new Component[]{tip, Component.translatable("folkways.schedule.slot.locked")};
         }
         return new Component[]{tip};
     }
@@ -161,7 +154,11 @@ public final class ScheduleBar extends UIElement {
         if (slot < 0 || !ScheduleClock.editable(slot)) {
             return;
         }
-        ScheduleKind next = kindAt(slot) == ScheduleKind.WORK ? ScheduleKind.LEISURE : ScheduleKind.WORK;
+        ScheduleKind next = switch (kindAt(slot)) {
+            case WORK -> ScheduleKind.LEISURE;
+            case LEISURE -> ScheduleKind.SLEEP;
+            case SLEEP -> ScheduleKind.WORK;
+        };
         paint = new Paint(next, slot);
         set(slot, next);
         startDrag(paint, null);
@@ -227,22 +224,4 @@ public final class ScheduleBar extends UIElement {
         }
     }
 
-    /** The padlock a sleep slot wears: it cannot be set, moved or taken away. */
-    private static final class Lock extends UIElement {
-        private Lock() {
-            layout(layout -> layout.width(9).height(10).flexShrink(0));
-        }
-
-        @Override
-        public void drawBackgroundAdditional(GUIContext context) {
-            super.drawBackgroundAdditional(context);
-            int x = Math.round(getPositionX()), y = Math.round(getPositionY());
-            int width = Math.round(getSizeWidth()), height = Math.round(getSizeHeight());
-            var graphics = context.graphics;
-            graphics.fill(x + 2, y, x + width - 2, y + 1, Inks.TEXT);
-            graphics.fill(x + 2, y, x + 3, y + height / 2, Inks.TEXT);
-            graphics.fill(x + width - 3, y, x + width - 2, y + height / 2, Inks.TEXT);
-            graphics.fill(x, y + height / 2, x + width, y + height, Inks.TEXT);
-        }
-    }
 }

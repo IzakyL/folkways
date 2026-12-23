@@ -13,7 +13,7 @@ import net.minecraft.network.chat.MutableComponent;
 
 final class EffectLines {
     private static final List<Stat> SHOWN = List.of(Stats.WORK_SPEED, Stats.MOVE_SPEED, Stats.REST_RATE,
-        Stats.LEISURE_RATE, Stats.APPETITE, Stats.DISCOMFORT, Stats.SOCIAL_RECOVERY, Stats.PROFICIENCY);
+        Stats.FATIGUE, Stats.LEISURE_RATE, Stats.APPETITE, Stats.DISCOMFORT, Stats.SOCIAL_RECOVERY, Stats.PROFICIENCY);
 
     static List<Component> components(Effects effects, Mood mood) {
         List<Component> result = new ArrayList<>(statComponents(effects));

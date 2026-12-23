@@ -11,6 +11,7 @@ import io.github.izakyl.folkways.core.plan.internal.PlanningFixture;
 import io.github.izakyl.folkways.core.plan.internal.Shown;
 import io.github.izakyl.folkways.core.resident.api.Body;
 import io.github.izakyl.folkways.core.runtime.ColonyLabor;
+import io.github.izakyl.folkways.core.schedule.api.ScheduleGate;
 import io.github.izakyl.folkways.core.testing.TestWorker;
 import io.github.izakyl.folkways.core.work.api.Disposition;
 import io.github.izakyl.folkways.core.work.api.Ending;
@@ -40,7 +41,6 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.GameRules;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
@@ -57,7 +57,7 @@ public final class LivingPreemptionGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void abstractEffortSeparatesFoodFromTimeAndPersistsFractions(GameTestHelper helper) {
+    public static void settledEffortFeedsHungerAndLeavesNoFatigueField(GameTestHelper helper) {
         Colony colony = Colonies.mint(helper.getLevel().getServer());
         Body body = PersonBody.RESIDENT.get().create(helper.getLevel());
         var savedBody = body.mob().saveWithoutId(new net.minecraft.nbt.CompoundTag());
@@ -74,15 +74,8 @@ public final class LivingPreemptionGameTests {
             var saved = colony.kept(LivingContent.ID);
             helper.assertTrue(Math.abs(saved.getList("hunger", 10).getCompound(0).getFloat("Exhaustion")
                 - 0.19F) < 0.00001F, "food consumes standard work plus distance, independent of labor ticks");
-            var rest = saved.getList("rest", 10).getCompound(0);
-            helper.assertTrue(
-                Math.abs(rest.getFloat("Tired") - 0.9F) < 0.00001F,
-                "settled effort adds distance fatigue once; elapsed time belongs exclusively to"
-                + " the live awake clock");
-            Rest loaded = new Rest();
-            loaded.load(io.github.izakyl.folkways.core.base.persist.Reader.of(rest));
-            helper.assertTrue(Math.abs(loaded.save().getFloat("Tired") - rest.getFloat("Tired")) < 0.00001F,
-                "fractional fatigue survives a save/load");
+            helper.assertFalse(saved.contains("rest"),
+                "fatigue is read from the schedule in force and never written into the living bag");
         } finally {
             body.mob().discard();
             colony.raze();
@@ -102,28 +95,27 @@ public final class LivingPreemptionGameTests {
             InventoryObservations.publish(colony, level, Map.of(resident, body));
             // A world that keeps no day clock is left to the rules it had: patience still decides whether an
             // ordinary need may cut into work.
-            clocked(level, false, 6000, () -> {
+            clocked(colony, level, false, 6000, () -> {
                 for (boolean urgent : List.of(false, true)) {
                     keep(colony, resident, bed, urgent);
                     for (int stoic : List.of(0, 1)) {
                         LivingPresence living = new LivingPresence(colony);
                         List<Urge> offers = living.urges(worker(body, stoic), colony.view(level));
-                        for (var id : List.of(LivingPresence.EAT, LivingPresence.SLEEP)) {
-                            Urge urge = offers.stream().filter(offer -> offer.id().equals(id)).findFirst().orElseThrow();
-                            helper.assertTrue(urge.preempts() == (stoic == 0 || urgent),
-                                id + " preemption policy for stoic=" + stoic + ", urgent=" + urgent);
-                            helper.assertTrue(urge.weight() == (urgent ? Urge.NOW : Urge.SPARE),
-                                "stoic affects preemption permission, not the weight of " + id);
-                            if (stoic == 0) {
-                                assertTakeover(helper, colony, body, urge, id.equals(LivingPresence.SLEEP), urgent);
-                            }
+                        Urge urge = offers.stream().filter(offer -> offer.id().equals(LivingPresence.EAT))
+                            .findFirst().orElseThrow();
+                        helper.assertTrue(urge.preempts() == (stoic == 0 || urgent),
+                            "meal preemption policy for stoic=" + stoic + ", urgent=" + urgent);
+                        helper.assertTrue(urge.weight() == (urgent ? Urge.NOW : Urge.SPARE),
+                            "stoic affects preemption permission, not the weight of the meal");
+                        if (stoic == 0) {
+                            assertTakeover(helper, colony, body, urge, false);
                         }
                     }
                 }
             });
             // With a day clock the schedule decides: in a work slot an ordinary meal waits behind work as a
             // fallback, whatever the resident's patience, and only the survival valves still cut in.
-            clocked(level, true, 6000, () -> {
+            clocked(colony, level, true, 6000, () -> {
                 keep(colony, resident, bed, false);
                 for (int stoic : List.of(0, 1)) {
                     LivingPresence living = new LivingPresence(colony);
@@ -137,7 +129,7 @@ public final class LivingPreemptionGameTests {
                     helper.assertTrue(offers.stream().noneMatch(offer -> offer.id().equals(LivingPresence.SLEEP)),
                         "a work slot asks for no ordinary sleep");
                     if (stoic == 0) {
-                        assertTakeover(helper, colony, body, meal, false, false);
+                        assertTakeover(helper, colony, body, meal, false);
                     }
                 }
                 keep(colony, resident, bed, true);
@@ -148,14 +140,28 @@ public final class LivingPreemptionGameTests {
                         .findFirst().orElseThrow();
                     helper.assertTrue(meal.preempts(), "critical hunger still cuts in, stoic=" + stoic);
                     helper.assertValueEqual(meal.weight(), Urge.NOW, "critical hunger keeps its weight");
+                    helper.assertTrue(offers.stream().noneMatch(offer -> offer.id().equals(LivingPresence.SLEEP)),
+                        "a work slot asks for no sleep even when hunger is critical");
+                    if (stoic == 0) {
+                        assertTakeover(helper, colony, body, meal, false);
+                    }
+                }
+            });
+            // In a sleep slot the schedule asks for sleep itself; patience still decides whether it preempts, and
+            // the need is never urgent.
+            clocked(colony, level, true, 16800, () -> {
+                keep(colony, resident, bed, false);
+                for (int stoic : List.of(0, 1)) {
+                    LivingPresence living = new LivingPresence(colony);
+                    List<Urge> offers = living.urges(worker(body, stoic), colony.view(level));
                     Urge sleep = offers.stream().filter(offer -> offer.id().equals(LivingPresence.SLEEP))
                         .findFirst().orElseThrow();
-                    helper.assertTrue(sleep.preempts() && sleep.urgent(),
-                        "critical fatigue still ends the holding, stoic=" + stoic);
-                    helper.assertValueEqual(sleep.weight(), Urge.NOW, "critical fatigue keeps its weight");
+                    helper.assertFalse(sleep.urgent(), "sleep is never urgent, stoic=" + stoic);
+                    helper.assertTrue(sleep.preempts() == (stoic == 0), "patience still defers sleep, stoic=" + stoic);
+                    helper.assertValueEqual(sleep.weight(), Urge.SPARE, "sleep keeps its spare weight");
+                    helper.assertValueEqual(sleep.disposition(), Disposition.END, "sleep ends the holding");
                     if (stoic == 0) {
-                        assertTakeover(helper, colony, body, meal, false, true);
-                        assertTakeover(helper, colony, body, sleep, true, true);
+                        assertTakeover(helper, colony, body, sleep, true);
                     }
                 }
             });
@@ -171,59 +177,29 @@ public final class LivingPreemptionGameTests {
             Writer.of().longValue("next_attempt", -1L).uuids("pets", List.of()).tag())
             .children("hunger", List.of(resident), id -> Writer.of().uuid("resident", id)
                 .integer("FoodLevel", urgent ? 4 : 14).decimal("Saturation", 0).decimal("Exhaustion", 0).tag())
-            .children("rest", List.of(resident), id -> Writer.of().uuid("resident", id)
-                .decimal("Tired", urgent ? Rest.SPENT : Rest.SLEEPY).tag())
             .children("claims", List.of(resident), id -> Writer.of().uuid("resident", id)
                 .blob("bed", bed.save()).tag()).tag());
     }
 
-    // The clock is moved and restored inside one synchronous call, so no other fixture sees it.
-    private static void clocked(ServerLevel level, boolean cycles, long dayTime, Runnable body) {
-        GameRules.BooleanValue rule = level.getGameRules().getRule(GameRules.RULE_DAYLIGHT);
-        boolean was = rule.get();
+    /**
+     * Runs the body with this colony's day clock answered as asked and the hour moved, both put back before this
+     * returns. The world's own rule is never moved: a batch runs side by side, and the answer is one colony's alone.
+     */
+    private static void clocked(Colony colony, ServerLevel level, boolean cycles, long dayTime, Runnable body) {
         long day = level.getDayTime();
-        rule.set(cycles, level.getServer());
+        Boolean was = ScheduleGate.forcedCycles(colony);
+        ScheduleGate.forceCycles(colony, cycles);
         level.setDayTime(dayTime);
         try {
             body.run();
         } finally {
             level.setDayTime(day);
-            rule.set(was, level.getServer());
+            ScheduleGate.forceCycles(colony, was);
         }
-    }
-
-    @GameTest(template = "empty", templateNamespace = "folkways_core")
-    public static void onlyConsecutiveLoadedAwakeTicksAddTimeFatigue(GameTestHelper helper) {
-        AwakeTime clock = new AwakeTime();
-        Rest rest = new Rest();
-        helper.assertValueEqual(clock.observe(100, true), 0, "the first loaded observation has no"
-            + " elapsed interval");
-        for (long tick = 101; tick <= 130; tick++) {
-            rest.awake(clock.observe(tick, true));
-        }
-        helper.assertValueEqual(rest.tiredness(), 1, "thirty actual awake ticks charge one"
-            + " time-fatigue point");
-        helper.assertValueEqual(
-            clock.observe(130, true), 0, "duplicate observation in the same tick never double"
-            + " charges");
-        helper.assertValueEqual(clock.observe(131, false), 0, "sleeping does not count as awake"
-            + " time");
-        helper.assertValueEqual(
-            clock.observe(5000, true), 0, "an unloaded or offline gap is not retroactive awake"
-            + " time");
-        helper.assertValueEqual(
-            new AwakeTime().observe(5001, true), 0, "a reloaded clock starts without catch-up"
-            + " debt");
-        Rest day = new Rest();
-        day.awake(24000);
-        helper.assertValueEqual(
-            day.tiredness(), Rest.SLEEPY, "one loaded awake day reaches the existing sleepy"
-            + " threshold");
-        helper.succeed();
     }
 
     private static void assertTakeover(GameTestHelper helper, Colony colony, Body body, Urge urge,
-            boolean sleep, boolean urgent) {
+            boolean sleep) {
         ServerLevel level = helper.getLevel();
         ColonyData data = ColonyData.find(level.getServer(), colony.id()).orElseThrow();
         ColonyLabor labor = new ColonyLabor(data, level.dimension());
@@ -255,13 +231,12 @@ public final class LivingPreemptionGameTests {
             labor.tick(runner, level, body);
             helper.assertValueEqual(runner.holding().orElseThrow(), work.id(), "the first resident starts colony work");
 
-            boolean hard = sleep && urgent;
-            helper.assertTrue(urge.urgent() == hard, "only exhausted sleep requests an immediate release");
+            boolean hard = urge.urgent();
             Node doing = urge.take().get();
             helper.assertTrue(labor.execution().personal().ready(doing, level), "the real need is ready to start");
             runner.takeover(level, body, urge, doing);
             if (hard) {
-                helper.assertTrue(runner.softPreempt().isEmpty(), "exhaustion ends the holding immediately");
+                helper.assertTrue(runner.softPreempt().isEmpty(), "an urgent need ends the holding immediately");
             } else {
                 var soft = runner.softPreempt().orElseThrow();
                 helper.assertValueEqual(soft.reason(), PreemptReason.URGE, "the soft preempt records its cause");

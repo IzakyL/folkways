@@ -146,16 +146,73 @@ public final class ScheduleStateTest {
     }
 
     @Test
-    public void onlyWorkOrLeisureCanBeSetInTheFirstSevenSlots() {
+    public void sleepCanBePlacedAnywhereSoLongAsItStaysOneRunOfAtMostThree() {
         ScheduleState state = ScheduleState.fresh();
-        assertEquals(ScheduleState.REFUSED_LOCKED,
-            state.setSlot(SchedulePlan.STANDARD_ID, 7, ScheduleKind.LEISURE).refusal());
-        assertEquals(ScheduleState.REFUSED_LOCKED,
-            state.setSlot(SchedulePlan.STANDARD_ID, 9, ScheduleKind.WORK).refusal());
-        assertEquals(ScheduleState.REFUSED_LOCKED,
+        ScheduleState.Edit shortened = state.setSlot(SchedulePlan.STANDARD_ID, 7, ScheduleKind.LEISURE);
+        assertTrue(shortened.applied());
+        assertEquals("WWWWWWLLSS", shortened.state().plan(SchedulePlan.STANDARD_ID).orElseThrow().slots());
+        assertEquals(2, shortened.state().sleepSlots(FIRST));
+        assertEquals(1, shortened.state().sleepDeficit(FIRST));
+        ScheduleState.Edit loosened = state.setSlot(SchedulePlan.STANDARD_ID, 9, ScheduleKind.WORK);
+        assertTrue(loosened.applied());
+        assertEquals("WWWWWWLSSW", loosened.state().plan(SchedulePlan.STANDARD_ID).orElseThrow().slots());
+        assertEquals(ScheduleState.REFUSED_SLEEP_LIMIT,
             state.setSlot(SchedulePlan.STANDARD_ID, 0, ScheduleKind.SLEEP).refusal());
-        assertEquals(ScheduleState.REFUSED_LOCKED, state.override(FIRST, 8, ScheduleKind.WORK).refusal());
+        assertEquals(ScheduleState.REFUSED_SLEEP_CONTIGUOUS,
+            state.override(FIRST, 8, ScheduleKind.WORK).refusal());
+        assertEquals(ScheduleState.REFUSED_SLEEP_CONTIGUOUS,
+            shortened.state().setSlot(SchedulePlan.STANDARD_ID, 0, ScheduleKind.SLEEP).refusal());
+        assertEquals(ScheduleState.REFUSED_SLEEP_LIMIT,
+            state.setSlot(SchedulePlan.STANDARD_ID, 6, ScheduleKind.SLEEP).refusal());
+        assertEquals(ScheduleState.REFUSED_SLOT,
+            state.setSlot(SchedulePlan.STANDARD_ID, 10, ScheduleKind.WORK).refusal());
+        assertEquals(ScheduleState.REFUSED_SLOT, state.override(FIRST, -1, ScheduleKind.WORK).refusal());
         assertEquals(ScheduleState.REFUSED_UNKNOWN, state.setSlot("absent", 0, ScheduleKind.WORK).refusal());
+    }
+
+    @Test
+    public void aNightCanBeMovedToTheMorningByEditingOneSlotAtATime() {
+        ScheduleState state = ScheduleState.fresh();
+        state = state.setSlot(SchedulePlan.STANDARD_ID, 9, ScheduleKind.WORK).state();
+        state = state.setSlot(SchedulePlan.STANDARD_ID, 8, ScheduleKind.WORK).state();
+        state = state.setSlot(SchedulePlan.STANDARD_ID, 7, ScheduleKind.WORK).state();
+        assertEquals(0, state.sleepSlots(SECOND));
+        state = state.setSlot(SchedulePlan.STANDARD_ID, 0, ScheduleKind.SLEEP).state();
+        state = state.setSlot(SchedulePlan.STANDARD_ID, 1, ScheduleKind.SLEEP).state();
+        state = state.setSlot(SchedulePlan.STANDARD_ID, 2, ScheduleKind.SLEEP).state();
+        assertEquals("SSSWWWLWWW", state.slotsOf(SECOND));
+        assertEquals(3, state.sleepSlots(SECOND));
+        assertEquals(0, state.sleepDeficit(SECOND));
+        assertEquals(ScheduleState.REFUSED_SLEEP_LIMIT,
+            state.setSlot(SchedulePlan.STANDARD_ID, 3, ScheduleKind.SLEEP).refusal());
+    }
+
+    @Test
+    public void sleepShortOfThreeLeavesAFatigueDeficit() {
+        ScheduleState state = ScheduleState.fresh();
+        assertEquals(3, state.sleepSlots(FIRST));
+        assertEquals(0, state.sleepDeficit(FIRST));
+        state = state.setSlot(SchedulePlan.STANDARD_ID, 9, ScheduleKind.WORK).state();
+        assertEquals(2, state.sleepSlots(FIRST));
+        assertEquals(1, state.sleepDeficit(FIRST));
+        state = state.setSlot(SchedulePlan.STANDARD_ID, 8, ScheduleKind.WORK).state();
+        assertEquals(2, state.sleepDeficit(FIRST));
+        state = state.setSlot(SchedulePlan.STANDARD_ID, 7, ScheduleKind.WORK).state();
+        assertEquals(0, state.sleepSlots(FIRST));
+        assertEquals(3, state.sleepDeficit(FIRST));
+    }
+
+    @Test
+    public void sleepTicksLeftRunsToTheEndOfTheSleepRun() {
+        ScheduleState state = ScheduleState.fresh();
+        assertEquals(7200, state.sleepTicksLeft(FIRST, 7 * 2400L));
+        assertEquals(7100, state.sleepTicksLeft(FIRST, 7 * 2400L + 100));
+        assertEquals(1, state.sleepTicksLeft(FIRST, 10 * 2400L - 1));
+        assertEquals(0, state.sleepTicksLeft(FIRST, 6 * 2400L));
+        ScheduleState evening = state.setSlot(SchedulePlan.STANDARD_ID, 7, ScheduleKind.LEISURE).state();
+        assertEquals(0, evening.sleepTicksLeft(FIRST, 7 * 2400L));
+        assertEquals(4800, evening.sleepTicksLeft(FIRST, 8 * 2400L));
+        assertEquals(2390, evening.sleepTicksLeft(FIRST, 9 * 2400L + 10));
     }
 
     @Test
@@ -228,6 +285,31 @@ public final class ScheduleStateTest {
         assertEquals(SchedulePlan.STANDARD_ID, read.planIdOf(FIRST));
         assertFalse(read.overridden(SECOND));
         assertEquals(2, read.plans().size());
+    }
+
+    @Test
+    public void anOldSevenSlotOverrideReadsBackWithItsSleepBlockRestored() {
+        CompoundTag saved = new CompoundTag();
+        saved.put("overrides", new CompoundTag());
+        saved.getCompound("overrides").putString(FIRST.toString(), "LWWWWWW");
+        saved.getCompound("overrides").putString(SECOND.toString(), "SWWWWWW");
+        ScheduleState read = ScheduleState.parse(saved);
+        assertTrue(read.overridden(FIRST));
+        assertEquals("LWWWWWWSSS", read.slotsOf(FIRST));
+        assertEquals(3, read.sleepSlots(FIRST));
+        assertFalse(read.overridden(SECOND));
+    }
+
+    @Test
+    public void tenSlotOverridesAreReadBackButAMisshapenSleepIsDropped() {
+        CompoundTag saved = new CompoundTag();
+        saved.put("overrides", new CompoundTag());
+        saved.getCompound("overrides").putString(FIRST.toString(), "SSSWWLLWWW");
+        saved.getCompound("overrides").putString(SECOND.toString(), "SWWWWWWWWS");
+        ScheduleState read = ScheduleState.parse(saved);
+        assertTrue(read.overridden(FIRST));
+        assertEquals("SSSWWLLWWW", read.slotsOf(FIRST));
+        assertFalse(read.overridden(SECOND));
     }
 
     @Test

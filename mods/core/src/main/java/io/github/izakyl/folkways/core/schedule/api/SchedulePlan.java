@@ -4,8 +4,9 @@ import java.util.Objects;
 import net.minecraft.network.chat.Component;
 
 /**
- * One shared schedule: ten slots, the last three of them always sleep. Only the first seven slots can be set, and
- * only to work or leisure; a plan of no work at all is as valid as any other.
+ * One shared schedule: ten slots, each work, leisure or sleep. Sleep may be placed anywhere, so long as it forms a
+ * single unbroken run, without wrapping past the last slot, of at most three slots; a plan of no work at all is as
+ * valid as any other.
  */
 public final class SchedulePlan {
 
@@ -30,7 +31,7 @@ public final class SchedulePlan {
         this.slots = slots;
     }
 
-    /** A plan as it is meant to be held; anything that breaks the fixed shape is refused. */
+    /** A plan as it is meant to be held; anything that breaks the day's shape is refused. */
     public static SchedulePlan of(String id, String key, String name, String slots) {
         Objects.requireNonNull(id, "id");
         if (id.isBlank()) {
@@ -40,25 +41,22 @@ public final class SchedulePlan {
     }
 
     /**
-     * A plan read back from a save: a slot that is neither work nor leisure falls back to work, a row that is not
-     * ten slots long falls back to the standard day, and the sleep block is put back where it belongs, so a damaged
-     * bag can never move, drop or add sleep.
+     * A plan read back from a save: an unknown slot falls back to work, a row that is not ten slots long falls back
+     * to the standard day, and a sleep block that is split or too long falls back to the standard day, so a damaged
+     * bag can never invent a night.
      */
     public static SchedulePlan repaired(String id, String key, String name, String slots) {
         String source = slots != null && slots.length() == ScheduleClock.SLOTS ? slots : STANDARD_SLOTS;
-        char[] fixed = new char[ScheduleClock.SLOTS];
+        StringBuilder fixed = new StringBuilder(ScheduleClock.SLOTS);
         for (int slot = 0; slot < ScheduleClock.SLOTS; slot++) {
-            char letter = source.charAt(slot);
-            if (ScheduleClock.sleeping(slot)) {
-                fixed[slot] = ScheduleKind.SLEEP.letter();
-            } else {
-                fixed[slot] = ScheduleKind.ofLetter(letter)
-                    .filter(kind -> kind != ScheduleKind.SLEEP)
-                    .map(ScheduleKind::letter)
-                    .orElse(ScheduleKind.WORK.letter());
-            }
+            fixed.append(ScheduleKind.ofLetter(source.charAt(slot)).map(ScheduleKind::letter)
+                .orElse(ScheduleKind.WORK.letter()));
         }
-        return of(id == null || id.isBlank() ? STANDARD_ID : id, key, name, new String(fixed));
+        String mapped = fixed.toString();
+        if (!sleepRefusal(mapped).isEmpty()) {
+            mapped = STANDARD_SLOTS;
+        }
+        return of(id == null || id.isBlank() ? STANDARD_ID : id, key, name, mapped);
     }
 
     /** The translation key a built-in plan's id answers to; empty for any other id. */
@@ -116,23 +114,66 @@ public final class SchedulePlan {
         return counted;
     }
 
+    /** How many sleep slots a row of ten holds. */
+    public static int sleepCount(String slots) {
+        int counted = 0;
+        for (int slot = 0; slot < slots.length(); slot++) {
+            if (slots.charAt(slot) == ScheduleKind.SLEEP.letter()) {
+                counted++;
+            }
+        }
+        return counted;
+    }
+
+    /**
+     * Why a row of ten cannot hold the sleep it names: empty when its sleep is one unbroken run of at most three
+     * slots, otherwise the refusal key a player reads.
+     */
+    public static String sleepRefusal(String slots) {
+        if (sleepCount(slots) > ScheduleClock.MAX_SLEEP_SLOTS) {
+            return ScheduleState.REFUSED_SLEEP_LIMIT;
+        }
+        boolean ended = false;
+        boolean sleeping = false;
+        for (int slot = 0; slot < slots.length(); slot++) {
+            if (slots.charAt(slot) == ScheduleKind.SLEEP.letter()) {
+                if (ended) {
+                    return ScheduleState.REFUSED_SLEEP_CONTIGUOUS;
+                }
+                sleeping = true;
+            } else if (sleeping) {
+                ended = true;
+            }
+        }
+        return "";
+    }
+
     /** The plan's name as a player reads it. */
     public Component title() {
         return name.isEmpty() ? Component.translatable(key.isEmpty() ? STANDARD_KEY : key)
             : Component.literal(name);
     }
 
-    /** The same plan with one editable slot set; sleep slots and sleep itself are refused. */
+    /** The same plan with one slot set; any slot may be set, to any kind that keeps the sleep shape whole. */
     public SchedulePlan withSlot(int slot, ScheduleKind kind) {
         if (!ScheduleClock.editable(slot)) {
-            throw new IllegalArgumentException("Slot " + slot + " is not one a player may set");
+            throw new IllegalArgumentException("Slot " + slot + " is not one of the day's ten slots");
         }
-        if (kind == null || kind == ScheduleKind.SLEEP) {
-            throw new IllegalArgumentException("An editable slot holds work or leisure, not " + kind);
+        if (kind == null) {
+            throw new IllegalArgumentException("A slot needs a kind");
         }
+        String changed = replace(slots, slot, kind);
+        String refusal = sleepRefusal(changed);
+        if (!refusal.isEmpty()) {
+            throw new IllegalArgumentException(refusal);
+        }
+        return new SchedulePlan(id, key, name, changed);
+    }
+
+    public static String replace(String slots, int slot, ScheduleKind kind) {
         StringBuilder next = new StringBuilder(slots);
         next.setCharAt(slot, kind.letter());
-        return new SchedulePlan(id, key, name, next.toString());
+        return next.toString();
     }
 
     public SchedulePlan withName(String renamed) {
@@ -154,12 +195,13 @@ public final class SchedulePlan {
         }
         for (int slot = 0; slot < ScheduleClock.SLOTS; slot++) {
             char letter = slots.charAt(slot);
-            ScheduleKind kind = ScheduleKind.ofLetter(letter)
-                .orElseThrow(() -> new IllegalArgumentException("Unknown slot letter " + letter));
-            if (ScheduleClock.sleeping(slot) != (kind == ScheduleKind.SLEEP)) {
-                throw new IllegalArgumentException("Slot " + slot + " must be "
-                    + (ScheduleClock.sleeping(slot) ? "sleep" : "work or leisure"));
+            if (ScheduleKind.ofLetter(letter).isEmpty()) {
+                throw new IllegalArgumentException("Unknown slot letter " + letter);
             }
+        }
+        String refusal = sleepRefusal(slots);
+        if (!refusal.isEmpty()) {
+            throw new IllegalArgumentException(refusal);
         }
         return slots;
     }

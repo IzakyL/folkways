@@ -41,12 +41,13 @@ public final class ScheduleClockTest {
     }
 
     @Test
-    public void theLastThreeSlotsAreSleepAndCannotBeEdited() {
+    public void everySlotCanBeEditedAndASleepHasItsLimit() {
         for (int slot = 0; slot < ScheduleClock.SLOTS; slot++) {
-            assertEquals(slot >= 7, ScheduleClock.sleeping(slot));
-            assertEquals(slot < 7, ScheduleClock.editable(slot));
+            assertTrue(ScheduleClock.editable(slot));
         }
-        assertEquals(7, ScheduleClock.FIRST_SLEEP_SLOT);
+        assertFalse(ScheduleClock.editable(-1));
+        assertFalse(ScheduleClock.editable(10));
+        assertEquals(3, ScheduleClock.MAX_SLEEP_SLOTS);
     }
 
     @Test
@@ -61,7 +62,7 @@ public final class ScheduleClockTest {
         assertEquals(1, ScheduleClock.next(0));
         assertEquals(0, ScheduleClock.next(9));
         assertTrue(ScheduleClock.next(6) == 7);
-        assertFalse(ScheduleClock.editable(ScheduleClock.next(6)));
+        assertTrue(ScheduleClock.editable(ScheduleClock.next(6)));
     }
 
     @Test

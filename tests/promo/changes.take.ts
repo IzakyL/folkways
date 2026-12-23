@@ -1138,7 +1138,7 @@ async function stagePacking(run: VisualRun, server: any, client: any, player: st
   const packer = residents[5];
   const collector = residents[4];
   const builder = residents[1];
-  await runColonyTask(server, FEED_CREW, { colony_id, crew: residents.map(one => ({ uuid: one.uuid, food: 20, tired: 0 })) });
+  await runColonyTask(server, FEED_CREW, { colony_id, crew: residents.map(one => ({ uuid: one.uuid, food: 20 })) });
   // Packs still full from the groundwork would send the crew home to unload before anyone packs.
   run.note("packs_emptied", await runColonyTask(server, EMPTY_PACKS, { crew: residents.map(one => one.uuid) }));
   await licenseCrewFast(server, [
@@ -1530,19 +1530,13 @@ Colony colony = ColonyGround.of(server, UUID.fromString(args.string("colony_id")
 Object presence = colony.service(LivingContent.ID, Object.class).orElseThrow();
 @SuppressWarnings("unchecked")
 Map<UUID,Object> bellies = (Map<UUID,Object>) open(presence.getClass().getDeclaredField("bellies")).get(presence);
-@SuppressWarnings("unchecked")
-Map<UUID,Object> wear = (Map<UUID,Object>) open(presence.getClass().getDeclaredField("wear")).get(presence);
 Class<?> hungerType = Class.forName("io.github.izakyl.folkways.vanilla.person.living.Hunger");
-Class<?> restType = Class.forName("io.github.izakyl.folkways.vanilla.person.living.Rest");
 Constructor<?> newHunger = open(hungerType.getDeclaredConstructor());
-Constructor<?> newRest = open(restType.getDeclaredConstructor());
 for (var raw : args.list("crew")) {
   var one = (Map<?,?>) raw; var id = UUID.fromString(String.valueOf(one.get("uuid")));
   Object belly = bellies.computeIfAbsent(id, key -> make(newHunger));
   open(hungerType.getDeclaredField("foodLevel")).setInt(belly, ((Number) one.get("food")).intValue());
   open(hungerType.getDeclaredField("saturationLevel")).setFloat(belly, 5.0F);
-  Object rest = wear.computeIfAbsent(id, key -> make(newRest));
-  open(restType.getDeclaredField("tired")).setDouble(rest, ((Number) one.get("tired")).doubleValue());
 }
 return Sync.stamp(Map.of("ok", true));
 `,

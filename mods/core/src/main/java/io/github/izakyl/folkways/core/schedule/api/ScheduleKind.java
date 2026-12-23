@@ -2,7 +2,7 @@ package io.github.izakyl.folkways.core.schedule.api;
 
 import java.util.Optional;
 
-/** What a resident does in one slot of the day. Sleep is fixed to the day's last three slots. */
+/** What a resident does in one slot of the day. Sleep may sit in any slot, in one run of at most three. */
 public enum ScheduleKind {
     WORK("work", 'W'),
     LEISURE("leisure", 'L'),

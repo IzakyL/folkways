@@ -56,7 +56,7 @@ test("cookery: cooks make dishes and set them on the table", async ({}, testInfo
     const cast = await castColony(scene, [...Object.values(stations), pantry, utensils, bench], 7, i => i < 4 ? ["crafting", "hauling"] : [], at(-8, 15));
     run.note("cast", cast);
     const cooks = cast.residents.slice(0, 4), diners = cast.residents.slice(4);
-    await setVitals(server, cast.colony_id, cast.residents.map(uuid => ({ uuid, food: 20, tired: 0 })));
+    await setVitals(server, cast.colony_id, cast.residents.map(uuid => ({ uuid, food: 20 })));
     for (const [i, uuid] of diners.entries()) await place(server, uuid, at(9, 2 + i));
     run.note("roles", await preferCrafting(server, cooks, [["minecraft:cooked_beef", 24]]));
     for (const [i, uuid] of cooks.entries()) await place(server, uuid, at(-6 + i * 3, -2));
@@ -80,7 +80,7 @@ test("cookery: cooks make dishes and set them on the table", async ({}, testInfo
       while (firstServed && invitedCount < diners.length && Date.now() - firstServed >= ARRIVALS[invitedCount].after * 1000) {
         const uuid = diners[invitedCount];
         // Large dishes may waste a bounded amount; diners need not starve before accepting them.
-        await setVitals(server, cast.colony_id, [{ uuid, food: 6, tired: 0 }]);
+        await setVitals(server, cast.colony_id, [{ uuid, food: 6 }]);
         await place(server, uuid, ARRIVALS[invitedCount].from);
         invitedCount++;
       }

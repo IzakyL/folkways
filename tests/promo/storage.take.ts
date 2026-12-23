@@ -556,7 +556,7 @@ async function movementBackpack(run: Run, pair: PromoPair, s: Stage) {
 
 // The crew fed and rested, so hunger or sleep does not break into what a shot is about.
 async function rested(pair: PromoPair, s: Stage) {
-  return softly(() => setVitals(pair.server, s.colony_id, s.uuids.map(uuid => ({ uuid, food: 19, tired: 0 }))));
+  return softly(() => setVitals(pair.server, s.colony_id, s.uuids.map(uuid => ({ uuid, food: 19 }))));
 }
 
 async function screenCentre(client: MinecraftClient) {

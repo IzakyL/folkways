@@ -20,10 +20,10 @@ const RESIDENT_COUNT = 3;
 const RATION = 8;
 const MIN_SLEEPERS = 2;
 
-// Each starts the watch just past both marks: he eats at food 14 and looks for his bed at 800 tired.
+// The watch starts hungry, with the standard schedule's sleep slots open, so every resident eats from its own pack
+// and then goes to its own bed.
 const FOOD_AT_START = 12;
 const EXHAUSTION_AT_START = 0;
-const TIRED_AT_START = 900;
 const OBSERVE_TICKS = 36_000;
 const BURST_TICKS = 1_200;
 
@@ -58,8 +58,7 @@ for (const stage of twins()) test(stage.title("a resident eats out of his own pa
     });
     const beds = founding.bedFeet;
 
-    await tryCommand(server, "gamerule doDaylightCycle false");
-    await tryCommand(server, "time set day");
+    await tryCommand(server, "time set 19000");
     await tryCommand(server, `execute positioned ${commandPos(stage.world(origin))} run kill @e[type=${ITEM_TYPE},distance=..24]`);
     await tryCommand(server, `setblock ${commandPos(stage.at(founding.foodChest))} minecraft:chest{Items:[]}`);
     // Bread hauled out of a pack into the member food chest is not bread eaten.
@@ -73,9 +72,9 @@ for (const stage of twins()) test(stage.title("a resident eats out of his own pa
     );
 
     evidence.worn = await wearResidents(server, founding.evidence.colonyId, {
-      food: FOOD_AT_START, exhaustion: EXHAUSTION_AT_START, tired: TIRED_AT_START,
+      food: FOOD_AT_START, exhaustion: EXHAUSTION_AT_START,
     });
-    expect(evidence.worn.set, "every resident starts the watch hungry and sleepy").toBe(RESIDENT_COUNT);
+    expect(evidence.worn.set, "every resident starts the watch hungry at the nightly sleep slots").toBe(RESIDENT_COUNT);
 
     const packsBefore = await countInResidentPacks(server);
     evidence.packs_before = packsBefore;
