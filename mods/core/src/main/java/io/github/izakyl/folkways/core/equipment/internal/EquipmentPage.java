@@ -34,6 +34,7 @@ import io.github.izakyl.folkways.core.item.api.ItemSpec;
 import com.lowdragmc.lowdraglib2.gui.texture.ColorRectTexture;
 import io.github.izakyl.folkways.core.equipment.api.EquipmentKits;
 import io.github.izakyl.folkways.core.resident.api.WorkingHours;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -77,8 +78,8 @@ public final class EquipmentPage implements Draw {
     private static final float ENTRY_HEIGHT = 170;
     private final EquipmentDesk desk;
     private CompoundTag shown = new CompoundTag();
+    private final ArrayDeque<CompoundTag> pending = new ArrayDeque<>();
     private String sent = "";
-    private int sequence;
     private boolean client;
     private UUID focused;
     private ResourceLocation accessoryGroup;
@@ -147,7 +148,7 @@ public final class EquipmentPage implements Draw {
             }
             if (player instanceof ServerPlayer server) {
                 try {
-                    desk.apply(server, TagParser.parseTag(raw.substring(raw.indexOf('\n') + 1)));
+                    desk.apply(server, TagParser.parseTag(raw));
                 } catch (Exception rejected) {
                     desk.apply(server, new CompoundTag());
                 }
@@ -924,7 +925,40 @@ public final class EquipmentPage implements Draw {
     }
 
     private void send(CompoundTag request) {
-        sent = ++sequence + "\n" + request;
+        pending.addLast(request.copy());
+        if (pending.size() == 1) {
+            sendNext();
+        }
+    }
+
+    private void sendNext() {
+        CompoundTag next = pending.getFirst();
+        next.putUUID("requestId", UUID.randomUUID());
+        sent = next.toString();
+    }
+
+    private void acknowledge(CompoundTag reply) {
+        if (pending.isEmpty() || !reply.hasUUID("received")
+            || !reply.getUUID("received").equals(pending.getFirst().getUUID("requestId"))) {
+            return;
+        }
+        CompoundTag done = pending.removeFirst();
+        // Fast edits to the two orders may share a starting revision. Only advance them
+        // through this page's own accepted edit, never through another keeper's changes.
+        long saved = reply.getLong("orderRevision");
+        if (saved >= 0) {
+            for (CompoundTag next : pending) {
+                String action = next.getString("action");
+                if ((action.equals("shift") || action.equals("engage"))
+                    && next.getUUID("profile").equals(done.getUUID("profile"))
+                    && next.getLong("revision") == done.getLong("revision")) {
+                    next.putLong("revision", saved);
+                }
+            }
+        }
+        if (!pending.isEmpty()) {
+            sendNext();
+        }
     }
 
     private boolean stackedProfiles;
@@ -948,6 +982,7 @@ public final class EquipmentPage implements Draw {
         if (!(value instanceof CompoundTag tag)) {
             return;
         }
+        acknowledge(tag);
         CompoundTag previous = shown;
         shown = tag;
         var registries = player.registryAccess();

@@ -96,10 +96,10 @@ test("equipment profile panes and immediate assignment work in Chinese and Engli
     await clickElement(client, { id: KEY + "rename" });
     await expect.poll(async () => element(await panelElements(client), KEY + "profile.0").text).toBe(PROFILE);
     expect(element(await panelElements(client), KEY + "shift.inherit").classes).toContain("folkways_chosen");
+    // A keeper can choose both orders before the first edit has made a round trip.
     await clickElement(client, { id: KEY + "reaction.flee" });
-    await expect.poll(async () => (await server.run(READ)).engage).toBe(false);
     await clickElement(client, { id: KEY + "shift.fixed" });
-    await expect.poll(async () => (await server.run(READ)).shift).toEqual([23500, 12500]);
+    await expect.poll(async () => server.run(READ)).toMatchObject({ engage: false, shift: [23500, 12500] });
     await waitForElement(client, { id: KEY + "shift.start" });
     const timeline = await panelElements(client);
     const bar = element(timeline, KEY + "shift.bar");

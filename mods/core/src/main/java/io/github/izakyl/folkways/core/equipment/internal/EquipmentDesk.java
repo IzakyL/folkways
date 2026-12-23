@@ -81,6 +81,8 @@ final class EquipmentDesk {
     private Map<UUID, Component> faults = Map.of();
     private Set<UUID> beyond = Set.of();
     private long weaponChoicesAt = Long.MIN_VALUE;
+    private UUID received;
+    private long orderRevision = -1;
 
     EquipmentDesk(UUID context) {
         this.context = context;
@@ -99,6 +101,10 @@ final class EquipmentDesk {
     }
 
     boolean apply(ServerPlayer player, CompoundTag request) {
+        if (request.hasUUID("requestId")) {
+            received = request.getUUID("requestId");
+            orderRevision = -1;
+        }
         if (!player.getServer().isSameThread() || colony(player).isEmpty()) {
             message = text("rejected");
             return false;
@@ -114,6 +120,9 @@ final class EquipmentDesk {
                 case "page" -> residentOffset = Math.clamp(request.getInt("offset"), 0, 100000);
                 case "assign_resident" -> assign(colony, profiles, request);
                 default -> change(player, profiles, current(profiles, request), request);
+            }
+            if (request.hasUUID("requestId") && (action.equals("shift") || action.equals("engage"))) {
+                orderRevision = profiles.revision(request.getUUID("profile"));
             }
             if (message == null) {
                 message = text("saved");
@@ -266,6 +275,10 @@ final class EquipmentDesk {
 
     Tag reading(Player player) {
         CompoundTag tag = new CompoundTag();
+        if (received != null) {
+            tag.putUUID("received", received);
+            tag.putLong("orderRevision", orderRevision);
+        }
         HolderLookup.Provider registries = player.registryAccess();
         tag.put("message", Pages.text(registries, message));
         if (!(player instanceof ServerPlayer server) || colony(player).isEmpty()) {

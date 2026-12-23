@@ -147,8 +147,20 @@ public final class EquipmentPageGameTests {
             CompoundTag reaction = request("engage", profiles, first);
             helper.assertFalse(page.apply(player, reaction), "a missing response cannot switch to flight");
             reaction.putBoolean("engage", false);
+            reaction.putUUID("requestId", UUID.randomUUID());
             helper.assertTrue(page.apply(player, reaction), "the scouts flee");
+            long accepted = profiles.revision(first.id());
+            // Another keeper can edit the same profile before this page sends its reply.
+            profiles.replace(profiles.get(first.id()).orElseThrow().renamed("Night scouts"));
+            var reply = (CompoundTag) page.reading(player);
+            helper.assertValueEqual(reply.getUUID("received"), reaction.getUUID("requestId"), "the reply identifies the edit");
+            helper.assertValueEqual(reply.getLong("orderRevision"), accepted, "only the page's own revision is acknowledged");
+            shift.putUUID("requestId", UUID.randomUUID());
+            shift.putLong("revision", accepted);
             helper.assertFalse(page.apply(player, shift), "a stale shift change is rejected");
+            reply = (CompoundTag) page.reading(player);
+            helper.assertValueEqual(reply.getUUID("received"), shift.getUUID("requestId"), "the rejected edit is acknowledged");
+            helper.assertValueEqual(reply.getLong("orderRevision"), -1L, "a refusal cannot advance queued edits");
             shift = request("shift", profiles, first);
             helper.assertFalse(page.apply(player, shift), "missing hours are rejected");
             for (int end : List.of(12500, 13000, 13501, 12000, 24000, -500)) {
