@@ -18,7 +18,7 @@ server and every client.
 | Create: Liberate 26.2.607-fix1 | Vanilla | Optional equipment and effect pods |
 | [Create: Warnautics](https://modrinth.com/mod/create-warnautics) 1.1 (NeoForge 21.1.234+) | Vanilla | Its aerial bombs as Bomb Rack payloads |
 | [Lootr](https://modrinth.com/mod/lootr) 1.21.1-1.11.38.127 | Core | Lootr containers stay out of colony storage because their contents belong to individual players; **Loot area** collects the ordering player's personal loot |
-| [When Dungeons Arise](https://modrinth.com/mod/when-dungeons-arise) 1.21.1-2.1.68 | — | **Loot area** works on spawners and Lootr containers in bandit villages without Hostile Camps. |
+| [When Dungeons Arise](https://modrinth.com/mod/when-dungeons-arise) 1.21.1-2.1.68 | — | **Loot area** works on spawners and Lootr containers in bandit villages. |
 | [Create: Radars](https://modrinth.com/mod/create-radars) 5.1.3, [CBC: Firepower Components](https://modrinth.com/mod/cbc-firepower-components) 0.4.4 | — | Tested alongside the Gun Director; no Folkways code involved |
 | [Sable](https://modrinth.com/mod/sable) | Core | Residents live and work aboard sub-levels such as Create Aeronautics ships |
 | [Let it Walk!](https://www.curseforge.com/minecraft/mc-mods/let-it-walk) [0.1.5,0.2) | Core | Walkers as facilities that residents drive to a picked spot |

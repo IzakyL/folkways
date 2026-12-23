@@ -2,7 +2,6 @@ package io.github.izakyl.folkways.vanilla.droppod;
 
 import io.github.izakyl.folkways.core.base.persist.Reader;
 import io.github.izakyl.folkways.core.colony.api.Colonies;
-import io.github.izakyl.folkways.core.combat.api.CampSites;
 import io.github.izakyl.folkways.core.combat.api.ColonyDamage;
 import io.github.izakyl.folkways.core.command.api.CrewSelection;
 import io.github.izakyl.folkways.core.inventory.api.InventoryFeedback;
@@ -435,7 +434,6 @@ public final class DropPodEntity extends Entity {
         setDeltaMovement(Vec3.ZERO);
         Entity rider = getFirstPassenger();
         if (kind() == PodBlock.Kind.CREW) {
-            if (rider != null) CampSites.landed(server, blockPosition());
             var owner = colony == null ? java.util.Optional.<io.github.izakyl.folkways.core.colony.api.Colony>empty()
                 : Colonies.of(server.getServer(), colony);
             for (LivingEntity other : server.getEntitiesOfClass(LivingEntity.class, getBoundingBox().inflate(4),

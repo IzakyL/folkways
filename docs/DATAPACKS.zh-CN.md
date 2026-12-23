@@ -153,7 +153,6 @@ Vanilla 提供 `founding`、`hamlet`、`village` 和 `town`。
 |---|---|
 | `data/<配方命名空间>/crafting_perks/<配方路径>.json` | 居民工匠拥有对应专长时，为某个配方返还材料或产出副产品，例如 `{"refund": true, "byproduct": "minecraft:wheat_seeds", "count": 1}`。没有对应文件的配方不会获得这些效果。 |
 | `folkways_vanilla:gameplay/fishing_discoveries`（战利品表） | 钓鱼时的宝藏发现。稀有鱼专长抽取的是 `minecraft:gameplay/fishing`，修改该表同样生效。 |
-| `data/<ns>/folkways/camp/<id>.json` | 敌对营地模块定义：各阶段从带权重的建筑 `pattern` ID 池中抽取模块。`biomes` 指定生物群系 ID 或标签，`mobs` 和 `loot` 设置刷怪笼和战利品箱内容，`shallowWater` 允许浅水选址。 |
 | `folkways_core:colony_book`（配方） | 聚落之书的配方。 |
 
 ## 标签
@@ -247,7 +246,6 @@ Folkways 还会读取 `c:foods`、`c:tools` 和 `c:tools/melee_weapon`。
 
 - `folkways_core-server.toml`
 - `folkways_vanilla-server.toml`
-- `folkways_hostile_camps-server.toml`
 - `folkways_core-create-server.toml`
 - `folkways_vanilla-create-server.toml`
 - `folkways_core-tacz-server.toml`

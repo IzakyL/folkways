@@ -16,7 +16,7 @@ Folkways 可以与不少模组配合使用。本页介绍各联动为聚落带�
 | Create: Liberate 26.2.607-fix1 | Vanilla | 战备弹体 |
 | [Create: Warnautics](https://modrinth.com/mod/create-warnautics) 1.1（NeoForge 21.1.234+） | Vanilla | 其航空炸弹可作为炸弹挂架的载荷 |
 | [Lootr](https://modrinth.com/mod/lootr) 1.21.1-1.11.38.127 | Core | Lootr 容器中的物品分别属于每位玩家，因此不计入聚落储物设施；**搜刮区域**收取下令玩家的个人战利品 |
-| [When Dungeons Arise](https://modrinth.com/mod/when-dungeons-arise) 1.21.1-2.1.68 | — | 强盗村中的刷怪笼和 Lootr 容器可用**搜刮区域**处理，无需安装 Hostile Camps。 |
+| [When Dungeons Arise](https://modrinth.com/mod/when-dungeons-arise) 1.21.1-2.1.68 | — | 强盗村中的刷怪笼和 Lootr 容器可用**搜刮区域**处理。 |
 | [Create: Radars](https://modrinth.com/mod/create-radars) 5.1.3、[CBC: Firepower Components](https://modrinth.com/mod/cbc-firepower-components) 0.4.4 | — | 已测试可与火炮指挥仪同装；不涉及 Folkways 代码 |
 | [Sable](https://modrinth.com/mod/sable) | Core | 居民在 Create Aeronautics 飞船等子世界结构上生活和工作 |
 | [Let it Walk!](https://www.curseforge.com/minecraft/mc-mods/let-it-walk) [0.1.5,0.2) | Core | 步行机成为设施，居民把它开到指定地点 |

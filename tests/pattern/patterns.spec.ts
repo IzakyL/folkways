@@ -128,25 +128,6 @@ function mineViews(value: any): View[] {
   return views;
 }
 
-const CAMPS = "mods/hostile_camps/src/main/resources/data/folkways_hostile_camps/folkways";
-const CAMP_STYLES = ["bandit_camp", "snow_trapper", "desert_nomad", "swamp_stilts",
-  "raider_dock", "undead_ruin", "mountain_mine"];
-
-function campGalleryArgs(): Record<string, string> {
-  const args: Record<string, string> = { kit: readFileSync(`${CAMPS}/pattern/camp/kit.star`, "utf8") };
-  for (const [row, style] of CAMP_STYLES.entries()) {
-    const definition = json(`${CAMPS}/camp/${style}.json`);
-    const ids: string[] = definition.stages.flatMap((stage: any) =>
-      stage.draws.map((draw: any) => draw.pool[0].pattern));
-    for (const [column, id] of ids.entries()) {
-      const index = row * 4 + column;
-      args[`id${index}`] = id;
-      args[`source${index}`] = readFileSync(`${CAMPS}/pattern/${id.split(":")[1]}.star`, "utf8");
-    }
-  }
-  return args;
-}
-
 const GALLERIES: Gallery[] = [
   ...["district_road", "district_wall", "district_gate"].map((pattern): Gallery => ({
     pattern,
@@ -200,25 +181,6 @@ const GALLERIES: Gallery[] = [
       view("side", v(-13, center.y + 1, 15), center, `${subject}: closer elevation`, 60),
     ],
   })),
-  {
-    pattern: "camp/styles",
-    task: galleryTask("camp/styles", "tests/pattern/galleries/camp-styles/CampGallery.java"),
-    args: campGalleryArgs,
-    stand: "0 30 0",
-    forceload: "-48 -80 48 80",
-    views: (value) => [
-      view("overview", v(-1, value.surface + 83, 0), v(-1, value.surface, 0.1),
-        "All seven camp styles, from shelters through yards and towers to keeps", 80),
-      ...CAMP_STYLES.map((style, row) => {
-        const z = -54 + row * 18 + 3;
-        return {
-          ...view(style, v(-1, value.surface + 32, z + 23), v(-1, value.surface + 3, z),
-            `${style}: early shelter, mid-stage enclosure and lookout, late keep`, 75),
-          orthographic: true, orthographicHalfHeight: 17,
-        };
-      }),
-    ],
-  },
   {
     pattern: "arcade",
     task: galleryTask("arcade", "tests/pattern/galleries/arcade/ArcadeGallery.java"),

@@ -39,9 +39,8 @@ versions. Back up your world before trying a nightly build.
 
 ## Mods
 
-This repository builds six mods, one per directory under `mods/`. Each ships as
-`folkways-<directory>-*.jar`, with underscores replaced by hyphens as in `folkways-hostile-camps-*.jar`.
-Every extension requires Core; Airline also requires Vanilla.
+This repository builds five mods, one per directory under `mods/`. Each ships as
+`folkways-<directory>-*.jar`. Every extension requires Core; Airline also requires Vanilla.
 
 | Mod                | Directory        | Also requires                                   | What it does                                                                                                                                                   |
 | ------------------ | ---------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -50,11 +49,7 @@ Every extension requires Core; Airline also requires Vanilla.
 | Folkways Airline   | `mods/airline`   | Core, Vanilla, Create 6.0.10–6.0.x, Sable 2.0.6 | Airport patterns, surveys, towers, runways, helipads, taxiways and stands, including moving airports on Sable structures                                      |
 | Folkways Assistant | `mods/assistant` | Core; install on both client and server         | An AI agent powered by a large language model (LLM) that checks colony status, answers questions and proposes changes                                          |
 | Folkways Talk      | `mods/talk`      | Core; install on both client and server         | Resident conversations grounded in colony life                                                                                                                 |
-| Folkways: Hostile Camps | `mods/hostile_camps` | Core | Hostile camps near active colonies, with biome-specific patterns, three growth stages, spawners and loot |
 | [Lootr and When Dungeons Arise](docs/INTEGRATIONS.md#lootr) | External mods | Core | Use **Loot area** in a bandit village to collect the ordering player’s personal loot and mine spawners |
-
-Damage, nearby blasts and crew landings put a camp on alert and bring in reinforcements. Destroying the last
-spawner clears the camp and stops reinforcements. The ruins, blast craters and remaining loot stay in the world.
 
 In Core's overhead view, giving a new order to a whole squad keeps its ID. Ordering a subset of the squad or
 a mix of units forms a new squad from the selected members. Clearing the selection or closing the card
@@ -92,7 +87,7 @@ are listed separately from nightly builds.
 | [NeoForge](https://neoforged.net/)       | 21.1.233 or newer                   |
 | [LDLib2](https://modrinth.com/mod/ldlib) | 2.2.37 or newer; install separately |
 
-Install **Core and Vanilla**, then add Airline, Assistant, Talk or Hostile Camps if you want them.
+Install **Core and Vanilla**, then add Airline, Assistant or Talk if you want them.
 **All Folkways jars must come from the same build.** Ponder, Flywheel and the Starlark interpreter are bundled in
 Core.
 
