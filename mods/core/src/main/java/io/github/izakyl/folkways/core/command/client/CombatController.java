@@ -1254,8 +1254,8 @@ final class CombatController implements OverheadTools.Handler, UnitWindow.Host {
             | GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SUPER)) == 0) {
             for (KeyMapping mapping : CombatKeys.ALL) {
                 if (mapping.matches(keyCode, scanCode) && mapping.isConflictContextAndModifierActive()) {
-                    // A facility slot is only a key while a facility's menu or a hull's card is open: otherwise, in edge-scroll mode, W
-                    // and the rest stay plain keys.
+                    // A facility slot is only a key while a facility's menu or a hull's card is open: otherwise, in
+                    // edge-scroll mode, W and the rest stay plain keys.
                     if (CombatKeys.facilitySlot(mapping) >= 0 && facilities().isEmpty() && vehicles.isEmpty()) {
                         continue;
                     }
