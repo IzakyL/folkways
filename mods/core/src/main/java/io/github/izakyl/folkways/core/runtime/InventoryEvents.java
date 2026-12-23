@@ -7,6 +7,7 @@ import io.github.izakyl.folkways.core.inventory.api.InventoryChanged;
 import io.github.izakyl.folkways.core.inventory.api.InventoryFeedback;
 import io.github.izakyl.folkways.core.inventory.api.Stash;
 import io.github.izakyl.folkways.core.resident.api.Bodies;
+import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import net.minecraft.server.level.ServerLevel;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -54,8 +55,12 @@ public final class InventoryEvents {
     private static void chunk(ChunkEvent event, boolean loaded) {
         if (event.getLevel() instanceof ServerLevel level) {
             var pos = event.getChunk().getPos();
+            boolean structure = loaded && WorldSpaces.containing(level, pos.getWorldPosition()).isPresent();
             for (var colony : ColonyRegistry.get(level.getServer()).colonies()) {
                 colony.inventory().chunk(level, pos.x, pos.z, loaded);
+                if (structure) {
+                    colony.structureLoaded(level, pos);
+                }
             }
         }
     }

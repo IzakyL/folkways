@@ -37,6 +37,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 // Everything a colony holds, by shape and by whom it is held for. A held block carries the colony on its block
@@ -437,6 +438,16 @@ public final class Claims implements ColonyChangeSource {
     void on(MinecraftServer server) {
         this.server = server;
         held.values().forEach(this::watch);
+    }
+
+    // A ship may load after its colony, and its cells have no address to watch until it does.
+    void structureLoaded(ServerLevel level, ChunkPos chunk) {
+        for (Claim claim : held.values()) {
+            claim.what().singleCell().filter(cell -> cell.realm() instanceof Realm.Frame)
+                .flatMap(cell -> WorldSpaces.resolve(server, cell))
+                .filter(where -> where.level() == level && new ChunkPos(where.cell()).equals(chunk))
+                .ifPresent(where -> watch(claim));
+        }
     }
 
     private void watch(Claim claim) {
