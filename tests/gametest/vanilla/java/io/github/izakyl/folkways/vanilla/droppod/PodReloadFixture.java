@@ -1,15 +1,10 @@
-package io.github.izakyl.folkways.vanilla.shiproom;
+package io.github.izakyl.folkways.vanilla.droppod;
 
 import io.github.izakyl.folkways.core.facility.api.Controls;
 import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.testing.Cleanup;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
-import io.github.izakyl.folkways.vanilla.droppod.DropPodContent;
-import io.github.izakyl.folkways.vanilla.droppod.DropPodLauncher;
-import io.github.izakyl.folkways.vanilla.droppod.LauncherBlockEntity;
-import io.github.izakyl.folkways.vanilla.droppod.PodBlock;
-import io.github.izakyl.folkways.vanilla.droppod.PodBlockEntity;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import java.util.List;
 import net.minecraft.core.BlockPos;

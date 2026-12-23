@@ -156,8 +156,7 @@ from the blocks and their links; nothing about the ship is recorded apart from t
   colony planner, which sends a resident to the station.
 - **Facility controls**. A station linked aboard a ship, or a pattern label matching a signal adapter’s path (or
   `facility`), gets a card through `RoutineCards.signals`. Pulses become buttons and three-axis vectors take ground picks.
-  Card presses and automatic triggers both require a resident to write the station signal. The operator
-  holds the control lease while the gun aims or loads and while the winch moves its basket.
+  Card presses and automatic triggers both require a resident to write the station signal.
   `Reading.worldPoint` marks an XYZ reading in the overlay of a facility whose menu is open.
 - **Autopilot** publishes each typewriter with linked terminals aboard such a ship as a runtime facility in
   **Control**. The hull is selectable

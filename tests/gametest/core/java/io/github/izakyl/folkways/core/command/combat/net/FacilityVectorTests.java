@@ -52,7 +52,7 @@ public final class FacilityVectorTests {
     @SubscribeEvent
     public static void register(RegisterGameTestsEvent event) {
         event.register(FacilityVectorTests.class);
-        Controls.register(ResourceLocation.parse("folkways_vanilla:gun_deck"), Controls.SPECIFIC,
+        Controls.register(ResourceLocation.parse("folkways_core:test_vector"), Controls.SPECIFIC,
             (level, at) -> TARGETS.containsKey(at) ? List.of(new Aim(at)) : List.of());
     }
 
@@ -81,8 +81,8 @@ public final class FacilityVectorTests {
             TARGETS.remove(anchor);
             colony.raze();
         });
-        Buildings.completed(colony, new Building(UUID.randomUUID(), "test", new CompoundTag(), "Deck", anchor,
-            Direction.NORTH, List.of(cell), new Marks(Map.of("label:gun_deck", List.of(cell))), level.getGameTime()));
+        Buildings.completed(colony, new Building(UUID.randomUUID(), "test", new CompoundTag(), "Test vector", anchor,
+            Direction.NORTH, List.of(cell), new Marks(Map.of("label:test_vector", List.of(cell))), level.getGameTime()));
 
         BlockPos point = helper.absolutePos(new BlockPos(4, 1, 3));
         helper.startSequence().thenWaitUntil(() -> helper.assertTrue(!FacilityOrders.units(player, colony).isEmpty(),

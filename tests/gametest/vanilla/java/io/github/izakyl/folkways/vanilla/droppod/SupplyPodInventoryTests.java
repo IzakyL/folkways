@@ -27,6 +27,11 @@ public final class SupplyPodInventoryTests {
         event.register(SupplyPodInventoryTests.class);
     }
 
+    @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 160)
+    public static void tubesReloadIndependently(GameTestHelper helper) {
+        PodReloadFixture.run(helper);
+    }
+
     @GameTest(template = "empty", templateNamespace = "folkways_core")
     public static void landedStoreDisappearsWithThePod(GameTestHelper helper) {
         var level = helper.getLevel();

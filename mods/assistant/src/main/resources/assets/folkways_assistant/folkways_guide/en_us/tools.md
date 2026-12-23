@@ -192,6 +192,12 @@ Express the player's intended behavior in Starlark. Choose standard modules and 
 already implement a useful part of that behavior. The gate below uses the optional `write_all` routine and
 reading comparisons for simple lever operation.
 
+Use the actual controls aboard ships too. Check the dispenser facing and redstone connections. If a stone button
+operates a downward dispenser, name that control `release` and have a resident press it once with
+`{"use": "folkways_core:write_all", "with": {"release": {"pulse": True}}}`.
+For a rope pulley, identify which lever controls the clutch and which reverses the gearshift.
+Only show readings the mechanism provides.
+
 The `parts` dict in `controls()` and `mechanism()` summarizes the part IDs in that result. Before writing
 a routine for an unfamiliar part, read its full entry with `help('parts/<part id>')` using the discovered ID.
 
@@ -274,7 +280,7 @@ same names when you tell the player how to use the card.
 
 The facility's `name` heads its card and stands by its mark. Name what the player works with it, in the player's
 language: the thing itself when there is one, such as Cannon or North Gate, or the thing and the job when it has several,
-such as Airship Movement. Do not name the console, seat or part that works it (Gun Director, Winch Drum), give it a
+such as Airship Movement. Do not name the console, seat or part that works it, give it a
 code name, or write a sentence. Leave `/` out of it. Tell apart two of a kind by place or number: East Cannon, Cannon 2.
 
 Add `{"target": routine, "pick": "entity|pos"}` for a manual routine that takes `target`.

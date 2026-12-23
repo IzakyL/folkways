@@ -106,6 +106,11 @@ public final class CbcGameTests {
         }
     }
 
+    @GameTest(template = "empty", templateNamespace = FolkwaysCoreMod.CORE_ID, timeoutTicks = 300)
+    public static void magazineFeedsReadyRack(GameTestHelper helper) {
+        MagazineHoist.deliverRound(helper);
+    }
+
     @GameTest(template = "empty_large", templateNamespace = FolkwaysCoreMod.CORE_ID)
     public static void mountAimLoadAndFire(GameTestHelper helper) {
         var level = helper.getLevel();

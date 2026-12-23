@@ -10,6 +10,7 @@ import io.github.izakyl.folkways.vanilla.chiselsandbits.CandBPatterns;
 import io.github.izakyl.folkways.vanilla.combat.FacilityEngagements;
 import io.github.izakyl.folkways.vanilla.cookery.CookeryPlugin;
 import io.github.izakyl.folkways.vanilla.create.VanillaCreateConfig;
+import io.github.izakyl.folkways.vanilla.create.VaultReadings;
 import io.github.izakyl.folkways.vanilla.create.build.CreateBuildPlugin;
 import io.github.izakyl.folkways.vanilla.create.dispatch.DispatchPlugin;
 import io.github.izakyl.folkways.vanilla.create.elevator.ElevatorPlugin;
@@ -49,6 +50,7 @@ public final class FolkwaysVanillaMod {
         }
         if (OptionalIntegrations.CREATE.enabled()) {
             VanillaCreateConfig.register(container);
+            VaultReadings.install();
             CreateBuildPlugin.install(modBus);
             RailPlugin.install(modBus);
             ElevatorPlugin.install(modBus);

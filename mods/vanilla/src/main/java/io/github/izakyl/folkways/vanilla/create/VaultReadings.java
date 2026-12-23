@@ -1,4 +1,4 @@
-package io.github.izakyl.folkways.vanilla.shiproom;
+package io.github.izakyl.folkways.vanilla.create;
 
 import com.simibubi.create.content.logistics.vault.ItemVaultBlockEntity;
 import io.github.izakyl.folkways.core.facility.api.Controls;
@@ -7,7 +7,6 @@ import io.github.izakyl.folkways.core.facility.api.control.Signal;
 import io.github.izakyl.folkways.core.facility.api.control.SignalType;
 import io.github.izakyl.folkways.core.facility.api.control.Value;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
-import io.github.izakyl.folkways.core.world.api.WorldSpaces;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -15,23 +14,24 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.capabilities.Capabilities;
 
-record RoomReadings(WorldPos anchor, String part, Map<String, Reading> readings) implements Signal {
-    private static final int BASE_REACH = 96;
-    private static final int MAX_REACH = 192;
-
-    static void install() {
+public record VaultReadings(WorldPos anchor) implements Signal {
+    public static void install() {
         var cargo = ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "cargo_hold");
         Controls.register(cargo, Controls.SPECIFIC, (level, pos) -> controller(level, pos.block(level))
-            ? List.of(new RoomReadings(pos, "hold", Map.of(
-                    "items", world -> total(world, pos, false),
-                    "capacity", world -> total(world, pos, true)))) : List.of());
-        Controls.register(ResourceLocation.fromNamespaceAndPath("folkways_vanilla", "lookout"),
-            Controls.SPECIFIC, (level, pos) -> level.getBlockState(pos.block(level)).is(ShipRoomContent.SPOTTING_SCOPE.get())
-                ? List.of(new RoomReadings(pos, "lookout", Map.of(
-                    "reach", world -> WorldSpaces.world(world, pos).map(point -> reach(world, point))))) : List.of());
+            ? List.of(new VaultReadings(pos)) : List.of());
+    }
+
+    @Override
+    public String part() {
+        return "hold";
+    }
+
+    @Override
+    public Map<String, Reading> readings() {
+        return Map.of("items", world -> total(world, anchor, false),
+            "capacity", world -> total(world, anchor, true));
     }
 
     private static boolean controller(ServerLevel level, BlockPos cell) {
@@ -46,17 +46,6 @@ record RoomReadings(WorldPos anchor, String part, Map<String, Reading> readings)
             count += capacity ? items.getSlotLimit(slot) : items.getStackInSlot(slot).getCount();
         }
         return Optional.of(Value.of(count));
-    }
-
-    // Walk world cells, ignoring the ship's own plot and stopping once extra height adds no range.
-    private static Value reach(ServerLevel level, Vec3 point) {
-        BlockPos cell = BlockPos.containing(point);
-        for (int height = 0; height < MAX_REACH - BASE_REACH; height++) {
-            cell = cell.below();
-            var shape = level.getBlockState(cell).getCollisionShape(level, cell);
-            if (!shape.isEmpty()) return Value.of(BASE_REACH + height);
-        }
-        return Value.of(MAX_REACH);
     }
 
     @Override

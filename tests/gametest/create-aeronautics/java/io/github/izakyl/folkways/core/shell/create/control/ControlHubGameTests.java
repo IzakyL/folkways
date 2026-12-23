@@ -25,7 +25,6 @@ import io.github.izakyl.folkways.vanilla.fixture.facility.FacilityGateFixture;
 import io.github.izakyl.folkways.vanilla.person.PersonBody;
 import io.github.izakyl.folkways.vanilla.person.ResidentEntity;
 import io.github.izakyl.folkways.vanilla.fixture.facility.ScriptedFacilityFixture;
-import io.github.izakyl.folkways.vanilla.shiproom.ShipRoomContent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -39,21 +38,19 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ButtonBlock;
 import net.minecraft.world.level.block.RedstoneWallTorchBlock;
 import net.minecraft.world.level.block.RedStoneWireBlock;
+import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.RedstoneSide;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -151,22 +148,22 @@ public final class ControlHubGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = 400)
-    public static void pilotReleasesPayloadWhileHoldingTerminal(GameTestHelper helper) {
+    public static void pilotPressesButtonWhileHoldingTerminal(GameTestHelper helper) {
         var site = new Site(helper);
         var level = site.fixture.level;
         var labor = site.startLabor();
         var service = DefinedFacilities.of(site.fixture.colony).orElseThrow();
-        var rack = site.channel.east(3).above(5);
-        level.setBlockAndUpdate(rack, ShipRoomContent.BOMB_RACK.get().defaultBlockState());
-        var inventory = level.getCapability(Capabilities.ItemHandler.BLOCK, rack, null);
-        inventory.insertItem(0, new ItemStack(Items.TNT), false);
+        var button = site.channel.east(3).above(5);
+        level.setBlockAndUpdate(button.below(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(button, Blocks.STONE_BUTTON.defaultBlockState()
+            .setValue(ButtonBlock.FACE, AttachFace.FLOOR));
         helper.onEachTick(labor::tick);
         helper.startSequence().thenWaitUntil(site::assertReceiverReady).thenExecute(() -> {
-            var hub = site.connect(rack);
-            helper.assertTrue(hub.stations().equals(List.of(rack)), "placed hub remembers the rack");
-            var card = RoutineCards.signals(level, WorldPos.of(level, rack), UUID.randomUUID(), NAME).orElseThrow();
+            var hub = site.connect(button);
+            helper.assertTrue(hub.stations().equals(List.of(button)), "placed hub remembers the button");
+            var card = RoutineCards.signals(level, WorldPos.of(level, button), UUID.randomUUID(), NAME).orElseThrow();
             var problems = service.apply(service.preview(NAME, Optional.of(card.data())));
-            helper.assertTrue(problems.isEmpty(), "install the rack card: " + problems);
+            helper.assertTrue(problems.isEmpty(), "install the button card: " + problems);
             Cleanup.on(helper, service.posts().request(HubPosts.key(level, hub)));
         }).thenWaitUntil(() -> helper.assertTrue(site.staffed(), "resident takes the helm")).thenExecute(() -> {
             var hub = (Typewriter) level.getBlockEntity(site.hub);
@@ -174,18 +171,17 @@ public final class ControlHubGameTests {
             var lease = Lease.take(site.signal(), pilot).orElseThrow();
             Cleanup.on(helper, lease::close);
             var id = service.facilities().stream().filter(f -> f.name().equals(NAME)).findFirst().orElseThrow().id();
-            var rackCard = Operations.find(site.fixture.colony, id).orElseThrow();
-            var refusal = CardOrders.apply(FakePlayerFactory.getMinecraft(level), rackCard,
-                new CardOrders.Press.Run(0, "release"));
-            helper.assertTrue(refusal.isEmpty(), "pilot accepts release order: " + refusal);
+            var buttonCard = Operations.find(site.fixture.colony, id).orElseThrow();
+            var refusal = CardOrders.apply(FakePlayerFactory.getMinecraft(level), buttonCard,
+                new CardOrders.Press.Run(0, "button"));
+            helper.assertTrue(refusal.isEmpty(), "pilot accepts button order: " + refusal);
         }).thenWaitUntil(() -> {
-            var payloads = level.getEntitiesOfClass(PrimedTnt.class, new AABB(rack).inflate(2));
-            helper.assertTrue(payloads.size() == 1, "waiting for the payload: " + service.recent(NAME));
-            payloads.getFirst().discard();
+            helper.assertTrue(level.getBlockState(button).getValue(BlockStateProperties.POWERED),
+                "waiting for the button press: " + service.recent(NAME));
         }).thenWaitUntil(() -> helper.assertTrue(service.recent(NAME).filter(result ->
-            result.ending().equals("done")).isPresent(), "release completes under the terminal lease"))
+            result.ending().equals("done")).isPresent(), "button press completes under the terminal lease"))
             .thenExecute(() -> helper.assertTrue(site.staffed() && Lease.held(site.signal()).isPresent(),
-                "the pilot keeps the seat and terminal lease while releasing the payload")).thenSucceed();
+                "the pilot keeps the seat and terminal lease while pressing the button")).thenSucceed();
     }
 
     @GameTest(template = "empty", timeoutTicks = 450)

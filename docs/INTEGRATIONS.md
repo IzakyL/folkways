@@ -16,10 +16,8 @@ server and every client.
 | [Create: FireFighting Additions](https://modrinth.com/mod/create-firefighting-additions) 0.2.3-beta+ | Core / Vanilla | Extinguishers and hydrant hoses for damage control |
 | [Create Big Cannons](https://modrinth.com/mod/create-big-cannons) 5.11.7 | Core | Facility controls and readings for cannon mounts, autocannons and drop mortars |
 | Create: Liberate 26.2.607-fix1 | Vanilla | Optional equipment and effect pods |
-| [Create: Warnautics](https://modrinth.com/mod/create-warnautics) 1.1 (NeoForge 21.1.234+) | Vanilla | Its aerial bombs as Bomb Rack payloads |
 | [Lootr](https://modrinth.com/mod/lootr) 1.21.1-1.11.38.127 | Core | Lootr containers stay out of colony storage because their contents belong to individual players; **Loot area** collects the ordering player's personal loot |
 | [When Dungeons Arise](https://modrinth.com/mod/when-dungeons-arise) 1.21.1-2.1.68 | — | **Loot area** works on spawners and Lootr containers in bandit villages. |
-| [Create: Radars](https://modrinth.com/mod/create-radars) 5.1.3, [CBC: Firepower Components](https://modrinth.com/mod/cbc-firepower-components) 0.4.4 | — | Tested alongside the Gun Director; no Folkways code involved |
 | [Sable](https://modrinth.com/mod/sable) | Core | Residents live and work aboard sub-levels such as Create Aeronautics ships |
 | [Let it Walk!](https://www.curseforge.com/minecraft/mc-mods/let-it-walk) [0.1.5,0.2) | Core | Walkers as facilities that residents drive to a picked spot |
 | Sable 2.0.6 / Create [6.0.10,6.1) | Folkways Airline (required) | Airport patterns, surveys, towers and moving landing facilities |
@@ -136,22 +134,15 @@ Vanilla optionally supports Create: Liberate 26.2.607-fix1 for the **Emplacement
 Each launch tube has its own `fire` control. An empty tube reloads itself within two seconds from a pod
 item in any container within four blocks aboard, such as a barrel beside it.
 
-### Airship combat stations
+### Shipboard machinery
 
-With Create, station blocks equip a ship you build for raids. Link a station to an Anonymous Typewriter aboard a ship
-your colony uses (see [Sable](#sable)), and it gets a facility card. Use the card to order a resident to
-operate the station. Automatic triggers need an operator too. The gunner takes the seat beside the Gun Director and
-stays through aiming and loading. Other operators work beside the station. The winch operator stays until the basket
-stops.
-
-| Station | How to set it up | Controls and readings |
-|---|---|---|
-| **Gun Director** (Create Big Cannons) | Beside a cannon on a mount turned by hand cranks, with a seat for the gunner and a container of ammunition by the breech | `aim` takes a world point, `fire` loads shell and charge from the container if needed and fires; `loaded`, `ammo`, `aim` (where a shot would land now), `reach`, `busy` |
-| **Bomb Rack** | Over an opening or iron trapdoors. It holds TNT, or with Create: Warnautics its bombs; release opens the doors and drops the next one | `release`; `loaded`, `bombs`, `impact` (predicted landing point) |
-| **Winch Drum** | Beside the clutch and gearshift that drive a rope pulley; the basket stops at the ground below the ship and carries the crew standing in it back up; needs rotation | `lower`, `raise`; `state`, `basket`, `riders`, `length` |
-| **Spotting Scope** | High up. It needs no operator or link; a facility reads it for its triggers | `reach`: 96 m plus the scope's height above the ground, at most 192 m |
-
-Create: Warnautics is GPL-licensed and stays a separate install; Folkways finds its bombs by id only.
+Build the mechanism and ask the AI agent to define a facility around its controls. A resident needs a way to
+reach the controls, even for an automatic trigger. For example, put a stone button on top of a downward-facing
+dispenser loaded with TNT and leave the space below clear. A resident presses the button to drop one primed TNT.
+For a powered Create rope pulley, wire levers to the clutch and gearshift so residents can stop and reverse it.
+The mechanism determines where the basket stops. For guns, see [Create Big Cannons](#create-big-cannons).
+You can also link the button to the Anonymous Typewriter so the pilot can press it while flying.
+Residents on high ground can spot enemies farther away and report them to colony fire control.
 
 ### Sable
 
@@ -168,8 +159,12 @@ the ground or the water to fly there at the current altitude and hover. The card
 to brake. **End flight** releases the flight controls, so secure the ship first.
 
 A resident operates the Anonymous Typewriter from its seat. The order calls a resident to the post, or you can
-call the crew in advance. Leaving the seat cuts the signals. Link the redstone link receivers of powered propellers and
-individual lift balloons to the typewriter. The ship needs spare lift, balanced thrust in both directions along both horizontal axes and the
+call the crew in advance. Leaving the seat cuts the signals.
+
+You can build your own hull. Link a separate receiver to the typewriter for each drive. Place one directly on
+each hot air burner (one burner per balloon) and one on the clutch of each powered, running propeller.
+The helm appears before the pilot checks the drives. The pilot tests up to 64 drives for 10% spare lift,
+balanced thrust in both directions along both horizontal axes and the
 ability to turn both ways. Lift decreases with altitude. While still moored, order **Hover** and let the balloons
 fill before casting off. The pilot does not release moorings or avoid obstacles. When the mass changes,
 the pilot checks whether the same drives can still balance the ship. Automatic control ends if this check

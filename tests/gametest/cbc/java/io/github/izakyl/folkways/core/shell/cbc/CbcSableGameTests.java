@@ -4,7 +4,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.authlib.GameProfile;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
-import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
 import dev.ryanhcode.sable.api.physics.constraint.FixedConstraintConfiguration;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.BoundingBox3i;
@@ -23,7 +22,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ClientInformation;
@@ -162,37 +160,5 @@ public final class CbcSableGameTests {
                     ChunkPos.getZ(chunk), false));
             });
         }
-    }
-
-    @GameTest(template = "empty", templateNamespace = FolkwaysCoreMod.CORE_ID, timeoutTicks = 600)
-    public static void aimMarksWhereTheShellLandsFromAShip(GameTestHelper helper) {
-        var level = helper.getLevel();
-        var mountPos = new BlockPos(40, 110, 140);
-        // The ship is turned a quarter, so its cannon, east in its own cells, looks north in the world.
-        GunDeckGameTests.range(helper, mountPos.below(5), Direction.NORTH);
-        var deck = new ArrayList<BlockPos>();
-        for (BlockPos pos : BlockPos.betweenClosed(mountPos.offset(-3, -1, -2), mountPos.offset(3, -1, 4))) {
-            level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
-            deck.add(pos.immutable());
-        }
-        var ship = SubLevelAssemblyHelper.assembleBlocks(level, mountPos.below(), deck, BoundingBox3i.from(deck));
-        var center = ship.getPlot().getCenterBlock();
-        var localAnchor = new Vector3d(center.getX() + .5, center.getY() + .5, center.getZ() + .5);
-        var storedMount = BlockPos.containing(ship.logicalPose().transformPositionInverse(Vec3.atCenterOf(mountPos)));
-        var physics = SubLevelPhysicsSystem.require(level);
-        physics.updatePose(ship);
-        RigidBodyHandle.of(ship).teleport(new Vector3d(ship.logicalPose().position()),
-            new Quaterniond(ship.logicalPose().orientation()).rotateY(Math.PI / 2));
-        physics.updatePose(ship);
-        physics.getPipeline().resetVelocity(ship);
-        var fixed = physics.getPipeline().addConstraint(ship, null, new FixedConstraintConfiguration(localAnchor,
-            ship.logicalPose().transformPosition(new Vector3d(localAnchor)),
-            new Quaterniond(ship.logicalPose().orientation()).conjugate()));
-        Cleanup.on(helper, () -> {
-            fixed.remove();
-            SubLevelContainer.getContainer(level).removeSubLevel(ship, SubLevelRemovalReason.REMOVED);
-        });
-        var mount = CbcGameTests.crankDrivenBronzeMount(level, storedMount);
-        GunDeckGameTests.markedShots(helper, mount, Vec3.atBottomCenterOf(mountPos.below(4).north(28).east(5)));
     }
 }

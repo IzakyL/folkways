@@ -14,10 +14,8 @@ Folkways 可以与不少模组配合使用。本页介绍各联动为聚落带�
 | [机械动力：消防附加](https://modrinth.com/mod/create-firefighting-additions) 0.2.3-beta+ | Core / Vanilla | 损害管制使用灭火器和消防栓水带 |
 | [Create Big Cannons](https://modrinth.com/mod/create-big-cannons) 5.11.7 | Core | 炮架、自动炮和投弹迫击炮的设施控件和读数 |
 | Create: Liberate 26.2.607-fix1 | Vanilla | 战备弹体 |
-| [Create: Warnautics](https://modrinth.com/mod/create-warnautics) 1.1（NeoForge 21.1.234+） | Vanilla | 其航空炸弹可作为炸弹挂架的载荷 |
 | [Lootr](https://modrinth.com/mod/lootr) 1.21.1-1.11.38.127 | Core | Lootr 容器中的物品分别属于每位玩家，因此不计入聚落储物设施；**搜刮区域**收取下令玩家的个人战利品 |
 | [When Dungeons Arise](https://modrinth.com/mod/when-dungeons-arise) 1.21.1-2.1.68 | — | 强盗村中的刷怪笼和 Lootr 容器可用**搜刮区域**处理。 |
-| [Create: Radars](https://modrinth.com/mod/create-radars) 5.1.3、[CBC: Firepower Components](https://modrinth.com/mod/cbc-firepower-components) 0.4.4 | — | 已测试可与火炮指挥仪同装；不涉及 Folkways 代码 |
 | [Sable](https://modrinth.com/mod/sable) | Core | 居民在 Create Aeronautics 飞船等子世界结构上生活和工作 |
 | [Let it Walk!](https://www.curseforge.com/minecraft/mc-mods/let-it-walk) [0.1.5,0.2) | Core | 步行机成为设施，居民把它开到指定地点 |
 | Sable 2.0.6 / Create [6.0.10,6.1) | Folkways Airline（必需） | 机场图纸、勘测、塔台和移动着陆设施 |
@@ -113,20 +111,13 @@ AE2、Refined Storage 与 Tom’s Simple Storage 支持到下一个大版本之�
 Vanilla 可选支持 Create: Liberate 26.2.607-fix1，提供**布防舱**。
 每根发射管都有独立的 `fire` 控件。发射管空置时，只要船上四格内的任一容器中有空投舱（如旁边的木桶），就会在两秒内自动装填。
 
-### 飞艇作战工位
+### 船上机械
 
-安装机械动力后，可在自己造的船上放置用于突袭的工位方块。将工位连接到聚落所用船只（见 [Sable](#sable)）上的不记名打字机，
-它就有了设施卡片。在卡片上下令，居民会前往工位操作。自动触发的操作也需要居民执行。
-炮手会坐到火炮指挥仪旁的座位上，瞄准或装填期间一直在岗。其他工位由居民在方块旁操作，绞盘操作员会等到吊篮停稳。
-
-| 工位 | 如何布置 | 控件与读数 |
-|---|---|---|
-| **火炮指挥仪**（Create Big Cannons） | 放在由手摇曲柄转动的炮架旁，配一个炮手座位，炮闩旁放一个装弹药的容器 | `aim` 接受一个世界坐标；`fire` 在需要时从容器装入炮弹和发射药再开火；`loaded`、`ammo`、`aim`（此刻开火的落点）、`reach`、`busy` |
-| **炸弹挂架** | 放在开口或铁活板门上方。挂架装 TNT，装有 Create: Warnautics 时也可装它的炸弹；投弹时舱门打开，投下下一枚 | `release`；`loaded`、`bombs`、`impact`（预测落点） |
-| **绞车卷筒** | 放在驱动绳索滑轮的离合器和换挡器旁；吊篮停在船下方的地面，再把站在里面的船员拉回船上；需要动力 | `lower`、`raise`；`state`、`basket`、`riders`、`length` |
-| **观测镜** | 放在高处。无需操作员或连接，供设施读取并用于触发条件 | `reach`：96 米加观测镜离地高度，最多 192 米 |
-
-Create: Warnautics 采用 GPL 许可，需要单独安装；Folkways 只按 ID 识别它的炸弹。
+搭好机械后，请 AI 智能体把它和操作部件设为设施。居民需要能走到操作位置，自动触发时也一样。
+例如，给朝下的发射器装入 TNT，在顶面装一个石按钮，下方留空。居民按一次按钮，发射器就会投下一枚已点燃的 TNT。
+给有动力的机械动力绳索滑轮接上离合器和换挡器，居民就能通过拉杆控制启停和换向。吊篮的停靠位置由你搭建的机械决定。
+火炮用法见 [Create Big Cannons](#create-big-cannons)。
+也可以把按钮连到不记名打字机，让驾驶员在飞行中按下按钮。站在高处的居民能看得更远，并向聚落火控报告目击的敌人。
 
 ### Sable
 
@@ -140,7 +131,9 @@ Create: Warnautics 采用 GPL 许可，需要单独安装；Folkways 只按 ID �
 巡航时选择每秒 4 格或 8 格，再点选方向。要刹停请用**悬停**。**结束飞行**会释放飞行控制，请先系泊。
 
 居民坐在不记名打字机前的座位上操作飞艇。下达命令会召集居民到岗，也可以提前召集。居民离座后，终端停止输出。
-请给螺旋桨提供动力，并将各螺旋桨和独立升力气球的红石链接接收器连接到打字机。飞艇要有富余升力，能在前后左右四向保持配平推进，
+
+船体可自行设计。每个气囊各用一个热气燃烧器，每个螺旋桨都要有动力并处于运行状态。在各燃烧器和各螺旋桨的离合器上分别装一个红石链接接收器，逐个连接到打字机。
+驾驶台出现后，驾驶员会在接到飞行命令时检查动力。最多支持 64 路驱动，飞艇要有约 10% 的升力余量，能在前后左右四向保持配平推进，
 也能向两边转向。高度越高，气球提供的升力越小。系泊时先下达**悬停**命令，等气球充气、升力足以支撑船体后再解缆。
 自动驾驶不会解缆或避障。船体质量变化时，驾驶员会重新检查原有驱动能否配平飞艇。无法配平、动力中断或飞艇卸载时，自动驾驶结束。
 

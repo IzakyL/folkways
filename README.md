@@ -72,9 +72,8 @@ from builds that shipped them as separate jars, remove the old `folkways-golems-
 `folkways-carving-*.jar`, `folkways-chiselsandbits-*.jar`, `folkways-cookery-*.jar`, `folkways-carts-*.jar`,
 `folkways-firearms-*.jar` and `folkways-create-*.jar`.
 
-With Create, Vanilla also adds drop pods; see [Drop pods](docs/INTEGRATIONS.md#drop-pods). Ships you build can carry
-combat stations worked as facility controls: a gun director (with Create Big Cannons), bomb racks, a rescue winch and
-a spotting scope; see [Airship combat stations](docs/INTEGRATIONS.md#airship-combat-stations).
+With Create, Vanilla also adds drop pods; see [Drop pods](docs/INTEGRATIONS.md#drop-pods). Residents also operate
+[shipboard machinery](docs/INTEGRATIONS.md#shipboard-machinery) you build from vanilla and modded blocks.
 
 ## Installation
 

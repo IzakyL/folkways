@@ -1076,11 +1076,5 @@
   "block.folkways_vanilla.supply_pod": "补给舱",
   "block.folkways_vanilla.emplacement_pod": "布防舱",
   "folkways.drop_pod.named": "%s（%s）",
-  "block.folkways_vanilla.gun_director": "火炮指挥仪",
-  "block.folkways_vanilla.gun_director.facility": "火炮",
-  "block.folkways_vanilla.bomb_rack": "炸弹挂架",
-  "block.folkways_vanilla.winch_drum": "绞车卷筒",
-  "block.folkways_vanilla.spotting_scope": "观测镜",
-  "folkways.facility.invalid.gun_mount": "附近没有组装好的炮架",
   "folkways_vanilla.pack.chiselsandbits": "Folkways Chisels & Bits 建筑样式"
 }

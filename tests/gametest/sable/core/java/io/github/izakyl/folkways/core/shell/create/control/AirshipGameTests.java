@@ -34,7 +34,6 @@ import io.github.izakyl.folkways.core.world.api.BlockLinks;
 import io.github.izakyl.folkways.core.world.api.Realm;
 import io.github.izakyl.folkways.core.world.api.WorldPos;
 import io.github.izakyl.folkways.core.world.api.WorldSpaces;
-import io.github.izakyl.folkways.vanilla.shiproom.ShipRoomContent;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -262,19 +261,19 @@ public final class AirshipGameTests {
     @GameTest(template = "empty", templateNamespace = "folkways_core", timeoutTicks = 300)
     public static void linkedStationsAreCardsOfTheColonyAboard(GameTestHelper helper) {
         var fittings = helm();
-        List<BlockPos> racks = List.of(new BlockPos(2, 2, 0), new BlockPos(2, 2, 2));
-        racks.forEach(rack -> fittings.put(rack, BuiltInRegistries.BLOCK.getKey(ShipRoomContent.BOMB_RACK.get()).toString()));
+        List<BlockPos> buttons = List.of(new BlockPos(2, 0, 0), new BlockPos(2, 0, 2));
+        buttons.forEach(button -> fittings.put(button, "minecraft:stone_button[face=floor]"));
         Deck deck = deck(helper, new BlockPos(40, 100, 40), 3, fittings);
         Colony stranger = Colonies.mint(deck.level().getServer());
         Cleanup.on(helper, stranger::raze);
         Colony colony = crew(helper, deck);
-        Set<WorldPos> cells = racks.stream().map(rack -> deck.at(deck.deck().offset(rack))).collect(Collectors.toSet());
-        helper.startSequence().thenWaitUntil(() -> link(helper, deck, racks)).thenWaitUntil(() ->
-            helper.assertValueEqual(cards(colony), cells, "each linked rack has a card")
+        Set<WorldPos> cells = buttons.stream().map(button -> deck.at(deck.deck().offset(button))).collect(Collectors.toSet());
+        helper.startSequence().thenWaitUntil(() -> link(helper, deck, buttons)).thenWaitUntil(() ->
+            helper.assertValueEqual(cards(colony), cells, "each linked button has a card")
         ).thenExecute(() -> {
             helper.assertTrue(cards(stranger).isEmpty(), "a colony with nothing aboard has no cards");
             BlockLinks.linker().orElseThrow().link(deck.level(), writer(deck).getBlockPos(), List.of());
-        }).thenWaitUntil(() -> helper.assertTrue(cards(colony).isEmpty(), "unlinked racks lose their cards"))
+        }).thenWaitUntil(() -> helper.assertTrue(cards(colony).isEmpty(), "unlinked buttons lose their cards"))
             .thenSucceed();
     }
 
