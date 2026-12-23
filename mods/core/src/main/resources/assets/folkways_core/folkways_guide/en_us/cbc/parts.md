@@ -100,11 +100,16 @@ Read refusals from `folkways_core:cbc/refusal`. Neither weapon reports `ballisti
 ## `fire`
 <!-- guide:parts/fire requires=create,createbigcannons -->
 
-Check the block first. On the lower half of a Launch Tube, `fire` takes a pulse. Load with a Create
-mechanical piston. Check `loaded`, `blocked_below`, `kind`, `payload` and the predicted `landing` point.
-Trigger only the tubes the player requested.
+Two unrelated blocks name a part `fire`: a Launch Tube and a cannon mount. Check which block it is on and follow
+that section only.
 
-Fires the cannon on a mount: a pulse on a big cannon, a level on an autocannon.
+**Launch Tube.** Drops the loaded pod. `fire` is on the tube's lower half and takes a pulse with no argument. A
+Create mechanical piston or sticky mechanical piston must have pushed a pod in first. Before firing, read `loaded`,
+`blocked_below`, `kind` and `payload` (the cargo or the rider's UUID). The write is refused while the tube is empty or
+blocked below. `landing` is the predicted landing point in the world. Each tube has its own `fire`; trigger only the
+tubes the player requested.
+
+**Cannon mount.** Fires the mounted cannon: a pulse on a big cannon, a level on an autocannon.
 On a big cannon it is a pulse with no argument. It requires a horizontal assembled big cannon with an ignitable
 charge at the start of a contiguous load followed by a projectile. Verify `assembled`, `loaded` and aim first. The
 adapter starts closing a quick-firing breech if open and waits for opening progress to reach zero. It then invokes

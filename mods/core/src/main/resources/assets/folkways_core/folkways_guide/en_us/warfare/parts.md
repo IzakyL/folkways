@@ -7,8 +7,8 @@ The native turret or mortar may have narrower travel. The adapter covers fixed a
 and the FH-77. Use the assigned gunner position for a turret or a reachable footing beside the mortar.
 Write aim while stationary, intact and unlocked, then wait for the actual direction in feedback. The mortar
 changes target angles and then moves toward them. Artillery updates its aim vector. A blocked or occupied gun
-can refuse the write. Guns on mobile vehicles are not facility parts: their crew aims and fires them under the
-vehicle profile (seats, stock and weapon rules) and RTS commands.
+can refuse the write. Guns on mobile vehicles are not facility parts: their crew chooses targets, aims and
+fires on its own under the vehicle profile (seats, stock and weapon rules).
 
 ## `fire/<uuid>`
 <!-- guide:parts/fire/<uuid> requires=superbwarfare -->
