@@ -57,6 +57,15 @@ final class VehiclePost implements Post.Station {
     }
 
     Post post(ServerLevel level) {
+        return post(level, new Post.Demand(Post.Staffing.STANDING, Urge.Priority.CONTROL, false));
+    }
+
+    /** The post as the facility sees it while a boarding order fills it: open to its routines, offered to no one else. */
+    Post ordered(ServerLevel level) {
+        return post(level, new Post.Demand(Post.Staffing.ON_DEMAND, Urge.Priority.CONTROL, true));
+    }
+
+    private Post post(ServerLevel level, Post.Demand demand) {
         var stance = new Stances.Seat(vehicle.getUUID(), seat);
         return new Post(VehicleSeats.postKey(vehicle, seat),
             new WorkSite.AtSeat(vehicle.getUUID(), seat, WorldSpaces.at(vehicle)), stance,
@@ -64,7 +73,7 @@ final class VehiclePost implements Post.Station {
                 .filter(control -> control.entityId().filter(vehicle.getUUID()::equals).isPresent())
                 .filter(control -> control instanceof WarfareAmmo
                     || control.stance(level).filter(stance::equals).isPresent()).isPresent(),
-            new Post.Demand(Post.Staffing.STANDING, Urge.Priority.CONTROL, false),
+            demand,
             crew ? Optional.of(Vocations.required(WarfareCrew.CREW)) : Optional.empty(), this);
     }
 

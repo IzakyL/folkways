@@ -330,7 +330,8 @@ public final class WarfareCrew extends WarfareVehicles {
 
     /**
      * A manned hull's crew seats are standing posts any crew resident may staff; a seat someone was ordered to is
-     * served by that order instead. A hull with no crew aboard or on the way asks for none.
+     * filled by that order instead, and still carries out what the facility asks of it. A hull with no crew
+     * aboard or on the way asks for none.
      */
     static List<Post> posts(ServerLevel level, Colony colony) {
         List<Post> found = new ArrayList<>();
@@ -348,6 +349,7 @@ public final class WarfareCrew extends WarfareVehicles {
             for (int seat : crew) {
                 int index = seat;
                 if (PICKS.values().stream().anyMatch(pick -> pick.at(vehicle, index))) {
+                    found.add(new VehiclePost(vehicle, seat, null, true, () -> true).ordered(level));
                     continue;
                 }
                 Entity sitter = vehicle.getNthEntity(seat);
