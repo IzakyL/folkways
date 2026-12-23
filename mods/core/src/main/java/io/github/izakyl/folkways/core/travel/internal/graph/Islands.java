@@ -41,6 +41,8 @@ final class Islands {
     private final Island[] raw;
     private final Map<Island, Island> visible = new HashMap<>();
     private final Set<Bridge> bridges = new HashSet<>();
+    // Exploration reaches a colony's ground in patches. A new patch is unknown until it has had time to join.
+    private final Map<Island, Long> young = new HashMap<>();
     private final Map<WorldPos, Pending> recent = new HashMap<>();
     private final Map<WorldPos, Pending> missing = new HashMap<>();
     private final Map<WorldPos, Island> observed = new ConcurrentHashMap<>();
@@ -61,8 +63,27 @@ final class Islands {
             int root = part[i];
             if (raw[root] == null) {
                 raw[root] = new Island(++serial);
+                if (old != null) {
+                    young.put(raw[root], now + GRACE);
+                }
             }
             raw[i] = raw[root];
+        }
+        if (old != null) {
+            // Ground split off known ground is not new. It is as young as what it split from.
+            for (Split split : splits) {
+                if (young.containsKey(raw[split.b()])) {
+                    young.put(raw[split.b()], old.young.getOrDefault(raw[split.a()], now));
+                }
+            }
+            old.young.forEach((id, until) -> {
+                Integer heir = heirs.get(id);
+                if (heir != null && raw[heir].equals(id)) {
+                    young.put(id, until);
+                }
+            });
+            young.values().removeIf(until -> until <= now);
+            young.values().forEach(until -> expires = Math.min(expires, until));
         }
 
         // Only actual splits create bridges. Subsequent freezes compare raw components, so growth
@@ -112,12 +133,26 @@ final class Islands {
                     retain(pos, id, now + GRACE, heirs, now);
                 }
             });
-            boolean changed = !new HashSet<>(old.visible.values()).equals(new HashSet<>(visible.values()))
+            boolean changed = !old.known().equals(known())
                 || !missing.keySet().containsAll(old.missing.keySet())
                 || old.observed.entrySet().stream().anyMatch(entry ->
-                    entry.getValue() == UNKNOWN && locate(entry.getKey()) != null);
+                    old.shown(entry.getValue()) == null && shown(locate(entry.getKey())) != null);
             revision = old.revision + (changed ? 1 : 0);
         }
+    }
+
+    private Set<Island> known() {
+        Set<Island> known = new HashSet<>(visible.values());
+        known.removeAll(young.keySet());
+        return known;
+    }
+
+    private Island shown(Island id) {
+        if (id == null || id == UNKNOWN) {
+            return null;
+        }
+        Island seen = visible.getOrDefault(id, id);
+        return young.containsKey(seen) ? null : seen;
     }
 
     private static Island older(Island a, Island b) {
@@ -253,7 +288,7 @@ final class Islands {
     Island at(WorldPos where) {
         Pending held = missing.get(where);
         if (held != null) {
-            return visible.getOrDefault(held.island(), held.island());
+            return shown(held.island());
         }
         if (regions.isEmpty()) {
             return null;
@@ -265,7 +300,7 @@ final class Islands {
                 observed.put(where, id == null ? UNKNOWN : id);
             }
         }
-        return id == UNKNOWN ? null : visible.get(id);
+        return shown(id);
     }
 
     long revision() {

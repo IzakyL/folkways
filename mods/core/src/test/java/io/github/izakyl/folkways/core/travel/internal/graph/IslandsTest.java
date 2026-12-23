@@ -46,6 +46,27 @@ public final class IslandsTest {
     }
 
     @Test
+    public void aNewlyExploredPatchIsUnknownUntilItJoinsOrOutlastsItsGrace() {
+        WayGraph start = empty(null, 0);
+        WayGraph fresh = graph(start, 1, false, false);
+        assertNull(fresh.island(HOME));
+        assertNull(fresh.island(FAR));
+
+        WayGraph joined = graph(fresh, 2, true, false);
+        WayGraph settled = graph(joined, 1 + Islands.GRACE, true, false);
+        assertNotNull(settled.island(HOME));
+        assertEquals(settled.island(HOME), settled.island(FAR));
+
+        WayGraph waiting = graph(fresh, Islands.GRACE, false, false);
+        assertNull(waiting.island(FAR));
+        WayGraph apart = graph(waiting, 1 + Islands.GRACE, false, false);
+        assertNotEquals(waiting.islandRevision(), apart.islandRevision());
+        assertNotNull(apart.island(HOME));
+        assertNotNull(apart.island(FAR));
+        assertNotEquals(apart.island(HOME), apart.island(FAR));
+    }
+
+    @Test
     public void aCrossingJoinsRealmsAndRedockingRestartsGrace() {
         WayGraph away = graph(null, 0, true, false);
         assertNotEquals(away.island(HOME), away.island(SHIP));
